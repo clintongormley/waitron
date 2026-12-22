@@ -467,7 +467,9 @@ volves activala. Tamén podes escoller **Imprime noutra impresora** na
 
 Os avisos de corrección dun tícket, de corrección dun tícket substitutivo, de tícket de anulación
 ou de abono dun tícket non teñen botón. Abre o documento en **Busca unha conta ou tícket**
-nun punto de venda para imprimilo. Cada aviso desaparece cando se imprime o documento.
+nun punto de venda para imprimilo. Cada aviso desaparece cando se imprime o documento
+ou, se agardaba por unha impresora desactivada, cando volves activala ou o envías a outra desde a
+Cola de impresión.
 
 Se escolles **Dar por pagado** e non se pode imprimir o tícket nin envialo por correo, tamén
 recibes un aviso de entrega. Se a impresora está apagada, o tícket queda na cola. O aviso

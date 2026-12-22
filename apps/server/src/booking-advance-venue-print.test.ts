@@ -531,20 +531,8 @@ describe("a booking's document that reached nobody is on the dashboard's undeliv
       expect(await alertsOf(venue(), saleId)).toEqual([]);
     });
 
-    it("is not listed while its print waits on a switched-on printer, nor once printed", async () => {
+    it("leaves the list once moved off a switched-off printer, and stays off once printed", async () => {
       const { printerId, saleId } = await waiting(document, invoice);
-      expect(await alertsOf(venue(), saleId)).toEqual([]);
-
-      await printNextJob(venue(), agentId, printerId);
-
-      expect(await alertsOf(venue(), saleId)).toEqual([]);
-    });
-  });
-
-  it.each(["payment", "correction"] as const)(
-    "a %s's full invoice waiting on a switched-off printer, moved to another, is off the list and stays off once printed",
-    async (document) => {
-      const { printerId, saleId } = await waiting(document, "full");
       await setActive(printerId, false);
       expect(await alertsOf(venue(), saleId)).toEqual(["failed"]);
       const [job] = await inTx(venue(), (tx) =>
@@ -567,8 +555,17 @@ describe("a booking's document that reached nobody is on the dashboard's undeliv
       expect(await alertsOf(venue(), saleId)).toEqual([]);
       expect(await printNextJob(venue(), agentId, otherId)).toBe(moved.jobId);
       expect(await alertsOf(venue(), saleId)).toEqual([]);
-    },
-  );
+    });
+
+    it("is not listed while its print waits on a switched-on printer, nor once printed", async () => {
+      const { printerId, saleId } = await waiting(document, invoice);
+      expect(await alertsOf(venue(), saleId)).toEqual([]);
+
+      await printNextJob(venue(), agentId, printerId);
+
+      expect(await alertsOf(venue(), saleId)).toEqual([]);
+    });
+  });
 
   it.each(["gave up", "waits on a switched-off printer"] as const)(
     "a till's receipt whose print %s stays unlisted",

@@ -17,9 +17,7 @@ import {
   installChangeFeed,
   invoiceDeliveries,
   printJobs,
-  readSettings,
   removeChangeFeed,
-  saveSettings,
   sales,
   subscribeToChanges,
 } from "@waitron/db";
@@ -29,7 +27,6 @@ import type { FiscalBackend } from "@waitron/fiscal";
 import { registerModulePermissions, startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { ConfirmedAdvance, ModuleRouteContext } from "@waitron/module";
-import { createPrinter } from "@waitron/printing";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { AppError, decimal, saleId as brandSaleId } from "@waitron/shared";
 import { bookingAdvanceServices } from "./booking-advance.js";
@@ -43,7 +40,7 @@ import { setReceiptContact } from "./testing/full-invoice-give-back.js";
 import { adminSessionOf, fileCorrectiveOf } from "./testing/invoice-correction.js";
 import { sessionHolding } from "./testing/session-holding.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
-import { VENUE_PRINTERS } from "./venue-printers.js";
+import { chooseVenuePrinters, receiptPrinter } from "./testing/venue-printing.js";
 import "./errors.js";
 
 // Refund… on a booking's waiting payment: the whole of what is left given back in cash, from the
@@ -186,16 +183,8 @@ async function takenOffAtTheTill(party: { billId: string; advanceSaleId: string 
   expect(takenOff.status, JSON.stringify(takenOff.json)).toBe(200);
 }
 
-async function chooseReceiptPrinter(receiptPrinterId: string | null) {
-  await inTx(venue(), async (tx) => {
-    const { revision } = await readSettings(tx, VENUE_PRINTERS);
-    await saveSettings(tx, VENUE_PRINTERS, {
-      doc: { receiptPrinterId, invoicePrinterId: null },
-      expectedRevision: revision,
-      personId: null,
-    });
-  });
-}
+const chooseReceiptPrinter = (receiptPrinterId: string | null) =>
+  chooseVenuePrinters(venue(), { receiptPrinterId, invoicePrinterId: null });
 
 afterEach(() => chooseReceiptPrinter(null));
 
@@ -425,15 +414,7 @@ describe("the corrective goes as Keep's does", () => {
 
   it("a ticket not emailed prints once on the venue's receipt printer, no drawer job", async () => {
     const party = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
-    const { id: printerId } = await inTx(venue(), (tx) =>
-      createPrinter(tx, {
-        name: `Bar ${randomUUID().slice(0, 6)}`,
-        transport: "network_tcp",
-        host: `${randomUUID()}.test`,
-        paperWidth: "80mm",
-        hasCashDrawer: true,
-      }),
-    );
+    const { id: printerId } = await receiptPrinter(venue(), true);
     await chooseReceiptPrinter(printerId);
 
     const [credited] = await giveBack(party.advanceSaleId, await shownFor(party.advanceSaleId));

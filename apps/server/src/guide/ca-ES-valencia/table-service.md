@@ -398,7 +398,8 @@ correcció, que espera una impressora de tiquets desactivada s’imprimix quan l
 pots triar **Imprimix en una altra impressora** en la [Cua d’impressió](printers.md#print-queue).
 Un avís d’una correcció de tiquet, una correcció de tiquet
 per substitució, un tiquet d’anul·lació o un abonament d’un tiquet no té botó: obri el document en **Busca
-un compte o tiquet** en una caixa per a imprimir-lo. Cada avís desapareix quan s’imprimix el seu document.
+un compte o tiquet** en una caixa per a imprimir-lo. Cada avís desapareix quan s’imprimix el seu document
+o, si esperava una impressora desactivada, quan la tornes a activar o l’envies a una altra des de la Cua d’impressió.
 
 Si uses **Dona per pagat** i el tiquet no es pot imprimir ni enviar per correu, també reps un avís
 d’entrega. Si la impressora està desactivada, el tiquet queda en cua. L’avís desapareix quan tornes
