@@ -51,6 +51,17 @@ describe("bounded certificate opening", () => {
     });
   });
 
+  it("accepts a valid reply after four seconds on a busy box", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const opening = openCertificate(candidate.pfx, candidate.passphrase, { rewriteOld: true });
+      vi.advanceTimersByTime(4_000);
+      expect(await opening).toEqual(openCertificateFile(candidate.pfx, candidate.passphrase));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("ends hostile-cost opening while other work keeps running", async () => {
     const asn = forge.asn1.fromDer(candidate.pfx.toString("binary"));
     const mac = (asn.value as forge.asn1.Asn1[])[2]!;

@@ -7469,7 +7469,7 @@ reuse, refusal, exact parameters and erasure. The fresh-process case in
 `restore-artifact-file.test.ts` counts one setup derivation and one in the child, then reads the
 restored taxpayer and credentials file.
 
-Certificate admission uses a dedicated child with a two-second deadline and the shared byte cap,
+Certificate admission uses a dedicated child with a five-second deadline and the shared byte cap,
 returning certificate details, a local file refusal, or an unavailable check. Passwords travel on stdin, outside
 arguments and logs; the parent waits for child closure after a forced stop. The ordinary and
 hostile-MAC-cost cases in `certificate-open.test.ts` exercise the source entry;

@@ -988,9 +988,6 @@ Left open by A888's session with the owner on 2026-11-25 (A795's design
 [§8](../superpowers/specs/2026-10-18-a795-aeat-certificate-after-setup-design.md)). What was run, and
 its limits: [first-aeat-contact.md](../compliance/first-aeat-contact.md#2026-11-25--real-certificates-against-both-environments).
 
-- **Opening a Firefox export takes about 0.9 of the opener's 2 seconds** on an idle i5-6400T box, so
-  a slower or busy box may answer `unavailable` for a sound file.
-
 Not established: how AEAT answers a certificate that is only expired (the one tested was revoked
 too, and its company is closed), a company seal at either address, where a seal keeps the tax ID
 (owner: no seal is needed), and a Windows export.

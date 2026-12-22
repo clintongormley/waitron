@@ -57,7 +57,7 @@ export async function openCertificate(
       refused = true;
       child.kill("SIGKILL");
     };
-    const deadline = setTimeout(stop, 2_000);
+    const deadline = setTimeout(stop, 5_000);
     child.stdout.setEncoding("utf8");
     child.stdout.on("data", (chunk: string) => {
       if (Buffer.byteLength(output) + Buffer.byteLength(chunk) > OUTPUT_MAX_BYTES) stop();
