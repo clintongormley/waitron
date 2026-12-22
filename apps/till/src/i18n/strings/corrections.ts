@@ -47,6 +47,7 @@ export const catalanCorrections = {
     "El proveïdor de la targeta encara no pot fer la devolució.",
   "reprint.error": "No s’ha pogut tornar a imprimir el tiquet.",
   "finish_table.unserved": "{n} plats sense servir",
+  "finish_table.already_refunded": "Ja s’han retornat {amount}",
   "finish_table.preparation_known": "Preparació començada: {answer}",
   "finish_table.preparation_required": "Indica si ja ha començat la preparació",
   "finish_table.collect": "Ho recolliran al taulell",

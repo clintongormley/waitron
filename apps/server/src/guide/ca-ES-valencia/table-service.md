@@ -630,6 +630,9 @@ preparació. Un sol **Motiu** servix per a tots els plats, i comença en **No se
 local conserva eixe motiu. Un plat marcat **De franc** no té marca pròpia: els seus diners es
 retornen amb els plats pagats del compte quan els marques tots.
 
+Si ja has retornat una part o tot l’import d’un plat, voràs l’import retornat en lloc de la
+casella **Devolució**. Tanca la taula i retorna la resta des del tiquet.
+
 Tria **Cancel·la i retorna** amb el total dels plats marcats, o **Cancel·la** quan no n’hi ha cap
 de marcat. **Arrere** deixa la taula oberta. Si el tiquet és de la jornada d’hui, per a usar **Cancel·la i retorna**
 et cal **Cobra pagaments**. El PIN d’una altra persona no servix per a este permís.

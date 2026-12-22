@@ -24,6 +24,7 @@ export interface CancellationRead {
   billRevision: number;
   billId: string;
   saleId?: string;
+  alreadyRefunded?: string;
   refundValue?: { quantity: string; gross: string };
   /** On a row's read of a settled bill: what each portion the row can still give up refunds, in the
    * order it gives them up. A cancel of `k` portions refunds the first `k`. */

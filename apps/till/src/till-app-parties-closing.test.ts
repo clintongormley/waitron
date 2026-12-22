@@ -1302,6 +1302,30 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     },
   );
 
+  it("shows money already returned and ticks only the other unstarted dish", async () => {
+    const rows = [dish(), dish("line-2")];
+    const finishTable = vi
+      .fn()
+      .mockRejectedValueOnce(refusal(rows))
+      .mockResolvedValue({ state: "closed" });
+    const { el } = await mountFinish({
+      finishTable,
+      getCancellation: vi.fn(async (_p: string, id: string) => ({
+        ...consent(rows.find((row) => row.lineId === id)!),
+        ...(id === "line-1" && { alreadyRefunded: "5.00" }),
+      })),
+    });
+    const dialog = await openFinish(el);
+    const root = dialog!.shadowRoot!;
+    expect(root.textContent).toContain("€5.00 already refunded");
+    expect(root.querySelectorAll('input[name="refund"]')).toHaveLength(1);
+    expect(root.querySelector<HTMLInputElement>('input[name="refund"]')!.checked).toBe(true);
+    await choose(el, true);
+    const [first, second] = finishTable.mock.calls[1]![3].cancellations;
+    expect(first.refundHandoff).not.toBe(true);
+    expect(second.refundHandoff).toBe(true);
+  });
+
   it("deduplicates receipt reads and allocates remaining principal across two dishes on one sale", async () => {
     const rows = [dish(), dish("line-2")];
     const { el } = await mountFinish({

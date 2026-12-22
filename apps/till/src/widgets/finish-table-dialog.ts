@@ -432,19 +432,25 @@ export class TillFinishTableDialog extends LitElement {
                 : nothing
             }
             ${
-              this.#canRefund(dish) &&
-              !this.#isFree(dish.lineId) &&
-              choice?.preparationStarted !== null
-                ? html`<label
-                    ><input
-                      type="checkbox"
-                      name="refund"
-                      .checked=${choice?.refund === true}
-                      ?disabled=${this.#busy() || this.confirmationLocked}
-                      @change=${(event: Event) => this.#refund(dish, (event.target as HTMLInputElement).checked)}
-                    />${t("find_page.refund")}</label
-                  >`
-                : nothing
+              dish.alreadyRefunded !== undefined
+                ? html`<p>
+                    ${t("finish_table.already_refunded").replace("{amount}", () =>
+                      formatMoney(decimal(dish.alreadyRefunded!), currentLocale()),
+                    )}
+                  </p>`
+                : this.#canRefund(dish) &&
+                    !this.#isFree(dish.lineId) &&
+                    choice?.preparationStarted !== null
+                  ? html`<label
+                      ><input
+                        type="checkbox"
+                        name="refund"
+                        .checked=${choice?.refund === true}
+                        ?disabled=${this.#busy() || this.confirmationLocked}
+                        @change=${(event: Event) => this.#refund(dish, (event.target as HTMLInputElement).checked)}
+                      />${t("find_page.refund")}</label
+                    >`
+                  : nothing
             }
           </section>`;
         })}

@@ -449,6 +449,7 @@ export class FinishTable {
         )
           throw { code: "tab.cancel_context_changed" };
         if (
+          consent.alreadyRefunded !== undefined ||
           consent.saleId === undefined ||
           consent.refundValue === undefined ||
           this.host.tenderRefundSession === undefined
@@ -503,7 +504,10 @@ export class FinishTable {
       this.host.finishingTable = {
         composition: asked,
         partyRevision,
-        dishes: structuredClone(observation.dishes),
+        dishes: structuredClone(observation.dishes).map((dish) => ({
+          ...dish,
+          alreadyRefunded: consents.get(dish.lineId)?.alreadyRefunded,
+        })),
         refunds,
         freeItems: finishFreeItems(observation.dishes, consents),
         refundAtTill,

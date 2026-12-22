@@ -259,6 +259,15 @@ export async function dishLinesStillCharged(tx: Transaction, billId: string): Pr
   );
 }
 
+export async function alreadyRefundedOnDish(tx: Transaction, saleId: string, lineId: string) {
+  const ownId = brandSaleId(saleId);
+  const closed = await readClosed(tx, await correctionTargetFor(tx, ownId), ownId);
+  const back = [...closed.receipt, ...closed.added]
+    .filter((entry) => entry.dishLineIds.includes(lineId))
+    .reduce((sum, entry) => sum + entry.goodwill, 0);
+  return back > 0 ? centsToDecimal(back) : undefined;
+}
+
 /** The invoice the bill's open reopening started from: the version it names, or the one that
  * version corrects; and the bill's own sale, whose corrections are filed against that invoice: the
  * sale itself, its replacement, or the full invoice the sale was reissued as (`sale_reissues`). */

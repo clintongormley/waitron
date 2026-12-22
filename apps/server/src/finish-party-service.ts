@@ -10,7 +10,6 @@ import {
   type Transaction,
   type DeferredClosurePartyBlocker,
 } from "@waitron/db";
-import { evaluateCancel, findAdjustmentReason } from "@waitron/adjustments";
 import { staffPresentationName } from "@waitron/menu";
 import {
   AppError,
@@ -205,7 +204,6 @@ async function finish(
   for (const dish of dishes) {
     const item = byLine.get(dish.lineId)!;
     if (item.refundHandoff !== true) continue;
-    await requireCancelReason(tx, item);
     reopened.set(dish.billId, [...(reopened.get(dish.billId) ?? []), dish]);
   }
   const reopening = reopened.size === 0 ? undefined : deviceReopening(cfg, args);
@@ -264,8 +262,7 @@ async function finish(
         outcome,
         submissionId: dishSubmissionId(args.submissionId!, dish.lineId),
         approver: args.approver,
-        freeItemsChecked: true,
-        correctionsQueued: true,
+        atFinish: true,
       },
       args.operatorId,
       attendance,
@@ -310,21 +307,6 @@ function deviceReopening(cfg: OriginConfig, args: FinishPartyArgs) {
   const { origin } = cfg;
   if (args.reopen === undefined || origin.source !== "device") throw invalid("refundHandoff");
   return { ...args.reopen, cfg: { ...cfg, origin } };
-}
-
-/**
- * Refuses a dish ticked Refund whose reason cannot cancel it, or lacks the note it requires: a
- * dish not started comes off its reopened bill without the reason's own checks.
- */
-async function requireCancelReason(tx: Transaction, item: FinishCancellation): Promise<void> {
-  const reason = await findAdjustmentReason(tx, item.reasonId!);
-  // Approval, the only answer the stage decides, is asked by the cancel itself.
-  const verdict = evaluateCancel(reason, {
-    actorPermissions: new Set(),
-    note: item.note ?? null,
-    stage: "unsent",
-  });
-  if (verdict.kind === "refused") throw new AppError(verdict.code, {});
 }
 
 /**

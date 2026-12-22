@@ -649,6 +649,9 @@ solo **Motivo** sirve para todos los platos, y empieza en **No servido** si tu l
 ese motivo. Un plato con **Por invitación** no tiene marca propia: su dinero se devuelve con los platos
 pagados de la cuenta cuando los marcas todos.
 
+Si ya has devuelto parte o todo el importe de un plato, verás cuánto has devuelto en lugar de la
+casilla **Devolución**. Cierra la mesa y devuelve el importe restante desde el ticket.
+
 Elige **Cancelar y devolver** con el total de los platos marcados, o **Cancelar** si no hay ninguno
 marcado. **Atrás** deja la mesa abierta. Para un plato marcado cuyo ticket es de este día de trabajo,
 **Cancelar y devolver** necesita que tengas **Cobrar pagos** tú mismo; el PIN de otra persona no lo

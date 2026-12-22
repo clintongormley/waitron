@@ -344,7 +344,7 @@ function rowsTotalLess(rows: readonly Row[], drop: Decimal): { before: Decimal; 
 export async function planAdjustment(
   tx: Transaction,
   cfg: TradingContext | null,
-  ask: AdjustmentAsk,
+  ask: AdjustmentAsk & Pick<AdjustmentArgs, "recordedPreparationStarted">,
   fallbackLocale: string,
   giving?: Giving,
 ): Promise<Plan> {
@@ -590,7 +590,12 @@ export async function planAdjustment(
   const { verdict, floorUntried } =
     ask.action === "cancel"
       ? {
-          verdict: evaluateCancel(reason, { actorPermissions, note: ask.note, stage: stage! }),
+          verdict: evaluateCancel(reason, {
+            actorPermissions,
+            note: ask.note,
+            // At Finish, sending a dish to the kitchen does not mean preparation started.
+            stage: ask.recordedPreparationStarted === false ? "unsent" : stage!,
+          }),
           floorUntried: false,
         }
       : await judgeComp(tx, reason, {

@@ -615,6 +615,9 @@ plats. D’entrada hi ha seleccionat **No servit** si el local conserva aquest m
 franc** no té casella pròpia. El seu import es retorna amb els plats pagats del compte si els marques
 tots.
 
+Si ja has retornat una part o tot l’import d’un plat, veuràs l’import retornat en lloc de la
+casella **Retorna**. Tanca la taula i retorna la resta des del tiquet.
+
 Tria **Cancel·la i retorna** amb el total dels plats marcats o **Cancel·la** si no n’hi ha cap de marcat.
 **Enrere** deixa la taula oberta. Si el tiquet és de la jornada d’avui, per fer servir **Cancel·la i retorna**
 et cal **Cobra pagaments**. El PIN d’una altra persona no serveix per a aquest permís.

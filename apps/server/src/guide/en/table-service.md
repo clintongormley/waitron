@@ -625,6 +625,9 @@ dish, and it starts on **Not served** when your venue keeps that reason. A dish 
 free** has no tick of its own: its money is refunded with the bill's paid dishes when you tick them
 all.
 
+If you’ve already refunded some or all of a dish, you see the amount returned in place of the
+**Refund** tick. Finish the table, then refund any remaining amount from the receipt.
+
 Choose **Cancel and refund** with the ticked dishes' total, or **Cancel** when nothing is ticked.
 **Back** leaves the table open. For a ticked dish whose receipt is from today's business day,
 **Cancel and refund** needs **Take payments** of your own; nobody else's PIN can stand in for it. If

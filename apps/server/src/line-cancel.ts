@@ -100,10 +100,8 @@ export interface CancelItemAsk {
 export type CancelItemCommand = Omit<CancelItemAsk, "approver"> & {
   admission: TradingAdmission;
   approver?: CheckedApprover;
-  /** Finish table checked the free items' pairing over its whole request, and cancels each itself. */
-  freeItemsChecked?: boolean;
-  /** Finish table queues the bill's corrections before any cancel discards ticket details. */
-  correctionsQueued?: true;
+  /** Finish checks free items and queues kitchen notices together, and records even unstarted cancels. */
+  atFinish?: true;
 };
 
 type Line = typeof workingOrderLines.$inferSelect;
@@ -273,7 +271,7 @@ export async function cancelItem(
         tx,
         taken,
         ask.withFree,
-        ask.freeItemsChecked === true ? undefined : filing,
+        ask.atFinish === true ? undefined : filing,
       );
       const freeTaken = comingBack.map((free) => ({
         dish: free.line,
@@ -290,7 +288,7 @@ export async function cancelItem(
           : await tx.select().from(orderGroups).where(inArray(orderGroups.id, groupIds));
       const groupOf = (dish: Line) => groups.find((group) => group.id === dish.groupId);
       if (ask.outcome === "remove_charge") {
-        if (!started) {
+        if (!started && ask.atFinish !== true) {
           await assertTabOpen(tx, bill!.id);
           await refusePaymentInFlight(tx, [bill!.id]);
           const tickets = await tx
@@ -315,7 +313,7 @@ export async function cancelItem(
                   recorder: attendance.recorder,
                   at: attendance.clock.now().instant.toISOString(),
                 };
-          const options = { kitchenTold: ask.correctionsQueued === true };
+
           if (members === null)
             await removeFromLine(
               tx,
@@ -327,7 +325,6 @@ export async function cancelItem(
               at,
               false,
               "VOID",
-              options,
             );
           else
             await removePortions(
@@ -339,7 +336,6 @@ export async function cancelItem(
               at,
               false,
               "VOID",
-              options,
             );
           if (attendance !== undefined)
             await captureOrderEdit(
@@ -361,7 +357,7 @@ export async function cancelItem(
           const group = groupOf(dish);
           return group?.state === "held" && group.holdPrintedAt === null;
         });
-        if (unprinted.length > 0 && ask.correctionsQueued !== true) {
+        if (unprinted.length > 0 && ask.atFinish !== true) {
           const work = await dishKitchenItems(
             tx,
             unprinted.map(({ dish }) => dish.id),
@@ -409,8 +405,8 @@ export async function cancelItem(
             submissionId: partyId === null ? `cancel:${ask.submissionId}` : ask.submissionId,
             approver: ask.approver,
             preparationStarted: ask.preparationStarted,
-            recordedPreparationStarted: true,
-            ...(ask.correctionsQueued === true && { kitchenTold: true as const }),
+            recordedPreparationStarted: started,
+            ...(ask.atFinish === true && { kitchenTold: true as const }),
           },
           policy.fallbackLocale,
           attendance,
@@ -578,7 +574,7 @@ export async function cancelItem(
             }),
           });
         }
-        if (ask.correctionsQueued !== true)
+        if (ask.atFinish !== true)
           await enqueueServiceCancellation(
             tx,
             cfg,

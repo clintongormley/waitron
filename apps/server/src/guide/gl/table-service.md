@@ -705,6 +705,9 @@ para todos os pratos. Se o local conserva o motivo **Non servido**, aparece sele
 Os pratos que figuran como **De balde** non teñen caixa propia. O seu importe devólvese co dos
 pratos de pago da conta se os marcas todos.
 
+Se xa devolviches unha parte ou todo o importe dun prato, verás o importe devolto no canto da
+casa **Devolve**. Pecha a mesa e devolve o importe restante desde o tícket.
+
 Escolle **Cancela e devolve** co total dos pratos marcados ou **Cancela** se non marcaches ningún.
 Con **Atrás** deixas a mesa aberta. Se o tícket é da xornada de hoxe, para **Cancela e devolve**
 precisas **Cobra pagamentos**. O PIN doutra persoa non serve para este permiso.
