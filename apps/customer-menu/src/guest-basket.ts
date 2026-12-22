@@ -1,3 +1,5 @@
+import { findSet, SetSelection, type GuestSet } from "./guest-set-menu.js";
+import { courseLabel } from "./customer-menu-dish.js";
 import { choiceCaution } from "./customer-menu-filters.js";
 import { validateOptionSelections } from "@waitron/menu/src/option-contract.js";
 import { validateExtraSelections } from "@waitron/menu/src/extra-contract.js";
@@ -125,6 +127,9 @@ function orderable(dish: Dish) {
 
 export class GuestBasket {
   readonly #counts = new Map<string, { offer: string; count: number; picks: Picks }>();
+  #sets = new Map<string, SetSelection>();
+  #nextSet = 0;
+  #selection?: SetSelection;
   #draft?: { dish: Dish; picks: Picks; count: number };
   #editing?: string;
   #inOrder = false;
@@ -140,7 +145,7 @@ export class GuestBasket {
       this.#counts.delete(id);
       this.#editing = undefined;
     }
-    this.refresh(this.#counts.size === 0);
+    this.refresh(this.#counts.size === 0 && !this.#sets.size);
   }
 
   view(
@@ -149,10 +154,16 @@ export class GuestBasket {
     menu: PublicGuestMenu,
     { text, language }: ReturnType<typeof guestMenuWords>,
   ) {
-    const lines = [...this.#counts].flatMap(([, { offer, count, picks }]) => {
+    const sets = [...this.#sets].flatMap(([id, selection]) => {
+      const menuSet = findSet(menu.members, selection.menu.setMenuId!);
+      const line = menuSet && selection.line(menuSet);
+      return line ? [{ ...line, id }] : [];
+    });
+    const dishes = [...this.#counts].flatMap(([, { offer, count, picks }]) => {
       const dish = findGuestDish(menu.members, (d) => d.menuItemId === offer);
       return dish ? [lineFor(dish, picks, count)] : [];
     });
+    const lines = [...dishes, ...sets];
     const money = (amount: string) => formatMoney(amount, menu.language);
     const total = money(sumDecimals(lines.map((line) => line.amount)));
     const quantity = lines.reduce((n, line) => n + line.count, 0);
@@ -176,7 +187,11 @@ export class GuestBasket {
           if (change) return change(event.detail.value);
           const row = (event.currentTarget as HTMLElement).closest(".dish, .order-line");
           const order = row?.closest(".guest-order");
-          this.#set(id, event.detail.value);
+          if (this.#sets.has(id)) {
+            this.#sets.delete(id);
+            this.#editing = undefined;
+            this.refresh(!this.#sets.size && !this.#counts.size);
+          } else this.#set(id, event.detail.value);
           if (!event.detail.value)
             requestAnimationFrame(() =>
               (
@@ -186,14 +201,23 @@ export class GuestBasket {
             );
         }}
       ></wt-stepper>`;
-    const control = (dish: Dish, lineId?: string, description?: string) => {
-      if (!orderable(dish)) return nothing;
+    const control = (dish: Dish | GuestSet, lineId?: string, description?: string) => {
+      if (dish.kind === "product" && !orderable(dish)) return nothing;
       const name = description ? dish.name + ", " + description : dish.name;
       const inOrder = lineId !== undefined;
-      const id = lineId ?? dish.menuItemId!;
-      const count = this.#counts.get(id)?.count;
+      const id = dish.kind === "set_menu" ? lineId! : (lineId ?? dish.menuItemId!);
+      const count = dish.kind === "set_menu" ? 1 : this.#counts.get(id)?.count;
       if (count && id === this.#editing && inOrder === this.#inOrder)
-        return html`<span class="adjust">${stepper(id, name, count)}</span>`;
+        return html`<span class="adjust"
+          >${stepper(
+            id,
+            name,
+            count,
+            undefined,
+            0,
+            dish.kind === "set_menu" ? 1 : menu.ordering!.maxQuantity,
+          )}</span
+        >`;
       return html`<wt-button
         class="add-dish"
         shape="round"
@@ -201,7 +225,11 @@ export class GuestBasket {
         variant=${count && !inOrder ? "primary" : "secondary"}
         aria-label=${count ? `${name} (${count})` : text.addDish!.replace("{dish}", dish.name)}
         @click=${(event: MouseEvent) => {
-          if (!inOrder && (dish.variants.length || dish.modifiers.length))
+          if (
+            !inOrder &&
+            dish.kind === "product" &&
+            (dish.variants.length || dish.modifiers.length)
+          )
             return openDish(dish, event);
           this.#inOrder = inOrder;
           this.#editing = count ? id : undefined;
@@ -215,6 +243,96 @@ export class GuestBasket {
         }}
         >${count ?? nothing}</wt-button
       >`;
+    };
+    const radio = (
+      name: string,
+      label: string,
+      checked: boolean,
+      select: () => void,
+      disabled = false,
+    ) =>
+      html`<input
+          type="radio"
+          ?disabled=${disabled}
+          name=${name}
+          aria-label=${label || nothing}
+          .checked=${checked}
+          @change=${() => {
+            select();
+            this.refresh();
+          }}
+        /><span class="choice-control-mark" aria-hidden="true"></span>`;
+    const jump = (event: MouseEvent) => {
+      const group = (event.currentTarget as HTMLElement)
+        .closest(".detail")!
+        .querySelector<HTMLElement>(".choices[tabindex]")!;
+      group.focus({ preventScroll: true });
+      group.scrollIntoView({ block: "center" });
+    };
+    const setDetail = (
+      set: GuestSet | undefined,
+      excluded: readonly string[],
+      close: () => void,
+    ) => {
+      if (!set?.setMenuId) {
+        this.#selection = undefined;
+        return;
+      }
+      if (this.#selection?.menu !== set) this.#selection = new SetSelection(set);
+      const selection = this.#selection;
+      const soldOut = (item: GuestSet["lines"][number]["choices"][number]) =>
+        !!menu.ordering!.soldOut?.some((id) => id === item.productId || id === item.variantId);
+      const missing = selection.missing();
+      const line = selection.line(set);
+      return {
+        missing,
+        soldOut,
+        control: (index: number, item: GuestSet["lines"][number]["choices"][number]) => {
+          const n = selection.count(index, item);
+          const required = set.lines[index]!.count;
+          const disabled = soldOut(item) || !!choiceCaution(item, excluded);
+          if (required === 1)
+            return radio(
+              "course-" + index,
+              item.name,
+              !!n,
+              () => selection.select(index, item, 1),
+              disabled,
+            );
+          return stepper(
+            "",
+            item.name,
+            n,
+            (value) => {
+              selection.select(index, item, value);
+              this.refresh();
+            },
+            0,
+            disabled ? 0 : required - selection.picks[index]!.length + n,
+          );
+        },
+        foot: html`<wt-foot-button-bar class="order-bar" lang=${language}>
+          <wt-button
+            variant="primary"
+            ?disabled=${!line && !missing}
+            @click=${(event: MouseEvent) => {
+              if (missing) return jump(event);
+              if (!line) return;
+              this.#sets.set("set-" + ++this.#nextSet, selection);
+              this.#selection = undefined;
+              this.refresh();
+              close();
+            }}
+            >${
+              missing
+                ? text.chooseDish!.replace("{dish}", courseLabel(missing, menu.language))
+                : html`<span class="order-summary"
+                    ><span>${text.add}</span> <span>${line && money(line.amount)}</span></span
+                  >`
+            }</wt-button
+          >
+        </wt-foot-button-bar>`,
+      };
     };
     const detail = (dish: Dish | undefined, excluded: readonly string[], close: () => void) => {
       if (!dish || !orderable(dish)) {
@@ -242,24 +360,6 @@ export class GuestBasket {
             : draft.count > remaining
               ? text.maximumDish!.replace("{count}", String(menu.ordering!.maxQuantity))
               : undefined;
-      const radio = (
-        name: string,
-        label: string,
-        checked: boolean,
-        select: () => void,
-        disabled = false,
-      ) =>
-        html`<input
-            type="radio"
-            ?disabled=${disabled}
-            name=${name}
-            aria-label=${label || nothing}
-            .checked=${checked}
-            @change=${() => {
-              select();
-              this.refresh();
-            }}
-          /><span class="choice-control-mark" aria-hidden="true"></span>`;
       return {
         missing: line.missing,
         variant: (item: Dish["variants"][number]) =>
@@ -332,11 +432,7 @@ export class GuestBasket {
             @click=${(event: MouseEvent) => {
               if (blocked) return;
               if (line.missing) {
-                const group = (event.currentTarget as HTMLElement)
-                  .closest(".detail")!
-                  .querySelector<HTMLElement>(".choices[tabindex]")!;
-                group.focus({ preventScroll: true });
-                group.scrollIntoView({ block: "center" });
+                jump(event);
                 return;
               }
               this.#set(line.id, current + draft.count, dish.menuItemId, picks);
@@ -350,6 +446,7 @@ export class GuestBasket {
     };
     return {
       detail,
+      setDetail,
       control,
       editing: (dish: Dish) =>
         !this.#inOrder && !!dish.menuItemId && dish.menuItemId === this.#editing,

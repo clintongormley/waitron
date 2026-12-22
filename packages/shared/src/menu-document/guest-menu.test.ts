@@ -355,6 +355,20 @@ it("projects set-menu choices from their published courses, supplements and decl
       ],
     },
   ]);
+  doc.setMenus.fixed!.offers.bread!.offeredModifiers = [
+    {
+      kind: "options",
+      id: "cooking",
+      name: "Cooking",
+      customerName: null,
+      kitchenName: null,
+      defaultLabelId: null,
+      labels: [{ id: "rare", name: "Rare", kitchenName: null, customerName: null }],
+    },
+  ];
+  expect(prepareGuestMenu(doc, config, "es", eachUnitId, ordering).members[0]).not.toHaveProperty(
+    "setMenuId",
+  );
   expect(publicGuestMenu(doc, config, "es").members).toEqual([
     {
       kind: "set_menu",

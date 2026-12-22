@@ -82,7 +82,7 @@ export type GuestMember =
       modifiers: GuestModifier[];
     });
 export interface PublicGuestMenu {
-  ordering?: { edition: string; maxQuantity: number };
+  ordering?: { edition: string; maxQuantity: number; soldOut?: readonly string[] };
   name: string;
   language: string;
   languages: string[];
@@ -231,11 +231,14 @@ export function publicGuestMenu(
     ...declarations(offer.allergens, offer.dietaryDeclarations),
   });
   const setMenu = (set: PublishedSetMenu, setMenuId: string): GuestMember => {
+    let orderable = typeof mode === "object";
     const choices = set.root.members.flatMap(
       (member): { course: string; choice: GuestChoice }[] => {
         if (member.kind !== "product") return [];
         const offer = set.offers[member.menuItemId]!;
         if (offer.ordering === "staff_only") return [];
+        // The guest must be able to answer every question before adding the set.
+        if (offer.offeredModifiers.length) orderable = false;
         const name = text(offer.customerName, offer.name);
         const pick = (course: string, value: GuestChoice, variantId: string | null) => ({
           course,
@@ -262,7 +265,7 @@ export function publicGuestMenu(
     );
     return {
       kind: "set_menu",
-      ...(typeof mode === "object" && { setMenuId }),
+      ...(orderable && { setMenuId }),
       name: text(set.terms.names, set.name),
       price: set.terms.price,
       lines: set.terms.lines.map(({ count, courseIds }) => ({

@@ -177,6 +177,9 @@ export const customerMenuPageStyles = [
       border-radius: var(--wt-radius-md);
       background: var(--wt-color-surface);
     }
+    .set-menu:has(.add-dish) {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+    }
     .set-menu .set-price {
       white-space: nowrap;
     }
@@ -494,6 +497,7 @@ export const customerMenuPageStyles = [
     .choices li:has(input:focus-visible) {
       outline: var(--wt-focus-ring);
     }
+    .choices li[data-sold-out],
     .choices li:has(input:disabled) {
       color: var(--wt-color-text-muted);
     }
