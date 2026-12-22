@@ -14087,6 +14087,8 @@ describe("the setup recovery pack at sign-in", () => {
       await expect
         .poll(() => root.querySelector("wt-form-actions")?.error)
         .toBe("Someone has already downloaded, printed or copied a recovery pack.");
+      const panel = root.querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
+      expect(panel.getBoundingClientRect().width).toBeGreaterThan(300);
       expect(root.querySelectorAll("wt-button")).toHaveLength(1);
       root.querySelector<HTMLElement>("[data-test=cancel-pack]")!.click();
       await expect.poll(() => dialog()?.isOpen ?? false).toBe(false);

@@ -65,6 +65,10 @@ export class RecoveryPackDialog extends LitElement {
       :host {
         display: contents;
       }
+      wt-dialog[data-taken]::part(dialog) {
+        width: var(--wt-modal-compact-width);
+        box-sizing: border-box;
+      }
       p {
         margin: 0 0 var(--wt-space-3);
       }
@@ -515,6 +519,7 @@ export class RecoveryPackDialog extends LitElement {
     const open = this.opened;
     return html`<wt-dialog
       data-test="recovery-pack-dialog"
+      ?data-taken=${this.step === "taken"}
       heading=${t(
         this.#setupOffer || this.step === "shown" || this.step === "not-known"
           ? "master_key_shown.heading"
