@@ -155,6 +155,6 @@ it.each(["gl-ES", "eu-ES"])("renders the waiting page for %s", async (locale) =>
   const html = await response.text();
   expect(html).toContain(locale === "gl-ES" ? '<html lang="gl-ES">' : '<html lang="en">');
   expect(html).toContain(
-    locale === "gl-ES" ? "Este servidor agarda por North" : "This box is waiting for North",
+    locale === "gl-ES" ? "Este servidor está a agardar por North" : "This box is waiting for North",
   );
 });

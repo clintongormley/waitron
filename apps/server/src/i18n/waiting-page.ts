@@ -233,7 +233,7 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
     },
   },
   "gl-ES": {
-    title: ["Este servidor agarda por ", ""],
+    title: ["Este servidor está a agardar por ", ""],
     body: [
       "Non aceptará vendas nin enviará nada á Axencia Tributaria ata saber se ",
       " tomou o relevo. Vólveo comprobar cada 15 segundos.",

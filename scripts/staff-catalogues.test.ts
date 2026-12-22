@@ -3394,14 +3394,14 @@ function packText(locale: keyof typeof PACK_WORDS): Strings {
 function startupText(locale: string): Strings {
   const wording = (catalogue: Readonly<Record<string, unknown>>) => catalogue[locale];
   return Object.fromEntries([
-    ...textLeaves("peer", wording(WAITING_PAGE_WORDS)),
+    ...calledLeaves("peer", wording(WAITING_PAGE_WORDS)),
     ...textLeaves("backup", wording(BUCKET_WAIT_WORDS)),
     ...textLeaves("stopped", wording(SHUTDOWN_WAIT_WORDS)),
     ...textLeaves("replaced", wording(REPLACED_PAGE_WORDS)),
     ...textLeaves("restricted", wording(RESTRICTED_PAGE_WORDS)),
     ...textLeaves("reset", wording(RESTRICTED_RESET_WORDS)),
     ...textLeaves("return", wording(RESTRICTED_RETURN_WORDS)),
-    ...textLeaves("download", wording(RESTRICTED_DOWNLOAD_WORDS)),
+    ...calledLeaves("download", wording(RESTRICTED_DOWNLOAD_WORDS)),
     ...textLeaves("successor", wording(RESTRICTED_MAIN_BOX_WORDS)),
     ...textLeaves("standingDown", wording(STANDING_DOWN_PAGE_WORDS)),
     ...textLeaves("spare", wording(SPARE_WORDS)),
@@ -3467,6 +3467,7 @@ function sampleCalls(name: string): readonly (readonly unknown[])[] | undefined 
     wrongPercent: [["{rate}"]],
     wrongRates: [[["{first}"]], [["{first}", "{second}"]], [["{first}", "{second}", "{third}"]]],
     wrongStory: [[story], [{ ...story, charged: null }]],
+    throttled: [[1], [2]],
     wrongLines: [[1], [2]],
     wrongShare: [["{menu}"]],
     wrongCheckByHand: [["{menu}"]],
@@ -3838,7 +3839,9 @@ import { OLD_BOX_DATA_WORDS } from "../apps/server/src/i18n/old-box-data.js";
 
 function publicWords(lang: "en" | "es" | "ca-ES" | "ca-ES-valencia") {
   const trust = TRUST_PAGE_WORDS[lang];
+  expect(trust, "trust page " + lang).toBeDefined();
   const print = setupPageWords[lang];
+  expect(print, "print setup " + lang).toBeDefined();
   const result: Record<string, string> = {};
   function collect(key: string, value: unknown) {
     if (typeof value === "string") result[key] = value;
@@ -3931,6 +3934,12 @@ it.each([...new Set([...SUPPORTED_LOCALE_CODES, "ca-ES", "ca-ES-valencia", "gl-E
     });
     const english = staged("en-GB");
     const words = staged(locale);
+    if (locale === "gl-ES")
+      expect(unchangedWording(english, words)).toEqual([
+        "recovery.page.changedTriggers.1",
+        "recovery.page.freeSpace.1",
+        "recovery.page.missingTriggers.1",
+      ]);
     expect(Object.keys(words).sort()).toEqual(Object.keys(english).sort());
     checkWords(english, words);
   },

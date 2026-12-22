@@ -145,7 +145,7 @@ const catalanReturn = {
   "record-clash":
     "El retorn s’ha aturat perquè un registre de facturació d’aquest servidor entra en conflicte amb un del principal. Pots continuar venent al servidor principal. El registre d’aquest servidor només es troba aquí. Conserva les dades d’aquest servidor.",
   "hours-refused":
-    "El servidor principal ha rebut els registres de facturació d’aquest servidor, però no ha pogut desar algunes de les hores treballades. Aquestes hores només són aquí i es perdran si s’esborra aquest servidor.",
+    "El servidor principal ha rebut els registres de facturació d’aquest servidor, però no ha pogut desar algunes de les hores treballades. Aquestes hores només són aquí i, si s’esborra aquest servidor, s’hi guarden a part i no s’eliminen.",
 };
 
 /** The page's one line while the return needs the person; a confirmed return needs nothing. */
@@ -166,7 +166,7 @@ export const RESTRICTED_RETURN_WORDS: Readonly<
     "record-clash":
       "The return stopped: an invoice record on this box clashes with one on the main box. Carry on selling on the main box, and keep this box's data.",
     "hours-refused":
-      "This box's invoice records have reached the main box, but the main box could not store some of its working hours. Carry on with the main box. Before this box is wiped, download its data below.",
+      "This box's invoice records have reached the main box, but the main box could not store some of its working hours. Carry on with the main box. Those hours are only on this box. If this box is wiped, the hours are set aside on it and are not deleted.",
   },
   "es-ES": {
     waiting:
@@ -182,7 +182,7 @@ export const RESTRICTED_RETURN_WORDS: Readonly<
     "record-clash":
       "La devolución se ha detenido: un registro de facturación de este servidor choca con uno del servidor principal. Sigue vendiendo con el servidor principal y conserva los datos de este servidor.",
     "hours-refused":
-      "Los registros de facturación de este servidor han llegado al servidor principal, pero el servidor principal no ha podido guardar algunas de sus horas trabajadas. Sigue con el servidor principal. Antes de que se borre este servidor, descarga sus datos aquí abajo.",
+      "Los registros de facturación de este servidor han llegado al servidor principal, pero el servidor principal no ha podido guardar algunas de sus horas trabajadas. Sigue con el servidor principal. Esas horas solo están en este servidor. Si se borra el servidor, las horas se guardan aparte en él y no se eliminan.",
   },
   "ca-ES": catalanReturn,
   "ca-ES-valencia": {
@@ -197,7 +197,7 @@ export const RESTRICTED_RETURN_WORDS: Readonly<
     "record-clash":
       "El retorn s’ha aturat perquè un registre de facturació d’este servidor entra en conflicte amb un del principal. Pots continuar venent en el servidor principal. El registre d’este servidor només es troba ací. Conserva les dades d’este servidor.",
     "hours-refused":
-      "El servidor principal ha rebut els registres de facturació d’este servidor, però no ha pogut guardar algunes de les hores treballades. Estes hores només estan ací i es perdran si s’esborra este servidor.",
+      "El servidor principal ha rebut els registres de facturació d’este servidor, però no ha pogut guardar algunes de les hores treballades. Estes hores només estan ací i, si s’esborra este servidor, s’hi guarden a banda i no s’eliminen.",
   },
   "gl-ES": {
     waiting: galicianSending,
@@ -211,7 +211,7 @@ export const RESTRICTED_RETURN_WORDS: Readonly<
     "record-clash":
       "A devolución detívose porque un rexistro de facturación deste servidor entra en conflito cun do principal. Podes seguir vendendo no servidor principal. O rexistro deste servidor só está nel. Conserva os datos deste servidor.",
     "hours-refused":
-      "O servidor principal recibiu os rexistros de facturación deste servidor, pero non puido gardar algunhas das horas traballadas. Estas horas só están aquí e perderanse se se borra este servidor.",
+      "O servidor principal recibiu os rexistros de facturación deste servidor, pero non puido gardar algunhas das horas traballadas. Estas horas só están aquí e, se se borra este servidor, gárdanse á parte nel e non se eliminan.",
   },
 };
 
