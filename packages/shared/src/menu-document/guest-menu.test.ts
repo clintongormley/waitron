@@ -110,16 +110,11 @@ it("identifies a one-tap offer only in an ordering menu", () => {
 
 it("distinguishes counted servings from measured units even with a printed unit", () => {
   const ordering = { edition: "lunch", maxQuantity: 4 };
-  const byUnit = (measure: boolean) =>
-    prepareGuestMenu(
-      document({ ...offer, unit: { ...unit, measure } }),
-      config,
-      "en",
-      eachUnitId,
-      ordering,
-    ).members[0];
-  expect(byUnit(false)).toMatchObject({ unit: "ea", counted: true });
-  expect(byUnit(true)).toMatchObject({ unit: "ea", counted: false });
+  const byUnit = (soldUnit: FrozenOffer["unit"]) =>
+    prepareGuestMenu(document({ ...offer, unit: soldUnit }), config, "en", eachUnitId, ordering)
+      .members[0];
+  expect(byUnit(unit)).toMatchObject({ unit: "ea", counted: true });
+  expect(byUnit({ ...unit, measure: true })).toMatchObject({ unit: "ea", counted: false });
 });
 
 it("adds shareable ids only to dishes listed in the public menu", () => {
