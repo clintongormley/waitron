@@ -415,10 +415,15 @@ describe("A1515 a bill left owing less than it was paid", () => {
     });
   });
 
-  it.each(["5.00", "10.00"])(
-    "uses the hold after an ordinary refund of %s and any repayment",
-    async (amount) => {
-      const { billId, paymentId } = await overpaidBill();
+  it.each([
+    ["cash", "5.00"],
+    ["cash", "10.00"],
+    ["card", "5.00"],
+    ["card", "10.00"],
+  ] as const)(
+    "uses the hold after an ordinary %s refund of %s and any repayment",
+    async (method, amount) => {
+      const { billId, paymentId } = await overpaidBill(method);
       const { closedAt } = await closeBillOnNextDay(venue, billId);
       const approver = { personId: venue.adminId, pin: "1234" };
       expect(await reopenInPlace(venue, billId, { approver })).toMatchObject({ status: 200 });
@@ -429,7 +434,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
         }),
       ).toMatchObject({ status: 200 });
       if (amount === "10.00") {
-        expect(await balanceOf(billId)).toMatchObject({ outstanding: "5.00" });
+        expect(await balanceOf(billId)).toMatchObject({ outstanding: "5.00", overpaid: "0.00" });
         await take(billId, "cash", "5.00");
       }
       expect(await balanceOf(billId)).toMatchObject({
@@ -444,6 +449,11 @@ describe("A1515 a bill left owing less than it was paid", () => {
           overpaid: true,
         }),
       ).toMatchObject({ status: 409, json: { code: "bill.overpaid_changed" } });
+      expect(await keepAsTip(billId, "5.00")).toMatchObject({
+        status: 409,
+        json: { code: "working_order.not_open" },
+      });
+      expect(await balanceOf(billId)).toMatchObject({ tips: "0.00" });
     },
   );
 
@@ -453,6 +463,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
     ["cash", false, ["40.00", "10.00"]],
     ["card", false, ["40.00", "10.00"]],
     ["cash", false, ["10.00"], true],
+    ["card", false, ["10.00"], true],
     ["card", true, []],
     ["cash", true, []],
   ] as const)(
@@ -545,7 +556,12 @@ describe("A1515 a bill left owing less than it was paid", () => {
       const labels = receiptLabelsFor("es-ES");
       expect.soft(lines.filter((line) => line.startsWith(labels.owed))).toEqual([]);
       expect.soft(await balanceOf(billId)).toMatchObject({ received: partial ? "45.00" : "50.00" });
-      if (separate) expect.soft(lines).toContain(`${labels.cash} 10,00 €`);
+      if (separate)
+        expect
+          .soft(lines)
+          .toEqual(
+            expect.arrayContaining([`${labels[method]} 40,00 €`, `${labels[method]} 10,00 €`]),
+          );
       else if (!partial) expect.soft(lines).toContain(`${labels[method]} 50,00 €`);
       const now = new Date(closedAt.getTime() + 60_000);
       const alerts = await inTx(venue, async (tx) =>
@@ -578,6 +594,8 @@ describe("A1515 a bill left owing less than it was paid", () => {
         });
         expect(answer.status, JSON.stringify(answer.json)).toBe(200);
       }
+      const after = await inTx(venue, (tx) => overpaidBillAlertSource().read({ tx, now }));
+      expect(after.some((alert) => alert.key === "bill.excess_refund:" + paymentId)).toBe(false);
       if (!partial)
         expect(await balanceOf(billId)).toMatchObject({
           received: separate ? "40.00" : "0.00",
