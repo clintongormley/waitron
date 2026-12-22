@@ -104,7 +104,7 @@ seat.
    out. Before opening, today's times are already offered. After the last one the page says **Online orders are closed** and
    when they open, and the menu stays readable.
 2. Gives a name and an email. The email is required, because every receipt must be printed or emailed.
-3. Pays on SumUp's page and comes back to the order's own page: the time, the number, and **Received**,
+3. Pays on SumUp's page and goes back, with the button there, to the order's own page: the time, the number, and **Received**,
    **Preparing**, **Ready**. The page updates itself. Emails: the receipt with a link to the page, and one when
    ready.
 4. Can cancel until preparation is due to start, and is refunded in full (**my call**).
@@ -131,7 +131,7 @@ seat.
 - A station's last orders limit the times too: a time whose food could not be started before them is left out.
 - A **Sold out** mark stops online orders for that dish. If a dish in a paid later order sells out first, the order says so in
   **Later** and staff call the customer or cancel and refund.
-- A time is held for ten minutes from **Pay**, through a declined card and another try, and then released.
+- A time is held for ten minutes from **Pay**, through a declined card and another try, and then released, as section 7 says.
 - The order goes to the kitchen by itself at the chosen time minus the preparation time, or at once for Now.
   This is new: today paying, invoicing and sending to the kitchen are one step.
 - A release that falls due while the box is off happens at the next start, and the order shows as late.
@@ -286,17 +286,23 @@ by 30€, so the next person doesn't take the 20€ of tip and use it to pay the
   webhook), which no screen uses yet and which stops at "paid" without recording a sale. It does not add a second one.
 - The payment is recorded **before** SumUp is asked to create the checkout (the Stripe version records it after), so a lost return, a closed phone or a box restart
   recovers it. It is followed until SumUp gives a final answer.
-- **An unfinished payment is cancelled at SumUp after 10 minutes**, or when the customer goes back, and only then are its
-  time, dishes or bill released. SumUp refuses to cancel a checkout already processed, and in that case the payment is
-  taken as made. So money should not arrive for something already released. If it ever does, it is refunded
+- **An unfinished payment is cancelled at SumUp after 10 minutes**, or when the customer goes back. Its time, dishes or bill are released only
+  once SumUp has accepted the cancellation or says the page has expired. If it ever turns out that money arrived for something already released, it is refunded
   automatically and a manager is told.
+- **SumUp refuses to cancel while the customer is at their bank's check**, and that payment can still go through
+  ([trial of 22 December](../../research/2026-12-22-sumup-hosted-checkout-trial.md)). So the hold can last longer than 10 minutes, and the box keeps asking until
+  SumUp gives a final answer.
+- **A declined payment is not final**: the customer can try another card on the same page. It is treated as unfinished until paid, cancelled or expired.
+- **SumUp shows its own "Payment successful" page and sends nobody back**; the customer presses a button there. So the box finds the result itself, issues and emails the
+  receipt without waiting for them, and the order's page is right whenever it is opened.
 - The page never offers a second payment while the first has no answer.
 - The money rules are those of bill payments today: reservations, splits, tips, and the invoice when a bill is covered.
 - A payment, order or refund made by a customer is recorded as made by a customer, never under a staff member's name. Today seating,
   sending, paying and settling each require a staff person or a till, so this touches all of them.
 - A receipt can be emailed at the moment it is issued. Today only a full invoice can; an ordinary one is emailed on request afterwards.
-- **First task: prove it on a SumUp sandbox account**: create, pay, decline, cancel, the notification, a refund, and
-  whether Santet's key may use online checkouts.
+- **Proved on a SumUp sandbox account on 22 December 2026**: create, pay, decline, retry, cancel and refund
+  ([results](../../research/2026-12-22-sumup-hosted-checkout-trial.md)). Still to prove: SumUp's notification, through a real address, and whether Santet's account may take
+  online payments.
 
 ## 8. Reaching the box, and protecting it
 
@@ -323,7 +329,7 @@ whether it is on. Only built ways are listed, here, in the sidebar and on the cu
 
 Each piece is usable or testable without the next.
 
-1. **SumUp proof** in a sandbox (section 7), and the joint Cloud contract (section 8). Side by side.
+1. **SumUp proof** in a sandbox (done 22 December, but for the notification; section 7), and the joint Cloud contract (section 8).
 2. **The page can order**: ids, limits and live sold-out for the page, the basket, dish and set-menu choices.
 3. **Online payment**: SumUp checkout, recovery, cancellation, customer as the maker, receipt by email at issue.
 4. **Scheduled orders**: a wanted time, release to the kitchen, the online menu per period, the Later list, the bag slip.
@@ -357,7 +363,7 @@ Santet's SumUp account allowed to take online payments.
 5. Collection customers can cancel, with a full refund, until preparation is due to start.
 6. Collection is always paid when ordering, and an email is required.
 7. In the first version the phone remembers the name, email and last order. Accounts come later (**owner**).
-8. An unfinished payment is cancelled after 10 minutes.
+8. An unfinished payment is cancelled after 10 minutes, or as soon after as SumUp allows.
 9. No tip question on collection orders.
 10. A new seating area starts with ordering Off.
 11. (Settled 22 December: online orders go to the deli counter's own list.) Collection is always takeaway.

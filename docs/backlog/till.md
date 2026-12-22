@@ -116,8 +116,8 @@ It grows the parked [A guest paying from their own phone](payments.md#a-guest-pa
 
 **A509 (owner, 2026-10-11; design approved 2026-12-22).** A customer orders from the venue's online menu for the same day, pays when
 ordering, and collects at the counter. Design: [online ordering](../superpowers/specs/2026-12-22-online-ordering-design.md),
-sections 4, 5 and 7. To build: its pieces 1 to 5, starting with a trial on a SumUp test account and the joint contract with
-Waitron Cloud.
+sections 4, 5 and 7. To build: its pieces 1 to 5, starting with the joint contract with Waitron Cloud. SumUp's payment page worked on a
+test account ([trial](../research/2026-12-22-sumup-hosted-checkout-trial.md)); its notification is untried.
 
 **It needs the internet (owner, 2026-10-11)**, for the same reason as A508. While the box cannot be reached no online order can
 be taken; sales on the till carry on.
@@ -137,6 +137,11 @@ table) nor invoice delivery, which already use the word.
 It gets its own design on top of [online ordering](../superpowers/specs/2026-12-22-online-ordering-design.md). Proposed there: delivery and
 company lunches share one Delivery zone on the till's home, not a department of their own (owner, 2026-12-22: "we could maybe have a
 separate zone for delivery (including company lunches)").
+
+**Parked (owner, 2026-12-22: "the delivery service can come later").** Settled that day: where we deliver goes by distance from the venue; the fee and
+smallest order are set per distance; Delivery is a zone of a department and follows its periods ("if i wanted different hours then i'd create a new
+department"); our own staff carry the orders first, on their own phone, through a page opened by scanning a code for the trip. A draft design with a reader's
+findings is on the owner's Mac: `docs/handoffs/2026-12-22-delivery-spec-draft.md` (not committed).
 
 To decide before building:
 
