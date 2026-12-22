@@ -1,8 +1,13 @@
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { NO_ORDER_WARN_MINUTES, QUIET_WARN_MINUTES } from "@waitron/shared";
 import type { DashboardPanelRenderer } from "@waitron/dashboard-kit";
-import { currentLocale, invalidFieldsMessage } from "@waitron/dashboard-kit";
+import {
+  currentLocale,
+  invalidFieldsMessage,
+  isUnreachableReadError,
+} from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing } from "lit";
 import { createRef, ref } from "lit/directives/ref.js";
 import { customElement, property, state } from "lit/decorators.js";
@@ -192,6 +197,8 @@ export class DepartmentSettings extends LitElement {
     baseStyles,
     fieldFeedbackStyles,
     firstReadNoticeStyles,
+    FirstListRead.styles,
+    FirstListRead.insideCardStyles,
     css`
       :host {
         display: block;
@@ -308,7 +315,7 @@ export class DepartmentSettings extends LitElement {
   private readonly feedback = new FormFeedback(this);
   @state() private refused: Partial<Record<Field, string>> = {};
   @state() private failure = "";
-  @state() private transferFailure = "";
+  @state() private transferFailure: "unreachable" | "failed" | "" = "";
   @state() private profiles: DepartmentTransfersView["profiles"] = [];
   private opened = "";
   private baseline?: DepartmentDraft;
@@ -316,7 +323,12 @@ export class DepartmentSettings extends LitElement {
   private leave?: LeaveCoordinator;
   private generation = {};
   private transferGeneration = {};
-  private transferLoading = false;
+  @state() private transferLoading = false;
+  readonly #transferRead = new FirstListRead(
+    this,
+    () => this.transferLoading && !this.transferFailure,
+    { locale: currentLocale },
+  );
   private transfersLoaded = false;
   private transfersShown = false;
   private descriptionFocusDue = false;
@@ -618,14 +630,14 @@ export class DepartmentSettings extends LitElement {
         this.transferFailure = "";
         this.transfersLoaded = true;
       }
-    } catch {
+    } catch (error) {
       if (
         this.isConnected &&
         this.department?.active &&
         this.departmentId === id &&
         this.transferGeneration === generation
       ) {
-        this.transferFailure = t("venue.transfers_load_error");
+        this.transferFailure = isUnreachableReadError(error) ? "unreachable" : "failed";
         this.transfersLoaded = true;
       }
     } finally {
@@ -1152,7 +1164,9 @@ export class DepartmentSettings extends LitElement {
                     this.transferFailure
                       ? html`<div data-test="transfers-load-error">
                           ${firstReadNotice(
-                            { failed: this.transferFailure },
+                            this.transferFailure === "unreachable"
+                              ? "unreachable"
+                              : { failed: t("venue.transfers_load_error") },
                             readStateCopy(currentLocale()),
                             () => this.loadTransfers(row.id, this.transferGeneration),
                             true,
@@ -1199,7 +1213,7 @@ export class DepartmentSettings extends LitElement {
                                 this.changed("receivingProfileId", e.detail.value);
                               }}
                             ></wt-combobox>`
-                        : nothing
+                        : this.#transferRead.render("transfers-loading")
                   }
                 </section>
               </div>`

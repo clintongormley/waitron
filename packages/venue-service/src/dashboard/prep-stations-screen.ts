@@ -1,3 +1,4 @@
+import { RetryFocus } from "./retry-focus.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import {
@@ -173,6 +174,8 @@ export class PrepStationsScreen extends LitElement {
       [data-test="routing-preview"] {
         --wt-modal-compact-width: calc(var(--wt-space-6) * 20);
       }
+      :host > [data-test="pass-coverage"],
+      [slot] > [data-test="pass-coverage"],
       [slot] > [data-first-read-failed] {
         margin-bottom: var(--wt-space-3);
       }
@@ -184,6 +187,10 @@ export class PrepStationsScreen extends LitElement {
       }
     `,
   ];
+  constructor() {
+    super();
+    new RetryFocus(this);
+  }
   @property({ attribute: false }) api!: PrepStationsApi;
   @state() private view?: PrepStationsView;
   readonly #firstRead = new FirstListRead(
@@ -310,14 +317,11 @@ export class PrepStationsScreen extends LitElement {
     () => {},
   );
   @state() private passCoverage: PassCoverageGap[] = [];
-  @state() private passCoverageFailed = false;
   /** Its own controller, so its failure never shows `prep.load_error` and the routing's recovery never clears it. */
   readonly #coverageQueries = new QueryController(
     this,
     () => this.api.liveData,
-    () => {
-      this.passCoverageFailed = true;
-    },
+    () => {},
   );
   #cellScope?: DraftScope<string>;
   #cellScopeOwner?: object;
@@ -498,18 +502,25 @@ export class PrepStationsScreen extends LitElement {
         },
         (gaps) => {
           this.passCoverage = gaps;
-          this.passCoverageFailed = false;
         },
       );
     } catch {
-      this.passCoverageFailed = true;
+      // The controller keeps the failure for the coverage panel.
     }
   }
   #passCoverageWarning() {
-    if (this.passCoverageFailed)
-      return html`<section data-test="pass-coverage" class="warning" role="status">
-        <p>${t("prep.pass_gap_error")}</p>
+    const failed = this.#coverageQueries.failure("pass-coverage");
+    if (failed) {
+      const failure = readFailure(failed.error, t("prep.pass_gap_error"), "");
+      return html`<section data-test="pass-coverage">
+        ${firstReadNotice(
+          failure.unreachable ? "unreachable" : { failed: failure.message },
+          readStateCopy(currentLocale()),
+          () => this.#loadPassCoverage(),
+          true,
+        )}
       </section>`;
+    }
     if (this.passCoverage.length === 0) return nothing;
     const activeZones = (this.view?.zones ?? []).filter((zone) => zone.active !== false);
     const everywhere = new Map<string, string>();
@@ -1291,16 +1302,12 @@ export class PrepStationsScreen extends LitElement {
       @wt-close=${() => this.#cancelRouting()}
     >
       <p>${this.#cellSentence(pending.change)}</p>
-      ${
-        pending.moves.length
-          ? html`${this.#moveSummary(pending.moves, pending.change.address.row).map(
-                (sentence) => html`<p data-test="preview-group">${sentence}</p>`,
-              )}
-              <wt-disclosure heading=${t("prep.preview_show_products")}>
-                ${routingPreviewTable({ moves: pending.moves, stations: [...this.view!.routing.stations, ...this.view!.stations], periods: this.view!.routing.periods })}
-              </wt-disclosure>`
-          : html`<p>${t("prep.preview_none")}</p>`
-      }
+      ${this.#moveSummary(pending.moves, pending.change.address.row).map(
+        (sentence) => html`<p data-test="preview-group">${sentence}</p>`,
+      )}
+      <wt-disclosure heading=${t("prep.preview_show_products")}>
+        ${routingPreviewTable({ moves: pending.moves, stations: [...this.view!.routing.stations, ...this.view!.stations], periods: this.view!.routing.periods })}
+      </wt-disclosure>
       <wt-form-actions slot="footer" .error=${unavailable ? t("routing.target_unavailable") : ""}
         ><wt-button
           slot="cancel"
@@ -1359,8 +1366,12 @@ export class PrepStationsScreen extends LitElement {
     if (!this.isConnected) return nothing;
     const failed = this.#queries.failure("routing");
     const failure = failed && readFailure(failed.error, t("prep.load_error"), "");
-    const retry = () => this.#load({ retry: true });
-    const panel = failure
+    const coverage = this.#coverageQueries.failure("pass-coverage");
+    const shared = failure?.unreachable && coverage && isUnreachableReadError(coverage.error);
+    const retry = async () => {
+      await Promise.all([this.#load({ retry: true }), shared && this.#loadPassCoverage()]);
+    };
+    const routingPanel = failure
       ? firstReadNotice(
           failure.unreachable ? "unreachable" : { failed: failure.message },
           readStateCopy(currentLocale()),
@@ -1368,6 +1379,7 @@ export class PrepStationsScreen extends LitElement {
           true,
         )
       : nothing;
+    const panel = html`${coverage && !shared ? this.#passCoverageWarning() : nothing}${routingPanel}`;
     const source = this.view;
     const view = source && {
       ...source,
@@ -1376,7 +1388,7 @@ export class PrepStationsScreen extends LitElement {
     return html`<div class="toolbar">
         <h1>${t("prep.title")}</h1>
       </div>
-      ${this.#passCoverageWarning()}${
+      ${coverage ? nothing : this.#passCoverageWarning()}${
         view
           ? html`<wt-tabs
               label=${t("prep.title")}
@@ -1465,9 +1477,7 @@ export class PrepStationsScreen extends LitElement {
                 >
               </div>
             </wt-tabs>`
-          : failure
-            ? panel
-            : this.#firstRead.render()
+          : html`${panel}${failure ? nothing : this.#firstRead.render()}`
       }${this.#previewDialog()}${this.#stationActionDialog()}${this.#stationEditor()}`;
   }
 }

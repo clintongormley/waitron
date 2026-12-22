@@ -119,6 +119,10 @@ export class WtDeleteDialog extends LitElement {
         margin-top: var(--wt-space-1);
       }
 
+      [data-first-read-failed]:has(~ slot:not([name])) {
+        margin-bottom: var(--wt-space-3);
+      }
+
       .status {
         display: flex;
         align-items: center;

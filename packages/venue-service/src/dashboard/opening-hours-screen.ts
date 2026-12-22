@@ -4,6 +4,7 @@ import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   currentLocale,
+  panelReadFailure,
   readFailure,
   t as tKit,
   type CalendarViewEntry,
@@ -202,7 +203,10 @@ export class OpeningHoursScreen extends LitElement {
   readonly #seasonRefusals = new ListRefusalActions(this, ".title", () => {
     this.seasonActionError = "";
   });
-  @state() private failedSelection?: readonly LocalDate[];
+  @state() private failedSelection?: {
+    dates: readonly LocalDate[];
+    failure: ReturnType<typeof readFailure>;
+  };
   private detach?: () => void;
   private generation = {};
   /** Set while the address is the season painter's; the view underneath stays as it was. */
@@ -556,6 +560,10 @@ export class OpeningHoursScreen extends LitElement {
     super.connectedCallback();
     this.detach = this.api.watchOpeningHours(
       (model) => {
+        if (this.failedSelection?.failure.unreachable) {
+          const { dates, failure } = this.failedSelection;
+          this.failedSelection = { dates, failure: { ...failure, unreachable: false } };
+        }
         const first = !this.model;
         this.model = model;
         if (first) {
@@ -1318,14 +1326,27 @@ export class OpeningHoursScreen extends LitElement {
   }
   private openTicks = async (dates: readonly LocalDate[]) => {
     const current = () => this.selection.ticks?.dates === dates && !this.moduleView;
-    this.failedSelection = undefined;
-    const failed = () => {
-      if (current()) this.failedSelection = dates;
-    };
     const args = [this.api, dates[0]!, this.monthModel, this.yearModel] as const;
-    const id = dates.length === 1 ? await tickedSpecialDay(...args).catch(failed) : null;
+    const id =
+      dates.length === 1
+        ? await tickedSpecialDay(...args).catch(async (error: unknown) => {
+            if (!current()) return;
+            this.failedSelection = {
+              dates,
+              failure: readFailure(error, t("calendar.selection_read_error"), ""),
+            };
+            await this.updateComplete;
+            if (current())
+              this.shadowRoot
+                ?.querySelector("[data-first-read-failed]")
+                ?.scrollIntoView({ block: "nearest" });
+          })
+        : null;
     const address = { specialDayId: id ?? null, date: null, dates: id ? undefined : dates };
-    if (id !== undefined && current()) await this.openSpecialPainter(address);
+    if (id !== undefined && current()) {
+      this.failedSelection = undefined;
+      await this.openSpecialPainter(address);
+    }
   };
   private openDays(event: CustomEvent<CalendarDaysOpen>) {
     event.stopPropagation();
@@ -1520,7 +1541,7 @@ export class OpeningHoursScreen extends LitElement {
   }
   private pageNotice() {
     if (this.moduleView) return nothing;
-    const failure =
+    const page =
       this.readError ??
       (this.view === "year"
         ? this.yearReadError
@@ -1528,13 +1549,35 @@ export class OpeningHoursScreen extends LitElement {
           (!this.dayBox && (this.shownStation() || this.shownGroup())
             ? this.stationReadError
             : null)));
+    const selected =
+      this.failedSelection?.dates === this.selection.ticks?.dates
+        ? this.failedSelection
+        : undefined;
+    const now =
+      this.shownGroup() === "stations" ||
+      this.shownStation() ||
+      (this.boxMonthError && this.boxMonthNeeded() === this.now.watchedMonth)
+        ? undefined
+        : this.now.failure;
+    const failure = panelReadFailure(page ?? undefined, selected?.failure, now);
     if (!failure) return nothing;
     const dayFailure = this.boxMonthError ?? this.stationReadError;
     if (this.dayBox && failure.unreachable && dayFailure?.unreachable) return nothing;
+    const hours = page ?? now;
+    const detail = [hours && !hours.unreachable && hours.message, selected?.failure.message]
+      .filter(Boolean)
+      .join(" ");
     return firstReadNotice(
-      failure.unreachable ? "unreachable" : { failed: failure.message },
-      readStateCopy(currentLocale()),
-      () => this.api.rereadWithSpecialDays(),
+      failure.unreachable ? "unreachable" : { failed: detail },
+      {
+        ...readStateCopy(currentLocale()),
+        connectionDetail: detail || undefined,
+      },
+      () => {
+        if (page) this.api.rereadWithSpecialDays();
+        else if (now) this.now.retry();
+        return selected && this.openTicks(selected.dates);
+      },
       true,
     );
   }
@@ -1694,7 +1737,7 @@ export class OpeningHoursScreen extends LitElement {
                 ? this.month()
                 : nothing
     }
-    ${this.readOnly || this.moduleView ? nothing : this.selection.bar(this.openTicks, this.failedSelection)}
+    ${this.readOnly || this.moduleView ? nothing : this.selection.bar(this.openTicks)}
     ${this.dayBoxTemplate()} ${this.seasonPainter()} ${this.specialPainter()}
     ${seasonDialogTemplate(this.seasonDialog, this.model, this.api, this.closeSeasonDialog)}`;
   }

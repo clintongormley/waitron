@@ -262,6 +262,9 @@ export class SpecialDayPainter extends LitElement {
     calendarTickStyles,
     specialDayDetailsStyles,
     css`
+      div[slot="hint"] {
+        margin-top: var(--wt-space-4);
+      }
       :host {
         display: contents;
       }
@@ -399,7 +402,10 @@ export class SpecialDayPainter extends LitElement {
   @state() private loading = false;
   @state() private firstRead: FirstReadView = "quiet";
   private stopFirstRead?: () => void;
-  @state() private loadFailed = false;
+  @state() private loadFailed?: {
+    failure: ReturnType<typeof readFailure>;
+    retry: () => Promise<void>;
+  };
   private readonly feedback = new FormFeedback(this);
   @state() private refused?: Refused;
   @state() private notice = "";
@@ -573,7 +579,7 @@ export class SpecialDayPainter extends LitElement {
     this.detailsOpen = undefined;
     this.offered = undefined;
     this.closeMonth();
-    this.loadFailed = false;
+    this.loadFailed = undefined;
     this.revision = this.model.clockRevision;
     const id = this.specialDayId;
     if (id === null) {
@@ -585,7 +591,7 @@ export class SpecialDayPainter extends LitElement {
         this.offerExisting([...new Set([name, ...holidayDateNames(this.holidays, date)])]);
       return;
     }
-    this.read(id, this.addDate && isLocalDate(this.addDate) ? [this.addDate] : []);
+    void this.read(id, this.addDate && isLocalDate(this.addDate) ? [this.addDate] : []);
   }
   private newDates(): LocalDate[] {
     if (this.initialDates !== null) return [...new Set(this.initialDates)].sort();
@@ -595,11 +601,12 @@ export class SpecialDayPainter extends LitElement {
     return last ? rangeDates(date, last) : [date];
   }
   private read(id: string, addDates: readonly LocalDate[], announce = false) {
+    this.loadFailed = undefined;
     this.loading = true;
     this.adopt(undefined, []);
     const generation = this.generation;
-    this.unanswered = () => this.read(id, addDates, announce);
-    this.api.specialDays.readSpecialDay(id).then(
+    this.unanswered = () => void this.read(id, addDates, announce);
+    return this.api.specialDays.readSpecialDay(id).then(
       (detail) => {
         if (generation !== this.generation) return;
         this.unanswered = undefined;
@@ -643,7 +650,10 @@ export class SpecialDayPainter extends LitElement {
             }),
           );
         }
-        this.loadFailed = true;
+        this.loadFailed = {
+          failure: readFailure(error, t("special.load_error"), ""),
+          retry: () => this.read(id, addDates, announce),
+        };
       },
     );
   }
@@ -764,7 +774,7 @@ export class SpecialDayPainter extends LitElement {
     this.offered = undefined;
     this.specialDayId = id;
     this.seeded = this.seedKey();
-    this.read(id, dates, true);
+    void this.read(id, dates, true);
   }
   /** `kept` is paint made since the save that answered `detail` was sent; it stays unsaved. */
   private adopt(
@@ -1545,7 +1555,7 @@ export class SpecialDayPainter extends LitElement {
       }`;
     const chosen = this.effectiveChosen(department, zone !== undefined);
     const periods = zone ? this.zonePeriods(department) : department.periods;
-    const stopped = this.loading || this.loadFailed || this.offered !== undefined;
+    const stopped = this.loading || !!this.loadFailed || this.offered !== undefined;
     const within = zone ? this.closedWithin(department) : undefined;
     return html`${notices}${
       this.readOnly
@@ -1829,7 +1839,6 @@ export class SpecialDayPainter extends LitElement {
         }
         .busy=${this.saving}
         .refusal=${refusal?.message ?? ""}
-        .readError=${!refusal && this.loadFailed ? t("special.load_error") : ""}
         .notice=${refusal || this.loadFailed ? "" : notice}
         .readOnly=${this.readOnly}
         @painter-save=${() => void this.save()}
@@ -1861,6 +1870,20 @@ export class SpecialDayPainter extends LitElement {
                 }}
                 >${t("hours.delete")}</wt-button
               >`
+            : nothing
+        }
+        ${
+          !refusal && this.loadFailed
+            ? html`<div slot="hint">
+                ${firstReadNotice(
+                  this.loadFailed.failure.unreachable
+                    ? "unreachable"
+                    : { failed: this.loadFailed.failure.message },
+                  readStateCopy(currentLocale()),
+                  this.loadFailed.retry,
+                  true,
+                )}
+              </div>`
             : nothing
         }
         ${scrollHint ? nothing : hint}

@@ -161,13 +161,18 @@ describe("Calendar Now", () => {
     expect(services(view)).toBe("");
   });
 
-  it("says when the passive month read cannot supply the current hours", async () => {
+  it("retries the current hours without changing the displayed month", async () => {
     const { view, reads } = mount("2026-12-02T13:00:00Z", (view) => {
       view.visible = false;
       view.refuse = true;
     });
-    await expect.poll(() => services(view)).toBe("Opening hours could not be loaded.");
+    await expect.poll(() => view.now.failure?.message).toBe("Opening hours could not be loaded.");
     expect(reads).toEqual([{ month: "2026-12", passive: true }]);
+    view.refuse = false;
+    view.now.retry();
+    await expect.poll(() => services(view)).toContain("Restaurant: Lunch until 16:00");
+    expect(view.now.failure).toBeUndefined();
+    expect(reads).toEqual(Array(2).fill({ month: "2026-12", passive: true }));
   });
 
   it("hides the line and mark when the venue clock cannot be read", async () => {

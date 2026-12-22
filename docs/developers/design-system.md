@@ -2629,8 +2629,8 @@ follows it too (A762 plan, Decision 10). Nothing guards it across screens. A sec
 directly before that line, or let the row take the full width while it has a message. The sign-in screens put their own way in outside `wt-form-actions`; see
 "Dashboard authentication".
 
-In `painter-frame`, pass a failed Save in `refusal`, a failed read in `readError` and information such as dropped edits in `notice`.
-The frame shows the read error and notice in the header. It draws the refusal with `formMessage` under the
+In `painter-frame`, pass a failed Save in `refusal` and information such as dropped edits in `notice`.
+For a failed read, put `firstReadNotice` in the header’s `hint` slot, as in `special-day-painter`. The frame draws the refusal with `formMessage` under the
 top bar or, when the buttons move to the phone footer, directly above them.
 
 Outside a dialog's footer, the row stays at the bottom of whatever scrolls while the form above it
@@ -3335,7 +3335,7 @@ A setting turned off (backups, a toggle) is not a record and keeps its own words
 `wt-delete-confirm` listener, reads again on `wt-delete-retry`, and closes the dialog itself after a
 delete succeeds. A failed preview goes in `readError`. Use `readUnreachable` with the shared
 connection wording when the box did not answer. The panel in the dialog body retries the
-preview. Put a refused delete in `actionError` in the footer. That message alone leaves Delete usable. When a known refusal prevents deletion, put the reason in the impact,
+preview. When the impact stays visible, the panel leaves 12 px above it. Put a refused delete in `actionError` in the footer. That message alone leaves Delete usable. When a known refusal prevents deletion, put the reason in the impact,
 or set `confirmDisabled` and use the body for the reason and links. The optional
 `copy.refused(impact)` is asked while the impact has refusals; when it returns `{ heading, lines }`,
 the dialog shows them instead of the refusal list, with Cancel and a `primary` `copy.retry` button

@@ -1,3 +1,4 @@
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { html } from "lit";
 import { page, userEvent } from "vitest/browser";
@@ -432,27 +433,33 @@ it("hides transfers with one active department and excludes them from Save", asy
   await expect.poll(() => writes.length).toBe(1);
   expect(writes[0]!.body as object).not.toHaveProperty("transfers");
 });
-it("a transfers read failure stays in that section while the rest of the form saves", async () => {
-  const { el } = await mount();
-  const writes: unknown[] = [];
-  el.remove();
-  el.api = new VenueServiceApi((async (_path, method, body) => {
-    if (method === "GET") throw { code: "connection.failed" };
-    writes.push(body);
-  }) as DashboardRequest);
-  el.departmentId = "d2";
-  hosts[0]!.append(el);
-  await el.updateComplete;
-  await expect
-    .poll(() => el.shadowRoot!.querySelector("[data-test=transfers-load-error]")?.textContent)
-    .toContain("Tab transfers could not be loaded");
-  expect(await bottom(el)).toBe("");
-  expect(el.shadowRoot!.querySelector("[name=receivingProfileId]")).toBeNull();
-  await change(el, "name", "Deli revised");
-  save(el).click();
-  await expect.poll(() => writes.length).toBe(1);
-  expect(writes[0]).not.toHaveProperty("transfers");
-});
+it.each([
+  ["connection.failed", readStateCopy("en").unreachable],
+  ["unexpected", "Tab transfers could not be loaded"],
+] as const)(
+  "a transfers read failure stays in that section while the rest of the form saves (%s)",
+  async (code, message) => {
+    const { el } = await mount();
+    const writes: unknown[] = [];
+    el.remove();
+    el.api = new VenueServiceApi((async (_path, method, body) => {
+      if (method === "GET") throw { code };
+      writes.push(body);
+    }) as DashboardRequest);
+    el.departmentId = "d2";
+    hosts[0]!.append(el);
+    await el.updateComplete;
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("[data-test=transfers-load-error]")?.textContent)
+      .toContain(message);
+    expect(await bottom(el)).toBe("");
+    expect(el.shadowRoot!.querySelector("[name=receivingProfileId]")).toBeNull();
+    await change(el, "name", "Deli revised");
+    save(el).click();
+    await expect.poll(() => writes.length).toBe(1);
+    expect(writes[0]).not.toHaveProperty("transfers");
+  },
+);
 it("retries just the transfer settings without losing a department draft", async () => {
   const { el } = await mount();
   el.remove();
@@ -636,6 +643,9 @@ it("a department switch clears validation and a late transfer load preserves cur
   await new Promise((r) => setTimeout(r, 0));
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("[name=receivingProfileId]")).toBeNull();
+  const placeholder = () =>
+    el.shadowRoot!.querySelector("[data-test=transfers-section] wt-placeholder");
+  await expect.poll(placeholder).not.toBeNull();
   await change(el, "name", "Restaurant draft");
   reads
     .filter((r) => r.path.includes("/d1/"))
@@ -647,6 +657,7 @@ it("a department switch clears validation and a late transfer load preserves cur
       ),
     );
   await expect.poll(() => el.shadowRoot!.querySelector("[name=receivingProfileId]")).not.toBeNull();
+  expect(placeholder()).toBeNull();
   expect(field(el, "name").value).toBe("Restaurant draft");
   expect(save(el).disabled).toBe(false);
   expect(

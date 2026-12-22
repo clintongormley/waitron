@@ -89,6 +89,8 @@ function yearRead(year: number): OpeningHoursYear {
 interface Recorded {
   writes: unknown[][];
   months: string[];
+  yearFailure?: boolean;
+  monthError?: string;
   /** Months whose read fails. */
   failing: string[];
   /** Months whose read never answers: this file's year read and its December disagree on 14
@@ -118,11 +120,13 @@ function request(recorded: Recorded): DashboardRequest {
     }
     if (path === "/management-api/stations") return [];
     const year = /\/opening-hours\/year\?year=(\d+)$/.exec(path);
+    if (year && recorded.yearFailure) throw { code: "server.internal" };
     if (year) return yearRead(Number(year[1]));
     const month = /\/opening-hours\/month\?month=([\d-]+)$/.exec(path);
     if (month) {
       recorded.months.push(month[1]!);
-      if (recorded.failing.includes(month[1]!)) throw { code: "connection.failed" };
+      if (recorded.failing.includes(month[1]!))
+        throw { code: recorded.monthError ?? "connection.failed" };
       if (recorded.holding?.includes(month[1]!)) return new Promise(() => {});
       // The fixture's December 2026, moved to the month asked for.
       const model = JSON.parse(JSON.stringify(monthModel()).replaceAll("2026-12", month[1]!));
@@ -189,7 +193,7 @@ async function mount(
   document.body.append(el);
   if (!calendar) await expect.poll(() => drawnView(el)).toBeDefined();
   await el.updateComplete;
-  return { el, ...recorded };
+  return { el, recorded, ...recorded };
 }
 function pushedPaths() {
   const pushed = vi.spyOn(history, "pushState");
@@ -682,34 +686,74 @@ describe("Select days", () => {
     expect(tick(el, "year", "2026-12-14")?.checked).toBe(false);
   });
 
-  it("a failed lookup of one offscreen date offers a retry and disappears when Done clears it", async () => {
-    const { el, months } = await mount("/opening-hours/view/year", false, ["2027-01"]);
-    await userEvent.click(toggle(el));
-    const year = el.shadowRoot!.querySelector("opening-hours-year")!;
-    const step = (which: string) =>
-      userEvent.click(year.shadowRoot!.querySelector<HTMLElement>(`[data-step="${which}"]`)!);
-    await step("next");
-    await choose(el, "year", "2027-01-05");
-    await step("previous");
-    await expect.poll(() => year.model?.year).toBe(2026);
+  it.each(["Done", "recover", "year failed", "mixed"])(
+    "retries one offscreen date after a failed lookup then %s",
+    async (finish) => {
+      const { el, months, failing, writes, recorded } = await mount(
+        "/opening-hours/view/year",
+        false,
+        ["2027-01"],
+      );
+      await userEvent.click(toggle(el));
+      const year = el.shadowRoot!.querySelector("opening-hours-year")!;
+      const step = (which: string) =>
+        userEvent.click(year.shadowRoot!.querySelector<HTMLElement>(`[data-step="${which}"]`)!);
+      await step("next");
+      await choose(el, "year", "2027-01-05");
+      await step("previous");
+      await expect.poll(() => year.model?.year).toBe(2026);
 
-    await userEvent.click(action(el, "open-selection")!);
-    await expect
-      .poll(() => action(el, "special-read-error")?.textContent)
-      .toBe("Could not check the selected date.");
-    const firstAlert = action(el, "special-read-error");
-    await userEvent.click(action(el, "open-selection")!);
-    await expect.poll(() => months.filter((month) => month === "2027-01")).toHaveLength(2);
-    await expect
-      .poll(() => {
-        const alert = action(el, "special-read-error");
-        return alert !== null && alert !== firstAlert;
-      })
-      .toBe(true);
-    expect(painterOf(el)).toBeNull();
-    await userEvent.click(action(el, "done-selection")!);
-    expect(action(el, "special-read-error")).toBeNull();
-  });
+      if (finish === "year failed" || finish === "mixed") {
+        recorded.yearFailure = true;
+        if (finish === "year failed") recorded.monthError = "server.internal";
+        el.api.rereadWatches();
+        await expect
+          .poll(() => el.shadowRoot!.querySelector("[data-first-read-failed]")?.textContent)
+          .toContain("Opening hours could not be loaded.");
+      }
+      year.scrollIntoView({ block: "end" });
+      await userEvent.click(action(el, "open-selection")!);
+      const panel = () => el.shadowRoot!.querySelector("[data-first-read-failed]");
+      const retry = () => panel()!.querySelector<HTMLElement>("[data-first-read-retry]")!;
+      if (finish === "year failed" || finish === "mixed") {
+        await expect
+          .poll(() => panel()?.textContent)
+          .toContain("Could not check the selected date.");
+        expect(panel()?.textContent).toContain("Opening hours could not be loaded.");
+        if (finish === "mixed") expect(panel()?.textContent).toContain("Can't reach the box.");
+        recorded.yearFailure = false;
+        failing.length = 0;
+        await userEvent.click(retry());
+        expect(chips(await shownPainter(el))).toEqual(["2027-01-05"]);
+        expect(writes).toEqual([]);
+        return;
+      }
+      await expect.poll(() => panel()?.textContent).toContain("Can't reach the box.");
+      expect(panel()?.textContent).toContain("Could not check the selected date.");
+      if (finish === "Done") {
+        expect(panel()!.getBoundingClientRect().bottom).toBeGreaterThan(0);
+      }
+      const firstRetry = retry();
+      await userEvent.click(retry());
+      await expect.poll(() => months.filter((month) => month === "2027-01")).toHaveLength(2);
+      await el.updateComplete;
+      expect(retry()).toBe(firstRetry);
+      expect(el.shadowRoot!.activeElement).toBe(retry());
+      expect(painterOf(el)).toBeNull();
+      if (finish === "Done") {
+        await userEvent.click(action(el, "done-selection")!);
+      } else {
+        el.api.rereadWatches();
+        await expect.poll(() => panel()?.textContent).not.toContain("Can't reach the box.");
+        expect(panel()?.textContent).toContain("Could not check the selected date.");
+        failing.length = 0;
+        await userEvent.click(retry());
+        expect(chips(await shownPainter(el))).toEqual(["2027-01-05"]);
+      }
+      expect(panel()).toBeNull();
+      expect(writes).toEqual([]);
+    },
+  );
 
   it("Clear stays in selection mode and Done and the toolbar toggle discard the ticks", async () => {
     const { el } = await mount("/opening-hours/view/year");
@@ -1325,7 +1369,7 @@ describe("links into the special-day painter", () => {
   const editor = "/opening-hours/view/special-day/special-day/";
   it("links Edit to the saved day and returns to the filtered Month", async () => {
     const { el } = await mount(filtered);
-    dateButton(await shownMonth(el), "2026-12-14").click();
+    await userEvent.click(dateButton(await shownMonth(el), "2026-12-14"));
     const link = () =>
       el.shadowRoot!.querySelector("[data-test=special-edit]")?.shadowRoot?.querySelector("a");
     await expect.poll(() => link()?.pathname).toBe(editor + "company");

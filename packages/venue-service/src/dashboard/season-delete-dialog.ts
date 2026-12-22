@@ -1,5 +1,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { currentLocale, isUnreachableReadError } from "@waitron/dashboard-kit";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 import type { Season } from "../season-rules.js";
@@ -43,6 +45,8 @@ export class SeasonDeleteDialog extends LitElement {
   @state() private busy = false;
   @state() private error = "";
   @state() private refreshedReceivers?: string[];
+  private refreshNeeded = false;
+  private unreachable = false;
   private revision = 0;
 
   protected override firstUpdated() {
@@ -57,18 +61,20 @@ export class SeasonDeleteDialog extends LitElement {
   }
 
   private async readImpact(refresh = false) {
+    this.refreshNeeded = refresh;
     this.loading = true;
     this.impact = undefined;
     try {
       if (refresh) {
         const model = await this.api.readOpeningHours();
         if (!this.isConnected) return;
+        this.refreshNeeded = false;
         this.revision = model.clockRevision;
         this.refreshedReceivers = this.receiversOf(model.seasons);
       }
       this.impact = await this.api.readSeasonDeleteImpact(this.season.id);
-    } catch {
-      // A manager may still choose to delete after reading that the effects are unknown.
+    } catch (error) {
+      this.unreachable = isUnreachableReadError(error);
     } finally {
       this.loading = false;
     }
@@ -108,8 +114,8 @@ export class SeasonDeleteDialog extends LitElement {
   }
 
   private losses() {
-    if (this.loading) return t("prep.delete_loading");
-    if (!this.impact) return t("season.delete_loses_unknown");
+    if (!this.impact)
+      return this.unreachable && !this.loading ? t("season.delete_loses_unknown") : nothing;
     const { departments } = this.impact;
     const name = this.season.name;
     if (!departments.length) return format("season.delete_loses_none", { name });
@@ -127,14 +133,20 @@ export class SeasonDeleteDialog extends LitElement {
       .open=${true}
       .impact=${{ target: { id: this.season.id, name }, refusals: [], ends: [], removes: [] }}
       .copy=${namedDeleteCopy(format("season.delete_heading", { name }))}
-      .confirmDisabled=${this.loading}
+      .loading=${this.loading}
+      .readError=${this.loading || this.impact ? "" : this.unreachable ? readStateCopy(currentLocale()).unreachable : t("season.delete_loses_unknown")}
+      .readUnreachable=${this.unreachable}
+      .readErrorKeepsImpact=${true}
       .submitting=${this.busy}
       .actionError=${this.error}
       @wt-delete-confirm=${(event: Event) => {
         event.stopPropagation();
         void this.confirm();
       }}
-      @wt-delete-retry=${(event: Event) => event.stopPropagation()}
+      @wt-delete-retry=${(event: Event) => {
+        event.stopPropagation();
+        void this.readImpact(this.refreshNeeded);
+      }}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
         this.close("season-cancel");
