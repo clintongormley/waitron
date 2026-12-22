@@ -48,7 +48,7 @@ export const catalanPay = {
   "bill_pay.cancel_reader": "Cancel·la el pagament",
   "bill_pay.card_declined": "S’ha rebutjat la targeta.",
   "bill_pay.card_in_progress_ask":
-    "Hi ha un pagament amb targeta en curs. En vols cobrar un altre?",
+    "Hi ha un pagament amb targeta en curs en aquest compte. En vols cobrar un altre?",
   "bill_pay.card_in_progress_take": "Cobra’n un altre",
   "bill_pay.card_pending":
     "El pagament amb targeta segueix en curs. Es reserven {amount} en el compte fins que acabi.",
@@ -522,6 +522,8 @@ export const catalanPay = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianPay = {
+  "bill_pay.card_in_progress_ask":
+    "Hi ha un pagament amb targeta en curs en este compte. En vols cobrar un altre?",
   "device_sheet.caption": "Escaneja el QR de l’adhesiu · repetix si cal",
   "equipment.free_to_choose": "Disponible per a triar",
   "equipment.nfc_not_ours": "No s’ha pogut llegir este adhesiu com a equipament de Waitron.",
