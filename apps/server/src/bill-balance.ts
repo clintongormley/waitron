@@ -29,6 +29,8 @@ import { and, eq } from "drizzle-orm";
 import { type TakenOffBy, advancesTakenOff } from "./advance-taken-off.js";
 import type { AdvanceTicket, AdvancePaymentMoney } from "./bill-advances.js";
 import { money, cashChange, ZERO } from "./bill-allocation.js";
+import { keptTipShares } from "./kept-tip-shares.js";
+import { billCardRefundRemaining } from "./tender-refund-balance.js";
 import { CANCELLED } from "./cancelled-bill.js";
 import {
   type PaymentRow,
@@ -121,7 +123,7 @@ export interface BillPaymentView extends OutsideCardDetails {
   refunds: BillRefundView[];
   /** What is left of it to refund: its applied money and its tip, less every refund not failed. */
   refundable: { applied: Decimal; tip: Decimal };
-  /** Includes the remaining tip. After day close each payment can return only its own held share. */
+  /** Includes the remaining tip. A payment can return its own held share plus later excess. */
   refundableWithoutOwing: Decimal;
   move: PaymentMove;
 }
@@ -151,16 +153,140 @@ export interface BillBalance {
   /** The total less received and reserved, negative when overpaid; zero once the bill is
    * abandoned. */
   outstanding: Decimal;
-  /** Money still undecided after day close, or the excess over the bill total. */
+  /** Money still undecided after day close plus any later excess. */
   overpaid: Decimal;
   /** The net tips of the received payments. */
   tips: Decimal;
+  refundDestinations?: { overpaid: RefundDestination[]; keptTip: RefundDestination[] };
   payments: BillPaymentView[];
   /** On an open bill, or a sent Counter order with no receipt: the open bill its chosen items moved
    * to (Pay for items) while a card payment of theirs is pending. */
   beingPaidOn?: { billId: string; billNumber: number | null };
   /** Booking payments a bill could take off, when the caller gives the seats. */
   bookingPaymentsWaiting?: WaitingBookingPaymentView[];
+}
+
+interface RefundDestination {
+  method: "cash" | "card";
+  /** Cash spanning several payments has no single refund URL. */
+  paymentId?: string;
+  maximum: Decimal;
+  available: boolean;
+  reason: { code: string } | null;
+}
+
+export function excessShares(
+  received: PaymentMoney[],
+  refunds: PaymentRefund[],
+  excess: Decimal,
+  booked: ReadonlyMap<string, number> = new Map(),
+) {
+  // `held` is oldest first, so reversing it before this stable sort puts the later of two payments
+  // received at the same instant first.
+  const newestFirst = [...received]
+    .reverse()
+    .sort((a, b) => b.row.receivedAt!.localeCompare(a.row.receivedAt!));
+  let left = decimalToCents(excess);
+  if (!left) return [];
+  const available = newestFirst.map(({ row }) => {
+    const { applied } = refundableOf(
+      row,
+      refunds.filter((r) => r.paymentId === row.id),
+      undefined,
+    );
+    return { row, cents: decimalToCents(applied) - (booked.get(row.id) ?? 0) };
+  });
+  // A discount after reopening can go back with the money held at day close.
+  const whole =
+    available.find(({ row, cents }) => booked.has(row.id) && cents >= left) ??
+    available.find(({ cents }) => cents >= left);
+  if (whole) return [{ row: whole.row, cents: left }];
+
+  const moves: { row: PaymentRow; cents: number }[] = [];
+  for (const { row, cents: amount } of available.sort((a, b) => b.cents - a.cents)) {
+    if (left === 0) break;
+    const cents = Math.min(left, amount);
+    if (cents <= 0) continue;
+    moves.push({ row, cents });
+    left -= cents;
+  }
+  return moves;
+}
+
+async function refundDestinations(
+  tx: Transaction,
+  workingOrderId: string,
+  held: PaymentMoney[],
+  cards: Awaited<ReturnType<typeof findPaymentsByBillPayments>>,
+  refunds: PaymentRefund[],
+  advanced: Set<string>,
+  mealExtra: number,
+  undecided: Awaited<ReturnType<typeof undecidedPayments>>,
+): Promise<BillBalance["refundDestinations"]> {
+  if (refunds.some((r) => r.state === "pending")) return undefined;
+  const sources = held.filter(
+    ({ row }) =>
+      row.state === "received" &&
+      !advanced.has(row.id) &&
+      (row.method === "card" || row.method === "cash"),
+  );
+  const kept = new Map<string, number>();
+  if (sources.some(({ row }) => row.tip > 0)) {
+    for (const { paymentId, remaining } of await keptTipShares(tx, [workingOrderId]))
+      kept.set(paymentId, (kept.get(paymentId) ?? 0) + remaining);
+  }
+  if (!kept.size && !undecided.length && !mealExtra) return undefined;
+  const applied = new Map(undecided.map(({ row, cents }) => [row.id, cents]));
+  for (const { row, cents } of excessShares(sources, refunds, centsToDecimal(mealExtra), applied))
+    applied.set(row.id, (applied.get(row.id) ?? 0) + cents);
+  for (const { row } of sources) {
+    const card = cards.get(row.id);
+    if (!card || (!applied.get(row.id) && !kept.get(row.id))) continue;
+    const available = refundableOf(
+      row,
+      refunds.filter((r) => r.paymentId === row.id),
+      undefined,
+    );
+    const [meal, tip] = await billCardRefundRemaining(
+      tx,
+      row,
+      card,
+      available.applied,
+      available.tip,
+    );
+    applied.set(row.id, Math.min(applied.get(row.id) ?? 0, decimalToCents(meal)));
+    kept.set(row.id, Math.min(kept.get(row.id) ?? 0, decimalToCents(tip)));
+  }
+  function choices(shares: Map<string, number>): RefundDestination[] {
+    const result: RefundDestination[] = [];
+    let total = 0;
+    let first: string | undefined;
+    for (const { row } of sources) {
+      const cents = shares.get(row.id) ?? 0;
+      if (cents <= 0) continue;
+      first ??= row.id;
+      total += cents;
+      if (row.method === "card")
+        result.push({
+          method: "card",
+          paymentId: row.id,
+          maximum: centsToDecimal(cents),
+          available: true,
+          reason: null,
+        });
+    }
+    if (first)
+      result.unshift({
+        method: "cash",
+        ...(shares.get(first) === total ? { paymentId: first } : {}),
+        maximum: centsToDecimal(total),
+        available: true,
+        reason: null,
+      });
+    return result;
+  }
+  const destinations = { overpaid: choices(applied), keptTip: choices(kept) };
+  return destinations.overpaid.length || destinations.keptTip.length ? destinations : undefined;
 }
 
 /** The seats a balance reads booking payments waiting from, at `now`. */
@@ -409,7 +535,18 @@ export async function readBillBalance(
     waiting === undefined
       ? undefined
       : await readWaitingBookingPayments(tx, waiting.seats, order.partyId, waiting.now);
+  const destinations = await refundDestinations(
+    tx,
+    workingOrderId,
+    held,
+    cards,
+    refunds,
+    advanced,
+    order.status === "abandoned" ? 0 : mealExtra,
+    undecided,
+  );
   return {
+    ...(destinations ? { refundDestinations: destinations } : {}),
     ...(captureWarning === undefined ? {} : { captureWarning }),
     ...(beingPaidOn === undefined ? {} : { beingPaidOn }),
     workingOrderId,

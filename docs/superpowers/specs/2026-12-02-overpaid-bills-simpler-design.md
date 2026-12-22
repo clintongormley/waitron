@@ -1,5 +1,7 @@
 # Overpaid bills, made simpler
 
+> 22 December 2026 · The [A2256-BOX plan](../plans/2026-12-22-a2256-box.md) changes the newest-first allocation below for Keep and day close. The watcher chose the newest payment that can cover the whole amount, otherwise the largest payments first.
+
 Status: approved by the owner, 2 December 2026 ("Y", after reading it and the list of the writer's
 calls). It replaces parts of [the 24 November design](2026-11-24-overpaid-open-bills-design.md), as
 listed at the end of section 11. Where the two disagree, this one wins.
