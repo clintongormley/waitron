@@ -1,3 +1,6 @@
+import { GUIDE_PAGES, guideRoot } from "./guide-catalogue.js";
+import { mountReplacementPage } from "./waiting-page.js";
+import * as login from "./login-locale.js";
 import { chromium } from "playwright";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -892,4 +895,51 @@ ${formLine("Correct the highlighted fields to continue.", "f-message")}
       await browser.close();
     }
   });
+});
+
+it.each(["ca", "ca-ES-valencia", "gl"] as const)(
+  "serves each translated guide and its navigation in %s",
+  async (lang) => {
+    const app = appFor(guideRoot());
+    const missing = await app.request(`/help/${lang}/unknown`);
+    expect(missing.status).toBe(404);
+    const links = await missing.text();
+    const words = GUIDE_FRAME_WORDS[lang];
+    for (const page of GUIDE_PAGES) {
+      const url = `/help/${lang}/${page}`;
+      const res = await app.request(url);
+      expect(res.status, url).toBe(200);
+      const html = await res.text();
+      expect(html).toContain(`<html lang="${lang}">`);
+      expect(html).toContain(`${words.trail} › ${words.names[page]}`);
+      expect(links).toContain(`href="${url}">${words.names[page]}</a>`);
+    }
+    expect(links).toContain(words.notFound);
+    const fixture = appFor(root);
+    const fallback = await fixture.request(`/help/${lang}/products`);
+    expect(await fallback.text()).toContain(`lang="${lang}">${words.missingTwin}</p>`);
+    const broken = await fixture.request(`/help/${lang}/staff`);
+    expect(broken.status).toBe(500);
+    expect(await broken.text()).toContain(words.broken);
+  },
+);
+
+it.each(["ca-ES", "gl-ES"])("rejects a non-folder address for %s", async (locale) => {
+  expect((await appFor(guideRoot()).request(`/help/${locale}/products`)).status).toBe(404);
+});
+
+it.each([
+  ["ca-ES", "ca"],
+  ["ca-ES-valencia", "ca-ES-valencia"],
+] as const)("links from the %s replacement page to its recovery section", async (locale, lang) => {
+  const app = new Hono();
+  mountReplacementPage(app, vi.fn());
+  mountGuidePages(app, {}, vi.fn());
+  using choice = vi
+    .spyOn(login, "resolveLoginLocale")
+    .mockReturnValue(locale as ReturnType<typeof login.resolveLoginLocale>);
+  const html = await (await app.request("/")).text();
+  const url = `/help/${lang}/backup-recovery`;
+  expect(html).toContain(`href="${url}#replaced-box"`);
+  expect(await (await app.request(url)).text()).toContain('id="replaced-box"');
 });

@@ -774,3 +774,4 @@ export {
 } from "./starter-staff-language.js";
 
 export { TAX_OFFICE_NUMBER_PATTERNS } from "./tax-office-numbers.js";
+export { GUIDE_LANGUAGES, guideLanguage } from "./guide-language.js";

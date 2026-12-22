@@ -1,6 +1,6 @@
 import type { Context, Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import { FALLBACK_LOCALE, isAppError, isDashboardPath } from "@waitron/shared";
+import { FALLBACK_LOCALE, guideLanguage, isAppError, isDashboardPath } from "@waitron/shared";
 import {
   BUCKET_WAIT_WORDS,
   REPLACED_PAGE_WORDS,
@@ -159,7 +159,7 @@ export function mountReplacementPage(app: Hono, log: Logger): void {
           `<h1>${escapeHtml(text.title)}</h1>
 <p>${escapeHtml(text.body)}</p>
 <p>${escapeHtml(text.recovery)}</p>
-<p><a href="/help/${locale === "es-ES" ? "es" : "en"}/backup-recovery#replaced-box">${escapeHtml(text.guide)}</a></p>`,
+<p><a href="/help/${guideLanguage(locale)}/backup-recovery#replaced-box">${escapeHtml(text.guide)}</a></p>`,
         ),
       };
     },

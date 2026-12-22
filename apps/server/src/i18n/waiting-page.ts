@@ -390,7 +390,7 @@ const catalanReplaced = {
   body: "El servidor de substitució és ara el principal del local. Deixa aquest servidor apagat.",
   recovery:
     "Per tornar a fer servir aquest servidor, apaga el servidor de substitució i restaura’n la còpia de seguretat més recent en aquest servidor.",
-  guide: "Com restaurar la còpia del servidor de substitució (en anglès)",
+  guide: "Com restaurar la còpia del servidor de substitució",
 };
 
 export const REPLACED_PAGE_WORDS = {

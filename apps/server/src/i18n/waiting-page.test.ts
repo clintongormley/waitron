@@ -76,8 +76,10 @@ describe("waiting page wording", () => {
     },
   );
 
-  it.each(regionalLocales)("names the replacement guide's language in %s", (locale) => {
-    expect(REPLACED_PAGE_WORDS[locale].guide).toContain("(en anglès)");
+  it.each(regionalLocales)("links to the translated replacement guide in %s", (locale) => {
+    expect(REPLACED_PAGE_WORDS[locale].guide).toBe(
+      "Com restaurar la còpia del servidor de substitució",
+    );
   });
 
   it.each([

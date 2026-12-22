@@ -299,10 +299,9 @@ It misses other receiver names, computed and indirect writes, and coordinates se
 
 ## The user guides
 
-The user guides are Markdown files in `apps/server/src/guide/<language>/<page>.md`, English in
-`en/` and Spanish twins in `es/`. The box renders them at `GET /help/<language>/<page>`
-(`apps/server/src/guide-pages.ts`). A change to a screen updates its guide in English and, where a
-twin exists, in Spanish too.
+The user guides are Markdown files in `apps/server/src/guide/<language>/<page>.md`, in English (`en`), Spanish (`es`),
+Catalan (`ca`), Valencian (`ca-ES-valencia`) and Galician (`gl`). The box renders them at `GET /help/<language>/<page>`
+(`apps/server/src/guide-pages.ts`). A change to a screen updates its guide in all five languages.
 
 ### Why they are not under `docs/`
 
@@ -365,14 +364,14 @@ The renderer turns each level-2 section into `<section id="<id>">`, so `/help/es
 and `/help/en/products#variants` open the same section, and the page draws the section a link opened
 (`:target`) on `--wt-color-highlight` with a `--wt-color-primary` bar at its start edge.
 `apps/server/src/guide-content.test.ts` checks that every page renders in English, that every link
-names a page and a section that page has, that a Spanish twin has the English page's section ids in
+names a page and a section that page has, that each translation has the English page's section ids in
 the same order, and that no other file sits in the guide folders. It is weaker than its name: it never
 checks that a guide says what its screen does, nor that a twin says what the English page says,
 nor that either was updated with the screen.
 
-A page with no Spanish twin is shown in English to a Spanish reader, under one line saying so
+A page with a missing translation is shown in English, under one line saying so
 (`missingTwin` in `GUIDE_FRAME_WORDS` in `apps/server/src/i18n/guide-pages.ts`; the "serves the English page with one line saying so" case in
-`apps/server/src/guide-pages.test.ts`). While every page in `GUIDE_PAGES` has a Spanish twin, a box never shows that line. A page
+`apps/server/src/guide-pages.test.ts`). A page
 in the list with no English file is a broken build: the route answers its 500 page and logs
 `guide.page_missing`. A read that fails for any reason other than a missing file gets the same 500
 page and logs `guide.read_failed` with the language of the file it tried, the page and the error's
@@ -452,8 +451,8 @@ landing listener (`apps/server/src/landing-app.ts`, certificate help and the `/l
 
 Use `guideHref(key)` from `apps/dashboard/src/help-guide.ts` to link to a guide from the dashboard.
 Its `GUIDE_LINKS` list names the destination, and `guidePageHref` from
-`packages/ui/src/guide-page-href.ts` builds the address. It uses Spanish for `es` and `es-*`
-locales and English for the rest. The VeriFactu and Venue Service dashboards, the SumUp pairing
+`packages/ui/src/guide-page-href.ts` builds the address. It uses `guideLanguage` in `packages/shared/src/guide-language.ts`
+to match the locale to a guide folder, falling back to English. The VeriFactu and Venue Service dashboards, the SumUp pairing
 dialog and the till have their own keyed lists. Setup and the image library pass the page and
 section directly to the same helper.
 
@@ -2743,8 +2742,8 @@ exception, are in [conventions-ui.md](conventions-ui.md).
 ### The user guides live in `apps/server/src/guide/<language>/`, and the box serves them at `/help/<language>/<page>`.
 
 **The user guides live in `apps/server/src/guide/<language>/`, and the box serves them at
-`/help/<language>/<page>`.** A change to a screen updates its guide in English and, where a twin
-exists, Spanish; every section heading carries a `{#id}` both languages share, and a link from the
+`/help/<language>/<page>`.** A change to a screen updates its guide in all five languages.
+Every section heading carries a shared `{#id}`, and a link from the
 dashboard goes through `apps/dashboard/src/help-guide.ts`, one from the till through
 `apps/till/src/help-guide.ts`. Guards: `apps/server/src/guide-content.test.ts`
 and `scripts/guide-links.test.ts`, both weaker than their names — the first checks that the guides
@@ -2857,7 +2856,7 @@ These excerpts retain the root instruction receipts from `CLAUDE.md` at
 
 ### A screen change updates its guide
 
-- **A screen change updates its guide in English and, where a twin exists, Spanish.**
+- **A screen change updates its guide in all five languages.**
   Every section heading carries a shared `{#id}`; dashboard/till links use each app's `help-guide.ts`. Guides live in
   `apps/server/src/guide/<language>/`, served at `/help/<language>/<page>`.
   Guards: `apps/server/src/guide-content.test.ts` and `scripts/guide-links.test.ts`, weaker than their
