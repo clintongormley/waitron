@@ -34,7 +34,7 @@ import { compareDecimal, decimal } from "@waitron/shared";
 import { moneyPlus } from "../state/bill-payment.js";
 import type { TillApi } from "../api/client.js";
 import type { BillRow, TransactionOpen } from "../api/find-bill-types.js";
-import type { TillSaleResult } from "../api/payments-api.js";
+import type { TransactionReceipt } from "../api/payments-api.js";
 import type { DeviceEquipment, EquipmentChange } from "../api/device-session-api.js";
 import type { CapabilityFlag } from "../layout.js";
 import type { CounterError } from "../state/counter-error.js";
@@ -90,8 +90,8 @@ export interface FoundBillOpeningHost {
   historicalReceipt: HistoricalReceipt | null;
   refundableTenders(): RefundableTender[];
   setRefundableTenders(value: RefundableTender[]): void;
-  result(): TillSaleResult | undefined;
-  setResult(value: TillSaleResult | undefined): void;
+  result(): TransactionReceipt | undefined;
+  setResult(value: TransactionReceipt | undefined): void;
   setTicketWorkingOrderId(value: string | undefined): void;
   givingBack: GivingBack | null;
   setGivingBackHeld(value: object | null): void;
@@ -159,7 +159,7 @@ export class FoundBillOpening {
   /** Reopening during a refund must share the session that will receive its answer. */
   #giveBackSession?: GiveBackSession;
   #tenderRefundRead = 0;
-  #history?: TemplateResult;
+  #history?: ReturnType<typeof closedBillHistory>;
 
   constructor(private readonly host: FoundBillOpeningHost) {}
 
@@ -415,7 +415,8 @@ export class FoundBillOpening {
     const session = this.host.operatorSession();
     const api = this.host.api();
     const read = ++this.#tenderRefundRead;
-    this.#history = closedBillHistory(api, receipt.workingOrderId);
+    const bill = receipt.workingOrderId ?? this.host.result()?.workingOrderId;
+    this.#history = closedBillHistory(api, bill);
     const current = () =>
       this.host.isConnected() &&
       this.host.historicalReceipt === receipt &&
@@ -475,7 +476,6 @@ export class FoundBillOpening {
     }
   }
 
-  /** A refund in progress can have nothing left to start. */
   openGiveBack(underWay = false, fill?: GiveBackFill): void {
     const receipt = this.host.historicalReceipt;
     const scope = this.#tenderRefundScope;

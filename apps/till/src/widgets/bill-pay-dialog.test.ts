@@ -2672,7 +2672,7 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
     const returns = root(el).querySelectorAll<HTMLElementTagNameMap["wt-menu-row"]>(
       "[data-payment-refunded] wt-menu-row",
     );
-    expect.soft(returns[0]!.label).toBe(t("find_page.tip_card") + " 3721");
+    expect.soft(returns[0]!.label).toBe(t("find_page.history_card") + " 3721");
     expect(returns[1]!.label).toBe(t("find_page.history_cash"));
     expect(text(root(el).querySelector("[data-pay-tip-total]"))).toContain(money("0.00"));
     expect(text(root(el).querySelector("[data-pay-received]"))).toContain(money("28.00"));

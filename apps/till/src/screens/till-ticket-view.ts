@@ -91,7 +91,7 @@ export class TillTicketView extends LitElement {
   @property({ type: Boolean }) historicalDelivery = false;
   @property({ attribute: false }) backKey: "find_bill.title" | "action.back" = "find_bill.title";
   @property() found = "";
-  @property({ attribute: false }) history?: TemplateResult;
+  @property({ attribute: false }) history?: (view: LitElement) => TemplateResult;
   /** What is left to give back on each way this receipt was paid; empty until read. */
   @property({ attribute: false }) refundableTenders: RefundableTender[] = [];
   @property({ type: Boolean, attribute: "auto-refresh-bill-delivery", reflect: true })
@@ -946,7 +946,7 @@ export class TillTicketView extends LitElement {
         this.dispatchEvent(new CustomEvent("back-to-find-bill", { bubbles: true, composed: true })),
       body: html`${fullInvoiceLineNote(this.fullInvoiceLine, this.fullInvoiceLineParts)}
       ${renderReceipt(r, r.locale ?? this.invoiceLocale)} ${this.#receiptNotes(choosesPrinter)}
-      ${takenOffByNote(r)} ${this.history}`,
+      ${takenOffByNote(r)} ${this.history?.(this)}`,
       foot: ticketActions({
         result: r,
         printActions: this.#receiptPrintActions(

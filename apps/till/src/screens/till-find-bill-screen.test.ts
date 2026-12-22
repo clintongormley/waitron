@@ -1,6 +1,6 @@
 import { stalledRead } from "../../test/stalled-read.js";
 import { formatRelativeDay } from "@waitron/shared";
-import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, slideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {

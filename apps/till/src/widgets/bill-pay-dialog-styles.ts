@@ -39,6 +39,18 @@ export const historyStyles = css`
 
 export const billBalanceStyles = css`
   ${historyStyles}
+  .closed-history {
+    max-width: var(--wt-till-ticket-column-width);
+    margin: 0 auto var(--wt-space-3);
+  }
+
+  .payments .balance :is([data-pay-overpaid], [data-pay-outstanding]) {
+    font-size: var(--wt-font-size-xl);
+  }
+  .payments .balance :is([data-pay-overpaid], [data-pay-outstanding]) dt {
+    font-size: inherit;
+  }
+
   .payments .balance {
     grid-template-columns: 1fr;
   }

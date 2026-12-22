@@ -1,4 +1,5 @@
 import type { TillApi } from "../api/client.js";
+import { firstReadNotice } from "./first-read-notice.js";
 import { until } from "lit/directives/until.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import { formMessage } from "@waitron/ui";
@@ -402,18 +403,26 @@ function paymentRow(
   </li>`;
 }
 
-export function closedBillHistory(api: TillApi, id: string | null) {
-  return id ? html`${until(readHistory(api, id), nothing)}` : undefined;
-}
-
-async function readHistory(api: TillApi, id: string) {
-  try {
-    const balance = await api.getBillBalance(id);
-    if (!balance.payments.length) return nothing;
-    return html`${billPayBalance(balance)} ${paymentHistory(balance, balance.timeZone)}`;
-  } catch {
-    return html`<p role="alert">${t("bill_pay.read_failed")}</p>`;
-  }
+export function closedBillHistory(api: TillApi, id: string | undefined) {
+  if (!id) return;
+  const read = () => api.getBillBalance(id).catch(() => null);
+  let balance = read();
+  return (view: { requestUpdate(): void }) => {
+    const retry = () => {
+      balance = read();
+      view.requestUpdate();
+    };
+    return html`${until(
+      balance.then((bill) => {
+        if (!bill) return firstReadNotice({ failed: "bill_pay.balance_unavailable" }, retry, true);
+        if (!bill.payments.length) return nothing;
+        return html`<section class="payments closed-history">
+          ${billPayBalance(bill)} ${paymentHistory(bill, bill.timeZone)}
+        </section>`;
+      }),
+      nothing,
+    )}`;
+  };
 }
 
 export function paymentHistory(
@@ -497,6 +506,8 @@ export function paymentHistory(
       const at = refund.completedAt ?? refund.createdAt;
       const cash = (refund.method ?? payment.method) === "cash";
       const label =
+        refund.keptTipAmount &&
+        refund.keptTipAmount === refund.tipAmount &&
         refund.appliedAmount === "0.00"
           ? t(cash ? "find_page.tip_cash" : "find_page.tip_card")
           : t(cash ? "find_page.history_cash" : "find_page.history_card");
