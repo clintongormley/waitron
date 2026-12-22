@@ -285,7 +285,7 @@ export function excessRefunds(tx: Transaction) {
     select coalesce(p.id,t.id) as payment, i.code, s.invoice_number as number,
       case when ${listedWithoutOrder(sql`s`)} then s.id else s.working_order_id end as orderId,
       s.counterparty_tax_id is null as receipt, max(r.completed_at) as since,
-      sum(r.applied_amount + r.tip_amount) - coalesce(p.applied + p.tip, t.amount)
+      sum(r.applied_amount + r.tip_amount) - coalesce(${receivedBeforeTip(sql`p`)} + p.tip, t.amount)
         + coalesce((select sum(b.applied_amount + b.tip_amount) from refunds b
           where b.bill_payment_id = p.id and b.state = 'completed'), 0) as excess
     from refunds r join tenders t on r.tender_id = t.id

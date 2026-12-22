@@ -37,7 +37,6 @@ import {
   tendersOfBill,
   type BillVenue,
 } from "./testing/bill-venue.js";
-import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import "./errors.js";
@@ -1230,6 +1229,10 @@ describe("A1515 a bill left owing less than it was paid", () => {
         { amount: 500, direct: paymentId, meal: null },
         { amount: 1000, direct: null, meal: paymentId },
       ]);
+      const alerts = await inTx(venue, (tx) =>
+        overpaidBillAlertSource().read({ tx, now: new Date(at) }),
+      );
+      expect(alerts.some((alert) => alert.key === "bill.excess_refund:" + paymentId)).toBe(false);
       expect(fiscalRecordCount(venue, billId)).toBe(1);
     },
   );
