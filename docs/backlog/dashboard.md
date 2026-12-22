@@ -5,7 +5,6 @@ their full text.
 
 ## A1912. Shared refusal lines
 
-Use shared feedback when copying the certificate diagnosis fails.
 In Setup, a failed read of the saved request still shows a separate message below Resume
 (`packages/fiscal-verifactu/src/setup/first-fiscal-screen.ts`, `#resume`).
 [A1976 PR 2b](../superpowers/plans/2026-12-09-a1976-refusal-box.md#pr-2b-paid-the-sheets-and-the-windows-with-their-own-red-line)

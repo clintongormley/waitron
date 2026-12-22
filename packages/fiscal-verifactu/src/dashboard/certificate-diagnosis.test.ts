@@ -1,3 +1,4 @@
+import { applyTokens } from "@waitron/ui";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "lit";
@@ -503,14 +504,19 @@ it("clipboard refusal stays local, and language change rewords existing evidence
   await click(panel, "diagnosis-confirm");
   await click(panel, "diagnosis-inspect");
   await vi.waitFor(() => expect(q(panel, "diagnosis-copy")).not.toBeNull());
+  applyTokens(panel.parentElement!);
   expect(panel.shadowRoot!.textContent).toContain("matches the saved installation");
   await click(panel, "diagnosis-copy");
   await vi.waitFor(() =>
     expect(panel.shadowRoot!.textContent).toContain("The browser could not copy"),
   );
+  const refusal = panel.shadowRoot!.querySelector(".form-message[role=alert]");
+  expect(refusal?.textContent).toContain("The browser could not copy");
+  expect(refusal?.nextElementSibling?.contains(q(panel, "diagnosis-copy"))).toBe(true);
   setLocale("es");
   await panel.updateComplete;
   expect(panel.shadowRoot!.textContent).toContain("Observado");
+  expect(panel.shadowRoot!.textContent).not.toContain("The browser could not copy");
   expect(panel.shadowRoot!.textContent).not.toContain("PRIVATE_COPY_FAILURE");
   expect(request).toHaveBeenCalledTimes(1);
   const closed = new Promise<void>((resolve) =>

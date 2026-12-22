@@ -16,7 +16,6 @@ receipt is queued or printing. Either answer can add a row and move the buttons 
 Allow for wrapped printer names and messages of different heights when a printer is missing,
 switched off or could not be read.
 
-Centre the empty message for fiscal warnings.
 A missing order keeps its own message.
 Shared tables and the Menus and Set menus lists show the loading shapes. Servers and the alerts
 popup offer Try again after a failed list read.

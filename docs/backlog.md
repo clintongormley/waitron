@@ -716,7 +716,7 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
 Detail: [backlog/dashboard.md](backlog/dashboard.md).
 
 - **A1912. Shared refusal lines.** Use shared feedback
-  for the remaining local lines in Till, Setup’s saved request and the certificate diagnosis window.
+  for the remaining local lines in Till and Setup’s saved request.
   [Detail](backlog/dashboard.md#a1912-shared-refusal-lines)
 
 - **Form implementation leftovers:** Eventual summary retirement. [Detail](backlog/dashboard.md#bundle-form-implementation-leftovers)
@@ -1214,8 +1214,8 @@ _Formerly B8, parts of B9, and the old Track C's correctness items; part of A9._
 
 The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-of-each-ui-design.md#a1795--keeping-it-one-of-each) to the watcher.
 
-- **A1799. One of each, round 2: loading, couldn't load, nothing here** (owner, 2026-12-02). Use the shared
-  empty message for fiscal warnings. Keep the till payment buttons in place while printer details load.
+- **A1799. One of each, round 2: loading, couldn't load, nothing here** (owner, 2026-12-02).
+  Keep the till payment buttons in place while printer details load.
   [Detail](backlog/architecture.md#a1799-one-of-each-round-2-loading-couldnt-load-nothing-here)
 - **A1308 closeout.** The 174 tables comprise 144 of the 145 planned tables, 24 later feature
   tables and six retained by recorded decisions. A1325 retired the planned `daily_closes` table.
