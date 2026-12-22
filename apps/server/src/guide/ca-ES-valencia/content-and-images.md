@@ -210,7 +210,7 @@ Arrossega la foto dins del quadrat i acosta-t’hi amb **Zoom (%)**. També pots
 al quadrat i fer servir les fletxes. Mantín premuda la tecla Maj per desplaçar-la més.
 Comprova **A la llista de la carta** i **A la pàgina del plat** abans de triar **Fet**.
 
-**Restablix** torna a centrar la foto amb un zoom del 100 %. Tria **Cancel·la** per conservar
+**Restablix** torna a centrar la foto amb un zoom del 100 %. Tria **Cancel·la** per conservar
 l’enquadrament que hi havia en obrir la finestra. **Fet** porta el nou enquadrament a Edita la
 foto. Tria **Guarda** allí per conservar-lo.
 

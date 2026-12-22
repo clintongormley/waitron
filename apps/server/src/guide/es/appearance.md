@@ -23,8 +23,8 @@ elecciones que lo forman:
 - **Fondo**: **Neutro** conserva los grises de Waitron, y **Teñido** da a la página, al relleno de
   los campos y a los bordes un ligero matiz del color de marca.
 - **Esquinas**: **Rectas**, **Estándar** o **Redondeadas**, para botones, campos y tarjetas.
-- **Tamaño del texto**: lo grande que el tema hace el texto de todas las pantallas: «100 %
-  (estándar)», o un paso mayor, como «115 %».
+- **Tamaño del texto**: lo grande que el tema hace el texto de todas las pantallas: «100 %
+  (estándar)», o un paso mayor, como «115 %».
 - **Colores fijados a mano**: los colores del tema que recibieron un valor propio en lugar de
   calcularse a partir del color de marca. La sección **Avanzado** del editor los
   fija, como explica «Fija colores y texto a mano», más abajo.
@@ -64,9 +64,9 @@ más abajo, y después las cuatro elecciones del tema:
   incompleto, el recuadro y la vista previa conservan el último color completo.
 - **Fondo**: **Neutro** o **Teñido**.
 - **Esquinas**: **Rectas**, **Estándar** o **Redondeadas**.
-- **Tamaño del texto**: un control deslizante con los pasos del 100 % al 130 % marcados con
+- **Tamaño del texto**: un control deslizante con los pasos del 100 % al 130 % marcados con
   números, con los cuatro tamaños debajo, por ejemplo «Texto en pantalla: pequeño 12 px · normal 14 px · grande 18 px
-  · muy grande 22 px» al 100 %.
+  · muy grande 22 px» al 100 %.
 
 Debajo del color de marca, **Elegir otro color para las pantallas oscuras** da a los botones
 principales de la versión oscura un color propio: abre Avanzado y su sección **Botones** y pone el
@@ -89,7 +89,7 @@ primero. Elige **Pantallas claras** o **Pantallas oscuras** para ver la muestra 
 
 Nada más en la página, ni ninguna otra pantalla, cambia hasta que guardas. **Usar el aspecto de
 Waitron** quita el logotipo y devuelve todas las elecciones a las de Waitron: el color de marca de
-Waitron, Neutro, esquinas Estándar, tamaño del texto 100 % y nada fijado a mano. No guarda
+Waitron, Neutro, esquinas Estándar, tamaño del texto 100 % y nada fijado a mano. No guarda
 nada por sí solo, y aparece desactivado mientras no hay logotipo y las elecciones ya son el aspecto
 de Waitron. **Cancelar** cierra el editor sin guardar ni preguntar. Si has cambiado algo, salir de la
 página y abrir otro tema desde la tarjeta Temas te lo preguntan antes.
@@ -101,7 +101,7 @@ de tu navegador. El **Tamaño del texto** del local afecta a las pantallas de to
 
 El control **Tamaño del texto** agranda el texto de todos los paneles, dispositivos TPV
 y pantallas de estación: cada uno de los cuatro tamaños de texto crece en el mismo porcentaje.
-El 100 % es el tamaño de Waitron, y el 130 %, el mayor. Los espacios no cambian, ni tampoco el tamaño mínimo de un botón, incluidos los botones de producto de una caja, así
+El 100 % es el tamaño de Waitron, y el 130 %, el mayor. Los espacios no cambian, ni tampoco el tamaño mínimo de un botón, incluidos los botones de producto de una caja, así
 que un nombre largo que ya no cabe ocupa otra línea.
 
 En un dispositivo TPV de un local cuyo [idioma principal](content-and-images.md#languages) es el español, una palabra de ocho
@@ -286,22 +286,22 @@ lleva la marca **Fijado a mano**, y **Usar el tamaño calculado**, **Usar el tip
 calculado** o **Usar el grosor calculado**, debajo, la devuelve. **Volver a calcularlos todos**
 devuelve las filas del texto junto con los colores.
 
-Un tamaño que fijas es el tamaño al 100 %, y el control **Tamaño del texto** lo agranda igual que
-los de Waitron. Fuera del 100 %, cada fila de tamaño dice lo que dibuja, por ejemplo «al 115 %: 16
+Un tamaño que fijas es el tamaño al 100 %, y el control **Tamaño del texto** lo agranda igual que
+los de Waitron. Fuera del 100 %, cada fila de tamaño dice lo que dibuja, por ejemplo «al 115 %: 16
 px», y la línea bajo el control da los tamaños dibujados.
 
 Un tamaño dibujado por debajo de 12 px avisa bajo su fila, por ejemplo «Texto pequeño: 10 px es
 menor que 12 px; un texto tan pequeño suele leerse mal.», con un botón que fija el tamaño más
-pequeño que dibuja 12 px: **Usar 12 px** al 100 %, o **Usar 9 px (12 px al 130 %)** con el control
-al 130 %. Cuenta como algo que se lee mal, igual que un color: lo cuentan la línea cerrada de
+pequeño que dibuja 12 px: **Usar 12 px** al 100 %, o **Usar 9 px (12 px al 130 %)** con el control
+al 130 %. Cuenta como algo que se lee mal, igual que un color: lo cuentan la línea cerrada de
 Avanzado, la línea cerrada de la sección Texto, **Corregir todos**, el diálogo **Difícil de leer** y
 la tarjeta Temas.
 
 Un tamaño dibujado por encima del tamaño con el que Waitron comprueba las cajas, que es el de
-Waitron al 130 % (16, 18, 23 y 29 px), recibe en cambio una nota: «Texto muy grande: 33 px es mayor
+Waitron al 130 % (16, 18, 23 y 29 px), recibe en cambio una nota: «Texto muy grande: 33 px es mayor
 que el tamaño con el que Waitron comprueba las cajas; los nombres largos pueden ocupar más líneas o
 cortarse.», con un botón que fija el tamaño más grande dentro de ese límite, por ejemplo **Usar 22
-px (29 px al 130 %)**. La nota no es un aviso: nada la cuenta y puedes guardar el tamaño tal cual.
+px (29 px al 130 %)**. La nota no es un aviso: nada la cuenta y puedes guardar el tamaño tal cual.
 
 Un tamaño que no es un número entero del 8 al 40 no se usa. Guardar indica «Introduce un número
 entero del 8 al 40.» debajo, no guarda nada y abre Avanzado y su sección Texto para mostrarlo.

@@ -70,11 +70,27 @@ Allow three hours per PR and under 1,000 changed lines except for Table service.
 
 ### 05 · Servers and recovery · 879 lines
 
+On 22 December the watcher cleared one Setup string correction in this batch. The guide and Setup both show “Descoñecida” when the backup date is unknown.
+
     Land-check:
-    product: 0-0
+    product: 1-1
     tests: 4-10
     files:
     - apps/server/src/guide-box-word.test.ts
+    - apps/server/src/guide/ca/appearance.md
+    - apps/server/src/guide/ca/card-readers.md
+    - apps/server/src/guide/ca/content-and-images.md
+    - apps/server/src/guide/ca/modules.md
+    - apps/server/src/guide/ca/products.md
+    - apps/server/src/guide/ca/table-service.md
+    - apps/server/src/guide/es/appearance.md
+    - apps/server/src/guide/es/card-readers.md
+    - apps/server/src/guide/es/content-and-images.md
+    - apps/setup/src/i18n/strings/restore-gl.ts
+    - apps/server/src/guide/es/modules.md
+    - apps/server/src/guide/es/products.md
+    - apps/server/src/guide/es/table-service.md
+    - docs/superpowers/plans/2026-12-21-k-a2218-galician-guides.md
     - apps/server/src/guide/gl/servers.md
     - apps/server/src/guide/gl/backups.md
     - apps/server/src/guide/gl/backup-recovery.md
@@ -159,3 +175,55 @@ Allow three hours per PR and under 1,000 changed lines except for Table service.
     - docs/backlog/languages.md
 
 </details>
+
+## A2233 · Combined batches 05–10 · 22 December 2026
+
+The combined pull request includes the Table service wording and updates to match the English guides. The fiscal paths are translated guide pages only.
+
+    Land-check:
+    product: 1-1
+    tests: 35-45
+    files:
+    - apps/server/src/guide-box-word.test.ts
+    - apps/server/src/guide-content.test.ts
+    - apps/server/src/guide/ca-ES-valencia/appearance.md
+    - apps/server/src/guide/ca-ES-valencia/card-readers.md
+    - apps/server/src/guide/ca-ES-valencia/content-and-images.md
+    - apps/server/src/guide/ca-ES-valencia/modules.md
+    - apps/server/src/guide/ca-ES-valencia/products.md
+    - apps/server/src/guide/ca-ES-valencia/table-service.md
+    - apps/server/src/guide/ca/appearance.md
+    - apps/server/src/guide/ca/card-readers.md
+    - apps/server/src/guide/ca/content-and-images.md
+    - apps/server/src/guide/ca/modules.md
+    - apps/server/src/guide/ca/products.md
+    - apps/server/src/guide/ca/table-service.md
+    - apps/server/src/guide/es/appearance.md
+    - apps/server/src/guide/es/card-readers.md
+    - apps/server/src/guide/es/content-and-images.md
+    - apps/server/src/guide/es/modules.md
+    - apps/server/src/guide/es/products.md
+    - apps/server/src/guide/es/table-service.md
+    - apps/server/src/guide/gl/aeat-certificate.md
+    - apps/server/src/guide/gl/appearance.md
+    - apps/server/src/guide/gl/backup-recovery.md
+    - apps/server/src/guide/gl/backups.md
+    - apps/server/src/guide/gl/box-status.md
+    - apps/server/src/guide/gl/content-and-images.md
+    - apps/server/src/guide/gl/data-protection.md
+    - apps/server/src/guide/gl/fiscal-filing.md
+    - apps/server/src/guide/gl/invoices.md
+    - apps/server/src/guide/gl/modifiers.md
+    - apps/server/src/guide/gl/modules.md
+    - apps/server/src/guide/gl/opening-hours.md
+    - apps/server/src/guide/gl/products.md
+    - apps/server/src/guide/gl/purchases.md
+    - apps/server/src/guide/gl/sales.md
+    - apps/server/src/guide/gl/servers.md
+    - apps/server/src/guide/gl/staff.md
+    - apps/server/src/guide/gl/table-service.md
+    - apps/server/src/guide/gl/time-zone.md
+    - apps/setup/src/i18n/strings/restore-gl.ts
+    - docs/backlog.md
+    - docs/backlog/languages.md
+    - docs/superpowers/plans/2026-12-21-k-a2218-galician-guides.md

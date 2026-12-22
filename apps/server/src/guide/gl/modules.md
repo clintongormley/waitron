@@ -101,6 +101,13 @@ Nese caso, **Non se presentou** e **Cancela** requiren **Emite tíckets e factur
 ademais de **Xestiona reservas**. Se che faltan permisos, a xanela indícao e conserva as opcións.
 Volve escoller unha para iniciar sesión como alguén que os teña. Waitron aplicará esa opción.
 
+Cada pagamento pendente ten a opción **Devolver…**, sexa cal sexa o estado da reserva.
+Nun móbil, está no menú da fila da reserva, por exemplo **Devolver o sinal de 40,00 €…**.
+Ábrese unha xanela que indica canto tes que devolverlle ao cliente. Se escolles **Devolver** o importe
+**en efectivo**, rexístrase a devolución en efectivo de todo o que queda e Waitron rectifica
+decontado o tícket ou a factura do pagamento para deixar o importe a cero. Para usar **Devolver…**
+precisas **Xestiona reservas** e **Emite tíckets e facturas rectificativas**.
+
 A rectificación envíase ao mesmo enderezo que o orixinal. Se non se enviou por correo,
 imprímese na impresora de tíckets do local para un tícket ou na de facturas para unha factura
 completa ([Impresoras do local](printers.md#venue-printers)). Se non se pode enviar nin imprimir
@@ -116,6 +123,9 @@ en vez da do orixinal. Os títulos das columnas dependen do idioma do local.
 - O IVE dese importe figura en **IVA que el cliente podría reclamar (EUR)** ou
   **VAT the customer could ask back (EUR)**.
 - O que devolviches figura en **Devuelto al cliente (EUR)** ou **Refunded to the customer (EUR)**.
+
+Cando unha conta desconta o pagamento dunha reserva **Reservada** ou **Sentada** e a reserva
+non ten ningún outro pagamento pendente, pasa automaticamente a **Completada**.
 
 ## Activa ou desactiva Pagamentos ou a normativa laboral española {#module-state}
 

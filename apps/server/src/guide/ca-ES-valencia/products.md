@@ -48,7 +48,7 @@ els filtres**. Si una categoria buida nova desapareix mentres filtres a Arbre, t
 ## Com es cobra l’IVA {#vat}
 
 Tot el que es menja o es beu al local es cobra amb un únic tipus, que apareix a l’editor del producte
-(«Consum al local: 10 % (tot el menjar i la beguda)»). Waitron l’actualitza quan canvia la llei; no hi ha
+(«Consum al local: 10 % (tot el menjar i la beguda)»). Waitron l’actualitza quan canvia la llei; no hi ha
 res a configurar.
 
 Si la teua regió grava el menjar per emportar d’una altra manera, **IVA per a emportar** conté el tipus amb què

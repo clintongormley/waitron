@@ -1,0 +1,59 @@
+# Copias de seguridade
+
+Abre **Copias de seguridade** no panel para escoller onde gardar as copias e preparar o que precisas se falla o servidor. Garda unha copia fóra do servidor para que, se o perdes, non perdas tamén a única copia.
+
+## Paquete de recuperación {#recovery-pack}
+
+Escolle **Imprime o paquete de recuperación**, escribe a túa chave mestra, volve escoller **Imprime o paquete de recuperación** e identifícate como che pide a pantalla. Usa **Descarga o PDF** ou **Abre para imprimir** e garda o paquete baixo chave, fóra do servidor.
+
+Se perdiches a chave mestra ou puido vela alguén que non debía, escolle **Crea unha chave mestra nova**. Descarga ou imprime o paquete novo e escolle **Continúa**. Conserva o paquete antigo e todos os anteriores mentres gardes algunha copia que poida precisar unha desas chaves.
+
+Revisa esta tarxeta despois de abrir o arranque de emerxencia en Cloud ou de crear unha chave mestra nova. Sigue as indicacións para imprimir un paquete novo e conserva os paquetes anteriores que che pida gardar. Se perdes un paquete ou queda exposto, consulta [Perdas habituais](data-protection.md#breach-losses). Para o arranque de emerxencia, consulta [Comproba o arranque de emerxencia en Cloud](servers.md#cloud-emergency).
+
+## Comproba unha copia de seguridade {#check-a-backup}
+
+Comproba que tes a chave que precisas antes de que falle o servidor. Na tarxeta **Paquete de recuperación**, escolle **Comproba unha copia de seguridade**, introduce a chave mestra e escolle **Comproba a copia de seguridade**. O servidor comproba a copia programada máis recente do cartafol ou do almacenamento fóra do servidor que configuraches. A tarxeta amosa a data da última comprobación correcta e a chave que usaches.
+
+Se a copia precisa unha chave anterior, usa o paquete coa chave indicada na mensaxe. Se non se puideron abrir os datos secretos da copia, escolle **Crea unha chave mestra nova** e volve facer a comprobación despois da seguinte copia, ou escolle **Informa dun problema**.
+
+## Exportación da configuración {#configuration-export}
+
+Para reutilizar a configuración nun local novo, introduce e confirma unha frase de acceso para a exportación de polo menos 12 caracteres e escolle **Descarga a configuración**. Garda o ficheiro descargado e a frase de acceso nun lugar seguro. Para recuperar este local a partir dunha copia, sigue [Recupera unha copia de seguridade](backup-recovery.md#source).
+
+Se usas o modo Preparación cunha conexión activa con Cloud, só podes exportar cando cada carta publicada coincide co seu borrador. Abre **Revisa e publica** para ver os cambios. Podes publicalos ou editar o borrador para que coincida coa carta publicada.
+
+## Copias programadas {#archives}
+
+Se escolles **Un cartafol neste servidor**, introduce a ruta completa. O exemplo `/var/lib/waitron/backups` é o cartafol de copias do propio servidor. Se falla o disco, perderás a copia gardada nel. Escolle almacenamento fóra do servidor ou Waitron Cloud para gardar unha copia fóra do servidor.
+
+Para usar **Almacenamento compatible con S3**, cubre os campos **Nome do depósito**, **Rexión**, **Identificador da chave de acceso** e **Chave de acceso secreta** cos datos do teu provedor. Indica o **Enderezo de conexión (en branco para Amazon S3)** ou o **Cartafol (opcional)** se cómpre. Podes escoller só o almacenamento ou gardar as copias tanto no cartafol coma no almacenamento.
+
+Escolle os días e a hora, cantas copias queres conservar e que antigüidade máxima poden ter. Deixa seleccionada a opción **Deixa que escolla o servidor (tras o peche e os informes do día)** se queres facer as copias despois do peche e dos informes do día. Despois escolle **Activa as copias de seguridade**.
+
+Se a mensaxe por riba dos controis indica que o servidor non puido cargar a configuración nova e **Activa as copias de seguridade** está dispoñible, volve escoller esa opción.
+
+Se podes escoller **Waitron Cloud**, esa opción usa a conexión do servidor con Cloud. Selecciona **Todos os días** para que Cloud reciba as copias segundo o horario do teu local. Waitron Cloud decide cando caducan as súas copias antigas.
+
+Coas copias activadas, usa **Cambia o destino ou o horario** e **Garda os cambios** para axustalas. Comproba o día e a hora da última copia de cada destino e atende os fallos que aparezan.
+
+Se Cloud deixa de estar dispoñible, abre **Cambia o destino ou o horario** e escolle **Retira Waitron Cloud**. Mantén seleccionado un cartafol ou o almacenamento fóra do servidor e garda os cambios.
+
+## Garda as túas chaves {#keys}
+
+A chave mestra, na primeira páxina do paquete de recuperación, abre os ficheiros de copia de seguridade e as copias continuas e autoriza a súa restauración. Conserva o paquete coa chave mestra que precisa cada copia.
+
+Para cambiar a chave das copias, escolle **Cambia a chave das copias de seguridade** na tarxeta **Paquete de recuperación** e escribe a chave mestra. As copias novas usan a seguinte chave, que un servidor que retiraches non pode ler.
+
+Conserva as chaves e os paquetes anteriores das copias que aínda gardas. Consulta [Acredita o acceso á copia seleccionada](backup-recovery.md#proof) para saber que precisas ao restaurar.
+
+## Copia continua na túa localización das copias de seguridade {#bucket-copy}
+
+O modo Demostración non ofrece esta copia.
+
+En **Copia continua na túa localización das copias de seguridade**, introduce os datos de conexión da localización das copias de seguridade. Escolle **Proba** e despois **Garda e activa**. Revisa **Última copia confirmada** e **Cambios pendentes na localización das copias de seguridade** para saber ata que punto está ao día a túa copia.
+
+Usa **Cambia a localización das copias de seguridade** para actualizar a conexión. Se precisas restaurar a copia noutro servidor, sigue [Escolle a túa copia](backup-recovery.md#source).
+
+Se a copia se detén, le o motivo xunto a **Copia continua**. Se aparece **Volve iniciar a copia**, esa opción volve intentalo coa configuración gardada. Se o cartafol contén unha copia que Waitron non pode usar, escolle un cartafol sen usar en **Cambia a localización das copias de seguridade**.
+
+Se a túa localización das copias de seguridade indica que outro servidor pode estar a gardar a copia, usa **Cambia a localización das copias de seguridade** só se sabes que este servidor atende o local. Se indica que outro servidor puido facerse cargo da copia, reiniciar este servidor non a reanudará. Escolle un cartafol novo só se sabes que este servidor atende o local. Se outro servidor substituíu este, apágao.

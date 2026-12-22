@@ -53,7 +53,7 @@ todo** en **Filtros**.
 ## Cómo se cobra el IVA {#vat}
 
 Todo lo que se come o se bebe en el local se cobra con un único tipo, que se muestra en el editor
-del producto («Para comer aquí: 10 % (toda la comida y bebida)»). Waitron lo actualiza cuando
+del producto («Para comer aquí: 10 % (toda la comida y bebida)»). Waitron lo actualiza cuando
 cambia la ley; no hay nada que configurar.
 
 Si tu región grava de otra forma la comida para llevar, **IVA para llevar** guarda el tipo con el

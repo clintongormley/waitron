@@ -1,7 +1,7 @@
 # Lectores de tarjetas
 
 Abre **Lectores de tarjetas** en **Hardware** para ver cada lector y si funciona. Un punto ámbar
-en la columna **Batería** indica un 20 % o menos: carga ese lector. Si no aparece
+en la columna **Batería** indica un 20 % o menos: carga ese lector. Si no aparece
 el porcentaje de batería de un lector, comprueba su carga en el propio lector.
 
 Si las dos listas pierden la conexión con el servidor, **Reintentar** vuelve a cargar Lectores de tarjetas y Otros datáfonos a la vez.
