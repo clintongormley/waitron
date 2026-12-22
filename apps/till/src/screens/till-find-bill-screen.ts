@@ -5,6 +5,7 @@ import { formatDateRange } from "@waitron/shared";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import { choiceChip, choiceChipStyles } from "@waitron/ui/src/components/choice-chip.js";
 import type { RefundSubmission } from "../state/bill-payment.js";
+import { refundResultStyles, type RefundEnding } from "../widgets/give-back-result.js";
 import { tipSheet, TipRefund } from "./find-tip-sheet.js";
 import { billMoneyNoticeStyles } from "./bill-money-notice.js";
 import type { BillBalance } from "../api/payments-api.js";
@@ -67,6 +68,7 @@ export class TillFindBillScreen extends LitElement {
     new LocaleChangeController(this);
   }
   static override styles = [
+    refundResultStyles,
     baseStyles,
     actionChoiceStyles,
     choiceChipStyles,
@@ -208,6 +210,7 @@ export class TillFindBillScreen extends LitElement {
     timeZone: string;
     balance?: BillBalance;
     refund?: TipRefund;
+    ending?: RefundEnding;
     error?: FailedReadView;
   };
   #retryTip: { submission: RefundSubmission | null } = { submission: null };
@@ -217,7 +220,7 @@ export class TillFindBillScreen extends LitElement {
     this.tip = undefined;
   }
 
-  async #openTip(row: TransactionRow, timeZone: string, refusal?: string) {
+  async #openTip(row: TransactionRow, timeZone: string, refusal?: string, ending?: RefundEnding) {
     this.#closeTip();
     const { signal } = (this.#tipRead = new AbortController());
     this.tip = { row, timeZone };
@@ -231,19 +234,29 @@ export class TillFindBillScreen extends LitElement {
         this.#retryTip,
         row.workingOrderId!,
         signal,
-        async (refusal) => {
+        async (refusal, ending) => {
           await this.#reread();
           if (signal.aborted) return;
           const updated = this.rows.find((r) => r.transactionId === row.transactionId);
-          if (!updated) return this.#closeTip();
-          await this.#openTip(updated, timeZone, refusal);
+          if (!updated) {
+            if (ending) this.tip = { row, timeZone, ending };
+            else this.#closeTip();
+            return;
+          }
+          await this.#openTip(updated, timeZone, refusal, ending);
         },
         refusal,
+        ending,
       );
       this.tip = { row, timeZone, balance, refund };
     } catch (error) {
       if (!signal.aborted)
-        this.tip = { row, timeZone, error: failedTillRead(error, "bill_pay.balance_unavailable") };
+        this.tip = {
+          row,
+          timeZone,
+          ending,
+          error: failedTillRead(error, "bill_pay.balance_unavailable"),
+        };
     }
   }
   @state() private underWay: RefundsUnderWay = { corrections: [], waitingRefunds: [] };
