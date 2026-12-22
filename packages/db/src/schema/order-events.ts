@@ -101,7 +101,11 @@ export const orderEvents = table(
     check(
       "order_events_draft_ck",
       sql`${t.kind} not like 'draft.%' or
-        (${t.draftId} is not null and ${t.actorId} is not null and ${t.toPerson} is not null)`,
+        (${t.draftId} is not null and ${t.toPerson} is not null and (
+          ${t.actorId} is not null or
+          (${t.kind} = 'draft.discarded' and ${t.actorDeviceId} is null and
+           json_extract(${t.detail}, '$.source') is 'business_day_close')
+        ))`,
     ),
   ],
 );

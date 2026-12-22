@@ -219,7 +219,7 @@ Quan un client d’una taula necessita una factura al seu nom, tria **Factura co
 introduïx el seu identificador, la seua raó social i l’adreça completa; després tria **Fes servir la factura completa**, abans d’imprimir el compte
 o de cobrar-ne l’últim pagament. La tria guardada permet que el compte supere el límit de la factura simplificada. Cobrar tot el compte de la taula
 o imprimir-lo amb **Imprimix el compte** emet la factura; registrar-lo sense cobrar amb **Tanca sense
-cobrar** també l’emet, i l’import queda pendent de pagament. Si el compte continua obert, al final de la jornada Waitron espera que es resolguen els pagaments pendents i s’envien els plats retinguts o sense enviar abans d’emetre la factura.
+cobrar** també l’emet, i l’import queda pendent de pagament. Si el compte continua obert, al final de la jornada Waitron espera que es resolguen els pagaments pendents i s’envien els plats en espera abans d’emetre la factura.
 
 En una taula, obri **Factura completa** des de **⋮** a la part de dalt de la comanda. També pots triar
 **Fes una factura completa** en **Cobra**. Després de guardar un client, Cobra mostra el seu nom amb **Canvia**.
@@ -1274,8 +1274,8 @@ En el taulell s’obri com a comanda del Taulell i es cobra allí com qualsevol 
 
 Un compte d’una taula que continua obert quan acaba el dia de treball rep el tiquet en eixe moment,
 sense imprimir-lo. Si no ha arribat al client, apareix en **Avisos** del tauler: imprimix-lo des de
-**Comandes** allí. Cobra’l amb **Cobra**, o registra’l com a no pagat amb **Tanca sense cobrar**. Un
-compte amb plats en espera o encara sense enviar continua obert. Encara que el client haja pagat de més, si queda un plat sense enviar, el compte continua obert i el plànol marca la taula com a **Sense enviar**.
+**Comandes** allí. Cobra’l amb **Cobra**, o registra’l com a no pagat amb **Tanca sense cobrar**. Si hi ha plats en espera, el compte continua obert. Envia els plats que encara vulgues servir abans que acabe la jornada.
+Quan emet el tiquet o liquida el compte al tancament de la jornada, Waitron cancel·la els plats que queden a la cistella d’este compte.
 Un compte amb una devolució en curs
 d’un pagament que té el seu propi tiquet o factura continua obert fins que eixa devolució s’acaba o
 es cancel·la. Un compte que este servidor va trobar obert després d’un canvi d’emergència o d’una

@@ -12,7 +12,7 @@
 
 ## Box changes
 
-- [ ] **Day close.** Today an unpaid table gets an invoice for sent dishes but keeps its basket (close-without-paying-api.test.ts:2487). In close-of-day.ts cancel that basket without kitchen work on every bill issued or settled, including exactly paid, discounted, overpaid and money with no sent lines. After the last refusal, reuse discardPartyDrafts for one bill in day-close-draft.ts, release its editor and record Day close as actor. Allow no person only for that marked discard in order-events.ts. Keep the basket on refusal or rollback. Flip close-of-day.test.ts:738,766 and bill-overpaid.test.ts:907 and test caller attribution, no kitchen job and pending money.
+- [x] **Day close.** Today an unpaid table gets an invoice for sent dishes but keeps its basket (close-without-paying-api.test.ts:2487). In close-of-day.ts cancel that basket without kitchen work on every bill issued or settled, including exactly paid, discounted, overpaid and money with no sent lines. After the last refusal, reuse discardPartyDrafts for one bill in day-close-draft.ts, release its editor and record Day close as actor. Allow no person only for that marked discard in order-events.ts. Keep the basket on refusal or rollback. Flip close-of-day.test.ts:738,766 and bill-overpaid.test.ts:907 and test caller attribution, no kitchen job and pending money.
 - [ ] **Reopen.** Remove the undecided refusal from split-after-print-money.ts. Keep revision, earlier-day approval and payment and refund waits. Keep as tip is one write. Count remaining held money once in reopened-bill-money.ts. In bill-refunds.ts return it against its payment, never the meal tender. Let core.sql convert that share to a tip while reopened, preserving gross and refund limits. Keep Find’s Overpaid row while open. Limit undecidedCentsSql and every reader to the remaining excess after closing again.
 - [ ] **Tests first.** In bill-overpaid and bill-reopen-settle add a dish to a reopened €40 bill paid €50. At €50 check one correction and VAT, no excess in Find, alerts or refunds. At €45 show €5 over until printed, then only €5 available. Check cash, card, Keep, a pending refund and a stale second till. Test the sum once and each caller’s own answer. Update all five table-service guides (English lines 222 and 1185), backlog and design. Rebuild baseline, run unchanged fiscal tests and two reviews. Owner lands.
 
@@ -42,6 +42,7 @@ files:
 - apps/server/src/closed-bill-money.ts
 - apps/server/src/daily-sales-figures.ts
 - apps/server/src/day-close-draft.ts
+- apps/server/src/order-drafts.ts
 - apps/server/src/find-bill-bills.ts
 - apps/server/src/find-bill-transactions.ts
 - apps/server/src/find-bill-types.ts

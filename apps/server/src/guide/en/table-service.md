@@ -219,7 +219,7 @@ When a table customer needs an invoice in their name, choose **Full invoice** fo
 enter their identifier, legal name and complete address, then choose **Use full invoice**, before the bill is printed
 or takes its final payment. The saved choice lets the bill grow above the simplified-invoice limit. Paying the table bill in full
 or printing it with **Print the bill** issues the invoice; recording it unpaid with **Close without
-paying** also issues it, leaving the amount unpaid. If the bill is still open at day end, Waitron waits for unsent or held dishes and pending payments before issuing the invoice.
+paying** also issues it, leaving the amount unpaid. If the bill is still open at day end, Waitron waits for held dishes and pending payments before issuing the invoice.
 
 At a table, open **Full invoice** from **⋮** at the top of the order. You can also choose
 **Full invoice instead** in **Pay**. After you save a customer, Pay shows their name with **Change**.
@@ -1212,8 +1212,8 @@ and is paid there like any other.
 
 At day end, Waitron normally issues a receipt for each open table bill without printing it.
 If it has not reached the customer, **Alerts** on the dashboard lists it: print it from **Orders** there. Take its
-payment with **Pay**, or record it unpaid with **Close without paying**. A bill with dishes held or not yet sent stays
-open. If the guest overpaid and a dish is still in the basket, the floor marks the table **Unsent**.
+payment with **Pay**, or record it unpaid with **Close without paying**. A bill with held dishes stays open. Send any dishes you still want before day end.
+When Waitron issues or settles the bill at day end, it cancels any dishes left in its basket.
 A bill with a refund under way on a payment that has its own receipt or invoice stays
 open until that refund is finished or cancelled. A bill this box found open after an emergency switch or a restore
 stays open until you [answer **Has this table paid?**](table-service.md#copied-bill) for it. After an

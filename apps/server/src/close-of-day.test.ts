@@ -515,6 +515,9 @@ describe("issueBillAtClose", () => {
       "Croquettes",
     );
     const [payment] = await insertPayment(tabId, "received", 6000);
+    await basket({ tabId, partyId });
+    const edit = () => inTx(venue, (tx) => readBillEditState(tx, tabId));
+    const before = await edit();
     const interrupted = new Error("interrupted close");
     await leftAlone({ tabId, partyId }, async () => {
       await expect(
@@ -531,6 +534,7 @@ describe("issueBillAtClose", () => {
         }),
       ).rejects.toBe(interrupted);
     });
+    expect(await edit()).toEqual(before);
     expect(
       venue.db.all(sql`select applied, held from bill_payments where working_order_id = ${tabId}`),
     ).toEqual([{ applied: 6000, held: 0 }]);
@@ -613,11 +617,81 @@ describe("issueBillAtClose", () => {
     expect(countOf(refunds)).toBe(beforeRefunds);
   });
 
+  async function basket(party: Pick<Party, "tabId" | "partyId">) {
+    await inTx(venue, (tx) =>
+      saveDraft(tx, party.partyId, venue.operatorId, {
+        billId: party.tabId,
+        draftId: null,
+        revision: 0,
+        lines: [
+          {
+            menuItemId: venue.offerFor("Tarta"),
+            quantity: "1",
+            options: [],
+            extras: [],
+            note: null,
+            courseId: null,
+            makeAt: null,
+          },
+        ],
+      }),
+    );
+  }
+
+  it("settles an exactly paid bill and attributes its discarded basket to day close", async () => {
+    const party = await seatedWith(venue, "Red wine bottle");
+    await insertPayment(party.tabId, "received", 3000);
+    await basket(party);
+
+    const kitchen = countOf(ticketItems);
+    expect(await close(party.tabId)).toMatchObject({ kind: "issued" });
+    expect(await statusOf(venue, party.tabId)).toBe("settled");
+    expect(countOf(ticketItems)).toBe(kitchen);
+    expect(await inTx(venue, (tx) => readBillEditState(tx, party.tabId))).toMatchObject({
+      editorId: null,
+      draftId: null,
+    });
+    expect(
+      venue.db.all(sql`select actor_id, actor_device_id, json_extract(detail, '$.source') as source
+        from order_events where kind = 'draft.discarded' and draft_id in
+        (select id from order_drafts where bill_id = ${party.tabId} and state = 'discarded')`),
+    ).toEqual([{ actor_id: null, actor_device_id: null, source: "business_day_close" }]);
+  });
+
+  it("applies the held discount when settling a paid bill with a basket", async () => {
+    const party = await seatedWith(venue, "Red wine bottle");
+    const complaint = await inTx(
+      venue,
+      async (tx) => (await createAdjustmentReason(tx, REASONS.complaint)).id,
+    );
+    const heldId = await inTx(venue, (tx) =>
+      holdDiscount(
+        tx,
+        {
+          reasonId: { complaint } as Record<keyof typeof REASONS, string>,
+          staffId: venue.operatorId,
+        },
+        { workingOrderId: party.tabId },
+      ),
+    );
+    await insertPayment(party.tabId, "received", 2700);
+    await basket(party);
+    expect(await close(party.tabId)).toMatchObject({ kind: "issued" });
+    expect(await statusOf(venue, party.tabId)).toBe("settled");
+    expect(await salesOf(party.tabId)).toMatchObject([{ total: 2700 }]);
+    expect(venue.db.all(sql`select id from bill_discounts where id = ${heldId}`)).toEqual([]);
+    expect(await venue.db.$count(adjustments, eq(adjustments.workingOrderId, party.tabId))).toBe(1);
+  });
+
   it("skips a bill whose payment is pending, and issues it once that payment is received", async () => {
     const party = await seatedWith(venue, "Red wine bottle");
+    await basket(party);
+    const edit = () => inTx(venue, (tx) => readBillEditState(tx, party.tabId));
+    const before = await edit();
     const [payment] = await insertPayment(party.tabId, "pending", 500);
 
     expect(await leftAlone(party, () => close(party.tabId))).toEqual({ kind: "money_moving" });
+    expect(await edit()).toEqual(before);
 
     await inTx(venue, (tx) =>
       tx
@@ -733,92 +807,6 @@ describe("issueBillAtClose", () => {
       expect(await leftAlone(party, () => close(party.tabId))).toEqual({
         kind: "not_due",
       });
-    });
-
-    it("a bill fully paid but held by an open draft", async () => {
-      const party = await seatedWith(venue, "Red wine bottle");
-      await insertPayment(party.tabId, "received", 3000);
-      await inTx(venue, (tx) =>
-        saveDraft(tx, party.partyId, venue.operatorId, {
-          billId: party.tabId,
-          draftId: null,
-          revision: 0,
-          lines: [
-            {
-              menuItemId: venue.offerFor("Tarta"),
-              quantity: "1",
-              options: [],
-              extras: [],
-              note: null,
-              courseId: null,
-              makeAt: null,
-            },
-          ],
-        }),
-      );
-
-      expect(await leftAlone(party, () => close(party.tabId))).toEqual({
-        kind: "left_open",
-        reason: "owes_nothing",
-      });
-    });
-
-    it("a bill paid its discounted total but held by an open draft, its discount still held", async () => {
-      const party = await seatedWith(venue, "Red wine bottle");
-      const complaint = await inTx(
-        venue,
-        async (tx) => (await createAdjustmentReason(tx, REASONS.complaint)).id,
-      );
-      const heldId = await inTx(venue, (tx) =>
-        holdDiscount(
-          tx,
-          {
-            reasonId: { complaint } as Record<keyof typeof REASONS, string>,
-            staffId: venue.operatorId,
-          },
-          { workingOrderId: party.tabId },
-        ),
-      );
-      await insertPayment(party.tabId, "received", 2700);
-      await inTx(venue, (tx) =>
-        saveDraft(tx, party.partyId, venue.operatorId, {
-          billId: party.tabId,
-          draftId: null,
-          revision: 0,
-          lines: [
-            {
-              menuItemId: venue.offerFor("Tarta"),
-              quantity: "1",
-              options: [],
-              extras: [],
-              note: null,
-              courseId: null,
-              makeAt: null,
-            },
-          ],
-        }),
-      );
-      const linesOf = () =>
-        venue.db.all<{ id: string; lineTotal: number }>(
-          sql`select id, line_total as lineTotal from working_order_lines
-              where working_order_id = ${party.tabId} order by line_no`,
-        );
-      const lines = linesOf();
-
-      expect(await leftAlone(party, () => close(party.tabId))).toEqual({
-        kind: "left_open",
-        reason: "owes_nothing",
-      });
-
-      expect(
-        venue.db.all(sql`select id from bill_discounts where working_order_id = ${party.tabId}`),
-      ).toEqual([{ id: heldId }]);
-      expect(
-        await inTx(venue, (tx) =>
-          tx.select().from(adjustments).where(eq(adjustments.workingOrderId, party.tabId)),
-        ),
-      ).toEqual([]);
-      expect(linesOf()).toEqual(lines);
     });
 
     it("a bill a restore left for staff", async () => {

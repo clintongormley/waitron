@@ -56,6 +56,7 @@ import {
   type PricedInvoice,
 } from "./working-order-invoice.js";
 import { ordersWithUnfiredDish } from "./working-order-serving.js";
+import { discardDayCloseDraft } from "./day-close-draft.js";
 import "./errors.js";
 
 /** What "due" means for one call: bills counted as opened before `dayStartedAt` are due, and
@@ -113,7 +114,7 @@ export async function issueBillAtClose(
   await deps.backend.refuseUntilRecordable(tx, reading);
   const settledAt = new Date(Date.parse(dayEndedAt(rule.venueClock, bill.openedAt)) - 1);
   let invoice: PricedInvoice;
-  let overpaid: boolean;
+  let paidInFull: boolean;
   try {
     await refuseBillPaymentInFlight(tx, billId, bill.status);
     // A walkout refuses such a bill until staff cancel the dish (D4); once issued it would not.
@@ -131,11 +132,12 @@ export async function issueBillAtClose(
       compareDecimal(figures.due, ZERO) < 0 ? "owes" : issuedBillStanding(figures.due, owed);
     if ((bill.partyId === null || bill.lines === 0) && standing !== "overpaid")
       return { kind: "not_due" };
-    if (standing === "nothing_owed") return { kind: "left_open", reason: "owes_nothing" };
-    overpaid = standing === "overpaid";
-    if (overpaid) {
-      // A waiter can only send or discard the basket while its bill is open.
-      if (await billHasUnsent(tx, billId)) return { kind: "left_open", reason: "unsent_dishes" };
+    if (standing === "nothing_owed" && !(await billHasUnsent(tx, billId)))
+      return { kind: "left_open", reason: "owes_nothing" };
+    paidInFull = standing !== "owes";
+    if (standing === "overpaid") {
+      if (bill.partyId === null && (await billHasUnsent(tx, billId)))
+        return { kind: "left_open", reason: "unsent_dishes" };
       for (const { row, cents } of await excessPayments(tx, billId, paid, overpaidBy(owed)!)) {
         await tx
           .update(billPayments)
@@ -144,7 +146,8 @@ export async function issueBillAtClose(
       }
       if (bill.lines === 0) {
         await settleEmptyBill(tx, billId, settledAt.toISOString(), false, deps.log);
-        await finishOverpaid(tx, cfg, billId, bill);
+        await discardDayCloseDraft(tx, billId);
+        await finishPaidBill(tx, cfg, billId, bill);
         return { kind: "closed_empty" };
       }
     }
@@ -169,7 +172,8 @@ export async function issueBillAtClose(
   const { saleId } = await issueUnpaidInvoice(tx, deps, cfg, invoice, bill.openedBy);
   await recordReceiptUndelivered(tx, saleId, bill.openedBy);
   if (bill.status === "open") await markOrderPlaced(tx, deps.clock, cfg, billId, bill.openedBy);
-  if (overpaid) {
+  await discardDayCloseDraft(tx, billId);
+  if (paidInFull) {
     const tenders = partPaymentTenders(await readHeld(tx, [billId]));
     await settleIssuedOrder(
       tx,
@@ -178,14 +182,14 @@ export async function issueBillAtClose(
       settledAt,
       deps.log,
     );
-    await finishOverpaid(tx, cfg, billId, bill);
+    await finishPaidBill(tx, cfg, billId, bill);
   } else if (decimalToCents(total) === 0) await settleIssuedOwingNothing(tx, deps, billId, saleId);
-  if (!overpaid && bill.partyId !== null) await bumpPartyRevision(tx, bill.partyId);
+  if (!paidInFull && bill.partyId !== null) await bumpPartyRevision(tx, bill.partyId);
   deps.log?.("info", "close_of_day.issued", { workingOrderId: billId, saleId });
   return { kind: "issued", saleId };
 }
 
-async function finishOverpaid(
+async function finishPaidBill(
   tx: Transaction,
   cfg: SaleOriginConfig,
   billId: string,

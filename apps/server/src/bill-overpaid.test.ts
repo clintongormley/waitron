@@ -907,29 +907,30 @@ describe("A1515 a bill left owing less than it was paid", () => {
     },
   );
 
-  it("leaves the morning basket available to its waiter after day close", async () => {
+  it("discards the basket on a bill with money and no remaining dishes", async () => {
+    const { tabId: billId, partyId } = await seatedWith(venue, "Croquettes");
+    await take(billId, "cash", "5.00");
+    expect(await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 1)).toMatchObject({
+      status: 200,
+    });
+    await saveDish(partyId, billId, venue.offerFor("Tarta"));
+    expect((await closeBillOnNextDay(venue, billId)).outcome.kind).toBe("closed_empty");
+    expect(await invoicesOf(billId)).toEqual([]);
+    expect(await inTx(venue, (tx) => readBillEditState(tx, billId))).toMatchObject({
+      draftId: null,
+      editorId: null,
+    });
+  });
+
+  it("sets aside the extra and discards the morning basket at day close", async () => {
     const { partyId, billId, paymentId } = await overpaidBill();
-    const draft = await saveDish(partyId, billId, venue.offerFor("Tarta"));
-    const { outcome } = await closeBillOnNextDay(venue, billId);
-    expect(outcome).toEqual({ kind: "left_open", reason: "unsent_dishes" });
-    expect(await statusOf(venue, billId)).toBe("open");
-    expect(await paymentOf(paymentId)).toEqual({ applied: "15.00", tip: "0.00" });
-    expect(fiscalRecordCount(venue, billId)).toBe(0);
-    const [bill] = await venue.db.select().from(workingOrders).where(eq(workingOrders.id, billId));
-    const answer = await send(
-      venue.app,
-      venue.cookie,
-      "POST",
-      `/api/parties/${partyId}/drafts/${draft.id}/discard`,
-      {
-        revision: draft.revision,
-        expectedRevision: bill!.revision,
-        submissionId: randomUUID(),
-        expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
-      },
-    );
-    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    await saveDish(partyId, billId, venue.offerFor("Tarta"));
     expect((await closeBillOnNextDay(venue, billId)).outcome.kind).toBe("issued");
+    expect(await paymentOf(paymentId)).toEqual({ applied: "10.00", tip: "0.00" });
+    expect(await inTx(venue, (tx) => readBillEditState(tx, billId))).toMatchObject({
+      draftId: null,
+      editorId: null,
+    });
     expect(await statusOf(venue, billId)).toBe("settled");
     expect(fiscalRecordCount(venue, billId)).toBe(1);
   });

@@ -347,7 +347,11 @@ CREATE TABLE `order_events` (
 	CONSTRAINT "order_events_group_ck" CHECK("order_events"."kind" not like 'group.%' or
         ("order_events"."party_id" is not null and (("order_events"."actor_id" is null) <> ("order_events"."actor_device_id" is null)))),
 	CONSTRAINT "order_events_draft_ck" CHECK("order_events"."kind" not like 'draft.%' or
-        ("order_events"."draft_id" is not null and "order_events"."actor_id" is not null and "order_events"."to_person" is not null))
+        ("order_events"."draft_id" is not null and "order_events"."to_person" is not null and (
+          "order_events"."actor_id" is not null or
+          ("order_events"."kind" = 'draft.discarded' and "order_events"."actor_device_id" is null and
+           json_extract("order_events"."detail", '$.source') is 'business_day_close')
+        )))
 );
 --> statement-breakpoint
 CREATE INDEX `order_events_party_idx` ON `order_events` (`party_id`);--> statement-breakpoint

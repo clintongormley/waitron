@@ -229,7 +229,7 @@ la cuenta, introduce su identificador, su razón social y su dirección completa
 factura completa** antes de imprimir la cuenta o de su último pago. La elección guardada permite superar el límite de factura simplificada. Al cobrar toda
 la cuenta o al imprimirla con **Imprimir la cuenta** se emite la factura; al registrarla sin pagar con
 **Cerrar sin cobrar** también se emite y queda pendiente de pago. Si la cuenta sigue abierta,
-al terminar el día de trabajo, Waitron espera a que se resuelvan los pagos pendientes y se envíen los platos retenidos o sin enviar antes de emitir la factura.
+al terminar el día de trabajo, Waitron espera a que se resuelvan los pagos pendientes y se envíen los platos en espera antes de emitir la factura.
 
 En una mesa, abre **Factura completa** desde **⋮** en la parte superior del pedido. También puedes
 elegir **Factura completa en su lugar** en **Cobrar**. Tras guardar un cliente, Cobrar muestra
@@ -1272,8 +1272,8 @@ como pedido de mostrador y se cobra allí como cualquier otro.
 
 Una cuenta de mesa que sigue abierta al terminar el día de trabajo recibe entonces su ticket, sin
 imprimirlo. Si no ha llegado al cliente, aparece en **Avisos** del panel: imprímelo allí desde
-**Pedidos**. Cóbrala con **Cobrar** o regístrala sin pagar con **Cerrar sin cobrar**. Una cuenta con platos en espera
-o sin enviar sigue abierta. Aunque el cliente haya pagado de más, si queda un plato sin enviar, la cuenta sigue abierta y el plano marca la mesa como **Sin enviar**.
+**Pedidos**. Cóbrala con **Cobrar** o regístrala sin pagar con **Cerrar sin cobrar**. Si hay platos en espera, la cuenta sigue abierta. Envía los platos que aún quieras servir antes de que termine el día.
+Al emitir el ticket o liquidar la cuenta al cierre del día, Waitron cancela los platos que quedan en la cesta de esa cuenta.
 Una cuenta con una devolución en curso de un pago que tiene su propio
 ticket o factura sigue abierta hasta que esa devolución se termine o se anule. Una cuenta que este servidor
 encontró abierta tras un traspaso de emergencia o una restauración sigue abierta hasta que
