@@ -194,10 +194,15 @@ describe("chosen-day attendance detail", () => {
       el.shadowRoot!.querySelector("wt-foot-button-bar > [slot=message][data-error][role=alert]")!
         .textContent,
     ).toBe("Could not send the request");
+    const bar = el.shadowRoot!.querySelector("wt-foot-button-bar")!;
+    expect(getComputedStyle(bar).getPropertyValue("--wt-foot-content-max-width")).not.toBe("");
     expect(el.shadowRoot!.querySelector(".first-read-notice")).toBeNull();
     el.busy = true;
     await el.updateComplete;
     expect(button(el, "[data-fix-entry]").hasAttribute("disabled")).toBe(true);
+    el.dashboard = true;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("wt-form-actions")?.error).toBe(el.error);
   });
 
   it("a close announced by a field inside the dialog leaves it open", async () => {

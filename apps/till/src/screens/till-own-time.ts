@@ -913,7 +913,7 @@ export class TillOwnTime {
       .reading=${this.attendanceSnapshot?.reading || this.clockSnapshot.reading}
       .leaving=${this.#answeringLater}
       .error=${readFailure ? "" : attendanceMessage}
-      .readError=${readFailure ? { message: attendanceMessage, unreachable: attendanceMessage === t("server.none_answering") } : undefined}
+      .readError=${readFailure ? { message: attendanceMessage, unreachable: this.attendanceSnapshot?.readError?.unreachable || attendanceMessage === t("server.none_answering") } : undefined}
       @attendance-edit=${this.#questionListeners.edit}
       @attendance-confirm=${this.#questionListeners.confirm}
       @attendance-not-working=${this.#questionListeners.notWorking}

@@ -59,24 +59,32 @@ export class TillClockOutSheet extends LitElement {
       }
       h2 {
         font-size: var(--wt-font-size-xl);
-        margin: 0;
+        margin: 0 0 var(--wt-space-3);
+      }
+      div[role="status"] {
+        position: relative;
+      }
+      wt-placeholder {
+        block-size: 1lh;
+        inline-size: 40%;
       }
       p {
         color: var(--wt-color-text-muted);
         margin: var(--wt-space-2) 0 var(--wt-space-3);
       }
-      dl {
+      dl,
+      .summary {
         border: var(--wt-field-line-width) solid var(--wt-color-border);
         border-radius: var(--wt-radius-md);
         margin: 0;
       }
-      dl > div {
+      :is(dl, .summary) > div {
         display: flex;
         justify-content: space-between;
         gap: var(--wt-space-3);
         padding: var(--wt-space-2) var(--wt-space-3);
       }
-      dl > div + div {
+      :is(dl, .summary) > div + div {
         border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
       }
       dd {
@@ -142,7 +150,7 @@ export class TillClockOutSheet extends LitElement {
       if (!request.signal.aborted && value.personId === personId && value.date === date)
         this.day = value;
     } catch (error) {
-      if (!request.signal.aborted) this.failure = failedTillRead(error, "clock.out_unavailable");
+      if (!request.signal.aborted) this.failure = failedTillRead(error, "clock.out_failed");
     } finally {
       if (!request.signal.aborted) this.reading = false;
     }
@@ -178,7 +186,17 @@ export class TillClockOutSheet extends LitElement {
             sessions === null
               ? this.reading
                 ? html`<div role="status" aria-label=${t("clock.reading")}>
-                    ${this.#pendingRead.render()}
+                    ${
+                      this.#pendingRead.view === "quiet"
+                        ? nothing
+                        : html`
+                            <p><wt-placeholder></wt-placeholder></p>
+                            <div class="summary" aria-hidden="true">
+                              ${[1, 2, 3].map(() => html`<div><wt-placeholder></wt-placeholder><wt-placeholder></wt-placeholder></div>`)}
+                            </div>
+                            ${firstReadNotice(this.#pendingRead.view)}
+                          `
+                    }
                   </div>`
                 : this.failure
                   ? firstReadNotice(this.failure, () => this.#readDay(), true)

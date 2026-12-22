@@ -48,6 +48,15 @@ export class AttendanceQuestions extends LitElement {
       :host([in-dialog]) {
         display: block;
       }
+      :host([in-dialog]) wt-foot-button-bar {
+        max-inline-size: var(--wt-form-max-width);
+        margin-inline: auto;
+      }
+      :host([in-dialog]) wt-foot-button-bar::part(footer) {
+        padding: var(--wt-space-4) 0 0;
+        border: 0;
+        background: transparent;
+      }
       .content {
         max-inline-size: var(--wt-form-max-width);
         margin-inline: auto;
@@ -84,6 +93,9 @@ export class AttendanceQuestions extends LitElement {
       }
       article + article {
         margin-block-start: var(--wt-space-1);
+      }
+      wt-foot-button-bar {
+        --wt-foot-content-max-width: var(--wt-form-max-width);
       }
       wt-foot-button-bar > wt-button:not([slot]) {
         inline-size: 100%;
@@ -191,7 +203,6 @@ export class AttendanceQuestions extends LitElement {
               <h1>${this.#t("attendance.questions")}</h1>
             </header>`
       }
-      ${this.inDialog && this.error ? formMessage(this.error) : nothing}
       ${failure ? firstReadNotice(failure.unreachable ? "unreachable" : { failed: failure.message }, readStateCopy(this.locale), this.leaving ? undefined : (this.retryRead ?? (() => this.#emit(null, "retry-attendance"))), true, !this.leaving && (this.busy || this.reading)) : nothing}
       ${this.inbox?.prompts.map((prompt) => this.#prompt(prompt))}
       ${
@@ -209,10 +220,10 @@ export class AttendanceQuestions extends LitElement {
     return html`
       ${this.inDialog ? content : html`<main>${content}</main>`}
       ${
-        this.inDialog && !this.canRetry && !checkResponse
+        this.inDialog && !this.canRetry && !checkResponse && !this.error
           ? nothing
           : html`<wt-foot-button-bar ?data-link-only=${!this.canRetry && !checkResponse}>
-              ${this.inDialog ? nothing : formMessage(this.error, "message")}
+              ${formMessage(this.error, "message")}
               ${this.canRetry ? html`<wt-button data-retry-command variant="primary" .disabled=${this.busy || this.reading} @click=${(event: Event) => this.#emit(event, "retry-attendance-command")}>${this.#t("attendance.retry_response")}</wt-button>` : nothing}
               ${checkResponse ? html`<wt-button data-retry variant="secondary" .disabled=${this.busy || this.reading} @click=${(event: Event) => this.#retryRead(event)}>${this.#t("attendance.retry_read")}</wt-button>` : nothing}
               ${

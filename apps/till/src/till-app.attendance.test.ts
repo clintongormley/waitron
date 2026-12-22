@@ -236,7 +236,7 @@ describe("till attendance at sign-in and Clock in", () => {
     await open.updateComplete;
     expect(
       open.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")?.textContent?.trim(),
-    ).toBe("Your hours could not be read.");
+    ).toBe("Your hours could not be loaded.");
     expect(retry()).not.toBeNull();
     f.api.getAttendanceInbox.mockResolvedValue(inbox());
     await questionButton(f.el, "[data-first-read-retry]");
@@ -572,6 +572,7 @@ describe("till attendance at sign-in and Clock in", () => {
       expect(questions(f.el)?.shadowRoot!.querySelector("[data-first-read-retry]")).not.toBeNull(),
     );
     expect(questions(f.el)?.shadowRoot!.querySelector("[data-retry]")).toBeNull();
+    expect(questions(f.el)?.shadowRoot!.querySelector('[data-stage="unreachable"]')).not.toBeNull();
     await questionButton(f.el, "[data-first-read-retry]");
     await vi.waitFor(() =>
       expect(questions(f.el)?.shadowRoot!.querySelector("[data-confirm]")).not.toBeNull(),
@@ -1143,7 +1144,7 @@ describe("till correction editors", () => {
       { signal: expect.any(AbortSignal) },
     );
     await vi.waitFor(() =>
-      expect(questions(f.el)?.shadowRoot!.textContent).toContain("could not be read"),
+      expect(questions(f.el)?.shadowRoot!.textContent).toContain("Can't reach the box."),
     );
     expect(f.api.sendAttendanceCommand).toHaveBeenCalledTimes(1);
   });

@@ -961,12 +961,16 @@ describe("attendance questions before work", () => {
   });
 
   it("keeps answers blocked in the dashboard while the worker retries the recorded response", async () => {
-    const { el } = await mount({ inDialog: true, blocked: true, canRetry: true });
+    const { el } = await mount({ inDialog: true, blocked: true, canRetry: true, error: "Lost" });
     const confirms = watch(el, "attendance-confirm");
     const retries = watch(el, "retry-attendance-command");
     expect(el.shadowRoot!.querySelector("[data-cancel]")).toBeNull();
+    el.style.inlineSize = "1024px";
+    const line = button(el, "[slot=message]");
+    expect(line.textContent).toBe("Lost");
     const answer = button(el, "[data-confirm]");
     const retry = button(el, "[data-retry-command]");
+    expect(line.offsetLeft).toBe(retry.offsetLeft);
     expect(answer.hasAttribute("disabled")).toBe(true);
     expect(retry.hasAttribute("disabled")).toBe(false);
     answer.click();

@@ -1151,15 +1151,22 @@ describe("till clocking integration", () => {
           extension: null,
         }),
       ];
-      f.api.getAttendanceDay.mockResolvedValue(day);
+      const held = deferred<typeof day>();
+      f.api.getAttendanceDay.mockReturnValueOnce(held.promise);
       await signIn(f.el);
       await working(f.el);
       await shellAction(f.el, '[data-clock-action="out"]');
+      const root = clockOutSheet(f.el)!.shadowRoot!;
+      await vi.waitFor(() => expect(root.querySelector("wt-placeholder")).not.toBeNull());
+      const height = () => root.querySelector("section")!.offsetHeight;
+      const loading = height();
+      held.resolve(day);
       await vi.waitFor(() =>
         expect(clockOutSheet(f.el)?.shadowRoot?.querySelector("dd")?.textContent?.trim()).toBe(
           range,
         ),
       );
+      expect(height()).toBe(loading);
     } finally {
       vi.useRealTimers();
     }
@@ -1237,21 +1244,25 @@ describe("till clocking integration", () => {
     expect(f.api.clockOut).toHaveBeenCalledTimes(1);
   });
 
-  it("still lets the worker clock out when the day read fails", async () => {
+  it.each([true, false])("clocks out after a failed retry (offline=%s)", async (offline) => {
     const shiftStart = { eventAt: "2026-10-14T09:00:00.000Z", offsetMinutes: 120 };
     const f = await clockApp({ state: { ...clockState("working", "in"), shiftStart } });
     f.api.getAttendanceDay
       .mockRejectedValueOnce(new TypeError("read lost"))
-      .mockRejectedValueOnce(new Error("read refused"));
+      .mockRejectedValueOnce(offline ? new TypeError("offline") : new Error("read refused"));
     await signIn(f.el);
     await working(f.el);
     await shellAction(f.el, '[data-clock-action="out"]');
     const retry = await clockOutButton(f.el, "[data-first-read-retry]");
-    expect(retry.closest('[data-stage="unreachable"]')).not.toBeNull();
+    const panel = retry.closest('[data-stage="unreachable"]')!.getBoundingClientRect();
+    const root = clockOutSheet(f.el)!.shadowRoot!;
+    const heading = root.querySelector("h2")!.getBoundingClientRect();
+    expect(panel.top - heading.bottom).toBeGreaterThanOrEqual(12);
     await userEvent.click(retry);
     await vi.waitFor(() => expect(f.api.getAttendanceDay).toHaveBeenCalledTimes(2));
     await clockOutButton(f.el, "[data-first-read-retry]");
-    expect(clockOutSheet(f.el)?.shadowRoot?.textContent).toContain(t("clock.out_unavailable"));
+    const failed = "Your day’s summary could not be loaded.";
+    expect(root.textContent).toContain(offline ? t("server.none_answering") : failed);
     expect((await clockOutButton(f.el, "[data-stay-clocked-in]")).hasAttribute("disabled")).toBe(
       false,
     );

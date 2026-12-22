@@ -70,6 +70,9 @@ export class HoursDayDialog extends LitElement {
       :host([dashboard]) wt-dialog::part(dialog) {
         inline-size: var(--wt-dialog-max-width);
       }
+      wt-foot-button-bar {
+        --wt-foot-content-max-width: var(--wt-form-max-width);
+      }
       wt-foot-button-bar > wt-button {
         inline-size: 100%;
         max-inline-size: var(--wt-form-max-width);
@@ -94,12 +97,6 @@ export class HoursDayDialog extends LitElement {
         margin: 0;
         padding: 0;
         overflow: clip;
-      }
-      .dashboard-actions {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: flex-end;
-        gap: var(--wt-space-2);
       }
       .first-content-read {
         margin: var(--wt-space-3) var(--wt-space-4);
@@ -510,9 +507,7 @@ export class HoursDayDialog extends LitElement {
                 this.busy || this.reading,
               )}
             </div>`
-          : this.dashboard && this.error
-            ? formMessage(this.error)
-            : nothing
+          : nothing
       }
       ${
         view && !waiting.length
@@ -596,12 +591,16 @@ export class HoursDayDialog extends LitElement {
       ${
         this.dashboard
           ? html`${content}
-              <div slot="footer" class="dashboard-actions">
+              <wt-form-actions
+                slot="footer"
+                class="dashboard-actions"
+                .error=${readFailure ? "" : this.error}
+              >
                 ${actions}
                 <wt-button variant="secondary" .disabled=${this.busy} @click=${this.#cancel}
                   >${this.#t("hours.day_close")}</wt-button
                 >
-              </div>`
+              </wt-form-actions>`
           : html`<wt-full-screen-panel .bodyLabel=${title}>
               <section slot="header">
                 <wt-top-bar

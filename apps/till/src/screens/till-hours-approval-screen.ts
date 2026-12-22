@@ -173,7 +173,7 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
       );
       if (lifetime.aborted) return;
       if (lookups.viewer.personId !== this.personId)
-        throw new TypeError("Hours approvals belong to another operator");
+        throw new Error("Hours approvals belong to another operator");
       this.lookups = lookups;
       this.queue = queue;
       this.#tell("hours-approval-count", approvalCount(this.personId, lookups, queue));
@@ -181,6 +181,7 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
       if (lifetime.aborted) return;
       this.queue = this.lookups = null;
       this.#tell("hours-approval-count", null);
+      this.readUnreachable = isNetworkFailure(error);
       this.readError = this.#message(error, true);
     } finally {
       if (!lifetime.aborted) this.reading = false;
