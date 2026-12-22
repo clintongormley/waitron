@@ -1044,7 +1044,9 @@ What each element sends, and what its code does not show at a glance:
   `printFailed` on the shared red line above the buttons.
   When Setup loses the reply containing the pack, [`replacementPack`](../../packages/dashboard-kit/src/replacement-pack.ts)
   takes the administrator’s email, a fresh password and the cover language. It returns the confirmed
-  key and PDF. Pass the key, its name and a URL for the PDF to the same box. The screen owns the URL.
+  key, PDF and a `signOut` function. Pass the key, its name and a URL for the PDF to the same box.
+  The screen owns the URL. Call `signOut` after rendering the key, even if the screen closed before
+  it could render. If sign-out fails, keep the key visible and retry only `signOut`.
 - `wt-master-key-input`: set `readPack` to `loadRecoveryPackReader` and `maxPdfBytes` to
   `MAX_PACK_PDF`: until it is set every PDF is refused. Nothing is drawn until `copy` is set
   (`MASTER_KEY_FIELD_WORDS`). A server's refusal of the key goes in `error`, worded by the host and

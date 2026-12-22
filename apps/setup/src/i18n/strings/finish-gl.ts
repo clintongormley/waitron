@@ -82,6 +82,9 @@ export const finishGl: Record<keyof typeof finishEn, string> = {
     "Usa o contrasinal de {email} para crear unha chave mestra e un paquete de recuperación novos.",
   "done.pack.make": "Crear paquete de recuperación",
   "done.pack.invalid": "O correo ou o contrasinal son incorrectos.",
+  "done.pack.sign_out_failed": "Non se puido pechar a sesión.",
+  "done.pack.expired": "A túa sesión caducou.",
+  "done.pack.permission": "Non tes permiso para crear un paquete de recuperación.",
   "done.pack.heading": "Paquete de recuperación",
   "done.pack.lead":
     "Descarga, imprime ou copia a chave mestra e gárdaa nun lugar seguro, lonxe deste servidor.",

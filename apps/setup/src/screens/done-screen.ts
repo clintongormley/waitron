@@ -17,7 +17,17 @@ import { initialOwnerWords } from "./initial-owner-strings.js";
 import { wordsLanguage } from "../i18n/master-key-words.js";
 import "@waitron/ui/src/components/wt-input.js";
 import { currentLocale, format, passwordVisibility, t } from "../i18n/t.js";
+import type { StringKey } from "../i18n/strings.js";
 import "../widgets/box-label.js";
+
+const packErrors = new Map<string, StringKey>([
+  ["password.invalid", "done.pack.invalid"],
+  ["password.throttled", "emergency.throttled"],
+  ["storage.disk_full", "shell.configuration.disk_full"],
+  ["management_session.expired", "done.pack.expired"],
+  ["authorization.not_permitted", "done.pack.permission"],
+  ["recovery.pack_connection_insecure", "shell.connection.provision_secure"],
+]);
 
 const HEADINGS = {
   none: "done.heading",
@@ -189,9 +199,8 @@ export class SetupDoneScreen extends LitElement {
   #recoveryPackUrl?: string;
   @property({ attribute: false }) replacementEmail?: string;
   @state() private makingPack = false;
-  @state() private packError?:
-    "done.pack.invalid" | "connect.refusal.generic" | "admin.password.error";
-  @state() private insecurePack = false;
+  @state() private retrySignOut?: () => Promise<void>;
+  @state() private packError?: StringKey;
 
   /** The setup's new master key, as printed; the server keeps none, so this step shows it once. */
   @property({ attribute: false }) masterKey?: string;
@@ -618,6 +627,18 @@ export class SetupDoneScreen extends LitElement {
     </wt-card>`;
   }
 
+  async #signOut(signOut: () => Promise<void>): Promise<void> {
+    this.retrySignOut = undefined;
+    this.makingPack = true;
+    try {
+      await signOut();
+    } catch {
+      this.retrySignOut = signOut;
+    } finally {
+      this.makingPack = false;
+    }
+  }
+
   async #makePack(email: string): Promise<void> {
     const input = this.shadowRoot!.querySelector("wt-input")!;
     if (this.makingPack) return;
@@ -630,16 +651,22 @@ export class SetupDoneScreen extends LitElement {
     this.makingPack = true;
     this.packError = undefined;
     try {
-      const { pdf, masterKey } = await replacementPack({ email, password }, wordsLanguage());
-      if (!this.isConnected) return;
-      this.#recoveryPackUrl = URL.createObjectURL(pdf);
-      this.masterKeyName = masterKey.name;
-      this.masterKey = masterKey.key;
+      const { pdf, masterKey, signOut } = await replacementPack(
+        { email, password },
+        wordsLanguage(),
+      );
+      try {
+        if (!this.isConnected) return;
+        this.#recoveryPackUrl = URL.createObjectURL(pdf);
+        this.masterKeyName = masterKey.name;
+        this.masterKey = masterKey.key;
+        await this.updateComplete;
+      } finally {
+        await this.#signOut(signOut);
+      }
     } catch (error) {
       const code = (error as { code?: string })?.code;
-      this.insecurePack = code === "recovery.pack_connection_insecure";
-      this.packError =
-        code === "password.invalid" ? "done.pack.invalid" : "connect.refusal.generic";
+      this.packError = packErrors.get(code ?? "") ?? "connect.refusal.generic";
     } finally {
       this.makingPack = false;
     }
@@ -650,6 +677,13 @@ export class SetupDoneScreen extends LitElement {
       <p>${format("done.pack.replace", { email })}</p>
       <wt-input
         type="password"
+        name="password"
+        required
+        ?invalid=${this.packError === "admin.password.error"}
+        error=${this.packError === "admin.password.error" ? t(this.packError) : ""}
+        @wt-change=${() => {
+          this.packError = undefined;
+        }}
         autocomplete="current-password"
         .passwordVisibility=${passwordVisibility()}
         label=${t("admin.password.label")}
@@ -661,7 +695,9 @@ export class SetupDoneScreen extends LitElement {
           );
         }}
       ></wt-input>
-      <wt-form-actions .error=${this.packError ? t(this.packError) : ""}>
+      <wt-form-actions
+        .error=${this.packError && this.packError !== "admin.password.error" ? t(this.packError) : ""}
+      >
         <wt-button
           variant="primary"
           data-test="make-pack"
@@ -670,7 +706,7 @@ export class SetupDoneScreen extends LitElement {
           >${t("done.pack.make")}</wt-button
         >
       </wt-form-actions>
-      ${this.insecurePack ? html`<a href="/setup/connection">${initialOwnerWords(currentLocale()).secureConnection}</a>` : nothing}`;
+      ${this.packError === "shell.connection.provision_secure" ? html`<a href="/setup/connection">${initialOwnerWords(currentLocale()).secureConnection}</a>` : nothing}`;
   }
 
   #recoveryPackStep(key: string): TemplateResult {
@@ -697,18 +733,28 @@ export class SetupDoneScreen extends LitElement {
         }}
       ></wt-master-key-box>
       ${
-        this.packUsed
-          ? html`<wt-form-actions
-              ><wt-button
-                data-test="pack-continue"
-                variant="primary"
+        this.retrySignOut
+          ? html`<wt-form-actions .error=${t("done.pack.sign_out_failed")}>
+              <wt-button
+                data-test="sign-out"
                 @click=${() => {
-                  this.packContinued = true;
+                  if (this.retrySignOut) void this.#signOut(this.retrySignOut);
                 }}
-                >${t("done.pack.continue")}</wt-button
-              ></wt-form-actions
-            >`
-          : nothing
+                >${t("emergency.sign_out")}</wt-button
+              >
+            </wt-form-actions>`
+          : this.packUsed && !this.makingPack
+            ? html`<wt-form-actions
+                ><wt-button
+                  data-test="pack-continue"
+                  variant="primary"
+                  @click=${() => {
+                    this.packContinued = true;
+                  }}
+                  >${t("done.pack.continue")}</wt-button
+                ></wt-form-actions
+              >`
+            : nothing
       }
     `;
   }

@@ -81,6 +81,9 @@ export const finishEn = {
   "done.pack.replace": "Use the password for {email} to make a new master key and recovery pack.",
   "done.pack.make": "Make recovery pack",
   "done.pack.invalid": "The email or password is incorrect.",
+  "done.pack.sign_out_failed": "Sign-out failed.",
+  "done.pack.expired": "Your sign-in has expired.",
+  "done.pack.permission": "You do not have permission to make a recovery pack.",
   "done.pack.heading": "Recovery pack",
   "done.pack.lead":
     "Download, print or copy the master key, then keep it somewhere safe, away from this box.",
@@ -209,6 +212,9 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
     "Usa la contraseña de {email} para crear una clave maestra y un paquete de recuperación nuevos.",
   "done.pack.make": "Crear paquete de recuperación",
   "done.pack.invalid": "El correo o la contraseña son incorrectos.",
+  "done.pack.sign_out_failed": "No se ha podido cerrar la sesión.",
+  "done.pack.expired": "Tu sesión ha caducado.",
+  "done.pack.permission": "No tienes permiso para crear un paquete de recuperación.",
   "done.pack.heading": "Paquete de recuperación",
   "done.pack.lead":
     "Descarga, imprime o copia la clave maestra y guárdala en un lugar seguro, lejos de este servidor.",
@@ -343,6 +349,9 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
     "Fes servir la contrasenya de {email} per crear una clau mestra i un paquet de recuperació nous.",
   "done.pack.make": "Crea el paquet de recuperació",
   "done.pack.invalid": "El correu electrònic o la contrasenya són incorrectes.",
+  "done.pack.sign_out_failed": "No s’ha pogut tancar la sessió.",
+  "done.pack.expired": "La sessió ha caducat.",
+  "done.pack.permission": "No tens permís per crear un paquet de recuperació.",
   "done.pack.heading": "Paquet de recuperació",
   "done.pack.lead":
     "Descarrega, imprimeix o copia la clau mestra i guarda-la en un lloc segur, lluny d’aquest servidor.",

@@ -30,8 +30,9 @@ export async function replacementPack(
       const after = await getRecoveryPackStatus(request);
       if (!confirmedPack(after, masterKey.name, made.number)) throw error;
     }
-    return { masterKey, pdf: made.pdf };
-  } finally {
+    return { masterKey, pdf: made.pdf, signOut: () => logout(request) };
+  } catch (error) {
     await logout(request);
+    throw error;
   }
 }

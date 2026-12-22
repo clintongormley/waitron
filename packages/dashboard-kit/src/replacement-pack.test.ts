@@ -55,6 +55,7 @@ it.each(["confirmed", "lost", "different"] as const)(
     if (outcome === "different") await expect(made).rejects.toBeDefined();
     else {
       const result = await made;
+      await result.signOut();
       expect(result.masterKey).toEqual({ key: "private key", name: "Key 2" });
       expect(await result.pdf.text()).toBe("%PDF-1.4\n%%EOF");
     }
@@ -98,6 +99,26 @@ it("ends the session without requesting a pack when fresh sign-in fails", async 
   expect(send.mock.calls.map(([url, init]) => [url, init.method])).toEqual([
     [session, "POST"],
     [session + "/me/fresh-sign-in", "POST"],
+    [session, "DELETE"],
+  ]);
+});
+
+it("hands over the confirmed key before sign-out and retries just the failed DELETE", async () => {
+  const send = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ personId: "admin" }))
+    .mockResolvedValueOnce(new Response(null, { status: 204 }))
+    .mockResolvedValueOnce(response())
+    .mockResolvedValueOnce(new Response(null, { status: 204 }))
+    .mockRejectedValueOnce(new TypeError("disconnected"))
+    .mockResolvedValueOnce(new Response(null, { status: 204 }));
+  const result = await replacementPack(credentials, "en", origin, send);
+  expect(result.masterKey.key).toBe("private key");
+  expect(send).toHaveBeenCalledTimes(4);
+  await expect(result.signOut()).rejects.toMatchObject({ code: "connection.failed" });
+  await result.signOut();
+  expect(send.mock.calls.slice(4).map(([url, init]) => [url, init.method])).toEqual([
+    [session, "DELETE"],
     [session, "DELETE"],
   ]);
 });
