@@ -1,10 +1,7 @@
 // Folder Rename checks the Products side menu.
 // itemEditLink tests cover Ctrl-, Cmd- and middle-click.
-import {
-  DEFAULT_CUSTOMER_MENU_PRINT,
-  SUPPORTED_LOCALES,
-  type CustomerMenuStyle,
-} from "@waitron/shared";
+import type { CustomerMenuStyle } from "@waitron/shared";
+import { DEFAULT_CUSTOMER_MENU_PRINT, SUPPORTED_LOCALES } from "@waitron/shared";
 import { deferred } from "./testing/department-receipt-editor-fixture.js";
 import { observeNavigation } from "@waitron/ui/src/navigation-guard.js";
 import {
@@ -2244,8 +2241,8 @@ describe.each([
       .toBeVisible();
 
   async function onTab(overrides: Partial<DashboardApi> = {}) {
-    const viewport = { width: window.innerWidth, height: window.innerHeight };
-    onTestFinished(() => page.viewport(viewport.width, viewport.height));
+    const { innerWidth, innerHeight } = window;
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
     await page.viewport(1280, 900);
     const m = await mountMenuList({
       listMenus: async () => [
@@ -2376,9 +2373,7 @@ describe.each([
       await expect.poll(() => location.pathname).toBe(address);
       await button(action).click();
       await expect.poll(() => send.mock.calls.length).toBe(1);
-      const popped = new Promise<void>((resolve) =>
-        window.addEventListener("popstate", () => resolve(), { once: true }),
-      );
+      const popped = new Promise((done) => addEventListener("popstate", done, { once: true }));
       history.back();
       await popped;
       await expect.poll(() => navigationGuardFor(window)!.hasPendingNavigation).toBe(false);

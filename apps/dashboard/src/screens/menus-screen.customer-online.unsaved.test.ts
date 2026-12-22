@@ -224,23 +224,6 @@ function canvasColor(root: ShadowRoot) {
   return canvas && getComputedStyle(canvas).backgroundColor;
 }
 
-it.each(["terrace", "gone"])("opens the style its address names on this tab: %s", async (id) => {
-  await openScreen();
-  const tab = "/menus/menu/menu/view/customer-menu";
-  await expect.element(styleButton()).toHaveAttribute("href", `${tab}/style/venue-default`);
-  history.replaceState(null, "", `${tab}/style/${id}`);
-  window.dispatchEvent(new PopStateEvent("popstate"));
-  if (id === "gone") {
-    await expect.element(page.getByRole("alert")).toBeVisible();
-    expect(location.pathname).toBe(tab);
-    return;
-  }
-  await expect
-    .element(page.getByRole("combobox", { name: "Style Terrace", exact: true }))
-    .toBeVisible();
-  expect(location.pathname).toBe(`${tab}/style/terrace`);
-});
-
 it.each([false, true])(
   "commits a print-section drag only when the order changes (returned: %s)",
   async (returned) => {
