@@ -192,9 +192,9 @@ function detailContent(
             line.choices.length || setChoices
               ? html`<ul
                   class="choices"
-                  role=${setChoices ? (line.count === 1 ? "radiogroup" : "group") : "list"}
+                  role=${setChoices?.possible ? (line.count === 1 ? "radiogroup" : "group") : "list"}
                   aria-label=${setChoices ? courseLabel(line, language) : nothing}
-                  tabindex=${setChoices?.missing === line ? -1 : nothing}
+                  tabindex=${setChoices?.possible && setChoices.missing === line ? -1 : nothing}
                 >
                   ${line.choices.map((choice) =>
                     choiceRow(
@@ -204,7 +204,7 @@ function detailContent(
                       words,
                       excluded,
                       true,
-                      setChoices?.control(index, choice),
+                      setChoices?.possible ? setChoices.control(index, choice) : undefined,
                       setChoices?.soldOut(choice),
                     ),
                   )}
@@ -586,9 +586,10 @@ export class CustomerMenuPage extends LitElement {
   protected override willUpdate() {
     if (
       this.detail?.member.kind === "set_menu" &&
-      this.#basket?.edition !== this.menu?.ordering?.edition
+      this.#basket &&
+      this.#basket.edition !== this.menu?.ordering?.edition
     )
-      this.detail = undefined;
+      this.#returnToMenu(this.detail);
   }
 
   protected override updated(): void {

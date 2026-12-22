@@ -285,6 +285,10 @@ export class GuestBasket {
     const canChoose = (set: GuestSet, excluded: readonly string[]) =>
       !!set.setMenuId &&
       set.lines.every((line) => line.choices.some((item) => available(item, excluded)));
+    const remainingFor = (set: GuestSet) =>
+      menu.ordering!.maxQuantity -
+      lines.filter(({ dish }) => dish.kind === "set_menu" && dish.setMenuId === set.setMenuId)
+        .length;
     const setDetail = (
       set: GuestSet | undefined,
       excluded: readonly string[],
@@ -303,13 +307,12 @@ export class GuestBasket {
       });
       const missing = selection.missing();
       const line = selection.line(set);
-      const remaining =
-        menu.ordering!.maxQuantity -
-        lines.filter(({ dish }) => dish.kind === "set_menu" && dish.setMenuId === set.setMenuId)
-          .length;
+      const remaining = remainingFor(set);
+      const possible = canChoose(set, excluded);
       return {
         missing,
         soldOut,
+        possible,
         control: (index: number, item: GuestSet["lines"][number]["choices"][number]) => {
           const n = selection.portions(index, item);
           const required = set.lines[index]!.count;
@@ -334,7 +337,7 @@ export class GuestBasket {
             disabled ? 0 : required - selection.picks[index]!.length + n,
           );
         },
-        foot: !canChoose(set, excluded)
+        foot: !possible
           ? nothing
           : html`<wt-foot-button-bar class="order-bar" layout="row" lang=${language}>
               ${stepper(
@@ -492,7 +495,8 @@ export class GuestBasket {
     return {
       detail,
       setDetail,
-      canChoose,
+      canChoose: (set: GuestSet, excluded: readonly string[]) =>
+        canChoose(set, excluded) && remainingFor(set) > 0,
       control,
       editing: (dish: Dish) =>
         !this.#inOrder && !!dish.menuItemId && dish.menuItemId === this.#editing,

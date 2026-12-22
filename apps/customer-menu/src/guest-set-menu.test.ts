@@ -5,6 +5,7 @@ import type { GuestMember } from "@waitron/shared";
 import { published } from "../test/published-menu.js";
 import "./customer-menu-page.js";
 
+const plain = { allergens: {}, dietary: [], unit: "" };
 function pick(name: string, course: string, price = "0.00", variantId: string | null = null) {
   return {
     name,
@@ -13,9 +14,7 @@ function pick(name: string, course: string, price = "0.00", variantId: string | 
     variantId,
     countsAsCourseId: course,
     price,
-    allergens: {},
-    dietary: [],
-    unit: "",
+    ...plain,
   };
 }
 const lunch = {
@@ -43,6 +42,7 @@ const lunch = {
   ],
 } satisfies GuestMember;
 const button = (name: string) => page.getByRole("button", { name, exact: true });
+const soup = () => page.getByRole("radio", { name: /^Soup\b/ });
 const radio = (name: string) => page.getByRole("radio", { name, exact: true });
 let customer: HTMLElementTagNameMap["customer-menu-page"];
 afterEach(() => customer.remove());
@@ -81,7 +81,7 @@ it("keeps each diner’s courses together and charges only their supplement", as
   for (let i = 0; i < 2; i++) {
     await button("Lunch").click();
     await expect.element(radio("Salad")).not.toBeChecked();
-    await page.getByRole("radio", { name: /^Soup\b/ }).click();
+    await soup().click();
     await radio("Pasta").click();
     await button("Add €14.00").click();
   }
@@ -114,9 +114,7 @@ it("requires every portion before adding the set", async () => {
 
 it("disables sold-out products and variants but leaves alternatives available", async () => {
   await open(1, ["product-Soup", "large"]);
-  expect(
-    (page.getByRole("radio", { name: /^Soup\b/ }).element() as HTMLInputElement).disabled,
-  ).toBe(true);
+  expect((soup().element() as HTMLInputElement).disabled).toBe(true);
   await expect.element(radio("Steak + €4.00")).toBeDisabled();
   expect(page.getByText("Sold out").all()).toHaveLength(2);
   await radio("Salad").click();
@@ -144,6 +142,9 @@ it("leaves a set without an ordering ID readable but offers no way to add it", a
   await expect.element(page.getByText("Steak", { exact: true })).toBeVisible();
   await button("Back to menu").click();
   expect(button("Add Lunch").query()).toBeNull();
+  customer.place = undefined;
+  await button("Lunch").click();
+  expect(button("Back to menu").query()).not.toBeNull();
 });
 
 it("requires a fresh choice if a pick sells out, and removes Add when no main is left", async () => {
@@ -161,6 +162,7 @@ it("requires a fresh choice if a pick sells out, and removes Add when no main is
   await expect.element(button("Add €14.00")).toBeVisible();
   await update(["large", "product-Pasta"]);
   expect(customer.shadowRoot!.querySelector(".detail .order-bar")).toBeNull();
+  expect(radio("Pasta").query()).toBeNull();
   await button("Back to menu").click();
   expect(button("Add Lunch").query()).toBeNull();
   await expect.element(button("Lunch")).toBeVisible();
@@ -168,7 +170,7 @@ it("requires a fresh choice if a pick sells out, and removes Add when no main is
 
 it("still draws the menu when a replacement lacks a chosen dish", async () => {
   await open();
-  await page.getByRole("radio", { name: /^Soup\b/ }).click();
+  await soup().click();
   await radio("Pasta").click();
   await button("Add €14.00").click();
   customer.menu = {
@@ -209,12 +211,10 @@ it("keeps a mixed order in the order added and stays open until both kinds are r
     menuItemId: "tea",
     counted: true,
     price: { min: "2.00", max: "2.00" },
-    unit: "",
+    ...plain,
     image: null,
     variants: [],
     modifiers: [],
-    allergens: {},
-    dietary: [],
   };
   customer.menu = { ...customer.menu!, members: [lunch, tea] };
   await button("Add Tea").click();
@@ -237,9 +237,7 @@ it("keeps excluded choices out of the set", async () => {
   await button("Back to menu").click();
   await excludeFish();
   await button("Add Lunch").click();
-  expect(
-    (page.getByRole("radio", { name: /^Soup\b/ }).element() as HTMLInputElement).disabled,
-  ).toBe(true);
+  expect((soup().element() as HTMLInputElement).disabled).toBe(true);
   await expect.element(radio("Salad")).toBeEnabled();
 });
 
@@ -258,4 +256,10 @@ it("adds two separate lunches with both supplements and respects the quantity li
   await button("Increase Lunch").click();
   await button("Increase Lunch").click();
   await expect.element(button("Increase Lunch")).toBeDisabled();
+  await radio("Salad").click();
+  await radio("Pasta").click();
+  await button("Add €42.00").click();
+  expect(button("Add Lunch").query()).toBeNull();
+  await button("Lunch").click();
+  await expect.element(button("Maximum 5")).toBeDisabled();
 });
