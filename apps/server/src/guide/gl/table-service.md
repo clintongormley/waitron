@@ -2191,6 +2191,9 @@ descontalo, non se admite a súa devolución e, se reabres a conta impresa, o pa
 na conta reaberta. Como ese día non se move diñeiro por esta operación, non se inclúe no
 peche de caixa do día.
 
+Se a reserva non ten ningún outro pagamento pendente, pasa automaticamente ao estado
+**Completada** ([Rexistrar o pagamento dunha reserva](modules.md#booking-payment-record)).
+
 Non podes descontar o pagamento se a conta xa non está aberta, se aínda hai un pagamento con
 tarxeta en curso, se o pagamento xa non está pendente de descontar (por exemplo, porque o
 descontaron noutro punto de venda), se segue aberta a rectificación dun pagamento que xa
