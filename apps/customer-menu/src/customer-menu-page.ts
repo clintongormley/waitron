@@ -278,6 +278,7 @@ export class CustomerMenuPage extends LitElement {
   @property({ attribute: false }) appearance?: PreparedMenuAppearance;
 
   @property({ attribute: false }) place?: string;
+  @property({ attribute: false }) area?: string;
   #basket?: GuestBasket;
 
   @state() private query = "";
@@ -605,6 +606,14 @@ export class CustomerMenuPage extends LitElement {
       words,
     );
     const hasQuery = this.query.trim() !== "";
+    const place = basket
+      ? html`<div class="place">
+          <wt-icon name="menu-map" size="lg" aria-hidden="true"></wt-icon>
+          <div>
+            <strong>${this.place}</strong>${this.area ? html`<div>${this.area}</div>` : nothing}
+          </div>
+        </div>`
+      : nothing;
     const { entries: visible, dishes } = filterCustomerMenu(
       menu.members,
       this.query,
@@ -662,6 +671,8 @@ export class CustomerMenuPage extends LitElement {
               const image = this.#photo(member.image, "list");
               const eager = firstPhoto && image !== undefined;
               if (image !== undefined) firstPhoto = false;
+              const control = basket?.control(member);
+              const onPhoto = image !== undefined && !basket?.editing(member);
               return html`<div class="dish">
                 <div>
                   <div class="dish-heading">
@@ -672,18 +683,20 @@ export class CustomerMenuPage extends LitElement {
                     ${hasCautionedChoice(member, this.excluded) ? html`<p class="description" lang=${words.language}>${words.text.checkChoices}</p>` : nothing}
                     <p class="price">${dishPrice(member, menu.language)}</p>
                   </div>
+                  ${onPhoto ? nothing : control}
                 </div>
                 ${
                   image === undefined
                     ? nothing
-                    : html`<img
-                        src=${image}
-                        alt=""
-                        loading=${eager ? nothing : "lazy"}
-                        fetchpriority=${eager ? "high" : nothing}
-                      />`
+                    : html`<span class="dish-photo"
+                        ><img
+                          src=${image}
+                          alt=""
+                          loading=${eager ? nothing : "lazy"}
+                          fetchpriority=${eager ? "high" : nothing}
+                        />${onPhoto ? control : nothing}</span
+                      >`
                 }
-                ${basket?.control(member)}
               </div>`;
             }
           }
@@ -726,7 +739,7 @@ export class CustomerMenuPage extends LitElement {
                 ${detailImage ? html`<img src=${detailImage} alt="" />` : nothing}
               </div>
               ${staticHtml`<${titleTag} class="menu-title" tabindex="-1">${detail.member.name}</${titleTag}>`}
-              ${detail.member.kind === "basket" ? html`<strong>${this.place}</strong>${basket?.order}` : detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered)}
+              ${detail.member.kind === "basket" ? html`${place}${basket?.order}` : detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered)}
             </div>`
           : nothing
       }
@@ -740,7 +753,7 @@ export class CustomerMenuPage extends LitElement {
             }</${titleTag}>`}
             ${detail ? nothing : html`<slot name="header-actions"></slot>`}
           </div>
-          ${basket ? html`<strong>${this.place}</strong>` : nothing}
+          ${place}
           <search lang=${words.language}>
             <wt-input
               name="dish-search"

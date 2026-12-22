@@ -178,38 +178,83 @@ export const customerMenuPageStyles = [
     .set-menu .set-price {
       white-space: nowrap;
     }
-    .dish:has(.add-dish) {
-      position: relative;
-      min-block-size: var(--wt-tap-min);
+    .place {
+      display: flex;
+      align-items: center;
+      gap: var(--wt-space-3);
+      padding: var(--wt-space-2) var(--wt-space-3);
+      min-block-size: calc(var(--wt-tap-min) + var(--wt-space-3));
+      border: 1px solid var(--wt-color-primary);
+      border-radius: var(--wt-radius-md);
+      color: var(--wt-color-text-muted);
     }
-    .dish:not(:has(img)):has(.add-dish) {
+    .place wt-icon {
+      color: var(--wt-color-primary-text);
+    }
+    .place strong {
+      color: var(--wt-color-text);
+      font-size: var(--wt-text-control-font-size);
+    }
+    .dish-photo,
+    .dish > div:has(.add-dish) {
+      position: relative;
+    }
+    .dish > div:has(.add-dish) {
+      min-block-size: var(--wt-tap-min);
       padding-inline-end: calc(var(--wt-tap-min) + var(--wt-space-2));
     }
-    .add-dish {
+    .dish .add-dish {
       position: absolute;
       inset-inline-end: 0;
-      inset-block-end: 0;
+      inset-block-start: 0;
+      --wt-action-icon-color: var(--wt-color-primary-text);
     }
-    .adjust {
-      grid-column: 1/-1;
-      justify-self: end;
+    .dish .add-dish::part(button) {
+      box-shadow: var(--wt-shadow-1);
+      font-size: var(--wt-font-size-lg);
+    }
+    .dish-photo .add-dish {
+      inset-block-start: auto;
+      inset-inline-end: calc(var(--wt-space-3) / -2);
+      inset-block-end: calc(var(--wt-space-3) / -2);
+    }
+    .dish .adjust {
+      display: flex;
+      justify-content: end;
+      margin-block-start: var(--wt-space-3);
     }
     .order-bar {
       position: sticky;
       inset-block-end: 0;
+      margin-inline: calc(-1 * var(--menu-padding));
       --wt-action-radius: var(--wt-radius-full);
+      --wt-foot-content-max-width: var(--wt-dialog-max-width);
     }
     .guest-order {
       margin-block-start: var(--wt-space-4);
+      margin-inline: auto;
+      max-inline-size: var(--wt-dialog-max-width);
       display: grid;
-      gap: var(--wt-space-4);
+      gap: var(--wt-space-3);
+      font-variant-numeric: tabular-nums;
+    }
+    .guest-order .order-summary {
+      font-size: var(--wt-font-size-lg);
     }
     .order-line {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      font-size: var(--wt-text-control-font-size);
       gap: var(--wt-space-2);
       border-block-end: 1px solid var(--wt-menu-dish-line);
       padding-block-end: var(--wt-space-3);
+    }
+    .order-line .add-dish::part(button):not(:focus-visible) {
+      border: 0;
+      background: transparent;
+      outline: 1px solid var(--wt-color-border);
+      outline-offset: calc(-1 * var(--wt-space-1));
     }
     .order-summary {
       display: flex;
@@ -430,19 +475,7 @@ export const customerMenuPageStyles = [
           );
         align-items: center;
       }
-      :host([photos="large"]) .members:has(> .dish > img) > .dish:has(.add-dish, .adjust) {
-        align-self: start;
-        display: flex;
-        flex-direction: column;
-        grid-row: span 2;
-      }
-      :host([photos="large"]) .dish:has(.add-dish, .adjust) img {
-        order: -1;
-      }
-      :host([photos="large"]) .dish:has(.add-dish) > div {
-        padding-inline-end: calc(var(--wt-tap-min) + var(--wt-space-2));
-      }
-      header > strong {
+      header > .place {
         grid-column: 1;
         grid-row: 2;
       }
@@ -474,7 +507,7 @@ export const customerMenuPageStyles = [
         flex-basis: 100%;
         order: 1;
       }
-      :host([photos="small"]) .dish:has(> img) {
+      :host([photos="small"]) .dish:has(> .dish-photo) {
         grid-template-columns: minmax(0, 1fr) auto;
       }
       :host([photos="small"]) .dish-heading,
@@ -486,22 +519,28 @@ export const customerMenuPageStyles = [
         margin: var(--wt-space-1) 0 0;
         text-align: start;
       }
-      :host([photos="large"]) .members:has(> .dish > img) {
+      :host([photos="large"]) .members:has(> .dish > .dish-photo) {
         /* An empty photo row still has two gaps between captions. */
         row-gap: calc(var(--wt-space-5) / 2);
       }
-      :host([photos="large"]) .members:has(> .dish > img) > .dish {
+      :host([photos="large"]) .members:has(> .dish > .dish-photo) > .dish {
         grid-row: span 2;
         grid-template-rows: auto auto;
         grid-template-rows: subgrid;
         row-gap: inherit;
       }
-      :host([photos="large"]) .members:has(> .dish > img) > .dish > div {
+      :host([photos="large"]) .members:has(> .dish > .dish-photo) > .dish > div {
         grid-row: 2;
       }
-      :host([photos="large"]) .dish img {
-        grid-row: 1;
+      :host([photos="large"]) .dish:has(.add-dish, .adjust) .dish-photo {
+        justify-self: end;
+      }
+      :host([photos="large"]) .dish-photo {
         inline-size: min(100%, var(--desktop-list-photo-max));
+        grid-row: 1;
+      }
+      :host([photos="large"]) .dish img {
+        inline-size: 100%;
       }
     }
   `,

@@ -56,9 +56,17 @@ it("keeps a flat order on the phone and lets the guest remove the last dish", as
   await expect.element(page.getByRole("heading", { name: "Your order" })).toBeVisible();
   await expect.element(page.getByText("€8.30", { exact: true })).toBeVisible();
   expect(customer.shadowRoot!.querySelector(".detail strong")?.textContent).toBe("Table 7");
+  const row = customer.shadowRoot!.querySelector(".order-line")!;
+  expect.soft(parseFloat(getComputedStyle(row).fontSize)).toBe(16);
+  expect
+    .soft(button("Soup (2)").element().getBoundingClientRect().width)
+    .toBeGreaterThanOrEqual(44);
+  expect(button("Decrease Bread").query()).toBeNull();
+  await button("Bread (1)").click();
   await button("Decrease Bread").click();
   await button("Back to menu").click();
   await button("View order (2) €8.30").click();
+  await button("Soup (2)").click();
   await button("Decrease Soup").click();
   await button("Decrease Soup").click();
   await expect.element(button("Add Soup")).toBeVisible();
@@ -119,11 +127,14 @@ it("places the table below the venue on a wide menu and keeps search alongside",
     await page.viewport(1024, 800);
     customer.menu = { ...menu, ordering: { edition: "lunch", maxQuantity: 4 } };
     customer.place = "Table 7";
+    customer.area = "Dining room";
     document.body.append(customer);
     await customer.updateComplete;
     await document.fonts.ready;
     const rect = (selector: string) =>
       customer.shadowRoot!.querySelector(selector)!.getBoundingClientRect();
+    expect(customer.shadowRoot!.querySelector("header")!.textContent).toContain("Dining room");
+    expect(rect(".place").height).toBeGreaterThanOrEqual(56);
     expect(rect("header strong").top).toBeGreaterThanOrEqual(rect(".menu-title").bottom);
     expect(rect("search").left).toBeGreaterThanOrEqual(rect(".menu-title").right);
   } finally {
@@ -164,9 +175,16 @@ it("keeps the name and price clear of both controls under a large photo", async 
     expect(bounds(".dish + .dish .add-dish").top).toBeLessThan(
       bounds(".dish + .dish .dish-heading").bottom,
     );
+    expect.soft(bounds(".dish-heading").top).toBe(bounds(".dish + .dish .dish-heading").top);
+    const photo = bounds(".dish img");
+    const plus = bounds(".add-dish");
+    expect.soft(plus.left).toBeLessThan(photo.right);
+    expect.soft(plus.top).toBeLessThan(photo.bottom);
+    expect.soft(plus.bottom).toBeGreaterThanOrEqual(photo.bottom);
     expect.soft(clear(".add-dish")).toBe(true);
     await button("Add Soup").click();
     await button("Soup (1)").click();
+    expect(bounds("wt-stepper").right).toBeGreaterThanOrEqual(plus.right - 8);
     expect(clear("wt-stepper")).toBe(true);
   } finally {
     await page.viewport(...size);
@@ -233,6 +251,7 @@ it("gives the order a Back step on a standalone menu", async () => {
   await button("View order (1) €4.15").click();
   vi.spyOn(history, "state", "get").mockReturnValue(push.mock.calls[0]![0]);
   const back = vi.spyOn(history, "back").mockImplementation(() => {});
+  await button("Soup (1)").click();
   await button("Decrease Soup").click();
   customer.requestUpdate();
   await customer.updateComplete;

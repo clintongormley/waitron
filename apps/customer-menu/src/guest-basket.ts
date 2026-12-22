@@ -16,6 +16,7 @@ type Dish = Extract<GuestMember, { kind: "product" }>;
 export class GuestBasket {
   readonly #counts = new Map<string, number>();
   #editing?: string;
+  #inOrder = false;
 
   constructor(
     readonly edition: string,
@@ -58,37 +59,42 @@ export class GuestBasket {
           if (!event.detail.value)
             requestAnimationFrame(() =>
               (
-                order?.querySelector<HTMLElement>("wt-stepper") ??
+                order?.querySelector<HTMLElement>(".add-dish") ??
                 row?.querySelector<HTMLElement>(".add-dish")
               )?.focus({ preventScroll: true }),
             );
         }}
       ></wt-stepper>`;
+    const control = (dish: Dish, inOrder = false) => {
+      const id = dish.menuItemId;
+      if (!id || dish.variants.length || dish.modifiers.length || !dish.counted) return nothing;
+      const count = this.#counts.get(id);
+      if (count && id === this.#editing && inOrder === this.#inOrder)
+        return html`<span class="adjust">${stepper(id, dish.name, count)}</span>`;
+      return html`<wt-button
+        class="add-dish"
+        shape="round"
+        icon=${count ? "" : "menu-add"}
+        variant=${count && !inOrder ? "primary" : "secondary"}
+        aria-label=${count ? `${dish.name} (${count})` : text.addDish!.replace("{dish}", dish.name)}
+        @click=${(event: MouseEvent) => {
+          this.#inOrder = inOrder;
+          this.#editing = count ? id : undefined;
+          if (count) {
+            const row = (event.currentTarget as HTMLElement).closest(".dish, .order-line");
+            this.refresh();
+            requestAnimationFrame(() =>
+              row?.querySelector<HTMLElement>("wt-stepper")?.focus({ preventScroll: true }),
+            );
+          } else this.#set(id, 1);
+        }}
+        >${count ?? nothing}</wt-button
+      >`;
+    };
     return {
-      control: (dish: Dish) => {
-        const id = dish.menuItemId;
-        if (!id || dish.variants.length || dish.modifiers.length || !dish.counted) return nothing;
-        const count = this.#counts.get(id);
-        if (count && id === this.#editing)
-          return html`<span class="adjust">${stepper(id, dish.name, count)}</span>`;
-        return html`<wt-button
-          class="add-dish"
-          shape="round"
-          variant=${count ? "primary" : "secondary"}
-          aria-label=${count ? `${dish.name} (${count})` : text.addDish!.replace("{dish}", dish.name)}
-          @click=${(event: MouseEvent) => {
-            this.#editing = count ? id : undefined;
-            if (count) {
-              const row = (event.currentTarget as HTMLElement).closest(".dish");
-              this.refresh();
-              requestAnimationFrame(() =>
-                row?.querySelector<HTMLElement>("wt-stepper")?.focus({ preventScroll: true }),
-              );
-            } else this.#set(id, 1);
-          }}
-          >${count ?? "+"}</wt-button
-        >`;
-      },
+      control,
+      editing: (dish: Dish) =>
+        !this.#inOrder && !!dish.menuItemId && dish.menuItemId === this.#editing,
       bar: quantity
         ? html`<wt-foot-button-bar class="order-bar" lang=${language}>
             <wt-button
@@ -105,10 +111,9 @@ export class GuestBasket {
         : nothing,
       order: html`<section class="guest-order">
         ${lines.map(
-          ({ id, count, dish, amount }) =>
+          ({ dish, amount }) =>
             html`<div class="order-line">
-              <strong>${dish.name}</strong><span>${money(amount)}</span>
-              ${stepper(id, dish.name, count)}
+              ${control(dish, true)}<span>${dish.name}</span><span>${money(amount)}</span>
             </div>`,
         )}
         <strong class="order-summary"
