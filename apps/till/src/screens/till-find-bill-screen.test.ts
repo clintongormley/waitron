@@ -28,6 +28,7 @@ import type { TillApi } from "../api/client.js";
 import type { BillRow, BillState, TransactionRow } from "../api/find-bill-types.js";
 const modules = import.meta.glob("./till-find-bill-screen.ts");
 type Screen = HTMLElement & {
+  capabilities: string[];
   api: TillApi;
   active: boolean;
   busy: boolean;
@@ -3873,6 +3874,90 @@ it("moves keyboard focus to the screen's heading once the retried search choices
   );
 });
 
+it.each(["waiting", "balance", "pending", "cash only", "reader only", "manual only"])(
+  "limits kept tip actions on two cards (%s)",
+  async (mode) => {
+    const keptAt = "2026-12-01T21:41:00Z";
+    const ids = ["first", "second"];
+    let waiting = mode === "waiting";
+    const sent: string[] = [];
+    const { el } = await mount(
+      findBillApi(async ({ pathname }) => {
+        if (pathname.endsWith("options")) return json(billOptions);
+        if (pathname === "/api/bills") return json(listPage([]));
+        if (pathname.endsWith("/refunds")) {
+          sent.push(pathname.split("/").at(-2)!);
+          waiting = true;
+          return json({ refund: { state: "pending" } });
+        }
+        if (pathname.endsWith("/payments"))
+          return json({
+            total: "0.00",
+            status: "settled",
+            payments: ids.map((id) => ({
+              id,
+              method: "card",
+              entry: "reader",
+              state: "received",
+              receivedAt: keptAt,
+              applied: "0.00",
+              tip: "1.00",
+              refunds: mode === "balance" && id === "first" ? [{ state: "pending" }] : [],
+            })),
+          });
+        return json({
+          ...listPage([
+            transactionRow({
+              type: "tip",
+              transactionId: "tip:order",
+              workingOrderId: "order",
+              amount: "2.00",
+              keptTips: ids.map((paymentId) => ({
+                paymentId,
+                keptAt,
+                keptBy: "Ana",
+                amount: "1.00",
+                refunds: [],
+                pending: waiting && paymentId === "first" ? "1.00" : "0.00",
+                refundable: waiting && paymentId === "first" ? "0.00" : "1.00",
+              })),
+            }),
+          ]),
+          dates: resolvedDates,
+        });
+      }),
+    );
+    el.capabilities =
+      mode === "cash only"
+        ? ["take-cash"]
+        : mode === "reader only"
+          ? ["integrated-card-payment"]
+          : mode === "manual only"
+            ? ["hand-keyed-card-payment"]
+            : ["take-cash", "integrated-card-payment"];
+    await ready(el);
+    await userEvent.click(row(el, "tip:order"));
+    const sheet = () => el.shadowRoot!.querySelector("wt-step-sheet[data-tip]");
+    const actions = () =>
+      [...sheet()!.querySelectorAll("wt-button")].filter((b) => words(b).startsWith("Refund €"));
+    await vi.waitFor(() => expect(sheet()?.querySelector("wt-menu-row")).toBeTruthy());
+    if (mode === "pending") {
+      await userEvent.click(actions().find((b) => words(b) === "Refund €2.00 to the card")!);
+      await vi.waitFor(() =>
+        expect(words(sheet())).toContain("Refund of €1.00 waiting for the card provider"),
+      );
+      expect(sent).toEqual(["first"]);
+    }
+    expect(actions().map((b) => words(b))).toEqual(
+      mode === "cash only"
+        ? ["Refund €2.00 in cash"]
+        : mode === "reader only"
+          ? ["Refund €2.00 to the card"]
+          : [],
+    );
+  },
+);
+
 it.each(["cash", "card", "manual", "approval", "retry", "lost", "ordinary"])(
   "refunds only the remaining kept shares grouped by payment (%s)",
   async (mode) => {
@@ -3893,13 +3978,8 @@ it.each(["cash", "card", "manual", "approval", "retry", "lost", "ordinary"])(
       type: "tip",
       transactionId: "tip:order",
       workingOrderId: "order",
-      amount: "6.00",
-      keptTips: [
-        share("cash", "3.00"),
-        share("card", "1.50"),
-        share("card", "0.50"),
-        { ...share("pending", "0.00"), amount: "1.00", pending: "1.00" },
-      ],
+      amount: "5.00",
+      keptTips: [share("cash", "3.00"), share("card", "1.50"), share("card", "0.50")],
     });
     const { el, fetcher } = await mount(
       findBillApi(async ({ pathname }) => {
@@ -3912,7 +3992,7 @@ it.each(["cash", "card", "manual", "approval", "retry", "lost", "ordinary"])(
             total: "10.00",
             received: "10.00",
             status: "settled",
-            payments: ["cash", "card", "pending"].map((id) => ({
+            payments: ["cash", "card"].map((id) => ({
               id,
               method: id === "cash" ? "cash" : "card",
               entry: id === "cash" ? null : mode === "manual" ? "manual" : "reader",
@@ -3922,14 +4002,7 @@ it.each(["cash", "card", "manual", "approval", "retry", "lost", "ordinary"])(
                   ? { inCash: "sale.refund", tipInCash: "sale.refund" }
                   : undefined,
               applied: id === "card" ? "10.00" : "0.00",
-              tip:
-                id === "cash"
-                  ? "3.00"
-                  : id === "card"
-                    ? mode === "ordinary"
-                      ? "8.00"
-                      : "2.00"
-                    : "1.00",
+              tip: id === "cash" ? "3.00" : mode === "ordinary" ? "8.00" : "2.00",
               receivedAt: keptAt,
             })),
           });
@@ -3943,12 +4016,13 @@ it.each(["cash", "card", "manual", "approval", "retry", "lost", "ordinary"])(
         return json({ ...listPage([tip]), dates: resolvedDates });
       }),
     );
+    el.capabilities = ["take-cash", "integrated-card-payment", "hand-keyed-card-payment"];
     await ready(el);
     await userEvent.click(row(el, "tip:order"));
     const sheet = () => el.shadowRoot!.querySelector("wt-step-sheet[data-tip]");
     await vi.waitFor(() => expect(sheet()?.querySelector("wt-menu-row")).toBeTruthy());
     if (mode === "ordinary")
-      expect(words(sheet()?.querySelector(".bill-order-totals"))).toContain("€22.00");
+      expect(words(sheet()?.querySelector(".bill-order-totals"))).toContain("€21.00");
     const label = destination === "cash" ? "Refund €5.00 in cash" : "Refund €2.00 to the card";
     expect(words(sheet())).toContain(
       "A cash refund needs Give cash refunds, or a PIN from someone who has it.",

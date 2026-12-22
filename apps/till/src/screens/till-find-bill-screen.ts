@@ -175,6 +175,7 @@ export class TillFindBillScreen extends LitElement {
       }
     `,
   ];
+  @property({ attribute: false }) capabilities: string[] = [];
   @property({ attribute: false }) permissions: string[] = [];
   @property({ attribute: false }) api!: TillApi;
   @property({ type: Boolean }) active = false;
@@ -925,6 +926,7 @@ export class TillFindBillScreen extends LitElement {
         this.tip
           ? tipSheet(
               this.tip,
+              this.capabilities,
               () => this.#closeTip(),
               () => void this.#openTip(this.tip!.row, this.tip!.timeZone),
             )

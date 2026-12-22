@@ -9,6 +9,7 @@ import {
 import type { TransactionRow } from "../api/find-bill-types.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
+import { refundMethodAllowed } from "../state/tender-refund.js";
 import { moneyPlus } from "../state/bill-payment.js";
 import { billNumberLabel } from "../state/bill-state.js";
 import type { FailedReadView } from "../state/first-read.js";
@@ -187,6 +188,7 @@ export class TipRefund {
           { signal: limit.signal },
         );
         this.retry.submission = null;
+        if (result.refund.state === "pending") return this.refresh();
         if (result.refund.state === "failed") return this.refresh(t("tender_refund.failed"));
       } catch (error) {
         this.retry.submission = unansweredAfter(submission, error);
@@ -225,6 +227,7 @@ export function tipSheet(
     refund?: TipRefund;
     error?: FailedReadView;
   },
+  capabilities: readonly string[],
   close: () => void,
   retry: () => void,
 ) {
@@ -242,9 +245,14 @@ export function tipSheet(
   const day = (at: string) =>
     formatBusinessDate(calendarDateKey(new Date(at), timeZone), currentLocale());
   const money = (amount: string) => formatMoney(amount, currentLocale());
+  const waiting =
+    row.keptTips?.some((s) => !isZeroDecimal(decimal(s.pending))) ||
+    balance?.payments.some((p) => p.refunds?.some((r) => r.state === "pending"));
   const action = (cash: boolean) => {
-    if (!balance) return nothing;
-    const parts = payouts(row, balance, cash);
+    if (!balance || waiting) return nothing;
+    const parts = payouts(row, balance, cash).filter((part) =>
+      refundMethodAllowed({ method: cash ? "cash" : "card", manual: part.manual }, capabilities),
+    );
     if (!parts.length) return nothing;
     const amount = money(parts.reduce<string>((total, p) => moneyPlus(total, p.amount), "0.00"));
     return html`<wt-button ?disabled=${busy} @click=${() => refund?.start(parts)}

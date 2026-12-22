@@ -572,6 +572,7 @@ export class FoundBillOpening {
     if (this.host.drill?.kind !== "find-bill" && this.host.historicalReceipt === null)
       return nothing;
     return html`<till-find-bill-screen
+      .capabilities=${this.host.capabilities()}
       .permissions=${this.host.permissions()}
       slot="drill"
       ?hidden=${this.host.drill?.kind !== "find-bill"}
