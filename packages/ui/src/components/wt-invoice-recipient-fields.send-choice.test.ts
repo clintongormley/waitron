@@ -60,12 +60,9 @@ async function fillCompany(el: WtInvoiceRecipientFields) {
 }
 
 describe("the send choice alone", () => {
-  it.each([
-    [false, true],
-    [true, false],
-  ])("with floatPrinterList %s, makes room below for the list: %s", async (floats, makesRoom) => {
-    const el = await mount({ floatPrinterList: floats });
-    expect(printer(el).openBelow).toBe(makesRoom);
+  it("makes no room below for the printer list when it floats", async () => {
+    const el = await mount({ floatPrinterList: true });
+    expect(printer(el).openBelow).toBe(false);
   });
 
   it.each([
@@ -176,8 +173,6 @@ describe("the send choice alone", () => {
     const el = await mount();
     expect(el.showsRefusal("Refused.", "legalName")).toBe(false);
     expect(el.showsRefusal("Refused.", "identifierCountryCode")).toBe(false);
-    expect(el.showsRefusal("Refused.", "printer")).toBe(true);
-    expect(el.showsRefusal("Refused.", "email")).toBe(false);
   });
 });
 

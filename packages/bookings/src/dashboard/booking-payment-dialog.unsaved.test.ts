@@ -4,7 +4,7 @@ import { LitElement, html } from "lit";
 import { LeaveController, applyTokens } from "@waitron/ui";
 import { setLocale } from "@waitron/dashboard-kit";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
-import { BookingApi, type Booking } from "./client.js";
+import { BookingApi, type Booking, type PaymentDeliveryWays } from "./client.js";
 import { paymentWays } from "./test-helpers.js";
 import "./bookings-screen.js";
 
@@ -38,14 +38,14 @@ customElements.define("booking-payment-leave-test-app", PaymentLeaveApp);
 let app: PaymentLeaveApp;
 afterEach(() => app?.remove());
 
-async function openDialog() {
+async function openDialog(ways: PaymentDeliveryWays = paymentWays()) {
   const writes: string[] = [];
   const api = new BookingApi(async <T>(path: string, method = "GET"): Promise<T> => {
     if (method !== "GET") {
       writes.push(path);
       return { saleId: "sale-1" } as T;
     }
-    if (path.endsWith("/payment-delivery")) return paymentWays() as T;
+    if (path.endsWith("/payment-delivery")) return ways as T;
     return (path.includes("bookings") ? [acme] : []) as T;
   });
   setLocale("en");
@@ -105,19 +105,20 @@ it("asks before Escape discards a chosen kind of payment", async () => {
 });
 
 it.each([
-  ["a chosen way to send the receipt", "delivery", "email"],
-  ["a typed address", "email", "ana@example.com"],
-])("asks before Escape discards %s", async (_, name, value) => {
-  const { dialog, writes } = await openDialog();
+  ["a chosen way to send the receipt", "delivery", "email", paymentWays()],
+  [
+    "a typed address",
+    "email",
+    "ana@example.com",
+    paymentWays({ receipt: { printers: [], startsOn: null } }),
+  ],
+])("asks before Escape discards %s", async (_, name, value, ways) => {
+  const { dialog, writes } = await openDialog(ways);
   const fields = dialog.shadowRoot!.querySelector("wt-invoice-recipient-fields")!;
-  const change = async (field: string, to: string) => {
-    fields
-      .querySelector(`[name=${field}]`)!
-      .dispatchEvent(new CustomEvent("wt-change", { detail: { value: to }, bubbles: true }));
-    await fields.updateComplete;
-  };
-  if (name === "email") await change("delivery", "email");
-  await change(name, value);
+  fields
+    .querySelector(`[name=${name}]`)!
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { value }, bubbles: true }));
+  await fields.updateComplete;
   await userEvent.keyboard("{Escape}");
   const q = await question();
   await expect.poll(() => q.open).toBe(true);

@@ -201,6 +201,8 @@ export class BookingPaymentDialog extends LitElement {
   /** Null until the first read of an opening answers. */
   @state() private ways: PaymentDeliveryWays | null = null;
   @state() private readError: { error: unknown } | null = null;
+  /** Whether the latest read is still under way; the ways on screen may be out of date until then. */
+  @state() private reading = false;
   /** The way chosen for the other document, for this one to open on. */
   @state() private carried?: InvoiceSend;
   /** A printer was refused, so the list opens on none: only the person picks its replacement. */
@@ -242,11 +244,14 @@ export class BookingPaymentDialog extends LitElement {
   async #readWays(): Promise<void> {
     const read = ++this.#reads;
     this.readError = null;
+    this.reading = true;
     try {
       const ways = await this.api.readPaymentDelivery(this.booking!.id);
       if (read === this.#reads) this.ways = ways;
     } catch (error) {
       if (read === this.#reads) this.readError = { error };
+    } finally {
+      if (read === this.#reads) this.reading = false;
     }
   }
 
@@ -526,7 +531,7 @@ export class BookingPaymentDialog extends LitElement {
     const booking = this.booking;
     if (this.busy || !booking || !this.isConnected || !this.open || opening !== this.#opening)
       return;
-    if (this.ways === null || saveActionState(this.#scope).unchanged) return;
+    if (this.ways === null || this.reading || saveActionState(this.#scope).unchanged) return;
     this.#feedback.press();
     const fields = this.#drawnForm();
     void fields?.updateComplete.then(() => this.requestUpdate());
@@ -789,6 +794,7 @@ export class BookingPaymentDialog extends LitElement {
                 save.unchanged ||
                 this.busy ||
                 this.ways === null ||
+                this.reading ||
                 !ownValid ||
                 purposeError !== "" ||
                 failed

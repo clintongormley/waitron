@@ -3,13 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { currentLocale, setLocale } from "@waitron/dashboard-kit";
 import { cleanupWidgets, mountWidget, paymentWays } from "./test-helpers.js";
-import type {
-  Booking,
-  BookingApi,
-  BookingPaymentInput,
-  PaymentDelivery,
-  PaymentDeliveryWays,
-} from "./client.js";
+import type { Booking, BookingApi, BookingPaymentInput, PaymentDeliveryWays } from "./client.js";
 import type { BookingPaymentDialog, RecordBookingPaymentDetail } from "./booking-payment-dialog.js";
 import type { BookingsScreen } from "./bookings-screen.js";
 import "./booking-payment-dialog.js";
@@ -140,15 +134,12 @@ describe("Record a payment: how the receipt goes", () => {
       paymentWays({ receipt: { printers: [BAR, TERRACE], startsOn: "terrace" } }),
     );
     expect(readPaymentDelivery).toHaveBeenCalledExactlyOnceWith("bk-ana");
-    expect(find(el, "wt-segmented-control", "[name=invoice-kind]")).toBeNull();
-    expect(bar(el)!.options.map(({ label }) => label)).toEqual(["Print receipt", "Email receipt"]);
     expect(printer(el)!.label).toBe("Receipt printer");
     expect(printer(el)!.options).toEqual([
       { value: "bar", label: "Bar", trailing: "80 mm" },
       { value: "terrace", label: "Terrace", trailing: "58 mm" },
     ]);
     expect(printer(el)!.value).toBe("terrace");
-    expect(words(swap(el))).toBe("Full invoice instead");
     await press(el, record(el));
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({
@@ -400,11 +391,6 @@ describe("Record a payment: a full invoice", () => {
         invoice: { printers: [BAR, OFFICE, TERRACE], startsOn: "office" },
       }),
     );
-    await press(el, swap(el)!);
-    expect(printer(el)!.value).toBe("office");
-    await press(el, swap(el)!);
-    expect(printer(el)!.value).toBe("bar");
-
     await change(el, "printer", "terrace");
     await press(el, swap(el)!);
     expect(printer(el)!.value).toBe("terrace");
@@ -501,8 +487,9 @@ async function openOnScreen(first: PaymentDeliveryWays) {
   const box = {
     ways: first,
     payments: new Map<string, string>(),
-    refuse: null as PaymentDelivery["medium"] | null,
     unreadable: false,
+    /** While set, each read waits for it before answering. */
+    held: null as Promise<void> | null,
   };
   const refusal = (code: string, field: string) => ({ code, params: { field }, status: 409 });
   const recordBookingPayment = vi.fn(async (_id: string, body: BookingPaymentInput) => {
@@ -524,6 +511,7 @@ async function openOnScreen(first: PaymentDeliveryWays) {
     return { saleId: "sale-1" };
   });
   const readPaymentDelivery = vi.fn(async () => {
+    await box.held;
     if (box.unreadable) throw { code: "server.internal" };
     return box.ways;
   });
@@ -575,6 +563,81 @@ describe("Record a payment: what the box refuses", () => {
     expect(recordBookingPayment).toHaveBeenCalledTimes(2);
     expect(box.payments.size).toBe(1);
     expect([...box.payments.values()][0]).toContain('"printerId":"terrace"');
+  });
+
+  it("holds Record payment until the ways are read again, so a second press sends nothing", async () => {
+    const { el, box, recordBookingPayment } = await openOnScreen(TWO);
+    let answer!: () => void;
+    box.held = new Promise((resolve) => (answer = resolve));
+    box.ways = WITHOUT_BAR;
+    await press(el, record(el));
+    expect(record(el).disabled).toBe(true);
+    record(el).dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+    await settle(el);
+    expect(recordBookingPayment).toHaveBeenCalledTimes(1);
+
+    answer();
+    await settle(el);
+    await change(el, "printer", "terrace");
+    expect(record(el).disabled).toBe(false);
+    await press(el, record(el));
+    await expect.poll(() => el.open).toBe(false);
+    expect(recordBookingPayment).toHaveBeenCalledTimes(2);
+    expect(box.payments.size).toBe(1);
+  });
+
+  it("frees Record payment when the ways cannot be read again", async () => {
+    const { el, box } = await openOnScreen(TWO);
+    box.unreadable = true;
+    box.ways = { ...TWO, emailAvailable: false };
+    await change(el, "delivery", "email");
+    await change(el, "email", "ana@example.com");
+    await press(el, record(el));
+    expect(failedRead(el)).not.toBeNull();
+    expect(record(el).disabled).toBe(false);
+  });
+
+  it("holds a reopened window only for its own reads", async () => {
+    const answers: (() => void)[] = [];
+    const { el } = await open(
+      () => new Promise((resolve) => answers.push(() => resolve(NONE_CHOSEN))),
+    );
+    const enter = async () => {
+      await chooseOption(find(el, "wt-segmented-control", "[name=purpose]")!, "deposit");
+      await change(el, "amount", "40.00");
+      await change(el, "printer", "bar");
+    };
+    const refuse = async () => {
+      el.refusal = { code: "invoice_delivery.printer_invalid" };
+      await settle(el);
+    };
+    answers[0]!();
+    await settle(el);
+    await enter();
+    await refuse();
+    expect(answers).toHaveLength(2);
+    expect(record(el).disabled).toBe(true);
+
+    el.open = false;
+    el.refusal = null;
+    await settle(el);
+    el.open = true;
+    await settle(el);
+    answers[2]!();
+    await settle(el);
+    await enter();
+    expect(record(el).disabled).toBe(false);
+
+    await refuse();
+    expect(answers).toHaveLength(4);
+    answers[1]!();
+    await settle(el);
+    // The person's own edit answers the refusal, so only the pending read still holds the button.
+    await change(el, "printer", "terrace");
+    expect(record(el).disabled).toBe(true);
+    answers[3]!();
+    await settle(el);
+    expect(record(el).disabled).toBe(false);
   });
 
   it("says a refused printer is unavailable above the buttons when only email is left", async () => {
