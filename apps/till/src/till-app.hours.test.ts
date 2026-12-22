@@ -478,7 +478,7 @@ it("shows a clock action refusal in My hours without using the failed-load panel
   await open(f.el);
   const root = screen(f.el)!.shadowRoot!;
   await vi.waitFor(() => {
-    expect(root.querySelector('[role="status"]')?.textContent?.trim()).toBe(
+    expect(root.querySelector('[data-error][role="alert"]')?.textContent?.trim()).toBe(
       codeMessage("attendance.state_changed"),
     );
     expect(root.querySelector("[data-check-hours-response]")).not.toBeNull();
