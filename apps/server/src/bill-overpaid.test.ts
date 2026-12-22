@@ -458,17 +458,17 @@ describe("A1515 a bill left owing less than it was paid", () => {
   );
 
   it.each([
-    ["cash", false, ["50.00"]],
-    ["card", false, ["50.00"]],
-    ["cash", false, ["40.00", "10.00"]],
-    ["card", false, ["40.00", "10.00"]],
+    ["cash", false, ["50.00"], false],
+    ["card", false, ["50.00"], false],
+    ["cash", false, ["40.00", "10.00"], false],
+    ["card", false, ["40.00", "10.00"], false],
     ["cash", false, ["10.00"], true],
     ["card", false, ["10.00"], true],
-    ["card", true, []],
-    ["cash", true, []],
+    ["card", true, [], false],
+    ["cash", true, [], false],
   ] as const)(
     "uses day-close money once after adding dishes (%s, partial %s, refunds %j)",
-    async (method, partial, returns, separate = false) => {
+    async (method, partial, returns, separate) => {
       const { partyId, tabId: billId } = await seatedWith(venue, "Octopus", "Octopus", "Steak");
       // A second bill keeps the table open for orders after the first bill closes.
       const sibling = await inTx(venue, async (tx) => {
