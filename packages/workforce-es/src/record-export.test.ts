@@ -619,6 +619,10 @@ it("retains unknown actor references instead of dropping their decisions", async
 });
 
 it.each([
+  {
+    locale: "gl-ES",
+    holders: ["Persoa traballadora", "Representantes legais", "Inspección de Traballo"],
+  },
   { locale: "en", holders: ["Worker", "Legal representatives", "Labour inspectorate"] },
   {
     locale: "es",
@@ -658,6 +662,17 @@ it.each([
     approved: "Aprobado",
     yes: "Sí",
     no: "No",
+  },
+  {
+    locale: "gl-ES",
+    audience: "Estándar",
+    entryKinds: ["Entrada", "Saída", "Corrección", "Corrección"],
+    worker: "Persoa traballadora",
+    manager: "Responsable",
+    requested: "Solicitado",
+    approved: "Aprobado",
+    yes: "Si",
+    no: "Non",
   },
   {
     locale: "ca-ES",
@@ -713,6 +728,7 @@ it.each([
     expect(values).not.toContain(code);
 });
 it.each([
+  { locale: "gl-ES", worker: "Persoa traballadora", requested: "Solicitado" },
   { locale: "en", worker: "Worker", requested: "Requested" },
   { locale: "es", worker: "Persona trabajadora", requested: "Solicitado" },
   { locale: "ca-ES", worker: "Persona treballadora", requested: "Sol·licitat" },

@@ -159,7 +159,7 @@ describe("working-time PDF", () => {
     },
   );
 
-  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
     "frames the record in the regional words for %s",
     async (locale) => {
       const input = attendanceExportFixture();
@@ -168,6 +168,13 @@ describe("working-time PDF", () => {
       input.notes = ["\u{1F600}"];
       const output = await rendered(input);
       const text = output.text.replace(/\s+/gu, " ");
+      if (locale === "gl-ES") {
+        expect(text).toContain("Páxina 1 / 1");
+        expect(text).toContain("Desde 2020-01-01 / Antes de (excluído) 2026-02-01");
+        expect(text).toContain("Os caracteres que faltan na fonte amósanse como [U+XXXX].");
+        expect(output.metadata.info).toMatchObject({ Title: "Rexistro da xornada" });
+        return;
+      }
       expect(text).toContain("Pàgina 1 / 1");
       expect(text).toContain("Des de 2020-01-01 / Abans de (exclòs) 2026-02-01");
       expect(text).toContain(
@@ -179,7 +186,7 @@ describe("working-time PDF", () => {
     },
   );
 
-  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
     "marks a continued page in the regional words for %s",
     async (locale) => {
       const input = attendanceExportFixture();
@@ -187,7 +194,7 @@ describe("working-time PDF", () => {
       input.sections = [
         {
           key: "sessions",
-          title: "Torns completats",
+          title: locale === "gl-ES" ? "Xornadas rematadas" : "Torns completats",
           layout: "table",
           columns: [{ key: "name", label: "Persona treballadora" }],
           rows: Array.from({ length: 85 }, (_, i) => ({
@@ -201,8 +208,12 @@ describe("working-time PDF", () => {
       const second = output.pages[1]!.content.items.flatMap((v) => ("str" in v ? [v.str] : []))
         .join(" ")
         .replace(/\s+/gu, " ");
-      expect(second).toContain("Torns completats (continuació)");
-      expect(second).toContain(`Pàgina 2 / ${output.pages.length}`);
+      expect(second).toContain(
+        locale === "gl-ES" ? "Xornadas rematadas (continuación)" : "Torns completats (continuació)",
+      );
+      expect(second).toContain(
+        `${locale === "gl-ES" ? "Páxina" : "Pàgina"} 2 / ${output.pages.length}`,
+      );
       expect(second).not.toContain("(continued)");
     },
   );
