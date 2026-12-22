@@ -3,7 +3,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { activityLog, billPayments, printJobs, refunds, sales, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
+import { seedNode, seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { createProduct } from "@waitron/menu";
 import { centsToDecimal } from "@waitron/shared";
@@ -1436,4 +1436,25 @@ it("records the returned kept tip on the reopened bill's original card tender", 
       sql`select t.tip_amount, r.kept_tip_amount from refunds r join tenders t on r.tender_id=t.id where t.bill_payment_id=${payment}`,
     ),
   ).toEqual([{ tip_amount: 0, kept_tip_amount: 1000 }]);
+});
+
+it("shows no refundable money on a payment partly refunded by the emergency source", async () => {
+  const { tabId } = await seatedWith(venue, "Croquettes");
+  const payment = await take(tabId, "cash", "10.00");
+  const source = await seedNode(venue.db);
+  const at = new Date().toISOString();
+  await venue.db.execute(sql`insert into handover_activations
+    (operation_id, scenario, source_node_id, destination_node_id, evidence, person_id, activated_at)
+    values (${randomUUID()}, 'emergency', ${source}, ${venue.cfg.nodeId}, '{}', ${venue.adminId}, ${at})`);
+  await venue.db.execute(sql`insert into refunds
+    (id, sale_id, tender_id, submission_id, fingerprint, applied_amount, tip_amount, kept_tip_amount, reason,
+     authorized_by, requested_by, source, device_id, node_id, method, state, created_at, completed_at)
+    select ${randomUUID()}, sale_id, id, ${randomUUID()}, 'return', 0, 100, 100, 'Tip',
+      ${venue.adminId}, ${venue.adminId}, 'device', ${venue.deviceId}, ${source}, 'cash', 'completed', ${at}, ${at}
+    from tenders where bill_payment_id = ${payment}`);
+  const answer = await giveBack(tabId, payment, "1.00", randomUUID(), { asManager: true });
+  expect(answer).toMatchObject({ status: 409, json: { code: "tender.refunded_on_another_box" } });
+  expect(await balanceOf(tabId)).toMatchObject({
+    payments: [{ refundable: { applied: "0.00", tip: "0.00" } }],
+  });
 });

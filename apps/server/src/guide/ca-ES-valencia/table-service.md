@@ -501,6 +501,9 @@ encara que el correu electrònic no estiga disponible.
 
 ## Retorna tot un pagament o una part {#refund-payment}
 
+Després d’un canvi d’emergència, no pots retornar un pagament ací si el servidor anterior
+en va registrar una devolució, encara que conste com a fallida. Pots retornar altres pagaments del compte.
+
 Quan s’haja de retornar el pagament d’un compte, comença per eixe pagament per a vore quant queda
 disponible per retornar.
 

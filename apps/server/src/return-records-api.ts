@@ -119,8 +119,6 @@ export function mountReturnRecordsApi(
         if ("refusal" in result) return result;
         if (result.others !== undefined) return result.others;
         // Venue facts commit first; an unanswered batch is resent if retaining its evidence fails.
-        for (const { saleId, limit } of result.clashes)
-          if (limit) log("warn", "return-records.refund_limit", { saleId, limit });
         await retainReturnClashes(deps, node, raw, body, result.clashes);
         const state = operation?.state;
         // Venue saved the activation but node.db has not yet: no receipt, so the old box resends

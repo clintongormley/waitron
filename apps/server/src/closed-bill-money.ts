@@ -104,8 +104,23 @@ export async function closedBillMoney(
   return new Map(rows.map((row) => [row.bill, { kept: Number(row.kept), owed: Number(row.owed) }]));
 }
 
-/** A refund listed under the bill payment it gave money back from. */
-export type PaymentRefund = RefundRow & { paymentId: string };
+// A controlled handover copies the final balance. After an emergency switch even a
+// failed copy can have completed on the sending box.
+export function emergencyRefundTenders(tx: Transaction, saleIds: string[]) {
+  return new Set(
+    tx
+      .all<{ id: string }>(
+        sql`
+    select r.tender_id as id from refunds r
+    join handover_activations a on a.source_node_id = r.node_id
+    where a.scenario = 'emergency' and r.sale_id in (select value from json_each(${JSON.stringify(saleIds)})) and r.tender_id is not null
+  `,
+      )
+      .map(({ id }) => id),
+  );
+}
+
+export type PaymentRefund = RefundRow & { paymentId: string; emergencySource?: true };
 
 /** Every refund of these bill payments, oldest first: those given back from a payment before
  * its bill settled, and those given back from the tender it became. */
@@ -131,6 +146,12 @@ export async function refundsOfPayments(
           .select(columns)
           .from(refundRows)
           .where(inArray(refundRows.saleId, [...new Set(tendered.map((tender) => tender.saleId))]));
+  const blocked = viaTender.length
+    ? emergencyRefundTenders(
+        tx,
+        tendered.map((t) => t.saleId),
+      )
+    : undefined;
   const paymentOfTender = new Map(tendered.map((tender) => [tender.tenderId, tender.paymentId!]));
   // Two refunds can share a millisecond; a tie falls back to `rowid`, the order the rows were
   // written in.
@@ -142,7 +163,11 @@ export async function refundsOfPayments(
     }),
   ]
     .sort((a, b) => a.refund.createdAt.localeCompare(b.refund.createdAt) || a.rowid - b.rowid)
-    .map(({ refund, paymentId }) => ({ ...refund, paymentId }));
+    .map(({ refund, paymentId }) => ({
+      ...refund,
+      paymentId,
+      ...(refund.tenderId && blocked?.has(refund.tenderId) && { emergencySource: true as const }),
+    }));
 }
 
 /** Those of these bill payments a tender names: money a settled sale holds. */

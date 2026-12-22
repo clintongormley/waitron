@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { eq, isNotNull } from "drizzle-orm";
 import {
   CORE_MIGRATIONS,
+  handoverActivations,
   refunds,
   billPayments,
   invoiceSeries,
@@ -769,3 +770,42 @@ describe("cash reservation without the optional payments module", () => {
     expect(await db.select().from(refunds)).toEqual([answer.refund]);
   });
 });
+
+it.each([
+  { scenario: "controlled", local: false, blocked: false },
+  { scenario: "emergency", local: true, blocked: false },
+  { scenario: "emergency", local: false, blocked: true },
+] as const)(
+  "checks failed refunds after $scenario takeover (local $local)",
+  async ({ scenario, local, blocked }) => {
+    const target = await paid("card");
+    const sourceNodeId = await seedNode(store.db);
+    await prior(target, {
+      nodeId: local ? cfg.nodeId : sourceNodeId,
+      state: "failed",
+      failedAt: AT,
+      completedAt: null,
+    });
+    await store.db.insert(handoverActivations).values({
+      operationId: randomUUID(),
+      scenario,
+      sourceNodeId,
+      destinationNodeId: cfg.nodeId,
+      evidence: {
+        purpose:
+          scenario === "emergency"
+            ? "waitron.handover.declaration.v1"
+            : "waitron.handover.relinquishment.v1",
+        body: {},
+        signerNodeId: scenario === "emergency" ? cfg.nodeId : sourceNodeId,
+        signature: "signature",
+      },
+      personId: ACTOR.authorizedBy,
+      activatedAt: AT,
+    });
+    const result = reserve(target.saleId, request(target.tenderId));
+    if (blocked)
+      await expect(result).rejects.toMatchObject({ code: "tender.refunded_on_another_box" });
+    else await expect(result).resolves.toMatchObject({ refund: { state: "pending" } });
+  },
+);

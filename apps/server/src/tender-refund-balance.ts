@@ -1,3 +1,4 @@
+import { emergencyRefundTenders } from "./closed-bill-money.js";
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 import {
   refunds,
@@ -199,6 +200,7 @@ export async function readRefundableTenders(
             )
         ).map((row) => ({ ...row, amount: centsToDecimal(row.amount) }));
 
+  const blocked = emergencyRefundTenders(tx, [saleId]);
   const result: RefundableTender[] = [];
   for (const row of rows) {
     if (row.method !== "cash" && row.method !== "card") continue;
@@ -218,16 +220,17 @@ export async function readRefundableTenders(
           ),
         )
       : row.tipAmount;
-    // A returned sale can lack the bill payment that records a later Keep.
-    const tipReturned = sumDecimals(returns.map((refund) => refund.tipAmount));
     let applied = maximum(
       ZERO,
       subtractDecimal(
-        subtractDecimal(row.amount, maximum(tipAtRefund, tipReturned)),
+        subtractDecimal(row.amount, tipAtRefund),
         sumDecimals(returns.map((refund) => refund.appliedAmount)),
       ),
     );
-    let tip = maximum(ZERO, subtractDecimal(tipAtRefund, tipReturned));
+    let tip = maximum(
+      ZERO,
+      subtractDecimal(tipAtRefund, sumDecimals(returns.map((refund) => refund.tipAmount))),
+    );
     let last4: string | null = null;
     let manual = false;
     if (row.method === "card") {
@@ -270,6 +273,7 @@ export async function readRefundableTenders(
             );
       [applied, tip] = subtractUnmatchedProviderReturns(applied, tip, provided, accounted);
     }
+    if (blocked.has(row.id)) applied = tip = ZERO;
     if (compareDecimal(addDecimal(applied, tip), ZERO) === 0 && pending === undefined) continue;
     result.push({
       tenderId: row.id,

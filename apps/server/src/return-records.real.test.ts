@@ -411,7 +411,6 @@ it("returns a real fiscal tail between isolated boxes and files it through the r
  * `seedOldBox` runs after the base copy and before `old` holds the chart.
  */
 async function activatedTakeover(options: {
-  log?: Parameters<typeof mountReturnRecordsApi>[2];
   operationId: string;
   modules: WaitronModule[];
   seedOldBox?: (source: SeededNode) => Promise<void>;
@@ -493,7 +492,7 @@ async function activatedTakeover(options: {
       now: () => now,
       tradingContext: { nodeId: receiverId, locale: "es", simplifiedInvoiceLimit: null },
     },
-    options.log ?? (() => {}),
+    () => {},
   );
   return { source, receiverId, app };
 }
@@ -1255,11 +1254,10 @@ it("adds no receiving-node sale, takings or tender totals for the returned settl
   });
 });
 
-it.each([1000, 900, 2001])(
+it.each([0, 900, 1000, 2001])(
   "returns a cash kept tip of %i cents without offering it twice",
   async (amount) => {
     const tip = amount === 900 ? 1000 : 0;
-    const log = vi.fn();
     let saleId!: SaleId;
     const settledAt = now.toISOString();
     const tenderId = randomUUID();
@@ -1267,7 +1265,6 @@ it.each([1000, 900, 2001])(
     const { source, receiverId, app } = await activatedTakeover({
       operationId: "cash-return",
       modules,
-      log,
       seedOldBox: async (source) => {
         const base = tip ? "9.09" : "18.18";
         const tax = tip ? "0.91" : "1.82";
@@ -1289,6 +1286,7 @@ it.each([1000, 900, 2001])(
         await old.db.insert(saleSettlements).values({ saleId, settledAt });
         await seedPerson(old.db, { id: actor.requestedBy, displayName: "Cashier" });
         await seedPerson(old.db, { id: actor.authorizedBy, displayName: "Manager" });
+        if (!amount) return;
         await old.db.insert(refunds).values({
           ...actor,
           saleId,
@@ -1318,18 +1316,8 @@ it.each([1000, 900, 2001])(
       stopped: () => false,
       fetch: async (url, init) => app.request(String(url), init),
     });
-    if (amount > 2000) {
-      expect(result).toBe("clash");
-      expect(log).toHaveBeenCalledWith("warn", "return-records.refund_limit", {
-        saleId,
-        limit: "gross",
-      });
-      return;
-    }
     expect(result).toBe("confirmed");
-    expect(
-      await withTransaction(current.db, (tx) => readRefundableTenders(tx, saleId)),
-    ).toMatchObject([{ appliedRemaining: "10.00", tipRemaining: tip ? "1.00" : "0.00" }]);
+    expect(await current.db.select().from(refunds)).toHaveLength(amount ? 1 : 0);
     const clock = systemClock();
     const backend = new VerifactuBackend({
       db: current.db,
@@ -1360,17 +1348,20 @@ it.each([1000, 900, 2001])(
           { backend, reading: clock.now() },
         ),
       );
+    if (amount) {
+      await expect(reserve("0.00", "1.00")).rejects.toMatchObject({
+        code: "tender.refunded_on_another_box",
+      });
+      expect(await withTransaction(current.db, (tx) => readRefundableTenders(tx, saleId))).toEqual(
+        [],
+      );
+      return;
+    }
     await expect(reserve("10.00", "0.00")).rejects.toMatchObject({
       code: "sale.correction_not_admitted",
       params: { reason: "missing_lines" },
     });
-    expect(await current.db.select().from(refunds)).toMatchObject([{ state: "completed" }]);
-    if (tip) {
-      await expect(reserve("0.00", "1.00")).resolves.toMatchObject({
-        refund: { state: "pending", tipAmount: 100 },
-      });
-      return;
-    }
+    expect(await current.db.select().from(refunds)).toEqual([]);
     await current.db.insert(saleLines).values({
       saleId,
       lineNo: 1,

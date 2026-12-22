@@ -107,6 +107,7 @@ export function mountTenderRefundApi(
       "invoice_correction.refund_pending": 409,
       "tender.refund_of_advance": 409,
       "tender.refund_unavailable": 409,
+      "tender.refunded_on_another_box": 409,
       "invoice_correction.already_open": 409,
       "invoice_correction.not_found": 404,
       "invoice_correction.not_open": 409,

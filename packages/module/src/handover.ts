@@ -6,7 +6,6 @@ import type { WaitronModule } from "./module.js";
 import "./errors.js";
 
 export interface ReturnDiscrepancy {
-  limit?: "tip" | "meal" | "gross";
   saleId: string;
   fingerprint: string;
   outstanding: CanonicalValue;

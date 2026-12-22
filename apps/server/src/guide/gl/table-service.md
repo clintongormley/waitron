@@ -576,6 +576,9 @@ que o correo non estea dispoñible.
 
 ## Devolver todo ou parte dun pagamento {#refund-payment}
 
+Tras un cambio de emerxencia, non podes devolver aquí un pagamento se o servidor anterior
+rexistrou unha devolución dese pagamento, aínda que figure como fallida. Podes devolver outros pagamentos da conta.
+
 Para devolver diñeiro dunha conta, empeza polo pagamento correspondente. Así verás canto queda
 por devolver.
 

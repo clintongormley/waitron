@@ -45,6 +45,7 @@ import {
 } from "./invoice-correction-legs.js";
 import { readCorrectableNow } from "./invoice-corrections.js";
 import { fingerprint } from "./parties.js";
+import { emergencyRefundTenders } from "./closed-bill-money.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
 import { matchTenderRefundCapture } from "./tender-refund-capture.js";
 import { canonicaliseUuid } from "./till-session.js";
@@ -411,6 +412,8 @@ export async function reserveTenderRefund(
     if ("authorize" in actor) await authorizeStoredTenderRefund(tx, earlier, actor.authorize);
     return { refund: earlier, replayed: true };
   }
+  if (emergencyRefundTenders(tx, [saleId]).has(tenderId))
+    throw new AppError("tender.refunded_on_another_box", { tenderId });
   // A correction's legs on its own invoice meet the refusal opening one would now; a leg on an
   // advance its invoice took off is checked by checkCorrectionLeg. No known route issues the table's
   // invoice while an advance's correction is open (`advance.correction_open`): a guard for one missed.

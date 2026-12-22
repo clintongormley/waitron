@@ -282,7 +282,8 @@ export function refundableOf(
   own: readonly PaymentRefund[],
   advance: PaymentMoney | undefined,
 ): { applied: Decimal; tip: Decimal } {
-  if (payment.state !== "received") return { applied: ZERO, tip: ZERO };
+  if (payment.state !== "received" || own.some((r) => r.emergencySource))
+    return { applied: ZERO, tip: ZERO };
   if (advance !== undefined) return { applied: advance.netApplied, tip: advance.netTip };
   const held = own.filter((refund) => refund.state !== "failed");
   const less = (amount: number, pick: (refund: PaymentRefund) => number) =>

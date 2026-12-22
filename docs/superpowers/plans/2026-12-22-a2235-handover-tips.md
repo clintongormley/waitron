@@ -5,6 +5,8 @@
 - `rg 'refundsOfPayments|reserveTenderRefund|overpaidBillAlertSource'` found both links, a shared reservation and keyed alerts. Extend these.
 - Follow `returned_sale_bills`. Invoice marks miss refunds on existing sales. Claude suggested checking `refunds.node_id` against `readHistoryNodes`. That history includes the sender (`return-records-api.ts:190–216`, `history-nodes.test.ts:51–68`, four passed). Comparing only the current ID also blocks refunds copied on a normal takeover.
 
+- `rg handoverActivations` found the emergency source in `handover_activations`. Use it with the refund’s node. Reuse `return-clash-evidence` to retain the signed batch and existing acceptance.
+
 **Current design** · DESIGN.md
 
 - One refund window §4, frames 1–8 (8 Dec 2026). Keep as tip 2, 3, 5 (20 Dec). Alerts as built.
@@ -13,26 +15,24 @@
 
 - `bill-payments-list.ts` rows, `find-tip-sheet.ts`, `bill-refund-dialog.ts` and `give-back-result.ts` refusals (`wt-form-actions`), `alert-row.ts` with `{amount:money}`.
 
-## Watcher · 22 Dec 10:28
+## Watcher clearance on 22 December at 10:48
 
-1. Remove `refundLimit`, its reporting and split workaround. Complete returns even above gross. Proposed for watcher review: mark the first import of each refund in an append-only `returned_refunds` ledger, with a foreign key to the tender and the original bill payment ID where known. Rebuild core. Copies retain marks. For onward returns restore the existing tender link and mark new imports again.
-2. After replay checks block marked payments inside reservation. Show zero refundable on bill, receipt and kept tips using server figures. Show “This box cannot refund this payment because another box has already returned money on it.” beside usable choices. Update all five languages and guides.
-3. Count completed refunds once per ID through both links against original applied plus tip. Without a bill payment compare only receipt refunds against the tender amount left after refunds before settlement. Alert once per payment with bill or receipt number and excess, including later completions.
+1. Store each refund once, even above the original payment. Remove the split calculation and limit reporting. When both boxes have a pending refund for the same charge, leave the unique constraint error for the normal retry after settlement.
+2. After replay, refuse another refund on a tender if any refund on it, even a failed one, comes from the source of an emergency switch. A controlled switch alone leaves payments available. Show zero on the bill and receipt, retaining pending tenders for customer change. Keep other payments usable. Translate “This payment was partly refunded on another box and cannot be refunded here.” in all five languages.
+3. When a refund failed here and completed there, allow manager acceptance of the clash. The evidence retains the other outcome. This case waits for acceptance and has no screen or excess alert. Record that limit in A1342 and the PR.
+4. Count completed refunds once per ID through both links against original applied plus tip. Without a bill payment compare only receipt refunds against the tender amount left after refunds before settlement. Alert once per payment with bill or receipt number and excess, including later completions.
 
 **Tests first** · Replay €10, hand over again, reopen and cancel. Both routes refuse, another payment works. Test mixed tips, pending, failure, €30 on €20 (one alert), €5 before settlement plus €15 after (none). Without lines on returned sales without imported refunds, the bill route (`bill-refunds.ts:612`, `mayLeaveOwing`) reserves nothing for meals. Allow tips. Leave a local sale unaffected beside a returned sale. With lines complete correction and refund without bill link.
 
 A1342 · Missing dishes prevent meal refunds. Staff may see an incorrect tip total and cannot see who kept a tip or when if the receiving box lacks the bill history. Keep fiscal field names in `setFixtureTotals` (English guard passed). Verify payment, Keep and refund in encrypted restore and controlled takeover with the lane’s temporary probe. Preserve filing, series, hashes, golden huella and inmutabilidad. Two run-it reviews, fresh review of fixes, Lane P, owner landing.
 
-**Watcher decision needed** · A second pending refund on a charge fails uniqueness (`handover-return.test.ts:1814–1818`). A local failure cannot be overwritten by a completed return (`packages/db/triggers/core.sql:439`). Proposed exception: keep the conflicting refund as evidence on the mark, block payment and count completed money once. Never schedule a second payout. Confirm whether evidence alone meets the return rule before building.
+Test the reservation with emergency, controlled, local and failed refunds. Check one bill and one receipt route and manager acceptance. Name the emergency refusal and automatic storage above gross without manager acceptance in the PR.
 
 Land-check:
-product: 180-360
-tests: 300-420
+product: 80-180
+tests: 200-340
 files:
-- scripts/write-path-tables.json
-- packages/db/triggers/core.sql
 - apps/server/src/alert-sources.ts
-- apps/server/src/returned-refunds.ts
 - apps/server/src/closed-bill-money.ts
 - apps/server/src/bill-balance.ts
 - apps/server/src/bill-refunds.ts
@@ -50,19 +50,13 @@ files:
 - apps/server/src/invoice-correction-api.ts
 - apps/server/src/guide/*/table-service.md
 - apps/dashboard/src/i18n/alert-messages.ts
+- apps/till/src/i18n/codes.test.ts
 - apps/till/src/i18n/codes.ts
 - apps/till/src/api/payments-api.ts
 - apps/till/src/state/bill-payment.ts
 - apps/till/src/state/tender-refund.ts
 - apps/till/src/widgets/bill-payments-list.ts
 - apps/till/src/screens/find-tip-sheet.ts
-- packages/db/src/schema/returned-sale-bills.ts
-- packages/db/src/index.ts
-- packages/db/src/classification.ts
-- packages/db/drizzle/0000_baseline.sql
-- packages/db/drizzle/meta/0000_snapshot.json
-- packages/db/drizzle/meta/_journal.json
-- packages/migrations/migrations.manifest.json
 - packages/core/src/errors.ts
 - packages/fiscal/src/backend.ts
 - packages/fiscal-verifactu/src/backend.ts
@@ -70,6 +64,7 @@ files:
 - packages/fiscal-verifactu/src/handover-return.ts
 - packages/fiscal-verifactu/src/testing/seed.ts
 - packages/fiscal-verifactu/src/handover-return.test.ts
+- apps/server/src/tender-refund-reservation.test.ts
 - apps/server/src/bill-overpaid.test.ts
 - apps/server/src/return-records.real.test.ts
 - apps/server/src/invoice-correction-api.test.ts

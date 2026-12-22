@@ -56,10 +56,11 @@ it("explains an empty order in English and Spanish", () => {
 it.each([
   "tender.refund_exceeds_payment",
   "tender.refund_unavailable",
+  "tender.refunded_on_another_box",
   "tender.refund_in_progress",
   "tender.refund_not_found",
-])("explains settled-tender refusal %s in English and Spanish", (code) => {
-  for (const locale of ["en", "es"]) {
+])("explains settled-tender refusal %s in every language", (code) => {
+  for (const locale of ["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"]) {
     expect(codeMessage(code, locale)).not.toBe(codeMessage("unknown", locale));
     expect(codeMessage(code, locale)).not.toContain(code);
   }

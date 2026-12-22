@@ -527,6 +527,9 @@ Waitron le avisa de que lo has cambiado. Puedes poner un PIN aunque el correo no
 
 ## Devolver un pago entero o una parte {#refund-payment}
 
+Tras un cambio de emergencia, no puedes devolver un pago aquí si el servidor anterior
+registró una devolución de ese pago, aunque figure como fallida. Puedes devolver otros pagos de la cuenta.
+
 Cuando tengas que devolver un pago de una cuenta, empieza por ese pago para comprobar cuánto queda
 disponible para devolver.
 

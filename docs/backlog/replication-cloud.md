@@ -327,7 +327,14 @@ stream, which spare takes over, and how alerts and the update order (A950) work 
 Returning sales does not copy the dishes, bill payments or tip history. If the receiving box
 lacked those payments, staff cannot see them, including money held back from the meal, or who
 kept a tip and when. Without the dishes the box cannot correct the receipt and refuses a plain
-meal refund. A tip alone needs no correction.
+meal refund. The tip total can be wrong if the bill history is missing.
+
+After an emergency switch, a refund recorded by the old box blocks more refunds on that payment,
+even if it failed or was already in the copy. If the refund failed here but completed there,
+the return waits for a manager to accept the difference. There is no screen for that step yet.
+The signed batch holds the other result. The excess alert does not cover that difference.
+If both boxes have a pending refund for the same card charge, later batches wait for the local
+refund to settle and the old box to retry.
 
 **Automatic duplicate identification:** agree which returned invoices count as duplicates before
 planning it; no matching rule has been agreed. This is the remaining replication entry requested
