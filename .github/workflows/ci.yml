@@ -73,6 +73,8 @@ jobs:
       server_families: ${{ steps.server-route.outputs.server_families }}
       full: ${{ steps.classify.outputs.full }}
       code: ${{ steps.classify.outputs.code }}
+      guides: ${{ steps.classify.outputs.guides }}
+      guide_tests: ${{ steps.classify.outputs.guide_tests }}
       scope: ${{ steps.classify.outputs.scope }}
       packages: ${{ steps.classify.outputs.packages }}
       deploy: ${{ steps.classify.outputs.deploy }}
@@ -210,31 +212,13 @@ jobs:
 
           paths=$(bash scripts/ci-diff-paths.sh)
 
-          # Five lines out — `code=`, `scope=` (one of documentation, root, global, packages, brand),
-          # `packages=`, `root=` and `deploy=` — from ONE classifier call, which is also the one
-          # `.husky/pre-push` makes. Four become job outputs: `root=` is emitted for the record and
-          # read by no consumer today — the hook routes a root-only push on `scope=root` — while
-          # `deploy=` is read by the `image` job.
-          # Its reason goes to stderr, so it lands in this job's log rather than in $GITHUB_OUTPUT.
-          #
-          # `set -e` is what makes a classifier that cannot run FAIL this step rather than quietly
-          # emit nothing, and it matters for ONE of the outputs rather than being a nicety for all of
-          # them: `code`. An empty `scope` would be safe: it is neither `packages` nor `brand`, so
-          # non-main gates fall through to unscoped selection. An empty `code` would NOT be —
-          # every code-gated job tests `needs.changes.outputs.code == 'true'` (bundle-smoke,
-          # typecheck, all test shards and both mutation runs), so an empty value skips them, and
-          # the `ci` aggregate counts a skip as a pass by design. That is a green pull request with
-          # nothing run.
-          #
-          # It cannot happen today, and here is the code that says so rather than an impression:
-          # `formatScope` (scripts/changed-packages.mjs) builds `code=` from
-          # `kind === "packages" || kind === "global"` (so `documentation` AND `root` answer
-          # false), a boolean that always renders, and `scopeForPaths` always
-          # returns a `kind` — so a node that exits 0 always emits the line. A node that exits
-          # NON-zero is caught by `set -o pipefail` plus `set -e` on the `out=$(…)` assignment
-          # below, which fails the step. Both halves have to hold; neither is a property of this
-          # shell script alone.
-          out=$(printf '%s\n' "$paths" | node scripts/changed-packages.mjs)
+          # A missing code output silently skips the broad jobs. Keep pipefail on the assignment.
+          set --
+          if [ "$EVENT" = pull_request ] && [ "$FULL" = false ]; then
+            set -- --guide-pr
+          fi
+          out=$(printf '%s\n' "$paths" | node scripts/changed-packages.mjs "$@")
+          printf '%s\n' "$out" | sed -n '/^guides=/p; /^guide_tests=/p' >> "$GITHUB_OUTPUT"
           code=$(printf '%s\n' "$out" | sed -n 's/^code=//p')
           scope=$(printf '%s\n' "$out" | sed -n 's/^scope=//p')
           packages=$(printf '%s\n' "$out" | sed -n 's/^packages=//p')
@@ -1295,6 +1279,102 @@ jobs:
 
       - name: Merge the db coverage blobs and enforce thresholds
         run: pnpm --filter "@waitron/db" test:merge
+
+  test-guides:
+    timeout-minutes: 10
+    needs: changes
+    if: needs.changes.outputs.guides == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - id: checkout
+        name: Check out the code
+        uses: actions/checkout@v7
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 1
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: 1000
+          GIT_HTTP_LOW_SPEED_TIME: 20
+          GIT_TRACE2_EVENT: 1
+      - name: Stop the first checkout's leftover git
+        if: steps.checkout.outcome == 'failure'
+        run: for p in $(pgrep '^git(-remote-https?)?$'); do [ "$(readlink /proc/$p/cwd)" = "$GITHUB_WORKSPACE" ] && kill -9 "$p" && echo "stopped git $p"; done; true
+      - name: Check out the code, second attempt
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
+        timeout-minutes: 2
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 1
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: 1000
+          GIT_HTTP_LOW_SPEED_TIME: 20
+          GIT_TRACE2_EVENT: 1
+      - name: Measure checkout objects
+        run: |
+          git rev-parse --is-shallow-repository
+          find "$(git rev-parse --git-path objects)/pack" -type f -name '*.pack' -exec wc -c {} +
+
+      - name: Set up pnpm
+        timeout-minutes: 5
+        run: bash scripts/ci-setup-pnpm.sh
+
+      - id: setup-node
+        name: Set up Node
+        uses: actions/setup-node@v7
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          node-version-file: ".nvmrc"
+          cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
+      - name: Set up Node, second attempt
+        if: steps.setup-node.outcome == 'failure'
+        uses: actions/setup-node@v7
+        timeout-minutes: 2
+        with:
+          node-version-file: ".nvmrc"
+          cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Resolve installed Playwright version
+        id: playwright-version
+        run: echo "version=$(pnpm --filter @waitron/server exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
+      # Restore only: the browser jobs' entry holds full Chromium, headless shell included, and a
+      # save from here would put a shell-only folder under their key.
+      - name: Restore cached Playwright browsers
+        uses: actions/cache/restore@v6
+        id: browser-cache
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
+
+      - name: Clear incomplete browser cache
+        if: steps.browser-cache.outcome == 'failure'
+        timeout-minutes: 1
+        run: rm -rf -- "$HOME/.cache/ms-playwright"
+
+      - name: Install setup download Chromium
+        timeout-minutes: 7
+        run: |
+          for attempt in 1 2 3; do
+            if timeout 120 pnpm --filter @waitron/server exec playwright install chromium --only-shell; then
+              exit 0
+            fi
+          done
+          exit 1
+
+      - name: Check changed guide tests outside workspace typechecks
+        if: needs.changes.outputs.guide_tests == 'true' && needs.changes.outputs.code == 'false'
+        run: pnpm --filter @waitron/server typecheck
+
+      - name: Check staff guides and certificate help
+        run: pnpm --filter @waitron/server exec vitest run src/guide- src/setup-certificate.test.ts src/boot.mirror-surface.test.ts src/boot.test.ts
 
   # apps/server, packed by measured duration
   # (`scripts/vitest-duration-sequencer.mjs`, table `apps/server/test-durations.json`) — the same
@@ -4677,6 +4757,7 @@ jobs:
       - test-server
       - server-queue-watchdog
       - test-server-stream
+      - test-guides
       - test-server-merge
       - test-fiscal-verifactu
       - test-fiscal-verifactu-merge
@@ -4716,7 +4797,7 @@ jobs:
       # change could not affect; a job skipped because something it needs failed is caught by that
       # failure. The step has no `if:`, so it always runs and prints what each needed job reported.
       #
-      # One exception to "skipped passes": a score job skipped while `changes` selected its
+      # Selected guide checks must succeed. A score job skipped while `changes` selected its
       # package fails, because then that package's floor was never checked. The table at the
       # top of the script names each merge job's gate and package. When a job also failed, that
       # failure's message is the one printed.
@@ -4748,12 +4829,15 @@ jobs:
             | $ENV.NEEDS | fromjson
             | if type != "object" or length == 0 then error("no needed job results to read") else . end
             | (.changes.outputs // {}) as $scope
+            | ."test-guides".result as $guideResult
             | if has("changes") and ($scope.full != "true" and $scope.full != "false")
               then error("changes must name the full coverage mode") else . end
             | to_entries
             | (.[] | "\(.key): \(.value.result)"),
               (map(select(.value.result != "success" and .value.result != "skipped") | .key)
                | if length > 0 then error("not succeeded or skipped: \(join(", "))") else empty end),
+              (if $scope.guides == "true" and $guideResult != "success"
+               then error("selected staff guide checks did not succeed") else empty end),
               (map(select(.value.result == "skipped" and $merges[.key] != null
                           and ($merges[.key].kind == "mutation score" or $scope.full == "true")
                           and $scope.code == "true" and $scope[$merges[.key].gate] == "true")

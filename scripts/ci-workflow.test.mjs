@@ -717,6 +717,7 @@ describe("disposable server routing", () => {
           "ci",
           "server-probe",
           "test-webkit-startup",
+          "test-guides",
           "root-process-guards",
         ].includes(entry.id)
       )
@@ -8939,5 +8940,126 @@ describe("publish-upgrade-offer.yml", () => {
       "${{ secrets.WAITRON_RELEASE_SIGNING_KEY }}",
     );
     expect(publisher.command).not.toContain("${{");
+  });
+});
+
+describe("staff guide checks", () => {
+  const workflow = parse(lines.join("\n")).jobs;
+  const page = "apps/server/src/guide/gl/setup.md";
+  const test = "apps/server/src/guide-content.test.ts";
+
+  function selection(paths, EVENT = "pull_request", FULL = "false") {
+    const run = (id, env) => {
+      const step = workflow.changes.steps.find((step) => step.id === id);
+      const dir = mkdtempSync(join(tmpdir(), "guide-ci-"));
+      try {
+        const output = join(dir, "output");
+        const result = spawnSync(
+          "bash",
+          ["-c", step.run.replace("$(bash scripts/ci-diff-paths.sh)", '"$PATHS"')],
+          {
+            encoding: "utf8",
+            env: {
+              PATH: process.env.PATH,
+              GITHUB_OUTPUT: output,
+              EVENT,
+              FULL,
+              PATHS: paths.join("\n"),
+              ...env,
+            },
+          },
+        );
+        expect(result.status, result.stderr).toBe(0);
+        return Object.fromEntries(
+          readFileSync(output, "utf8")
+            .trim()
+            .split("\n")
+            .map((line) => line.split("=")),
+        );
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    };
+    const outputs = run("classify", {});
+    Object.assign(
+      outputs,
+      run("gates", {
+        MAIN_PUSH: String(EVENT === "push"),
+        SCOPE: outputs.scope,
+        PACKAGES: outputs.packages,
+      }),
+    );
+    const context = { needs: { changes: { outputs } } };
+    const enabled = (id) => jobCondition(job(id).body, context);
+    return { outputs, enabled };
+  }
+
+  it("runs guide suites and server typechecking without broad jobs for guide tests", () => {
+    const { outputs, enabled } = selection([page, test, "docs/backlog.md"]);
+    expect(outputs).toMatchObject({
+      scope: "documentation",
+      code: "false",
+      guides: "true",
+      guide_tests: "true",
+    });
+    expect(enabled("test-guides")).toBe(true);
+    for (const id of ["test-server", "test-server-stream", "typecheck", "bundle-smoke"])
+      expect(enabled(id), id).toBe(false);
+    expect(workflow.changes.outputs.guides).toBe("${{ steps.classify.outputs.guides }}");
+    expect(workflow.changes.outputs.guide_tests).toBe("${{ steps.classify.outputs.guide_tests }}");
+    expect(workflow["test-guides"]["runs-on"]).toBe("ubuntu-latest");
+    const steps = workflow["test-guides"].steps;
+    expect(
+      steps.some(
+        (step) =>
+          step.run ===
+          "pnpm --filter @waitron/server exec vitest run src/guide- src/setup-certificate.test.ts src/boot.mirror-surface.test.ts src/boot.test.ts",
+      ),
+    ).toBe(true);
+    expect(steps.find((step) => step.run === "pnpm --filter @waitron/server typecheck").if).toBe(
+      "needs.changes.outputs.guide_tests == 'true' && needs.changes.outputs.code == 'false'",
+    );
+  });
+
+  it("keeps the setup tests, typechecks and bundle for #6753", () => {
+    const { enabled } = selection([page, test, "apps/setup/src/i18n/strings/restore-gl.ts"]);
+    for (const id of ["test-guides", "test-setup", "typecheck", "bundle-smoke"])
+      expect(enabled(id), id).toBe(true);
+    expect(enabled("test-server")).toBe(false);
+    expect(enabled("test-server-stream")).toBe(false);
+  });
+
+  it.each(["apps/server/src/guide-pages.ts", "unknown.txt"])(
+    "relies on server checks for guides alongside %s",
+    (other) => {
+      const { enabled } = selection([page, test, other]);
+      expect(enabled("test-server")).toBe(true);
+      expect(enabled("test-guides")).toBe(false);
+    },
+  );
+
+  it("leaves main and full verification alone", () => {
+    expect(selection([page], "push").outputs).toMatchObject({ code: "true", server: "false" });
+    const full = selection([page], "schedule", "true");
+    expect(full.enabled("test-server")).toBe(true);
+    expect(full.enabled("test-guides")).toBe(false);
+  });
+
+  it("requires a successful result for a selected guide job", () => {
+    expect(workflow.ci.needs).toContain("test-guides");
+    const changes = { result: "success", outputs: { full: "false", guides: "true" } };
+    const failed = runVerdict({
+      changes,
+      "test-guides": { result: "failure" },
+      lint: { result: "failure" },
+    });
+    expect(failed.output).toContain("lint: failure");
+    expect(failed.output).toContain("test-guides: failure");
+    expect(runVerdict({ changes }).status).not.toBe(0);
+    for (const result of ["skipped", "cancelled", "failure", "success"]) {
+      expect(runVerdict({ changes, "test-guides": { result } }).status === 0).toBe(
+        result === "success",
+      );
+    }
   });
 });

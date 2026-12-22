@@ -8,7 +8,7 @@ and bundle builds/smoke. The two typecheck jobs cover the whole workspace when s
 no package tests or shared mutation in `ci.yml`. The separate UI registry publication retains its
 package checks, and deploy-selected image smoke still runs (owner, 2026-11-08, A1452).
 
-A pull request tests only the changed packages themselves, not the packages that depend on them
+By default, a pull request tests the changed packages themselves and skips their dependents
 (owner, 2026-11-08, A1461): a change to `packages/db` runs db's tests, not the server's. Within the
 UI job, only whichever of `@waitron/ui` and `@waitron/ui-core` changed runs: each has its own gate,
 `ui` and `ui_core`, and ui-core's package check reads `ui_core` too. The trade-off: the
@@ -16,6 +16,16 @@ typecheck jobs still check the whole workspace on every code change, so a rename
 export fails the pull request, but a behaviour break in a dependent shows up only at the next
 nightly or manual full run. To catch it before merging, run the affected dependents' tests
 locally.
+
+On a pull request, `test-guides` runs the server’s `src/guide-` suites, `src/setup-certificate.test.ts`,
+`src/boot.mirror-surface.test.ts` and `src/boot.test.ts` for Markdown under `apps/server/src/guide/` and tests matching
+`apps/server/src/guide-*.test.ts` directly under `src`. The classifier uses the remaining paths
+to select the usual jobs. When those jobs include the server suite, it covers the guides
+without a separate guide job. Guides alone count as documentation. Lint and root guards still run,
+and a changed guide test gets a server typecheck when workspace typechecks skip. A setup edit
+alongside guides keeps setup tests, both typechecks and the bundle. A till edit also selects
+the server suite. The final `ci` check requires a successful guide job when selected.
+The pre-push hook and full runs use the ordinary classifier.
 
 On 17 November 2026, #3612's shared table-padding change broke venue-service's
 part-local station-heading spacing. Its unchanged dependent was outside that PR's selected
