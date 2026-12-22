@@ -172,7 +172,7 @@ it.each([
 });
 
 it.each([
-  ["the free option", actionChoice, "comp", "De balde (100 %)"],
+  ["the free option", actionChoice, "comp", "De balde (100\u00a0%)"],
   ["the percentage option", actionChoice, "discount_percent", "Unha porcentaxe"],
   ["the amount option", actionChoice, "discount_amount", "Un importe"],
   ["the cancellation type", kindName, "void", "Cancelación"],
@@ -193,7 +193,7 @@ it("distinguishes the Galician demo printer from a printer test", () => {
 
 it.each([
   ["adjustments.method.comp", "de balde"],
-  ["adjustments.error.free_over_limit", "De balde supón un desconto do 100 %."],
+  ["adjustments.error.free_over_limit", "De balde supón un desconto do 100\u00a0%."],
   ["adjustments.delete_removes", "Configuración que se elimina"],
 ] as const)("uses the Galician Adjustments wording for %s", (key, expected) => {
   expect(adjustmentsText(key, "gl-ES")).toBe(expected);

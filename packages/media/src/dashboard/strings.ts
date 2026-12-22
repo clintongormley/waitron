@@ -477,7 +477,7 @@ const galicianMedia = {
   "image.done": "Feito",
   "image.photo_position": "Posición da foto",
   "image.framing_instruction":
-    "Arrastra a foto para escoller o que se ve. As frechas móvena un 1 % e con Maiús e unha frecha, un 10 %.",
+    "Arrastra a foto para escoller o que se ve. As frechas móvena un 1\u00a0% e con Maiús e unha frecha, un 10\u00a0%.",
   "image.unavailable": "Esta foto xa non está dispoñible.",
   "image.photo_load_error": "Non se puido cargar a foto.",
   "image.reload_photo": "Descarta os cambios e volve cargar a foto",

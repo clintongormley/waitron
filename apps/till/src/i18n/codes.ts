@@ -37,20 +37,20 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "{dishName} can only move together with its set menu.",
     es: "{dishName} solo puede moverse junto con su menú.",
     "ca-ES": "{dishName} només es pot moure amb el seu menú tancat.",
-    "gl-ES": "{dishName} só se pode mover xunto co seu menú.",
+    "gl-ES": "{dishName} só se pode mover xunto co seu menú pechado.",
   },
   "set_menu.dish_sold_by_measure": {
     en: "A dish sold by weight or measure cannot go in a set menu.",
     es: "Un plato vendido al peso o por medida no puede ir en un menú.",
     "ca-ES": "Un plat venut al pes o per mesura no pot formar part d’un menú tancat.",
-    "gl-ES": "Un prato que se vende ao peso ou por medida non pode formar parte dun menú.",
+    "gl-ES": "Un prato que se vende ao peso ou por medida non pode formar parte dun menú pechado.",
   },
   "set_menu.worked_out_by_bill": {
     en: "This is a set menu the bill works out by itself.",
     es: "Este es un menú que la cuenta calcula sola.",
     "ca-ES": "El compte calcula automàticament aquest menú tancat.",
     "ca-ES-valencia": "El compte calcula automàticament este menú tancat.",
-    "gl-ES": "A conta calcula este menú automaticamente.",
+    "gl-ES": "A conta calcula este menú pechado automaticamente.",
   },
   "sale.empty_basket": {
     en: "This order has no items.",
@@ -759,7 +759,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES-valencia":
       "El dispositiu no té cap impressora de tiquets assignada i encesa per a imprimir la còpia.",
     "gl-ES":
-      "Este dispositivo non ten ningunha impresora de tíckets asignada e acesa para imprimir a copia.",
+      "Este dispositivo non ten ningunha impresora de tíckets asignada e activada para imprimir a copia.",
   },
   "receipt.printer_unavailable": {
     en: "That receipt printer is unavailable.",
@@ -830,7 +830,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES-valencia":
       "El dispositiu no té cap impressora de tiquets assignada i encesa per a imprimir la factura.",
     "gl-ES":
-      "Este dispositivo non ten ningunha impresora de tíckets asignada e acesa para imprimir a factura.",
+      "Este dispositivo non ten ningunha impresora de tíckets asignada e activada para imprimir a factura.",
   },
   "print_job.sale_payload_expired": {
     en: "The saved print data for this receipt or invoice was removed after a week.",
@@ -1592,7 +1592,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "This dish is part of a set menu, so it can't go back to New order.",
     es: "Este plato es parte de un menú, así que no puede volver a Nuevo pedido.",
     "ca-ES": "El plat forma part d’un menú i no pot tornar a Comanda nova.",
-    "gl-ES": "Este prato forma parte dun menú e non pode volver a «Novo pedido».",
+    "gl-ES": "Este prato forma parte dun menú pechado e non pode volver a «Novo pedido».",
   },
   "line_recall.cancelled_part": {
     en: "Part of this dish is cancelled.",
@@ -2380,13 +2380,13 @@ const SEATED_BELOW_ADVANCES = {
   en: "The set menus at the table would make this order cost {excess} less than the {advances} already paid with its own receipt or invoice.",
   es: "Los menús de la mesa dejarían el total de este pedido {excess} por debajo de los {advances} ya pagados con su propio ticket o factura.",
   "gl-ES":
-    "Cos menús da mesa, o pedido custaría {excess} menos que os {advances} xa pagados co seu propio tícket ou factura.",
+    "Cos menús pechados da mesa, o pedido custaría {excess} menos que os {advances} xa pagados co seu propio tícket ou factura.",
 };
 const SEATED_BELOW_ADVANCES_UNPRICED = {
   en: "Part of this order was paid with its own receipt or invoice. The set menus at the table would bring the total below that amount.",
   es: "Parte de este pedido se pagó con su propio ticket o factura. Los menús de la mesa dejarían el total por debajo de ese importe.",
   "gl-ES":
-    "Parte deste pedido pagouse co seu propio tícket ou factura. Cos menús da mesa, o total quedaría por debaixo dese importe.",
+    "Parte deste pedido pagouse co seu propio tícket ou factura. Cos menús pechados da mesa, o total quedaría por debaixo dese importe.",
 };
 
 const NAMED_STATION_MESSAGES = {

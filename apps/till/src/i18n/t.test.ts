@@ -127,7 +127,7 @@ it.each([
 it("shows the VAT split of an advance in Galician", () => {
   setLocale("gl-ES");
   expect(vatSplitText({ rate: "10.00", base: "27.27", tax: "2.73" })).toBe(
-    "IVE 10 %: base 27,27\u00a0€, IVE 2,73\u00a0€",
+    "IVE 10\u00a0%: base 27,27\u00a0€, IVE 2,73\u00a0€",
   );
 });
 

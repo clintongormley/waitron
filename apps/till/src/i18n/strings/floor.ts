@@ -599,7 +599,7 @@ export const galicianFloor = {
   "floor.destination_discount": "Ao pasar este pedido a unha mesa perderíase o desconto dun prato.",
   "floor.counter_missing": "{dish} non está na carta deste mostrador.",
   "floor.destination_missing": "{dish} non está na carta desta mesa.",
-  "floor.destination_set_menu": "{dish} forma parte dun menú e non se pode mover.",
+  "floor.destination_set_menu": "{dish} forma parte dun menú pechado e non se pode mover.",
   "floor.destination_ambiguous": "Hai varias coincidencias para {dish} na carta.",
   "floor.destination_allergens": "As cartas indican alérxenos distintos para {dish}.",
   "floor.destination_extra": "{extra} non se ofrece con {dish} na carta desta mesa.",

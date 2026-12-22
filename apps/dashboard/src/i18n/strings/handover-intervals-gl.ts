@@ -44,7 +44,7 @@ export const galicianHandoverIntervals = {
   "returned_invoices.kind_cancellation_receipt": "Tícket de anulación",
   "returned_invoices.kind_replacement_correction_invoice": "Corrección de factura por substitución",
   "returned_invoices.kind_replacement_correction_receipt": "Corrección de tícket por substitución",
-  "returned_invoices.kind_receipt_credit": "Aboamento dun tícket",
+  "returned_invoices.kind_receipt_credit": "Abono dun tícket",
   "returned_invoices.refresh": "Actualiza as facturas",
   "returned_invoices.search": "Busca facturas devoltas",
   "returned_invoices.empty": "Non hai facturas devoltas en seguimento.",

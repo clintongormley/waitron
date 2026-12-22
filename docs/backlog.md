@@ -866,8 +866,9 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   downloads have staged Catalan and Valencian wording; a downloaded problem report records either
   language.
   The Galician equipment and setup guides are ready for local preview.
-  Complete the C125 release
-  checks before offering Galician, including a reload with Galician saved as the staff language.
+  Match «Só con abono» and «Desconto nun menú pechado…» in the Galician Table service guide.
+  Complete the C125 release checks before offering Galician, including a reload with
+  Galician saved as the staff language.
   [Detail](backlog/languages.md#bundle-regional-languages)
 
 

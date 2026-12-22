@@ -195,7 +195,7 @@ export const startGl: Record<keyof typeof startEn, string> = {
   "admin.password.hint": "Para entrar no panel",
   "admin.pin.label": "PIN",
   "admin.pin.error": "Introduce o teu PIN.",
-  "admin.pin.hint": "Díxitos, para entrar na caixa",
+  "admin.pin.hint": "Díxitos de acceso ao punto de venda",
   "admin.show_password": "Amosa o contrasinal",
   "admin.hide_password": "Oculta o contrasinal",
   "admin.password_shown": "Contrasinal visible",

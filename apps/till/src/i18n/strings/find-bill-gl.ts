@@ -128,11 +128,12 @@ export const galicianFindBill = {
   "document.printer_read_failed": "Non se puideron cargar as impresoras de tíckets.",
   "document.no_printers": "Non hai impresoras de tíckets dispoñibles.",
   "document.no_receipt_printer":
-    "Este dispositivo non ten ningunha impresora de tíckets asignada e acesa.",
+    "Este dispositivo non ten ningunha impresora de tíckets asignada e activada.",
   "document.no_printers_note": "Este dispositivo non ten ningunha impresora de tíckets dispoñible.",
   "document.printer_off_no_other":
-    "{item} está apagada e este dispositivo non ten outra impresora de tíckets.",
-  "document.printer_off_choose_other": "Non se pode imprimir o tícket porque {item} está apagada.",
+    "{item} está desactivada e este dispositivo non ten outra impresora de tíckets.",
+  "document.printer_off_choose_other":
+    "Non se pode imprimir o tícket porque {item} está desactivada.",
   "document.no_receipt_printer_assigned":
     "Este dispositivo non ten ningunha impresora de tíckets asignada.",
   "document.no_receipt_printer_assigned_copy":

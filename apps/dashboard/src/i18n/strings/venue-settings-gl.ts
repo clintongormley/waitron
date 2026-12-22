@@ -139,7 +139,7 @@ export const galicianVenueSettings = {
     "A páxina do teu sitio web que contén o aviso de privacidade completo. Na guía tes unha lista de comprobación e modelos para os avisos breves que enlazan coa páxina.",
   "venue_privacy.notice_url_help_label": "Para que serve esta páxina",
   "venue_privacy.notice_url_help_guide": "Modelos de avisos de privacidade",
-  "editor.rate_percent": "{rate} %",
+  "editor.rate_percent": "{rate}\u00a0%",
   "inherit.label": "Herda",
   "inherit.none": "Ningún",
 } as const;

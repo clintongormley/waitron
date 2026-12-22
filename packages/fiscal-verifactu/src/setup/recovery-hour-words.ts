@@ -51,7 +51,7 @@ export const promotionWords = {
     },
     "gl-ES": {
       secondClockDo:
-        "Abre esta páxina nunha caixa ou nun móbil da rede do local, inicia sesión e preme Téntao de novo ou deixa que o servidor axuste o reloxo por internet.",
+        "Abre esta páxina nun punto de venda ou nun móbil da rede do local, inicia sesión e preme Téntao de novo ou deixa que o servidor axuste o reloxo por internet.",
       secondClockEnds:
         "Se deixas esta páxina aberta, continuará cando o servidor axuste o reloxo por internet.",
     },
@@ -417,7 +417,7 @@ export const recoveryHourStrings = {
     secondClockLead: `${internetCheckGl} Podes facer unha destas dúas cousas:`,
     secondClockFix: "restablece a conexión a internet e esta páxina continuará soa ou ben",
     secondClockOpen: (address?: string) =>
-      `abre esta páxina${address ? ` en ${address}` : ""} nun móbil ou nunha caixa da rede do local e continúa alí`,
+      `abre esta páxina${address ? ` en ${address}` : ""} nun móbil ou nun punto de venda da rede do local e continúa alí`,
     clear: "Borra",
   },
   "ca-ES": recoveryHourCa,

@@ -55,7 +55,7 @@ export const galicianSales = {
   "sales.total": "Total",
   "sales.empty_sellers": "Non hai vendas neste período.",
   "sales.period_note":
-    "O detalle dos cobramentos por caixa só está dispoñible para unha xornada. Escolle unha xornada para ver o peche.",
+    "Os cobramentos por punto de venda só se detallan para unha xornada. Escolle unha xornada para ver o peche.",
   "sales.categories_at_time_of_sale": "Categorías no momento da venda",
   "sales.categories_current": "Categorías actuais",
   "sales.categories_mode": "Amosa categorías",
