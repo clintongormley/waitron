@@ -925,18 +925,33 @@ describe("attendance questions before work", () => {
     button(el, "[data-confirm]").click();
     expect([canceled, confirms]).toEqual([[], []]);
     el.readError = { message: "Failed to read", unreachable: false };
-    const retry = vi.fn();
-    el.retryRead = retry;
     await el.updateComplete;
-    const again = button(el, "[data-first-read-retry]");
-    expect(again.hasAttribute("loading")).toBe(false);
-    again.click();
-    expect(retry).not.toHaveBeenCalled();
-    el.readError = undefined;
-    el.leaving = false;
-    el.reading = true;
-    await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("[role=status]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull();
+    expect(el.shadowRoot!.textContent).toContain("Failed to read");
+  });
+
+  it("keeps questions in place and announces a slow refresh without shapes", async () => {
+    const { el } = await mount();
+    const card = el.shadowRoot!.querySelector("article")!;
+    const top = card.getBoundingClientRect().top;
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      el.reading = true;
+      await el.updateComplete;
+      await vi.advanceTimersByTimeAsync(5000);
+      await el.updateComplete;
+      const pending = el.shadowRoot!.querySelector("[role=status]")!;
+      expect(pending?.getAttribute("aria-label")).toBe("Reading your hours…");
+      expect(pending.querySelector('[data-stage="waiting"]')).not.toBeNull();
+      expect(pending.querySelector("wt-placeholder")).toBeNull();
+      expect(card.getBoundingClientRect().top).toBe(top);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows delayed shapes only when the questions have not arrived", async () => {
+    const { el } = await mount({ reading: true });
     el.inbox = null;
     await el.updateComplete;
     const pending = el.shadowRoot!.querySelector("[role=status]")!;

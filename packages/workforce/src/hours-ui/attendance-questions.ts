@@ -115,7 +115,7 @@ export class AttendanceQuestions extends LitElement {
 
   readonly #pending = new FirstListRead(
     this,
-    () => this.reading && !this.inbox && !this.leaving && !this.error && !this.readError,
+    () => this.reading && !this.leaving && !this.error && !this.readError,
     { locale: () => this.locale },
   );
   #moved = new MovedItems();
@@ -191,9 +191,20 @@ export class AttendanceQuestions extends LitElement {
               <h1>${this.#t("attendance.questions")}</h1>
             </header>`
       }
-      ${this.inDialog && this.error ? formMessage(this.error) : this.reading && !this.inbox && !this.leaving && !failure ? html`<div role="status" aria-label=${this.#t("attendance.reading")}>${this.#pending.render()}</div>` : nothing}
-      ${failure ? firstReadNotice(failure.unreachable ? "unreachable" : { failed: failure.message }, readStateCopy(this.locale), this.leaving ? () => undefined : (this.retryRead ?? (() => this.#emit(null, "retry-attendance"))), true, !this.leaving && (this.busy || this.reading)) : nothing}
+      ${this.inDialog && this.error ? formMessage(this.error) : nothing}
+      ${failure ? firstReadNotice(failure.unreachable ? "unreachable" : { failed: failure.message }, readStateCopy(this.locale), this.leaving ? undefined : (this.retryRead ?? (() => this.#emit(null, "retry-attendance"))), true, !this.leaving && (this.busy || this.reading)) : nothing}
       ${this.inbox?.prompts.map((prompt) => this.#prompt(prompt))}
+      ${
+        this.reading && !this.leaving && !failure && !this.error
+          ? html`<div role="status" aria-label=${this.#t("attendance.reading")}>
+              ${
+                this.inbox
+                  ? firstReadNotice(this.#pending.view, readStateCopy(this.locale), undefined, true)
+                  : this.#pending.render()
+              }
+            </div>`
+          : nothing
+      }
     </div>`;
     return html`
       ${this.inDialog ? content : html`<main>${content}</main>`}
