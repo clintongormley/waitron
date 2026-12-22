@@ -178,6 +178,44 @@ export const customerMenuPageStyles = [
     .set-menu .set-price {
       white-space: nowrap;
     }
+    .dish:has(.add-dish) {
+      position: relative;
+      min-block-size: var(--wt-tap-min);
+    }
+    .dish:not(:has(img)):has(.add-dish) {
+      padding-inline-end: calc(var(--wt-tap-min) + var(--wt-space-2));
+    }
+    .add-dish {
+      position: absolute;
+      inset-inline-end: 0;
+      inset-block-end: 0;
+    }
+    .adjust {
+      grid-column: 1/-1;
+      justify-self: end;
+    }
+    .order-bar {
+      position: sticky;
+      inset-block-end: 0;
+      --wt-action-radius: var(--wt-radius-full);
+    }
+    .guest-order {
+      display: grid;
+      gap: var(--wt-space-4);
+    }
+    .order-line {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--wt-space-2);
+      border-block-end: 1px solid var(--wt-menu-dish-line);
+      padding-block-end: var(--wt-space-3);
+    }
+    .order-summary {
+      display: flex;
+      justify-content: space-between;
+      width: 100%;
+      gap: var(--wt-space-2);
+    }
     .dish {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
@@ -390,6 +428,10 @@ export const customerMenuPageStyles = [
             44%
           );
         align-items: center;
+      }
+      header > strong {
+        grid-column: 1;
+        grid-row: 2;
       }
       header > search {
         align-self: end;

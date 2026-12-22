@@ -84,6 +84,21 @@ it("allows only resolved guest content, with the effective price and reviewed st
   });
 });
 
+it("identifies a one-tap offer only in an ordering menu", () => {
+  const doc = document({ ...offer, unit: { ...unit, id: eachUnitId } });
+  doc.root.members.push({ kind: "product", menuItemId: "hidden", productId: "staff" });
+  doc.offers.hidden = { ...offer, ordering: "staff_only" };
+  const order = prepareGuestMenu(doc, config, "en", eachUnitId, {
+    edition: "lunch",
+    maxQuantity: 4,
+  });
+  expect(order.ordering).toEqual({ edition: "lunch", maxQuantity: 4 });
+  expect(order.members).toMatchObject([{ offerId: "item", name: "Soup", unit: "" }]);
+  expect(
+    prepareGuestMenu(doc, config, "en", eachUnitId, "shareable").members[0],
+  ).not.toHaveProperty("offerId");
+});
+
 it("adds shareable ids only to dishes listed in the public menu", () => {
   const productId = "e63762b0-da86-4f4e-920b-23de0e97ab33";
   const doc = document({ ...offer, productId });

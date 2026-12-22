@@ -42,6 +42,7 @@ export type GuestMember =
   | (GuestDeclarations & {
       kind: "product";
       dishId?: string;
+      offerId?: string;
       name: string;
       description: string;
       image: string | null;
@@ -51,6 +52,7 @@ export type GuestMember =
       modifiers: GuestModifier[];
     });
 export interface PublicGuestMenu {
+  ordering?: { edition: string; maxQuantity: number };
   name: string;
   language: string;
   languages: string[];
@@ -160,7 +162,7 @@ export function publicGuestMenu(
   config: ContentLanguages,
   requested: string | readonly string[],
   eachUnitId: string,
-  mode: "online" | "print" | "shareable" = "online",
+  mode: "online" | "print" | "shareable" | NonNullable<PublicGuestMenu["ordering"]> = "online",
 ): PublicGuestMenu {
   const language =
     matchLanguage(typeof requested === "string" ? [requested] : requested, [
@@ -266,6 +268,7 @@ export function publicGuestMenu(
         {
           kind: "product",
           ...(mode === "shareable" && { dishId: member.productId.toLowerCase() }),
+          ...(typeof mode === "object" && { offerId: member.menuItemId }),
           name: text(offer.customerName, offer.name),
           description: text(offer.description, null),
           image: offer.image,
@@ -320,6 +323,7 @@ export function publicGuestMenu(
     }
   }
   return {
+    ...(typeof mode === "object" && { ordering: mode }),
     name: text(document.menuNames, document.menuName),
     language,
     languages,

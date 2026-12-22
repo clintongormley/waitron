@@ -3,6 +3,12 @@ import { nutritionLanguages, nutritionWords } from "./nutrition-names.js";
 
 // Columns are the complete EN, ES, CA and GL bundles; content names resolve separately.
 const wording = `
+addDish|Add {dish}|Añadir {dish}|Afegeix {dish}|Engadir {dish}
+increaseDish|Increase {dish}|Aumentar {dish}|Augmenta {dish}|Aumentar {dish}
+decreaseDish|Decrease {dish}|Reducir {dish}|Redueix {dish}|Reducir {dish}
+viewOrder|View order|Ver pedido|Veure comanda|Ver pedido
+yourOrder|Your order|Tu pedido|La teva comanda|O teu pedido
+orderTotal|Total|Total|Total|Total
 languages|Languages|Idiomas|Idiomes|Idiomas
 searchDishes|Search dishes|Buscar platos|Cerca plats|Buscar pratos
 clearSearch|Clear search|Borrar búsqueda|Esborra la cerca|Borrar a busca

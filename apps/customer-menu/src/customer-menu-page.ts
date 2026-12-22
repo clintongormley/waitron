@@ -1,3 +1,4 @@
+import { GuestBasket } from "./guest-basket.js";
 import { scrollSource, jumpToMenuHeading } from "@waitron/ui/src/menu-jump.js";
 import { menuFontFamily, menuFontSource } from "./customer-menu-appearance.js";
 import "./customer-menu-font.css";
@@ -274,6 +275,9 @@ export class CustomerMenuPage extends LitElement {
   @property({ reflect: true }) photos: CustomerMenuPhotoSize = "large";
   @property({ attribute: false }) defaultLanguage = "en";
   @property({ attribute: false }) appearance?: PreparedMenuAppearance;
+
+  @property({ attribute: false }) place?: string;
+  #basket?: GuestBasket;
 
   @state() private query = "";
   @state() private excluded: string[] = [];
@@ -576,6 +580,11 @@ export class CustomerMenuPage extends LitElement {
     const titleTag = this.standalone ? literal`h1` : literal`h2`;
     const subtitleTag = this.standalone ? literal`h2` : literal`h3`;
     const words = guestMenuWords(menu.language, this.defaultLanguage);
+    if (!this.place || !menu.ordering) this.#basket = undefined;
+    else if (this.#basket?.edition !== menu.ordering.edition) {
+      this.#basket = new GuestBasket(menu.ordering.edition, () => this.requestUpdate());
+    }
+    const basket = this.#basket?.view(menu, words);
     const hasQuery = this.query.trim() !== "";
     const { entries: visible, dishes } = filterCustomerMenu(
       menu.members,
@@ -655,6 +664,7 @@ export class CustomerMenuPage extends LitElement {
                         fetchpriority=${eager ? "high" : nothing}
                       />`
                 }
+                ${basket?.control(member)}
               </div>`;
             }
           }
@@ -701,7 +711,8 @@ export class CustomerMenuPage extends LitElement {
             </div>`
           : nothing
       }
-      <div ?hidden=${detail !== undefined}>
+      ${basket?.order}
+      <div ?hidden=${detail !== undefined || basket?.open}>
         <header>
           <div class="title-row">
             ${staticHtml`<${titleTag} class="menu-title" tabindex=${this.publicMenuPath ? "-1" : nothing}>${
@@ -711,6 +722,7 @@ export class CustomerMenuPage extends LitElement {
             }</${titleTag}>`}
             ${detail ? nothing : html`<slot name="header-actions"></slot>`}
           </div>
+          ${basket ? html`<strong>${this.place}</strong>` : nothing}
           <search lang=${words.language}>
             <wt-input
               name="dish-search"
@@ -756,7 +768,7 @@ export class CustomerMenuPage extends LitElement {
           ${noResults ? emptyMessage : nothing}
         </div>
         ${members(visible, this.standalone ? 2 : 3)} ${legend(subtitleTag, words)}
-        ${this.#filterDialog(words)}
+        ${this.#filterDialog(words)} ${basket?.bar}
       </div>
     </article>`;
   }
