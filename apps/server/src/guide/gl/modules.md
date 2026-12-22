@@ -103,7 +103,7 @@ Volve escoller unha para iniciar sesión como alguén que os teña. Waitron apli
 
 Cada pagamento pendente ten a opción **Devolver…**, sexa cal sexa o estado da reserva.
 Nun móbil, está no menú da fila da reserva, por exemplo **Devolver o sinal de 40,00 €…**.
-A xanela indica canto tes que devolverlle ao cliente. Se escolles **Devolver** o importe
+Ábrese unha xanela que indica canto tes que devolverlle ao cliente. Se escolles **Devolver** o importe
 **en efectivo**, rexístrase a devolución en efectivo de todo o que queda e Waitron rectifica
 decontado o tícket ou a factura do pagamento para deixar o importe a cero. Para usar **Devolver…**
 precisas **Xestiona reservas** e **Emite tíckets e facturas rectificativas**.
@@ -124,8 +124,8 @@ en vez da do orixinal. Os títulos das columnas dependen do idioma do local.
   **VAT the customer could ask back (EUR)**.
 - O que devolviches figura en **Devuelto al cliente (EUR)** ou **Refunded to the customer (EUR)**.
 
-Se a reserva figura como **Reservada** ou **Sentada** e descontas o pagamento dunha conta,
-a reserva pasa automaticamente a **Completada** se non queda ningún outro pagamento pendente.
+Cando unha conta desconta o pagamento dunha reserva **Reservada** ou **Sentada** e non queda
+ningún outro pagamento pendente, a reserva pasa automaticamente a **Completada**.
 
 ## Activa ou desactiva Pagamentos ou a normativa laboral española {#module-state}
 
