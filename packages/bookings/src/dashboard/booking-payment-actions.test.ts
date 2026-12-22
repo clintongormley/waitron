@@ -1044,7 +1044,7 @@ describe("a corrective the confirmation said is emailed", () => {
   );
 
   it.each([390, 1280])(
-    "at %i px the not-sent notice takes its own space above the first booking and leaves when closed",
+    "at %i px the not-sent notice floats over the first booking and moves nothing when it closes",
     async (width) => {
       await page.viewport(width, 900);
       const el = await closeWith(
@@ -1062,42 +1062,69 @@ describe("a corrective the confirmation said is emailed", () => {
           : root.querySelector<HTMLElement>("[data-test=row]")!;
       const notice = listRefusal(el)!;
       expect(notice.message).toBe("Corrected receipt R/7 for Acme SL: not sent");
-      const rowTop = firstRow().getBoundingClientRect().top;
-      expect(notice.getBoundingClientRect().bottom).toBeLessThanOrEqual(rowTop);
+      const list = root.querySelector<HTMLElement>(".list")!;
+      const places = () =>
+        [list, firstRow()].map((part) => JSON.stringify(part.getBoundingClientRect()));
+      const before = places();
+      const box = notice.getBoundingClientRect();
+      const under = list.getBoundingClientRect();
+      expect([box.left, box.right, box.top]).toEqual([under.left, under.right, under.top]);
+      expect(box.bottom).toBeGreaterThan(firstRow().getBoundingClientRect().top);
       await page.getByRole("button", { name: "Close" }).click();
       await flush(el);
       expect(listRefusal(el)).toBeNull();
-      expect(firstRow().getBoundingClientRect().top).toBeLessThan(rowTop);
+      expect(places()).toEqual(before);
     },
   );
 
-  it("at 390 px a long unbroken guest name wraps inside the not-sent notice, clear of its Close", async () => {
-    await page.viewport(390, 900);
-    const name = "A".repeat(48);
-    const el = await closeWith(
-      [EMAILED_S4],
-      { correctives: [{ saleId: "sale-s4", invoiceNumber: "R/7", emailed: false }] },
-      "Keep €40.00",
-      true,
-      name,
-    );
-    const notice = listRefusal(el)!;
-    expect(notice.message).toBe(`Corrected receipt R/7 for ${name}: not sent`);
-    const slot = await vi.waitFor(() => {
-      const shown = notice.shadowRoot!.querySelector("[data-danger-title] slot");
-      expect(shown).not.toBeNull();
-      return shown!;
-    });
-    const text = document.createRange();
-    text.selectNodeContents([...slot.childNodes].find((node) => node.nodeType === Node.TEXT_NODE)!);
-    const words = text.getBoundingClientRect();
-    const close = notice.shadowRoot!.querySelector("wt-icon-button")!.getBoundingClientRect();
-    for (const box of [words, close]) {
-      expect(box.left).toBeGreaterThanOrEqual(0);
-      expect(box.right).toBeLessThanOrEqual(window.innerWidth);
-    }
-    expect(words.right).toBeLessThanOrEqual(close.left);
-  });
+  it.each([
+    [390, 1],
+    [390, 4],
+    [1280, 4],
+  ])(
+    "at %i px a long unbroken guest name with %i documents wraps inside the not-sent notice, clear of its Close",
+    async (width, count) => {
+      await page.viewport(width, 900);
+      const name = "A".repeat(48);
+      const sales = Array.from({ length: count }, (_, i) => `sale-long-${i}`);
+      const el = await closeWith(
+        sales.map((saleId) => ({ ...EMAILED_S4, saleId, documentSaleId: saleId })),
+        {
+          correctives: sales.map((saleId, i) => ({
+            saleId,
+            invoiceNumber: `R/${i + 7}`,
+            emailed: false,
+          })),
+        },
+        `Keep ${formatMoney(`${40 * count}.00`, "en")}`,
+        width === 390,
+        name,
+      );
+      const notice = listRefusal(el)!;
+      if (count === 1) expect(notice.message).toBe(`Corrected receipt R/7 for ${name}: not sent`);
+      expect(notice.message).toContain(` for ${name}: not sent`);
+      for (const i of sales.keys()) expect(notice.message).toContain(`receipt R/${i + 7}`);
+      const slot = await vi.waitFor(() => {
+        const shown = notice.shadowRoot!.querySelector("[data-danger-title] slot");
+        expect(shown).not.toBeNull();
+        return shown!;
+      });
+      const text = document.createRange();
+      text.selectNodeContents(
+        [...slot.childNodes].find((node) => node.nodeType === Node.TEXT_NODE)!,
+      );
+      const words = text.getBoundingClientRect();
+      const close = notice.shadowRoot!.querySelector("wt-icon-button")!.getBoundingClientRect();
+      for (const box of [words, close]) {
+        expect(box.left).toBeGreaterThanOrEqual(0);
+        expect(box.right).toBeLessThanOrEqual(window.innerWidth);
+      }
+      expect(words.right).toBeLessThanOrEqual(close.left);
+      const box = notice.getBoundingClientRect();
+      expect(words.top).toBeGreaterThanOrEqual(box.top);
+      expect(words.bottom).toBeLessThanOrEqual(box.bottom);
+    },
+  );
 
   it.each([390, 1280])(
     "at %i px the not-sent notice stays in view after closing a booking low on a scrolled list",

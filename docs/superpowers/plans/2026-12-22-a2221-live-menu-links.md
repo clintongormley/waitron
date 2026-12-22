@@ -153,6 +153,7 @@ files:
      - ca: Aquest estil ja no està disponible.
      - ca-ES-valencia: Este estil ja no està disponible.
      - gl: Este estilo xa non está dispoñible.
+     _22 December 2026, later: it floats instead (owner, "Always float"); see the note under Description line._
    - If the file nears 1,000 lines, move `#card` to a render function in a new `widgets/menu-customer-style-card.ts`, and add that file to the Land-check.
    - Run `pnpm exec vitest run src/widgets/menu-customer-style-dialog src/i18n/t.test.ts`.
 4. **Unsaved work.** `dashboard-app.unsaved-changes.test.ts`, for Menus and for Set menus: "with unsaved Customer menu settings, opening the style window, choosing another style, Rename…, its Cancel, and closing ask nothing and keep the settings"; "Back with a changed style asks only about the style"; "Back while a style is saving leaves the window open and asks nothing". The two screens' own `.unsaved` files cannot show this: one has no navigation guard and the other always asks about everything. Fail because neither page knows the style window's scope or its saving state.
@@ -169,6 +170,7 @@ files:
 Description line:
 
 - `Design rule change: on the Customer menu tab of a menu or a set menu, Change… is a link with the same look, and so is Rename… in the style window. A new tab shows that tab with the style open. If the style has gone, a red box in the page's flow under the Style line says "This style is no longer available." and moves what follows down, so it covers no control. It goes with ✕, opening the style window, leaving the tab, switching Online/Print or Settings/Preview, or choosing a preview language. ✕ puts focus on Change…, or on the page's heading where the Style line is hidden. On a phone, a set menu's Preview and a menu's Print Preview hide the Style line, and the window and the box still show; a menu's Online Preview keeps the Style line.`
+- _22 December 2026, later: the owner decided "Always float", so the red box now floats at that place, moves nothing and may cover the controls below._
 
 ### PR 2 Land-check
 

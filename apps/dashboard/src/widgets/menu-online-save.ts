@@ -47,6 +47,7 @@ export const menuOnlineStyles = css`
   ${FirstListRead.styles}
   ${menuPrintStyles}
   .customer-menu-toolbar {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: space-between;

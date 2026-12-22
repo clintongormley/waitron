@@ -196,8 +196,13 @@ export class MenuPublicationsPanel extends LitElement {
         overflow-wrap: normal;
       }
       .content {
-        display: grid;
+        display: flex;
+        flex-direction: column;
         gap: var(--wt-space-3);
+      }
+      .list-refusal {
+        /* Cancel the gap so the floating message moves nothing under it. */
+        margin-block-end: calc(-1 * var(--wt-space-3));
       }
       h2 {
         margin: 0;

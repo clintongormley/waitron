@@ -1007,10 +1007,7 @@ What each element sends, and what its code does not show at a glance:
   would split, the action moves to the right of the next line. `wt-banner-action` — `{}`
   (the click is stopped). `variant="floating-dismissible"` defaults to `role="alert"`; without a
   localized `close-label` it has no Close. On a Dashboard list, put it in a positioned container below
-  the toolbar, where it floats over the rows; to give it its own space in the page's flow instead, wrap the `ListRefusalActions` box, give the wrapper
-  `display: contents` and `--wt-floating-refusal-position: static`, and put any gap on its `.list-refusal` box,
-  as Bookings does for its not-sent notice; without `display: contents` that sticky box is held inside a wrapper
-  of its own height and scrolls away with the list. On the till, `RefusalBox` places it above the
+  the toolbar, where it floats over the rows. On the till, `RefusalBox` places it above the
   Counter list’s New order bar. On the floor, use `RefusalFoot` with `inStack: true` so
   `FloorRefusalBox` can place the app’s boxes and the floor’s own message together. Close uses a thin
   16 px mark and a 44 px target. If a till refusal is transient, its `RefusalBox` clear callback
@@ -1209,7 +1206,8 @@ What each element sends, and what its code does not show at a glance:
   those open, the earliest opened first: a modal step sheet as the `wt-dialog` it draws, and an
   action menu drawn as a bottom sheet once.
 - `wt-data-table`: `wt-search-change` — `{ value }` from its built-in search. Put the floating refusal
-  in `row-refusal`; the table places it 4 px below its headings. `wt-selection-change` —
+  in `row-refusal`; the table places it 4 px below its headings, or, with no
+  rows or no search matches, over the top of the empty message, moving nothing. `wt-selection-change` —
   `{ selected }`; `wt-filter-change` — `{ filters }` (not
   for a choice restored from storage); `wt-sort-change`; `wt-expand-change` — `{ key, expanded }`
   (not from `setExpanded`); `wt-columns-change` — `{ shown }`. In a tree with static headings,

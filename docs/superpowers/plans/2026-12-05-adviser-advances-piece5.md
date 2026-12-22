@@ -252,6 +252,8 @@ bookings-deposit-dialogs/` (NOTES.md, `proposal/`, `prototype.diff` against the 
    Cancel answer 200 `{"correctives":[{saleId,emailed}]}` instead of 204._
    _Changed 21 Dec 2026 (watcher, questions.md 09:24; built in 5a-p): that notice no longer floats;
    it takes its own space between the date picker and the list and pushes the rows down._
+   _Changed 22 Dec 2026 (owner, "Always float"): the notice floats again, at the top of the list,
+   and moves nothing._
    _Changed 21 Dec 2026 (owner, 17:54, built in 5a-p): the emailed line reads "The corrected receipt
    will be emailed to the customer." (invoice: "The corrected invoice …"; both: "The corrected
    receipt and invoice …"; "A corrected receipt will be emailed to the customer." under the note

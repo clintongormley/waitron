@@ -382,6 +382,85 @@ describe("dashboard-alerts-bell", () => {
     },
   );
 
+  it.each([
+    [390, null],
+    [1280, null],
+    [390, { code: "server.internal" }],
+    [1280, { code: "server.internal" }],
+  ])(
+    "floats a refusal in a bell with no rows at %i px and moves nothing (failed read: %o)",
+    async (width, readError) => {
+      const before = { width: window.innerWidth, height: window.innerHeight };
+      onTestFinished(() => page.viewport(before.width, before.height));
+      await page.viewport(width, 844);
+      const { el } = await mountWidget<AlertsBell>("dashboard-alerts-bell", { readError });
+      el.open();
+      await el.updateComplete;
+      await document.fonts.ready;
+      const over = q(el, readError ? "[data-keep-open]" : "h2")!;
+      const seeAll = q(el, "[data-test=alerts-see-all]")!;
+      const panel = popup(el);
+      const places = () =>
+        [over, seeAll, panel].map((part) => JSON.stringify(part.getBoundingClientRect()));
+      const unmoved = places();
+      el.error = "alert.not_found";
+      await el.updateComplete;
+      const banner = q(el, ".list-refusal wt-banner")!;
+      await expect
+        .poll(() => banner.shadowRoot!.querySelector('slot[name="message"]'))
+        .not.toBeNull();
+      expect(places()).toEqual(unmoved);
+      const box = banner.getBoundingClientRect();
+      expect(box.height).toBeGreaterThan(40);
+      expect(box.top).toBeGreaterThanOrEqual(over.getBoundingClientRect().bottom);
+      const under = readError ? seeAll : q(el, ".empty-read-message")!;
+      expect(box.bottom).toBeGreaterThan(under.getBoundingClientRect().top);
+      expect(box.bottom).toBeLessThanOrEqual(panel.getBoundingClientRect().bottom);
+      expect(panel.scrollHeight).toBe(panel.clientHeight);
+      el.error = null;
+      await el.updateComplete;
+      expect(places()).toEqual(unmoved);
+    },
+  );
+
+  it("draws a tall refusal whole past the end of a bell with no rows", async () => {
+    const before = { width: window.innerWidth, height: window.innerHeight };
+    onTestFinished(() => page.viewport(before.width, before.height));
+    await page.viewport(390, 844);
+    const { el } = await mountWidget<AlertsBell>("dashboard-alerts-bell", {
+      readError: { code: "server.internal" },
+      error: "connection.failed",
+    });
+    el.style.setProperty("--wt-floating-refusal-font-size", "24px");
+    el.open();
+    const banner = q(el, ".list-refusal wt-banner")!;
+    const end = () => banner.getBoundingClientRect();
+    await expect
+      .poll(() => end().bottom - popup(el).getBoundingClientRect().bottom)
+      .toBeGreaterThan(8);
+    expect(document.elementFromPoint(end().left + end().width / 2, end().bottom - 2)).toBe(el);
+  });
+
+  it("scrolls a bell with no rows to a refusal's Close in a window too short for it", async () => {
+    const before = { width: window.innerWidth, height: window.innerHeight };
+    onTestFinished(() => page.viewport(before.width, before.height));
+    await page.viewport(390, 160);
+    const { el } = await mountWidget<AlertsBell>("dashboard-alerts-bell", {
+      readError: { code: "server.internal" },
+      error: "alert.not_found",
+    });
+    el.addEventListener("dismiss-alert-error", () => (el.error = null));
+    el.open();
+    const refusal = () => q(el, ".list-refusal wt-banner");
+    const close = () => refusal()!.shadowRoot!.querySelector("wt-icon-button")!;
+    await expect.poll(() => close()?.checkVisibility()).toBe(true);
+    await document.fonts.ready;
+    expect(close().getBoundingClientRect().bottom).toBeGreaterThan(window.innerHeight);
+    await userEvent.click(close());
+    await expect.poll(refusal).toBeNull();
+    expect(popup(el).matches(":popover-open")).toBe(true);
+  });
+
   it("keeps See all reachable when the last alert disappears after a refusal", async () => {
     const { el } = await mountWidget<AlertsBell>("dashboard-alerts-bell", {
       alerts: [event("1")],
@@ -391,9 +470,6 @@ describe("dashboard-alerts-bell", () => {
     el.alerts = [];
     await el.updateComplete;
     const seeAll = q(el, "[data-test=alerts-see-all]")!;
-    expect(q(el, "[role=alert]")!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      seeAll.getBoundingClientRect().top,
-    );
     const dismissed = vi.fn();
     el.addEventListener("dismiss-alert-error", dismissed);
     const banner = q(el, "wt-banner[role=alert]");

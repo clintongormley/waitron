@@ -799,6 +799,61 @@ test.each([
   },
 );
 
+test.each([
+  { shown: "no rows", width: 390 },
+  { shown: "no rows", width: 1280 },
+  { shown: "no search matches", width: 390 },
+  { shown: "no search matches", width: 1280 },
+])(
+  "floats a row refusal over the sentence of a table with $shown at $width px and moves nothing",
+  async ({ shown, width }) => {
+    await inWindow(width, 844, async () => {
+      const el = await table(
+        shown === "no rows"
+          ? { rows: [] }
+          : {
+              columns: [{ ...columns[0]!, searchValue: (row) => row.name }, columns[1]!],
+              searchTerm: "missing",
+            },
+      );
+      el.insertAdjacentHTML("afterend", "<p>What follows</p>");
+      await document.fonts.ready;
+      const root = el.shadowRoot!;
+      const parts = [el, root.querySelector(".empty")!, el.nextElementSibling!];
+      const places = () => parts.map((part) => JSON.stringify(part.getBoundingClientRect()));
+      const before = places();
+      const empty = parts[1]!.getBoundingClientRect();
+      el.insertAdjacentHTML(
+        "beforeend",
+        `<div slot="row-refusal"><wt-banner variant="floating-dismissible" tone="error"
+          close-label="Close"></wt-banner></div>`,
+      );
+      const banner = el.querySelector("wt-banner")!;
+      banner.message = "This printer is no longer available. ".repeat(width === 390 ? 8 : 1).trim();
+      await vi.waitFor(() =>
+        expect(root.querySelector(".table-rows")!.hasAttribute("data-refusal")).toBe(true),
+      );
+      // The box draws its message a frame after its Close button.
+      await vi.waitFor(() =>
+        expect(banner.shadowRoot!.querySelector('slot[name="message"]')).not.toBeNull(),
+      );
+      const close = banner.shadowRoot!.querySelector("wt-icon-button")!;
+      expect(places()).toEqual(before);
+      const box = banner.getBoundingClientRect();
+      expect([box.left, box.right, box.top]).toEqual([empty.left, empty.right, empty.top]);
+      expect(box.height).toBeGreaterThan(width === 390 ? empty.height : 40);
+      const at = [box.left + box.width / 2, box.bottom - 4] as const;
+      expect(document.elementFromPoint(...at)).toBe(banner);
+      banner.addEventListener("wt-close", () => banner.parentElement!.remove());
+      await userEvent.click(close);
+      await vi.waitFor(() =>
+        expect(root.querySelector(".table-rows")!.hasAttribute("data-refusal")).toBe(false),
+      );
+      expect(places()).toEqual(before);
+    });
+  },
+);
+
 test("a table given no rows at all shows the default empty message", async () => {
   const el = (await mount("<wt-data-table></wt-data-table>")) as WtDataTable<Row>;
   el.columns = columns;

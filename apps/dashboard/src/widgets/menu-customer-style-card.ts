@@ -7,7 +7,7 @@ import { css, html, nothing } from "lit";
 import { t } from "../i18n/t.js";
 import { openHere } from "../navigation.js";
 
-/** The card and the message are items of the tab's toolbar; the windows take no place in it. */
+/** The card is an item of the tab's toolbar; the message floats below it and the windows take no place. */
 export const customerStyleCardStyles = css`
   :host {
     display: contents;
@@ -17,8 +17,7 @@ export const customerStyleCardStyles = css`
     position: absolute;
   }
   .style-gone {
-    --wt-floating-refusal-position: static;
-    flex: 1 0 100%;
+    --wt-floating-refusal-offset: calc(100% + var(--wt-space-3));
   }
   .style-card {
     display: grid;
@@ -51,9 +50,6 @@ export const phonePrintStyleCard = css`
   .customer-menu-editor[data-print] dashboard-menu-customer-style-dialog::part(style-card) {
     margin-block-start: var(--wt-space-4);
     ${cardFrameStyles}
-  }
-  .customer-menu-editor[data-print] dashboard-menu-customer-style-dialog::part(style-gone) {
-    margin-block-start: var(--wt-space-3);
   }
   .customer-menu-editor[data-print][data-view="preview"]
     dashboard-menu-customer-style-dialog::part(style-card) {
@@ -106,7 +102,6 @@ export function renderCustomerStyleCard(
 export function renderCustomerStyleGone(clear: () => void) {
   return html`<wt-banner
     class="style-gone"
-    part="style-gone"
     variant="floating-dismissible"
     tone="error"
     .message=${t("customer_menu.style.unavailable")}
