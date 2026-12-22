@@ -4417,7 +4417,7 @@ it.each(decisionCases)(
         answer(json({ error: { code: "working_order.not_open" } }, 409));
         await vi.waitFor(() =>
           expect(sheet()?.querySelector('.form-message[role="alert"]')?.textContent).toContain(
-            "This bill is no longer open",
+            "What this bill was paid over its total has changed.",
           ),
         );
         expect(sheet()!.querySelector(".tip-actions wt-button")).toBeNull();

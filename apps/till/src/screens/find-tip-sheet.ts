@@ -179,6 +179,8 @@ export class TipRefund {
       if (this.signal.aborted || signInEnded(this.host, refusal.code)) return;
       if (refusal.code === "network" || refusal.code === "server.internal")
         this.readFailed(t("deferred_close.unanswered"));
+      else if (refusal.code === "working_order.not_open")
+        await this.refresh(codeMessage("bill.overpaid_changed"));
       else await this.refresh(refusalWords(refusal, false, null));
       return;
     } finally {
