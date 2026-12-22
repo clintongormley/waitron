@@ -168,9 +168,11 @@ export const galicianCorrections = {
   "finish_table.free_kept": "De balde: non se devolve diñeiro",
   "finish_table.free_refunded": "De balde: inclúese na devolución dos pratos pagados",
   "finish_table.already_refunded": "Xa se devolveron {amount}",
-  "finish_table.preparation_known": "Preparación iniciada: {answer}",
+  "finish_table.unsent": "Sen enviar á cociña · quítao da conta",
+  "finish_table.on_bill": "{dishes} en {bill}",
   "finish_table.preparation_required": "Indica se xa comezou a preparación",
   "finish_table.unserved": "{n} pratos sen servir",
+  "finish_table.unserved_one": "{n} prato sen servir",
   "full_invoice.made":
     "Emitiuse a factura completa {number} para {name}. Podes imprimila ou enviala por correo desde aquí.",
   "full_invoice.made_emailing":

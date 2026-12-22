@@ -99,6 +99,7 @@ export interface FinishingTable {
   refunds: Record<string, string>;
   /** The finish dialog's `freeItems`: each free item and the paid dishes it comes back with. */
   freeItems: Record<string, string[]>;
+  servedFreeItem?: boolean;
   refundAtTill: boolean;
   reasons: AdjustmentReason[] | null;
   reasonsLoading: boolean;

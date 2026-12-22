@@ -618,30 +618,31 @@ headed, for example, **2 dishes not served** lists them, and you either cancel t
 counter. You choose a refund for each dish. The kitchen's cancellation slip follows the
 [station's grouping setting](kitchen-service.md#identical-dishes).
 
-For a dish that has gone to the station but is not marked started, answer **Has preparation
-started?**. For the others, the window shows the answer. Tick **Refund** beside each dish to
-refund; a dish starts ticked when preparation has not started. One **Reason** covers every
-dish, and it starts on **Not served** when your venue keeps that reason. A dish marked **Given
-free** has no tick of its own: its money is refunded with the bill's paid dishes when you tick them
-all.
+For each dish sent to the kitchen, choose **Not started yet**, **Started, still charge** or
+**Started, don't charge**. If the kitchen has marked it started, only the last two apply.
+Dishes you haven’t sent come off the bill automatically when you can refund them.
+If the charge must stay, answer the kitchen question where it appears.
+
+One **Reason** covers every dish. It starts on **Not served** if your venue keeps that reason.
+A dish marked **Given free** comes back with the paid dishes when you take them all off the bill.
 
 If you can’t take the last paid dish off the bill when you finish the table, keep the charge,
 then open **Refund** on the receipt and choose **An amount** to return the full amount.
 
-If you’ve already refunded some or all of a dish, you see the amount returned in place of the
-**Refund** tick. Finish the table, then refund any remaining amount from the receipt.
+If you’ve already refunded some or all of a dish, you see the amount returned instead of the
+choices. Finish the table, then refund any remaining amount from the receipt.
 When you refund part of the whole bill, each paid dish shows its share.
 
-Choose **Cancel and refund** with the ticked dishes' total, or **Cancel** when nothing is ticked.
-**Back** leaves the table open. For a ticked dish whose receipt is from today's business day,
+Choose **Cancel and refund** with the total to return, or **Cancel** if all charges stay.
+**Back** leaves the table open. For a dish you take off whose receipt is from today's business day,
 **Cancel and refund** needs **Take payments** of your own; nobody else's PIN can stand in for it. If
 the receipt is from an earlier business day it needs **Issue corrective receipts and invoices**
-instead, and a ticked dish whose preparation has started needs
+instead, and a dish you take off whose preparation has started needs
 **Approve discounts**; if you lack either, one person who has every right you lack enters their PIN.
 When a payment was taken in a way this device does not take, the window says
 **This device cannot refund this payment.**
 
-Once the table is finished, each paid bill with ticked dishes has them taken off, and its corrected
+Once the table is finished, each paid bill shows the dishes you took off, and its corrected
 receipt prints, or is emailed when the bill's receipt was and the box can send email. A **Refund**
 window lists each bill now paid over; choose one to refund the difference. When there is only one,
 it opens straight away.

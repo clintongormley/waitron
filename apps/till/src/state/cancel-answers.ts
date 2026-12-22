@@ -243,9 +243,13 @@ export function cancelFreeServed(
 }
 
 export function cancelAsksPreparation(facts: CancelFacts): boolean {
+  return asksPreparation(facts.consent?.context);
+}
+
+export function asksPreparation(context?: CancellationRead["context"]): boolean {
   return (
-    facts.consent?.context.stage === "not_started" &&
-    facts.consent.context.components.some((component) => component.firedAt !== null)
+    context?.stage === "not_started" &&
+    context.components.some((component) => component.firedAt !== null)
   );
 }
 
@@ -410,51 +414,53 @@ function unpaidAnswers(
   answered: boolean | null,
   loses: Decimal | undefined,
 ): CancelAnswers {
+  const answers = dishAnswers(asksStarted, started, answered, loses).map(
+    ({ outcome, preparationStarted, ...answer }) => ({
+      ...answer,
+      choice: choice(outcome, preparationStarted),
+    }),
+  );
+  return { asksStarted, ...known, answers };
+}
+
+type DishAnswer = Pick<CancelAnswer, "words" | "does" | "amount" | "reason"> & {
+  outcome: "remove_charge" | "keep_charge";
+  preparationStarted: boolean | null;
+};
+
+export function dishAnswers(
+  asksStarted: boolean,
+  started: boolean,
+  answered: boolean | null,
+  loses?: Decimal,
+): DishAnswer[] {
   const lost = loses === undefined ? {} : { amount: loses };
-  const startedCharge: CancelAnswer = {
+  const startedCharge: DishAnswer = {
     words: "cancel.started_charge",
     does: "cancel.started_charge_says",
     amount: decimal("0.00"),
     reason: "optional",
-    choice: choice("keep_charge", true),
+    outcome: "keep_charge",
+    preparationStarted: true,
   };
-  const startedNoCharge: CancelAnswer = {
+  const startedNoCharge: DishAnswer = {
     words: "cancel.started_no_charge",
     does: "cancel.off_bill",
     ...lost,
     reason: "required",
-    choice: choice("remove_charge", true),
+    outcome: "remove_charge",
+    preparationStarted: true,
   };
-  if (asksStarted)
-    return {
-      asksStarted,
-      ...known,
-      answers: [
-        {
-          words: "table.sent_not_started",
-          does: "cancel.off_bill",
-          ...lost,
-          reason: "none",
-          choice: choice("remove_charge", false),
-        },
-        startedCharge,
-        startedNoCharge,
-      ],
-    };
-  if (started) return { asksStarted, answers: [startedCharge, startedNoCharge], ...known };
-  return {
-    asksStarted,
-    ...known,
-    answers: [
-      {
-        words: "cancel.off_bill",
-        does: null,
-        ...lost,
-        reason: "none",
-        choice: choice("remove_charge", answered),
-      },
-    ],
+  if (started && !asksStarted) return [startedCharge, startedNoCharge];
+  const remove: DishAnswer = {
+    words: asksStarted ? "table.sent_not_started" : "cancel.off_bill",
+    does: asksStarted ? "cancel.off_bill" : null,
+    ...lost,
+    reason: "none",
+    outcome: "remove_charge",
+    preparationStarted: asksStarted ? false : answered,
   };
+  return asksStarted ? [remove, startedCharge, startedNoCharge] : [remove];
 }
 
 /**

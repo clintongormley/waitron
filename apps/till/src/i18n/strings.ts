@@ -143,8 +143,10 @@ export const en = {
   "allergy.stale": "The table changed.",
 
   "finish_table.unserved": "{n} dishes not served",
+  "finish_table.unserved_one": "{n} dish not served",
   "finish_table.already_refunded": "{amount} already refunded",
-  "finish_table.preparation_known": "Preparation started: {answer}",
+  "finish_table.unsent": "Not sent to the kitchen · take it off the bill",
+  "finish_table.on_bill": "{dishes} on {bill}",
   "finish_table.preparation_required": "Choose whether preparation has started",
   "finish_table.collect": "They'll collect it at the counter",
   "finish_table.free_refunded": "Given free: refunded with the paid dishes",
@@ -3314,8 +3316,10 @@ export const es: Record<StringKey, string> = {
   "allergy.stale": "La mesa ha cambiado.",
 
   "finish_table.unserved": "{n} platos sin servir",
+  "finish_table.unserved_one": "{n} plato sin servir",
   "finish_table.already_refunded": "Ya se han devuelto {amount}",
-  "finish_table.preparation_known": "En preparación: {answer}",
+  "finish_table.unsent": "Sin enviar a cocina · quitarlo de la cuenta",
+  "finish_table.on_bill": "{dishes} en {bill}",
   "finish_table.preparation_required": "Indica si ha empezado la preparación",
   "finish_table.collect": "Lo recogerán en el mostrador",
   "finish_table.free_refunded": "Por invitación: se devuelve con los platos pagados",

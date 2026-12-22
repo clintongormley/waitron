@@ -708,7 +708,7 @@ a payment, and Reopen bill need `payment.take` (C128; Reopen bill, A1887, owner 
 every built-in role holds by default. Reopening in place (`POST /api/working-orders/:id/reopen`) a
 bill whose receipt is from an earlier trading day also needs `sale.rectify`, the operator's or an
 approver's by PIN (O9, owner, 2026-12-08; tested in `apps/server/src/bill-reopen-api.test.ts`).
-Finish table's dishes ticked Refund reopen their closed bill through the same `reopenBill`, which
+Dishes removed at Finish table reopen their closed bill through the same `reopenBill`, which
 asks each bill its own: one closed on the current trading day, the operator's own `payment.take`,
 with no approver standing in; one closed on an earlier day, only `sale.rectify`, the operator's or
 an approver's by PIN (spec 2026-12-08-one-refund-window, its reopen rows; both tested in

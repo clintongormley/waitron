@@ -642,30 +642,31 @@ título como **2 platos sin servir** los muestra, y puedes cancelarlos todos o, 
 la comida al mostrador. Puedes elegir la devolución plato por plato. El ticket de anulación
 sigue el [ajuste de agrupación de la estación](kitchen-service.md#identical-dishes).
 
-Para un plato que ha pasado a la estación pero no está marcado como empezado, responde a **¿Ha
-empezado la preparación?**. Para los demás, la ventana muestra la respuesta. Marca **Devolución** junto a cada
-plato cuyo dinero se devuelve; un plato empieza marcado cuando la preparación no ha empezado. Un
-solo **Motivo** sirve para todos los platos, y empieza en **No servido** si tu local conserva
-ese motivo. Un plato con **Por invitación** no tiene marca propia: su dinero se devuelve con los platos
-pagados de la cuenta cuando los marcas todos.
+Para cada plato enviado a cocina, elige **Aún no se ha empezado**, **Empezado, se cobra** o
+**Empezado, no se cobra**. Si cocina ya lo ha marcado como empezado, solo verás las dos últimas
+opciones. Los platos sin enviar se quitan de la cuenta automáticamente si puedes devolver su importe.
+Si se mantiene el cobro, responde a la pregunta sobre la preparación cuando aparezca.
+
+Un solo **Motivo** sirve para todos los platos. Empieza en **No servido** si tu local conserva
+ese motivo. Al quitar todos los platos pagados, también se quitan los platos **Por invitación**.
 
 Si al cerrar la mesa no puedes quitar de la cuenta el último plato pagado, mantén el cobro
 y abre **Devolución** en el ticket para devolver el importe completo con **Un importe**.
 
-Si ya has devuelto parte o todo el importe de un plato, verás cuánto has devuelto en lugar de la
-casilla **Devolución**. Cierra la mesa y devuelve el importe restante desde el ticket.
+Si ya has devuelto parte o todo el importe de un plato, verás cuánto has devuelto en lugar de las
+opciones. Cierra la mesa y devuelve el importe restante desde el ticket.
 Si devuelves parte del total de la cuenta, cada plato pagado muestra su parte.
 
-Elige **Cancelar y devolver** con el total de los platos marcados, o **Cancelar** si no hay ninguno
-marcado. **Atrás** deja la mesa abierta. Para un plato marcado cuyo ticket es de este día de trabajo,
+Elige **Cancelar y devolver** con el total a devolver, o **Cancelar** si mantienes todos los
+cobros. **Atrás** deja la mesa abierta. Para un plato que quitas cuyo ticket es de este día de trabajo,
 **Cancelar y devolver** necesita que tengas **Cobrar pagos** tú mismo; el PIN de otra persona no lo
 sustituye. Si el ticket es de un día de trabajo anterior, necesita en su lugar **Emitir tickets y
-facturas rectificativos**, y un plato marcado cuya preparación ha
+facturas rectificativos**, y un plato que quitas cuya preparación ha
 empezado necesita **Aprobar descuentos**; si te falta alguno, una persona que tenga todos los que te
 faltan introduce su PIN. Si un pago se cobró de una forma que este dispositivo no
 acepta, la ventana dice **Este dispositivo no puede devolver este pago.**
 
-Cuando la mesa se cierra, a cada cuenta pagada con platos marcados se le quitan esos platos, y su
+Cuando la mesa se cierra, a cada cuenta pagada se le quitan los platos que has elegido devolver, y su
 ticket corregido se imprime, o se envía por correo si el ticket de la cuenta se envió así y el servidor
 puede enviar correo. Una ventana **Devolución** muestra cada una de esas cuentas que ahora está pagada de más; elige una para
 devolver la diferencia. Si solo hay una, se abre directamente.

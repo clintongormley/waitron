@@ -73,7 +73,7 @@ afterEach(() => {
 async function mount(props: Partial<Dialog> = {}) {
   const { el } = await mountWidget<Dialog>("till-finish-table-dialog", {
     dishes: [dish("flan"), dish("croquetas", "started")],
-    refunds: { flan: "5.50", croquetas: "15.00" },
+    refunds: { flan: "5.50" },
     reasons: [house, other],
     ...props,
   });
@@ -119,14 +119,9 @@ it("lists the entire unserved set with known preparation and waits for a reason"
   expect(root(el).textContent).toContain("Croquetas");
   const rows = root(el).querySelectorAll("[data-dish]");
   expect(rows).toHaveLength(2);
-  expect(rows[0]!.textContent).toContain("No");
-  expect(rows[1]!.textContent).toContain("Yes");
-  const refund = rows[0]!.querySelector<HTMLInputElement>("input[name=refund]")!;
-  expect(refund.checked).toBe(true);
-  expect(refund.getBoundingClientRect().width).toBe(24);
-  expect(
-    root(el).querySelector<HTMLInputElement>('[data-dish="croquetas"] input[name=refund]')!.checked,
-  ).toBe(false);
+  expect(rows[0]!.textContent).toContain("Not sent to the kitchen · take it off the bill");
+  expect(rows[1]!.textContent).toContain("Cancel, still charge");
+  expect(rows[1]!.querySelector("wt-choice-tile")).toBeNull();
   expect(button(el).disabled).toBe(true);
   expect(button(el).variant).toBe("secondary");
   expect(dialogOpenUnder(el)).toBe(true);
@@ -135,14 +130,13 @@ it("states a known preparation as a statement, not the question with a colon", a
   const el = await mount();
   const line = (lineId: string) =>
     root(el).querySelector(`[data-dish="${lineId}"] [data-preparation]`)!.textContent!.trim();
-  expect(line("croquetas")).toBe("Preparation started: Yes");
-  expect(line("flan")).toBe("Preparation started: No");
+  expect(line("croquetas")).toContain("Started · Fired");
+  expect(root(el).querySelector("[data-removal]")!.textContent).toContain("Not sent");
   setLocale("es-ES");
   el.requestUpdate();
   await el.updateComplete;
-  expect(line("croquetas")).toBe(
-    es["finish_table.preparation_known"].replace("{answer}", es["cancel_item.yes"]),
-  );
+  expect(line("croquetas")).toContain(es["table.sent_started"]);
+  expect(root(el).textContent).toContain(es["finish_table.unsent"]);
 });
 it("offers the counter collection under Back and the main action", async () => {
   for (const refundAtTill of [false, true]) {
@@ -189,18 +183,19 @@ it("confirms all dishes with exact observed contexts and one reason without retu
   button(el).click();
   expect(calls).toHaveLength(1);
 });
-it.each([true, false])(
-  "fired food requires an explicit preparation answer %s before refund is offered",
-  async (started) => {
+it.each([
+  ["table.sent_not_started", false, true],
+  ["cancel.started_charge", true, false],
+  ["cancel.started_no_charge", true, true],
+] as const)(
+  "fired food sends the preparation and refund for %s",
+  async (answer, started, refund) => {
     const el = await mount({ dishes: [dish("flan", "fired")] });
     await reason(el);
     const calls = collect(el);
     expect(button(el).disabled).toBe(true);
-    expect(root(el).querySelector('input[name="refund"]')).toBeNull();
-    await click(el, `input[value="${started ? "yes" : "no"}"]`);
-    expect(root(el).querySelector<HTMLInputElement>('input[name="refund"]')!.checked).toBe(
-      !started,
-    );
+    await click(el, `[data-answer="${answer}"]`);
+    expect(button(el).textContent?.trim()).toBe(refund ? "Cancel and refund €5.50" : "Cancel");
     await click(el, "[data-confirm]");
     expect(calls).toEqual([
       {
@@ -211,7 +206,7 @@ it.each([true, false])(
             expectedBillRevision: 7,
             expectedContext: dish("flan", "fired").context,
             preparationStarted: started,
-            ...(!started ? { refundHandoff: true } : {}),
+            ...(refund ? { refundHandoff: true } : {}),
             reasonId: "house",
           },
         ],
@@ -219,20 +214,24 @@ it.each([true, false])(
     ]);
   },
 );
-it("lets staff change each refund tick and sums the selected dish amounts exactly", async () => {
-  const el = await mount();
+it("lets staff change each choice and sums the selected dish amounts exactly", async () => {
+  const el = await mount({
+    dishes: [dish("flan", "started"), dish("croquetas", "started")],
+    refunds: { flan: "5.50", croquetas: "15.00" },
+  });
   await reason(el);
-  await click(el, '[data-dish="croquetas"] input[name=refund]');
+  await click(el, '[data-dish="flan"] [data-answer="cancel.started_no_charge"]');
+  await click(el, '[data-dish="croquetas"] [data-answer="cancel.started_no_charge"]');
   expect(button(el).textContent).toContain("€20.50");
-  await click(el, '[data-dish="flan"] input[name=refund]');
+  await click(el, '[data-dish="flan"] [data-answer="cancel.started_charge"]');
   expect(button(el).textContent).toContain("€15.00");
-  await click(el, '[data-dish="croquetas"] input[name=refund]');
+  await click(el, '[data-dish="croquetas"] [data-answer="cancel.started_charge"]');
   expect(button(el).textContent?.trim()).toBe("Cancel");
 });
 it("hides unavailable refund choices and says this device cannot refund, without asking for approval", async () => {
   const el = await mount({ refunds: {}, refundAtTill: true });
   await reason(el);
-  expect(root(el).querySelector("input[name=refund]")).toBeNull();
+  expect(root(el).querySelector(":is([data-removal],wt-choice-tile)")).toBeNull();
   expect(root(el).textContent).toContain(t("cancel_item.refund_at_till"));
   expect(button(el).textContent?.trim()).toBe("Cancel");
   const calls = collect(el);
@@ -478,7 +477,8 @@ it("keeps the confirmation busy until the parent clears its own in-flight state"
 });
 
 it("locks the unanswered fields while keeping the same confirmation available for retry", async () => {
-  const el = await mount();
+  const el = await mount({ refunds: { flan: "5.50", croquetas: "15.00" } });
+  await click(el, '[data-answer="cancel.started_charge"]');
   await reason(el);
   const locked = el as typeof el & { confirmationLocked: boolean };
   locked.confirmationLocked = true;
@@ -488,7 +488,7 @@ it("locks the unanswered fields while keeping the same confirmation available fo
     root(el).querySelector<HTMLElementTagNameMap["wt-combobox"]>('wt-combobox[name="reason"]')!
       .disabled,
   ).toBe(true);
-  expect(root(el).querySelector<HTMLInputElement>('input[name="refund"]')!.disabled).toBe(true);
+  expect(root(el).querySelector("wt-choice-tile")!.disabled).toBe(true);
   expect(button(el).disabled).toBe(false);
   const calls = collect(el);
   await click(el, "[data-confirm]");
@@ -500,7 +500,7 @@ it("locks the unanswered fields while keeping the same confirmation available fo
 
 it("emits a collection with no reason chosen and no answer given", async () => {
   const el = await mount({ dishes: [dish("flan", "fired")], reasons: [house] });
-  expect(root(el).querySelector<HTMLInputElement>('input[value="no"]')!.checked).toBe(false);
+  expect(root(el).querySelector("wt-choice-tile")!.selected).toBe(false);
   expect(root(el).querySelector("wt-combobox")!.value).toBe("");
   const choices = collect(el);
   const collected = collections(el);
@@ -705,20 +705,23 @@ const refundOf = (calls: unknown[], lineId: string) =>
     (row) => row.lineId === lineId,
   )!.refundHandoff;
 
-it("gives a free item no tick of its own and brings it back with every paid dish of its bill", async () => {
+it("gives a free item no separate refund choice and brings it back with every paid dish of its bill", async () => {
   const el = await mountFree();
   await reason(el);
-  expect(root(el).querySelector('[data-dish="water"] input[name=refund]')).toBeNull();
+  expect(
+    root(el).querySelector('[data-dish="water"] :is([data-removal],wt-choice-tile)'),
+  ).toBeNull();
   expect(button(el).textContent?.trim()).toBe("Cancel and refund €16.00");
   const calls = collect(el);
   await click(el, "[data-confirm]");
   expect(refundOf(calls, "water")).toBe(true);
   expect(refundOf(calls, "flan")).toBe(true);
 });
-it("leaves a free item and its value out while a paid dish of its bill is unticked", async () => {
-  const el = await mountFree();
+it("leaves a free item and its value out while a paid dish of its bill stays charged", async () => {
+  const el = await mountFree({ dishes: [water(), salad(), dish("croquetas", "started")] });
+  await click(el, '[data-answer="cancel.started_no_charge"]');
   await reason(el);
-  await click(el, '[data-dish="croquetas"] input[name=refund]');
+  await click(el, '[data-answer="cancel.started_charge"]');
   expect(button(el).textContent?.trim()).toBe("Cancel and refund €8.33");
   const calls = collect(el);
   await click(el, "[data-confirm]");
@@ -728,7 +731,9 @@ it("leaves a free item and its value out while a paid dish of its bill is untick
 it("never brings back a free item that follows no paid dish in the list", async () => {
   const el = await mountFree({ freeItems: { water: [] } });
   await reason(el);
-  expect(root(el).querySelector('[data-dish="water"] input[name=refund]')).toBeNull();
+  expect(
+    root(el).querySelector('[data-dish="water"] :is([data-removal],wt-choice-tile)'),
+  ).toBeNull();
   expect(button(el).textContent?.trim()).toBe("Cancel and refund €14.33");
   const calls = collect(el);
   await click(el, "[data-confirm]");
@@ -749,41 +754,42 @@ it("shows only the free item message when a previous refund was spread over the 
   expect(root(el).textContent).toContain("€2.50 already refunded");
 });
 it("says on a free item's row whether it gives money back, in English and Spanish", async () => {
-  const el = await mountFree();
+  const el = await mountFree({ dishes: [water(), salad(), dish("croquetas", "started")] });
+  await click(el, '[data-answer="cancel.started_no_charge"]');
   const line = () => root(el).querySelector('[data-dish="water"] [data-free]')?.textContent?.trim();
   expect(line()).toBe("Given free: refunded with the paid dishes");
-  await click(el, '[data-dish="croquetas"] input[name=refund]');
+  await click(el, '[data-answer="cancel.started_charge"]');
   expect(line()).toBe("Given free: no refund");
   setLocale("es");
   el.requestUpdate();
   await el.updateComplete;
   expect(line()).toBe(es["finish_table.free_kept"]);
-  await click(el, '[data-dish="croquetas"] input[name=refund]');
+  await click(el, '[data-answer="cancel.started_no_charge"]');
   expect(line()).toBe(es["finish_table.free_refunded"]);
 });
-it("ticks a paid dish worth €0.00 on its own whose free item gives money back, and sends both", async () => {
+it("removes a paid dish worth €0.00 on its own whose free item gives money back, and sends both", async () => {
   const el = await mountFree({
     dishes: [water(), salad()],
     refunds: { flan: "0.00", water: "0.01" },
     freeItems: { water: ["flan"] },
   });
   await reason(el);
-  expect(
-    root(el).querySelector<HTMLInputElement>('[data-dish="flan"] input[name=refund]')!.checked,
-  ).toBe(true);
+  expect(root(el).querySelector('[data-dish="flan"] [data-removal]')).not.toBeNull();
   expect(button(el).textContent?.trim()).toBe("Cancel and refund €0.01");
   const calls = collect(el);
   await click(el, "[data-confirm]");
   expect(refundOf(calls, "water")).toBe(true);
   expect(refundOf(calls, "flan")).toBe(true);
 });
-it("gives a paid dish worth €0.00 no tick when its free item gives no money back", async () => {
+it("gives a paid dish worth €0.00 no deduction when its free item gives no money back", async () => {
   const el = await mountFree({
     dishes: [water(), salad()],
     refunds: { flan: "0.00" },
     freeItems: { water: ["flan"] },
   });
-  expect(root(el).querySelector('[data-dish="flan"] input[name=refund]')).toBeNull();
+  expect(
+    root(el).querySelector('[data-dish="flan"] :is([data-removal],wt-choice-tile)'),
+  ).toBeNull();
 });
 it("sends a free item's Refund when the money left gave it no amount of its own", async () => {
   const el = await mountFree({
@@ -838,4 +844,61 @@ it("reserves one field from the start of a slow first reasons read", async () =>
   expect.soft(height()).toBe(56);
   expect(root(el).querySelectorAll("wt-placeholder")).toHaveLength(1);
   expect(root(el).querySelector("[data-first-read-retry]")).toBeNull();
+});
+
+it("waits for both kitchen decisions before adding the unsent dessert to the refund", async () => {
+  const el = await mount({
+    dishes: [dish("salad", "fired"), dish("steak", "started"), dish("flan")],
+    refunds: { salad: "9.50", steak: "22.00", flan: "6.00" },
+    defaultReasonId: "house",
+  });
+  const cards = [...root(el).querySelectorAll("wt-choice-tile")];
+  expect(cards.map((card) => card.label)).toEqual([
+    "Not started yet",
+    "Started, still charge",
+    "Started, don't charge",
+    "Started, still charge",
+    "Started, don't charge",
+  ]);
+  expect(cards.every((card) => !card.selected)).toBe(true);
+  expect(root(el).querySelector('[data-dish="flan"]')!.textContent).toContain("−\u2060€6.00");
+  await userEvent.click(cards[0]!);
+  expect(button(el).disabled).toBe(true);
+  expect(button(el).textContent?.trim()).toBe("Cancel and refund");
+  await userEvent.click(cards[3]!);
+  expect(button(el).textContent?.trim()).toBe("Cancel and refund €15.50");
+  await userEvent.click(cards[4]!);
+  expect(button(el).textContent?.trim()).toBe("Cancel and refund €37.50");
+});
+
+it("still asks the kitchen question for a free or previously refunded dish without offering a deduction", async () => {
+  const el = await mount({
+    dishes: [{ ...dish("flan", "fired"), alreadyRefunded: "5.00" }, dish("water", "fired")],
+    refunds: {},
+    freeItems: { water: [] },
+    defaultReasonId: "house",
+  });
+  const calls = collect(el);
+  expect(root(el).textContent).toContain("€5.00 already refunded");
+  expect(root(el).textContent).toContain("Given free: no refund");
+  expect([...root(el).querySelectorAll("wt-choice-tile")].map((tile) => tile.label)).toEqual([
+    "Not started yet",
+    "Started",
+    "Not started yet",
+    "Started",
+  ]);
+  expect(button(el).textContent?.trim()).toBe("Cancel");
+  await click(el, '[data-dish="flan"] [data-answer="table.sent_not_started"]');
+  expect(button(el).disabled).toBe(true);
+  await click(el, '[data-dish="water"] [data-answer="table.sent_started"]');
+  await click(el, "[data-confirm]");
+  expect(calls[0]).toMatchObject({
+    cancellations: [{ preparationStarted: false }, { preparationStarted: true }],
+  });
+  for (const id of ["water", "flan"]) expect(refundOf(calls, id)).toBeUndefined();
+});
+
+it("names a single unserved dish in the singular", async () => {
+  const el = await mount({ dishes: [dish("flan")] });
+  expect(root(el).querySelector("wt-top-bar")!.subtitle).toBe("1 dish not served");
 });

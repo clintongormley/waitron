@@ -25,9 +25,16 @@ import "@waitron/ui/src/components/wt-top-bar.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import type { AdjustmentReason } from "../api/payments-api.js";
 import type { FinishCancellation, UnservedDish } from "../api/finish-table-types.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import { dishQuantityText, quantityText } from "./dish-format.js";
-import { tickStyles } from "./portion-picker.js";
+import { asksPreparation, dishAnswers } from "../state/cancel-answers.js";
+import { billLabel } from "../state/bill-state.js";
+import type { PartyBill } from "../api/floor-api.js";
+import type { StringKey } from "../i18n/strings.js";
+import { answerAmount } from "./cancel-sheet.js";
+import { sentChangeQuestion } from "./sent-change-step.js";
+import "./fired-ago.js";
+import "@waitron/ui/src/components/wt-choice-tile.js";
 import { footLine } from "./recovery-refusal.js";
 import { trackDialog } from "./track-dialog.js";
 
@@ -41,7 +48,6 @@ export interface FinishTableChoice {
 export class TillFinishTableDialog extends LitElement {
   static override styles = [
     baseStyles,
-    tickStyles,
     firstReadNoticeStyles,
     FirstListRead.styles,
     fieldFeedbackStyles,
@@ -63,25 +69,16 @@ export class TillFinishTableDialog extends LitElement {
         margin: 0;
         overflow-wrap: anywhere;
       }
-      .name,
-      legend {
+      .name {
         font-weight: var(--wt-font-weight-bold);
       }
-      fieldset {
-        border: none;
-        padding: 0;
-        margin: 0;
-        min-width: 0;
-      }
-      label {
-        display: flex;
-        align-items: center;
+      [role="group"],
+      .answers {
+        display: grid;
         gap: var(--wt-space-2);
-        min-height: var(--wt-tap-min);
       }
-      input[type="radio"] {
-        accent-color: var(--wt-color-primary);
-        flex: none;
+      .amount {
+        float: inline-end;
       }
       .finish-footer wt-form-actions {
         padding-inline: var(--wt-space-4);
@@ -92,8 +89,10 @@ export class TillFinishTableDialog extends LitElement {
   @property({ attribute: false }) dishes: FinishingTable["dishes"] = [];
   @property({ attribute: false }) refunds: Record<string, string> = {};
   /** Each free item holding a share of the price paid, by line id, with the paid dishes of its bill
-   * it comes back with: all of them ticked brings it back, and none listed never does. */
+   * it comes back with: it comes back only when every linked dish comes off and the list is nonempty. */
   @property({ attribute: false }) freeItems: Record<string, string[]> = {};
+  @property({ type: Boolean }) servedFreeItem = false;
+  @property({ attribute: false }) bills: readonly PartyBill[] = [];
   @property({ type: Boolean }) refundAtTill = false;
   @property({ attribute: false }) reasons: AdjustmentReason[] | null = null;
   @property() defaultReasonId = "";
@@ -140,18 +139,13 @@ export class TillFinishTableDialog extends LitElement {
     return this.#busy() && (this.sending ? this.sentCollect : this.collectPending);
   }
   #currentKey(): string {
-    return JSON.stringify([this.dishes, this.refunds, this.freeItems]);
-  }
-  #asks(dish: UnservedDish): boolean {
-    return (
-      dish.context.stage === "not_started" &&
-      dish.context.components.some((item) => item.firedAt !== null)
-    );
+    return JSON.stringify([this.dishes, this.refunds, this.freeItems, this.servedFreeItem]);
   }
   /** A paid dish whose own refund is €0.00 can still bring back a free item that gives money back. */
   #canRefund(dish: UnservedDish): boolean {
     const above = (lineId: string) =>
       compareDecimal(decimal(this.refunds[lineId] ?? "0"), decimal("0")) > 0;
+    if (this.#isFree(dish.lineId)) return false;
     return (
       above(dish.lineId) ||
       (this.refunds[dish.lineId] !== undefined &&
@@ -199,7 +193,12 @@ export class TillFinishTableDialog extends LitElement {
       this.#key = key;
       this.draft = {
         choices: this.dishes.map((dish) => {
-          const started = this.#asks(dish) ? null : dish.context.stage === "started";
+          const knownStarted = dish.context.stage === "started";
+          const started =
+            asksPreparation(dish.context) ||
+            (this.#canRefund(dish) && (knownStarted || this.servedFreeItem))
+              ? null
+              : knownStarted;
           return {
             lineId: dish.lineId,
             preparationStarted: started,
@@ -269,24 +268,69 @@ export class TillFinishTableDialog extends LitElement {
     this.draft = { ...this.draft, ...change };
     this.#scope?.changed();
   }
-  #preparation(dish: UnservedDish, started: boolean): void {
-    this.#set({
-      choices: this.draft.choices.map((choice) =>
-        choice.lineId === dish.lineId
-          ? { ...choice, preparationStarted: started, refund: !started && this.#canRefund(dish) }
-          : choice,
-      ),
-    });
-  }
-  #refund(dish: UnservedDish, refund: boolean): void {
-    if (!this.#canRefund(dish)) return;
-    this.#set({
-      choices: this.draft.choices.map((choice) =>
-        choice.lineId === dish.lineId && choice.preparationStarted !== null
-          ? { ...choice, refund }
-          : choice,
-      ),
-    });
+  #dish(dish: FinishingTable["dishes"][number], choice: Choice) {
+    const asks = asksPreparation(dish.context);
+    const started = dish.context.stage === "started";
+    const fired = dish.context.components.find((row) => row.firedAt !== null)?.firedAt;
+    const canRefund = this.#canRefund(dish);
+    const amount = decimal(this.refunds[dish.lineId] ?? "0");
+    const tile = (
+      key: string,
+      preparationStarted: boolean,
+      refund: boolean,
+      detail?: string | null,
+      hint = "",
+    ) =>
+      html`<wt-choice-tile
+        size="row"
+        round-check
+        data-answer=${key}
+        .label=${t(key as StringKey)}
+        .hint=${hint}
+        .disabled=${this.#busy() || this.confirmationLocked}
+        .selected=${choice.preparationStarted === preparationStarted && choice.refund === refund}
+        @click=${() =>
+          this.#set({
+            choices: this.draft.choices.map((row) =>
+              row === choice ? { ...row, preparationStarted, refund } : row,
+            ),
+          })}
+        >${detail ? html`<span slot="detail">${t(detail as StringKey)}</span>` : nothing}</wt-choice-tile
+      >`;
+    const plain = canRefund && !asks && !started && !this.servedFreeItem;
+    return html`<section class="dish" data-dish=${dish.lineId} aria-label=${dish.name}>
+      <p class="name">${dishQuantityText(dish.name, dish.quantity, dish.unitName)}</p>
+      ${
+        plain
+          ? html`<p data-removal>
+              <span class="amount">${answerAmount(amount, "remove_charge")}</span
+              >${t("finish_table.unsent")}
+            </p>`
+          : html`
+              ${started || fired ? html`<p data-preparation>${started ? t("table.sent_started") : nothing}${started && fired ? " · " : nothing}${fired ? html`<till-fired-ago .firedAt=${fired}></till-fired-ago>` : nothing}</p>` : nothing}
+              ${
+                canRefund
+                  ? html`<div class="answers">
+                      ${dishAnswers(asks, started, false, amount).map((answer) => tile(answer.words, answer.preparationStarted!, answer.outcome === "remove_charge", answer.does, answerAmount(answer.amount, answer.outcome)))}
+                      ${this.servedFreeItem && !started ? tile("cancel.paid_still_charge", false, false) : nothing}
+                    </div>`
+                  : html`
+                      ${asks ? sentChangeQuestion(null, t("table.change_ask"), html`${tile("table.sent_not_started", false, false)}${tile("table.sent_started", true, false)}`) : nothing}
+                      ${
+                        this.#isFree(dish.lineId)
+                          ? html`<p data-free>
+                              ${t(this.#refunding(choice) ? "finish_table.free_refunded" : "finish_table.free_kept")}
+                            </p>`
+                          : html`<p>
+                              ${dish.alreadyRefunded !== undefined ? fill(t("finish_table.already_refunded"), { amount: formatMoney(dish.alreadyRefunded, currentLocale()) }) : t("cancel.paid_still_charge")}
+                            </p>`
+                      }
+                    `
+              }
+              ${this.attempted && choice.preparationStarted === null ? html`<p class="error" role="alert">${t("finish_table.preparation_required")}</p>` : nothing}
+            `
+      }
+    </section>`;
   }
   #refundTotal(): string {
     return this.draft.choices.reduce(
@@ -322,7 +366,9 @@ export class TillFinishTableDialog extends LitElement {
               quantity: dish.quantity,
               expectedBillRevision: dish.billRevision,
               expectedContext: structuredClone(dish.context),
-              ...(this.#asks(dish) ? { preparationStarted: choice.preparationStarted! } : {}),
+              ...(asksPreparation(dish.context)
+                ? { preparationStarted: choice.preparationStarted! }
+                : {}),
               ...(this.#refunding(choice) && (this.#isFree(dish.lineId) || this.#canRefund(dish))
                 ? { refundHandoff: true }
                 : {}),
@@ -363,10 +409,17 @@ export class TillFinishTableDialog extends LitElement {
     );
   }
   override render() {
-    const count = this.dishes.reduce(
-      (sum, dish) => addDecimal(sum, decimal(dish.quantity)),
-      decimal("0"),
-    );
+    const heading = (rows: UnservedDish[]) => {
+      const count = rows.reduce((sum, row) => addDecimal(sum, decimal(row.quantity)), decimal("0"));
+      return fill(
+        t(
+          compareDecimal(count, decimal("1")) === 0
+            ? "finish_table.unserved_one"
+            : "finish_table.unserved",
+        ),
+        { n: quantityText(count) },
+      );
+    };
     const total = this.#refundTotal();
     const serverField = this.refusalCleared ? null : this.refusalField;
     const invalidReason = this.attempted && this.#reason() === undefined;
@@ -374,7 +427,7 @@ export class TillFinishTableDialog extends LitElement {
     const disabled = this.#busy() || this.reasonsLoading || this.collectPending || !this.#valid();
     const collecting = this.#collecting();
     const cancelling = this.#busy() && !collecting;
-    const title = t("finish_table.unserved").replace("{n}", () => quantityText(count));
+    const title = heading(this.dishes);
     const message = serverField === null && !this.refusalCleared ? this.refusal : "";
     const content = html`<wt-full-screen-panel body-label=${title}>
       <section slot="header">
@@ -391,69 +444,11 @@ export class TillFinishTableDialog extends LitElement {
         class="body"
         @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.renderRoot.querySelector<HTMLElement>("[data-confirm]"))}
       >
-        ${this.dishes.map((dish, index) => {
-          const choice = this.draft.choices[index];
-          return html`<section class="dish" data-dish=${dish.lineId} aria-label=${dish.name}>
-            <p class="name">${dishQuantityText(dish.name, dish.quantity, dish.unitName)}</p>
-            ${
-              this.#asks(dish)
-                ? html`<fieldset>
-                    <legend>
-                      ${t("cancel_item.preparation")}<span class="required" aria-hidden="true"
-                        >*</span
-                      >
-                    </legend>
-                    ${[true, false].map(
-                      (started) =>
-                        html`<label
-                          ><input
-                            type="radio"
-                            required
-                            name=${`preparation-${dish.lineId}`}
-                            value=${started ? "yes" : "no"}
-                            .checked=${choice?.preparationStarted === started}
-                            ?disabled=${this.#busy() || this.confirmationLocked}
-                            @change=${() => this.#preparation(dish, started)}
-                          />${t(started ? "cancel_item.yes" : "cancel_item.no")}</label
-                        >`,
-                    )}
-                    ${this.attempted && choice?.preparationStarted === null ? html`<p class="error" role="alert">${t("finish_table.preparation_required")}</p>` : nothing}
-                  </fieldset>`
-                : html`<p data-preparation>
-                    ${t("finish_table.preparation_known").replace("{answer}", () =>
-                      t(dish.context.stage === "started" ? "cancel_item.yes" : "cancel_item.no"),
-                    )}
-                  </p>`
-            }
-            ${
-              this.#isFree(dish.lineId) && choice !== undefined
-                ? html`<p data-free>
-                    ${t(this.#refunding(choice) ? "finish_table.free_refunded" : "finish_table.free_kept")}
-                  </p>`
-                : nothing
-            }
-            ${
-              dish.alreadyRefunded !== undefined && !this.#isFree(dish.lineId)
-                ? html`<p>
-                    ${t("finish_table.already_refunded").replace("{amount}", () =>
-                      formatMoney(decimal(dish.alreadyRefunded!), currentLocale()),
-                    )}
-                  </p>`
-                : this.#canRefund(dish) &&
-                    !this.#isFree(dish.lineId) &&
-                    choice?.preparationStarted !== null
-                  ? html`<label
-                      ><input
-                        type="checkbox"
-                        name="refund"
-                        .checked=${choice?.refund === true}
-                        ?disabled=${this.#busy() || this.confirmationLocked}
-                        @change=${(event: Event) => this.#refund(dish, (event.target as HTMLInputElement).checked)}
-                      />${t("find_page.refund")}</label
-                    >`
-                  : nothing
-            }
-          </section>`;
+        ${Array.from(new Set(this.dishes.map((dish) => dish.billId)), (id) => {
+          const bill = this.bills.find((row) => row.workingOrderId === id);
+          const rows = this.dishes.filter((dish) => dish.billId === id);
+          return html`${bill ? html`<p class="name">${fill(t("finish_table.on_bill"), { dishes: heading(rows), bill: billLabel(bill) })}</p>` : nothing}
+          ${rows.map((dish) => this.#dish(dish, this.draft.choices[this.dishes.indexOf(dish)]!))}`;
         })}
         ${this.refundAtTill ? html`<p data-refund-at-till>${t("cancel_item.refund_at_till")}</p>` : nothing}
         ${
@@ -495,11 +490,14 @@ export class TillFinishTableDialog extends LitElement {
             .loading=${cancelling}
             @click=${() => void this.#confirm()}
             >${
-              compareDecimal(decimal(total), decimal("0")) > 0
-                ? t("cancel_item.refund").replace("{amount}", () =>
-                    formatMoney(decimal(total), currentLocale()),
-                  )
-                : t("table.cancel_line")
+              this.draft.choices.some((choice) => choice.preparationStarted === null) &&
+              this.dishes.some((dish) => this.#canRefund(dish))
+                ? fill(t("cancel_item.refund"), { amount: "" }).trim()
+                : compareDecimal(decimal(total), decimal("0")) > 0
+                  ? t("cancel_item.refund").replace("{amount}", () =>
+                      formatMoney(decimal(total), currentLocale()),
+                    )
+                  : t("table.cancel_line")
             }</wt-button
           >
           ${

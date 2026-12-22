@@ -750,6 +750,7 @@ export class FinishTable {
         if (code === "tab.free_item_with_dish" && reread?.composition === asked)
           this.host.finishingTable = {
             ...reread,
+            servedFreeItem: (error as { reason?: unknown }).reason === "served",
             refusal: freeItemAtFinishMessage((error as { reason?: unknown }).reason),
           };
       } else if (
@@ -919,6 +920,8 @@ export class FinishTable {
               .dishes=${open.dishes}
               .refunds=${open.refunds}
               .freeItems=${open.freeItems}
+              .servedFreeItem=${open.servedFreeItem === true}
+              .bills=${this.host.partyBills}
               .refundAtTill=${open.refundAtTill}
               .reasons=${open.reasons}
               .defaultReasonId=${open.reasons?.find((reason) => reason.startsFinishTable)?.id ?? ""}

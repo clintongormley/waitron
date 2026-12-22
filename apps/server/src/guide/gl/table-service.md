@@ -698,21 +698,22 @@ ten comanda na estación, enviar a comida ao mostrador. Ti escolles se devolves 
 prato. O aviso de cancelación para a cociña segue a
 [configuración de agrupación da estación](kitchen-service.md#identical-dishes).
 
-Se un prato chegou á estación e non figura como iniciado, responde a **Xa comezou a preparación?**.
-Para os demais, a xanela amosa a resposta. Marca **Devolución** a carón de cada prato que queiras
-devolver. Os que aínda non se empezaron a preparar xa aparecen marcados. Un só **Motivo** vale
-para todos os pratos. Se o local conserva o motivo **Non servido**, aparece seleccionado de entrada.
-Os pratos que figuran como **De balde** non teñen caixa propia. O seu importe devólvese co dos
-pratos de pago da conta se os marcas todos.
+Para cada prato enviado á cociña, escolle **Aínda sen empezar**, **Xa iniciado, cóbrase** ou
+**Xa iniciado, non se cobra**. Se na cociña xa o marcaron como iniciado, só verás as dúas últimas
+opcións. Os pratos sen enviar retíranse da conta automaticamente se podes devolver o seu importe.
+Se se mantén o cobramento, responde á pregunta sobre a preparación cando apareza.
+
+Un só **Motivo** vale para todos os pratos. Se o local conserva o motivo **Non servido**, aparece
+seleccionado de entrada. Ao retirar todos os pratos de pago, tamén se retiran os pratos **De balde**.
 
 Se ao pechar a mesa non podes quitar da conta o último prato pagado, mantén o cobramento
 e abre **Devolución** no tícket para devolver o importe completo con **Un importe**.
 
-Se xa devolviches unha parte ou todo o importe dun prato, verás o importe devolto no canto da
-caixa **Devolución**. Pecha a mesa e devolve o importe restante desde o tícket.
+Se xa devolviches unha parte ou todo o importe dun prato, verás o importe devolto no canto das
+opcións. Pecha a mesa e devolve o importe restante desde o tícket.
 Se devolves parte do total da conta, cada prato de pago amosa a súa parte.
 
-Escolle **Cancela e devolve** co total dos pratos marcados ou **Cancela** se non marcaches ningún.
+Escolle **Cancela e devolve** co total que se devolve ou **Cancela** se mantés todos os cobros.
 Con **Atrás** deixas a mesa aberta. Se o tícket é da xornada de hoxe, para **Cancela e devolve**
 precisas **Cobra pagamentos**. O PIN doutra persoa non serve para este permiso.
 Se é dunha xornada anterior, precisas **Emite tíckets e facturas rectificativas** no seu lugar.
@@ -721,7 +722,7 @@ dous últimos permisos, unha persoa que teña todos os que che faltan introduce 
 Se se cobrou dun xeito que
 este dispositivo non admite, a xanela indica **Este dispositivo non pode devolver este pagamento.**
 
-Ao pechar a mesa, Waitron retira os pratos marcados de cada conta pagada e imprime o tícket
+Ao pechar a mesa, Waitron retira os pratos que escolliches devolver de cada conta pagada e imprime o tícket
 rectificativo. Se o tícket se enviou por correo e o servidor pode enviar correos, envíao por esa vía.
 En **Devolución**, escolle unha conta cun importe pagado de máis para devolver a diferenza.
 Se só hai unha, a xanela de devolución ábrese directamente.
