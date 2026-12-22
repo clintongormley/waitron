@@ -3899,12 +3899,19 @@ function connectionWords(lang: "en" | "es" | "ca-ES" | "ca-ES-valencia" | "gl-ES
 }
 
 it("covers Galician connection, device steps and declaration messages", () => {
-  expect(CONNECTION_TEXT["gl-ES"]).toMatchObject({
+  const page = CONNECTION_TEXT["gl-ES"];
+  expect(page).toMatchObject({
+    title: "Configura a conexión segura",
+    download: "Descarga o certificado público",
+    continue: "Continúa a Waitron",
     repair: "Configura a conexión segura",
     check: "Comproba de novo",
     stop: "Detén",
     reconnect: "Volve conectar",
   });
+  expect(page.choiceHelp).toContain(`«${page.check}»`);
+  expect(page.choiceHelp).toContain(`«${page.stop}»`);
+  expect(page.spaceRetry).toContain(`«${page.check}»`);
   const english = Object.fromEntries(textLeaves("public", connectionWords("en")));
   const words = Object.fromEntries(textLeaves("public", connectionWords("gl-ES")));
   expect(unchangedWording(english, words)).toEqual(["public.devices.chromeos.summary"]);

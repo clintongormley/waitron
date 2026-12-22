@@ -35,7 +35,7 @@ their full text.
   the request for its workbook. Decide whether Galicia should default to Galician or Spanish.
   Before offering Galician, decide which language to use for the signed emergency switch
   declaration. The Galician preview sends it in English.
-  Check certificate menu names on real devices, including Windows in Galician. Recheck the language choice in the table service guide when Galician is offered.
+  Check certificate menu names on real devices, including Windows in Galician and Edge on Linux. Recheck the language choice in the table service guide when Galician is offered.
   The public recovery page still selects English or Spanish. Check regional language names
   and names outside the Spain pack’s Galician list in the release browsers.
 
