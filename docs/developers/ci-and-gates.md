@@ -23,7 +23,7 @@ On a pull request, `test-guides` runs the server’s `src/guide-` suites, `src/s
 to select the usual jobs. When those jobs include the server suite, it covers the guides
 without a separate guide job. Guides alone count as documentation. Lint and root guards still run,
 and a changed guide test gets a server typecheck when workspace typechecks skip. A setup edit
-alongside guides keeps setup tests, both typechecks and the bundle. A till edit also selects
+alongside guides keeps setup tests, both typechecks and the bundle. A till edit alongside guides keeps both focused jobs unless another path selects
 the server suite. The final `ci` check requires a successful guide job when selected.
 The pre-push hook and full runs use the ordinary classifier.
 
@@ -41,8 +41,17 @@ checks; contract has no peer dependencies. Registry publication is separate from
 
 Check the event and `changes` outputs before treating a green run as evidence about the workspace.
 On ordinary main pushes, `code`, `scope` and `packages` still describe changed code, but every named
-package gate is false. PRs keep their package gates and mutation floors. Till changes also select
-the server: its handover test loads the till router by path, outside the workspace dependency graph.
+package gate is false. PRs keep their package gates and mutation floors. When a PR has packages scope and selects the till without the
+server, `test-till-readers` runs four server suites. Handover-controlled loads the router,
+order-group-submission and order-groups.fire-now-course load draft-place, and till-reroute-e2e
+reads the node-probe fixture. The final `ci` check requires this job to succeed when selected.
+An independent server selection keeps the full server tests, including the stream job.
+
+If you add a server test that reads the till, add its path to that job.
+`scripts/server-till-readers.test.mjs` compares the list with literal references in server
+src, test and scripts, except the A1308 and A1761 measurement scripts. It checks common
+relative paths, package names and join or resolve calls. It can miss computed paths,
+external helpers and reads through aliases. Keep reads directly in the tests that need them.
 
 Brand PNG, SVG and ICO files under `packages/ui/brand/`, and its `README.md`, select
 exactly UI, dashboard, setup and till tests. Paths already classified as documentation may

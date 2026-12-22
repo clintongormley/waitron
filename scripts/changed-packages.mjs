@@ -129,8 +129,8 @@ function owningPackage(path, packages) {
  * When `kind` is neither "packages" nor "brand" the list is EMPTY rather than partial. Reading it
  * without checking `kind` narrows to nothing visible instead of to a plausible-looking subset.
  */
-export function scopeForPaths(changedPaths, loadPackages, guidePR = false) {
-  if (guidePR) {
+export function scopeForPaths(changedPaths, loadPackages, pullRequest = false) {
+  if (pullRequest) {
     const guideTest = /^apps\/server\/src\/guide-[^/]+\.test\.ts$/;
     const remaining = changedPaths.filter(
       (path) =>
@@ -139,7 +139,7 @@ export function scopeForPaths(changedPaths, loadPackages, guidePR = false) {
     if (remaining.length < changedPaths.length) {
       // Only a known guide change can turn an empty remainder into documentation.
       const scope = remaining.some((path) => path.trim())
-        ? scopeForPaths(remaining, loadPackages)
+        ? scopeForPaths(remaining, loadPackages, pullRequest)
         : {
             kind: "documentation",
             packages: [],
@@ -261,7 +261,7 @@ export function scopeForPaths(changedPaths, loadPackages, guidePR = false) {
         };
       attributed.add(reader.name);
     }
-    // The handover suite loads the till router by path, outside pnpm's dependency graph.
+    // The hook typechecks server readers too. PRs run them separately unless server was selected.
     if (owner.dir === "apps/till") {
       const reader = packages.find((pkg) => pkg.dir === "apps/server");
       if (reader === undefined)
@@ -272,7 +272,7 @@ export function scopeForPaths(changedPaths, loadPackages, guidePR = false) {
           deploy,
           reason: "the till's server test reader is not a workspace member — running everything",
         };
-      attributed.add(reader.name);
+      if (!pullRequest) attributed.add(reader.name);
     }
   }
 
@@ -442,7 +442,7 @@ if (process.argv[1] && process.argv[1].endsWith("changed-packages.mjs")) {
       const ls = spawnSync("pnpm", ["ls", "-r", "--depth", "-1", "--json"], { encoding: "utf8" });
       return workspacePackages(ls.stdout ?? "", process.cwd());
     },
-    process.argv[2] === "--guide-pr",
+    process.argv[2] === "--pull-request",
   );
 
   if (scope.guides) console.log(`guides=true\nguide_tests=${scope.guideTests}`);
