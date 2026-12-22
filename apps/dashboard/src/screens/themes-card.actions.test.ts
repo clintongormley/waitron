@@ -314,9 +314,7 @@ describe("dashboard-themes-card actions", () => {
       new MouseEvent("click", { ctrlKey: true, bubbles: true, composed: true, cancelable: true }),
     );
     expect(left).toBe(true);
-    const host = el.shadowRoot!.querySelector("dashboard-theme-name-dialog")!;
-    await host.updateComplete;
-    expect(host.shadowRoot!.querySelector<WtDialog>("wt-dialog")!.open).toBe(false);
+    expect(el.nameDialog!.open).toBe(false);
     await choose(el, "t/xmas", "rename");
     expect(input(await nameDialog(el)).value).toBe("Christmas");
   });

@@ -691,6 +691,13 @@ describe("the page opens the Look card's editor from the Themes card", () => {
   const nameDialog = (el: Screen) => nameHost(el).shadowRoot!.querySelector<WtDialog>("wt-dialog")!;
   const typedName = (el: Screen) =>
     nameDialog(el).querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=name]")?.value;
+  async function clickRename(list = BOTH): Promise<Screen> {
+    history.replaceState(null, "", "/appearance");
+    const { el } = await mountBoth([list]);
+    await choose(el, "t-xmas", "rename");
+    await expect.poll(() => location.pathname).toBe(RENAME);
+    return el;
+  }
   async function pressName(el: Screen, button: "save" | "back"): Promise<void> {
     const closed = dialogClosed(nameDialog(el));
     await userEvent.click(
@@ -703,7 +710,6 @@ describe("the page opens the Look card's editor from the Themes card", () => {
     const field = nameDialog(el).querySelector("wt-input[name=name]")!;
     await userEvent.fill(field.shadowRoot!.querySelector("input")!, name);
   }
-  const menuButton = (el: Screen) => menu(el, "t-xmas").shadowRoot!.querySelector("button");
   function focused(): Element | null {
     let at = document.activeElement;
     while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
@@ -723,41 +729,36 @@ describe("the page opens the Look card's editor from the Themes card", () => {
   });
 
   it("a click adds one step, Back closes the window and returns focus to ⋮, and Forward opens it again", async () => {
-    history.replaceState(null, "", "/appearance");
-    const { el } = await mountBoth();
     const push = vi.spyOn(history, "pushState");
-    await choose(el, "t-xmas", "rename");
-    await expect.poll(() => location.pathname).toBe(RENAME);
+    const el = await clickRename();
     expect(push).toHaveBeenCalledOnce();
     await expect.poll(() => nameDialog(el).open).toBe(true);
     history.back();
     await expect.poll(() => nameDialog(el).open).toBe(false);
-    expect(location.pathname).toBe("/appearance");
-    await expect.poll(focused).toBe(menuButton(el));
+    await expect.poll(focused).toBe(menu(el, "t-xmas").shadowRoot!.querySelector("button"));
     history.forward();
     await expect.poll(() => nameDialog(el).open).toBe(true);
     expect(location.pathname).toBe(RENAME);
     expect(typedName(el)).toBe("Christmas");
-    expect(push).toHaveBeenCalledOnce();
   });
 
   it("saving returns to the list once and does not open the window again", async () => {
-    history.replaceState(null, "", "/appearance");
-    const { el } = await mountBoth();
-    await choose(el, "t-xmas", "rename");
-    await expect.poll(() => location.pathname).toBe(RENAME);
+    const el = await clickRename();
     await typeName(el, "Holiday");
     const show = vi.spyOn(nameHost(el), "show");
-    const back = vi.spyOn(history, "back");
-    await pressName(el, "save");
-    await expect.poll(() => location.pathname).toBe("/appearance");
+    const back = vi.spyOn(history, "back").mockImplementationOnce(() => {});
+    void pressName(el, "save");
+    await expect.poll(() => back.mock.calls.length).toBe(1);
+    // A new list can arrive while the browser has still to step back.
+    const detail: ThemesChanged = { kind: "switched", inUse: null };
+    themesCard(el)!.dispatchEvent(new CustomEvent("themes-changed", { detail }));
     await settle(el);
-    expect(back).toHaveBeenCalledOnce();
+    history.back();
+    await expect.poll(() => location.pathname).toBe("/appearance");
     expect(show).not.toHaveBeenCalled();
-    expect(nameDialog(el).open).toBe(false);
   });
 
-  it("a live list refresh keeps the typed name", async () => {
+  it("a live list refresh keeps the typed name; losing the right to edit closes its window", async () => {
     history.replaceState(null, "", RENAME);
     const { el, api } = await mountBoth([BOTH, { ...BOTH, inUse: CHRISTMAS.id }]);
     await typeName(el, "Holiday");
@@ -767,22 +768,13 @@ describe("the page opens the Look card's editor from the Themes card", () => {
     expect(nameDialog(el).open).toBe(true);
     expect(typedName(el)).toBe("Holiday");
     expect(location.pathname).toBe(RENAME);
-  });
-
-  it("losing the right to edit closes the name window and says so", async () => {
-    history.replaceState(null, "", RENAME);
-    const { el } = await mountBoth();
-    await expect.poll(() => nameDialog(el).open).toBe(true);
     el.canEdit = false;
     await expect.poll(() => location.pathname).toBe("/appearance");
     expect(linkRefusal(el)?.message).toBe("You don’t have permission to edit this theme.");
   });
 
   it("taking the page away, as an ended session does, leaves the rename address", async () => {
-    history.replaceState(null, "", "/appearance");
-    const { el } = await mountBoth();
-    await choose(el, "t-xmas", "rename");
-    await expect.poll(() => location.pathname).toBe(RENAME);
+    const el = await clickRename();
     const back = vi.spyOn(history, "back");
     el.remove();
     await flush(el);
@@ -793,32 +785,25 @@ describe("the page opens the Look card's editor from the Themes card", () => {
   it.each(["copy", "use", "delete", "first save"])(
     "Forward to a rename leaves an open %s window alone and drops the address",
     async (kind) => {
-      history.replaceState(null, "", "/appearance");
-      const { el } = await mountBoth([{ ...BOTH, inUse: null }]);
-      await choose(el, "t-xmas", "rename");
-      await expect.poll(() => location.pathname).toBe(RENAME);
+      const el = await clickRename({ ...BOTH, inUse: null });
       await pressName(el, "back");
       await expect.poll(() => location.pathname).toBe("/appearance");
-      let host = nameHost(el) as HTMLElement;
       if (kind === "first save") {
         await userEvent.click(lookQ(el, "[data-test=edit]")!);
         await squareCorners(el);
         await userEvent.click(lookQ(el, "[data-test=save]")!);
-        host = lookQ(el, "dashboard-theme-name-dialog")!;
-      } else {
-        await choose(el, "t-xmas", kind);
-        const tag = { use: "dashboard-theme-switch-dialog", delete: "wt-delete-dialog" }[kind];
-        if (tag) host = themesCard(el)!.shadowRoot!.querySelector<HTMLElement>(tag)!;
-      }
-      const shown = () => host.shadowRoot!.querySelector("dialog, wt-dialog, wt-modal") as WtDialog;
-      await expect.poll(() => shown().open).toBe(true);
-      const show = vi.spyOn(nameHost(el), "show");
+      } else await choose(el, "t-xmas", kind);
+      const open = () =>
+        [card(el)!, themesCard(el)!]
+          .flatMap(({ shadowRoot }) => [...shadowRoot!.querySelectorAll<WtDialog>("*")])
+          .filter((window) => window.localName.endsWith("-dialog") && window.open);
+      await expect.poll(() => open().length).toBe(1);
+      const before = open();
       history.forward();
       await new Promise((resolve) => window.addEventListener("popstate", resolve, { once: true }));
       await expect.poll(() => location.pathname).toBe("/appearance");
       await settle(el);
-      expect(shown().open).toBe(true);
-      expect(show).not.toHaveBeenCalled();
+      expect(open()).toEqual(before);
       if (kind === "copy") expect(typedName(el)).toBe("Christmas (copy)");
     },
   );

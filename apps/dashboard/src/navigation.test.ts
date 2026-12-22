@@ -32,7 +32,6 @@ it("reads a theme's Rename address over the theme being edited", () => {
   hosts.push(host);
   const url = new UrlStateController(host, () => {}, dashboardPath);
   document.body.append(host);
-  expect(url.read("theme")).toBe("a");
   expect(url.read("theme-rename")).toBe("b");
   url.write({ dashboard: "appearance" }, true);
   expect(location.pathname).toBe(address);

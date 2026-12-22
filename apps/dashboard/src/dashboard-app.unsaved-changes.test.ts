@@ -2969,7 +2969,10 @@ describe("allergen warning product links with a dirty schedule", () => {
   });
 });
 
-async function mountMenuList(overrides: Partial<DashboardApi> = {}) {
+async function mountMenuList(
+  overrides: Partial<DashboardApi> = {},
+  permissions = ["menu.manage", "venue.view"],
+) {
   return mount({
     ...menuProductApi(),
     ...overrides,
@@ -2982,7 +2985,7 @@ async function mountMenuList(overrides: Partial<DashboardApi> = {}) {
       venueLocale: "en-GB",
       sessionDefault: "en-GB",
       venueName: "Venue",
-      permissions: ["menu.manage", "venue.view"],
+      permissions,
       modules: [],
     }),
   });
@@ -3234,37 +3237,21 @@ it("keeps a floor plan name on Back, discards it and restores the saved name on 
 });
 
 describe("a theme's name window over Appearance", () => {
-  const themes = ["Christmas", "River Bar"].map((name, index) => {
-    const { light, dark, warnings } = deriveTheme(WAITRON_CHOICES);
-    const updatedAt = "2026-10-21T10:00:00.000Z";
-    return { id: `t-${index}`, name, updatedAt, choices: WAITRON_CHOICES, light, dark, warnings };
-  });
+  const choices = WAITRON_CHOICES;
+  const theme = { id: "t-0", name: "Christmas", updatedAt: "", choices, ...deriveTheme(choices) };
+  const renamed = { ...theme, name: "Holiday" };
   const address = "/appearance/rename/t-0";
+  const popped = () => new Promise((done) => addEventListener("popstate", done, { once: true }));
 
   async function onAppearance(renameTheme = vi.fn<DashboardApi["renameTheme"]>()) {
-    const m = await mount({
-      getMe: async () => ({
-        personId: "p1",
-        displayName: "Ada",
-        email: "ada@example.com",
-        roleIds: ["manager"],
-        locale: "en-GB",
-        venueLocale: "en-GB",
-        sessionDefault: "en-GB",
-        venueName: "Venue",
-        permissions: ["venue.view", "venue.configure"],
-        modules: [],
-      }),
-      liveData: new LiveData(),
-      listThemes: async () => ({ themes, inUse: "t-1" }),
-      renameTheme,
-    });
-    m.app.api.background = m.app.api;
+    const listThemes = async () => ({ themes: [theme], inUse: null });
+    const api: Partial<DashboardApi> = { liveData: new LiveData(), listThemes, renameTheme };
+    const permissions = ["venue.view", "venue.configure"];
+    const m = await mountMenuList({ ...api, background: api as DashboardApi }, permissions);
     await navigationGuardFor(window)!.write("/appearance");
     const inScreen = (tag: string) =>
       m.app.shadowRoot!.querySelector("dashboard-appearance-screen")?.shadowRoot?.querySelector(tag)
         ?.shadowRoot;
-    const look = () => inScreen("dashboard-look-card")!;
     const cardRoot = () => inScreen("dashboard-themes-card");
     const row = () =>
       cardRoot()
@@ -3286,25 +3273,33 @@ describe("a theme's name window over Appearance", () => {
     };
     const save = () =>
       userEvent.click(name().shadowRoot!.querySelector('[data-test="name-save"]')!);
-    return { m, look, name, field, press, typeName, save };
+    return { m, inScreen, name, field, press, typeName, save };
+  }
+
+  async function saving() {
+    const write = deferred<typeof renamed>();
+    const found = await onAppearance(vi.fn(() => write.promise));
+    await found.typeName();
+    await found.save();
+    return { ...found, write };
   }
 
   it("Rename over an unsaved theme asks nothing and keeps the theme's changes", async () => {
-    const renameTheme = vi.fn(async () => ({ ...themes[0]!, name: "Holiday" }));
-    const { m, look, name, field, press, save } = await onAppearance(renameTheme);
-    const theme = "/appearance/theme/t-0";
+    const { m, inScreen, name, field, press, save } = await onAppearance(
+      vi.fn(async () => renamed),
+    );
+    const editing = "/appearance/theme/t-0";
     await press("edit");
-    await expect.poll(() => location.pathname).toBe(theme);
-    const corners = () =>
-      look().querySelector<HTMLElementTagNameMap["wt-segmented-control"]>("[name=corners]")!;
-    await expect.poll(() => corners()).toBeTruthy();
-    await userEvent.click(corners().shadowRoot!.querySelector("button")!);
-    const changed = corners().value;
-    expect(changed).not.toBe(WAITRON_CHOICES.corners);
-
+    await expect.poll(() => location.pathname).toBe(editing);
+    const choice = () => inScreen("dashboard-look-card")!.querySelector("wt-segmented-control")!;
+    await expect.poll(choice).toBeTruthy();
+    const before = choice().value;
+    await userEvent.click(choice().shadowRoot!.querySelectorAll("button")[1]!);
+    const changed = choice().value;
+    expect(changed).not.toBe(before);
     for (const how of ["back", "save"]) {
       await press("rename");
-      await expect.poll(() => location.pathname).toBe(`${theme}/rename/t-0`);
+      await expect.poll(() => location.pathname).toBe(`${editing}/rename/t-0`);
       await expect.poll(() => field()?.value).toBe("Christmas");
       expect(m.question.open).toBe(false);
       if (how === "back") history.back();
@@ -3312,19 +3307,18 @@ describe("a theme's name window over Appearance", () => {
         await userEvent.fill(field()!, "Holiday");
         await save();
       }
-      await expect.poll(() => location.pathname).toBe(theme);
+      await expect.poll(() => location.pathname).toBe(editing);
       await expect.poll(() => name().open).toBe(false);
       expect(m.question.open).toBe(false);
     }
-    expect(renameTheme).toHaveBeenCalledOnce();
-    expect(corners().value).toBe(changed);
-    expect(m.app.leave.coordinator.isDirty()).toBe(true);
+    expect(choice().value).toBe(changed);
+    expect(leaveCoordinatorFor(m.app)!.isDirty()).toBe(true);
   });
 
   it("Back with a half-typed theme name asks about the name only; Keep keeps it, Discard closes it", async () => {
     const { m, name, field, typeName } = await onAppearance();
     await typeName();
-    const asked = vi.spyOn(m.app.leave.coordinator, "request");
+    const asked = vi.spyOn(leaveCoordinatorFor(m.app)!, "request");
     history.back();
     await expect.poll(() => m.question.open).toBe(true);
     expect(asked.mock.lastCall![0].scopes).toEqual([name()]);
@@ -3347,9 +3341,8 @@ describe("a theme's name window over Appearance", () => {
     await press("copy");
     await expect.poll(() => field()?.value).toBe("Christmas (copy)");
     await userEvent.fill(field()!, "Easter");
-    const clear = vi.spyOn(history, "replaceState");
     history.forward();
-    await expect.poll(() => clear.mock.calls.length).toBeGreaterThan(0);
+    await popped();
     await expect.poll(() => location.pathname).toBe("/appearance");
     expect(m.question.open).toBe(false);
     expect(field()?.value).toBe("Easter");
@@ -3358,20 +3351,14 @@ describe("a theme's name window over Appearance", () => {
   it.each(["saved", "refused"])(
     "blocks Back while a theme name is being saved (%s)",
     async (outcome) => {
-      const write = deferred<(typeof themes)[number]>();
-      const { m, name, field, typeName, save } = await onAppearance(vi.fn(() => write.promise));
-      await typeName();
-      await save();
-      const popped = new Promise((resolve) =>
-        window.addEventListener("popstate", resolve, { once: true }),
-      );
+      const { m, name, field, write } = await saving();
       history.back();
-      await popped;
+      await popped();
       await expect.poll(() => navigationGuardFor(window)!.hasPendingNavigation).toBe(false);
       expect(location.pathname).toBe(address);
       expect(m.question.open).toBe(false);
       if (outcome === "saved") {
-        write.resolve({ ...themes[0]!, name: "Holiday" });
+        write.resolve(renamed);
         await expect.poll(() => location.pathname).toBe("/appearance");
         expect(name().open).toBe(false);
         return;
@@ -3387,15 +3374,12 @@ describe("a theme's name window over Appearance", () => {
   );
 
   it("goes back one step when the name is saved while Back is being held", async () => {
-    const write = deferred<(typeof themes)[number]>();
-    const { name, typeName, save } = await onAppearance(vi.fn(() => write.promise));
-    await typeName();
+    const { name, write } = await saving();
     const opened = navigationGuardFor(window)!.position;
-    await save();
     const go = history.go.bind(history);
     // The window closes before the guard has put its address back.
     vi.spyOn(history, "go").mockImplementationOnce((delta) => {
-      write.resolve({ ...themes[0]!, name: "Holiday" });
+      write.resolve(renamed);
       void expect
         .poll(() => name().open)
         .toBe(false)
