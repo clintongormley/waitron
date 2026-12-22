@@ -8,6 +8,7 @@ import type { StringKey } from "../i18n/strings.js";
 import type { FindBillPayDetail } from "../widgets/find-bill-dialog.js";
 import { refusalText, type PayRefusal } from "../widgets/pay-refusal.js";
 import type { PresentedPayDetail } from "../widgets/presented-pay-dialog.js";
+import type { BillPaymentChecks } from "./bill-payment-checks.js";
 import { paymentNotRecorded } from "./bill-payment.js";
 import type { CounterError } from "./counter-error.js";
 import type { DeferredOffer } from "./deferred-close.js";
@@ -208,6 +209,31 @@ export class FoundBillPay {
     });
   }
 
+  reconcileWindow(
+    id: number,
+    marks: Map<string, CardOutcomeMark>,
+    close: (settled: boolean) => void,
+  ): void {
+    const pay = this.host.billPaying();
+    const row = this.host.collectionBill();
+    if (!pay || pay.id !== id || pay.busy || pay.asked || pay.refusal) return;
+    if (!pay.balance || row?.workingOrderId !== pay.billId) return;
+    const { billId, balance } = pay;
+    const mark = marks.get(billId);
+    if (
+      !mark?.fromWindow ||
+      mark.submissionId ||
+      balance.payments.some((p) => p.state === "pending")
+    )
+      return;
+    marks.delete(billId);
+    if (balance.status !== "settled" && balance.outstanding === row.stillOwed) return;
+    close(balance.status === "settled");
+    this.host.paidLate(billId);
+    if (balance.status !== "settled")
+      void this.#reopenChanged(billId, row.stillOwed, this.host.session());
+  }
+
   /** Opens `billId` again for what it owes and, when it owes another amount than `owed`, says that
    * the bill changed on the window, or on the part payment that opens in its place unless that
    * already shows a refusal. */
@@ -227,15 +253,18 @@ export class FoundBillPay {
     this.host.showBillPaying({ ...part, refusal: { ...CHANGED, ...text } });
   }
 
-  /** The window's message: its own payment's refusal, else a whole payment or a card on its bill
-   * that got no answer. Cash from the table's Pay window and a Counter Collect are not read. */
   windowError(
     own: FoundBillError | undefined,
     marks: ReadonlyMap<string, CardOutcomeMark>,
+    checks: BillPaymentChecks,
   ): FoundBillError | undefined {
     const id = this.host.collectionBill()?.workingOrderId ?? "";
     if (own !== undefined) return own;
-    if (this.host.unanswered.has(id) && !this.host.submitting()) return "sale.unconfirmed";
+    if (
+      (checks.unconfirmedTender(id) && !checks.billPaymentSending(id)) ||
+      (this.host.unanswered.has(id) && !this.host.submitting())
+    )
+      return "sale.unconfirmed";
     const card = marks.get(id);
     return card && unansweredCard(card);
   }

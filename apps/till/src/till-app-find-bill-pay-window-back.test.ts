@@ -2,6 +2,10 @@ import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import {
   cardPaymentOf,
+  paymentOf,
+  cash,
+  dialog as pay,
+  openCollectionPay,
   deviceSheetOpen,
   emit,
   equipmentWith,
@@ -14,8 +18,15 @@ import {
   stubApi,
   till,
 } from "../test/bill-pay-app.js";
-import { openFoundPay, typeCash } from "../test/cash-pay.js";
-import { billOptions, billRow, json, listPage } from "../test/find-bill-fixtures.js";
+import { takeCash, typeCash } from "../test/cash-pay.js";
+import {
+  billOptions,
+  leftUnpaid as found,
+  owing,
+  settled,
+  json,
+  listPage,
+} from "../test/find-bill-fixtures.js";
 import { SECOND_READER } from "../test/pay-equipment-fixtures.js";
 import {
   openDialogs,
@@ -44,52 +55,15 @@ afterEach(() => {
   setLocale(locale);
 });
 
-const found = {
-  ...billRow({
-    workingOrderId: "wo-52",
-    partyId: "party-5",
-    label: null,
-    orderStatus: "placed",
-    collectionStatus: "left_without_paying",
-    invoiceNumber: "S/101",
-    saleId: "s-101",
-    state: "unpaid",
-    paid: "0.00",
-    stillOwed: "52.00",
-    total: "52.00",
-  }),
-  edit: {
-    billId: "wo-52",
-    editorId: null,
-    editorName: null,
-    editorVersion: 4,
-    draftId: null,
-    draftRevision: null,
-  },
-  close: null,
-};
-const owing = {
-  workingOrderId: "wo-52",
-  revision: 0,
-  status: "placed",
-  total: "52.00",
-  received: "0.00",
-  reserved: "0.00",
-  outstanding: "52.00",
-  overpaid: "0.00",
-  tips: "0.00",
-  payments: [],
-};
 const receivedCard = () =>
   json({
     outcome: "received",
     payment: cardPaymentOf({ applied: "52.00", entry: "reader" }),
-    balance: { ...owing, status: "settled", received: "52.00", outstanding: "0.00" },
+    balance: settled,
     invoice: invoiceOf("52.00"),
   });
 
 const windowOf = (el: TillApp) => el.shadowRoot!.querySelector("till-find-bill-dialog");
-const pay = (el: TillApp) => el.shadowRoot!.querySelector("till-presented-pay-dialog");
 const receipt = (el: TillApp) => el.shadowRoot!.querySelector("till-settlement-document-dialog");
 const list = (el: TillApp) => el.shadowRoot!.querySelector("till-find-bill-screen");
 const unsaved = (el: TillApp) => el.shadowRoot!.querySelector("wt-unsaved-changes")!;
@@ -102,11 +76,14 @@ async function foundBill(tillOver: Record<string, unknown> = {}, width = 390, he
   await pageAt(width, height);
   onTestFinished(resetPage);
   let answer!: (response: Response | PromiseLike<never>) => void;
+  const reply = new Promise<Response>((resolve) => (answer = resolve));
+  const bodies: unknown[] = [];
   const sent = vi.fn();
   const box = new TillApi("", async (url, init) => {
     if ((init?.method ?? "GET") === "GET") return json(owing);
     sent(new URL(String(url), location.origin).pathname);
-    return new Promise<Response>((resolve) => (answer = resolve));
+    bodies.push(JSON.parse(String(init?.body)));
+    return reply;
   });
   const api = stubApi({
     getTill: vi.fn().mockResolvedValue({
@@ -128,6 +105,8 @@ async function foundBill(tillOver: Record<string, unknown> = {}, width = 390, he
     listBills: vi.fn().mockResolvedValue(listPage([found])),
     getFiledTicket: vi.fn().mockResolvedValue(invoiceOf("52.00")),
     getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
+    takeBillPayment: box.takeBillPayment.bind(box),
+    previewBillPayment: vi.fn().mockResolvedValue(cash("52.00", "8.00")),
     pay: box.pay.bind(box),
     pendingSimulationOutcome: box.pendingSimulationOutcome.bind(box),
     getBillBalance: box.getBillBalance.bind(box),
@@ -142,7 +121,15 @@ async function foundBill(tillOver: Record<string, unknown> = {}, width = 390, he
   emit(list(el)!, "find-bill-open", { row: found });
   await expect.poll(() => windowOf(el)?.bill?.workingOrderId).toBe("wo-52");
   const bill = await pageEntry(/\/payment\/pay$/);
-  return { el, page, bill, sent, answer: (given: Parameters<typeof answer>[0]) => answer(given) };
+  return {
+    el,
+    api,
+    page,
+    bill,
+    sent,
+    bodies,
+    answer: (given: Parameters<typeof answer>[0]) => answer(given),
+  };
 }
 
 /** The entry of the `count`th window over Find a bill's. */
@@ -152,7 +139,7 @@ const over = ({ index, pathname }: Entry, count: number): [number, string] => [
 ];
 
 async function openPay(el: TillApp, bill: Entry): Promise<void> {
-  await openFoundPay(windowOf(el)!);
+  await openCollectionPay(el);
   await settledAt(...over(bill, 1));
 }
 
@@ -192,6 +179,28 @@ it.each([
   },
 );
 
+it("Discarding Split equally after Back returns to the bill without sending a payment", async () => {
+  const { el, page, bill, sent } = await foundBill();
+  await openPay(el, bill);
+  inPay(el, '[data-quiet-pay-way="share"]')!.click();
+  await expect
+    .poll(() => inPay(el, "till-split-equally")?.shadowRoot?.querySelector("wt-stepper"))
+    .toBeTruthy();
+  inPay(el, "till-split-equally")!
+    .shadowRoot!.querySelector<HTMLElement>("[data-split-start]")!
+    .click();
+  await flush(el);
+  await pressBack(el);
+  await expect.poll(() => unsaved(el).open).toBe(true);
+  unsaved(el).shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
+  await expect.poll(() => pay(el)).toBeNull();
+  await settledAt(bill.index, bill.pathname);
+  expect(windowOf(el)?.bill?.workingOrderId).toBe("wo-52");
+  await pressBack(el);
+  await onList(el, page);
+  expect(sent).not.toHaveBeenCalled();
+});
+
 it("Back with the reader list open over Find a bill's Pay closes only the list", async () => {
   const { el, page, bill } = await foundBill();
   await openPay(el, bill);
@@ -209,6 +218,7 @@ it("Back with the reader list open over Find a bill's Pay closes only the list",
 const simulator = { cardProvider: "simulator", activeReaders: [], defaultReaderId: null };
 it.each([
   ["Cash", "[data-quiet-pay-cash]", {}],
+  ["An amount", '[data-quiet-pay-way="contribution"]', {}],
   ["Other card machine", "[data-quiet-pay-manual]", {}],
   ["the demo reader", "[data-quiet-pay-card]", simulator],
 ] as const)(
@@ -341,25 +351,60 @@ it("a card out on the reader keeps Pay on Back; its answer puts the receipt in t
   expect(openDialogs()).toEqual([]);
 });
 
-it("Back keeps Pay on its unanswered cash, as over a table; Close returns to the window, where Back keeps that", async () => {
-  const { el, bill, sent, answer } = await foundBill();
+it("Back keeps Pay on its unanswered cash, as over a table; the Back button returns to the window, where browser Back leaves for the list", async () => {
+  const { el, page, bill, sent, bodies, answer } = await foundBill();
   await openPay(el, bill);
-  emit(pay(el)!, "presented-pay", { method: "cash", tendered: "60.00" });
+  await takeCash(el, { tendered: "60.00" });
   await expect.poll(() => sent.mock.calls).toHaveLength(1);
   answer(Promise.reject(new TypeError("Failed to fetch")));
-  await expect.poll(() => pay(el)?.confirmation).toBeDefined();
+  await expect.poll(() => pay(el)?.confirmationLocked, { timeout: 10000 }).toBe(true);
 
   await pressBack(el);
   await settledAt(...over(bill, 1));
-  expect(pay(el)?.confirmation).toBeDefined();
+  expect(pay(el)?.confirmationLocked).toBe(true);
   expect(openDialogs()).toHaveLength(2);
 
-  inPay(el, "[data-presented-pay-close]")!.click();
+  await userEvent.click(inPay(el, "[data-pay-back]")!);
   await expect.poll(() => pay(el)).toBeNull();
   await settledAt(bill.index, bill.pathname);
 
   await pressBack(el);
-  await settledAt(bill.index, bill.pathname);
-  expect(windowOf(el)?.unconfirmed).toBe(true);
-  expect(sent).toHaveBeenCalledTimes(1);
+  await expect.poll(() => windowOf(el)).toBeNull();
+  await onList(el, page);
+  expect(sent).toHaveBeenCalledTimes(3);
+  expect(bodies[0]).toMatchObject({ method: "cash", submissionId: expect.any(String) });
+  expect(bodies).toEqual([bodies[0], bodies[0], bodies[0]]);
+});
+
+it("Back requests the owed receipt when the box settled cash but the reply was lost", async () => {
+  const { el, api, bill, answer, sent, bodies } = await foundBill();
+  await openPay(el, bill);
+  await takeCash(el, { tendered: "60.00" });
+  await expect.poll(() => sent.mock.calls).toHaveLength(1);
+  answer(Promise.reject(new TypeError("Failed to fetch")));
+  await expect.poll(() => pay(el)?.confirmationLocked, { timeout: 10000 }).toBe(true);
+  const back = inPay(el, "[data-pay-back]")!;
+  // The refusal also rereads the bill. Only the read on Back should see it settled.
+  back.addEventListener(
+    "click",
+    () => {
+      const { submissionId } = bodies[0] as { submissionId: string };
+      api.getBillBalance = vi.fn().mockResolvedValue({
+        ...settled,
+        payments: [
+          paymentOf({ submissionId, applied: "52.00", tendered: "60.00", change: "8.00" }),
+        ],
+      });
+      vi.mocked(api.getFindBill).mockRejectedValue({
+        code: "working_order.not_found",
+        status: 404,
+      });
+    },
+    { capture: true, once: true },
+  );
+  await userEvent.click(back);
+  await expect.poll(() => windowOf(el)).toBeNull();
+  await expect.poll(() => pay(el)).toBeNull();
+  expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-52", { ifOwed: true });
+  expect(sent).toHaveBeenCalledTimes(3);
 });

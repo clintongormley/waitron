@@ -1,3 +1,4 @@
+import { tablesTitle } from "./state/floor-today.js";
 import { readRefundBalance } from "./screens/till-bill-refund.js";
 import * as payInvoice from "./state/pay-invoice-choice.js";
 import type { ReopenedPaymentWay } from "./state/till-app-types.js";
@@ -49,6 +50,7 @@ export class TillPayViews {
     const open = this.options.billPaying;
     if (open === null || open.openingRefund) return this.options.refunds().renderBillRefunding();
     const quiet = quietPayOf(open);
+    const overCollection = !!open.found && this.options.found.collectionBill() !== null;
     const bill =
       open.surface === "table"
         ? this.options.bill.partyBills.find((row) => row.workingOrderId === open.billId)
@@ -79,24 +81,27 @@ export class TillPayViews {
       lines: this.options.bill.tabLines,
       revision: this.options.tabRevision(),
       legalName: this.options.issuer()?.venueName ?? "",
-      table:
-        this.options.bill.tables.find((table) => table.id === this.options.bill.activeTableId)
-          ?.label ?? "",
+      table: open.found
+        ? tablesTitle(open.found.invoice?.tables ?? []) || billName
+        : (this.options.bill.tables.find((table) => table.id === this.options.bill.activeTableId)
+            ?.label ?? ""),
       languages: this.options.receiptLanguages(),
       language:
         this.options.receiptLanguage().tableLanguage(open.billId) || this.options.invoiceLocale(),
     };
     const results = this.options.payResults();
     return html`<till-bill-pay-dialog
-        .payHistory=${quiet ? this.options.placement.navigation : undefined}
+        .returnToCollection=${overCollection ? () => this.options.billPaying?.id === open.id && this.options.opening().backToCollection(open) : undefined}
+        .payHistory=${quiet && !overCollection ? this.options.placement.navigation : undefined}
         .qrHistory=${quiet ? undefined : this.options.placement.navigation}
-        .panelInset=${this.options.payOrderPanePlacement()(open).start}
+        .panelInset=${this.options.payOrderPanePlacement()(open.found ? "find-bill" : open).start}
         .unpaidPark=${open.unpaidPark === true}
+        .foundBill=${open.found !== undefined}
         .quiet=${quiet}
         .printedTableBill=${issuedTableBill(open, this.options.bill.partyBills)}
         @pay-reopen=${(event: CustomEvent<ReopenedPaymentWay>) => this.#onPayReopen(open, event.detail, event.currentTarget!)}
         .billName=${billName}
-        .openingBack=${openingBack}
+        .openingBack=${open.found ? t("action.back") : openingBack}
         .paidBack=${counterBack}
         .counterZoneName=${counterZone ?? ""}
         .sumUpConnected=${this.options.sumUpConnected()}
@@ -234,13 +239,23 @@ export class TillPayViews {
         .readerPaymentInFlight=${send?.dialogId === open.id && send.shown.asked.card?.entry === "reader"}
         .readerStopRefusal=${stop?.refusal ?? null}
         @bill-pay-stop=${() => void results.onBillPayStop()}
-        @bill-pay-confirm=${(event: Event) => void results.onBillPayConfirm(event)}
+        @bill-pay-confirm=${(event: Event) =>
+          (!overCollection ||
+            this.options.opening().observation?.api === this.options.app.api ||
+            (this.options.billPaying?.id === open.id &&
+              this.options.found.collectionBill()?.workingOrderId === open.billId &&
+              this.options.paymentChecks().billPayLocked(open) &&
+              !this.options.paymentChecks().billPaymentSending(open.billId))) &&
+          void results.onBillPayConfirm(event)}
         @bill-pay-reader-missing=${() => this.options.paymentChecks().onBillPayReaderMissing(open)}
         @bill-pay-edit=${() => this.options.paymentChecks().onBillPayEdit()}
         @bill-pay-deferred=${() => this.options.deferredClose().openFromBillPay()}
         @bill-pay-close=${() => {
-          if (this.options.billPaying !== null)
-            this.options.placement.navigation.dismissPay(this.options.billPaying.surface);
+          if (
+            this.options.billPaying?.id === open.id &&
+            !this.options.opening().backToCollection(open)
+          )
+            this.options.placement.navigation.dismissPay(open.surface);
         }}
         @bill-refund=${(event: Event) => this.options.refunds().onBillRefund(event)}
         @bill-refund-acknowledgment-close=${() => void this.options.refunds().closeBillRefundAcknowledgment(true)}

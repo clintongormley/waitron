@@ -2556,13 +2556,13 @@ editor and Fix my hours, below):
   `till-app-bill-payments.test.ts` ("A803 quiet Pay …") and
   `screens/till-table-order-screen.bill-controls.a11y.test.ts` ("A803 quiet Pay", both themes).
   **Exception: Cash and Other card machine on Pay while a card payment is unconfirmed** (owner,
-  10 Dec 2026, A1945): on a presented bill's Pay and on the Pay Find a bill's window opens, they are drawn
-  `unavailable`; the tap sends nothing and explains (`deferred_close.payment_unconfirmed`), in place of
-  a `card_timeout` or `sale.unconfirmed` refusal, and after any other refusal
-  shown (this branch's choice, not the owner's).
+  10 Dec 2026, A1945). On a presented bill’s Pay, draw both buttons as `unavailable`.
+  In Find a bill, use `heldRemainder` when the reader holds the full remaining amount and the
+  box has yet to offer a choice. A tap sends nothing. Explain why with
+  `deferred_close.payment_unconfirmed`. When the reader holds only part, keep the rest payable.
   Guards: in `apps/till/src/`, `widgets/presented-pay-dialog.test.ts` ("while a card payment is
   unconfirmed"), `widgets/presented-pay-dialog.a11y.test.ts` (both themes),
-  `till-app-handheld-pay-presented.test.ts` and `till-app-find-bill-pay.test.ts` ("greyed %s").
+  `till-app-handheld-pay-presented.test.ts` and `till-app-find-bill-pay.test.ts` ("greyed %s" and "a second card decline").
   Not covered: a button disabled only while a request is being sent, an action blocked by its own
   field checks on other screens, and the sign-in screens. Nothing guards it across screens.
   **Exception: the manager's PIN's Authorise** (`till-supervisor-override-dialog`) stays `primary`

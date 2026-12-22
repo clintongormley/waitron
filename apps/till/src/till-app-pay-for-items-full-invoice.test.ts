@@ -494,9 +494,12 @@ describe("till-app: Pay for items on a printed full invoice", () => {
       invoice: { invoiceType: "F2" },
     });
     expect(tableOrder(el).orderId).toBe("wo-4");
-    inDialog(el, "[data-quiet-pay] wt-top-bar")!
-      .shadowRoot!.querySelector<HTMLElement>('[part="back"] wt-button')!
-      .click();
+    const back = () =>
+      inDialog(el, "[data-quiet-pay] wt-top-bar")?.shadowRoot?.querySelector<HTMLElement>(
+        '[part="back"] wt-button',
+      );
+    await expect.poll(back).toBeTruthy();
+    back()!.click();
     await flush(el);
     await pressPayDish(el, 3);
     await takeBillPaymentFromDialog(el);

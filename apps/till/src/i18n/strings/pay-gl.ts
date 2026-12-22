@@ -122,7 +122,7 @@ export const galicianPay = {
   "bill_pay.items_barred_counter_receipt":
     "Os pedidos do Mostrador cun tícket xa emitido páganse con «Un importe», «Divide en partes iguais» ou «Conta enteira».",
   "bill_pay.items_barred_found":
-    "En «Busca unha conta ou tícket», unha conta de mesa impresa págase con «Un importe», «Divide en partes iguais» ou «Conta enteira».",
+    "A opción «Pratos» non está dispoñible en «Busca unha conta ou tícket».",
   "bill_pay.items_barred_moved_to_table":
     "Un pedido do Mostrador enviado á cociña e movido a unha mesa págase con «Un importe», «Divide en partes iguais» ou «Conta enteira».",
   "bill_pay.items_breakdown": "Pratos {amount} + propina {tip}",

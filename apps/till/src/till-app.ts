@@ -1542,7 +1542,6 @@ export class TillApp extends LitElement {
   @state() private counterWaiting: CounterWaitingOrder[] = [];
   @state() private findingBill = false;
   @state() private collectionBill: BillLookupRow | null = null;
-  /** The payment slip Find a bill's window offers, for a reader payment on its bill for less. */
   @state() private foundSlip: { billId: string; paymentId: string } | null = null;
   readonly #unansweredWholePayments = new Map<string, WholePayment>();
   readonly #unknownCardOutcome = new Map<string, CardOutcomeMark>();
@@ -2038,6 +2037,7 @@ export class TillApp extends LitElement {
       this.#documentDelivery.clearTicket();
     },
     newSale: () => this.#onNewSale(),
+    leaveFindBill: () => this.drill?.kind === "find-bill" && this.#onBackToCounter(false, true),
     payCounter: (id, way) =>
       this.#paymentChecks.openBillPaying(way, this.#paymentChecks.counterPayLines(), undefined, {
         surface: "counter",
@@ -2092,7 +2092,7 @@ export class TillApp extends LitElement {
       taken: (...args) => app.#tableTip.taken(...args),
       closeBillPaying: () => app.#closeBillPaying(),
       releaseCounterOrder: (id) => app.#releaseCounterOrder(id),
-      releaseFoundCounterBill: (open) => app.#opening.releaseFoundCounterBill(open),
+      releasePaidBill: (open) => app.#opening.releasePaidBill(open),
       refreshAfterWrite: (...args) => app.#refreshAfterWrite(...args),
       rendered: () => app.updateComplete,
       requestUpdate: () => app.requestUpdate(),
@@ -3581,7 +3581,6 @@ export class TillApp extends LitElement {
       onBackToCounter: (...args) => app.#onBackToCounter(...args),
       onTabSelect: (...args) => app.#onTabSelect(...args),
       releaseCounterOrder: (...args) => app.#releaseCounterOrder(...args),
-      billPayingNow: (...args) => app.#billPayingNow(...args),
       closeBillPaying: (...args) => app.#closeBillPaying(...args),
       paymentSlip: (...args) => app.#payViews.paymentSlip(...args),
       takesCash: (...args) => app.#takesCash(...args),
@@ -3668,7 +3667,7 @@ export class TillApp extends LitElement {
       this.result = result;
       this.#showTicket(billId, !invoiced, { ...paid, found: true });
     },
-    paidLate: (billId) => this.#opening.wholePaidLate(billId),
+    paidLate: (billId) => this.#opening.refreshPaidBill(billId),
     notRecorded: (tender) => (this.errorKey = owedChangedWords(tender)),
     rereadInvoice: (billId) => void this.#opening.rereadFoundInvoice(billId),
     copiedRefused: (error, billId) => this.#copiedBills.refused(error, billId, "found"),
@@ -4770,6 +4769,7 @@ export class TillApp extends LitElement {
       flushNote: () => app.#partyKitchenNote.flush(),
       splitOpen: () => app.#tableSplit.panel !== undefined,
       scheduleRefresh: () => app.#tableDraftFlow.scheduleRefresh(),
+      refreshCollection: (...args): Promise<void> => app.#opening.refreshCollection(...args),
       sayBillPayments: (amount) => app.#sayBillPayments(amount),
       counterExpectedEdit: app.#counterExpectedEdit.bind(app),
       billRevisions: app.#tableChecks.billRevisions.bind(app.#tableChecks),
@@ -6025,7 +6025,7 @@ export class TillApp extends LitElement {
       void this.#settlement.readBills();
   }
 
-  #onBackToCounter(fromButton = false): void {
+  #onBackToCounter(fromButton = false, replace = false): void {
     if (!this.#inShell()) return;
     const fromFindBill = this.drill?.kind === "find-bill";
     this.errorKey = undefined;
@@ -6033,9 +6033,9 @@ export class TillApp extends LitElement {
     if (fromButton && isTillDestination(this.drill?.kind)) this.#navigation.closeDrill();
     else if (fromFloor) this.#navigation.popDrill(true);
     else {
-      this.#navigation.setActiveTab(this.#homeScreen());
+      this.#navigation.setActiveTab(this.#homeScreen(), replace);
       void this.#stationChoices.loadStations();
-      this.#navigation.popDrill();
+      this.#navigation.popDrill(replace);
       if (fromFindBill && this.stage === "collect" && !fromButton)
         this.#navigation.openCounterCollect(this.#store.id);
     }
@@ -6744,7 +6744,7 @@ export class TillApp extends LitElement {
         @open-drawer=${() => void this.#manualDrawer.open()}
         @find-bill=${() => this.#opening.findBill()}
         @find-bill-pay=${(event: CustomEvent<FindBillPayDetail>) => void this.#foundBillPay.pay(event.detail)}
-        @find-bill-open-pay=${(event: CustomEvent<{ workingOrderId: string; check?: boolean }>) => this.#wholePay.openFoundPay(event.detail.workingOrderId, event.detail.check)}
+        @find-bill-open-pay=${(event: CustomEvent<{ workingOrderId: string; check?: boolean }>) => this.#opening.openFoundPay(event.detail.workingOrderId, event.detail.check)}
         @find-bill-reopen=${(event: CustomEvent) => this.#foundReopen.onWindow(event)}
         @find-bill-close=${(event: CustomEvent<FindBillCloseDetail | null>) => this.#opening.closeWindow(event.detail)}
         @override-confirm=${(event: Event) => void this.#manualDrawer.confirmOverride(event)}

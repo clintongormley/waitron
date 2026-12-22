@@ -24,6 +24,11 @@ export const billPayDialogStyles = css`
     --wt-button-padding-inline: var(--wt-space-2);
   }
 
+  wt-dialog[full-screen]:has(> .body)::part(body) {
+    padding: var(--wt-space-4);
+    overflow: auto;
+  }
+
   .body {
     display: flex;
     flex-direction: column;

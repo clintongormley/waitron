@@ -7,6 +7,8 @@ import type { CloseWithoutPayingView } from "./api/client.js";
 import {
   BAR_PRINTER,
   balanceOf,
+  cashCollection,
+  receivedCash,
   billOf,
   cash,
   dialog,
@@ -34,7 +36,8 @@ import {
   paymentOf,
   orderTakingTill,
 } from "../test/bill-pay-app.js";
-import { payFound, takeCash } from "../test/cash-pay.js";
+import type { TillApi } from "./api/client.js";
+import { openSharedFoundPay, takeCash } from "../test/cash-pay.js";
 import {
   OFFICE,
   SPANISH_CUSTOMER,
@@ -1473,11 +1476,14 @@ describe.each(["en", "es"] as const)(
       let changed = false;
       const found = (invoice: "F1" | "F2") => ({
         ...billRow({
-          workingOrderId: "wo-1",
+          workingOrderId: "wo-debt",
           orderStatus: "placed",
           partyId: null,
           invoiceNumber: "F-7",
           collectionStatus: "waiting_for_payment",
+          state: "unpaid",
+          paid: "0.00",
+          total: "30.00",
           stillOwed: "30.00",
           invoiceType: invoice,
           recipient: invoice === "F1" ? recipient : null,
@@ -1485,13 +1491,14 @@ describe.each(["en", "es"] as const)(
         edit: null,
       });
       const getFindBill = vi.fn(async () => found(changed ? "F2" : "F1"));
-      const collectOrder = vi.fn<(...sent: unknown[]) => Promise<unknown>>(async () => {
+      const takeBillPayment = vi.fn<TillApi["takeBillPayment"]>(async () => {
         changed = true;
-        throw { ...CHANGED, workingOrderId: "wo-1" };
+        throw { ...CHANGED, workingOrderId: "wo-debt" };
       });
       const api = stubApi({
         ...tillIn(),
-        collectOrder,
+        ...cashCollection("30.00"),
+        takeBillPayment,
         getFindBill,
         findBillOptions: vi.fn().mockResolvedValue(billOptions),
         listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
@@ -1506,19 +1513,18 @@ describe.each(["en", "es"] as const)(
       });
       await flush(el);
       const recovery = () => el.shadowRoot!.querySelector("till-find-bill-dialog")!;
-      const pay = () => payFound(recovery(), { method: "cash", amount: "30.00" });
-      const shown = await pay();
-      await vi.waitFor(() => expect(collectOrder).toHaveBeenCalledOnce());
-      expect(collectOrder.mock.calls[0]![4]).toEqual({ taxId: recipient.taxId });
-      await expect
-        .poll(() => shown.shadowRoot!.querySelector("wt-form-actions")?.error)
-        .toBe(words);
+      await openSharedFoundPay(recovery());
+      const pay = () => takeCash(el, { tendered: "30.00" });
+      await pay();
+      await vi.waitFor(() => expect(takeBillPayment).toHaveBeenCalledOnce());
+      expect(takeBillPayment.mock.calls[0]![1].shownInvoice).toEqual({ taxId: recipient.taxId });
+      await expect.poll(() => payMessage(el)).toBe(words);
       await vi.waitFor(() => expect(getFindBill).toHaveBeenCalledTimes(2));
-      collectOrder.mockResolvedValue(invoiceOf("30.00"));
+      takeBillPayment.mockResolvedValue(receivedCash("30.00"));
       await flush(el);
       await pay();
-      await vi.waitFor(() => expect(collectOrder).toHaveBeenCalledTimes(2));
-      expect(collectOrder.mock.calls[1]![4]).toBeNull();
+      await vi.waitFor(() => expect(takeBillPayment).toHaveBeenCalledTimes(2));
+      expect(takeBillPayment.mock.calls[1]![1].shownInvoice).toBeNull();
     });
 
     it("Print the bill says so and reads the bill again", async () => {

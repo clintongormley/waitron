@@ -148,9 +148,9 @@ export class TillFindBillDialog extends LitElement {
 
   @property({ attribute: false }) bill: BillLookupRow | null = null;
   @property({ type: Boolean }) busy = false;
+  @property({ type: Boolean }) paymentSending = false;
   @property({ type: Boolean }) unconfirmed = false;
-  /** Pay's card on the bill may have been charged: Defer payment and Reopen bill are greyed until
-   * the reader answers a Charge. */
+  @property({ type: Boolean }) tenderUnanswered = false;
   @property({ type: Boolean }) cardUnanswered = false;
   /** Pay is open for the bill in the order column's place. */
   @property({ type: Boolean }) behindPay = false;
@@ -411,7 +411,7 @@ export class TillFindBillDialog extends LitElement {
     if (this.card !== undefined) return this.#record(bill, this.card);
     const amount = formatMoney(bill.stillOwed, currentLocale());
     const saleId = bill.receiptSaleId;
-    const deferred = bill.deferred !== undefined && !this.unconfirmed;
+    const deferred = bill.deferred !== undefined && (!this.unconfirmed || this.cardUnanswered);
     return html`<wt-dialog
       ${trackDialog()}
       ?data-behind-pay=${this.behindPay}
@@ -429,7 +429,14 @@ export class TillFindBillDialog extends LitElement {
   }
 
   #openPlaces(): void {
-    if (!this.isConnected || !this.active || this.busy || this.unconfirmed || this.cardUnanswered)
+    if (
+      !this.isConnected ||
+      !this.active ||
+      this.busy ||
+      this.paymentSending ||
+      this.unconfirmed ||
+      this.cardUnanswered
+    )
       return;
     this.choosingPlace = true;
     this.shownReopenRefusal = null;
@@ -464,7 +471,7 @@ export class TillFindBillDialog extends LitElement {
   }
 
   #sheet(bill: BillLookupRow, amount: string, saleId: string | undefined, deferred: boolean) {
-    const reopen = bill.reopenElsewhere !== undefined && !this.unconfirmed;
+    const reopen = bill.reopenElsewhere !== undefined && (!this.unconfirmed || this.cardUnanswered);
     const actions = saleId !== undefined || deferred || reopen;
     return html`<div class="body">
       <div class="summary">
@@ -499,7 +506,7 @@ export class TillFindBillDialog extends LitElement {
                       chevron
                       .label=${t("invoice.full_instead")}
                       .hint=${t("full_invoice.make_hint")}
-                      .disabled=${this.busy || this.unconfirmed}
+                      .disabled=${this.busy || this.unconfirmed || this.tenderUnanswered}
                       @click=${() => this.#back({ saleId })}
                       ><wt-icon slot="leading" name="page"></wt-icon
                     ></wt-choice-tile>`
@@ -513,9 +520,10 @@ export class TillFindBillDialog extends LitElement {
                       check-position="none"
                       chevron
                       .label=${t("deferred_close.title")}
-                      .disabled=${this.busy || this.cardUnanswered}
+                      .disabled=${this.busy || this.paymentSending || this.cardUnanswered}
                       @click=${() => {
-                        if (!this.cardUnanswered) this.#back({ deferred: true });
+                        if (!this.paymentSending && !this.cardUnanswered)
+                          this.#back({ deferred: true });
                       }}
                       ><wt-icon slot="leading" name="card-clock"></wt-icon
                     ></wt-choice-tile>`
@@ -529,7 +537,7 @@ export class TillFindBillDialog extends LitElement {
                       check-position="none"
                       chevron
                       .label=${t("split.action")}
-                      .disabled=${this.busy || this.unconfirmed || this.cardUnanswered}
+                      .disabled=${this.busy || this.paymentSending || this.unconfirmed || this.cardUnanswered}
                       @click=${() => this.#openPlaces()}
                       ><wt-icon slot="leading" name="menu-map"></wt-icon
                     ></wt-choice-tile>`

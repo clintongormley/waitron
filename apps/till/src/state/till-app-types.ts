@@ -226,6 +226,7 @@ export interface PendingBillPayment extends Submission<
   readerMakesSlip: boolean;
   dishes: PaidDishes;
   shown: {
+    printed?: true;
     asked: ShownPayRequest;
     preview: AllocationPreview;
     expectedEdit: BillEditExpected | null;

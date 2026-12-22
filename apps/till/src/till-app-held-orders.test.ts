@@ -16,11 +16,11 @@ import {
   spanishSpanishTicketLabel,
 } from "../test/i18n/till-app-text.js";
 import { invoiceScreen } from "../test/invoice-screen.js";
-import { balanceOf, closeBillPay } from "../test/bill-pay-app.js";
+import { balanceOf, cash, inDialog, dialog, press, closeBillPay } from "../test/bill-pay-app.js";
 import { deviceZonesFor } from "../test/device-zones.js";
 import type { TillFindBillScreen } from "./screens/till-find-bill-screen.js";
 import { billRow } from "../test/find-bill-fixtures.js";
-import { payFound, takeCash } from "../test/cash-pay.js";
+import { collectFindBillCashExact, takeCash } from "../test/cash-pay.js";
 import { page, userEvent } from "vitest/browser";
 import { describe, expect, it, vi } from "vitest";
 import { formatMoney, DEFAULT_HOME_ORDER } from "@waitron/shared";
@@ -4541,16 +4541,35 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
             stillOwed: "3.00",
           }),
         ),
-        collectOrder: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+        getBillBalance: vi.fn().mockResolvedValue(
+          balanceOf({
+            workingOrderId: "wo-sent",
+            status: "placed",
+            total: "3.00",
+            outstanding: "3.00",
+          }),
+        ),
+        previewBillPayment: vi.fn().mockResolvedValue(cash("3.00", "0.00")),
+        takeBillPayment: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
         getDeviceEquipment,
       });
       await openFindBillFromMore(el);
       await el.updateComplete;
       const finder = await selectDebt(el, "wo-sent");
-      const pay = await payFound(finder, { method: "cash", amount: "3.00" });
+      await collectFindBillCashExact(finder);
       await flush(el);
-      expect(currentApi.collectOrder).toHaveBeenCalledOnce();
-      expect(pay.refusal).toEqual({ code: "sale.unconfirmed", text: t("sale.unconfirmed") });
+      await expect.poll(() => dialog(el)?.confirmationLocked, { timeout: 10000 }).toBe(true);
+      const requests = vi
+        .mocked(currentApi.takeBillPayment)
+        .mock.calls.map((call) => call.slice(0, 2));
+      expect(requests[0]).toMatchObject([
+        "wo-sent",
+        { method: "cash", applied: "3.00", submissionId: expect.any(String) },
+      ]);
+      expect(requests).toEqual(Array(3).fill(requests[0]));
+      expect(inDialog(el, "wt-form-actions")?.error).toBe(t("bill_pay.unconfirmed"));
+      await press(el, "[data-pay-back]");
+      await expect.poll(() => dialog(el)).toBeNull();
       emit(finder, "find-bill-close");
       await expect.poll(() => el.shadowRoot!.querySelector("till-find-bill-dialog")).toBeNull();
       getDeviceEquipment.mockResolvedValue({ roles: [], notices: [clockWaiting] });

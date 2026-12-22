@@ -1899,9 +1899,13 @@ dels plats, a **Cobra** o a la part del mateix comensal, segons on hagis triat e
 **Un altre datàfon**, si has editat les dades del pagament, tria **Descarta els canvis** per tornar enrere i
 conservar el que havies triat abans de seleccionar el mitjà. En un compte ja presentat, **Efectiu** obre
 la mateixa pantalla per al compte sencer, i un sol toc el cobra. **Enrere**, el botó de tornar enrere del
-navegador o Esc torna de seguida a **Cobra** sense cobrar res. A **Cerca un compte o tiquet**, **Cobra** en un compte
-pendent obre **Cobra** per l’import que queda per pagar, amb les mateixes opcions que un compte ja
-presentat. **Enrere**, o el botó de tornar enrere del navegador, torna al compte una pantalla cada cop sense cobrar res.
+navegador o Esc torna de seguida a **Cobra** sense cobrar res.
+
+A **Cerca un compte o tiquet**, obre el compte pendent. Si veus **Cobra**, tria aquesta opció.
+Alguns comptes s’obren directament a **Cobra** o **Un import**. Aquí no hi ha l’opció **Plats**.
+Per repartir el que queda, tria **Divideix a parts iguals** i indica quants comensals falten
+per pagar, inclòs aquest. Per cobrar una altra quantitat, tria **Un import**.
+**Enrere**, o el botó de tornar enrere del navegador, torna al compte una pantalla cada cop sense cobrar res.
 Si mentrestant s’ha cobrat en un altre dispositiu un compte obert d’una d’aquestes maneres, **Efectiu** no cobra res.
 **Cobra** es tanca i indica que el pagament no s’ha registrat. Al **Taulell**, quan cobres una comanda amb el tiquet ja emès, **Efectiu**
 obre la mateixa pantalla per cobrar el que queda pendent de la comanda. **Enrere**, el botó de tornar enrere del navegador o Esc

@@ -1,0 +1,196 @@
+import { heldOrderLoadRefusal } from "../till-app-helpers.js";
+import type { BillPaying } from "../state/table-pay-quote.js";
+import type { FoundBillOpening, FoundBillOpeningHost } from "./found-bill-opening.js";
+import { readRefundBalance } from "./till-bill-refund.js";
+import type { TillApi } from "../api/client.js";
+import type { StringKey } from "../i18n/strings.js";
+import { owedChangedWords } from "../state/counter-owed.js";
+import { isOrderGone } from "../state/counter-copies-read.js";
+import { TABLE_REQUEST_LIMIT_MS } from "../state/draft-request.js";
+import { withinLimit } from "../state/write-answer.js";
+
+import { foundBillEdit } from "../state/bill-edit.js";
+import { heldInvoiceOf, shownInvoiceOf } from "../state/held-invoice.js";
+
+type Bill = Awaited<ReturnType<TillApi["getFindBill"]>>;
+
+export const invoiceUpdate = (row: Bill) => ({
+  row,
+  shownInvoice: shownInvoiceOf(heldInvoiceOf(undefined, row)),
+});
+
+export function observeCollection(h: FoundBillOpeningHost, row: Bill, waiting = false) {
+  return {
+    ...invoiceUpdate(row),
+    waiting,
+    billId: row.workingOrderId,
+    api: h.api(),
+    session: h.operatorSession(),
+    expectedEdit: foundBillEdit(row),
+  };
+}
+
+async function readFoundDebt(api: TillApi, id: string, stop: AbortSignal) {
+  const row = await withinLimit(
+    (signal) => api.getFindBill(id, { signal }),
+    TABLE_REQUEST_LIMIT_MS,
+    stop,
+  ).catch((error: unknown) => (isOrderGone(error) ? null : undefined));
+  if (row === null) return null;
+  if (row?.workingOrderId !== id) return undefined;
+  return row.stillOwed === "0.00" ? null : row;
+}
+
+// A pending reader can remove the collection options from the reply while the bill still owes.
+function collectionAfterRead(before: Bill, row: Bill, waiting: boolean) {
+  return row.pendingReader || waiting
+    ? {
+        ...row,
+        collectionStatus: before.collectionStatus,
+        close: before.close,
+        ...(before.partyClosed && { partyClosed: true as const }),
+      }
+    : row;
+}
+
+export async function handleOpeningError(
+  h: FoundBillOpeningHost,
+  id: string,
+  error: unknown,
+  current: () => boolean,
+) {
+  if (!isOrderGone(error) || !(await checkClosedPayment(h, id, current)))
+    h.setErrorKey(heldOrderLoadRefusal(error));
+}
+
+export async function checkClosedPayment(
+  h: FoundBillOpeningHost,
+  id: string,
+  current: () => boolean,
+) {
+  if (!h.paymentChecks().billPaymentHeld(id) && !h.unknownCardOutcome.get(id)?.windowSubmissionId)
+    return false;
+  if (!(await closeRefreshedBill(h, id, false)) && current()) h.setErrorKey("sale.unconfirmed");
+  return true;
+}
+
+async function closeRefreshedBill(host: FoundBillOpeningHost, id: string, failed: boolean) {
+  const checks = host.paymentChecks();
+  const session = host.operatorSession();
+  const held = checks.billPaymentHeld(id);
+  const readerKey = host.unknownCardOutcome.get(id)?.windowSubmissionId;
+  let warning: StringKey | undefined;
+  const paying = checks.billPaying;
+  const refusal = paying?.found && paying.billId === id ? paying.refusal : null;
+  if (refusal?.code === "working_order.not_open" || refusal?.code === "bill.nothing_outstanding")
+    warning = owedChangedWords({ method: refusal.manualCard ? "card" : "cash" });
+  else if (held || (readerKey && !failed)) {
+    if (failed || checks.billPaymentSending(id)) return false;
+    const api = host.api();
+    const balance = await readRefundBalance(api, id);
+    if (session !== host.operatorSession() || api !== host.api()) return false;
+    const answer = checks.answeredBy(id, balance, readerKey);
+    if (answer === "waiting") return false;
+    if (answer !== "recorded") warning = answer;
+  }
+  const open = checks.billPaying;
+  if (open?.found && open.billId === id) host.closeBillPaying();
+  if (warning) host.setErrorKey(warning);
+  else if (failed) host.setErrorKey("held.open_failed");
+  if (failed) return true;
+  if (host.unknownCardOutcome.delete(id) || held) void host.documentDelivery().printOwedReceipt(id);
+  return true;
+}
+
+export function openBillPay(
+  h: FoundBillOpeningHost,
+  row: Bill,
+  session: number,
+  panel = row.pendingReader || row.state === "unpaid",
+) {
+  return h.paymentChecks().openBillPaying(panel ? "whole" : "contribution", [], undefined, {
+    surface: "counter",
+    billId: row.workingOrderId,
+    visit: session,
+    printed: row.invoiceNumber !== null,
+    ...(panel ? { counterPayPanel: true } : { startAtAmount: true }),
+    found: {
+      expectedEdit: foundBillEdit(row),
+      label: row.label ?? String(row.invoiceNumber ?? row.orderNumber),
+      invoice: row,
+    },
+  });
+}
+
+export function openFoundPay(
+  h: FoundBillOpeningHost,
+  opening: FoundBillOpening,
+  billId: string,
+  check?: boolean,
+): void {
+  if (h.collectionBill()?.workingOrderId !== billId) return;
+  if (h.unansweredWholePayments.has(billId) || h.readerOnly(billId))
+    return h.wholePay().openFoundPay(billId, check);
+  const current = opening.observation;
+  if (current?.billId === billId && current.session === h.operatorSession())
+    void openBillPay(h, current.row, current.session, true).then((opened) => {
+      if (opened && current === opening.observation && current.session === h.operatorSession())
+        h.foundBillPay().reconcileWindow(opened.id, h.unknownCardOutcome, (settled) => {
+          h.closeBillPaying();
+          if (settled) void h.documentDelivery().printOwedReceipt(billId);
+        });
+    });
+}
+
+export async function refreshCollection(
+  h: FoundBillOpeningHost,
+  opening: FoundBillOpening,
+  billId: string,
+  invoicePayId?: number,
+  back?: BillPaying,
+): Promise<void> {
+  const checks = h.paymentChecks();
+  const before = h.findingBill() ? opening.observation : undefined;
+  const api = h.api();
+  const session = h.operatorSession();
+  if (
+    before
+      ? before.billId !== billId || before.session !== session || before.api !== api
+      : invoicePayId === undefined
+  )
+    return;
+  const stop = opening.startRead().signal;
+  const row = await readFoundDebt(api, billId, stop);
+  const open = checks.billPaying;
+  if (
+    stop.aborted ||
+    session !== h.operatorSession() ||
+    api !== h.api() ||
+    (back && open !== null) ||
+    open?.busy ||
+    checks.billPaymentSending(billId) ||
+    (before && (!h.findingBill() || before !== opening.observation)) ||
+    (invoicePayId !== undefined && open?.id !== invoicePayId)
+  )
+    return;
+  if (row && invoicePayId !== undefined)
+    checks.refreshFoundInvoice(invoicePayId, { invoice: row, expectedEdit: foundBillEdit(row) });
+  const mark = h.unknownCardOutcome.get(billId);
+  if (!row) {
+    if (await closeRefreshedBill(h, billId, row === undefined)) opening.refreshPaidBill(billId);
+    return;
+  }
+  if (!before) return;
+  const waiting = !!back?.balance?.payments.some(
+    (p) => p.state === "pending" && p.entry === "reader",
+  );
+  opening.showCollection(
+    collectionAfterRead(before.row, row, waiting),
+    undefined,
+    undefined,
+    waiting,
+  );
+  if (back && row.stillOwed === before.row.stillOwed) return;
+  if (back && mark?.fromWindow) h.setFindBillError({ code: "bill.allocation_changed" });
+  h.renderRoot().querySelector("till-find-bill-screen")?.readAgain();
+}

@@ -1,6 +1,6 @@
 import type { LitElement } from "lit";
 import type { PartyBill } from "../api/floor-api.js";
-import type { BillPaymentView, TillSaleResult } from "../api/payments-api.js";
+import type { BillBalance, BillPaymentView, TillSaleResult } from "../api/payments-api.js";
 import type { ReadBills } from "../till-app-helpers.js";
 import { billLabel, shownBills, stillToPay } from "./bill-state.js";
 import type { CounterError } from "./counter-error.js";
@@ -10,6 +10,17 @@ import { moneyPlus } from "./bill-payment.js";
 import { billAfterDocument } from "./reopened-bill.js";
 import type { BillPaying } from "./table-pay-quote.js";
 import type { PaidTicketContext, SettlementDocument, SettlementNext } from "./till-app-types.js";
+
+// After Back or a reload there is no local payment result to finish the reader's check.
+export function checkedFoundBill(
+  open: BillPaying | null,
+  balance: BillBalance,
+  payment: BillPaymentView,
+  taken: BillPaying["taken"],
+) {
+  if (taken?.paymentId === payment.id || !open?.found || open.balance !== balance) return null;
+  return payment.state === "received" && balance.status === "settled" ? open : null;
+}
 
 export function countedReceipt(
   payment: BillPaymentView,
@@ -48,6 +59,7 @@ export function settlementForPaidBill(
 ): SettlementDocument {
   return {
     surface: open.surface,
+    ...(open.found ? { found: true, keepsBasket: true } : {}),
     cashChange: payment?.change ?? null,
     paid:
       payment !== null && (paidOn === undefined || items !== undefined)
@@ -90,6 +102,7 @@ interface SettlementActions {
   clearDocument(): void;
   clearTicket(): void;
   newSale(): void;
+  leaveFindBill(): void;
   payCounter(id: string, way: "items" | "whole"): Promise<unknown>;
   replaceBasket(proceed: () => void): void;
 }
@@ -258,6 +271,8 @@ export function settlementFlow(host: LitElement, actions: SettlementActions) {
         else {
           actions.clearDocument();
           if (next === null && !document.keepsBasket) actions.newSale();
+          else if (next === null && document.found && !document.earlierCards?.counted)
+            actions.leaveFindBill();
         }
         actions.clearTicket();
         if (typeof next === "string") void payNext(next);

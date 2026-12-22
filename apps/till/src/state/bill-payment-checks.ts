@@ -10,7 +10,8 @@ import type { storedInvoiceOf } from "./bill-state.js";
 import type { BillPaymentResults } from "./bill-payment-results.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { TillDeviceEquipment } from "../screens/till-device-equipment.js";
-import { t } from "../i18n/t.js";
+import { overLimitText, t } from "../i18n/t.js";
+import { overLimitOf } from "./refusal-errors.js";
 import type { WorkingOrderStore } from "./working-order.js";
 import type { DraftSync } from "./draft-sync.js";
 import type { FoundBillPayHost } from "./found-bill-pay.js";
@@ -19,6 +20,7 @@ import type { CancelCreditHost } from "../screens/cancel-credit.js";
 import type { PrintBillHost } from "../screens/print-bill.js";
 import type { CloseWithoutPayingHost } from "../screens/close-without-paying.js";
 import type { TillPresentedPayDialog } from "../widgets/presented-pay-dialog.js";
+import { isReaderRefusal } from "./sale-refusals.js";
 import { changedRefusal } from "./presented-tender.js";
 import type { TillBillPayDialog, PayRequest } from "../widgets/bill-pay-dialog.js";
 import type { PayRefusal } from "../widgets/pay-refusal.js";
@@ -89,11 +91,12 @@ interface Host {
   flushNote(): Promise<boolean>;
   splitOpen(): boolean;
   scheduleRefresh(): void;
+  refreshCollection(billId: string, invoicePayId?: number): Promise<void>;
   sayBillPayments(amount: string): void;
   readonly handheldMode: boolean;
   readonly draftSync: Pick<DraftSync, "expectedEditFor"> | undefined;
   readonly store: Pick<WorkingOrderStore, "loadGeneration" | "revision">;
-  readonly unansweredPayments: Pick<Map<string, PendingBillPayment>, "get">;
+  readonly unansweredPayments: Pick<Map<string, PendingBillPayment>, "get" | "delete">;
   readonly unknownCardOutcome: Pick<Set<string>, "has">;
   readonly equipmentFlow: Pick<
     TillDeviceEquipment,
@@ -116,11 +119,16 @@ export class BillPaymentChecks {
     private readonly shared: Shared,
     private readonly host: Host,
   ) {}
-  private get billPaying(): BillPaying | null {
+  get billPaying(): BillPaying | null {
     return this.shared.billPaying();
   }
   private set billPaying(open: BillPaying) {
     this.shared.showBillPaying(open);
+  }
+  refreshFoundInvoice(id: number, found: NonNullable<PayingOrder["found"]>) {
+    const open = this.actions.billPayingNow(id);
+    if (open?.found && open.refusal?.code === "invoice.choice_changed")
+      this.billPaying = { ...open, found: { ...open.found, ...found } };
   }
   /** True, after the dialog says why, when the bill on screen has an unsent dish: no new payment
    * starts from the dialog then, as none does from the screen's quiet Pay, however long the
@@ -247,7 +255,7 @@ export class BillPaymentChecks {
     this.billPaying = { ...open, refusal: null, taken: null, refunded: null, busy: true };
     try {
       // A dialog reopened on a held payment was opened without saving the New order.
-      if (open.surface === "table" && !(await this.shared.flushDraft())) {
+      if ((open.surface === "table" || open.found) && !(await this.shared.flushDraft())) {
         const now = this.actions.billPayingNow(open.id);
         if (now !== null)
           this.billPaying = { ...now, busy: false, refusal: this.host.saidInDialog() };
@@ -315,7 +323,7 @@ export class BillPaymentChecks {
   ): Promise<void> {
     const now = this.actions.billPayingNow(id);
     if (now === null) return;
-    this.host.dropChangedChoice(now.billId, error);
+    const changedInvoice = this.host.dropChangedChoice(now.billId, error);
     const retained = stage === "take" ? this.host.unansweredPayments.get(now.billId) : undefined;
     const unconfirmed = retained?.unconfirmed === true;
     if (!unconfirmed && (await this.#checkDiscounts(now, error))) return;
@@ -330,6 +338,12 @@ export class BillPaymentChecks {
       refusal.code !== "sale.charged_not_recorded"
     )
       refusal.code = "network";
+    if (now.found && refusal.code === "sale.total_exceeds_simplified_limit") {
+      const limit = overLimitOf(error);
+      refusal.text = limit ? overLimitText(limit.overLimit) : t("sale.error");
+    }
+    if (now.found && refusal.code === "bill.payments_received")
+      refusal.text = t("bill.pay_with_bill_payments");
     if (asked.pay.method === "card" && asked.card?.entry === "manual") refusal.manualCard = true;
     if (refusal.unsent !== undefined && refusal.unsent.billId !== now.billId)
       refusal.billLabel = this.host.paymentBillLabel(refusal.unsent.billId);
@@ -369,7 +383,15 @@ export class BillPaymentChecks {
     )
       return;
     const balance = await this.host.payResults.rereadBillPaying(id, now.billId);
-    await this.rereadPayingOrder(now, balance);
+    if (
+      now.found &&
+      (changedInvoice ||
+        refusal.code === "working_order.not_open" ||
+        refusal.code === "bill.nothing_outstanding") &&
+      this.actions.billPayingNow(id)
+    )
+      await this.host.refreshCollection(now.billId, id);
+    else if (!now.found || !isReaderRefusal(refusal)) await this.rereadPayingOrder(now, balance);
     await equipmentRead;
   }
 
@@ -428,16 +450,53 @@ export class BillPaymentChecks {
 
   #billPays = 0;
 
+  billPaymentSending(billId: string): boolean {
+    return this.host.paymentsOut.has(billId);
+  }
+
+  /** Forgets the bill's unanswered payment once `balance` answers its key. A settled bill takes no
+   * later payment, so there a missing key is one the box never recorded, returned to be said. */
+  answeredBy(
+    billId: string,
+    balance?: BillBalance,
+    readerKey?: string,
+  ): "waiting" | "recorded" | StringKey {
+    const held = this.host.unansweredPayments.get(billId);
+    const key = held?.unconfirmed ? held.request.submissionId : readerKey;
+    if (!key) return "recorded";
+    const kept = balance?.payments.find((payment) => payment.submissionId === key);
+    if (!balance || this.billPaymentSending(billId) || kept?.state === "pending") return "waiting";
+    if (
+      !kept &&
+      (balance.status !== "settled" ||
+        balance.outstanding !== "0.00" ||
+        balance.reserved !== "0.00")
+    )
+      return "waiting";
+    this.host.unansweredPayments.delete(billId);
+    if (kept?.state === "declined") return "bill_pay.card_declined";
+    if (kept?.state === "failed") return "bill_pay.payment_failed";
+    if (kept) return "recorded";
+    return held?.request.method === "cash"
+      ? "tender.owed_changed"
+      : "tender.owed_changed_manual_card";
+  }
+
+  unconfirmedTender(billId: string): boolean {
+    const held = this.host.unansweredPayments.get(billId);
+    return held?.unconfirmed === true && held.request.entry !== "reader";
+  }
+
   billPaymentHeld(billId: string): boolean {
     return (
       this.host.unansweredPayments.get(billId)?.unconfirmed === true ||
-      this.host.paymentsOut.has(billId)
+      this.billPaymentSending(billId)
     );
   }
 
   holdRefusal(billId: string): StringKey | null {
     if (!this.billPaymentHeld(billId)) return null;
-    if (this.host.paymentsOut.has(billId)) return "bill_pay.sending";
+    if (this.billPaymentSending(billId)) return "bill_pay.sending";
     return this.host.handheldMode
       ? "bill_pay.unconfirmed_elsewhere_handheld"
       : "bill_pay.unconfirmed_elsewhere";
@@ -490,6 +549,11 @@ export class BillPaymentChecks {
    * answered, or the counter's order into the basket with the held orders. Nothing is read once the
    * waiter has left the order. */
   async rereadPayingOrder(open: PayingOrder, balance?: BillBalance): Promise<void> {
+    if (open.found) {
+      if (balance && open.visit === this.actions.operatorSession)
+        await this.host.refreshCollection(open.billId);
+      return;
+    }
     if (open.surface === "counter") {
       if (!this.host.hasLeftCounterOrder(open.billId, open.visit)) {
         await this.host.placement.reloadCounterOrder(open.billId, open.visit);
@@ -569,6 +633,8 @@ export class BillPaymentChecks {
         : this.host.copiedBills.goOn(billId, order.surface, here);
     if (going !== true && !(await going)) return null;
     if (this.billPaying !== null) return null;
+    // The amount keypad hides Check again. Only the balance tells us about a reserved share.
+    const waitForBalance = order.found && order.startAtAmount && !pending && !out;
     const open: BillPaying = {
       id: ++this.#billPays,
       openingRefund: liveRefund,
@@ -580,7 +646,7 @@ export class BillPaymentChecks {
               ?.invoiceNumber !== undefined
           : this.host.counterStoredInvoice()?.orderId === billId &&
             this.host.counterStoredInvoice()?.invoiced === true),
-      way,
+      way: waitForBalance ? "whole" : way,
       amount: amount ?? "",
       lines,
       balance: this.host.billBalance()?.workingOrderId === billId ? this.host.billBalance() : null,
@@ -604,7 +670,12 @@ export class BillPaymentChecks {
       const now = this.actions.billPayingNow(open.id);
       return now !== null && !now.busy && !this.billPayLocked(now);
     });
-    await this.host.payResults.rereadBillPaying(open.id, billId, order, liveRefund);
+    const balance = await this.host.payResults.rereadBillPaying(open.id, billId, order, liveRefund);
+    if (waitForBalance && balance?.reserved === "0.00") {
+      const now = this.actions.billPayingNow(open.id);
+      if (now?.balance === balance && !now.busy && !now.asked)
+        this.billPaying = { ...now, way, amount: balance.outstanding };
+    }
     return open;
   }
 }

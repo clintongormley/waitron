@@ -2096,8 +2096,12 @@ medio de pagamento.
 
 Nunha conta xa presentada, **Efectivo** abre a mesma pantalla para a conta enteira e tamén
 cobras cun só toque. **Atrás**, o retroceso do navegador ou Esc devólvente decontado a **Cobra**
-sen cobrar nada. En **Busca unha conta ou tícket**, se aínda queda algo por pagar, **Cobra**
-abre a pantalla de cobramento polo que queda, coas mesmas opcións que nunha conta xa presentada.
+sen cobrar nada.
+
+En **Busca unha conta ou tícket**, abre a conta pendente. Se ves **Cobra**, escolle esa opción.
+Algunhas contas abren directamente en **Cobra** ou **Un importe**. Aquí non tes a opción **Pratos**.
+Para repartir o que queda, escolle **Divide en partes iguais** e indica cantos comensais
+quedan por pagar, incluído este. Para cobrar outra cantidade, escolle **Un importe**.
 **Atrás** ou o retroceso do navegador devólvente á conta pantalla a pantalla sen cobrar nada.
 
 Se abriches a conta por calquera desas dúas vías e mentres tanto se pagou noutro dispositivo,

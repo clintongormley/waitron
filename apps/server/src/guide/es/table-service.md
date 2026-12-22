@@ -2016,9 +2016,13 @@ Atrás del navegador o Esc te devuelven al momento, sin preguntar, a la revisió
 **Otro datáfono**, si cambiaste los datos del cobro, elige **Descartar cambios** para volver y
 conservar la selección anterior. En una cuenta ya presentada, **Efectivo** abre la misma pantalla
 para toda la cuenta, y esa sola pulsación cobra el pago. **Atrás**, el botón Atrás del navegador o
-Esc te devuelven a **Cobrar** al momento y no cobran nada. En **Buscar cuenta o ticket**, **Cobrar** en una cuenta con importe
-pendiente abre **Cobrar** con lo que queda por pagar, con las mismas formas de pago que una cuenta
-ya presentada. Allí, **Atrás** o el botón Atrás del navegador retrocede pantalla a pantalla hasta la cuenta y no cobra nada.
+Esc te devuelven a **Cobrar** al momento y no cobran nada.
+
+En **Buscar cuenta o ticket**, abre la cuenta pendiente. Si ves **Cobrar**, púlsalo.
+Algunas cuentas se abren directamente en **Cobrar** o **Una cantidad**. Aquí no está disponible **Artículos**.
+Para repartir lo que queda, elige **Dividir a partes iguales** e indica cuántos comensales faltan
+por pagar, incluido este. Para cobrar otra cantidad, elige **Una cantidad**.
+Allí, **Atrás** o el botón Atrás del navegador retrocede pantalla a pantalla hasta la cuenta y no cobra nada.
 Si una cuenta abierta de cualquiera de estas dos formas se ha pagado entretanto en otro dispositivo,
 **Efectivo** no cobra nada: **Cobrar** se cierra y avisa de que el pago no se ha registrado. En el **Mostrador**, al cobrar un pedido cuyo ticket ya se emitió,
 **Efectivo** abre la misma pantalla con lo que queda por pagar del pedido. **Atrás**, el botón Atrás

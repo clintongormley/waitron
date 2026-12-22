@@ -2063,9 +2063,13 @@ cobren res. Des d’**Un altre datàfon**, si has editat les dades del pagament,
 canvis** per a tornar arrere i conservar les eleccions que havies fet abans de triar el mitjà de
 pagament. En un compte ja presentat, **Efectiu** obri la mateixa pantalla per a tot el compte, i la
 seua única pulsació cobra el pagament. **Arrere**, el botó Enrere del navegador o Escape tornen de
-seguida a **Cobra** i no cobren res. En **Busca un compte o tiquet**, **Cobra** en un compte que encara
-es deu obri **Cobra** per al que encara es deu, amb les mateixes maneres de pagar que un compte ja
-presentat. **Arrere** des d’allí, o el botó Enrere del navegador, torna pantalla a pantalla fins al
+seguida a **Cobra** i no cobren res.
+
+En **Busca un compte o tiquet**, obri el compte pendent. Si veus **Cobra**, tria esta opció.
+Alguns comptes s’obrin directament en **Cobra** o **Un import**. Ací no hi ha l’opció **Plats**.
+Per a repartir el que queda, tria **Dividix a parts iguals** i indica quants comensals falten
+per pagar, inclòs este. Per a cobrar una altra quantitat, tria **Un import**.
+**Arrere** des d’allí, o el botó Enrere del navegador, torna pantalla a pantalla fins al
 compte i no cobra res.
 Si un compte obert d’alguna d’estes maneres s’ha cobrat mentrestant en un altre dispositiu,
 **Efectiu** no cobra res: **Cobra** es tanca i indica que no s’ha registrat el pagament. En el

@@ -1,3 +1,4 @@
+import { t } from "../i18n/t.js";
 import { billUnsentOf } from "./bill-unsent.js";
 import { parseDecimalInput } from "@waitron/ui";
 import {
@@ -205,6 +206,17 @@ export function cardMachineRefused(error: unknown): boolean {
   return code === "management.request_invalid" && field === "otherCardMachineId";
 }
 
+export function cardRefusal(outcome: string, cancelled: boolean, owedWas?: string): PayRefusal {
+  if (cancelled) return { code: "payment_failed", text: t("bill_pay.no_payment_taken") };
+  const code =
+    outcome === "network_unavailable"
+      ? "card_network"
+      : outcome === "failed"
+        ? "payment_failed"
+        : "declined";
+  return { code, ...(owedWas && { owedWas }) };
+}
+
 export function paymentNotRecorded(error: unknown): boolean {
   const code = (error as { code?: unknown } | null)?.code;
   return (
@@ -212,6 +224,8 @@ export function paymentNotRecorded(error: unknown): boolean {
     code === "draft.taken_over" ||
     code === "bill.unsent_dishes" ||
     code === "bill.allocation_changed" ||
+    code === "working_order.not_open" ||
+    code === "bill.nothing_outstanding" ||
     code === "party.out_of_date" ||
     code === "invoice.choice_changed" ||
     cardMachineRefused(error)

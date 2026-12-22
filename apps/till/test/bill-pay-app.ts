@@ -230,6 +230,39 @@ export function paymentOf(over: Partial<BillPaymentView> = {}): BillPaymentView 
   };
 }
 
+export function receivedCash(total: string, tendered = total, change = "0.00") {
+  return takenOf(
+    { id: "collection-1", kind: "share", shareOf: 1, applied: total, tendered, change },
+    {
+      workingOrderId: "wo-debt",
+      total,
+      received: total,
+      outstanding: "0.00",
+      status: "settled",
+    },
+    invoiceOf(total),
+  );
+}
+
+export function cashCollection(
+  total: string,
+  tendered = total,
+  change = "0.00",
+): Pick<TillApi, "getBillBalance" | "previewBillPayment" | "takeBillPayment"> {
+  return {
+    getBillBalance: vi.fn().mockResolvedValue(
+      balanceOf({
+        workingOrderId: "wo-debt",
+        total,
+        outstanding: total,
+        status: "placed",
+      }),
+    ),
+    previewBillPayment: vi.fn().mockResolvedValue(cash(total, change)),
+    takeBillPayment: vi.fn().mockResolvedValue(receivedCash(total, tendered, change)),
+  };
+}
+
 export function readerReplies(reply: () => Promise<unknown>) {
   return {
     takeBillPayment: vi.fn(() => reply()),
@@ -475,6 +508,15 @@ export const tableOrder = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillTableOrderScreen>("till-table-order-screen")!;
 export const dialog = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillBillPayDialog>("till-bill-pay-dialog");
+
+export async function openCollectionPay(el: TillApp) {
+  el.shadowRoot!.querySelector("till-find-bill-dialog")!
+    .shadowRoot!.querySelector<HTMLElement>("[data-pay]")!
+    .click();
+  await expect.poll(() => dialog(el)?.busy).toBe(false);
+  await flush(el);
+  return dialog(el)!;
+}
 
 export async function closeBillPay(el: TillApp): Promise<void> {
   emit(dialog(el)!, "bill-pay-close");

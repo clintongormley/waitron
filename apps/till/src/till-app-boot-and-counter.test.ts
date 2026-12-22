@@ -11,7 +11,8 @@ import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js
 import { deviceZonesFixture, deviceZonesFor } from "../test/device-zones.js";
 import { passBoard, passCard, passItem } from "../test/pass-board-fixtures.js";
 import { receiptPrinterEquipment } from "../test/pay-equipment-fixtures.js";
-import { payFound } from "../test/cash-pay.js";
+import { discardUnsavedLeave, cashCollection, receivedCash } from "../test/bill-pay-app.js";
+import { collectFindBillCashExact } from "../test/cash-pay.js";
 import {
   transactionRow,
   billRow,
@@ -4783,32 +4784,41 @@ describe("till-app logout while a request is waiting for the server", () => {
   });
 
   it("does not reload the waiting list for a found bill payment answered after sign-out", async () => {
-    let answer!: (result: TillSaleResult) => void;
+    let answer!: (result: ReturnType<typeof receivedCash>) => void;
     const { el } = await mountApp({
       getTill: vi.fn().mockResolvedValue({
         ...till,
         capabilities: ["print-receipt", "take-cash"] as CapabilityFlag[],
       }),
-      collectOrder: vi.fn(() => new Promise<TillSaleResult>((resolve) => (answer = resolve))),
+      ...cashCollection("5.00"),
+      takeBillPayment: vi.fn(
+        () => new Promise<ReturnType<typeof receivedCash>>((resolve) => (answer = resolve)),
+      ),
     });
     await toCounter(el);
-    const found = billRow({ workingOrderId: "wo-1", collectionStatus: "waiting_for_payment" });
+    const found = billRow({
+      workingOrderId: "wo-debt",
+      orderStatus: "placed",
+      state: "unpaid",
+      paid: "0.00",
+      total: "5.00",
+      stillOwed: "5.00",
+      collectionStatus: "waiting_for_payment",
+    });
     vi.mocked(api.getFindBill).mockResolvedValue({ ...found, edit: null } as never);
     emit(shell(el)!, "find-bill");
     await flush(el);
     emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row: found });
     await flush(el);
-    await payFound(el.shadowRoot!.querySelector("till-find-bill-dialog")!, {
-      method: "cash",
-      amount: "5",
-    });
+    await collectFindBillCashExact(el.shadowRoot!.querySelector("till-find-bill-dialog")!);
     await flush(el);
-    expect(api.collectOrder).toHaveBeenCalledOnce();
+    expect(api.takeBillPayment).toHaveBeenCalledOnce();
 
     emit(shell(el)!, "logout");
-    await flush(el);
+    await discardUnsavedLeave(el);
+    expect(lock(el)).not.toBeNull();
     const waitingReads = vi.mocked(api.listCounterWaiting).mock.calls.length;
-    answer(saleResult);
+    answer(receivedCash("5.00"));
     await flush(el);
 
     expect(api.listCounterWaiting).toHaveBeenCalledTimes(waitingReads);

@@ -1,5 +1,10 @@
 import { wholeBillSendUnanswered, type TillApi } from "../api/client.js";
-import type { BillBalance, PayOutcome, TillSaleResult } from "../api/payments-api.js";
+import type {
+  BillBalance,
+  BillPaymentView,
+  PayOutcome,
+  TillSaleResult,
+} from "../api/payments-api.js";
 import type { StringKey } from "../i18n/strings.js";
 import { t } from "../i18n/t.js";
 import { PRESENTED_CARD_REFUSALS } from "../till-app-helpers.js";
@@ -80,6 +85,23 @@ export interface CardOutcomeMark {
   recordedLater?: true;
   fromWindow?: true;
   windowCause?: Cause;
+  windowSubmissionId?: string;
+}
+
+export function checkedWindowCard(
+  marks: Map<string, CardOutcomeMark>,
+  id: string,
+  result: { payment: BillPaymentView; balance: BillBalance } | PayRefusal,
+) {
+  const mark = marks.get(id);
+  if (!mark?.fromWindow) return;
+  if ("payment" in result) {
+    if (result.balance.workingOrderId !== id) return;
+    if (result.payment.state === "pending") marks.set(id, { ...mark, windowCause: "pending" });
+    else if (!mark.submissionId && !result.balance.payments.some((p) => p.state === "pending"))
+      marks.delete(id);
+  } else if (result.code === "unread" && mark.windowCause === "reader")
+    marks.set(id, { ...mark, windowCause: undefined });
 }
 
 /** What Find a bill's window says of a marked bill. When both cards are unanswered, Pay's decides. */

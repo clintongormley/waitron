@@ -1,6 +1,6 @@
 import { html } from "lit";
 import { bill as menuBill } from "../test/set-menu-widgets.js";
-import { balanceOf } from "../test/bill-pay-app.js";
+import { balanceOf, openCollectionPay } from "../test/bill-pay-app.js";
 import { appText } from "../test/order-refusal.js";
 import {
   equipmentItem,
@@ -17,7 +17,6 @@ import {
   listPage,
   resolvedDates,
 } from "../test/find-bill-fixtures.js";
-import { openFoundPay } from "../test/cash-pay.js";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { formatMoney } from "@waitron/shared";
@@ -1143,7 +1142,17 @@ describe("A737 Find a bill page", () => {
           resolve = done;
         }),
     );
-    const { el, counter, view } = await open({ getFindBill });
+    const { el, counter, view } = await open({
+      getFindBill,
+      getBillBalance: vi.fn().mockResolvedValue(
+        balanceOf({
+          workingOrderId: "bill-1",
+          total: "17.25",
+          outstanding: "17.25",
+          status: "placed",
+        }),
+      ),
+    });
     counter.store.addProduct(coffee, "1");
     emit(view, "find-bill-open", { row: billRow() });
     await vi.waitFor(() => expect(getFindBill).toHaveBeenCalledTimes(1));
@@ -1152,6 +1161,10 @@ describe("A737 Find a bill page", () => {
     resolve({
       ...billRow({
         invoiceNumber: "F/99",
+        total: "17.25",
+        paid: "0.00",
+        state: "unpaid",
+        orderStatus: "placed",
         stillOwed: "17.25",
         collectionStatus: "left_without_paying",
         departedAt: "2026-10-14T20:00:00Z",
@@ -1167,7 +1180,7 @@ describe("A737 Find a bill page", () => {
     expect(collector.shadowRoot!.querySelector("[name=bill-search]")).toBeNull();
     expect(collector.shadowRoot!.textContent).toContain("F/99");
     expect(counter.store.lines).toHaveLength(1);
-    const pay = await openFoundPay(collector);
+    const pay = await openCollectionPay(el);
     expect(pay.shadowRoot!.querySelector("[data-quiet-pay-amount]")!.textContent).toBe(
       formatMoney("17.25", currentLocale()),
     );
