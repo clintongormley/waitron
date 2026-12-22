@@ -3164,6 +3164,63 @@ describe("till-app", () => {
   });
 
   it.each([
+    ["park-order", "parkOrder", "success"],
+    ["park-order", "parkOrder", "refusal"],
+    ["place-order", "retrieveWorkingOrder", "success"],
+  ] as const)(
+    "%s leaves the next order alone when %s answers late (%s)",
+    async (action, method, outcome) => {
+      const { el } = await mountApp({ zonePolicy: { serviceMode: "ticket_then_pay" } });
+      const c = await toCounter(el);
+      if (action === "place-order") {
+        emit(c, "retrieve-order", { id: "wo-1" });
+        await flush(el);
+      }
+      c.store.addProduct(coffee, "2");
+      const read = vi.mocked(currentApi[method] as (id: never) => Promise<unknown>);
+      const answer = await read.getMockImplementation()!("wo-1" as never);
+      const late = deferred<unknown>();
+      read.mockClear();
+      read.mockReturnValueOnce(late.promise);
+      emit(c, action, {});
+      await vi.waitFor(() => expect(read).toHaveBeenCalledOnce());
+      c.store.loadFrom("next", [{ product: coffee, quantity: "1" }], "Next order", 8);
+      if (outcome === "success") late.resolve(answer);
+      else {
+        emit(shell(el)!, "logout");
+        await flush(el);
+        emit(lock(el)!, "logged-in", { personId: "p2", displayName: "Ben", permissions: [] });
+        await flush(el);
+        late.reject({ code: "sale.refused" });
+      }
+      await flush(el);
+      await flush(el);
+      expect(c.store.id).toBe("next");
+      expect(c.store.lines.map((line) => line.quantity)).toEqual(["1"]);
+      expect(currentApi.placeOrder).not.toHaveBeenCalled();
+      expect(appRefusal(el)).toBeNull();
+    },
+  );
+
+  it("Send on an order another till has paid opens its receipt and sends nothing", async () => {
+    const { el } = await mountApp({
+      zonePolicy: { serviceMode: "ticket_then_pay" },
+      updateWorkingOrder: vi.fn().mockResolvedValue({ revision: 4, invoice: saleResult }),
+    });
+    const c = await toCounter(el);
+    emit(c, "retrieve-order", { id: "wo-1" });
+    await flush(el);
+    c.store.addProduct(coffee, "1");
+    emit(c, "place-order");
+    await vi.waitFor(() =>
+      expect(
+        el.shadowRoot!.querySelector("till-settlement-document-dialog")?.result.invoiceNumber,
+      ).toBe(saleResult.invoiceNumber),
+    );
+    expect(currentApi.placeOrder).not.toHaveBeenCalled();
+  });
+
+  it.each([
     ["basket", "success"],
     ["basket", "refusal"],
     ["api", "success"],

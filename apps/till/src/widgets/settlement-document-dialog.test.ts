@@ -18,7 +18,8 @@ import {
 } from "./test-helpers.js";
 import type { PaymentSlipAction } from "./pay-equipment.js";
 import type { TillSettlementDocumentDialog } from "./settlement-document-dialog.js";
-import { billOf, invoiceOf, line } from "../../test/bill-pay-app.js";
+import { balanceOf, billOf, cardPaymentOf, invoiceOf, line } from "../../test/bill-pay-app.js";
+import { deferred } from "../../test/clock-app.js";
 import { deepActive } from "../../test/cash-pay.js";
 import "./settlement-document-dialog.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
@@ -2542,3 +2543,67 @@ it.each(["en", "es"] as const)(
     expect(owed).toEqual({ ...settled, owedUnderCard: 2 });
   },
 );
+
+describe("an earlier card with no answer", () => {
+  const card = (bill: string, state: "pending" | "declined") =>
+    balanceOf({
+      workingOrderId: bill,
+      status: "settled",
+      outstanding: "0.00",
+      payments: [
+        cardPaymentOf({ submissionId: bill, state, applied: "30.00", readerChoice: "replace" }),
+      ],
+    });
+  async function paidWithCard(check: ReturnType<typeof vi.fn>, live?: object) {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    onTestFinished(() => void vi.useRealTimers());
+    const getBillBalance = vi.fn().mockResolvedValue(card("one", "pending"));
+    const cards = (bill: string) => ({
+      balance: card(bill, "pending"),
+      api: { checkBillReaderPayment: check, getBillBalance } as never,
+      live: live as never,
+      onBalance: vi.fn(),
+    });
+    const earlierCards = cards("one");
+    const { el } = await mountWidget<TillSettlementDocumentDialog>(
+      "till-settlement-document-dialog",
+      {
+        result: invoiceOf("30.00"),
+        paid: { amount: "30.00", method: "cash", change: null, tip: "0.00" },
+        earlierCards,
+      },
+    );
+    await page.getByRole("button", { name: "Check again" }).click();
+    return { el, cards, earlierCards, getBillBalance };
+  }
+
+  it("says its check failed until a timed read has the answer, though the till is connected", async () => {
+    const connected = { up: true, addInterests: vi.fn(), removeInterests: vi.fn() };
+    const { getBillBalance } = await paidWithCard(
+      vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+      Object.assign(new EventTarget(), connected),
+    );
+    const failed = page.getByText(t("first_read.failed"));
+    await expect.element(failed).toBeVisible();
+    getBillBalance.mockResolvedValue(card("one", "declined"));
+    await vi.advanceTimersByTimeAsync(5_000);
+    await expect.element(failed).not.toBeInTheDocument();
+    await expect.element(page.getByText(/has no answer yet/)).not.toBeInTheDocument();
+  });
+
+  it("is not read again during a check, whose late answer leaves the next receipt alone", async () => {
+    const late = deferred<unknown>();
+    const { el, cards, earlierCards, getBillBalance } = await paidWithCard(
+      vi.fn(() => late.promise),
+    );
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(getBillBalance).not.toHaveBeenCalled();
+    el.earlierCards = cards("two");
+    await el.updateComplete;
+    late.resolve({ balance: card("one", "declined") });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await el.updateComplete;
+    expect(earlierCards.onBalance).not.toHaveBeenCalled();
+    await expect.element(page.getByText(/has no answer yet/)).toBeVisible();
+  });
+});
