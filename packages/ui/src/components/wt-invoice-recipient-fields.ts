@@ -34,7 +34,7 @@ import type {
 } from "./wt-address-lookup.js";
 import "./wt-combobox.js";
 import "./wt-address-lookup.js";
-import "./wt-segmented-control.js";
+import { deliveryChoice } from "./wt-delivery-choice.js";
 
 export type InvoiceRecipient = RecipientIdentifier & {
   legalName: string;
@@ -831,61 +831,33 @@ export class WtInvoiceRecipientFields extends LitElement {
     submitOnEnter(event, this.submitButton());
   }
 
-  #emailField(error: string) {
-    return html`<wt-input
-      name="email"
-      type="email"
-      required
-      autocomplete="off"
-      .label=${this.labels.email}
-      .value=${live(this.email)}
-      .error=${this.#fieldError("email", error)}
-      @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("email", event)}
-      @keydown=${(event: KeyboardEvent) => this.#enter(event)}
-    ></wt-input>`;
-  }
-
   /** Print it or Email it, then the printer or the customer's email. */
   #renderSendSection() {
     if (this.#offered().length === 0) return nothing;
-    const byEmail = this.medium === "email";
+    const options = this.#printerChoices();
     const errors = this.#sendErrors();
     const required = this.labels.printerRequired !== undefined;
     // The refusal is why a printer has left the list, so it speaks before the empty field does.
     const refusedPrinter = this.refusalField === "printer" ? this.refusal : "";
     return html`${this.hideSendHeading ? nothing : html`<h2 class="send-heading" data-send-heading>${this.labels.sendHeading}</h2>`}
-    ${
-      this.emailOffered && (!required || this.#printerChoices().length > 0)
-        ? html`<wt-segmented-control
-            name="delivery"
-            equal-width
-            hide-label
-            .label=${this.labels.sendHeading}
-            .options=${[
-              { value: "print", label: this.labels.sendPrint },
-              { value: "email", label: this.labels.sendEmail },
-            ]}
-            .value=${byEmail ? "email" : "print"}
-            @wt-change=${(event: CustomEvent<{ value: string }>) => this.#chooseBy(event)}
-          ></wt-segmented-control>`
-        : nothing
-    }
-    ${
-      byEmail
-        ? this.#emailField(errors.email)
-        : html`<wt-combobox
-            name="printer"
-            search="never"
-            ?open-below=${!this.floatPrinterList}
-            ?required=${required}
-            ?preserve-order=${true /* The opener's order: its own printers first, then the others by name. */}
-            .label=${this.labels.printer}
-            .options=${this.#printerChoices()}
-            .value=${this.medium}
-            .error=${refusedPrinter || this.#fieldError("printer", errors.printer)}
-            @wt-change=${(event: CustomEvent<{ value: string }>) => this.#chooseSend(event)}
-          ></wt-combobox>`
-    }`;
+    ${deliveryChoice({
+      labels: this.labels,
+      medium: this.medium,
+      showWays: this.emailOffered && (!required || options.length > 0),
+      email: this.email,
+      emailError: this.#fieldError("email", errors.email),
+      onWay: (event) => this.#chooseBy(event),
+      onEmail: (event) => this.#change("email", event),
+      onKeydown: (event) => this.#enter(event),
+      printer: {
+        options,
+        label: this.labels.printer,
+        required,
+        float: this.floatPrinterList,
+        error: refusedPrinter || this.#fieldError("printer", errors.printer),
+        onChange: (event) => this.#chooseSend(event),
+      },
+    })}`;
   }
 
   override render() {
