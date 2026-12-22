@@ -1,3 +1,4 @@
+import { numberFormat } from "@waitron/shared";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { html, type TemplateResult } from "lit";
 import type { FilingProgress } from "../filing-overview-types.js";
@@ -31,7 +32,7 @@ export function filingProgress(progress: FilingProgress): TemplateResult {
         (key) =>
           html`<div>
             <dt>${t(`fiscal_filing.state.${key}`)}</dt>
-            <dd data-count=${key}>${progress.counts[key].toLocaleString(locale)}</dd>
+            <dd data-count=${key}>${numberFormat(locale, {}).format(progress.counts[key])}</dd>
           </div>`,
       )}
     </dl>

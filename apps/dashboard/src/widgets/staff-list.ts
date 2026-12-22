@@ -1,3 +1,4 @@
+import { numberFormat } from "@waitron/shared";
 import { LitElement, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
@@ -277,7 +278,14 @@ export class StaffList extends LitElement {
         filtersCloseLabel=${t("table.filters_close")}
         previousPageLabel=${t("table.previous_page")}
         nextPageLabel=${t("table.next_page")}
-        .pageRangeLabel=${(from: number, to: number, total: number) => fill("table.page_range", { from: from.toLocaleString(currentLocale()), to: to.toLocaleString(currentLocale()), total: total.toLocaleString(currentLocale()) })}
+        .pageRangeLabel=${(from: number, to: number, total: number) => {
+          const { format } = numberFormat(currentLocale(), {});
+          return fill("table.page_range", {
+            from: format(from),
+            to: format(to),
+            total: format(total),
+          });
+        }}
         .rows=${this.people}
         .searchTerm=${this.searchTerm}
         .columns=${columns}

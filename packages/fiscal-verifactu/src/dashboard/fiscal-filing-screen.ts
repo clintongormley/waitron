@@ -48,7 +48,7 @@ import {
   t as tableText,
   type DashboardPermissionContinuation,
 } from "@waitron/dashboard-kit";
-import { formatMoney, localCalendarDate, subscribeLocalDay } from "@waitron/shared";
+import { formatMoney, numberFormat, localCalendarDate, subscribeLocalDay } from "@waitron/shared";
 import type {
   ActiveConflictView,
   FilingCaseView,
@@ -94,7 +94,7 @@ const NEEDS_ADMIN: ReadonlySet<string> = new Set([
   "person.suspended",
 ]);
 
-const count = (value: number): string => value.toLocaleString(currentLocale());
+const count = (value: number): string => numberFormat(currentLocale(), {}).format(value);
 
 function fingerprints(theirs: string | null, ours: string): TemplateResult {
   return html`${

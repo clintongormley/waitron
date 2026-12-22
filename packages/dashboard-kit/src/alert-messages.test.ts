@@ -83,6 +83,25 @@ describe("a count placeholder", () => {
     ).toBe(`${grouped} ${locale === "en-GB" ? "suggestions" : "ES"}; order 1050`);
   });
 
+  it("groups Galician counts like money without Galician locale data", () => {
+    const Original = Intl.NumberFormat;
+    const fallback = vi.spyOn(Intl, "NumberFormat").mockImplementation(function (
+      locale?: Intl.LocalesArgument,
+      options?: Intl.NumberFormatOptions,
+    ) {
+      return new Original(locale === "gl-ES" ? "en-GB" : locale, options);
+    } as typeof Intl.NumberFormat);
+    try {
+      const template = "{count:count} / {amount:money} / {order}";
+      const params = { count: 1310, amount: "1310", order: 1310 };
+      expect(alertWords({ en: template, es: template }, params, "gl-ES")).toBe(
+        "1\u00a0310 / 1\u00a0310,00\u00a0€ / 1310",
+      );
+    } finally {
+      fallback.mockRestore();
+    }
+  });
+
   it("keeps a text value unchanged and shows a missing count as a dash", () => {
     const words = { en: "{count:count}", es: "{count:count}" };
     expect(alertWords(words, { count: "1050" }, "en-GB")).toBe("1050");

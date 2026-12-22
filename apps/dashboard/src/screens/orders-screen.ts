@@ -20,6 +20,7 @@ import {
   subscribeLocalDay,
   formatAbsoluteDate,
   formatMoney,
+  numberFormat,
   formatRecentDate,
   formatRecentMinute,
 } from "@waitron/shared";
@@ -737,7 +738,14 @@ export class OrdersScreen extends LitElement {
         lastShownColumnLabel=${t("table.column_last_shown")}
         columnPositionLabel=${t("table.column_position")}
         .serverPaging=${{ page: this.page?.page ?? 0, pageSize: 50, total: this.page?.total ?? 0 }}
-        .pageRangeLabel=${(from: number, to: number, total: number) => fill("table.page_range", { from: from.toLocaleString(currentLocale()), to: to.toLocaleString(currentLocale()), total: total.toLocaleString(currentLocale()) })}
+        .pageRangeLabel=${(from: number, to: number, total: number) => {
+          const { format } = numberFormat(currentLocale(), {});
+          return fill("table.page_range", {
+            from: format(from),
+            to: format(to),
+            total: format(total),
+          });
+        }}
         previousPageLabel=${t("table.previous_page")}
         nextPageLabel=${t("table.next_page")}
         @wt-query-change=${this.#tableQuery}

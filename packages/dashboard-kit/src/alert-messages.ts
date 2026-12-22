@@ -3,6 +3,7 @@ import {
   formatBytes,
   formatDuration,
   formatMoney,
+  numberFormat,
   formatPercent,
   formatRecentMinute,
 } from "@waitron/shared";
@@ -118,7 +119,7 @@ function fillSlots(
       const value = Object.hasOwn(params, name) ? params[name] : undefined;
       if (kind === "count") {
         return typeof value === "number"
-          ? new Intl.NumberFormat(l, { useGrouping: true }).format(value)
+          ? numberFormat(l, { useGrouping: true }).format(value)
           : formatParam(value);
       }
       if (kind === "money") {
