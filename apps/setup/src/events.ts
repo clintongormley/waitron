@@ -17,7 +17,11 @@ export function dispatchSetupPatch(el: EventTarget, patch: DeepPartial<Provision
 }
 
 /** Navigate the wizard to another step (`setup-goto`); the shell owns the visible screen. */
-export function dispatchSetupGoto(el: EventTarget, screen: Screen, focus?: "taxId"): void {
+export function dispatchSetupGoto(
+  el: EventTarget,
+  screen: Screen,
+  focus?: "taxId" | "legalName",
+): void {
   el.dispatchEvent(
     new CustomEvent("setup-goto", {
       detail: focus ? { screen, focus } : { screen },

@@ -185,7 +185,7 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
   "review.cert_not_attached": "non anexo",
   "review.back": "Volve",
   "review.aeat_refused": "A AEAT rexeitou a proba.",
-  "review.aeat_unknown_id": "A AEAT non recoñece o NIF {taxId}.",
+  "review.aeat_unknown_id": "A AEAT non recoñece o NIF {taxId} co nome {legalName}.",
   "review.aeat_id_format": "O formato do NIF {taxId} é incorrecto.",
   "review.aeat_certificate": "Este certificado non permite enviar rexistros para o NIF {taxId}.",
   "review.aeat_incorrect_id": "Segundo a AEAT, o NIF {taxId} é incorrecto.",

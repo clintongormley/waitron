@@ -177,6 +177,30 @@ export class SetupReviewScreen extends LitElement {
     </section>`;
   }
 
+  #correction(explanation: StringKey, taxId: string, edit: "cert" | "venue"): TemplateResult {
+    const idEdit = html`<wt-button
+      variant="ghost"
+      aria-label=${t("review.edit") + " " + t(edit === "cert" ? "review.cert" : "review.tax_id")}
+      @click=${() => dispatchSetupGoto(this, edit, edit === "venue" ? "taxId" : undefined)}
+      >${t("review.edit")}</wt-button
+    >`;
+    if (explanation !== "review.aeat_unknown_id")
+      return html`${format(explanation, { taxId })}${idEdit}`;
+    const nameEdit = html`<wt-button
+      variant="ghost"
+      aria-label=${t("review.edit") + " " + t("review.legal_name")}
+      @click=${() => dispatchSetupGoto(this, "venue", "legalName")}
+      >${t("review.edit")}</wt-button
+    >`;
+    return html`${t(explanation)
+      .split(/(\{taxId\}|\{legalName\})/)
+      .map((part) => {
+        if (part === "{taxId}") return html`${taxId}${idEdit}`;
+        if (part === "{legalName}") return html`${this.draft.venue?.legalName}${nameEdit}`;
+        return part;
+      })}`;
+  }
+
   #refusal(): string | TemplateResult {
     const result = this.fiscalResult;
     if (result?.status === "uncertain")
@@ -191,13 +215,7 @@ export class SetupReviewScreen extends LitElement {
     const reason = reasons.some(({ code }) => code === certificate)
       ? t("fiscal_test.certificate_not_accepted")
       : explanation && taxId
-        ? html`${format(explanation, { taxId })}
-            <wt-button
-              variant="ghost"
-              aria-label=${t("review.edit") + " " + t(edit === "cert" ? "review.cert" : "review.tax_id")}
-              @click=${() => dispatchSetupGoto(this, edit, edit === "venue" ? "taxId" : undefined)}
-              >${t("review.edit")}</wt-button
-            >`
+        ? this.#correction(explanation, taxId, edit)
         : t("review.aeat_refused");
     return html`${reason}${reasons.filter(({ code, message }) => code !== certificate && (code || message)).map(({ code, message }) => html`<br /><small>${code}${code && message ? ": " : ""}${message}</small>`)}`;
   }

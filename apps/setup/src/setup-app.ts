@@ -1101,7 +1101,7 @@ export class SetupApp extends LitElement {
   @state() private reviewError?: Message;
   @state() private fiscalResult?: FiscalReadinessResult;
 
-  #venueFocus?: "taxId";
+  #venueFocus?: "taxId" | "legalName";
   @state() private venueError?: Message;
 
   /**
@@ -1422,13 +1422,13 @@ export class SetupApp extends LitElement {
       });
   }
 
-  #onGoto(event: CustomEvent<{ screen: Screen; focus?: "taxId" }>): void {
+  #onGoto(event: CustomEvent<{ screen: Screen; focus?: "taxId" | "legalName" }>): void {
     event.stopPropagation();
     this.#navigateTo(event.detail.screen, event.detail.focus);
   }
 
   /** Goes to `destination` once the screen being left has settled any unsaved changes. */
-  #navigateTo(destination: Screen, focus?: "taxId"): void {
+  #navigateTo(destination: Screen, focus?: "taxId" | "legalName"): void {
     if (destination === this.screen) return;
     const origin = this.screen;
     const owner = this.shadowRoot?.querySelector<HTMLElement>(`[data-test=screen-${origin}]`);
@@ -1463,7 +1463,7 @@ export class SetupApp extends LitElement {
     this.adminRefusal = say("admin.cloud_expired");
   }
 
-  #goto(destination: Screen, focus?: "taxId"): void {
+  #goto(destination: Screen, focus?: "taxId" | "legalName"): void {
     ++this.#firstGeneration;
     this.firstOwnerBusy = false;
     const frozen = this.#firstSession?.state;
@@ -2957,7 +2957,7 @@ export class SetupApp extends LitElement {
       <main
         @wt-locale-selected=${(e: CustomEvent<{ code: string }>) => this.#onLocaleSelected(e)}
         @setup-patch=${(e: CustomEvent<{ patch: DeepPartial<ProvisionBody> }>) => this.#onPatch(e)}
-        @setup-goto=${(e: CustomEvent<{ screen: Screen; focus?: "taxId" }>) => this.#onGoto(e)}
+        @setup-goto=${(e: CustomEvent<{ screen: Screen; focus?: "taxId" | "legalName" }>) => this.#onGoto(e)}
         @setup-advance=${(e: CustomEvent) => this.#onAdvance(e)}
         @provision-requested=${(e: CustomEvent) => void this.#onProvisionRequested(e)}
         @join-handle=${(e: CustomEvent<{ handle?: string }>) => this.#onJoinHandle(e)}

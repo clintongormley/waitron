@@ -391,7 +391,7 @@ export class SetupVenueScreen extends LitElement {
 
   /** A field path a refusal of the venue details names in its `params.field`, routed back by the
    * shell. */
-  @property() initialFocus?: "taxId";
+  @property() initialFocus?: "taxId" | "legalName";
   @property() invalidField?: string;
 
   @state() private values: Record<TextField, string> = {

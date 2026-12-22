@@ -48,8 +48,28 @@ function fullDraft(): DeepPartial<ProvisionBody> {
 
 afterEach(cleanupWidgets);
 
+it.each([4104, 4107, 1109] as const)("offers both corrections for AEAT %i", async (code) => {
+  const { el, host } = await mountWidget<SetupReviewScreen>("setup-review-screen", {
+    draft: fullDraft(),
+    fiscalResult: { status: "rejected", rejections: [replies[code]] },
+  });
+  const refusal = actionRefusal(el)!;
+  expect(refusal.textContent?.replaceAll("Edit", "")).toContain(
+    "AEAT does not recognise the tax ID B12345678 with the name Sunny Deli SL.",
+  );
+  expect(refusal.querySelector("small")?.textContent).toBe(`${code}: ${replies[code].message}`);
+  const destinations: unknown[] = [];
+  host.addEventListener("setup-goto", (event) => destinations.push((event as CustomEvent).detail));
+  for (const button of refusal.querySelectorAll<HTMLElement>("wt-button")) button.click();
+  expect(destinations).toEqual([
+    { screen: "venue", focus: "taxId" },
+    { screen: "venue", focus: "legalName" },
+  ]);
+});
+
 it.each([
-  [4107, "AEAT does not recognise the tax ID B12345678.", "venue"],
+  [4115, "AEAT says the tax ID B12345678 is incorrect.", "venue"],
+  [4116, "The tax ID B12345678 has the wrong format.", "venue"],
   [4109, "The tax ID B12345678 has the wrong format.", "venue"],
   [4112, "This certificate cannot submit records for tax ID B12345678.", "cert"],
 ] as const)("explains AEAT %i and opens the correction", async (code, reason, screen) => {

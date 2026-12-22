@@ -2369,9 +2369,15 @@ it("retries an imported shop on the same attempt with its taxpayer choice after 
     expect(edit.body).toMatchObject({ ...intent, venue: { legalName } });
     expect(edit.headers.get("X-Waitron-Setup-Attempt")).toBe(initial.attemptId);
     if (tests === 1) {
-      await screen(app, "review");
-      emit(app, "setup-goto", { screen: "venue" });
-      await screen(app, "venue");
+      const review = await screen(app, "review");
+      await expect.poll(() => actionRefusal(review)?.textContent).toContain("First Company");
+      actionRefusal(review)!
+        .querySelector<HTMLElement>('wt-button[aria-label="Edit Legal name"]')!
+        .click();
+      const venue = await screen(app, "venue");
+      await expect
+        .poll(() => venue.shadowRoot!.activeElement?.getAttribute("name"))
+        .toBe("legalName");
     }
   }
   await screen(app, "done");
