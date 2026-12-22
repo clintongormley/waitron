@@ -45,6 +45,7 @@ import { fireGroup } from "./order-group-release.js";
 import { printHoldTickets } from "./order-group-hold-paper.js";
 import { setStationsWaitForPass } from "./testing/pass-waiting.js";
 import { readCancellationContext } from "./line-cancel-context.js";
+import { parseCancellationContext } from "./line-cancel-input.js";
 import { cancelItem, type CancelItemAsk, type CancelItemCommand } from "./line-cancel.js";
 import { createStation } from "./kitchen.js";
 import { abandonHeldOrder } from "./working-order-held-write.js";
@@ -1229,6 +1230,9 @@ describe("Cancel item service command", () => {
       try {
         const order = await fixture("hold");
         await payCash(order.billId, "36.00");
+        const context = await readCancellationContext(venue.db, order.partyId, order.parent.id);
+        expect(context.components.some((row) => row.holdPaperQueued)).toBe(printed);
+        expect(parseCancellationContext(context)).toEqual(context);
         const beforeJobs = await inTx(venue, (tx) => tx.select().from(printJobs));
         await cancel(order, await askFor(order, "keep_charge", "3"));
         const jobs = (await inTx(venue, (tx) => tx.select().from(printJobs))).filter(

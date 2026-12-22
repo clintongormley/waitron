@@ -143,6 +143,9 @@ that bundle's heading in the area's file: take a bundle as one pull request.
 
 ### Fiscal records, invoices and the asesor
 
+- **Check corrected totals, card tips and guest counts on invoice copies** (C50, C67 and A1033).
+  [Detail](backlog/fiscal.md#checks-after-a-correction-or-a-move-to-the-counter)
+
 - **A2011: every receipt or invoice Waitron issues is printed or emailed** (fiscal, the owner lands
   it). Not yet true on every path. Trace every issuing path and close each gap. Left open by A2011
   parts 1, 2, 3a, 3b, 3f and 3l.
@@ -264,11 +267,6 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
 
 - **Loose ends left by C126 (cancelling an order whose invoice was issued credits it, #1030).**
   [Detail](backlog/fiscal.md#c126-cancelling-an-order-whose-invoice-was-issued-credits-it-owner-2026-10-02-option-b-decided-without-the-asesor--landed-as-1030)
-
-- **Task 6 (#818) and C50 (#847): the ticket of a bill collected after a correction still shows the original invoice total.** **PARKED (owner,
-  2026-09-29)** until the product can issue a corrective invoice. Left
-  open by the table actions plan.
-  [Detail](backlog/till.md#tables-parties-and-bills--the-tills-table-actions)
 
 - **A receipt printer can lose its reply after printing.**
   **Next action:** decide how an uncertain physical delivery should be recovered; request deduplication alone does not establish one physical print.
@@ -435,19 +433,11 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 
 - **Held paper followups** (1 entry, size M). [Detail](backlog/kitchen.md#bundle-held-paper-followups)
 
-- **Loose ends left by service Task 5 (#750): printer policy, dish units, group records,
-  and screen refresh.**
-  [Detail](backlog/kitchen.md#task-5-750-kitchen-pass-and-table-screen-by-group-printing-problems)
-
 - **KDS corrections deferred from #191** — owner, 2026-09-01.
   [Detail](backlog/kitchen.md#kds-corrections-deferred-from-191)
 
 - **Mark a new dish as urgent** — owner, 2026-09-27.
   [Detail](backlog/kitchen.md#mark-a-new-dish-as-urgent)
-
-- **Changing sent lines and the kitchen screen (Task 7c, #710, and the kitchen fixes after it).** —
-  left open by the menus plan.
-  [Detail](backlog/kitchen.md#changing-sent-lines-and-the-kitchen-screen-task-7c-710-and-the-kitchen-fixes-after-it)
 
 ### The till, devices and table service
 
@@ -516,16 +506,6 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   above the buttons and reserve the floating red box for places with no buttons.
   [Detail](backlog/till.md#a2037-one-look-for-each-kind-of-error-owner-2026-12-13)
 
-- **A1976. Refusals the person notices (owner, 2026-12-09).** Redirected by A2037 (13 Dec): the
-  order screen and windows go back to the restyled red line; the floating box stays for the floor
-  map, the boards and the Counter's list.
-  [Detail](backlog/till.md#a1976-refusals-the-person-notices).
-
-- **A1984. A quieter order screen, phone and till alike (owner, 2026-12-09).** Check dish order across stations.
-  The Floor unsent dish count is its own slice. Drawings approved; spec
-  `docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md`.
-  [Detail](backlog/till.md#a1984-a-quieter-order-screen-on-the-phone).
-
 - **Till and handheld redesign, passes 1 and 2: the floor, the order, the menu and payment
   (TILL-REDESIGN-1).**
   On the floor, turning tables, the undo notice and the tinted layout banner remain open.
@@ -585,9 +565,6 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   the dashboard. On hold until the device screens are reviewed (owner, 2026-11-24).
   [Detail](backlog/till.md#a1569-dish-information-and-sold-out-wording-on-the-till)
 
-- **The till's top bar: loose ends (A395, #1435; A425).** Its scrolling strip is kept by the watcher 2026-11-24, not asked. [Detail](backlog/till.md#the-tills-top-bar-is-one-row-at-every-width-a395-1435-left-open)
-
-
 - **A803. Bills and tables: one portion per order line, one bill switcher, one picker (owner,
   2026-10-18).** Owner-approved design; A773-1 has landed. Slice 4c, Split a table through the same
   picker, has landed. Remaining: pre-bills through A446, not scheduled for
@@ -599,19 +576,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   5's size check ran on Santet's invented grid, where Terrace's tables show names but no cue; re-run
   it on the owner's floor. [Detail](backlog/till.md#a937-measure-the-owners-real-floor-plan-once-it-is-drawn)
 
-- **A1033. A full invoice's later copies change their guests line when a bill moves to the counter
-  (left open by A758-7).** A simplified receipt keeps the count stored at payment.
-  [Detail](backlog/till.md#a1033-a-full-invoices-later-copies-change-their-guests-line-when-a-bill-moves-to-the-counter-left-open-by-a758-7)
-
-- **An element inside a shadow root attached after a drag starts keeps its own cursor rule during
-  that drag** — left open by A642.
-  [Detail](backlog/till.md#an-element-inside-a-shadow-root-attached-after-a-drag-starts-keeps-its-own-cursor-rule-during-that-drag)
-
 _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
-
-- **Loose ends left by the comments sweep (#613–#623).** Found while pruning comments.
-  - The table screen's redundant exit configuration was not audited (#616).
-    [Detail](backlog/till.md#the-table-screens-redundant-exit-configuration-was-not-audited)
 
 - **Cash handed back for a voided cash sale is recorded nowhere** — OPEN (found 2026-09-24 by #605).
   A void writes no payment or refund row, so if staff give a customer cash back, the void's day
@@ -622,12 +587,6 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
 - **For the owner's redesign of the table screens and review of the device screens** (remaining work). Holds A893, A856, A859, A672,
   A470. Review round table captions and the still Forgotten ring with the floor pictures.
   [Detail](backlog/till.md#bundle-for-the-owners-redesign-of-the-table-screens-and-review-of-the-device-screens)
-
-- **A474 — today's floor changes on the till: follow-ups (2026-10-11).** Decide whether
-  Back to saved place needs its own refusal when the last reset's plan no longer has the table. Left
-  open by A429 slice 4 (#1526).
-  [Detail](backlog/till.md#a474--todays-floor-changes-on-the-till-follow-ups)
-
 
 - **Guest-facing QR, online ordering, delivery, online booking** (bundle of 4, size L, waits for another entry). Holds A508, A509, A1012, A1013. [Detail](backlog/till.md#bundle-guest-facing-qr-online-ordering-delivery-online-booking)
 
@@ -640,22 +599,15 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
   own booking system, including online booking (A1013), works first. Without it, a venue taking
   bookings in both places can double-book a table. Not started.
 
-- **One measuring pass over the till at 390 and 1024** (1 entry remains for the owner's floor-map redesign). [Detail](backlog/till.md#bundle-one-measuring-pass-over-the-till-at-390-and-1024)
-
 - **Loose ends left by service Task 5 (#750, kitchen, pass and table screen by group).**
-  - Each new group Ready command moves the party's revision, so a waiter's open table screen meets
-    `party.out_of_date` after it and reads again.
+  If the pass marks a group Ready, the box refuses a Serve request from the previous table view.
+  [Detail](backlog/kitchen.md#task-5-750-kitchen-pass-and-table-screen-by-group-printing-problems)
 
 - **Loose ends left by service Task 11 (#916, cancellations, comps and discounts; B11a–B11g).**
-  The adjustment history records who approved, but not whether the bill's comp limit or the refund rule,
-  rather than the reason, is why.
+  Cancelling a waiting dish on a paid bill moved to the counter remains part of unified refunds.
   [Detail](backlog/till.md#task-11-916-cancellations-comps-and-discounts-b11ab11g)
 
-- **Loose ends left by service Task 16 (#981, counter handover).**
-  Till-profile defaults.
-  [Detail](backlog/till.md#task-16-981-counter-handover-with-b25-b26-b29-b30)
-
-- **Loose ends left by the table actions plan (Task 8, #869; C77/C86).**
+- **Table actions** (Tasks 7 and 9). Decisions on moving bills and grouping dishes.
   [Detail](backlog/till.md#tables-parties-and-bills--the-tills-table-actions)
 
 - **Later: optional seat/guest item assignment (owner, 2026-09-20).** Include shared items when this

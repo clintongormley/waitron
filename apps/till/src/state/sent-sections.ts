@@ -184,7 +184,10 @@ function orderedRows(
     const row = toRow([...portion.slices].sort(byLine));
     const left = row.left[0]?.row;
     keys.set(row, portion.key);
-    places.set(row, { rank: rank(row), when: time(left?.readyAt ?? left?.firedAt ?? null) });
+    places.set(row, {
+      rank: rank(row),
+      when: time(left?.readyAt ?? left?.requestedAt ?? left?.firedAt ?? null),
+    });
   }
   const sorted = [...keys.keys()].sort((a, b) => compareRows(a, b, readOrder, places));
   const rows: SentRow[] = [];

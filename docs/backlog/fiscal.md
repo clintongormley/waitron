@@ -8,6 +8,19 @@
 The open entries are listed in [the backlog](../backlog.md), under "Fiscal records, invoices and the asesor". This file holds
 their full text.
 
+## Checks after a correction or a move to the counter
+
+- **Collection after a correction (Task 6, #818, C50, #847).** Check whether the ticket and its reprint
+  still show the original invoice total when you collect a reduced bill. The cash line could show
+  more than the customer handed over (the owner parked this on 29 September 2026 until Waitron
+  could issue a corrective invoice, see the R5 decision).
+- **Card payment on a bill corrected to zero (C67).** An earlier recovery check recorded the
+  entire card payment as a tip when there was no sale yet. Check what happens at zero and below
+  zero before relying on that result.
+- **Guest count on full invoice copies (A1033, A758-7).** Check whether a copy loses the guest
+  count when you move a paid bill to the counter. If two paid bills shared the table, check
+  whether a copy of the one left behind gains a guest count.
+
 ## A2011: every receipt or invoice Waitron issues is printed or emailed
 
 The owner lands this fiscal change. Not yet true on every path. One gap: a receipt's correction, cancellation receipt or credit filed for a till that may not

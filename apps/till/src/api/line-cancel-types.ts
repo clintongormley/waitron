@@ -8,6 +8,7 @@ export interface CancellationContext {
     lineId: string;
     state: "queued" | "preparing" | "ready" | null;
     firedAt: string | null;
+    holdPaperQueued?: boolean;
     requestedAt: string | null;
     stationId: string | null;
     quantity: string;

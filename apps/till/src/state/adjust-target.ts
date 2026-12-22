@@ -137,8 +137,7 @@ export function listedGross(line: TabLine): Decimal {
 /** A dish with its extras (`lines` holds the order's rows, the dish's children among them), or an
  * extra on its own. Part of a dish can be adjusted when it is several whole units, taking each
  * unit's share of its extras; an extra is adjusted whole only, as the server allows. An extra of a
- * fired dish or with its own fired record is marked `kitchenTold`; one of a held dish whose HOLD
- * ticket was queued is not, as the till cannot see that the ticket was queued. An extra whose own
+ * fired dish or with its own fired record is marked `kitchenTold`. An extra whose own
  * kitchen `state` is null (one made with its dish) takes its dish's started mark. */
 export function lineAdjustTarget(
   line: TabLine,
@@ -170,8 +169,6 @@ export function lineAdjustTarget(
   };
 }
 
-/** An extra's `started` and `kitchenTold` marks, as {@link lineAdjustTarget} gives them, from the
- * box's cancellation read of its dish `dishLineId`, which lists the extra `extraLineId` too. */
 export function extraKitchenMarks(
   context: CancellationContext,
   extraLineId: string,
@@ -182,7 +179,9 @@ export function extraKitchenMarks(
   const ownState = own.some((row) => row.state !== null);
   return {
     started: own.some(isStarted) || (!ownState && dish.some(isStarted)),
-    kitchenTold: [...own, ...dish].some((row) => row.firedAt !== null),
+    kitchenTold: [...own, ...dish].some(
+      (row) => row.firedAt !== null || row.holdPaperQueued === true,
+    ),
   };
 }
 

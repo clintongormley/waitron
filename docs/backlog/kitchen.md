@@ -14,19 +14,9 @@ does not exist.
 
 ## Task 5 (#750, kitchen, pass and table screen by group; printing problems)
 
-Left open:
-
-- A switched-off printer's printing problem keeps showing until the printer is switched on
-  and a Reprint prints there; there is no way to dismiss one.
-- Only dishes whose unit does not print on the ticket — sold in Each by the unit's identity
-  (`readLinesSoldInEach`), or with no unit recorded on the line — are added together or split;
-  a venue-made unit that counts pieces (a "portion"), even one spelled like Each, prints line
-  by line, because nothing records a unit's kind (a unit field would need a migration).
-- Each new group Ready command moves the party's revision, so a waiter's open table screen meets
-  `party.out_of_date` after it and reads again.
-- The pass's Ready records no `order_events` row, so who pressed them is
-  recorded nowhere readable; a new kind changes that append-only table's check, which is a
-  core migration.
+If the pass marks a group Ready while you have the table open, the box refuses a Serve
+request sent with the previous version of the table.
+The box should accept Serve if Ready was the only change and the dish being served is unchanged.
 
 ## Task 6 (#761, HOLD tickets in advance)
 
@@ -56,11 +46,6 @@ Left open:
   a way to add urgency to it too, so the kitchen sees it flagged. Nothing like it exists today. Not
   designed: what the flag looks like on the kitchen screen, the pass and a printed ticket, and who
   may set it. A773 assigns requests to cook held work to the waiter.
-
-## Changing sent lines and the kitchen screen (Task 7c, #710, and the kitchen fixes after it)
-
-A refusal that lands after the tab is paid, or after a
-server switch, shows the ordinary unnamed message.
 
 ## Bundle: Held paper followups
 

@@ -68,36 +68,12 @@ tile opens its information. The tile has no visible cue for that gesture.
 On the till, a sold-out tile and a blocked basket line both say **Sold out**. The dashboard's
 product row says **Unavailable**.
 
-## The table screen's redundant exit configuration was not audited
-
-- Found by #616 (`apps/till/src/widgets`). Read, not run: the table screen still needs its
-  redundant exit configuration audited.
-
 ## Cash handed back for a voided cash sale is recorded nowhere
 
 A void writes no payment or refund row, so if staff give a customer cash back, the void's day shows
 a drawer shortfall at cash-up. The till's **Close without paying** voids only a receipt that never held
 a payment, so nothing can do this today. **Owner decision 2026-09-25:** keep it here and decide it when the till's void
 screen is designed.
-
-## The till's top bar is one row at every width (A395, #1435): left open
-
-- **Open, decided as built:** a change in the pending-transfer count alone never brings items
-  back onto the bar, so when the count shrinks or goes away, items can stay in More although they
-  would now fit, until the next resize or other change refits the bar.
-- The header implementation and suites now live in `widgets/till-shell.ts` and
-  `widgets/till-shell.test.ts`. The measurements and deletion controls below refer to their
-  earlier source; re-run each control against the extracted shell before relying on it.
-- **Open: the timing-variation header tests spend most of their time waiting for frames.** The "fits as a fresh bar does when
-  …" cases in `apps/till/src/widgets/tab-shell.test.ts` (added by #1435) took 7.9–15.7 s on the
-  owner's Mac on 2026-10-10 while other lanes ran, and the "name grows, then the transfer count
-  changes" case timed out at 15.4 s both before and after A425's order change. Find what makes
-  them slow rather than raising the limit. A737 Part 1 (2026-10-16) measured reset/final waits
-  of 70–267 ms in a local probe and splits the same 0–40 microtask cuts into smaller cases,
-  retaining the 15 s limit and every layout assertion. The frame-wait cost remains to investigate.
-- **Open:** three lines in `apps/till/src/widgets/tab-shell.ts` are pinned by no test (deleting
-  any one leaves every test passing): the phone-width early return in `#release`, the return
-  after re-adding a step in `#fit`, and the unobserve of a replaced language chooser.
 
 ## A470 — the till's floor map follow-ups
 
@@ -107,18 +83,6 @@ Left open by A429 slice 3.
   pointer's click to the gestures, so a screen reader whose activation sends a `click` with
   `detail` 1 or more and no pointer events would open nothing. Unmeasured; needs a manual
   VoiceOver and TalkBack check.
-
-## A474 — today's floor changes on the till: follow-ups
-
-Left open by A429 slice 4
-(#1526).
-
-- Back to saved place reports `table.not_on_today_plan` when a table still has today's row but
-  the last reset's copy removes it. The real `floor-today-changes.test.ts` case "refuses a
-  table whose master table was deleted, and one never on a plan" checks both the existing row and that refusal (A476
-  run-it review). Decide whether this needs its own saved-place code and wording; the owner's
-  A476 rename is retained for both paths.
-- The new floor test files repeat their setup; shared helpers were left out to avoid churn.
 
 ## A turned floor plan table narrower than its unturned box stops short of the plan's left or top edge
 
@@ -215,65 +179,20 @@ Left open:
   `management.request_invalid` (`apps/server/src/line-cancel.ts:226`). The 18 November
   Lane H reproductions on `16a6986d4b` are in `receipts/counter-waiting-dish-paper/red.log`
   and `red-expanded.log`. Route the paid case through the unified refunds work.
-- **The adjustment history records who approved, but not whether the bill's comp limit or the refund rule,
-  rather than the reason, is why.** Recording it would need a column. **Next action:** decide
-  whether to record it.
-- **A placed pay-later counter order (a `ticket_then_pay` zone's, sent to the kitchen before
-  it is paid) cannot be adjusted:** the placed-order trigger freezes its prices. B16 lets such
-  an order be handed over before it is paid but did not decide this. **Next action:** decide
-  whether a placed order can be adjusted before it is collected.
-- For an extra of a held dish whose HOLD ticket was queued, cancelling it tells the kitchen
-  (B11g) but the till's cancel dialog still says only that it comes off the bill, because the
-  till cannot see whether the HOLD ticket was queued. **Next action:** decide whether the till
-  should be told that.
 - An extra counts its dish's percentage under a reason's per-line cap, and a dish the largest
   of its extras', which errs toward refusing. **Next action:** none unless staff find it gets
   in the way.
-- **Only give-aways and discounts split part of a dish with its extras.** Moving part of a dish to
-  another group still refuses a partial move of a line with extras (`tab.transfer_modifier_line`):
-  part of a weighed dish.
-  **Next action:** decide whether that partial move should split extras too.
-
-## Task 16 (#981, counter handover; with B25, B26, B29, B30)
-
-Open:
-
-- A till profile saved before C130, and one newly created on the Device profiles
-  screen, has the three switches off until a manager turns them on; a till with no device reads
-  no capabilities, so it shows none of the three buttons.
+- The box refused to move one of two portions stored together with extras to another group.
+  A portion with its own order line moved with its extras, so check whether staff can encounter
+  the first case before changing how extras split.
 
 ## Tables, parties and bills — the till's table actions
 
-[plan](https://github.com/clintongormley/waitron/blob/f2e5e9fb5976f4c5f63cf1143b9befa22fe2cd12/docs/superpowers/plans/2026-09-28-table-actions.md). What stays open:
+[plan](https://github.com/clintongormley/waitron/blob/f2e5e9fb5976f4c5f63cf1143b9befa22fe2cd12/docs/superpowers/plans/2026-09-28-table-actions.md).
 
-- **Task 6 (#818) and C50 (#847): the ticket of a bill collected after a correction still shows
-  the original invoice total.** `collectOrder` queues no receipt on this path; the ticket it
-  returns, the original receipt the till offers, and any reprint are all built by
-  `readSettledTicket` (`apps/server/src/till-sale.ts`) and show the invoice's original total, and
-  since C67 the card-reader payment of a bill that owes nothing returns the same. The printed
-  receipt and the screen both give the cash line as total plus change
-  (`apps/server/src/receipt-document.ts`), so it
-  overstates what was handed over. **PARKED (owner, 2026-09-29)** until the product can issue a
-  corrective invoice; the owner's points for that design are on the corrective-invoice entry (R5,
-  above). Also from C67's review (a probe, not a committed test): for a bill corrected to exactly
-  zero, a captured card payment with no sale still takes the recovery branch first, settling at
-  the captured amount with all of it recorded as tip; the below-zero case with a capture was not
-  run.
-- **Task 4 (#832, every paper names all of a party's tables).** Not yet looked at on the pass
-  card (`apps/till/src/widgets/pass-board.ts`): whether a wrapping label wraps its "2 min" too. **DECIDED (owner, 2026-09-29): leave it** — after payment, the station queue
-  card, later kitchen notices and the till's list of a party's bills keep showing the frozen
-  receipt label with the party's name ("Ana · Mesa 4, Mesa 5"). Not yet checked: the payment API's
-  `/management-api/payments/bill-payments` and
-  `/management-api/payments/bill-refunds` queries (`apps/server/src/payments-resolution-routes.ts`
-  and `apps/server/src/payments-refunds-routes.ts`), which read the same column.
 - **Task 7 (#864, move a whole bill).** The move moves the bill's revision on, open or
   presented, without `bumpRevision`'s refusal of money in flight (plan P19): a decision, recorded
   under Decisions and deliberate limits.
-- **Task 8 (#869, move guests, join and split tables) and C77/C86.** Open: a party with no table
-  whose chain of merges never ends (an unknown id, or two parties recorded as merged into each
-  other, which the database accepts) is named by the bill's own label; whether any till action
-  can make such a loop was not checked. Left by #906's review: no case pins what a correction slip prints for a counter order delivered
-  to a table.
 - **Task 9 (#874, dishes arriving in a party get a kitchen group).** P16 is kept (owner,
   2026-10-17; recorded in kitchen.md's Decisions).
   The owner's replacement for C80's earlier course-placement rule is retained under
@@ -283,11 +202,6 @@ Open:
 
 Printer identity remains sub-project C of the
 [device enrolment design](../superpowers/specs/2026-08-30-device-auth-enrolment-fail-closed-design.md).
-
-## Screen faults seen during menus Task 9's look on 2026-09-27
-
-At 390 px wide, tables overlapped on the till's floor map in the dev stack. Recheck it during the
-owner's floor-map redesign.
 
 ## Build good screens for each kind of device, and retire canvases (A182, owner 2026-10-01)
 
@@ -408,24 +322,6 @@ and 360 px in the till page and bring any zone under either limit back to the ow
 (`wt-banner` would be close). The 390 px floor menu's heading still uses sentence case. Left open
 by A504.
 
-## A1033. A full invoice's later copies change their guests line when a bill moves to the counter (left open by A758-7).
-
-A full invoice reads its guests from the bill's party each time
-it prints, and only while the party's family holds exactly one bill (`readReceiptGuests`,
-`apps/server/src/receipt-guests.ts`): the moved bill's copies lose the line, and when one of two
-paid bills moves, the copies of the bill left behind gain one. A simplified receipt keeps the
-count stored at payment.
-
-
-## An element inside a shadow root attached after a drag starts keeps its own cursor rule during that drag
-
-— left open by A642. The drag's override sheet is added to the document and to every
-open shadow root present when the drag starts; in a shadow root attached mid-drag, an
-element with a cursor rule of its own keeps it unless that rule reads `--reorder-drag-cursor`.
-**Next action:** decide whether it matters; if so, have `holdPageCursor`
-(`packages/ui/src/reorder-table.ts`) also reach shadow roots attached while it holds.
-[Decision](till.md#decisions-and-deliberate-limits)
-
 ## A1013. Online booking for customers (owner, 2026-10-22).
 
 A customer books a table from the
@@ -453,14 +349,6 @@ Printer identity is separate from the till route inventory.
 
 - **Qualify printer identity at enrolment.** Complete the device enrolment design's printer track.
   [Detail](till.md#printer-identity-at-enrolment).
-
-## Bundle: One measuring pass over the till at 390 and 1024
-
-1 entry remains outside the order-and-extras pass; all floor-map and table-screen changes belong to
-the owner's redesign.
-
-- **Screen faults seen during menus Task 9's look on 2026-09-27.** Recheck the floor-map overlap.
-  [Detail](till.md#screen-faults-seen-during-menus-task-9s-look-on-2026-09-27)
 
 ## Bundle: Guest-facing QR, online ordering, delivery, online booking
 
@@ -515,9 +403,6 @@ are built with TILL-REDESIGN-1 and deleted as each lands. They were separate ent
   Settle the shared outline in the owner's look review.
 - **A859. Till layout banner and floor menu.** Review the banner and the phone menu heading.
   [Detail](till.md#a859-floor-plans-and-the-tills-layout-banner-looks-left-to-the-owner)
-- **axe-core's `label-content-name-mismatch` fails some floor map tables that draw a job** (A1991's
-  review, 2026-12-10): a linked party's first table, whose party label is spoken between its name and
-  the job, and a table drawing a full job with its time.
 - **A672. A turned floor plan table narrower than its unturned box stops short of the plan's left or
   top edge.** Kept as built.
   [Detail](till.md#a-turned-floor-plan-table-narrower-than-its-unturned-box-stops-short-of-the-plans-left-or-top-edge)
@@ -543,49 +428,32 @@ cuts the work into pull requests. Every point below is the owner's unless marked
 - **Edges (critique):** the forgotten band is inset 8 px against the bill's 16; prices stop about
   60 px short of the right edge; "Finish table" on the table-title sheet runs edge to edge.
 
-## A1976. Refusals the person notices
-
-**17 December 2026** · [A2037 part 3](../superpowers/plans/2026-12-17-a2037-till-errors.md)
-moves the till’s page errors onto the shared boxes on the floor and Counter list and the shared
-line above order buttons. Boards, shift swaps and More use dismissible boxes. Clock in puts action errors above its buttons. Cancel, Discount, Move and sent dish sheets use the shared line above a button or below the choices. Orders and windows use the shared line for station changes, taking over a draft, splitting joined tables, withdrawing a transfer, reopening, printing and finishing a table. Booking payments and table notes show the line under the divider. Paid on the old box uses the shared gaps, and Cash aligns the line with its button. Pay shows sticker and reader refusals beside the controls and keeps both amounts when a reader takes a different amount. After payment, the line sits above the action you can retry, including printing a slip or refund acknowledgment. Staff can retry a failed till or staff read at sign-in, a kitchen board or destination read, and a failed balance or split read. Guests can retry loading their bill in their chosen language or skip it.
-
-**13 December 2026: A2037 changes where the box goes**
-(`docs/superpowers/specs/2026-12-13-a2037-one-look-per-error-design.md`). Wherever there is a row of
-buttons, the order screen and every window included, a refusal is the restyled red line above them;
-the box stays only where there are none. What follows records A1976 as planned before that.
-
-The owner, 9 December 2026: "that red box isn't very visible. i think we need a more prominent way of
-showing errors, maybe a floating red box?". The owner approved the look the same day; the rules on what a
-refusal says (`CLAUDE.md` §3) are unchanged. On a table's order, the refusals that were the red band at the
-top, and Pay's unsent-dishes sentence, show in the floating red box just above its buttons; while the order
-loads, or a dish is weighed in the phone's menu, they keep the band, and one raised while a window is open is
-a band until the window closes. In a window with the shared buttons row, Pay and refunds included, they show in
-the same box above those buttons; on the till's PIN keypads a wrong PIN or two different new PINs turn the dots red
-(A2037), and any other refusal stays the red line above its buttons. Still to move, in this order
-([plan](../superpowers/plans/2026-12-09-a1976-refusal-box.md#the-split)):
-
-- **The sheets and the windows that still draw their own red line**, and the clocking-in screen outside the shell. A
-  refusal raised while Pay fills a phone's screen is behind it until Pay closes. Finish table's "A bill for
-  this table is still unpaid." is still a red-outlined box in the order, with its buttons and a hint.
-- **The kitchen boards, the Counter's list and a receipt found again.**
-
-## A1984. A quieter order screen on the phone
-
-The same design at every width: the tablet and till order column is the phone screen, piece for
-piece (spec §10; owner: "it shouldn't be like using two different UIs").
-
-The owner, 9 December 2026, on an Android phone, with an Impeccable critique at 390 px: "always
-think: less is more". Approved drawings and every decision are in the spec
-`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md`; build from it.
-
-- **Dish order (§8.3)** Keep mixed stations in order. Sending Burger then Water showed Water (fired) above Burger (waiting for the pass) on both be001928f2 and 5b8be18e3b.
-
 ## Decisions and deliberate limits
+
+- **Party labels (Task 4, #832, owner, 29 September 2026).** The owner chose to leave the
+  post-payment labels on the station queue, kitchen notices and bill list as they were.
+
+<a id="a1976-refusals-the-person-notices"></a>
+
+- **Refusals (A1976, owner, 9 December 2026, revised 13 December by A2037).** Use the red
+  line above the buttons where there is a button row and the floating box otherwise.
+  [Till decisions](../superpowers/plans/2026-12-17-a2037-till-errors.md).
+
+<a id="a1984-a-quieter-order-screen-on-the-phone"></a>
+
+- **Order screen (A1984, owner, 9 December 2026).** Use the same order column at every width.
+  [Approved design, §10](../superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md).
+
+- **Pay-later Counter orders (Task 11, watcher, 22 December 2026).** After you send the order,
+  you cannot add a new discount or give a dish away before collection. You can still remove
+  or replace a discount you gave before sending.
 
 - **A bill left unpaid (Task 17, #991, Q28).** On 1 October 2026 the owner decided without
   consulting the asesor that a bill left unpaid gets a full simplified invoice. See
   [the 10 December note on unserved dishes](fiscal.md#decisions-and-deliberate-limits)
   for what goes on it (A1986).
+
+- **Former till top bar (A395).** On 24 November 2026 the watcher kept its scrolling strip.
 
 - **Till panel headings (A1975, watcher, 17 December 2026 at 22:25).** Use one
   [16 px heading](../superpowers/plans/2026-12-18-a1975-panel-heading.md) across the till’s
