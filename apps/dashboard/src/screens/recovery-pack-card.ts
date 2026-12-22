@@ -76,9 +76,6 @@ export class RecoveryPackCard extends LitElement {
       .line p + p {
         margin-block-start: var(--wt-space-2);
       }
-      .error {
-        color: var(--wt-color-danger);
-      }
       dl {
         display: grid;
         grid-template-columns: max-content 1fr;

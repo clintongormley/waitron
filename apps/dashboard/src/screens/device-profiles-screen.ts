@@ -49,6 +49,9 @@ import {
 } from "./device-profile-editor-sections.js";
 import { DRAWER_BREAKPOINT } from "../sidebar-fold.js";
 import { profileDeviceNames } from "../device-profile-used-by.js";
+import { FirstListRead } from "../widgets/first-list-read.js";
+import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { deviceProfilesListStyles, renderDeviceProfilesTable } from "./device-profiles-list.js";
 import {
   KITCHEN_NAVIGATION,
@@ -550,6 +553,7 @@ export const profileSettingFields: readonly ProfileSetting[] = [
 @customElement("dashboard-device-profiles-screen")
 export class DeviceProfilesScreen extends LitElement {
   static override styles = [
+    FirstListRead.styles,
     dashboardReadNoticeStyles,
     parentLinkStyles,
     profilePurposeStyles,
@@ -2193,6 +2197,20 @@ export class DeviceProfilesScreen extends LitElement {
     return dashboardReadNotice(failure.error, canRetry(failure) ? retry : undefined, subject);
   }
 
+  readonly #cellRead = new FirstListRead(
+    this,
+    () =>
+      this.mode === "list" &&
+      this.#profilesRead &&
+      this.profiles.length > 0 &&
+      ((this.listScopeChoices === null && this.listScopeError === null) ||
+        (!this.stationsRead && !this.#queries.failing("listStations")) ||
+        (!this.kitchenScreensRead && !this.#queries.failing("listProfileKitchenScreens")) ||
+        (this.canManageDevices &&
+          this.profileUsage === null &&
+          !this.#usageQueries.failing("listDevices"))),
+  );
+
   #renderList(): TemplateResult {
     const profilesFailure = this.#queries.failure("listDeviceProfiles");
     const { failure, subject } = this.#relatedRead(false);
@@ -2221,6 +2239,7 @@ export class DeviceProfilesScreen extends LitElement {
       </div>
       ${related ? dashboardReadNotice(related.error, retry, this.failedEdit ? t("device_profiles.edit_load_failed") : subject) : nothing}
       ${renderDeviceProfilesTable({
+        showShape: this.#cellRead.view !== "quiet",
         profiles: this.profiles,
         scopeChoices: this.listScopeChoices,
         scopeUnavailable: this.listScopeError !== null,
@@ -2251,6 +2270,7 @@ export class DeviceProfilesScreen extends LitElement {
         onCopy: (profile) => void this.#duplicate(profile),
         onDelete: (profile, event) => this.#openDelete(profile, event),
       })}
+      ${!related && !profilesFailure && this.#cellRead.view === "waiting" ? firstReadNotice(this.#cellRead.view, readStateCopy(currentLocale()), undefined, true) : nothing}
       ${this.#renderDeleteDialog()}
     `;
   }
@@ -2578,10 +2598,11 @@ export class DeviceProfilesScreen extends LitElement {
         this.#profileBreadcrumb(),
       );
     if (this.targetUnavailable)
-      return html`<p role="alert">${t("device_profiles.setting_unavailable")}</p>
+      return html`<wt-form-actions .error=${t("device_profiles.setting_unavailable")}>
         <wt-button data-test="profile-target-cancel" @click=${() => this.#closeEditor()}
           >${t("action.cancel")}</wt-button
-        >`;
+        ></wt-form-actions
+      >`;
     return this.mode === "editor" ? this.#renderEditor() : this.#renderList();
   }
 }

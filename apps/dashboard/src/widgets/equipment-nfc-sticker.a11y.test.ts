@@ -65,9 +65,12 @@ for (const locale of ["en", "es"] as const) {
         const shows = (key: Parameters<typeof t>[0]) =>
           vi.waitFor(() =>
             expect(
-              el
-                .shadowRoot!.querySelector("[data-test=equipment-nfc-message]")!
-                .textContent!.trim(),
+              (
+                el.shadowRoot!.querySelector("[data-test=equipment-nfc-message]") ??
+                el
+                  .shadowRoot!.querySelector("wt-modal")!
+                  .shadowRoot!.querySelector(".footer > [data-error]")
+              )?.textContent?.trim(),
             ).toBe(t(key)),
           );
         await shows(

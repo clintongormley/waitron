@@ -168,6 +168,32 @@ it("a plan read that finishes after deletion cannot reopen the same owner", asyn
   expect(editor.shadowRoot!.querySelector("wt-floor-plan-canvas")).toBeNull();
   expect(app.leave.coordinator.isDirty()).toBe(false);
 });
+it("names separate zone and layout failures and retries both", async () => {
+  history.replaceState(null, "", "/floor-plan/set/s1/zone/z1");
+  app = document.createElement("deleted-floor-owner-app") as App;
+  app.read.mockRejectedValueOnce({ code: "server.internal" });
+  applyTokens(app);
+  document.body.append(app);
+  await app.updateComplete;
+  const root = app.shadowRoot!.querySelector("dashboard-floor-plan-editor")!.shadowRoot!;
+  await expect.poll(() => root.textContent).toContain("The floor plan could not be loaded.");
+  app.api.listZones = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "server.internal" })
+    .mockResolvedValue(app.zones);
+  app.live.invalidate([{ type: "floor_zones" }]);
+  await expect.poll(() => root.querySelectorAll("[data-first-read-failed]").length).toBe(2);
+  const panels = root.querySelectorAll("[data-first-read-failed]");
+  expect(panels[1]!.getBoundingClientRect().top - panels[0]!.getBoundingClientRect().bottom).toBe(
+    12,
+  );
+  expect(root.textContent).toContain("The zones could not be loaded.");
+  expect(root.textContent).toContain("The floor plan could not be loaded.");
+  root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+  await expect.poll(() => root.querySelector("wt-floor-plan-canvas")).not.toBeNull();
+  expect(root.querySelector("[data-first-read-failed]")).toBeNull();
+});
+
 it.each([false, true])(
   "zone-watch recovery clears its read failure and preserves a newer action refusal (%s)",
   async (action) => {
@@ -178,16 +204,27 @@ it.each([false, true])(
     };
     app.live.invalidate([{ type: "floor_zones" }]);
     const message = () => editor.shadowRoot!.querySelector("wt-form-actions")!.error;
-    await expect.poll(message).toBe("Request unsuccessful, please try again.");
+    const retry = () => editor.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
+    await expect.poll(retry).not.toBeNull();
+    expect(editor.shadowRoot!.querySelector("[data-first-read-failed]")?.textContent).toContain(
+      "The zones could not be loaded.",
+    );
+    retry()!.focus();
+    editor.requestUpdate();
+    await editor.updateComplete;
+    expect(editor.shadowRoot!.activeElement).toBe(retry());
+    expect(message()).toBe("");
     if (action) {
       app.save.mockRejectedValueOnce({ code: "permission.denied" });
       editor.shadowRoot!.querySelector<HTMLElement>("[data-action=save]")!.click();
-      await expect.poll(message).not.toBe("Request unsuccessful, please try again.");
+      await expect.poll(message).not.toBe("");
     }
     const refusal = message();
     const recovered = vi.fn(read);
     app.api.listZones = recovered;
-    app.live.invalidate([{ type: "floor_zones" }]);
+    if (action) app.live.invalidate([{ type: "floor_zones" }]);
+    else retry()!.click();
+    await expect.poll(retry).toBeNull();
     await expect.poll(() => recovered.mock.calls.length).toBe(1);
     await editor.updateComplete;
     if (action) {
@@ -208,12 +245,12 @@ async function expectRetired(editor: Element, text: string) {
   expect(app.leave.coordinator.isDirty()).toBe(false);
 }
 const deletedSet = [
-  ["en-GB", "floor_plan_set.not_found", "That zone no longer exists"],
-  ["es-ES", "floor_plan_set.not_found", "Esa zona ya no existe"],
-  ["en-GB", "floor_plan_set.invalid", "That zone no longer exists"],
-  ["es-ES", "floor_plan_set.invalid", "Esa zona ya no existe"],
-  ["en-GB", "zone.not_found", "That zone no longer exists"],
-  ["es-ES", "zone.not_found", "Esa zona ya no existe"],
+  ["en-GB", "floor_plan_set.not_found", "That zone no longer exists."],
+  ["es-ES", "floor_plan_set.not_found", "Esa zona ya no existe."],
+  ["en-GB", "floor_plan_set.invalid", "That zone no longer exists."],
+  ["es-ES", "floor_plan_set.invalid", "Esa zona ya no existe."],
+  ["en-GB", "zone.not_found", "That zone no longer exists."],
+  ["es-ES", "zone.not_found", "Esa zona ya no existe."],
 ] as const;
 it.each(deletedSet)(
   "a Save refused because the set or zone is gone shows the zone gone (%s, %s)",

@@ -45,6 +45,7 @@ export const catalanBoxStatus = {
     "No s’ha pogut comprovar la còpia escrita per a l’arrencada.",
   "box_status.network.copy_unsafe":
     "No s’ha pogut comprovar que es pugui escriure a la unitat d’arrencada o a la ubicació de la còpia.",
+  "box_status.network.scan_failed": "No s’han pogut carregar les xarxes Wi‑Fi.",
   "box_status.network.scan": "Cerca xarxes Wi-Fi",
   "box_status.network.scan_again": "Torna a cercar",
   "box_status.network.join": "Connecta",

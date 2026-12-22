@@ -167,7 +167,7 @@ it.each([
 });
 
 it("explains a failed open without showing default hours from a different box", async () => {
-  const { dialog } = await open(
+  const { dialog, fetchImpl } = await open(
     vi
       .fn<typeof fetch>()
       .mockImplementation(async () =>
@@ -177,9 +177,19 @@ it("explains a failed open without showing default hours from a different box", 
         ),
       ),
   );
-  expect(await dialogMessageOf(dialog)).toBe("The box could not read upgrade settings.");
+  expect(dialog.querySelector("[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
+    "The box could not read upgrade settings.",
+  );
   expect(field(dialog, "start")).toBeNull();
   expect(save(dialog).disabled).toBe(true);
+  fetchImpl.mockResolvedValueOnce(Response.json(SETTINGS));
+  await userEvent.click(dialog.querySelector<HTMLElement>("[data-first-read-retry]")!);
+  await expect.poll(() => field(dialog, "start")?.value).toBe("03:00");
+  expect(dialog.querySelector("[data-first-read-failed]")).toBeNull();
+  expect(fetchImpl.mock.calls.map(([url, init]) => [url, init?.method ?? "GET"])).toEqual([
+    [PATH, "GET"],
+    [PATH, "GET"],
+  ]);
 });
 
 function pending() {

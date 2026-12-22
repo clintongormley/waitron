@@ -1035,14 +1035,29 @@ describe("reader discovery and status", () => {
     );
   });
 
+  it("retries discovery for the same provider without adding a reader", async () => {
+    const availableReaders = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "connection.failed" })
+      .mockResolvedValue(VENDOR_READERS);
+    const { el, api } = await mount(stubApi({ availableReaders }));
+    await openAdd(el);
+    const panel = q(el, "[data-test=reader-discovery] [data-first-read-failed]");
+    expect(panel?.querySelector("[role=alert]")?.textContent).toContain("Can't reach the box.");
+    panel!.querySelector("wt-button")!.click();
+    await vi.waitFor(() => expect(q(el, "[data-test=name-v-1]")).not.toBeNull());
+    expect(availableReaders.mock.calls).toEqual([["acme"], ["acme"]]);
+    expect(api.adoptReader).not.toHaveBeenCalled();
+  });
+
   it("keeps pairing reachable when listing fails", async () => {
     const { el } = await mount(
       stubApi({ availableReaders: vi.fn().mockRejectedValue(new Error("outage")) }),
     );
     await openAdd(el);
-    expect(q(el, "[data-test=reader-discovery]")!.textContent).toContain(
-      "Couldn't check which readers are on your Acme Pay account.",
-    );
+    expect(
+      q(el, "[data-test=reader-discovery] [data-first-read-failed] [role=alert]")?.textContent,
+    ).toContain("Couldn't check which readers are on your Acme Pay account.");
     q(el, "[data-test=pair-new-reader]")!.click();
     await flush(el);
     expect(q(el, "[data-test=reader-discovery]")).toBeNull();

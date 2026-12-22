@@ -1364,6 +1364,46 @@ describe("guided printer calibration", () => {
     expect(q(el, '[data-test="agents-table"]')!.shadowRoot!.textContent).toContain("Kitchen box");
   });
 
+  it("retries only the failed printer purpose and keeps the selected profile", async () => {
+    const api = stubApi({
+      listDiscoveredPrinters: vi.fn().mockResolvedValue(discovered),
+      listDeviceProfiles: vi
+        .fn()
+        .mockResolvedValue([{ id: "till", name: "Till", formFactor: "pos" }]),
+      listStations: vi
+        .fn()
+        .mockRejectedValueOnce({ code: "connection.failed" })
+        .mockResolvedValue([{ id: "pass", name: "Pass" }]),
+    });
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+      api,
+      canManageStationPrinters: true,
+    });
+    await flush(el);
+    await openDiscovery(el);
+    q(el, "[data-test='register-a1:SN-1']")!.click();
+    await flush(el);
+    const panel = () => q(el, ".printer-purpose [data-first-read-failed]");
+    expect(panel()).toBeNull();
+    q(el, 'input[name="print-receipts"]')!.click();
+    await flush(el);
+    const profiles = () => q(el, 'wt-combobox[name="profileIds"]') as WtCombobox;
+    await chooseOptions(profiles(), ["till"]);
+    q(el, 'input[name="print-kitchen-tickets"]')!.click();
+    await flush(el);
+    expect(panelWords(panel())).toContain(unreachable());
+    retryIn(panel())!.click();
+    await vi.waitFor(() =>
+      expect((q(el, 'wt-combobox[name="stationIds"]') as WtCombobox)?.options).toEqual([
+        { value: "pass", label: "Pass" },
+      ]),
+    );
+    expect(panel()).toBeNull();
+    expect(profiles().values).toEqual(["till"]);
+    expect(api.listDeviceProfiles).toHaveBeenCalledTimes(1);
+    expect(api.createPrinter).not.toHaveBeenCalled();
+  });
+
   it("opens calibration after adding, and saves the tested draft", async () => {
     await page.viewport(1280, 900);
     const api = stubApi({
@@ -17208,6 +17248,38 @@ describe("office printers in discovery", () => {
       ),
     );
     expect(field.label).toBe(t("printers.page_printer_new_name"));
+  });
+
+  it("shows one slow printer purpose field and retries office profiles without registering", async () => {
+    let fail!: (error: unknown) => void;
+    const { el, api } = await mountWith([office()], {
+      listPagePrinters: vi.fn().mockResolvedValue([]),
+      listDeviceProfiles: vi
+        .fn()
+        .mockReturnValueOnce(
+          new Promise((_, reject) => {
+            fail = reject;
+          }),
+        )
+        .mockResolvedValue([{ id: "till", name: "Till", formFactor: "pos" }]),
+    });
+    el.canManageStationPrinters = true;
+    q(el, "[data-test='add-page-printer-a1:10.0.0.56:9100']")!.click();
+    await flush(el);
+    q(el, 'input[name="print-invoices"]')!.click();
+    const choices = q(el, ".printer-purpose")!;
+    await vi.waitFor(() => expect(choices.querySelectorAll("wt-placeholder")).toHaveLength(1));
+    const height = choices.getBoundingClientRect().height;
+    fail({ code: "server.error" });
+    await vi.waitFor(() => expect(panelWords(choices)).toContain(t("device_profiles.load_failed")));
+    retryIn(choices)!.click();
+    await vi.waitFor(() =>
+      expect((q(el, 'wt-combobox[name="profileIds"]') as WtCombobox)?.options).toEqual([
+        { value: "till", label: "Till" },
+      ]),
+    );
+    expect(choices.getBoundingClientRect().height).toBeCloseTo(height);
+    expect(api.registerPagePrinter).not.toHaveBeenCalled();
   });
 
   it("names a new A4 printer in a dialog whose Add is ready with the discovered name, then adds it from the row's discovery entry", async () => {

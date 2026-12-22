@@ -1,3 +1,4 @@
+import "@waitron/ui/src/components/wt-placeholder.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import { foldForSearch, textSearch } from "@waitron/shared";
 import { itemEditLink, rowActionTail, type DataTableColumn } from "@waitron/ui";
@@ -29,6 +30,13 @@ import {
 
 export const deviceProfilesListStyles = css`
   ${tableTextLinkStyles}
+
+  wt-data-table::part(profile-loading) {
+    display: inline-block;
+    vertical-align: middle;
+    block-size: var(--wt-font-size-sm);
+    inline-size: calc(2 * var(--wt-space-6));
+  }
 
   wt-data-table::part(profile-line) {
     display: block;
@@ -88,6 +96,7 @@ interface DeviceProfilesList {
   kitchenScreensUnavailable: boolean;
   usage?: ReadonlyMap<string, string[]> | "loading" | "unavailable";
   tillCapabilityOrder: readonly CapabilityFlag[];
+  showShape: boolean;
   loading: boolean;
   readError?: TableReadError;
   search: string;
@@ -132,11 +141,8 @@ function zonesSummary(
   ids: readonly string[] | null,
   departmentId?: string,
   inSentence = false,
-): string {
-  if (ids?.length && context.scopeChoices === null && !context.scopeUnavailable) {
-    const loading = t("device_profiles.scope_loading");
-    return inSentence ? loading.toLocaleLowerCase(currentLocale()) : loading;
-  }
+): string | null {
+  if (ids?.length && context.scopeChoices === null && !context.scopeUnavailable) return null;
   return namedScope(
     ids,
     (id) => {
@@ -152,9 +158,8 @@ function zonesSummary(
   );
 }
 
-function stationSummary(context: DeviceProfilesList, ids: readonly string[] | null): string {
-  if (ids?.length && context.stations === null && !context.stationsUnavailable)
-    return t("device_profiles.scope_loading").toLocaleLowerCase(currentLocale());
+function stationSummary(context: DeviceProfilesList, ids: readonly string[] | null): string | null {
+  if (ids?.length && context.stations === null && !context.stationsUnavailable) return null;
   const stations = context.stationsUnavailable ? null : context.stations;
   return namedScope(
     ids,
@@ -168,28 +173,31 @@ function scopeSummary(
   context: DeviceProfilesList,
   profile: DeviceProfile,
   screens: ProfileKitchenScreens | undefined,
-): string {
+): (string | null)[] {
   if (!isSharedDisplay(profile.formFactor)) {
-    if (context.scopeUnavailable) return t("device_profiles.scope_unavailable");
-    if (context.scopeChoices === null) return t("device_profiles.scope_loading");
+    if (context.scopeUnavailable) return [t("device_profiles.scope_unavailable")];
+    if (context.scopeChoices === null) return [null];
     const department = context.scopeChoices.departments.find(
       ({ id }) => id === profile.departmentId,
     );
-    if (!department) return t("device_profiles.department_unavailable");
-    return zonesSummary(context, profile.allowedZoneIds, department.id);
+    if (!department) return [t("device_profiles.department_unavailable")];
+    return [zonesSummary(context, profile.allowedZoneIds, department.id)];
   }
-  if (context.kitchenScreensUnavailable) return t("device_profiles.scope_unavailable");
-  if (context.kitchenScreens === null) return t("device_profiles.scope_loading");
-  const parts = KITCHEN_SCREEN_KINDS.flatMap((kind) => {
+  if (context.kitchenScreensUnavailable) return [t("device_profiles.scope_unavailable")];
+  if (context.kitchenScreens === null) return [null];
+  const parts: (string | null)[] = [];
+  for (const kind of KITCHEN_SCREEN_KINDS) {
     const scope = screens?.[kind];
-    if (!scope) return [];
-    const stations = stationSummary(context, scope.stationIds);
-    if (kind === "station") return [`${t("device_profiles.list.station")}: ${stations}`];
-    return [
-      `${t(`device_profiles.kitchen_screen.${kind}`)}: ${stations}, ${zonesSummary(context, scope.zoneIds, undefined, true)}`,
-    ];
-  });
-  return parts.length ? parts.join(SEPARATOR) : t("device_profiles.scope_no_kitchen_screen");
+    if (!scope) continue;
+    if (parts.length) parts.push(SEPARATOR);
+    const label =
+      kind === "station"
+        ? t("device_profiles.list.station")
+        : t(`device_profiles.kitchen_screen.${kind}`);
+    parts.push(label, ": ", stationSummary(context, scope.stationIds));
+    if (kind !== "station") parts.push(", ", zonesSummary(context, scope.zoneIds, undefined, true));
+  }
+  return parts.length ? parts : [t("device_profiles.scope_no_kitchen_screen")];
 }
 
 function capabilityLabels(
@@ -273,19 +281,25 @@ function actionsColumn(context: DeviceProfilesList): DataTableColumn<DeviceProfi
   };
 }
 
-function usedBy(id: string, usage: NonNullable<DeviceProfilesList["usage"]>): TemplateResult {
+function loadingShape(context: DeviceProfilesList) {
+  return context.showShape
+    ? html`<wt-placeholder part="profile-loading"></wt-placeholder>`
+    : nothing;
+}
+
+function usedBy(id: string, context: DeviceProfilesList) {
+  const { usage } = context;
+  if (usage === undefined) return nothing;
   const count = typeof usage === "string" ? 0 : (usage.get(id)?.length ?? 0);
   if (count > 0)
     return html`<a part="profile-device-link table-text-link" href=${devicesAddress(id)}>
       ${count === 1 ? t("device_profiles.one_device") : fill("device_profiles.device_count", { count: String(count) })}
     </a>`;
   const label =
-    usage === "loading"
-      ? "device_profiles.scope_loading"
-      : usage === "unavailable"
-        ? "device_profiles.scope_unavailable"
-        : "device_profiles.not_used";
-  return html`<span part="profile-device-status">${t(label)}</span>`;
+    usage === "unavailable" ? "device_profiles.scope_unavailable" : "device_profiles.not_used";
+  return html`<span part="profile-device-status"
+    >${usage === "loading" ? loadingShape(context) : t(label)}</span
+  >`;
 }
 
 function profileList(context: DeviceProfilesList) {
@@ -297,9 +311,11 @@ function profileList(context: DeviceProfilesList) {
         ? undefined
         : context.kitchenScreens?.find((entry) => entry.profileId === profile.id)?.screens;
       const kind = t(`device_profiles.kind.${profile.formFactor}`);
-      const scope = scopeSummary(context, profile, screens);
+      const parts = scopeSummary(context, profile, screens);
+      const scope = parts.join("");
+      const content = parts.map((part) => part ?? loadingShape(context));
       const caps = capabilityLabels(context, profile, screens);
-      return [profile, { kind, scope, caps }] as const;
+      return [profile, { kind, scope, caps, content }] as const;
     }),
   );
   const summary = (profile: DeviceProfile) => summaries.get(profile)!;
@@ -312,18 +328,19 @@ function profileList(context: DeviceProfilesList) {
   const phoneRow = (profile: DeviceProfile): TablePhoneRow => {
     const { kind, scope, caps } = summary(profile);
     const kitchen = isSharedDisplay(profile.formFactor);
-    let details = caps.phone ?? scope;
-    if (!matches([profile.name, kind, details])) {
-      if (kitchen) details = `${scope}${SEPARATOR}${caps.full}`;
+    const { content } = summary(profile);
+    let details: unknown = caps.phone ?? content;
+    if (!matches([profile.name, kind, caps.phone ?? scope])) {
+      if (kitchen) details = [content, SEPARATOR, caps.full];
       else if (matches([profile.name, kind, caps.full])) details = caps.full;
       else if (matches([profile.name, kind, caps.compact, scope]))
-        details = `${caps.compact}${SEPARATOR}${scope}`;
-      else details = `${caps.full}${SEPARATOR}${scope}`;
+        details = [caps.compact, SEPARATOR, content];
+      else details = [caps.full, SEPARATOR, content];
     }
     return {
       title: name(profile),
       detail: html`<span part="profile-line"
-          >${phoneRowJoined([kind, usage === undefined ? nothing : usedBy(profile.id, usage)], SEPARATOR)}</span
+          >${phoneRowJoined([kind, usedBy(profile.id, context)], SEPARATOR)}</span
         ><span part="profile-line">${details}</span>`,
     };
   };
@@ -347,7 +364,7 @@ function profileList(context: DeviceProfilesList) {
       searchValue: (profile) => summary(profile).scope,
       cell: (profile) =>
         html`<span part="profile-line" data-test=${`profile-scope-${profile.id}`}
-          >${summary(profile).scope}</span
+          >${summary(profile).content}</span
         >`,
     },
     {
@@ -367,7 +384,7 @@ function profileList(context: DeviceProfilesList) {
           {
             key: "used-by",
             label: t("device_profiles.used_by"),
-            cell: (profile: DeviceProfile) => usedBy(profile.id, usage),
+            cell: (profile: DeviceProfile) => usedBy(profile.id, context),
           },
         ]),
     actionsColumn(context),

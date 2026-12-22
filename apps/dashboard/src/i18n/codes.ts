@@ -81,7 +81,7 @@ export const CODE_MESSAGES: Readonly<
   },
   "box_network.no_wifi": {
     en: "No Wi-Fi adapter is available.",
-    es: "No hay adaptador Wi-Fi disponible.",
+    es: "No hay adaptador Wi‑Fi disponible.",
     "ca-ES": "No hi ha cap adaptador Wi-Fi disponible.",
     "gl-ES": "Non hai ningún adaptador wifi dispoñible.",
   },
@@ -1627,8 +1627,8 @@ export const CODE_MESSAGES: Readonly<
   "zone.not_found": {
     "ca-ES": "Aquesta zona ja no existeix.",
     "ca-ES-valencia": "Esta zona ja no existix.",
-    en: "That zone no longer exists",
-    es: "Esa zona ya no existe",
+    en: "That zone no longer exists.",
+    es: "Esa zona ya no existe.",
     "gl-ES": "Esa zona xa non existe.",
   },
   "table.label_taken": {

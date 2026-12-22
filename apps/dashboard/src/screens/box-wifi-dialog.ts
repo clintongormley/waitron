@@ -19,7 +19,16 @@ import "@waitron/ui/src/components/wt-input.js";
 import type { DashboardApi } from "../api/client.js";
 import type { BoxWifiNetwork } from "../api/servers-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { passwordVisibility, t } from "../i18n/t.js";
+import "@waitron/ui/src/components/wt-placeholder.js";
+import { firstReadNotice, holdRetryFocus } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import { currentLocale, passwordVisibility, t } from "../i18n/t.js";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import { FirstListRead } from "../widgets/first-list-read.js";
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { ssidName } from "./box-status-rows.js";
 
 type Draft = { choice: string; password: string };
@@ -27,9 +36,15 @@ type Draft = { choice: string; password: string };
 export class BoxWifiDialog extends LitElement {
   static override styles = [
     baseStyles,
+    FirstListRead.styles,
+    dashboardReadNoticeStyles,
+    emptyReadMessageStyles,
     css`
       :host {
         display: contents;
+      }
+      wt-placeholder {
+        height: var(--wt-field-height);
       }
       .fields {
         display: grid;
@@ -46,7 +61,11 @@ export class BoxWifiDialog extends LitElement {
   @state() private wired = false;
   @state() private networks: BoxWifiNetwork[] = [];
   @state() private scanning = false;
-  @state() private scanFailed = false;
+  @state() private scanFailure?: { error: unknown };
+  readonly #scanRead = new FirstListRead(
+    this,
+    () => this.scanning && !this.scanFailure && !this.networks.length,
+  );
   @state() private busy = false;
   @state() private choice = "";
   @state() private password = "";
@@ -105,7 +124,7 @@ export class BoxWifiDialog extends LitElement {
     this.opened = false;
     this.busy = false;
     this.scanning = false;
-    this.scanFailed = false;
+    this.scanFailure = undefined;
     this.#feedback.reset();
     this.refusal = "";
     this.bottom = "";
@@ -118,11 +137,11 @@ export class BoxWifiDialog extends LitElement {
     if (this.scanning || this.busy || this.blocked) return;
     const generation = this.#generation;
     this.scanning = true;
-    this.scanFailed = false;
     this.bottom = "";
     try {
       const { networks } = await this.api.scanBoxNetwork();
       if (generation !== this.#generation) return;
+      this.scanFailure = undefined;
       this.networks = networks;
       if (!this.#selected()) {
         this.choice = "";
@@ -130,8 +149,10 @@ export class BoxWifiDialog extends LitElement {
       }
     } catch (error) {
       if (generation === this.#generation) {
-        this.scanFailed = true;
-        this.bottom = codeMessage(codeOf(error));
+        const button = this.renderRoot.querySelector("[data-test=wifi-scan-again]");
+        const restore = button && holdRetryFocus(button);
+        this.scanFailure = { error };
+        restore?.();
       }
     } finally {
       if (generation === this.#generation) this.scanning = false;
@@ -225,24 +246,42 @@ export class BoxWifiDialog extends LitElement {
                 ${t("box_status.network.warning")}
                 ${!this.wired ? t("box_status.network.recovery") : nothing}
               </p>
-              <wt-button
-                data-test="wifi-scan-again"
-                variant="secondary"
-                ?disabled=${disabled}
-                ?loading=${this.scanning}
-                @click=${() => void this.#scan()}
-                >${t("box_status.network.scan_again")}</wt-button
-              >
-              ${!this.scanning && !this.scanFailed && this.networks.length === 0 ? html`<p role="status">${t("box_status.network.empty")}</p>` : nothing}
-              <wt-combobox
-                name="network"
-                required
-                label=${t("box_status.network.title")}
-                .value=${this.choice}
-                .options=${this.networks.map((n) => ({ value: `${n.ssidHex}:${n.security}`, label: `${ssidName(n.ssidHex)} · ${n.signal}%${n.security === "other" ? ` · ${t("box_status.network.unsupported")}` : ""}`, disabled: n.security === "other" }))}
-                ?disabled=${disabled}
-                @wt-change=${(e: CustomEvent<{ value: string }>) => this.#edit("choice", e)}
-              ></wt-combobox>
+              ${
+                this.scanFailure
+                  ? dashboardReadNotice(
+                      this.scanFailure.error,
+                      this.busy || this.blocked ? undefined : () => this.#scan(),
+                      t("box_status.network.scan_failed"),
+                      this.scanning,
+                    )
+                  : html`<wt-button
+                      data-test="wifi-scan-again"
+                      variant="secondary"
+                      ?disabled=${this.busy || this.blocked}
+                      ?loading=${this.scanning}
+                      @click=${() => void this.#scan()}
+                      >${t("box_status.network.scan_again")}</wt-button
+                    >`
+              }
+              ${
+                !this.scanFailure && !this.scanning && !this.networks.length
+                  ? emptyReadMessage(t("box_status.network.empty"))
+                  : nothing
+              }
+              ${
+                this.#scanRead.view !== "quiet"
+                  ? html`<wt-placeholder></wt-placeholder>
+                      ${this.#scanRead.view === "waiting" ? firstReadNotice("waiting", readStateCopy(currentLocale()), undefined, true) : nothing}`
+                  : html`<wt-combobox
+                      name="network"
+                      required
+                      label=${t("box_status.network.title")}
+                      .value=${this.choice}
+                      .options=${this.networks.map((n) => ({ value: `${n.ssidHex}:${n.security}`, label: `${ssidName(n.ssidHex)} · ${n.signal}%${n.security === "other" ? ` · ${t("box_status.network.unsupported")}` : ""}`, disabled: n.security === "other" }))}
+                      ?disabled=${disabled}
+                      @wt-change=${(e: CustomEvent<{ value: string }>) => this.#edit("choice", e)}
+                    ></wt-combobox>`
+              }
               <wt-input
                 name="psk"
                 type="password"

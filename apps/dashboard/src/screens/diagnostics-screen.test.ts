@@ -769,9 +769,68 @@ it.each(reviewFailures)("keeps review hidden after %s", async (code) => {
   await flush(el);
   expect(load).toHaveBeenCalledOnce();
   expect(q(el, "[data-description-refresh]")).toBeNull();
+  expect(Boolean(q(el, "[data-first-read-retry]"))).toBe(code === "server.internal");
+  if (code === "server.internal")
+    expect(q(el, ".filters")!.getBoundingClientRect().top).toBeGreaterThan(
+      q(el, "[data-first-read-failed]")!.getBoundingClientRect().bottom,
+    );
 });
 
 const DRAFT = { reportId: "report", description: "Printer jammed", time: 1767225600000 };
+
+it("keeps separate Diagnostics failures visible and retries only the descriptions", async () => {
+  const api = stubApi({
+    getProblemDescriptions: vi.fn().mockRejectedValueOnce({ status: 500 }).mockResolvedValue([]),
+  });
+  vi.mocked(api.getRecentLogs).mockRejectedValueOnce({ status: 500 });
+  const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", {
+    api,
+    canReviewDescriptions: true,
+  });
+  await flush(el);
+  const alerts = () =>
+    [...el.shadowRoot!.querySelectorAll("[data-first-read-failed] [role=alert]")].map((node) =>
+      node.textContent?.trim(),
+    );
+  expect(alerts()).toEqual([
+    t("problem_report.descriptions_load_failed"),
+    t("diagnostics.load_error"),
+  ]);
+  q(el, "[data-first-read-retry]")!.click();
+  await expect.poll(alerts).toEqual([t("diagnostics.load_error")]);
+  expect(api.getRecentLogs).toHaveBeenCalledOnce();
+});
+
+it("retries failed descriptions and logs together and retains drafts on failed refresh", async () => {
+  const failure = { code: "connection.failed" };
+  const load = vi
+    .fn()
+    .mockRejectedValueOnce(failure)
+    .mockResolvedValueOnce([DRAFT])
+    .mockRejectedValueOnce(failure)
+    .mockResolvedValue([]);
+  const api = stubApi({ getProblemDescriptions: load });
+  vi.mocked(api.getRecentLogs).mockRejectedValueOnce(failure);
+  const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", {
+    api,
+    canReviewDescriptions: true,
+  });
+  await flush(el);
+  const retry = "[data-first-read-retry]";
+  expect(el.shadowRoot!.querySelectorAll(retry)).toHaveLength(1);
+  await userEvent.click(q(el, retry)!);
+  await expect
+    .poll(() => q(el, "[data-problem-description]")?.textContent)
+    .toContain(DRAFT.description);
+  expect(q(el, ".event")?.textContent).toBe("db.timeout");
+  await userEvent.click(q(el, "[data-description-refresh]")!);
+  await expect.poll(() => q(el, retry)).not.toBeNull();
+  expect(el.shadowRoot!.activeElement).toBe(q(el, retry));
+  expect(q(el, "[data-problem-description]")?.textContent).toContain(DRAFT.description);
+  await userEvent.click(q(el, retry)!);
+  await expect.poll(() => q(el, ".review-empty")).not.toBeNull();
+  expect(q(el, retry)).toBeNull();
+});
 
 it("reloads the drafts when the screen is shown again", async () => {
   const load = vi
@@ -799,7 +858,9 @@ it("does not start a second draft read while the first is still loading", async 
     api: stubApi({ getProblemDescriptions: load }),
     canReviewDescriptions: true,
   });
-  await flush(el);
+  await expect
+    .poll(() => q(el, "[data-test=descriptions-loading] wt-placeholder")?.checkVisibility())
+    .toBe(true);
   const parent = el.parentElement!;
   el.remove();
   parent.append(el);
@@ -818,6 +879,10 @@ it("sends one decision when the button is pressed twice before the screen redraw
   send.click();
   send.click();
   expect(decideProblemDescription).toHaveBeenCalledOnce();
+  await el.updateComplete;
+  const refresh = q(el, "[data-description-refresh]")!;
+  expect(refresh.hasAttribute("loading")).toBe(false);
+  expect(refresh.hasAttribute("disabled")).toBe(true);
 });
 
 it.each([

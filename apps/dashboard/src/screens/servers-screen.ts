@@ -1,3 +1,8 @@
+import { FirstListRead } from "../widgets/first-list-read.js";
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { guideHref } from "../help-guide.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
@@ -26,7 +31,9 @@ import "@waitron/ui/src/components/wt-switch.js";
 import "../widgets/switch-label.js";
 import { joinRefusal, serverListError } from "./servers-screen-errors.js";
 import { resetThisBoxRefusal } from "./reset-this-box-dialog.js";
-import { fill, t } from "../i18n/t.js";
+import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { serverAddress, serverPhoneRow, serverTableCell, webAddress } from "./servers-table.js";
@@ -108,6 +115,8 @@ export class ServersScreen extends LitElement {
   }
 
   static override styles = [
+    FirstListRead.styles,
+    dashboardReadNoticeStyles,
     ListRefusalActions.styles,
     tableTextLinkStyles,
     baseStyles,
@@ -188,6 +197,12 @@ export class ServersScreen extends LitElement {
         max-inline-size: 42%;
         text-align: end;
         text-wrap: wrap;
+      }
+      [data-test="handover-dialog"] p:has(a) {
+        margin-block-end: var(--wt-space-3);
+      }
+      .profile-wait {
+        min-block-size: var(--wt-tap-min);
       }
       .target {
         margin: 0 0 var(--wt-space-3);
@@ -349,7 +364,11 @@ export class ServersScreen extends LitElement {
   @state() private handoverTarget: ServerRow | null = null;
   @state() private switchLabel: { address: string; opener: HTMLElement | null } | null = null;
   @state() private handoverHasPassword: boolean | null = null;
-  @state() private handoverProfileFailed = false;
+  @state() private profileFailure?: { error: unknown };
+  readonly #profileRead = new FirstListRead(
+    this,
+    () => this.handoverTarget !== null && this.handoverHasPassword === null && !this.profileFailure,
+  );
   @state() private handoverError = "";
   @state() private handoverBusy = false;
   get resetAccepted(): boolean {
@@ -370,23 +389,22 @@ export class ServersScreen extends LitElement {
     this.#handoverSent = false;
     this.#startRefusal = undefined;
     this.handoverHasPassword = null;
-    this.handoverProfileFailed = false;
+    this.profileFailure = undefined;
     this.handoverError = "";
     void this.#readHandoverProfile(row);
   }
   async #readHandoverProfile(target: ServerRow): Promise<void> {
-    this.handoverProfileFailed = false;
     this.handoverError = "";
     try {
       const profile = await this.api.background.getProfile();
       if (this.handoverTarget !== target) return;
+      this.profileFailure = undefined;
       this.handoverHasPassword = profile.hasPassword;
       if (!profile.hasPassword)
         this.handoverError = `${t("servers.handover_no_password")} ${t("profile.password_recovery")}`;
     } catch (error) {
       if (this.handoverTarget !== target) return;
-      this.handoverProfileFailed = true;
-      this.handoverError = codeMessage(codeOf(error));
+      this.profileFailure = { error };
     }
   }
   #closeHandover(): void {
@@ -854,14 +872,15 @@ export class ServersScreen extends LitElement {
                 >
               </p>
               ${
-                this.handoverProfileFailed
-                  ? html`<wt-button
-                      data-test="retry-handover-profile"
-                      variant="secondary"
-                      @click=${() => void this.#readHandoverProfile(this.handoverTarget!)}
-                      >${t("fresh_sign_in.retry")}</wt-button
-                    >`
-                  : nothing
+                this.profileFailure
+                  ? dashboardReadNotice(
+                      this.profileFailure.error,
+                      () => this.#readHandoverProfile(this.handoverTarget!),
+                      t("fresh_sign_in.profile_failed"),
+                    )
+                  : html`<div class="profile-wait">
+                      ${this.handoverHasPassword === null ? firstReadNotice(this.#profileRead.view, readStateCopy(currentLocale()), undefined, true) : nothing}
+                    </div>`
               }`
           : nothing
       }
@@ -876,6 +895,7 @@ export class ServersScreen extends LitElement {
         >
         <wt-button
           data-test="confirm-handover"
+          aria-label=${this.handoverHasPassword === null && !this.profileFailure ? `${t("servers.hand_over")} · ${readStateCopy(currentLocale()).waiting}` : nothing}
           variant=${this.handoverHasPassword ? "primary" : "secondary"}
           .loading=${this.handoverBusy}
           .disabled=${this.handoverBusy || !this.handoverHasPassword}

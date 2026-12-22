@@ -283,6 +283,35 @@ it("reads the settings again after someone else saved first, keeps the edit, and
   await expect.poll(() => saveButton(screen).disabled).toBe(true);
 });
 
+it("retries just the failed refresh with the latest printer choice", async () => {
+  let reads = 0;
+  const get = () => {
+    if (++reads === 2) return json({ error: { code: "server.internal" } }, 500);
+    return json({
+      receiptPrinterId: null,
+      invoicePrinterId: reads === 1 ? null : "pp1",
+      revision: reads,
+    });
+  };
+  const put = vi.fn(() => json({ error: { code: "settings.out_of_date" } }, 409));
+  const screen = await mount({ get, put });
+  await loaded(screen);
+  await choose(screen, "receipt", "p2");
+  saveButton(screen).click();
+  const retry = () => box(screen)?.querySelector<HTMLElement>("[data-first-read-retry]");
+  await expect.poll(retry).toBeTruthy();
+  expect(box(screen)?.querySelector("[data-first-read-failed]")?.textContent).toContain(
+    "The printers could not be loaded.",
+  );
+  expect(picker(screen, "receipt")!.value).toBe("p2");
+  await choose(screen, "receipt", "p1");
+  retry()!.click();
+  await expect.poll(() => picker(screen, "invoice")!.value).toBe("pp1");
+  expect(picker(screen, "receipt")!.value).toBe("p1");
+  expect(retry()).toBeNull();
+  expect(put).toHaveBeenCalledOnce();
+});
+
 it("after a stale save, shows None in the untouched picker whose printer was deleted elsewhere", async () => {
   let reads = 0;
   const get = () => {

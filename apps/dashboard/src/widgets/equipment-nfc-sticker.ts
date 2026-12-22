@@ -221,6 +221,7 @@ export class EquipmentNfcSticker extends LitElement {
   }
 
   override render(): TemplateResult {
+    const refused = ["failed", "blocked", "lock-failed", "lock-blocked"].includes(this.step);
     return html`<wt-modal
         size="compact"
         data-test="equipment-nfc-modal"
@@ -229,13 +230,17 @@ export class EquipmentNfcSticker extends LitElement {
         .opener=${this.opener}
         @wt-close=${() => this.#reset()}
       >
-        <p class="message" role="status" data-test="equipment-nfc-message">
-          ${
-            this.step === "written"
-              ? html`<wt-icon name="menu-check" size="lg"></wt-icon>`
-              : nothing
-          }<span>${this.#message()}</span>
-        </p>
+        ${
+          refused
+            ? nothing
+            : html`<p class="message" role="status" data-test="equipment-nfc-message">
+                ${
+                  this.step === "written"
+                    ? html`<wt-icon name="menu-check" size="lg"></wt-icon>`
+                    : nothing
+                }<span>${this.#message()}</span>
+              </p>`
+        }
         ${
           this.step === "written"
             ? html`<p class="hint" data-test="equipment-nfc-lock-hint">
@@ -243,7 +248,7 @@ export class EquipmentNfcSticker extends LitElement {
               </p>`
             : nothing
         }
-        <wt-form-actions slot="footer">
+        <wt-form-actions slot="footer" .error=${refused ? this.#message() : ""}>
           <wt-button slot="cancel" data-test="close-equipment-nfc" @click=${() => this.#close()}
             >${t("action.close")}</wt-button
           >

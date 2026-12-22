@@ -189,6 +189,9 @@ it.each([
       }),
     );
     expect(combobox(el)).toBeNull();
+    const empty = el.shadowRoot!.querySelector("[data-test=reprint-nowhere] [role=status]");
+    expect(empty).not.toBeNull();
+    expect(getComputedStyle(empty!).textAlign).toBe("center");
     expect(el.shadowRoot!.querySelector("[data-test=reprint-nowhere]")!.textContent!.trim()).toBe(
       fill(key, { printer: "Old counter" }),
     );

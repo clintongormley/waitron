@@ -1,9 +1,10 @@
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { invalidateMediaImages } from "@waitron/ui/src/live-media-image.js";
 import type { DashboardApi } from "../api/client.js";
 import type { ThemeLogoPrint } from "../api/email-theme-api.js";
 import { es } from "../i18n/strings.js";
-import { fill, setLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import type { ThemeLogoPrintFigure } from "./theme-logo-print.js";
 import "./theme-logo-print.js";
@@ -114,6 +115,19 @@ it("while asking, shows an empty paper box marked busy and the caption", async (
   expect(figure.getAttribute("aria-busy")).toBe("true");
   expect(figure.textContent!.trim()).toBe(fill("appearance.logo_print", { width: "80" }));
   expect(figure.querySelector("img")).toBeNull();
+  await expect.poll(() => el.shadowRoot!.querySelectorAll(".paper wt-placeholder").length).toBe(2);
+  const root = el.closest("[data-wt-theme-root]")!;
+  const shade = () =>
+    getComputedStyle(el.shadowRoot!.querySelector(".paper wt-placeholder")!).backgroundColor;
+  root.setAttribute("data-theme", "light");
+  const light = shade();
+  root.setAttribute("data-theme", "dark");
+  expect(shade()).toBe(light);
+  await expect
+    .poll(() => el.shadowRoot!.querySelector("[data-stage=waiting]")?.checkVisibility(), {
+      timeout: 7000,
+    })
+    .toBe(true);
 });
 
 it("shows the picture and the caption", async () => {
@@ -179,9 +193,11 @@ it("a failed ask says so and Try again asks again", async () => {
   const el = await mount(image);
   await vi.waitFor(() => expect(q(el, '[data-test="logo-print-failed"]')).not.toBeNull());
   const failed = q(el, '[data-test="logo-print-failed"]')!;
-  expect(failed.textContent).toContain(t("appearance.logo_print_failed"));
+  expect(failed.querySelector("[data-first-read-failed] [role=alert]")?.textContent).toContain(
+    t("appearance.logo_print_failed"),
+  );
   const retry = failed.querySelector<HTMLElementTagNameMap["wt-button"]>("wt-button")!;
-  expect(retry.textContent!.trim()).toBe(t("appearance.logo_print_retry"));
+  expect(retry.textContent!.trim()).toBe(readStateCopy(currentLocale()).retry);
   expect(q(el, '[data-test="logo-print"]')).toBeNull();
   retry.click();
   await vi.waitFor(() => expect(q(el, '[data-test="logo-print"] img')).not.toBeNull());

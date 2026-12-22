@@ -17,6 +17,7 @@ export const catalanFloorPlanEditor = {
   "floor_plan_editor.unnamed": "Sense nom",
   "floor_plan_editor.reload": "Torna a carregar",
   "floor_plan_editor.load_error": "No s’ha pogut carregar el plànol de sala.",
+  "floor_plan_editor.zones_error": "No s’han pogut carregar les zones.",
   "floor_plan_editor.fixed": "Fixa",
   "floor_plan_editor.rotate": "Gira {name}",
   "floor_plan_editor.keys": "Mou-la amb les fletxes. Canvia’n la mida amb Maj i les fletxes.",

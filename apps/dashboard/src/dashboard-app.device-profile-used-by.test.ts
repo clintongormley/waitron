@@ -110,7 +110,9 @@ it("keeps phone rows steady when the Used by tap target appears", async () => {
   const count = () => row().querySelector<HTMLAnchorElement>('a[href="/devices/profile/dp1"]');
   let loadingHeight: number;
   try {
-    await expect.element(page.getByText("Loading…", { exact: true })).toBeVisible();
+    await vi.waitFor(() =>
+      expect(row().querySelector('[part="profile-device-status"] wt-placeholder')).toBeVisible(),
+    );
     loadingHeight = row().getBoundingClientRect().height;
   } finally {
     sendDevices();

@@ -20,7 +20,13 @@ import type { DashboardApi } from "../api/client.js";
 import type { PagePrinterEntry } from "../api/printing-api.js";
 import { codeOf } from "../i18n/codes.js";
 import { refusal } from "../i18n/form-message.js";
-import { fill, t } from "../i18n/t.js";
+import "@waitron/ui/src/components/wt-placeholder.js";
+import { panelReadFailure } from "@waitron/dashboard-kit";
+import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import { FirstListRead } from "./first-list-read.js";
+import { dashboardReadError, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import { isSharedDisplay } from "../device-profile-types.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 
@@ -31,7 +37,6 @@ export interface PrinterPurpose {
 
 type PurposeField = keyof PrinterPurpose;
 type PurposeOption = { value: string; label: string };
-export type PurposeOptions = { options: PurposeOption[]; error?: string };
 
 export const emptyPurpose = (): PrinterPurpose => ({ profileIds: null, stationIds: null });
 
@@ -53,23 +58,46 @@ export function submittedPurpose(purpose: PrinterPurpose): {
   };
 }
 
-export async function purposeOptions(
-  read: () => Promise<PurposeOption[]>,
-): Promise<PurposeOptions> {
-  try {
-    return { options: await read() };
-  } catch (error) {
-    return { options: [], error: codeOf(error) };
+export class PurposeChoices {
+  readonly options: Partial<Record<PurposeField, PurposeOption[]>> = {};
+  readonly failures: Partial<Record<PurposeField, { error: unknown }>> = {};
+
+  constructor(
+    private host: LitElement,
+    private api: Pick<DashboardApi, "listDeviceProfiles">,
+    private stations?: DashboardApi["listStations"],
+  ) {
+    void this.load("profileIds");
+    if (stations) void this.load("stationIds");
+  }
+
+  async load(field: PurposeField) {
+    if (this.failures[field]) {
+      delete this.failures[field];
+      this.host.requestUpdate();
+    }
+    try {
+      const rows =
+        field === "stationIds"
+          ? await this.stations!()
+          : (await this.api.listDeviceProfiles()).filter(
+              ({ formFactor }) => !isSharedDisplay(formFactor),
+            );
+      this.options[field] = rows.map(({ id, name }) => ({ value: id, label: name }));
+    } catch (error) {
+      this.failures[field] = { error };
+    }
+    this.host.requestUpdate();
+  }
+
+  pending(value: PrinterPurpose) {
+    return purposeFields.some(
+      (field) => value[field] !== null && !this.options[field] && !this.failures[field],
+    );
   }
 }
 
-export function profileOptions(api: Pick<DashboardApi, "listDeviceProfiles">) {
-  return purposeOptions(async () =>
-    (await api.listDeviceProfiles())
-      .filter(({ formFactor }) => !isSharedDisplay(formFactor))
-      .map(({ id, name }) => ({ value: id, label: name })),
-  );
-}
+const purposeFields = ["profileIds", "stationIds"] as const;
 
 export function purposeRefusal(error: unknown): PurposeField | "name" | undefined {
   const code = codeOf(error);
@@ -160,8 +188,17 @@ export const printerPurposeStyles = css`
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
   }
-  .printer-purpose-choice wt-combobox {
+  .printer-purpose-field {
+    position: relative;
     margin-inline-start: calc(var(--printer-purpose-checkbox-size) + var(--wt-space-2));
+  }
+  .printer-purpose-field.pending wt-combobox {
+    visibility: hidden;
+  }
+  .printer-purpose-field wt-placeholder {
+    position: absolute;
+    inset: 0;
+    height: 100%;
   }
   .printer-calibration-hint {
     text-wrap: balance;
@@ -171,20 +208,30 @@ export const printerPurposeStyles = css`
 export function renderPrinterPurpose({
   kind,
   value,
-  profiles,
-  stations,
+  choices,
+  read,
   disabled,
   error,
   change,
 }: {
   kind: "receipt" | "office";
   value: PrinterPurpose;
-  profiles: PurposeOptions | undefined;
-  stations?: PurposeOptions;
+  choices: PurposeChoices;
+  read: FirstListRead;
   disabled: boolean;
   error: Partial<Record<PurposeField, string>>;
   change: (field: PurposeField, ids: string[] | null) => void;
 }) {
+  const failed = purposeFields.filter((field) => value[field] !== null && choices.failures[field]);
+  const failure = panelReadFailure(
+    ...failed.map((field) =>
+      dashboardReadError(
+        choices.failures[field]!.error,
+        t(field === "profileIds" ? "device_profiles.load_failed" : "devices.stations_load_failed"),
+      ),
+    ),
+  );
+  const copy = readStateCopy(currentLocale());
   const choice = (field: PurposeField) => {
     const kitchen = field === "stationIds";
     const title = kitchen
@@ -199,8 +246,8 @@ export function renderPrinterPurpose({
         ? "print-invoices"
         : "print-receipts";
     const ids = value[field];
-    const choices = kitchen ? stations : profiles;
-    const message = error[field] ?? refusal(choices?.error ?? null) ?? "";
+    const options = choices.options[field];
+    const message = error[field] ?? "";
     return html`<div class="printer-purpose-choice ${ids === null ? "" : "selected"}">
       <label>
         <input
@@ -213,28 +260,41 @@ export function renderPrinterPurpose({
         <span><strong>${title}</strong><small>${hint}</small></span>
       </label>
       ${
-        ids === null
+        ids === null || choices.failures[field]
           ? nothing
-          : html`<wt-combobox
-              name=${field}
-              label=${t(kitchen ? "printers.used_by_stations" : "device_profiles.title")}
-              multiple
-              required
-              .options=${choices?.options ?? []}
-              .values=${ids}
-              .error=${message}
-              .invalid=${message !== ""}
-              ?disabled=${disabled || choices === undefined || choices.error !== undefined}
-              @wt-change=${(event: CustomEvent<{ values: string[] }>) => {
-                event.stopPropagation();
-                change(field, [...event.detail.values].sort());
-              }}
-            ></wt-combobox>`
+          : html`<div class="printer-purpose-field ${options ? "" : "pending"}">
+              ${!options && read.view !== "quiet" ? html`<wt-placeholder></wt-placeholder>` : nothing}
+              <wt-combobox
+                name=${field}
+                label=${t(kitchen ? "printers.used_by_stations" : "device_profiles.title")}
+                multiple
+                required
+                .options=${options ?? []}
+                .values=${ids}
+                .error=${message}
+                .invalid=${message !== ""}
+                ?disabled=${disabled || !options}
+                @wt-change=${(event: CustomEvent<{ values: string[] }>) => {
+                  event.stopPropagation();
+                  change(field, [...event.detail.values].sort());
+                }}
+              ></wt-combobox>
+            </div>`
       }
     </div>`;
   };
   return html`<fieldset class="printer-purpose">
     <legend>${t("printers.purpose_heading")}</legend>
+    ${
+      failure
+        ? firstReadNotice(
+            failure.unreachable ? "unreachable" : { failed: failure.message },
+            copy,
+            () => Promise.all(failed.map((field) => choices.load(field))),
+            true,
+          )
+        : firstReadNotice(read.view, copy, undefined, true)
+    }
     ${choice("profileIds")} ${kind === "receipt" ? choice("stationIds") : nothing}
   </fieldset>`;
 }
@@ -254,6 +314,7 @@ export class PrinterAddPurpose extends LitElement {
   static override styles = [
     baseStyles,
     printerPurposeStyles,
+    dashboardReadNoticeStyles,
     css`
       wt-modal::part(dialog) {
         height: fit-content;
@@ -279,7 +340,11 @@ export class PrinterAddPurpose extends LitElement {
   @property({ attribute: false }) draftParent?: object;
   @state() private name = "";
   @state() private purpose = emptyPurpose();
-  @state() private profiles?: PurposeOptions;
+  private choices?: PurposeChoices;
+  readonly #purposeRead = new FirstListRead(
+    this,
+    () => !!this.entry && this.canAssign && !!this.choices?.pending(this.purpose),
+  );
   @state() private fieldErrors: Partial<Record<PurposeField | "name", string>> = {};
   readonly #feedback = new FormFeedback(this);
   @state() private sending = false;
@@ -304,13 +369,15 @@ export class PrinterAddPurpose extends LitElement {
   }
 
   protected override willUpdate(changes: PropertyValues<this>): void {
+    if (changes.has("entry") || changes.has("canAssign")) {
+      this.choices = this.entry && this.canAssign ? new PurposeChoices(this, this.api!) : undefined;
+    }
     if (changes.has("entry") && this.entry !== null) {
       this.#scope?.dispose();
       this.#scope = undefined;
       this.purpose = emptyPurpose();
       this.#baseline = { name: this.suggestedName.trim(), purpose: this.purpose };
       this.fieldErrors = {};
-      this.profiles = undefined;
       this.name = this.suggestedName;
       this.#feedback.reset();
       this.refusedCode = null;
@@ -339,12 +406,6 @@ export class PrinterAddPurpose extends LitElement {
 
   protected override updated(changes: PropertyValues<this>): void {
     if (changes.has("entry") && this.entry !== null) void this.#selectName(this.entry);
-    if ((changes.has("entry") || changes.has("canAssign")) && this.entry && this.canAssign) {
-      const entry = this.entry;
-      void profileOptions(this.api!).then((profiles) => {
-        if (this.entry === entry && this.isConnected) this.profiles = profiles;
-      });
-    }
   }
 
   /** Once the dialog has opened and focused its field, so typing replaces the suggested name. */
@@ -446,11 +507,12 @@ export class PrinterAddPurpose extends LitElement {
           }}
         ></wt-input>
         ${
-          this.canAssign
+          this.canAssign && this.choices
             ? renderPrinterPurpose({
                 kind: "office",
                 value: this.purpose,
-                profiles: this.profiles,
+                choices: this.choices,
+                read: this.#purposeRead,
                 disabled: this.sending,
                 error: this.fieldErrors,
                 change: (field, ids) => {

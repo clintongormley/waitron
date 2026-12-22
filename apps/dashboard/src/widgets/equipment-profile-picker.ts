@@ -19,6 +19,7 @@ import { fill, t } from "../i18n/t.js";
 import { pairedHeadingStyles, pairedHeadingTick } from "@waitron/ui/src/paired-heading.js";
 import "@waitron/ui/src/components/wt-card.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
+import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
 import { FirstListRead } from "./first-list-read.js";
 
 export interface EquipmentProfileAssignment {
@@ -34,6 +35,7 @@ export class EquipmentProfilePicker extends LitElement {
   static override styles = [
     baseStyles,
     FirstListRead.styles,
+    dashboardReadNoticeStyles,
     tickListStyles,
     pairedHeadingStyles,
     css`
@@ -52,7 +54,7 @@ export class EquipmentProfilePicker extends LitElement {
   @state() private choices?: Awaited<ReturnType<EquipmentProfileAssignment["load"]>>;
   @state() private selected: string[] = [];
   @state() private busy = false;
-  @state() private error: string | null = null;
+  @state() private error: { cause: unknown } | null = null;
   #scope?: DraftScope<string[]>;
   #leave?: LeaveCoordinator;
   readonly #profilesRead = new FirstListRead(this, () => this.#loading);
@@ -88,7 +90,7 @@ export class EquipmentProfilePicker extends LitElement {
         },
       }));
     } catch (error) {
-      this.error = codeOf(error);
+      this.error = { cause: error };
     }
   }
 
@@ -127,7 +129,7 @@ export class EquipmentProfilePicker extends LitElement {
       if (addAnother) this.dispatchEvent(new CustomEvent("equipment-profiles-add-another"));
       this.renderRoot.querySelector<WtDialog>("wt-dialog")!.closeAfter("saved");
     } catch (error) {
-      this.error = codeOf(error);
+      this.error = { cause: error };
     } finally {
       this.busy = false;
     }
@@ -138,9 +140,6 @@ export class EquipmentProfilePicker extends LitElement {
     const reader = kind === "reader";
     const failed = this.choices === undefined && this.error !== null;
     const loading = this.#loading;
-    const retry = html`<wt-button variant="primary" @click=${() => void this.#load()}
-      >${t("equipment_profiles.retry")}</wt-button
-    >`;
     return html`<wt-dialog
       data-test="equipment-profile-picker"
       heading=${
@@ -162,7 +161,11 @@ export class EquipmentProfilePicker extends LitElement {
         this.choices === undefined
           ? this.error === null
             ? this.#profilesRead.render()
-            : nothing
+            : dashboardReadNotice(
+                this.error.cause,
+                () => this.#load(),
+                t("device_profiles.load_failed"),
+              )
           : this.choices.length === 0
             ? html`<wt-card>${emptyReadMessage(t("equipment_profiles.empty"))}</wt-card>`
             : html`<fieldset class=${reader ? "tick-list tick-list-full-size" : "tick-list"}>
@@ -183,7 +186,10 @@ export class EquipmentProfilePicker extends LitElement {
               </fieldset>`
       }
       ${reader ? html`<p class="later">${t("equipment_profiles.reader_later")}</p>` : nothing}
-      <wt-form-actions slot="footer" .error=${this.error === null ? "" : codeMessage(this.error)}>
+      <wt-form-actions
+        slot="footer"
+        .error=${failed || this.error === null ? "" : codeMessage(codeOf(this.error.cause))}
+      >
         ${
           reader
             ? html`<wt-button
@@ -204,7 +210,7 @@ export class EquipmentProfilePicker extends LitElement {
         }
         ${
           failed
-            ? retry
+            ? nothing
             : reader
               ? html`<wt-button
                   data-test="save-equipment-profiles"

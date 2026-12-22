@@ -523,7 +523,6 @@ export const catalanPrinters = {
   "equipment_profiles.empty": "No hi ha cap perfil de dispositiu disponible.",
   "equipment_profiles.leave": "Deixa sense assignar",
   "equipment_profiles.save": "Desa els perfils",
-  "equipment_profiles.retry": "Torna-ho a provar",
   "equipment.holder_with_person": "{device} ({person})",
   "equipment.holder_none": "No ho porta ningú",
   "equipment.qr_label_dialog": "Etiqueta QR…",

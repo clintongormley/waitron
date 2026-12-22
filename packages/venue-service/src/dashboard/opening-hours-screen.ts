@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { zoneDateFormatter } from "@waitron/shared";
 import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
@@ -57,6 +57,7 @@ import {
   yearScrollMonth,
   type CalendarSpan as View,
 } from "./calendar-navigation.js";
+import { openingHoursScreenStyles } from "./opening-hours-screen-styles.js";
 import { CalendarNow, calendarNowStyles } from "./calendar-now.js";
 import {
   CalendarSelectMode,
@@ -137,52 +138,7 @@ export class OpeningHoursScreen extends LitElement {
     calendarSelectionStyles,
     calendarSelectModeStyles,
     dayBoxActionStyles,
-    css`
-      :host {
-        display: block;
-        min-width: 0;
-      }
-      h1 {
-        margin-top: 0;
-      }
-      a {
-        color: var(--wt-color-primary-text);
-      }
-      .month-back {
-        padding: 0;
-        border: 0;
-        background: transparent;
-        color: var(--wt-color-primary-text);
-        font: inherit;
-        cursor: pointer;
-        min-height: var(--wt-tap-min);
-        text-transform: capitalize;
-      }
-      [data-first-read-failed] {
-        margin-block-end: var(--wt-space-4);
-      }
-      .title {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--wt-space-4);
-        margin-block-end: var(--wt-space-4);
-      }
-      [slot="calendar-header"] {
-        display: block;
-        margin-block-end: var(--wt-space-2);
-      }
-      .title h1 {
-        margin: 0;
-      }
-      .month-back:focus-visible {
-        outline: var(
-          --pointer-focus-ring,
-          var(--wt-field-line-width-active) solid var(--wt-color-focus)
-        );
-        outline-offset: var(--wt-focus-offset);
-      }
-    `,
+    openingHoursScreenStyles,
   ];
   @property({ attribute: false }) api!: OpeningHoursApi;
   @property({ type: Boolean }) readOnly = false;

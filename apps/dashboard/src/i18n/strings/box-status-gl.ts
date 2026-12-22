@@ -44,6 +44,7 @@ export const galicianBoxStatus = {
   "box_status.network.copy_unverified": "Non se puido comprobar a copia escrita para o arranque.",
   "box_status.network.copy_unsafe":
     "Non se puido comprobar que a unidade de arranque ou a localización da copia admitan escritura.",
+  "box_status.network.scan_failed": "Non se puideron cargar as redes wifi.",
   "box_status.network.scan": "Busca redes wifi",
   "box_status.network.scan_again": "Volve buscar",
   "box_status.network.join": "Conecta",

@@ -17,6 +17,7 @@ export const galicianFloorPlanEditor = {
   "floor_plan_editor.unnamed": "Sen nome",
   "floor_plan_editor.reload": "Volve cargar",
   "floor_plan_editor.load_error": "Non se puido cargar o plano de sala.",
+  "floor_plan_editor.zones_error": "Non se puideron cargar as zonas.",
   "floor_plan_editor.fixed": "Fixa",
   "floor_plan_editor.rotate": "Xira {name}",
   "floor_plan_editor.keys": "As frechas móvena. Maiús e as frechas cambian o tamaño.",

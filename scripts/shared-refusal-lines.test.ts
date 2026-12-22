@@ -18,11 +18,6 @@ const shared = new Set([
 ]);
 const existing: Readonly<Record<string, number>> = {
   "apps/dashboard/src/screens/email-settings-panel.ts": 1,
-  "apps/dashboard/src/screens/menu-list-layout.ts": 1,
-  "apps/dashboard/src/screens/recovery-pack-card.ts": 1,
-  "apps/dashboard/src/screens/venue-defaults-panel.ts": 1,
-  "apps/dashboard/src/screens/venue-privacy-panel.ts": 1,
-  "apps/dashboard/src/widgets/hours-record.ts": 1,
   "apps/setup/src/form-styles.ts": 1,
   "apps/setup/src/widgets/drive-backups.ts": 1,
   "packages/fiscal-verifactu/src/setup/recovery-hour.ts": 1,

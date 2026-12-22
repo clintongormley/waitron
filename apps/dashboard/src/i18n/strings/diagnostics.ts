@@ -47,6 +47,8 @@ export const catalanDiagnostics = {
   "problem_report.review_discard": "Descarta la descripció",
   "problem_report.review_queued": "La descripció és a la cua per enviar-la a Waitron Cloud.",
   "problem_report.review_discarded": "S’ha descartat la descripció.",
+  "problem_report.descriptions_load_failed":
+    "No s’han pogut carregar les descripcions de problemes.",
   "problem_report.review_failed": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   "problem_report.cloud_preview": "Annex per a Waitron Cloud",
   "problem_report.send": "Envia a Waitron Cloud",

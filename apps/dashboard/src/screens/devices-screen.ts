@@ -3,7 +3,7 @@ import { subscribeLocalDay } from "@waitron/shared";
 import { DashboardQueries } from "../api/query-controller.js";
 import type { DashboardQueryName } from "../api/live-queries.js";
 import { dashboardPath, devicesAddress } from "../navigation.js";
-import { LitElement, type PropertyValues, type TemplateResult, html, nothing } from "lit";
+import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
 import { customElement, property, state } from "lit/decorators.js";
@@ -58,6 +58,9 @@ import {
   renderPairNumbers,
   renderPairProfileChoices,
 } from "../widgets/device-pairing-fields.js";
+import "@waitron/ui/src/components/wt-placeholder.js";
+import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import {
   dashboardReadError,
@@ -333,6 +336,20 @@ export class DevicesScreen extends LitElement {
     pairingRequestStyles,
     tableTextLinkStyles,
     devicesScreenStyles,
+    css`
+      .printer-field {
+        position: relative;
+        max-width: var(--wt-field-max-width);
+      }
+      .printer-field.pending wt-combobox {
+        visibility: hidden;
+      }
+      .printer-field wt-placeholder {
+        position: absolute;
+        inset: 0;
+        height: 100%;
+      }
+    `,
   ];
 
   @property({ attribute: false }) api!: DashboardApi;
@@ -2192,6 +2209,20 @@ export class DevicesScreen extends LitElement {
     </wt-modal>`;
   }
 
+  #waitingForPrinters(): boolean {
+    return (
+      this.printerListsRead.size < 2 &&
+      !this.#queries.failing("listPrinters") &&
+      !this.#queries.failing("listPagePrinters")
+    );
+  }
+
+  readonly #printerRead = new FirstListRead(
+    this,
+    () =>
+      this.editing !== null && this.#editPrinterRoles().length > 0 && this.#waitingForPrinters(),
+  );
+
   #renderEditDialog(): TemplateResult | typeof nothing {
     const device = this.editing;
     if (device === null) return nothing;
@@ -2203,6 +2234,7 @@ export class DevicesScreen extends LitElement {
     const save = this.#editSaveState();
     const profile = this.#editProfile();
     const printers = this.#editPrinterRoles(profile);
+    const pending = printers.length > 0 && this.#waitingForPrinters();
     const reader = this.#readerIsOffered(profile);
     const hasPrinter = printers.some(({ role }) => role !== "cash_drawer");
     const equipmentHeading = hasPrinter
@@ -2247,37 +2279,40 @@ export class DevicesScreen extends LitElement {
                 aria-labelledby="edit-equipment-heading"
               >
                 <h3 id="edit-equipment-heading">${equipmentHeading}</h3>
+                ${pending ? firstReadNotice(this.#printerRead.view, readStateCopy(currentLocale()), undefined, true) : nothing}
                 ${printers.map((role) => {
                   const loading = this.printerListsRead.size < 2;
                   const options = loading
                     ? []
                     : this.#printerOptions(role, profile, this.#storedChoice(device, role));
-                  return html`<wt-combobox
-                    data-test=${role.test}
-                    name=${role.form}
-                    label=${t(role.label)}
-                    search="auto"
-                    searchPlaceholder=${t("categories.combobox_search")}
-                    noResultsLabel=${t("categories.combobox_no_results")}
-                    inherited-suffix=${t("inherit.suffix")}
-                    .placeholder=${
-                      !loading
-                        ? ""
-                        : this.#queries.failing("listPrinters") ||
-                            this.#queries.failing("listPagePrinters")
-                          ? t("printers.refresh_failed")
-                          : t("device_profiles.printers_loading")
-                    }
-                    .options=${options}
-                    .value=${form[role.form]}
-                    ?disabled=${loading || this.editSaving}
-                    .error=${errors[role.field]}
-                    .invalid=${errors[role.field] !== ""}
-                    @wt-change=${(e: CustomEvent<{ value: string }>) =>
-                      this.isConnected &&
-                      epoch === this.#editEpoch &&
-                      this.#setEdit({ [role.form]: e.detail.value }, role.field)}
-                  ></wt-combobox>`;
+                  return html`<div class="printer-field ${pending ? "pending" : ""}">
+                    ${pending && this.#printerRead.view !== "quiet" ? html`<wt-placeholder></wt-placeholder>` : nothing}
+                    <wt-combobox
+                      data-test=${role.test}
+                      name=${role.form}
+                      label=${t(role.label)}
+                      search="auto"
+                      searchPlaceholder=${t("categories.combobox_search")}
+                      noResultsLabel=${t("categories.combobox_no_results")}
+                      inherited-suffix=${t("inherit.suffix")}
+                      .placeholder=${
+                        !loading
+                          ? ""
+                          : !pending
+                            ? t("printers.refresh_failed")
+                            : t("device_profiles.printers_loading")
+                      }
+                      .options=${options}
+                      .value=${form[role.form]}
+                      ?disabled=${loading || this.editSaving}
+                      .error=${errors[role.field]}
+                      .invalid=${errors[role.field] !== ""}
+                      @wt-change=${(e: CustomEvent<{ value: string }>) =>
+                        this.isConnected &&
+                        epoch === this.#editEpoch &&
+                        this.#setEdit({ [role.form]: e.detail.value }, role.field)}
+                    ></wt-combobox>
+                  </div>`;
                 })}
                 ${reader ? this.#renderReader(errors.reader) : nothing}
               </section>`
