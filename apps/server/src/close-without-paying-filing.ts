@@ -35,9 +35,8 @@ export async function fileDishesOff(
   return corrective.saleId;
 }
 
-/** How the receipt this close filed stands ({@link readCorrectionReceiptPrint}), only when it did
- * not print and is not going by email; empty when it filed none or that
- * names a customer. */
+/** How the receipts this close filed stand ({@link readCorrectionReceiptPrint}), only when one did
+ * not print and is not going by email; empty otherwise. */
 export async function unprintedReceipt(
   tx: Transaction,
   cfg: DeviceRequestConfig,

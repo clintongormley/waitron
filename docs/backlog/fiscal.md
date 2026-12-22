@@ -56,8 +56,9 @@ delivered, but still records `closed_how = 'printed'` (`apps/server/src/bill-reo
 Close without paying (`apps/server/src/close-without-paying-cancel.ts`, `close-without-paying.ts`), Reopen to split
 (`apps/server/src/split-after-print.ts`) and Pay for items (`apps/server/src/pay-for-items.ts`, through
 `split-after-print.ts`) deliver a corrected receipt or credit through `deliverPartialCorrective`. Reopen to split and Pay
-for items do not say on the till when it neither printed nor went by email; Close without paying does, unless the person has
-opened another table or order, or signed out, by then. Its "A corrected receipt prints." can promise a print the box then could not queue, and emails or lists instead.
+for items do not say on the till when it neither printed nor went by email; Close without paying does, unless by
+then the till has left that table or order (another one opened, the table's bill gone to another department, the Counter
+order changed, or the person signed out). Its "A corrected receipt prints." can promise a print the box then could not queue, and emails or lists instead.
 When another till's Check again finishes a card refund and files its correction, the box files the corrective
 under the till that opened the correction (`fileCorrectionAutomatically`, `apps/server/src/invoice-correction-alerts.ts`)
 but prints it at the till that asked. When nothing was queued there, that till shows "Receipt could not print"

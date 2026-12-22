@@ -114,11 +114,11 @@ const PRINT_ORDER: readonly OriginalReceiptPrint["status"][] = [
 ];
 
 /**
- * How the receipts a filing printed stand: of the corrective `correctiveSaleId` and, for each
- * deposit whose deduction line it reverses, the newest corrective of that deposit's correction
- * target, leaving out each sale with a counterparty and each with an email delivery that has not
- * failed. Answers the status furthest from printed, and whether `deviceId` is the corrective
- * sale's device; undefined when no sale is left.
+ * How the receipts a filing printed stand: of the sale `correctiveSaleId` (a corrective, or a
+ * bill's first receipt) and, for each deposit whose deduction line it reverses, the newest
+ * corrective of that deposit's correction target, leaving out each sale with a counterparty and each
+ * with an email delivery that has not failed. Answers the status furthest from printed, and whether
+ * `deviceId` is that sale's device; undefined when no sale is left.
  */
 export async function readFilingReceiptPrint(
   tx: Transaction,
@@ -182,7 +182,7 @@ export async function readFilingReceiptPrint(
   return { status, thisDevice: deviceId !== null && corrective?.deviceId === deviceId };
 }
 
-/** {@link readFilingReceiptPrint} of the corrective a correction filed, for `cfg`'s device;
+/** {@link readFilingReceiptPrint} of the sale a request filed, for `cfg`'s device;
  * undefined when it filed none or the read failed, which never undoes the request. */
 export async function readCorrectionReceiptPrint(
   tx: Transaction,
