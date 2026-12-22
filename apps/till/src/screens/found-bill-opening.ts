@@ -796,6 +796,11 @@ export class FoundBillOpening {
     );
   }
 
+  releasePaidBill(open: PayingOrder): void {
+    this.releaseFoundCounterBill(open);
+    if (open.found) this.refreshPaidBill(open.billId);
+  }
+
   releaseFoundCounterBill(open: PayingOrder): void {
     if (
       open.surface !== "counter" ||

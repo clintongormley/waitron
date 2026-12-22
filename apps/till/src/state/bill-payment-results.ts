@@ -381,6 +381,9 @@ export class BillPaymentResults {
 
   #checked(open: BillPaying, result: BillPaymentResult | PayRefusal): result is BillPaymentResult {
     const checked = "payment" in result;
+    const mark = this.app.unknownCardOutcome.get(open.billId);
+    if (!checked && result.code === "unread" && mark?.windowCause === "reader")
+      this.app.unknownCardOutcome.set(open.billId, { ...mark, windowCause: undefined });
     if (!open.refusal || open.refusal.code === "unread" || open.refusal === this.#checkRefusal) {
       this.#checkRefusal = checked ? undefined : result;
       if (open.refusal || !checked)
@@ -444,7 +447,6 @@ export class BillPaymentResults {
     this.#rereadWaitingFor(open);
   }
 
-  // A late answer must leave the next guest’s form alone.
   async #onPendingEnded(
     reread: Pick<PendingReread, "dialogId" | "billId">,
     taken: PayTaken,

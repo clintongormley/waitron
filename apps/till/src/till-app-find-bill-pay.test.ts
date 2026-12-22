@@ -449,7 +449,7 @@ it("Cancel payment asks the box to stop that submission, and a decline then says
   expect(dialog(el)).toBe(shown);
 });
 
-it("checks directly from Pay after reopening Find a bill without sending a second charge", async () => {
+async function readerTimedOut(direct: boolean, ...answers: Parameters<typeof findBill>[0]) {
   const { el, posts, api } = await findBill([
     () => {
       const submissionId = String(posts[0]!.body!.submissionId);
@@ -458,18 +458,22 @@ it("checks directly from Pay after reopening Find a bill without sending a secon
       vi.mocked(api.getFindBill).mockResolvedValue({
         ...found,
         pendingReader: true,
-        collectionStatus: null,
+        ...(direct ? { collectionStatus: null } : {}),
       });
       api.getBillBalance = vi.fn().mockResolvedValue(balance);
       return json({ outcome: "timeout", payment, balance });
     },
-    () => receivedCard("reader"),
+    ...answers,
   ]);
-  await openCollectionPay(el);
-  await takeBillPaymentFromDialog(el);
+  await payWith(el, "card");
   await expect
     .poll(() => inDialog(el, "[data-pay-reserved]")?.textContent)
     .toContain(money("52.00"));
+  return { el, api, posts };
+}
+
+it("checks directly from Pay after reopening Find a bill without sending a second charge", async () => {
+  const { el, posts } = await readerTimedOut(true, () => receivedCard("reader"));
   await closeBillPay(el);
   await vi.waitFor(() => expect(dialog(el)).toBeNull());
   await flush(el);
@@ -485,30 +489,17 @@ it("checks directly from Pay after reopening Find a bill without sending a secon
 });
 
 it("a reader timeout marks the bill: the window, also once reopened from Find a bill, says the card reader did not answer, and the next Check again looks up the same submission", async () => {
-  const { el, api, posts } = await findBill([
-    () => readerAnswer("timeout"),
-    () => receivedCard("reader"),
-  ]);
-  let shown = await openPay(el);
-  emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
-  await vi.waitFor(() => expect(shown.refusal?.code).toBe("card_timeout"));
-  emit(shown, "presented-pay-close");
-  await vi.waitFor(() => expect(pay(el)).toBeNull());
-  await flush(el);
+  const { el, posts } = await readerTimedOut(false, () => receivedCard("reader"));
+  await closeBillPay(el);
   expect(windowOf(el)!.error).toBe("find_bill.reader_unanswered");
   emit(windowOf(el)!, "find-bill-close");
   await vi.waitFor(() => expect(windowOf(el)).toBeNull());
 
-  vi.mocked(api.getFindBill).mockResolvedValue({
-    ...found,
-    collectionStatus: null,
-    pendingReader: true,
-  });
   await reopen(el);
 
   expect(windowOf(el)!.error).toBe("find_bill.reader_unanswered");
-  shown = await openPay(el);
-  emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
+  await openCollectionPay(el);
+  await press(el, "[data-quiet-pay-card]");
   await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
   expect(posts).toHaveLength(2);
   expectCheck(posts);
@@ -749,25 +740,19 @@ it.each([
 );
 
 it("a check after a reader timeout that the box then leaves unanswered makes S/101 say the box did not answer", async () => {
-  const { el, posts } = await findBill([
-    () => readerAnswer("timeout"),
-    () => {
-      throw new TypeError("Failed to fetch");
-    },
-  ]);
-  const shown = await openPay(el);
-  emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
-  await vi.waitFor(() => expect(shown.refusal?.code).toBe("card_timeout"));
+  const { el, posts } = await readerTimedOut(false, () => {
+    throw new TypeError("Failed to fetch");
+  });
   expect(windowOf(el)!.error).toBe("find_bill.reader_unanswered");
 
-  emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
+  await press(el, "[data-check-pending]");
 
-  await vi.waitFor(() => expect(shown.refusal?.code).toBe("sale.unconfirmed"));
+  await vi.waitFor(() => expect(dialog(el)?.refusal?.code).toBe("unread"));
   expectCheck(posts);
   await flush(el);
+  expect(inDialog(el, "[data-pay-reserved]")?.textContent).toContain(money("52.00"));
   expect(windowOf(el)!.error).toBe("sale.unconfirmed");
-  emit(shown, "presented-pay-close");
-  await vi.waitFor(() => expect(pay(el)).toBeNull());
+  await closeBillPay(el);
   emit(windowOf(el)!, "find-bill-close");
   await vi.waitFor(() => expect(windowOf(el)).toBeNull());
   await reopen(el);
