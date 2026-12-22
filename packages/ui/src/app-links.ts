@@ -8,9 +8,10 @@ export function leftToBrowser(event: MouseEvent): boolean {
 
 /** A link opens on Enter alone; with this as its `keydown` it opens on Space too, as a button does. */
 export function pressLinkOnSpace(event: KeyboardEvent): void {
-  if (event.key !== " " || !(event.target instanceof HTMLAnchorElement)) return;
+  const pressed = event.composedPath()[0];
+  if (event.key !== " " || !(pressed instanceof HTMLAnchorElement)) return;
   event.preventDefault();
-  event.target.click();
+  pressed.click();
 }
 
 /** Opens a click on a same-origin link accepted by `isAppPath` inside `host` with `open` instead of

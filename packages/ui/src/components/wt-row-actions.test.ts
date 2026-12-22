@@ -2891,6 +2891,35 @@ describe("a link entry", () => {
     expect(popup.matches(":popover-open")).toBe(false);
   });
 
+  it("opens its page once on Space and closes the menu", async () => {
+    const { el, link } = await mountLinkAndButton();
+    const clicked = vi.fn();
+    link.addEventListener("click", clicked);
+    link.focus();
+    const outcome = await clickOutcome(link, () => userEvent.keyboard(" "));
+    expect(outcome).toEqual({ hash: "#wine", defaultPrevented: false });
+    expect(clicked).toHaveBeenCalledTimes(1);
+    expect(el.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false);
+  });
+
+  it("opens a wt-button link once on held Space and closes the menu", async () => {
+    const el = (await mount(
+      '<wt-row-actions label="Account"><wt-button href="#hours">My hours</wt-button></wt-row-actions>',
+    )) as WtRowActions;
+    const button = el.querySelector("wt-button")!;
+    await button.updateComplete;
+    const clicked = vi.fn((event: Event) => event.preventDefault());
+    button.addEventListener("click", clicked);
+    el.show();
+    const presses: KeyboardEvent[] = [];
+    button.addEventListener("keydown", (event) => presses.push(event));
+    button.focus();
+    await userEvent.keyboard("{ >2/}");
+    expect(presses.map((event) => event.defaultPrevented)).toEqual([true, true]);
+    expect(clicked).toHaveBeenCalledTimes(1);
+    expect(el.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false);
+  });
+
   it("opens its page on Enter when not disabled", async () => {
     const { el, link } = await mountLinkAndButton();
     const popup = el.shadowRoot!.querySelector<HTMLElement>("[popover]")!;

@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, query, queryAssignedElements, state } from "lit/decorators.js";
 import { belongsToComposition } from "@waitron/ui-core/submit-on-enter";
+import { pressLinkOnSpace } from "../app-links.js";
 import { baseStyles, disabledStyles, popupSurfaceStyles } from "../base-styles.js";
 import { popupIndex, popupPlacement } from "../popup-helpers.js";
 import { delegatesFocusShadowRootOptions } from "../interactive.js";
@@ -723,6 +724,10 @@ export class WtRowActions extends LitElement {
 
   private onKeydown(event: KeyboardEvent): void {
     if (event.defaultPrevented || !this.#isOpen) return;
+    if (event.key === " " && event.composedPath()[0] instanceof HTMLAnchorElement) {
+      event.preventDefault();
+      return;
+    }
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
@@ -786,6 +791,7 @@ export class WtRowActions extends LitElement {
         popover
         @toggle=${this.onToggle}
         @keydown=${this.onKeydown}
+        @keyup=${pressLinkOnSpace}
         @click=${this.onPopupClick}
       >
         ${

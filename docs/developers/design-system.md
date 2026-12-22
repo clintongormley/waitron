@@ -468,6 +468,7 @@ button colours in forced-colours mode. Use `loading`, `unavailable`, `aria-descr
 
 A disabled link keeps its accessible name and withholds its address so the browser menu offers no
 destination. Links passed to `wt-row-actions` keep their address because the caller owns the anchor.
+You can press Space or Enter to open a focused menu link. The menu handles Space for you.
 For a text link inside a Dashboard table cell, add `tableTextLinkStyles` from `@waitron/ui` to the
 screen styles and place `part="table-text-link"` on the anchor. It applies the primary text colour
 and keyboard focus ring. The screen sets the underline and target size to suit the link's design.
@@ -487,7 +488,9 @@ that support browser link dragging. If the row has its own drag or hold action, 
 The dashboard routes a plain click through its navigation guard. Put `data-own-click` on a link
 or on the `wt-button` that draws it when your screen handles a plain click itself. In that handler,
 use `leftToBrowser` to leave modified clicks to the browser. Where a link stands in
-for a button, pass `pressLinkOnSpace` to its `keydown` so Space opens it too.
+for a button, pass `pressLinkOnSpace` to the `keydown` of the link, or of the `wt-button` that
+draws it, so Space opens it too. Inside `wt-row-actions`, leave this to the menu. It opens the link
+when you release Space.
 
 ### Invoice page images
 

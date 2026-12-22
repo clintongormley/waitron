@@ -2044,6 +2044,7 @@ it("Adjust framing in the photo's menu links to its own address; Ctrl-click leav
   const item = await openFrameItem();
   expect(item.getAttribute("href")).toBe("/images/photo/one/view/framing");
   expect(item.textContent?.trim()).toBe("Adjust framing");
+  expect(item).toHaveAccessibleName("Adjust framing: Pan");
   let handled = true;
   el.addEventListener(
     "click",
