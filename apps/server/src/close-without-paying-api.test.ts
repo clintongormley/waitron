@@ -2618,9 +2618,10 @@ describe("closing it", () => {
       /** Closes the bill, then sends the same request again; answers where its new receipt went. */
       async function delivered(bill: CloseBill, total: number) {
         const request = await requestFor(bill);
-        expect(await post(bill, request)).toMatchObject({ status: 200 });
+        const answer = await post(bill, request);
+        expect(answer).toMatchObject({ status: 200 });
         const rows = bookRows();
-        expect(await post(bill, request)).toMatchObject({ status: 200 });
+        expect(await post(bill, request)).toEqual(answer);
         expect(bookRows()).toEqual(rows);
         const [sale] = await venue.db
           .select()
@@ -2628,6 +2629,7 @@ describe("closing it", () => {
           .where(eq(sales.workingOrderId, bill.tabId));
         expect(sale!.total).toBe(total);
         return {
+          receiptPrint: (answer.body as { receiptPrint?: unknown }).receiptPrint,
           printed: (await jobs()).filter((job) => job.saleId === sale!.id),
           deliveries: await venue.db
             .select()
@@ -2637,7 +2639,8 @@ describe("closing it", () => {
       }
 
       it.each(bills)("%s: prints once on the till", async (_, served, total) => {
-        const { printed, deliveries } = await delivered(await served(), total);
+        const { receiptPrint, printed, deliveries } = await delivered(await served(), total);
+        expect(receiptPrint).toBeUndefined();
         expect(printed).toMatchObject([
           { printerId: await tillPrinter(), kind: "document", receiptCopy: false },
         ]);
@@ -2648,16 +2651,32 @@ describe("closing it", () => {
         "%s: listed once as not delivered, on a till with no receipt printer",
         async (_, served, total) => {
           await withoutTillPrinter();
-          const { printed, deliveries } = await delivered(await served(), total);
+          const { receiptPrint, printed, deliveries } = await delivered(await served(), total);
+          expect(receiptPrint).toEqual({ status: "not_queued", thisDevice: true });
           expect(printed).toEqual([]);
           expect(deliveries).toMatchObject([{ medium: "receipt", status: "failed" }]);
         },
       );
 
+      it("whose print the box cannot write: answers so, and is listed", async () => {
+        const bill = await soupServed();
+        venue.db.run(sql`create trigger refuse_document before insert on print_jobs
+          when new.sale_id is not null begin select raise(abort, 'refused'); end`);
+        onTestFinished(() => {
+          venue.db.run(sql`drop trigger refuse_document`);
+        });
+        const { receiptPrint, printed, deliveries } = await delivered(bill, 600);
+        expect(receiptPrint).toEqual({ status: "not_queued", thisDevice: true });
+        expect(printed).toEqual([]);
+        expect(deliveries).toMatchObject([{ medium: "receipt", status: "failed" }]);
+      });
+
       it("issued before by the close of day: stays listed, not printed", async () => {
         const bill = await soupServed();
         await issuedByCloseOfDay(bill);
-        const { printed, deliveries } = await delivered(bill, 1800);
+        const { receiptPrint, printed, deliveries } = await delivered(bill, 1800);
+        // The receipt this close filed is the corrective, which printed.
+        expect(receiptPrint).toBeUndefined();
         expect(printed).toEqual([]);
         expect(deliveries).toMatchObject([{ medium: "receipt", status: "failed" }]);
       });

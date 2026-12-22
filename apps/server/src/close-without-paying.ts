@@ -779,7 +779,7 @@ export type CloseDeps = UnpaidDepartureDeps & Pick<InvoiceCorrectionDeps, "invoi
  * cancels the whole bill instead ({@link cancelBill}).
  * `fallbackLocale` names the reason for an operator with no language of their own. The answer's
  * `state` is the party's; a bill with no party answers `closed`, even one still waiting for a refund.
- * Its `receiptPrint` is {@link unprintedReceipt}'s, of the corrective this filed.
+ * Its `receiptPrint` is {@link unprintedReceipt}'s, of the receipt or corrective this filed.
  */
 export async function closeWithoutPaying(
   tx: Transaction,
@@ -892,7 +892,9 @@ export async function closeWithoutPaying(
         activityKey: `close-without-paying:${billId}:${req.submissionId}`,
         stopEveryDish: true,
       });
-      return { ...left, ...(await unprintedReceipt(tx, cfg, filed)) };
+      // A bill with no receipt before files its first one, and no corrective.
+      const receipt = prepared.saleId === null ? saleId : filed;
+      return { ...left, ...(await unprintedReceipt(tx, cfg, receipt)) };
     },
   );
 }
