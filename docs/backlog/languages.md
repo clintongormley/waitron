@@ -14,15 +14,12 @@ their full text.
   [C125 spec](../superpowers/specs/2026-11-30-c125-regional-languages.md) has the receipt wording
   sources and the remaining work for setup, dashboard and till.
 
-- **Galician staff guides (A2218).** Check the [Table service guide](../../apps/server/src/guide/gl/table-service.md)
-  from the till at `#pay-window` after reload in the release build. Translate the remaining pages
-  in the [guide plan](../superpowers/plans/2026-12-21-k-a2218-galician-guides.md) before enabling Galician.
-
 - **Galician for Setup and Dashboard release checks (A2064).** Check first setup,
   Dashboard sign-in, a saved setting and language changes in the
   [release build](../superpowers/plans/2026-12-15-e-a2064-galician-dashboard.md).
   The [Galician guide previews](../superpowers/plans/2026-12-21-k-a2218-galician-guides.md)
-  include Devices, Card readers, Printers, Modules, Email and About Waitron. Check Setup’s
+  cover all pages. Check the till link to [Table service](../../apps/server/src/guide/gl/table-service.md)
+  at `#pay-window` after reload in the release build. Check Setup’s
   link to `email#test-results` when Galician is selectable. Match the Modules guide to the
   recovery buttons and accountant workbook headings when those have Galician wording.
   Check Dashboard links to Servers, Backups and Backup recovery and the Products course link.

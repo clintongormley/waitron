@@ -851,12 +851,8 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   Both previews include the till’s Make now and counter send prompts and the Kitchen service guide.
   Follow the [remaining Setup and Dashboard plan](superpowers/plans/2026-12-19-k-c125-4a-remaining.md).
   Check the shared restore clock window in both previews before enabling them.
-  The Galician Table service guide is available for local preview.
+  All [Galician staff guides](superpowers/plans/2026-12-21-k-a2218-galician-guides.md) are available for local preview.
   The Setup, Dashboard and till catalogues, Dashboard and till refusals, and till help are staged in Galician.
-  Preview Servers, Backups, Backup recovery, Appearance, Content and images, Modifiers,
-  Products, Users, Opening hours, Time zone, Data protection, Purchases, Sales, Invoices,
-  Fiscal filing, the AEAT certificate and Box status locally in Galician.
-  Translate the remaining [Galician staff guides](superpowers/plans/2026-12-21-k-a2218-galician-guides.md) for local preview.
   Local attendance, monthly hours and daily report emails have staged Catalan and Valencian wording.
   Full invoices in either language use it for the privacy notice through the venue’s mail server.
   Local box alert emails have staged Catalan and Valencian wording.
@@ -865,8 +861,6 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   sales page and drawer close ticket, and the working-time record, personal-data and copied bills
   downloads have staged Catalan and Valencian wording; a downloaded problem report records either
   language.
-  The Galician equipment and setup guides are ready for local preview.
-  Match «Só con abono» and «Desconto nun menú pechado…» in the Galician Table service guide.
   Complete the C125 release checks before offering Galician, including a reload with
   Galician saved as the staff language.
   [Detail](backlog/languages.md#bundle-regional-languages)

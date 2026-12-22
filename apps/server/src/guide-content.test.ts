@@ -8,8 +8,8 @@ import { describe, expect, it } from "vitest";
 import { GUIDE_LANGUAGES, GUIDE_PAGES, guideRoot, readGuide } from "./guide-catalogue.js";
 import { renderGuide, type RenderedGuide } from "./guide-markdown.js";
 
-const checkedLanguages = [...GUIDE_LANGUAGES, "ca", "ca-ES-valencia"] as const;
-type Language = (typeof checkedLanguages)[number] | "gl";
+const checkedLanguages = [...GUIDE_LANGUAGES, "ca", "ca-ES-valencia", "gl"] as const;
+type Language = (typeof checkedLanguages)[number];
 type Page = (typeof GUIDE_PAGES)[number];
 
 const root = guideRoot();
@@ -152,28 +152,9 @@ describe("the user guides", () => {
 
   const linkCases: [Page, Language][] = [
     ["servers", "gl"],
-    ["backups", "gl"],
-    ["backup-recovery", "gl"],
-    ["modifiers", "gl"],
-    ["content-and-images", "gl"],
-    ["appearance", "gl"],
     ["products", "gl"],
-    ["time-zone", "gl"],
-    ["staff", "gl"],
-    ["opening-hours", "gl"],
     ["data-protection", "gl"],
-    ["devices", "gl"],
-    ["card-readers", "gl"],
-    ["printers", "gl"],
-    ["modules", "gl"],
-    ["email", "gl"],
-    ["about", "gl"],
-    ["aeat-certificate", "gl"],
     ["box-status", "gl"],
-    ["fiscal-filing", "gl"],
-    ["invoices", "gl"],
-    ["purchases", "gl"],
-    ["sales", "gl"],
     ["products", "ca"],
     ["data-protection", "ca"],
     ["data-protection", "ca-ES-valencia"],
@@ -321,11 +302,12 @@ describe("the user guides", () => {
     }
   });
 
-  it.each(["es", "ca", "ca-ES-valencia"] as const)(
+  it.each(["es", "ca", "ca-ES-valencia", "gl"] as const)(
     "a %s twin keeps the English sections in order",
     (lang) => {
       for (const page of GUIDE_PAGES) {
         const twin = rendered(lang, page);
+        if (lang === "gl") expect(twin, page).toBeDefined();
         if (twin === undefined) continue;
         expect(
           twin.sections.map(({ id }) => id),

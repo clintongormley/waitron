@@ -7,7 +7,7 @@ Para practicar un pagamento con tarxeta nun servidor en modo Demostración ou Pr
 
 Para aplicar un desconto a un prato xa enviado, toca o prato e escolle **Aplica un desconto…** na
 súa ficha. Para toda a conta da mesa, abre **⋮** na parte superior do pedido e escolle **Desconto na
-conta**. Para un menú pechado, escolle **Desconto nun menú…** nese mesmo **⋮** e logo escolle o menú pechado. No
+conta**. Para un menú pechado, escolle **Desconto nun menú pechado…** nese mesmo **⋮** e logo escolle o menú pechado. No
 Mostrador, cando abras na cesta un pedido aparcado ou a conta dunha mesa, escolle **Aplica un
 desconto…** a carón dun prato (na ficha tamén aparecen os extras) ou abre **⋮** na parte superior do
 pedido e escolle **Desconto na conta**. Se hai varios pratos na mesma liña, indica primeiro cantos.
@@ -464,7 +464,7 @@ recibes un aviso de entrega. Se a impresora está apagada, o tícket queda na co
 desaparece cando a volves acender.
 
 Para buscar unha conta anterior, escolle **Calquera data** ou un intervalo no selector de data
-**Apertura**. Abre **Filtros** para limitar os resultados por **Estado**, **Só con aboamento**,
+**Apertura**. Abre **Filtros** para limitar os resultados por **Estado**, **Só con abono**,
 **Persoal** ou **Mesa**. Co × a carón dun filtro podes quitalo. Se usas varios, escolle
 **Borra todo** para quitalos todos e conservar as datas e a busca.
 
@@ -1121,7 +1121,7 @@ amosarlle a conta ao cliente. Para revisar un menú pechado e os pratos que falt
 e despois **Pratos**. Selecciona os pratos do menú pechado e continúa ata a revisión do pagamento.
 Para cancelar ou mover un prato dun menú pechado, escolle o prato en **Pedido**.
 
-Para convidar a un menú pechado, escolle **Desconto nun menú…** en **⋮** na conta e escolle o menú pechado.
+Para convidar a un menú pechado, escolle **Desconto nun menú pechado…** en **⋮** na conta e escolle o menú pechado.
 
 O desconto dun menú pechado aplícase ao prezo e aos suplementos. Os extras de pago quedan fóra. Cada
 menú pechado admite un desconto. Se aplicas outro, substitúe o anterior, e **Aplica un desconto…** indica
