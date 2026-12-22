@@ -944,11 +944,10 @@ export class FoundBillOpening {
       before.api !== h.api()
     )
       return;
-    if (row?.workingOrderId !== billId || row.collectionStatus === null) {
-      this.refreshPaidBill(billId);
-      return;
-    }
+    if (row?.workingOrderId !== billId || row.collectionStatus === null)
+      return this.refreshPaidBill(billId);
     this.#showCollection(row);
+    h.renderRoot().querySelector("till-find-bill-screen")?.readAgain();
   }
 
   collectionWindow() {

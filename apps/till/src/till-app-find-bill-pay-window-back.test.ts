@@ -206,6 +206,22 @@ it.each([
   },
 );
 
+it("Discarding Split equally after Back returns to the bill without sending a payment", async () => {
+  const { el, page, bill, sent } = await foundBill();
+  await openPay(el, bill);
+  inPay(el, '[data-quiet-pay-way="share"]')!.click();
+  await expect.poll(() => inPay(el, 'wt-stepper[name="people"]')).not.toBeNull();
+  await pressBack(el);
+  await expect.poll(() => unsaved(el).open).toBe(true);
+  unsaved(el).shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
+  await expect.poll(() => pay(el)).toBeNull();
+  await settledAt(bill.index, bill.pathname);
+  expect(windowOf(el)?.bill?.workingOrderId).toBe("wo-52");
+  await pressBack(el);
+  await onList(el, page);
+  expect(sent).not.toHaveBeenCalled();
+});
+
 it("Back with the reader list open over Find a bill's Pay closes only the list", async () => {
   const { el, page, bill } = await foundBill();
   await openPay(el, bill);
@@ -223,6 +239,7 @@ it("Back with the reader list open over Find a bill's Pay closes only the list",
 const simulator = { cardProvider: "simulator", activeReaders: [], defaultReaderId: null };
 it.each([
   ["Cash", "[data-quiet-pay-cash]", {}],
+  ["An amount", '[data-quiet-pay-way="contribution"]', {}],
   ["Other card machine", "[data-quiet-pay-manual]", {}],
   ["the demo reader", "[data-quiet-pay-card]", simulator],
 ] as const)(

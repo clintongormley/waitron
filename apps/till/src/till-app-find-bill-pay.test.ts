@@ -303,6 +303,19 @@ async function openPay(el: TillApp) {
   return pay(el)!;
 }
 
+async function payWith(el: TillApp, method: "card" | "cash" | "manual") {
+  const shown = await openCollectionPay(el);
+  if (method === "cash") await takeCash(el, { tendered: "60.00" });
+  else {
+    if (method === "manual") {
+      await type(el, "externalRef", "op-7");
+      await expect.poll(() => inDialog(el, "[data-pay-continue]")?.disabled).toBe(false);
+    }
+    await takeBillPaymentFromDialog(el);
+  }
+  return shown;
+}
+
 it("Pay opens over the window for what S/101 still owes, and Back returns to the window sending nothing", async () => {
   await pageAt(1280, 800);
   onTestFinished(resetPage);
@@ -335,9 +348,7 @@ it("Pay opens over the window for what S/101 still owes, and Back returns to the
 
 it("Cash sends one share of one with what was handed over, then Paid shows and the window has closed", async () => {
   const { el, posts } = await findBill([receivedCash]);
-  await openCollectionPay(el);
-  await type(el, "tendered", "60.00");
-  await takeBillPaymentFromDialog(el);
+  await payWith(el, "cash");
 
   await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
   expect(posts).toHaveLength(1);
@@ -356,10 +367,7 @@ it("Other card machine sends the listed machine and the operation number as a ha
   const { el, posts } = await findBill([() => receivedCard("manual")], {
     otherCardMachines: [{ id: "m-1", name: "BBVA", paysInto: "other" }],
   });
-  await openCollectionPay(el);
-  await type(el, "externalRef", "op-7");
-  await expect.poll(() => inDialog(el, "[data-pay-continue]")?.disabled).toBe(false);
-  await takeBillPaymentFromDialog(el);
+  await payWith(el, "manual");
 
   await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
   expect(posts).toHaveLength(1);
@@ -383,8 +391,7 @@ it("a captured reader payment sends what the box says is owed with no dining, th
         captureWarning: { requestedAmount: "52.00", reportedAmount: "53.00" },
       }),
   ]);
-  await openCollectionPay(el);
-  await takeBillPaymentFromDialog(el);
+  await payWith(el, "card");
 
   await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
   expect(ticket(el)!.captureMessage).toContain("53.00");
@@ -584,18 +591,19 @@ it("Other card machine refused for a machine setup no longer lists clears the ch
       ],
     },
   );
-  const shown = await openPay(el);
+  const shown = await openCollectionPay(el);
   const inPay = (selector: string) => shown.shadowRoot!.querySelector<HTMLElement>(selector);
   await userEvent.click(inPay("[data-quiet-pay-manual]")!);
   await shown.updateComplete;
   expect(inPay("wt-combobox")).toHaveProperty("value", "m-1");
   const reads = vi.mocked(api.getTill).mock.calls.length;
 
+  await expect.poll(() => inDialog(el, "[data-pay-continue]")?.disabled).toBe(false);
   await userEvent.click(inPay("[data-pay-continue]")!);
 
   await expect.poll(() => vi.mocked(api.getTill).mock.calls.length).toBe(reads + 1);
   await flush(el);
-  expect(pay(el)).toBe(shown);
+  expect(dialog(el)).toBe(shown);
   expect(inPay("wt-combobox")).toHaveProperty("value", "");
   expect(inPay("wt-combobox")).toHaveProperty("error", t("other_card.removed"));
   expect(payments(posts)).toHaveLength(1);
@@ -708,13 +716,13 @@ const stopped = { recoveryUrl: "/recovery/fiscal-conflict" };
 it.each([
   [
     "a reader card charged but not recorded",
-    ["card"],
+    "card",
     refusal("sale.charged_not_recorded", 507, { ...stopped, reason: "issuance_refused" }),
     "Card charged. New invoices are stopped.",
   ],
   [
     "Other card machine refused",
-    ["manual", "record"],
+    "manual",
     refusal("sif.allocation_invalid", 409, {
       ...stopped,
       reason: "conflict_requires_administrator",
@@ -723,15 +731,15 @@ it.each([
   ],
 ])(
   "%s because invoices are stopped says so on Pay over the window and links to recovery",
-  async (_, presses, answer, said) => {
+  async (_, method, answer, said) => {
     const getDeviceEquipment = vi.fn().mockResolvedValue(holdingLector2);
     const { el } = await findBill([answer], {}, { getDeviceEquipment });
-    const shown = await openPay(el);
-
-    for (const button of presses) {
-      shown.shadowRoot!.querySelector<HTMLElement>(`[data-quiet-pay-${button}]`)!.click();
-      await flush(el);
+    const shown = await openCollectionPay(el);
+    if (method === "manual") {
+      await choosePayMethod(el, "manual");
+      await expect.poll(() => inDialog(el, "[data-pay-continue]")?.disabled).toBe(false);
     }
+    await takeBillPaymentFromDialog(el);
 
     await vi.waitFor(() => expect(redLine(shown)).toBe(said));
     const link = shown.shadowRoot!.querySelector("[data-recovery]");
@@ -813,7 +821,7 @@ it("a reader send the box answers with a server error marks the bill: Pay says t
   expectCheck(posts);
 });
 
-it("a reader payment the box takes for less than the bill owes closes Pay and reads the bill again in the window", async () => {
+it("a reader payment the box takes for less than the bill owes refreshes the bill behind Pay before Back", async () => {
   const { el, api } = await findBill([
     () =>
       json({
@@ -822,13 +830,14 @@ it("a reader payment the box takes for less than the bill owes closes Pay and re
         balance: { ...owing, received: "20.00", outstanding: "32.00" },
       }),
   ]);
-  const shown = await openPay(el);
+  await openCollectionPay(el);
   const reads = vi.mocked(api.getFindBill).mock.calls.length;
 
-  emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
+  await takeBillPaymentFromDialog(el);
 
-  await vi.waitFor(() => expect(pay(el)).toBeNull());
   await vi.waitFor(() => expect(vi.mocked(api.getFindBill).mock.calls.length).toBe(reads + 1));
+  expect(dialog(el)).not.toBeNull();
+  await closeBillPay(el);
   expect(windowOf(el)?.bill?.workingOrderId).toBe("wo-52");
   expect(ticket(el)).toBeNull();
 });
@@ -3025,29 +3034,30 @@ async function findBillOnPage(
 ) {
   const listBills = vi.fn().mockResolvedValue(listPage([found], 1));
   const listTransactions = vi.fn().mockResolvedValue(salesPage([earlierSale]));
-  const opened = await findBill(answers, {}, { listBills, listTransactions, ...over });
+  const opened = await findBill(
+    answers,
+    { otherCardMachines: [{ id: "m-1", name: "BBVA", paysInto: "other" }] },
+    { listBills, listTransactions, ...over },
+  );
   await vi.waitFor(() => expect(openBills(opened.el)).toEqual(["wo-52"]));
   await vi.waitFor(() => expect(salesShown(opened.el)).toEqual(["sale:s-90"]));
   expect([listBills, listTransactions].map((read) => read.mock.calls.length)).toEqual([1, 1]);
   return { ...opened, listBills, listTransactions };
 }
-const payWith = (detail: Record<string, unknown>) => async (el: TillApp) =>
-  emit(await openPay(el), "presented-pay", detail);
-
 it.each([
-  ["cash", "New sale", receivedCash, payWith({ method: "cash", tendered: "60.00" }), {}],
+  ["cash", "New sale", receivedCash, (el: TillApp) => payWith(el, "cash"), {}],
   [
     "another card machine",
     "Back",
     () => receivedCard("manual"),
-    payWith({ method: "manual", otherCardMachineId: "m-1", externalRef: "op-7" }),
+    (el: TillApp) => payWith(el, "manual"),
     {},
   ],
   [
     "the reader",
     "New sale",
     () => receivedCard("reader"),
-    payWith({ method: "card", readerId: "r-1" }),
+    (el: TillApp) => payWith(el, "card"),
     {},
   ],
   [
@@ -3102,7 +3112,7 @@ it("a list read that fails after S/101 is paid leaves Paid as it was", async () 
 });
 
 it("a reader payment for less than S/101 owes makes the page read its lists again, with what is owed now", async () => {
-  const { el, listBills, listTransactions } = await findBillOnPage([
+  const { el, api, listBills, listTransactions } = await findBillOnPage([
     () =>
       json({
         outcome: "received",
@@ -3112,10 +3122,18 @@ it("a reader payment for less than S/101 owes makes the page read its lists agai
   ]);
   const strip = () => pageOf(el)!.querySelector("[data-strip-detail]")!.textContent;
   listBills.mockResolvedValue(listPage([{ ...found, paid: "20.00", stillOwed: "32.00" }], 1));
+  vi.mocked(api.getFindBill).mockResolvedValue({
+    ...found,
+    state: "part-paid",
+    paid: "20.00",
+    stillOwed: "32.00",
+  });
 
-  await payWith({ method: "card", readerId: "r-1" })(el);
+  await payWith(el, "card");
 
-  await vi.waitFor(() => expect(pay(el)).toBeNull());
+  await expect.poll(() => dialog(el)?.taken).toBeTruthy();
+  await closeBillPay(el);
+  expect(windowOf(el)?.bill?.stillOwed).toBe("32.00");
   await vi.waitFor(() => expect(strip()).toContain(money("32.00")));
   expect(windowOf(el)?.bill?.workingOrderId).toBe("wo-52");
   expect([listBills, listTransactions].map((read) => read.mock.calls.length)).toEqual([2, 2]);
