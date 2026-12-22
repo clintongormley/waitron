@@ -11,7 +11,6 @@ export const SETUP_KEEPS = {
   },
   "apps/setup/src/screens/connection-screen.test.ts": { reason: SETUP_WORDING, findings: 4 },
   "apps/setup/src/screens/email-screen.test.ts": { reason: SETUP_WORDING, findings: 3 },
-  "apps/setup/src/screens/fiscal-test-screen.test.ts": { reason: SETUP_WORDING, findings: 3 },
   "apps/setup/src/screens/live-source-screen.test.ts": { reason: SETUP_WORDING, findings: 6 },
   "apps/setup/src/screens/old-box-question.test.ts": { reason: SETUP_WORDING, findings: 7 },
   "apps/setup/src/screens/provisioning-screen.test.ts": { reason: SETUP_WORDING, findings: 4 },

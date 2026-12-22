@@ -1,4 +1,5 @@
 export interface InitialSetupActions {
+  cancelSelection?(): void;
   beforeSelection?(): Promise<boolean>;
   selectionFailed?(error: unknown, explain?: (locale: string) => string): void;
   preparation?(proposal: unknown): Promise<unknown>;

@@ -58,7 +58,6 @@ describe("first setup HTTP client", () => {
 
   it("binds each public module action to the owner revision and keeps enrolment separate from imported input", async () => {
     const { api, requests } = transport();
-    await api.reconfirmFirstSetup(owner, "administrator password", "block-use");
     await api.firstSetupCandidates(owner, "example-module", { serials: [9] }, "block-proof");
     await api.firstSetupRequest(owner);
     await api.firstSetupImport(owner, "example-module", { allocation: "public-input" });
@@ -68,16 +67,8 @@ describe("first setup HTTP client", () => {
       { publicKey: "public-key" },
       "independent-fingerprint",
     );
-    await api.reconfirmFirstSetup(owner, "administrator password", "activation");
-    await api.firstSetupConfirm(
-      owner,
-      "example-module",
-      { incidentRecord: "ink record" },
-      "activation-proof",
-    );
     await api.abandonFirstSetup(owner);
     const expected = [
-      ["reconfirm", { password: "administrator password", purpose: "block-use" }],
       [
         "candidates",
         { module: "example-module", proposal: { serials: [9] }, reconfirmation: "block-proof" },
@@ -90,15 +81,6 @@ describe("first setup HTTP client", () => {
           module: "example-module",
           publicKey: { publicKey: "public-key" },
           comparison: "independent-fingerprint",
-        },
-      ],
-      ["reconfirm", { password: "administrator password", purpose: "activation" }],
-      [
-        "current-master",
-        {
-          module: "example-module",
-          statement: { incidentRecord: "ink record" },
-          reconfirmation: "activation-proof",
         },
       ],
       ["abandon", {}],

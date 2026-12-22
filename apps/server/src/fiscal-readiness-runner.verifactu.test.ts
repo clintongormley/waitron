@@ -9,7 +9,7 @@ import { AppError } from "@waitron/shared";
 import { enabledModules } from "@waitron/module";
 import { drain } from "@waitron/fiscal-verifactu";
 import { venueFiscalSelection, type VenueRequest } from "@waitron/provisioning";
-import type { RegistroAlta, RegistroAnulacion, VerifactuClient } from "@waitron/verifactu";
+import type { VerifactuClient } from "@waitron/verifactu";
 import { aeatClientResolver } from "@waitron/fiscal-verifactu/src/aeat-transport.js";
 import { makeAuthority } from "@waitron/fiscal-verifactu/test/certificate-fixtures.js";
 import { createFakeAeat, keyOf } from "@waitron/verifactu/testing";
@@ -63,8 +63,7 @@ async function sampleRunner(refusals = 0, timeoutFirst = false) {
       incidents.push(header.RemisionVoluntaria?.Incidencia === "S");
       sent += records.length;
       for (const entry of records) {
-        const record: RegistroAlta | RegistroAnulacion =
-          "RegistroAlta" in entry ? entry.RegistroAlta : entry.RegistroAnulacion;
+        const record = "RegistroAlta" in entry ? entry.RegistroAlta : entry.RegistroAnulacion;
         keys.push(keyOf(record));
         if (sent <= refusals) aeat.reject(keyOf(record), 1161, "Valor incorrecto");
       }

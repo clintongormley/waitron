@@ -9,7 +9,7 @@ export const SERVER_FM_KEEPS = {
   },
   "apps/server/src/fiscal-readiness-runner.verifactu.test.ts": {
     reason: "AEAT record and response fields and Veri*Factu date columns",
-    findings: 30,
+    findings: 24,
   },
   "apps/server/src/full-comp.fiscal-identity.test.ts": {
     reason: "pinned Veri*Factu record, fingerprint and XML fields",

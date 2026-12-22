@@ -952,19 +952,6 @@ export class SetupApi {
     });
   }
 
-  reconfirmFirstSetup(
-    owner: FirstSetupOwner,
-    password: string,
-    purpose: "block-use" | "activation",
-  ): Promise<{ reconfirmation: string }> {
-    return this.#request(
-      "/setup-api/first-setup/reconfirm",
-      "POST",
-      { password, purpose },
-      firstSetupHeaders(owner),
-    );
-  }
-
   firstSetupPreparation(
     owner: FirstSetupOwner,
     module: string,
@@ -1024,20 +1011,6 @@ export class SetupApi {
       "/setup-api/first-setup/enrol",
       "POST",
       { module, publicKey, comparison },
-      firstSetupHeaders(owner),
-    );
-  }
-
-  firstSetupConfirm(
-    owner: FirstSetupOwner,
-    module: string,
-    statement: unknown,
-    reconfirmation: string,
-  ): Promise<FirstSetupUpdate> {
-    return this.#request(
-      "/setup-api/first-setup/current-master",
-      "POST",
-      { module, statement, reconfirmation },
       firstSetupHeaders(owner),
     );
   }

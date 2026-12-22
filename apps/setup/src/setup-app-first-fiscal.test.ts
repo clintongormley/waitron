@@ -796,7 +796,8 @@ const activationReplies = [
     name: "reads back a completed activation after a lost response and offers no second activation",
     status: "complete",
     reply: () => Promise.reject(new TypeError("lost response")),
-    resultWords: "Setup is complete.",
+    resultWords:
+      "Setup is complete. The recovery pack was not shown. You can make a new one under Backups in the Dashboard.",
   },
   {
     name: "reads back an unfinished activation after a 500 and offers no second activation",
@@ -831,17 +832,25 @@ function clockResponse(_body: unknown, retained: typeof initial, online = true, 
         : {
             id: "comparison",
             clock: {
-              usable: (online ? ["box", "browser", "internet"] : ["box", "browser"]).map(
-                (source) => ({
-                  source,
-                  lowerMs: instant,
-                  upperMs: instant,
-                }),
-              ),
+              usable: (online
+                ? ["box", "browser", "internet"]
+                : blocked === "same_machine"
+                  ? ["box"]
+                  : ["box", "browser"]
+              ).map((source) => ({
+                source,
+                lowerMs: instant,
+                upperMs: instant,
+              })),
               unavailable: online
                 ? []
-                : [{ source: "internet", result: "unavailable", reason: "offline" }],
-              secondClock: true,
+                : [
+                    ...(blocked === "same_machine"
+                      ? [{ source: "browser", result: "unavailable", reason: blocked }]
+                      : []),
+                    { source: "internet", result: "unavailable", reason: "offline" },
+                  ],
+              secondClock: blocked !== "same_machine",
               disagreement: false,
               releaseBlocked: blocked === "releaseBlocked",
               rangeBlocked: blocked === "rangeBlocked",
@@ -2310,4 +2319,36 @@ it("protects the kept taxpayer from a different certificate before and after rel
   app.remove();
   await navigator.locks.request(`waitron:first-setup:attempt:${initial.attemptId}`, () => {});
   await mismatch((await mount({ claimed: true, intercept })).app);
+});
+
+it("closes the internet time wait without losing details and reopens it on Provision", async () => {
+  const { app, requests } = await mountLive({
+    intercept(path, body) {
+      if (path.endsWith("/certificate/inspect"))
+        return Response.json({ taxId: venue.taxId, legalName: venue.legalName });
+      if (path.endsWith("/preparation")) return clockResponse(body, initial, false, "same_machine");
+    },
+  });
+  const cert = await certificateFirst(app);
+  await selectCertificate(cert, "retained");
+  clickStep(cert, "next");
+  await screen(app, "venue");
+  emit(app, "setup-advance");
+  await screen(app, "email");
+  emit(app, "setup-patch", { patch: { email: testEmail } });
+  emit(app, "setup-goto", { screen: "review" });
+  const review = await screen(app, "review");
+  clickStep(review, "provision");
+  const close = page.getByRole("button", { name: "Close", exact: true });
+  await close.click({ timeout: 2500 });
+  await expect.poll(() => app.shadowRoot!.querySelector("setup-initial-setup-screen")).toBeNull();
+  expect(review).toMatchObject({
+    draft: {
+      email: testEmail,
+      aeatCert: { pfxBase64: btoa("retained"), passphrase: "test passphrase" },
+    },
+  });
+  clickStep(review, "provision");
+  await expect.element(close).toBeVisible();
+  expect(claims(requests)).toHaveLength(2);
 });

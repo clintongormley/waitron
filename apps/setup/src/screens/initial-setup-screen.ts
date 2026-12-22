@@ -12,6 +12,7 @@ export class InitialSetupScreen extends LitElement {
   @property({ attribute: false }) contributions: readonly SetupContribution[] = [];
   @property({ attribute: false }) offerings: readonly { module: string; version: string }[] = [];
   @property({ attribute: false }) flow?: {
+    cancelSelection?(): void;
     beforeSelection(): Promise<boolean>;
     selectionFailed(error: unknown, explain?: (locale: string) => string): void;
     ready(): void;
@@ -65,6 +66,7 @@ export class InitialSetupScreen extends LitElement {
             return value.request;
           };
           const api: InitialSetupActions = {
+            cancelSelection: this.flow?.cancelSelection,
             beforeSelection: this.flow?.beforeSelection,
             selectionFailed: this.flow?.selectionFailed,
             preparation: (proposal) => run(() => this.session.preparation(module, proposal)),

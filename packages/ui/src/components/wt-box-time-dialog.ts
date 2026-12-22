@@ -119,7 +119,8 @@ export class WtBoxTimeDialog extends LitElement {
       ? nothing
       : this.#button("close", "box_time.close", "close", { cancel: true });
     if (view.kind === "waiting")
-      return html`<div class="words" tabindex="-1" autofocus><slot></slot></div>`;
+      return html`<div class="words" tabindex="-1" autofocus><slot></slot></div>
+        <wt-form-actions>${close}</wt-form-actions>`;
     if (view.kind === "refused") {
       return html`<wt-form-actions ?stacked=${this.#phone.matches} .error=${view.text}>
         ${close}

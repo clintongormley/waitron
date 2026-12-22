@@ -675,11 +675,19 @@ it.each([
         dispatcher: agent,
       } as RequestInit);
       expect(setup.status).toBe(404);
+      const abandon = await fetch(url + "/setup-api/first-setup/abandon", {
+        dispatcher: agent,
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...headers() },
+        body: "{}",
+      } as RequestInit);
+      expect(abandon.status).toBe(404);
       await server.close();
       server = undefined;
       const restarted = JSON.parse(
         await readFile(join(stateDir, "flows/setup/record.json"), "utf8"),
       );
+      expect(restarted.attempt.status).toBe("complete");
       expect(restarted.attempt.frozen).toEqual(persisted.attempt.frozen);
       expect(restarted.attempt.result).toEqual(persisted.attempt.result);
     } finally {

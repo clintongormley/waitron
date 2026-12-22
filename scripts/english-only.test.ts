@@ -664,7 +664,6 @@ describe("the lists", () => {
       "apps/setup/src/screens/configuration-preview-screen.test.ts",
       "apps/setup/src/screens/connection-screen.test.ts",
       "apps/setup/src/screens/email-screen.test.ts",
-      "apps/setup/src/screens/fiscal-test-screen.test.ts",
       "apps/setup/src/screens/live-source-screen.test.ts",
       "apps/setup/src/screens/old-box-question.test.ts",
       "apps/setup/src/screens/provisioning-screen.test.ts",

@@ -170,7 +170,7 @@ const text = (el: LitElement) =>
 const actionsOf = (calls: { action: string; value?: unknown }[]) =>
   calls.map((c) => (c.action === "prepare" ? (c.value as { action: string }).action : c.action));
 const WHY_SECOND =
-  "Before the venue starts here, the box checks its time over the internet, or you confirm it against this device's time.";
+  "It is very important that the time on this box is correct, but it cannot currently check its time over the internet.";
 const ON_BOX = "This screen is on the box itself, so it does not count.";
 const SETUP_DO =
   "Let the box keep its time over the internet, or open this page on a phone or till on the venue's network and enter the setup password.";
@@ -202,6 +202,11 @@ it("with no second clock it explains itself and carries on when the internet arr
     let checks = 0;
     const { el, calls } = await mount({
       selectionFailed,
+      beforeSelection: async () => {
+        await el.updateComplete;
+        expect(clockDialog(el)?.open ?? false).toBe(false);
+        return true;
+      },
       decision: () => {
         if (++checks === 2) throw new TypeError("lost clock comparison");
         return decision;
@@ -210,6 +215,7 @@ it("with no second clock it explains itself and carries on when the internet arr
     await vi.waitFor(() => expect(text(el)).toContain(WHY_SECOND));
     expect(text(el)).not.toContain(SETUP_DO);
     expect(text(el)).toContain(ON_BOX);
+    expect(text(el)).toContain("It carries on by itself");
     expect(el.shadowRoot!.querySelector("[data-test=remaining]")).toBeNull();
     expect(calls.some((c) => c.action === "candidates")).toBe(false);
     vi.advanceTimersByTime(15_000);

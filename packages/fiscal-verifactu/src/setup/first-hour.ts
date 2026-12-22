@@ -17,7 +17,12 @@ import {
   type ClockComparison,
   type ClockWords,
 } from "./clock-wait.js";
-import { emergencyClockWords, recoveryHourStrings } from "./recovery-hour-words.js";
+import {
+  emergencyClockWords,
+  recoveryHourStrings,
+  internetCheckByLocale,
+  promotionWords,
+} from "./recovery-hour-words.js";
 import { fiscalSetupLocale, seriesPurposes, type FiscalSetupLocale } from "./strings.js";
 
 interface Context {
@@ -42,7 +47,7 @@ function setupWords(locale: FiscalSetupLocale, rangeBlocked: string) {
   return {
     ...words,
     whyWait: start.whyWait,
-    whySecondClock: start.whySecondClock,
+    whySecondClock: internetCheckByLocale[locale],
     minuteTaken: start.minuteTaken,
     rangeBlocked,
     blocked: recoveryHourStrings[locale].blocked,
@@ -73,6 +78,7 @@ export class FirstSetupHour extends LitElement {
   @state() private busy = false;
   @state() private sending?: "yes" | "device" | "check-again";
   #wait = new ClockWait<Selected>(this, () => void this.#run(true));
+  @state() private testing = false;
   #tested = false;
   #generation = 0;
   #clockInFlight?: ClockView;
@@ -91,6 +97,7 @@ export class FirstSetupHour extends LitElement {
   }
   #reset(): void {
     ++this.#generation;
+    this.testing = false;
     this.busy = false;
     this.sending = undefined;
     this.#clockInFlight = undefined;
@@ -145,7 +152,12 @@ export class FirstSetupHour extends LitElement {
       if (api.beforeSelection && !this.#tested) {
         this.sending = undefined;
         this.#clockInFlight = undefined;
-        if (!(await api.beforeSelection()) || !current()) return;
+        this.testing = true;
+        try {
+          if (!(await api.beforeSelection()) || !current()) return;
+        } finally {
+          if (current()) this.testing = false;
+        }
         this.#tested = true;
         this.busy = false;
         return this.#run(true);
@@ -267,17 +279,21 @@ export class FirstSetupHour extends LitElement {
     }
   }
   override render() {
-    const t = { ...firstHourStrings[this.locale], secondClockDo: "", secondClockEnds: "" };
+    const t = {
+      ...firstHourStrings[this.locale],
+      secondClockDo: "",
+      secondClockEnds: promotionWords.emergency[this.locale].secondClockEnds,
+    };
     const venue = this.context.venue,
       clock = this.comparison?.clock;
     const result = this.#wait.result;
-    if (result?.status === "selected") return nothing;
+    if (this.testing || result?.status === "selected") return nothing;
     const problem = this.#wait.problem?.kind;
     const clockView = this.#clockView(t);
     const locale = this.locale === "en" ? "en-GB" : this.locale === "es" ? "es-ES" : this.locale;
     if (!clockView && problem !== "second-clock") return nothing;
     return html`<wt-box-time-dialog
-      required
+      ?required=${!!clockView}
       seconds
       .locale=${locale}
       .timeZone=${venue.timeZone}
@@ -285,6 +301,7 @@ export class FirstSetupHour extends LitElement {
       .view=${clockView ?? { kind: "waiting" }}
       @wt-box-time-action=${(event: CustomEvent<{ action: BoxTimeAction }>) => {
         if (clockView) this.#clockAction(event, clockView);
+        else if (event.detail.action === "close") this.api.cancelSelection?.();
       }}
     >
       <wt-language-chooser slot="help" .active=${locale} below-only></wt-language-chooser>

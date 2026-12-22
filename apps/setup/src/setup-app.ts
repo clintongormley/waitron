@@ -1137,6 +1137,7 @@ export class SetupApp extends LitElement {
   @state() private restored: "bucket" | "archive" | "cloud" | undefined;
   @state() private recoveryPackPdf?: string;
   @state() private masterKey?: string;
+  #unansweredProvision?: string;
   @state() private masterKeyName?: string;
   @state() private cloudRecoveryView?: CloudRecoveryView;
   @state() private cloudRecoveryError?: Message;
@@ -1688,9 +1689,10 @@ export class SetupApp extends LitElement {
   }
   @state()
   private firstFlow?: import("./screens/initial-setup-screen.js").InitialSetupScreen["flow"];
-  async #selectFirstSetup(session: FirstSetupSession, current: () => boolean): Promise<void> {
-    await new Promise<void>((ready, selectionFailed) => {
+  async #selectFirstSetup(session: FirstSetupSession, current: () => boolean): Promise<boolean> {
+    return new Promise<boolean>((resolve, selectionFailed) => {
       this.firstFlow = {
+        cancelSelection: () => resolve(false),
         beforeSelection: async () => {
           this.screen = "provisioning";
           await this.updateComplete;
@@ -1705,14 +1707,14 @@ export class SetupApp extends LitElement {
           if (test.status !== "rejected" && test.status !== "uncertain") return true;
           this.fiscalResult = test;
           this.screen = "review";
-          ready();
+          resolve(false);
           return false;
         },
         selectionFailed: (error, explain) => {
           if (explain) this.reviewError = () => explain(currentLocale());
           selectionFailed(error);
         },
-        ready,
+        ready: () => resolve(true),
       };
     });
   }
@@ -1727,8 +1729,7 @@ export class SetupApp extends LitElement {
     let noReply: FirstSetupNoReply = "carryOnFailed";
     try {
       if (provision && !this.#editingClaim && this.#firstSession?.state && !this.#firstReplacing) {
-        await this.#selectFirstSetup(this.#firstSession, current);
-        if (!current() || this.fiscalResult) return;
+        if (!(await this.#selectFirstSetup(this.#firstSession, current)) || !current()) return;
         this.firstReady = true;
         this.firstFlow = undefined;
         await this.#provision();
@@ -1772,8 +1773,7 @@ export class SetupApp extends LitElement {
       if (provision) {
         this.#firstReplacing = false;
         session.reviewing = true;
-        await this.#selectFirstSetup(session, current);
-        if (!current() || this.fiscalResult) return;
+        if (!(await this.#selectFirstSetup(session, current)) || !current()) return;
         session.reviewing = false;
         this.#acceptFirstIdentity();
         this.firstReady = true;
@@ -2198,6 +2198,7 @@ export class SetupApp extends LitElement {
       }
       if (this.#mapCertificateError(error)) return;
       if (this.#firstSession) {
+        this.#unansweredProvision = this.#firstSession.state?.attemptId;
         const retry = await this.#firstSession.canRetryPublication(error);
         if (!this.isConnected || generation !== this.#rootGeneration) return;
         const message = this.#describeFirstError(error, "activate");
@@ -3139,7 +3140,7 @@ export class SetupApp extends LitElement {
           : nothing
       }
       ${state?.status === "abandoned" ? html`<p>${t.retired}</p>` : nothing}
-      ${!missing && state?.status === "complete" ? html`<p>${t.complete}</p>` : nothing}
+      ${!missing && state?.status === "complete" ? html`<p>${state.attemptId === this.#unansweredProvision ? t.packNotShown : t.complete}</p>` : nothing}
       ${
         !heldError && !inspection && (!state || pastActivation(state)) && !this.firstOwnerBusy
           ? html`<wt-form-actions .error=${this.firstOwnerError?.() ?? ""}></wt-form-actions>`
