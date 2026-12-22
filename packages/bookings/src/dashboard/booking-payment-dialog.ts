@@ -154,6 +154,9 @@ export class BookingPaymentDialog extends LitElement {
         max-inline-size: var(--wt-field-max-width);
         block-size: var(--wt-field-height);
       }
+      [data-first-read-failed] {
+        max-inline-size: var(--wt-field-max-width);
+      }
       .read-kept > [data-first-read-failed] {
         margin-block-end: var(--wt-space-4);
       }
@@ -779,7 +782,7 @@ export class BookingPaymentDialog extends LitElement {
               >${t("action.cancel")}</wt-button
             >
             <wt-button
-              variant=${ownValid ? save.variant : "secondary"}
+              variant=${save.variant}
               data-test="record-payment"
               ?loading=${this.busy}
               ?disabled=${

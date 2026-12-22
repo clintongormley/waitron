@@ -278,16 +278,20 @@ describe("Record a payment", () => {
     expect(sent[0]!.body.amount).toBe("1000.00");
   });
 
-  it("refuses an amount it cannot send beside the Amount field", async () => {
+  it("refuses an amount it cannot send, or none, beside the Amount field", async () => {
     const { el, sent } = await open();
     await typeAmount(el, "0");
     q(el, "wt-price-input[name=amount]")!.dispatchEvent(new FocusEvent("focusout"));
     await settle(el);
     const amount = q<HTMLElementTagNameMap["wt-price-input"]>(el, "wt-price-input[name=amount]")!;
     expect(amount.error).toBe("Enter an amount over zero, such as 1000.00.");
-    expect(q<HTMLElementTagNameMap["wt-button"]>(el, "[data-test=record-payment]")!.disabled).toBe(
-      true,
-    );
+    const record = q<HTMLElementTagNameMap["wt-button"]>(el, "[data-test=record-payment]")!;
+    expect([record.variant, record.disabled]).toEqual(["primary", true]);
+
+    await typeAmount(el, "");
+    await confirm(el);
+    expect(amount.error).toBe("Enter the amount received.");
+    expect([record.variant, record.disabled]).toEqual(["primary", true]);
     expect(sent).toEqual([]);
   });
 
@@ -447,6 +451,8 @@ describe("Record a payment: its own fields and keys", () => {
     await confirm(el);
     expect(sent).toEqual([]);
     expect(receivedOn(el).error).toBe("Enter the day the money arrived.");
+    const record = q<HTMLElementTagNameMap["wt-button"]>(el, "[data-test=record-payment]")!;
+    expect([record.variant, record.disabled]).toEqual(["primary", true]);
   });
 
   it("puts a refused amount beside Amount, gone once the amount is edited", async () => {

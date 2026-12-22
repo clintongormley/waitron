@@ -283,7 +283,12 @@ describe("Record a payment: how the receipt goes", () => {
       .fn<() => Promise<PaymentDeliveryWays>>()
       .mockRejectedValueOnce({ code: "server.internal" })
       .mockResolvedValue(NONE_CHOSEN);
+    await page.viewport(1280, 800);
     const { el } = await open(read);
+    const amount = find(el, "wt-price-input")!.shadowRoot!.querySelector<HTMLElement>(
+      ".amount-box",
+    )!;
+    expect((failedRead(el) as HTMLElement).offsetWidth).toBe(amount.offsetWidth);
     expect(failedRead(el)!.querySelector("[role=alert]")!.textContent!.trim()).toBe(
       "The printers could not be loaded.",
     );
