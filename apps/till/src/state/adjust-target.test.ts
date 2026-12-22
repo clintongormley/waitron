@@ -197,6 +197,12 @@ describe("extraKitchenMarks", () => {
       "dish",
     );
 
+  it("tells the station only for held work the box put on paper", () => {
+    expect(marks({}, { holdPaperQueued: true }).kitchenTold).toBe(true);
+    expect(marks({ holdPaperQueued: true }, {}).kitchenTold).toBe(true);
+    expect(marks({ requestedAt: fired }, {}).kitchenTold).toBe(false);
+  });
+
   it("marks an extra made with its dish started and told as its dish is", () => {
     expect(marks({ id: "t-1", state: "preparing", firedAt: fired }, {})).toEqual({
       started: true,

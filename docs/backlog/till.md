@@ -190,9 +190,6 @@ Left open:
   `management.request_invalid` (`apps/server/src/line-cancel.ts:226`). The 18 November
   Lane H reproductions on `16a6986d4b` are in `receipts/counter-waiting-dish-paper/red.log`
   and `red-expanded.log`. Route the paid case through the unified refunds work.
-- When you cancel an extra on a held dish, the till says “It comes off the bill.”
-  Should it also say when the kitchen gets a cancellation on paper because it already
-  received a HOLD ticket?
 - An extra counts its dish's percentage under a reason's per-line cap, and a dish the largest
   of its extras', which errs toward refusing. **Next action:** none unless staff find it gets
   in the way.

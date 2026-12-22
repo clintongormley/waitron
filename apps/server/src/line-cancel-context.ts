@@ -19,6 +19,7 @@ export interface CancellationContext {
     lineId: string;
     state: TicketState | null;
     firedAt: string | null;
+    holdPaperQueued?: boolean;
     requestedAt: string | null;
     stationId: string | null;
     quantity: string;
@@ -97,6 +98,7 @@ export async function readRowContext(
       id: ticketItems.id,
       state: ticketItems.state,
       firedAt: ticketItems.firedAt,
+      holdPaperQueued: ticketItems.holdPaperQueued,
       requestedAt: ticketItems.requestedAt,
       stationId: ticketItems.stationId,
       kitchenQuantity: ticketItems.quantity,
@@ -126,6 +128,7 @@ export async function readRowContext(
       lineId: line.lineId,
       state: line.state,
       firedAt: line.firedAt,
+      ...(line.holdPaperQueued ? { holdPaperQueued: true } : {}),
       requestedAt: line.requestedAt,
       stationId: line.stationId,
       quantity: thousandthsToDecimal(line.quantity),

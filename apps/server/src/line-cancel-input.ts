@@ -33,6 +33,7 @@ export function parseCancellationContext(raw: unknown): CancellationContext {
       lineId: requireBodyUuid(item.lineId, field).toLowerCase(),
       state: item.state === null ? null : oneOf(item.state, ticketState.enumValues, field),
       firedAt: time(item.firedAt),
+      ...(item.holdPaperQueued === true ? { holdPaperQueued: true } : {}),
       requestedAt: time(item.requestedAt),
       stationId:
         item.stationId === null ? null : requireBodyUuid(item.stationId, field).toLowerCase(),
