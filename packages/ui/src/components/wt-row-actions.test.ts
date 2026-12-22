@@ -2891,6 +2891,17 @@ describe("a link entry", () => {
     expect(popup.matches(":popover-open")).toBe(false);
   });
 
+  it("opens its page once on Space and closes the menu", async () => {
+    const { el, link } = await mountLinkAndButton();
+    const clicked = vi.fn();
+    link.addEventListener("click", clicked);
+    link.focus();
+    const outcome = await clickOutcome(link, () => userEvent.keyboard(" "));
+    expect(outcome).toEqual({ hash: "#wine", defaultPrevented: false });
+    expect(clicked).toHaveBeenCalledTimes(1);
+    expect(el.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false);
+  });
+
   it("opens its page on Enter when not disabled", async () => {
     const { el, link } = await mountLinkAndButton();
     const popup = el.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
