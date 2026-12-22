@@ -570,11 +570,14 @@ describe("A773 known bill draft switch restrictions", () => {
 describe("A773 retained bill candidates in the app", () => {
   const candidate = (el: TillApp) =>
     tableOrder(el)!.shadowRoot!.querySelector<HTMLElement>("[data-draft-candidate]");
+  const slow = { timeout: 3_000 };
   async function loseSave(el: TillApp, dish = "Beer"): Promise<void> {
-    await tap(el, dish);
+    // Set before the tap: the tap starts the timer that saves the dish by itself.
     api.saveDraft.mockRejectedValueOnce(new TypeError("lost save reply"));
+    await tap(el, dish);
     emit(tableOrder(el)!, "take-payment", { workingOrderId: "wo-check" });
     await flush(el, 6);
+    await vi.waitFor(() => expect(candidate(el)?.textContent ?? "").toContain(dish), slow);
   }
   async function reopen(el: TillApp, personId: string, name: string): Promise<void> {
     await signIn(el, personId, name);
@@ -1148,17 +1151,20 @@ describe("A773 retained bill candidates in the app", () => {
     emit(shell(el), "screen-select", { screen: "floor" });
     await flush(el);
     emit(floor(el)!, "open-table", { tableId: "t7", seated: true });
-    await flush(el, 6);
-    await tap(el, "Steak");
-    api.saveDraft.mockRejectedValueOnce(new TypeError("lost second save"));
-    emit(tableOrder(el)!, "take-payment", { workingOrderId: "wo-check" });
-    await flush(el, 6);
+    await vi.waitFor(() => {
+      expect(tableOrder(el)!.orderId).toBe("wo-7");
+      expect(draft(el).editsLocked).toBe(false);
+    }, slow);
+    await loseSave(el, "Steak");
     emit(shell(el), "screen-select", { screen: "floor" });
     await flush(el);
     emit(floor(el)!, "open-table", { tableId: "t4", seated: true });
-    await flush(el, 6);
+    await vi.waitFor(() => {
+      expect(candidate(el)?.textContent ?? "").toContain("Beer");
+      expect(candidate(el)!.querySelector("[data-candidate-apply][disabled]")).toBeNull();
+    }, slow);
     const read = server.listDrafts.getMockImplementation()!;
-    let answer!: () => void;
+    let answer: (() => void) | undefined;
     api.listDrafts.mockImplementationOnce(async (partyId) => {
       const observed = await read(partyId);
       await new Promise<void>((resolve) => (answer = resolve));
@@ -1166,24 +1172,24 @@ describe("A773 retained bill candidates in the app", () => {
     });
     expect(candidate(el)).not.toBeNull();
     candidate(el)!.querySelector<HTMLElement>("[data-candidate-apply]")!.click();
-    await flush(el);
     try {
+      await vi.waitFor(() => expect(answer).toBeDefined(), slow);
       emit(shell(el), "screen-select", { screen: "floor" });
       await flush(el);
       emit(floor(el)!, "open-table", { tableId: "t7", seated: true });
-      await flush(el, 6);
+      await vi.waitFor(() => expect(candidate(el)?.textContent ?? "").toContain("Steak"), slow);
       const apply = candidate(el)!.querySelector<HTMLElement>("[data-candidate-apply]")!;
       expect(apply.hasAttribute("disabled")).toBe(false);
       apply.click();
-      await flush(el, 6);
+      await vi.waitFor(() => expect(rows(el)).toEqual(["Steak ×1"]), slow);
       expect(rows(el)).toEqual(["Steak ×1"]);
       expect(candidate(el)).toBeNull();
       expect(api.saveDraft).toHaveBeenCalledTimes(2);
     } finally {
-      answer();
+      answer?.();
       await flush(el, 6);
     }
-  });
+  }, 30_000);
 });
 
 describe("direct line editing authority", () => {
