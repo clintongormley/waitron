@@ -18,7 +18,7 @@ const english = {
   restarting: "This box is restarting. Open its setup page again to ask for a new code.",
 };
 
-export const REMOVED_SPARE_WORDS: Record<WaitingUiLocale | "gl-ES", typeof english> = {
+export const REMOVED_SPARE_WORDS: Record<WaitingUiLocale, typeof english> = {
   "en-GB": english,
   "gl-ES": {
     title: "O servidor principal retirou este servidor",

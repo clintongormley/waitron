@@ -1,8 +1,6 @@
 import type { ReturnState } from "../return-records.js";
 import type { WaitingUiLocale } from "./waiting-page.js";
 
-export type RestrictedLocale = WaitingUiLocale | "gl-ES";
-
 const catalanPage = {
   title: "Aquest servidor ja no porta el local",
   openDashboard: "Obre el tauler al nou servidor principal.",
@@ -13,7 +11,7 @@ const catalanPage = {
 /** The words of the page a stepped-down box serves (`../restricted-page.ts`). */
 export const RESTRICTED_PAGE_WORDS: Readonly<
   Record<
-    RestrictedLocale,
+    WaitingUiLocale,
     {
       title: string;
       openDashboard: string;
@@ -51,7 +49,7 @@ export const RESTRICTED_PAGE_WORDS: Readonly<
 
 /** The page a box answers between closing its handover gate and restarting (`../handover-gate.ts`). */
 export const STANDING_DOWN_PAGE_WORDS: Readonly<
-  Record<RestrictedLocale, { title: string; body: string; restarting: string }>
+  Record<WaitingUiLocale, { title: string; body: string; restarting: string }>
 > = {
   "en-GB": {
     title: "This box is standing down",
@@ -86,7 +84,7 @@ export const STANDING_DOWN_PAGE_WORDS: Readonly<
  * The refused line wins because the start that wrote that phase did not reset.
  */
 export const RESTRICTED_RESET_WORDS: Readonly<
-  Record<RestrictedLocale, { ordered: string; setAsideRefused: string }>
+  Record<WaitingUiLocale, { ordered: string; setAsideRefused: string }>
 > = {
   "en-GB": {
     ordered: "The main box asked this box to wipe itself. It restarts shortly as a new box.",
@@ -120,7 +118,7 @@ export const RESTRICTED_RESET_WORDS: Readonly<
 };
 
 /** The successor's role, after its address, where this box knows it is the main box (the waiting page's Carry on, `../carry-on.ts`). */
-export const RESTRICTED_MAIN_BOX_WORDS: Readonly<Record<RestrictedLocale, string>> = {
+export const RESTRICTED_MAIN_BOX_WORDS: Readonly<Record<WaitingUiLocale, string>> = {
   "en-GB": "main box",
   "es-ES": "servidor principal",
   "ca-ES": "servidor principal",
@@ -151,7 +149,7 @@ const catalanReturn = {
 
 /** The page's one line while the return needs the person; a confirmed return needs nothing. */
 export const RESTRICTED_RETURN_WORDS: Readonly<
-  Record<RestrictedLocale, Readonly<Record<Exclude<ReturnState, "confirmed">, string>>>
+  Record<WaitingUiLocale, Readonly<Record<Exclude<ReturnState, "confirmed">, string>>>
 > = {
   "en-GB": {
     waiting:
@@ -284,118 +282,120 @@ const catalanDownload: RestrictedDownloadWords = {
     "Aquest compte no pot descarregar les dades d’aquest servidor. No s’ha canviat res.",
 };
 
-export const RESTRICTED_DOWNLOAD_WORDS: Readonly<
-  Record<RestrictedLocale, RestrictedDownloadWords>
-> = {
-  "en-GB": {
-    email: "Email",
-    password: "Password",
-    totp: "Authenticator code",
-    throttled: (minutes) =>
-      `Too many incorrect attempts. The lockout ends in ${minutes === 1 ? "a minute" : `${minutes} minutes`}. Nothing was changed.`,
-    emailMissing: "Email is missing.",
-    passwordMissing: "Password is missing.",
-    failed: "Request unsuccessful, please try again.",
-    heading: "Download this box's data",
-    emergency:
-      "This box may hold data that the new main box does not have. To keep it, download it here before this box is wiped.",
-    planned: "Download the invoice records this box holds that the new main box does not.",
-    waiting:
-      "If another box took over running the venue while this box was off or out of reach, this box may hold data that box does not have. To keep it, download it here before this box is wiped.",
-    action: "Download",
-    insecure: "This box's data cannot be downloaded over HTTP.",
-    wipeUnderWay: "This box is being wiped, so its data can no longer be downloaded.",
-    otherPage: "The download request came from another page. Nothing was changed.",
-    busy: "This box is already making the file.",
-    signInRefused:
-      "That email and password do not match an account on this box. This box knows the accounts as they were when it last ran the venue. Nothing was changed.",
-    passkeyAction: "Sign in with a passkey",
-    passkeyRefused:
-      "That passkey could not sign you in. This box knows the passkeys as they were when it last ran the venue. Nothing was changed.",
-    passkeyExpired: "The passkey request expired. Nothing was changed.",
-    passkeyCancelled: "The passkey sign-in did not finish.",
-    totpRequired: "An authenticator code is required.",
-    notPermitted: "This account cannot download this box's data. Nothing was changed.",
-  },
-  "es-ES": {
-    email: "Correo electrónico",
-    password: "Contraseña",
-    totp: "Código del autenticador",
-    throttled: (minutes) =>
-      `Demasiados intentos incorrectos. El bloqueo termina en ${minutes === 1 ? "un minuto" : `${minutes} minutos`}. No se ha cambiado nada.`,
-    emailMissing: "Falta el correo electrónico.",
-    passwordMissing: "Falta la contraseña.",
-    failed: "No se pudo completar la solicitud. Inténtalo de nuevo.",
-    heading: "Descargar los datos de este servidor",
-    emergency:
-      "Este servidor puede tener datos que el nuevo servidor principal no tiene. Para conservarlos, descárgalos aquí antes de borrarlo.",
-    planned:
-      "Descarga los registros de facturación que tiene este servidor y que el nuevo servidor principal no tiene.",
-    waiting:
-      "Si otro servidor pasó a llevar el local mientras este estaba apagado o sin conexión, este servidor puede tener datos que ese no tiene. Para conservarlos, descárgalos aquí antes de borrarlo.",
-    action: "Descargar",
-    insecure: "No se pueden descargar los datos de este servidor por HTTP.",
-    wipeUnderWay: "Este servidor se está borrando, así que ya no se pueden descargar sus datos.",
-    otherPage: "La solicitud de descarga procede de otra página. No se ha cambiado nada.",
-    busy: "Este servidor ya está creando el archivo.",
-    signInRefused:
-      "Ese correo electrónico y esa contraseña no coinciden con ninguna cuenta de este servidor. Este servidor conoce las cuentas tal como estaban la última vez que llevó el local. No se ha cambiado nada.",
-    passkeyAction: "Entrar con passkey",
-    passkeyRefused:
-      "Esa passkey no ha podido iniciar tu sesión. Este servidor conoce las passkeys tal como estaban la última vez que llevó el local. No se ha cambiado nada.",
-    passkeyExpired: "La solicitud de passkey ha caducado. No se ha cambiado nada.",
-    passkeyCancelled: "El inicio de sesión con passkey no ha terminado.",
-    totpRequired: "Se requiere un código del autenticador.",
-    notPermitted:
-      "Esta cuenta no puede descargar los datos de este servidor. No se ha cambiado nada.",
-  },
-  "gl-ES": {
-    email: "Correo electrónico",
-    password: "Contrasinal",
-    totp: "Código do autenticador",
-    throttled: (minutes) =>
-      `Demasiados intentos incorrectos. O bloqueo remata dentro de ${minutes === 1 ? "un minuto" : `${minutes} minutos`}. Non se cambiou nada.`,
-    emailMissing: "Falta o correo electrónico.",
-    passwordMissing: "Falta o contrasinal.",
-    failed: "Non se puido completar a solicitude. Téntao de novo.",
-    heading: "Descarga os datos deste servidor",
-    emergency:
-      "Este servidor pode ter datos que o novo servidor principal non ten. Para conservalos, descárgaos aquí antes de borrar este servidor.",
-    planned:
-      "Descarga os rexistros de facturación deste servidor que o novo servidor principal non ten.",
-    waiting:
-      "Se outro servidor se fixo cargo do local mentres este estaba apagado ou sen conexión, pode que este teña datos que o outro non ten. Para conservalos, descárgaos aquí antes de borrar este servidor.",
-    action: "Descargar",
-    insecure: "Non se poden descargar os datos deste servidor por HTTP.",
-    wipeUnderWay: "Estanse a borrar os datos deste servidor e xa non se poden descargar.",
-    otherPage: "A solicitude de descarga procede doutra páxina. Non se cambiou nada.",
-    busy: "Este servidor xa está a crear o ficheiro.",
-    signInRefused:
-      "O correo electrónico e o contrasinal non coinciden con ningunha conta deste servidor. As contas son as da última vez que este servidor se encargou do local. Non se cambiou nada.",
-    passkeyAction: "Inicia sesión cunha chave de acceso",
-    passkeyRefused:
-      "Non se puido iniciar sesión con esa chave de acceso. As chaves son as da última vez que este servidor se encargou do local. Non se cambiou nada.",
-    passkeyExpired: "A solicitude da chave de acceso caducou. Non se cambiou nada.",
-    passkeyCancelled: "Non se completou o inicio de sesión coa chave de acceso.",
-    totpRequired: "Cómpre un código do autenticador.",
-    notPermitted: "Esta conta non pode descargar os datos deste servidor. Non se cambiou nada.",
-  },
-  "ca-ES": catalanDownload,
-  "ca-ES-valencia": {
-    ...catalanDownload,
-    throttled: (minutes) =>
-      `Hi ha hagut massa intents incorrectes. El bloqueig s’acaba d’ací a ${minutes === 1 ? "un minut" : `${minutes} minuts`}. No s’ha canviat res.`,
-    heading: "Descarrega les dades d’este servidor",
-    emergency:
-      "Este servidor pot tindre dades que el nou servidor principal no té. Pots descarregar-les abans que s’esborre este servidor.",
-    waiting:
-      "Si un altre servidor ha pres el relleu mentre este estava apagat o sense connexió, pot ser que este tinga dades que l’altre no té. Pots descarregar-les abans que s’esborre este servidor.",
-    insecure: "No es poden descarregar les dades d’este servidor amb una connexió HTTP.",
-    busy: "Este servidor ja està creant el fitxer.",
-    signInRefused:
-      "El correu electrònic i la contrasenya no coincidixen amb cap compte d’este servidor. Els comptes són els de l’última vegada que este servidor va portar el local. No s’ha canviat res.",
-    passkeyRefused:
-      "No s’ha pogut iniciar la sessió amb esta clau d’accés. Les claus d’accés són les de l’última vegada que este servidor va portar el local. No s’ha canviat res.",
-    notPermitted: "Este compte no pot descarregar les dades d’este servidor. No s’ha canviat res.",
-  },
-};
+export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, RestrictedDownloadWords>> =
+  {
+    "en-GB": {
+      email: "Email",
+      password: "Password",
+      totp: "Authenticator code",
+      throttled: (minutes) =>
+        `Too many incorrect attempts. The lockout ends in ${minutes === 1 ? "a minute" : `${minutes} minutes`}. Nothing was changed.`,
+      emailMissing: "Email is missing.",
+      passwordMissing: "Password is missing.",
+      failed: "Request unsuccessful, please try again.",
+      heading: "Download this box's data",
+      emergency:
+        "This box may hold data that the new main box does not have. To keep it, download it here before this box is wiped.",
+      planned: "Download the invoice records this box holds that the new main box does not.",
+      waiting:
+        "If another box took over running the venue while this box was off or out of reach, this box may hold data that box does not have. To keep it, download it here before this box is wiped.",
+      action: "Download",
+      insecure: "This box's data cannot be downloaded over HTTP.",
+      wipeUnderWay: "This box is being wiped, so its data can no longer be downloaded.",
+      otherPage: "The download request came from another page. Nothing was changed.",
+      busy: "This box is already making the file.",
+      signInRefused:
+        "That email and password do not match an account on this box. This box knows the accounts as they were when it last ran the venue. Nothing was changed.",
+      passkeyAction: "Sign in with a passkey",
+      passkeyRefused:
+        "That passkey could not sign you in. This box knows the passkeys as they were when it last ran the venue. Nothing was changed.",
+      passkeyExpired: "The passkey request expired. Nothing was changed.",
+      passkeyCancelled: "The passkey sign-in did not finish.",
+      totpRequired: "An authenticator code is required.",
+      notPermitted: "This account cannot download this box's data. Nothing was changed.",
+    },
+    "es-ES": {
+      email: "Correo electrónico",
+      password: "Contraseña",
+      totp: "Código del autenticador",
+      throttled: (minutes) =>
+        `Demasiados intentos incorrectos. El bloqueo termina en ${minutes === 1 ? "un minuto" : `${minutes} minutos`}. No se ha cambiado nada.`,
+      emailMissing: "Falta el correo electrónico.",
+      passwordMissing: "Falta la contraseña.",
+      failed: "No se pudo completar la solicitud. Inténtalo de nuevo.",
+      heading: "Descargar los datos de este servidor",
+      emergency:
+        "Este servidor puede tener datos que el nuevo servidor principal no tiene. Para conservarlos, descárgalos aquí antes de borrarlo.",
+      planned:
+        "Descarga los registros de facturación que tiene este servidor y que el nuevo servidor principal no tiene.",
+      waiting:
+        "Si otro servidor pasó a llevar el local mientras este estaba apagado o sin conexión, este servidor puede tener datos que ese no tiene. Para conservarlos, descárgalos aquí antes de borrarlo.",
+      action: "Descargar",
+      insecure: "No se pueden descargar los datos de este servidor por HTTP.",
+      wipeUnderWay: "Este servidor se está borrando, así que ya no se pueden descargar sus datos.",
+      otherPage: "La solicitud de descarga procede de otra página. No se ha cambiado nada.",
+      busy: "Este servidor ya está creando el archivo.",
+      signInRefused:
+        "Ese correo electrónico y esa contraseña no coinciden con ninguna cuenta de este servidor. Este servidor conoce las cuentas tal como estaban la última vez que llevó el local. No se ha cambiado nada.",
+      passkeyAction: "Entrar con passkey",
+      passkeyRefused:
+        "Esa passkey no ha podido iniciar tu sesión. Este servidor conoce las passkeys tal como estaban la última vez que llevó el local. No se ha cambiado nada.",
+      passkeyExpired: "La solicitud de passkey ha caducado. No se ha cambiado nada.",
+      passkeyCancelled: "El inicio de sesión con passkey no ha terminado.",
+      totpRequired: "Se requiere un código del autenticador.",
+      notPermitted:
+        "Esta cuenta no puede descargar los datos de este servidor. No se ha cambiado nada.",
+    },
+    "gl-ES": {
+      email: "Correo electrónico",
+      password: "Contrasinal",
+      totp: "Código do autenticador",
+      throttled: (minutes) =>
+        "Demasiados intentos incorrectos. O bloqueo remata dentro " +
+        (minutes === 1 ? "dun minuto" : "de " + minutes + " minutos") +
+        ". Non se cambiou nada.",
+      emailMissing: "Falta o correo electrónico.",
+      passwordMissing: "Falta o contrasinal.",
+      failed: "Non se puido completar a solicitude. Téntao de novo.",
+      heading: "Descarga os datos deste servidor",
+      emergency:
+        "Este servidor pode ter datos que o novo servidor principal non ten. Para conservalos, descárgaos aquí antes de borrar este servidor.",
+      planned:
+        "Descarga os rexistros de facturación deste servidor que o novo servidor principal non ten.",
+      waiting:
+        "Se outro servidor se fixo cargo do local mentres este estaba apagado ou sen conexión, pode que este teña datos que o outro non ten. Para conservalos, descárgaos aquí antes de borrar este servidor.",
+      action: "Descargar",
+      insecure: "Non se poden descargar os datos deste servidor por HTTP.",
+      wipeUnderWay: "Estanse a borrar os datos deste servidor e xa non se poden descargar.",
+      otherPage: "A solicitude de descarga procede doutra páxina. Non se cambiou nada.",
+      busy: "Este servidor xa está a crear o ficheiro.",
+      signInRefused:
+        "O correo electrónico e o contrasinal non coinciden con ningunha conta deste servidor. As contas son as da última vez que este servidor se encargou do local. Non se cambiou nada.",
+      passkeyAction: "Inicia sesión cunha chave de acceso",
+      passkeyRefused:
+        "Non se puido iniciar sesión con esa chave de acceso. As chaves son as da última vez que este servidor se encargou do local. Non se cambiou nada.",
+      passkeyExpired: "A solicitude da chave de acceso caducou. Non se cambiou nada.",
+      passkeyCancelled: "Non se completou o inicio de sesión coa chave de acceso.",
+      totpRequired: "Cómpre un código do autenticador.",
+      notPermitted: "Esta conta non pode descargar os datos deste servidor. Non se cambiou nada.",
+    },
+    "ca-ES": catalanDownload,
+    "ca-ES-valencia": {
+      ...catalanDownload,
+      throttled: (minutes) =>
+        `Hi ha hagut massa intents incorrectes. El bloqueig s’acaba d’ací a ${minutes === 1 ? "un minut" : `${minutes} minuts`}. No s’ha canviat res.`,
+      heading: "Descarrega les dades d’este servidor",
+      emergency:
+        "Este servidor pot tindre dades que el nou servidor principal no té. Pots descarregar-les abans que s’esborre este servidor.",
+      waiting:
+        "Si un altre servidor ha pres el relleu mentre este estava apagat o sense connexió, pot ser que este tinga dades que l’altre no té. Pots descarregar-les abans que s’esborre este servidor.",
+      insecure: "No es poden descarregar les dades d’este servidor amb una connexió HTTP.",
+      busy: "Este servidor ja està creant el fitxer.",
+      signInRefused:
+        "El correu electrònic i la contrasenya no coincidixen amb cap compte d’este servidor. Els comptes són els de l’última vegada que este servidor va portar el local. No s’ha canviat res.",
+      passkeyRefused:
+        "No s’ha pogut iniciar la sessió amb esta clau d’accés. Les claus d’accés són les de l’última vegada que este servidor va portar el local. No s’ha canviat res.",
+      notPermitted:
+        "Este compte no pot descarregar les dades d’este servidor. No s’ha canviat res.",
+    },
+  };

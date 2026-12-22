@@ -33,7 +33,6 @@ import {
   RESTRICTED_RETURN_WORDS,
   RESTRICTED_MAIN_BOX_WORDS,
   type RestrictedDownloadWords,
-  type RestrictedLocale,
 } from "./i18n/restricted-page.js";
 import type { WaitingUiLocale } from "./i18n/waiting-page.js";
 import { mainBoxToAsk } from "./main-box-answer.js";
@@ -383,7 +382,7 @@ function drawsDownloadForm(view: RestrictedView, secure: boolean): boolean {
 const wiping = (view: RestrictedView) =>
   view.reset === "ordered" || view.download?.refusal === "wipeUnderWay";
 
-function downloadSection(view: RestrictedView, locale: RestrictedLocale, secure: boolean): string {
+function downloadSection(view: RestrictedView, locale: WaitingUiLocale, secure: boolean): string {
   const words = RESTRICTED_DOWNLOAD_WORDS[locale];
   const heading = `<h2>${escapeHtml(words.heading)}</h2>\n`;
   if (wiping(view)) {
@@ -407,7 +406,7 @@ function downloadSection(view: RestrictedView, locale: RestrictedLocale, secure:
  */
 export function downloadForm(
   introText: string,
-  locale: RestrictedLocale,
+  locale: WaitingUiLocale,
   secure: boolean,
   download?: OldBoxDownloadState,
   returnTo?: string,

@@ -30,7 +30,7 @@ import { requireNodeOperationHttps } from "./node-operation-https.js";
 import { createPasswordThrottle, type PasswordThrottle } from "./password-throttle.js";
 import { isSecure } from "./encrypted-connection.js";
 import { escapeHtml } from "./html-page.js";
-import { formLine, renderLogoBoxPage } from "./guide-pages.js";
+import { formLine, pageLanguage, renderLogoBoxPage } from "./guide-pages.js";
 import { readSuccessor, successorText } from "./restricted-page.js";
 import { knownHandoverSuccessor, type StartPeerCheckOutcome } from "./start-peer-check.js";
 import {
@@ -249,7 +249,11 @@ export function mountCarryOn(app: Hono, deps: CarryOnDeps): WaitingPageSection {
         );
 
   app.post("/carry-on", async (c) => {
-    const locale = resolveLoginLocale(c.req.header("Accept-Language"), FALLBACK_LOCALE);
+    const locale = pageLanguage(
+      WAITING_PAGE_WORDS,
+      resolveLoginLocale(c.req.header("Accept-Language"), FALLBACK_LOCALE),
+      "en-GB",
+    );
     const words = WAITING_PAGE_WORDS[locale].carryOn;
     const shutdown = deps.shutdown === undefined ? undefined : SHUTDOWN_WAIT_WORDS[locale];
     c.header("Cache-Control", "no-store");

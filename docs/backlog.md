@@ -852,7 +852,7 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   Follow the [remaining Setup and Dashboard plan](superpowers/plans/2026-12-19-k-c125-4a-remaining.md).
   Check the shared restore clock window in both previews before enabling them.
   Check the [public pages](superpowers/plans/2026-12-22-g-a2243-words.md) before release.
-  Galician wording is staged for both Cloud sign-in returns and the page shown while the main box steps down.
+  Galician wording is staged for Cloud sign-in returns, waiting, recovery, spare and restricted pages.
   All [Galician staff guides](superpowers/plans/2026-12-21-k-a2218-galician-guides.md) are available for local preview.
   The Setup, Dashboard and till catalogues, Dashboard and till refusals, and till help are staged in Galician.
   Local attendance, monthly hours and daily report emails have staged Catalan and Valencian wording.

@@ -1,7 +1,7 @@
 import type { WaitingUiLocale } from "./waiting-page.js";
 
 export const SPARE_WORDS: Record<
-  WaitingUiLocale | "gl-ES",
+  WaitingUiLocale,
   {
     title: string;
     body: string;

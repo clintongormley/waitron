@@ -1,6 +1,6 @@
 import type { SupportedLocale } from "@waitron/shared";
 
-export type WaitingUiLocale = SupportedLocale | "ca-ES" | "ca-ES-valencia";
+export type WaitingUiLocale = SupportedLocale | "ca-ES" | "ca-ES-valencia" | "gl-ES";
 
 const catalanBucketWait = {
   title: "S’està esperant la ubicació de la còpia de seguretat",
@@ -11,6 +11,10 @@ export const BUCKET_WAIT_WORDS = {
   "en-GB": {
     title: "Waiting for your backup location",
     body: "This box is checking its backup before taking sales or sending records to the tax agency. The check can take up to a minute.",
+  },
+  "gl-ES": {
+    title: "Agardando pola localización das copias de seguridade",
+    body: "Este servidor está a comprobar a copia de seguridade antes de aceptar vendas ou enviar rexistros a Facenda. A comprobación pode tardar ata un minuto.",
   },
   "es-ES": {
     title: "Esperando a la ubicación de la copia de seguridad",
@@ -38,6 +42,13 @@ export const SHUTDOWN_WAIT_WORDS = {
     carry: "Carry on selling on this box",
     keep: "Keep it stopped",
     kept: "This box will stay stopped.",
+  },
+  "gl-ES": {
+    title: "Este servidor está detido",
+    body: "Un administrador apagou este servidor. Inicia sesión para seguir vendendo aquí ou mantelo detido. Se outro servidor tomou o relevo, mantén este detido para conservar xuntas as vendas e os rexistros fiscais.",
+    carry: "Seguir vendendo neste servidor",
+    keep: "Mantelo detido",
+    kept: "Este servidor seguirá detido.",
   },
   "es-ES": {
     title: "Este servidor está detenido",
@@ -221,6 +232,64 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
       carriedOnBody: "It is starting to take sales again. This page reloads in a few seconds.",
     },
   },
+  "gl-ES": {
+    title: ["Este servidor agarda por ", ""],
+    body: [
+      "Non aceptará vendas nin enviará nada a Facenda ata saber se ",
+      " tomou o relevo. Vólveo comprobar cada 15 segundos.",
+    ],
+    otherBox: "o outro servidor",
+    carryOn: {
+      heading: "Continúa como servidor principal",
+      bucketMain:
+        "Outro servidor publicou unha copia de seguridade asinada máis recente para este local. Este servidor non pode continuar como servidor principal.",
+      openMain: "Abrir o outro servidor",
+      intro: [
+        "Só se ",
+        " está apagado. Este servidor volve aceptar vendas, pero detense se a copia de seguridade confirma que outro servidor tomou o relevo. A próxima vez que se reinicie volverá preguntarlle ao outro servidor.",
+      ],
+      email: "Correo electrónico",
+      password: "Contrasinal",
+      totp: "Código do autenticador",
+      recoveryCode: "Ou un dos teus códigos de recuperación",
+      switchedOff: ["", " está apagado"],
+      noOtherRecovery:
+        "Neste momento ninguén está a restaurar este local desde unha copia de seguridade nin a trasladalo a outro servidor",
+      action: "Continúa como servidor principal",
+      emailMissing: "Falta o correo electrónico.",
+      passwordMissing: "Falta o contrasinal.",
+      totpMissing: "Cómpre un código do autenticador ou de recuperación.",
+      statementMissing: "Non se confirmou esta declaración.",
+      signInRefused:
+        "O correo electrónico e o contrasinal non coinciden con ningunha conta deste servidor. Non se cambiou nada.",
+      totpRequired: "Cómpre un código do autenticador ou de recuperación.",
+      notPermitted:
+        "O teu rol non che permite escoller que servidor xestiona o local. Non se cambiou nada.",
+      throttled: (minutes) =>
+        "Demasiados intentos incorrectos. O bloqueo remata dentro " +
+        (minutes === 1 ? "dun minuto" : "de " + minutes + " minutos") +
+        ". Non se cambiou nada.",
+      insecure: "Este servidor non pode continuar como servidor principal por HTTP.",
+      unavailable: "Non se puido amosar o formulario para continuar como servidor principal.",
+      failed: "Non se puido completar a solicitude. Téntao de novo.",
+      knownHandover: [
+        "Este servidor xa lle cedeu o control a ",
+        ". Non pode continuar como servidor principal.",
+      ],
+      back: "Volver ao estado deste servidor",
+      knownTitle: "Este servidor xa cedeu o control",
+      restartingTitle: "Este servidor estase a reiniciar",
+      restarting:
+        "Outro servidor tomou o relevo ou este servidor estase a apagar, polo que non continuou. Non se rexistrou nada.",
+      restartingAfterRecord:
+        "Rexistrouse a túa decisión, pero outro servidor tomou o relevo ou este servidor estase a apagar, polo que non continuou.",
+      peerAnsweredTitle: "O outro servidor respondeu",
+      peerAnswered:
+        "Respondeu antes de que continuases, polo que este servidor se está a iniciar con normalidade. Non se rexistrou nada. A páxina volverá cargarse nuns segundos.",
+      carriedOnTitle: "Este servidor continúa como servidor principal",
+      carriedOnBody: "Está a aceptar vendas de novo. A páxina volverá cargarse nuns segundos.",
+    },
+  },
   "es-ES": {
     title: ["Este servidor está esperando a ", ""],
     body: [
@@ -331,6 +400,13 @@ export const REPLACED_PAGE_WORDS = {
     recovery:
       "To move service back here, shut down the replacement and restore its latest backup onto this box.",
     guide: "Read how to restore the replacement’s backup",
+  },
+  "gl-ES": {
+    title: "Este servidor foi substituído",
+    body: "O novo servidor é agora o servidor principal do local. Deixa este servidor apagado.",
+    recovery:
+      "Para volver prestar o servizo aquí, apaga o novo servidor e restaura neste a última copia de seguridade do novo.",
+    guide: "Como restaurar a copia de seguridade do novo servidor (en inglés)",
   },
   "es-ES": {
     title: "Este servidor se ha sustituido",

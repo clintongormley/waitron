@@ -1,3 +1,4 @@
+import { waitingPageRoute } from "./waiting-page.js";
 import { escapeHtml } from "./html-page.js";
 import { renderRestrictedPage } from "./restricted-page.js";
 import { resolveLoginLocale } from "./login-locale.js";
@@ -143,3 +144,15 @@ it.each([...previewLocales, "gl-ES", "eu-ES"] as const)(
     );
   },
 );
+
+it.each(["gl-ES", "eu-ES"])("renders the waiting page for %s", async (locale) => {
+  const app = new Hono();
+  waitingPageRoute(async () => ["North"], vi.fn())(app);
+  const response = await app.request("/", { headers: { "Accept-Language": locale } });
+  expect(response.status).toBe(200);
+  const html = await response.text();
+  expect(html).toContain(locale === "gl-ES" ? '<html lang="gl-ES">' : '<html lang="en">');
+  expect(html).toContain(
+    locale === "gl-ES" ? "Este servidor agarda por North" : "This box is waiting for North",
+  );
+});

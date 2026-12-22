@@ -125,6 +125,47 @@ export const START_AGAIN_PAGE_WORDS: Readonly<Record<WaitingUiLocale, StartAgain
     moved: (folder) =>
       `Start again has finished. The files are in ${folder}. Waitron is restarting into a new first setup; reload this page in a minute.`,
   },
+  "gl-ES": {
+    filesFound: "Ficheiros atopados:",
+    more: (n) => "e " + n + " máis",
+    password: "Contrasinal de administrador",
+    choiceLegend: "Que debe facer o servidor?",
+    keepTitle: "Conservar todo e parar.",
+    keepDetail:
+      "Non se move nada. Esta páxina seguirá aquí ata que se reinstale Waitron neste servidor.",
+    moveTitle: "Apartar estes ficheiros e rematar «Comezar de novo».",
+    moveDetail:
+      "Os ficheiros móvense sen cambios a un cartafol novo do servidor e elimínase o resto da configuración interrompida. Despois, o servidor inicia unha nova configuración inicial, na que podes recuperar unha copia de seguridade ou configurar o servidor de novo.",
+    moveUnsent:
+      "Se estes ficheiros pertencen a un local que fixo vendas, os rexistros de facturación que aínda non enviara á AEAT seguirán sen enviarse. O servidor non envía nada dos ficheiros apartados.",
+    continue: "Continuar",
+    insecureForm: "Non se pode escoller esta opción por HTTP.",
+    choiceMissing: "Non se escolleu ningunha opción.",
+    wrongPassword:
+      "Este non é o contrasinal de administrador da configuración interrompida. Non se cambiou nada.",
+    forgotten:
+      "Sen o contrasinal non se pode continuar nesta páxina. Se reinstalas Waitron, o servidor comeza de cero e pérdese todo, incluídos estes ficheiros, salvo que despois restaures unha copia de seguridade.",
+    throttled: (n) =>
+      "Demasiados contrasinais incorrectos. As accións de recuperación que requiren o contrasinal de administrador están bloqueadas durante " +
+      (n === 1 ? "1 minuto" : n + " minutos") +
+      ". Non se cambiou nada.",
+    filesChanged:
+      "Os ficheiros do servidor cambiaron desde que se abriu a páxina. Non se cambiou nada.",
+    notOffered: "Esta opción xa non está dispoñible. Non se cambiou nada.",
+    insecure: "A elección enviouse por unha conexión insegura. Non se cambiou nada.",
+    otherPage: "A elección enviouse desde fóra desta páxina. Non se cambiou nada.",
+    busy: "Outro programa de Waitron está a usar os ficheiros do servidor. Non se cambiou nada.",
+    diskFull:
+      "O disco do servidor está cheo e non se puido gardar a elección. Non se moveu nada. Se reinstalas Waitron, o servidor comeza de cero e pérdese todo, incluídos estes ficheiros, salvo que despois restaures unha copia de seguridade.",
+    moveUnavailable:
+      "Non se poden apartar estes ficheiros neste servidor. O sistema trata o cartafol no que están e o dos ficheiros apartados como discos distintos e «Comezar de novo» nunca copia estes ficheiros. Non se cambiou nada.",
+    notSaved: "O servidor non puido gardar a elección. Non se moveu nada.",
+    notFinished: "«Comezar de novo» non puido rematar. Os ficheiros atopados seguen intactos.",
+    moved: (folder) =>
+      "«Comezar de novo» rematou. Os ficheiros están en " +
+      folder +
+      ". Waitron estase a reiniciar para unha nova configuración inicial. Volve cargar esta páxina dentro dun minuto.",
+  },
   "es-ES": {
     filesFound: "Archivos encontrados:",
     more: (n) => `y ${n} más`,

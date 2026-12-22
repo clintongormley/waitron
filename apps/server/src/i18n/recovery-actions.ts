@@ -36,6 +36,15 @@ export const ENVIRONMENT_RECOVERY_WORDS: Readonly<
       "Move this venue's files aside, unchanged. The box then starts first setup, where you can start fresh or choose another backup.",
     wrong: "The administrator password could not be verified. Nothing was moved.",
   },
+  "gl-ES": {
+    unavailable: "Non se poden apartar estes ficheiros neste servidor. Non se cambiou nada.",
+    move: "Comezar de novo",
+    stop: "Parar",
+    stopped: "Non se cambiou nada.",
+    detail:
+      "Aparta os ficheiros deste local sen modificalos. O servidor inicia a configuración inicial, na que podes comezar de cero ou escoller outra copia de seguridade.",
+    wrong: "Non se puido verificar o contrasinal de administrador. Non se moveu nada.",
+  },
   "es-ES": {
     unavailable: "Estos archivos no se pueden apartar en este servidor. No se ha cambiado nada.",
     move: "Empezar de nuevo",
@@ -84,6 +93,20 @@ export const RESTORE_DISCARD_WORDS = {
     notFinished: "The restore could not be thrown away completely. The box remains stopped.",
     done: "This restore has been thrown away. You can restore again or set up this box.",
     stopped: "Nothing changed. This restore is still waiting.",
+  },
+  "gl-ES": {
+    move: "Descartar esta restauración",
+    stop: "Parar",
+    before:
+      "Esta restauración aínda non comezou a copiar. Se a descartas, consérvase a base de datos que xa está neste servidor.",
+    after:
+      "Se descartas esta restauración, elimínase a base de datos de destino, incluída calquera base de datos anterior que se volvese colocar tras un intento fallido. Non se recuperan os datos anteriores. Podes volver restaurar ou configurar este servidor.",
+    wrong:
+      "O contrasinal non corresponde a ningún administrador activo da copia de seguridade escollida.",
+    unavailable: "Agora non se pode descartar esta restauración.",
+    notFinished: "Non se puido descartar a restauración por completo. O servidor segue detido.",
+    done: "Descartouse esta restauración. Podes volver restaurar ou configurar este servidor.",
+    stopped: "Non se cambiou nada. Esta restauración segue pendente.",
   },
   "es-ES": {
     move: "Descartar esta restauración",
@@ -138,6 +161,19 @@ export const BOOKINGS_RECOVERY_WORDS = {
     notFinished: "Bookings recovery did not finish. Waitron has not restarted.",
     done: "Bookings is off. Waitron is starting again; reload this page shortly.",
     stopped: "Nothing was changed. Bookings stays as it was.",
+  },
+  "gl-ES": {
+    detail:
+      "Podes desactivar Reservas e tentar iniciar Waitron de novo. As reservas gardadas consérvanse neste servidor.",
+    secureDetail:
+      "Cómpre o contrasinal dun administrador activo. Un administrador sen contrasinal non pode usar esta acción.",
+    move: "Desactivar Reservas e volver iniciar",
+    stop: "Parar",
+    wrong: "O contrasinal non pertence a ningún administrador activo.",
+    unavailable: "Esta acción de recuperación non está dispoñible. Waitron non se reiniciou.",
+    notFinished: "A recuperación de Reservas non rematou. Waitron non se reiniciou.",
+    done: "Reservas está desactivado. Waitron estase a iniciar de novo. Volve cargar a páxina nuns intres.",
+    stopped: "Non se cambiou nada. Reservas segue como estaba.",
   },
   "es-ES": {
     detail:
