@@ -83,8 +83,6 @@ describe("working-time export selection", () => {
     ["audience", "all", "audience"],
     ["locale", "en-US", "locale"],
     ["locale", "ES", "locale"],
-    ["locale", "ca-ES", "locale"],
-    ["locale", "ca-ES-valencia", "locale"],
     ["locale", "gl-ES", "locale"],
     ["locale", "ca", "locale"],
     ["locale", "ca-es", "locale"],

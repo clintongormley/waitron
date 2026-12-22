@@ -1108,6 +1108,26 @@ describe("mountMeApi — set your own locale", () => {
     await suite.db.execute(sql`delete from persons where id = ${personId}`);
   }
 
+  it.each(["ca-ES", "ca-ES-valencia"])("keeps %s after reloading the session", async (locale) => {
+    const personId = await freshPerson("4001");
+    try {
+      const cookie = await cookieFor(personId);
+      const saved = await send(mountApp(), "PUT", "/management-api/session/me/locale", {
+        cookie,
+        body: { locale },
+      });
+      expect(saved.status).toBe(204);
+      const loaded = await send(mountApp(), "GET", "/management-api/session/me", {
+        cookie,
+        headers: { "Accept-Language": "es-ES" },
+      });
+      expect(loaded.status).toBe(200);
+      expect(await loaded.json()).toMatchObject({ personId, locale });
+    } finally {
+      await cleanup(personId);
+    }
+  });
+
   it("PUT /management-api/session/me/locale 204s and writes the SESSION person's locale", async () => {
     const personId = await freshPerson("4001");
     try {
@@ -1154,7 +1174,7 @@ describe("mountMeApi — set your own locale", () => {
     // `me` carries no preference and this rejects before any write, so the shared row is not mutated.
     const res = await send(mountApp(), "PUT", "/management-api/session/me/locale", {
       cookie: await cookieFor(me),
-      body: { locale: "ca-ES" },
+      body: { locale: "gl-ES" },
     });
     expect(res.status).toBe(400);
     expect((await res.json()) as { error: { code: string } }).toMatchObject({

@@ -1,4 +1,16 @@
 const ca = {
+  "servers.self_reset_environment":
+    "Aquí només es poden restablir servidors en mode Demostració o Preparació.",
+  "servers.self_reset_local": "El servidor no es pot restablir des d’aquesta adreça.",
+  "servers.self_reset_joined":
+    "Aquest servidor no es pot restablir aquí perquè es va incorporar a un altre.",
+  "servers.self_reset_other_boxes":
+    "Aquest servidor no es pot restablir mentre tingui aquesta funció o estigui vinculat a altres servidors.",
+  "servers.self_reset_wait":
+    "El servidor s’està reiniciant. La configuració inicial s’obrirà quan el servidor estigui a punt.",
+  "servers.self_reset_open": "Obre la configuració inicial",
+  "servers.self_reset_timeout":
+    "El servidor triga més del previst. Obre la configuració inicial per comprovar si ja està a punt.",
   "servers.handover_stop": "Atura",
   "servers.self_reset": "Restableix aquest servidor",
   "servers.self_reset_loss":
@@ -52,6 +64,18 @@ export const RESET_BOX = {
   },
   va: {
     ...ca,
+    "servers.self_reset_environment":
+      "Ací només es poden restablir servidors en mode Demostració o Preparació.",
+    "servers.self_reset_local": "El servidor no es pot restablir des d’esta adreça.",
+    "servers.self_reset_joined":
+      "Este servidor no es pot restablir ací perquè es va incorporar a un altre.",
+    "servers.self_reset_other_boxes":
+      "Este servidor no es pot restablir mentre tinga esta funció o estiga vinculat a altres servidors.",
+    "servers.self_reset_wait":
+      "El servidor s’està reiniciant. La configuració inicial s’obrirà quan el servidor estiga a punt.",
+    "servers.self_reset_open": "Obri la configuració inicial",
+    "servers.self_reset_timeout":
+      "El servidor tarda més del previst. Obri la configuració inicial per a comprovar si ja està a punt.",
     "servers.handover_stop": "Para",
     "servers.self_reset": "Restablix este servidor",
     "servers.self_reset_keeps":
@@ -71,6 +95,14 @@ export const RESET_BOX = {
 } as const;
 
 export const RECOVERY_RESET = {
+  ca: {
+    full: "No hi ha prou espai al disc per restablir aquest servidor.",
+    reset_pending: "No es pot restablir aquest servidor mentre hi hagi una altra operació pendent.",
+  },
+  va: {
+    full: "No hi ha prou espai al disc per a restablir este servidor.",
+    reset_pending: "No es pot restablir este servidor mentre hi haja una altra operació pendent.",
+  },
   en: {
     full: "There isn’t enough disk space to reset this box.",
     reset_pending: "This box cannot be reset while another operation is pending.",

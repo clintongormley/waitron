@@ -1,3 +1,4 @@
+import { SUPPORTED_LOCALES } from "@waitron/shared";
 import { adoptStyles, html, render } from "lit";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -111,45 +112,55 @@ it("with reselect, hands the checked choice to onPick once on a click, on Enter 
   expect(radios().map((b) => b.getAttribute("aria-checked"))).toEqual(["false", "false", "true"]);
 });
 
-it("in group layout, names the bar muted and small and ends it where the language chooser's group ends its own, with no line under it", async () => {
-  const { root, bar } = mountChoices("device");
-  const language = document.createElement("wt-language-chooser") as WtLanguageChooser;
-  Object.assign(language, { layout: "group", label: "Language", active: "es-ES" });
-  root.append(language);
-  await bar.updateComplete;
-  await vi.waitFor(() =>
-    expect(language.shadowRoot!.querySelector("wt-segmented-control")?.options).toHaveLength(2),
-  );
-  const look = (label: HTMLElement, control: Element) => {
-    const range = document.createRange();
-    range.selectNodeContents(label);
-    const style = getComputedStyle(label);
-    return {
-      fontSize: style.fontSize,
-      color: style.color,
-      left: range.getBoundingClientRect().left,
-      end: control.shadowRoot!.querySelector('[role="radiogroup"]')!.getBoundingClientRect().right,
-      hidden: label.getAttribute("aria-hidden"),
+it.each([320, 390])(
+  "aligns the theme and language bars with muted labels and no divider at %i px",
+  async (width) => {
+    const { root, bar } = mountChoices("device");
+    (root.host as HTMLElement).style.width = width + "px";
+    const language = document.createElement("wt-language-chooser") as WtLanguageChooser;
+    Object.assign(language, { layout: "group", label: "Language", active: "es-ES" });
+    if (width === 320) {
+      language.loadLocales = async () => SUPPORTED_LOCALES.slice(0, 2);
+    }
+    root.append(language);
+    await bar.updateComplete;
+    await vi.waitFor(() =>
+      expect(language.shadowRoot!.querySelector("wt-segmented-control")?.options).toHaveLength(
+        width === 320 ? 2 : 4,
+      ),
+    );
+    const look = (label: HTMLElement, control: Element) => {
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      const style = getComputedStyle(label);
+      return {
+        fontSize: style.fontSize,
+        color: style.color,
+        left: range.getBoundingClientRect().left,
+        end: control.shadowRoot!.querySelector('[role="radiogroup"]')!.getBoundingClientRect()
+          .right,
+        hidden: label.getAttribute("aria-hidden"),
+      };
     };
-  };
-  const row = root.querySelector<HTMLElement>("[data-test=theme-row]")!;
-  const themeLook = look(row.querySelector(".choice-group-label")!, bar);
-  expect(themeLook).toEqual(
-    look(
-      language.shadowRoot!.querySelector(".choice-group-label")!,
-      language.shadowRoot!.querySelector("wt-segmented-control")!,
-    ),
-  );
-  const tokens = document.createElement("span");
-  tokens.style.cssText = "font-size: var(--wt-font-size-sm); color: var(--wt-color-text-muted)";
-  root.append(tokens);
-  expect([themeLook.fontSize, themeLook.color]).toEqual([
-    getComputedStyle(tokens).fontSize,
-    getComputedStyle(tokens).color,
-  ]);
-  expect(row.textContent!.trim()).toBe("Theme");
-  expect(getComputedStyle(row).borderBlockEndWidth).toBe("0px");
-});
+    const row = root.querySelector<HTMLElement>("[data-test=theme-row]")!;
+    const themeLook = look(row.querySelector(".choice-group-label")!, bar);
+    expect(themeLook).toEqual(
+      look(
+        language.shadowRoot!.querySelector(".choice-group-label")!,
+        language.shadowRoot!.querySelector("wt-segmented-control")!,
+      ),
+    );
+    const tokens = document.createElement("span");
+    tokens.style.cssText = "font-size: var(--wt-font-size-sm); color: var(--wt-color-text-muted)";
+    root.append(tokens);
+    expect([themeLook.fontSize, themeLook.color]).toEqual([
+      getComputedStyle(tokens).fontSize,
+      getComputedStyle(tokens).color,
+    ]);
+    expect(row.textContent!.trim()).toBe("Theme");
+    expect(getComputedStyle(row).borderBlockEndWidth).toBe("0px");
+  },
+);
 
 /** The row, its label's box, the label's words and the bar's drawn box, in whole pixels. */
 async function groupBoxes(width: number) {

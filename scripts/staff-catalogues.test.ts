@@ -58,7 +58,12 @@ import {
   SHUTDOWN_WAIT_WORDS,
   WAITING_PAGE_WORDS,
 } from "../apps/server/src/i18n/waiting-page.js";
-import { TABLE_CUSTOMISATION_STRINGS } from "../packages/dashboard-kit/src/strings.js";
+import { RESET_BOX, RECOVERY_RESET } from "../packages/shared/src/i18n/reset-box.js";
+import { EXPORT_GUIDE_STRINGS } from "../packages/fiscal-verifactu/src/dashboard/export-guides.js";
+import {
+  SETTINGS_OUT_OF_DATE,
+  TABLE_CUSTOMISATION_STRINGS,
+} from "../packages/dashboard-kit/src/strings.js";
 import {
   actionChoice,
   ADJUSTMENTS_CODE_MESSAGES,
@@ -4138,6 +4143,26 @@ it.each([...new Set([...SUPPORTED_LOCALE_CODES, "ca-ES", "ca-ES-valencia", "gl-E
       const row: Strings | undefined = words[locale.toLowerCase()] ?? words[primary];
       for (const [key, source] of Object.entries(words.en!)) {
         check(name + "." + key, source, row?.[key]);
+      }
+    }
+    if (locale === "ca-ES" || locale === "ca-ES-valencia") {
+      const language = locale === "ca-ES" ? "ca" : "va";
+      for (const catalogue of [RESET_BOX, RECOVERY_RESET]) {
+        const row: Strings | undefined = catalogue[language];
+        for (const [key, source] of Object.entries(catalogue.en)) {
+          check("recovery." + key, source, row?.[key]);
+        }
+      }
+      const messages: Record<string, Strings> = {
+        ...EXPORT_GUIDE_STRINGS,
+        "settings.out_of_date": SETTINGS_OUT_OF_DATE,
+      };
+      for (const [key, words] of Object.entries(messages)) {
+        check(
+          key,
+          words.en!,
+          staffCatalogueText(locale, (tag) => words[tag]),
+        );
       }
     }
     expect(gaps).toEqual([]);

@@ -792,21 +792,21 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "cert_help.fnmt_link": "Instruccions d’exportació de la FNMT",
   "cert_help.windows.title": "Windows (Chrome)",
   "cert_help.windows.step1":
-    "A la configuració de Chrome, ves a «Privadesa i seguretat», «Seguretat» i «Gestiona els certificats». Obre l’opció de gestió dels certificats importats des de Windows.",
+    "A la configuració de Chrome, ves a «Privadesa i seguretat», «Seguretat» i «Gestiona els certificats». Obre «Gestiona els certificats importats de Windows».",
   "cert_help.windows.step2":
     "Selecciona el certificat de signatura i tria l’opció d’exportació. A l’assistent de Windows, tria exportar la clau privada i deixa el format d’exportació predeterminat.",
   "cert_help.windows.step3":
-    "Escriu i confirma una contrasenya d’exportació, tria on guardar el fitxer i acaba l’assistent. Tria més avall el fitxer .pfx o .p12 que has guardat i escriu la contrasenya d’exportació.",
+    "Escriu i confirma una contrasenya d’exportació, tria on desar el fitxer i acaba l’assistent. Tria més avall el fitxer .pfx o .p12 que has desat i escriu la contrasenya d’exportació.",
   "cert_help.mac.title": "macOS (Accés a Clauers)",
   "cert_help.mac.step1":
     "Obre l’app Accés a Clauers des d’Aplicacions, a Utilitats. Selecciona el certificat de signatura a l’apartat «Els meus certificats».",
   "cert_help.mac.step2":
     "Al menú Arxiu, tria l’opció d’exportació. Tria un nom i una carpeta per al fitxer .p12.",
   "cert_help.mac.step3":
-    "Escriu i confirma una contrasenya d’exportació. Tria més avall el fitxer .p12 que has guardat i escriu la contrasenya.",
+    "Escriu i confirma una contrasenya d’exportació. Tria més avall el fitxer .p12 que has desat i escriu la contrasenya.",
   "cert_help.firefox.title": "Firefox",
   "cert_help.firefox.step1":
-    "Obre la configuració de Firefox i cerca «Certificats». Al gestor de certificats, obre la pestanya «Els vostres certificats».",
+    "Obre els «Paràmetres» de Firefox i cerca «Certificats». Al gestor de certificats, obre la pestanya «Els vostres certificats».",
   "cert_help.firefox.step2":
     "Selecciona el certificat de signatura i tria «Fes-ne còpia de seguretat…». Tria una carpeta i un nom de fitxer que acabi en .p12.",
   "cert_help.firefox.step3":
@@ -814,6 +814,12 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
 };
 
 export const venueValencia = {
+  "cert_help.transfer":
+    "Si tens el certificat en un altre ordinador, exporta’l allí i passa el fitxer al dispositiu que fas servir ara.",
+  "cert_help.windows.step3":
+    "Escriu i confirma una contrasenya d’exportació, tria on guardar el fitxer i acaba l’assistent. Tria més avall el fitxer .pfx o .p12 que has guardat i escriu la contrasenya d’exportació.",
+  "cert_help.mac.step3":
+    "Escriu i confirma una contrasenya d’exportació. Tria més avall el fitxer .p12 que has guardat i escriu la contrasenya.",
   "email.required":
     "Abans d’acabar la configuració, envia un missatge de prova que el servidor de correu accepte.",
   "email.test_certificate_untrusted":
@@ -835,11 +841,11 @@ export const venueValencia = {
   "cert.refusal.expired": "El certificat ha caducat.",
   "cert_help.heading": "Obtín el fitxer del certificat",
   "cert_help.windows.step1":
-    "A la configuració de Chrome, ves a «Privadesa i seguretat», «Seguretat» i «Gestiona els certificats». Obri l’opció de gestió dels certificats importats des de Windows.",
+    "A la configuració de Chrome, ves a «Privadesa i seguretat», «Seguretat» i «Gestiona els certificats». Obri «Gestiona els certificats importats de Windows».",
   "cert_help.mac.step1":
     "Obri l’app Accés a Clauers des d’Aplicacions, a Utilitats. Selecciona el certificat de signatura a l’apartat «Els meus certificats».",
   "cert_help.firefox.step1":
-    "Obri la configuració de Firefox i cerca «Certificats». Al gestor de certificats, obri la pestanya «Els vostres certificats».",
+    "Obri els «Paràmetres» de Firefox i busca «Certificats». Al gestor de certificats, obri la pestanya «Els vostres certificats».",
   "cert_help.firefox.step2":
     "Selecciona el certificat de signatura i tria «Fes-ne còpia de seguretat…». Tria una carpeta i un nom de fitxer que acabe en .p12.",
 } satisfies Partial<typeof venueCa>;

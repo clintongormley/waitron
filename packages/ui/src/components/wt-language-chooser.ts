@@ -75,6 +75,10 @@ export class WtLanguageChooser extends LitElement {
         font-size: var(--wt-menu-row-label-size);
       }
 
+      wt-segmented-control[data-compact]::part(button) {
+        --wt-segmented-inline-padding: var(--wt-space-1);
+      }
+
       :host([layout="segmented"]) wt-segmented-control::part(button) {
         font-size: var(--wt-font-size-md);
       }
@@ -244,6 +248,7 @@ export class WtLanguageChooser extends LitElement {
       <span class="choice-group-label" aria-hidden="true">${this.label}</span>
       <wt-segmented-control
         name="language"
+        ?data-compact=${choices.length >= 4}
         label=${this.label}
         hide-label
         manual-activation

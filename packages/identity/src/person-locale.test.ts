@@ -34,9 +34,8 @@ describe("setPersonLocale", () => {
   it("rejects an unsupported locale and writes nothing", async () => {
     const personId = await seedPerson(suite.db); // locale null
 
-    // "ca-ES" is not in SUPPORTED_LOCALES.
     const code = await codeOf(() =>
-      run((tx) => setPersonLocale(tx, { personId, locale: "ca-ES" })),
+      run((tx) => setPersonLocale(tx, { personId, locale: "gl-ES" })),
     );
     expect(code).toBe("locale.unsupported");
 

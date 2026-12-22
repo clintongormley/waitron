@@ -466,7 +466,7 @@ i aquesta opció.
 ## Confia en el servidor abans d’obrir la caixa {#certificate-trust}
 
 La pàgina **Connecta aquest dispositiu de manera segura** de la caixa i la guia del certificat del servidor fan servir la llengua
-que prefereix el navegador entre l’anglès i el castellà, amb l’anglès com a opció de reserva. Tria **Mostra’m com fer-ho**
+que prefereix el navegador entre l’anglès, el castellà, el català i el valencià, amb l’anglès com a opció de reserva. Tria **Mostra’m com fer-ho**
 per obrir la guia, segueix els passos per instal·lar el certificat i torna a obrir la caixa.
 
 Si ja has obert la caixa abans i canvia el certificat del servidor, és possible que vegis **No s’ha pogut connectar

@@ -852,13 +852,13 @@ vi.mock("@waitron/shared", async (load) => {
     ...actual,
     get SUPPORTED_LOCALE_CODES() {
       return preview.enabled
-        ? [...actual.SUPPORTED_LOCALE_CODES, "ca-ES", "ca-ES-valencia", "gl-ES"]
+        ? [...actual.SUPPORTED_LOCALE_CODES, "gl-ES"]
         : actual.SUPPORTED_LOCALE_CODES;
     },
   };
 });
 it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
-  "keeps %s setup and refusal copy in preview",
+  "shows %s setup and refusal copy when offered",
   async (locale) => {
     const app = createSetupApp(deps());
     const response = await app.request(
@@ -866,13 +866,15 @@ it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
       { headers: { "Accept-Language": locale + ", es;q=0.9" } },
       peer("127.0.0.1"),
     );
-    expect(await response.text()).toContain(setupPageWords.es.title);
     const words = setupPageWords[locale];
+    expect(await response.text()).toContain(
+      locale === "gl-ES" ? setupPageWords.es.title : words.title,
+    );
     expect(words).toBeDefined();
     expect(words.addressFixed + words.addressReadOnly).not.toMatch(/contenidor/i);
     const headers = { "Accept-Language": locale + ", es;q=0.9" };
     try {
-      preview.enabled = true;
+      preview.enabled = locale === "gl-ES";
       const form = await (await app.request("/", { headers })).text();
       expect(form).toContain(words.addressPrompt);
       expect(form).toContain(words.save);

@@ -30,8 +30,14 @@ export class RecoveryReset extends LitElement {
     void this.updateComplete.then(() => this.renderRoot.querySelector("wt-button")?.focus());
   }
 
+  private get language() {
+    if (this.lang === "ca-ES-valencia") return "va";
+    if (this.lang === "ca-ES") return "ca";
+    return this.lang === "es-ES" ? "es" : "en";
+  }
+
   private async reset() {
-    const lang = this.lang === "es-ES" ? "es" : "en";
+    const lang = this.language;
     const words = RESET_BOX[lang];
     if (this.busy || this.word !== words["servers.self_reset_word"]) return;
     this.busy = true;
@@ -69,7 +75,7 @@ export class RecoveryReset extends LitElement {
   }
 
   override render() {
-    const words = RESET_BOX[this.lang === "es-ES" ? "es" : "en"];
+    const words = RESET_BOX[this.language];
     const title = words["servers.self_reset"];
     if (this.restart === "wait")
       return html`<p role="status">${words["servers.self_reset_wait"]}</p>`;

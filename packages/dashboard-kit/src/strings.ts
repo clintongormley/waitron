@@ -1,4 +1,6 @@
 export const SETTINGS_OUT_OF_DATE = {
+  "ca-ES": "Una altra persona ha desat aquests ajustos mentre els editaves.",
+  "ca-ES-valencia": "Una altra persona ha guardat estos ajustos mentre els editaves.",
   en: "Someone else saved these settings while you were editing. Save again to replace their change with yours.",
   es: "Otra persona guardó estos ajustes mientras editabas. Vuelve a guardar para sustituir su cambio por el tuyo.",
 };

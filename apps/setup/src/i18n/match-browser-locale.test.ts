@@ -7,6 +7,8 @@ it("takes the first browser language the wizard speaks, whatever its region", ()
 });
 
 it("matches a bare language and ignores letter case", () => {
+  expect(matchBrowserLocale(["ca"])).toBe("ca-ES");
+  expect(matchBrowserLocale(["ca-es-valencia", "ca"])).toBe("ca-ES-valencia");
   expect(matchBrowserLocale(["ES"])).toBe("es-ES");
   expect(matchBrowserLocale(["EN-au"])).toBe("en-GB");
 });

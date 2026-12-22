@@ -4,7 +4,7 @@ import { promisify } from "node:util";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, expect, it } from "vitest";
 import { chromium, type Browser, type Page } from "playwright";
 import type { ModuleClockSetRequest } from "@waitron/module";
 import { authorityKey } from "@waitron/credentials";
@@ -15,15 +15,6 @@ import { attachmentPath } from "./restore-flow.js";
 import { createStartClockWaiting } from "./start-clock-waiting.js";
 
 const regionalLocales = ["ca-ES", "ca-ES-valencia"] as const;
-
-vi.mock("@waitron/shared", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@waitron/shared")>();
-  return {
-    ...actual,
-    isSupportedLocale: (tag: string | null | undefined) =>
-      regionalLocales.some((locale) => locale === tag) || actual.isSupportedLocale(tag),
-  };
-});
 
 const KEY = encodeMasterKeyCode(Uint8Array.from({ length: 16 }, (_, i) => i * 13 + 5));
 let browser: Browser | undefined;

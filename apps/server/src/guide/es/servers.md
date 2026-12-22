@@ -369,8 +369,7 @@ cuenta el grupo exacto aceptado.
 Si la página avisa de una diferencia de reloj, comprueba los relojes de ambos servidores y manténlos
 encendidos mientras se vuelve a intentar la devolución. No borres el servidor anterior.
 
-La página aparece en español cuando tu navegador prefiere el español, y en inglés en los demás
-casos.
+La página usa el idioma que prefiera tu navegador entre español, inglés, catalán y valenciano. Si no reconoce ninguno, Waitron usa el inglés.
 
 ## Comprobar los intervalos del traspaso {#reconciliation}
 

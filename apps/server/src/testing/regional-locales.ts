@@ -1,13 +1,13 @@
 import type * as Shared from "@waitron/shared";
 
-/** Whether the mocked shared list offers Catalan, Valencian and Galician; a suite resets it per test. */
+/** Whether the mocked shared list offers Galician; a suite resets it per test. */
 export const regionalLocales = { supported: false };
 
-const REGIONAL: readonly string[] = ["ca-ES", "ca-ES-valencia", "gl-ES"];
+const REGIONAL: readonly string[] = ["gl-ES"];
 
 /**
  * For `vi.mock("@waitron/shared", …)`: `isSupportedLocale` and `resolveActiveLocale` also accept
- * `ca-ES`, `ca-ES-valencia` and `gl-ES` while `regionalLocales.supported` is set; `SUPPORTED_LOCALES`,
+ * `gl-ES` while `regionalLocales.supported` is set; `SUPPORTED_LOCALES`,
  * `SUPPORTED_LOCALE_CODES` and `assertSupportedLocale` keep the real list. `resolveActiveLocale` is
  * replaced because the real one calls `isSupportedLocale` inside its own module, where the mock
  * cannot reach.

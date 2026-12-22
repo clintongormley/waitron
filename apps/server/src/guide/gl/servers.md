@@ -145,7 +145,7 @@ Se hai diferenzas noutros datos devoltos, mantén os dous servidores acendidos c
 
 Se a páxina avisa dunha diferenza de hora, comproba os reloxos dos dous servidores e mantén ambos acendidos mentres se volve intentar a devolución. Non borres o servidor anterior.
 
-A páxina aparece en castelán se o teu navegador prefire o castelán, e en inglés nos demais casos.
+A páxina usa o idioma que prefira o navegador entre inglés, castelán, catalán e valenciano. Se non prefire ningún deles, úsase o inglés.
 
 ## Comproba os intervalos do traspaso {#reconciliation}
 

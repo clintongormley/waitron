@@ -7,6 +7,8 @@ import { AppError } from "./errors.js";
 export const SUPPORTED_LOCALES = [
   { code: "es-ES", label: "Español" },
   { code: "en-GB", label: "English" },
+  { code: "ca-ES", label: "Català" },
+  { code: "ca-ES-valencia", label: "Valencià" },
 ] as const;
 
 export type SupportedLocale = (typeof SUPPORTED_LOCALES)[number]["code"];
