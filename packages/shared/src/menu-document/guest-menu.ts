@@ -23,10 +23,26 @@ export interface GuestChoice extends GuestDeclarations {
 export type GuestModifier =
   | {
       kind: "extras";
+      listId?: string;
+      minPicks?: number;
+      maxPicks?: number | null;
       name: string;
-      items: (GuestChoice & { portion: string; preselected: boolean; servingUnit?: string })[];
+      items: (GuestChoice & {
+        productId?: string;
+        maxQuantity?: number | null;
+        portion: string;
+        preselected: boolean;
+        servingUnit?: string;
+      })[];
     }
-  | { kind: "options"; name: string; labels: string[] };
+  | {
+      kind: "options";
+      listId?: string;
+      labelIds?: string[];
+      defaultLabelId?: string | null;
+      name: string;
+      labels: string[];
+    };
 export type GuestMember =
   | {
       kind: "section";
@@ -51,7 +67,7 @@ export type GuestMember =
       image: string | null;
       price: { min: string; max: string };
       unit: string;
-      variants: GuestChoice[];
+      variants: (GuestChoice & { variantId?: string })[];
       modifiers: GuestModifier[];
     });
 export interface PublicGuestMenu {
@@ -284,16 +300,29 @@ export function publicGuestMenu(
           price: menuPriceRange(offer),
           unit: unit(offer.unit),
           ...declarations(offer.allergens, offer.dietaryDeclarations),
-          variants: offer.variants.map((v) => choice(v, text(v.customerName, v.name))),
+          variants: offer.variants.map((v) => ({
+            ...choice(v, text(v.customerName, v.name)),
+            ...(typeof mode === "object" && { variantId: v.id }),
+          })),
           modifiers: offer.offeredModifiers.map((modifier) =>
             modifier.kind === "options"
               ? {
                   kind: "options",
+                  ...(typeof mode === "object" && {
+                    listId: modifier.id,
+                    labelIds: modifier.labels.map((l) => l.id),
+                    defaultLabelId: modifier.defaultLabelId,
+                  }),
                   name: text(modifier.customerName, modifier.name),
                   labels: modifier.labels.map((label) => text(label.customerName, label.name)),
                 }
               : {
                   kind: "extras",
+                  ...(typeof mode === "object" && {
+                    listId: modifier.id,
+                    minPicks: modifier.minPicks,
+                    maxPicks: modifier.maxPicks,
+                  }),
                   name: text(modifier.customerName, modifier.name),
                   items: modifier.items.map((extra) => {
                     const p = extra.presentation;
@@ -305,6 +334,10 @@ export function publicGuestMenu(
                         p.variantName === null
                           ? parent
                           : `${parent} (${text(p.variantCustomerName, p.variantName)})`,
+                      ...(typeof mode === "object" && {
+                        productId: extra.productId,
+                        maxQuantity: extra.maxQuantity,
+                      }),
                       price: extra.price,
                       portion: extra.portion,
                       preselected: extra.preselected,

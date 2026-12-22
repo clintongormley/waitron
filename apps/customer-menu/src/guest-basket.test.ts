@@ -358,3 +358,180 @@ it("leaves the report link off Your order", async () => {
   await expect.element(page.getByRole("heading", { name: "Your order" })).toBeVisible();
   expect(reportLink.query()).toBeNull();
 });
+
+it("discards the draft on Back and adds only the quantity confirmed on the dish", async () => {
+  customer.menu = { ...menu, ordering: { edition: "lunch", maxQuantity: 3 } };
+  customer.place = "Garden";
+  document.body.append(customer);
+  await customer.updateComplete;
+  await button("Soup").click();
+  expect(button("Add €4.15").query()).toBeTruthy();
+  await button("Increase Soup").click();
+  await button("Back to menu").click();
+  expect(page.getByRole("button", { name: /View order/ }).query()).toBeNull();
+  await button("Add Soup").click();
+  await button("Soup").click();
+  await button("Increase Soup").click();
+  await expect.element(button("Increase Soup")).toBeDisabled();
+  await button("Add €8.30").click();
+  await expect.element(button("View order (3) €12.45")).toBeVisible();
+});
+
+const small = {
+  variantId: "small",
+  price: "4.00",
+  name: "Small",
+  unit: "",
+  allergens: {},
+  dietary: [],
+};
+const topping = {
+  productId: "herbs",
+  name: "Herbs",
+  price: "0.50",
+  portion: "1",
+  unit: "",
+  allergens: {},
+  dietary: [],
+  preselected: true,
+  maxQuantity: 1,
+};
+const choices = {
+  ...soup,
+  variants: [small, { ...small, variantId: "large", name: "Large", price: "6.00" }],
+  modifiers: [
+    {
+      kind: "options",
+      listId: "heat",
+      name: "Heat",
+      labels: ["Hot", "Cold"],
+      labelIds: ["hot", "cold"],
+      defaultLabelId: "hot",
+    },
+    {
+      kind: "extras",
+      listId: "extras",
+      name: "Toppings",
+      minPicks: 1,
+      maxPicks: 3,
+      items: [
+        topping,
+        { ...topping, productId: "bread", name: "Bread", preselected: false, maxQuantity: 2 },
+        { ...topping, productId: "salt", name: "Salt", preselected: false },
+      ],
+    },
+  ],
+} satisfies PublicGuestMenu["members"][number];
+
+async function showDish(dish: PublicGuestMenu["members"][number]) {
+  customer.menu = { ...menu, members: [dish], ordering: { edition: "lunch", maxQuantity: 5 } };
+  customer.place = "Garden";
+  document.body.append(customer);
+  await customer.updateComplete;
+  expect(button("Add Soup").query()).toBeTruthy();
+  await button("Add Soup").click();
+}
+
+it("starts from the till defaults, bounds picks and keeps distinct choices on the order", async () => {
+  await showDish(choices);
+  const radio = (name: string) => page.getByRole("radio", { name });
+  const tick = (name: string) => page.getByRole("checkbox", { name });
+  await expect.element(radio("Small")).toBeChecked();
+  await expect.element(radio("Hot")).toBeChecked();
+  await expect.element(tick("Herbs")).toBeChecked();
+  await button("Add €4.50").click();
+  await button("Add Soup").click();
+  await radio("Large").click();
+  await radio("Cold").click();
+  await tick("Herbs").click();
+  await expect.element(button("Choose Toppings")).toBeDisabled();
+  await button("Increase Bread").click();
+  await button("Increase Bread").click();
+  await expect.element(button("Increase Bread")).toBeDisabled();
+  await tick("Salt").click();
+  await expect.element(tick("Herbs")).toBeDisabled();
+  await button("Increase Soup").click();
+  await button("Add €15.00").click();
+  await button("View order (3) €19.50").click();
+  const lines = customer.shadowRoot!.querySelectorAll(".order-line");
+  expect(lines).toHaveLength(2);
+  expect(lines[0]!.textContent).toContain("Small, Hot, Herbs");
+  expect(lines[1]!.textContent).toContain("Large, Cold, 2 × Bread, Salt");
+  await button("Soup (2)").click();
+  await button("Decrease Soup").click();
+  await expect
+    .element(customer.shadowRoot!.querySelector<HTMLElement>(".guest-order strong")!)
+    .toHaveTextContent("€12.00");
+});
+
+it("requires an unanswered option and rounds each extra before adding", async () => {
+  await showDish({
+    ...soup,
+    modifiers: [
+      {
+        defaultLabelId: null,
+        kind: "options",
+        labels: ["Hot"],
+        labelIds: ["hot"],
+        listId: "heat",
+        name: "Heat",
+      },
+      {
+        kind: "extras",
+        listId: "extras",
+        name: "Toppings",
+        minPicks: 0,
+        maxPicks: null,
+        items: [
+          { ...topping, price: "0.005" },
+          { ...topping, productId: "salt", name: "Salt", price: "0.005" },
+        ],
+      },
+    ],
+  });
+  await expect.element(button("Choose Heat")).toBeDisabled();
+  await page.getByRole("radio", { name: "Hot" }).click();
+  await button("Add €4.17").click();
+  await expect.element(button("View order (1) €4.17")).toBeVisible();
+});
+
+it("lets a guest tap the name to replace a required single extra", async () => {
+  await showDish({
+    ...soup,
+    modifiers: [
+      {
+        kind: "extras",
+        listId: "side",
+        name: "Side",
+        minPicks: 1,
+        maxPicks: 1,
+        items: [
+          topping,
+          { ...topping, name: "Rice", productId: "rice", price: "1.50", preselected: false },
+        ],
+      },
+    ],
+  });
+  await page.getByText("Rice", { exact: true }).click();
+  expect((page.getByRole("radio", { name: "Rice" }).element() as HTMLInputElement).checked).toBe(
+    true,
+  );
+  await expect.element(page.getByRole("radio", { name: "Herbs" })).not.toBeChecked();
+  await button("Add €5.65").click();
+});
+
+it("keeps the quantity and Add aligned at the foot of a short standalone dish", async () => {
+  customer.standalone = true;
+  customer.menu = { ...menu, ordering: { edition: "lunch", maxQuantity: 4 } };
+  customer.place = "Table 7";
+  document.body.append(customer);
+  await customer.updateComplete;
+  await button("Soup").click();
+  const add = button("Add €4.15").element().getBoundingClientRect();
+  const stepper = customer
+    .shadowRoot!.querySelector(".detail wt-stepper")!
+    .shadowRoot!.querySelector('[part="stepper"]')!
+    .getBoundingClientRect();
+  expect.soft(stepper.bottom).toBe(add.bottom);
+  expect(add.bottom).toBeGreaterThan(innerHeight - 48);
+});

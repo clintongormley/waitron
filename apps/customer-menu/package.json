@@ -19,6 +19,7 @@
     "typecheck": "node ../../scripts/typecheck.mjs --noEmit"
   },
   "dependencies": {
+    "@waitron/menu": "workspace:^",
     "@waitron/shared": "workspace:*",
     "@waitron/ui": "workspace:*",
     "@waitron/ui-core": "workspace:*",

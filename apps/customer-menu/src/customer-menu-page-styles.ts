@@ -435,6 +435,45 @@ export const customerMenuPageStyles = [
     .choices .description {
       grid-column: 1;
     }
+    :host([standalone]) .detail:has(.order-bar) {
+      display: flex;
+      flex-direction: column;
+      min-block-size: calc(100dvb - var(--menu-padding));
+    }
+    .detail .order-bar {
+      margin-block-start: auto;
+      padding-block-start: var(--wt-space-4);
+    }
+    .order-bar wt-stepper::part(stepper) {
+      height: var(--wt-foot-action-height);
+      align-items: center;
+      border-radius: var(--wt-radius-full);
+    }
+    .order-bar wt-button {
+      flex: 1;
+    }
+    .order-line .description {
+      display: block;
+    }
+    .choices li:has(input, wt-stepper) {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      min-block-size: var(--wt-tap-min);
+      position: relative;
+    }
+    .choices label:has(input, wt-stepper) {
+      display: contents;
+      cursor: pointer;
+    }
+    .choices input {
+      accent-color: var(--wt-color-primary);
+      inline-size: var(--wt-space-5);
+      block-size: var(--wt-space-5);
+      margin: 0;
+    }
+    .choices li:has(input, wt-stepper) :is(.description, .choice-caution) {
+      grid-column: 2 / -1;
+    }
     .choice-price {
       text-align: end;
     }

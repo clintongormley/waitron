@@ -125,21 +125,23 @@ function choiceRow(
   words: Words,
   excluded: readonly string[],
   showAllergenIcons = false,
+  control?: TemplateResult,
 ) {
   const { allergens, diets } = declarationLabels(value, words);
   const labels = (showAllergenIcons ? diets : [...allergens, ...diets]).map(({ label }) => label);
   const caution = choiceCaution(value, excluded);
+  const caption = html`<span>
+    ${name}
+    ${
+      showAllergenIcons && allergens.length
+        ? html`<span class="declarations" lang=${words.language}>
+            ${allergens.map(({ icon: glyph, label }) => icon(glyph, label))}
+          </span>`
+        : nothing
+    }
+  </span>`;
   return html`<li>
-    <span>
-      ${name}
-      ${
-        showAllergenIcons && allergens.length
-          ? html`<span class="declarations" lang=${words.language}>
-              ${allergens.map(({ icon: glyph, label }) => icon(glyph, label))}
-            </span>`
-          : nothing
-      }
-    </span>
+    ${control ? html`<label>${control}${caption}</label>` : caption}
     ${price ? html`<span class="choice-price">${price}</span>` : nothing}
     ${
       labels.length
@@ -157,6 +159,7 @@ function detailContent(
   language: string,
   excluded: readonly string[],
   filtered: boolean,
+  choices?: ReturnType<ReturnType<GuestBasket["view"]>["detail"]>,
 ) {
   const money = (value: string) => formatMoney(value, language);
   if (member.kind === "set_menu") {
@@ -208,6 +211,8 @@ function detailContent(
                   value,
                   words,
                   excluded,
+                  false,
+                  choices?.variant(value),
                 ),
               )}
             </ul>`
@@ -217,7 +222,18 @@ function detailContent(
       if (group.kind === "options") {
         return group.labels.length
           ? html`${subheading(tag, group.name)}
-              <p class="description">${group.labels.join(" · ")}</p>`
+            ${
+              choices
+                ? html`<ul class="choices" role="list">
+                    ${group.labels.map(
+                      (label, i) =>
+                        html`<li>
+                          <label>${choices.option(group, i)}<span>${label}</span></label>
+                        </li>`,
+                    )}
+                  </ul>`
+                : html`<p class="description">${group.labels.join(" · ")}</p>`
+            }`
           : nothing;
       }
       return group.items.length
@@ -238,6 +254,7 @@ function detailContent(
                   words,
                   excluded,
                   true,
+                  choices?.extra(group, value),
                 );
               })}
             </ul>`
@@ -620,6 +637,7 @@ export class CustomerMenuPage extends LitElement {
     const basket = this.#basket?.view(
       (event) =>
         this.#openDetail({ kind: "basket", name: words.text.yourOrder! }, event, undefined),
+      (dish, event) => this.#openDetail(dish, event, this.#dishPath(dish)),
       menu,
       words,
     );
@@ -720,6 +738,10 @@ export class CustomerMenuPage extends LitElement {
           }
         })}
       </div>`;
+    const choices = basket?.detail(
+      detail?.member.kind === "product" ? detail.member : undefined,
+      () => this.#returnToMenu(detail!),
+    );
     const photo = detail?.member.kind === "product" ? detail.member.image : null;
     const detailImage = this.#photo(photo, "detail");
     const logoImage = this.appearance?.logoImage;
@@ -757,7 +779,8 @@ export class CustomerMenuPage extends LitElement {
                 ${detailImage ? html`<img src=${detailImage} alt="" />` : nothing}
               </div>
               ${staticHtml`<${titleTag} class="menu-title" tabindex="-1">${detail.member.name}</${titleTag}>`}
-              ${detail.member.kind === "basket" ? html`${place}${basket?.order}` : html`${detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered)}${this.#reportLink(words, detail.member)}`}
+              ${detail.member.kind === "basket" ? html`${place}${basket?.order}` : html`${detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered, choices)}${this.#reportLink(words, detail.member)}`}
+              ${choices?.foot}
             </div>`
           : nothing
       }
