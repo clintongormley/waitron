@@ -36,6 +36,7 @@ import type {
 import { dashboardQuery } from "../api/live-queries.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf, paramsOf, refusedPermission } from "../i18n/codes.js";
+import { linkedCodeMessage } from "../passkey-errors.js";
 import { lastIncludedDay } from "./cloud-billing-day.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import {
@@ -134,11 +135,20 @@ export class CloudServicesScreen extends LitElement {
         flex-wrap: wrap;
         gap: var(--wt-space-3);
       }
+      #connection-actions {
+        margin-block-start: var(--wt-space-3);
+      }
+      #connection-actions > [role="group"] {
+        flex-basis: 100%;
+      }
       a {
         color: var(--wt-color-primary-text);
         display: inline-flex;
         align-items: center;
         min-height: var(--wt-tap-min);
+      }
+      .form-message a {
+        min-height: 0;
       }
     `,
   ];
@@ -952,57 +962,59 @@ export class CloudServicesScreen extends LitElement {
             </section>`
           : nothing
       }
-      ${
-        s.isPrimary
-          ? html`<wt-button
-              id="refresh"
-              .disabled=${this.busy}
-              @click=${() => {
-                void this.#run(() => this.api.refreshCloudConnection());
-              }}
-              >${t("cloud.refresh")}</wt-button
-            >`
-          : nothing
-      }
-      ${
-        this.confirmingStop
-          ? html`<div role="group" aria-label=${t("cloud.stop")}>
-              <p>${t(s.demo ? "cloud.demo_stop_help" : "cloud.stop_help")}</p>
-              <wt-form-actions>
-                <wt-button
-                  id="cancel-stop"
-                  .disabled=${this.busy}
-                  @click=${() => {
-                    this.confirmingStop = false;
-                  }}
-                  >${t("cloud.cancel_stop")}</wt-button
-                >
-                <wt-button
-                  id="confirm-stop"
-                  .disabled=${this.busy}
-                  @click=${() => {
-                    void this.#run(() => this.api.revokeCloudConnection());
-                  }}
-                  >${t("cloud.confirm_stop")}</wt-button
-                >
-              </wt-form-actions>
-            </div>`
-          : html`<wt-button
-              id="stop-access"
-              .disabled=${this.busy}
-              @click=${() => {
-                this.confirmingStop = true;
-              }}
-              >${t("cloud.stop")}</wt-button
-            >`
-      }`;
+      <div class="actions" id="connection-actions">
+        ${
+          s.isPrimary
+            ? html`<wt-button
+                id="refresh"
+                .disabled=${this.busy}
+                @click=${() => {
+                  void this.#run(() => this.api.refreshCloudConnection());
+                }}
+                >${t("cloud.refresh")}</wt-button
+              >`
+            : nothing
+        }
+        ${
+          this.confirmingStop
+            ? html`<div role="group" aria-label=${t("cloud.stop")}>
+                <p>${t(s.demo ? "cloud.demo_stop_help" : "cloud.stop_help")}</p>
+                <wt-form-actions>
+                  <wt-button
+                    id="cancel-stop"
+                    .disabled=${this.busy}
+                    @click=${() => {
+                      this.confirmingStop = false;
+                    }}
+                    >${t("cloud.cancel_stop")}</wt-button
+                  >
+                  <wt-button
+                    id="confirm-stop"
+                    .disabled=${this.busy}
+                    @click=${() => {
+                      void this.#run(() => this.api.revokeCloudConnection());
+                    }}
+                    >${t("cloud.confirm_stop")}</wt-button
+                  >
+                </wt-form-actions>
+              </div>`
+            : html`<wt-button
+                id="stop-access"
+                .disabled=${this.busy}
+                @click=${() => {
+                  this.confirmingStop = true;
+                }}
+                >${t("cloud.stop")}</wt-button
+              >`
+        }
+      </div>`;
   }
   #errorLine(code: string | null | undefined) {
     if (!code) return nothing;
     const permission = this.actionFailure ? refusedPermission(this.actionFailure) : undefined;
     const continuation = this.permissionContinuation;
     return html`<div tabindex="-1" data-test="cloud-error">
-        ${formMessage(permission === "menu.manage" ? t("cloud.menu_permission") : codeMessage(code, currentLocale(), paramsOf(this.actionFailure)))}
+        ${formMessage(permission === "menu.manage" ? t("cloud.menu_permission") : linkedCodeMessage(code, paramsOf(this.actionFailure)))}
       </div>
       ${
         permission && continuation

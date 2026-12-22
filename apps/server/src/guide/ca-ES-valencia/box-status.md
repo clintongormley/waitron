@@ -476,8 +476,8 @@ Si només n’alliberes una part i encara en queda poc, qui no haja rebut l’av
 rebrà el de poc espai. Si reinicies el servidor mentres persisteix el problema de disc, còpia
 o rellotge, pots tornar a rebre el mateix correu.
 
-En preparar un servidor de proves sense servidor de correu propi, activa el correu de Cloud
-per a rebre avisos de poc espai, còpies, actualitzacions que han tornat a la versió anterior i
+Si prepares el restaurant sense servidor de correu propi i Cloud oferix el correu del personal,
+activa’l per a rebre avisos de poc espai, còpies, actualitzacions que han tornat a la versió anterior i
 correccions de l’hora. Per a rebre els de disc ple o rellotge inutilitzable, configura el teu
 servidor a **Sistema → Correu electrònic**.
 

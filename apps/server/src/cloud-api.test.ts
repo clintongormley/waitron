@@ -275,6 +275,56 @@ it("refuses error reporting changes without Manage the system", async () => {
   expect(setEnabled).not.toHaveBeenCalled();
 });
 
+it.each(["start", "return"] as const)(
+  "names the box's own address when Cloud sign-in %s is pressed at another of its addresses",
+  async (action) => {
+    const [manager, staff] = [await person("manager"), await person("staff")];
+    const startSignIn = vi.fn();
+    const returnSignIn = vi.fn();
+    let primary = true;
+    const app = new Hono();
+    mountCloudApi(
+      app,
+      {
+        db: suite.db,
+        connection: { startSignIn, returnSignIn } as never,
+        managementOrigin: "https://venue.test",
+        isPrimary: () => primary,
+      },
+      () => {},
+    );
+    const box = "https://192.168.1.20:8443";
+    const remote = createStaffApp(app, async () => box);
+    const send = async (
+      headers: { cookie?: string; origin?: string; "sec-fetch-site"?: string },
+      to: Pick<Hono, "request"> = app,
+    ) => {
+      const response = await to.request(`${box}/management-api/cloud/sign-in/${action}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", ...headers },
+        body: JSON.stringify({ tab: "b4956e37-9545-4a3c-aae3-02376eb53efa" }),
+      });
+      return [response.status, await response.json()];
+    };
+    const refused = [403, { error: { code: "authorization.not_permitted", params: {} } }];
+    const { cookie } = manager;
+    expect(await send({ cookie, origin: box })).toEqual([
+      403,
+      { error: { code: "cloud.wrong_address", params: { address: "https://venue.test" } } },
+    ]);
+    expect(await send({ cookie, origin: "https://other.test" })).toEqual(refused);
+    expect(await send({ cookie, origin: box, "sec-fetch-site": "cross-site" })).toEqual(refused);
+    expect(await send({ cookie })).toEqual(refused);
+    expect(await send({ cookie, origin: box }, remote)).toEqual(refused);
+    expect(await send({ origin: box })).toEqual(refused);
+    expect(await send({ cookie: staff.cookie, origin: box })).toEqual(refused);
+    primary = false;
+    expect(await send({ cookie, origin: box })).toEqual(refused);
+    expect(startSignIn).not.toHaveBeenCalled();
+    expect(returnSignIn).not.toHaveBeenCalled();
+  },
+);
+
 it.each([
   ["start", "https://other.test", true, 403, "authorization.not_permitted"],
   ["return", "https://other.test", true, 403, "authorization.not_permitted"],

@@ -9,6 +9,10 @@ The Cloud services screen in System connects this installation to a Cloud
 organisation and legal business. You need a local manager with `system.manage` and
 a Cloud account with permission to register venues for that business.
 
+If the screen offers **Sign in to Waitron Cloud**, choose it and sign in. See
+[Sign in to Cloud from a Prepare box](#sign-in-to-cloud-from-a-prepare-box). If it offers
+**Connect to Cloud**, pair by code as follows.
+
 Choose **Connect to Cloud**, then **Open Cloud**, and sign in. If Cloud asks for the
 code, enter the one shown locally. Then approve the business in Cloud. Return to Waitron, choose **Check connection**, check
 the organisation and business, then choose **Connect this venue**. The server checks
@@ -70,7 +74,9 @@ request whose response was lost. Outside a Cloud Demo, a revoked installation ge
 only when someone chooses **Connect again** on the primary. That
 rechecks the person's permission, the primary role and the sign-in confirmation, sets aside a
 completed reconnection record, forgets the venue's Cloud venue id, and pairs with a new key and a
-start request naming no venue, so Cloud adds the box as a new venue.
+start request naming no venue, so Cloud adds the box as a new venue. A Prepare box that can
+sign in makes the new key and waits for **Sign in to Waitron Cloud** instead of pairing by code.
+Remote access stays off if it was off.
 
 When a Cloud Demo has received its expiry date, Cloud Services shows **Cloud demo expired** at
 that time, even if the box starts offline. The next installation refresh retires the connection
@@ -113,7 +119,8 @@ from pairing. Corrupt state fails closed instead of silently generating another 
 
 If a request expires or becomes unavailable, choose **Start again**. Waitron checks
 Cloud before replacing the request. If Cloud has already completed it, Waitron recovers
-that result. Network failures retain the current operation for a deliberate retry.
+that result. Network failures retain the current operation for a deliberate retry. On a Prepare
+box that can sign in, **Start again** replaces the code request with **Sign in to Waitron Cloud**.
 
 When pairing starts, the box signs the venue's display name into the request, trimmed and cut
 to at most 120 Unicode code points, for Cloud's portal to use as the venue's name; `status` and `complete`
@@ -123,20 +130,37 @@ package, re-exported unchanged; on 19 November 2026 it pinned 0.2.33, which refu
 running this code therefore pairs only with a Cloud that has adopted a release carrying v3, and
 while Cloud uses that verifier unchanged it refuses a box that still signs v2.
 
-The shared package also provides `pairingV4Payload` and `verifyPairingV4Proof`
-for the test Cloud sign-in round trip. The [Cloud sign-in plan](../superpowers/plans/2026-11-20-setup-cloud-sign-in.md)
-tracks that round trip. For setup-time sign-in the package provides
-`pairingV5Payload` and `verifyPairingV5Proof`, which use the same claim fields
-with a separate signed version marker.
+The shared package also provides `pairingV4Payload` and `verifyPairingV4Proof` for Cloud sign-in.
+Setup outside Demo, and a new sign-in from an installed Prepare box, use `pairingV5Payload` and
+`verifyPairingV5Proof`, which have the same claim fields with a separate signed version marker.
 
 For demo setup, the shared package provides `pairingDemoPayload`, `verifyPairingDemoProof`
 and `PairingDemoClaims`. The signed demo marker is `waitron-cloud-pair-demo-v1`.
 See the [action tuples](../../packages/contract/README.md) for what each message signs.
 
-On a fresh on-prem box, set `WAITRON_CLOUD_ORIGIN` and `WAITRON_DEMO_CLOUD_SIGN_IN=enabled`
-to offer Cloud sign-up in Demo setup. The return goes to the box's existing HTTPS management
-origin. The box creates its key after Setup accepts the administrator details and saves the
-key with the first sign-in attempt. A cancelled attempt leaves the key available for a retry.
+### Sign in to Cloud from a Prepare box
+
+Outside production, a box with `WAITRON_CLOUD_ORIGIN` set and an HTTPS `WAITRON_MANAGEMENT_ORIGIN`
+offers Cloud sign-in in Prepare. Development Live setup offers it too when starting empty. Cloud
+returns to the management origin followed by `/cloud/pairing/callback`. For Prepare and Demo, Cloud
+accepts only a `.local` name or a private IPv4 address as that origin, and refuses the sign-in from
+any other. A test Cloud that lists one box's key accepts only the return address listed with it.
+
+Setup offers sign-in only when it is opened at that origin. From another of the box's addresses,
+Prepare's email step names that origin as a link, and Cloud services refuses to start sign-in and
+links to it. To offer it in Demo setup as well,
+set `WAITRON_DEMO_CLOUD_SIGN_IN=enabled`; a box installed from USB never offers it in Demo.
+
+The box creates its key after Setup accepts the administrator details and saves the key with the
+first sign-in attempt. A cancelled attempt leaves the key available for a retry. The key file is
+marked `setupOnly` until Setup saves the venue with that sign-in, and an installed box ignores a
+marked file. Saving a Live venue outside development, or a spare, deletes a marked file. If the
+deletion fails, the box logs it and the save continues.
+
+An installed Prepare box with no Cloud connection makes a key when someone chooses **Sign in to
+Waitron Cloud**. If its database already names a Cloud venue but its connection file is gone, it
+pairs by code, unless it was restored from Waitron Cloud, when you
+[reconnect it](#reconnect-a-restored-box-to-its-cloud-venue). A Prepare box already paired by code stays connected.
 
 ## Run the integration proof
 

@@ -1023,13 +1023,14 @@ box builds pairing and machine requests through the database-free workspace pack
 which also supplies the access-lease format. The box still reads leases through its own saved-state adapter.
 The UI publisher now checks and uploads both packages, including `@waitron-io/contract`.
 The v4 signing format is published in `@waitron-io/contract@0.2.37`. The contract also provides
-a separate v5 encoder and verifier for early setup sign-in. The installed test-box
+a separate v5 encoder and verifier for sign-in in setup outside
+Demo and from an installed Prepare box. The installed test-box
 [sign-in integration](../superpowers/plans/2026-11-20-setup-cloud-sign-in.md) passed a joint test
 on 20 November using Waitron [#3893](https://github.com/clintongormley/waitron/pull/3893)
 and Cloud [#1343](https://github.com/waitron-io/waitron-cloud/pull/1343).
-Configured test boxes also offer sign-in in fresh Prepare and development Live,
-then file the saved venue after restart. Prepare on configured test boxes also offers
-staff email through Cloud and lets you leave the venue mail server blank.
+Outside production, a box with a Cloud address and an HTTPS address of its own offers sign-in in
+Prepare and development Live, then files the saved venue after restart. Prepare against the test
+Cloud also offers staff email through Cloud and lets you leave the venue mail server blank.
 The administrator form comes before Cloud sign-in in Prepare and when starting empty in
 development Live. The hosted test release and live Google qualification remain open. The address
 picker requires one Spanish business with no tax number or venues. Adding a venue to an

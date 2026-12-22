@@ -432,7 +432,7 @@ parte do espazo e segue quedando pouco, quen non recibiu o correo de disco cheo 
 espazo. Se reinicias mentres persiste o problema co disco, cunha copia ou co reloxo, podes recibir
 o mesmo correo outra vez.
 
-En **Preparación**, nun servidor de probas, activa o correo de Cloud para recibir avisos de pouco espazo,
+En **Preparación**, se Cloud ofrece o correo do persoal, actívao para recibir avisos de pouco espazo,
 copias de seguridade, actualizacións desfeitas e correccións do reloxo se deixas en branco o servidor
 de correo. Para recibir avisos de disco cheo ou dun reloxo que impide vender, engade o teu servidor
 de correo en **Sistema → Correo electrónico**.

@@ -140,6 +140,7 @@ declare module "@waitron/shared" {
     "cloud.binding_conflict": Record<string, never>;
     "cloud.busy": Record<string, never>;
     "cloud.not_primary": Record<string, never>;
+    "cloud.wrong_address": { address: string };
     "cloud.not_configured": Record<string, never>;
     "problem_report.conflict": Record<string, never>;
     "problem_report.invalid": Record<string, never>;

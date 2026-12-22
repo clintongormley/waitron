@@ -310,7 +310,7 @@ It reads its own boot env — `WAITRON_STATE_DIR`, `WAITRON_VENUE_DIR` (both res
 
 ## Remote staff entrance
 
-Connect your test box to Cloud. Cloud assigns the staff hostname.
+Connect your Prepare box to Cloud. Cloud assigns the staff hostname.
 The box requests and renews its certificate with a key kept under `WAITRON_STATE_DIR`.
 On the box, Compose sets `WAITRON_STAFF_SOCKET` to a socket in the tunnel's shared volume.
 For a standalone server that uses TCP, set `WAITRON_STAFF_HOST` and `WAITRON_STAFF_PORT`.
@@ -519,8 +519,8 @@ copy: `wa-wt reset own demo <worktree-name>`).
 
 For a new Prepare or Live venue outside development, the setup wizard asks for the mail server
 settings and sends a test message to your administrator address. Continue becomes available when
-the server accepts a test of the current settings. In Prepare on a configured test box, you can
-choose Cloud staff email and leave the mail server blank. When you enter a mail server, final
+the server accepts a test of the current settings. In Prepare, if the email step offers Cloud
+staff email, you can choose it and leave the mail server blank. When you enter a mail server, final
 setup seals the connection URL in the credential vault and saves the sender address in the mail
 settings document.
 

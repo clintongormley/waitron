@@ -7,6 +7,7 @@ import {
 import { hashSessionToken } from "@waitron/identity";
 import { AppError } from "@waitron/shared";
 import { fetchSetupAddress } from "./cloud-address-lookup.js";
+import type { CloudConnectionStatus } from "./cloud-client.js";
 import type {
   CloudConnectionOptions,
   CloudInstallationCredentials,
@@ -18,7 +19,7 @@ import { hasLiveLease, installationClient } from "./cloud-installation.js";
 import {
   cloudSignInChallenge,
   newCloudSignInAttempt,
-  newPublicDemoSignInState,
+  newCloudSignInState,
   readCloudSignInReply,
   type CloudSignInBinding,
   type CloudSignInOperation,
@@ -32,6 +33,7 @@ export function createCloudClientSignIn({
   options,
   run,
   readState,
+  remoteAccessWasOff,
   writeState,
   save,
   requestPairing,
@@ -44,6 +46,7 @@ export function createCloudClientSignIn({
     key?: string | symbol,
   ) => Promise<T>;
   readState: () => Promise<SavedCloudState | CloudSignInState | undefined>;
+  remoteAccessWasOff: () => Promise<boolean>;
   writeState: (state: SavedCloudState | CloudSignInState | undefined) => Promise<void>;
   save: (state: SavedCloudState, optionalHints?: boolean) => Promise<void>;
   requestPairing: <T>(
@@ -90,18 +93,46 @@ export function createCloudClientSignIn({
     if (!options.signIn || options.environment !== "test")
       throw new AppError("cloud.not_configured", {});
     const state = await readState();
-    if (
-      state &&
-      (state.version !== 4 ||
-        (options.signIn.setup && !!options.signIn.publicDemo !== !!state.publicDemo))
-    )
-      throw new AppError("cloud.binding_conflict", {});
+    if (state && state.version !== 4) throw new AppError("cloud.binding_conflict", {});
     return state;
   }
   async function signInState() {
     const state = await findSignInState();
     if (!state) throw new AppError("cloud.not_configured", {});
     return state;
+  }
+  /** A Prepare box connects by sign-in unless its database already names a Cloud venue. */
+  async function signInDue() {
+    return options.signIn?.prepare === true && (await options.readVenueId()) === null;
+  }
+  async function signInStatus(state: CloudSignInState | undefined): Promise<CloudConnectionStatus> {
+    const status = { state: "not_connected", code: "" } as const;
+    const { signIn } = options;
+    if (!state) {
+      if (signIn?.demo) return { ...status, configured: false };
+      return (await signInDue())
+        ? { ...status, sameTabSignIn: true }
+        : { ...status, signupUrl: `${options.origin}/signup` };
+    }
+    const attempt = state.attempt;
+    const canSignIn =
+      signIn &&
+      (!signIn.demo ||
+        (attempt?.setupIntent === "demo" &&
+          attempt.publishedNodeId &&
+          attempt.publishedNodeId === signIn.currentNodeId?.() &&
+          (attempt.profile || Date.parse(attempt.expiresAt) > Date.now())));
+    return { ...status, ...(canSignIn ? { sameTabSignIn: true } : { configured: false }) };
+  }
+  async function newInstalledState(): Promise<CloudSignInState> {
+    const state = newCloudSignInState(options.origin);
+    if (await remoteAccessWasOff()) state.remoteAccessEnabled = false;
+    return state;
+  }
+  async function resetSignIn() {
+    const state = await newInstalledState();
+    await writeState(state);
+    return signInStatus(state);
   }
   function sameBinding(attempt: CloudSignInBinding, binding: CloudSignInBinding) {
     return (
@@ -191,6 +222,7 @@ export function createCloudClientSignIn({
       signedIn: true,
       ...(state.attempt?.setupIntent === "demo" && { demo: true }),
       ...(state.attempt?.emailRelayEnabled && { emailRelayEnabled: true }),
+      ...(state.remoteAccessEnabled === false && { remoteAccessEnabled: false }),
       origin: state.origin,
       privateKey: state.privateKey,
       publicKey: state.publicKey,
@@ -253,12 +285,13 @@ export function createCloudClientSignIn({
   }
   return {
     recoverSignIn,
+    signInDue,
+    signInStatus,
+    resetSignIn,
     async setupSignInAvailable() {
       if (options.signIn?.setup !== true || options.environment !== "test") return false;
       const state = await readState();
-      if (options.signIn.publicDemo)
-        return !state || (state.version === 4 && state.publicDemo === true);
-      return state?.version === 4 && state.publicDemo !== true;
+      return !state || state.version === 4;
     },
     async setupStaffEmailStatus(
       binding: CloudSignInBinding,
@@ -327,6 +360,7 @@ export function createCloudClientSignIn({
         }
         if (!attempt.publishedNodeId) {
           attempt.publishedNodeId = nodeId;
+          delete state.setupOnly;
           await writeState(state);
         }
         return staffEmail ? attempt.emailRelayEnabled === true : undefined;
@@ -347,20 +381,16 @@ export function createCloudClientSignIn({
         return held.admin;
       });
     },
-    async clearSetupAdmin(discardPublicDemo = false) {
+    async clearSetupAdmin(discardUnusedKey = false) {
       return run(async () => {
         const state = await readState().catch((error: unknown) => {
-          if (
-            discardPublicDemo &&
-            error instanceof AppError &&
-            error.code === "cloud.state_invalid"
-          )
+          if (discardUnusedKey && error instanceof AppError && error.code === "cloud.state_invalid")
             return undefined;
           throw error;
         });
         if (state?.version !== 4) return;
-        if (discardPublicDemo) {
-          if (state.publicDemo && !state.attempt?.publishedNodeId) await writeState(undefined);
+        if (discardUnusedKey) {
+          if (state.setupOnly) await writeState(undefined);
           return;
         }
         if (!state.setupAdmin) return;
@@ -378,11 +408,8 @@ export function createCloudClientSignIn({
         const setup = binding.kind === "setup";
         if (setup !== (options.signIn!.setup === true))
           throw new AppError("cloud.binding_conflict", {});
-        const publicDemo = setup && options.signIn!.publicDemo === true;
-        if (publicDemo && binding.setupIntent !== "demo")
-          throw new AppError("cloud.not_configured", {});
-        if (!state && (!publicDemo || !prepareAdmin))
-          throw new AppError("cloud.not_configured", {});
+        const makesKey = setup ? prepareAdmin !== undefined : options.signIn!.prepare;
+        if (!state && !makesKey) throw new AppError("cloud.not_configured", {});
         let attempt = state?.attempt;
         await authorize();
         if (!setup && options.signIn?.demo && attempt?.setupIntent !== "demo")
@@ -410,7 +437,7 @@ export function createCloudClientSignIn({
               : undefined;
           const admin = prepareAdmin(previous);
           const fresh = state === undefined;
-          state ??= newPublicDemoSignInState(options.origin);
+          state ??= { ...newCloudSignInState(options.origin), setupOnly: true };
           state.setupAdmin = {
             kind: "setup",
             tab: binding.tab,
@@ -422,10 +449,11 @@ export function createCloudClientSignIn({
           await authorize();
           if (!fresh) await writeState(state);
         }
-        if (!state) throw new AppError("cloud.not_configured", {});
+        state ??= await newInstalledState();
         const resumeSetup =
           !setup &&
-          (attempt?.resumeSetup ||
+          (options.signIn!.prepare ||
+            attempt?.resumeSetup ||
             (attempt?.kind === "setup" && attempt.phase !== "awaiting_cloud"));
         const provisionalRegistration = resumeSetup ? attempt?.provisionalRegistration : undefined;
         const emailRelayEnabled = resumeSetup ? attempt?.emailRelayEnabled : undefined;

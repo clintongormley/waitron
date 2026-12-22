@@ -68,9 +68,9 @@ informes, escolle **Descarga para a asesoría (XLSX)**.
 
 ## Escolle o correo do persoal nunha instalación de proba {#cloud-staff-email}
 
-En Prepara o teu restaurante nun servidor de proba, inicia sesión en Waitron Cloud
-e marca **Envía o correo do persoal a través de Waitron Cloud** no paso do correo.
-Deixa en branco o servidor de correo e continúa. Cando o servidor se reinicie e conecte,
+En **Prepara o teu restaurante**, inicia sesión en Waitron Cloud. Se o paso do correo ofrece
+**Envía o correo do persoal a través de Waitron Cloud**, marca esa opción, deixa en branco
+o servidor de correo e continúa. Cando o servidor se reinicie e conecte,
 Cloud poderá enviar invitacións ao persoal, mensaxes para restablecer contrasinais
 e códigos para cambiar o enderezo de correo.
 
@@ -88,7 +88,7 @@ Se engades un servidor de correo propio, Waitron úsao para esas mensaxes.
 Para as facturas, consulta **Servidor de correo** en **Sistema → Correo electrónico**.
 Aí verás se Cloud está configurado para envialas.
 
-Se xa configuraches e emparellaches o servidor de proba en Prepara o teu restaurante,
+Se xa configuraches e emparellaches un servidor en **Preparación**,
 abre **Sistema → Correo electrónico** e escolle **Activa o correo do persoal en Cloud**.
 Inicia sesión e dá a aprobación en Cloud. Volve ao servidor e escolle
 **Comproba o correo do persoal en Cloud**. Se o asistente non puido confirmar o correo

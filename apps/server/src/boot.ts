@@ -401,6 +401,7 @@ import { mountMembershipRemovalApi } from "./membership-removal-api.js";
 import { mountOldBoxDataDownloadApi } from "./old-box-data-download-api.js";
 import { assertBuiltApp, mountBuiltApps } from "./spa-api.js";
 import { mountSetup } from "./setup-api.js";
+import { saveSetupTrading } from "./setup-cloud-sign-in.js";
 import { createBoxJoinAttempt } from "./box-join-attempt.js";
 import { createSetupClockSet, raiseSetupClockSteps } from "./setup-clock-set.js";
 import { provisionVenue, recoverProvisionedVenue, venueModuleConfig } from "./provision.js";
@@ -420,7 +421,7 @@ import { adoptFromPrimary, type AdoptDeps } from "./adopt.js";
 import { rememberCheckedAddressesIn, type BoxLookup } from "./mirror-bundle-fetch.js";
 import { establishNodeIdentity } from "./node-identity.js";
 import { seedTermZeroMembership } from "./membership-seed.js";
-import { writeTradingEnv, type TradingConfig } from "./trading-config.js";
+import type { TradingConfig } from "./trading-config.js";
 import { readPendingAdoption, runFinishAdoption } from "./finish-adoption.js";
 import { mountDiscovery } from "./discovery-api.js";
 import { mountGuidePages } from "./guide-pages.js";
@@ -988,8 +989,8 @@ async function bootServer(
   const cloudAccountSignIn: CloudConnectionOptions["signIn"] = cloudSignInCallback
     ? {
         callback: cloudSignInCallback,
-        publicDemo: publicDemoSignIn,
         demo: config.onboardingIntent === "demo",
+        prepare: config.onboardingIntent === "prepare",
         readProfile: () =>
           withTransaction(db, async (tx) => {
             const owner = await readTaxpayer(tx);
@@ -1325,12 +1326,10 @@ async function bootServer(
         })
       : undefined;
     const cloudSignIn =
-      cloudOrigin &&
-      cloudAccountSignIn &&
-      (!publicDemoSignIn || config.installationOrigin !== "usb")
+      cloudOrigin && cloudAccountSignIn
         ? {
             origin: config.managementOrigin,
-            demoOnly: publicDemoSignIn,
+            demo: publicDemoSignIn,
             connection: createCloudConnection({
               stateDir: config.stateDir,
               origin: cloudOrigin,
@@ -1341,11 +1340,8 @@ async function bootServer(
             }),
           }
         : undefined;
-    const persistTrading = async (cfg: TradingConfig): Promise<void> => {
-      if (cfg.onboardingIntent !== "demo" && cloudSignIn?.demoOnly)
-        await cloudSignIn.connection.clearSetupAdmin(true);
-      await writeTradingEnv(config.stateDir, cfg);
-    };
+    const persistTrading = (cfg: TradingConfig) =>
+      saveSetupTrading(cloudSignIn, config.stateDir, cfg, log);
     const firstSetupCoordinator = firstSetupHost.coordinator;
     const firstSetupStore = firstSetupHost.store;
     const firstSetup = {
@@ -2375,7 +2371,7 @@ async function bootServer(
   const cloudPrimary = () =>
     holders.mode.current === "primary" && holders.singletonRole.current === "primary" && !fenced;
   const installedCloudSignIn =
-    !publicDemoSignIn || config.onboardingIntent === "demo" ? cloudAccountSignIn : undefined;
+    publicDemoSignIn || config.onboardingIntent !== "demo" ? cloudAccountSignIn : undefined;
   // The backup routes write `backup.env` in these turns too: two writes side by side would share its
   // staging name.
   const backupTurns = createTurns();

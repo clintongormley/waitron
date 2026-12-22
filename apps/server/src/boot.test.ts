@@ -787,7 +787,7 @@ describe("startServer, against a migrated venue directory", () => {
         WAITRON_HTTP_PORT: String(await freePort()),
         WAITRON_ONBOARDING_INTENT: "demo",
         WAITRON_CLOUD_ORIGIN: cloud.options.origin,
-        WAITRON_TEST_CLOUD_SIGN_IN_CALLBACK: `${KEY_ENV.WAITRON_MANAGEMENT_ORIGIN}/cloud/pairing/callback`,
+        WAITRON_DEMO_CLOUD_SIGN_IN: "enabled",
       });
       await vi.waitFor(
         async () => {
@@ -953,7 +953,10 @@ describe("startServer, against a migrated venue directory", () => {
     await expect(fetch(`http://127.0.0.1:${port}/health`)).rejects.toThrow();
   }, 60_000);
 
-  it("offers Cloud Demo sign-up at the opted-in management address before a key exists", async () => {
+  it.each([
+    ["offers Prepare sign-in on a box with only a Cloud address", undefined],
+    ["also offers Cloud Demo sign-up once its switch is on, before a key exists", "enabled"],
+  ])("%s", async (_name, demoSwitch) => {
     const held = await retainHttpListener();
     retained.push(held);
     const adoption = adoptRetainedListeners([held]);
@@ -970,7 +973,7 @@ describe("startServer, against a migrated venue directory", () => {
         WAITRON_HTTP_LANDING_PORT: "0",
         WAITRON_MANAGEMENT_ORIGIN: origin,
         WAITRON_CLOUD_ORIGIN: "https://cloud.example.test",
-        WAITRON_DEMO_CLOUD_SIGN_IN: "enabled",
+        WAITRON_DEMO_CLOUD_SIGN_IN: demoSwitch,
       });
       await adoption.bound;
       const { via, close } = httpsVia(await readFile(join(stateDir, "tls", "ca.crt")));
@@ -978,8 +981,8 @@ describe("startServer, against a migrated venue directory", () => {
         const reply = await fetch(origin + "/setup-api/status", via);
         expect(reply.status).toBe(200);
         const status = await reply.json();
-        expect(status).toHaveProperty("demoCloudSignInAvailable", true);
-        expect(status).not.toHaveProperty("cloudSignInAvailable");
+        expect(status).toHaveProperty("cloudSignInAvailable", true);
+        expect(status.demoCloudSignInAvailable).toBe(demoSwitch && true);
         await expect(readFile(join(stateDir, "cloud/connection.json"))).rejects.toMatchObject({
           code: "ENOENT",
         });

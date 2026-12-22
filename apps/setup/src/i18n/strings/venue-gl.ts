@@ -11,9 +11,11 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
     "O correo do persoal en Cloud non está dispoñible ao importar unha configuración.",
   "email.cloud_not_configured": "Non se pode iniciar sesión en Cloud neste servidor.",
   "email.cloud_signed_out":
-    "Inicia sesión en Waitron Cloud para usar o correo do persoal ou configura o teu servidor de correo abaixo. O paso de inicio de sesión devólvete aos datos do local.",
+    "Inicia sesión en Waitron Cloud para ver se pode enviar o correo do persoal ou configura o teu servidor de correo abaixo. O paso de inicio de sesión devólvete aos datos do local.",
   "email.cloud_unavailable":
     "O correo do persoal en Cloud non está dispoñible durante esta configuración.",
+  "email.cloud_wrong_address":
+    "O inicio de sesión en Cloud do servidor en {address} non se pode usar neste enderezo.",
   "email.cloud_retry": "Téntao de novo",
   "email.cloud_sign_in": "Inicia sesión en Waitron Cloud",
   "email.cloud_staff_email": "Envía o correo do persoal a través de Waitron Cloud",

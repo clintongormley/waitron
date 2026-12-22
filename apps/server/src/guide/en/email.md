@@ -57,9 +57,8 @@ To see an earlier day, open **Sales & takings** and select the day. Choose a pri
 
 ## Choose staff email during test setup {#cloud-staff-email}
 
-In Prepare on a test box, sign in to Waitron Cloud and tick **Send staff email through Waitron
-Cloud** on the email step. Leave the mail server blank and continue. Once the box restarts and
-connects, Cloud can send staff invitations, password reset emails and email-change codes.
+In Prepare, sign in to Waitron Cloud. If the email step offers **Send staff email through Waitron
+Cloud**, tick it, leave the mail server blank and continue. Once the box restarts and connects, Cloud can send staff invitations, password reset emails and email-change codes.
 
 If the box could not check Cloud staff email, choose **Try again**. If it asks you to sign in again,
 choose **Sign in to Waitron Cloud** and continue from the venue details. You can also enter and
@@ -72,7 +71,7 @@ space, deleted backups, backup runs that stopped, rolled-back upgrades and clock
 If you add your own mail server, Waitron uses it for those messages. For invoice email, check the
 **Mail server** section in **System → Email**. It shows when Cloud is configured to send invoices.
 
-If you have already set up a paired Prepare test box, open **System → Email** and choose
+If you have already set up a paired Prepare box, open **System → Email** and choose
 **Enable Cloud staff email**. Sign in and approve in Cloud, then return to the box and choose
 **Check Cloud staff email**. If setup could not confirm Cloud staff email, open **System → Email** from the done screen.
 If Cloud approval is unavailable, use **Set up mail server**. Choose **Sign in as an administrator**

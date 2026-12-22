@@ -175,23 +175,19 @@ it("requires a pinned secure Cloud origin except explicit loopback development",
   ).toThrow();
 });
 
-it("accepts only the exact HTTPS callback on a test box", () => {
-  const origin = "https://box.test";
-  const callback = origin + "/cloud/pairing/callback";
-  const env = { WAITRON_TEST_CLOUD_SIGN_IN_CALLBACK: callback };
-  expect(loadCloudSignInCallback(env, origin)).toBe(callback);
-  expect(loadCloudSignInCallback({ ...env, WAITRON_ENV: "production" }, origin)).toBeUndefined();
-  expect(loadCloudSignInCallback({}, origin)).toBeUndefined();
-  expect(() => loadCloudSignInCallback(env, "https://other.test")).toThrow("server.config_invalid");
-  expect(() =>
-    loadCloudSignInCallback(
-      { WAITRON_TEST_CLOUD_SIGN_IN_CALLBACK: callback.replace("https:", "http:") },
-      "http://box.test",
-    ),
-  ).toThrow("server.config_invalid");
+it("gives a box with a Cloud address its own HTTPS return address, and no other box one", () => {
+  const box = "https://box.test";
+  const env = { WAITRON_CLOUD_ORIGIN: "https://cloud.example" };
+  const callback = box + "/cloud/pairing/callback";
+  expect(loadCloudSignInCallback(env, box)).toBe(callback);
+  expect(loadCloudSignInCallback({ ...env, WAITRON_ENV: "dev" }, box)).toBe(callback);
+  expect(loadCloudSignInCallback({ ...env, WAITRON_ENV: "production" }, box)).toBeUndefined();
+  expect(loadCloudSignInCallback({}, box)).toBeUndefined();
+  for (const origin of ["http://box.test", box + "/path", "not an address"])
+    expect(loadCloudSignInCallback(env, origin)).toBeUndefined();
 });
 
-it("derives the opted-in Demo callback from the ordinary on-prem HTTPS origin", () => {
+it("refuses the Demo switch without a secure box address or a Cloud address", () => {
   const box = "https://waitron.local";
   const env = {
     WAITRON_DEMO_CLOUD_SIGN_IN: "enabled",
@@ -208,12 +204,6 @@ it("derives the opted-in Demo callback from the ordinary on-prem HTTPS origin", 
   expect(() => loadCloudSignInCallback({ WAITRON_DEMO_CLOUD_SIGN_IN: "enabled" }, box)).toThrow(
     "server.config_invalid",
   );
-  expect(() =>
-    loadCloudSignInCallback(
-      { ...env, WAITRON_TEST_CLOUD_SIGN_IN_CALLBACK: box + "/cloud/pairing/callback" },
-      box,
-    ),
-  ).toThrow("server.config_invalid");
 });
 
 it("refuses an unrecognised value for the public Demo switch", () => {

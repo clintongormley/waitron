@@ -63,9 +63,9 @@ si puedes exportar informes.
 
 ## Elegir el correo del personal durante la configuración de prueba {#cloud-staff-email}
 
-En un servidor de pruebas, abre **Preparación** e inicia sesión en Waitron Cloud. En el paso de correo,
-marca **Enviar el correo del personal a través de Waitron Cloud**. Deja el servidor de correo
-en blanco y continúa. Cuando el servidor se reinicie y se conecte, Cloud podrá enviar invitaciones
+En **Prepara tu restaurante**, inicia sesión en Waitron Cloud. Si el paso de correo ofrece **Enviar el correo
+del personal a través de Waitron Cloud**, marca esa opción, deja el servidor de correo en blanco y
+continúa. Cuando el servidor se reinicie y se conecte, Cloud podrá enviar invitaciones
 al personal, correos para restablecer contraseñas y códigos de cambio de correo.
 
 Si el servidor no ha podido comprobar el correo del personal en Cloud, pulsa **Volver a intentar**.
@@ -80,7 +80,7 @@ detenidas, actualizaciones revertidas y correcciones del reloj. Si añades tu pr
 correo, Waitron lo usa para esos mensajes. Para el correo de facturas, consulta la sección
 **Servidor de correo** en **Sistema → Correo**. Allí verás si Cloud está configurado para enviarlas.
 
-Si ya has configurado y vinculado un servidor de pruebas en Preparación, abre **Sistema → Correo**
+Si ya has configurado y vinculado un servidor en Preparación, abre **Sistema → Correo**
 y pulsa **Activar el correo del personal en Cloud**. Inicia sesión y aprueba el correo en Cloud.
 Luego vuelve al servidor y pulsa **Comprobar el correo del personal en Cloud**. Si la configuración no pudo confirmar el correo del personal en Cloud, abre **Sistema → Correo**
 desde la pantalla de fin de configuración. Si la aprobación en Cloud

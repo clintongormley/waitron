@@ -734,6 +734,7 @@ export class SetupApp extends LitElement {
 
   #cloudSignInAvailable = false;
   #demoCloudSignInAvailable = false;
+  #cloudSignInAddress?: string;
   @state() private cloudAddressProvider?: AddressLookupProvider;
   #addressLoad?: Promise<AddressLookupProvider | undefined>;
   @state() private cloudStaffEmailCheck?: CloudStaffEmailCheck;
@@ -751,7 +752,7 @@ export class SetupApp extends LitElement {
       return;
     }
     if (!this.#cloudSignInAvailable) {
-      this.cloudStaffEmailCheck = "not-configured";
+      this.cloudStaffEmailCheck = this.#cloudSignInAddress ? "wrong-address" : "not-configured";
       return;
     }
     const tab = this.#cloudSignInTab;
@@ -794,11 +795,7 @@ export class SetupApp extends LitElement {
   }
 
   #offersCloudSignIn(mode: ProvisionBody["mode"] | undefined): boolean {
-    if (mode === "demo")
-      return (
-        this.installationOrigin !== "usb" &&
-        (this.#cloudSignInAvailable || this.#demoCloudSignInAvailable)
-      );
+    if (mode === "demo") return this.installationOrigin !== "usb" && this.#demoCloudSignInAvailable;
     return this.#cloudSignInAvailable;
   }
 
@@ -1200,6 +1197,7 @@ export class SetupApp extends LitElement {
       if (!this.isConnected || generation !== this.#connectionGeneration) return;
       this.#cloudSignInAvailable = status.cloudSignInAvailable === true;
       this.#demoCloudSignInAvailable = status.demoCloudSignInAvailable === true;
+      this.#cloudSignInAddress = status.cloudSignInAddress;
       this.installationOrigin = status.installationOrigin;
       this.environment = status.environment;
       this.developmentMode = status.developmentMode === true;
@@ -1255,6 +1253,7 @@ export class SetupApp extends LitElement {
       if (!this.isConnected || generation !== this.#connectionGeneration) return;
       this.#cloudSignInAvailable = status.cloudSignInAvailable === true;
       this.#demoCloudSignInAvailable = status.demoCloudSignInAvailable === true;
+      this.#cloudSignInAddress = status.cloudSignInAddress;
       this.installationOrigin = status.installationOrigin;
       this.environment = status.environment;
       this.developmentMode = status.developmentMode === true;
@@ -3309,6 +3308,7 @@ export class SetupApp extends LitElement {
           .email=${this.draft.email}
           .acceptedOnEntry=${!!this.#acceptedMail}
           .cloudStaffEmailCheck=${this.cloudStaffEmailCheck}
+          .cloudSignInAddress=${this.#cloudSignInAddress ?? ""}
           .retryCloudStaffEmail=${() => this.#loadCloudStaffEmail()}
           .cloudStaffEmail=${this.draft.cloudStaffEmail === true}
           .mode=${this.draft.mode === "prepare" ? "prepare" : "live"}

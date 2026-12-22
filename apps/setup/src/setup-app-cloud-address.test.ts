@@ -3,9 +3,10 @@ import type { WtAddressLookup } from "@waitron/ui";
 import { userEvent } from "vitest/browser";
 import { venue, wizardApi } from "../test/first-setup-browser.js";
 import { es } from "./i18n/strings.js";
-import { currentLocale, setLocale } from "./i18n/t.js";
+import { currentLocale, format, setLocale } from "./i18n/t.js";
 import { dispatchProvisionRequested, dispatchSetupGoto, dispatchSetupPatch } from "./events.js";
 import { SetupApp } from "./setup-app.js";
+import { expectNoA11yViolations } from "./widgets/test-helpers.js";
 
 const route = "/setup-api/cloud/sign-in/address-lookup";
 const staffEmailRoute = "/setup-api/cloud/sign-in/staff-email";
@@ -28,7 +29,7 @@ afterEach(() => {
   setLocale(locale);
 });
 
-it.each([false, true])("resumes a Demo in the same tab (%s)", async (publicOffer) => {
+it("resumes a Demo in the same tab", async () => {
   sessionStorage.setItem("waitron-setup-cloud-tab", tab);
   sessionStorage.setItem(
     "waitron-setup-cloud-return",
@@ -42,7 +43,8 @@ it.each([false, true])("resumes a Demo in the same tab (%s)", async (publicOffer
           provisioned: false,
           environment: "preproduction",
           needs: ["venue"],
-          ...(!publicOffer ? { cloudSignInAvailable: true } : { demoCloudSignInAvailable: true }),
+          cloudSignInAvailable: true,
+          demoCloudSignInAvailable: true,
         });
       if (path === "/setup-api/provision")
         return Response.json(
@@ -82,7 +84,8 @@ it.each([false, true])("resumes a Demo in the same tab (%s)", async (publicOffer
   });
 });
 
-it("offers the fresh-box sign-up only in Demo and lets you skip it", async () => {
+it("offers Prepare with a Cloud address, and Demo only with its switch", async () => {
+  let demoSwitch = false;
   const { api, requests } = wizardApi({
     intercept: (path) => {
       if (path === "/setup-api/status")
@@ -90,7 +93,8 @@ it("offers the fresh-box sign-up only in Demo and lets you skip it", async () =>
           provisioned: false,
           environment: "preproduction",
           needs: ["venue"],
-          demoCloudSignInAvailable: true,
+          cloudSignInAvailable: true,
+          ...(demoSwitch && { demoCloudSignInAvailable: true }),
         });
     },
   });
@@ -111,8 +115,13 @@ it("offers the fresh-box sign-up only in Demo and lets you skip it", async () =>
     dispatchSetupGoto(screen("admin")!, "venue");
   };
   await details("prepare");
+  await expect.poll(() => screen("cloud-sign-in")).not.toBeNull();
+  app!.remove();
+  mount();
+  await details("demo");
   await expect.poll(() => screen("venue")).not.toBeNull();
   app!.remove();
+  demoSwitch = true;
   mount();
   await details("demo");
   await expect.poll(() => screen("cloud-sign-in")).not.toBeNull();
@@ -137,6 +146,7 @@ it("starts Demo sign-in on the same tab after leaving Prepare and shows Cloud's 
           environment: "preproduction",
           needs: ["venue"],
           cloudSignInAvailable: true,
+          demoCloudSignInAvailable: true,
         });
       if (path === startRoute)
         return Response.json(
@@ -298,6 +308,7 @@ async function openCloudEmailStep(
   {
     signedIn = true,
     signInAvailable = true,
+    signInAddress = undefined as string | undefined,
     requireAdmin = false,
     configurationImport = false,
   } = {},
@@ -316,6 +327,7 @@ async function openCloudEmailStep(
           environment: "preproduction",
           needs: ["venue"],
           cloudSignInAvailable: signInAvailable,
+          cloudSignInAddress: signInAddress,
         });
       if (path.endsWith("/sign-in/start") && requireAdmin)
         return Response.json(
@@ -418,7 +430,7 @@ it.each([
   {
     signedIn: false,
     signInAvailable: true,
-    message: /^Sign in to Waitron Cloud to use it/,
+    message: /^Sign in to see if Waitron Cloud can send staff email/,
   },
   {
     signedIn: true,
@@ -435,6 +447,32 @@ it.each([
     const { requests, status } = await openCloudEmailStep(undefined, options);
     await expect.poll(status).toMatch(message);
     expect(requests.some(({ path }) => path === staffEmailRoute)).toBe(false);
+  },
+);
+
+it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
+  "links to the box's own address when Setup is open at another (%s)",
+  async (locale) => {
+    const signInAddress = "https://box.example.test";
+    const { screen, requests, status } = await openCloudEmailStep(undefined, {
+      signInAvailable: false,
+      signInAddress,
+    });
+    setLocale(locale);
+    const words = format("email.cloud_wrong_address", { address: signInAddress });
+    await expect.poll(status).toBe(words);
+    if (locale === "en-GB")
+      expect(words).toBe(
+        "Cloud sign-in for the box at https://box.example.test cannot be used at this address.",
+      );
+    else expect(words).not.toContain("cannot be used");
+    const link = screen("email")!.shadowRoot!.querySelector(
+      "[data-test=cloud-staff-email-status] a",
+    )!;
+    expect(link.getAttribute("href")).toBe(signInAddress);
+    expect(link.textContent).toBe(signInAddress);
+    expect(requests.some(({ path }) => path === staffEmailRoute)).toBe(false);
+    await expectNoA11yViolations(app!);
   },
 );
 

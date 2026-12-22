@@ -1,5 +1,5 @@
 import { errorReportExampleField } from "./cloud-error-reports.js";
-import { mountSetupCloudSignIn, setupCloudSignInAvailable } from "./setup-cloud-sign-in.js";
+import { mountSetupCloudSignIn, setupCloudSignInStatus } from "./setup-cloud-sign-in.js";
 import { firstFiscalOwner, mountSetupFirstFiscalApi } from "./setup-first-fiscal-api.js";
 import { assertNoStartAgainDeletion, type FirstSetupHold } from "@waitron/provisioning";
 import type { Context, Hono } from "hono";
@@ -61,8 +61,7 @@ export function mountSetup(app: Hono, deps: SetupDeps, log: Logger): void {
       deps.devMode === true ? "preproduction" : "production",
       deps,
     );
-  const cloudSignIn =
-    deps.cloudSignIn?.demoOnly && deps.installationOrigin === "usb" ? undefined : deps.cloudSignIn;
+  const cloudSignIn = deps.cloudSignIn;
   if (cloudSignIn && deps.environment === "preproduction") {
     mountSetupCloudSignIn(
       app,
@@ -185,10 +184,7 @@ export function mountSetup(app: Hono, deps: SetupDeps, log: Logger): void {
         ...errorReportExampleField(),
         ...(cloudSignIn &&
           deps.environment === "preproduction" &&
-          (await setupCloudSignInAvailable(c, cloudSignIn, log)) &&
-          (cloudSignIn.demoOnly
-            ? { demoCloudSignInAvailable: true }
-            : { cloudSignInAvailable: true })),
+          (await setupCloudSignInStatus(c, cloudSignIn, log, deps.installationOrigin !== "usb"))),
         ...(operation &&
           isUnfinishedAdopt(operation) &&
           !setupBusy() &&

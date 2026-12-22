@@ -436,7 +436,7 @@ full-disk email cannot be saved on a full disk, so the box sends it straight awa
 each minute while the disk stays full; every other email waits until the disk has room again. A full disk that is only partly freed is still nearly out of space, so
 anyone the full-disk email did not reach is sent the nearly-out-of-space email instead. A
 restart while the disk, a backup or the clock stays in trouble can send the same email again.
-In Prepare on a test box, turn on Cloud email to receive alerts about low space, backups, rolled-back
+In Prepare, if Cloud offers staff email, turn it on to receive alerts about low space, backups, rolled-back
 upgrades and clock corrections when you leave your mail server blank. Add your own mail server in
 **System → Email** for alerts about a full disk or an unusable clock.
 

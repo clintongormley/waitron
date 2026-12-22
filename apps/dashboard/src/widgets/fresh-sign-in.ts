@@ -17,6 +17,7 @@ import {
   authenticateWithPasskey,
   classifyPasskeySignInError,
   linkedCodeMessage,
+  passkeyParams,
 } from "../passkey-errors.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 
@@ -252,7 +253,7 @@ export class FreshSignIn extends LitElement {
       return "";
     }
     if (code === "passkey.not_registered") this.#readProfile();
-    return linkedCodeMessage(code, error);
+    return linkedCodeMessage(code, passkeyParams(code, error));
   }
 
   /** Forgets everything typed, and closes a passkey prompt still open, dropping its answer. */
