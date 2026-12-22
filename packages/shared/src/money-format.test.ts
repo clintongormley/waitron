@@ -116,3 +116,10 @@ it("builds one whole-euro formatter per locale and reuses it", () => {
   formatWholeEuros("1.00", "pt-PT");
   expect(built).toEqual(["it-IT 0", "pt-PT 0"]);
 });
+
+it.each(["gl", "gl-ES"])("groups Galician euros from four digits in %s", (locale) => {
+  expect(formatMoney("999.99", locale)).toBe("999,99\u00a0€");
+  expect(formatMoney("1000", locale)).toBe("1\u00a0000,00\u00a0€");
+  expect(formatMoney("-1234567.89", locale)).toBe("−1\u00a0234\u00a0567,89\u00a0€");
+  expect(formatWholeEuros("1000", locale)).toBe("1\u00a0000\u00a0€");
+});

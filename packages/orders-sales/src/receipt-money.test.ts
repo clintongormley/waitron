@@ -51,3 +51,10 @@ describe("formatAmount", () => {
     expect(formatAmount(value, locale)).toBe(expected);
   });
 });
+
+it.each(["gl", "gl-ES"])("keeps Galician digit groups together on paper in %s", (locale) => {
+  expect(formatMoney("-1310", locale)).toBe("-1\u00a0310,00 €");
+  expect(formatAmount("-1310", locale)).toBe("-1\u00a0310,00");
+  expect(formatMoney("-1310", locale, "a4")).toBe("−1\u00a0310,00 €");
+  expect(formatAmount("-1310", locale, "a4")).toBe("−1\u00a0310,00");
+});
