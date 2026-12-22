@@ -13,7 +13,7 @@ import { localTime, setLocale, t as say } from "./i18n/t.js";
 import { masterKeyFieldWords } from "./i18n/master-key-words.js";
 import { catalogues } from "./i18n/strings.js";
 import { shellEn } from "./i18n/strings/shell.js";
-import { initialOwnerStrings } from "./screens/initial-owner-strings.js";
+import { initialOwnerStrings } from "./i18n/initial-owner-strings.js";
 import { initial, venue } from "../test/first-setup-browser.js";
 import { click, formErrors, namedSummary, q } from "../test/missing-database-browser.js";
 import { refusedCause, settled } from "../test/held-database-browser.js";

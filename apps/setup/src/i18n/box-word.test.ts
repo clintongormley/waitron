@@ -3,12 +3,12 @@ import {
   initialOwnerCa,
   initialOwnerStrings,
   initialOwnerValencia,
-} from "../screens/initial-owner-strings.js";
+} from "./initial-owner-strings.js";
 import {
   initialSetupCa,
   initialSetupStrings,
   initialSetupValencia,
-} from "../screens/initial-setup-strings.js";
+} from "./initial-setup-strings.js";
 import { catalogues, en, es } from "./strings.js";
 
 // Setup calls the Waitron machine "the box" in English and "servidor" in Spanish, never "equipo"

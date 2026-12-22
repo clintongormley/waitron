@@ -3,7 +3,7 @@ import { userEvent } from "vitest/browser";
 import type { WtButton } from "@waitron/ui";
 import { FIRST_SETUP_SESSION_KEY } from "./first-setup-session.js";
 import { setLocale } from "./i18n/t.js";
-import { initialOwnerStrings } from "./screens/initial-owner-strings.js";
+import { initialOwnerStrings } from "./i18n/initial-owner-strings.js";
 import { shellEn } from "./i18n/strings/shell.js";
 import { initial, wizardApi } from "../test/first-setup-browser.js";
 import {

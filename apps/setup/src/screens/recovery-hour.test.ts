@@ -21,8 +21,8 @@ const preview: RecoveryBackupPreview = {
   createdAt: "2026-10-17T12:30:00Z",
   environment: "production",
   nodeId: "node-1",
-  nodeRecoveryKeyName: "Caja principal",
-  taxpayer: { legalName: "Olivo SL", taxId: "B12345674" },
+  nodeRecoveryKeyName: "Main box",
+  taxpayer: { legalName: "Olive SL", taxId: "B12345674" },
   venueName: "Centro",
   fiscalSelection: {
     module: "fiscal-verifactu",

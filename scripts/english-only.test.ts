@@ -28,18 +28,11 @@ import {
 } from "../packages/db/src/english-only.js";
 import { forbiddenVocabulary, vocabularyOwners } from "../packages/module/src/vocabulary.js";
 import { PRE_PUSH_WORDS } from "./check-english-only.js";
-import { STILL_TO_CLEAN } from "./english-only-still-to-clean.js";
 
 const OWNERS = vocabularyOwners(ALL_MODULES);
 const FORBIDDEN = forbiddenVocabulary(SPANISH_WORDS, ALL_MODULES);
 
 const repoRoot = join(import.meta.dirname, "..");
-
-/**
- * `STILL_TO_CLEAN`'s length, pinned equal so a change in either direction fails: deleting entries
- * lowers this in the same change, and adding one has to raise it where the diff shows it.
- */
-const STILL_TO_CLEAN_COUNT = 12;
 
 // A per-call kill timeout for a hung `git` (Vitest's timer cannot interrupt a blocking child), and
 // a per-test bound above it for the case that builds a repository.
@@ -89,7 +82,6 @@ function scannedTexts(root: string): Map<string, string> {
 
 const TRACKED = trackedFiles(repoRoot);
 const SCANNED = scannedTexts(repoRoot);
-const STILL_LISTED: ReadonlySet<string> = new Set(STILL_TO_CLEAN);
 
 /** The tokeniser's own tests run against a FIXED set, so a change to a module's declaration
  * cannot redden a test that is about tokenising. Assembly is tested separately. */
@@ -278,7 +270,7 @@ describe("configuration", () => {
   });
 });
 
-describe("the lists", () => {
+describe("kept files", () => {
   it("keeps exactly the files whose job needs non-English text, each with a reason", () => {
     expect(Object.keys(KEEPS_NON_ENGLISH).sort()).toEqual([
       "apps/dashboard/src/api/client.test.ts",
@@ -663,6 +655,7 @@ describe("the lists", () => {
       "apps/setup/src/screens/cloud-restore-screen.test.ts",
       "apps/setup/src/screens/configuration-preview-screen.test.ts",
       "apps/setup/src/screens/connection-screen.test.ts",
+      "apps/setup/src/screens/done-screen.test.ts",
       "apps/setup/src/screens/email-screen.test.ts",
       "apps/setup/src/screens/live-source-screen.test.ts",
       "apps/setup/src/screens/old-box-question.test.ts",
@@ -676,7 +669,10 @@ describe("the lists", () => {
       "apps/setup/src/screens/venue-screen.address-lookup.test.ts",
       "apps/setup/src/screens/venue-screen.test.ts",
       "apps/setup/src/server-fields.test.ts",
+      "apps/setup/src/setup-app-first-fiscal.a11y.test.ts",
+      "apps/setup/src/setup-app-first-fiscal.test.ts",
       "apps/setup/src/setup-app-resolution.test.ts",
+      "apps/setup/src/setup-app.test.ts",
       "apps/setup/src/setup-app.theme.test.ts",
       "apps/till/src/screens/service-periods.a11y.test.ts",
       "apps/till/src/screens/till-enrol-screen.test.ts",
@@ -786,6 +782,7 @@ describe("the lists", () => {
       "packages/printing/src/escpos.test.ts",
       "packages/printing/src/raster-text.test.ts",
       "packages/printing/src/text.test.ts",
+      "packages/provisioning/README.md",
       "packages/provisioning/src/backup-archive.test.ts",
       "packages/provisioning/src/configuration-transfer.content-languages.test.ts",
       "packages/provisioning/src/fingerprint-refusal.test.ts",
@@ -795,6 +792,7 @@ describe("the lists", () => {
       "packages/provisioning/src/module-preparation-state.test.ts",
       "packages/provisioning/src/throwaway-allocation.test.ts",
       "packages/provisioning/src/venue-apply.e2e.test.ts",
+      "packages/provisioning/src/venue-apply.test.ts",
       "packages/provisioning/src/venue-operation.fiscal.test.ts",
       "packages/provisioning/test/allocated-venue.ts",
       "packages/recovery-pack/src/render-pack.test.ts",
@@ -882,25 +880,8 @@ describe("the lists", () => {
     }
   });
 
-  it("keeps the still-to-clean list sorted and free of duplicates", () => {
-    expect(STILL_TO_CLEAN).toEqual([...new Set(STILL_TO_CLEAN)].sort());
-  });
-
-  it("names only tracked, scanned text files, and no file on both lists", () => {
-    const unscanned = [...STILL_TO_CLEAN, ...Object.keys(KEEPS_NON_ENGLISH)].filter(
-      (p) => !SCANNED.has(p),
-    );
-    expect(unscanned).toEqual([]);
-    expect(STILL_TO_CLEAN.filter((p) => p in KEEPS_NON_ENGLISH)).toEqual([]);
-  });
-
-  it("holds the still-to-clean list at its pinned count", () => {
-    expect(
-      STILL_TO_CLEAN.length,
-      "STILL_TO_CLEAN_COUNT must equal the list's length. After deleting cleaned entries, lower it " +
-        "to match. Do not add a file to the list: clean the file instead. An addition only passes by " +
-        "raising the count, which the diff shows.",
-    ).toBe(STILL_TO_CLEAN_COUNT);
+  it("names only tracked, scanned text files", () => {
+    expect(Object.keys(KEEPS_NON_ENGLISH).filter((p) => !SCANNED.has(p))).toEqual([]);
   });
 });
 
@@ -1326,7 +1307,7 @@ describe("findAccented", () => {
 describe("per-file English rules", () => {
   it("explains a finding in an unlisted file", () => {
     const path = "packages/example/src/main.ts";
-    const problems = englishFileProblems(path, "// Heading\nconst mesa = 1;", FORBIDDEN, false);
+    const problems = englishFileProblems(path, "// Heading\nconst mesa = 1;", FORBIDDEN);
     expect(problems).toContain(`${path}:2: mesa — const mesa = 1;`);
     expect(problems.join("\n")).toContain("Use English");
   });
@@ -1336,29 +1317,16 @@ describe("per-file English rules", () => {
     ["const table = 1;", 0],
   ])("refuses a kept file with %s (%i findings)", (source, count) => {
     const path = "apps/dashboard/src/screens/alerts-screen.a11y.test.ts";
-    expect(englishFileProblems(path, source, FORBIDDEN, false).join("\n")).toContain(
+    expect(englishFileProblems(path, source, FORBIDDEN).join("\n")).toContain(
       `${path}: expected 1 finding(s), found ${count}`,
     );
-  });
-
-  it("asks for both list changes after cleaning a still-listed file", () => {
-    const path = "apps/example/src/sample.test.ts";
-    const problems = englishFileProblems(path, "const table = 1;", FORBIDDEN, true).join("\n");
-    expect(problems).toContain(path);
-    expect(problems).toContain("scripts/english-only-still-to-clean.ts");
-    expect(problems).toContain("STILL_TO_CLEAN_COUNT");
   });
 });
 
 describe.each([...SCANNED])("%s", (path, source) => {
   const keep = KEEPS_NON_ENGLISH[path];
-  const stillToClean = STILL_LISTED.has(path);
-  const name = keep
-    ? "holds exactly its kept number of findings"
-    : stillToClean
-      ? "still holds non-English text, so it stays listed"
-      : "uses English only";
+  const name = keep ? "holds exactly its kept number of findings" : "uses English only";
   it(name, () => {
-    expect(englishFileProblems(path, source, FORBIDDEN, stillToClean)).toEqual([]);
+    expect(englishFileProblems(path, source, FORBIDDEN)).toEqual([]);
   });
 });

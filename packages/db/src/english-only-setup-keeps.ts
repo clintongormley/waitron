@@ -10,6 +10,7 @@ export const SETUP_KEEPS = {
     findings: 5,
   },
   "apps/setup/src/screens/connection-screen.test.ts": { reason: SETUP_WORDING, findings: 4 },
+  "apps/setup/src/screens/done-screen.test.ts": { reason: SETUP_WORDING, findings: 8 },
   "apps/setup/src/screens/email-screen.test.ts": { reason: SETUP_WORDING, findings: 3 },
   "apps/setup/src/screens/live-source-screen.test.ts": { reason: SETUP_WORDING, findings: 6 },
   "apps/setup/src/screens/old-box-question.test.ts": { reason: SETUP_WORDING, findings: 7 },
@@ -29,6 +30,13 @@ export const SETUP_KEEPS = {
     findings: 34,
   },
   "apps/setup/src/server-fields.test.ts": { reason: SETUP_WORDING, findings: 3 },
+  "apps/setup/src/setup-app-first-fiscal.a11y.test.ts": { reason: SETUP_WORDING, findings: 1 },
+  "apps/setup/src/setup-app-first-fiscal.test.ts": { reason: SETUP_WORDING, findings: 2 },
   "apps/setup/src/setup-app-resolution.test.ts": { reason: SETUP_WORDING, findings: 40 },
+  "apps/setup/src/setup-app.test.ts": {
+    reason:
+      "checks translated refusals, plural forms, the Spanish language name and restore countdowns",
+    findings: 8,
+  },
   "apps/setup/src/setup-app.theme.test.ts": { reason: SETUP_WORDING, findings: 1 },
 };

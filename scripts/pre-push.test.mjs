@@ -12,7 +12,6 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { STILL_TO_CLEAN } from "./english-only-still-to-clean.js";
 
 const root = join(import.meta.dirname, "..");
 const zero = "0".repeat(40);
@@ -390,19 +389,13 @@ describe("pre-push fast checks", () => {
     },
   );
   it("blocks non-English changes and accepts the correction within the pushed paths", () => {
-    const changed = "packages/source/src/index.ts";
+    const changed = "apps/setup/src/first-setup-session.test.ts";
     const translation = "packages/source/src/i18n/words.ts";
     const outside = "scripts/fixture-word.ts";
     const linked = "packages/source/src/linked.ts";
     const missing = "packages/source/src/missing.ts";
     const replaced = "packages/source/src/former-directory";
-    const samples = [
-      translation,
-      outside,
-      missing,
-      replaced + "/index.ts",
-      ...STILL_TO_CLEAN.slice(0, 1),
-    ];
+    const samples = [translation, outside, missing, replaced + "/index.ts"];
     fixture(
       changed,
       ({ invoke, dir, git, ref }) => {

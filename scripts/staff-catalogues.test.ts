@@ -98,13 +98,13 @@ import {
   initialOwnerStrings,
   initialOwnerValencia,
   initialOwnerWords,
-} from "../apps/setup/src/screens/initial-owner-strings.js";
+} from "../apps/setup/src/i18n/initial-owner-strings.js";
 import {
   initialSetupCa,
   initialSetupStrings,
   initialSetupWords,
   initialSetupValencia,
-} from "../apps/setup/src/screens/initial-setup-strings.js";
+} from "../apps/setup/src/i18n/initial-setup-strings.js";
 import { CODE_TABLES as tillCodeTables } from "../apps/till/src/i18n/codes.js";
 import { t as tillText } from "../apps/till/src/i18n/t.js";
 import {

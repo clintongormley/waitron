@@ -3,7 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
 import type { InitialSetupActions, SetupContribution } from "@waitron/module/src/setup-contract.js";
 import type { FirstSetupSession } from "../first-setup-session.js";
-import { initialSetupWords } from "./initial-setup-strings.js";
+import { initialSetupWords } from "../i18n/initial-setup-strings.js";
 
 @customElement("setup-initial-setup-screen")
 export class InitialSetupScreen extends LitElement {

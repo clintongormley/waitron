@@ -4,7 +4,7 @@ import type { LitElement } from "lit";
 import type { WtButton, WtChoiceRow } from "@waitron/ui";
 import { setLocale } from "./i18n/t.js";
 import { FIRST_SETUP_SESSION_KEY } from "./first-setup-session.js";
-import { initialOwnerStrings } from "./screens/initial-owner-strings.js";
+import { initialOwnerStrings } from "./i18n/initial-owner-strings.js";
 import { initial } from "../test/first-setup-browser.js";
 import { click, namedSummary, q } from "../test/missing-database-browser.js";
 import { refusedCause, settled } from "../test/held-database-browser.js";

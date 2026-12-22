@@ -5,7 +5,7 @@ import { SetupApp } from "./setup-app.js";
 import { FIRST_SETUP_SESSION_KEY } from "./first-setup-session.js";
 import type { FirstSetupInspection } from "./api/first-setup-types.js";
 import { setLocale } from "./i18n/t.js";
-import { initialOwnerStrings } from "./screens/initial-owner-strings.js";
+import { initialOwnerStrings } from "./i18n/initial-owner-strings.js";
 import { shellEn, shellEs } from "./i18n/strings/shell.js";
 import { initial, wizardApi } from "../test/first-setup-browser.js";
 import { refusedCause } from "../test/held-database-browser.js";

@@ -102,8 +102,7 @@ That fiscal protection decision remains outside A646's optional-module repair.
 **2026-11-15, A1308 vb6:** the retired venue fixture field is removed. The historical
 operation-description references below no longer describe that venue field; recording helpers
 now pass their original description explicitly, and department receipts store theirs in
-`departments.operation_description`. Remaining language cleanup is tracked by the root
-English-only guard and its debt list.
+`departments.operation_description`.
 
 **Audit done 2026-10-20 on main `a3be14ba4`: [english-only-audit.md](english-only-audit.md).** The
 owner answered points 2–8 on 2026-10-20 (the campaign's questions file has the words): 2, 4, 7 and 8
@@ -111,9 +110,7 @@ as recommended; 3, 5 and 6 in the owner's own words, recorded in
 [conventions-data.md](../developers/conventions-data.md#general-code-is-english-only). Point 1
 was A918; its decision is under "Decisions and deliberate limits" below. The items
 below carry them out, one pull request each unless an item says otherwise. File and line references
-are the audit's, taken on `a3be14ba4`; re-find them on current `main`. Every item follows the rule
-for its own diff (grep it for non-English text before pushing — the guard does not read a file
-listed in `scripts/english-only-still-to-clean.ts` line by line).
+are the audit's, taken on `a3be14ba4`; re-find them on current `main`.
 
 - **Regional demo screen qualification.** Inspect the seeded till, kitchen and dashboard in
   English/Spanish, both themes and phone/desktop widths when the development stack can start.
@@ -272,8 +269,7 @@ listed in `scripts/english-only-still-to-clean.ts` line by line).
   dates, permissions, refusal details, saved paint and name ordering stay.
   Remaining helper and screen fixtures stay
   with this item. Menu import-validation samples use English menu, dessert and drink names;
-  accented-name collision and multilingual unit examples remain. Continue package by package
-  from `scripts/english-only-still-to-clean.ts`. UI switch behavior and accessibility
+  accented-name collision and multilingual unit examples remain. UI switch behavior and accessibility
   suites use English sample labels and descriptions. Disclosure accessibility samples use English
   headings, summaries and body text; deliberate EN/ES summary examples remain. Printing layout
   and printer samples use English; layout samples keep their character counts and word boundaries.
@@ -658,8 +654,7 @@ also qualifies the historical operation-description references in this section.
   The card refund tests use English notes, current orders uses English dish and staff samples,
   and fiscal readiness uses English sample rejection messages. The counter handover tests use
   English zone names and still reference the shared `Tarta` dish.
-  The server alert, device, kitchen, station and till suites A2188 took off
-  `scripts/english-only-still-to-clean.ts` use English table, dish, device and customer samples.
+  The server alert, device, kitchen, station and till suites in A2188 use English table, dish, device and customer samples.
   They keep Veri*Factu names, fiscal error codes, the fake AEAT's Spanish refusal text, the
   kitchen ticket's and printed invoice's Spanish wording, accented sort, wrap and character-table
   samples, unit names given per language, workforce-es's `convenioConfig` table, es-ES locales,
@@ -670,7 +665,7 @@ also qualifies the historical operation-description references in this section.
   list unit price and live conflict recovery. The [counted exceptions](../../packages/db/src/english-only-server-fm-keeps.ts) and
   [shared fiscal exceptions](../../packages/db/src/english-only-server-am-keeps.ts)
   keep fiscal fields, translated output, accent searches and byte-length inputs.
-  The server and till have no files left on the list. The [server exceptions](../../packages/db/src/english-only-server-nz-keeps.ts)
+  The [server exceptions](../../packages/db/src/english-only-server-nz-keeps.ts)
   name the translated text, accented inputs and module fields they keep.
   The Madrid seed baseline, payment, device, split and refund tests also have individual checks.
   Other helpers and screen expectations remain.
@@ -692,11 +687,6 @@ also qualifies the historical operation-description references in this section.
   samples and keep the till's own translated wording, the shared allergen catalogue's Spanish
   name, language names, official province and town names, accented names for the
   accent-insensitive search cases, and accented customer details the invoice save must keep.
-  In setup, keep translated labels, local street prefixes and province names in the tests.
-  Review the remaining setup tests separately from the two initial setup translation files.
-  In provisioning, review the CLI and venue application tests with their shared samples.
-  Continue package by package from `scripts/english-only-still-to-clean.ts`. Low priority.
-  [Detail](architecture.md#a913s-fix-items-general-code-english-only)
   BillVenue's receipt printer, card readers and cash till use English display names.
   Local device-equipment and office-printer route fixtures use English printer and reader names;
   their shared BillVenue device names and venue/operation samples remain.

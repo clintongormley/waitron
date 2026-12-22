@@ -961,19 +961,10 @@ export function englishFileProblems(
   path: string,
   source: string,
   words: ReadonlySet<string>,
-  stillToClean: boolean,
 ): string[] {
   const findings = englishFindings(source, words);
   const keep = KEEPS_NON_ENGLISH[path];
   if (keep !== undefined && findings.length === keep.findings) return [];
-
-  if (keep === undefined && stillToClean) {
-    return findings.length > 0
-      ? []
-      : [
-          `${path}: remove the clean file from scripts/english-only-still-to-clean.ts and lower STILL_TO_CLEAN_COUNT in scripts/english-only.test.ts.`,
-        ];
-  }
 
   const details = findings.map(({ line, word, text }) => `${path}:${line}: ${word} — ${text}`);
   if (keep !== undefined) {

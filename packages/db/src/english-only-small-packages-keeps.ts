@@ -21,6 +21,10 @@ export const PACKAGE_FIXTURE_KEEPS = {
     reason: "exact UTF-8 bytes for envelope signing and hashing",
     findings: 3,
   },
+  "packages/provisioning/README.md": {
+    reason: "names the fiscal software identifier, product constant and error codes",
+    findings: 5,
+  },
   "packages/provisioning/src/backup-archive.test.ts": {
     reason: "two-byte characters at the archive name limit",
     findings: 3,
@@ -54,6 +58,10 @@ export const PACKAGE_FIXTURE_KEEPS = {
     findings: 4,
   },
   "packages/provisioning/src/venue-apply.e2e.test.ts": { reason: VERIFACTU_NAMES, findings: 11 },
+  "packages/provisioning/src/venue-apply.test.ts": {
+    reason: "checks fiscal installation columns, official place names and localized starter data",
+    findings: 15,
+  },
   "packages/provisioning/src/venue-operation.fiscal.test.ts": {
     reason: VERIFACTU_NAMES,
     findings: 8,

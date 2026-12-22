@@ -393,7 +393,7 @@ describe("runCli venue", () => {
   it("refuses a series code the tax agency would reject with setup.request_invalid, never opening the venue", async () => {
     const h = harness({ env: VENUE_ENV, modules: verifactuModules });
     // A space is not in `NumSerieFactura`'s character set.
-    const args = VENUE_ARGS.map((arg) => (arg === "A" ? "Serie A" : arg));
+    const args = VENUE_ARGS.map((arg) => (arg === "A" ? "Series A" : arg));
 
     const code = await runCli([...args, "--yes"], h.deps);
 
@@ -406,7 +406,7 @@ describe("runCli venue", () => {
   it("names the OTHER series code when that is the bad one", async () => {
     // Without this the refusal above could be wired to any field and still pass.
     const h = harness({ env: VENUE_ENV, modules: verifactuModules });
-    const args = VENUE_ARGS.map((arg) => (arg === "R" ? "Serie R" : arg));
+    const args = VENUE_ARGS.map((arg) => (arg === "R" ? "Series R" : arg));
 
     const code = await runCli([...args, "--yes"], h.deps);
 

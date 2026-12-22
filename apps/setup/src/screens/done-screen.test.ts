@@ -1,3 +1,4 @@
+import { es as setupEs } from "../i18n/strings.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { actionRefusal, cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
@@ -54,15 +55,14 @@ async function mountDone(
 
 const RESTART_EN =
   "The box is restarting. This page is checking for it and will show Dashboard and Point of Sale here when it is back. Keep it open.";
-const RESTART_ES =
-  "El servidor se está reiniciando. Esta página lo está comprobando y mostrará aquí Panel y Punto de venta cuando vuelva. Mantenla abierta.";
+const RESTART_ES = setupEs["done.restarting"];
 const READY_EN = "The box is ready. Open it here:";
 const readySetupRoute = () => Promise.reject({ code: "server.internal", status: 404 });
 const readyHealthResponse = () => Response.json({ ok: true, startedAt: "2026-12-02T12:00:00Z" });
 const JOINING_BODY_EN =
   "The sign-in to the restaurant's primary worked. This box now takes its first copy of the restaurant's data from the primary, over the restaurant's network; no internet is needed. This can take a few minutes. It restarts by itself when it has the copy, and then waits as the standby. The primary keeps selling throughout.";
 const JOINING_STATUS_EN = "Joining. This can take a few minutes.";
-const JOINING_STATUS_ES = "Uniéndose. Puede tardar unos minutos.";
+const JOINING_STATUS_ES = setupEs["done.joining.status"];
 
 /** Waits past the first poll a trading server would make (`startDelayMs: 0`) and redraws. */
 async function afterATimerTurn(el: SetupDoneScreen): Promise<void> {
@@ -340,11 +340,7 @@ describe("setup-done-screen", () => {
 
   it.each([
     ["en-GB", "How to reconnect your devices:", "/setup/trust (opens in a new tab)"],
-    [
-      "es-ES",
-      "Cómo volver a conectar tus dispositivos:",
-      "/setup/trust (se abre en una pestaña nueva)",
-    ],
+    ["es-ES", setupEs["done.devices.intro"], "/setup/trust (se abre en una pestaña nueva)"],
   ])(
     "shows the trust address until the box answers, then offers a link with a new-tab notice (%s)",
     async (locale, heading, accessibleName) => {
@@ -388,17 +384,9 @@ describe("setup-done-screen", () => {
     [
       "es-ES",
       [
-        [
-          "Panel",
-          "/",
-          "Configura la carta, el personal, los dispositivos y los ajustes, y consulta tus ventas.",
-        ],
-        ["Punto de venta", "/app/", "Toma pedidos y cobra."],
-        [
-          "Bandeja de correo",
-          "/email",
-          "Lee los correos de cuentas de demostración, como invitaciones y restablecimientos de contraseña.",
-        ],
+        ["Panel", "/", setupEs["done.description.dashboard"]],
+        [setupEs["done.link.till"], "/app/", setupEs["done.description.till"]],
+        ["Bandeja de correo", "/email", setupEs["done.description.email"]],
       ],
     ],
   ] as const)(
@@ -447,7 +435,7 @@ describe("setup-done-screen", () => {
       const waiting = locale === "es-ES" ? RESTART_ES : RESTART_EN;
       expect(status.textContent!.trim()).toBe(waiting);
       fail({ code: "server.internal" });
-      const ready = locale === "es-ES" ? "El servidor está listo. Ábrelo desde aquí:" : READY_EN;
+      const ready = locale === "es-ES" ? setupEs["done.ready"] : READY_EN;
       await vi.waitFor(() => expect(status.textContent!.trim()).toBe(ready));
       expect(q(el, "[data-test=status]")).toBe(status);
       expect(el.shadowRoot!.querySelectorAll('[role="status"]')).toHaveLength(1);
@@ -752,7 +740,7 @@ describe("setup-done-screen", () => {
 
   it.each([
     ["en-GB", "The box did not accept the master key this page holds."],
-    ["es-ES", "El servidor no ha aceptado la clave maestra que guarda esta página."],
+    ["es-ES", setupEs["done.clock.key_refused"]],
   ] as const)(
     "on the completion screen, says what failed when the box refuses the saved master key in %s",
     async (locale, line) => {
@@ -763,7 +751,7 @@ describe("setup-done-screen", () => {
       expect(q(el, "[data-test=status]")?.textContent?.trim()).toBe(
         locale === "en-GB"
           ? "The box needs you to confirm its time again."
-          : "El servidor necesita que vuelvas a confirmar su hora.",
+          : setupEs["done.clock_needed"],
       );
       expect(q(el, ".clock dl")!.checkVisibility()).toBe(false);
       expect(q(el, "[data-test=clock-confirm]")!.checkVisibility()).toBe(true);
@@ -773,12 +761,7 @@ describe("setup-done-screen", () => {
 
   it.each([
     ["en-GB", WAITING_EN, "Confirm the time", "This device"],
-    [
-      "es-ES",
-      "El servidor necesita que vuelvas a confirmar su hora. Comprueba que las dos horas de abajo son correctas y pulsa Confirmar la hora. Si la hora del servidor está mal, pulsa Este dispositivo para ponerla con la hora de este dispositivo.",
-      "Confirmar la hora",
-      "Este dispositivo",
-    ],
+    ["es-ES", setupEs["done.waiting_for_clock"], setupEs["done.clock.confirm"], "Este dispositivo"],
   ] as const)(
     "after a rebuild that waits for its time, keeps the device steps below the clock step in %s",
     async (locale, line, confirm, thisDevice) => {
@@ -818,10 +801,7 @@ describe("setup-done-screen", () => {
       "en-GB",
       "This page could not get the two times from the box, so Confirm the time and This device stay off. This page checks again automatically.",
     ],
-    [
-      "es-ES",
-      "Esta página no ha podido obtener las dos horas del servidor, así que Confirmar la hora y Este dispositivo siguen desactivados. Esta página vuelve a comprobarlo automáticamente.",
-    ],
+    ["es-ES", setupEs["done.clock.unanswered"]],
   ] as const)(
     "while no comparison has answered, says so, keeps both choices off and asks again, in %s",
     async (locale, line) => {
@@ -1275,7 +1255,7 @@ describe("setup-done-screen", () => {
       await vi.waitFor(() => expect(fail).toBeTypeOf("function"));
       expect(q(el, "wt-button")).toBeNull();
       fail({ code: "server.internal" });
-      const ready = locale === "es-ES" ? "El servidor está listo. Ábrelo desde aquí:" : READY_EN;
+      const ready = locale === "es-ES" ? setupEs["done.ready"] : READY_EN;
       await vi.waitFor(() => expect(q(el, "[data-test=status]")?.textContent?.trim()).toBe(ready));
       expect(q(el, "wt-button")).toBeNull();
       expect(q(el, "[data-test=reload]")).toBeNull();
@@ -1324,7 +1304,7 @@ describe("setup-done-screen", () => {
 
   it.each([
     ["en-GB", "This box is joining", JOINING_STATUS_EN],
-    ["es-ES", "Este servidor se está uniendo", JOINING_STATUS_ES],
+    ["es-ES", setupEs["done.joining.heading"], JOINING_STATUS_ES],
   ] as const)(
     "says the joining box is taking its first copy (%s)",
     async (locale, heading, words) => {
@@ -1363,12 +1343,7 @@ describe("setup-done-screen", () => {
       "Print the QR code and attach it to this box. Every box in the restaurant has one: if the main box fails, scan the QR code on a spare with a till or phone on the venue's network to switch to that spare.",
       "Print QR code",
     ],
-    [
-      "es-ES",
-      "Imprimir el código QR de este servidor",
-      "Imprime el código QR y pégalo en este servidor. Cada servidor del restaurante tiene uno: si el servidor principal falla, escanea el código QR de un servidor de reserva con una caja o un móvil de la red del local para cambiar a ese servidor.",
-      "Imprimir código QR",
-    ],
+    ["es-ES", setupEs["done.task.label"], setupEs["done.label.why"], setupEs["done.label.print"]],
   ] as const)(
     "offers this box's own label on a new restaurant's finished page (%s)",
     async (locale, heading, why, button) => {
@@ -1450,7 +1425,9 @@ describe("setup-done-screen", () => {
       },
     );
     expect(q(el, "h1")!.textContent!.trim()).toBe("Configuración completada");
-    expect(q(el, "[data-test=mode-indicator]")!.textContent!.trim()).toBe("Preparación");
+    expect(q(el, "[data-test=mode-indicator]")!.textContent!.trim()).toBe(
+      setupEs["mode_pill.prepare"],
+    );
     const text = el.shadowRoot!.textContent!.replace(/\s+/g, " ");
     expect(text).toContain(RESTART_ES);
     expect(q(el, "[data-test=link-dashboard]")).toBeNull();
@@ -1459,19 +1436,15 @@ describe("setup-done-screen", () => {
     const links = [...q(el, "[data-test=links]")!.querySelectorAll("wt-choice-row")].map(
       (row) => row.heading,
     );
-    expect(links).toEqual(["Panel", "Punto de venta"]);
-    expect(q(el, "[data-test=status]")!.textContent!.trim()).toBe(
-      "El servidor está listo. Ábrelo desde aquí:",
-    );
+    expect(links).toEqual(["Panel", setupEs["done.link.till"]]);
+    expect(q(el, "[data-test=status]")!.textContent!.trim()).toBe(setupEs["done.ready"]);
   });
 
   it("reports ready in Spanish once the setup route is gone", async () => {
     setLocale("es-ES");
     const el = await mountDone(() => Promise.reject({ code: "server.internal", status: 404 }));
     await vi.waitFor(() =>
-      expect(q(el, "[data-test=status]")?.textContent?.trim()).toBe(
-        "El servidor está listo. Ábrelo desde aquí:",
-      ),
+      expect(q(el, "[data-test=status]")?.textContent?.trim()).toBe(setupEs["done.ready"]),
     );
     expect(q(el, "[data-test=reload]")).toBeNull();
   });
@@ -1503,10 +1476,8 @@ describe("setup-done-screen", () => {
     const el = await mountDone(() => new Promise(() => {}), { restored: "bucket" });
     expect(q(el, "h1")!.textContent!.trim()).toBe("Reconstruido desde tu copia de seguridad");
     const steps = q(el, "[data-test=device-steps]")!.textContent!.replace(/\s+/g, " ");
-    expect(steps).toContain("Cómo volver a conectar tus dispositivos:");
-    expect(steps).toContain(
-      "Los dispositivos TPV y las pantallas de estación que se abrieron en https://waitron.local se vuelven a conectar solos.",
-    );
+    expect(steps).toContain(setupEs["done.devices.intro"]);
+    expect(steps).toContain(setupEs["done.devices.local"]);
     expect(steps).toContain("/setup/trust");
     expect(steps).toContain("puerto 9110");
     expect(steps).toContain("cambia la dirección del servidor en la página del agente");
@@ -1516,7 +1487,7 @@ describe("setup-done-screen", () => {
   it("shows the joining screen in Spanish", async () => {
     setLocale("es-ES");
     const el = await mountDone(() => new Promise(() => {}), { mirrorJoin: true });
-    expect(q(el, "h1")!.textContent!.trim()).toBe("Este servidor se está uniendo");
+    expect(q(el, "h1")!.textContent!.trim()).toBe(setupEs["done.joining.heading"]);
     expect(q(el, "[data-test=status]")).toBeNull();
   });
 
@@ -1883,7 +1854,7 @@ describe("setup-done-screen after a start that failed", () => {
       expect(q(el, "[data-test=status]")?.textContent?.trim()).toBe("El servidor no ha arrancado."),
     );
     expect(q(el, "[data-test=link-server]")?.textContent?.trim()).toBe(
-      "Su página tiene un botón para intentar arrancarlo de nuevo.",
+      setupEs["done.description.server"],
     );
   });
 
@@ -2125,17 +2096,9 @@ describe("the joining page", () => {
       "Joining. Copying the restaurant's data from the main box. The main box keeps selling.",
     ],
     ["en-GB", "ready", "Joining. The copy is complete and this box is restarting."],
-    [
-      "es-ES",
-      "waiting",
-      "Uniéndose. Esperando a que el servidor principal envíe su copia de los datos del restaurante.",
-    ],
-    [
-      "es-ES",
-      "restoring",
-      "Uniéndose. Copiando los datos del restaurante desde el servidor principal. El servidor principal sigue vendiendo.",
-    ],
-    ["es-ES", "ready", "Uniéndose. La copia está completa y este servidor se está reiniciando."],
+    ["es-ES", "waiting", setupEs["done.joining.copy_waiting"]],
+    ["es-ES", "restoring", setupEs["done.joining.copy_restoring"]],
+    ["es-ES", "ready", setupEs["done.joining.copy_ready"]],
   ] as const)(
     "says where the first copy has got to while the box is joining (%s, %s)",
     async (locale, copy, words) => {
@@ -2187,13 +2150,9 @@ describe("the joining page", () => {
     const { el } = await mountJoining([notFound], {}, () =>
       Promise.resolve(json({ adoption: "ended", reason: "removed" })),
     );
-    await vi.waitFor(() =>
-      expect(statusText(el)).toBe(
-        "Alguien eligió «Retirar del local» en el servidor principal antes de que llegara la primera copia de los datos del restaurante. Este servidor ha dejado de esperar y no será el servidor de reserva.",
-      ),
-    );
+    await vi.waitFor(() => expect(statusText(el)).toBe(setupEs["done.joining.ended_status"]));
     const help = q(el, "[data-test=join-ended-help]")!;
-    expect(help.textContent?.trim()).toBe("Abre la página Servidores del servidor principal.");
+    expect(help.textContent?.trim()).toBe(setupEs["done.joining.ended_help"]);
     expect(help.querySelector("a")).toBeNull();
     expect(q(el, 'a[href="/join-ended/start-again?lang=es-ES"]')).not.toBeNull();
   });
@@ -2390,9 +2349,9 @@ describe("the joining page", () => {
     ],
     [
       "es-ES",
-      "Imprimir el código QR de este servidor",
-      "Imprime el código QR y pégalo en este servidor. Si el servidor principal falla, puedes escanear el código QR con una caja o un móvil de la red del local para convertir este servidor de reserva en el nuevo servidor principal.",
-      "Imprimir código QR",
+      setupEs["done.task.label"],
+      setupEs["done.task.label_why"],
+      setupEs["done.label.print"],
       "Pendiente",
       "Hecho",
     ],
@@ -2478,7 +2437,7 @@ describe("the joining page", () => {
     setLocale("es-ES");
     let probe: () => Promise<Response> = () => new Promise(() => {});
     const { el } = await mountJoining([() => probe()], { serversUrl: SERVERS });
-    expect(q(el, "h1")!.textContent!.trim()).toBe("Este servidor se está uniendo");
+    expect(q(el, "h1")!.textContent!.trim()).toBe(setupEs["done.joining.heading"]);
     expect(statusText(el)).toBe(JOINING_STATUS_ES);
     expect(stateText(el, "join")).toBe("En curso");
     probe = () => Promise.resolve(json(JOINED_PROBE));
@@ -2486,11 +2445,9 @@ describe("the joining page", () => {
     expect(q(el, "h1")!.textContent!.trim()).toBe("Este servidor se ha unido");
     expect(stateText(el, "label")).toBe("Pendiente");
     const task = q(el, "[data-test=task-label]")!;
-    expect(task.querySelector(".task-label")!.textContent!.trim()).toBe(
-      "Imprimir el código QR de este servidor",
-    );
+    expect(task.querySelector(".task-label")!.textContent!.trim()).toBe(setupEs["done.task.label"]);
     expect(task.querySelector("[data-test=label-why]")!.textContent!.trim()).toBe(
-      "Imprime el código QR y pégalo en este servidor. Si el servidor principal falla, puedes escanear el código QR con una caja o un móvil de la red del local para convertir este servidor de reserva en el nuevo servidor principal.",
+      setupEs["done.task.label_why"],
     );
   });
 
