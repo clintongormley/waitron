@@ -126,6 +126,6 @@ One installed as a seal before then keeps its saved type.)*
   it reads the passphrase as the `security` command wrote it and stores an AES copy under the passphrase as typed.)*
 - **Time to open a Firefox export** (600,000 rounds of PBKDF2): about 885 ms for the whole child
   process on an idle i5-6400T box, in its own app image. The opener's limit was then 2,000 ms.
-  *2026-12-22, A1571: the [opener](../../packages/fiscal-verifactu/src/certificate-open.ts) now allows five seconds.*
+  *2026-12-22, A1571: the [opener](../../packages/fiscal-verifactu/src/certificate-open.ts) now allows ten seconds.*
 - **Not run:** a company seal at either address (owner: "i don't need it - each owner has their own
   cert").

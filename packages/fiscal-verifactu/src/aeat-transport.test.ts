@@ -146,6 +146,31 @@ describe("certMaterialFrom", () => {
 });
 
 describe("the resolved client over a real client-certificate handshake", () => {
+  it("fails locally when the opener is unavailable and retries on the next pass", async () => {
+    await provision("representante");
+    const opener = await import("./certificate-open.js");
+    const spy = vi
+      .spyOn(opener, "openCertificate")
+      .mockResolvedValueOnce({ ok: false, reason: "unavailable" });
+    const resolver = aeatClientResolver({
+      db: suite.db,
+      ring,
+      endpointFor: () => server.origin,
+      fetchFor: mtlsFetch,
+    });
+    const before = server.requests();
+    try {
+      await expect(resolver.resolve()).rejects.toMatchObject({ code: "credentials.unusable" });
+      expect(server.requests()).toBe(before);
+      const client = await resolver.resolve();
+      await captureError(() => client.submit(anyCabecera(), [anyRegistro()]));
+      expect(server.requests()).toBe(before + 1);
+    } finally {
+      spy.mockRestore();
+      await resolver.closeAll();
+    }
+  });
+
   it("presents the vaulted certificate to a server that requires one", async () => {
     await provision("representante");
     // Captured: the kind handed to `endpointFor` decides which AEAT host every submission reaches.

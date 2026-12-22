@@ -2,7 +2,7 @@ import { Agent, fetch as undiciFetch } from "undici";
 import { AppError, isAppError } from "@waitron/shared";
 import { withTransaction } from "@waitron/db";
 import type { Database, DeploymentEnvironment } from "@waitron/db";
-import { getCredential } from "@waitron/credentials";
+import { credentialRevision, getCredential } from "@waitron/credentials";
 import type { KeyRing } from "@waitron/credentials";
 import {
   SOAP_ENDPOINTS,
@@ -12,7 +12,9 @@ import {
 } from "@waitron/verifactu";
 import type { VerifactuClient } from "@waitron/verifactu";
 import type { FiscalDutyDeps, FiscalDutyLog } from "@waitron/fiscal";
-import { openCertificateFile } from "./certificate-file.js";
+import { openCertificate } from "./certificate-open.js";
+import type { Identity } from "./certificate-open-answer.js";
+import { createSecureContext, getCACertificates, type SecureContext } from "node:tls";
 import "./errors.js";
 
 /** The two FNMT certificate kinds this host routes on. `CertKind` is derived from this array, so
@@ -62,11 +64,65 @@ export function certMaterialFrom(
   return { pfx, passphrase, certKind };
 }
 
+interface Prepared {
+  identity: Identity;
+  fingerprint: string;
+  context?: SecureContext;
+}
+
+// Keep the unlocked key out of the enumerable credential payload.
+const connections = new WeakMap<CertMaterial, Prepared | null>();
+const current = new WeakMap<Database, { revision: string; opening: Promise<Prepared | null> }>();
+
+function unusable() {
+  return new AppError("credentials.unusable", { purpose: "fiscal.aeat", field: "pfxBase64" });
+}
+
+async function prepare(material: CertMaterial): Promise<Prepared | null> {
+  const opened = await openCertificate(material.pfx, material.passphrase, { prepare: true });
+  if (!opened.ok || !opened.identity) return null;
+  return { identity: opened.identity, fingerprint: opened.details.fingerprint };
+}
+
+export function prepareCandidate(material: CertMaterial, identity: Identity, fingerprint: string) {
+  connections.set(material, { identity, fingerprint });
+}
+
+export function rememberInstalled(db: Database, revision: string, material: CertMaterial) {
+  current.set(db, { revision, opening: Promise.resolve(connections.get(material) ?? null) });
+}
+
 export async function readCertMaterial(db: Database, ring: KeyRing): Promise<CertMaterial> {
-  const payload = await withTransaction(db, (tx) =>
-    getCredential(tx, ring, { purpose: "fiscal.aeat" }),
-  );
-  return certMaterialFrom(payload, { purpose: "fiscal.aeat" });
+  const ref = { purpose: "fiscal.aeat" } as const;
+  const { material, revision } = await withTransaction(db, async (tx) => {
+    const revision = await credentialRevision(tx, ref);
+    if (revision === null) {
+      current.delete(db);
+      throw new AppError("credentials.missing", ref);
+    }
+    return { revision, material: certMaterialFrom(await getCredential(tx, ring, ref), ref) };
+  });
+  let entry = current.get(db);
+  if (entry?.revision !== revision) {
+    entry = { revision, opening: prepare(material) };
+    current.set(db, entry);
+  }
+  const prepared = await entry.opening;
+  if (!prepared && current.get(db) === entry) current.delete(db);
+  connections.set(material, prepared);
+  return material;
+}
+
+function contextFor(prepared: Prepared, ca?: string) {
+  if (ca === undefined && prepared.context) return prepared.context;
+  const { key, chain } = prepared.identity;
+  const context = createSecureContext({
+    key,
+    cert: chain.join("\n"),
+    ca: [...(ca === undefined ? getCACertificates("default") : [ca]), ...chain.slice(1)],
+  });
+  if (ca === undefined) prepared.context = context;
+  return context;
 }
 
 /** A drain's client. `certificateFingerprint` names the certificate it sends with, as an install
@@ -75,11 +131,6 @@ export async function readCertMaterial(db: Database, ring: KeyRing): Promise<Cer
 export type DrainClient = VerifactuClient & {
   readonly certificateFingerprint?: () => string | null;
 };
-
-function fingerprintOf(material: CertMaterial): string | null {
-  const opened = openCertificateFile(material.pfx, material.passphrase);
-  return opened.ok ? opened.details.fingerprint : null;
-}
 
 /** A sello de entidad certificate submits to a DIFFERENT HOST — `www10`/`prewww10` rather than
  * `www1`/`prewww1`. */
@@ -108,12 +159,16 @@ export interface AeatTransport {
  * `aeat-transport.test.ts`).
  */
 export function mtlsFetch(material: CertMaterial, ca?: string): AeatTransport {
+  const prepared = connections.get(material);
+  if (prepared === null) throw unusable();
   const dispatcher = new Agent({
-    connect: {
-      pfx: material.pfx,
-      passphrase: material.passphrase,
-      ...(ca === undefined ? {} : { ca }),
-    },
+    connect: prepared
+      ? { secureContext: contextFor(prepared, ca) }
+      : {
+          pfx: material.pfx,
+          passphrase: material.passphrase,
+          ...(ca === undefined ? {} : { ca }),
+        },
   });
   return {
     fetch: (async (input, init) => {
@@ -202,7 +257,7 @@ export function aeatClientResolver(deps: TransportDeps, log?: FiscalDutyLog): Cl
                 return response;
               },
       });
-      const certificateFingerprint = () => fingerprintOf(material);
+      const certificateFingerprint = () => connections.get(material)?.fingerprint ?? null;
       if (deps.observeAuthorityTime === undefined) return { ...client, certificateFingerprint };
       return {
         certificateFingerprint,

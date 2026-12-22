@@ -51,15 +51,30 @@ describe("bounded certificate opening", () => {
     });
   });
 
-  it("does not stop the opener at four seconds", async () => {
+  it("does not stop the opener at nine seconds", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       const opening = openCertificate(candidate.pfx, candidate.passphrase, { rewriteOld: true });
-      vi.advanceTimersByTime(4_000);
+      vi.advanceTimersByTime(9_000);
       expect(await opening).toEqual(openCertificateFile(candidate.pfx, candidate.passphrase));
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("prepares the matching key and chain only for a connection, including a multiline password", async () => {
+    const file = makeAuthority().issue({ passphrase: "first\nsecond" });
+    const opened = await openCertificate(file.pfx, file.passphrase, { prepare: true });
+    expect(opened.ok && opened.identity?.chain.length).toBe(2);
+    if (!opened.ok || !opened.identity) throw new Error("missing identity");
+    const { X509Certificate, createPrivateKey } = await import("node:crypto");
+    const leaf = new X509Certificate(opened.identity.chain[0]!);
+    expect(leaf.checkPrivateKey(createPrivateKey(opened.identity.key))).toBe(true);
+    expect(leaf.fingerprint256).toBe(opened.details.fingerprint);
+    expect(await openCertificate(file.pfx, "first", { prepare: true })).toEqual({
+      ok: false,
+      reason: "passphrase_wrong",
+    });
   });
 
   it("ends hostile-cost opening while other work keeps running", async () => {

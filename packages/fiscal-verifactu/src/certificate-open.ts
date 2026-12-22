@@ -16,8 +16,13 @@ export function certificateSizeRefusal(
   return undefined;
 }
 
-function openerInput(pfx: Buffer, passphrase: string, rewriteOld: boolean): string {
-  return JSON.stringify({ pfx: pfx.toString("base64"), passphrase, rewriteOld });
+function openerInput(
+  pfx: Buffer,
+  passphrase: string,
+  rewriteOld: boolean,
+  prepare?: boolean,
+): string {
+  return JSON.stringify({ pfx: pfx.toString("base64"), passphrase, rewriteOld, prepare });
 }
 
 // The details, plus a rewritten file's base64.
@@ -32,11 +37,11 @@ const OUTPUT_MAX_BYTES = 8192 + Math.ceil(CERTIFICATE_MAX_BYTES / 3) * 4;
 export async function openCertificate(
   pfx: Buffer,
   passphrase: string,
-  options: { rewriteOld?: boolean } = {},
+  options: { rewriteOld?: boolean; prepare?: boolean } = {},
 ): Promise<RewrittenResult | { ok: false; reason: "too_large" | "unavailable" }> {
   const refused = certificateSizeRefusal(pfx, passphrase);
   if (refused !== undefined) return refused;
-  const input = openerInput(pfx, passphrase, options.rewriteOld === true);
+  const input = openerInput(pfx, passphrase, options.rewriteOld === true, options.prepare);
   const source = import.meta.url.endsWith(".ts");
   const entry = new URL(
     source ? "./certificate-open-entry.ts" : "./certificate-open.js",
@@ -57,10 +62,14 @@ export async function openCertificate(
       refused = true;
       child.kill("SIGKILL");
     };
-    const deadline = setTimeout(stop, 5_000);
+    const deadline = setTimeout(stop, 10_000);
     child.stdout.setEncoding("utf8");
     child.stdout.on("data", (chunk: string) => {
-      if (Buffer.byteLength(output) + Buffer.byteLength(chunk) > OUTPUT_MAX_BYTES) stop();
+      if (
+        Buffer.byteLength(output) + Buffer.byteLength(chunk) >
+        OUTPUT_MAX_BYTES * (options.prepare ? 3 : 1)
+      )
+        stop();
       else output += chunk;
     });
     child.stdin.on("error", stop);
@@ -75,13 +84,14 @@ export async function openCertificate(
           | Exclude<RewrittenResult, { ok: true }>
           | { ok: true; details: CertificateDetails; rewritten?: string };
         if (!result.ok) return resolve(result);
-        const { details, rewritten } = result;
+        const { rewritten, ...opened } = result;
+        const { details } = opened;
         details.validFrom = new Date(details.validFrom);
         details.validUntil = new Date(details.validUntil);
         resolve(
           rewritten === undefined
-            ? { ok: true, details }
-            : { ok: true, details, rewritten: Buffer.from(rewritten, "base64") },
+            ? opened
+            : { ...opened, rewritten: Buffer.from(rewritten, "base64") },
         );
       } catch {
         resolve(unavailable);

@@ -10,7 +10,13 @@ import {
 } from "@waitron/db";
 import type { FiscalDutyLog } from "@waitron/fiscal";
 import { AppError } from "@waitron/shared";
-import { aeatEndpointFor, mtlsFetch } from "./aeat-transport.js";
+import {
+  aeatEndpointFor,
+  mtlsFetch,
+  prepareCandidate,
+  rememberInstalled,
+  type CertMaterial,
+} from "./aeat-transport.js";
 import { checkWithAuthority, type CheckTransport } from "./certificate-check.js";
 import { localDate } from "./certificate-dates.js";
 import { CERTIFICATE_MAX_BYTES } from "./certificate-limits.js";
@@ -99,7 +105,7 @@ export async function venueTimeZone(tx: Transaction): Promise<string> {
 }
 
 type Local =
-  | { ok: true; details: CertificateDetails; pfxBase64: string }
+  | { ok: true; details: CertificateDetails; pfxBase64: string; material: CertMaterial }
   | { ok: false; answer: InstallAnswer };
 
 function refused(
@@ -135,7 +141,7 @@ async function checkLocally(
 ): Promise<Local> {
   const pfx = Buffer.from(body.pfxBase64, "base64");
   if (pfx.length > CERTIFICATE_MAX_BYTES) return refused("too_large", "file");
-  const opened = await openCertificate(pfx, body.passphrase, { rewriteOld: true });
+  const opened = await openCertificate(pfx, body.passphrase, { rewriteOld: true, prepare: true });
   if (!opened.ok) {
     if (opened.reason === "unavailable")
       return { ok: false, answer: { outcome: "refused", reason: "unavailable" } };
@@ -153,7 +159,14 @@ async function checkLocally(
     return refused("other_taxpayer", "file", { nif: details.taxId, taxpayerNif });
   }
   const pfxBase64 = opened.rewritten?.toString("base64") ?? body.pfxBase64;
-  return { ok: true, details, pfxBase64 };
+  if (!opened.identity) return { ok: false, answer: { outcome: "refused", reason: "unavailable" } };
+  const material = {
+    pfx: opened.rewritten ?? pfx,
+    passphrase: body.passphrase,
+    certKind: details.kind,
+  };
+  prepareCandidate(material, opened.identity, details.fingerprint);
+  return { ok: true, details, pfxBase64, material };
 }
 
 /**
@@ -206,11 +219,7 @@ export async function installCertificate(
   const { details, pfxBase64 } = local;
 
   const checked = await checkWithAuthority({
-    material: {
-      pfx: Buffer.from(pfxBase64, "base64"),
-      passphrase: body.passphrase,
-      certKind: details.kind,
-    },
+    material: local.material,
     taxpayer: { legalName: read.taxpayer.legalName, taxId: read.taxpayer.taxId },
     timeZone: read.timeZone,
     now,
@@ -230,7 +239,7 @@ export async function installCertificate(
 
   const checkedAt = clock();
 
-  const expired = await withTransaction(deps.db, async (tx) => {
+  const result = await withTransaction(deps.db, async (tx) => {
     const { personId } = await deps.authorize(tx);
     const writtenAt = clock();
     const tooLate = expiredBy(details, read.timeZone, writtenAt);
@@ -257,9 +266,10 @@ export async function installCertificate(
       checkedEndpoint: checked.endpoint,
       checkedAt,
     });
-    return null;
+    return { revision: await credentialRevision(tx, { purpose: "fiscal.aeat" }) };
   });
-  if (expired !== null) return refuse(expired);
+  if (!("revision" in result)) return refuse(result);
+  if (result.revision !== null) rememberInstalled(deps.db, result.revision, local.material);
 
   deps.log?.("info", "fiscal.certificate_installed", {
     fingerprint: details.fingerprint,
