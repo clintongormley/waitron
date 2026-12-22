@@ -49,6 +49,7 @@ import {
   refundResult,
   refundedHeading,
   refundedLines,
+  refusalLines,
   resultTitle,
   sumOf,
   type EarlierPress,
@@ -641,7 +642,7 @@ export function doneStep(
   const refused = pressRefusal(step);
   const said = {
     ...refused,
-    error: [refused.error, printerRefusal(step)].filter(Boolean).join(" "),
+    error: refusalLines(refused.error, printerRefusal(step)),
   };
   if (!waitsForCard(outcome)) return { body, footer: endedFoot(on, said, sending) };
   return {
@@ -826,7 +827,7 @@ export const sendRefusalOf = (error: unknown) =>
 export function savedStep(saved: SavedGiveBack | null): Step | null {
   if (saved?.sent) return { ...lostFor(saved.sent), before: givenBefore(saved) };
   if (!saved?.rest) return null;
-  const { way, amount, waitFor, given: before, request } = saved.rest;
+  const { way, amount, waitFor, given: before, request, left } = saved.rest;
   return {
     kind: "done",
     way,
@@ -836,7 +837,15 @@ export function savedStep(saved: SavedGiveBack | null): Step | null {
       parts:
         waitFor === undefined
           ? []
-          : [{ kind: "refund", amount, state: "pending", refundId: waitFor }],
+          : [
+              {
+                kind: "refund",
+                amount,
+                state: "pending",
+                refundId: waitFor,
+                ...(left !== undefined && { left }),
+              },
+            ],
       refusal: null,
       underWay: null,
       rest: request,

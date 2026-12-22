@@ -118,6 +118,16 @@ interface OverpaidFinish {
   retry: boolean;
 }
 
+/** {@link stillToPay}, or a closed bill a refund left owing: Finish table refuses over either. */
+function finishWaitsOn(bill: PartyBill): boolean {
+  return (
+    stillToPay(bill) ||
+    (bill.status === "settled" &&
+      !bill.leftUnpaid &&
+      compareDecimal(decimal(bill.outstanding), decimal("0")) > 0)
+  );
+}
+
 export class FinishTable {
   #overpaid?: OverpaidFinish;
   #finishOpening?: { composition: BillComposition; controller: AbortController; reading?: boolean };
@@ -345,7 +355,7 @@ export class FinishTable {
       !open.retry &&
       !pending &&
       blocks.length === 0 &&
-      !bills.some(stillToPay);
+      !bills.some(finishWaitsOn);
     const close = () => {
       if (open.activity === "settling") return;
       this.#overpaid = undefined;
@@ -355,7 +365,12 @@ export class FinishTable {
       table: this.host.tableTitle(),
       paid: bills
         .filter(
-          (bill) => bill.status === "settled" && !bill.leftUnpaid && overpaidOf(bill) === null,
+          (bill) =>
+            bill.status === "settled" &&
+            !bill.leftUnpaid &&
+            bill.deferred !== true &&
+            overpaidOf(bill) === null &&
+            !finishWaitsOn(bill),
         )
         .map((bill) => ({
           label: billNumberLabel(bill),
@@ -376,7 +391,7 @@ export class FinishTable {
           : undefined,
       error:
         open.error ||
-        (blocks.length === 0 && bills.some(stillToPay)
+        (blocks.length === 0 && bills.some(finishWaitsOn)
           ? codeMessage("party.bill_outstanding")
           : ""),
       close,

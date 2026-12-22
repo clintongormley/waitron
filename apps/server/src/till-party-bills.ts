@@ -9,7 +9,7 @@ import type { Logger } from "./logger.js";
 import { readPartyBills, type PartyBill } from "./parties.js";
 import {
   readPartyBillReopen,
-  withClosedBillOwing,
+  withClosedBillMoney,
   withReopenedMoney,
   type PartyBillReopen,
 } from "./party-bill-reopen.js";
@@ -18,7 +18,7 @@ import type { TradingContext } from "./trading-context.js";
 
 /** {@link readPartyBills} as `GET /api/parties/:id/bills` answers it: with each bill's unsent
  * amount, whether a booking's payment waits at the party, each bill's reopening, and what a
- * settled bill still owes. */
+ * settled bill still owes or was paid over. */
 export async function readTillPartyBills(
   tx: Transaction,
   deps: Pick<TillApiDeps, "bookingPayments" | "clock">,
@@ -44,7 +44,7 @@ export async function readTillPartyBills(
   const reopened = new Set(
     [...reopen].filter(([, bill]) => bill.reopened).map(([billId]) => billId),
   );
-  const priced = await withClosedBillOwing(
+  const priced = await withClosedBillMoney(
     tx,
     await withReopenedMoney(tx, await withUnsentAmounts(tx, cfg, log, partyId, read), reopened),
   );

@@ -9,6 +9,8 @@
 > design. Keep as tip on an overpaid bill ([overpaid open bills](2026-11-24-overpaid-open-bills-design.md))
 > moves the excess into card payments' tips only; what they cannot hold stays to be given back,
 > and with no card payment to hold any of it the box refuses `bill.tip_needs_card`.
+> **22 December 2026:** cash can hold a kept tip too and that refusal is gone
+> ([§13](2026-12-02-overpaid-bills-simpler-design.md#13-keep-as-tip-on-every-bill-20-december-2026), #6723).
 
 > **25 November 2026:** the items kind and `bill_payment_lines` (§2.2) were removed; Pay for items
 > moves the dishes to [a bill of their own](../plans/2026-11-24-a1515-1-pay-for-items-new-bill.md).

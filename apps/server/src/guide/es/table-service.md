@@ -68,7 +68,7 @@ lector conectado o **Efectivo** para indicar cuánto te han entregado. Consulta 
 **Queda por pagar** debajo del pedido antes de volver a cobrar. El total incluye lo que añadas.
 Si se había pagado de más, **Cobrar** vuelve a aparecer cuando queda dinero por pagar.
 Si has cambiado el pedido y quieres devolver lo pagado de más o dejarlo de propina,
-toca la casa o pulsa **Atrás** para guardar los cambios y vuelve a abrir el pedido.
+usa el botón Atrás del navegador para guardar los cambios y vuelve a abrir el pedido.
 
 Para cerrar un menú del mostrador de 0,00 €, pulsa **Cobrar** y luego **Confirmar cobro**.
 
@@ -676,7 +676,7 @@ En un ticket anterior, elige **Devolución**. **¿Qué se devuelve?** ofrece tre
   los platos que has marcado.
 - **Un importe**. Escribe en **A devolver**, con el teclado numérico, el importe que elijas, hasta el
   saldo que aparece.
-- **La propina**. Devuelve una parte o todo lo que el cliente pagó de más sobre la cuenta.
+- **Pagado de más**. Devuelve una parte o todo lo que el cliente pagó de más sobre la cuenta.
 
 En el ticket de una mesa que descontó pagos con su propio ticket o factura, salvo el pago de una
 reserva, **Devolución** también puede devolver lo que tienen esos pagos, después de los pagos propios
@@ -767,7 +767,7 @@ platos para después.
 
 En el móvil, toca **Pedido** al pie de **Carta** para volver a la misma cuenta. También puedes
 usar el botón o el gesto Atrás del navegador. **Mesas** en el pedido te lleva siempre a las mesas,
-la abrieras desde donde la abrieras. **Mostrador** vuelve a la pantalla desde la que abriste la cuenta.
+la abrieras desde donde la abrieras.
 
 En el móvil o en la caja, con una ventana abierta sobre el pedido, Atrás la cierra y te deja en el
 pedido.
@@ -916,8 +916,8 @@ En un pedido de mostrador ya enviado, elige **⋮** → **Cerrar sin cobrar**. R
 quedan en la cuenta. Si alguno figura como servido, puedes registrar el importe sin pagar.
 Si ninguno figura como servido, puedes cancelar el pedido.
 
-Si has enviado el pedido sin cobrarlo, puedes añadir más platos. El botón de inicio y
-Atrás del navegador los guardan sin enviarlos a cocina. Busca **sin enviar** en
+Si has enviado el pedido sin cobrarlo, puedes añadir más platos. Atrás del
+navegador los guarda sin enviarlos a cocina. Busca **sin enviar** en
 **En preparación**. Envía o quita los platos añadidos antes de cobrar. Pulsa
 **Enviar** para mandar la nueva ronda a cocina. Si ya anotaste las alergias de un cliente,
 marca sus nuevos platos cuando se te pida. Si acabas de cobrar algunos platos, puedes elegir
@@ -1119,8 +1119,7 @@ Con el teclado, pulsa Intro para abrir el selector, usa las flechas arriba y aba
 a una cuenta y pulsa Intro para mostrarla. Inicio y Fin llevan a la primera y la última opción.
 Escape cierra la lista.
 
-Si la carta está abierta en el dispositivo de mano, toca primero **Pedido**. Toca el icono de la casa
-arriba del pedido para volver a Mesas o a Mostrador, si abriste el pedido desde allí.
+Toca **Mesas** en la barra de abajo para volver a tus mesas.
 
 Pulsa **⋮** y luego el nombre de la mesa en la primera fila para abrir el menú de la mesa. El
 encabezado muestra la mesa y la hora a la que se sentaron los clientes. **Comensales** muestra el
@@ -1202,7 +1201,8 @@ sin pagar.** encima del pie. **Cobrar esta cuenta** pone en pantalla
 una cuenta sin pagar para que la cobres. **Imprimir la cuenta**, cuando aparece, pone esa cuenta
 en pantalla y la imprime, o muestra los platos aún sin servir.
 
-Si una cuenta se ha pagado de más, elige **Devolver** o **Dejar de propina** en **Cerrar mesa**.
+Si una cuenta abierta se ha pagado de más, elige **Devolver** o **Dejar de propina** en **Cerrar mesa**.
+Si la cuenta ya está cerrada y lo pagado de más se puede devolver, elige **Devolver**.
 Al dejar de propina todo lo pagado de más, quedan registrados tu nombre y la hora.
 Cuando hayas resuelto todas las cuentas, elige **Cerrar mesa** de nuevo.
 
@@ -1768,7 +1768,7 @@ Si el cliente quiere otro plato, toca **Nuevo pedido**. **Entregado** aparece cu
 Para retomar el pedido de un compañero, busca en **Aparcados** aquí o en **Todas las zonas**.
 Comprueba quién lo aparcó y hace cuánto,
 y toca el pedido para retomarlo. Toca **Nuevo pedido** abajo para empezar una cesta.
-Toca la casa o pulsa **Atrás** para volver a la lista. Si la cesta tiene platos sin cobrar
+Usa el botón Atrás del navegador para volver a la lista. Si la cesta tiene platos sin cobrar
 que aún no has enviado, Waitron aparca el pedido automáticamente.
 Si cierras la sesión o la caja se bloquea mientras tomas un pedido de mostrador,
 Waitron también intenta aparcarlo. Si la caja no puede guardar los datos de la factura o el idioma

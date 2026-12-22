@@ -424,11 +424,17 @@ export function refundableOf(payment: BillPaymentView): { applied: string; tip: 
   };
 }
 
-/** A refund is offered of a received payment of an open, sent or presented bill with something
- * left to give back, while none of its refunds is still waiting for the card provider. The balance
- * does not say whether a sent bill's invoice is issued; the server refuses that refund. */
-export function refundOffered(payment: BillPaymentView, status: BillBalance["status"]): boolean {
-  if ((status !== "open" && status !== "placed") || payment.state !== "received") return false;
+/** A refund is offered of a received payment of an open, sent or presented bill, or with `closed`
+ * of a settled one, with something left to give back, while none of its refunds is still waiting
+ * for the card provider. The balance does not say whether a sent bill's invoice is issued; the
+ * server refuses that refund. */
+export function refundOffered(
+  payment: BillPaymentView,
+  status: BillBalance["status"],
+  { closed = false }: { closed?: boolean } = {},
+): boolean {
+  if (status !== "open" && status !== "placed" && !(closed && status === "settled")) return false;
+  if (payment.state !== "received") return false;
   if (payment.method === "booking_advance") return false;
   if (payment.refunds.some((refund) => refund.state === "pending")) return false;
   const left = refundableOf(payment);

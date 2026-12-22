@@ -555,7 +555,9 @@ describe("Give back on a full invoice files a restatement while something is lef
       sessionId: await adminSessionOf(venue),
     });
 
-    expect((await give(saleId, await giveBody(saleId, ask("goodwill", "10.00")))).status).toBe(200);
+    // The seeded corrective gave nothing back: its €3.00 goes back on top in the same press.
+    const request = ask("goodwill", "10.00", { extra: "3.00" });
+    expect((await give(saleId, await giveBody(saleId, request))).status).toBe(200);
 
     expect(correctivesOf(saleId)).toEqual([r1(-300), r1(-1000)]);
     const [, pressed] = await filedCorrectivesOf(saleId);

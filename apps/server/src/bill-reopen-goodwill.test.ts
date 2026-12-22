@@ -6,6 +6,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { createProduct } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { decimal } from "@waitron/shared";
+import type { GiveBackView } from "./give-back-read.js";
 import { applyAdjustment } from "./adjustments-apply.js";
 import { readBillBalance } from "./bill-balance.js";
 import { readBillEditState } from "./bill-editing.js";
@@ -67,7 +68,9 @@ useVenueDb({
 
 const venue = () => advanceVenue.venue;
 const { settledCardBill, tenderOf, discountDish, refund } = settledBillSteps(venue);
-const { advance, giveBack, payRest, press, pressBody, seated } = advanceBills(() => advanceVenue);
+const { advance, giveBack, payRest, press, pressBody, previewGiveBack, seated } = advanceBills(
+  () => advanceVenue,
+);
 
 const ok = (answer: Answer) => expect(answer.status, JSON.stringify(answer.json)).toBe(200);
 const refusal = ({ status, json }: Answer) => ({ status, code: json.code, params: json.params });
@@ -227,16 +230,23 @@ describe("closing a bill reopened after a goodwill refund", () => {
   });
 });
 
+/** Gives `amount` of `saleId`'s closed bill's overpayment back as paid on top on `way`, as Give
+ * money back's preview answers it, a card's refund confirmed as hand-keyed. */
+async function giveBackOnTop(saleId: string, amount: string, way = "cash") {
+  const body = await pressBody(saleId, amount, way, { purpose: "extra" });
+  ok(await press(saleId, { ...body, ...(way === "cash" ? {} : { manualConfirmed: true }) }));
+}
+
 /** A €30.00 card bill, settled, then reopened for a €6.50 Flan paid in cash, which closed it. */
 async function closedWithFlanAdded() {
   const bill = await settledCardBill();
   const saleId = await ownSale(bill.tabId);
   ok(await reopenInPlace(venue(), bill.tabId));
   await sendFlan(bill.partyId, bill.tabId);
-  await takeContribution(venue(), bill.tabId, "6.50", { method: "cash" });
+  const flanCashId = await takeContribution(venue(), bill.tabId, "6.50", { method: "cash" });
   expect(await statusOf(venue(), bill.tabId)).toBe("settled");
   expect(await correctionTotals(saleId)).toEqual(["6.50"]);
-  return { ...bill, saleId };
+  return { ...bill, saleId, flanCashId };
 }
 
 const FLAN_ADDED = {
@@ -284,15 +294,23 @@ describe("goodwill on a bill closed again after a reopening added a dish", () =>
     expect(await closedMoneyOf(tabId)).toEqual({ kept: 3650, owed: -650 });
   });
 
-  it("files €2.00 off the added dish on a later reopening, and goodwill again over what is left", async () => {
-    const { tabId, cardId, saleId } = await closedWithFlanAdded();
-    await giveBack(saleId, "10.00", (await tenderOf(cardId)).id);
+  it("files €2.00 off the added dish on a later reopening, refuses goodwill until that €2.00 is back, then files goodwill over what is left", async () => {
+    const { tabId, cardId, saleId, flanCashId } = await closedWithFlanAdded();
+    const card = (await tenderOf(cardId)).id;
+    await giveBack(saleId, "10.00", card);
     ok(await reopenInPlace(venue(), tabId));
     ok(await discountDish(tabId, "Flan", "2.00"));
     ok(await close(tabId, "print"));
     expect(await closedMoneyOf(tabId)).toEqual({ kept: 2650, owed: -200 });
+    const goodwill = { purpose: "goodwill", amount: "3.00", extra: "0.00", way: card };
 
-    await giveBack(saleId, "3.00", (await tenderOf(cardId)).id);
+    expect(refusal(await previewGiveBack(saleId, goodwill))).toEqual({
+      status: 409,
+      code: "give_back.overpaid_first",
+      params: { money: "2.00" },
+    });
+    ok(await refund(tabId, flanCashId, "2.00", { overpaid: true }));
+    await giveBack(saleId, "3.00", card);
 
     expect(corrections(saleId).slice(2)).toEqual([
       {
@@ -310,7 +328,7 @@ describe("goodwill on a bill closed again after a reopening added a dish", () =>
         ],
       },
     ]);
-    expect(await closedMoneyOf(tabId)).toEqual({ kept: 2350, owed: -200 });
+    expect(await closedMoneyOf(tabId)).toEqual({ kept: 2150, owed: 0 });
   });
 });
 
@@ -335,9 +353,9 @@ describe("goodwill on a bill reopened after its receipt took an advance off", ()
         .where(eq(workingOrders.id, bill.tabId)),
     );
     await sendDish(party!.id!, bill.tabId, advanceVenue.offerFor("Small plate"));
-    await takeContribution(venue(), bill.tabId, "5.00", { method: "cash" });
+    const plateCashId = await takeContribution(venue(), bill.tabId, "5.00", { method: "cash" });
     expect(await statusOf(venue(), bill.tabId)).toBe("settled");
-    return bill;
+    return { ...bill, plateCashId };
   }
 
   const PLATE_ADDED = {
@@ -346,12 +364,16 @@ describe("goodwill on a bill reopened after its receipt took an advance off", ()
     lines: [["Small plate", "5.00", "adds"]],
   };
 
-  it("files goodwill over the salads after the roll was cancelled", async () => {
+  it("refuses goodwill until the cancelled roll's €1.05 is back, then files goodwill over the salads", async () => {
     const { tabId, saleId } = await paidWithAdvance();
     ok(await reopenInPlace(venue(), tabId));
     await cancelDish(tabId, "Bread roll");
     ok(await close(tabId, "print"));
 
+    expect(
+      refusal(await previewGiveBack(saleId, { purpose: "goodwill", amount: "10.00" })),
+    ).toEqual({ status: 409, code: "give_back.overpaid_first", params: { money: "1.05" } });
+    await giveBackOnTop(saleId, "1.05");
     await giveBack(saleId, "10.00");
 
     expect(corrections(saleId)).toEqual([
@@ -370,7 +392,7 @@ describe("goodwill on a bill reopened after its receipt took an advance off", ()
         ],
       },
     ]);
-    expect(await closedMoneyOf(tabId)).toEqual({ kept: 3205, owed: -105 });
+    expect(await closedMoneyOf(tabId)).toEqual({ kept: 3100, owed: 0 });
   });
 
   it("files goodwill after a dish was added", async () => {
@@ -393,12 +415,44 @@ describe("goodwill on a bill reopened after its receipt took an advance off", ()
     expect(await closedMoneyOf(tabId)).toEqual({ kept: 3705, owed: 0 });
   });
 
-  it("files goodwill after a dish was added and then cancelled", async () => {
-    const { tabId, saleId } = await closedWithPlateAdded();
+  it("refuses goodwill and Dishes after a dish was added and then cancelled until its €5.00 is back, then files goodwill over the salads", async () => {
+    const { tabId, saleId, plateCashId } = await closedWithPlateAdded();
     ok(await reopenInPlace(venue(), tabId));
     await cancelDish(tabId, "Small plate");
     ok(await close(tabId, "print"));
 
+    const refused = await previewGiveBack(saleId, {
+      purpose: "goodwill",
+      amount: "10.00",
+      extra: "0.00",
+      way: "cash",
+    });
+
+    expect(refusal(refused)).toEqual({
+      status: 409,
+      code: "give_back.overpaid_first",
+      params: { money: "5.00" },
+    });
+    const read = await send(
+      venue().app,
+      venue().cookie,
+      "GET",
+      `/api/transactions/${saleId}/give-back`,
+    );
+    const lines = (read.json as unknown as GiveBackView).lines;
+    const salad = lines.find((line) => line.cancelled === null && line.available)!;
+    expect(
+      refusal(
+        await previewGiveBack(saleId, {
+          purpose: "dishes",
+          lineIds: [salad.id],
+          amount: "5.00",
+          extra: "0.00",
+          way: "cash",
+        }),
+      ),
+    ).toEqual({ status: 409, code: "give_back.overpaid_first", params: { money: "5.00" } });
+    ok(await refund(tabId, plateCashId, "5.00", { overpaid: true }));
     await giveBack(saleId, "10.00");
 
     expect(corrections(saleId)).toEqual([
@@ -418,7 +472,7 @@ describe("goodwill on a bill reopened after its receipt took an advance off", ()
         ],
       },
     ]);
-    expect(await closedMoneyOf(tabId)).toEqual({ kept: 3705, owed: -500 });
+    expect(await closedMoneyOf(tabId)).toEqual({ kept: 3205, owed: 0 });
   });
 });
 

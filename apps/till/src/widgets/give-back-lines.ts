@@ -211,13 +211,12 @@ export function wayLines(
   </fieldset>`;
 }
 
-/** One answer to "What is it for?", or why it must wait. */
+/** One answer to "What is it for?"; why it must wait is the step's red line. */
 export function choiceRow(
   purpose: GiveBackPurpose,
   hint: string,
-  { available, reason }: GiveBackAvailability,
+  { available }: GiveBackAvailability,
   onChoose: () => void,
-  reasonText: (reason: GiveBackWaitReason) => string,
 ) {
   return html`<wt-choice-tile
     data-choice=${purpose}
@@ -228,7 +227,6 @@ export function choiceRow(
       if (available) onChoose();
     }}
     ><p slot="detail">${hint}</p>
-    ${reason === null ? nothing : html`<p slot="detail" data-choice-reason=${purpose}>${reasonText(reason)}</p>`}
   </wt-choice-tile>`;
 }
 

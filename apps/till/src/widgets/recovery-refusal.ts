@@ -62,6 +62,6 @@ export function orManagerFinalises(
 }
 
 /** A window foot's red line, in its bar's `message` slot, with `recovery` (a link) inside it. */
-export function footLine(error: string, recovery: unknown = nothing) {
+export function footLine(error: string | readonly string[], recovery: unknown = nothing) {
   return html`<wt-form-actions slot="message" .error=${error}>${recovery}</wt-form-actions>`;
 }

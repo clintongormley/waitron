@@ -7,7 +7,7 @@ import { orderBillSheet, orderBillSheetStyles, billActionRow } from "./order-bil
 import { type TemplateResult, css, html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
-import { decimal, formatMoney } from "@waitron/shared";
+import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import type { PartyBill, TableParty, TableState } from "../api/floor-api.js";
 import { tablesLabel } from "../widgets/table-targets.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -15,6 +15,7 @@ import {
   amountToPay,
   billLabel,
   billNumberLabel,
+  overpaidOf,
   shownBills,
   stillOwed,
 } from "../state/bill-state.js";
@@ -30,7 +31,7 @@ function owes(
 ): string | undefined {
   if (bill.deferred === true) return t("table.bill_deferred");
   if (bill.leftUnpaid && bill.status !== "settled") return t("departure.left_unpaid");
-  if (bill.status === "settled") return t("table.bill_paid");
+  if (paidInFull(bill)) return t("table.bill_paid");
   if (amount === null) return undefined;
   const full = cancelledRefundAmount(balance);
   if (bill.cancelled && full === undefined) return undefined;
@@ -42,8 +43,18 @@ function owes(
       });
 }
 
+/** Closed and not deferred, whatever money the bill still holds or owes; `paidInFull` checks the money. */
 export function isPaid(bill: PartyBill | undefined): boolean {
   return bill?.status === "settled" && bill.deferred !== true;
+}
+
+function paidInFull(bill: PartyBill | undefined): boolean {
+  return (
+    isPaid(bill) &&
+    bill !== undefined &&
+    overpaidOf(bill) === null &&
+    compareDecimal(decimal(bill.outstanding), decimal("0")) <= 0
+  );
 }
 
 const unsentIcon = html`<wt-icon name="floor-unsent" aria-hidden="true"></wt-icon>`;
@@ -165,7 +176,7 @@ export function billSwitcher(options: BillSwitcherOptions): TemplateResult | typ
                 ></wt-icon>`
               : html`<wt-icon data-row-check name="check" size="lg" aria-hidden="true"></wt-icon>`
           }
-          <wt-menu-row label=${billLabel(bill)} .value=${owedBy(bill)} .check=${isPaid(bill)}>
+          <wt-menu-row label=${billLabel(bill)} .value=${owedBy(bill)} .check=${paidInFull(bill)}>
           </wt-menu-row>
           ${wait ? alertWords(wait, Date.now(), course?.name) : nothing}
           ${bill.workingOrderId === billId ? nothing : billUnsentDetails(bill, party, marked.includes(bill), options.personId)}

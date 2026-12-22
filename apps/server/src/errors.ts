@@ -707,7 +707,7 @@ declare module "@waitron/shared" {
     "party.out_of_date": { partyId: string; revision: number };
     /**
      * Finish table found a bill of the party — its own, or one kept by a party merged into it — that
-     * is placed, or open with items on it: the table cannot be finished while a bill is unpaid.
+     * still owes, or a closed bill paid over its total whose extra money is still held.
      */
     "party.bill_outstanding": { partyId: string };
     "party.unserved_dishes": { partyId: string; dishes: UnservedDish[] };
@@ -744,6 +744,9 @@ declare module "@waitron/shared" {
     /** Why Give money back shows a dish nothing to give back: the payments on account
      * `invoiceNumbers` the ticket took off paid for it. A reason it shows, never thrown. */
     "give_back.paid_by_advance": { invoiceNumbers: string[] };
+    /** Dishes that would be corrected, or goodwill, while the receipt's closed bill is still paid
+     * `money` over its total. */
+    "give_back.overpaid_first": { money: string };
     "invoice_correction.not_settled": { saleId: string };
     /** The cash a correction's cash request asks for is more than the invoice's cash payments still
      * hold for the sale, tips not counted. */

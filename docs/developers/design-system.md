@@ -716,7 +716,10 @@ place of the scrim, put `sheetBackdropStyles` from `menu-sheet-styles.ts` on the
 Set `back-disabled` while the editor is saving. The `action` slot holds a named icon button. Set
 `wrap-heading` when a long title should wrap onto more lines rather than be cut short; the title
 then leaves the same width clear on each side for the Back button and a short label, and its words
-are balanced across the lines they take (`text-wrap: balance`).
+are balanced across the lines they take (`text-wrap: balance`). Add `keep-back` on a bar with no
+trailing action that takes width (the refund panel's help badge takes none) to keep its Back label whole beside the wrapped title: each side
+then takes at least the Back button's width, up to about a third of the bar, and the title wraps to make room while staying centred. A longer label is still cut, and a
+trailing action wider than the Back label can pull a long title off centre.
 When the bar’s width is less than 18.7 times the title font size, the default title and subtitle
 wrap without moving the controls down. Set `single-line` on Order to prevent automatic wrapping.
 `focusHeading()` focuses the heading without making it a Tab stop.
@@ -1120,9 +1123,10 @@ What each element sends, and what its code does not show at a glance:
   counts the space the form already leaves above the row: a field's margin or the row's own (they
   meet in block layout), or a flex or grid container's gap and the row's margin; more space than
   16 px is kept. A container whose own spacing replaces that margin sets
-  `--wt-form-message-margin`. A shadow root using
-  `formMessage(message)` includes `formMessageStyles` (and `formMessageLinkStyles` where it gives
-  links no colour of its own); `formMessage(message, slot)` puts the line in that slot. The
+  `--wt-form-message-margin`. Given a list, it draws each thing refused as its own line and sign,
+  12 px apart whatever `--wt-form-message-margin` says, and leaves out an empty one (the Refund
+  window's choices). A shadow root using `formMessage(message)` includes `formMessageStyles` (and
+  `formMessageLinkStyles` where it gives links no colour of its own); `formMessage(message, slot)` puts the line in that slot. The
   row stays at the bottom of whatever scrolls unless it is directly in a dialog's `footer` or an
   ancestor sets `--wt-form-actions-in-place: true`. An ancestor sizes the `wt-button`s placed
   directly in the row's slots, links (`variant="link"`) apart, with

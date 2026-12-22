@@ -706,12 +706,15 @@ full-width actions, each with a hint at its right end, plus a fourth (below):
    was not right."), **An amount** ("For example, for a complaint."), **The tip** ("Some or all of the
    €7.32 paid on top of the bill."). Today's "A dish", "Goodwill or a complaint" and "Extra paid on
    top of the bill".
+   (2026-12-21, owner, A2118: "Extra paid on top of the bill -> Overpaid". The third choice is titled
+   **Overpaid** / «Pagado de más», not The tip.)
 2. Dishes: the Items list of §7.9 (tick dishes, a stepper for part of a row), "Why" from the venue's
    reasons, and the amount, worked out and editable as today.
 3. "How it goes back": each way back with the most that can go there ("Card ··4821 · up to €80.52",
    "Cash · up to €80.52"), and one sentence saying what will happen, including the corrective receipt
    Waitron chooses ("€14.50 is refunded to card ··4821. A corrective receipt prints on Bar."). Staff
-   never choose the tax record, as today.
+   never choose the tax record, as today. (2026-12-21, owner, A2118 #6488: a cash refund has no such
+   sentence; see Frame 4 of `2026-12-08-one-refund-window-design.md`.)
 4. When the person signed in may not refund, a sheet: **"Supervisor approval required"**, "Refunds
    need a supervisor or manager. Hand them the phone.", who approves, and their PIN. Today's rule.
 5. Refunded: "€14.50 refunded on card ··4821", the corrective receipt's number and printer, "Back to

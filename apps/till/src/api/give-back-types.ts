@@ -53,6 +53,8 @@ export interface GiveBackWay {
 export interface GiveBackView {
   lines: GiveBackLine[];
   ways: GiveBackWay[];
+  /** Every way's `extraLeft` together, a closed bill's overpayment counted once. */
+  extraPaid: string;
   underWay: InvoiceCorrectionView | null;
   choices: Record<GiveBackPurpose, GiveBackAvailability>;
 }
@@ -180,6 +182,8 @@ export type CorrectionReceiptPrint = {
 };
 
 export interface GiveBackOutcome {
+  /** One entry per part, except a refund or extra whose card refunds differ in state, or an extra a
+   * reader stopped after its tip: one entry per refund. */
   parts: {
     kind: GiveBackPart["kind"];
     amount: string;
@@ -198,7 +202,8 @@ export interface GiveBackOutcome {
      * whole correction, which another press may have finished or ended since. */
     cashGiven?: string;
     /** What a correction that has ended, filed or not, did not give back, when anything; its
-     * `amount` is what it did. */
+     * `amount` is what it did. On an extra's tip refund, the overpayment's refund a reader stopped
+     * before sending: this press never gives it back. */
     left?: string;
   }[];
   /** A later part refused after an earlier one moved money. */

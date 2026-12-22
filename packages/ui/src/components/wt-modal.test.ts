@@ -823,8 +823,11 @@ async function mountTwoRows(first: string, second: string) {
   return { modal, one: one!, two: two! };
 }
 
-function footerMessage(modal: WtModal): string | undefined {
-  return modal.shadowRoot!.querySelector(".footer > [data-error]")?.textContent;
+/** The footer's lines, one to a row of text. */
+function footerMessage(modal: WtModal): string {
+  return [...modal.shadowRoot!.querySelectorAll(".footer > [data-error]")]
+    .map((line) => line.textContent)
+    .join("\n");
 }
 
 test("shows the first footer row's message when a second, empty row follows it", async () => {
@@ -836,7 +839,7 @@ test("shows the first footer row's message when a second, empty row follows it",
 
 test("keeps one footer row's message when another row's message is cleared", async () => {
   const { modal, two } = await mountTwoRows("The printer did not answer.", "Enter a name.");
-  expect(footerMessage(modal)).toBe("The printer did not answer. Enter a name.");
+  expect(footerMessage(modal)).toBe("The printer did not answer.\nEnter a name.");
   two.error = "";
   await two.updateComplete;
   await modal.updateComplete;

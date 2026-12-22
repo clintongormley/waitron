@@ -80,12 +80,31 @@ describe("bill money notices", () => {
     expect(host.querySelector("[data-being-paid-on]")).toBeNull();
   });
 
+  it.each([
+    { paid: "by card", payments: [card("15.00")], label: "Refund €5.00 to the card" },
+    {
+      paid: "in cash",
+      payments: [paymentOf({ applied: "15.00", tendered: "15.00" })],
+      label: "Refund €5.00 in cash",
+    },
+    {
+      paid: "€2.00 in cash and the rest by card, the cash refunded first",
+      payments: [paymentOf({ applied: "2.00", tendered: "2.00" }), card("13.00")],
+      label: "Refund €5.00",
+    },
+  ])("names where Refund sends the overpaid money when paid $paid", ({ payments, label }) => {
+    overpaid({ balance: balance({ payments }) });
+    expect(text(host.querySelector("[data-give-back]"))).toBe(label);
+  });
+
   it("says by how much the bill was overpaid and offers to give it back or keep it as a tip", () => {
     const asked = overpaid();
     expect(text(host.querySelector("[data-overpaid] [data-last]"))).toBe(
       `Overpaid ${money("5.00")}`,
     );
-    expect(text(host.querySelector("[data-give-back]"))).toBe(`Refund ${money("5.00")}`);
+    expect(text(host.querySelector("[data-give-back]"))).toBe(
+      `Refund ${money("5.00")} to the card`,
+    );
     expect(text(host.querySelector("[data-keep-as-tip]"))).toBe(`Keep ${money("5.00")} as tip`);
     host.querySelector<HTMLElement>("[data-give-back]")!.click();
     host.querySelector<HTMLElement>("[data-keep-as-tip]")!.click();
@@ -96,7 +115,7 @@ describe("bill money notices", () => {
     overpaid({
       balance: balance({ payments: [paymentOf({ applied: "15.00", tendered: "15.00" })] }),
     });
-    expect(text(host.querySelector("[data-give-back]"))).toBe(`Refund ${money("5.00")}`);
+    expect(text(host.querySelector("[data-give-back]"))).toBe(`Refund ${money("5.00")} in cash`);
     expect(host.querySelector("[data-keep-as-tip]")).not.toBeNull();
   });
 
@@ -106,7 +125,7 @@ describe("bill money notices", () => {
         payments: [paymentOf({ id: "cash-1", applied: "12.00", tendered: "12.00" }), card("3.00")],
       }),
     });
-    expect(text(host.querySelector("[data-give-back]"))).toBe(`Refund ${money("5.00")}`);
+    expect(text(host.querySelector("[data-give-back]"))).toBe(`Refund ${money("5.00")} in cash`);
     expect(text(host.querySelector("[data-keep-as-tip]"))).toBe(`Keep ${money("5.00")} as tip`);
     host.querySelector<HTMLElement>("[data-keep-as-tip]")!.click();
     expect(asked).toEqual(["keep 5.00 as tip"]);
@@ -154,7 +173,7 @@ describe("bill money notices", () => {
 
   it("offers both choices when the extra was paid in cash", () => {
     overpaid({ balance: balance({ payments: [paymentOf({ applied: "15.00" })] }) });
-    expect(text(host.querySelector("[data-give-back]"))).toBe(`Refund ${money("5.00")}`);
+    expect(text(host.querySelector("[data-give-back]"))).toBe(`Refund ${money("5.00")} in cash`);
     expect(host.querySelector("[data-keep-as-tip]")).not.toBeNull();
     expect(text(host.querySelector("[data-overpaid] [data-last]"))).toBe(
       `Overpaid ${money("5.00")}`,
@@ -177,9 +196,11 @@ describe("bill money notices", () => {
     expect(host.querySelector("[data-keep-as-tip]")).not.toBeNull();
   });
 
-  it("hides Keep on a settled bill with an overpayment", () => {
+  it("offers Refund and hides Keep on a settled bill with an overpayment", () => {
     overpaid({ balance: balance({ status: "settled" }) });
-    expect(host.querySelector("[data-overpaid]")).not.toBeNull();
+    expect(text(host.querySelector("[data-give-back]"))).toBe(
+      `Refund ${money("5.00")} to the card`,
+    );
     expect(host.querySelector("[data-keep-as-tip]")).toBeNull();
   });
 
@@ -189,7 +210,7 @@ describe("bill money notices", () => {
         payments: [card("3.00"), paymentOf({ id: "cash-1", applied: "12.00", tendered: "12.00" })],
       }),
     });
-    expect(text(host.querySelector("[data-give-back]"))).toBe(`Refund ${money("5.00")}`);
+    expect(text(host.querySelector("[data-give-back]"))).toBe(`Refund ${money("5.00")} in cash`);
     expect(text(host.querySelector("[data-keep-as-tip]"))).toBe(`Keep ${money("5.00")} as tip`);
   });
 
@@ -213,7 +234,7 @@ describe("bill money notices", () => {
       }),
     });
     const refund = host.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-give-back]");
-    expect(text(refund)).toBe(`Refund ${money("5.00")}`);
+    expect(text(refund)).toBe(`Refund ${money("5.00")} to the card`);
     expect(refund?.disabled).toBe(true);
     expect(host.querySelector("[data-keep-as-tip]")).toBeNull();
     expect(text(host.querySelector("[data-overpaid] [role=status]"))).toContain(
@@ -225,7 +246,9 @@ describe("bill money notices", () => {
     const asked = overpaid({
       balance: balance({ total: "0.00", outstanding: "-15.00", overpaid: "15.00" }),
     });
-    expect(text(host.querySelector("[data-give-back]"))).toBe(`Refund ${money("15.00")}`);
+    expect(text(host.querySelector("[data-give-back]"))).toBe(
+      `Refund ${money("15.00")} to the card`,
+    );
     expect(host.querySelector("[data-keep-as-tip]")).not.toBeNull();
     expect(text(host.querySelector("[data-overpaid] [data-last]"))).toBe(
       `Overpaid ${money("15.00")}`,

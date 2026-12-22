@@ -32,10 +32,17 @@ export interface GivenBack {
 
 /** The buttons a step pins in the window's foot, and the refusal above them. */
 export interface RefundFoot {
-  error?: string;
+  /** The red line; several things refused, each a line of its own. */
+  error?: string | readonly string[];
   recovery?: TemplateResult | symbol;
   main: TemplateResult;
   others?: TemplateResult[];
+}
+
+/** A foot's red lines: each thing refused once, on a line of its own, with nothing for an empty
+ * one. */
+export function refusalLines(...said: (string | readonly string[] | undefined)[]): string[] {
+  return [...new Set(said.flat())].filter((line): line is string => !!line);
 }
 
 /** How a refund ended: the window's title and mark, and what the result says. */
@@ -209,7 +216,9 @@ export const refundFoot = (
   sideways: boolean,
 ) =>
   html`${
-    error === "" && recovery === nothing ? nothing : footLine(error, recovery)
+    [error].flat().every((line) => line === "") && recovery === nothing
+      ? nothing
+      : footLine(error, recovery)
   }${mainLast(sideways, main, ...others)}`;
 
 export const refundResultStyles = css`

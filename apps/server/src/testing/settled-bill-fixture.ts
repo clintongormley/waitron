@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { expect } from "vitest";
-import { tenders, unpaidDepartures } from "@waitron/db";
+import { tenders, unpaidDepartures, workingOrders } from "@waitron/db";
 import { readBillEditState } from "../bill-editing.js";
 import { REASONS } from "./adjustment-venue.js";
 import { reasonIdOf } from "./cancel-line.js";
@@ -94,6 +94,47 @@ export function settledBillSteps(venueOf: () => BillVenue) {
     expect(discounted.status, JSON.stringify(discounted.json)).toBe(200);
   }
 
+  /** Closes the bill's reopening with Print, as the till asks. */
+  async function closeReopenedByPrint(billId: string) {
+    const venue = venueOf();
+    const closed = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${billId}/close-reopened`,
+      { how: "print", expectedRevision: await billRevisionOf(venue, billId) },
+    );
+    expect(closed.status, JSON.stringify(closed.json)).toBe(200);
+  }
+
+  /** Asserts the bill is settled, listed with `overpaid` and `outstanding` 0.00, and that Finish
+   * table refuses `party.bill_outstanding`. */
+  async function expectHeldOverpaid(billId: string, overpaid: string) {
+    const venue = venueOf();
+    expect(await statusOf(venue, billId)).toBe("settled");
+    const [bill] = await inTx(venue, (tx) =>
+      tx
+        .select({ partyId: workingOrders.partyId })
+        .from(workingOrders)
+        .where(eq(workingOrders.id, billId)),
+    );
+    const partyId = bill!.partyId!;
+    const list = await send(venue.app, venue.cookie, "GET", `/api/parties/${partyId}/bills`);
+    expect(list.status, JSON.stringify(list.json)).toBe(200);
+    expect(
+      (list.json as unknown as Record<string, unknown>[]).find(
+        (row) => row.workingOrderId === billId,
+      ),
+    ).toMatchObject({ status: "settled", outstanding: "0.00", overpaid });
+    const finished = await send(venue.app, venue.cookie, "POST", `/api/parties/${partyId}/finish`, {
+      expectedPartyRevision: await partyRevisionOf(venue, billId),
+    });
+    expect({ status: finished.status, code: finished.json.code }).toEqual({
+      status: 409,
+      code: "party.bill_outstanding",
+    });
+  }
+
   /** A settled €30.00 card bill a €10.00 refund left owing €10.00. */
   async function owingTen() {
     const bill = await settledCardBill();
@@ -150,6 +191,8 @@ export function settledBillSteps(venueOf: () => BillVenue) {
     settledSixtyTwoCards,
     discountDish,
     reopenedWithDiscount,
+    closeReopenedByPrint,
+    expectHeldOverpaid,
     owingTen,
     tenderOf,
     leaveUnpaid,

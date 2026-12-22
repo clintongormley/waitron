@@ -1368,6 +1368,35 @@ describe("Table and bill actions", () => {
   });
 
   it.each([
+    { outstanding: "0.00", overpaid: "5.00", shown: "€5.00 overpaid" },
+    { outstanding: "3.00", overpaid: undefined, shown: "€3.00" },
+  ])(
+    "a closed bill paid over its total, or one a refund left owing ($shown), offers Full invoice but is not shown as Paid",
+    async ({ outstanding, overpaid, shown }) => {
+      const paid = partyBill("wo-2", 2, outstanding, {
+        status: "settled",
+        total: "54.00",
+        receiptAvailable: true,
+        hasPayments: true,
+        ...(overpaid === undefined ? {} : { overpaid }),
+      });
+      const el = await mountScreen({ bills: [partyBill("wo-1", 1, "10.00"), paid] });
+
+      const bill = billActionsOf(el);
+      expect(bill.name).toBe(`Bill 2 · ${shown}`);
+      expect(bill.items).toContain("Full invoice");
+      const opened = capture(el, "paid-order-receipt");
+      item(el, "[data-choose-bill-invoice]")!.click();
+      expect(opened).toEqual([expect.objectContaining({ id: "wo-2" })]);
+      const row = el.shadowRoot!.querySelector<HTMLElement & { value: unknown }>(
+        '[data-bill-switcher] [data-switch-bill="wo-2"] wt-menu-row',
+      )!;
+      expect(row.value).toBe(shown);
+      expect(row.shadowRoot!.querySelector('wt-icon[name="check"]')).toBeNull();
+    },
+  );
+
+  it.each([
     { deferred: true as const },
     { cancelled: true as const },
     { invoiceType: "F1" as const },

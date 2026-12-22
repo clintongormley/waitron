@@ -37,6 +37,7 @@ import type { ReceiptDocumentInput } from "./receipt-document.js";
 import { withEmailFailure } from "./unsent-email-cause.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
 import { reopeningsOf } from "./testing/bill-reopenings.js";
+import { cancelItemHttp } from "./testing/cancel-line.js";
 import { correctCustomer, replaceRefused } from "./testing/customer-fix.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
 import {
@@ -59,6 +60,8 @@ import {
 import { BASIC_ACTIONS } from "./testing/session-device.js";
 import { gateSeatOnStartClock } from "./start-clock-gate.js";
 import { SESSION_COOKIE } from "./till-session.js";
+import { addTabRound } from "./testing/order-writer-fixture.js";
+import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { TradingAdmission } from "./trading-admission.js";
 
@@ -127,6 +130,8 @@ useVenueDb({
     zonedTill = `${SESSION_COOKIE}=${session.token}; ${DEVICE_COOKIE}=${zoned.deviceId}.${zoned.token}`;
   },
 });
+
+const settled = settledBillSteps(() => venue);
 
 const read = (saleId: string, cookie = adminCookie) =>
   send(venue.app, cookie, "GET", `/api/transactions/${saleId}/customer-change`);
@@ -1212,3 +1217,24 @@ it.each([false, true])(
     );
   },
 );
+
+describe("Change customer on a full invoice whose reopened bill is now paid over", () => {
+  it("closes the bill listed €10 overpaid, and Finish table refuses while the table holds it", async () => {
+    const { saleId, billId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    expect((await reopenInPlace(venue, billId)).status).toBe(200);
+    await inTx(venue, (tx) =>
+      addTabRound(tx, venue.cfg, billId, [{ menuItemId: venue.offerFor("Steak"), quantity: "1" }]),
+    );
+    await fixture.payPart(venue, billId, { card: "10.00" });
+    const cancelled = await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 3);
+    expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
+
+    const answer = await change(saleId, renamed("Harbour Foods Ltd"));
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(reopeningsOf(venue.db, billId)).toEqual([
+      { closedHow: "unchanged", correctiveSaleId: null },
+    ]);
+    await settled.expectHeldOverpaid(billId, "10.00");
+  });
+});

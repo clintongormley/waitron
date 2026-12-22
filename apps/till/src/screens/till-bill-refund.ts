@@ -83,7 +83,7 @@ export function refundFromRefusal(
 
 function refundsApplied(payment: BillPaymentView, status: BillBalance["status"]): boolean {
   return (
-    refundOffered(payment, status) &&
+    refundOffered(payment, status, { closed: true }) &&
     compareDecimal(decimal(refundableOf(payment).applied), decimal("0")) > 0
   );
 }

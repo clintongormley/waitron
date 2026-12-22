@@ -18,7 +18,7 @@ import { ownInvoicePrinter, savedElsewhere } from "./invoice-printer-here.js";
 import { fill, t } from "../i18n/t.js";
 import type { BillPaying } from "./table-pay-quote.js";
 
-/** What an open or placed bill was paid over its total, or null when nothing is over. */
+/** What a bill was paid over its total, or null when nothing is over. */
 export function overpaidOf(balance: Pick<BillBalance, "overpaid"> | null): string | null {
   const over = balance?.overpaid;
   return over === undefined || compareDecimal(decimal(over), decimal("0")) <= 0 ? null : over;
@@ -68,15 +68,18 @@ export function owing(bill: Pick<PartyBill, "status">): boolean {
   return bill.status === "open" || bill.status === "placed";
 }
 
-/** The bill Finish table's refusal names: one owing money first, then one paid over its total,
- * then an open bill with nothing to pay on it, which may hold no dish, and Finish does not wait for
- * a bill with no dish (`billOwes`, apps/server/src/party-close.ts); within each, a bill other than
- * `shownId` first, as the bill on screen is charged below. */
+/** The bill Finish table's refusal names: an open or placed one owing money first, then one paid
+ * over its total, closed or not, then an open bill with nothing to pay on it, which may hold no
+ * dish, and Finish does not wait for a bill with no dish (`billOwes`,
+ * apps/server/src/party-close.ts); within each, a bill other than `shownId` first, as the bill on
+ * screen is charged below. */
 export function finishBlocker(
   bills: readonly PartyBill[],
   shownId: string | undefined,
 ): PartyBill | undefined {
-  const unpaid = bills.filter((bill) => !bill.leftUnpaid && owing(bill));
+  const unpaid = bills.filter(
+    (bill) => !bill.leftUnpaid && (owing(bill) || overpaidOf(bill) !== null),
+  );
   const nothingToPay = (bill: PartyBill) =>
     bill.status === "open" && !bill.hasPayments && isZeroDecimal(decimal(bill.total));
   for (const tier of [
@@ -135,10 +138,10 @@ export function printBillOffered(
 }
 
 /**
- * A bill the table cannot finish without paying, or giving back or keeping what it was paid over
- * its total, as near the server's `billOwes` as the wire allows: the bills read sends no line count,
- * so an open bill whose lines total zero reads as not owing, and the server's refusal of Finish
- * table handles it.
+ * An open or placed bill the table cannot finish without paying, or giving back or keeping what
+ * it was paid over its total, as near the server's `billOwes` as the wire allows: the bills read
+ * sends no line count, so an open bill whose lines total zero reads as not owing, and the server's
+ * refusal of Finish table handles it.
  */
 export function stillToPay(
   bill: Pick<PartyBill, "status" | "outstanding" | "leftUnpaid" | "overpaid">,

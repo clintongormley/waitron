@@ -1,5 +1,5 @@
 import { html, nothing, type TemplateResult } from "lit";
-import { decimal, formatMoney, subtractDecimal } from "@waitron/shared";
+import { formatMoney } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-switch.js";
@@ -13,7 +13,7 @@ import { positive, usable, type Draft, type Field } from "./give-back-draft.js";
 import { dishLines, wayLines, type DishLinesOptions } from "./give-back-lines.js";
 import { helpBadge } from "./help-badge.js";
 import { amountEntry } from "./till-amount-entry.js";
-import { cashPayoutNote, refundPayout } from "./refund-payout.js";
+import { refundPayout, refundText, type RefundPayout } from "./refund-payout.js";
 import { reasonPicker, type ReasonPicker } from "./reason-picker.js";
 
 export function refundPanel(
@@ -36,6 +36,7 @@ export function refundPanel(
       .heading=${heading}
       .subtitle=${subtitle}
       wrap-heading
+      keep-back
       ?data-wrap-back=${wrapBack}
       .backLabel=${backLabel}
       .backAccessibleLabel=${backName}
@@ -68,7 +69,7 @@ export function refundPanel(
 export function refundChoices(
   rows: TemplateResult[],
   status: string,
-  error: string,
+  error: readonly string[],
   recovery: TemplateResult | symbol,
   checkAgain: (() => void) | null,
   sending: boolean,
@@ -211,13 +212,14 @@ export function refundDetailsActions(
 }
 
 export function refundMethodActions(
-  error: string,
+  error: readonly string[],
   recovery: TemplateResult | typeof nothing,
   amount: string | null,
   ready: boolean,
   busy: boolean,
   disabled: boolean,
   submit: () => void,
+  payout?: RefundPayout,
 ) {
   return html`<wt-form-actions .error=${error}>${recovery}</wt-form-actions>
     <wt-button
@@ -226,7 +228,7 @@ export function refundMethodActions(
       .loading=${busy}
       .disabled=${busy || disabled}
       @click=${submit}
-      >${amount === null ? t("give_back.submit_any") : fill(t("give_back.submit"), { amount })}</wt-button
+      >${amount === null ? t("give_back.submit_any") : refundText(amount, payout, "give_back.submit")}</wt-button
     >`;
 }
 
@@ -281,8 +283,6 @@ export function refundWays(
   ways: readonly GiveBackWay[],
   options: Parameters<typeof wayLines>[1] & { takesCash: boolean },
   cashInstead: boolean,
-  amount: string | null,
-  leftUnderWay: string | undefined,
   change: (cash: boolean) => void,
   disabled: boolean,
   pinNeeded: boolean,
@@ -301,15 +301,6 @@ export function refundWays(
           })}
           ${cash.reason === null ? nothing : html`<p class="reason">${options.reasonText(cash.reason)}</p>`}
         </div>`;
-  const cashNow =
-    amount === null || leftUnderWay === undefined
-      ? null
-      : subtractDecimal(decimal(amount), decimal(leftUnderWay));
   return html`${wayLines(ways, { ...options, underChosen })}
-  ${
-    cashInstead
-      ? html`${cashPayoutNote(cashNow)}
-        ${pinNeeded ? html`<p class="muted">${t("refund_payout.pin")}</p>` : nothing}`
-      : nothing
-  }`;
+  ${cashInstead && pinNeeded ? html`<p class="muted">${t("refund_payout.pin")}</p>` : nothing}`;
 }

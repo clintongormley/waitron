@@ -272,7 +272,7 @@ it.each([
     await expect.poll(() => formMessageOf(actions)).not.toBeNull();
     const line = (await formMessageOf(actions))!;
     expect(line.getAttribute("role")).toBe("alert");
-    expect(line.textContent!.trim()).toBe(actions.error);
+    expect([line.textContent!.trim()]).toEqual([actions.error].flat());
     const last = [...root.querySelectorAll("[data-choice]")].at(-1)!;
     await expect.poll(() => top(line) - bottom(last)).toBeCloseTo(16, 0);
   },

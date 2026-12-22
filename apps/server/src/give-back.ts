@@ -24,7 +24,7 @@ import { refuseReopenedBills } from "./reopened-party-guard.js";
 import type { DeviceBinding } from "./device-session.js";
 import {
   cents,
-  fillFrom,
+  partRefunds,
   giveBackRefundOf,
   orderedEntries,
   planWithRights,
@@ -64,7 +64,7 @@ import {
 import { readRefundableTenders } from "./tender-refund-balance.js";
 import { carryNewTenderRefund } from "./tender-refund-completion.js";
 import { authorizeStoredTenderRefund, reserveTenderRefund } from "./tender-refund-reservation.js";
-import type { RefundableTender, TenderRefundReservationRequest } from "./tender-refund-types.js";
+import type { TenderRefundReservationRequest } from "./tender-refund-types.js";
 import { captureFor, type TenderRefundDeps } from "./tender-refunds.js";
 import type { TenderRefundRequest } from "./tender-refund-types.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
@@ -220,8 +220,23 @@ async function checkResend(
       continue;
     }
     const rows = stored[slotOf(ask, part.kind)];
-    const field = part.kind === "extra" ? "tipAmount" : "appliedAmount";
-    if (rows.reduce((sum, row) => sum + row[field], 0) !== part.amount) throw reused();
+    const given = (row: RefundRow) =>
+      part.kind === "extra" ? row.tipAmount + row.appliedAmount : row.appliedAmount;
+    const sum = rows.reduce((total, row) => total + given(row), 0);
+    // A reader stops an extra after its tip's refund when that one is not made at once, before
+    // the overpayment's is sent.
+    const stoppedAfterTip =
+      part.kind === "extra" &&
+      onReader(rows) &&
+      rows.every((row) => row.appliedAmount === 0) &&
+      sum < part.amount;
+    if (sum !== part.amount && !stoppedAfterTip) throw reused();
+    // When an extra takes payment money too, each of its tip refunds names the whole extra, so a
+    // resend naming another amount is refused by the refund's own repeat check.
+    const splitTip = (row: RefundRow) =>
+      part.kind === "extra" &&
+      row.appliedAmount === 0 &&
+      (stoppedAfterTip || rows.some((other) => other.appliedAmount > 0));
     for (const row of rows)
       await reserveTenderRefund(
         tx,
@@ -232,6 +247,7 @@ async function checkResend(
           tenderId: row.tenderId!,
           appliedAmount: centsToDecimal(row.appliedAmount),
           tipAmount: centsToDecimal(row.tipAmount),
+          ...(splitTip(row) && { extraOf: centsToDecimal(part.amount) }),
           reason,
           ...(row.manual ? { manualConfirmed: true } : {}),
           ...(ask.request.cashInstead ? { cashInstead: true } : {}),
@@ -271,17 +287,6 @@ async function matchesPayout(
       ),
     );
   return rows.every((row) => originals.some(({ id }) => id === row.tenderId));
-}
-
-/** {@link fillFrom}, refused when `payments` hold less than `amount`. */
-function fromPayments(
-  amount: number,
-  payments: readonly RefundableTender[],
-  left: (payment: RefundableTender) => number,
-): { tenderId: string; cents: number }[] {
-  const { legs, short } = fillFrom(amount, payments, left);
-  if (short > 0) throw invalid("amount");
-  return legs;
 }
 
 /** Who gives back, and the supervisor's PIN when one was typed, checked ahead of the transaction. */
@@ -489,19 +494,20 @@ export async function giveBack(
   const payments = (await readRefundableTenders(tx, saleId)).filter((row) =>
     ask.request.way === "cash" ? row.method === "cash" : row.tenderId === ask.request.way,
   );
-  const writes = plan.parts.flatMap((part) => {
-    if (part.kind === "correction") return [];
-    const isExtra = part.kind === "extra";
-    const submissionId = ask.ids[slotOf(ask, part.kind)];
-    return fromPayments(cents(part.amount), payments, (payment) =>
-      cents(isExtra ? payment.tipRemaining : payment.appliedRemaining),
-    ).map((share, index) => ({
-      kind: part.kind,
+  const written = { refund: 0, extra: 0 };
+  const writes = partRefunds(
+    plan.parts.map((part) => ({ kind: part.kind, amount: cents(part.amount) })),
+    payments,
+  ).map((row) => {
+    const part = plan.parts.find((one) => one.kind === row.kind)!;
+    return {
+      kind: row.kind,
       request: {
-        submissionId: partSubmissionId(submissionId, index),
-        tenderId: share.tenderId,
-        appliedAmount: centsToDecimal(isExtra ? 0 : share.cents),
-        tipAmount: centsToDecimal(isExtra ? share.cents : 0),
+        submissionId: partSubmissionId(ask.ids[slotOf(ask, row.kind)], written[row.kind]++),
+        tenderId: row.tenderId,
+        appliedAmount: centsToDecimal(row.applied),
+        tipAmount: centsToDecimal(row.tip),
+        ...(row.extraOf !== undefined && { extraOf: centsToDecimal(row.extraOf) }),
         reason,
         ...(manual === null ? {} : { manualConfirmed: true }),
         ...(cashInstead ? { cashInstead: true } : {}),
@@ -509,7 +515,7 @@ export async function giveBack(
           ? { cancellationIds: part.cancellationIds }
           : {}),
       } satisfies TenderRefundReservationRequest,
-    }));
+    };
   });
   const refundActor =
     granted.refund === undefined
@@ -569,34 +575,44 @@ export async function giveBack(
             }
             return fresh;
           },
-          parts: plan.parts.map((part) => ({
-            part,
-            refund:
-              part.kind === "correction"
-                ? leg > 0
-                  ? (correctionId: string, fresh: PartAuthority) => ({
-                      saleId: legSaleId,
-                      request: legRequest(correctionId),
-                      actor: {
-                        requestedBy: who.personId,
-                        authorizedBy: fresh.refund!.authorizedBy,
-                      },
-                    })
-                  : null
-                : (_: string, fresh: PartAuthority) => ({
-                    request: writes.find((write) => write.kind === part.kind)!.request,
-                    actor:
-                      fresh.refund === undefined
-                        ? {
-                            requestedBy: who.personId,
-                            authorize: coveredRefundActor(
-                              { ...who, authority: fresh.authority },
-                              refundRight,
-                            ),
-                          }
-                        : { requestedBy: who.personId, authorizedBy: fresh.refund.authorizedBy },
-                  }),
-          })),
+          // A part writing two refunds, an extra's tip and its overpayment, sends each in turn.
+          parts: plan.parts.flatMap((part): Parameters<typeof giveBackOnReader>[4]["parts"] =>
+            part.kind === "correction"
+              ? [
+                  {
+                    part,
+                    refund:
+                      leg > 0
+                        ? (correctionId: string, fresh: PartAuthority) => ({
+                            saleId: legSaleId,
+                            request: legRequest(correctionId),
+                            actor: {
+                              requestedBy: who.personId,
+                              authorizedBy: fresh.refund!.authorizedBy,
+                            },
+                          })
+                        : null,
+                  },
+                ]
+              : writes
+                  .filter((write) => write.kind === part.kind)
+                  .map(({ request }) => ({
+                    part,
+                    refund: (_: string, fresh: PartAuthority) => ({
+                      request,
+                      actor:
+                        fresh.refund === undefined
+                          ? {
+                              requestedBy: who.personId,
+                              authorize: coveredRefundActor(
+                                { ...who, authority: fresh.authority },
+                                refundRight,
+                              ),
+                            }
+                          : { requestedBy: who.personId, authorizedBy: fresh.refund.authorizedBy },
+                    }),
+                  })),
+          ),
           open,
         }),
     };

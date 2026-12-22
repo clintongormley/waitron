@@ -155,11 +155,17 @@ export async function withReopenedMoney<
   });
 }
 
-/** `bills` with what each settled one not left unpaid still owes on its sale, read by
- * {@link closedBillMoney} as Finish table reads it, so a refund given back after the bill settled
- * shows as owed. */
-export async function withClosedBillOwing<
-  B extends { workingOrderId: string; status: string; leftUnpaid?: boolean; outstanding: string },
+/** `bills` with what each settled one not left unpaid still owes on its sale, or was paid over it,
+ * read by {@link closedBillMoney} as Finish table reads it, so a refund given back after the bill
+ * settled shows as owed. */
+export async function withClosedBillMoney<
+  B extends {
+    workingOrderId: string;
+    status: string;
+    leftUnpaid?: boolean;
+    outstanding: string;
+    overpaid?: string;
+  },
 >(tx: Transaction, bills: readonly B[]): Promise<B[]> {
   const read = await closedBillMoney(
     tx,
@@ -169,7 +175,8 @@ export async function withClosedBillOwing<
   );
   return bills.map((bill) => {
     const owed = read.get(bill.workingOrderId)?.owed ?? 0;
-    return owed > 0 ? { ...bill, outstanding: money(centsToDecimal(owed)) } : bill;
+    if (owed > 0) return { ...bill, outstanding: money(centsToDecimal(owed)) };
+    return owed < 0 ? { ...bill, overpaid: money(centsToDecimal(-owed)) } : bill;
   });
 }
 

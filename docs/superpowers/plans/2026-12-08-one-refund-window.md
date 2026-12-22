@@ -224,7 +224,7 @@ the party read's money (`apps/server/src/party-bill-reopen.ts`) and
   reaches the provider; Keep as tip on a reopened bill whose card payment has no tender → kept.
   Keep as tip on a reopened bill whose card payment has a tender (settled before it was reopened)
   → `bill.tip_needs_card`, as frame 3 says (`bill-overpaid.ts:127-155` passes over tendered
-  payments). Two cards: a €60 bill paid €30 + €30, settled, reopened with a €9.50 discount; Refund
+  payments; _2026-12-22: #6723 deleted this refusal, and the tip is kept_). Two cards: a €60 bill paid €30 + €30, settled, reopened with a €9.50 discount; Refund
   the €9.50 overpaid to card A, pending at the provider → the same refund to card B is refused
   `bill.refund_in_progress`; once A completes → B is refused `bill.overpaid_changed`. A line edit
   while a refund through a tender is pending → `bill.refund_in_progress`. A €72 meal with a €20
@@ -1870,7 +1870,7 @@ settled, its corrected receipt prints by itself." (`bill.reopened_notice`; Spani
 dishes act as on an open bill; New order and the basket shown (not for a bill reopened from an
 earlier day, Task 2b.6); totals update live; still to pay → the open bill's foot **Pay €6.50**
 (`#paySection`); overpaid → the 2 December pair under the totals (`overpaidActions`) and
-`bill_refund.closes`; money exact → one primary **Close, no changes** (`bill.close_unchanged`, "Close,
+`bill_refund.closes` _(2026-12-22: deleted by #6723; draw only the pair)_; money exact → one primary **Close, no changes** (`bill.close_unchanged`, "Close,
 no changes" / "Cerrar sin cambios"); **Print the bill** and **Email** in the bill's ⋮ while reopened,
 each calling `closeReopenedBill({how: "print"})` or, after `renderInvoiceEmailDialog`
 (`apps/till/src/widgets/invoice-email-dialog.ts:36-80`), `{how: "email", recipient}`. Leaving the
@@ -2164,6 +2164,9 @@ question), after 4b-ii. Pieces: §3's table. Words: spec §5.
   `bill_refund.overpaid_title`); the native "whole"/"part" radios (`#howMuch()`, `:753-782`) go.
   `apps/till/src/screens/till-bill-refund.ts`: the approval step only when the person lacks the
   permission the payment's `refundNeeds` names for the chosen payout (Tasks 1.2, 1.4).
+  _2026-12-21 (A2118, #6488): `cashPayoutNote` is already deleted, at the owner's request.
+  `refund-payout.ts` also holds the words of the Refund buttons (`refundText`, `overpaidPayout`,
+  `extraPayout`), so do not delete the whole file._
 - Test: `apps/till/src/widgets/bill-refund-dialog.test.ts` (and `.a11y`, `.unsaved`),
   `apps/till/src/till-app-bill-payments.test.ts`
 
@@ -2236,6 +2239,13 @@ corrected closed line; **Refund €9.50** and **Keep €9.50 as tip** (side by s
 phone), then the muted centred line. Keep as tip shows only where today's rule shows it (card money
 that can hold a tip): on a settled bill whose card payments all have tenders it cannot until lane F's
 PR 4a stores a tip on a tendered payment, so the pair is Refund alone there. Say so in the PR.
+
+_2026-12-22 (A2118): since A2209 (#6723) Keep as tip takes cash as well as card on an open overpaid
+bill, and `bill_refund.closes` is deleted, so skip that step. The bill, Finish and Handed over show no
+Keep as tip on a settled bill, and `keepOverpaidAsTip` (`apps/server/src/bill-overpaid.ts`) refuses one
+(`working_order.not_open`); Keep as tip on a closed bill needs both widened. §13 of the
+[overpaid bills design](../specs/2026-12-02-overpaid-bills-simpler-design.md#13-keep-as-tip-on-every-bill-20-december-2026)
+(owner, 2026-12-20) wants it wherever Refund is offered; tracked under OVERPAID-BILLS in `docs/backlog/till.md`._
 
 - [ ] **Steps:** failing tests (the line's new words in both languages; Refund opens frame 4 with
   Reason: Overpaid) → run → implement → pass → commit `-s`.

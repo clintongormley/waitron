@@ -146,7 +146,7 @@ export interface PartyBill {
    * and nothing on a settled or abandoned one, or on one received more than its total.
    * `readTillPartyBills` puts what a settled bill still owes here. */
   outstanding: string;
-  /** What an open or placed bill has received over its total; absent when nothing is over. */
+  /** Paid over the total; `readTillPartyBills` sets a settled bill's. Absent when none is over. */
   overpaid?: string;
   /** A payment is pending or received on the bill, one given back in full included. */
   hasPayments: boolean;

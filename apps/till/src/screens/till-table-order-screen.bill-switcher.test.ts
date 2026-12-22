@@ -235,6 +235,42 @@ describe("A803 switcher: the table screen's bill switcher", () => {
     expect(items(el)).toEqual(["Bill 1 €67.00", "Bill 4 €0.00", "New bill"]);
   });
 
+  it("the switcher shows a bill closed again paid over its total by its excess, and one a refund left owing by what it owes, neither as Paid", async () => {
+    const bills = [
+      partyBill("wo-3", 3, "0.00", {
+        status: "settled",
+        total: "20.50",
+        overpaid: "9.50",
+        hasPayments: true,
+      }),
+      partyBill("wo-1", 1, "67.00"),
+      partyBill("wo-2", 2, "3.00", { status: "settled", total: "20.00", hasPayments: true }),
+    ];
+    const el = await mountScreen(bills, "wo-1");
+
+    expect(items(el)).toEqual([
+      "Bill 1 €67.00",
+      "Bill 2 €3.00",
+      "Bill 3 €9.50 overpaid",
+      "New bill",
+    ]);
+    for (const id of ["wo-2", "wo-3"]) {
+      const row = switcher(el)!.querySelector(`[data-switch-bill="${id}"] wt-menu-row`)!;
+      expect(row.shadowRoot!.querySelector('wt-icon[name="check"]')).toBeNull();
+    }
+  });
+
+  it("heads a closed bill a refund left owing, on screen, with what it owes, not Paid", async () => {
+    const owing = partyBill("wo-2", 2, "3.00", {
+      status: "settled",
+      total: "20.00",
+      hasPayments: true,
+    });
+    const el = await mountScreen([partyBill("wo-1", 1, "67.00"), owing], "wo-2");
+
+    expect(billHeading(el)).toBe("Bill 2 · €3.00");
+  });
+
   it("says Paid for a paid bill on screen", async () => {
     const el = await mountScreen(three, "wo-3");
 

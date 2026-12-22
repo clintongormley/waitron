@@ -63,6 +63,8 @@ export interface GiveBackSubmissionIds {
 export type GiveBackPartState = "completed" | "pending" | "failed" | "not_started";
 
 export interface GiveBackOutcome {
+  /** One entry per part, except a refund or extra whose card refunds differ in state, or an extra a
+   * reader stopped after its tip: one entry per refund. */
   parts: {
     kind: GiveBackPart["kind"];
     amount: string;
@@ -81,7 +83,8 @@ export interface GiveBackOutcome {
      * whole correction, which another press may have finished or ended since. */
     cashGiven?: string;
     /** What a correction that has ended, filed or not, did not give back, when anything; its
-     * `amount` is what it did. */
+     * `amount` is what it did. On an extra's tip refund, the overpayment's refund a reader stopped
+     * before sending: this press never gives it back. */
     left?: string;
   }[];
   /** A later part refused after an earlier one moved money. */
@@ -217,8 +220,9 @@ export async function readStoredGiveBack(
     .select({ id: tenderRows.id })
     .from(tenderRows)
     .where(eq(tenderRows.saleId, saleId));
+  // Each payment can take two refunds of a part: an extra's tip and its overpayment.
   const idsOfPart = (submissionId: string) =>
-    payments.map((_, index) => partSubmissionId(submissionId, index));
+    [...payments, ...payments].map((_, index) => partSubmissionId(submissionId, index));
   const rows = await tx
     .select()
     .from(refundRows)
@@ -254,9 +258,36 @@ function refundsState(rows: readonly RefundRow[]): GiveBackPartState {
   return rows.every((row) => row.state === "completed") ? "completed" : "pending";
 }
 
+/** A part's refunds as the answer reports them: one entry while they hold the whole part and share
+ * one state, else one entry per refund, so what went back, what waits and what failed are told
+ * apart, unless every one failed. An extra's tip refund a reader stopped after, its overpayment's
+ * refund never sent, carries that overpayment as `left`. */
+function refundEntries(
+  kind: "refund" | "extra",
+  partCents: number,
+  rows: readonly RefundRow[],
+): GiveBackOutcome["parts"] {
+  const money = (row: RefundRow) =>
+    kind === "extra" ? row.tipAmount + row.appliedAmount : row.appliedAmount;
+  const unsent = partCents - rows.reduce((total, row) => total + money(row), 0);
+  const state = refundsState(rows);
+  if (
+    (unsent === 0 && rows.every((row) => row.state === rows[0]!.state)) ||
+    rows.every((row) => row.state === "failed")
+  )
+    return [{ kind, amount: centsToDecimal(partCents), state, refundId: rows[0]!.id }];
+  return rows.map((row, index) => ({
+    kind,
+    amount: centsToDecimal(money(row)),
+    state: refundsState([row]),
+    refundId: row.id,
+    ...(unsent > 0 && index === rows.length - 1 && { left: centsToDecimal(unsent) }),
+  }));
+}
+
 /** What `ask` gives back of the parts not started, as a request the till sends with fresh ids. */
-function restOf(ask: GiveBackWrite, answer: GiveBackOutcome["parts"]): GiveBackRequest | null {
-  const left = ask.expected.filter((_, index) => answer[index]!.state === "not_started");
+function restOf(ask: GiveBackWrite, notStarted: readonly boolean[]): GiveBackRequest | null {
+  const left = ask.expected.filter((_, index) => notStarted[index]);
   if (left.length === 0) return null;
   const sum = (kinds: readonly string[]) =>
     left
@@ -296,6 +327,11 @@ export async function outcomeOf(
   running = false,
 ): Promise<GiveBackOutcome> {
   const answer: GiveBackOutcome["parts"] = [];
+  const notStarted = ask.expected.map((part) =>
+    part.kind === "correction"
+      ? stored.correction === undefined
+      : stored[slotOf(ask, part.kind)].length === 0,
+  );
   for (const part of ask.expected) {
     const amount = centsToDecimal(part.amount);
     if (part.kind === "correction") {
@@ -331,9 +367,9 @@ export async function outcomeOf(
     const kind = part.kind as "refund" | "extra";
     const rows = stored[slotOf(ask, kind)];
     answer.push(
-      rows.length === 0
-        ? { kind, amount, state: "not_started" }
-        : { kind, amount, state: refundsState(rows), refundId: rows[0]!.id },
+      ...(rows.length === 0
+        ? [{ kind, amount, state: "not_started" as const }]
+        : refundEntries(kind, part.amount, rows)),
     );
   }
   const failed = [...stored.refund, ...stored.extra, ...legs.own].find(
@@ -357,7 +393,7 @@ export async function outcomeOf(
         ? await readInvoiceCorrection(tx, deps.backend, cfg, stored.correction.id)
         : null,
     // While the press still runs, the parts not started are about to be sent by it.
-    rest: running ? null : restOf(ask, answer),
+    rest: running ? null : restOf(ask, notStarted),
   };
 }
 

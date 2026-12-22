@@ -4,7 +4,7 @@ import { css, html, render } from "lit";
 import { cleanup, host, mount, mountInShadowRoot, nextFrame } from "../test-helpers.js";
 import "./wt-button.js";
 import type { WtFormActions } from "./wt-form-actions.js";
-import { formMessage, formMessageStyles } from "./wt-form-actions.js";
+import { formMessage, formMessageStyles, type FormErrorEvent } from "./wt-form-actions.js";
 import "./wt-form-actions.js";
 import { applyTokens } from "../tokens/index.js";
 
@@ -365,6 +365,42 @@ test("leaves 16 px above the line and 12 px between it and the buttons", async (
 });
 
 test.each([
+  ["block", "", 12],
+  ["a window foot's", "--wt-form-message-margin: 0 0 4px", 4],
+  ["a wide custom margin's", "--wt-form-message-margin: 0 0 24px", 24],
+])(
+  "in %s layout, draws each of several messages as its own line and sign, 12 px apart, skipping an empty one",
+  async (_, rowStyle, belowLast) => {
+    const form = await mount(
+      `<div><div data-field style="height: 56px"></div><wt-form-actions style="${rowStyle}"><wt-button variant="primary">Save</wt-button></wt-form-actions></div>`,
+    );
+    const row = form.querySelector<WtFormActions>("wt-form-actions")!;
+    row.error = ["The records need checking.", "", html`A card refund <b>waits</b>.`];
+    await row.updateComplete;
+
+    const lines = [...row.shadowRoot!.querySelectorAll<HTMLElement>("[data-error]")];
+    expect(lines.map((line) => line.textContent)).toEqual([
+      "The records need checking.",
+      "A card refund waits.",
+    ]);
+    for (const line of lines)
+      expect(line.querySelector(":scope > [data-danger-icon]")).not.toBeNull();
+    const [first, second] = lines.map((line) => line.getBoundingClientRect());
+    expect(second!.top - first!.bottom).toBe(12);
+    const save = row.querySelector("wt-button")!.getBoundingClientRect();
+    expect(save.top - second!.bottom).toBe(belowLast);
+  },
+);
+
+test("with only empty messages, shows no line and takes no room without actions", async () => {
+  const el = (await mount("<wt-form-actions></wt-form-actions>")) as WtFormActions;
+  el.error = ["", ""];
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("[data-error]")).toBeNull();
+  expect(el.hasAttribute("data-actions-empty")).toBe(true);
+});
+
+test.each([
   ["the row's own margin", '<div data-field style="height: 56px"></div>', "margin-top: 16px"],
   ["the field's margin", '<div data-field style="height: 56px; margin-bottom: 16px"></div>', ""],
   [
@@ -543,6 +579,48 @@ test("reports nothing when only whether it shows its message changes", async () 
   el.showError = false;
   await el.updateComplete;
   expect(seen).toEqual([]);
+});
+
+test("reports a list of messages again only when one of its lines changes", async () => {
+  const el = (await mount(
+    '<wt-form-actions><wt-button variant="primary">Save</wt-button></wt-form-actions>',
+  )) as WtFormActions;
+  const seen: unknown[] = [];
+  host.addEventListener("wt-form-error", (event) => seen.push(event.detail.message));
+  el.error = ["The records need checking.", "The printer is off."];
+  await el.updateComplete;
+  el.error = ["The records need checking.", "The printer is off."];
+  await el.updateComplete;
+  el.error = "The records need checking.";
+  await el.updateComplete;
+  el.error = "The records need checking.";
+  await el.updateComplete;
+  el.error = ["The records need checking.", "The card reader is off."];
+  await el.updateComplete;
+  for (const same of ["The records need checking.", "", [], [""], ["", ""], ""]) {
+    el.error = same;
+    await el.updateComplete;
+  }
+  el.error = ["The records need checking."];
+  await el.updateComplete;
+  expect(seen).toEqual([
+    ["The records need checking.", "The printer is off."],
+    "The records need checking.",
+    ["The records need checking.", "The card reader is off."],
+    "The records need checking.",
+    "",
+    ["The records need checking."],
+  ]);
+});
+
+test("reports its first message, even an empty one, when it first draws", async () => {
+  const seen: unknown[] = [];
+  const record = (event: Event) => seen.push((event as FormErrorEvent).detail.message);
+  document.addEventListener("wt-form-error", record);
+  onTestFinished(() => document.removeEventListener("wt-form-error", record));
+  const el = (await mount("<wt-form-actions></wt-form-actions>")) as WtFormActions;
+  await el.updateComplete;
+  expect(seen).toEqual([""]);
 });
 
 test("paints the message from the danger token", async () => {

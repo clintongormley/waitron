@@ -496,7 +496,11 @@ export async function takeContribution(
   venue: Pick<BillVenue, "app" | "cookie">,
   billId: string,
   amount: string,
-  { method = "cash", ownReceipt = false }: { method?: "cash" | "card"; ownReceipt?: boolean } = {},
+  {
+    method = "cash",
+    ownReceipt = false,
+    tip = "0.00",
+  }: { method?: "cash" | "card"; ownReceipt?: boolean; tip?: string } = {},
 ) {
   const path = `/api/working-orders/${billId}/payments`;
   const answer = await send(venue.app, venue.cookie, "POST", path, {
@@ -506,7 +510,7 @@ export async function takeContribution(
     method,
     ...(method === "cash" ? { tendered: amount } : { entry: "reader" }),
     applied: amount,
-    tip: "0.00",
+    ...(tip === "0.00" ? { tip } : { addedTip: tip, tip }),
     ownReceipt,
   });
   if (answer.status !== 200) throw new Error(`Contribution answered ${JSON.stringify(answer)}`);

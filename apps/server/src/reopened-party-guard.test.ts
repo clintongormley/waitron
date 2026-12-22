@@ -199,8 +199,8 @@ async function reopenedInClosedParty({ correctedBy3 }: { correctedBy3: boolean }
   const made = { partyId, reopened: tabId, other: moved.json.billId as string };
   await payInCash(venue, made.reopened, "38.00");
   await payInCash(venue, made.other, "20.00");
-  if (correctedBy3) await credit(venue, made.reopened, "2.73", "-3.00");
   await finishTable(venue, made);
+  if (correctedBy3) await credit(venue, made.reopened, "2.73", "-3.00");
   ok(await reopenInPlace(venue, made.reopened));
   expect(await partyState(partyId)).toBe("closed");
   return made;

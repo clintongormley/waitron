@@ -575,7 +575,7 @@ describe("A737 post-invoice refund integration", () => {
         await vi.waitFor(() =>
           expect(
             inWindow<HTMLElementTagNameMap["wt-form-actions"]>(el, "wt-form-actions")!.error,
-          ).toBe(codeMessage("storage.disk_full")),
+          ).toEqual([codeMessage("storage.disk_full")]),
         );
         await fill();
         expect(stop(el)).toBeNull();
@@ -1012,7 +1012,7 @@ describe("A737 post-invoice refund integration", () => {
         await vi.waitFor(() =>
           expect(
             inWindow<HTMLElementTagNameMap["wt-form-actions"]>(el, "wt-form-actions")!.error,
-          ).toBe(t("give_back.storage")),
+          ).toEqual([t("give_back.storage")]),
         );
         expect(api.giveBack).toHaveBeenCalledOnce();
         emit(giveBack(el)!, "give-back-close");

@@ -360,8 +360,12 @@ async function readFinishState(tx: Transaction, args: FinishStateArgs) {
   const revision = await partyRevision(tx, args.partyId);
   if (revision !== args.expectedPartyRevision)
     throw new AppError("party.out_of_date", { partyId: args.partyId, revision });
-  const { bills, owes } = await readFamilyOwing(tx, await partyFamily(tx, args.partyId));
-  if (owes) throw new AppError("party.bill_outstanding", { partyId: args.partyId });
+  const { bills, owes, settledOverpaid } = await readFamilyOwing(
+    tx,
+    await partyFamily(tx, args.partyId),
+  );
+  if (owes || settledOverpaid)
+    throw new AppError("party.bill_outstanding", { partyId: args.partyId });
   await requirePartyClosingEdits(tx, args.partyId, args.operatorId, args.expectedEdits);
   const rows = await tx
     .select({

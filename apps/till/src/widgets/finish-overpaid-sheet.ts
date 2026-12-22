@@ -12,6 +12,7 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import { overpaidActions, overpaidChoiceReason } from "../screens/bill-money-notice.js";
 import { billRefundSheetTitleStyles } from "./bill-refund-dialog.js";
 import { trackDialog } from "./track-dialog.js";
+import { overpaidPayout, type RefundPayout } from "./refund-payout.js";
 
 export const finishOverpaidStyles = css`
   ${billRefundSheetTitleStyles}
@@ -66,6 +67,7 @@ interface OverpaidBlock {
   status: string;
   refund?: () => void;
   keep?: () => void;
+  payout?: RefundPayout;
 }
 
 export function overpaidSettlementBlock(
@@ -80,6 +82,7 @@ export function overpaidSettlementBlock(
             busy: block.busy,
             onGiveBack: block.refund,
             onKeepAsTip: block.keep,
+            payout: block.payout,
           })
         : nothing
     }
@@ -133,6 +136,7 @@ export function finishOverpaidBlocks(
           balance?.status !== "settled"
             ? options.ask(id, excess, "keep")
             : undefined,
+        payout: overpaidPayout(payments[0], excess),
       },
     ];
   });

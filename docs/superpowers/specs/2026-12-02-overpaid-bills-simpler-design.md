@@ -353,6 +353,10 @@ One name for the money, one for each action. English and Spanish:
 | Settle view, under its title | Tue 1 Dec · receipt A/1043 issued when the day closed | mar 1 dic · ticket A/1043 emitido al cerrar el día |
 | Finish window title, Handed over title | Finish Table 7 · Hand over Ana's order | Cerrar la Mesa 7 · Entregar el pedido de Ana |
 
+**21 December owner question** ("Where is the refund to card option?", A2118 #6488). Refund on the
+bill, the Counter and Finish can say **Refund €10.00 to the card** («Devolver 10,00 € a la tarjeta»)
+or **Refund €10.00 in cash** («Devolver 10,00 € en efectivo»).
+
 Words that go everywhere they appear for this money: "over" on its own, "the extra", "more than this
 bill comes to", "Paid over the total", "holds money", "Held to give back", "money to return", "give
 back" in the guides, and "Refund" used as a status in a list. Old refusal wording for the rule this
@@ -540,6 +544,9 @@ and whether or not the venue takes tips. Pressing it:
   §7 gives (payments without their own receipt first, newest first), cash payments included;
 - records who pressed it and when;
 - closes the bill at its total and issues its receipt, as today, and finishes the table.
+
+_(2026-12-22, A2118 #6488: not yet on a closed bill, which offers Refund alone. That is the watcher's
+call, not the owner's. The "Either one closes" line below was removed at the owner's request, #6723.)_
 
 "Either one closes Bill N" now always shows, because Keep as tip always keeps the whole amount.
 `bill.tip_needs_card` goes. The owner's 4 December rule still holds for change from a cash payment:
