@@ -1,4 +1,4 @@
-import { vi } from "vitest";
+import { startVenueDay } from "./venue-day.js";
 import { personStaffRoles, persons } from "@waitron/db";
 import { ADJUSTMENTS_PERMISSIONS } from "@waitron/adjustments";
 import { registerModulePermissions } from "@waitron/identity";
@@ -161,25 +161,6 @@ export function applyVenueUnderInstallation(name: string): typeof applyVenue {
     );
 }
 
-const realDate = Date;
-
-// Booking dates and payment lookups read Date directly. The till and those reads need
-// the same day, with time advancing even between synchronous writes.
-function startBillDay() {
-  if (Date !== realDate || vi.getMockedSystemTime()) return;
-  const start = Date.parse("2026-12-22T12:00:00Z") - performance.now();
-  class BillDate extends realDate {
-    constructor(...args: unknown[]) {
-      super(...((args.length ? args : [BillDate.now()]) as [number]));
-    }
-
-    static override now() {
-      return Math.floor(start + performance.now());
-    }
-  }
-  vi.stubGlobal("Date", BillDate);
-}
-
 export async function provisionBillVenue(
   db: Database,
   // Unset, a historical fiscal identity, as existing-sale suites want. A suite whose box must pass a
@@ -192,7 +173,7 @@ export async function provisionBillVenue(
   } = {},
 ): Promise<BillVenue> {
   registerModulePermissions(ADJUSTMENTS_PERMISSIONS);
-  startBillDay();
+  startVenueDay();
   const clock = systemClock();
   const backend = new VerifactuBackend({
     identity: options.identity,
