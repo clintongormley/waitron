@@ -637,8 +637,10 @@ takes priority over `readError`. Use `emptyReadMessage` for the empty list sente
 ### Date and time formatting
 
 Pass `gl-ES` or `gl` to the same shared formatters for Galician. The date fallback reads calendar
-days after they have been projected into the display zone. Shared numbers keep native
-rounding and group Galician digits with a no-break space from 1 000, even on paper. Decimal fields use a comma and keep the digits as typed.
+days after they have been projected into the display zone. The shared formatters for money,
+decimal numbers, percentages and file sizes keep native rounding and group Galician digits
+with a no-break space from 1 000. Printed and emailed invoices keep that space too.
+Decimal fields use a comma and keep the digits as typed.
 [Shared formatters](shared-pieces.md#helpers)
 
 Use the named functions in `@waitron/shared` with the screen’s locale. Pass the venue’s time zone
