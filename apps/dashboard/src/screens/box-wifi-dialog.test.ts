@@ -8,6 +8,7 @@ import { cleanupWidgets, dialogClosed, mountWidget } from "../widgets/test-helpe
 import { setLocale } from "../i18n/t.js";
 import { CODE_MESSAGES, codeMessage } from "../i18n/codes.js";
 import { regionalDashboardCatalogues } from "../i18n/strings.js";
+import { deferred } from "../testing/backup-settings-evidence-fixture.js";
 import { BoxWifiDialog } from "./box-wifi-dialog.js";
 
 const networks = [
@@ -102,11 +103,15 @@ it("shows a scan refusal and an empty scan, and scans again only on request", as
   scanBoxNetwork.mockRejectedValueOnce({ code: "box_network.no_wifi" });
   await userEvent.click(again);
   await expect
-    .poll(() => dialog.querySelector("wt-form-actions")?.error)
+    .poll(() => dialog.querySelector("[data-first-read-failed]")?.textContent)
     .toContain("No Wi-Fi adapter");
   scanBoxNetwork.mockResolvedValueOnce({ networks: [] });
-  await userEvent.click(again);
-  await expect.poll(() => dialog.textContent).toContain("No networks found");
+  expect(dialog.querySelector("[data-test=wifi-scan-again]")).toBeNull();
+  await userEvent.click(dialog.querySelector<HTMLElement>("[data-first-read-retry]")!);
+  await expect
+    .poll(() => dialog.querySelector(".empty-read-message")?.textContent)
+    .toContain("No networks found");
+  expect(dialog.querySelector("[data-first-read-failed]")).toBeNull();
   expect(scanBoxNetwork).toHaveBeenCalledTimes(3);
   el.remove();
 });
@@ -145,14 +150,18 @@ it.each(["en", "ca-ES-valencia"] as const)(
 );
 it("shows a failed first scan without claiming an empty successful scan", async () => {
   vi.spyOn(document, "URL", "get").mockReturnValue("https://box.example/box-status");
+  const scan = deferred<never>();
   const { el } = await mountWidget<BoxWifiDialog>("dashboard-box-wifi-dialog", {
     api: {
-      scanBoxNetwork: vi.fn().mockRejectedValue({ code: "box_network.no_wifi" }),
+      scanBoxNetwork: () => scan.promise,
     } as unknown as DashboardApi,
   });
   el.show(false);
+  await expect.poll(() => el.shadowRoot!.querySelector("wt-placeholder")).not.toBeNull();
+  expect(el.shadowRoot!.querySelectorAll("wt-placeholder")).toHaveLength(1);
+  scan.reject({ code: "box_network.no_wifi" });
   await expect
-    .poll(() => el.shadowRoot!.querySelector("wt-form-actions")?.error)
+    .poll(() => el.shadowRoot!.querySelector("[data-first-read-failed]")?.textContent)
     .toContain("No Wi-Fi adapter");
   expect(el.shadowRoot!.textContent).not.toContain("No networks found");
 });
