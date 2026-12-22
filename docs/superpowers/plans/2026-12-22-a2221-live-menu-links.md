@@ -14,7 +14,7 @@ Ctrl-, Cmd- or middle-click opens each item in a new tab, already open. A plain 
 - Unsaved work stays in the original tab. The new tab reads what is saved.
 - Both windows need `menu.manage`, as their pages do (`dashboard-app.ts:338,343`; `menu-api.ts:99,117`; `menu-customer-style-routes.ts:32`). Someone without it gets their first permitted page, as with every Menus address. Nothing to add.
 
-A fresh reviewer prototyped the first pull request, and tested the second one's address logic with a real `NavigationGuard`, on 22 December 2026. The second one's window has not been built.
+A fresh reviewer prototyped the first pull request, and tested the second one's address logic with a real `NavigationGuard`, on 22 December 2026.
 
 ## Reuse search
 
@@ -143,10 +143,10 @@ files:
    - Both become `wt-button` with `href`, `data-own-click` and `pressLinkOnSpace`. While disabled, a `wt-button` link has no `href`, so it cannot be opened in a new tab either.
    - Change these from button to link: `menu-customer-style-dialog.test.ts` (`changeButton` at 92; 171, 196, 212, 238, 259, 280, 304, 779), `menu-customer-style-dialog.manage.test.ts` (82, 117, 139, 154), `menus-screen.customer-online.unsaved.test.ts` (`styleButton` at 215). Where a test checks "enabled", check for an `href`.
    - Run `pnpm exec vitest run src/widgets/menu-customer-style-dialog src/screens/menus-screen.customer-online.unsaved.test.ts`.
-3. **Open, close and Back.** `menu-customer-style-dialog.test.ts`: "Change… adds one history entry, and Cancel, ×, Use style and Back each close the window"; "a fresh address opens that style once the tab's settings and the styles load"; "a failed read keeps the address, and Try again opens it"; "a style that has gone shows one line and clears the address". `.manage.test.ts`: "Rename…, its Cancel and its Save, and choosing another style, change the address and add no entry"; "a fresh Rename address shows the name field"; "deleting the open style moves the address to the style now shown, adds no entry and shows no line". Fail because the window keeps its state to itself.
+3. **Open, close and Back.** `menu-customer-style-dialog.test.ts`: "Change… adds one history entry, and Cancel, Escape, Use style and Back each close the window"; "a fresh address opens that style once the tab's settings and the styles load"; "a failed read keeps the address, and Try again opens it"; "a style that has gone shows one line and clears the address". `.manage.test.ts`: "Rename…, its Cancel and its Save, and choosing another style, change the address and add no entry"; "a fresh Rename address shows the name field"; "deleting the open style moves the address to the style now shown, adds no entry and shows no line". Fail because the window keeps its state to itself.
    - The dialog owns a `CustomerStyleAddress`, in `menu-window-address.ts`, so `renderCustomerOnlineEditor` and both pages pass nothing new. When the page's address is not this menu's, a plain click opens the window locally.
    - Changes inside the window use `DialogEntryHistory.writeStep` with `replace: true`, after `leave.request(…)` has returned `proceeded` and never inside its `proceed`: with unsaved tab settings a write there is refused as busy and the address stays behind. A plain address change would lose track of which history entry the window owns, because the style is part of the address.
-   - The dialog's card shows the line with `ListRefusalActions`, so it works on both pages. Opening the window clears it. New string `customer_menu.style.unavailable`, in every language table and `t.test.ts`:
+   - The dialog shows the line just below its card with `ListRefusalActions`, so it works on both pages. On a phone, Print's Preview hides the card but not the window or the line. Opening the window clears it. New string `customer_menu.style.unavailable`, in every language table and `t.test.ts`:
      - en: This style is no longer available.
      - es: Este estilo ya no está disponible.
      - ca: Aquest estil ja no està disponible.
@@ -167,7 +167,7 @@ files:
 
 Description line:
 
-- `Design rule change: on the Customer menu tab of a menu or a set menu, Change… is a link with the same look, and so is Rename… in the style window. A new tab shows that tab with the style open. If the style has gone, the floating red box says "This style is no longer available."`
+- `Design rule change: on the Customer menu tab of a menu or a set menu, Change… is a link with the same look, and so is Rename… in the style window. A new tab shows that tab with the style open. If the style has gone, a red box just below the style says "This style is no longer available."`
 
 ### PR 2 Land-check
 
@@ -187,10 +187,11 @@ files:
 - apps/dashboard/src/screens/menus-screen.customer-online.unsaved.test.ts
 - apps/dashboard/src/screens/set-menus-screen.ts
 - apps/dashboard/src/screens/set-menus-screen.test.ts
-- apps/dashboard/src/screens/set-menus-screen.unsaved.test.ts
 - apps/dashboard/src/widgets/menu-customer-style-card.ts
 - apps/dashboard/src/widgets/menu-customer-style-dialog.ts
 - apps/dashboard/src/widgets/menu-customer-style-dialog*.test.ts
+- apps/dashboard/src/widgets/menu-online-save.ts
+- apps/dashboard/src/widgets/menu-patch-tree.ts
 - apps/dashboard/src/i18n/strings.ts
 - apps/dashboard/src/i18n/strings/menu-editor.ts
 - apps/dashboard/src/i18n/strings/menu-editor-gl.ts

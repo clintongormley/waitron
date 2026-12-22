@@ -526,6 +526,8 @@ Usa **Cambia o nome…** para cambiar o nome do estilo seleccionado. Antes de co
 comproba que cartas comezarán a usalo. Para eliminar un estilo que usa unha carta, garda primeiro
 outro nesa carta. Para eliminar o predeterminado do local, marca antes outro como predeterminado.
 
+Preme con Ctrl (Comando nun Mac) en **Cambia…** ou **Cambia o nome…** para abrir o estilo noutra lapela.
+
 Na vista previa da carta para a clientela, escolle **Ordenador** para vela máis ancha ou **Móbil**
 para repasar a lista. No móbil, despraza a vista de **Ordenador** cara aos lados para ver todo o ancho.
 
