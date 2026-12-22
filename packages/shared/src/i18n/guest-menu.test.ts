@@ -41,3 +41,12 @@ it.each([
 ])("gives a one-sentence empty search status in %s", (language, status) => {
   expect(guestMenuWords(language, "en").text.noDishes).toBe(status);
 });
+
+it("keeps the venue's allergy warning for guests requesting Basque", () => {
+  const menu = guestMenuWords("eu-ES", "es");
+  expect(menu.language).toBe("es");
+  expect(menu.text.allergens).toBe("Alérgenos");
+  expect(menu.text.askAboutAllergens).toBe(
+    "Los iconos muestran los alérgenos declarados. La ausencia de iconos no significa que no haya alérgenos. Informa al personal de tus alergias.",
+  );
+});

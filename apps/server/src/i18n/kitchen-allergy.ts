@@ -1,4 +1,4 @@
-import { allergenLabel, type AllergenCode, type Kind } from "@waitron/shared";
+import { allergenLabel, type AllergenCode } from "@waitron/shared";
 import type { KitchenLanguage } from "./kitchen-ticket.js";
 
 const CATALAN_ALLERGY_WORDS = {
@@ -108,50 +108,12 @@ export const ALLERGEN_KIND_NAMES: Record<string, CapturedLabels> = {
   macadamia: { en: "Macadamia or Queensland nuts", es: "Nueces macadamia o nueces de Australia" },
 };
 
-type AllergenWords = Readonly<Record<AllergenCode | Kind, string>>;
-type TicketOnlyLanguage = "eu";
-
-const REGIONAL_ALLERGEN_NAMES = {
-  eu: {
-    gluten: "Glutena duten zerealak",
-    crustaceans: "Krustazeoak",
-    eggs: "Arrautzak",
-    fish: "Arraina",
-    peanuts: "Kakahueteak",
-    soybeans: "Soja",
-    milk: "Esnea",
-    nuts: "Oskoldun fruitu lehorrak",
-    celery: "Apioa",
-    mustard: "Ziapea",
-    sesame: "Sesamo-haziak",
-    sulphites: "Sufre dioxidoa eta sulfitoak",
-    lupin: "Lupinuak",
-    molluscs: "Moluskuak",
-    wheat: "Garia",
-    rye: "Zekalea",
-    barley: "Garagarra",
-    oats: "Oloa",
-    spelt: "Espelta",
-    kamut: "Khorasan garia",
-    almonds: "Arbendolak",
-    hazelnuts: "Hurrak",
-    walnuts: "Intxaurrak",
-    cashews: "Anakardoak",
-    pecans: "Pekan-intxaurrak",
-    brazil_nuts: "Brasilgo intxaurrak",
-    pistachios: "Pistatxoak",
-    macadamia: "Makadamia edo Queenslandeko intxaurrak",
-  },
-} satisfies Record<TicketOnlyLanguage, AllergenWords>;
-
 function allergenWord(
   key: string,
-  language: keyof CapturedLabels | TicketOnlyLanguage,
+  language: keyof CapturedLabels,
   captured: Readonly<Record<string, CapturedLabels>>,
 ): string {
-  if (!Object.hasOwn(captured, key)) return key;
-  if (language === "en" || language === "es") return captured[key]![language];
-  return REGIONAL_ALLERGEN_NAMES[language][key as AllergenCode | Kind];
+  return Object.hasOwn(captured, key) ? captured[key]![language] : key;
 }
 
 export function kitchenAllergenLabel(
@@ -159,7 +121,7 @@ export function kitchenAllergenLabel(
   entry: { kinds?: readonly string[] },
   language: KitchenLanguage,
 ): string {
-  if (language === "ca" || language === "ca-ES-valencia" || language === "gl") {
+  if (language !== "en" && language !== "es") {
     return allergenLabel(code, entry, language);
   }
   const name = allergenWord(code, language, ALLERGEN_NAMES);

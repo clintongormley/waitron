@@ -28,6 +28,7 @@ describe("A669 kitchen words", () => {
       ["ca-ES", "ca"],
       ["ca-ES-valencia", "ca-ES-valencia"],
       ["gl-ES", "gl"],
+      ["eu-ES", "eu"],
     ] as const) {
       for (const code of ALLERGEN_CODES) {
         expect(kitchenAllergenLabel(code, {}, ticketLanguage)).toBe(
