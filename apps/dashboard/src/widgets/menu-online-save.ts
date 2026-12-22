@@ -208,6 +208,7 @@ export const menuOnlineStyles = css`
   .online-embed {
     padding-block-start: var(--wt-space-3);
   }
+  .online-copy-result + .form-message,
   .online-embed > wt-button {
     justify-self: start;
     scroll-margin-block-end: calc(var(--wt-tap-min) + var(--wt-space-6) + var(--wt-space-1));
@@ -725,6 +726,12 @@ export class MenuOnlineSave implements ReactiveController {
     window.clearTimeout(this.#copyTimer);
     this.#copyFeedback = { target, copied };
     this.host.requestUpdate();
+    if (!copied) {
+      await this.host.updateComplete;
+      this.host.shadowRoot
+        ?.querySelector(".online-copy-result + .form-message")
+        ?.scrollIntoView({ block: "nearest" });
+    }
     if (copied)
       this.#copyTimer = window.setTimeout(() => {
         this.#copyFeedback = undefined;

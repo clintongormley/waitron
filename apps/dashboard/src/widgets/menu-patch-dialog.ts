@@ -41,7 +41,7 @@ import type {
   MenuPublicationsAnswer,
   PatchDraftAnswer,
 } from "../api/client.js";
-import { codeMessage, codeOf } from "../i18n/codes.js";
+import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import {
