@@ -95,12 +95,9 @@ export function checkedWindowCard(
   const mark = marks.get(id);
   if (!mark?.fromWindow) return;
   if ("payment" in result) {
-    if (
-      !mark.submissionId &&
-      result.balance.workingOrderId === id &&
-      result.payment.state !== "pending" &&
-      !result.balance.payments.some((p) => p.state === "pending")
-    )
+    if (result.balance.workingOrderId !== id) return;
+    if (result.payment.state === "pending") marks.set(id, { ...mark, windowCause: "pending" });
+    else if (!mark.submissionId && !result.balance.payments.some((p) => p.state === "pending"))
       marks.delete(id);
   } else if (result.code === "unread" && mark.windowCause === "reader")
     marks.set(id, { ...mark, windowCause: undefined });

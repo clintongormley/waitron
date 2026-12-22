@@ -1561,9 +1561,7 @@ it.each([undefined, "42.00"])(
  * box hold that card as `state`, and the bill as `now`. */
 async function unsettledCard(
   answers: Parameters<typeof findBill>[0] = [],
-  close = true,
-  counter = false,
-  phone = counter,
+  { close = true, counter = false, phone = false, lost = false } = {},
 ) {
   const balance: BillBalance = { ...owing };
   const row = counter
@@ -1572,7 +1570,7 @@ async function unsettledCard(
   const getFindBill = vi.fn().mockResolvedValue(row);
   const { el, api, posts } = await findBill(
     [
-      () => json(timeoutFor(posts)),
+      ...(lost ? [lostReply, refusal("server.internal", 500)] : [() => json(timeoutFor(posts))]),
       () => readerAnswer("pending", { ...windowReaderTimeout.balance, payments: [] }),
       ...answers,
     ],
@@ -1580,11 +1578,18 @@ async function unsettledCard(
     { boxBalance: balance, getFindBill, smallScreen: phone },
   );
   const first = await payWith(el, "card");
-  await expect.poll(() => inDialog(el, "[data-check-pending]")).toBeTruthy();
-  await press(el, "[data-check-pending]");
-  await expect.poll(() => posts).toHaveLength(2);
+  if (lost) {
+    await expect.poll(() => inDialog(el, "wt-form-actions")?.error).toBe(t("bill_pay.unconfirmed"));
+    await press(el, "[data-pay-confirm]");
+  } else {
+    await expect.poll(() => inDialog(el, "[data-check-pending]")).toBeTruthy();
+    await press(el, "[data-check-pending]");
+  }
+  await expect.poll(() => windowOf(el)?.error).toBe("deferred_close.payment_unconfirmed");
+  expect(posts).toHaveLength(lost ? 3 : 2);
   await expect.poll(() => first.busy).toBe(false);
   expectCheck(posts);
+  if (lost) expectCheck(posts, 2);
   expect(first.shadowRoot!.textContent).toContain(t("bill_pay.state_pending"));
   const { submissionId } = payments(posts)[0]!.body as { submissionId: string };
   const end = (state: BillPaymentView["state"], now: Partial<BillBalance> = {}) =>
@@ -1608,7 +1613,7 @@ async function unsettledCard(
 }
 
 it("Back shows the remaining debt after a failed card and cash elsewhere without opening Pay again", async () => {
-  const { el, posts, end, getFindBill } = await unsettledCard([], false);
+  const { el, posts, end, getFindBill } = await unsettledCard([], { close: false });
   getFindBill.mockResolvedValue({
     ...found,
     state: "part-paid",
@@ -1623,7 +1628,7 @@ it("Back shows the remaining debt after a failed card and cash elsewhere without
 });
 
 it("Back closes a bill settled by the reader without opening Pay again", async () => {
-  const { el, api, posts, end, getFindBill } = await unsettledCard([], false);
+  const { el, api, posts, end, getFindBill } = await unsettledCard([], { close: false });
   api.printReceipt = vi.fn().mockResolvedValue(undefined);
   getFindBill.mockRejectedValue({ code: "working_order.not_found", status: 404 });
   end("received", settled);
@@ -1634,7 +1639,7 @@ it("Back closes a bill settled by the reader without opening Pay again", async (
 });
 
 it("Check again on a placed Counter order on a phone, then Back and Pay after settlement requests the owed receipt", async () => {
-  const { el, api, posts, end } = await unsettledCard([], true, true);
+  const { el, api, posts, end } = await unsettledCard([], { counter: true, phone: true });
   expect(windowOf(el)?.bill?.stillOwed).toBe("52.00");
   api.printReceipt = vi.fn().mockResolvedValue(undefined);
   end("received", settled);
@@ -1647,7 +1652,7 @@ it("Check again on a placed Counter order on a phone, then Back and Pay after se
 it("Back after the open Pay learns of a decline clears the unanswered warning", async () => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   onTestFinished(() => void vi.useRealTimers());
-  const { el, end, getFindBill } = await unsettledCard([], false, false, true);
+  const { el, end, getFindBill } = await unsettledCard([], { close: false, phone: true });
   end("failed");
   getFindBill.mockResolvedValue(found);
   await vi.advanceTimersByTimeAsync(5000);
@@ -1657,7 +1662,7 @@ it("Back after the open Pay learns of a decline clears the unanswered warning", 
 });
 
 it("Back leaves the list with a read error when the box cannot answer", async () => {
-  const { el, getFindBill } = await unsettledCard([], false);
+  const { el, getFindBill } = await unsettledCard([], { close: false });
   getFindBill.mockRejectedValue(new TypeError("Failed to fetch"));
   await closeBillPay(el);
   await expect.poll(() => windowOf(el)).toBeNull();
@@ -2125,29 +2130,26 @@ const lostReply = () => {
 };
 
 it.each([
-  ["got no reply from the box", lostReply, "sale.unconfirmed"],
-  ["the reader did not answer", () => readerAnswer("timeout"), "card_timeout"],
+  ["got no reply from the box", true],
+  ["the reader did not answer", false],
 ] as const)(
-  "after a Charge that %s, a check the box answers as still pending makes Pay and the window say the payment could not be confirmed, and Pay takes only Check again, Cash and Other card machine greyed",
-  async (_, first, refused) => {
-    const { el, posts } = await findBill([first, () => readerAnswer("pending")]);
-    const shown = await openPay(el);
-    emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
-    await vi.waitFor(() => expect(shown.refusal?.code).toBe(refused));
-    await vi.waitFor(() => expect(shown.busy).toBe(false));
-    emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
-    await vi.waitFor(() => expect(posts).toHaveLength(2));
-    await vi.waitFor(() => expect(shown.busy).toBe(false));
-    expectCheck(posts);
-    expect(shown.refusal).toBeNull();
-    expect(shownLine(shown)).toBe(t("deferred_close.payment_unconfirmed"));
-    expect(offered(shown)).toEqual(["on", "greyed", "greyed"]);
-
-    emit(shown, "presented-pay-close");
-    await vi.waitFor(() => expect(pay(el)).toBeNull());
-    await flush(el);
-
+  "after a Charge that %s, a check the box answers as still pending keeps €52 held, warns on Back and leaves only Check again on reopening",
+  async (_, lost) => {
+    const { el, posts } = await unsettledCard([], { close: false, lost });
+    expect(inDialog(el, "[data-pay-taken]")?.textContent).toContain(
+      t("bill_pay.card_pending").replace("{amount}", money("52.00")),
+    );
+    expect(dialog(el)!.refusal).toBeNull();
+    expect(inDialog(el, "[data-pay-reserved]")?.textContent).toContain(money("52.00"));
+    expect(offered(dialog(el)!)).toEqual(["none", "none", "none"]);
+    expect(inDialog(el, "[data-check-pending]")?.textContent?.trim()).toBe(t("bill_pay.recheck"));
+    await closeBillPay(el);
     expect(redLine(windowOf(el)!)).toBe(t("deferred_close.payment_unconfirmed"));
+    const again = await openCollectionPay(el);
+    expect(redLine(again)).toBe(t("deferred_close.payment_unconfirmed"));
+    expect(offered(again)).toEqual(["on", "greyed", "greyed"]);
+    expect(cardLabel(again)).toBe(t("bill_pay.recheck"));
+    expect(posts).toHaveLength(lost ? 3 : 2);
   },
 );
 
