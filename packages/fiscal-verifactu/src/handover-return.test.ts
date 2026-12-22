@@ -2958,3 +2958,70 @@ it("counts a completed cash request once across boxes only with the same fingerp
     expect(receiver.db.all(sql`select id from refunds`)).toEqual([{ id: "retry" }]);
   }
 });
+
+it("accounts for a rejected payment on the first return of its invoice", async () => {
+  const source = await original("Source", 1, copyBase);
+  const localSale = await seedSale(receiver.db, source, 2);
+  const settledAt = "2026-07-20T17:21:00.000Z";
+  for (const [db, saleId, id] of [
+    [suite.db, source.saleId, "old"],
+    [receiver.db, localSale, "new"],
+  ] as const) {
+    await billPayment(db, "shared");
+    await db.insert(tenders).values({
+      id,
+      saleId,
+      method: "cash",
+      amount: 200,
+      tipAmount: 0,
+      settledAt,
+      billPaymentId: "shared",
+    });
+  }
+  await suite.db.insert(refunds).values({
+    id: "returned",
+    saleId: source.saleId,
+    tenderId: "old",
+    submissionId: "request",
+    fingerprint: "request",
+    appliedAmount: 50,
+    reason: "Overpayment",
+    authorizedBy: "operator",
+    requestedBy: "operator",
+    source: "device",
+    deviceId: source.deviceId,
+    nodeId: source.nodeId,
+    method: "cash",
+    state: "completed",
+    createdAt: settledAt,
+    completedAt: settledAt,
+  });
+  const batch = await withTransaction(suite.db, (tx) => readReturnedOriginals(tx, source.nodeId));
+  const differences: unknown[] = [];
+  expect(
+    await withTransaction(receiver.db, (tx) =>
+      receiveReturnedOriginals(tx, source.nodeId, batch, new Date(settledAt), {
+        own: {
+          accepted: [],
+          recordDifference: async (difference) => {
+            differences.push(difference);
+          },
+        },
+      }),
+    ),
+  ).toEqual({ complete: true });
+  expect(differences).toEqual([
+    {
+      saleId: source.saleId,
+      differenceKey: "payment",
+      oldBox: [
+        { method: "cash", amount: 200, tip: 0, at: settledAt, outcome: null },
+        { method: "cash", amount: 50, tip: 0, at: settledAt, outcome: "completed" },
+      ],
+      newBox: [],
+    },
+  ]);
+  expect(receiver.db.all(sql`select id from refunds`)).toEqual([]);
+  expect(receiver.db.all(sql`select id from tenders`)).toEqual([{ id: "new" }]);
+  expect(receiver.db.all(sql`select id from verifactu_records`)).toEqual([{ id: source.recordId }]);
+});

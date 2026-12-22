@@ -1,4 +1,4 @@
-import type { Transaction } from "@waitron/db";
+import type { handoverPaymentDifferences, Transaction } from "@waitron/db";
 import type { CanonicalValue } from "@waitron/membership";
 import { AppError, type ErrorCode, type ErrorParams } from "@waitron/shared";
 import type { BackupQuery } from "@waitron/store";
@@ -42,7 +42,15 @@ export interface UnreturnedChain {
  * accepted, or other boxes' records sent on to the main box named, for which no clash is accepted.
  */
 export type ReturnedRecordsOwner =
-  | { readonly own: { readonly accepted: readonly string[] }; readonly others?: never }
+  | {
+      readonly own: {
+        readonly accepted: readonly string[];
+        readonly recordDifference?: (
+          row: Omit<typeof handoverPaymentDifferences.$inferInsert, "operationId">,
+        ) => Promise<void>;
+      };
+      readonly others?: never;
+    }
   | { readonly others: { readonly destinationNodeId: string }; readonly own?: never };
 
 /** Thrown by a module's `lacking` seat when another box's `holdings` are not in its shape. */

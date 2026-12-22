@@ -268,6 +268,80 @@ function matchesReturn(tx: Transaction, table: string, row: ReturnRow) {
   );
 }
 
+function paymentComparison(
+  tx: Transaction,
+  sourceNodeId: string,
+  returned: ReturnedOriginals,
+  sale: ReturnRow,
+) {
+  const matches = (table: string, row: ReturnRow) => matchesReturn(tx, table, row);
+  const forSale = (rows: ReturnRow[]) =>
+    rows
+      .filter((row) => row.sale_id === sale.id)
+      .sort((a, b) => (String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0));
+  const incoming = {
+    tenders: forSale(returned.tenders).map((row) => normalized("tenders", row)),
+    settlements: forSale(returned.settlements),
+    refunds: forSale(returned.refunds),
+  };
+  const own = {
+    tenders: tx
+      .all<ReturnRow>(sql`select * from tenders where sale_id = ${sale.id} order by id`)
+      .map((row) => normalized("tenders", row)),
+    settlements: tx.all<ReturnRow>(
+      sql`select * from sale_settlements where sale_id = ${sale.id} order by id`,
+    ),
+    refunds: tx.all<ReturnRow>(sql`select * from refunds where sale_id = ${sale.id} order by id`),
+  };
+  const records = forSale(returned.records);
+  const originalsMatch =
+    matches("sales", sale) &&
+    records.length > 0 &&
+    records.every((row) => matches("verifactu_records", row));
+  const eligible =
+    originalsMatch &&
+    sale.node_id === sourceNodeId &&
+    records.every((row) => row.node_id === sourceNodeId) &&
+    !forSale(returned.captures).length &&
+    !returned.orders.some((row) => row.id === sale.working_order_id) &&
+    incoming.refunds.every((row) => row.state === "completed") &&
+    own.refunds.every(
+      (row) =>
+        row.state === "completed" ||
+        (row.state === "failed" &&
+          incoming.refunds.some(
+            (other) =>
+              other.id === row.id &&
+              other.tender_id === row.tender_id &&
+              other.node_id === row.node_id,
+          )),
+    );
+  return { incoming, own, records, eligible };
+}
+
+function refundFigure(row: ReturnRow) {
+  return {
+    method: String(row.method),
+    amount: Number(row.applied_amount),
+    tip: Number(row.tip_amount),
+    at: String(row.completed_at ?? row.failed_at),
+    outcome: row.state === "failed" ? ("failed" as const) : ("completed" as const),
+  };
+}
+
+function paymentFigures(side: { tenders: ReturnRow[]; refunds: ReturnRow[] }) {
+  return [
+    ...side.tenders.map((row) => ({
+      method: String(row.method),
+      amount: Number(row.amount) - Number(row.tip_amount),
+      tip: Number(row.tip_amount),
+      at: String(row.settled_at),
+      outcome: null,
+    })),
+    ...side.refunds.map(refundFigure),
+  ];
+}
+
 export async function inspectReturnedPayments(
   tx: Transaction,
   sourceNodeId: string,
@@ -290,29 +364,12 @@ export async function inspectReturnedPayments(
   );
   const discrepancies: ReturnDiscrepancy[] = [];
   for (const sale of returned.sales) {
-    const forSale = (rows: ReturnRow[]) =>
-      rows
-        .filter((row) => row.sale_id === sale.id)
-        .sort((a, b) => (String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0));
-    const incoming = {
-      tenders: forSale(returned.tenders).map((row) => normalized("tenders", row)),
-      settlements: forSale(returned.settlements),
-      refunds: forSale(returned.refunds),
-    };
-    const own = {
-      tenders: tx
-        .all<ReturnRow>(sql`select * from tenders where sale_id = ${sale.id} order by id`)
-        .map((row) => normalized("tenders", row)),
-      settlements: tx.all<ReturnRow>(
-        sql`select * from sale_settlements where sale_id = ${sale.id} order by id`,
-      ),
-      refunds: tx.all<ReturnRow>(sql`select * from refunds where sale_id = ${sale.id} order by id`),
-    };
-    const records = forSale(returned.records);
-    const originalsMatch =
-      matches("sales", sale) &&
-      records.length > 0 &&
-      records.every((row) => matches("verifactu_records", row));
+    const { incoming, own, records, eligible } = paymentComparison(
+      tx,
+      sourceNodeId,
+      returned,
+      sale,
+    );
     if (
       canonicalize(incoming.tenders) === canonicalize(own.tenders) &&
       canonicalize(incoming.settlements) === canonicalize(own.settlements) &&
@@ -321,23 +378,6 @@ export async function inspectReturnedPayments(
     )
       continue;
     const original = { sale: normalized("sales", sale), records };
-    const eligible =
-      originalsMatch &&
-      records.every((row) => row.node_id === sourceNodeId && matches("verifactu_records", row)) &&
-      !forSale(returned.captures).length &&
-      !returned.orders.some((row) => row.id === sale.working_order_id) &&
-      incoming.refunds.every((row) => row.state === "completed") &&
-      own.refunds.every(
-        (row) =>
-          row.state === "completed" ||
-          (row.state === "failed" &&
-            incoming.refunds.some(
-              (other) =>
-                other.id === row.id &&
-                other.tender_id === row.tender_id &&
-                other.node_id === row.node_id,
-            )),
-      );
     discrepancies.push({
       saleId: String(sale.id),
       eligible,
@@ -489,6 +529,55 @@ export async function receiveReturnedOriginals(
   );
   // For another box's batch, a sale or payment row that differs from the receiver's leaves the
   // receiver's in place without making the batch incomplete; only its records decide that.
+  let inserted = false;
+  let nextRecord = 0;
+  // Preserve chain order while settling each sale before its later corrections.
+  async function storeRecords(final = false) {
+    while (nextRecord < allowed.length) {
+      const record = allowed[nextRecord]!;
+      if (!final && record.sale_id !== null && !held(tx, "sales", record.sale_id)) break;
+      nextRecord++;
+      if (held(tx, "verifactu_records", record.id)) continue;
+      await insertRow(tx, "verifactu_records", record);
+      inserted = true;
+      const delivery = returned.deliveries.find((row) => row.registro_id === record.id);
+      await insertRow(
+        tx,
+        "verifactu_submissions",
+        delivery ?? {
+          registro_id: record.id!,
+          estado: "pendiente",
+          proximo_intento_en: now.toISOString(),
+        },
+      );
+      if (delivery?.estado === "rechazado")
+        await openFilingCase(tx, {
+          registroId: String(record.id),
+          cause: "fiscal.registro_rechazado",
+          evidence: {
+            codigo: delivery.codigo_error === null ? null : Number(delivery.codigo_error),
+            mensaje: delivery.mensaje_error as string | null,
+            csv: delivery.csv as string | null,
+          },
+          now,
+        });
+      if (delivery?.estado === "aceptado_con_errores")
+        await openAcceptedWithErrorsCase(tx, {
+          registroId: String(record.id),
+          codigo: delivery.codigo_error === null ? null : Number(delivery.codigo_error),
+          mensaje: delivery.mensaje_error as string | null,
+          csv: delivery.csv as string | null,
+          now,
+        });
+      if (delivery?.estado === "retenido")
+        await openFilingCase(tx, {
+          registroId: String(record.id),
+          cause: "fiscal.anulacion_retenida",
+          evidence: { codigo: null, mensaje: null, csv: null },
+          now,
+        });
+    }
+  }
   let saleRowsDiffer = false;
   for (const sale of salesInFilingOrder(returned.sales, allowed)) {
     if (!held(tx, "sales", sale.id)) {
@@ -519,6 +608,9 @@ export async function receiveReturnedOriginals(
           .values({ saleId: String(sale.id), workingOrderId: String(billId) });
     }
     if (acceptedSales.has(String(sale.id))) continue;
+    const recordDifference = owner.own?.recordDifference;
+    if (recordDifference) await storeRecords();
+    const comparison = recordDifference && paymentComparison(tx, sourceNodeId, returned, sale);
     try {
       await inSavepoint(async (paymentTx) => {
         for (const tender of returned.tenders.filter((row) => row.sale_id === sale.id)) {
@@ -590,51 +682,25 @@ export async function receiveReturnedOriginals(
         !triggerRaised(error, POST_SETTLEMENT_REFUSAL)
       )
         throw error;
-      saleRowsDiffer = true;
+      if (
+        recordDifference &&
+        comparison?.eligible &&
+        !refusalOn(error, UNIQUE_VIOLATION, {
+          table: "refunds",
+          columns: ["sale_id", "submission_id"],
+        })
+      ) {
+        await recordDifference({
+          saleId: String(sale.id),
+          differenceKey: "payment",
+          oldBox: paymentFigures(comparison.incoming),
+          newBox: paymentFigures({ ...comparison.own, refunds: [] }),
+        });
+        acceptedSales.add(String(sale.id));
+      } else saleRowsDiffer = true;
     }
   }
-  let inserted = false;
-  for (const record of allowed) {
-    if (held(tx, "verifactu_records", record.id)) continue;
-    await insertRow(tx, "verifactu_records", record);
-    inserted = true;
-    const delivery = returned.deliveries.find((row) => row.registro_id === record.id);
-    await insertRow(
-      tx,
-      "verifactu_submissions",
-      delivery ?? {
-        registro_id: record.id!,
-        estado: "pendiente",
-        proximo_intento_en: now.toISOString(),
-      },
-    );
-    if (delivery?.estado === "rechazado")
-      await openFilingCase(tx, {
-        registroId: String(record.id),
-        cause: "fiscal.registro_rechazado",
-        evidence: {
-          codigo: delivery.codigo_error === null ? null : Number(delivery.codigo_error),
-          mensaje: delivery.mensaje_error as string | null,
-          csv: delivery.csv as string | null,
-        },
-        now,
-      });
-    if (delivery?.estado === "aceptado_con_errores")
-      await openAcceptedWithErrorsCase(tx, {
-        registroId: String(record.id),
-        codigo: delivery.codigo_error === null ? null : Number(delivery.codigo_error),
-        mensaje: delivery.mensaje_error as string | null,
-        csv: delivery.csv as string | null,
-        now,
-      });
-    if (delivery?.estado === "retenido")
-      await openFilingCase(tx, {
-        registroId: String(record.id),
-        cause: "fiscal.anulacion_retenida",
-        evidence: { codigo: null, mensaje: null, csv: null },
-        now,
-      });
-  }
+  await storeRecords(true);
   for (const row of returned.voids) {
     if (!needed.has(row.sale_id)) continue;
     const own = held(tx, "sale_voids", row.id);
