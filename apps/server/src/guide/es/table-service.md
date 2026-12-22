@@ -639,7 +639,7 @@ rellenada, como se explica en [Devolución desde un ticket](table-service.md#giv
 
 Cuando eliges **Cerrar mesa** y una cuenta pagada aún tiene platos sin servir, una ventana con un
 título como **2 platos sin servir** los muestra, y puedes cancelarlos todos o, si alguno tiene comanda de estación, pasar
-la comida al mostrador. Puedes elegir la devolución plato por plato. El ticket de anulación
+la comida al mostrador. Indicas qué ha pasado con cada plato. El ticket de anulación
 sigue el [ajuste de agrupación de la estación](kitchen-service.md#identical-dishes).
 
 Para cada plato enviado a cocina, elige **Aún no se ha empezado**, **Empezado, se cobra** o

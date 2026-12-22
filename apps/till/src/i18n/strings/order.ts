@@ -574,7 +574,7 @@ export const catalanOrderEntry = {
   "table.send_these": "Envia’n {n} ara",
   "table.send_these_one": "Envia’n 1 ara",
   "table.sent_more": "Més accions per a {name}",
-  "table.sent_not_started": "Encara no",
+  "table.sent_not_started": "Encara no s’ha començat",
   "table.sent_note": "Nota",
   "table.sent_other_bill": "Un altre compte",
   "table.sent_started": "Ja ha començat",

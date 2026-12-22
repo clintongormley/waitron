@@ -642,6 +642,7 @@ it("keeps Back at the top and the collection below the main action and message",
   )!;
   expect(message).toBeDefined();
   const text = message.getBoundingClientRect();
+  expect((await formMessageOf(actions))!.getBoundingClientRect().left).toBeCloseTo(main.left, 0);
   expect(text.bottom).toBeLessThanOrEqual(main.top);
   expect(back.bottom).toBeLessThanOrEqual(text.top);
   expect(text.top).toBeLessThan(collectBox.top);
@@ -722,6 +723,7 @@ it("gives a free item no separate refund choice and brings it back with every pa
   expect(
     root(el).querySelector('[data-dish="water"] :is([data-removal],wt-choice-tile)'),
   ).toBeNull();
+  expect(root(el).querySelector('[data-dish="water"] .amount')?.textContent).toBe("−\u2060€1.67");
   expect(button(el).textContent?.trim()).toBe("Cancel and refund €16.00");
   const calls = collect(el);
   await click(el, "[data-confirm]");
@@ -871,6 +873,10 @@ it("waits for both kitchen decisions before adding the unsent dessert to the ref
     "Started, still charge",
     "Started, don't charge",
   ]);
+  const hint = cards[0]!.shadowRoot!.querySelector('[part="hint"]')!;
+  expect(getComputedStyle(hint).fontWeight).toBe(
+    getComputedStyle(root(el).querySelector(".name")!).fontWeight,
+  );
   expect(cards.every((card) => !card.selected)).toBe(true);
   expect(cards[0]!.closest('[role="group"]')?.getAttribute("aria-label")).toBe(
     "Has the kitchen started it?",
@@ -895,6 +901,7 @@ it("still asks the kitchen question for a free or previously refunded dish witho
   });
   const calls = collect(el);
   expect(root(el).textContent).toContain("€5.00 already refunded");
+  expect(root(el).querySelectorAll("[data-sheet-question] .required")).toHaveLength(2);
   expect(root(el).textContent).toContain("Given free: no refund");
   expect([...root(el).querySelectorAll("wt-choice-tile")].map((tile) => tile.label)).toEqual([
     "Not started yet",

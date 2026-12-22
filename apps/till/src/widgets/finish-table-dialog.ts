@@ -69,7 +69,18 @@ export class TillFinishTableDialog extends LitElement {
         margin: 0;
         overflow-wrap: anywhere;
       }
+      .bill,
+      [data-preparation],
+      [data-removal] {
+        color: var(--wt-color-text-muted);
+      }
+      [data-preparation],
+      [data-removal] {
+        font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
+        margin-block-start: calc(-1 * var(--wt-space-2));
+      }
       .name {
+        font-size: calc((var(--wt-font-size-md) + 3 * var(--wt-font-size-lg)) / 4);
         font-weight: var(--wt-font-weight-bold);
       }
       [role="group"] {
@@ -79,11 +90,16 @@ export class TillFinishTableDialog extends LitElement {
       [data-started] till-fired-ago {
         text-transform: lowercase;
       }
+      .amount,
+      wt-choice-tile::part(hint) {
+        color: var(--wt-color-text);
+        font-size: calc((3 * var(--wt-font-size-md) + var(--wt-font-size-lg)) / 4);
+        font-weight: var(--wt-font-weight-bold);
+        font-variant-numeric: tabular-nums;
+      }
       .amount {
         float: inline-end;
-      }
-      .finish-footer wt-form-actions {
-        padding-inline: var(--wt-space-4);
+        margin-inline-end: calc(var(--wt-space-6) + var(--wt-space-4) - var(--wt-field-line-width));
       }
     `,
   ];
@@ -314,14 +330,17 @@ export class TillFinishTableDialog extends LitElement {
                 canRefund
                   ? html`<div role="group" aria-label=${asks ? t("table.change_ask") : dish.name}>
                       ${dishAnswers(asks, started, false, amount).map((answer) => tile(answer.words, answer.preparationStarted!, answer.outcome === "remove_charge", answer.does, answerAmount(answer.amount, answer.outcome)))}
-                      ${this.allowKeepCharge && !started ? tile("cancel.paid_still_charge", false, false) : nothing}
+                      ${this.allowKeepCharge && !started ? tile("cancel.paid_still_charge", false, false, asks ? "table.sent_not_started" : null) : nothing}
                     </div>`
                   : html`
-                      ${asks ? sentChangeQuestion(null, t("table.change_ask"), html`${tile("table.sent_not_started", false, false)}${tile("table.sent_started", true, false)}`) : nothing}
+                      ${asks ? sentChangeQuestion(null, t("table.change_ask"), html`${tile("table.sent_not_started", false, false)}${tile("table.sent_started", true, false)}`, true) : nothing}
                       ${
                         this.#isFree(dish.lineId)
-                          ? html`<p data-free>
-                              ${t(this.#refunding(choice) ? "finish_table.free_refunded" : "finish_table.free_kept")}
+                          ? html`<p>
+                              ${this.#refunding(choice) && compareDecimal(amount, decimal("0")) > 0 ? html`<span class="amount">${answerAmount(amount, "remove_charge")}</span>` : nothing}
+                              <span data-free
+                                >${t(this.#refunding(choice) ? "finish_table.free_refunded" : "finish_table.free_kept")}</span
+                              >
                             </p>`
                           : html`<p>
                               ${dish.alreadyRefunded !== undefined ? fill(t("finish_table.already_refunded"), { amount: formatMoney(dish.alreadyRefunded, currentLocale()) }) : t("cancel.paid_still_charge")}
@@ -450,7 +469,7 @@ export class TillFinishTableDialog extends LitElement {
           const bill = this.bills.find((row) => row.workingOrderId === id);
           const rows = this.dishes.filter((dish) => dish.billId === id);
           const label = bill && billLabel(bill);
-          return html`${label ? html`<p class="name">${fill(t("finish_table.on_bill"), { dishes: heading(rows), bill: label, billInText: billLabelInText(label) })}</p>` : nothing}
+          return html`${label ? html`<p class="bill">${fill(t("finish_table.on_bill"), { dishes: heading(rows), bill: label, billInText: billLabelInText(label) })}</p>` : nothing}
           ${rows.map((dish) => this.#dish(dish, this.draft.choices[this.dishes.indexOf(dish)]!))}`;
         })}
         ${this.refundAtTill ? html`<p data-refund-at-till>${t("cancel_item.refund_at_till")}</p>` : nothing}

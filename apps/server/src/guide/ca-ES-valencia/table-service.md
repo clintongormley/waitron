@@ -620,7 +620,7 @@ emplenada, com s’explica en [Retorna diners des d’un tiquet](table-service.m
 Quan tries **Tanca la taula** i un compte pagat encara té plats que ningú ha servit, una finestra
 amb un títol com, per exemple, **2 plats sense servir** els mostra, i pots cancel·lar-los tots o,
 quan algun té tiquet d’estació, passar el menjar al
-taulell. Tries una devolució per a cada plat. El tiquet de cancel·lació de la cuina seguix
+taulell. Indiques què ha passat amb cada plat. El tiquet de cancel·lació de la cuina seguix
 l’[ajust d’agrupació de l’estació](kitchen-service.md#identical-dishes).
 
 Per a cada plat enviat a cuina, tria **Encara no**, **Ja començat, es cobra** o **Ja començat,

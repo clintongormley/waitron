@@ -1466,6 +1466,9 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       refundHandoff: true,
     });
     expect(card("cancel.paid_still_charge")).not.toBeNull();
+    expect(card("cancel.paid_still_charge")!.textContent?.trim()).toBe(
+      fired ? "Not started yet" : "",
+    );
     if (error.code !== "tab.free_item_with_dish") {
       const root = finishDialog(el)!.shadowRoot!;
       expect(root.querySelector<WtCombobox>('wt-combobox[name="reason"]')!.value).toBe("r-cancel");

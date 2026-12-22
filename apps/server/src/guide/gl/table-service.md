@@ -694,8 +694,7 @@ datos xa cubertos, como se explica en [Devolver diñeiro desde un tícket](table
 
 Se escolles **Pecha a mesa** e nunha conta pagada aínda quedan pratos sen servir, verás a lista
 nunha xanela titulada, por exemplo, **2 pratos sen servir**. Podes cancelalos todos ou, se algún
-ten comanda na estación, enviar a comida ao mostrador. Ti escolles se devolves o diñeiro de cada
-prato. O aviso de cancelación para a cociña segue a
+ten comanda na estación, enviar a comida ao mostrador. Indicas que pasou con cada prato. O aviso de cancelación para a cociña segue a
 [configuración de agrupación da estación](kitchen-service.md#identical-dishes).
 
 Para cada prato enviado á cociña, escolle **Aínda sen empezar**, **Xa iniciado, cóbrase** ou
@@ -718,7 +717,7 @@ Se xa devolviches unha parte ou todo o importe dun prato, verás o importe devol
 opcións. Pecha a mesa e devolve o importe restante desde o tícket.
 Se devolves parte do total da conta, cada prato de pago amosa a súa parte.
 
-Escolle **Cancela e devolve** co total que se devolve ou **Cancela** se mantés todos os cobros.
+Escolle **Cancela e devolve** co total que se devolve ou **Cancela** se mantés todos os cobramentos.
 Con **Atrás** deixas a mesa aberta. Se o tícket é da xornada de hoxe, para **Cancela e devolve**
 precisas **Cobra pagamentos**. O PIN doutra persoa non serve para este permiso.
 Se é dunha xornada anterior, precisas **Emite tíckets e facturas rectificativas** no seu lugar.

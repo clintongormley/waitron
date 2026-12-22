@@ -605,7 +605,7 @@ amb un mitjà que aquest dispositiu no admet, la finestra diu **Aquest dispositi
 
 Quan tries **Tanca la taula** i queden plats per servir en un compte pagat, una finestra
 amb una capçalera com ara **2 plats sense servir** els llista. Pots cancel·lar-los tots o, si almenys un té una comanda al punt de preparació, enviar-los al
-taulell. Tria si retornes l’import de cada plat. El justificant de cancel·lació de la cuina segueix la
+taulell. Indica què ha passat amb cada plat. El justificant de cancel·lació de la cuina segueix la
 [configuració d’agrupació del punt de preparació](kitchen-service.md#identical-dishes).
 
 Per a cada plat enviat a cuina, tria **Encara no**, **Ja començat, es cobra** o **Ja començat,

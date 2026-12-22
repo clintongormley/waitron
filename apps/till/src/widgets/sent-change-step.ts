@@ -58,13 +58,14 @@ export function sentChangeQuestion(
   marker: "data-sent-change-question" | "data-sent-change-kitchen-started" | null,
   sentence: string,
   answers: TemplateResult,
+  required = false,
 ): TemplateResult {
   return html`<p
       data-sheet-question
       ?data-sent-change-question=${marker === "data-sent-change-question"}
       ?data-sent-change-kitchen-started=${marker === "data-sent-change-kitchen-started"}
     >
-      ${sentence}
+      ${sentence}${required ? html`<span class="required" aria-hidden="true">*</span>` : nothing}
     </p>
     <div ?data-sent-change-answers=${marker !== null} role="group" aria-label=${sentence}>
       ${answers}

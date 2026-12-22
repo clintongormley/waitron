@@ -615,7 +615,7 @@ a way this device does not take, the sheet says **This device cannot refund this
 
 When you choose **Finish table** and a paid bill still has dishes nobody has served, a window
 headed, for example, **2 dishes not served** lists them, and you either cancel them all or, when one has a station ticket, send the food to the
-counter. You choose a refund for each dish. The kitchen's cancellation slip follows the
+counter. You say what happened to each dish. The kitchen's cancellation slip follows the
 [station's grouping setting](kitchen-service.md#identical-dishes).
 
 For each dish sent to the kitchen, choose **Not started yet**, **Started, still charge** or
