@@ -213,7 +213,7 @@ written from memory ("move on whatever is holding it back"), was something the o
 follow; `#advanceHeading` in `apps/till/src/widgets/station-queue.ts` showed the plain answer: it
 moves on the card's sent dishes at their least advanced stage (`headingStage` and `dishesAt` in
 `apps/till/src/state/kitchen-cards.ts`), so a card with nothing held moves to the next column. A
-fact taken out of a bubble goes into the guide section it links, in all five languages, if it is
+fact taken out of a bubble goes into the guide section it links, in every guide language, if it is
 not there already.
 
 ### A parent render must not restore a corrected request refusal
@@ -301,7 +301,7 @@ It misses other receiver names, computed and indirect writes, and coordinates se
 
 The user guides are Markdown files in `apps/server/src/guide/<language>/<page>.md`, in English (`en`), Spanish (`es`),
 Catalan (`ca`), Valencian (`ca-ES-valencia`) and Galician (`gl`). The box renders them at `GET /help/<language>/<page>`
-(`apps/server/src/guide-pages.ts`). A change to a screen updates its guide in all five languages.
+(`apps/server/src/guide-pages.ts`). A change to a screen updates its guide in every guide language.
 
 ### Why they are not under `docs/`
 
