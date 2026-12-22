@@ -1,5 +1,16 @@
 // Match whole templates: a static word at one position says nothing about another position.
 export const PATH_PATTERNS = [
+  "/api/problem-reports",
+  "/api/problem-reports/preview",
+  "/api/problem-reports/:id/send",
+  "/management-api/problem-reports/preview",
+  "/management-api/problem-reports/:id/send",
+  "/management-api/problem-reports/descriptions",
+  "/management-api/problem-reports/descriptions/:id/send",
+  "/management-api/problem-reports/descriptions/:id/discard",
+  "/management-api/problem-reports/saved",
+  "/management-api/problem-reports/saved/:id",
+  "/management-api/problem-reports/saved/:id/delete",
   "/management-api/absences",
   "/management-api/account-actions/complete",
   "/management-api/address-lookup",

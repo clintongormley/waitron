@@ -160,6 +160,7 @@ export function housekeepingJob(deps: {
   now(): Date;
   log: Logger;
   maxWaitMs: number;
+  expireReports?(at: Date): Promise<void>;
   steps?: readonly HousekeepingStep[];
 }): JobDefinition {
   const schedule = { kind: "wall-clock", days: "daily", at: { hour: 4, minute: 0 } } as const;
@@ -181,6 +182,12 @@ export function housekeepingJob(deps: {
             name: "activity_log",
             run: async () => {
               if (!deps.clockUnconfirmed()) await clearOldActivityLog(deps.db, ctx.now, ctx.signal);
+            },
+          },
+          {
+            name: "problem_reports",
+            run: async () => {
+              if (!deps.clockUnconfirmed()) await deps.expireReports?.(ctx.now);
             },
           },
           ...(deps.steps ?? HOUSEKEEPING_STEPS).map((step) => ({

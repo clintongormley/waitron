@@ -34,6 +34,8 @@ import {
   setProfileServiceAccess,
 } from "@waitron/venue-service";
 import { mountDeviceLiveApi } from "./device-live-api.js";
+import { createProblemReportStore } from "./problem-report-store.js";
+import { useSetupStateDir } from "./testing/setup-state-dir.js";
 import { mountProblemReportApi } from "./problem-report-api.js";
 import { LiveEvents } from "./live-api.js";
 import { clockStartUp } from "./clock-start-up.js";
@@ -60,6 +62,7 @@ import {
 
 // ROUTES executes action refusals; the inventory below classifies its remaining mounted routes.
 
+const reportDir = useSetupStateDir();
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   resetPerTest: false,
@@ -1047,7 +1050,11 @@ const ACTIONLESS_ROUTES: readonly RouteGroup[] = [
     actions: [],
     basis:
       "Request proof: problem-report-api.test.ts. Any signed-in staff member can report a problem.",
-    routes: ["GET /api/problem-reports/preview", "POST /api/problem-reports/:id/send"],
+    routes: [
+      "POST /api/problem-reports",
+      "GET /api/problem-reports/preview",
+      "POST /api/problem-reports/:id/send",
+    ],
   },
 ];
 
@@ -1105,7 +1112,18 @@ it("classifies every mounted till, device and schedule route and checks its decl
     { db: suite.db, bus: new LiveEvents(), resourceTypes: ["printers"] },
     noopLog,
   );
-  mountProblemReportApi(inventory, { db: suite.db }, noopLog);
+  mountProblemReportApi(
+    inventory,
+    {
+      db: suite.db,
+      saved: createProblemReportStore(
+        reportDir,
+        () => true,
+        () => new Date(),
+      ),
+    },
+    noopLog,
+  );
   const mounted = new Set(
     inventory.routes
       .filter(({ method, path }) => method !== "ALL" && path.startsWith("/api/"))

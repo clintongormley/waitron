@@ -373,6 +373,12 @@ export const NODE_LOCAL_MANIFEST: readonly NodeLocalManifestRow[] = [
       "Not carried: each box retains its own Cloud connection, recovery, replacement, staff authority and snapshots",
   },
   {
+    item: "problem-reports/",
+    where: "state",
+    class: "source-only",
+    treatment: "Staff reports stay on the box that received them",
+  },
+  {
     item: "logs/",
     where: "state",
     class: "source-only",

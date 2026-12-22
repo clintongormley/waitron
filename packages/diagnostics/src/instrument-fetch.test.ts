@@ -21,6 +21,15 @@ describe("maskPath", () => {
       "/management-api/products/2f1c8e2a-0000-4000-8000-000000000000/takeaway-vat-changes/2026-04-01?rate=4.00",
       "/management-api/products/:id/takeaway-vat-changes/:id",
     ],
+    ["/api/problem-reports", "/api/problem-reports"],
+    [
+      "/management-api/problem-reports/saved/private/delete",
+      "/management-api/problem-reports/saved/:id/delete",
+    ],
+    [
+      "/management-api/problem-reports/descriptions/private/send",
+      "/management-api/problem-reports/descriptions/:id/send",
+    ],
     ["/api/unknown/guest-name", "/api/:id/:id"],
     ["/api/sales", "/api/:id"],
     ["/private/guest-name", "/:id/:id"],

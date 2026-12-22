@@ -18,6 +18,8 @@ import { PERSON_HEADER } from "@waitron/shared";
 import { LiveEvents } from "./live-api.js";
 import { clockStartUp } from "./clock-start-up.js";
 import { mountScheduleApi } from "./schedule-api.js";
+import { createProblemReportStore } from "./problem-report-store.js";
+import { useSetupStateDir } from "./testing/setup-state-dir.js";
 import { mountProblemReportApi } from "./problem-report-api.js";
 import { mountDeviceApi } from "./device-api.js";
 import { DEVICE_COOKIE } from "./device-session.js";
@@ -34,6 +36,7 @@ import { leaveSessionAlone } from "./testing/tab-person.js";
 // compares status and error code (never bodies, so `GET /api/device/me` has its own tests), and
 // sends `"{}"` to any route not in `BODIES`, so it sees nothing past a route's refusal of that body.
 
+const reportDir = useSetupStateDir();
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   resetPerTest: false,
@@ -138,6 +141,7 @@ const NAMED_REFUSED = [
   "GET /api/transactions/:saleId/customer-change",
   "POST /api/transactions/:saleId/customer-change",
   "GET /api/stations",
+  "POST /api/problem-reports",
   "GET /api/problem-reports/preview",
   "POST /api/problem-reports/:id/send",
   "GET /api/stations/:id/queue",
@@ -321,7 +325,18 @@ beforeAll(async () => {
     noopLog,
   );
   mountScheduleApi(app, { db: suite.db }, noopLog);
-  mountProblemReportApi(app, { db: suite.db }, noopLog);
+  mountProblemReportApi(
+    app,
+    {
+      db: suite.db,
+      saved: createProblemReportStore(
+        reportDir,
+        () => true,
+        () => new Date(),
+      ),
+    },
+    noopLog,
+  );
   anna = await person("Anna", "staff");
   ben = await person("Ben", "admin");
   const [station] = await suite.db
