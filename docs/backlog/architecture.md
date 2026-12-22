@@ -7,10 +7,15 @@ their full text.
 
 Owner, 2026-12-02. Grey shapes while loading on every app (the till's first read, timer and notice), a pale red notice box
 with Try again for a failed load, a grey sentence centred in the list's frame for nothing here.
-On Paid, keep Back, Open drawer and New sale in place when a receipt printer's name wraps,
-when a missing or switched-off printer needs a message, or when the read fails. The printer
-list and its failure panel have different heights, and the space for Print a copy fits one row.
-See `apps/till/src/screens/till-ticket-view.ts`, `#renderDocumentPrinter`.
+
+**Paid (A2240, Lane H, 22 December 2026).** Keep Back, Open drawer and New sale in place
+when “Print a copy on Bar” appears above them. In
+`apps/till/src/screens/till-ticket-view.ts`, `#renderDocumentPrinter` waits for the printer
+list to identify Bar, and `receiptDesignation()` withholds the copy action while the original
+receipt is queued or printing. Either answer can add a row and move the buttons down 52 px.
+Allow for wrapped printer names and messages of different heights when a printer is missing,
+switched off or could not be read.
+
 Move the remaining Dashboard read errors to the shared panel. The Menus status reset has a
 local style allowance in `scripts/shared-refusal-lines.test.ts` (`menu-list-layout.ts`).
 A missing order keeps its own message.

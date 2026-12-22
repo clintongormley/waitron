@@ -94,6 +94,12 @@ it.each([
     );
     const accept = root.querySelector("[data-accept]")!.getBoundingClientRect();
     const decline = root.querySelector("[data-decline]")!.getBoundingClientRect();
+    expect(accept.left).toBe(
+      root.querySelector("[data-refresh-detail]")!.getBoundingClientRect().left,
+    );
+    expect(
+      root.querySelector("[data-refresh-detail]")!.getBoundingClientRect().top,
+    ).toBeGreaterThan(decline.bottom);
     expect(Math.max(decline.left - accept.right, decline.top - accept.bottom)).toBeGreaterThan(0);
     click(el, "[data-accept]");
     await el.updateComplete;
@@ -1359,7 +1365,9 @@ it("shows the receiving zone after accepting a long transfer", async () => {
   const { el } = await mount(undefined, [], undefined, lines);
   const root = el.shadowRoot!;
   await userEvent.click(root.querySelector("[data-accept]")!);
-  await expect
-    .poll(() => root.querySelector("[name=zoneId]")?.getBoundingClientRect().bottom)
-    .toBeLessThanOrEqual(innerHeight);
+  await vi.waitFor(() => {
+    const field = root.querySelector("[name=zoneId]")!.getBoundingClientRect();
+    expect(field.top).toBeGreaterThanOrEqual(0);
+    expect(field.bottom).toBeLessThanOrEqual(innerHeight);
+  });
 });

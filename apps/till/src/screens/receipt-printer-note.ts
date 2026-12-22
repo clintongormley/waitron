@@ -1,4 +1,3 @@
-import type { OriginalReceiptPrint } from "../api/invoice-delivery-api.js";
 import type { FirstReadView } from "@waitron/ui/src/first-read.js";
 import { html, nothing } from "lit";
 import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
@@ -96,16 +95,4 @@ export function receiptPrinterNote(
   );
   if (fault === null || (fault.kind === "none" && state.listOpen)) return nothing;
   return html`<p data-test=${FAULT_TEST[fault.kind]}>${fault.text}</p>`;
-}
-
-export function missingReceiptAction(
-  designation: "original" | "duplicate" | null,
-  print: OriginalReceiptPrint | undefined,
-  waitingForPrinter: boolean,
-  note: (kind: "original" | "duplicate") => unknown,
-) {
-  const space = html`<div aria-hidden="true" style="block-size: var(--wt-tap-min)"></div>`;
-  if (designation === null)
-    return print?.status === "queued" || print?.status === "printing" ? space : nothing;
-  return waitingForPrinter ? space : note(designation);
 }

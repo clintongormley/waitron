@@ -147,9 +147,8 @@ export class TillDepartmentTransfers extends LitElement {
         margin-block-start: var(--wt-space-4);
       }
       .choices {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-3);
+        margin-block-end: var(--wt-space-2);
+        --wt-form-actions-in-place: true;
       }
       .fields {
         display: grid;
@@ -744,7 +743,25 @@ export class TillDepartmentTransfers extends LitElement {
               ${detail.outstandingWork.length === 0 ? emptyReadMessage(t("department_transfer.no_work")) : nothing}
             `
       }
-      ${detail === undefined ? nothing : this.action ? this.#actionForm() : html`<div class="choices"><wt-button data-accept @click=${() => this.#begin("accept")}>${t("department_transfer.accept")}</wt-button><wt-button data-decline variant="secondary" @click=${() => this.#begin("decline")}>${t("department_transfer.decline")}</wt-button></div>`}
+      ${
+        detail === undefined
+          ? nothing
+          : this.action
+            ? this.#actionForm()
+            : html`<div class="choices">
+                <wt-form-actions
+                  ><wt-button slot="start" data-accept @click=${() => this.#begin("accept")}
+                    >${t("department_transfer.accept")}</wt-button
+                  ><wt-button
+                    slot="start"
+                    data-decline
+                    variant="secondary"
+                    @click=${() => this.#begin("decline")}
+                    >${t("department_transfer.decline")}</wt-button
+                  ></wt-form-actions
+                >
+              </div>`
+      }
       ${
         this.action || this.failure
           ? nothing

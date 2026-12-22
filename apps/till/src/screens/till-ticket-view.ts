@@ -24,7 +24,7 @@ import {
 } from "./ticket-delivery.js";
 import { tillTicketViewStyles } from "./till-ticket-view-styles.js";
 import { firstReadNoticeStyles } from "../widgets/first-read-notice.js";
-import * as receiptUi from "./receipt-printer-note.js";
+import { printerLoading, printerReadFailure, receiptPrinterNote } from "./receipt-printer-note.js";
 import { renderReceipt } from "./till-receipt-preview.js";
 import {
   deliveryRefusalLine,
@@ -88,6 +88,7 @@ export class TillTicketView extends LitElement {
   @property({ type: Boolean, reflect: true }) historical = false;
   @property({ type: Boolean }) historicalDelivery = false;
   @property({ attribute: false }) backKey: "find_bill.title" | "action.back" = "find_bill.title";
+  /** The Find a bill row's place, time and person, when the receipt was opened from one. */
   @property() found = "";
   /** What is left to give back on each way this receipt was paid; empty until read. */
   @property({ attribute: false }) refundableTenders: RefundableTender[] = [];
@@ -96,8 +97,10 @@ export class TillTicketView extends LitElement {
   @property({ type: Boolean }) useDeviceInvoicePrinter = false;
   @property({ type: Boolean }) receiptCopiesOnly = false;
   @property({ type: Boolean }) refundable = false;
+  /** With `saleId`, offers a past receipt's Make it a full invoice. */
   @property({ attribute: false }) fullInvoiceApi?: TillReceiptFullInvoice["api"];
   @property() saleId = "";
+  /** With `saleId`, offers a past full invoice's Change customer. */
   @property({ attribute: false }) customerChangeApi?: TicketActions["customerChangeApi"];
   @property() fullInvoiceLine = "";
   @property({ attribute: false }) fullInvoiceLineParts: EndLineParts = NO_END_PARTS;
@@ -110,6 +113,7 @@ export class TillTicketView extends LitElement {
   @property({ type: Boolean }) originalReceiptReadFailed = false;
   @property({ type: Boolean }) canPrintReceipt = true;
   @property({ type: Boolean }) canOpenDrawer = true;
+  /** A full invoice's delivery status; undefined until read. */
   @property({ attribute: false }) deliveries?: InvoiceDeliveryStatus | null;
   @property({ type: Boolean }) deliveriesReadFailed = false;
   @property({ type: Boolean }) deliveryBusy = false;
@@ -258,21 +262,17 @@ export class TillTicketView extends LitElement {
                       ${receipt || !this.#showBillA4Printer ? this.renderInvoicePrinter() : nothing}
                       ${
                         receipt
-                          ? designation === null || destination == null
-                            ? receiptUi.missingReceiptAction(
-                                designation,
-                                this.originalReceiptPrint,
-                                this.#firstRead() ||
-                                  (this.invoicePrinterOpen && this.invoicePrinterReadFailed),
-                                (kind) => this.renderReceiptPrinterNote(kind),
-                              )
-                            : html`<wt-button
-                                  data-test=${designation === "original" ? "print-receipt" : "reprint"}
-                                  variant="secondary"
-                                  ?disabled=${!destination.available || this.invoicePrinterLoading || this.invoicePrinterBlocked || this.originalReceiptBusy || this.deliveryBusy}
-                                  @click=${() => (designation === "original" ? this.#printReceipt() : this.#reprint())}
-                                  >${t(designation === "original" ? "invoice.print_on" : "invoice.print_on_copy").replace("{printer}", () => destination.name)}</wt-button
-                                >${this.renderReceiptPrinterNote(designation)}`
+                          ? designation === null
+                            ? nothing
+                            : destination == null
+                              ? this.renderReceiptPrinterNote(designation)
+                              : html`<wt-button
+                                    data-test=${designation === "original" ? "print-receipt" : "reprint"}
+                                    variant="secondary"
+                                    ?disabled=${!destination.available || this.invoicePrinterLoading || this.invoicePrinterBlocked || this.originalReceiptBusy || this.deliveryBusy}
+                                    @click=${() => (designation === "original" ? this.#printReceipt() : this.#reprint())}
+                                    >${t(designation === "original" ? "invoice.print_on" : "invoice.print_on_copy").replace("{printer}", () => destination.name)}</wt-button
+                                  >${this.renderReceiptPrinterNote(designation)}`
                           : this.#showBillA4Printer
                             ? nothing
                             : this.renderInvoicePrint()
@@ -296,7 +296,7 @@ export class TillTicketView extends LitElement {
   }
 
   protected renderReceiptPrinterNote(designation: "original" | "duplicate") {
-    return receiptUi.receiptPrinterNote(
+    return receiptPrinterNote(
       {
         result: this.result,
         receiptEquipment: this.receiptEquipment,
@@ -429,10 +429,10 @@ export class TillTicketView extends LitElement {
       ${
         this.invoicePrinterOpen
           ? html`
-              ${this.#firstRead() ? receiptUi.printerLoading(this.#printerRead.view) : nothing}
+              ${this.#firstRead() ? printerLoading(this.#printerRead.view) : nothing}
               ${
                 this.invoicePrinterReadFailed
-                  ? receiptUi.printerReadFailure(
+                  ? printerReadFailure(
                       t(receipt ? "document.printer_read_failed" : "invoice.printer_read_failed"),
                       this.invoicePrinterLoading,
                       () => this.readInvoicePrinters(),
@@ -900,6 +900,7 @@ export class TillTicketView extends LitElement {
       : nothing;
   }
 
+  /** What the receipt carries beyond the paper: outside card facts and its delivery's state. */
   #receiptNotes(showPrintReprint: boolean) {
     return html`${outsidePaymentFacts(this.result)}
     ${
