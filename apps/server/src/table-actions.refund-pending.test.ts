@@ -74,7 +74,7 @@ function lineIdsOf(billId: string): string[] {
 
 async function freeTable(): Promise<string> {
   const { id } = await withTransaction(venue.db, (tx) =>
-    createTable(tx, { label: `Mesa ${randomUUID().slice(0, 8)}`, zoneId: venue.zoneId }),
+    createTable(tx, { label: `Table ${randomUUID().slice(0, 8)}`, zoneId: venue.zoneId }),
   );
   return id;
 }
@@ -101,7 +101,7 @@ async function pendingRefundOn(billId: string) {
     submissionId: randomUUID(),
     appliedAmount: "5.00",
     tipAmount: "0.00",
-    reason: "El cliente pagó de más",
+    reason: "Customer overpaid",
     override: { personId: venue.adminId, pin: "1234" },
   };
   const path = `/api/working-orders/${billId}/payments/${paymentId}/refunds`;

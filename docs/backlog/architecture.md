@@ -391,7 +391,7 @@ also qualifies the historical operation-description references in this section.
 - **A976. Finish the server's English test-venue defaults.**
   When you translate `addressLine1` in `apps/server/src/testing/venue-fixtures.ts`, update the matching
   negative address check in `apps/server/src/receipt-preview-drafts.test.ts` in the same change.
-  The issue-rate, line-transfer and move/merge filing suites use Administrator for their staff sample; their location and dish samples remain.
+  The issue-rate, line-transfer and move/merge filing suites use Administrator for their staff sample; the line-transfer and move/merge location and dish samples remain.
   Local invoice-correction and fiscal-sale route staff samples use Martha, Administrator, Cashier and Supervisor.
   Local workforce-export staff use Martha Canary, Colleague Green, Anna Admin and Lewis Manager;
   the adjustment-approval and box-email incident samples use Paul and Anna.
@@ -439,7 +439,6 @@ also qualifies the historical operation-description references in this section.
   Logger personal-name samples use English names, except the deliberate accented `Àngel` cases
   and short-email `ana@bo.es` sample;
   made-here and till-table supervisor display samples use English names.
-  Location and dish samples remain in the served-at-fiscal-hash and split-bill fiscal suites.
   Remaining local venue seeds, including email and sale suites, should use `Main room`, as
   `setupVenue` does.
   Current-order, order-group, order-draft, served, certificate, backup-settings and backup-room
@@ -675,6 +674,7 @@ also qualifies the historical operation-description references in this section.
   A2202 moves some of the server tests for node entry, order portions, bill moves, provisioning, the till API, working orders, invoice delivery, receipts and recovery to
   individual checks. The [server exceptions](../../packages/db/src/english-only-server-nz-keeps.ts)
   name the translated text, accented inputs and module fields they keep.
+  The Madrid seed baseline, payment, device, split and refund tests also have individual checks.
   Other helpers and screen expectations remain.
   In the dashboard tests, keep translated screen wording, native language names, accent
   checks, accented receipt text and fiscal wire names in `KEEPS_NON_ENGLISH`. Keep the

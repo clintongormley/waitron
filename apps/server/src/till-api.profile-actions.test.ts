@@ -1785,7 +1785,7 @@ describe("the person's permission and the profile's action are both needed", () 
       billId,
       expectedPartyRevision: await revisionOf(v, bill!.partyId!),
       expectedEdits: [await withTransaction(suite.db, (tx) => readBillEditState(tx, billId))],
-      reason: "Se marcharon sin pagar",
+      reason: "Left without paying",
     });
     expect(left.status, JSON.stringify(left.body)).toBe(200);
     const reopen = async (cookie: string) =>
@@ -1818,7 +1818,7 @@ describe("the person's permission and the profile's action are both needed", () 
       billId,
       expectedPartyRevision: await revisionOf(v, bill!.partyId!),
       expectedEdits: [await withTransaction(suite.db, (tx) => readBillEditState(tx, billId))],
-      reason: "Se marcharon sin pagar",
+      reason: "Left without paying",
     });
     expect(left.status, JSON.stringify(left.body)).toBe(200);
     const reopen = (cookie: string) =>

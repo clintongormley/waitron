@@ -156,7 +156,7 @@ function voidsOf(saleId: string) {
   );
 }
 
-/** The sale's cancellation records (anulación) in the Veri*Factu chain. */
+/** The sale's cancellation records in the Veri*Factu chain. */
 function annulmentsOf(saleId: string) {
   return inTx(venue, (tx) =>
     tx
@@ -173,7 +173,7 @@ async function creditPartly(saleId: string) {
   const series = await activeCorrective();
   await inTx(venue, (tx) =>
     recordCorrection(tx, venue.backend, {
-      operationDescription: "Restaurante",
+      operationDescription: "Restaurant",
       origin: venue.cfg.origin,
       nodeId: venue.cfg.nodeId,
       seriesId: brandSeriesId(series!.id),
@@ -482,7 +482,7 @@ describe("cancelling a placed order whose invoice was issued", () => {
       {
         billId: party.tabId,
         expectedPartyRevision: party.revision,
-        reason: "Se marcharon sin pagar",
+        reason: "Left without paying",
       },
     );
     expect(departed.status).toBe(200);
@@ -543,7 +543,7 @@ describe("cancelling a placed order whose invoice was issued", () => {
     // 0.83 at 21% is 1.00 added to the Small beer's 3.00, so a credit of 3.00 would leave it 1.00.
     await inTx(venue, (tx) =>
       recordCorrection(tx, venue.backend, {
-        operationDescription: "Restaurante",
+        operationDescription: "Restaurant",
         origin: venue.cfg.origin,
         nodeId: venue.cfg.nodeId,
         seriesId: brandSeriesId(series!.id),
@@ -863,7 +863,7 @@ describe("cancelling an invoiced order on a supervisor's PIN", () => {
   }
 
   it("refuses a wrong PIN on an order with no invoice as pin.invalid, and counts it: after four even the right one is 429", async () => {
-    const ticketFirst = await noInvoiceZone("Barra sin factura");
+    const ticketFirst = await noInvoiceZone("No invoice");
     const { app } = throttledApp();
     const id = await placed([{ name: "Small beer", quantity: "1" }], ticketFirst.zoneId, false);
     const withPin = (pin: string) =>
@@ -883,7 +883,7 @@ describe("cancelling an invoiced order on a supervisor's PIN", () => {
   });
 
   it("refuses an override that is not an object even on an order with no invoice, writing nothing", async () => {
-    const ticketFirst = await noInvoiceZone("Barra sin factura, mal formada");
+    const ticketFirst = await noInvoiceZone("No invoice, malformed");
     const id = await placed([{ name: "Small beer", quantity: "1" }], ticketFirst.zoneId, false);
     const before = fiscalSnapshot();
 
@@ -1008,7 +1008,7 @@ describe("cancelling an invoiced order on a supervisor's PIN derives its key out
 
   it("refuses a bill whose receipt is printed after it was read, its PIN checked ahead, and cancels it once read again", async () => {
     const ticketFirst = await inTx(venue, async (tx) => {
-      const [zone] = [await seedZone(tx, { name: "Barra sin factura, sin clave" })];
+      const [zone] = [await seedZone(tx, { name: "No invoice, missing key" })];
       return offerProducts(tx, {
         zone: { zoneId: zone!.id },
         orderStart: "counter",
@@ -1239,7 +1239,7 @@ function paymentsOf(workingOrderId: string) {
 describe("cancelling a placed order with no invoice", () => {
   it("abandons it on a supervisor's PIN with one amendment and files nothing", async () => {
     const ticketFirst = await inTx(venue, async (tx) => {
-      const [zone] = [await seedZone(tx, { name: "Barra ticket" })];
+      const [zone] = [await seedZone(tx, { name: "Ticket counter" })];
       return offerProducts(tx, {
         zone: { zoneId: zone!.id },
         orderStart: "counter",
@@ -1265,7 +1265,7 @@ describe("cancelling a placed order with no invoice", () => {
 
   it("refuses while a card is at the reader for it, and the card then files its sale", async () => {
     const ticketFirst = await inTx(venue, async (tx) => {
-      const [zone] = [await seedZone(tx, { name: "Barra tarjeta" })];
+      const [zone] = [await seedZone(tx, { name: "Card counter" })];
       return offerProducts(tx, {
         zone: { zoneId: zone!.id },
         orderStart: "counter",
@@ -1327,7 +1327,7 @@ describe("a party's bills name the invoice and its correctives (GET /api/parties
       {
         billId: party.tabId,
         expectedPartyRevision: party.revision,
-        reason: "Se marcharon sin pagar",
+        reason: "Left without paying",
       },
     );
     expect(departed.status).toBe(200);

@@ -303,7 +303,7 @@ async function projectionInvoice(
       saleId: id,
       lineNo: 1,
       name: "Staff name",
-      descriptions: { "es-ES": "Nombre de cliente congelado" },
+      descriptions: { "es-ES": "Saved customer name" },
       quantity: 1000,
       unitPrice: 1000,
       vatRate: 2100,
@@ -349,7 +349,7 @@ it("offers no email for an orderless full invoice, which Find a bill cannot emai
   });
   for (const department of await inTx(venue, (tx) => tx.select().from(departments)))
     await seedDepartmentReceipt(store.db, department.id, {
-      operationDescription: "Restaurante",
+      operationDescription: "Restaurant",
       email: "dining@example.test",
     });
   const app = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
@@ -364,7 +364,7 @@ it("refuses to email, or email again, an orderless full invoice that is not a co
   });
   for (const department of await inTx(venue, (tx) => tx.select().from(departments)))
     await seedDepartmentReceipt(store.db, department.id, {
-      operationDescription: "Restaurante",
+      operationDescription: "Restaurant",
       email: "dining@example.test",
     });
   const app = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
@@ -408,7 +408,7 @@ it("offers and sends email for a full invoice made from a past receipt", async (
   expect(receipt.json).not.toHaveProperty("workingOrderId");
   for (const department of await inTx(venue, (tx) => tx.select().from(departments)))
     await seedDepartmentReceipt(store.db, department.id, {
-      operationDescription: "Restaurante",
+      operationDescription: "Restaurant",
       email: "dining@example.test",
     });
   const app = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
@@ -438,7 +438,7 @@ async function emailableCorrective() {
   const corrective = await correctiveOf(original.id, false, recipient);
   for (const department of await inTx(venue, (tx) => tx.select().from(departments)))
     await seedDepartmentReceipt(store.db, department.id, {
-      operationDescription: "Restaurante",
+      operationDescription: "Restaurant",
       email: "dining@example.test",
     });
   const mail = { read: (): Promise<boolean> => Promise.resolve(true) };
@@ -978,7 +978,7 @@ it.each([false, true])(
       issuedOffsetMinutes: 120,
       total: "12.10",
       qr: `https://stored.test/${sale.id}`,
-      lines: [{ descriptions: { "es-ES": "Nombre de cliente congelado" } }],
+      lines: [{ descriptions: { "es-ES": "Saved customer name" } }],
       tender: { method: paid ? "cash" : "unpaid" },
     });
     expect(await snapshot()).toEqual(before);
@@ -1006,7 +1006,7 @@ it("accepts an invoice's own disabled language and prints frozen-name fallback a
   const { decodeTicket } = await import("./testing/decode-ticket.js");
   const text = decodeTicket(rows.prints[0]!.payload);
   expect(text).toContain("DUPLICAT");
-  expect(text).toContain("Nombre de cliente congelado");
+  expect(text).toContain("Saved customer name");
   expect(await snapshot()).toEqual(before);
 });
 it("a device with no receipt printer refuses with receipt.no_printer without adding an audit or drawer job", async () => {
@@ -1185,7 +1185,7 @@ it("preserves frozen extras, option answers, unit quantities and F1 list prices"
       lineNo: 2,
       parentLineId: own.lineId,
       name: "Staff extra",
-      descriptions: { "es-ES": "Extra congelado" },
+      descriptions: { "es-ES": "Saved extra" },
       quantity: 250,
       priceQuantity: 1000,
       unitName: { es: "kg" },
@@ -1201,7 +1201,7 @@ it("preserves frozen extras, option answers, unit quantities and F1 list prices"
   expect(answer.status).toBe(200);
   expect((answer.json as unknown as TillSaleResult).lines).toMatchObject([
     {
-      descriptions: { "es-ES": "Nombre de cliente congelado" },
+      descriptions: { "es-ES": "Saved customer name" },
       quantity: "1",
       gross: "12.10",
       listGross: "15.00",
@@ -1209,7 +1209,7 @@ it("preserves frozen extras, option answers, unit quantities and F1 list prices"
       net: { unitPrice: "10.00", base: "10.00", rate: "21.00", tax: "2.10" },
     },
     {
-      descriptions: { "es-ES": "Extra congelado" },
+      descriptions: { "es-ES": "Saved extra" },
       parentLineNo: 1,
       quantity: "0.250",
       gross: "2.42",
@@ -1241,7 +1241,7 @@ it("prints in a currently offered language while keeping the invoice and frozen 
   const { decodeTicket } = await import("./testing/decode-ticket.js");
   const rows = await jobs();
   expect(decodeTicket(rows.prints[0]!.payload)).toContain("DUPLICADO");
-  expect(decodeTicket(rows.prints[0]!.payload)).toContain("Nombre de cliente congelado");
+  expect(decodeTicket(rows.prints[0]!.payload)).toContain("Saved customer name");
   expect(await snapshot()).toEqual(before);
 });
 it("a revoked device is refused on both receipt paths", async () => {

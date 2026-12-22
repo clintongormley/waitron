@@ -113,7 +113,7 @@ function venueRequest(nif: string): VenueRequest {
     country: "ES",
     taxId: nif,
     legalName: "Deli Test SL",
-    name: "Sala principal",
+    name: "Main room",
     fiscalTerritory: "ES-common",
     invoiceLocales: [LOCALE],
     addressLine1: "Calle Mayor 1",
@@ -180,16 +180,16 @@ async function seedShop(db: Database, issuerNif: string): Promise<Shop> {
   );
   const seeded = await withTransaction(db, async (tx) => {
     const cat = await createMenu(tx, { name: "Delicatessen" });
-    const drinks = await createCategory(tx, { name: "Bebidas" });
+    const drinks = await createCategory(tx, { name: "Drinks" });
     const water = await createProduct(tx, {
       categoryId: drinks.id,
-      name: "Agua mineral",
+      name: "Mineral water",
       pricingUnit: "each",
       unitPrice: "1.50",
     });
     const coffee = await createProduct(tx, {
       categoryId: drinks.id,
-      name: "Café solo",
+      name: "Espresso",
       pricingUnit: "each",
       unitPrice: "2.00",
     });
@@ -447,7 +447,7 @@ describe("KDS state (ticket items + collected_at) is not part of the huella", ()
  * offered product's. The picked product's fiscal-bearing fields — names and the offer's price — are
  * the constants below, so only `overlay`'s allergen declaration varies between shops.
  */
-const EXTRA_PRODUCT_NAME = "Panecillo";
+const EXTRA_PRODUCT_NAME = "Bread roll";
 const EXTRA_PRICE = "0.50";
 
 type OverlayAllergens = import("@waitron/shared").ProductAllergens;
@@ -467,7 +467,7 @@ async function attachExtra(
     const list = await createExtraList(
       tx,
       {
-        name: "Pan",
+        name: "Bread",
         customerName: null,
         kitchenName: null,
         minPicks: 0,

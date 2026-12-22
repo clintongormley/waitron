@@ -146,8 +146,8 @@ async function setupVenue(orderFlow: OrderFlow = "prepay") {
       {
         country: "ES",
         taxId: nextNif(),
-        legalName: "Bar de Nochevieja SL",
-        name: "Sala principal",
+        legalName: "New Year Bar SL",
+        name: "Main room",
         fiscalTerritory: "ES-common",
         invoiceLocales: [LOCALE],
         addressLine1: "Calle Mayor 1",
@@ -187,10 +187,10 @@ async function setupVenue(orderFlow: OrderFlow = "prepay") {
         pricingUnit: "each",
         unitPrice,
       });
-    const beer = await product("Caña", "2.50");
-    const burger = await product("Hamburguesa", "10.00");
-    const cheese = await product("Queso", "0.75");
-    const wine = await product("Vino", "3.63");
+    const beer = await product("Beer", "2.50");
+    const burger = await product("Burger", "10.00");
+    const cheese = await product("Cheese", "0.75");
+    const wine = await product("Wine", "3.63");
     // Its takeaway rates are set by the takeaway case.
     const juice = await createProduct(tx, {
       categoryId: null,
@@ -257,7 +257,7 @@ async function openTableTab(
     await tx.insert(diningTables).values({
       id: tableId,
       zoneId: v.tables.zoneId,
-      label: `Mesa ${tableId.slice(0, 4)}`,
+      label: `Table ${tableId.slice(0, 4)}`,
     });
     await tx.update(diningTables).set({ onFloor: true }).where(eq(diningTables.id, tableId));
     const { tabId } = await openPartyTab(tx, v.cfg, { tableId });
