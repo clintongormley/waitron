@@ -1,5 +1,6 @@
 import { isDashboardPath } from "@waitron/shared";
 import { afterEach, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import { captureAppLinks, leftToBrowser, pressLinkOnSpace } from "./app-links.js";
 import { NavigationGuard } from "./navigation-guard.js";
 import "./components/wt-button.js";
@@ -239,4 +240,18 @@ it.each([
   target.dispatchEvent(event);
   expect(clicked).toHaveBeenCalledTimes(pressed ? 1 : 0);
   expect(event.defaultPrevented).toBe(pressed);
+});
+
+it("Space presses a link drawn by a `wt-button`", async () => {
+  const button = document.createElement("wt-button");
+  button.setAttribute("href", "/x");
+  cleanups.push(() => button.remove());
+  document.body.append(button);
+  await button.updateComplete;
+  const clicked = vi.fn((event: Event) => event.preventDefault());
+  button.addEventListener("click", clicked);
+  button.addEventListener("keydown", pressLinkOnSpace);
+  button.focus();
+  await userEvent.keyboard(" ");
+  expect(clicked).toHaveBeenCalledTimes(1);
 });
