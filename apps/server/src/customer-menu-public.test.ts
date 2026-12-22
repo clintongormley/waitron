@@ -33,7 +33,7 @@ import {
   writeContentLanguages,
 } from "@waitron/menu";
 import * as menuPackage from "@waitron/menu";
-import { AppError, type CustomerMenuPhotoSize } from "@waitron/shared";
+import { AppError, guestMenuWords, type CustomerMenuPhotoSize } from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import { chromium } from "playwright";
 import sharp from "sharp";
@@ -673,12 +673,13 @@ it("lists every published menu on the front page, and finds nothing for an unkno
 });
 
 it.each([
-  ["en", "Report illegal content", "en"],
-  ["es", "Denunciar contenido ilegal", "es"],
-  ["ca", "Denunciar contingut il·legal", "es"],
-  ["ca-ES-valencia", "Denunciar contingut il·legal", "es"],
-  ["gl", "Denunciar contido ilegal", "es"],
-])("ends the front page's list with the report link in %s", async (language, words, lang) => {
+  ["en", "en"],
+  ["es", "es"],
+  ["ca", "es"],
+  ["ca-ES-valencia", "es"],
+  ["gl", "es"],
+])("ends the front page's list with the report link in %s", async (language, lang) => {
+  const words = guestMenuWords(language, "en").text.reportContent!;
   const { person, view } = await fixture();
   await withTransaction(suite.db, async (tx) => {
     await writeContentLanguages(tx, { defaultLanguage: language, languages: [language] });

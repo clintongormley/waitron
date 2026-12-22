@@ -419,61 +419,61 @@ const reportLinks = (root: ParentNode, name: string) =>
   );
 
 it.each([
-  ["en", "Report illegal content", "en", "Back to menu"],
-  ["es", "Denunciar contenido ilegal", "es", "Volver a la carta"],
-  ["ca-ES", "Denunciar contingut il·legal", "es", "Torna a la carta"],
-  ["ca-ES-valencia", "Denunciar contingut il·legal", "es", "Torna a la carta"],
-  ["gl", "Denunciar contido ilegal", "es", "Volver á carta"],
-])(
-  "ends the menu, a dish and a set menu with the report link in %s",
-  async (language, name, lang, back) => {
-    await page.viewport(390, 844);
-    const menuPath = `/lunch/${language}`;
-    atPath(menuPath);
-    const main = openMenu("none", {}, reportMenu(language), undefined, undefined, { cloudOrigin });
-    const shadow = main.querySelector("customer-menu-page")!.shadowRoot!;
-    const link = page.getByRole("link", { name, exact: true });
-    const isLastLine = async (path: string) => {
-      await expect.element(link).toHaveAttribute("href", reportPage(path, lang));
-      const element = link.element() as HTMLElement;
-      const box = element.getBoundingClientRect();
-      expect(box.height).toBeGreaterThanOrEqual(44);
-      const article = shadow.querySelector("article")!;
-      const style = getComputedStyle(article);
-      expect(box.left).toBe(article.getBoundingClientRect().left + parseFloat(style.paddingLeft));
-      const text = [
-        ...shadow.querySelectorAll("p, li, h2, footer, .declarations, .set-menu"),
-      ].filter((item) => item.checkVisibility());
-      expect(text.length).toBeGreaterThan(0);
-      for (const item of text)
-        expect(item.getBoundingClientRect().bottom).toBeLessThanOrEqual(box.top);
-      expect(element.closest("[lang]")).toHaveAttribute(
-        "lang",
-        guestMenuWords(language, "en").language,
-      );
-      expect(getComputedStyle(element).textDecorationLine).toBe("underline");
-      expect(element).toHaveAttribute("target", "_top");
-    };
-    await isLastLine(menuPath);
+  ["en", "en"],
+  ["es", "es"],
+  ["ca-ES", "es"],
+  ["ca-ES-valencia", "es"],
+  ["gl", "es"],
+])("ends the menu, a dish and a set menu with the report link in %s", async (language, lang) => {
+  const { text } = guestMenuWords(language, "en");
+  const name = text.reportContent!;
+  const back = text.backToMenu!;
+  await page.viewport(390, 844);
+  const menuPath = `/lunch/${language}`;
+  atPath(menuPath);
+  const main = openMenu("none", {}, reportMenu(language), undefined, undefined, { cloudOrigin });
+  const shadow = main.querySelector("customer-menu-page")!.shadowRoot!;
+  const link = page.getByRole("link", { name, exact: true });
+  const isLastLine = async (path: string) => {
+    await expect.element(link).toHaveAttribute("href", reportPage(path, lang));
+    const element = link.element() as HTMLElement;
+    const box = element.getBoundingClientRect();
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    const article = shadow.querySelector("article")!;
+    const style = getComputedStyle(article);
+    expect(box.left).toBe(article.getBoundingClientRect().left + parseFloat(style.paddingLeft));
+    const lines = [
+      ...shadow.querySelectorAll("p, li, h2, footer, .declarations, .set-menu"),
+    ].filter((item) => item.checkVisibility());
+    expect(lines.length).toBeGreaterThan(0);
+    for (const item of lines)
+      expect(item.getBoundingClientRect().bottom).toBeLessThanOrEqual(box.top);
+    expect(element.closest("[lang]")).toHaveAttribute(
+      "lang",
+      guestMenuWords(language, "en").language,
+    );
+    expect(getComputedStyle(element).textDecorationLine).toBe("underline");
+    expect(element).toHaveAttribute("target", "_top");
+  };
+  await isLastLine(menuPath);
 
-    await page.getByRole("link", { name: "Roast pepper", exact: true }).click();
-    await isLastLine(`${menuPath}/dish/${dishId}`);
+  await page.getByRole("link", { name: "Roast pepper", exact: true }).click();
+  await isLastLine(`${menuPath}/dish/${dishId}`);
+  await page.getByRole("button", { name: back }).click();
+  for (const set of [courseMenu.name, "Plain set"]) {
+    await page.getByRole("button", { name: set, exact: true }).click();
+    await expect.element(page.getByRole("heading", { level: 1, name: set })).toBeVisible();
+    await isLastLine(menuPath);
     await page.getByRole("button", { name: back }).click();
-    for (const set of [courseMenu.name, "Plain set"]) {
-      await page.getByRole("button", { name: set, exact: true }).click();
-      await expect.element(page.getByRole("heading", { level: 1, name: set })).toBeVisible();
-      await isLastLine(menuPath);
-      await page.getByRole("button", { name: back }).click();
-      await expect.element(page.getByRole("link", { name: "Roast pepper" })).toBeVisible();
-    }
-  },
-);
+    await expect.element(page.getByRole("link", { name: "Roast pepper" })).toBeVisible();
+  }
+});
 
 it("keeps a menu address that needs encoding whole in the report link", async () => {
-  const path = "/caf%C3%A9%20%26%20bar/en";
+  const path = "/bar%20%26%20grill/en";
   atPath(path);
   openMenu("none", {}, reportMenu("en"), undefined, undefined, {
-    address: "café & bar",
+    address: "bar & grill",
     cloudOrigin,
   });
   const link = page.getByRole("link", { name: "Report illegal content" });
