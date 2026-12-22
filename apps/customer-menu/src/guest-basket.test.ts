@@ -191,8 +191,14 @@ it("keeps the name and price clear of both controls under a large photo", async 
     await button("View order (1) €4.15").click();
     expect.soft(bounds(".order-line").left).toBe(bounds(".detail .menu-title").left);
     expect.soft(bounds(".order-line").left).toBe(bounds(".detail .place").left);
+    expect.soft(bounds(".order-line > span").top).toBe(bounds(".order-line > span:last-child").top);
     await button("Back to menu").click();
     await page.viewport(390, 800);
+    customer.standalone = true;
+    await button("Soup").click();
+    expect.soft(bounds(".detail-lead img").width).toBe(innerWidth);
+    await button("Back to menu").click();
+    customer.standalone = false;
     expect(bounds(".dish + .dish .add-dish").right).toBe(bounds(".dish + .dish").right);
     await button("Add Bread").click();
     const countEdge = bounds(".dish + .dish .add-dish").right;
@@ -462,6 +468,8 @@ it("starts from the till defaults, bounds picks and keeps distinct choices on th
   await button("View order (3) €19.50").click();
   const lines = customer.shadowRoot!.querySelectorAll(".order-line");
   expect(lines).toHaveLength(2);
+  const [name, price] = lines[0]!.querySelectorAll(":scope > span");
+  expect(name!.getBoundingClientRect().top).toBe(price!.getBoundingClientRect().top);
   expect(lines[0]!.textContent).toContain("Small, Hot, Herbs");
   expect(lines[1]!.textContent).toContain("Large, Cold, 2 × Bread, Salt");
   await button("Soup, Large, Cold, 2 × Bread, Salt (2)").click();

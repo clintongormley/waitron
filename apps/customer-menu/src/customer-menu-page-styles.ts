@@ -236,10 +236,6 @@ export const customerMenuPageStyles = [
       --wt-action-radius: var(--wt-radius-full);
       --wt-foot-content-max-width: var(--wt-dialog-max-width);
     }
-    .detail:has(.guest-order, .order-bar) {
-      margin-inline: auto;
-      max-inline-size: var(--wt-dialog-max-width);
-    }
     .guest-order {
       margin-block-start: var(--wt-space-4);
       display: grid;
@@ -469,7 +465,7 @@ export const customerMenuPageStyles = [
     .order-bar wt-button {
       flex: 1;
     }
-    .order-line > span:last-child {
+    .order-line:has(.description) > span {
       align-self: start;
     }
     .order-line .description {
@@ -561,6 +557,10 @@ export const customerMenuPageStyles = [
       font-size: var(--wt-font-size-sm);
     }
     @container (min-width: 640px) {
+      .detail:has(.guest-order, .order-bar) {
+        margin-inline: auto;
+        max-inline-size: var(--wt-dialog-max-width);
+      }
       article[data-dish-lines] .dish {
         border-block-end: 1px solid var(--wt-menu-dish-line);
         padding-block-end: var(--wt-space-3);
