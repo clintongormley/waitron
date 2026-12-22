@@ -33,7 +33,7 @@ export const catalanDiagnostics = {
   "problem_report.download": "Descarrega l’informe",
   "problem_report.download_failed": "No s’ha pogut preparar la descàrrega.",
   "problem_report.cloud_scope":
-    "Pots revisar l’annex abans d’enviar-lo a Waitron Cloud. La descàrrega desa l’activitat d’aquest navegador i la teva descripció en un fitxer.",
+    "Revisa l’annex abans d’enviar-lo a Waitron Cloud. La descàrrega desa l’activitat d’aquest navegador i la teva descripció en un fitxer.",
   "problem_report.description_review":
     "Un administrador pot revisar la teva descripció en aquest servidor i decidir si l’envia.",
   "problem_report.description_direct":
@@ -58,6 +58,8 @@ export const catalanDiagnostics = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianDiagnostics = {
+  "problem_report.description_direct":
+    "Quan envies l’informe, també envies la teua descripció a Waitron Cloud.",
   "diagnostics.action.resume": "Reprén",
   "diagnostics.no_matches": "Cap línia del registre no coincidix amb la busca.",
   "diagnostics.filter.search": "Busca en el registre",
@@ -66,7 +68,7 @@ export const valencianDiagnostics = {
   "problem_report.warning":
     "La descripció pot identificar algú. No hi inclogues contrasenyes, dades de pagament ni informació personal.",
   "problem_report.cloud_scope":
-    "Pots revisar l’annex abans d’enviar-lo a Waitron Cloud. La descàrrega guarda l’activitat d’este navegador i la teua descripció en un fitxer.",
+    "Revisa l’annex abans d’enviar-lo a Waitron Cloud. La descàrrega guarda l’activitat d’este navegador i la teua descripció en un fitxer.",
   "problem_report.description_review":
     "Un administrador pot revisar la teua descripció en este servidor i decidir si l’envia.",
   "problem_report.description_waiting":

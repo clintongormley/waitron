@@ -1,12 +1,15 @@
 import { SUPPORTED_LOCALE_CODES } from "../packages/shared/src/locales.js";
 import { galicianServers } from "../apps/dashboard/src/i18n/strings/servers-gl.js";
-import { pickStaffText } from "../packages/shared/src/staff-catalogue.js";
+import { searchWords } from "../packages/ui/src/i18n/search.js";
+import { tableWords } from "../packages/ui/src/i18n/table-strings.js";
+import { pickStaffText, staffCatalogueText } from "../packages/shared/src/staff-catalogue.js";
 import { custodyStrings } from "../packages/fiscal-verifactu/src/custodian/strings.js";
 import {
   AEAT_CERTIFICATE_STRINGS,
   AEAT_CERTIFICATE_CODE_MESSAGES,
 } from "../packages/fiscal-verifactu/src/dashboard/strings.js";
 import { CONFLICT_RECOVERY_STRINGS } from "../packages/fiscal-verifactu/src/dashboard/conflict-recovery-strings.js";
+import { DOMAIN_TABLES } from "../apps/dashboard/src/i18n/domain.js";
 import { ALERT_MESSAGES, ALERT_WORDS } from "../apps/dashboard/src/i18n/alert-messages.js";
 import { expect, it } from "vitest";
 import {
@@ -3301,7 +3304,7 @@ function dashboardSignInCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl
 
 function dashboardSignInAndShell(strings: Strings): Strings {
   const sections =
-    /^(account|login|nav|about|theme|unsaved|update|demo_bar|mode|permission_sign_in|fresh_sign_in)\./;
+    /^(account|login|nav|about|theme|unsaved|update|demo_bar|mode|permission_sign_in|fresh_sign_in|zone_repair)\./;
   const sharedKeys = new Set([
     "action.account_settings",
     "action.account_settings_dialog",
@@ -3353,8 +3356,7 @@ function dashboardSignInAndShell(strings: Strings): Strings {
     "tax_office.notice_ready",
     "tax_office.notice_restarted",
     "tax_office.save_file",
-    "zone_repair.sign_in",
-    "zone_repair.sign_in_explanation",
+    "delete.deleted",
   ]);
   return Object.fromEntries(
     Object.entries(strings).filter(([key]) => sections.test(key) || sharedKeys.has(key)),
@@ -3815,11 +3817,15 @@ it("covers every till help entry in Galician without fallback", () => {
   checkWords(tillHelpEnglish, galician);
 });
 
+function refusalRows(name: string, table: unknown): Record<string, Strings> {
+  const entries = table as Record<string, Strings>;
+  return typeof entries.en === "string" ? { [name]: table as Strings } : entries;
+}
+
 it.each(Object.entries(tillCodeTables))(
   "covers the %s refusal table in Galician",
   (name, table) => {
-    const entries = table as Record<string, Strings>;
-    const rows = typeof entries.en === "string" ? { [name]: table as Strings } : entries;
+    const rows = refusalRows(name, table);
     const english = localizedCodeText(rows, "en");
     const galician = localizedCodeText(rows, "gl-ES");
     expect(Object.keys(galician).toSorted()).toEqual(Object.keys(english).toSorted());
@@ -4004,3 +4010,83 @@ it("uses the certificate page wording when replacement is refused in Valencian",
     pickStaffText(AEAT_CERTIFICATE_CODE_MESSAGES["fiscal.certificate_too_large"], "ca-ES-valencia"),
   ).toBe(page["aeat_certificate.refused.too_large"]);
 });
+
+it.each([...new Set([...SUPPORTED_LOCALE_CODES, "ca-ES", "ca-ES-valencia", "gl-ES"])])(
+  "covers staff screens before English fallback in %s",
+  (locale) => {
+    const gaps: string[] = [];
+    function check(name: string, source: string, text?: string) {
+      // Time articles and table labels in running text have locale-specific slots.
+      const expected = new Set(placeholders(source));
+      if (locale === "es-ES" && /^till\.table\.(merge|move)_invoice/.test(name)) {
+        for (const slot of ["from", "into"]) {
+          if (expected.delete("{" + slot + "}")) expected.add("{" + slot + "InText}");
+        }
+      }
+      if (
+        name.startsWith("till.") &&
+        tillSpanish[name.slice(5) as keyof typeof tillSpanish]?.includes("{plural}")
+      ) {
+        if (locale === "es-ES" || (locale === "gl-ES" && name !== "till.floor.menu_seated_at"))
+          expected.add("{plural}");
+        if (locale.startsWith("ca-") && name !== "till.floor.menu_seated_at")
+          expected.add("{hourArticle}");
+      }
+      const actual = new Set(placeholders(text ?? ""));
+      if (
+        !text?.trim() ||
+        actual.size !== expected.size ||
+        [...expected].some((slot) => !actual.has(slot))
+      ) {
+        gaps.push(name);
+      }
+    }
+    const catalogues: Record<string, Record<string, Partial<Strings>>> = {
+      dashboard: dashboardCatalogues,
+      till: tillCatalogues,
+      setup: setupCatalogues,
+    };
+    for (const [app, catalogue] of Object.entries(catalogues)) {
+      for (const [key, source] of Object.entries(catalogue["en-GB"]!)) {
+        check(
+          app + "." + key,
+          source!,
+          staffCatalogueText(
+            locale,
+            (tag) =>
+              catalogue[tag]?.[key] ??
+              (app === "dashboard"
+                ? (TABLE_CUSTOMISATION_STRINGS as Record<string, Strings>)[tag]?.[key]
+                : undefined),
+          ),
+        );
+      }
+    }
+    const primary = locale.split("-")[0]!;
+    for (const [app, errors] of Object.entries({
+      dashboard: dashboardCodes,
+      SET_MENU_FIELDS,
+      UNIT_NAME_TAKEN,
+      TAKEAWAY_VAT_WORDS,
+      ...DOMAIN_TABLES,
+
+      ...tillCodeTables,
+    })) {
+      for (const [key, entry] of Object.entries(refusalRows(app, errors))) {
+        const words = entry;
+        check(
+          app === key ? key : app + "." + key,
+          words.en!,
+          staffCatalogueText(locale, (tag) => words[tag]) ?? words[primary],
+        );
+      }
+    }
+    for (const [name, words] of Object.entries({ table: tableWords, search: searchWords })) {
+      const row: Strings | undefined = words[locale.toLowerCase()] ?? words[primary];
+      for (const [key, source] of Object.entries(words.en!)) {
+        check(name + "." + key, source, row?.[key]);
+      }
+    }
+    expect(gaps).toEqual([]);
+  },
+);

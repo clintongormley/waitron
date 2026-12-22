@@ -7,7 +7,6 @@ import {
   allergenLabel,
   allergenName,
   allergenStateName,
-  breachKindName,
   jobStatusName,
   pagePrinterChoices,
   printerChoiceDetail,
@@ -18,7 +17,6 @@ import {
   swapDirectionName,
   swapStatusName,
   transportName,
-  unitName,
   vatKindName,
 } from "./domain.js";
 import { currentLocale, setLocale, t } from "./t.js";
@@ -88,13 +86,6 @@ it("resolves a status token to Spanish and English, unknown value raw", () => {
   expect(statusName("frozen", "es")).toBe("frozen");
 });
 
-it("resolves a unit token to Spanish and English, unknown value raw", () => {
-  expect(unitName("each", "es")).toBe("Por unidad");
-  expect(unitName("weight", "es")).toBe("Por peso");
-  expect(unitName("weight", "en")).toBe("By weight");
-  expect(unitName("litre", "es")).toBe("litre");
-});
-
 it("resolves an allergen-state token to Spanish and English, unknown value raw", () => {
   expect(allergenStateName("pending", "es")).toBe("Sin revisar");
   expect(allergenStateName("none", "es")).toBe("Ninguno");
@@ -146,12 +137,6 @@ it("resolves an allergen code to Spanish and English, unknown code raw", () => {
   expect(allergenName("sulphites", "es")).toBe("Dióxido de azufre y sulfitos");
   expect(allergenName("gluten", "en")).toBe("Cereals containing gluten");
   expect(allergenName("kryptonite", "es")).toBe("kryptonite");
-});
-
-it("names every breach kind, falling back to the raw token (shift-planning slice 1)", () => {
-  expect(breachKindName("exceeds_daily_max", "es")).not.toBe("exceeds_daily_max");
-  expect(breachKindName("night_work", "es")).toBe("Trabajo nocturno");
-  expect(breachKindName("unknown_kind", "es")).toBe("unknown_kind");
 });
 
 it("names every absence kind, raw fallback for an unknown token (roster slice 2)", () => {
@@ -255,7 +240,6 @@ it("strips a region subtag before the language lookup", () => {
 it("defaults to the active locale when none is passed", () => {
   expect(roleName("manager")).toBe("Encargado");
   expect(statusName("active")).toBe("Activo");
-  expect(unitName("each")).toBe("Por unidad");
   expect(allergenStateName("none")).toBe("Ninguno");
   expect(allergenName("eggs")).toBe("Huevos");
   setLocale("en");

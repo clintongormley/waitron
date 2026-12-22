@@ -2181,3 +2181,28 @@ it("explains why a named order cannot take a parked allergy", () => {
     "Este pedido ya tiene una respuesta sobre alergias.",
   );
 });
+
+it.each(["ca-ES", "ca-ES-valencia"])("explains why printing stopped in %s", (locale) => {
+  expect(codeMessage("printer.deleted", locale)).toBe(
+    "S’ha eliminat la impressora. El treball d’impressió no es tornarà a enviar.",
+  );
+});
+
+it.each([
+  ["ca-ES", "Aquest plat"],
+  ["ca-ES-valencia", "Este plat"],
+])("names the unnamed set-menu dish in %s", (locale, dish) => {
+  expect(codeMessage("set_menu.moves_with_set_menu", locale)).toBe(
+    `${dish} només es pot moure amb el seu menú tancat.`,
+  );
+});
+
+it.each([
+  ["ca-ES", "per sota dels"],
+  ["ca-ES-valencia", "per davall dels"],
+])("compares the lower order total with the advances in %s", (locale, below) => {
+  const seating = { reason: "seating", advances: "20.00", excess: "6.00" };
+  expect(codeMessage("bill.below_advances", locale, seating)).toBe(
+    `Amb els menús de la taula, el total de la comanda quedaria ${formatMoney("6.00", locale)} ${below} ${formatMoney("20.00", locale)} ja pagats amb el seu propi tiquet o factura.`,
+  );
+});

@@ -1,6 +1,7 @@
 import type { StringKey } from "../strings.js";
 
 export const catalanCorrections = {
+  "invoice_correction.split": "IVA {rate} %: base {base}, IVA {tax}",
   "action.new_sale": "Nova venda",
   "settlement.document": "Document per al client",
   "settlement.full_invoice": "Factura completa",

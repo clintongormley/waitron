@@ -1,6 +1,9 @@
 import type { StringKey } from "../strings.js";
 
 export const catalanOrderEntry = {
+  "product_info.add": "Afegeix a la comanda",
+  "product_info.dietary": "Informació dietètica",
+  "product_info.not_reviewed": "Al·lèrgens pendents de revisió",
   "action.add": "Afegeix",
   "action.choose": "Tria",
   "action.decrease": "Redueix {label}",
@@ -631,6 +634,7 @@ export const catalanOrderEntry = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianOrderEntry = {
+  "product_info.add": "Afig a la comanda",
   "action.add": "Afig",
   "action.decrease": "Reduïx {label}",
   "action.remove": "Trau",
