@@ -335,6 +335,8 @@ check how much the guest still owes before taking payment.
 
 To find money paid over the bill total, choose **Any kind**, then **Overpaid**.
 This searches all dates. Open the **Tip** row to see who kept it and when.
+Choose **Refund** to see where the money can go.
+When available, **Cash** is already selected. Choose a card to see how much can go back to it. Each press of **Refund** returns money to one card.
 If the tip was €3 in cash and €2 by card, you can refund €5 in cash or €2 to the card.
 A cash refund needs **Give cash refunds** or the PIN of someone who has it, even on the same day.
 The original tip and the refund both stay in the history.
@@ -533,7 +535,7 @@ Use your browser’s Back button or back gesture to leave the approval prompt an
 same refund amount and reason.
 
 If an open bill shows more money than it comes to, choose **Refund** with the extra amount on that
-bill. The refund window chooses a payment. If another payment can be refunded, you can choose it there.
+bill. **Cash** is selected when available. Choose a card to refund that card instead. Check the amount on **Refund** before you press it.
 
 If an edit would leave the bill below the total of payments with their own receipts or invoices,
 [refund the shortfall on those documents](table-service.md#give-money-back) before trying the edit
@@ -1880,13 +1882,11 @@ card machine** and check the amount before charging on a separate machine. Follo
 
 **A bill paid more than it comes to.** A bill can take more than it comes to, for example a
 contribution followed by dishes paid on a bill of their own. It then says how much more and
-offers **Refund €5.00**. The refund window suggests an amount and picks a payment. Use the
-method, amount and time to recognise the payment. If the reader supplied the card's last four
-digits, you also see them. On a phone the window opens from the bottom. Close it with the
+offers **Refund €5.00**. **Cash** is selected when available. Choose a card to refund that card instead. Check the amount on **Refund** before you press it. On a phone the window opens from the bottom. Close it with the
 cross, **Cancel**, Esc or your browser’s Back button or gesture to return
 to the bill or the payments list beneath the window. Close the list or go Back again to return to
 the bill or Counter order.
-Choose another payment if the guest asks. Once the bill's invoice has been issued, you can refund
+Once the bill's invoice has been issued, you can refund
 up to the extra. Before it is issued, if you enter more than the excess, choose a reason.
 Open **View payments** on the bill or Counter order to see each payment, kept tip and refund, and to open earlier refund acknowledgments. On a reopened bill, **Discount** shows the total of earlier refunds that reduce the amount due. Each refund still appears in the payment history.
 After opening the bill’s refund window from **View payments**, use your browser’s Back button or

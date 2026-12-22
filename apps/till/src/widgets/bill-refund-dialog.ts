@@ -44,7 +44,7 @@ import { pressIfEnabled } from "../state/pad-keys.js";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { AdjustmentReason, BillPaymentView, RefundDestination } from "../api/payments-api.js";
-import { wayLines } from "./give-back-lines.js";
+import { refundChoices } from "./give-back-lines.js";
 import { cashPayoutRefusal } from "./refund-payout.js";
 import { reasonPicker, voidReasons } from "./reason-picker.js";
 import {
@@ -747,42 +747,20 @@ export class TillBillRefundDialog extends LitElement {
           },
         ];
     const requested = destinations ? this.#requested() : null;
-    const rows = offers.map((offer) => {
-      const cash = offer.method === "cash";
-      const payment = destinations
-        ? this.overpaid!.payments.find((p) => p.id === offer.paymentId)
-        : this.payment;
-      return {
-        id: cash ? "cash" : offer.paymentId!,
-        name: cash
-          ? t("tender.cash")
-          : payment?.cardLast4
-            ? fill(t("bill_refund.card_digits"), { last4: payment.cardLast4 })
-            : t("tender.card"),
-        detail: t(
-          cash
-            ? "give_back.way_cash"
-            : payment?.entry === "manual"
-              ? "give_back.way_terminal"
-              : "give_back.way_reader",
-        ),
-        most:
-          requested && compareDecimal(decimal(requested), decimal(offer.maximum)) < 0
-            ? requested
-            : offer.maximum,
-        reason: offer.available ? undefined : codeMessage(offer.reason?.code ?? ""),
-        choose: () => {
-          this.cashInstead = cash;
-          this.shownRefusal = null;
-          if (payment && payment.id !== this.payment.id) this.#emit("bill-refund-payment", payment);
-          this.#scope?.changed();
-        },
-      };
-    });
-    if (rows.length === 1 && !rows[0]!.reason) return html`<p>${rows[0]!.name}</p>`;
-    return wayLines(rows, this.cashInstead && this.takesCash ? "cash" : this.payment.id, {
-      busy: this.busy,
-    });
+    return refundChoices(
+      offers,
+      this.overpaid?.payments ?? [this.payment],
+      this.cashInstead && this.takesCash ? "cash" : this.payment.id,
+      this.busy,
+      (offer) => {
+        this.cashInstead = offer.method === "cash";
+        this.shownRefusal = null;
+        const payment = this.overpaid?.payments.find((p) => p.id === offer.paymentId);
+        if (payment && payment.id !== this.payment.id) this.#emit("bill-refund-payment", payment);
+        this.#scope?.changed();
+      },
+      requested,
+    );
   }
 
   #form(): { fields: TemplateResult; actions: TemplateResult } {

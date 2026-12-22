@@ -1,3 +1,5 @@
+import type { BillPaymentView, RefundDestination } from "../api/payments-api.js";
+import { codeMessage } from "../i18n/codes.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { centsToDecimal, compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import { groupError, type WtDialog } from "@waitron/ui";
@@ -234,4 +236,41 @@ export async function focusFirstControl(root: ShadowRoot): Promise<void> {
     await (control as HTMLElementTagNameMap["wt-choice-tile"]).updateComplete;
     control.shadowRoot?.querySelector("button")?.focus();
   } else control?.focus();
+}
+
+export function refundChoices(
+  offers: readonly RefundDestination[],
+  payments: readonly BillPaymentView[],
+  chosen: string,
+  busy: boolean,
+  choose: (offer: RefundDestination) => void,
+  requested?: string | null,
+) {
+  const rows = offers.map((offer) => {
+    const cash = offer.method === "cash";
+    const payment = payments.find((p) => p.id === offer.paymentId);
+    return {
+      id: cash ? "cash" : offer.paymentId!,
+      name: cash
+        ? t("tender.cash")
+        : payment?.cardLast4
+          ? fill(t("bill_refund.card_digits"), { last4: payment.cardLast4 })
+          : t("tender.card"),
+      detail: t(
+        cash
+          ? "give_back.way_cash"
+          : payment?.entry === "manual"
+            ? "give_back.way_terminal"
+            : "give_back.way_reader",
+      ),
+      most:
+        requested && compareDecimal(decimal(requested), decimal(offer.maximum)) < 0
+          ? requested
+          : offer.maximum,
+      reason: offer.available ? undefined : codeMessage(offer.reason?.code ?? ""),
+      choose: () => choose(offer),
+    };
+  });
+  if (rows.length === 1 && !rows[0]!.reason) return html`<p>${rows[0]!.name}</p>`;
+  return wayLines(rows, chosen, { busy });
 }

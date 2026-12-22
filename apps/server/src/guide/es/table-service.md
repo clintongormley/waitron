@@ -351,6 +351,8 @@ correo electrónico. Si no se realizó, comprueba cuánto queda por cobrar antes
 
 Para buscar importes pagados de más, elige **Tipo** y luego **Pagado de más**.
 La búsqueda abarca todas las fechas. Abre la fila **Propina** para ver quién la registró y cuándo.
+Elige **Devolver** para ver cómo puedes devolver el dinero.
+Si está disponible, **Efectivo** ya está seleccionado. Elige una tarjeta para ver cuánto puedes devolverle. Cada vez que pulsas **Devolver**, devuelves dinero a una sola tarjeta.
 Si la propina fue de 3 € en efectivo y 2 € con tarjeta, puedes devolver 5 € en efectivo o 2 € a la tarjeta.
 Para devolver efectivo necesitas **Dar devoluciones en efectivo** o el PIN de alguien que tenga ese permiso,
 incluso el mismo día. El historial conserva tanto la propina como la devolución.
@@ -556,7 +558,7 @@ Usa el botón o el gesto Atrás del navegador para salir de la aprobación y vol
 motivo.
 
 Si una cuenta abierta muestra que se ha pagado de más, elige **Devolver** con el importe que sobra
-en esa cuenta. La ventana de devolución elige un pago. Si se puede devolver otro, puedes elegirlo allí.
+en esa cuenta. Si está disponible, **Efectivo** ya está seleccionado. Para devolver el dinero a una tarjeta, elígela y comprueba el importe de **Devolver** antes de pulsar el botón.
 
 Si un cambio dejara la cuenta por debajo del total de los pagos con ticket o factura propios, [devuelve
 la diferencia en esos documentos](table-service.md#give-money-back) antes de volver a intentarlo.
@@ -1986,13 +1988,11 @@ antes de hacer el cargo. Sigue los pasos de [Usar otro datáfono](table-service.
 
 **Una cuenta pagada de más.** Una cuenta puede recibir más de lo que suma, por ejemplo una
 aportación seguida de platos cobrados en una cuenta propia. Entonces indica cuánto de más y
-ofrece **Devolver 5,00 €**. La ventana de devolución propone un importe y selecciona un pago.
-Puedes reconocerlo por el método, el importe y la hora. Si el lector registró las cuatro últimas
-cifras de la tarjeta, también las ves. En un teléfono, la ventana se abre desde abajo. Ciérrala
+ofrece **Devolver 5,00 €**. Si está disponible, **Efectivo** ya está seleccionado. Para devolver el dinero a una tarjeta, elígela y comprueba el importe de **Devolver** antes de pulsar el botón. En un teléfono, la ventana se abre desde abajo. Ciérrala
 con la cruz, **Cancelar**, Esc o el botón o gesto Atrás del navegador para
 volver a la cuenta o a la lista de pagos que está debajo. Cierra la lista o vuelve atrás otra vez
 para regresar a la cuenta o al pedido de mostrador.
-Elige otro pago si el cliente te lo pide. Si ya se ha emitido el ticket o la factura, puedes devolver
+Si ya se ha emitido el ticket o la factura, puedes devolver
 hasta el importe pagado de más. Antes de que se emita, si introduces un importe mayor, elige un
 motivo. Abre **Ver pagos** en
 la cuenta o en el pedido de mostrador para ver cada pago, cada importe dejado de propina y cada devolución, y consultar los justificantes de devoluciones anteriores. En una cuenta reabierta, **Descuento** muestra la suma de las devoluciones anteriores que reducen el importe pendiente. Cada devolución sigue en el historial de pagos.

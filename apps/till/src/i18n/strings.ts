@@ -218,8 +218,6 @@ export const en = {
   "find_page.history_card": "Refunded to the card",
   "find_page.history_digits": "Refunded to card {card}",
   "find_page.tip_changed": "The refundable tip has changed.",
-  "find_page.tip_permission":
-    "A cash refund needs Give cash refunds, or a PIN from someone who has it.",
 
   "tender_refund.refresh_failed":
     "The refund was recorded, but the payment balances could not be refreshed.",
@@ -3400,8 +3398,6 @@ export const es: Record<StringKey, string> = {
   "find_page.history_card": "Devuelto a la tarjeta",
   "find_page.history_digits": "Devuelto a la tarjeta {card}",
   "find_page.tip_changed": "Ha cambiado la propina que se puede devolver.",
-  "find_page.tip_permission":
-    "Una devolución en efectivo requiere Dar devoluciones en efectivo, o el PIN de alguien que lo tenga.",
   "tender_refund.refresh_failed":
     "La devolución se ha registrado, pero no se han podido actualizar los saldos.",
   "tender_refund.read_failed": "No se pudieron cargar los pagos que se pueden devolver.",

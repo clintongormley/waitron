@@ -163,7 +163,7 @@ export class TillFindBillScreen extends LitElement {
         padding-block-start: 0;
       }
       ${tipActionStyles}
-      .tip-permission {
+      .tip-actions [data-left] {
         text-wrap: balance;
         text-align: center;
         font-size: var(--wt-font-size-sm);

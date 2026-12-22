@@ -78,6 +78,7 @@ export function cashParts(
   payments: BillPaymentView[],
   offers: RefundDestination[],
   amount: string,
+  keptCash?: (paymentId: string) => string,
 ) {
   const cards = new Map(
     offers.filter((o) => o.method === "card").map((o) => [o.paymentId, stringToCents(o.maximum)]),
@@ -90,8 +91,10 @@ export function cashParts(
       payment.method === "cash"
         ? Math.min(
             cash,
-            stringToCents(payment.refundableWithoutOwing ?? refundableOf(payment).applied) -
-              stringToCents(payment.refundable?.tip ?? "0"),
+            keptCash
+              ? stringToCents(keptCash(payment.id))
+              : stringToCents(payment.refundableWithoutOwing ?? refundableOf(payment).applied) -
+                  stringToCents(payment.refundable?.tip ?? "0"),
           )
         : (cards.get(payment.id) ?? 0);
     const cents = Math.min(left, limit);

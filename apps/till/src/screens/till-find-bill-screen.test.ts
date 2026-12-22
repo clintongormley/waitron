@@ -3931,6 +3931,22 @@ it.each(tipActionCases)(
     let waiting = mode === "waiting";
     const sent: string[] = [];
     const balance = () => ({
+      refundDestinations:
+        waiting || mode === "balance"
+          ? undefined
+          : {
+              overpaid: [],
+              keptTip: [
+                { method: "cash", maximum: "2.00", available: true, reason: null },
+                ...ids.map((paymentId) => ({
+                  method: "card",
+                  paymentId,
+                  maximum: "1.00",
+                  available: true,
+                  reason: null,
+                })),
+              ],
+            },
       total: "0.00",
       outstanding: "0.00",
       tips: "2.00",
@@ -4029,8 +4045,10 @@ it.each(tipActionCases)(
       expect(sheet()?.querySelector("[data-check-again]")).toBeTruthy();
     }
     if (mode.startsWith("pending")) {
-      pastEarlyPress();
-      await userEvent.click(actions().find((b) => words(b) === "Refund €2.00 to the card")!);
+      await userEvent.click(sheet()!.querySelector<HTMLElement>(".tip-actions wt-button")!);
+      await userEvent.click(sheet()!.querySelector<HTMLElement>('[data-way="first"]')!);
+      expect(actions().map((b) => words(b))).toEqual(["Refund €1.00"]);
+      await userEvent.click(actions()[0]!);
       await vi.waitFor(() => expect(words(sheet())).toContain("€1.00 still waiting"));
       expect(words(sheet())).not.toContain("Nothing was refunded");
       expect(words(sheet())).toContain("€1.00 is waiting for the card company's answer.");
@@ -4071,16 +4089,13 @@ it.each(tipActionCases)(
       }
     }
     expect(actions().map((b) => words(b))).toEqual(
-      mode === "cash only"
-        ? ["Refund €2.00 in cash"]
-        : mode === "reader only"
-          ? ["Refund €2.00 to the card"]
-          : [],
+      mode === "cash only" ? ["Refund €2.00"] : mode === "reader only" ? ["Refund €1.00"] : [],
     );
   },
 );
 
 const tipRefundScenarios = [
+  "limited",
   "cash",
   "card",
   "manual",
@@ -4126,12 +4141,16 @@ it.each(tipRefundScenarios)(
       keptBy: "Ana",
       refunds: [],
     });
+    const twoCards = mode === "card";
+    const limited = mode === "limited";
     const tip = transactionRow({
       type: "tip",
       transactionId: "tip:order",
       workingOrderId: "order",
       amount: "5.00",
-      keptTips: [share("cash", "3.00"), share("card", "1.50"), share("card", "0.50")],
+      keptTips: twoCards
+        ? [share("card", "5.00")]
+        : [share("cash", "3.00"), share("card", "1.50"), share("card", "0.50")],
     });
     const { el, fetcher } = await mount(
       findBillApi(async ({ pathname }) => {
@@ -4147,13 +4166,32 @@ it.each(tipRefundScenarios)(
           return json({}, 500);
         if (pathname.endsWith("/payments"))
           return json({
-            total: "10.00",
-            received: "10.00",
             outstanding: "0.00",
             tips: mode === "ordinary" ? "11.00" : "5.00",
             keeps: [{ at: keptAt, by: "Ana", amount: "5.00" }],
+            total: twoCards ? "19.00" : "10.00",
+            received: twoCards ? "24.00" : "10.00",
+            refundDestinations: {
+              overpaid: [],
+              keptTip: [
+                {
+                  method: "cash",
+                  maximum: failed ? "2.00" : limited ? "4.00" : "5.00",
+                  available: true,
+                  reason: null,
+                  paymentId: failed || twoCards ? "card" : undefined,
+                },
+                {
+                  method: "card",
+                  paymentId: "card",
+                  maximum: twoCards ? "5.00" : limited ? "1.00" : "2.00",
+                  available: true,
+                  reason: null,
+                },
+              ],
+            },
             status: "settled",
-            payments: ["cash", "card"].map((id) => ({
+            payments: (twoCards ? ["older", "card"] : ["cash", "card"]).map((id) => ({
               id,
               method: id === "cash" ? "cash" : "card",
               entry: id === "cash" ? null : manual ? "manual" : "reader",
@@ -4162,10 +4200,30 @@ it.each(tipRefundScenarios)(
                 mode === "approval"
                   ? { inCash: "sale.refund", tipInCash: "sale.refund" }
                   : undefined,
-              applied: id === "card" ? "10.00" : "0.00",
-              tip: id === "cash" ? "3.00" : mode === "ordinary" ? "8.00" : "2.00",
-              keptTip: id === "cash" ? "3.00" : "2.00",
-              receivedAt: keptAt,
+              keptTip: twoCards
+                ? id === "older"
+                  ? "0.00"
+                  : "5.00"
+                : id === "cash"
+                  ? "3.00"
+                  : "2.00",
+              applied: twoCards
+                ? id === "older"
+                  ? "12.00"
+                  : "7.00"
+                : id === "card"
+                  ? "10.00"
+                  : "0.00",
+              tip: twoCards
+                ? id === "older"
+                  ? "0.00"
+                  : "5.00"
+                : id === "cash"
+                  ? "3.00"
+                  : mode === "ordinary"
+                    ? "8.00"
+                    : "2.00",
+              receivedAt: id === "older" ? "2026-12-01T21:40:00Z" : keptAt,
             })),
           });
         if (offline && (failed || pathname.endsWith("/refunds")))
@@ -4212,14 +4270,29 @@ it.each(tipRefundScenarios)(
       expect(card!.description).toContain("Includes €6.00 tip");
       expect(cash!.description).not.toContain("Includes");
     }
-    const label = destination === "cash" ? "Refund €5.00 in cash" : "Refund €2.00 to the card";
-    expect(words(sheet())).toContain(
-      "A cash refund needs Give cash refunds, or a PIN from someone who has it.",
-    );
-    expect(words(sheet())).toContain(label);
     expect(words(sheet()?.querySelector("[slot=footer]"))).toBe("Close");
     expect(sheet()!.querySelector<HTMLElement>(".tip-actions wt-button")!.offsetHeight).toBe(52);
-    pastEarlyPress();
+    await userEvent.click(sheet()!.querySelector<HTMLElement>(".tip-actions wt-button")!);
+    expect(words(sheet()?.querySelector("h2"))).toBe("Refund method");
+    if (mode === "card") {
+      await userEvent.click(sheet()!.shadowRoot!.querySelector<HTMLElement>("[part=back]")!);
+      await el.updateComplete;
+      expect(words(sheet()?.querySelector("h2"))).toBe("T3");
+      await userEvent.click(sheet()!.querySelector<HTMLElement>(".tip-actions wt-button")!);
+    }
+    const tiles = [...sheet()!.querySelectorAll<HTMLElement>("[data-way]")];
+    expect(tiles.map((tile) => tile.dataset.way)).toEqual(["cash", "card"]);
+    expect(tiles[0]).toHaveProperty("selected", true);
+    expect(words(sheet())).not.toContain("A cash refund needs");
+    expect(words(sheet())).toContain(limited ? "Refund €4.00" : "Refund €5.00");
+    if (destination === "card") await userEvent.click(tiles[1]!);
+    const label = limited
+      ? "Refund €4.00"
+      : destination === "cash" || twoCards
+        ? "Refund €5.00"
+        : "Refund €2.00";
+    expect(words(sheet())).toContain(label);
+    expect(words(sheet()?.querySelector("[slot=footer]"))).toContain(label);
     await userEvent.click(
       [...sheet()!.querySelectorAll("wt-button")].find((b) => words(b) === label)!,
     );
@@ -4240,7 +4313,10 @@ it.each(tipRefundScenarios)(
       failed = false;
       pastEarlyPress();
       await userEvent.click(sheet()!.querySelector<HTMLElement>("[data-check-again]")!);
-      await vi.waitFor(() => expect(words(sheet())).toContain(label));
+      await vi.waitFor(() => expect(words(sheet())).toContain("Refund €5.00"));
+      await userEvent.click(sheet()!.querySelector<HTMLElement>(".tip-actions wt-button")!);
+      await userEvent.click(sheet()!.querySelector<HTMLElement>('[data-way="card"]')!);
+      expect(words(sheet())).toContain(label);
       expect(fetcher.mock.calls.filter(([url]) => String(url).endsWith("/refunds"))).toHaveLength(
         manual ? 0 : 1,
       );
@@ -4317,12 +4393,11 @@ it.each(tipRefundScenarios)(
       await userEvent.click(sheet()!.querySelector<HTMLElement>("[data-send-again]")!);
     } else if (retrying) {
       const retry = () =>
-        [...sheet()!.querySelectorAll("wt-button")].find(
-          (b) => words(b) === "Refund €2.00 in cash",
-        );
+        [...sheet()!.querySelectorAll("wt-button")].find((b) => words(b) === "Refund €2.00");
       await vi.waitFor(() => expect(retry()).toBeTruthy());
       expect(words(sheet()?.querySelector("[data-outcome]"))).toContain("€3.00 refunded in cash");
       pastEarlyPress();
+      await userEvent.click(retry()!);
       await userEvent.click(retry()!);
     }
     await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(mode === "retry" ? 3 : 2));
@@ -4330,13 +4405,13 @@ it.each(tipRefundScenarios)(
     const outcome = words(sheet()?.querySelector("[data-outcome]"));
     if (destination === "cash")
       expect(outcome).toContain(
-        `Give the customer ${mode === "retry" ? "€2.00" : "€5.00"} in cash.`,
+        `Give the customer ${mode === "retry" ? "€2.00" : limited ? "€4.00" : "€5.00"} in cash.`,
       );
     else
       expect(outcome).toContain(
         mode === "manual"
           ? "€2.00 refunded on the separate card terminal"
-          : "€2.00 refunded on the card",
+          : "€5.00 refunded on the card",
       );
     const payouts = fetcher.mock.calls
       .filter(([url]) => String(url).endsWith("/refunds"))
@@ -4355,7 +4430,7 @@ it.each(tipRefundScenarios)(
     );
     expect(payouts.at(-1)).toMatchObject({
       appliedAmount: "0.00",
-      tipAmount: "2.00",
+      tipAmount: twoCards ? "5.00" : limited ? "1.00" : "2.00",
       submissionId: expect.any(String),
     });
     expect(payouts.at(-1)).toHaveProperty("payment", "card");
@@ -4368,7 +4443,7 @@ it.each(tipRefundScenarios)(
 
 const decisionCases = [
   "Keep €5.00 as tip",
-  "Refund €2.00 to the card",
+  "Refund €2.00",
   "refused",
   "already refunded",
   "lost",
@@ -4392,6 +4467,29 @@ it.each(decisionCases)(
             status: "settled",
             total: "10.00",
             overpaid: partial ? "3.00" : "5.00",
+            refundDestinations: {
+              keptTip: [],
+              overpaid: partial
+                ? [
+                    {
+                      method: "cash",
+                      paymentId: "cash",
+                      maximum: "3.00",
+                      available: true,
+                      reason: null,
+                    },
+                  ]
+                : [
+                    { method: "cash", maximum: "5.00", available: true, reason: null },
+                    {
+                      method: "card",
+                      paymentId: "card",
+                      maximum: "2.00",
+                      available: true,
+                      reason: null,
+                    },
+                  ],
+            },
             tips: "1.00",
             payments: ["cash", "card"].map((method) => ({
               id: method,
@@ -4480,7 +4578,7 @@ it.each(decisionCases)(
       sheet()?.querySelector<HTMLElement & { loading: boolean }>("[data-keep-as-tip]");
     if (label === "no permission") {
       expect(keepButton()).toBeNull();
-      expect(words(sheet())).toContain("Refund €5.00 in cash");
+      expect(words(sheet())).toContain("Refund €5.00");
       return;
     }
     if (label === "refused" || label === "lost" || label === "already refunded") {
@@ -4511,7 +4609,7 @@ it.each(decisionCases)(
         await vi.waitFor(() =>
           expect(requests(fetcher, "/api/working-orders/order/payments")).toHaveLength(2),
         );
-        await vi.waitFor(() => expect(words(sheet())).toContain("Refund €5.00 in cash"));
+        await vi.waitFor(() => expect(words(sheet())).toContain("Refund €5.00"));
         expect(words(sheet()!.querySelector('.form-message[role="alert"]'))).toContain(
           "What this bill was paid over its total has changed.",
         );
@@ -4522,14 +4620,19 @@ it.each(decisionCases)(
     const actions = [...sheet()!.querySelectorAll(".tip-actions wt-button")];
     expect(getComputedStyle(sheet()!.querySelector(".tip-actions")!).rowGap).toBe("8px");
     expect(actions.map((button) => button.getBoundingClientRect().width)).toEqual(
-      Array(3).fill(actions[0]!.getBoundingClientRect().width),
+      Array(2).fill(actions[0]!.getBoundingClientRect().width),
     );
-    expect(words(sheet())).toContain("Refund €5.00 in cash");
-    pastEarlyPress();
+    expect(words(sheet())).toContain("Refund €5.00");
+    const keep = label.startsWith("Keep");
+    if (!keep) {
+      await userEvent.click(sheet()!.querySelector<HTMLElement>(".tip-actions wt-button")!);
+      await userEvent.click(sheet()!.querySelector<HTMLElement>('[data-way="card"]')!);
+      expect(words(sheet()!.querySelector("[data-left]"))).toContain("€3.00");
+    }
     await userEvent.click(
       [...sheet()!.querySelectorAll("wt-button")].find((b) => words(b) === label)!,
     );
-    const keep = label.startsWith("Keep");
+
     const suffix = keep ? "/order/overpaid/keep-as-tip" : "/card/refunds";
     const request = () => fetcher.mock.calls.find(([url]) => String(url).endsWith(suffix));
     await vi.waitFor(() => expect(request()).toBeTruthy());
