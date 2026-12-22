@@ -2233,7 +2233,6 @@ describe.each([
     appearance: {},
     affectedMenus: [],
   });
-  const styles = [saved("default", "Default"), saved("terrace", "Terrace")];
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const shows = (name: string) =>
     expect
@@ -2256,7 +2255,7 @@ describe.each([
         print: DEFAULT_CUSTOMER_MENU_PRINT,
       }),
       getCustomerMenuCloudStatus: async () => ({ status: "unavailable" }),
-      getCustomerStyles: async () => styles,
+      getCustomerStyles: async () => [saved("default", "Default"), saved("terrace", "Terrace")],
       getCustomerPreview: async () => ({ state: "unpublished" }),
       ...overrides,
     });
@@ -2283,7 +2282,8 @@ describe.each([
       rename: () => page.getByRole("link", { name: "Rename…", exact: true }).click(),
       cancel: () => page.elementLocator(dialog().querySelector("[data-style-cancel]")!).click(),
       gone: async () => {
-        await expect.poll(() => location.pathname).toBe(tab);
+        // The browser's own address shows the tab before the guard has finished with Back.
+        await expect.poll(() => new URL(navigationGuardFor(window)!.href).pathname).toBe(tab);
         await expect.poll(() => dialog().querySelector("wt-modal")).toBeNull();
       },
       editTab: async () => {
