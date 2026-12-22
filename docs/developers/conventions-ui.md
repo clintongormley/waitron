@@ -213,7 +213,7 @@ written from memory ("move on whatever is holding it back"), was something the o
 follow; `#advanceHeading` in `apps/till/src/widgets/station-queue.ts` showed the plain answer: it
 moves on the card's sent dishes at their least advanced stage (`headingStage` and `dishesAt` in
 `apps/till/src/state/kitchen-cards.ts`), so a card with nothing held moves to the next column. A
-fact taken out of a bubble goes into the guide section it links, in English and Spanish, if it is
+fact taken out of a bubble goes into the guide section it links, in all five languages, if it is
 not there already.
 
 ### A parent render must not restore a corrected request refusal
@@ -462,7 +462,8 @@ In development the dashboard's Vite server sends `/help` to the box
 (`apps/dashboard/vite.config.ts`).
 
 Guard `scripts/guide-links.test.ts` is weaker than its name. It renders the pages named in every
-keyed list it imports and checks their named sections. It also searches non-test TypeScript under
+keyed list it imports and checks their named sections. The Setup and Media examples copy the
+destinations and cannot catch a change to the screens themselves. It also searches non-test TypeScript under
 `apps/*/src` and `packages/*/src` for contiguous `/help/` text outside the helper and the Server.
 Paths built from parts and separate copies of the locale rule can pass. Screen tests check the
 addresses of the direct Setup and Media links.
@@ -2741,9 +2742,11 @@ exception, are in [conventions-ui.md](conventions-ui.md).
 
 ### The user guides live in `apps/server/src/guide/<language>/`, and the box serves them at `/help/<language>/<page>`.
 
+See [The user guides](#the-user-guides) for the five languages as of 22 December 2026.
+
 **The user guides live in `apps/server/src/guide/<language>/`, and the box serves them at
-`/help/<language>/<page>`.** A change to a screen updates its guide in all five languages.
-Every section heading carries a shared `{#id}`, and a link from the
+`/help/<language>/<page>`.** A change to a screen updates its guide in English and, where a twin
+exists, Spanish; every section heading carries a `{#id}` both languages share, and a link from the
 dashboard goes through `apps/dashboard/src/help-guide.ts`, one from the till through
 `apps/till/src/help-guide.ts`. Guards: `apps/server/src/guide-content.test.ts`
 and `scripts/guide-links.test.ts`, both weaker than their names — the first checks that the guides
@@ -2856,7 +2859,9 @@ These excerpts retain the root instruction receipts from `CLAUDE.md` at
 
 ### A screen change updates its guide
 
-- **A screen change updates its guide in all five languages.**
+See [The user guides](#the-user-guides) for the five languages as of 22 December 2026.
+
+- **A screen change updates its guide in English and, where a twin exists, Spanish.**
   Every section heading carries a shared `{#id}`; dashboard/till links use each app's `help-guide.ts`. Guides live in
   `apps/server/src/guide/<language>/`, served at `/help/<language>/<page>`.
   Guards: `apps/server/src/guide-content.test.ts` and `scripts/guide-links.test.ts`, weaker than their

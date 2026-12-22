@@ -21,7 +21,7 @@ const ROOT = join(import.meta.dirname, "..");
 
 describe.each([
   {
-    app: "setup and media",
+    app: "example destinations copied from Setup and Media",
     links: {
       emergency: { page: "servers", section: "emergency" },
       certificate: { page: "aeat-certificate", section: "venue-details" },

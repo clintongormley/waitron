@@ -57,7 +57,7 @@ it.each([
   "names the kitchen guide and fallback language in %s",
   async (lang, title, language) => {
     const { GUIDE_FRAME_WORDS } = await import("./guide-pages.js");
-    expect(GUIDE_FRAME_WORDS[lang]?.names["kitchen-service"]).toBe(title);
+    expect(GUIDE_FRAME_WORDS[lang].names["kitchen-service"]).toBe(title);
     expect(GUIDE_FRAME_WORDS[lang].missingTwin).toContain(language);
   },
 );

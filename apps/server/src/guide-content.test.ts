@@ -307,9 +307,8 @@ describe("the user guides", () => {
       for (const page of GUIDE_PAGES) {
         const twin = rendered(lang, page);
         expect(twin, page).toBeDefined();
-        if (twin === undefined) continue;
         expect(
-          twin.sections.map(({ id }) => id),
+          twin!.sections.map(({ id }) => id),
           page,
         ).toEqual(english(page).sections.map(({ id }) => id));
       }
