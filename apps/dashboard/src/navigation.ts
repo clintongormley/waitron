@@ -227,7 +227,7 @@ export const dashboardPath: UrlPathConfig = {
     hours: { dayPerson: "person", day: "day", request: "request", hoursEdit: "edit", view: "view" },
     "time-corrections": { dayPerson: "person", day: "day", request: "request" },
     "access-roles": { role: "role" },
-    appearance: { theme: "theme" },
+    appearance: { theme: "theme", "theme-rename": "rename" },
     translations: { language: "language", view: "view" },
     courses: { course: "course", names: "names" },
     extras: { list: "list", view: "view" },

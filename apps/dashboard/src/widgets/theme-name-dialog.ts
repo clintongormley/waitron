@@ -31,6 +31,8 @@ export interface ThemeNameRequest {
   readonly opener: HTMLElement | null;
   /** Throws the request's error. */
   readonly submit: (input: { name: string; inUse: boolean }) => Promise<void>;
+  /** Called once, however the dialog shuts. */
+  readonly closed?: () => void;
 }
 
 interface Draft {
@@ -78,6 +80,10 @@ export class ThemeNameDialog extends LitElement {
   #leave?: LeaveCoordinator;
   #opening = 0;
 
+  get open(): boolean {
+    return this.request !== null;
+  }
+
   show(request: ThemeNameRequest): void {
     if (this.request !== null) return;
     this.#opening += 1;
@@ -123,8 +129,10 @@ export class ThemeNameDialog extends LitElement {
     this.#scope?.dispose();
     this.#scope = undefined;
     this.#leave = undefined;
+    const closed = this.request?.closed;
     this.request = null;
     this.busy = false;
+    closed?.();
   }
 
   #dialog(): WtDialog | null {

@@ -278,7 +278,7 @@ export class ThemesCard extends LitElement {
               href: "/appearance/rename/" + encodePathSegment(view.id),
               content: t("appearance.rename"),
               disabled: this.submitting,
-              open: (link) => this.#rename(view, menuButton(link)),
+              open: (link) => void this.rename(view, menuButton(link)),
             })}`
       }
       ${this.#item(row, "copy", t("appearance.make_copy"), (menu) => this.#copy(row, menu))}
@@ -308,7 +308,13 @@ export class ThemesCard extends LitElement {
     );
   }
 
-  #nameDialog(): ThemeNameDialog | null {
+  #renaming(detail: string | null): void {
+    this.dispatchEvent(
+      new CustomEvent<string | null>("theme-renaming", { detail, bubbles: true, composed: true }),
+    );
+  }
+
+  get nameDialog(): ThemeNameDialog | null {
     return this.renderRoot.querySelector("dashboard-theme-name-dialog");
   }
 
@@ -323,10 +329,12 @@ export class ThemesCard extends LitElement {
   }
 
   #ask(request: ThemeNameRequest): void {
-    this.#nameDialog()?.show(request);
+    this.nameDialog?.show(request);
   }
 
-  #rename(view: ThemeView, opener: HTMLElement | null): void {
+  /** False, opening nothing, while another of the card's windows is open. */
+  rename(view: ThemeView, opener: HTMLElement | null = null): boolean {
+    if (this.switching || this.deleting || this.nameDialog?.open !== false) return false;
     this.#ask({
       kind: "rename",
       name: view.name,
@@ -337,7 +345,10 @@ export class ThemesCard extends LitElement {
         const renamed = await this.#write(() => this.api.renameTheme(view.id, name));
         this.#changed({ kind: "renamed", theme: renamed });
       },
+      closed: () => this.#renaming(null),
     });
+    this.#renaming(view.id);
+    return true;
   }
 
   #copy(row: Row, opener: HTMLElement | null): void {
