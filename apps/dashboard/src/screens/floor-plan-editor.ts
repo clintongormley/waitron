@@ -316,7 +316,13 @@ export class FloorPlanEditor extends LitElement {
         color: var(--wt-color-warning);
       }
       .read-error {
-        margin: var(--wt-space-4) 0;
+        margin-block-start: var(--wt-space-4);
+      }
+      .read-error + .read-error {
+        margin-block-start: var(--wt-space-3);
+      }
+      .read-error:not(:has(+ .read-error)) {
+        margin-block-end: var(--wt-space-4);
       }
       /* Fills the modal's body; only the canvas, the side column and the sheet's body scroll. */
       .frame {

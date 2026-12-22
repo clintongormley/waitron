@@ -1,6 +1,6 @@
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { formMessage, formMessageStyles, baseStyles, type WtModal } from "@waitron/ui";
+import { baseStyles, type WtModal } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -52,7 +52,6 @@ const permissionRefused = (error: unknown): boolean => (error as Error).name ===
 export class EquipmentNfcSticker extends LitElement {
   static override styles = [
     baseStyles,
-    formMessageStyles,
     css`
       .message {
         display: flex;
@@ -233,7 +232,7 @@ export class EquipmentNfcSticker extends LitElement {
       >
         ${
           refused
-            ? html`<div data-test="equipment-nfc-message">${formMessage(this.#message())}</div>`
+            ? nothing
             : html`<p class="message" role="status" data-test="equipment-nfc-message">
                 ${
                   this.step === "written"
@@ -249,7 +248,7 @@ export class EquipmentNfcSticker extends LitElement {
               </p>`
             : nothing
         }
-        <wt-form-actions slot="footer">
+        <wt-form-actions slot="footer" .error=${refused ? this.#message() : ""}>
           <wt-button slot="cancel" data-test="close-equipment-nfc" @click=${() => this.#close()}
             >${t("action.close")}</wt-button
           >

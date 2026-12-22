@@ -198,6 +198,9 @@ export class ServersScreen extends LitElement {
         text-align: end;
         text-wrap: wrap;
       }
+      [data-test="handover-dialog"] p:has(a) {
+        margin-block-end: var(--wt-space-3);
+      }
       .profile-wait {
         min-block-size: var(--wt-tap-min);
       }
@@ -870,14 +873,14 @@ export class ServersScreen extends LitElement {
               </p>
               ${
                 this.profileFailure
-                  ? dashboardReadNotice(this.profileFailure.error, () =>
-                      this.#readHandoverProfile(this.handoverTarget!),
+                  ? dashboardReadNotice(
+                      this.profileFailure.error,
+                      () => this.#readHandoverProfile(this.handoverTarget!),
+                      t("fresh_sign_in.profile_failed"),
                     )
-                  : this.handoverHasPassword === null
-                    ? html`<div class="profile-wait">
-                        ${firstReadNotice(this.#profileRead.view, readStateCopy(currentLocale()), undefined, true)}
-                      </div>`
-                    : nothing
+                  : html`<div class="profile-wait">
+                      ${this.handoverHasPassword === null ? firstReadNotice(this.#profileRead.view, readStateCopy(currentLocale()), undefined, true) : nothing}
+                    </div>`
               }`
           : nothing
       }

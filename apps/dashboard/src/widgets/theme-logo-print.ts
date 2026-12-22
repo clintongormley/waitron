@@ -60,6 +60,7 @@ export class ThemeLogoPrintFigure extends LitElement {
         color: var(--wt-color-text-muted);
       }
       .paper wt-placeholder {
+        --wt-color-border: color-mix(in srgb, var(--wt-color-ink) 15%, var(--wt-color-paper));
         height: var(--wt-space-6);
       }
     `,

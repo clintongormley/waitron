@@ -361,25 +361,49 @@ it("keeps an early refusal through a lost status read and retries only after unk
   expect(start.mock.calls[1]![0].operationId).not.toBe(start.mock.calls[0]![0].operationId);
 });
 
-it("keeps Hand over quiet after a failed passive profile read and retries it", async () => {
-  const { el, start } = await mount();
-  vi.mocked(el.api.getProfile).mockRejectedValueOnce({ code: "connection.failed" });
+it("keeps Hand over still when the password check succeeds", async () => {
+  const { el } = await mount();
+  const profile = await el.api.getProfile();
+  let resolve!: (value: typeof profile) => void;
+  vi.mocked(el.api.getProfile).mockReturnValueOnce(new Promise((done) => (resolve = done)));
   q(q(el, "wt-data-table"), '[data-test="handover-new"]').click();
-  await vi.waitFor(() =>
-    expect(q(el, "[data-test=handover-dialog] [data-first-read-retry]")).not.toBeNull(),
-  );
-  expect(
-    (q(el, "[data-test=confirm-handover]") as HTMLElement & { disabled: boolean }).disabled,
-  ).toBe(true);
-  expect(start).not.toHaveBeenCalled();
-  q(el, "[data-test=handover-dialog] [data-first-read-retry]").click();
-  await vi.waitFor(() =>
+  await el.updateComplete;
+  const button = q(el, "[data-test=confirm-handover]");
+  await expect.poll(() => button.checkVisibility()).toBe(true);
+  const top = button.getBoundingClientRect().top;
+  resolve(profile);
+  await expect.poll(() => q(button, "button").hasAttribute("aria-label")).toBe(false);
+  expect(button.getBoundingClientRect().top).toBeCloseTo(top, 0);
+});
+
+it.each(["connection.failed", "server.internal"])(
+  "keeps Hand over quiet after a failed passive profile read and retries it (%s)",
+  async (code) => {
+    const { el, start } = await mount();
+    vi.mocked(el.api.getProfile).mockRejectedValueOnce({ code });
+    q(q(el, "wt-data-table"), '[data-test="handover-new"]').click();
+    await vi.waitFor(() =>
+      expect(q(el, "[data-test=handover-dialog] [data-first-read-retry]")).not.toBeNull(),
+    );
     expect(
       (q(el, "[data-test=confirm-handover]") as HTMLElement & { disabled: boolean }).disabled,
-    ).toBe(false),
-  );
-  expect((q(el, "[data-test=handover-actions]") as HTMLElement & { error: string }).error).toBe("");
-});
+    ).toBe(true);
+    expect(start).not.toHaveBeenCalled();
+    if (code === "server.internal")
+      expect(q(el, "[data-test=handover-dialog] [data-first-read-failed]").textContent).toContain(
+        t("fresh_sign_in.profile_failed"),
+      );
+    q(el, "[data-test=handover-dialog] [data-first-read-retry]").click();
+    await vi.waitFor(() =>
+      expect(
+        (q(el, "[data-test=confirm-handover]") as HTMLElement & { disabled: boolean }).disabled,
+      ).toBe(false),
+    );
+    expect((q(el, "[data-test=handover-actions]") as HTMLElement & { error: string }).error).toBe(
+      "",
+    );
+  },
+);
 
 it("the handover prompt refuses recovery codes before sending and continues with a current code", async () => {
   const own = await (await mount()).el.api.getProfile();

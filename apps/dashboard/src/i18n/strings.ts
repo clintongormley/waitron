@@ -1827,11 +1827,13 @@ export const en = {
   "email.cloud.on": "Cloud staff email is on.",
   "email.cloud.last_on":
     "Cloud staff email was on at the last confirmation. Check its current status.",
-  "email.cloud.admin_sign_out": "Signing in as an administrator signs you out.",
+  "email.cloud.unsupported_admin":
+    "Cloud does not offer staff email approval for this box. Sign in as an administrator to set up a mail server. Doing so signs you out first.",
   "email.cloud.smtp": "Cloud staff email is on. Your mail server is in use.",
   "email.cloud.off": "Cloud staff email is not on yet. Choose Enable Cloud staff email.",
   "email.cloud.blocked": "The browser did not open the Waitron Cloud tab.",
-  "email.cloud.unsupported": "Cloud does not offer staff email approval for this box.",
+  "email.cloud.unsupported":
+    "Cloud does not offer staff email approval for this box. You can set up a mail server here.",
   "email.cloud.failed": "Could not reach Cloud or confirm staff email.",
   "email.daily_report.heading": "Daily Sales & takings email",
   "email.daily_report.hint":
@@ -1859,6 +1861,7 @@ export const en = {
   "email.settings.captured":
     "Invoice email is captured on this box; no invoice email is sent outside it.",
   "email.settings.gateway": "Invoice email uses this mail server.",
+  "email.settings.retry": "Retry loading mail settings",
   "email.settings.authentication": "Use authentication",
   "email.settings.server": "Mail server",
   "email.settings.port": "Port",
@@ -5189,6 +5192,7 @@ export const en = {
   "box_status.network.copy_unverified": "The written boot copy could not be verified.",
   "box_status.network.copy_unsafe":
     "The boot drive or its copy location could not be verified for writing.",
+  "box_status.network.scan_failed": "Wi-Fi networks could not be loaded.",
   "box_status.network.scan": "Scan Wi-Fi",
   "box_status.network.scan_again": "Scan again",
   "box_status.network.join": "Join",
@@ -7219,14 +7223,15 @@ export const es: Record<StringKey, string> = {
   "email.cloud.on": "El correo del personal en Cloud está activado.",
   "email.cloud.last_on":
     "El correo del personal en Cloud estaba activado en la última confirmación. Comprueba su estado actual.",
-  "email.cloud.admin_sign_out": "Iniciar sesión como administrador cierra tu sesión actual.",
+  "email.cloud.unsupported_admin":
+    "Cloud no ofrece la aprobación del correo del personal para este servidor. Inicia sesión como administrador para configurar un servidor de correo. Esto cerrará tu sesión actual.",
   "email.cloud.smtp":
     "El correo del personal en Cloud está activado. Se usa tu servidor de correo.",
   "email.cloud.off":
     "El correo del personal en Cloud aún no está activado. Pulsa Activar el correo del personal en Cloud.",
   "email.cloud.blocked": "El navegador no ha abierto la pestaña de Waitron Cloud.",
   "email.cloud.unsupported":
-    "Cloud no ofrece la aprobación del correo del personal para este servidor.",
+    "Cloud no ofrece la aprobación del correo del personal para este servidor. Puedes configurar un servidor de correo aquí.",
   "email.cloud.failed": "No se ha podido contactar con Cloud o confirmar el correo del personal.",
   "email.daily_report.heading": "Correo diario de Ventas y recaudación",
   "email.daily_report.hint":
@@ -7257,6 +7262,7 @@ export const es: Record<StringKey, string> = {
   "email.settings.captured":
     "El correo de facturas se guarda en este servidor; no se envía fuera de él.",
   "email.settings.gateway": "El correo de facturas usa este servidor de correo.",
+  "email.settings.retry": "Volver a cargar la configuración de correo",
   "email.settings.authentication": "Usar autenticación",
   "email.settings.server": "Servidor de correo",
   "email.settings.port": "Puerto",
@@ -10678,6 +10684,7 @@ export const es: Record<StringKey, string> = {
   "box_status.network.copy_unverified": "No se ha podido verificar la copia de arranque escrita.",
   "box_status.network.copy_unsafe":
     "No se ha podido verificar la unidad de arranque o la ubicación de la copia para escribir.",
+  "box_status.network.scan_failed": "No se han podido cargar las redes Wi‑Fi.",
   "box_status.network.scan": "Buscar redes Wi-Fi",
   "box_status.network.scan_again": "Buscar de nuevo",
   "box_status.network.join": "Conectar",

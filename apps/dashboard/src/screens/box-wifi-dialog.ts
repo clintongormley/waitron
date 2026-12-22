@@ -251,7 +251,7 @@ export class BoxWifiDialog extends LitElement {
                   ? dashboardReadNotice(
                       this.scanFailure.error,
                       this.busy || this.blocked ? undefined : () => this.#scan(),
-                      undefined,
+                      t("box_status.network.scan_failed"),
                       this.scanning,
                     )
                   : html`<wt-button

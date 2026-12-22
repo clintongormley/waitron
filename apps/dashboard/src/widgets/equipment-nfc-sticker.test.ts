@@ -69,7 +69,10 @@ function button(el: EquipmentNfcSticker, test: string): WtButton {
   return found!;
 }
 const message = (el: EquipmentNfcSticker) =>
-  q<HTMLElement>(el, "equipment-nfc-message")!.textContent!.trim();
+  (
+    q<HTMLElement>(el, "equipment-nfc-message") ??
+    el.shadowRoot!.querySelector("wt-modal")!.shadowRoot!.querySelector(".footer > [data-error]")
+  )?.textContent?.trim() ?? "";
 const footer = (el: EquipmentNfcSticker) =>
   [...el.shadowRoot!.querySelectorAll<WtButton>("wt-modal wt-form-actions wt-button")].map((each) =>
     each.textContent!.trim(),
@@ -230,7 +233,11 @@ describe("NFC sticker window", () => {
     FakeWriter.writeResult = refused;
     const el = await mount();
     await vi.waitFor(() => expect(message(el)).toBe(FAILED));
-    expect(q(el, "equipment-nfc-message")!.querySelector(".form-message[role=alert]")).toBeTruthy();
+    expect(
+      el
+        .shadowRoot!.querySelector("wt-modal")!
+        .shadowRoot!.querySelector(".footer > .form-message[role=alert]"),
+    ).toBeTruthy();
     expect(footer(el)).toEqual([t("action.close"), "Try again"]);
     const again = button(el, "write-equipment-nfc");
     expect(again.variant).toBe("primary");
@@ -246,7 +253,11 @@ describe("NFC sticker window", () => {
     FakeWriter.lockResult = refused;
     await confirmLock(el);
     await vi.waitFor(() => expect(message(el)).toBe("Could not lock the sticker."));
-    expect(q(el, "equipment-nfc-message")!.querySelector(".form-message[role=alert]")).toBeTruthy();
+    expect(
+      el
+        .shadowRoot!.querySelector("wt-modal")!
+        .shadowRoot!.querySelector(".footer > .form-message[role=alert]"),
+    ).toBeTruthy();
     expect(footer(el)).toEqual([t("action.close"), "Lock…", "Write another"]);
     expect(button(el, "write-equipment-nfc").disabled).toBe(false);
     expect(button(el, "lock-equipment-nfc").disabled).toBe(false);

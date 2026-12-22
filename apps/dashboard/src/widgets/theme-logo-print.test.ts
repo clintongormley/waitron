@@ -116,6 +116,13 @@ it("while asking, shows an empty paper box marked busy and the caption", async (
   expect(figure.textContent!.trim()).toBe(fill("appearance.logo_print", { width: "80" }));
   expect(figure.querySelector("img")).toBeNull();
   await expect.poll(() => el.shadowRoot!.querySelectorAll(".paper wt-placeholder").length).toBe(2);
+  const root = el.closest("[data-wt-theme-root]")!;
+  const shade = () =>
+    getComputedStyle(el.shadowRoot!.querySelector(".paper wt-placeholder")!).backgroundColor;
+  root.setAttribute("data-theme", "light");
+  const light = shade();
+  root.setAttribute("data-theme", "dark");
+  expect(shade()).toBe(light);
   await expect
     .poll(() => el.shadowRoot!.querySelector("[data-stage=waiting]")?.checkVisibility(), {
       timeout: 7000,

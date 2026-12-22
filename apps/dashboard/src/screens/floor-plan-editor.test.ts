@@ -201,7 +201,7 @@ it.each(["floor_plan_set.not_found", "floor_plan_set.invalid"])(
   async (code) => {
     const el = await open(stubApi({ getFloorPlan: vi.fn().mockRejectedValue({ code }) }));
     expect(el.shadowRoot!.querySelector("[data-load-error]")!.textContent!.trim()).toBe(
-      "That zone no longer exists",
+      "That zone no longer exists.",
     );
     expect(el.shadowRoot!.querySelector("wt-floor-plan-canvas")).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-shared-tables]")).toBeNull();
@@ -511,7 +511,7 @@ it("a load failure shows its sentence and no canvas", async () => {
     el.shadowRoot!.querySelector("[data-load-error] .form-message[role=alert]"),
   ).not.toBeNull();
   expect(el.shadowRoot!.querySelector("[data-load-error]")!.textContent!.trim()).toBe(
-    "That zone no longer exists",
+    "That zone no longer exists.",
   );
   expect(el.shadowRoot!.querySelector("wt-floor-plan-canvas")).toBeNull();
   expect(el.shadowRoot!.querySelector("a[data-action=close]")).not.toBeNull();

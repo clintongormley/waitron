@@ -78,7 +78,7 @@ for (const [locale, on, off, theme] of [
       await expect
         .poll(() => el.shadowRoot!.querySelector("[data-test=cloud-error]")?.textContent)
         .toContain(codeMessage("cloud.busy"));
-      await expect.poll(() => button()!.disabled).toBe(false);
+      expect(button()!.disabled).toBe(false);
       refuse = false;
       button()!.click();
       button()!.click();

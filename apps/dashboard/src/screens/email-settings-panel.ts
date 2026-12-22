@@ -8,7 +8,7 @@ import {
 import { LitElement, css, html, nothing, type TemplateResult, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
-import { formMessage, formMessageStyles, baseStyles } from "@waitron/ui";
+import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 import "../widgets/email-settings-form.js";
@@ -36,7 +36,6 @@ export class EmailSettingsPanel extends LitElement {
     FirstListRead.insideCardStyles,
     dashboardReadNoticeStyles,
     baseStyles,
-    formMessageStyles,
     css`
       :host {
         display: block;
@@ -65,6 +64,9 @@ export class EmailSettingsPanel extends LitElement {
         display: flex;
         flex-wrap: wrap;
         gap: var(--wt-space-2);
+      }
+      .error {
+        color: var(--wt-color-danger);
       }
       a {
         color: var(--wt-color-primary-text);
@@ -230,13 +232,9 @@ export class EmailSettingsPanel extends LitElement {
               ? "email.settings.cloud_invoices"
               : "email.settings.unavailable";
     const needsAdmin = this.cloudMessage === "email.cloud.unsupported" && view?.editable === false;
-    const cloudStatus =
-      this.cloudMessage ?? (view?.cloudStaffEmail ? "email.cloud.last_on" : "email.cloud.off");
-    const cloudRefused = [
-      "email.cloud.unsupported",
-      "email.cloud.failed",
-      "email.cloud.blocked",
-    ].includes(cloudStatus);
+    const cloudStatus = needsAdmin
+      ? "email.cloud.unsupported_admin"
+      : (this.cloudMessage ?? (view?.cloudStaffEmail ? "email.cloud.last_on" : "email.cloud.off"));
     return html`<section class="card" aria-labelledby="email-settings-heading">
       <h2 id="email-settings-heading">${t("email.settings.heading")}</h2>
       ${
@@ -315,13 +313,9 @@ export class EmailSettingsPanel extends LitElement {
       }
       ${
         view?.cloudStaffEmail !== undefined
-          ? html`${
-                cloudRefused
-                  ? html`<div data-test="cloud-status">${formMessage(t(cloudStatus))}</div>`
-                  : html`<p role="status" data-test="cloud-status">
-                      ${t(cloudStatus === "email.cloud.on" && view.mode === "smtp" ? "email.cloud.smtp" : cloudStatus)}
-                    </p>`
-              }
+          ? html`<p role="status" data-test="cloud-status">
+                ${t(cloudStatus === "email.cloud.on" && view.mode === "smtp" ? "email.cloud.smtp" : cloudStatus)}
+              </p>
               <div class="actions">
                 <wt-button
                   data-test="cloud-enable"
@@ -337,15 +331,8 @@ export class EmailSettingsPanel extends LitElement {
                   @click=${() => void this.#staffEmail("check")}
                   >${t("email.cloud.check")}</wt-button
                 >
-              </div>
-              ${
-                needsAdmin
-                  ? html`<div class="actions">
-                      <span>${t("email.cloud.admin_sign_out")}</span>
-                      ${emailAdminSignIn(this, "cloud-admin-sign-in")}
-                    </div>`
-                  : nothing
-              }`
+                ${needsAdmin ? emailAdminSignIn(this, "cloud-admin-sign-in") : nothing}
+              </div>`
           : nothing
       }
       ${

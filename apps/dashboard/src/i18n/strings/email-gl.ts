@@ -63,7 +63,8 @@ export const galicianEmail = {
   "email.cloud.on": "O correo do persoal en Cloud está activo.",
   "email.cloud.last_on":
     "O correo do persoal en Cloud estaba activo na última confirmación. Comproba o estado actual.",
-  "email.cloud.admin_sign_out": "Se inicias sesión como administrador, pecharase a sesión actual.",
+  "email.cloud.unsupported_admin":
+    "Cloud non ofrece a aprobación do correo do persoal para este servidor. Para configurar un servidor de correo cómpre iniciar sesión como administrador. A sesión actual pecharase primeiro.",
   "email.cloud.smtp":
     "O correo do persoal en Cloud está activo. Está en uso o teu servidor de correo.",
   "email.cloud.off": "O correo do persoal en Cloud aínda está desactivado.",
@@ -98,6 +99,7 @@ export const galicianEmail = {
   "email.settings.captured":
     "Os correos das facturas quedan gardados neste servidor. Non se envían fóra del.",
   "email.settings.gateway": "As facturas por correo envíanse por este servidor de correo.",
+  "email.settings.retry": "Volve cargar a configuración do correo",
   "email.settings.authentication": "Usa autenticación",
   "email.settings.server": "Servidor de correo",
   "email.settings.port": "Porto",

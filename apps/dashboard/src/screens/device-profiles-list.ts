@@ -33,6 +33,7 @@ export const deviceProfilesListStyles = css`
 
   wt-data-table::part(profile-loading) {
     display: inline-block;
+    vertical-align: middle;
     block-size: var(--wt-font-size-sm);
     inline-size: calc(2 * var(--wt-space-6));
   }
