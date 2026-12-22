@@ -480,7 +480,7 @@ Call `open(id)` for a click, `close(id)` when the window closes and `clear(id)` 
 Use `itemEditLink` from `@waitron/ui` for Edit links in the menu. Pass `href` for the item’s address
 and `open` for the in-place action. The handler receives the anchor on a plain click.
 Pass `label` for an accessible name without swatch styling and `title` for a tooltip.
-Pass `className` for card styles and `data` with optional `shift`, `slot`, `kind`, `target` and `style` for the matching `data-*` attributes.
+Pass `className` for card styles and `data` with optional `shift`, `slot`, `kind`, `target`, `style`, `day` and `fix` for the matching `data-*` attributes.
 Use `pinnedRowLink` with the row address in the blank space of a sticky cell. A plain click
 passes the primary row link to the handler. Start a mouse drag from the primary link on rows
 that support browser link dragging. If the row has its own drag or hold action, pass
@@ -620,6 +620,10 @@ picker’s `openDay` callback. The browser handles opening the link in another t
 On Dashboard **Hours**, `dashboard-hours-record` accepts `dayHref(date)` for the same inline
 day link as the picker. A plain click still emits `hours-day`. Opening in place or using browser
 history within Hours keeps the displayed period. A fresh visit reads the linked day’s period.
+On Dashboard **My hours**, pass `dayHref(date)` to `workforce-hours-view`, `fixHref` to
+`workforce-hours-day-dialog` and `editHref(questionId)` to `workforce-attendance-questions` to draw
+each day row and **Fix my hours** as links. A plain click still emits `hours-day`, `fix-entry` or
+`attendance-edit`. Without them, as on the till, they are buttons.
 `scripts/read-error-retry.test.ts` checks for direct retry controls in Till and Dashboard markup and
 Dashboard modules, including common retry translation keys. Its opening comment lists the forms
 it misses.

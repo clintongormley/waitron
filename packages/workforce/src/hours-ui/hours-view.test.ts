@@ -8,6 +8,7 @@ import {
   PHONE_FONT,
 } from "@waitron/ui/src/test-helpers.js";
 import { attendanceItem, hoursView } from "../../test/hours-view-fixtures.js";
+import { expectOpensAsLink } from "../../test/link-helpers.js";
 import { HoursView } from "./hours-view.js";
 import { hoursText } from "./strings.js";
 import type { PersonHours } from "../attendance-contract.js";
@@ -762,4 +763,25 @@ it("a keyboard Retry read given retryRead sends no refresh and hands focus to th
   await userEvent.keyboard("{Enter}");
   await vi.waitFor(() => expect(document.activeElement).toBe(heading));
   expect(refreshed).not.toHaveBeenCalled();
+});
+
+it("with an address a day is a link that opens once by click, Enter or Space, and without one a button", async () => {
+  const { el } = await mount({ dashboard: true, dayHref: (date) => `/my-hours/day/${date}` });
+  const opened: unknown[] = [];
+  el.addEventListener("hours-day", (event) => opened.push((event as CustomEvent).detail));
+  const row = () => el.shadowRoot!.querySelector<HTMLElement>('[data-day="2026-01-05"]')!;
+  expect(row().dataset.fix).toBe("2026-01-05");
+  expect(row().hasAttribute("data-own-click")).toBe(true);
+  expect(getComputedStyle(row()).textDecorationLine).toBe("none");
+  await expectOpensAsLink(el, row, "/my-hours/day/2026-01-05", opened, () => (el.blocked = true));
+  const day = { date: "2026-01-05" };
+  expect(opened).toEqual([day, day, day]);
+  expect(getComputedStyle(row()).cursor).toBe("default");
+  Object.assign(el, { blocked: false, reading: true });
+  await el.updateComplete;
+  expect(row().getAttribute("aria-disabled")).toBe("true");
+
+  el.dayHref = undefined;
+  await el.updateComplete;
+  expect(row().localName).toBe("button");
 });

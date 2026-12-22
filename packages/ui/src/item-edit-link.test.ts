@@ -54,7 +54,14 @@ it("blocks Edit while busy, including middle-click on a busy swatch", () => {
 
 it("keeps the card styling and targeting attributes on the link", () => {
   const host = document.createElement("div");
-  const data = { shift: "one", kind: "over", target: "station:bar", style: "set" };
+  const data = {
+    shift: "one",
+    kind: "over",
+    target: "station:bar",
+    style: "set",
+    day: "2026-01-05",
+    fix: "2026-01-06",
+  };
   render(
     itemEditLink({
       test: "edit",

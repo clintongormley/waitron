@@ -11,17 +11,6 @@ In Setup, a failed read of the saved request still shows a separate message belo
 covers Split joined’s request refusal and Department transfers’ Withdraw refusal. A1976 PR 2c covers app-level refusals. Its PR 3 covers the boards and Counter list.
 A2037's first part restyled the shared line these move onto.
 
-## A1844. Every item the dashboard opens is a real link
-
-Owner, 2026-12-04, "i agree". You can open a saved item over its list in a new tab.
-Back closes an item you opened in the same tab.
-
-The [A2221 inventory](../superpowers/plans/2026-12-21-a2221-links.md) gives the source files for each. Everything else in it is finished.
-
-- **My hours** day rows in Week and Month, and **Fix my hours** from a day or question.
-
-[spec](../superpowers/specs/2026-12-04-items-open-as-links-design.md).
-
 ## Every login failure is one answer (C95, #930, owner decision 2026-09-30)
 
 - **Every login failure is one answer (C95, #930, owner decision 2026-09-30)** — the rule is in

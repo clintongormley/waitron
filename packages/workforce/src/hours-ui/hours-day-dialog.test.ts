@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanup, mount as mountElement } from "@waitron/ui/src/test-helpers.js";
 import { dayRequest, hoursDay, hoursView } from "../../test/hours-view-fixtures.js";
+import { expectOpensAsLink } from "../../test/link-helpers.js";
 import { HoursDayDialog } from "./hours-day-dialog.js";
 import { hoursViewSpanish } from "./strings.js";
 
@@ -803,4 +804,25 @@ it("keeps day times at the menu size outside the till when body text grows", asy
   root.style.setProperty("--wt-font-size-md", "18px");
   root.style.setProperty("--wt-font-size-lg", "23px");
   expect(rowLook(el).time).toBe("16px");
+});
+
+it("with an address Fix my hours is a link that opens once by click, Enter or Space, and without one a button", async () => {
+  const { el } = await mount({ dashboard: true, fixHref: "/my-hours/day/2026-10-14/edit/times" });
+  const opened = watch(el, "fix-entry");
+  const fix = button(el, "[data-fix-entry]");
+  const link = () => fix.shadowRoot!.querySelector("a");
+  expect(fix.hasAttribute("data-own-click")).toBe(true);
+  await expectOpensAsLink(
+    el,
+    link,
+    "/my-hours/day/2026-10-14/edit/times",
+    opened,
+    () => (el.busy = true),
+  );
+  expect(link()!.hasAttribute("href")).toBe(false);
+
+  el.fixHref = undefined;
+  await el.updateComplete;
+  await vi.waitFor(() => expect(fix.shadowRoot!.querySelector("button")).not.toBeNull());
+  expect(link()).toBeNull();
 });

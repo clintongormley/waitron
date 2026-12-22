@@ -2883,6 +2883,7 @@ export class DashboardApp extends LitElement {
       this.renderRoot.querySelector("dashboard-products-screen")?.blocksNavigation() ??
       this.renderRoot.querySelector("dashboard-set-menus-screen")?.blocksNavigation() ??
       this.renderRoot.querySelector("dashboard-appearance-screen")?.blocksNavigation() ??
+      this.renderRoot.querySelector("dashboard-my-hours-panel")?.blocksNavigation() ??
       this.#activeScreens.get(this.screen)?.handle.blocksNavigation?.()
     );
   }

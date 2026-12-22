@@ -11,6 +11,8 @@ import {
   formMessageStyles,
   baseStyles,
   cardFrameStyles,
+  leftToBrowser,
+  pressLinkOnSpace,
   visuallyHiddenStyles,
   type WtDialog,
 } from "@waitron/ui";
@@ -200,6 +202,8 @@ export class HoursDayDialog extends LitElement {
   @property() locale = "en-GB";
   @property({ type: Boolean, reflect: true }) dashboard = false;
   @property() date = "";
+  /** Makes Fix my hours a link to this address. */
+  @property({ attribute: false }) fixHref?: string;
   @property({ type: Boolean }) reading = false;
   /** The person's open questions; those about this day are drawn in its rows. */
   @property({ attribute: false }) prompts: readonly AttendancePrompt[] = [];
@@ -285,7 +289,11 @@ export class HoursDayDialog extends LitElement {
       this.view.date === this.date
     );
   }
-  #fix(event: Event): void {
+  #fix(event: MouseEvent): void {
+    if (this.fixHref !== undefined) {
+      if (leftToBrowser(event)) return;
+      event.preventDefault();
+    }
     event.stopPropagation();
     if (!this.#current()) return;
     this.dispatchEvent(new CustomEvent("fix-entry", { bubbles: true, composed: true }));
@@ -572,7 +580,10 @@ export class HoursDayDialog extends LitElement {
           ? html`<wt-button
               data-fix-entry
               variant="secondary"
+              .href=${this.fixHref}
+              ?data-own-click=${this.fixHref !== undefined}
               .disabled=${this.busy || this.blocked}
+              @keydown=${pressLinkOnSpace}
               @click=${this.#fix}
               >${this.#t("attendance.fix_hours")}</wt-button
             >`

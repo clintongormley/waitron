@@ -11,6 +11,7 @@ import {
   attendanceRotaPrompt,
   attendanceTillUsePrompt,
 } from "../../test/attendance-questions.js";
+import { expectOpensAsLink } from "../../test/link-helpers.js";
 import type { AttendancePrompt } from "../attendance-contract.js";
 import type { AttendanceQuestions } from "./attendance-questions.js";
 import "./attendance-questions.js";
@@ -1269,4 +1270,20 @@ describe("a till use or a rota shift nobody clocked", () => {
       vi.useRealTimers();
     }
   });
+});
+
+it("with an address a question's Fix my hours is a link that opens once by click, Enter or Space, and without one a button", async () => {
+  const { el } = await mount({ editHref: (questionId) => `/my-hours/question/${questionId}` });
+  const opened = watch(el, "attendance-edit");
+  const fix = button(el, "[data-edit]");
+  const link = () => fix.shadowRoot!.querySelector("a");
+  expect(fix.hasAttribute("data-own-click")).toBe(true);
+  await expectOpensAsLink(el, link, "/my-hours/question/question", opened, () => (el.busy = true));
+  expect(link()!.hasAttribute("href")).toBe(false);
+  expect(opened[0]!.detail).toEqual({ prompt: el.inbox!.prompts[0] });
+
+  el.editHref = undefined;
+  await el.updateComplete;
+  await vi.waitFor(() => expect(fix.shadowRoot!.querySelector("button")).not.toBeNull());
+  expect(link()).toBeNull();
 });

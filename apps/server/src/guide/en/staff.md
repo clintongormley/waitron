@@ -379,6 +379,7 @@ In the dashboard, open **My hours** from the account menu. Open **Check your tim
 Use the arrows beside the period to see earlier or later dates, and **Today** to return to this
 week or month.
 Select a day to review it, then choose **Close** to return to the period.
+Ctrl-click a day or **Fix my hours** (Cmd-click on a Mac) to open it in a new tab.
 If **Export working-time record** is available, you can start an export with the period you’re viewing.
 If your hours or questions fail to load, select **Try again** in the open window or on the page.
 

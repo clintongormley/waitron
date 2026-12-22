@@ -5,9 +5,11 @@ import {
   formMessage,
   formMessageStyles,
   cardFrameStyles,
+  itemEditLink,
   periodStepper,
   periodStepperStyles,
   periodTitlePlaceholder,
+  pressLinkOnSpace,
 } from "@waitron/ui";
 import {
   firstReadNotice,
@@ -172,13 +174,15 @@ export class HoursView extends LitElement {
         background: var(--wt-color-surface);
         color: inherit;
         font: inherit;
+        text-decoration: none;
         cursor: pointer;
       }
       .row:focus-visible {
         outline: var(--wt-focus-ring);
         outline-offset: calc(-1 * var(--wt-focus-offset));
       }
-      .row:disabled {
+      .row:disabled,
+      .row[aria-disabled="true"] {
         cursor: default;
       }
       .line,
@@ -256,6 +260,8 @@ export class HoursView extends LitElement {
   ];
   @property({ attribute: false }) view: PersonHours | null = null;
   @property({ attribute: false }) shifts?: readonly RotaShift[];
+  /** Makes each day a link to the address it returns. */
+  @property({ attribute: false }) dayHref?: (date: string) => string;
   @property() locale = "en-GB";
   @property({ type: Boolean, attribute: "dashboard", reflect: true }) dashboard = false;
   @property({ type: Boolean }) selectionBlocked = false;
@@ -344,15 +350,8 @@ export class HoursView extends LitElement {
           Date.parse(entry.eventAt) === Date.parse(endedAt),
       ),
     );
-    return html`<button
-      type="button"
-      class="row"
-      data-day=${date}
-      data-fix=${date}
-      ?disabled=${this.reading || this.blocked}
-      @click=${(event: Event) => this.emit(event, "hours-day", { date })}
-    >
-      <span
+    const disabled = this.reading || this.blocked;
+    const content = html`<span
         ><strong>${formatWeekday(date, locale, "short")}</strong
         ><small
           >${this.dashboard ? formatDayAndMonth(date, locale) : formatDayNumber(date, locale)}</small
@@ -382,7 +381,26 @@ export class HoursView extends LitElement {
         ${items.map(({ status }) => html`<wt-lozenge tone="neutral" wrap>${status === "waiting-manager" ? this.#t("hours.request_waiting") : this.#t(attendanceStatusKey(status))}</wt-lozenge>`)}
       </span>
       <strong class="minutes">${formatDayLength(workedMinutes)}</strong>
-      <wt-icon name="chevron-right"></wt-icon>
+      <wt-icon name="chevron-right"></wt-icon>`;
+    if (this.dayHref)
+      return itemEditLink({
+        test: "hours-day",
+        className: "row",
+        data: { day: date, fix: date },
+        href: this.dayHref(date),
+        disabled,
+        content,
+        open: () => this.send("hours-day", { date }),
+      });
+    return html`<button
+      type="button"
+      class="row"
+      data-day=${date}
+      data-fix=${date}
+      ?disabled=${disabled}
+      @click=${(event: Event) => this.emit(event, "hours-day", { date })}
+    >
+      ${content}
     </button>`;
   }
 
@@ -495,7 +513,7 @@ export class HoursView extends LitElement {
               : nothing
         }
       </div>
-      ${view && days.length ? html`<div class="days">${days.map((day) => this.#day(day, view))}</div>` : nothing}
+      ${view && days.length ? html`<div class="days" @keydown=${pressLinkOnSpace}>${days.map((day) => this.#day(day, view))}</div>` : nothing}
       ${view?.payrollClosedBefore ? html`<p class="payroll note"><wt-icon name="padlock"></wt-icon>${this.#t("hours.payroll_closed_before", { date: formatAbsoluteDate(dateAfter(view.payrollClosedBefore, -1), this.locale) })}</p>` : nothing}
       ${view?.record.closedPeriodImpacts.map(
         (impact) =>

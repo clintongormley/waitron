@@ -276,7 +276,7 @@ Use the existing hint for the name of the guest who already has the dish.
 - Use `holdPressesWhileBusy` to keep a control's presses from reaching the page while it is busy, as while a reply is awaited: a click is dropped while `busy()` holds, and so is a pointer click, Space or Enter whose press began while it held. `wt-answer-row`, `wt-choice-tile` and the Discount sheet's segmented control use it. The order footer uses it for the first 400 ms after the actions change (`FOOT_PRESS_GUARD_MS`). In till tests use [`usePressClock()`](../../apps/till/src/widgets/early-press.test-helpers.ts) and call `pastEarlyPress()` before an ordinary press on a changed footer. [Source](../../packages/ui/src/busy-press.ts)
 - Use `MovedItems` when a list's cards can move up under the finger. Give `reorder` the ids before and after each change: it marks an id that moved up, or a new id in a place a card held. `holdPresses` then drops a press on that card begun within 800 ms (`MOVED_PRESS_GUARD_MS`) of the move, or while `busy()` holds. Check your times uses it for its question cards, and the till's My hours day for its questions. [Source](../../packages/ui/src/moved-press.ts)
 - Use [ItemAddress](../../packages/ui/src/item-address.ts) for a dashboard window that opens over a list, such as Rename in Menus and Floor plans.
-- Use `itemEditLink` for Edit and other links slotted directly into `wt-row-actions`, or for an item named in a sentence when the view handles the ordinary click. Pass the destination and an `open` handler. For Calendar’s pencil, use `label` for the accessible name and `title` for the tooltip. Reserve `swatchLabel` for colour swatches. Rota uses `className` and `data` to style cards and find them by shift or slot, and Routes uses them for its cells, with `target` for the cell's own choice (empty when it follows another setting) and `style` for how the cell is drawn. Pass Lit content for a text link without an icon, as Fiscal filing does in its conflict notice and the alert row (in the bell and the Alerts page's narrow rows) does for a filing case. Use it in a pop-up panel that closes on a click. A row menu can focus the anchor directly, and the browser handles new-tab gestures. [Source](../../packages/ui/src/item-edit-link.ts), [Fiscal filing](../../packages/fiscal-verifactu/src/dashboard/fiscal-filing-screen.ts), [Alert row](../../apps/dashboard/src/widgets/alert-row.ts)
+- Use `itemEditLink` for Edit and other links slotted directly into `wt-row-actions`, or for an item named in a sentence when the view handles the ordinary click. Pass the destination and an `open` handler. For Calendar’s pencil, use `label` for the accessible name and `title` for the tooltip. Reserve `swatchLabel` for colour swatches. Rota uses `className` and `data` to style cards and find them by shift or slot, and Routes uses them for its cells, with `target` for the cell's own choice (empty when it follows another setting) and `style` for how the cell is drawn. The day rows in My hours use `day` and `fix`, both holding the row's date. Pass Lit content for a text link without an icon, as Fiscal filing does in its conflict notice and the alert row (in the bell and the Alerts page's narrow rows) does for a filing case. Use it in a pop-up panel that closes on a click. A row menu can focus the anchor directly, and the browser handles new-tab gestures. [Source](../../packages/ui/src/item-edit-link.ts), [Fiscal filing](../../packages/fiscal-verifactu/src/dashboard/fiscal-filing-screen.ts), [Alert row](../../apps/dashboard/src/widgets/alert-row.ts)
 - Use a plain `<a>` for a link in a sentence when the destination is enough, as in the Order details dialog’s invoice link and Box status’s filing case. All these examples set the link colour to `--wt-color-primary-text` and use the browser’s underline. [Order details](../../apps/dashboard/src/widgets/order-detail-dialog.ts), [Box status](../../apps/dashboard/src/screens/box-status-alerts.ts)
 - Use `parentLink` for the parent page in the Menus, Set menus and Device profiles editors. It gives the parent a named navigation landmark and a link at least 44 px tall. The screen places it beside or above its title. [Source](../../apps/dashboard/src/widgets/parent-link.ts)
 - Use `tableTextLinkStyles` for the text colour and keyboard focus ring of links inside Dashboard table cells. See the profile name in **Devices**, the device count in **Device profiles**, the product count in **Extras** and **Options**, the address in **Servers**, the offering in **Set menus**, the period and unpublished changes in **Menus**, and the filing case named in a sentence in **Alerts**. Use it for a link in a sentence in a table cell, such as a payment number on a Bookings phone row. [Source](../../packages/ui/src/table-text-link.ts), [Alerts](../../apps/dashboard/src/screens/alerts-screen.ts), [Bookings](../../packages/bookings/src/dashboard/bookings-screen.ts)
@@ -353,7 +353,9 @@ Use the existing hint for the name of the guest who already has the dish.
 
 The till and dashboard use `workforce-hours-view` for My hours. It renders the period selector,
 worked and rota totals, day rows and payroll note from the hours snapshot. Each app supplies
-its locale, owns its reads and handles the selected period or day. The Dashboard puts its
+its locale, owns its reads and handles the selected period or day. Pass `dayHref` to draw each day
+row as a link to the address it returns, as the Dashboard does. Without it, as on the till, the row
+is a button. The Dashboard puts its
 failure panel in the `read-error` slot below the period controls. When a day or Check your times
 is open, that window shows the panel instead. The Dashboard uses the `refusal` slot to float a
 refused retry below the period controls without shifting the total.
@@ -362,7 +364,8 @@ The dashboard uses `showPeriodPlaceholder` in My hours. Hours and My hours draw 
 
 Both apps open a chosen day through `workforce-hours-day-dialog`. It shows recorded times, the rota
 and requests from the supplied day snapshot. The till uses its full-screen frame. The dashboard
-uses the standard dialog. Both offer **Fix my hours** from the chosen day when a manager isn't
+uses the standard dialog and passes `fixHref`, which makes **Fix my hours** a link to that address.
+Both offer **Fix my hours** from the chosen day when a manager isn't
 already considering a request. The till also passes the open questions as `prompts` and the inbox's
 `inboxItems`: the day draws each question in its event's row, or as a row of its own (a till use at its time, a
 rota shift at its start, anything else after the rows), with no **Fix my hours** foot while a
@@ -373,7 +376,8 @@ question cards in both apps. A rota card shows the local calendar date the shift
 matching **Fix my hours** even when the business day began the day before.
 The till opens it when the person presses **Clock in** with questions
 open, and offers **Answer later**, which goes on to the clock-in. The dashboard
-opens it from the question strip in **My hours**. Pass a failed inbox read as `readError` with its
+opens it from the question strip in **My hours**, and passes `editHref` to make each question's
+**Fix my hours** a link. Pass a failed inbox read as `readError` with its
 message and connection flag. Each app sends answers through its own attendance API. A question's
 sentence, history and answers are drawn by
 [`attendanceQuestionBody`](../../packages/workforce/src/hours-ui/attendance-question-body.ts),

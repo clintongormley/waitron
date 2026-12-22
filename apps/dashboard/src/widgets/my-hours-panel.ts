@@ -8,7 +8,7 @@ import {
   type DashboardRequest,
   type LiveData,
 } from "@waitron/dashboard-kit";
-import { formatBusinessDate, subscribeLocalDay } from "@waitron/shared";
+import { formatBusinessDate, isCalendarDate, subscribeLocalDay } from "@waitron/shared";
 import type {
   AttendanceExportOptions,
   AttendanceChange,
@@ -18,7 +18,15 @@ import type {
   OwnAttendanceCommand,
   PersonHours,
 } from "@waitron/dashboard-modules";
-import { baseStyles, ChangeObserver, pageTitleStyles } from "@waitron/ui";
+import {
+  baseStyles,
+  ChangeObserver,
+  DialogEntryHistory,
+  navigationGuardFor,
+  pageTitleStyles,
+  UrlStateController,
+} from "@waitron/ui";
+import { ItemAddress } from "@waitron/ui/src/item-address.js";
 import {
   fixMyHoursDayToRead,
   fixMyHoursOpening,
@@ -36,12 +44,25 @@ import { FirstListRead } from "./first-list-read.js";
 import { HoursApi } from "../api/hours.js";
 import { OwnAttendanceApi } from "../api/own-attendance.js";
 import { AttendanceCommands, type AttendanceCommandApi } from "../state/attendance-commands.js";
+import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
+import {
+  dashboardPath,
+  hoursTimesEditor,
+  ownDayAddress,
+  ownQuestionAddress,
+} from "../navigation.js";
 import "@waitron/ui/src/components/wt-button.js";
 const RECEIPT_TIME_LIMIT_MS = 25_000;
+const nothingFollowed = {
+  day: null as string | null,
+  question: null as string | null,
+  editing: false,
+  leaving: false,
+};
 
 /** Without live data, so My hours reads its inbox and hours again after every write. */
 function ownCommandApi(own: OwnAttendanceApi): AttendanceCommandApi<OwnAttendanceCommand> {
@@ -140,16 +161,23 @@ export class MyHoursPanel extends LitElement {
   #retryQuestion?: () => Promise<void>;
   #editorQuestion: string | null = null;
   #editorItem: string | null = null;
+  @state() private addressRefusal = "";
+  readonly #url = new UrlStateController(this, () => this.#followAddress(), dashboardPath);
+  readonly #dayAddress = new ItemAddress(this.#url, "my-hours", "day");
+  readonly #editEntry = new DialogEntryHistory(this.#url, "hoursEdit");
+  readonly #questionEntry = new DialogEntryHistory(this.#url, "question");
+  /** The words last acted on, so a window closed before its address has changed does not reopen. */
+  #followed = { ...nothingFollowed };
+  #retrying = false;
   readonly #refusals = new ListRefusalActions(this, ".content", () => {
+    this.addressRefusal = "";
     this.#commands.actionError = "";
   });
   readonly #commands = new AttendanceCommands<OwnAttendanceCommand>(this, {
     api: () => ownCommandApi(this.#own!),
     generation: () => this.#generation,
     editorOpen: () => this.editorOpen,
-    closeEditor: () => {
-      this.editorOpen = false;
-    },
+    closeEditor: () => this.#closeEditor(),
     refresh: () => this.#refresh(),
     active: () => this.active,
     saved: () => this.#hours?.invalidate(),
@@ -271,13 +299,14 @@ export class MyHoursPanel extends LitElement {
     this.inbox = null;
     this.#releaseRota();
     this.view = null;
-    this.day = null;
-    this.dayDate = "";
-    this.dayReading = false;
-    this.selection = { kind: "week" };
+    this.#dropDay();
+    this.#followed = { ...nothingFollowed };
+    this.#retrying = false;
+    this.addressRefusal = "";
+    const date = this.#dayAddress.id;
+    this.selection = { kind: "week", ...(date && isCalendarDate(date) && { date }) };
     this.reading = false;
     this.questionsOpen = false;
-    this.editorOpen = false;
     this.editorChanges = [];
     this.editorDay = undefined;
   }
@@ -303,6 +332,7 @@ export class MyHoursPanel extends LitElement {
             throw new TypeError("Attendance inbox owner mismatch");
           this.inbox = value;
           if (!value.prompts.length && !this.#commands.pending) this.questionsOpen = false;
+          this.#refuseAnswered();
         });
       if (
         generation === this.#generation &&
@@ -313,8 +343,20 @@ export class MyHoursPanel extends LitElement {
     } catch {
       /* QueryController owns read failures. */
     } finally {
-      if (generation === this.#generation && read === this.#hoursReadId) this.reading = false;
+      this.#endHoursRead(generation, read);
     }
+  }
+  #refuseAnswered(): void {
+    const { question, leaving } = this.#followed;
+    if (question === null || leaving || this.editorOpen || this.#blocked) return;
+    if (this.inbox?.prompts.some(({ questionId }) => questionId === question)) return;
+    this.addressRefusal = codeMessage("attendance.not_pending");
+    this.questionsOpen = false;
+  }
+  #endHoursRead(generation: number, read: number): void {
+    if (generation !== this.#generation || read !== this.#hoursReadId) return;
+    this.reading = false;
+    this.#followAddress();
   }
   async #watchHours() {
     const person = this.personId,
@@ -350,7 +392,10 @@ export class MyHoursPanel extends LitElement {
     event.stopPropagation();
     if (this.#blocked || this.editorOpen || !this.isConnected || !this.inbox) return;
     this.#refusals.clear();
-    this.selection = { ...event.detail.selection };
+    await this.#readPeriod(event.detail.selection);
+  }
+  async #readPeriod(selection: HoursSelection) {
+    this.selection = { ...selection };
     this.#releaseRota();
     this.view = null;
     this.day = null;
@@ -363,7 +408,7 @@ export class MyHoursPanel extends LitElement {
     } catch {
       /* QueryController owns read failures. */
     } finally {
-      if (generation === this.#generation && read === this.#hoursReadId) this.reading = false;
+      this.#endHoursRead(generation, read);
     }
   }
   async #openDay(event: CustomEvent<{ date: string }>) {
@@ -377,6 +422,10 @@ export class MyHoursPanel extends LitElement {
       event.detail.date >= this.view.period.end
     )
       return;
+    if (this.#dayAddress.onList) {
+      await this.#dayAddress.open(event.detail.date);
+      return;
+    }
     this.#refusals.clear();
     this.dayDate = event.detail.date;
     await this.#loadChosenDay();
@@ -389,20 +438,146 @@ export class MyHoursPanel extends LitElement {
     try {
       await this.#readDay(date);
     } finally {
-      if (generation === this.#generation && this.dayDate === date) this.dayReading = false;
+      if (generation === this.#generation && this.dayDate === date) {
+        this.dayReading = false;
+        this.#followAddress();
+      }
     }
   }
-  #closeDay(event: Event) {
-    event.stopPropagation();
+  #dropDay() {
+    this.editorOpen = false;
     this.dayDate = "";
     this.dayReading = false;
-    this.day = null;
-    this.#release("day");
+    this.#dropQuestionDay();
   }
+  /** Forgets a day read for a question; a day open in its own window stays. */
   #dropQuestionDay() {
     if (this.dayDate) return;
     this.day = null;
     this.#release("day");
+  }
+  #closeDay(event: Event) {
+    event.stopPropagation();
+    const date = this.dayDate;
+    this.#dropDay();
+    // Closing only the day would leave the edit word of a day that could not be read.
+    if (this.#url.read("hoursEdit") !== null) this.#rewriteAddress("/my-hours");
+    else void this.#dayAddress.close(date);
+  }
+  get #linked(): boolean {
+    return navigationGuardFor(window) !== undefined;
+  }
+  /** Changes the address in place, which asks nothing about unsaved work. */
+  #rewriteAddress(pathname: string): void {
+    const guard = navigationGuardFor(window);
+    if (!guard || !this.#dayAddress.onList) return;
+    const url = new URL(guard.href);
+    url.pathname = pathname;
+    guard.rewrite(url);
+  }
+  /** Runs when the address changes and when this page's own reads end, never on a live update. */
+  #followAddress(): void {
+    if (!this.#dayAddress.onList) return;
+    const day = this.#dayAddress.id;
+    const editing = this.#url.read("hoursEdit") === hoursTimesEditor;
+    const question = day === null ? this.#url.read("question") : null;
+    const { day: closedDay, question: closedQuestion } = this.#followed;
+    if (day !== closedDay || question !== closedQuestion) {
+      if (this.dayDate || closedQuestion !== null) this.#dropDay();
+      this.#commands.actionError = "";
+      if (day === null && question === null) {
+        if (closedQuestion === null)
+          void this.#returnFocus("hours-view", `[data-day="${closedDay}"]`);
+        else
+          void this.#returnFocus(
+            "attendance-questions",
+            `[data-prompt="${CSS.escape(closedQuestion)}"] [data-edit]`,
+          );
+      }
+      this.#followed = { ...nothingFollowed };
+    } else if (!editing && this.#followed.editing) {
+      this.#followed.editing = false;
+      this.#commands.actionError = "";
+      this.editorOpen = false;
+      void this.#returnFocus("hours-day-dialog", "[data-fix-entry]");
+    }
+    if (this.#retrying || this.reading || !this.inbox || !this.view) return;
+    if (question !== null) {
+      if (question !== this.#followed.question) this.#showQuestion(question);
+    } else if (day === null ? editing : day !== this.#followed.day)
+      this.#showDay(day, this.view.period);
+    else if (day !== null && editing && !this.#followed.editing) this.#showEditor(day);
+  }
+  /** Waits for the closed window to leave the page. After a save its opener can still be disabled here. */
+  async #returnFocus(piece: string, opener: string): Promise<void> {
+    await this.updateComplete;
+    await new Promise(requestAnimationFrame);
+    const host = this.renderRoot.querySelector(`workforce-${piece}`);
+    const target = host?.shadowRoot?.querySelector<HTMLElement>(opener);
+    if (target) target.focus();
+    else if (piece === "hours-view") this.renderRoot.querySelector("h1")?.focus();
+  }
+  #showDay(date: string | null, period: PersonHours["period"]): void {
+    if (this.#blocked) return this.#rewriteAddress("/my-hours");
+    this.#refusals.clear();
+    if (date === null || !isCalendarDate(date)) {
+      this.addressRefusal = t("attendance.day_address_invalid");
+      this.#rewriteAddress("/my-hours");
+      return;
+    }
+    this.#dropDay();
+    this.questionsOpen = this.exportOpen = false;
+    if (date < period.start || date >= period.end) {
+      void this.#readPeriod({ kind: "week", date });
+      return;
+    }
+    this.#followed.day = date;
+    this.dayDate = date;
+    void this.#loadChosenDay();
+  }
+  #showQuestion(questionId: string): void {
+    if (this.#blocked) return this.#rewriteAddress("/my-hours");
+    this.#refusals.clear();
+    const prompt = this.inbox!.prompts.find((p) => p.questionId === questionId);
+    if (!prompt) {
+      this.addressRefusal = codeMessage("attendance.not_pending");
+      return this.#rewriteAddress("/my-hours");
+    }
+    this.#dropDay();
+    this.exportOpen = false;
+    this.questionsOpen = true;
+    this.#followed.question = questionId;
+    void this.#prompt(prompt.id, "edit");
+  }
+  #showEditor(date: string): void {
+    if (!this.day) return;
+    if (this.#blocked || this.day.items.some(({ status }) => status === "waiting-manager")) {
+      this.#rewriteAddress(ownDayAddress(date));
+      return;
+    }
+    this.#followed.editing = true;
+    this.#edit([]);
+  }
+  #fixDay(): void {
+    if (!this.#dayAddress.onList) this.#edit([]);
+    else if (this.day && !this.#blocked && !this.editorOpen)
+      void this.#editEntry.writeStep(hoursTimesEditor, {}, { start: true });
+  }
+  blocksNavigation(): true | undefined {
+    return this.editorOpen && this.#commands.busy ? true : undefined;
+  }
+  #closeEditor(): void {
+    this.editorOpen = false;
+    const { day, question, editing } = this.#followed;
+    this.#followed.leaving = question !== null;
+    if (question !== null) this.#leave(this.#questionEntry, question, "/my-hours");
+    else if (editing && day !== null)
+      this.#leave(this.#editEntry, hoursTimesEditor, ownDayAddress(day));
+  }
+  #leave(entry: DialogEntryHistory, id: string, pathname: string): void {
+    if (entry.owns(id)) void entry.close(id);
+    // Not `close`, which would ask about the draft just saved: the window has yet to drop it.
+    else this.#rewriteAddress(pathname);
   }
   async #readDay(date: string): Promise<boolean> {
     const person = this.personId;
@@ -444,10 +619,20 @@ export class MyHoursPanel extends LitElement {
     this.#commands.actionError = this.#commands.reasonRefusal = "";
     this.editorOpen = true;
   }
+  #fixQuestion({ id, questionId }: { id: string; questionId: string | null }): void {
+    if (
+      questionId === null ||
+      !this.#dayAddress.onList ||
+      this.#url.read("question") === questionId
+    )
+      void this.#prompt(id, "edit");
+    else if (!this.#blocked && !this.editorOpen)
+      void this.#questionEntry.push(questionId, [], true);
+  }
   async #prompt(
     promptId: string,
     action: "confirm" | "not-working" | "edit" | "accept" | "disagree",
-  ) {
+  ): Promise<void> {
     if (
       this.#blocked ||
       !this.questionsOpen ||
@@ -497,13 +682,8 @@ export class MyHoursPanel extends LitElement {
     const inbox = this.inbox;
     const date = fixMyHoursDayToRead(prompt) ?? prompt.businessDay;
     await this.#readDay(date);
-    if (
-      generation !== this.#generation ||
-      this.inbox !== inbox ||
-      !this.day ||
-      this.day.date !== date
-    )
-      return;
+    if (generation !== this.#generation || !this.day || this.day.date !== date) return;
+    if (this.inbox?.revision !== inbox?.revision) return this.#prompt(promptId, action);
     const opening = fixMyHoursOpening(prompt, this.day);
     if (opening)
       this.#edit(
@@ -542,6 +722,7 @@ export class MyHoursPanel extends LitElement {
     const commands = this.#commands;
     if (commands.busy || !this.isConnected || !this.active) return;
     const generation = this.#generation;
+    this.#retrying = true;
     await commands.hold(async () => {
       if (commands.pending) await commands.recover();
       else {
@@ -552,12 +733,17 @@ export class MyHoursPanel extends LitElement {
         if (generation === this.#generation && !this.exportOptions) await this.#loadExportOptions();
       }
     });
+    if (generation === this.#generation) {
+      this.#retrying = false;
+      this.#followAddress();
+      this.#refuseAnswered();
+    }
     if (generation === this.#generation && this.questionsOpen && this.#readErrors.has("day")) {
       this.dayReading = true;
       try {
         await this.#retryQuestion?.();
       } finally {
-        if (generation === this.#generation) this.dayReading = false;
+        if (generation === this.#generation && !this.dayDate) this.dayReading = false;
       }
     }
   }
@@ -596,6 +782,9 @@ export class MyHoursPanel extends LitElement {
         event.stopPropagation();
         this.#commands.actionError = "";
         this.questionsOpen = false;
+        const { question, leaving } = this.#followed;
+        if (question !== null && !leaving && !this.editorOpen)
+          void this.#questionEntry.close(question);
         this.#dropQuestionDay();
         if (!this.inbox?.prompts.length) this.renderRoot.querySelector("h1")?.focus();
       }}
@@ -628,9 +817,12 @@ export class MyHoursPanel extends LitElement {
                 );
                 if (prompt) void this.#prompt(prompt.id, "not-working");
               }}
-              @attendance-edit=${(event: CustomEvent<{ prompt: { id: string } }>) => {
+              .editHref=${this.#linked ? ownQuestionAddress : undefined}
+              @attendance-edit=${(
+                event: CustomEvent<{ prompt: AttendanceInbox["prompts"][number] }>,
+              ) => {
                 event.stopPropagation();
-                void this.#prompt(event.detail.prompt.id, "edit");
+                this.#fixQuestion(event.detail.prompt);
               }}
               @attendance-decide=${(
                 event: CustomEvent<{ itemId: string; action: "accept" | "disagree" }>,
@@ -667,6 +859,7 @@ export class MyHoursPanel extends LitElement {
       .locale=${currentLocale()}
       .open=${true}
       .date=${this.dayDate}
+      .fixHref=${this.#linked ? ownDayAddress(this.dayDate, hoursTimesEditor) : undefined}
       .view=${this.day}
       .shifts=${this.shifts}
       .reading=${this.dayReading}
@@ -675,7 +868,7 @@ export class MyHoursPanel extends LitElement {
       .readUnreachable=${failure?.unreachable ?? false}
       .retryRead=${() => this.#retryRead()}
       .blocked=${disabled}
-      @fix-entry=${() => this.#edit([])}
+      @fix-entry=${this.#fixDay}
       @attendance-day-close=${this.#closeDay}
     ></workforce-hours-day-dialog>`;
   }
@@ -715,6 +908,7 @@ export class MyHoursPanel extends LitElement {
         .locale=${currentLocale()}
         .view=${this.view}
         .shifts=${this.shifts}
+        .dayHref=${this.#linked ? (date: string) => ownDayAddress(date) : undefined}
         .reading=${this.reading}
         .showPeriodPlaceholder=${this.#hoursRead.view !== "quiet"}
         .blocked=${disabled || !this.inbox}
@@ -722,7 +916,7 @@ export class MyHoursPanel extends LitElement {
         @hours-select=${this.#select}
         @hours-day=${this.#openDay}
       >
-        ${this.#refusals.render(this.questionsOpen || this.editorOpen ? null : this.#commands.actionError, t("action.close"), "refusal")}
+        ${this.#refusals.render(this.addressRefusal || (this.questionsOpen || this.editorOpen ? null : this.#commands.actionError), t("action.close"), "refusal")}
         ${
           failure && !this.dayDate && !this.questionsOpen
             ? html`<div slot="read-error" data-read-error>
@@ -791,7 +985,7 @@ export class MyHoursPanel extends LitElement {
         @correction-save=${this.#save}
         @correction-cancel=${() => {
           this.#commands.actionError = "";
-          this.editorOpen = false;
+          this.#closeEditor();
         }}
         @retry-attendance-command=${() => this.#commands.retryCommand()}
       ></workforce-attendance-correction-dialog>
