@@ -158,7 +158,9 @@ of an ongoing check that failed.
 **The `backup` source is for incidents only.** `INCIDENT_SOURCES` adds `customer` and `backup` to
 `SOURCES` in [origin.ts](../../packages/shared/src/origin.ts). Use the [customer columns](../../packages/db/src/schema/origin.ts)
 for working orders, bill payments, payments, sales and fiscal records. Keep attendance on
-`sourceColumn` and refunds and correction requests on `saleSourceColumn`.
+`sourceColumn` and refunds and correction requests on `saleSourceColumn`. A backup writes only incidents.
+Adding its source to the general list would also rebuild unrelated tables such as
+`unpaid_departures` and `deferred_closures` (A1167 slice 1 plan, deviation 3).
 
 A sibling guard, `scripts/ongoing-alert-codes.test.ts`, holds the ongoing (non-incident) source codes
 to the same English-and-Spanish wording bar; it too reads source TEXT and hand-lists its source files

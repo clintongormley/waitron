@@ -131,16 +131,22 @@ describe("invoice_corrections and invoice_correction_refunds", () => {
     );
     expect(checkFailed(request, "invoice_corrections_source_ck")).toBe(true);
     const [row] = await db.select().from(sales).where(eq(sales.id, correctiveSaleId));
-    const error = await captureError(() =>
-      db.insert(sales).values({
-        ...row!,
-        id: randomUUID(),
-        invoiceNumber: 3,
-        source: "customer",
-        deviceId: null,
-      }),
-    );
-    expect(checkFailed(error, "sales_customer_original_ck")).toBe(true);
+    for (const change of [
+      {},
+      { correctsSaleId: null, correctionReason: null, creditsSaleId: originalSaleId },
+    ]) {
+      const error = await captureError(() =>
+        db.insert(sales).values({
+          ...row!,
+          ...change,
+          id: randomUUID(),
+          invoiceNumber: 3,
+          source: "customer",
+          deviceId: null,
+        }),
+      );
+      expect(checkFailed(error, "sales_customer_original_ck")).toBe(true);
+    }
   });
 
   it("accepts origin dashboard with no device, and refuses it with one", async () => {

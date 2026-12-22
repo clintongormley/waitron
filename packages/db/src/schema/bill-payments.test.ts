@@ -335,22 +335,16 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
 
   it("only the original email of a customer-made, customer-paid sale needs no staff", async () => {
     const db = suite.db;
-    const payment = await receivedPayment({
-      receiptEmail: "guest@example.org",
-      source: "customer",
-      deviceId: null,
-      requestedBy: null,
-    });
-    const saleId = await tenderFor(payment, 1000, null, "customer");
-    const staffPaid = await tenderFor(await receivedPayment(), 1000, null, "customer");
-    const tillSale = await tenderFor(
-      await receivedPayment({
+    const pay = () =>
+      receivedPayment({
+        receiptEmail: "guest@example.org",
         source: "customer",
         deviceId: null,
         requestedBy: null,
-        receiptEmail: "guest@example.org",
-      }),
-    );
+      });
+    const saleId = await tenderFor(await pay(), 1000, null, "customer");
+    const staffPaid = await tenderFor(await receivedPayment(), 1000, null, "customer");
+    const tillSale = await tenderFor(await pay());
     const email = {
       saleId,
       requestKey: "original",
@@ -376,29 +370,33 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
     await expect(
       db.insert(invoiceDeliveries).values({ ...email, recipient: "other@example.org" }),
     ).rejects.toThrow(refusal);
-    const [saved] = await db.insert(invoiceDeliveries).values(email).returning();
+    const [saved] = await db
+      .insert(invoiceDeliveries)
+      .values({ ...email, status: "failed" })
+      .returning();
+    expect(saved).toMatchObject({ saleId, personId: null, recipient: email.recipient });
+    const change = (values: Partial<typeof invoiceDeliveries.$inferInsert>) =>
+      db.update(invoiceDeliveries).set(values).where(eq(invoiceDeliveries.id, saved!.id));
+    const retry = { ...email, requestKey: "retry", generation: 2 };
+    const insert = (values: Partial<typeof invoiceDeliveries.$inferInsert>) =>
+      db.insert(invoiceDeliveries).values({ ...retry, ...values });
+    await expect(insert({ recipient: "other@example.org" })).rejects.toThrow(refusal);
+    await expect(insert({ madeByRetry: true })).rejects.toThrow(refusal);
+    const [sent] = await insert({}).returning();
     await expect(
       db
         .update(invoiceDeliveries)
         .set({ status: "queued" })
-        .where(eq(invoiceDeliveries.id, saved!.id)),
+        .where(eq(invoiceDeliveries.id, sent!.id)),
     ).rejects.toThrow(refusal);
-    await expect(
-      db
-        .update(invoiceDeliveries)
-        .set({ recipient: "other@example.org" })
-        .where(eq(invoiceDeliveries.id, saved!.id)),
-    ).rejects.toThrow(refusal);
-    expect(saved).toMatchObject({ saleId, personId: null, recipient: email.recipient });
-    await expect(
-      db.insert(invoiceDeliveries).values({ ...email, requestKey: "again", generation: 2 }),
-    ).rejects.toThrow(refusal);
-    await expect(
-      db
-        .update(invoiceDeliveries)
-        .set({ saleId: tillSale })
-        .where(eq(invoiceDeliveries.id, saved!.id)),
-    ).rejects.toThrow(refusal);
+    await db
+      .insert(invoiceDeliveries)
+      .values({ ...email, saleId: tillSale, personId: PERSON, status: "failed" });
+    await expect(insert({ saleId: tillSale })).rejects.toThrow(refusal);
+    await expect(insert({ generation: 3, requestKey: "again" })).rejects.toThrow(refusal);
+    await expect(change({ recipient: "other@example.org" })).rejects.toThrow(refusal);
+    await expect(change({ saleId: tillSale })).rejects.toThrow(refusal);
+    await expect(change({ status: "queued" })).rejects.toThrow(refusal);
   });
 
   it("stores a capture's remaining balance only as it becomes received, then freezes it", async () => {

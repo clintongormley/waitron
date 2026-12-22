@@ -29,6 +29,7 @@ WHEN ((new.medium = 'email' AND new.person_id IS NULL)
   AND (old.medium IS NOT new.medium OR old.person_id IS NOT new.person_id
     OR old.sale_id IS NOT new.sale_id OR old.recipient IS NOT new.recipient
     OR old.generation IS NOT new.generation OR old.request_key IS NOT new.request_key
+    OR (old.status <> 'queued' AND new.status IN ('queued', 'sending') AND old.status <> new.status)
     OR (old.status = 'sent' AND new.status <> 'sent'))
 BEGIN
   SELECT raise(abort, 'CHECK constraint failed: invoice_deliveries_person_ck');
