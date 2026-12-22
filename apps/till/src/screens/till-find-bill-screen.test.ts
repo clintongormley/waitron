@@ -8,6 +8,7 @@ import {
   loadPhoneFont,
   menuOpen,
   mountWidget,
+  sizeActionsAsTheTill,
   pageAt,
   PHONE_FONT,
   resetPage,
@@ -4048,6 +4049,7 @@ it.each(["cash", "card", "manual", "approval", "retry", "lost", "ordinary", "ref
       }),
     );
     el.capabilities = ["take-cash", "integrated-card-payment", "hand-keyed-card-payment"];
+    sizeActionsAsTheTill(el);
     await ready(el);
     await userEvent.click(row(el, "tip:order"));
     const sheet = () => el.shadowRoot!.querySelector("wt-step-sheet[data-tip]");
@@ -4061,6 +4063,10 @@ it.each(["cash", "card", "manual", "approval", "retry", "lost", "ordinary", "ref
       "A cash refund needs Give cash refunds, or a PIN from someone who has it.",
     );
     expect(words(sheet())).toContain(label);
+    expect(words(sheet()?.querySelector("[slot=footer]"))).toBe("Close");
+    expect(sheet()!.querySelector(".tip-actions wt-button")!.getBoundingClientRect().height).toBe(
+      52,
+    );
     await userEvent.click(
       [...sheet()!.querySelectorAll("wt-button")].find((b) => words(b) === label)!,
     );

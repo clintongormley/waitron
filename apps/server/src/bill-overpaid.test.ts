@@ -13,6 +13,8 @@ import { clockAtIso, closeBillOnNextDay, filedFor } from "./testing/later-sale-d
 import { printOrderForTest } from "./testing/issue-order.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
+import { parseTransactionsQuery } from "./find-bill-query.js";
+import { readFindTransactions } from "./find-bill-transactions.js";
 import { readBillBalance } from "./bill-balance.js";
 import { readBillEditState, readPartyBillIds } from "./bill-editing.js";
 import { numberBill } from "./testing/bill-identities.js";
@@ -1234,6 +1236,39 @@ describe("a bill reopened in place and left owing less than it was paid", () => 
     expect(await paymentOf(paymentId)).toEqual({ applied: "10.00", tip: "10.00" });
     expect(await tendersOfBill(venue, billId)).toEqual(before);
     expect(fiscalRecordCount(venue)).toBe(records + 1);
+  });
+
+  it("shows settled keeps only and reverses the latest one after a successful card refund", async () => {
+    const { tabId } = await seatedWith(venue, "Croquettes", "Croquettes", "Croquettes");
+    const payment = await take(tabId, "card", "30.00");
+    const filter = parseTransactionsQuery(new URLSearchParams({ preset: "any", type: "overpaid" }));
+    const history = async () =>
+      (await inTx(venue, (tx) => readFindTransactions(tx, filter))).rows.find(
+        (row) => row.workingOrderId === tabId,
+      )?.keptTips;
+    for (const index of [3, 2]) {
+      expect((await reopenInPlace(venue, tabId)).status).toBe(200);
+      expect(await history()).toBeUndefined();
+      expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, tabId, index)).status).toBe(
+        200,
+      );
+      expect((await keepAsTip(tabId, "10.00")).status).toBe(200);
+    }
+    const before = await history();
+    expect(before).toHaveLength(2);
+    const refund = () =>
+      giveBack(tabId, payment, "0.00", randomUUID(), {
+        tip: "4.00",
+        asManager: true,
+      });
+    venue.card.scriptNextRefund({ made: "failed", answer: "made" });
+    expect((await refund()).json).toMatchObject({ refund: { state: "failed" } });
+    expect(await history()).toEqual(before);
+    expect((await refund()).json).toMatchObject({ refund: { state: "completed" } });
+    const [later, earlier] = (await history())!;
+    expect(later!.keptAt > earlier!.keptAt).toBe(true);
+    expect(later).toMatchObject({ refundable: "6.00", refunds: [{ amount: "4.00" }] });
+    expect(earlier).toMatchObject({ refundable: "10.00", refunds: [] });
   });
 
   it("keeps only the money left after a refund through the newer tender", async () => {

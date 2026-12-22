@@ -155,7 +155,21 @@ export class TillFindBillScreen extends LitElement {
       .retained-transactions:has(> [data-list-error]) > [data-transactions] {
         opacity: var(--wt-opacity-disabled);
       }
+      [data-tip] .bill-order-totals {
+        border-block-start: none;
+        margin-block-start: 0;
+        padding-block-start: 0;
+      }
+      .tip-actions {
+        display: grid;
+        gap: var(--wt-space-3);
+      }
+      .tip-actions wt-button {
+        --wt-tap-min: var(--wt-form-actions-button-height, inherit);
+        --wt-action-font-size: var(--wt-form-actions-button-font-size, inherit);
+      }
       .tip-permission {
+        text-wrap: balance;
         text-align: center;
         font-size: var(--wt-font-size-sm);
         color: var(--wt-color-text-muted);

@@ -401,17 +401,27 @@ export function tipSheet(
               }
             </div>`)
       }
-      <wt-form-actions slot="footer" .error=${refund?.refusal ?? step?.footer.error ?? ""} stacked
-        >${
+      ${
+        step
+          ? nothing
+          : html`<div class="tip-actions">
+              ${refund?.checkAgain(waiting)} ${cash} ${action(false)}
+              ${cash === nothing ? nothing : html`<p class="tip-permission">${t("find_page.tip_permission")}</p>`}
+            </div>`
+      }
+      <wt-form-actions
+        slot="footer"
+        .error=${refund?.refusal ?? step?.footer.error ?? ""}
+        ?stacked=${!!step}
+      >
+        ${
           step
             ? html`${step.footer.others} ${step.footer.main}`
-            : html`${refund?.checkAgain(waiting)} ${cash} ${action(false)}
-                ${cash === nothing ? nothing : html`<p class="tip-permission">${t("find_page.tip_permission")}</p>`}
-                <wt-button variant="secondary" ?disabled=${busy} @click=${close}
-                  >${t("bill_pay.close")}</wt-button
-                >`
-        }</wt-form-actions
-      > </wt-step-sheet
+            : html`<wt-button slot="cancel" variant="secondary" ?disabled=${busy} @click=${close}
+                >${t("bill_pay.close")}</wt-button
+              >`
+        }
+      </wt-form-actions> </wt-step-sheet
     >${refund?.approvalView()}`;
 }
 
