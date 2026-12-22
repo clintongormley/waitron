@@ -3,6 +3,7 @@ import "./errors.js";
 import { createHash, randomUUID } from "node:crypto";
 import { and, desc, eq, inArray, lte, isNull, gt, ne, or, sql, type SQL } from "drizzle-orm";
 import {
+  cancelMail,
   enqueueMail,
   invoiceDeliveries,
   MAIL_LIFETIME_MS,
@@ -481,6 +482,20 @@ export async function startInvoiceEmail(tx: Transaction, deliveryId: string) {
     .where(and(eq(invoiceDeliveries.id, deliveryId), eq(invoiceDeliveries.status, "queued")))
     .returning();
   return started;
+}
+
+/** Ends, as `switched`, the emails matching `which` that nothing has claimed, so none of them is
+ * sent; answers the sales they were for. */
+export async function endQueuedEmails(tx: Transaction, which: SQL): Promise<string[]> {
+  const ended = await tx
+    .update(invoiceDeliveries)
+    .set({ status: "failed", failureCode: "switched" })
+    .where(
+      and(eq(invoiceDeliveries.medium, "email"), eq(invoiceDeliveries.status, "queued"), which),
+    )
+    .returning({ id: invoiceDeliveries.id, saleId: invoiceDeliveries.saleId });
+  for (const { id } of ended) await cancelMail(tx, `invoice:${id}`);
+  return ended.map(({ saleId }) => saleId);
 }
 
 export async function expireInvoiceEmail(tx: Transaction, deliveryId: string, now: Date) {

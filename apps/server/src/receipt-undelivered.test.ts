@@ -39,7 +39,7 @@ import { readBillEditState } from "./bill-editing.js";
 import { completeBillPayment, issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { closeOfDayConfig, issueBillAtClose } from "./close-of-day.js";
-import { settleInvoiceEmail, startInvoiceEmail } from "./invoice-delivery.js";
+import { startInvoiceEmail } from "./invoice-delivery.js";
 import type { CloseDeferredRequest } from "./deferred-close-types.js";
 import { departureOwesReceipt, printOwedTickets } from "./owed-receipts.js";
 import * as receiptPrint from "./receipt-print.js";
@@ -69,6 +69,7 @@ import {
   setReceiptContact,
   type Part,
 } from "./testing/full-invoice-give-back.js";
+import { mailEnds } from "./testing/mail-ends.js";
 import { printOrderForTest } from "./testing/issue-order.js";
 import { listInvoicePrinter } from "./testing/invoice-printer.js";
 import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
@@ -684,25 +685,6 @@ describe("a payer's own receipt", () => {
     return rows[0]!.advanceSaleId;
   }
 
-  /** The mail worker's report on the sale's newest delivery. */
-  const mailEnds = (saleId: string, status: "sent" | "failed") =>
-    inTx(venue, async (tx) => {
-      const rows = await tx
-        .select()
-        .from(invoiceDeliveries)
-        .where(eq(invoiceDeliveries.saleId, saleId));
-      const newest = rows.sort((a, b) => b.generation - a.generation)[0]!;
-      await startInvoiceEmail(tx, newest.id);
-      await settleInvoiceEmail(
-        tx,
-        newest,
-        1,
-        status === "sent" ? { status } : { status, failureCode: "transport_failed" },
-        new Date(),
-        false,
-      );
-    });
-
   const mailsTo = async (saleId: string) =>
     (
       await venue.db
@@ -826,7 +808,7 @@ describe("a payer's own receipt", () => {
       expect(ok(await email(saleId, requestKey)).json).toEqual(first.json);
       expect((await email(saleId)).json.code).toBe("invoice_delivery.active");
 
-      await mailEnds(saleId, "sent");
+      await mailEnds(venue, "sent", saleId);
       expect(ok(await email(saleId, requestKey)).json).toMatchObject({
         id: first.json.id,
         status: "sent",
@@ -847,7 +829,7 @@ describe("a payer's own receipt", () => {
     await withPrinter(false);
     const { saleId } = await ownReceipt();
     const failed = ok(await email(saleId));
-    await mailEnds(saleId, "failed");
+    await mailEnds(venue, "failed", saleId);
     expect(await alertsOf(venue, saleId)).toEqual(["failed"]);
 
     const requestKey = randomUUID();
@@ -857,7 +839,7 @@ describe("a payer's own receipt", () => {
       });
     const again = ok(await retry());
     expect(again.json).toMatchObject({ designation: "original", status: "queued" });
-    await mailEnds(saleId, "sent");
+    await mailEnds(venue, "sent", saleId);
 
     expect(ok(await retry()).json).toMatchObject({ id: again.json.id, status: "sent" });
     expect(await mailsTo(saleId)).toBe(2);
@@ -925,6 +907,87 @@ describe("a payer's own receipt", () => {
         saleId,
       );
     });
+
+  describe("emailed and then made a full invoice", () => {
+    /** The bill's own receipt, once it is paid in full. */
+    async function billReceipt() {
+      const { tabId } = await seatedWith(venue, SALAD, "Tarta");
+      await payPart(venue, tabId, { cash: "30.00" });
+      return { tabId, saleId: (await saleOf(tabId))!.id };
+    }
+
+    const RECEIPTS: [
+      kind: string,
+      make: () => Promise<{ tabId: string; saleId: string }>,
+      path: (made: { tabId: string; saleId: string }) => string,
+    ][] = [
+      ["a payer's own receipt", ownReceipt, ({ saleId }) => `/api/transactions/${saleId}`],
+      ["a bill's own receipt", billReceipt, ({ tabId }) => `/api/sales/${tabId}`],
+    ];
+
+    async function emailed([, make, path]: (typeof RECEIPTS)[number]) {
+      await withPrinter(false);
+      const made = await make();
+      const queued = ok(
+        await post(`${path(made)}/deliveries`, {
+          medium: "email",
+          recipient: "ana@example.test",
+          requestKey: randomUUID(),
+        }),
+      );
+      expect(queued.json).toMatchObject({ status: "queued", designation: "original" });
+      return { saleId: made.saleId, deliveryId: String(queued.json.id) };
+    }
+
+    const replace = async (saleId: string) =>
+      makeFullInvoice(venue.app, await inTx(venue, (tx) => adminTillCookie(tx, venue)), saleId);
+
+    const mailOf = async (deliveryId: string) => {
+      const [row] = await venue.db
+        .select({
+          status: invoiceDeliveries.status,
+          code: invoiceDeliveries.failureCode,
+          mail: outgoingMail.status,
+        })
+        .from(invoiceDeliveries)
+        .innerJoin(outgoingMail, eq(outgoingMail.dedupeKey, `invoice:${deliveryId}`))
+        .where(eq(invoiceDeliveries.id, deliveryId));
+      return row;
+    };
+
+    it.each(RECEIPTS)("%s waiting to go is never sent, nor listed", async (...receipt) => {
+      const { saleId, deliveryId } = await emailed(receipt);
+      await replace(saleId);
+
+      expect(await mailOf(deliveryId)).toEqual({
+        status: "failed",
+        code: "switched",
+        mail: "cancelled",
+      });
+      expect(await inTx(venue, (tx) => startInvoiceEmail(tx, deliveryId))).toBeUndefined();
+      expect(await alertsOf(venue, saleId)).toEqual([]);
+    });
+
+    it.each(RECEIPTS)("%s the mail worker has claimed is left to it", async (...receipt) => {
+      const { saleId, deliveryId } = await emailed(receipt);
+      await inTx(venue, (tx) => startInvoiceEmail(tx, deliveryId));
+      const before = await mailOf(deliveryId);
+      expect(before).toMatchObject({ status: "sending" });
+      await replace(saleId);
+
+      expect(await mailOf(deliveryId)).toEqual(before);
+    });
+
+    it.each(RECEIPTS)("%s already sent stays sent", async (...receipt) => {
+      const { saleId, deliveryId } = await emailed(receipt);
+      await mailEnds(venue, "sent", saleId);
+      const before = await mailOf(deliveryId);
+      expect(before).toMatchObject({ status: "sent" });
+      await replace(saleId);
+
+      expect(await mailOf(deliveryId)).toEqual(before);
+    });
+  });
 
   const LISTINGS: [kind: string, list: (saleId: string) => Promise<unknown>][] = [
     ["a payer's own receipt", () => Promise.resolve()],
