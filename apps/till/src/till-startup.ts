@@ -166,6 +166,8 @@ export abstract class TillStartup extends LitElement {
   @state() cloudEmergency?: TillInfo["cloudEmergency"];
   @state() protected menus: TillZoneMenu[] = [];
   @state() protected counterService: MenuStateAnswer["service"] | null = null;
+  /** Moved on by each sign-in, so a sign-out still saving its draft, or an older sign-in still
+   * loading, leaves a later session alone. */
   protected signIns = 0;
   protected clockingAvailable = false;
   @state() protected ownPinChangedFor?: string;
@@ -208,12 +210,14 @@ export abstract class TillStartup extends LitElement {
   @state() protected defaultReaderId?: string;
   @state() protected stage: "order" | "collect" = "order";
   @state() protected courses: TillCourse[] = [];
+  /** The venue's receipt language, never the operator-UI `currentLocale()`. */
   @state() protected invoiceLocale = "es-ES";
   @state() protected receiptLanguages: string[] = [];
   @state() protected fullInvoices = false;
   protected simplifiedInvoiceLimit: string | null = null;
   @state() protected formFactor?: FormFactor;
   @state() protected capabilities: CapabilityFlag[] = [];
+  /** The profiles the device may be switched to, the active one first, as the server last said. */
   @state() protected approvedProfiles: ProfileChoice[] = [];
   @state() protected activeProfileId = "";
   @state() protected profileKitchenScreen: ResolvedKitchenScreen | undefined;

@@ -1129,8 +1129,6 @@ export class TillApp extends TillStartup {
     return this.#tableDraftFlow.ready;
   }
 
-  /** Moved on by each sign-in, so a sign-out still saving its draft, or an older sign-in still
-   * loading, leaves a later session alone. */
   @state() private attendancePage = false;
   @state() private clockPage: SignInClockAction | false = false;
   readonly #dishEdited = () => this.#refusals.dishChanged(this.#printBill, this.errorKey);
@@ -1740,7 +1738,6 @@ export class TillApp extends TillStartup {
   });
   /** The working order that produced the ticket currently shown, a bill split off another included. */
   private ticketWorkingOrderId?: string;
-  /** The venue's receipt language, never the operator-UI `currentLocale()`. */
   readonly #overLimit = new parkInvoice.OverLimitChoice(this.#store, () => ({
     choice: this.invoiceChoice,
     limit: this.simplifiedInvoiceLimit,
@@ -1906,7 +1903,6 @@ export class TillApp extends TillStartup {
       if (this.billPaying !== null || this.presentedPaying !== null) this.requestUpdate();
     },
   });
-  /** The profiles the device may be switched to, the active one first, as the server last said. */
   @state() private nfcNotice: PayNotice | null = null;
   @state() private nfcPermission: PermissionState | null = null;
   /** A choice or its follow-up read is still out, so Pay holds charging. */

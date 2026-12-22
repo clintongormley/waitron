@@ -1501,9 +1501,6 @@ describe("till-app", () => {
   });
 
   it("a failing listStaff on the first login leaves the roster empty and never blocks the counter (no unhandled rejection)", async () => {
-    // `#onLoggedIn` loads the colleague roster AFTER the counter is shown, so a roster failure must
-    // degrade gracefully. The assertion that tells the two apart is `rejections === []`: `staff` is
-    // `[]` either way.
     const rejections: unknown[] = [];
     const onRejection = (event: PromiseRejectionEvent): void => {
       rejections.push(event.reason);
@@ -1537,8 +1534,6 @@ describe("till-app", () => {
   ])(
     "a failing getTill ($label) surfaces the boot error, never an unhandled rejection",
     async ({ reason }) => {
-      // `#boot` awaits `getTill()`. A failing boot must be a HANDLED state, not an UNHANDLED promise
-      // rejection: the lock screen keeps the failure visible.
       const rejections: unknown[] = [];
       const onRejection = (event: PromiseRejectionEvent): void => {
         rejections.push(event.reason);
@@ -2647,9 +2642,6 @@ describe("till-app", () => {
   });
 
   it("a NON-401 identity-probe failure (transient) stays on the LOGIN screen, never the enrol front door", async () => {
-    // `getTill` succeeds but `getDeviceIdentity` fails transiently — a 5xx or a network blip carrying NO
-    // `device.unauthorized` code. An enrolled, SELLABLE till must NOT be stranded behind an approval it
-    // cannot get: `#boot` only routes to the join screen on a genuine 401.
     const { el } = await mountApp({
       getDeviceIdentity: vi.fn().mockRejectedValue(new Error("network")), // no `code` → not a 401
     });
@@ -2982,9 +2974,6 @@ describe("till-app", () => {
     expect(currentApi.getDeviceIdentity).toHaveBeenCalledTimes(2);
   });
 
-  // A RE-BOOT resets device-mode state before re-deciding (`#boot` runs more than once — the enrol
-  // screen's `enrolled` re-runs it). State left by a PRIOR boot must not survive: the front door resets
-  // `handheldMode`/`deviceMode`/`frontDoor` unconditionally, then re-establishes the correct one.
   it("a re-boot resolving handheld after a prior kds device-mode state ends in handheld mode on login", async () => {
     const { el } = await mountApp({
       getTill: vi.fn().mockResolvedValue({ ...till, formFactor: kdsFormFactor, capabilities: [] }),
