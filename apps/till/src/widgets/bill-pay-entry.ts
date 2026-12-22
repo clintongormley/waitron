@@ -529,7 +529,12 @@ export class BillPayEntry {
           this.opts.chooseWay("contribution");
         }
         this.opts.reviewAmount();
-        if (this.pay.unpaidPark) return void this.opts.backFromChild("amount");
+        if (this.pay.unpaidPark) {
+          // Going Back takes time, and a second press meanwhile would go back again and close Pay.
+          this.pay.leavePayChild("amount");
+          (this.pay.payHistory ?? this.pay.qrHistory)?.retirePayChild("amount", "pay");
+          return;
+        }
         this.pay.payHistory?.enterPayChild("amount-review");
         void this.opts.focusButton("wt-top-bar");
       },

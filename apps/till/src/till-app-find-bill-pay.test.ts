@@ -4539,6 +4539,53 @@ it("one waiting card leaves the other card available for replacement when the bo
   expect(offered(shown)).toEqual(["on", "on", "on"]);
 });
 
+it.each(["contribution", "share"] as const)(
+  "a part-paid bill's first balance, read after the waiter chose %s, leaves what they chose",
+  async (way) => {
+    const row = { ...partPaid("42.00"), state: "part-paid" as const };
+    const read = deferred<BillBalance>();
+    const { el } = await findBill(
+      [],
+      {},
+      {
+        listOnly: true,
+        listBills: vi.fn().mockResolvedValue(listPage([row])),
+        getFindBill: vi.fn().mockResolvedValue(row),
+        getBillBalance: vi.fn(() => read.promise),
+        previewBillPayment: vi.fn().mockResolvedValue(cash("16.00", "0.00")),
+      },
+    );
+    emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row });
+    await expect.poll(() => dialog(el)).not.toBeNull();
+    await flush(el);
+    await choosePayWay(el, way);
+    if (way === "contribution") {
+      for (const key of "13.50")
+        await userEvent.click(
+          inDialog(el, "[data-amount-pay] till-numeric-pad")!.shadowRoot!.querySelector(
+            `[data-key="${key}"]`,
+          )!,
+        );
+      expect(inDialog(el, '[data-amount-pay] [name="amount"]')).toHaveProperty("value", "13.50");
+    }
+
+    read.resolve({ ...owing, received: "20.00", outstanding: "32.00" });
+    await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("32.00");
+    await flush(el);
+
+    if (way === "contribution") {
+      expect(inDialog(el, '[data-amount-pay] [name="amount"]')).toHaveProperty("value", "13.50");
+      expect(inDialog(el, "[data-amount-continue]")?.textContent).toContain(money("13.50"));
+    } else {
+      expect(inDialog(el, "till-split-equally")).not.toBeNull();
+      expect(location.pathname).toMatch(/\/payment\/split$/);
+      await splitAmong(el, 2);
+      expect(inDialog(el, "[data-amount-pay]")).toBeNull();
+      expect(location.pathname).toMatch(/\/payment\/share$/);
+    }
+  },
+);
+
 it("Back after paying €16 of €32 from the list reads the new balance for the list", async () => {
   const row = { ...partPaid("42.00"), state: "part-paid" as const };
   const listBills = vi.fn().mockResolvedValue(listPage([row]));

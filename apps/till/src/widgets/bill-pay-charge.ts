@@ -122,6 +122,7 @@ export class BillPayCharge {
   ) {}
   cashPressed = false;
   #keyRead = false;
+  #declining = false;
   quoteKey = "";
   #quotedRequest: TablePayQuoteRequest | null = null;
   #lastItemsQuote: TablePayQuote | null = null;
@@ -647,9 +648,12 @@ export class BillPayCharge {
       row: this.opts.landscape().matches,
       back: () => this.opts.backFromChild("other-card"),
       decline: () => {
-        if (this.pay.busy) return;
+        if (this.pay.busy || this.#declining) return;
         this.opts.manual()?.commit(this.opts.draft(false));
-        this.opts.backFromChild("other-card");
+        // Going Back takes time, and a second press meanwhile would go back a second step.
+        this.#declining = this.opts.backFromChild("other-card");
+        if (this.#declining)
+          addEventListener("popstate", () => (this.#declining = false), { once: true });
       },
       record: () => void this.continue(),
       choose: (id) => {
