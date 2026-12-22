@@ -13,7 +13,7 @@ import {
   type CustomerMenuStyleAppearance,
   type CustomerMenuStyleInput,
 } from "@waitron/shared";
-import { afterEach, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { MenuApi } from "../api/menu-api.js";
 import { DASHBOARD_ICONS } from "../icons.js";
@@ -56,6 +56,8 @@ async function mount(
     getCustomerPreview?: MenuApi["getCustomerPreview"];
     saveCustomerStyle?: MenuApi["saveCustomerStyle"];
     print?: typeof DEFAULT_CUSTOMER_MENU_PRINT;
+    others?: CustomerMenuStyle[];
+    disabled?: boolean;
   } = {},
 ) {
   const getCustomerStyle = vi.fn(options.getCustomerStyle ?? (async () => stored()));
@@ -77,11 +79,12 @@ async function mount(
         },
       },
       readApi: {
-        getCustomerStyles: async (id) => [await getCustomerStyle(id)],
+        getCustomerStyles: async (id) => [await getCustomerStyle(id), ...(options.others ?? [])],
         getCustomerPreview: options.getCustomerPreview ?? (async () => ({ state: "unpublished" })),
       },
       menuId: "menu",
       print: options.print,
+      disabled: options.disabled ?? false,
     },
   );
   const saved = vi.fn();
@@ -130,13 +133,136 @@ it.each([
     expect(left).toEqual([true, false]);
     for (const key of [" ", "{Enter}"]) {
       await page.getByRole("button", { name: "Cancel", exact: true }).click();
-      await expect.element(dialog()).not.toBeInTheDocument();
+      await expect.poll(() => modalOf(el)).toBeNull();
       anchor.focus();
       await userEvent.keyboard(key);
       await expect.element(dialog()).toBeVisible();
     }
   },
 );
+
+describe("its address", () => {
+  const tab = "/menus/menu/menu/view/customer-menu";
+  const terrace = { ...stored({}, []), id: "terrace", isDefault: false, name: "Terrace" };
+  const press = (name: string) => page.getByRole("button", { name, exact: true }).click();
+  const shown = (name: string) =>
+    page.getByRole("combobox", { name: `Style ${name}`, exact: true });
+  const visit = (path: string) => {
+    history.replaceState(null, "", path);
+    const push = vi.spyOn(history, "pushState");
+    const back = vi.spyOn(history, "back");
+    onTestFinished(() => {
+      push.mockRestore();
+      back.mockRestore();
+    });
+    return { push, back };
+  };
+
+  it.each(["Cancel", "Escape", "Use style", "Back"])(
+    "Change… adds one history entry, and %s closes the window",
+    async (leave) => {
+      const { push, back } = visit(tab);
+      const { el } = await mount({ others: [terrace] });
+      await openEditor();
+      expect(location.pathname).toBe(`${tab}/style/venue-default`);
+      await expect.element(shown("Use venue default")).toBeVisible();
+      if (leave === "Use style")
+        await chooseOption(
+          el.shadowRoot!.querySelector('[name="customer-menu-style"]')!,
+          "terrace",
+        );
+      if (leave === "Back") history.back();
+      else if (leave === "Escape") await userEvent.keyboard("{Escape}");
+      else await press(leave);
+      await expect.element(dialog()).not.toBeInTheDocument();
+      await expect.poll(() => location.pathname).toBe(tab);
+      expect(push).toHaveBeenCalledOnce();
+      expect(back).toHaveBeenCalledOnce();
+      history.forward();
+      await expect.element(dialog()).toBeVisible();
+    },
+  );
+
+  it.each(["settings", "styles"])(
+    "a fresh address opens that style once the tab's settings and the styles load (%s last)",
+    async (last) => {
+      const { back } = visit(`${tab}/style/terrace`);
+      const read = gate<CustomerMenuStyle>();
+      const { el, getCustomerStyle } = await mount({
+        others: [terrace],
+        disabled: true,
+        getCustomerStyle: () => read.promise,
+      });
+      const steps = [() => (el.disabled = false), () => read.resolve(stored())];
+      if (last === "settings") steps.reverse();
+      steps[0]!();
+      await expect.poll(() => getCustomerStyle.mock.calls.length).toBe(1);
+      await el.updateComplete;
+      expect(dialog().query()).toBeNull();
+      steps[1]!();
+      await expect.element(shown("Terrace")).toBeVisible();
+      expect(getCustomerStyle).toHaveBeenCalledOnce();
+      await press("Cancel");
+      await expect.poll(() => location.pathname).toBe(tab);
+      await expect.element(dialog()).not.toBeInTheDocument();
+      expect(back).not.toHaveBeenCalled();
+    },
+  );
+
+  it("a failed read keeps the address, and Try again opens it", async () => {
+    visit(`${tab}/style/terrace`);
+    const getCustomerStyle = vi
+      .fn(async () => stored())
+      .mockRejectedValueOnce({ code: "connection.failed" });
+    await mount({ others: [terrace], getCustomerStyle });
+    await expect.element(dialog()).toBeVisible();
+    expect(location.pathname).toBe(`${tab}/style/terrace`);
+    await press("Try again");
+    await expect.element(shown("Terrace")).toBeVisible();
+    expect(location.pathname).toBe(`${tab}/style/terrace`);
+  });
+
+  it("a style that has gone shows one line and clears the address", async () => {
+    visit(`${tab}/style/gone`);
+    await mount();
+    const line = page.getByRole("alert");
+    await expect.element(line).toBeVisible();
+    expect((line.element() as HTMLElementTagNameMap["wt-banner"]).message).toBe(
+      "This style is no longer available.",
+    );
+    expect(location.pathname).toBe(tab);
+    expect(dialog().query()).toBeNull();
+    await openEditor();
+    expect(line.query()).toBeNull();
+  });
+
+  it("a redraw between Cancel and the address changing does not reopen the window", async () => {
+    const { back } = visit(tab);
+    const { el } = await mount();
+    await openEditor();
+    await expect.element(shown("Use venue default")).toBeVisible();
+    back.mockImplementation(() => {});
+    await press("Cancel");
+    await expect.poll(() => back.mock.calls.length).toBe(1);
+    el.disabled = true;
+    await el.updateComplete;
+    el.disabled = false;
+    await el.updateComplete;
+    expect(location.pathname).toBe(`${tab}/style/venue-default`);
+    expect(dialog().query()).toBeNull();
+  });
+
+  it("opens here without touching another menu's address", async () => {
+    const other = "/menus/menu/dinner/view/customer-menu/style/terrace";
+    visit(other);
+    await mount({ others: [terrace] });
+    await openEditor();
+    await expect.element(shown("Use venue default")).toBeVisible();
+    await press("Cancel");
+    await expect.element(dialog()).not.toBeInTheDocument();
+    expect(location.pathname).toBe(other);
+  });
+});
 
 it("keeps capitals and dish lines in the draft and saves the selected settings", async () => {
   const { saveCustomerStyle } = await mount({

@@ -188,6 +188,7 @@ files:
 - apps/dashboard/src/screens/set-menus-screen.ts
 - apps/dashboard/src/screens/set-menus-screen.test.ts
 - apps/dashboard/src/screens/set-menus-screen.unsaved.test.ts
+- apps/dashboard/src/widgets/menu-customer-style-card.ts
 - apps/dashboard/src/widgets/menu-customer-style-dialog.ts
 - apps/dashboard/src/widgets/menu-customer-style-dialog*.test.ts
 - apps/dashboard/src/i18n/strings.ts

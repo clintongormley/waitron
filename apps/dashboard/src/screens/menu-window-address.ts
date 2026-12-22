@@ -1,11 +1,13 @@
 import { DialogEntryHistory, navigationGuardFor, type UrlStateController } from "@waitron/ui";
 import type { MenuSummary } from "../api/menu-api.js";
-import { menuPatchPath } from "../navigation.js";
+import { menuPatchPath, venueDefaultStyle } from "../navigation.js";
 
 const patchKey = "patch";
 const itemKey = "patch-item";
 
-export const clearCustomerStyle = { style: null, "style-edit": null };
+const styleKey = "style";
+const styleEditKey = "style-edit";
+export const clearCustomerStyle = { [styleKey]: null, [styleEditKey]: null };
 
 export function namesCustomerStyle(url: UrlStateController): boolean {
   return Object.keys(clearCustomerStyle).some((key) => url.read(key) !== null);
@@ -79,5 +81,76 @@ export class MenuPatchItemAddress {
     next.pathname = menuPatchPath(menuId, item ?? undefined);
     if (guard) guard.rewrite(next);
     else history.replaceState(history.state, "", next);
+  }
+}
+
+export interface CustomerStyleTarget {
+  /** Null for the venue default. */
+  styleId: string | null;
+  rename: boolean;
+}
+
+/** The style open in the Customer menu style window, on Menus and on Set menus. Every change is
+ * left out while the address is not this menu's Customer menu tab. */
+export class CustomerStyleAddress {
+  readonly #history: DialogEntryHistory;
+  /** The words last acted on, so a redraw before Close has changed the address does not reopen. */
+  #seen: string | null = null;
+
+  constructor(
+    private readonly url: UrlStateController,
+    private readonly menuId: () => string,
+    private readonly check: () => void,
+  ) {
+    this.#history = new DialogEntryHistory(url, styleKey);
+  }
+
+  get #here(): boolean {
+    const set = this.url.read("dashboard") === "set-menus";
+    return (
+      this.url.read(set ? "setMenu" : "menu") === this.menuId() &&
+      this.url.read("view") === (set ? "customer" : "customer-menu")
+    );
+  }
+
+  read(): CustomerStyleTarget | null {
+    const style = this.#here ? this.url.read(styleKey) : null;
+    if (style === null) return null;
+    return {
+      styleId: style === venueDefaultStyle ? null : style,
+      rename: this.url.read(styleEditKey) === "rename",
+    };
+  }
+
+  open(styleId: string | null): boolean {
+    if (!this.#here) return false;
+    this.#seen = null;
+    void this.#history.push(styleId ?? venueDefaultStyle, [styleEditKey]);
+    this.check();
+    return true;
+  }
+
+  /** Follows the window within its own history entry. */
+  show({ styleId, rename }: CustomerStyleTarget): void {
+    if (this.read() === null) return;
+    void this.#history.writeStep(
+      styleId ?? venueDefaultStyle,
+      { [styleEditKey]: rename ? "rename" : null },
+      { replace: true },
+    );
+  }
+
+  close(): void {
+    const target = this.read();
+    if (target) void this.#history.close(target.styleId ?? venueDefaultStyle, [styleEditKey]);
+  }
+
+  /** undefined leaves the window as it is, null closes it. */
+  restore(ready: boolean): CustomerStyleTarget | null | undefined {
+    const target = this.read();
+    const words = target && JSON.stringify(target);
+    if (words === this.#seen || (target && !ready)) return undefined;
+    this.#seen = words;
+    return target;
   }
 }

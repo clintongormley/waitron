@@ -20,10 +20,12 @@ import {
   baseStyles,
   draftScopeFor,
   FormFeedback,
+  ListRefusalActions,
   leaveCoordinatorFor,
   pressLinkOnSpace,
   saveActionState,
   submitOnEnter,
+  UrlStateController,
   type DraftScope,
   type LeaveReason,
 } from "@waitron/ui";
@@ -42,12 +44,23 @@ import type { MenuApi } from "../api/menu-api.js";
 import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
 import { conjunctionList } from "../i18n/list.js";
 import { fill, t } from "../i18n/t.js";
-import { customerStylePath, openHere, venueDefaultStyle as defaultChoice } from "../navigation.js";
+import {
+  customerStylePath,
+  dashboardPath,
+  openHere,
+  venueDefaultStyle as defaultChoice,
+} from "../navigation.js";
+import { CustomerStyleAddress, type CustomerStyleTarget } from "../screens/menu-window-address.js";
 import { colourValueField, colourValueStyles } from "./color-field.js";
 import { fixLineStyles } from "./fix-line-styles.js";
 import { fontPicker, readFont } from "./font-picker.js";
 import type { ImageUploader } from "./image-upload.js";
 import "./image-upload.js";
+import {
+  customerStyleCardStyles,
+  renderCustomerStyleCard,
+  styleSwatches,
+} from "./menu-customer-style-card.js";
 import type { CustomerStyleChange } from "./menu-online-save.js";
 import "./menu-online-preview.js";
 
@@ -70,35 +83,18 @@ export class MenuCustomerStyleDialog extends LitElement {
     baseStyles,
     colourValueStyles,
     fixLineStyles,
+    ListRefusalActions.styles,
+    customerStyleCardStyles,
     css`
-      .style-card {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        align-items: center;
-        gap: var(--wt-space-2);
-      }
-      .style-label {
-        display: block;
-        font-size: var(--wt-font-size-sm);
-        color: var(--wt-color-text-muted);
-      }
       .style-choice {
         display: grid;
         gap: var(--wt-space-2);
       }
-      .style-controls,
-      .style-name,
-      .swatches {
+      .style-controls {
         display: inline-flex;
         flex-wrap: wrap;
         align-items: center;
         gap: var(--wt-space-2);
-      }
-      .swatches span {
-        inline-size: var(--wt-space-4);
-        block-size: var(--wt-space-4);
-        border-radius: var(--wt-radius-full);
-        border: 1px solid var(--wt-color-border);
       }
       .layout {
         display: grid;
@@ -182,6 +178,15 @@ export class MenuCustomerStyleDialog extends LitElement {
   @state() private copyName: string | null = null;
   @state() private managing?: CustomerMenuStyleCommand["action"];
   @state() private open = false;
+  @state() private gone = false;
+  readonly #refusals = new ListRefusalActions(this, ".style-card", () => {
+    this.gone = false;
+  });
+  readonly #address = new CustomerStyleAddress(
+    new UrlStateController(this, () => this.#restore(true), dashboardPath),
+    () => this.menuId,
+    () => this.#restore(true),
+  );
   readonly #firstRead = new FirstListRead(this, () => this.open && this.styles === undefined);
   @state() private draft: Draft = {};
   @state() private busy = false;
@@ -233,6 +238,48 @@ export class MenuCustomerStyleDialog extends LitElement {
     super.disconnectedCallback();
   }
 
+  override willUpdate(): void {
+    this.#restore();
+  }
+
+  #restore(refresh = false): void {
+    if (this.busy) return;
+    const target = this.#address.restore(!this.disabled && this.styles !== undefined);
+    if (target === null) {
+      if (this.open) this.#closed();
+    } else if (
+      target &&
+      !(
+        this.open &&
+        this.choice === target.styleId &&
+        (this.managing === "rename") === target.rename
+      )
+    )
+      this.#show(target, refresh);
+  }
+
+  #show(target: CustomerStyleTarget, refresh = false): void {
+    this.#reset(target.styleId);
+    this.gone = !!this.styles && target.styleId !== null && !this.#selected;
+    this.open = !this.gone;
+    if (this.gone) this.#address.close();
+    else {
+      if (target.rename && this.#selected) this.#startAction("rename", this.#selected);
+      if (refresh && this.styles) void this.#load();
+    }
+  }
+
+  #closed(): void {
+    this.open = false;
+    this.#reset(this.choice);
+    this.#previewDraft = undefined;
+  }
+
+  /** Never inside a leave question's `proceed`, where the address change is refused as busy. */
+  #follow(): void {
+    this.#address.show({ styleId: this.choice, rename: this.managing === "rename" });
+  }
+
   #href(styleId: string | null, rename = false): string {
     return customerStylePath(
       this.standaloneSet ? "set-menus" : "menus",
@@ -273,7 +320,7 @@ export class MenuCustomerStyleDialog extends LitElement {
       const styles = await this.readApi.getCustomerStyles(this.menuId);
       if (!this.isConnected) return;
       this.styles = styles;
-      if (this.open) this.#reset(this.styleId);
+      if (this.open) this.#show(this.#address.read() ?? { styleId: this.styleId, rename: false });
     } catch (error) {
       if (this.isConnected) {
         this.loadError = error;
@@ -287,8 +334,12 @@ export class MenuCustomerStyleDialog extends LitElement {
     if (this.busy || this.choice === choice) return;
     const proceed = () => this.#reset(choice);
     const leave = leaveCoordinatorFor(this);
-    if (leave) await leave.request({ scopes: [this], reason: "navigation", proceed });
-    else proceed();
+    if (!leave) proceed();
+    if (
+      !leave ||
+      (await leave.request({ scopes: [this], reason: "navigation", proceed })) === "proceeded"
+    )
+      this.#follow();
     this.requestUpdate();
   }
 
@@ -336,6 +387,15 @@ export class MenuCustomerStyleDialog extends LitElement {
       ?.focus({ preventScroll: this.#namingWithPaper });
   }
 
+  #startAction(action: CustomerMenuStyleCommand["action"], style: CustomerMenuStyle): void {
+    this.#namingWithPaper = action === "rename" && this.#showingPaper;
+    this.managing = action;
+    this.copyName = action === "rename" ? style.name : null;
+    this.refusal = undefined;
+    this.#feedback.reset();
+    this.#scope?.commit(this.#snapshot());
+  }
+
   async #startManaging(action: CustomerMenuStyleCommand["action"]): Promise<void> {
     const style = this.#selected;
     if (this.busy || !style) return;
@@ -344,14 +404,7 @@ export class MenuCustomerStyleDialog extends LitElement {
       this.#feedback.newRefusal();
       return;
     }
-    const proceed = () => {
-      this.#namingWithPaper = action === "rename" && this.#showingPaper;
-      this.managing = action;
-      this.copyName = action === "rename" ? style.name : null;
-      this.refusal = undefined;
-      this.#feedback.reset();
-      this.#scope?.commit(this.#snapshot());
-    };
+    const proceed = () => this.#startAction(action, style);
     const leave = leaveCoordinatorFor(this);
     if (
       leave &&
@@ -359,6 +412,7 @@ export class MenuCustomerStyleDialog extends LitElement {
     )
       return;
     if (!leave) proceed();
+    this.#follow();
     if (action === "delete") return;
     await this.updateComplete;
     this.renderRoot
@@ -394,6 +448,7 @@ export class MenuCustomerStyleDialog extends LitElement {
     if (!this.isConnected) return;
     this.styles = styles;
     this.#reset(action === "delete" ? this.styleId : this.choice);
+    this.#follow();
     if (action === "make-default") {
       this.dispatchEvent(
         new CustomEvent("customer-style-default-changed", {
@@ -672,7 +727,7 @@ export class MenuCustomerStyleDialog extends LitElement {
               >${t("customer_menu.style.delete_open")}</wt-button
             >
           </div>
-          ${this.#swatches(tokens)}
+          ${styleSwatches(tokens)}
           ${names ? html`<span class="style-label">${fill("customer_menu.style.affected", { menus: names })}</span>` : nothing}
         </div>
         <fieldset class="logo-field">
@@ -720,50 +775,16 @@ export class MenuCustomerStyleDialog extends LitElement {
     </div>`;
   }
 
-  #swatches(tokens: Readonly<Record<string, string>>) {
-    const swatches = [
-      tokens["--wt-color-bg"],
-      tokens["--wt-menu-heading-color"] ?? tokens["--wt-color-primary-text"],
-      tokens["--wt-color-text"],
-    ];
-    return html`<span class="swatches" aria-hidden="true">
-      ${swatches.map((color) => html`<span style=${`background-color: ${color}`}></span>`)}
-    </span>`;
-  }
-
-  #card() {
-    const style = this.#styleFor(this.styleId);
-    const tokens =
-      prepareMenuAppearance(WAITRON_DEFAULTS, style?.appearance)?.tokens ?? WAITRON_DEFAULTS.light;
-    return html`<div class="style-card">
-      <div>
-        <span class="style-label">${t("customer_menu.style.open")}</span>
-        ${
-          style
-            ? html`<div class="style-name">
-                <strong>${style.name}</strong>${this.#swatches(tokens)}
-              </div>`
-            : nothing
-        }
-      </div>
-      <wt-button
-        variant="secondary"
-        href=${this.#href(this.styleId)}
-        data-own-click
-        ?disabled=${this.disabled || this.styles === undefined}
-        @click=${openHere(() => {
-          this.#reset(this.styleId);
-          this.open = true;
-          if (this.styles) void this.#load();
-        })}
-        @keydown=${pressLinkOnSpace}
-        >${t("customer_menu.style.change")}</wt-button
-      >
-    </div>`;
-  }
-
   override render() {
-    return html`${this.#card()}${this.open ? this.#editor() : nothing}${this.#deleteQuestion()}`;
+    return html`${renderCustomerStyleCard(this.#styleFor(this.styleId), {
+      href: this.#href(this.styleId),
+      disabled: this.disabled || this.styles === undefined,
+      open: () => {
+        if (!this.#address.open(this.styleId))
+          this.#show({ styleId: this.styleId, rename: false }, true);
+      },
+    })}${this.#refusals.render(this.gone ? t("customer_menu.style.unavailable") : null, t("action.close"))}
+    ${this.open ? this.#editor() : nothing}${this.#deleteQuestion()}`;
   }
 
   #deleteQuestion() {
@@ -910,9 +931,8 @@ export class MenuCustomerStyleDialog extends LitElement {
       @wt-close=${(event: Event) => {
         if (event.target !== event.currentTarget) return;
         event.stopPropagation();
-        this.open = false;
-        this.#reset(this.choice);
-        this.#previewDraft = undefined;
+        this.#closed();
+        this.#address.close();
       }}
     >
       ${
@@ -930,8 +950,10 @@ export class MenuCustomerStyleDialog extends LitElement {
           variant="secondary"
           ?disabled=${this.busy}
           @click=${() => {
-            if (this.managing) this.#reset(this.choice);
-            else if (!naming) void this.modal.requestClose("cancel");
+            if (this.managing) {
+              this.#reset(this.choice);
+              this.#follow();
+            } else if (!naming) void this.modal.requestClose("cancel");
             else {
               this.copyName = null;
               this.refusal = undefined;
