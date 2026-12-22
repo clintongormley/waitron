@@ -248,6 +248,39 @@ function kept(tx: Transaction, table: string, id: ReturnRow[string]) {
   return held(tx, table, id) ? id! : null;
 }
 
+function refundLimit(
+  tx: Transaction,
+  returned: ReturnedOriginals,
+  saleId: ReturnRow[string],
+): ReturnDiscrepancy["limit"] {
+  const incoming = returned.refunds.filter((row) => row.sale_id === saleId);
+  for (const id of new Set(incoming.map((row) => row.tender_id))) {
+    if (id === undefined) continue;
+    const tender = held(tx, "tenders", id) ?? returned.tenders.find((row) => row.id === id)!;
+    // A pending refund can have failed here before the sender retries.
+    const rows = new Map(
+      incoming.filter((row) => row.tender_id === id).map((row) => [row.id, row]),
+    );
+    for (const local of tx.all<ReturnRow>(sql`select * from refunds where tender_id = ${id}`))
+      rows.set(local.id, local);
+    let meal = 0n,
+      tip = 0n,
+      keptTip = 0n;
+    for (const row of rows.values()) {
+      if (row.state === "failed") continue;
+      meal += BigInt(row.applied_amount!);
+      tip += BigInt(row.tip_amount!);
+      keptTip += BigInt(row.kept_tip_amount!);
+    }
+    const originalTip = BigInt(tender.tip_amount!);
+    const gross = BigInt(tender.amount!);
+    if (tip - keptTip > originalTip) return "tip";
+    if (meal > gross - originalTip) return "meal";
+    if (meal + tip > gross) return "gross";
+  }
+  return undefined;
+}
+
 export async function inspectReturnedPayments(
   tx: Transaction,
   sourceNodeId: string,
@@ -310,7 +343,9 @@ export async function inspectReturnedPayments(
       !returned.orders.some((row) => row.id === sale.working_order_id) &&
       incoming.refunds.every((row) => row.state === "completed") &&
       own.refunds.every((row) => row.state === "completed");
+    const limit = refundLimit(tx, returned, sale.id);
     discrepancies.push({
+      ...(limit && { limit }),
       saleId: String(sale.id),
       eligible,
       outstanding,
@@ -491,28 +526,7 @@ export async function receiveReturnedOriginals(
           .values({ saleId: String(sale.id), workingOrderId: String(billId) });
     }
     if (acceptedSales.has(String(sale.id))) continue;
-    const incomingRefunds = returned.refunds.filter((row) => row.sale_id === sale.id);
-    let refundClash = false;
-    for (const tenderId of new Set(incomingRefunds.map((row) => row.tender_id))) {
-      const tender =
-        held(tx, "tenders", tenderId) ?? returned.tenders.find((row) => row.id === tenderId)!;
-      const refunds = new Map(
-        [
-          ...tx.all<ReturnRow>(
-            sql`select * from refunds where tender_id = ${tenderId} and state <> 'failed'`,
-          ),
-          ...incomingRefunds.filter((row) => row.tender_id === tenderId),
-        ].map((row) => [row.id, row]),
-      );
-      const total = (key: "applied_amount" | "tip_amount") =>
-        [...refunds.values()].reduce((sum, row) => sum + BigInt(row[key]!), 0n);
-      if (
-        total("applied_amount") > BigInt(tender.amount!) - BigInt(tender.tip_amount!) ||
-        total("tip_amount") > BigInt(tender.tip_amount!)
-      )
-        refundClash = true;
-    }
-    if (refundClash) {
+    if (refundLimit(tx, returned, sale.id)) {
       saleRowsDiffer = true;
       continue;
     }

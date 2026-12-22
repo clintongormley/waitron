@@ -2809,3 +2809,132 @@ describe("a sale handed on by a box that received it from an earlier box", () =>
     ]);
   });
 });
+
+async function keptReturn(originalTip = 0) {
+  const source = await original("Source", 1, copyBase);
+  await seedRefundActors(suite.db);
+  const createdAt = "2026-07-20T17:21:02.000Z";
+  await suite.db.insert(tenders).values({
+    id: "payment",
+    saleId: source.saleId,
+    method: "card",
+    amount: 2000 + originalTip,
+    tipAmount: originalTip,
+    settledAt: createdAt,
+  });
+  const refund = {
+    id: "kept",
+    submissionId: "kept",
+    fingerprint: "kept",
+    saleId: source.saleId,
+    tenderId: "payment",
+    appliedAmount: 0,
+    tipAmount: 1000,
+    keptTipAmount: 1000,
+    reason: "Tip returned",
+    authorizedBy: "manager",
+    requestedBy: "operator",
+    source: "device",
+    deviceId: source.deviceId,
+    nodeId: source.nodeId,
+    method: "card",
+    provider: "recorded-provider",
+    providerPaymentRef: "charge",
+    state: "completed",
+    createdAt,
+    completedAt: createdAt,
+  } as const;
+  const read = () => withTransaction(suite.db, (tx) => readReturnedOriginals(tx, source.nodeId));
+  const send = async (batch: Awaited<ReturnType<typeof read>>) =>
+    withTransaction(receiver.db, (tx) =>
+      receiveReturnedOriginals(tx, source.nodeId, batch, new Date(createdAt)),
+    );
+  return { source, refund, read, send };
+}
+
+it.each([true, false])(
+  "stores a returned kept tip once with the payment already present: %s",
+  async (present) => {
+    const { refund, read, send } = await keptReturn();
+    if (present) expect(await send(await read())).toEqual({ complete: true });
+    await suite.db.insert(refunds).values(refund);
+    const batch = await read();
+    for (let pass = 0; pass < 2; pass++) {
+      expect(await send(batch)).toEqual({ complete: true });
+      expect(receiver.db.all(sql`select kept_tip_amount from refunds`)).toEqual([
+        { kept_tip_amount: 1000 },
+      ]);
+    }
+  },
+);
+
+it("uses the local failure when a pending refund is resent after a replacement", async () => {
+  const { refund, read, send } = await keptReturn();
+  await suite.db.insert(refunds).values([
+    { ...refund, tipAmount: 400, keptTipAmount: 400 },
+    {
+      ...refund,
+      id: "waiting",
+      submissionId: "waiting",
+      state: "pending",
+      completedAt: null,
+      tipAmount: 600,
+      keptTipAmount: 600,
+    },
+    {
+      ...refund,
+      id: "failed",
+      submissionId: "failed",
+      state: "failed",
+      completedAt: null,
+      failedAt: refund.createdAt,
+    },
+  ]);
+  const batch = await read();
+  expect(batch.refunds.map((row) => row.id).sort()).toEqual(["kept", "waiting"]);
+  expect(await send(batch)).toEqual({ complete: true });
+  await receiver.db
+    .update(refunds)
+    .set({ state: "failed", failedAt: refund.createdAt })
+    .where(eq(refunds.id, "waiting"));
+  await receiver.db.insert(refunds).values({
+    ...refund,
+    id: "replacement",
+    submissionId: "replacement",
+    tipAmount: 600,
+    keptTipAmount: 600,
+    appliedAmount: 1000,
+  });
+  expect(await send(batch)).toEqual({ complete: true });
+  expect(receiver.db.all(sql`select state from refunds where id='waiting'`)).toEqual([
+    { state: "failed" },
+  ]);
+});
+
+it.each([
+  { limit: "tip", appliedAmount: 0, tipAmount: 1001 },
+  { limit: "meal", appliedAmount: 2001, tipAmount: 0 },
+  { limit: "gross", appliedAmount: 1001, tipAmount: 1000 },
+])(
+  "identifies a refund one cent over the $limit limit and imports the next sale",
+  async ({ limit, appliedAmount, tipAmount }) => {
+    const { source, refund, read, send } = await keptReturn(limit === "meal" ? 100 : 0);
+    await suite.db
+      .insert(refunds)
+      .values({ ...refund, appliedAmount, tipAmount, keptTipAmount: Math.min(1000, tipAmount) });
+    const other = await appendOriginal(source, "Source", 2);
+    await suite.db.insert(tenders).values({
+      id: "other",
+      saleId: other.saleId,
+      method: "cash",
+      amount: 12345,
+      settledAt: refund.createdAt,
+    });
+    const batch = await read();
+    expect(await send(batch)).toEqual({ complete: false });
+    expect(receiver.db.all(sql`select id from tenders`)).toEqual([{ id: "other" }]);
+    expect(await inspectReturnedPayments(receiver.db, source.nodeId, batch)).toMatchObject([
+      { saleId: source.saleId, limit },
+    ]);
+  },
+);

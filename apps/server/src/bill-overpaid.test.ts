@@ -1418,3 +1418,22 @@ it("returns the only tip on a reopened bill while the card still pays for coffee
     balance: { tips: "0.00", outstanding: "0.00" },
   });
 });
+
+it("records the returned kept tip on the reopened bill's original card tender", async () => {
+  const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
+  const payment = await take(billId, "card", "20.00");
+  expect((await reopenInPlace(venue, billId)).status).toBe(200);
+  expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 2)).status).toBe(200);
+  expect((await keepAsTip(billId, "10.00")).status).toBe(200);
+  const result = await giveBack(billId, payment, "0.00", randomUUID(), {
+    keptTip: true,
+    tip: "10.00",
+    asManager: true,
+  });
+  expect(result.json).toMatchObject({ refund: { state: "completed" } });
+  expect(
+    venue.db.all(
+      sql`select t.tip_amount, r.kept_tip_amount from refunds r join tenders t on r.tender_id=t.id where t.bill_payment_id=${payment}`,
+    ),
+  ).toEqual([{ tip_amount: 0, kept_tip_amount: 1000 }]);
+});

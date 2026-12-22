@@ -218,17 +218,16 @@ export async function readRefundableTenders(
           ),
         )
       : row.tipAmount;
+    // A returned sale can lack the bill payment that records a later Keep.
+    const tipReturned = sumDecimals(returns.map((refund) => refund.tipAmount));
     let applied = maximum(
       ZERO,
       subtractDecimal(
-        subtractDecimal(row.amount, tipAtRefund),
+        subtractDecimal(row.amount, maximum(tipAtRefund, tipReturned)),
         sumDecimals(returns.map((refund) => refund.appliedAmount)),
       ),
     );
-    let tip = maximum(
-      ZERO,
-      subtractDecimal(tipAtRefund, sumDecimals(returns.map((refund) => refund.tipAmount))),
-    );
+    let tip = maximum(ZERO, subtractDecimal(tipAtRefund, tipReturned));
     let last4: string | null = null;
     let manual = false;
     if (row.method === "card") {
