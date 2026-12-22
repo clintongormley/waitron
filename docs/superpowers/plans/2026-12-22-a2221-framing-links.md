@@ -47,6 +47,7 @@ files:
 - packages/media/src/dashboard/image-upload-results.ts
 - packages/media/src/dashboard/image-library*.test.ts
 - apps/server/src/guide/*/content-and-images.md
+- apps/server/src/guide/gl/kitchen-service.md
 - packages/venue-service/src/dashboard/floor-plans-screen.ts
 - packages/venue-service/src/dashboard/floor-plans-screen.test.ts
 - docs/backlog.md
