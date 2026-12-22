@@ -148,7 +148,9 @@ y para un mismo suscriptor"* to be active at once, so the fix is to **apply for 
 months early and overlap them**, never to let one lapse. Put it on the scheduler with months of
 warning, not days.
 
-## Step 3 — Get junta general approval before Waitron does any work for the deli
+## Step 3 — ~~Get junta general approval before Waitron does any work for the deli~~ Done (owner, 2026-12-22)
+
+The owner says the shareholders have approved the arrangement. The date and the written resolution are not recorded here.
 
 You are a director of the deli and Waitron is yours. Under LSC art. 220 any service
 arrangement between an SL and one of its administradores needs a **shareholders' meeting**
@@ -277,7 +279,7 @@ deadline passed on 29 July 2025.
 
 ```text
 Step 1 ✓ (cert in hand)  ──▶  AEAT preproduction and production (read proven)
-Step 3 (junta)           ──▶  Waitron works for the deli
+Step 3 ✓ (junta)         ──▶  Waitron works for the deli
 Step 4, 5 (certs)        ──▶  independent, deadline July 2027
 Step 6 (incorporate)     ──▶  before client #2
 Step 7 (mdiago FAQ)      ──▶  whenever; we owe it
