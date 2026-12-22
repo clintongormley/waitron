@@ -100,7 +100,7 @@ Waitron aplica aquella opció.
 
 Un pagament pendent té **Retornar…**, sigui quin sigui l’estat de la reserva. Al mòbil, és al
 menú de la fila de la reserva, per exemple **Retornar el senyal de 40,00 €…**. Obre un diàleg que diu
-quant es retorna al client. **Retornar** l’import **en efectiu** registra com a retornat en
+quant retornar al client. **Retornar** l’import **en efectiu** registra com a retornat en
 efectiu tot el que queda, i Waitron rectifica a zero el tiquet o la factura del pagament al
 moment. **Retornar…** necessita **Gestiona les reserves** i **Emet rebuts i factures
 rectificatius**.

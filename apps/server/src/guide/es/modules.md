@@ -97,7 +97,7 @@ opción.
 
 Un pago pendiente tiene **Devolver…**, sea cual sea el estado de la reserva. En el móvil, está en
 el menú de la fila de la reserva, por ejemplo **Devolver la señal de 40,00 €…**. Abre un diálogo que dice
-cuánto se devuelve al cliente. **Devolver** el importe **en efectivo** registra como devuelto en
+cuánto devolver al cliente. **Devolver** el importe **en efectivo** registra como devuelto en
 efectivo todo lo que queda, y Waitron rectifica a cero el ticket o la factura del pago en ese
 momento. **Devolver…** necesita **Gestionar reservas** y **Emitir tickets y facturas rectificativos**.
 

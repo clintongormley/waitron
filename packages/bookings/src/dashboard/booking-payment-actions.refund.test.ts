@@ -199,13 +199,13 @@ describe("Refund… on a booking's payment", () => {
 });
 
 describe("the refund dialog", () => {
-  it("names the deposit, says what goes back to whom, the quiet line, and has Back at the left and one teal Cash refund at the right", async () => {
+  it("names the deposit, says what to refund to whom, the quiet line, and has Back at the left and one teal Cash refund at the right", async () => {
     const el = await mount(stubApi([{ ...ANA, payments: [{ ...S4, correctiveGoes: "email" }] }]));
     await openRefund(el);
     const dialog = openDialog(el)!;
     expect(dialog.heading).toBe("Refund deposit");
     expect(dialog.getAttribute("size")).toBe("compact");
-    expect(text(el)).toContain("€40.00 goes back to Ana Lopez.");
+    expect(text(el)).toContain("Refund €40.00 to Ana Lopez.");
     expect(text(el)).toContain("The corrected receipt will be emailed to the customer.");
     expect(text(el)).not.toContain("Find a bill");
     expect(names(el)).toEqual(["Back", "Cash refund €40.00"]);
@@ -223,7 +223,7 @@ describe("the refund dialog", () => {
     );
     await openRefund(el, "sale-f3");
     expect(openDialog(el)!.heading).toBe("Refund advance payment");
-    expect(text(el)).toContain("€1,000.00 goes back to Ana Lopez.");
+    expect(text(el)).toContain("Refund €1,000.00 to Ana Lopez.");
     expect(text(el)).toContain("The corrected invoice prints on Office.");
     expect(text(el)).not.toContain("€40.00");
   });
@@ -236,7 +236,7 @@ describe("the refund dialog", () => {
     expect(openDialog(el)!.heading).toBe(words["payment.refund_heading_deposit"]);
     const amount = formatMoney("40.00", "es");
     expect(openDialog(el)!.querySelector("p")!.textContent!.trim()).toBe(
-      words["payment.refund_goes_back"].replace("{left}", amount).replace("{name}", "Ana Lopez"),
+      words["payment.refund_to"].replace("{left}", amount).replace("{name}", "Ana Lopez"),
     );
     expect(names(el)).toEqual([
       words["action.back"],
@@ -269,7 +269,7 @@ describe("the refund dialog", () => {
     const api = stubApi([{ ...ANA, payments: [{ ...S4, left: "25.00" }] }]);
     const el = await mount(api);
     await openRefund(el);
-    expect(text(el)).toContain("€25.00 goes back to Ana Lopez.");
+    expect(text(el)).toContain("Refund €25.00 to Ana Lopez.");
     expect(names(el)).toEqual(["Back", "Cash refund €25.00"]);
     await press(el, "Cash refund €25.00");
     expect(api.refundBookingPayment).toHaveBeenCalledWith("bk-ana", "sale-s4", {
@@ -341,7 +341,7 @@ describe("a refund refused", () => {
     await press(el, "Cash refund €40.00");
     await vi.waitFor(() => expect(api.listBookings).toHaveBeenCalledTimes(2));
     await vi.waitFor(() => expect(names(el)).toEqual(["Back", "Cash refund €25.00"]));
-    expect(text(el)).toContain("€25.00 goes back to Ana Lopez.");
+    expect(text(el)).toContain("Refund €25.00 to Ana Lopez.");
     expect(text(el)).not.toContain("€60.00");
     expect(await refusalLine(el)).toBe(
       "This booking's payments changed after they were shown, so that change can't be made.",

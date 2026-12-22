@@ -91,7 +91,7 @@ choose one again to sign in as someone who has them, and Waitron then makes that
 
 A payment still waiting has **Refund…**, whatever the booking's status. On a phone, it is in the
 booking's row menu, for example **Refund €40.00 deposit…**. It opens a dialog that says
-how much goes back to the guest. **Cash refund** records the whole of what is left as refunded in
+how much to refund to the guest. **Cash refund** records the whole of what is left as refunded in
 cash, and Waitron corrects the payment's receipt or invoice to zero straight away. **Refund…** needs
 **Manage bookings** and **Issue corrective receipts and invoices**.
 

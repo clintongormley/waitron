@@ -343,6 +343,7 @@ kept outside the repository) replaces Task 5 and 5a-ii's row of the table above.
   (`POST /management-api/bookings/:id/payments/:saleId/give-back`, `giveBackBookingAdvance` in
   `apps/server/src/booking-advance-outcome.ts`). The route needs `booking.manage`; the corrective
   needs `sale.rectify`. A payment no longer waiting is refused `advance.not_waiting`.
+  _2026-12-22: the owner's words are "Refund €40.00 to Ana López."_
 - **B. A booking completes by itself when a bill takes its payment off.** When a bill takes off
   the payment of a booked or seated booking and none of its other payments is still waiting, the
   booking becomes completed in the same transaction (`usedOnBill` in

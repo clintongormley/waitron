@@ -458,9 +458,7 @@ export class BookingPaymentActions extends LitElement {
         this.#stop();
       }}
     >
-      <p>
-        ${refund ? tf("payment.refund_goes_back", { left: amount, name }) : paidLine(waiting, name)}
-      </p>
+      <p>${refund ? tf("payment.refund_to", { left: amount, name }) : paidLine(waiting, name)}</p>
       ${quietLines(waiting).map((line) => html`<p class="quiet">${line}</p>`)}
       ${
         refund
