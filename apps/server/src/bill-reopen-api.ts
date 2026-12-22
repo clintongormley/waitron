@@ -100,8 +100,6 @@ export function mountBillReopenApi(
         throw new AppError("management.request_invalid", { field: "printerId" });
       const expectedRevision = requireRevision(body.expectedRevision, "expectedRevision");
       if (how === "printed") assertProfileAction(session.device, "print-receipt", "receipt");
-      if (how === "emailed")
-        assertProfileAction(session.device, "print-receipt", "invoice_delivery");
       const email =
         how === "emailed"
           ? {
