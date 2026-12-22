@@ -1,22 +1,64 @@
-# A2060 Finish table’s unserved dishes on one sheet
+# A2060 · Finish a table with unserved dishes
 
 ## Reuse search
 
-`rg -n 'cancel\.started|cancel\.off_bill|finish_table\.' apps/till/src/{widgets,state,i18n}` found Cancel’s answer words and rules in `state/cancel-answers.ts` and `widgets/cancel-sheet.ts`. Share the preparation check and the three answers’ words from that model. Finish already reads all affected dishes together in `screens/finish-table.ts`. Keep its observation, draft, approval and retry checks. The Cancel sheet’s paid-dish flow handles one dish and asks about preparation first. `rg -n 'reasonStep|fewWordsStep|approvalStep|wt-step-sheet' apps/till/src/widgets` found Cancel’s reason and approval steps and the neighbouring Finish sheet’s modal layout. Reuse them.
+`rg 'cancel\.started|cancel\.off_bill|finish_table\.|reasonStep|approvalStep'` in `apps/till/src` found `state/cancel-answers.ts`. Share its preparation check and the answers from `unpaidAnswers`. Skip `widgets/cancel-sheet.ts`’s single-dish flow because Finish submits all dishes together. Keep #6496’s amounts, permissions and refund windows (`screens/finish-table.ts`) and free dish links (`finish-free-items.ts`).
 
-## Why the build is paused
+## Current design
 
-The approved cards say “Take it off the bill”. Today `apps/server/src/finish-party-service.ts` sends `keep_charge` for every line. `line-cancel.ts` stores that charge as kept and returns refund links. Staff can leave the subsequent refund window without refunding. [O17](../specs/2026-12-08-one-refund-window-design.md#0-what-the-owner-decided-8-december-2026) makes the choice true at Finish by reopening the bill, taking dishes off and printing the corrected receipt before the refund step. Recommend building the sheet once with [Task 2b.4](2026-12-08-one-refund-window.md#task-2b4-finish-tables-cancel-and-refund-x-is-one-reopening-o17), which already names these drawings. Wait for the watcher to settle that handoff and for Lane L’s filing review. Close without paying belongs to A1986.
+- [Taking dishes off a bill](../../../DESIGN.md#current-drawings), approved 8 Dec 2026. Replace Yes/No and Refund ticks with [Cancel §2](../specs/2026-12-01-till-sent-dish-sheets-design.md#2-cancel-owner-approved-phones-in-both-mock-ups) answers (1 Dec) on one sheet (`c7`, `c7b`, `c11`, compare 09). Set aside `c8`, `c10`, `c12`, `c13`.
+- [PIN and approval steps](../../../DESIGN.md#pin-and-approval-steps-till), 11–13 Dec, overrides `c5`. One dot per digit. Cancel beside Authorise replaces Back and restores choices.
 
-## Current design and pieces
+## Pieces used by file
 
-- **Current design.** DESIGN.md, “Taking dishes off a bill”, frames `c7`, `c7b` and `c11`. The owner chose “A: one sheet (Recommended)” on 8 Dec, recorded in [Design decisions](../../developers/design-decisions.md#till). The 1 Dec approved [Sent-dish sheets §2](../specs/2026-12-01-till-sent-dish-sheets-design.md#2-cancel-owner-approved-phones-in-both-mock-ups) supplies the choice words. Use the newer “PIN and approval steps” rule from 11 and 12 Dec. Earlier `c8`, `c10`, `c12` and `c13` are set aside.
-- **Pieces used.** Use the modal `wt-step-sheet` from `widgets/finish-overpaid-sheet.ts`. `wt-choice-tile` rows keep answers selected, with the bill effect in `detail` and the amount in `hint`. Use `wt-menu-row` for Reason, `reasonStep` for the required list and the note input extracted from `fewWordsStep` in `widgets/reason-steps.ts`, with Finish’s existing footer action. Use `approvalStep` in the same sheet with Cancel and Authorise. Keep `wt-form-actions`, `wt-foot-button-bar` and `wt-button`’s link for counter collection. Use `dishQuantityText`, `till-fired-ago`, the existing bill label and `formatMoney`.
+- In `widgets/finish-table-dialog.ts` use `finish-overpaid-sheet.ts`’s modal `wt-step-sheet` with table title and scrolling dishes by bill (`state/bill-state.ts`). Use `dish-format.ts`, `fired-ago.ts` and `wt-choice-tile` rows with effect below and `formatMoney` (`packages/shared/src/money-format.ts`) at right.
+- Reason uses `wt-menu-row`, `first-read-notice.ts`, `reason-picker.ts`’s cancel reasons and `reason-steps.ts`’s list and extracted note field. Use `approval-step.ts` in place. Follow `late-send-dialog.ts` for the fixed `wt-foot-button-bar`, aligned `wt-form-actions` refusal, red action and `wt-button` counter link below.
 
-## Till work after clearance
+## Decision for the watcher
 
-- [ ] In `widgets/finish-table-dialog.test.ts`, start with the mixed bill in `c7`: €9.50 fired with start unknown, €22 known started and €6 unfired. Both choice groups start unanswered. Not started yet and Started, still charge produce a €15.50 action (`c7b`). Started, don’t charge on the second dish increases it by €22. The plain unfired line names its effect. Required Reason uses the configured default. Selecting Other opens `c11`, keeps the dish choices through Back and sends a trimmed note. Run `pnpm exec vitest run src/widgets/finish-table-dialog.test.ts --reporter=default --maxWorkers=2` from `apps/till` and observe the missing control before implementation.
-- [ ] In `widgets/finish-table-dialog.ts` and `screens/finish-table.ts`, drive the cards with the existing observations. Unknown start sends false for Not started yet and true for either Started answer. Known start and unfired rows rely on the box’s observation. Keep charge and take off must map to the cleared 2b.4 contract. Pin the contract before implementation, including how a fired, unstarted dish can keep its charge when a refund is unavailable and how the existing choice to keep an unfired paid dish charged is treated. Preserve linked free items, in-sheet approval, dismissal and the collection link before all answers are in. Update the changed till translations, including Catalan and Galician, and both table-service guides. Document the shared note input in the UI guides.
-- [ ] Preserve the request, close, retry and paid/free-item assertions in `widgets/finish-table-dialog{,.a11y,.unsaved}.test.ts`, `till-app-parties-closing.test.ts`, `till-app-handheld-pay.test.ts` and `till-app-order-back.test.ts`. Run the changed files, the Cancel sheet tests and Lane H’s golden huella, inmutabilidad and Task 7 gates. Capture `c7`, `c7b` and `c11` at 390 and 1024 px in English and Spanish, light and dark, for Lane P.
+If the kitchen received a dish but hasn’t marked it started, the box requires an answer even when the charge must stay (`apps/server/src/finish-party-service.ts:193–200`). In that case, offer only “Not started yet” and “Started” (`wt-segmented-control` as in `changed-dish-dialog.ts`)?
 
-Till paths are relative to `apps/till/src`. Estimated till diff is +220–270/−110–145 product and +100–140/−55–90 test lines. Lane L’s filing work and the exact 2b.4 request belong to the handoff above.
+## Size and checks
+
+Two PRs of up to 400 added lines. Build on #6496 (`1fe95fe15c`), follow any owner changes and rebase when it lands. Preserve [O17, §6 row 6b](../specs/2026-12-08-one-refund-window-design.md) (8 Dec). Stop for lane L if filing would change. Exclude Close without paying.
+
+Each PR updates translations and all five guides. Run changed suites, Cancel, Finish accessibility and unsaved tests, guide checks and lane H’s unchanged fiscal and Task 7 gates. Send 390/1024 px English and Spanish pictures in both themes under `## READY FOR LANE P:`, including exceptions and approval.
+
+## PR 1 · Dish choices in the existing window
+
+In `finish-table-dialog.test.ts` first fail on missing cards. The €9.50 dish sent to the kitchen offers “Not started yet”, “Started, still charge” and “Started, don’t charge”. The €22 dish already started offers the last two. Neither has a default. The unsent Flan shows a plain −€6.00 line. “Cancel and refund” stays disabled without a total until answered. Removing the first and keeping the second gives €15.50. Removing both gives €37.50. Zero reads “Cancel”.
+
+In `till-app-parties-closing.test.ts` preserve quantities, revisions, contexts, `preparationStarted` only when asked (false/true/true) and `refundHandoff` only for removals. Check the watcher and lane P’s 22 Dec cases. “€5.00 already refunded” replaces removal choices and adds nothing. Free dishes show only their own message (“Given free: no refund” after a bill-wide refund). Count their share once with all linked paid dishes. One overpaid bill opens Refund, several open the small bill picker. Remove “ticked” from refusals.
+
+Land-check:
+product: 125-190
+tests: 140-210
+files:
+- apps/till/src/state/cancel-answers*.ts
+- apps/till/src/widgets/finish-table-dialog*.ts
+- apps/till/src/till-app-parties-closing.test.ts
+- apps/till/src/i18n/codes*.ts
+- apps/till/src/i18n/strings.ts
+- apps/till/src/i18n/strings/corrections*.ts
+- apps/server/src/guide/*/table-service.md
+- docs/superpowers/plans/2026-12-15-h-a2060-finish-unserved.md
+
+## PR 2 · One sheet, Reason and approval
+
+First fail the dialog test on the missing Reason row. Check the venue default (Not served when marked), retry, Other rejecting blanks, both actions, Back retaining answers and one trimmed note for all dishes. Collection requires a ticket but no answers. App tests cover PIN retry, phone Back, discarded edits, changed dishes resetting answers and identical retries after lost replies.
+
+Land-check:
+product: 145-205
+tests: 120-195
+files:
+- apps/till/src/screens/finish-table.ts
+- apps/till/src/widgets/finish-table-dialog*.ts
+- apps/till/src/widgets/reason-steps.ts
+- apps/till/src/till-app-parties-closing.test.ts
+- apps/till/src/till-app-handheld-pay-document-choice.test.ts
+- apps/till/src/till-app-order-back.test.ts
+- apps/till/src/i18n/strings.ts
+- apps/till/src/i18n/strings/corrections*.ts
+- apps/server/src/guide/*/table-service.md
+- docs/developers/shared-pieces.md
+- docs/developers/design-system.md
