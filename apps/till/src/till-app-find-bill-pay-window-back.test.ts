@@ -183,7 +183,13 @@ it("Discarding Split equally after Back returns to the bill without sending a pa
   const { el, page, bill, sent } = await foundBill();
   await openPay(el, bill);
   inPay(el, '[data-quiet-pay-way="share"]')!.click();
-  await expect.poll(() => inPay(el, 'wt-stepper[name="people"]')).not.toBeNull();
+  await expect
+    .poll(() => inPay(el, "till-split-equally")?.shadowRoot?.querySelector("wt-stepper"))
+    .toBeTruthy();
+  inPay(el, "till-split-equally")!
+    .shadowRoot!.querySelector<HTMLElement>("[data-split-start]")!
+    .click();
+  await flush(el);
   await pressBack(el);
   await expect.poll(() => unsaved(el).open).toBe(true);
   unsaved(el).shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();

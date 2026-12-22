@@ -707,7 +707,7 @@ export class BillPayCharge {
     return billPayConfirmation({ ...asked, machineName: this.pay.sentMachineName }, preview, cash, {
       scope: this.scope(),
       warning: itemsReceiptWarning(preview, this.pay),
-      equipment: this.opts.equipmentRow(onReader),
+      equipment: this.pay.cashUnanswered ? nothing : this.opts.equipmentRow(onReader),
       receipt: ownReceiptAsked ? this.ownReceiptChoice(preview.applied, null) : nothing,
       recovery: recoveryLink(this.opts.shownRefusal()),
       bottom: this.opts.messages().confirmation(onReader && this.opts.chosenWay() === "items"),

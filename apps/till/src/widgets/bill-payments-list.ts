@@ -82,7 +82,7 @@ export function paymentResult(
     );
   const body = html`${billPayBalance(pay.balance)} ${taken} ${refundNotice(pay.refunded)}
   ${payments}
-  ${next ? nothing : unreadPayConfirmation(pay.confirmationLocked, pay.refusal)}${step.body}`;
+  ${next || pay.cashUnanswered ? nothing : unreadPayConfirmation(pay.confirmationLocked, pay.refusal)}${step.body}`;
   return { body, actions: step.actions };
 }
 

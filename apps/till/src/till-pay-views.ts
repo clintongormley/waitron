@@ -1,3 +1,4 @@
+import { tablesTitle } from "./state/floor-today.js";
 import { readRefundBalance } from "./screens/till-bill-refund.js";
 import * as payInvoice from "./state/pay-invoice-choice.js";
 import type { ReopenedPaymentWay } from "./state/till-app-types.js";
@@ -80,9 +81,10 @@ export class TillPayViews {
       lines: this.options.bill.tabLines,
       revision: this.options.tabRevision(),
       legalName: this.options.issuer()?.venueName ?? "",
-      table:
-        this.options.bill.tables.find((table) => table.id === this.options.bill.activeTableId)
-          ?.label ?? "",
+      table: open.found
+        ? tablesTitle(open.found.invoice?.tables ?? []) || billName
+        : (this.options.bill.tables.find((table) => table.id === this.options.bill.activeTableId)
+            ?.label ?? ""),
       languages: this.options.receiptLanguages(),
       language:
         this.options.receiptLanguage().tableLanguage(open.billId) || this.options.invoiceLocale(),
@@ -94,6 +96,7 @@ export class TillPayViews {
         .qrHistory=${quiet ? undefined : this.options.placement.navigation}
         .panelInset=${this.options.payOrderPanePlacement()(open.found ? "find-bill" : open).start}
         .unpaidPark=${open.unpaidPark === true}
+        .foundBill=${open.found !== undefined}
         .quiet=${quiet}
         .printedTableBill=${issuedTableBill(open, this.options.bill.partyBills)}
         @pay-reopen=${(event: CustomEvent<ReopenedPaymentWay>) => this.#onPayReopen(open, event.detail, event.currentTarget!)}

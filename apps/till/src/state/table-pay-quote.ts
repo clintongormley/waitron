@@ -35,7 +35,7 @@ export interface PayingOrder {
   found?: {
     expectedEdit: BillEditExpected | null | undefined;
     label?: string;
-    invoice?: StoredInvoice & { failedCountedCard?: string };
+    invoice?: StoredInvoice & { failedCountedCard?: string; tables?: readonly string[] };
     /** The bill is a table's, named as one though opened without its table. */
     table?: true;
   };

@@ -342,10 +342,17 @@ export class BillPayEntry {
         sharePay || reviewItems || reviewingAmount
           ? nothing
           : this.opts.takeOffAction().list(this.pay.balance, this.pay.busy),
-      amount: emptyItems ? this.opts.money("0.00") : reviewItems ? amount || undefined : amount,
+      amount:
+        waiting && this.pay.balance
+          ? this.opts.money(this.pay.balance.reserved)
+          : emptyItems
+            ? this.opts.money("0.00")
+            : reviewItems
+              ? amount || undefined
+              : amount,
       amountMuted: emptyItems || previous !== null,
       breakdown: quietTipBreakdown({
-        showTip: this.charge.tipsOnCard && (base !== null || items),
+        showTip: !waiting && this.charge.tipsOnCard && (base !== null || items),
         amount: base === null ? "" : this.opts.money(base),
         wording: partItems
           ? "bill_pay.items_breakdown"
@@ -378,7 +385,7 @@ export class BillPayEntry {
       }
       ${reading} ${pendingFirst ? this.payments(waiting?.submissionId) : nothing}
       ${
-        sharePay || reviewItems || reviewingAmount
+        waiting || sharePay || reviewItems || reviewingAmount
           ? nothing
           : quietWays(
               this.opts.chosenWay(),

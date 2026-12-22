@@ -42,6 +42,7 @@ import {
   reviewItems,
   shell,
   skipGuestBill,
+  skipGuestShare,
   splitAmong,
   stubApi,
   tableOrder,
@@ -1252,6 +1253,7 @@ it("reader preview refused on a settled bill without a window returns to the lis
   emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row });
   await expect.poll(() => dialog(el)?.busy).toBe(false);
   expect(windowOf(el)).toBeNull();
+  await readyBillCharge(el);
   getFindBill.mockRejectedValue({ code: "working_order.not_found", status: 404 });
   vi.mocked(api.previewBillPayment).mockRejectedValue({
     code: "working_order.not_open",
@@ -1613,6 +1615,10 @@ it("Pay opened again on a card the box still holds as pending keeps only Check a
   const again = await openCollectionPay(el);
 
   await flush(el);
+  const gap = getComputedStyle(inDialog(el, ".payments")!);
+  expect([gap.marginTop, gap.marginBottom]).toEqual(["8px", "16px"]);
+  expect(amountOn(again)).toBe(money("52.00"));
+  expect(inDialog(el, "[data-quiet-pay-tip], [data-quiet-pay-way]")).toBeNull();
   expect(offered(again)).toEqual(["on", "greyed", "greyed"]);
   expect(again.shadowRoot!.textContent).toContain(t("bill_pay.state_pending"));
 });
@@ -3739,6 +3745,13 @@ it.each(retryResults)("S/101 retries a lost cash share (%s)", async (refresh) =>
   await type(el, "tendered", "60");
   await takeBillPaymentFromDialog(el);
   await expect.poll(() => dialog(el)?.confirmationLocked, { timeout: 10000 }).toBe(true);
+  expect.soft(inDialog(el, "wt-dialog")).toHaveProperty("fullScreen", true);
+  const body = inDialog(el, "wt-dialog")!.shadowRoot!.querySelector('[part="body"]')!;
+  expect(getComputedStyle(body).paddingLeft).toBe("16px");
+  expect
+    .soft(inDialog(el, "[data-pay-unanswered], [data-pay-equipment], till-paid-screen"))
+    .toBeNull();
+  expect.soft(inDialog(el, "wt-form-actions")?.error).toBe(t("bill_pay.unconfirmed"));
   const original = takeBillPayment.mock.calls[0]![1];
   expect(original).toMatchObject({
     method: "cash",
@@ -3770,6 +3783,8 @@ it.each(retryResults)("S/101 retries a lost cash share (%s)", async (refresh) =>
   }
   const payment = paymentOf({
     submissionId: original.submissionId,
+    kind: "share",
+    shareOf: 2,
     applied: "60.00",
     tendered: "60.00",
     change: "0.00",
@@ -3836,7 +3851,9 @@ it.each(retryResults)("S/101 retries a lost cash share (%s)", async (refresh) =>
   await expect
     .poll(() => windowOf(el)?.shadowRoot?.querySelector("strong")?.textContent)
     .toContain(money("60.00"));
-  expect(edges(dialog(el)!)).toEqual([880, 1260]);
+  const paid = dialog(el)!.shadowRoot!.querySelector("till-paid-screen");
+  expect(paid?.next).toContain(money("60.00"));
+  expect(edges(dialog(el)!)).toEqual([860, 1280]);
   await closeBillPay(el);
   expect(windowOf(el)?.bill?.stillOwed).toBe("60.00");
 });
@@ -3933,9 +3950,14 @@ it.each(["reopen", "slow read"])(
     if (slow) getFindBill.mockReturnValueOnce(refresh.promise);
     await type(el, "tendered", "60");
     await takeBillPaymentFromDialog(el);
+    const paid = () => dialog(el)?.shadowRoot?.querySelector("till-paid-screen");
+    await expect.poll(() => paid()?.next).toContain("Guest 2");
+    expect(paid()?.subtitle).toContain(money("60.00"));
     if (slow) {
       await expect.poll(() => getFindBill).toHaveBeenCalledTimes(2);
-      await splitAmong(el, 1);
+      paid()!.shadowRoot!.querySelector<HTMLElement>("[data-pay-next]")!.click();
+      await flush(el);
+      await skipGuestShare(el);
     } else {
       await expect.poll(() => windowOf(el)?.bill?.stillOwed).toBe("60.00");
       await closeBillPay(el);
@@ -4444,6 +4466,7 @@ it("a second card decline leaves the first €20 waiting and €32 payable", asy
   expect(choices()).toEqual([false, false]);
   previewCard(api, "32.00");
   const shown = await payWith(el, "card");
+  expect(inDialog(el, "wt-top-bar")).toBeTruthy();
   await press(el, "[data-pay-card-ask-take]");
   await expect.poll(() => posts).toHaveLength(1);
   await expect.poll(() => shown.busy).toBe(false);
@@ -4560,4 +4583,85 @@ it("a late balance read after reopening missing cash never warns the next operat
   read.resolve(owing);
   await flush(el, 10);
   expect(appText(el)).not.toContain(t("sale.unconfirmed"));
+});
+
+it.each([false, true])("the guest share names the found bill (Counter %s)", async (counter) => {
+  const row = counter
+    ? { ...found, partyId: null, tables: [], label: "Lunch" }
+    : { ...found, tables: ["Garden"] };
+  const { el, api } = await findBill([], {}, { getFindBill: vi.fn().mockResolvedValue(row) });
+  previewCard(api, "26.00");
+  await openCollectionPay(el);
+  await splitAmong(el, 2, { guestAsked: true });
+  const guest = dialog(el)?.shadowRoot?.querySelector("till-guest-bill");
+  expect(guest?.shadowRoot?.querySelector("[data-guest-table]")?.textContent?.trim()).toBe(
+    counter ? "Lunch" : "Garden",
+  );
+});
+
+it.each([true, false])(
+  "an unanswered guest card offers Check again without the next guest (phone %s)",
+  async (smallScreen) => {
+    const payment = cardPaymentOf({
+      state: "pending",
+      applied: "26.00",
+      entry: "reader",
+      kind: "share",
+      shareOf: 2,
+    });
+    const balance = { ...owing, reserved: "26.00", outstanding: "26.00", payments: [payment] };
+    const { el, api } = await findBill(
+      [() => json({ outcome: "timeout", payment, balance })],
+      {},
+      { smallScreen },
+    );
+    previewCard(api, "26.00");
+    await openCollectionPay(el);
+    await splitAmong(el, 2);
+    await takeBillPaymentFromDialog(el);
+    await expect.poll(() => dialog(el)?.taken?.pending).toBeTruthy();
+    expect(inDialog(el, "till-paid-screen")).toBeNull();
+    expect(inDialog(el, "[data-check-pending]")).toBeTruthy();
+    expect(offered(dialog(el)!)).toEqual(["none", "none", "none"]);
+  },
+);
+
+it("another till pays during Guest 1's payment so Guest 2 sees only the rest", async () => {
+  const first = paymentOf({
+    applied: "26.00",
+    tendered: "26.00",
+    change: "0.00",
+    kind: "share",
+    shareOf: 2,
+  });
+  const other = {
+    ...first,
+    id: "p2",
+    submissionId: "other",
+    applied: "10.00",
+    tendered: "10.00",
+    kind: "contribution",
+  };
+  const balance = { ...owing, received: "36.00", outstanding: "16.00", payments: [first, other] };
+  const { el, api } = await findBill(
+    [],
+    {},
+    {
+      previewBillPayment: vi.fn().mockResolvedValue(cash("26.00", "0.00")),
+      takeBillPayment: vi.fn().mockResolvedValue({ outcome: "received", payment: first, balance }),
+    },
+  );
+  await openCollectionPay(el);
+  await splitAmong(el, 2);
+  await type(el, "tendered", "26");
+  vi.mocked(api.getFindBill).mockResolvedValue({
+    ...found,
+    state: "part-paid",
+    paid: "36.00",
+    stillOwed: "16.00",
+  });
+  await takeBillPaymentFromDialog(el);
+  await expect
+    .poll(() => dialog(el)?.shadowRoot?.querySelector("till-paid-screen")?.next)
+    .toBe("Next: Guest 2\u00a0· " + money("16.00"));
 });

@@ -515,8 +515,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   check when available and updates when the reader answers. Reopening a bill shows the declined payment and,
   when different, the amount still owed.
   In **Find a bill**, you can choose **Split equally** or **An amount** on an unpaid bill.
-  [A2229](superpowers/plans/2026-12-21-a2229-one-pay.md) still needs the next guest’s share
-  in the same Pay window and payment by item.
+  After the first equal share, choose **Next: Guest 2** to take the next share.
+  [A2229](superpowers/plans/2026-12-21-a2229-one-pay.md) still needs payment by item.
   Selected dishes and guest shares remain in slice 4.
   Wide Counter weighing stays inline until there is a drawing for the
   [weighing sheet](superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md#45-other-pieces-on-the-order-screen).

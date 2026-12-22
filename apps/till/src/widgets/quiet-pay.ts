@@ -154,7 +154,7 @@ const quietPanelStyles = css`
     background: var(--wt-color-surface);
   }
 
-  .quiet-pay-controls > .payments:has([data-check-pending]) {
+  .quiet-pay-controls > .payments {
     margin-block: var(--wt-space-2) var(--wt-space-4);
   }
 

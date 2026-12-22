@@ -3,7 +3,7 @@ import { ref } from "lit/directives/ref.js";
 import { compareDecimal, decimal, formatMoney, negateDecimal } from "@waitron/shared";
 import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { receivedContribution } from "../state/items-paid.js";
+import { receivedContribution, takenPayment } from "../state/items-paid.js";
 import { refundableOf } from "../state/bill-payment.js";
 import { paidPayment } from "../state/paid-payment.js";
 import type { PayPrinter } from "../state/pay-equipment.js";
@@ -23,6 +23,11 @@ interface PartPaid extends PaidContinuation {
 }
 
 const money = (amount: string) => formatMoney(amount, currentLocale());
+
+export function recoveredShare(balance: BillBalance | null, taken: PayTaken | null) {
+  const payment = takenPayment(balance, taken);
+  return payment?.kind === "share" && payment.state === "received" ? payment : undefined;
+}
 
 export function paidContribution(balance: BillBalance | null, taken: PayTaken | null) {
   return taken?.pending === undefined ? receivedContribution(balance, taken) : undefined;
