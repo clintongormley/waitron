@@ -3873,7 +3873,7 @@ it("moves keyboard focus to the screen's heading once the retried search choices
   );
 });
 
-it.each(["cash", "card", "manual", "approval", "retry", "lost"])(
+it.each(["cash", "card", "manual", "approval", "retry", "lost", "ordinary"])(
   "refunds only the remaining kept shares grouped by payment (%s)",
   async (mode) => {
     const destination = mode === "manual" || mode === "card" ? "card" : "cash";
@@ -3922,7 +3922,14 @@ it.each(["cash", "card", "manual", "approval", "retry", "lost"])(
                   ? { inCash: "sale.refund", tipInCash: "sale.refund" }
                   : undefined,
               applied: id === "card" ? "10.00" : "0.00",
-              tip: id === "cash" ? "3.00" : id === "card" ? "2.00" : "1.00",
+              tip:
+                id === "cash"
+                  ? "3.00"
+                  : id === "card"
+                    ? mode === "ordinary"
+                      ? "8.00"
+                      : "2.00"
+                    : "1.00",
               receivedAt: keptAt,
             })),
           });
@@ -3940,6 +3947,8 @@ it.each(["cash", "card", "manual", "approval", "retry", "lost"])(
     await userEvent.click(row(el, "tip:order"));
     const sheet = () => el.shadowRoot!.querySelector("wt-step-sheet[data-tip]");
     await vi.waitFor(() => expect(sheet()?.querySelector("wt-menu-row")).toBeTruthy());
+    if (mode === "ordinary")
+      expect(words(sheet()?.querySelector(".bill-order-totals"))).toContain("€22.00");
     const label = destination === "cash" ? "Refund €5.00 in cash" : "Refund €2.00 to the card";
     expect(words(sheet())).toContain(
       "A cash refund needs Give cash refunds, or a PIN from someone who has it.",

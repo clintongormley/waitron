@@ -227,6 +227,11 @@ export function tipSheet(
   close: () => void,
   retry: () => void,
 ) {
+  const payments = (balance?.payments ?? []).filter((p) => p.state === "received");
+  const paid = payments.reduce<string>(
+    (sum, p) => moneyPlus(sum, moneyPlus(p.applied, p.tip)),
+    "0.00",
+  );
   const busy = refund?.busy;
   const terminal = refund?.terminalView();
   const title = [placeName(row), billNumberLabel({ billNumber: row.billNumber ?? null })]
@@ -269,9 +274,7 @@ export function tipSheet(
                 ? html`<p role="status">${t("find_page.loading")}</p>`
                 : html` <dl>
                       <div>${billTotalPair(t("bill_pay.total"), balance.total)}</div>
-                      <div>
-                        ${billTotalPair(t("bill_pay.paid"), moneyPlus(balance.received, row.amount))}
-                      </div>
+                      <div>${billTotalPair(t("bill_pay.paid"), paid)}</div>
                       <div data-last>${billTotalPair(t("bill_pay.tip"), row.amount)}</div>
                     </dl>
                     ${row.keptTips?.map(
@@ -283,7 +286,7 @@ export function tipSheet(
                           ${share.refunds.map((refund) => html`<p>${refund.by} · ${fill(t(refund.method === "cash" ? "give_back.refunded_cash" : "give_back.refunded_card_any"), { amount: money(refund.amount) })} · ${day(refund.at)} · ${time(refund.at)}</p>`)}
                           ${isZeroDecimal(decimal(share.pending)) ? nothing : html`<p>${fill(t("bill_pay.refund_waiting"), { amount: money(share.pending) })}</p>`}`,
                     )}
-                    ${balance.payments.filter((p) => p.state === "received").map((p) => html`<wt-menu-row .label=${p.cardLast4 ? fill(t("bill_refund.card_digits"), { last4: p.cardLast4 }) : t(PAYMENT_METHODS[p.method])} .description=${time(p.receivedAt ?? p.createdAt)} .value=${money(moneyPlus(p.applied, p.tip))}><wt-icon slot="leading" name=${p.method === "card" ? "card" : "cash"} size="lg"></wt-icon></wt-menu-row>`)}`
+                    ${payments.map((p) => html`<wt-menu-row .label=${p.cardLast4 ? fill(t("bill_refund.card_digits"), { last4: p.cardLast4 }) : t(PAYMENT_METHODS[p.method])} .description=${time(p.receivedAt ?? p.createdAt)} .value=${money(moneyPlus(p.applied, p.tip))}><wt-icon slot="leading" name=${p.method === "card" ? "card" : "cash"} size="lg"></wt-icon></wt-menu-row>`)}`
           }
         </div>`
       }
