@@ -112,6 +112,7 @@ export function keptTipRelation(inZones?: OrderZoneCondition): SQL {
     select bp.working_order_id, k.kept_by, k.kept_at,
       row_number() over (partition by bp.working_order_id order by k.kept_at desc,k.rowid desc) as position,
       sum(k.amount) over (partition by bp.working_order_id) as amount_cents
+    -- Start with the Keeps so this read need not visit every payment.
     from bill_kept_tips k cross join bill_payments bp on bp.id = k.bill_payment_id
   ), bill_methods as (
     select distinct bp.working_order_id, bp.method, pay.card_last4 as last4

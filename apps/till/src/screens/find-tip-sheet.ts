@@ -44,7 +44,7 @@ import {
   terminalStep,
 } from "../widgets/give-back-steps.js";
 import {
-  billPaymentUnconfirmed,
+  refusedBeforeRoute,
   refundSubmissionFor,
   refusalOf,
   unansweredAfter,
@@ -298,8 +298,13 @@ export class TipRefund {
         });
       } catch (error) {
         this.retry.submission = unansweredAfter(submission, error, this.#lost);
-        if (this.retry.submission && billPaymentUnconfirmed(error, this.#lost)) {
-          this.retry.submission.unconfirmed = true;
+        const { status, code } = (error ?? {}) as { status?: unknown; code?: unknown };
+        const uncertain =
+          !refusedBeforeRoute(error) &&
+          (typeof code !== "string" ||
+            code === "server.internal" ||
+            (typeof status === "number" && status >= 500));
+        if (this.retry.submission?.unconfirmed || (this.retry.submission && uncertain)) {
           this.ending = undefined;
           this.#lost = true;
           this.approval = undefined;

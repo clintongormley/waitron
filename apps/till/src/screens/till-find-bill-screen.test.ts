@@ -4006,13 +4006,15 @@ const tipRefundScenarios = [
   "refused-balance",
   "cancel-lost",
   "server-lost",
+  "gateway-lost",
   "expired",
   "stale",
 ];
 it.each(tipRefundScenarios)(
   "refunds only the remaining kept shares grouped by payment (%s)",
   async (mode) => {
-    if (mode === "lost" || mode === "server-lost") await pageAt(1024, 844);
+    const lostAnswer = mode === "lost" || mode === "server-lost" || mode === "gateway-lost";
+    if (lostAnswer) await pageAt(1024, 844);
     if (mode === "cancel-lost") await pageAt(390, 844);
     const destination = mode === "manual" || mode === "card" ? "card" : "cash";
     let resume!: () => void;
@@ -4020,11 +4022,7 @@ it.each(tipRefundScenarios)(
       resume = resolve;
     });
     const retrying =
-      mode === "retry" ||
-      mode === "lost" ||
-      mode === "cancel-lost" ||
-      mode === "server-lost" ||
-      mode.startsWith("refused");
+      mode === "retry" || lostAnswer || mode === "cancel-lost" || mode.startsWith("refused");
     let failed = false;
     const keptAt = "2026-12-01T21:41:00Z";
     const share = (paymentId: string, refundable: string) => ({
@@ -4082,6 +4080,7 @@ it.each(tipRefundScenarios)(
         if (retrying && pathname.endsWith("/card/refunds") && !failed) {
           failed = true;
           tip.keptTips![0]!.refundable = "0.00";
+          if (mode === "gateway-lost") return json({ error: { code: "server.unavailable" } }, 503);
           if (mode === "server-lost") return json({ error: { code: "server.internal" } }, 500);
           if (mode === "lost" || mode === "cancel-lost") throw new TypeError("disconnected");
           return json({ refund: { state: "failed" } });
@@ -4170,7 +4169,7 @@ it.each(tipRefundScenarios)(
       await vi.waitFor(() => expect(words(sheet())).toContain("Give the customer €3.00 in cash."));
       return;
     }
-    if (mode === "lost" || mode === "server-lost") {
+    if (lostAnswer) {
       await vi.waitFor(() => expect(sheet()?.querySelector("[data-lost]")).toBeTruthy());
       expect(words(sheet()?.querySelector("[data-lost]"))).toContain("€2.00");
       expect(sheet()?.querySelector("wt-form-actions")).toHaveProperty(
@@ -4215,7 +4214,7 @@ it.each(tipRefundScenarios)(
     if (mode === "approval")
       for (const payout of payouts)
         expect(payout).toMatchObject({ override: { personId: "manager", pin: "1234" } });
-    if (mode === "lost" || mode === "server-lost") expect(payouts[2]).toEqual(payouts[1]);
+    if (lostAnswer) expect(payouts[2]).toEqual(payouts[1]);
     if (mode === "manual") expect(payouts[0]).toHaveProperty("manualConfirmed", true);
     expect(payouts.map((p) => p.payment)).toEqual(
       retrying ? ["cash", "card", "card"] : destination === "cash" ? ["cash", "card"] : ["card"],

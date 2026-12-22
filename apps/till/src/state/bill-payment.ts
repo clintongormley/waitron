@@ -245,7 +245,7 @@ export function unansweredAfter<S extends { unconfirmed?: boolean }>(
     : sent;
 }
 
-export function billPaymentUnconfirmed(error: unknown, earlierUnanswered: boolean): boolean {
+function billPaymentUnconfirmed(error: unknown, earlierUnanswered: boolean): boolean {
   const code = (error as { code?: unknown } | null)?.code;
   if (refusedBeforeRoute(error)) return earlierUnanswered;
   // Raised only after the route's submission lookup found no payment, inside a transaction it

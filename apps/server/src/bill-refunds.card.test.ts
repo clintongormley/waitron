@@ -3066,6 +3066,11 @@ it("reserves a kept card tip until retry confirms the payout in Find a bill", as
   expect
     .soft(await history())
     .toMatchObject([{ paymentId: card.id, refundable: "0.00", pending: "2.00", refunds: [] }]);
+  expect(
+    (await inTx(venue, (tx) => readFindTransactions(tx, { ...filter, q: "€0.00" }))).rows.map(
+      (row) => row.workingOrderId,
+    ),
+  ).toContain(tabId);
   const retry = await first.again();
   expect(retry.answer.json).toMatchObject({ refund: { state: "completed" } });
   expect(await history()).toMatchObject([
