@@ -39,7 +39,7 @@ import type { MenuSummary } from "../api/menu-api.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { guideHref } from "../help-guide.js";
 import { currentLocale, t } from "../i18n/t.js";
-import { dashboardPath, leftToBrowser, setMenuAddress, setMenuVariants } from "../navigation.js";
+import { dashboardPath, leftToBrowser, setMenuAddress, dishVariantsEditor } from "../navigation.js";
 import { renderCustomerOnlineEditor } from "../widgets/menu-customer-online-editor.js";
 import { MenuOnlineSave, menuOnlineStyles } from "../widgets/menu-online-save.js";
 import "../widgets/menu-copy-dialog.js";
@@ -115,7 +115,7 @@ export class SetMenusScreen extends LitElement {
     true,
   );
   readonly #url = new UrlStateController(this, () => this.#restore(), dashboardPath);
-  readonly #variantsAddress = new ChildEditorAddress(this.#url, "setMenu", setMenuVariants, () =>
+  readonly #variantsAddress = new ChildEditorAddress(this.#url, "setMenu", dishVariantsEditor, () =>
     this.#restore(),
   );
   readonly #queries = new DashboardQueries(
@@ -136,7 +136,7 @@ export class SetMenusScreen extends LitElement {
   }
 
   navigationScopes(destination: URL): readonly object[] | undefined {
-    return childNavigationScopes(destination, setMenuVariants, () => this.#variantsForm);
+    return childNavigationScopes(destination, dishVariantsEditor, () => this.#variantsForm);
   }
 
   blocksNavigation(): true | undefined {
@@ -212,7 +212,7 @@ export class SetMenusScreen extends LitElement {
         const address = new URL(guard.href);
         address.pathname = "/set-menus";
         guard.rewrite(address);
-      } else this.#url.write({ setMenu: null, view: null, [setMenuVariants]: null }, true);
+      } else this.#url.write({ setMenu: null, view: null, [dishVariantsEditor]: null }, true);
     }
   }
 
@@ -221,7 +221,7 @@ export class SetMenusScreen extends LitElement {
       dashboard: "set-menus",
       setMenu: id,
       view: null,
-      [setMenuVariants]: null,
+      [dishVariantsEditor]: null,
     });
     if (!navigationGuardFor(window)) this.#restore();
   }
@@ -490,7 +490,7 @@ export class SetMenusScreen extends LitElement {
               tabs.value = this.customer ? "customer" : "set-menu";
               void this.#url.write({
                 view: event.detail.value === "customer" ? "customer" : null,
-                [setMenuVariants]: null,
+                [dishVariantsEditor]: null,
               });
               if (!navigationGuardFor(window)) this.#restore();
             }}

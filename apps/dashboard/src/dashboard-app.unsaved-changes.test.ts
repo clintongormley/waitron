@@ -2174,7 +2174,7 @@ describe("Set menu variants browser history", () => {
     await m.save();
     const back = vi.spyOn(history, "back");
     const go = history.go.bind(history);
-    // The editor handles the close before the guard has put its address back.
+    // The variants window is removed before the guard has put its address back.
     vi.spyOn(history, "go").mockImplementationOnce((delta) => {
       write.resolve(wineDetails);
       void expect
