@@ -833,9 +833,8 @@ export class FoundBillOpening {
   }
 
   foundWindowError(): FoundBillError | undefined {
-    return this.host
-      .foundBillPay()
-      .windowError(this.host.findBillError(), this.host.unknownCardOutcome);
+    const h = this.host;
+    return h.foundBillPay().windowError(h.findBillError(), h.unknownCardOutcome, h.paymentChecks());
   }
 
   #foundSlipAction(): PaymentSlipAction | undefined {

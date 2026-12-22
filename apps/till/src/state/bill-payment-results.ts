@@ -791,12 +791,13 @@ export class BillPaymentResults {
       if (checked?.asked !== quote.request.asked || checked.preview === null) return;
       open = checked;
     }
-    const original = open.asked!;
+    const { asked: original, preview, billId: key } = open;
+    if (!original || !preview) return;
     const asked = manualCard === undefined ? original : { ...original, card: manualCard };
     const confirmation = items.withItems(
       confirmationOf(
         paymentAsk(asked.choice, asked.pay, open.expectedEdit),
-        open.preview!,
+        preview,
         asked.card?.entry === "reader"
           ? {
               ...asked.card,
@@ -817,7 +818,6 @@ export class BillPaymentResults {
       (ready?.id === readerId ? ready?.name : null) ?? this.app.readerName(readerId);
     const readerMakesSlip =
       asked.card?.entry === "reader" && this.app.readerMakesSlip(readerId ?? asked.card.readerId);
-    const key = open.billId;
     const previous = this.app.unansweredPayments.get(key);
     const shownInvoice = shownInvoiceOf(
       payInvoice.payHeldInvoice(open, this.app.payInvoiceFacts()),
@@ -837,7 +837,7 @@ export class BillPaymentResults {
                 ...asked,
                 machineName: listedMachineName(asked.card, this.app.otherCardMachines()),
               },
-              preview: open.preview!,
+              preview,
               expectedEdit: open.expectedEdit,
             }),
           };
@@ -854,6 +854,7 @@ export class BillPaymentResults {
     // Refreshes can wait indefinitely, so release the hold before starting them.
     const release = () => {
       if (!isLatestSend(this.#paymentSends, key, turn) || !this.app.paymentsOut.delete(key)) return;
+      if (open.found && !this.app.billPayingNow(open.id)) this.app.requestUpdate();
       void this.afterPaymentOut(open.id, key);
     };
     const { request, shown } = submission;
