@@ -3,6 +3,7 @@ import type { CounterPlacementOptions } from "../screens/till-counter-placement.
 import type { BillPayDetail } from "../screens/till-table-order-screen.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { PayLine, PayWay } from "../widgets/bill-pay-dialog.js";
+import { opensOverPay } from "../till-history-steps.js";
 import { NO_DISCOUNTS } from "../widgets/bill-discount-row.js";
 import type { CopiedBillQuestion } from "./copied-bill-question.js";
 import type { CounterSetMenuBill } from "./till-menu-offers.js";
@@ -673,7 +674,9 @@ export class BillPaymentChecks {
     const balance = await this.host.payResults.rereadBillPaying(open.id, billId, order, liveRefund);
     if (waitForBalance && balance?.reserved === "0.00") {
       const now = this.actions.billPayingNow(open.id);
-      if (now?.balance === balance && !now.busy && !now.asked)
+      // The waiter may have opened a way to pay, and typed in it, while the balance was read.
+      const chosen = opensOverPay(this.host.placement.navigation.read("till-payment"));
+      if (now?.balance === balance && !now.busy && !now.asked && !chosen)
         this.billPaying = { ...now, way, amount: balance.outstanding };
     }
     return open;

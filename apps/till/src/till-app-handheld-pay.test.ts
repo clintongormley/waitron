@@ -1,7 +1,7 @@
 import { pressBack, openDialogs } from "../test/window-back.js";
 import { appRefusal } from "../test/order-refusal.js";
 import { moneyPlus } from "./state/bill-payment.js";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { formatEquipmentCode } from "@waitron/shared";
 import type { WtTopBar } from "@waitron/ui";
@@ -2503,8 +2503,43 @@ describe("a parked counter bill from Find a bill", () => {
       await type(el, "amount", "3.50");
       await reviewAmount(el);
       await expect.poll(() => inDialog(el, "[data-pay-way]")).not.toBeNull();
+      const payPath = location.pathname;
+      expect(payPath).toMatch(/\/payment\/pay$/);
       await pressBack(el);
-      expect(dialog(el)).toBeNull();
+      await expect.poll(() => dialog(el)).toBeNull();
+      await expect.poll(() => location.pathname).toBe(payPath.replace("/payment/pay", ""));
+    },
+  );
+
+  it.each(devices)(
+    "on %s, a double press on the parked keypad's Pay keeps the amount and leaves Pay open",
+    async (_, device) => {
+      const el = await openRow(parked, device);
+      await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("9.90");
+      await choosePayWay(el, "contribution");
+      await type(el, "amount", "3.50");
+      const go = history.go.bind(history);
+      const held = vi.spyOn(history, "go").mockImplementation(() => {});
+      onTestFinished(() => held.mockRestore());
+
+      await userEvent.dblClick(inDialog(el, "[data-amount-continue]")!);
+      await flush(el);
+      const moves = [...held.mock.calls];
+      held.mockRestore();
+      for (const [delta] of moves) go(delta);
+
+      await expect.poll(() => location.pathname).not.toMatch(/\/amount$/);
+      await flush(el, 6);
+      expect(location.pathname).toMatch(/\/payment\/pay$/);
+      expect(text(inDialog(el, "[data-pay-scope]"))).toContain(money("3.50"));
+      const errors = [
+        ...dialog(el)!.shadowRoot!.querySelectorAll<HTMLElement & { error?: string }>("[name]"),
+      ]
+        .map((field) => field.error)
+        .filter(Boolean);
+      expect(errors).toEqual([]);
+      expect(api.previewBillPayment).not.toHaveBeenCalled();
+      expect(api.takeBillPayment).not.toHaveBeenCalled();
     },
   );
 

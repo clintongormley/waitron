@@ -3347,6 +3347,63 @@ it("declining Other card machine leaves its one Counter Pay step and records not
   expect(location.pathname).toBe(payPath.replace(/\/payment\/pay$/, ""));
 });
 
+it.each([
+  ["whole", "pay"],
+  ["contribution", "amount-review"],
+] as const)(
+  "a double press on Other card machine's It was declined, paying %s, goes back one step only",
+  async (way, step) => {
+    const { el, api } = await sentWaitingOrder(() => "no", {
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        capabilities: [...till.capabilities, "hand-keyed-card-payment"],
+      }),
+    });
+    const payPath = location.pathname;
+    const stepPath = payPath.replace(/pay$/, step);
+    if (way === "contribution") {
+      await choosePayWay(el, way);
+      await type(el, "amount", "3.50");
+      await reviewAmount(el);
+    }
+    const openManual = async () => {
+      await expect.poll(() => inDialog(el, "[data-quiet-pay-manual]")?.disabled).toBe(false);
+      await press(el, "[data-quiet-pay-manual]");
+      expect(location.pathname).toBe(payPath.replace(/pay$/, "other-card"));
+    };
+    await openManual();
+    const go = history.go.bind(history);
+    const held = vi.spyOn(history, "go").mockImplementation(() => {});
+    onTestFinished(() => held.mockRestore());
+
+    await userEvent.dblClick(inDialog(el, "[data-other-card-declined]")!);
+    await flush(el);
+    const moves = [...held.mock.calls];
+    held.mockRestore();
+    for (const [delta] of moves) go(delta);
+
+    await expect.poll(() => location.pathname).not.toMatch(/\/other-card$/);
+    await flush(el, 6);
+    expect(location.pathname).toBe(stepPath);
+    expect(inDialog(el, "[data-other-card-declined]")).toBeNull();
+
+    await openManual();
+    await press(el, "[data-other-card-declined]");
+    await expect.poll(() => inDialog(el, "[data-quiet-pay-manual]")).not.toBeNull();
+    expect(location.pathname).toBe(stepPath);
+
+    await pressBack(el);
+    if (way === "contribution") {
+      await expect.poll(() => inDialog(el, "[data-amount-pay]")).not.toBeNull();
+      expect(location.pathname).toBe(payPath.replace(/pay$/, "amount"));
+    } else {
+      await expect.poll(() => dialog(el)).toBeNull();
+      expect(location.pathname).toBe(payPath.replace("/payment/pay", ""));
+    }
+    expect(api.takeBillPayment).not.toHaveBeenCalled();
+  },
+);
+
 it.each([1, 3])("Back from a Counter tender skips %i refused sends", backAfterRefusals);
 
 async function backAfterRefusals(refusals: number) {
