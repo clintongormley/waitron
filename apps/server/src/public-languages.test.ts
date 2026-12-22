@@ -1,3 +1,7 @@
+import { mountRemovedSparePage } from "./removed-spare-page.js";
+import { spareReadGate } from "./spare-read-gate.js";
+import { REMOVED_SPARE_WORDS } from "./i18n/removed-spare.js";
+import { SPARE_WORDS } from "./i18n/spare.js";
 import { mkdtemp, rmdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -94,3 +98,22 @@ it.each([...previewLocales, "gl-ES"] as const)(
     );
   },
 );
+
+it.each(["gl-ES", "eu-ES"] as const)("shows the spare pages for %s", async (locale) => {
+  const headers = { "Accept-Language": locale };
+  const expected = locale === "gl-ES" ? locale : "en-GB";
+  const removed = new Hono();
+  mountRemovedSparePage(removed, {
+    removed: () => true,
+    stage: async () => false,
+    restart: vi.fn(),
+    log: vi.fn(),
+  });
+  const spare = new Hono();
+  spare.use(spareReadGate({ main: () => undefined, mainUrl: async () => null, log: vi.fn() }));
+  const notice = await removed.request("/", { headers });
+  const current = await spare.request("/app/", { headers });
+  expect([notice.status, current.status]).toEqual([200, 200]);
+  expect(await notice.text()).toContain(REMOVED_SPARE_WORDS[expected].title);
+  expect(await current.text()).toContain(SPARE_WORDS[expected].title);
+});

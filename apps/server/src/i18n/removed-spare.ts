@@ -18,8 +18,27 @@ const english = {
   restarting: "This box is restarting. Open its setup page again to ask for a new code.",
 };
 
-export const REMOVED_SPARE_WORDS: Record<WaitingUiLocale, typeof english> = {
+export const REMOVED_SPARE_WORDS: Record<WaitingUiLocale | "gl-ES", typeof english> = {
   "en-GB": english,
+  "gl-ES": {
+    title: "O servidor principal retirou este servidor",
+    notice:
+      "Alguén escolleu «Retira do local» no servidor principal antes de que chegase a primeira copia dos datos do restaurante. Este servidor deixou de agardar e non se converterá no de reserva.",
+    servers: "Abre a páxina Servidores no servidor principal.",
+    startAgain: "Comeza de novo",
+    confirmHeading: "Queres comezar de novo?",
+    confirm:
+      "Este servidor esquece esta incorporación e reiníciase para recibir outro código. Nada cambia no servidor principal.",
+    stop: "Para",
+    stopHelp: "Se paras, nada cambia e volves ao aviso.",
+    connectionRefused: "Para comezar de novo cómpre unha conexión segura a este servidor.",
+    openSecure: "Abre o enderezo seguro deste servidor.",
+    unavailable:
+      "Nada cambiou. Só se pode comezar de novo aquí se se retirou o servidor antes de que chegase a primeira copia.",
+    saveFailed: "Este servidor non puido comezar de novo. Nada cambiou.",
+    restarting:
+      "Este servidor estase reiniciando. Abre de novo a páxina de configuración para pedir outro código.",
+  },
   "es-ES": {
     title: "El servidor principal ha retirado este servidor",
     notice:

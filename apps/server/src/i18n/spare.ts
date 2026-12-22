@@ -1,7 +1,7 @@
 import type { WaitingUiLocale } from "./waiting-page.js";
 
 export const SPARE_WORDS: Record<
-  WaitingUiLocale,
+  WaitingUiLocale | "gl-ES",
   {
     title: string;
     body: string;
@@ -24,6 +24,17 @@ export const SPARE_WORDS: Record<
     openSwitch: "Open the switch page",
     mainUnreached:
       "This spare cannot reach the main box, so it could not take over if the main box failed.",
+  },
+  "gl-ES": {
+    title: "Este é o servidor de reserva do local",
+    body: "Garda unha copia dos datos do local para que poidas cambiar a este servidor se falla o principal.",
+    openMain: "Abre o servidor principal",
+    refusal: "Este é o servidor de reserva do local.",
+    mainBack: "O servidor principal volve responder. Esta páxina recargarase nuns segundos.",
+    mainSilent: "O servidor principal leva {duration} sen responder.",
+    openSwitch: "Abre a páxina de cambio",
+    mainUnreached:
+      "Este servidor de reserva non pode contactar co principal, polo que non podería substituílo se fallase.",
   },
   "es-ES": {
     title: "Este es el servidor de reserva del local",
