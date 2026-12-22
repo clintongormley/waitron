@@ -262,6 +262,7 @@ export class OrderDestination extends LitElement {
     }
     return { before, after, immediate: this.#unchanged(before, after) };
   }
+  #seating?: FloorSeating;
   @state() private table?: TableState;
   @state() private guests = "";
   @state() private refusal = "";
@@ -691,14 +692,14 @@ export class OrderDestination extends LitElement {
 
   async #readBookings(table: TableState) {
     this.bookings = undefined;
-    const seating = { table, heading: shownName(table), booking: undefined };
+    const seating = (this.#seating = { table, heading: shownName(table), booking: undefined });
     const [answer, preview] = await Promise.all([
       readSeatBooking(this.options.api(), seating),
       table.zoneId
         ? this.#preview(table.zoneId, this.#placed(table)).catch(() => undefined)
         : undefined,
     ]);
-    if (this.table !== table) return;
+    if (this.#seating !== seating) return;
     this.immediate = preview?.immediate ?? false;
     this.#comparison = preview?.before;
     this.bookings = { ...seating, ...answer };

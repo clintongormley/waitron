@@ -515,6 +515,7 @@ export class DeviceSettings {
   }
 
   closeProfile(): void {
+    this.#profileBusy = false;
     if (!this.#profileOpen) return;
     this.#profileOpen = false;
     this.host.requestUpdate();

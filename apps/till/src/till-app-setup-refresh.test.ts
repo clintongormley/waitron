@@ -653,6 +653,86 @@ describe("A768 the till follows the venue's setup revision", () => {
     );
   });
 
+  it.each(["sign-out", "restart"])(
+    "a profile setup waiting on the basket at a %s is in use once the next person signs in",
+    async (leave) => {
+      const activity = new SessionActivity();
+      const configure = vi.spyOn(activity, "configure");
+      const { el } = await counterBasket({}, activity);
+      if (leave === "restart") {
+        emit(shell(el), "device-unauthorized");
+        await vi.waitFor(() => expect(lock(el)).not.toBeNull());
+        await flush(el);
+      }
+      api.getTill.mockResolvedValue({
+        ...noCourses,
+        setupRevision: "s2",
+        inactivityTimeoutSeconds: 45,
+      });
+      api.menuState.mockResolvedValue(state("v1", "lf-1", "s2"));
+      await poll(el);
+      expect(configure).not.toHaveBeenCalledWith(expect.objectContaining({ timeoutSeconds: 45 }));
+      if (leave === "sign-out") emit(shell(el), "logout");
+      await flush(el);
+      await signIn(el, "p2", "Ben");
+      expect(configure).toHaveBeenLastCalledWith(
+        expect.objectContaining({ loggedIn: true, timeoutSeconds: 45 }),
+      );
+    },
+  );
+
+  it.each(["sign-out", "restart"])(
+    "a profile switch still out at a %s lets the next person's till take a new profile setup",
+    async (leave) => {
+      const activity = new SessionActivity();
+      const configure = vi.spyOn(activity, "configure");
+      const { el } = await mountApp(
+        {
+          getDeviceIdentity: vi.fn().mockResolvedValue({
+            deviceId: "till-dev",
+            name: "Till 1",
+            formFactor: "pos",
+            profileId: "bar",
+            approvedProfiles: [
+              { id: "bar", name: "Bar" },
+              { id: "shop", name: "Shop" },
+            ],
+          }),
+          getTill: vi.fn().mockResolvedValue(noCourses),
+        },
+        activity,
+      );
+      await flush(el);
+      await signIn(el);
+      const switched = deferred<unknown>();
+      api.switchDeviceProfile = vi.fn(() => switched.promise);
+      emit(shell(el), "open-profile");
+      await flush(el);
+      emit(el.shadowRoot!.querySelector("till-profile-dialog")!, "profile-switch", {
+        profileId: "shop",
+      });
+      await flush(el);
+      expect(api.switchDeviceProfile).toHaveBeenCalledOnce();
+
+      emit(shell(el), leave === "restart" ? "device-unauthorized" : "logout");
+      await vi.waitFor(() => expect(lock(el)).not.toBeNull());
+      await flush(el);
+      await signIn(el, "p2", "Ben");
+      switched.resolve({ activeProfileId: "shop" });
+      await flush(el);
+      api.getTill.mockResolvedValue({
+        ...noCourses,
+        setupRevision: "s2",
+        inactivityTimeoutSeconds: 45,
+      });
+      api.menuState.mockResolvedValue(state("v1", "lf-1", "s2"));
+      await poll(el);
+      expect(configure).toHaveBeenLastCalledWith(
+        expect.objectContaining({ loggedIn: true, timeoutSeconds: 45 }),
+      );
+    },
+  );
+
   it("starts the clock controls after clearing the basket and removes them when disabled", async () => {
     const getClockState = vi.fn().mockResolvedValue(clockState());
     const { el, counter } = await counterBasket({

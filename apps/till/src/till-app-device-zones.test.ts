@@ -3262,21 +3262,95 @@ describe("a handheld's zones", () => {
     return { el, api, screen, sheet, pick };
   }
 
+  /** A basket whose move to `name` succeeds; `held` is the first call of `method` after it. */
+  async function movedBasket(name: RoundTarget, method: string) {
+    const { party } = tableIn("T1", "room");
+    const drafts = draftServer(() => ({ tabId: "second", revision: 1, groups: [] }));
+    drafts.personId = "person";
+    drafts.bills.add("second");
+    const ready = await readyForOpenBill(name, {
+      ...allergyNone,
+      listDrafts: drafts.listDrafts,
+      saveDraft: drafts.saveDraft,
+      submitDraft: drafts.submitDraft,
+      placeOrder: vi.fn().mockResolvedValue(undefined),
+      askSaleDeadEnds: vi.fn().mockResolvedValue({ deadEnds: [], needsPreparation: false }),
+      getPartyBills: floorPartyBills(undefined, () => ["second"]),
+      getTabLines: vi.fn().mockResolvedValue({ lines: [], revision: 0 }),
+      readCurrentOrders: vi.fn().mockResolvedValue({
+        revision: 1,
+        hasGroups: false,
+        nextDisplayNumber: 1,
+        retainedCourses: [],
+        reminder: null,
+        groups: [],
+        ungrouped: [],
+      }),
+      retrieveWorkingOrder: vi.fn(async (id: string) => ({
+        kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
+        id,
+        zoneId: "shop",
+        revision: 0,
+        orderNumber: 51,
+        label: "Lee",
+        discounts: [],
+        lines: [{ menuItemId: "coffee-offer", quantity: "1.000" }],
+      })),
+    });
+    const calls = ready.api as unknown as Record<string, Mock>;
+    const asked = deferred<void>();
+    let held!: ReturnType<typeof holdNext>;
+    calls.moveBill!.mockImplementation(async (id, _to, _revision, { placement }) => {
+      held = holdNext(calls[method]);
+      void held.asked.then(asked.resolve);
+      if (name === "A name") return { partyId: null, billId: id };
+      if (name === "Sam") return { partyId: null, billId: "sam" };
+      const lines = [{ ...placement.lines[0], noMerge: true }];
+      drafts.save(party.id, { billId: "second", draftId: null, revision: 0, lines });
+      return { partyId: party.id, billId: "second" };
+    });
+    return {
+      ...ready,
+      calls,
+      drafts,
+      held: { asked: asked.promise, release: () => held.release() },
+    };
+  }
+
   const destination = (el: TillApp) => el.shadowRoot!.querySelector("till-order-destination")!;
+  /** The box refuses the device and the till starts again on the lock screen, with no sign-out. */
+  async function restart(el: TillApp) {
+    shell(el).dispatchEvent(
+      new CustomEvent("device-unauthorized", { bubbles: true, composed: true }),
+    );
+    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("till-lock-screen")).not.toBeNull());
+  }
+  /** Lets every answer already released reach the screen. */
+  async function settle(el: TillApp) {
+    for (let turn = 0; turn < 10; turn++) {
+      await new Promise((resolve) => setTimeout(resolve));
+      await el.updateComplete;
+    }
+  }
+  const leaveBy = { "sign-out": signOut, restart };
   const roundReads = [
-    ["A name", "listZoneOffers", 0],
-    ["Sam", "parkOrder", 0],
-    ["Sam", "getFindBill", 0],
-    ["Sam", "getFindBill", 1],
-    ["Sam", "moveBill", 0],
-    ["Sam", "getBillBalance", 0],
-    ["T1 · Bill 2", "listDrafts", 0],
-    ["T1 · Bill 2", "listZoneOffers", 0],
-    ["A name", "moveBill", 0],
+    ["A name", "listZoneOffers", 0, "sign-out"],
+    ["Sam", "parkOrder", 0, "sign-out"],
+    ["Sam", "getFindBill", 0, "sign-out"],
+    ["Sam", "getFindBill", 1, "sign-out"],
+    ["Sam", "moveBill", 0, "sign-out"],
+    ["Sam", "getBillBalance", 0, "sign-out"],
+    ["T1 · Bill 2", "listDrafts", 0, "sign-out"],
+    ["T1 · Bill 2", "listZoneOffers", 0, "sign-out"],
+    ["A name", "moveBill", 0, "sign-out"],
+    ["Sam", "parkOrder", 0, "restart"],
+    ["Sam", "moveBill", 0, "restart"],
+    ["T1 · Bill 2", "listDrafts", 0, "restart"],
+    ["A name", "moveBill", 0, "restart"],
   ] as const;
   it.each(roundReads)(
-    "sending the basket to %s stops when the next person signs in before %s (%i earlier) answers",
-    async (name, method, earlier) => {
+    "sending the basket to %s stops when the next person signs in before %s (%i earlier) answers, after a %s",
+    async (name, method, earlier, leave) => {
       const lost = method === "getBillBalance" || name === "A name";
       const { el, api, screen, pick } = await readyForOpenBill(name, {
         moveBill: lost
@@ -3289,7 +3363,7 @@ describe("a handheld's zones", () => {
       const held = holdNext(read);
       await pick();
       await held.asked;
-      await signOut(el);
+      await leaveBy[leave](el);
       await signIn(el, "ben", "Ben");
       const sent = () =>
         ["listZoneOffers", "parkOrder", "getFindBill", "moveBill", "retrieveWorkingOrder"].map(
@@ -3309,20 +3383,22 @@ describe("a handheld's zones", () => {
 
   const setMenu = (store: TillCounterScreen["store"]) => (store.lines[0]!.setMenuId = "lunch");
   it.each([
-    ["the order is read", "retrievePlacedOrder"],
-    ["the order's read fails", "retrievePlacedOrder", { code: "server.internal" }],
-    ["its zone's prices are read", "listZoneOffers"],
-    ["a refused dish's prices are read", "listZoneOffers", undefined, setMenu],
+    ["the order is read", "sign-out", "retrievePlacedOrder"],
+    ["the order's read fails", "sign-out", "retrievePlacedOrder", { code: "server.internal" }],
+    ["its zone's prices are read", "sign-out", "listZoneOffers"],
+    ["a refused dish's prices are read", "sign-out", "listZoneOffers", undefined, setMenu],
+    ["the order is read", "restart", "retrievePlacedOrder"],
+    ["the order's read fails", "restart", "retrievePlacedOrder", { code: "server.internal" }],
   ] as const)(
-    "choosing a named order sends and says nothing when the next person signs in before %s",
-    async (_case, method, failure?, change?) => {
+    "choosing a named order sends and says nothing when the next person signs in before %s, after a %s",
+    async (_case, leave, method, failure?, change?) => {
       const { el, api, screen, sheet, pick } = await readyForOpenBill("Sam");
       change?.(screen.store);
       const calls = api as unknown as Record<string, Mock>;
       const held = holdNext(calls[method], failure);
       await pick();
       await held.asked;
-      await signOut(el);
+      await leaveBy[leave](el);
       await signIn(el, "ben", "Ben");
       const sent = () =>
         ["retrievePlacedOrder", "listZoneOffers", "parkOrder", "moveBill"].map(
@@ -3341,6 +3417,21 @@ describe("a handheld's zones", () => {
     },
   );
 
+  it("choosing a named order sends nothing once the person signs out, with nobody signed in since", async () => {
+    const { el, api, screen, pick } = await readyForOpenBill("Sam");
+    const calls = api as unknown as Record<string, Mock>;
+    const held = holdNext(calls.retrievePlacedOrder);
+    await pick();
+    await held.asked;
+    await signOut(el);
+    calls.parkOrder!.mockClear();
+    held.release();
+    await settle(el);
+    expect(calls.parkOrder).not.toHaveBeenCalled();
+    expect(calls.moveBill).not.toHaveBeenCalled();
+    expect(screen.store.lines).toHaveLength(1);
+  });
+
   it("a sent named order read late leaves the next person's own Send busy", async () => {
     const { el, api, screen, pick } = await readyForOpenBill("Sam");
     const calls = api as unknown as Record<string, Mock>;
@@ -3355,23 +3446,25 @@ describe("a handheld's zones", () => {
     await vi.waitFor(() => expect(screen.store.unplaced).toBe(true));
     await vi.waitFor(() => expect(counter(el)?.products.length).toBeGreaterThan(0));
     screen.store.addProduct(counter(el)!.products[0]!, "1");
-    const tables = holdNext(calls.listZones);
+    const destinationRead = holdNext(calls.listZones);
     emitOrder(counter(el)!, "place-order");
-    await tables.asked;
+    await destinationRead.asked;
     reread.release();
     await read.mock.results.at(-1)!.value;
     await new Promise((resolve) => setTimeout(resolve));
     expect(destination(el).options.placing()).toBe(true);
-    tables.release();
+    destinationRead.release();
     await expect.poll(() => destination(el).options.placing()).toBe(false);
   });
 
   it.each([
-    ["answers", undefined],
-    ["fails", { code: "server.internal" }],
-  ])(
-    "asking where the basket goes shows the next person nothing when the tables' read %s late",
-    async (_case, failure) => {
+    ["answers", "sign-out", undefined],
+    ["fails", "sign-out", { code: "server.internal" }],
+    ["answers", "restart", undefined],
+    ["fails", "restart", { code: "server.internal" }],
+  ] as const)(
+    "asking where the basket goes shows the next person nothing when the destination read %s late, after a %s",
+    async (_case, leave, failure) => {
       const { el, api } = await mount(selection(["room", "shop"], "room"));
       await navigate(el, "Menu");
       await vi.waitFor(() => expect(counter(el)?.products.length).toBeGreaterThan(0));
@@ -3380,7 +3473,7 @@ describe("a handheld's zones", () => {
       const held = holdNext(api.listZones, failure);
       emitOrder(screen, "place-order");
       await held.asked;
-      await signOut(el);
+      await leaveBy[leave](el);
       await signIn(el, "ben", "Ben");
       const placing = () => destination(el).options.placing();
       expect(placing()).toBe(true);
@@ -3391,6 +3484,181 @@ describe("a handheld's zones", () => {
       expect(appRefusals(el)).toHaveLength(0);
     },
   );
+
+  it.each([
+    ["T1 · Bill 2", "the floor", "getTablesState", "sign-out"],
+    ["T1 · Bill 2", "the floor", "getTablesState", "restart"],
+    ["A name", "the moved order", "retrieveWorkingOrder", "restart"],
+    ["Sam", "Sam's order", "retrievePlacedOrder", "restart"],
+  ] as const)(
+    "a basket moved to %s sends and opens nothing when the next person signs in before %s is read (%s), after a %s",
+    async (name, _case, method, leave) => {
+      const { el, screen, pick, calls, drafts, held } = await movedBasket(name, method);
+      await pick();
+      await held.asked;
+      await leaveBy[leave](el);
+      drafts.personId = "ben";
+      await signIn(el, "ben", "Ben");
+      await settle(el);
+      const { id } = screen.store;
+      const { pathname } = location;
+      held.release();
+      await settle(el);
+      expect(calls.submitDraft).not.toHaveBeenCalled();
+      expect(calls.placeOrder).not.toHaveBeenCalled();
+      expect(el.shadowRoot!.querySelector("till-table-order-screen")).toBeNull();
+      expect(screen.store.id).toBe(id);
+      expect(location.pathname).toBe(pathname);
+      expect(appRefusals(el)).toHaveLength(0);
+    },
+  );
+
+  it.each([
+    ["an ordinary Send", "askSaleDeadEnds"],
+    ["an ordinary Send", "parkOrder"],
+    ["an ordinary Send", "placeOrder"],
+    ["A name", "askSaleDeadEnds"],
+    ["A name", "parkOrder"],
+    ["A name", "placeOrder"],
+  ] as const)(
+    "%s at the till's own counter stops when the next person signs in before %s answers, after a restart",
+    async (route, method) => {
+      const { el, api } = await mount(selection(["shop", "room"], "shop"), {
+        ...allergyNone,
+        askSaleDeadEnds: vi.fn().mockResolvedValue({ deadEnds: [], needsPreparation: false }),
+        parkOrder: vi.fn().mockResolvedValue({ orderNumber: 51, serviceMode: "ticket_then_pay" }),
+        getKitchenNote: vi.fn(async (scope: unknown) => ({
+          scope,
+          note: null,
+          revision: 0,
+          ownerRevision: 0,
+        })),
+        placeOrder: vi.fn().mockResolvedValue(undefined),
+        updateWorkingOrder: vi.fn().mockResolvedValue({ revision: 2 }),
+        retrievePlacedOrder: vi.fn().mockResolvedValue({}),
+      });
+      const calls = api as unknown as Record<string, Mock>;
+      await navigate(el, "Menu");
+      await vi.waitFor(() => expect(counter(el)?.products.length).toBeGreaterThan(0));
+      const screen = counter(el)!;
+      screen.store.addProduct(screen.products[0]!, "1");
+      screen.store.unplaced = route === "A name";
+      const nameWindow = () => el.shadowRoot!.querySelector("till-late-send-dialog");
+      const held = holdNext(calls[method]);
+      emitOrder(screen, "place-order");
+      if (route === "A name") {
+        const sheet = page.elementLocator(destination(el));
+        await sheet.getByText("A name", { exact: true }).click();
+        if (method !== "askSaleDeadEnds") {
+          await page.getByRole("textbox", { name: /Name for collection/ }).fill("Lee");
+          const ask = page.elementLocator(nameWindow()!);
+          await ask.getByRole("button", { name: "Send 1", exact: true }).click();
+        }
+      }
+      await held.asked;
+      await restart(el);
+      await signIn(el, "ben", "Ben");
+      await settle(el);
+      const sent = () =>
+        ["parkOrder", "placeOrder", "updateWorkingOrder", "retrievePlacedOrder"].map(
+          (each) => calls[each]!.mock.calls.length,
+        );
+      const before = sent();
+      const { id } = screen.store;
+      held.release();
+      await settle(el);
+      expect(sent()).toEqual(before);
+      expect(nameWindow()).toBeNull();
+      expect(location.pathname).not.toContain("/collect/");
+      expect(appRefusals(el)).toHaveLength(0);
+      expect(screen.store.id).toBe(id);
+      expect(screen.store.editLockHeld).toBe(false);
+      expect(destination(el).options.placing()).toBe(false);
+      const { length } = calls.placeOrder!.mock.calls;
+      screen.store.unplaced = false;
+      emitOrder(counter(el)!, "place-order");
+      await vi.waitFor(() => expect(calls.placeOrder).toHaveBeenCalledTimes(length + 1));
+    },
+  );
+
+  it("a name window left open at a restart is closed for the next person, and stays for the same one", async () => {
+    for (const [personId, name] of [
+      ["person", "Ana"],
+      ["ben", "Ben"],
+    ] as const) {
+      const { el, sheet } = await readyForOpenBill("A name");
+      const nameWindow = () => el.shadowRoot!.querySelector("till-late-send-dialog");
+      await sheet.getByText("A name", { exact: true }).click();
+      await vi.waitFor(() => expect(nameWindow()).not.toBeNull());
+      await restart(el);
+      await signIn(el, personId, name);
+      await settle(el);
+      expect(nameWindow() === null).toBe(personId === "ben");
+      cleanupWidgets();
+    }
+  });
+
+  it("a basket's receipt language is not saved to Sam when the next person signs in before the basket is, after a restart", async () => {
+    const setOrderReceiptLanguage = vi.fn().mockResolvedValue({ revision: 1 });
+    const { el, api, screen, pick } = await readyForOpenBill("Sam", {
+      setOrderReceiptLanguage,
+    });
+    screen.dispatchEvent(
+      new CustomEvent("choose-receipt-language", { bubbles: true, composed: true }),
+    );
+    await el.updateComplete;
+    el.shadowRoot!.querySelector("till-reprint-language-dialog")!.dispatchEvent(
+      new CustomEvent("reprint-language-confirm", { detail: { language: "es-ES" } }),
+    );
+    await settle(el);
+    const held = holdNext((api as unknown as Record<string, Mock>).parkOrder);
+    await pick();
+    await held.asked;
+    await restart(el);
+    await signIn(el, "ben", "Ben");
+    held.release();
+    await settle(el);
+    expect(setOrderReceiptLanguage).not.toHaveBeenCalled();
+    emitOrder(counter(el)!, "place-order");
+    const reopened = page.elementLocator(destination(el));
+    await expect.element(reopened.getByText("An open bill", { exact: true })).toBeInTheDocument();
+  });
+
+  it("choosing a table again after Back waits for the second booking read", async () => {
+    const free = { party: null, condition: "free", state: "free", hasOpenTab: false };
+    const getSeatBooking = vi.fn().mockResolvedValue({ booking: null, warnings: [] });
+    const { el } = await mount(selection(["room"], "room"), {
+      getTablesState: vi.fn().mockResolvedValue([{ ...tableIn("T1", "room"), ...free }]),
+      getSeatBooking,
+    });
+    await navigate(el, "Menu");
+    await vi.waitFor(() => expect(counter(el)?.products.length).toBeGreaterThan(0));
+    const screen = counter(el)!;
+    screen.store.addProduct(screen.products[0]!, "1");
+    emitOrder(screen, "place-order");
+    const sheet = page.elementLocator(destination(el));
+    await sheet.getByText("A table", { exact: true }).click();
+    const choose = async () => {
+      const read = holdNext(getSeatBooking);
+      await sheet.getByText("T1", { exact: true }).click();
+      await read.asked;
+      return read;
+    };
+    const first = await choose();
+    await sheet.getByRole("button", { name: "Back", exact: true }).click();
+    const second = await choose();
+    await sheet.getByRole("button", { name: "3", exact: true }).click();
+    const skip = sheet.getByRole("button", { name: "No guests", exact: true });
+    const confirm = sheet.getByRole("button", { name: /^(Seat|Send 1)$/ });
+    first.release();
+    await settle(el);
+    expect(skip.element()).toBeDisabled();
+    expect(confirm.element()).toBeDisabled();
+    second.release();
+    await expect.element(skip).toBeEnabled();
+    await expect.element(confirm).toBeEnabled();
+    expect(getSeatBooking).toHaveBeenCalledTimes(2);
+  });
 
   const offline = () => vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
   it.each([
