@@ -223,10 +223,10 @@ export class PaymentsScreen extends LitElement {
   @state() private addingId: string | null = null;
   @state() private discoveringId: string | null = null;
   @state() private available?: AvailableReader[];
-  @state() private listingFailed = false;
+  @state() private listingFailure?: { error: unknown };
   readonly #discoveryRead = new FirstListRead(
     this,
-    () => this.discoveringId !== null && this.available === undefined && !this.listingFailed,
+    () => this.discoveringId !== null && this.available === undefined && !this.listingFailure,
   );
   @state() private drafts: Record<string, string> = {};
   /** Discovered readers whose Add has been pressed; their names are checked from then on. */
@@ -720,7 +720,7 @@ export class PaymentsScreen extends LitElement {
     this.discoveringId = providerId;
     this.addingId = null;
     this.available = undefined;
-    this.listingFailed = false;
+    this.listingFailure = undefined;
     this.attemptedNames = new Set();
     this.dialogError = null;
     const version = ++this.#discoveryVersion;
@@ -741,8 +741,8 @@ export class PaymentsScreen extends LitElement {
         });
         if (scope) this.#discoveryScopes.set(ref, scope);
       }
-    } catch {
-      if (version === this.#discoveryVersion) this.listingFailed = true;
+    } catch (error) {
+      if (version === this.#discoveryVersion) this.listingFailure = { error };
     }
   }
 
@@ -2136,7 +2136,8 @@ export class PaymentsScreen extends LitElement {
     if (this.discoveringId === null) return nothing;
     const version = this.#discoveryVersion;
     const bottom = this.dialogError ? codeMessage(this.dialogError) : "";
-    const provider = { provider: this.#providerName(this.discoveringId) };
+    const providerId = this.discoveringId;
+    const provider = { provider: this.#providerName(providerId) };
     const firstAddable = this.available?.find((reader) => reader.status !== "added");
     const serial = (reader: AvailableReader) =>
       reader.serial ? [fill("payments.reader_serial", { serial: reader.serial })] : [];
@@ -2163,8 +2164,12 @@ export class PaymentsScreen extends LitElement {
       <div>
         <p class="discovery-label">${fill("payments.discovery_intro", provider)}</p>
         ${
-          this.listingFailed
-            ? html`<p role="status">${fill("payments.discovery_failed", provider)}</p>`
+          this.listingFailure
+            ? dashboardReadNotice(
+                this.listingFailure.error,
+                () => this.#onAddReader(providerId),
+                fill("payments.discovery_failed", provider),
+              )
             : this.available === undefined
               ? this.#discoveryRead.render()
               : this.available.length === 0
