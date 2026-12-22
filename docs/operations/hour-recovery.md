@@ -254,7 +254,7 @@ the box again by itself.
   (`packages/fiscal-verifactu/src/hour-selection.test.ts`, "a backward clock refuses existing
   material and retains its spent hour"; `recovery-hour.browser.test.ts`, "a later minute in use is
   explained and does not count down", and the "a later minute is already in use" row of "while %s
-  the restore page's one button reads %s").
+  the restore clock action is %s").
 
 For example, a restore whose clocks are compared at 09:00:04 UTC on 24 October 2026 waits until
 09:02:00 (`hour-selection.test.ts`, the same restore test). Recovery keeps the recorded invoices and restarts numbering at one.

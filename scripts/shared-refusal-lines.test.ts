@@ -19,7 +19,6 @@ const shared = new Set([
 const existing: Readonly<Record<string, number>> = {
   "apps/setup/src/form-styles.ts": 1,
   "apps/setup/src/widgets/drive-backups.ts": 1,
-  "packages/fiscal-verifactu/src/setup/recovery-hour.ts": 1,
 };
 const selectorLine = /^[ \t]*(?=[.#[\]\w*:~+>&])([.#[\]\w*:~+>&, \t-]+?)(\{|,[ \t]*$)/;
 const errorClass = /\.error(?![\w-])/;

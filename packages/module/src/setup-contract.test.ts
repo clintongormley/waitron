@@ -3,7 +3,7 @@ import type { ModuleRecoveryContext } from "./setup-contract.js";
 
 describe("createRecovery's context", () => {
   // Type checks only: `tsc --noEmit` fails on them, and on an unused `@ts-expect-error` directive.
-  it("takes the page's ticks only with the page's master key", () => {
+  it("requires both the page's master key and its confirmations", () => {
     const base = {
       locale: "en",
       selection: {
@@ -27,8 +27,8 @@ describe("createRecovery's context", () => {
     };
     const confirmed = { oldBoxGone: true, soleRecovery: true };
     expectTypeOf({ ...base, masterKey: "key", confirmed }).toExtend<ModuleRecoveryContext>();
-    expectTypeOf({ ...base, masterKey: "key" }).toExtend<ModuleRecoveryContext>();
-    expectTypeOf(base).toExtend<ModuleRecoveryContext>();
+    expectTypeOf({ ...base, masterKey: "key" }).not.toExtend<ModuleRecoveryContext>();
+    expectTypeOf(base).not.toExtend<ModuleRecoveryContext>();
     // @ts-expect-error the ticks without the master key that authorises them
     const unkeyed: ModuleRecoveryContext = { ...base, confirmed };
     void unkeyed;

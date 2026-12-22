@@ -1889,7 +1889,6 @@ Of the two slices from those answers, 9b, the box sets its own clock from a conf
 
 ## A1612. Restore a backup
 
-- Remove the unused restore forms, retaining the PDF and binding checks (part 6.3).
 - Move the countdown's time question into **Check the time**, with **Try again** and **Cancel** on one row.
 - Show when the backup location holds a newer backup (part 7). The warning is still a line.
 

@@ -1,3 +1,5 @@
+import { chooseFiles } from "@waitron/ui/src/test-helpers.js";
+import { packWithoutKey, plainPdf, recoveryPackPdf } from "../../test/recovery-pack-pdf.js";
 import { afterEach, expect, it, vi } from "vitest";
 import type { ModuleRecoveryPreparationRequest } from "@waitron/module/src/setup-contract.js";
 import { SETUP_MODULES } from "@waitron/dashboard-modules/setup";
@@ -18,7 +20,12 @@ import {
 } from "../widgets/test-helpers.js";
 import { encodeMasterKeyCode } from "@waitron/shared";
 import { en, es, type StringKey } from "../i18n/strings.js";
-import { canRestore, createRecoveryEntry, recoveryBinding } from "./recovery-allocation.js";
+import {
+  canRestore,
+  createRecoveryEntry,
+  recoveryBinding,
+  recoveryEvidence,
+} from "./recovery-entry.js";
 import type { SetupRestoreCheck } from "./restore-check.js";
 import "./restore-check.js";
 
@@ -58,6 +65,7 @@ async function mount(props: Partial<SetupRestoreCheck> = {}) {
 const q = <T extends Element = HTMLElement>(el: SetupRestoreCheck, selector: string) =>
   el.shadowRoot!.querySelector<T>(selector);
 const text = (node: Node | null | undefined) => node?.textContent?.replace(/\s+/g, " ").trim();
+const OTHER_KEY = encodeMasterKeyCode(new Uint8Array(16).fill(9));
 const TICKS = ["newer", "off", "alone"] as const;
 const tick = (el: SetupRestoreCheck, id: (typeof TICKS)[number]) =>
   q<HTMLInputElement>(el, `#restore-before-${id}`)!;
@@ -264,6 +272,8 @@ it("shows the other master key the box asked for, its cursor there and Restore g
   expect(restoreDisabled(el)).toBe(true);
   await vi.waitFor(() => expect(cursorIn(el)).toBeInstanceOf(HTMLInputElement));
   expect(el.shadowRoot!.activeElement).toBe(field);
+  expect(q<WtMasterKeyInput>(el, "wt-master-key-input")!.keyName).toBe("2026-12-01 · QF7M");
+  expect((cursorIn(el) as HTMLInputElement).type).toBe("password");
   expect(TICKS.every((id) => errorUnder(tick(el, id)) === undefined)).toBe(true);
 
   await typeMasterKey(el, OTHER_KEY);
@@ -388,7 +398,7 @@ it("can restore only a backup with a master key, whose invoicing module this box
 });
 
 it("makes the module's entry under a new event each time", () => {
-  const backup = preview();
+  const backup = preview({ sourceId: "copy", activationSourceId: SOURCE_ID });
   if (!canRestore(backup)) throw new Error("the fixture must be restorable");
   const binding = recoveryBinding(backup);
   expect(binding).toMatchObject({
@@ -405,6 +415,8 @@ it("makes the module's entry under a new event each time", () => {
     confirmed: { oldBoxGone: true, soleRecovery: true },
   });
   expect(entry).toBeInstanceOf(HTMLElement);
+  const { context } = entry as typeof entry & { context: { binding: unknown } };
+  expect(context.binding).toEqual(binding);
 });
 
 it("opens with its heading focused, and a language change leaves the focus where the person put it", async () => {
@@ -439,6 +451,29 @@ it("ticking marks the page unsaved, and discarding clears the ticks", async () =
   expect(closingAsks()).toBe(false);
 });
 
+it.each(["ABCD", OTHER_KEY])(
+  "tracks the first edit to the other key after reattachment and clears %s on Discard",
+  async (key) => {
+    const { el, unsaved, discard } = await mount({ otherKey: {}, kept: true });
+    const parent = el.parentNode!;
+    el.remove();
+    parent.appendChild(el);
+    await el.updateComplete;
+    expect(unsaved()).toBe(false);
+    await typeMasterKey(el, key);
+    await el.updateComplete;
+    const input = q<WtMasterKeyInput>(el, "wt-master-key-input")!
+      .shadowRoot!.querySelector('[name="master-key"]')!
+      .shadowRoot!.querySelector("input")!;
+    expect(input.value).toBe(key);
+    expect(unsaved()).toBe(true);
+    await discard();
+    await vi.waitFor(() => expect(input.value).toBe(""));
+    expect(unsaved()).toBe(false);
+    expect(restoreDisabled(el)).toBe(true);
+  },
+);
+
 it("a page that came back ticked has nothing unsaved until the person changes it", async () => {
   const { el, unsaved, discard } = await mount({ kept: true });
   expect(unsaved()).toBe(false);
@@ -450,7 +485,7 @@ it("a page that came back ticked has nothing unsaved until the person changes it
   expect(TICKS.map((id) => tick(el, id).checked)).toEqual([true, true, true]);
 });
 
-it("reads this browser's invoices once per backup, not at every change", async () => {
+it("reads this browser's invoices again when the backup changes and keeps them when a box is ticked", async () => {
   const fiscal = SETUP_MODULES.find((module) => module.module === "fiscal-verifactu")!;
   const read = vi
     .spyOn(fiscal, "createRecoveryEvidence")
@@ -467,7 +502,163 @@ it("reads this browser's invoices once per backup, not at every change", async (
   expect(read).toHaveBeenCalledTimes(2);
 });
 
-const OTHER_KEY = encodeMasterKeyCode(new Uint8Array(16).fill(9));
+const [{ observationKey, observation, deviceInvoices }] = Object.values(
+  import.meta.glob<{
+    observationKey: string;
+    observation: { invoiceNumber: string };
+    deviceInvoices: (page: SetupRestoreCheck) => Promise<HTMLElement | null>;
+  }>("../../../../packages/fiscal-verifactu/src/testing/recovery-hour-fixtures.ts", {
+    eager: true,
+  }),
+);
+
+it("draws the same invoice details in the review as on their own", async () => {
+  localStorage.setItem(observationKey, JSON.stringify(observation));
+  try {
+    const { el } = await mount();
+    const inside = (await deviceInvoices(el))!;
+    const alone = recoveryEvidence(preview())!;
+    el.parentElement!.append(alone);
+    await (alone as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+    const drawn = (section: Element) =>
+      ["section", "h4", "p", "dl", "dt", "dd"].map((tag) => {
+        const style = getComputedStyle(
+          section.matches(tag) ? section : section.querySelector(tag)!,
+        );
+        return [
+          tag,
+          style.display,
+          style.rowGap,
+          style.marginBlockStart,
+          style.marginBlockEnd,
+          style.marginInlineStart,
+          style.color,
+          style.fontFamily,
+          style.fontSize,
+          style.fontWeight,
+          style.overflowWrap,
+        ];
+      });
+    expect(drawn(alone.shadowRoot!.querySelector("[data-test=device-invoices]")!)).toEqual(
+      drawn(inside),
+    );
+  } finally {
+    localStorage.removeItem(observationKey);
+  }
+});
+
+it("drops the device's invoices when the backup's taxpayer or environment changes", async () => {
+  localStorage.setItem(observationKey, JSON.stringify(observation));
+  try {
+    const { el } = await mount();
+    expect(await deviceInvoices(el)).not.toBeNull();
+    el.preview = preview({ taxpayer: { ...preview().taxpayer, taxId: "OTHER" } });
+    await el.updateComplete;
+    expect(q(el, "vf-device-invoices")).toBeNull();
+    el.preview = preview({ environment: "preproduction" });
+    await el.updateComplete;
+    expect(q(el, "vf-device-invoices")).toBeNull();
+    el.preview = preview();
+    await el.updateComplete;
+    expect((await deviceInvoices(el))!.textContent).toContain(observation.invoiceNumber);
+  } finally {
+    localStorage.removeItem(observationKey);
+  }
+});
+
+it("keeps the invoice list through a countdown without rereading it on each tick", async () => {
+  localStorage.setItem(observationKey, JSON.stringify(observation));
+  try {
+    fakeClock();
+    const { el } = await mount({ prepare: fakeBox([84_000, "selected"]) });
+    await tickAll(el);
+    await press(el, "restore");
+    await vi.waitFor(async () => expect(await timerOf(el)).toBe("1:24"));
+    const read = vi.spyOn(Storage.prototype, "length", "get");
+    vi.advanceTimersByTime(2_000);
+    expect(await timerOf(el)).toBe("1:22");
+    expect(read).not.toHaveBeenCalled();
+    await press(el, "cancel");
+    expect((await deviceInvoices(el))?.textContent).toContain(observation.invoiceNumber);
+  } finally {
+    localStorage.removeItem(observationKey);
+  }
+});
+
+it.each(["missing", "corrupt", "blocked", "available"])(
+  "restores with %s invoice storage without using invoices as authority",
+  async (kind) => {
+    if (kind === "corrupt") localStorage.setItem(observationKey, "{");
+    if (kind === "blocked")
+      vi.spyOn(Storage.prototype, "length", "get").mockImplementation(() => {
+        throw new Error("site data unavailable");
+      });
+    if (kind === "available") localStorage.setItem(observationKey, JSON.stringify(observation));
+    try {
+      const prepare = fakeBox();
+      const { el } = await mount({ prepare });
+      if (kind === "available")
+        expect((await deviceInvoices(el))?.textContent).toContain("A-0CNNY/9007199254740993");
+      else expect(q(el, "vf-device-invoices")).toBeNull();
+      const confirmed = confirmations(el);
+      await tickAll(el);
+      await press(el, "restore");
+      await vi.waitFor(() => expect(confirmed).toHaveLength(1));
+      expect(confirmed[0]!.credentials).toEqual({
+        recoveryOperation: {
+          binding: prepare.mock.calls[0]![0].binding,
+          input: {
+            allocation: {
+              installationIdentity: "0CRHE",
+              series: [{ code: "A-0CRHE", purpose: "standard" }],
+            },
+          },
+        },
+        nodeRecoverySecret: "the page's master key",
+        recoveryContext: { selectedSourceId: SOURCE_ID, oldBoxGone: true, soleRecovery: true },
+      });
+      expect(JSON.stringify(prepare.mock.calls)).not.toContain("9007199254740993");
+      if (kind === "available")
+        expect(localStorage.getItem(observationKey)).toBe(JSON.stringify(observation));
+    } finally {
+      localStorage.removeItem(observationKey);
+    }
+  },
+);
+
+it("lists an invoice another tab of this browser kept after the review opened", async () => {
+  const { el } = await mount();
+  const parent = el.parentNode!;
+  tick(el, "off").click();
+  await el.updateComplete;
+  try {
+    expect(el.shadowRoot!.querySelector("vf-device-invoices")).toBeNull();
+    localStorage.setItem(observationKey, JSON.stringify(observation));
+    window.dispatchEvent(
+      new StorageEvent("storage", {
+        key: observationKey,
+        newValue: JSON.stringify(observation),
+        storageArea: localStorage,
+      }),
+    );
+    await el.updateComplete;
+    expect((await deviceInvoices(el))?.textContent).toContain(observation.invoiceNumber);
+    expect(tick(el, "off").checked).toBe(true);
+    el.remove();
+  } finally {
+    localStorage.removeItem(observationKey);
+  }
+  const redraw = vi.spyOn(el, "requestUpdate");
+  window.dispatchEvent(
+    new StorageEvent("storage", { key: observationKey, storageArea: localStorage }),
+  );
+  expect(redraw, "a removed review stops listening").not.toHaveBeenCalled();
+  redraw.mockRestore();
+  parent.appendChild(el);
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("vf-device-invoices")).toBeNull();
+});
+
 type Prepare = ReturnType<
   typeof vi.fn<(request: ModuleRecoveryPreparationRequest) => Promise<unknown>>
 >;
@@ -726,6 +917,42 @@ it("asks for the other master key after the box refused this one", async () => {
   );
   expect(prepare.mock.calls.length).toBeGreaterThan(sent);
   expect(await bottomOf(el)).toBe("1 field is not valid.");
+});
+
+it("identifies a wrong key without a date on the restore review", async () => {
+  const prepare = fakeBox();
+  prepare.mockRejectedValueOnce({
+    code: "promotion.break_glass_invalid",
+    params: { masterKeyId: "1caa45f2d2fe567b", keyNumber: 2 },
+    status: 403,
+  });
+  const { el } = await mount({ prepare, kept: true });
+  await press(el, "restore");
+  await vi.waitFor(() =>
+    expect(q<WtMasterKeyInput>(el, "wt-master-key-input")?.error).toBe("Wrong master key."),
+  );
+});
+
+it("a refusal without a key name marks the key until it is replaced and Restore succeeds", async () => {
+  const prepare = fakeBox();
+  prepare.mockRejectedValueOnce({ code: "promotion.break_glass_invalid", params: {}, status: 403 });
+  const { el } = await mount({ prepare, kept: true });
+  const confirmed = confirmations(el);
+  await press(el, "restore");
+  await vi.waitFor(() =>
+    expect(q<WtMasterKeyInput>(el, "wt-master-key-input")?.error).toBe(
+      t("restore.check.master_key"),
+    ),
+  );
+  expect(confirmed).toEqual([]);
+  expect(restoreDisabled(el)).toBe(true);
+  await typeMasterKey(el, OTHER_KEY);
+  await el.updateComplete;
+  expect(q<WtMasterKeyInput>(el, "wt-master-key-input")!.error).toBe("");
+  expect(restoreDisabled(el)).toBe(false);
+  await press(el, "restore");
+  await vi.waitFor(() => expect(confirmed).toHaveLength(1));
+  expect(confirmed[0]!.credentials).toMatchObject({ nodeRecoverySecret: OTHER_KEY });
 });
 
 it("a second press while the old box is being checked starts nothing more", async () => {
@@ -1221,4 +1448,105 @@ it("pressing Restore leaves the page where it is when the missing tick's row is 
   expect(window.scrollY).toBe(100);
   await expectRestoreReveals(el, tick(el, "newer"));
   expect(window.scrollY).toBe(100);
+});
+
+/** The markup and text of a node and of every shadow root under it. */
+function markupWithin(node: Element): string {
+  const root = node.shadowRoot;
+  if (root === null) return "";
+  return [
+    root.innerHTML,
+    root.textContent,
+    ...[...root.querySelectorAll("*")].map(markupWithin),
+  ].join("\n");
+}
+
+const packName = "2026-10-29 · QZJV";
+async function reviewKey(keyName: string) {
+  const prepare = fakeBox();
+  const { el } = await mount({ otherKey: { keyName }, kept: true, prepare });
+  const key = q<WtMasterKeyInput>(el, "wt-master-key-input")!;
+  await key.updateComplete;
+  const field = key.shadowRoot!.querySelector("wt-input")!;
+  await field.updateComplete;
+  return { el, prepare, key, field, input: field.shadowRoot!.querySelector("input")! };
+}
+
+it.each(["typed", "PDF"])(
+  "sends the %s replacement key in printed form without putting it in the markup",
+  async (source) => {
+    const { el, prepare, key, field, input } = await reviewKey(packName);
+    const expected = encodeMasterKeyCode(new Uint8Array(16).fill(1));
+    const raw = expected.replaceAll(" ", "");
+    expect(key.keyName).toBe(packName);
+    expect(field.label).toBe("Master key");
+    expect(input.placeholder).toBe("");
+    expect(text(key.shadowRoot)).toContain("Choose the recovery pack PDF");
+    if (source === "PDF") {
+      chooseFiles(key, await recoveryPackPdf(null));
+      await key.pdfRead;
+      expect(input.value).toBe(expected);
+    } else {
+      await typeMasterKey(
+        el,
+        `${raw.slice(0, 9).toLowerCase()}-\t${raw.slice(9, 20)}\n ${raw.slice(20).toLowerCase()}`,
+      );
+    }
+    await el.updateComplete;
+    const shown = [el.outerHTML, markupWithin(el)].join("\n");
+    expect(shown).toContain('name="master-key"');
+    for (const form of [expected, raw]) expect(shown).not.toContain(form);
+    const confirmed = confirmations(el);
+    await press(el, "restore");
+    await vi.waitFor(() => expect(confirmed).toHaveLength(1));
+    expect(confirmed[0]!.credentials).toMatchObject({ nodeRecoverySecret: expected });
+    expect(new Set(prepare.mock.calls.map(([r]) => r.nodeRecoverySecret))).toEqual(
+      new Set([expected]),
+    );
+  },
+);
+
+it.each([
+  [
+    "a pack for a different key",
+    () => recoveryPackPdf(null),
+    "2026-09-02 · ABCD",
+    "Wrong master key. The expected key is dated 2026-09-02 · ABCD.",
+  ],
+  [
+    "a pack without the key",
+    () => packWithoutKey(),
+    packName,
+    "This recovery pack does not hold the master key. It is on recovery pack 1.",
+  ],
+  [
+    "obsolete archive fields",
+    () => packWithoutKey(true),
+    packName,
+    "This recovery pack PDF is damaged.",
+  ],
+  ["an ordinary PDF", plainPdf, packName, "This PDF is not a recovery pack."],
+] as const)(
+  "refuses %s under the replacement key and sends nothing",
+  async (_, file, name, line) => {
+    const { el, prepare, key, field, input } = await reviewKey(name);
+    await typeMasterKey(el, OTHER_KEY);
+    await el.updateComplete;
+    expect(restoreDisabled(el)).toBe(false);
+    expect(field.error).toBe("");
+    chooseFiles(key, await file());
+    await key.pdfRead;
+    expect(plain(field.error)).toBe(line);
+    expect(input.value).toBe("");
+    expect(restoreDisabled(el)).toBe(true);
+    await press(el, "restore");
+    expect(prepare).not.toHaveBeenCalled();
+  },
+);
+
+it("refuses a pack with archiveCode and backupKey for its shape, not its digest", async () => {
+  const { readRecoveryPackPdf } = await import("@waitron/recovery-pack/src/read-pack-pdf.js");
+  const { RecoveryPackFileError } = await import("@waitron/recovery-pack/src/pack-file.js");
+  const bytes = new Uint8Array(await (await packWithoutKey(true)).arrayBuffer());
+  await expect(readRecoveryPackPdf(bytes)).rejects.toEqual(new RecoveryPackFileError("shape"));
 });

@@ -4,20 +4,16 @@ import { page, userEvent } from "vitest/browser";
 import { applyTokens } from "@waitron/ui";
 import { FISCAL_SETUP } from "./first-fiscal-screen.js";
 import type { RecoveryHourEntry } from "./recovery-hour.js";
-import type { LitElement } from "lit";
 import {
   MASTER_KEY,
   binding,
   fakeBox,
   instant,
-  observation,
-  observationKey,
   selection,
 } from "../testing/recovery-hour-fixtures.js";
 
 const hosts: HTMLElement[] = [];
 afterEach(() => {
-  localStorage.removeItem(observationKey);
   hosts.splice(0).forEach((host) => host.remove());
   document.body.style.background = "";
   document.documentElement.style.background = "";
@@ -26,7 +22,6 @@ for (const theme of ["light", "dark"] as const)
   for (const locale of ["en", "es"] as const)
     it(`${locale} ${theme} recovery hours fit and remain accessible in each state`, async () => {
       const original = [window.innerWidth, window.innerHeight];
-      localStorage.setItem(observationKey, JSON.stringify(observation));
       try {
         for (const width of [390, 1280]) {
           await page.viewport(width, 2000);
@@ -40,17 +35,7 @@ for (const theme of ["light", "dark"] as const)
             "background:var(--wt-color-surface-raised);color:var(--wt-color-text);font-family:var(--wt-font-family);padding:var(--wt-space-4)";
           document.body.style.background = getComputedStyle(host).backgroundColor;
           document.documentElement.style.background = getComputedStyle(host).backgroundColor;
-          const binding = {
-            module: "fiscal-verifactu",
-            action: "restore",
-            eventId: "recovery",
-            sourceId: "digest",
-            targetNodeId: "node-1",
-          };
-          const instant = Date.parse("2026-10-18T12:30:00Z");
           for (const state of [
-            "empty",
-            "invalid",
             "confirm",
             "disagreement",
             "answered",
@@ -59,7 +44,6 @@ for (const theme of ["light", "dark"] as const)
             "later",
             "in-use",
             "in-use-no-time",
-            "selected",
             "refusal",
           ] as const) {
             const differ = state === "disagreement" || state === "answered";
@@ -86,22 +70,15 @@ for (const theme of ["light", "dark"] as const)
             const el = FISCAL_SETUP.createRecovery!({
               locale,
               binding,
-              selection: {
-                sourceId: "selected-copy",
-                taxId: "B12345674",
-                environment: "production",
-                nodeId: "node-1",
-                keyName: "Caja principal",
-                country: "ES",
-                fiscalTerritory: "common",
-                timeZone: "Atlantic/Canary",
-              },
+              selection: { ...selection, timeZone: "Atlantic/Canary" },
+              masterKey: MASTER_KEY,
+              confirmed: { oldBoxGone: true, soleRecovery: true },
               prepare: async (request) => {
                 const action = (request.proposal as { action: string }).action;
                 if (state === "refusal")
                   throw {
                     code: "setup.request_invalid",
-                    params: { field: "nodeRecoverySecret" },
+                    params: {},
                     status: 400,
                   };
                 if (action === "clock-challenge") return { id: "challenge" };
@@ -124,102 +101,51 @@ for (const theme of ["light", "dark"] as const)
                       ...(state === "in-use" ? { remainingMs: 240000, recheckInMs: 90000 } : {}),
                     },
                   };
-                return state === "waiting"
-                  ? {
-                      status: "waiting",
-                      targetMs: Date.parse("2026-10-18T13:00:00Z"),
-                      remainingMs: 1_800_000,
-                    }
-                  : {
-                      status: "selected",
-                      identity: "0CSQW",
-                      binding,
-                      input: {
-                        allocation: {
-                          installationIdentity: "0CSQW",
-                          series: [
-                            { code: "A-0CSQW", purpose: "standard" },
-                            { code: "FF-0CSQW", purpose: "full" },
-                            { code: "R-0CSQW", purpose: "corrective" },
-                            { code: "RF-0CSQW", purpose: "full_corrective" },
-                          ],
-                        },
-                      },
-                    };
+                return {
+                  status: "waiting",
+                  targetMs: instant + 1_800_000,
+                  remainingMs: 1_800_000,
+                };
               },
             }) as RecoveryHourEntry;
             host.append(el);
             await el.updateComplete;
-            if (state === "invalid") el.readCredentials();
-            else if (state !== "empty") {
-              const key = el.shadowRoot!.querySelector<LitElement>("wt-master-key-input")!;
-              await key.updateComplete;
-              for (const [name, value] of [
-                ["master-key", MASTER_KEY.replaceAll(" ", "").toLowerCase()],
-              ]) {
-                const field = key.shadowRoot!.querySelector<LitElement>(`[name="${name}"]`)!;
-                await field.updateComplete;
-                const input = field.shadowRoot!.querySelector<HTMLInputElement>("input")!;
-                input.value = value!;
-                input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-              }
-              for (const name of [
-                "recovery-old-box-stopped",
-                "recovery-sole-operation",
-                "recovery-details-confirmed",
-              ]) {
-                const input = el.shadowRoot!.querySelector<HTMLInputElement>(`[name="${name}"]`)!;
-                input.checked = true;
-                input.dispatchEvent(new Event("change"));
-              }
-              const proceed = () =>
-                el.shadowRoot!.querySelector("[data-test=compare]") as HTMLElement & {
-                  disabled: boolean;
-                };
-              await vi.waitFor(() => expect(proceed().disabled).toBe(false));
-              await userEvent.click(proceed());
-              if (state === "refusal")
-                await vi.waitFor(() =>
-                  expect(
-                    (
-                      el.shadowRoot!.querySelector("wt-form-actions") as HTMLElement & {
-                        error: string;
-                      }
-                    ).error,
-                  ).not.toBe(""),
-                );
-              else
-                await vi.waitFor(() =>
-                  expect(el.shadowRoot!.querySelector("[data-clock=read]")).not.toBeNull(),
-                );
-              if (["waiting", "later", "in-use", "in-use-no-time", "selected"].includes(state)) {
-                const confirm = () =>
-                  el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-time]")!;
-                await vi.waitFor(() => expect(confirm()).not.toBeNull());
-                await userEvent.click(confirm());
-              }
-              if (state !== "refusal") {
-                const shown: string = {
-                  confirm: "[data-test=clock-confirm]",
-                  disagreement: "[data-test=clock-refused]",
-                  answered: "[data-test=server-correct]",
-                  "second-clock": "[data-test=clock-wait]",
-                  waiting: "[data-test=remaining]",
-                  later: "[data-test=minute-not-later]",
-                  "in-use": "[data-test=minute-taken]",
-                  "in-use-no-time": "[data-test=minute-in-use]",
-                  selected: "[data-test=check-venue][hidden]",
-                }[state]!;
-                await vi.waitFor(() => expect(el.shadowRoot!.querySelector(shown)).not.toBeNull());
-              }
-              if (state === "answered") {
-                await userEvent.click(
-                  el.shadowRoot!.querySelector<HTMLElement>("[data-test=server-correct]")!,
-                );
-                await vi.waitFor(() =>
-                  expect(el.shadowRoot!.querySelector("[data-test=correct-device]")).not.toBeNull(),
-                );
-              }
+            if (state === "refusal")
+              await vi.waitFor(() =>
+                expect(
+                  (
+                    el.shadowRoot!.querySelector("wt-form-actions") as HTMLElement & {
+                      error: string;
+                    }
+                  ).error,
+                ).not.toBe(""),
+              );
+            if (["waiting", "later", "in-use", "in-use-no-time"].includes(state)) {
+              const confirm = () =>
+                el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-time]")!;
+              await vi.waitFor(() => expect(confirm()).not.toBeNull());
+              await userEvent.click(confirm());
+            }
+            if (state !== "refusal") {
+              const shown: string = {
+                confirm: "[data-test=clock-confirm]",
+                disagreement: "[data-test=clock-refused]",
+                answered: "[data-test=server-correct]",
+                "second-clock": "[data-test=clock-wait]",
+                waiting: "[data-test=remaining]",
+                later: "[data-test=minute-not-later]",
+                "in-use": "[data-test=minute-taken]",
+                "in-use-no-time": "[data-test=minute-in-use]",
+              }[state]!;
+              await vi.waitFor(() => expect(el.shadowRoot!.querySelector(shown)).not.toBeNull());
+            }
+            if (state === "answered") {
+              await userEvent.click(
+                el.shadowRoot!.querySelector<HTMLElement>("[data-test=server-correct]")!,
+              );
+              await vi.waitFor(() =>
+                expect(el.shadowRoot!.querySelector("[data-test=correct-device]")).not.toBeNull(),
+              );
             }
             await el.updateComplete;
             expect((await axe.run(host)).violations).toEqual([]);

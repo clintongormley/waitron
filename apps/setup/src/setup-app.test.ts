@@ -40,6 +40,7 @@ import {
   REVIEWED_PREVIEW,
   typeMasterKey,
   confirmCheckPage,
+  fakeRecoveryBox,
   fakeFileRestoreApi,
   RESTORABLE_PREVIEW,
   actionRefusal,
@@ -6901,25 +6902,22 @@ describe("a recovery request refused because another setup holds the server", ()
   }
 
   it("keeps the existing fiscal restore step when changing from Catalan to Valencian", async () => {
-    const { copy } = await recoveryApp("cloud", "preparation");
-    // No screen draws this step any more; it is the copy's own without the check page.
-    Object.assign(copy, { checkStep: false });
-    await copy.updateComplete;
+    const prepare = fakeRecoveryBox([92_000]);
+    const { host, copy } = await recoveryApp("cloud", "preparation", undefined, {
+      prepareRecovery: (_source: unknown, request: Parameters<typeof prepare>[0]) =>
+        prepare(request),
+    });
     const previous = currentLocale();
     try {
       setLocale("ca-ES");
-      copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
-      const recoveryEntry = () =>
-        copy
-          .shadowRoot!.querySelector("setup-recovery-allocation")
-          ?.shadowRoot?.querySelector("vf-recovery-hour");
+      const entry = await checkEntry(host, copy);
+      const recoveryEntry = () => checkOf(copy)?.shadowRoot?.querySelector("vf-recovery-hour");
       await vi.waitFor(() =>
-        expect(recoveryEntry()?.shadowRoot?.textContent).toContain("Comprova aquest local"),
+        expect(entry.shadowRoot?.textContent).toContain("La restauració comença sola d’aquí a"),
       );
-      const entry = recoveryEntry();
       setLocale("ca-ES-valencia");
       await vi.waitFor(() =>
-        expect(entry?.shadowRoot?.textContent).toContain("Comprova este local"),
+        expect(entry.shadowRoot?.textContent).toContain("La restauració comença sola d’ací a"),
       );
       expect(recoveryEntry()).toBe(entry);
     } finally {

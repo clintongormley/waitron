@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
-import { applyTokens, LeaveController } from "@waitron/ui";
-import { LitElement, html } from "lit";
+import { userEvent } from "vitest/browser";
+import { applyTokens } from "@waitron/ui";
+import type { LitElement } from "lit";
 import type { Mock } from "vitest";
 import type {
   ModuleRecoveryEntry,
@@ -9,16 +9,12 @@ import type {
 } from "@waitron/module/src/setup-contract.js";
 import { FISCAL_SETUP } from "./first-fiscal-screen.js";
 import { recoveryHourStrings, emergencyClockWords } from "./recovery-hour-words.js";
-import { encodeMasterKeyCode } from "@waitron/shared";
 import {
   MASTER_KEY,
   binding,
   clock,
-  deviceInvoices,
   fakeBox,
   instant,
-  observation,
-  observationKey,
   selected,
   selection,
 } from "../testing/recovery-hour-fixtures.js";
@@ -28,9 +24,9 @@ afterEach(() => {
   hosts.splice(0).forEach((host) => host.remove());
   vi.restoreAllMocks();
 });
-async function mount(
+async function mountRestore(
   prepare: Mock<(request: { proposal: unknown }) => Promise<unknown>> = fakeBox(),
-  extra: { boxAddress?: string; masterKey?: string } = {},
+  extra: { boxAddress?: string } = {},
 ) {
   const factory = FISCAL_SETUP.createRecovery;
   expect(factory, "the fiscal contribution offers an hour recovery form").toBeTypeOf("function");
@@ -43,6 +39,8 @@ async function mount(
     selection: { ...selection },
     binding: { ...binding },
     prepare,
+    masterKey: MASTER_KEY,
+    confirmed: { oldBoxGone: true, soleRecovery: true },
     ...extra,
   }) as Entry;
   host.append(el);
@@ -54,33 +52,6 @@ function check(el: LitElement, name: string, value = true) {
   expect(input, `visible ${name} declaration`).not.toBeNull();
   input!.checked = value;
   input!.dispatchEvent(new Event("change", { bubbles: true }));
-}
-/** The master-key field's own text field, whose `error` is the line drawn under it. */
-async function keyInput(el: Entry) {
-  const key = el.shadowRoot!.querySelector<LitElement>("wt-master-key-input")!;
-  await key.updateComplete;
-  const field = key.shadowRoot!.querySelector<LitElement & { error: string }>(
-    '[name="master-key"]',
-  )!;
-  await field.updateComplete;
-  return field;
-}
-async function typeKey(el: Entry, value: string) {
-  const field = await keyInput(el);
-  const input = field.shadowRoot!.querySelector<HTMLInputElement>("input")!;
-  input.value = value;
-  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-}
-async function enterKey(el: Entry) {
-  await typeKey(el, MASTER_KEY.replaceAll(" ", "").toLowerCase());
-}
-/** The key, both statements and the details tick, which on their own send nothing. */
-async function fill(el: Entry) {
-  await enterKey(el);
-  check(el, "recovery-old-box-stopped");
-  check(el, "recovery-sole-operation");
-  check(el, "recovery-details-confirmed");
-  await el.updateComplete;
 }
 /** The page's one button's words, or undefined when it draws none. */
 const action = (el: LitElement) =>
@@ -102,10 +73,6 @@ async function proceed(el: LitElement) {
   await userEvent.click(button(el, "compare"));
   await el.updateComplete;
 }
-async function ready(el: Entry) {
-  await fill(el);
-  await proceed(el);
-}
 function button(el: LitElement, name: string) {
   const value = el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
     `[data-test="${name}"]`,
@@ -114,7 +81,7 @@ function button(el: LitElement, name: string) {
   return value!;
 }
 const text = (el: LitElement) => el.shadowRoot!.textContent!.replace(/\s+/g, " ");
-const remaining = (el: Entry) =>
+const remaining = (el: LitElement) =>
   el.shadowRoot!.querySelector("[data-test=remaining]")?.textContent?.trim();
 const actionsOf = (prepare: Mock<(request: { proposal: unknown }) => Promise<unknown>>) =>
   prepare.mock.calls.map(([r]) => (r.proposal as { action: string }).action);
@@ -124,8 +91,7 @@ const quiet = (el: Entry) => {
 };
 const fakeClock = () =>
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "performance"] });
-const WHY_WAIT = "Waiting to confirm the box's time.";
-const NOTHING_TO_DO = "Nothing to do; keep this page open.";
+const WHY_WAIT = "The box needs a short wait to make new invoice numbers.";
 const RESTORE_LEAD =
   "It is very important that the box's time is correct, and it can't check its time over the Internet right now. Either:";
 const ON_BOX = "This screen is on the box itself, so it does not count.";
@@ -173,27 +139,11 @@ function scripted(answers: unknown[] = [selected]) {
   });
   return { state, prepare };
 }
-it("explains why restore is held when all recovery fields are filled before the time check", async () => {
-  const { el, prepare } = await mount();
-  const invalid = vi.fn();
-  el.addEventListener("recovery-invalid", (event) => invalid((event as CustomEvent).detail));
-  expect(el.readCredentials()).toBeNull();
-  expect(invalid).toHaveBeenLastCalledWith({ invalid: true, invalidCount: 4 });
-  await fill(el);
-  expect(el.readCredentials()).toBeNull();
-  expect(invalid).toHaveBeenLastCalledWith({ invalid: true, invalidCount: 0 });
-  await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
-    "The recovery time check is incomplete.",
-  );
-  expect(prepare).not.toHaveBeenCalled();
-});
-
-it("decodes the printed key and sends independent recovery declarations before selecting", async () => {
-  const { el, prepare } = await mount();
+it("sends the reviewed key and both declarations before selecting automatically", async () => {
+  const { el, prepare } = await mountRestore();
   expect(el.shadowRoot!.querySelector("wt-textarea")).toBeNull();
   expect(el.readCredentials()).toBeNull();
-  await ready(el);
+  await vi.waitFor(() => expect(prepare).toHaveBeenCalledTimes(3));
   const requests = prepare.mock.calls.map(([r]) => r as unknown as Record<string, unknown>);
   expect(requests[0]).toEqual({
     binding,
@@ -226,55 +176,19 @@ it("decodes the printed key and sends independent recovery declarations before s
   expect(el.shadowRoot!.textContent).not.toContain(MASTER_KEY);
 });
 it.each([
-  ["the old box has stopped", "recovery-old-box-stopped", "recovery-sole-operation"],
-  ["this is the only restore", "recovery-sole-operation", "recovery-old-box-stopped"],
-])(
-  "with the key and the details tick in, Proceed needs the statement that %s, and a press without it sends nothing",
-  async (_what, missing, given) => {
-    const { el, prepare } = await mount();
-    fakeClock();
-    try {
-      await enterKey(el);
-      check(el, "recovery-details-confirmed");
-      check(el, given);
-      await el.updateComplete;
-      const compare = button(el, "compare");
-      await (compare as unknown as LitElement).updateComplete;
-      expect(action(el)).toBe("Proceed");
-      expect(compare.disabled).toBe(true);
-      compare.shadowRoot!.querySelector("button")!.click();
-      vi.advanceTimersByTime(200_000);
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      await el.updateComplete;
-      expect(prepare).not.toHaveBeenCalled();
-      check(el, missing);
-      await el.updateComplete;
-      expect(button(el, "compare").disabled).toBe(false);
-      expect(prepare).not.toHaveBeenCalled();
-    } finally {
-      vi.useRealTimers();
-    }
-  },
-);
-it.each([
   ["en", "These details are correct."],
   ["es", "Estos datos son correctos."],
 ] as const)(
-  "%s: Proceed also needs the details tick, and ticking it sends nothing",
+  "%s: handover Proceed needs the details tick, and ticking it sends nothing",
   async (locale, words) => {
-    const { el, prepare } = await mount();
-    el.locale = locale;
-    await el.updateComplete;
+    const prepare = answering(clock);
+    const el = await mountPromotion(prepare, "controlled", { locale });
     const tick = el.shadowRoot!.querySelector<HTMLInputElement>(
       'input[name="recovery-details-confirmed"]',
     )!;
     expect(tick.closest("label")!.textContent!.replace(/\s+/g, " ").trim()).toBe(`${words} *`);
-    await enterKey(el);
-    check(el, "recovery-old-box-stopped");
-    check(el, "recovery-sole-operation");
-    await el.updateComplete;
     expect(button(el, "compare").disabled).toBe(true);
-    expect(el.readCredentials()).toBeNull();
+    expect(el.readOperation()).toBeNull();
     check(el, "recovery-details-confirmed");
     await el.updateComplete;
     expect(button(el, "compare").disabled).toBe(false);
@@ -284,151 +198,16 @@ it.each([
     expect(prepare).not.toHaveBeenCalled();
   },
 );
-it("the key, both statements and the details tick send nothing until Proceed", async () => {
-  const { prepare } = scripted();
-  const { el } = await mount(prepare);
-  fakeClock();
-  try {
-    await fill(el);
-    vi.advanceTimersByTime(200_000);
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    await el.updateComplete;
-    expect(prepare).not.toHaveBeenCalled();
-    await proceed(el);
-    await vi.waitFor(() => expect(selects(prepare)).toHaveLength(1));
-    await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
-  } finally {
-    vi.useRealTimers();
-  }
-});
-const statement = (el: LitElement, name: string) =>
-  el
-    .shadowRoot!.querySelector(`input[name="${name}"]`)
-    ?.closest("label")
-    ?.textContent?.replace(/\s+/g, " ")
-    .trim();
-it.each([
-  ["en", "The old box has been shut down. *", "I am the only person recovering this venue. *"],
-  ["es", "El servidor anterior se ha apagado. *", "Soy la única persona recuperando este local. *"],
-] as const)(
-  "%s: the statements say the old box has been shut down and name this venue, and no line says new series will be made",
-  async (locale, stopped, sole) => {
-    const { prepare } = scripted([
-      { status: "waiting", targetMs: instant + 84_000, remainingMs: 84_000 },
-      selected,
-    ]);
-    const { el } = await mount(prepare);
-    el.locale = locale;
-    await el.updateComplete;
-    fakeClock();
-    try {
-      expect(statement(el, "recovery-old-box-stopped")).toBe(stopped);
-      expect(statement(el, "recovery-sole-operation")).toBe(sole);
-      await fill(el);
-      expect(text(el)).not.toContain("invoice series for this box");
-      expect(text(el)).not.toContain("series de facturas nuevas para este servidor");
-      await proceed(el);
-      await vi.waitFor(() => expect(remaining(el)).toBe("1:24"));
-      expect(text(el)).not.toContain("invoice series for this box");
-      expect(text(el)).not.toContain("series de facturas nuevas para este servidor");
-    } finally {
-      vi.useRealTimers();
-    }
-  },
-);
-it("Clear hides an empty master key the person chose to show, so the next one typed is hidden", async () => {
-  const { el } = await mount();
-  const input = (await keyInput(el)).shadowRoot!.querySelector<HTMLInputElement>("input")!;
-  await page.getByRole("button", { name: "Show key", exact: true }).click();
-  expect(input.type).toBe("text");
-  await userEvent.click(button(el, "clear"));
-  await keyInput(el);
-  expect(input.type).toBe("password");
-  input.focus();
-  await userEvent.keyboard("8");
-  await keyInput(el);
-  expect(input.value).toBe("8");
-  expect(input.type).toBe("password");
-});
-/** The key the box names, which is not the previewed backup's (`2026-10-17 · K7QX`). */
-const REFUSED_NAME = "2026-11-02 · QZJV";
-const REFUSED_KEY = {
-  code: "promotion.break_glass_invalid",
-  params: { keyName: REFUSED_NAME },
-  status: 403,
-};
-const WRONG_KEY = `Wrong master key. The expected key is dated ${REFUSED_NAME}.`;
-/** The words under the printed key's own field. */
-async function keyFieldError(el: Entry) {
-  await el.updateComplete;
-  return (await keyInput(el)).error;
-}
-/** Proceed's enabled state, read on the host and on the native button inside it. */
-async function proceedEnabled(el: Entry) {
-  await el.updateComplete;
-  const compare = button(el, "compare");
-  await (compare as unknown as LitElement).updateComplete;
-  expect(action(el)).toBe("Proceed");
-  const native = compare.shadowRoot!.querySelector("button")!.disabled;
-  expect(native).toBe(compare.disabled);
-  return !compare.disabled;
-}
-it("after the box refuses the key, Proceed stays enabled, and pressing it sends the key again and makes the series", async () => {
-  const { prepare } = scripted();
-  prepare.mockImplementationOnce(async () => {
-    throw REFUSED_KEY;
-  });
-  const { el } = await mount(prepare);
-  await ready(el);
-  await vi.waitFor(async () => expect(await keyFieldError(el)).toBe(WRONG_KEY));
-  expect(await proceedEnabled(el)).toBe(true);
-  expect(prepare).toHaveBeenCalledTimes(1);
-  await userEvent.click(button(el, "compare"));
-  await vi.waitFor(() => expect(selects(prepare)).toHaveLength(1));
-  await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
-  expect(actionsOf(prepare)).toEqual([
-    "clock-challenge",
-    "clock-challenge",
-    "compare-clocks",
-    "select",
-  ]);
-});
-it.each([
-  ["a statement", "recovery-sole-operation"],
-  ["the details tick", "recovery-details-confirmed"],
-])(
-  "after the box refuses the key, unticking %s disables Proceed and ticking it again enables it, and the key's error stays under the key until the key changes",
-  async (_what, name) => {
-    const { prepare } = scripted();
-    prepare.mockImplementation(async () => {
-      throw REFUSED_KEY;
-    });
-    const { el } = await mount(prepare);
-    await ready(el);
-    await vi.waitFor(async () => expect(await keyFieldError(el)).toBe(WRONG_KEY));
-    expect(await proceedEnabled(el)).toBe(true);
-    check(el, name, false);
-    expect(await proceedEnabled(el)).toBe(false);
-    expect(await keyFieldError(el)).toBe(WRONG_KEY);
-    check(el, name, true);
-    expect(await proceedEnabled(el)).toBe(true);
-    expect(await keyFieldError(el)).toBe(WRONG_KEY);
-    expect(prepare).toHaveBeenCalledTimes(1);
-    await userEvent.click(button(el, "compare"));
-    await vi.waitFor(() => expect(prepare).toHaveBeenCalledTimes(2));
-    await vi.waitFor(async () => expect(await keyFieldError(el)).toBe(WRONG_KEY));
-    await enterKey(el);
-    expect(await keyFieldError(el)).toBe("");
-    expect(await proceedEnabled(el)).toBe(true);
-    expect(prepare).toHaveBeenCalledTimes(2);
-  },
-);
-it("while Proceed's request is sent, Proceed stays on screen in its own colour, busy, and a second press sends nothing", async () => {
-  const { state, prepare } = scripted();
+it("during handover, while Proceed's request is sent, Proceed stays on screen in its own colour, busy, and a second press sends nothing", async () => {
   let release!: () => void;
-  state.hold = new Promise<void>((resolve) => (release = resolve));
-  const { el } = await mount(prepare);
-  await ready(el);
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const prepare = answering(clock, async () => {
+    await held;
+    return promotionSelected;
+  });
+  const el = await mountPromotion(prepare);
+  check(el, "recovery-details-confirmed");
+  await proceed(el);
   const compare = button(el, "compare") as HTMLElement & {
     disabled: boolean;
     loading: boolean;
@@ -442,27 +221,22 @@ it("while Proceed's request is sent, Proceed stays on screen in its own colour, 
   expect(compare.shadowRoot!.querySelector("button")!.getAttribute("aria-busy")).toBe("true");
   compare.click();
   await el.updateComplete;
-  expect(actionsOf(prepare)).toEqual(["clock-challenge", "compare-clocks"]);
+  expect(promotionActions(prepare)).toEqual(["clock-challenge", "compare-clocks", "select"]);
   release();
-  await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
-  expect(actionsOf(prepare)).toEqual(["clock-challenge", "compare-clocks", "select"]);
-  expect(el.shadowRoot!.querySelector("[data-test=compare]")).toBeNull();
-});
-it("once the series are made, the page's one button is gone", async () => {
-  const { el } = await mount();
-  await ready(el);
-  await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
-  await el.updateComplete;
+  await vi.waitFor(() => expect(button(el, "continue")).toBeTruthy());
+  noSeries(el);
+  expect(promotionActions(prepare)).toEqual(["clock-challenge", "compare-clocks", "select"]);
   expect(el.shadowRoot!.querySelector("[data-test=compare]")).toBeNull();
 });
 it("asks no last-hour question and offers no clock confirmation while the internet time service vouches for the clock", async () => {
-  const { el } = await mount();
-  await ready(el);
+  const { el } = await mountRestore();
+  await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("[data-test=compare]")).toBeNull();
   expect(el.shadowRoot!.querySelectorAll('input[type="radio"]')).toHaveLength(0);
   expect(el.shadowRoot!.querySelector("fieldset")).toBeNull();
   expect(el.shadowRoot!.querySelector('[name="recovery-clock-confirmed"]')).toBeNull();
   expect(text(el)).not.toContain("UTC hour");
-  await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
   expect(el.shadowRoot!.querySelector("[data-test=confirm-time]")).toBeNull();
 });
 it("keeps the server's wait", async () => {
@@ -476,8 +250,7 @@ it("keeps the server's wait", async () => {
       remainingMs: 1_800_000,
     };
   });
-  const { el } = await mount(prepare);
-  await ready(el);
+  const { el } = await mountRestore(prepare);
   await vi.waitFor(() => expect(remaining(el)).toBe("30:00"));
   expect(prepare.mock.calls.at(-1)?.[0].proposal).toEqual({
     action: "select",
@@ -486,126 +259,16 @@ it("keeps the server's wait", async () => {
   expect(el.readCredentials()).toBeNull();
   expect(action(el)).toBeUndefined();
 });
-it.each(["key", "isolation", "clear", "disconnect"])(
+it.each(["clear", "disconnect"])(
   "invalidates the selected input after %s changes",
   async (fault) => {
-    const { el } = await mount();
-    await ready(el);
+    const { el } = await mountRestore();
     await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
-    if (fault === "key") {
-      await typeKey(el, "bad");
-    }
-    if (fault === "isolation") check(el, "recovery-sole-operation", false);
     if (fault === "clear") el.clear();
     if (fault === "disconnect") el.remove();
     expect(el.readCredentials()).toBeNull();
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("[data-clock=read]")).toBeNull();
-  },
-);
-it("keeps a refused named key beside its native field and leaves Proceed enabled to send it again", async () => {
-  const prepare = vi.fn(async () => {
-    throw { code: "setup.request_invalid", params: { field: "nodeRecoverySecret" }, status: 400 };
-  });
-  const { el } = await mount(prepare);
-  await ready(el);
-  await vi.waitFor(() =>
-    expect(
-      (el.shadowRoot!.querySelector("wt-form-actions") as HTMLElement & { error: string }).error,
-    ).toBe("Request unsuccessful, please try again."),
-  );
-  const field = await keyInput(el);
-  expect(field.error).toBe("The master key was not accepted.");
-  expect(button(el, "compare").disabled).toBe(false);
-});
-it("draws its own master-key field when the page supplies no key", async () => {
-  const { el } = await mount();
-  expect(el.shadowRoot!.querySelectorAll("wt-master-key-input")).toHaveLength(1);
-});
-it("draws no master-key field when the page supplies the key, and sends that key on every request and in its credentials", async () => {
-  const { el, prepare } = await mount(undefined, { masterKey: MASTER_KEY });
-  expect(el.shadowRoot!.querySelector("wt-master-key-input")).toBeNull();
-  check(el, "recovery-old-box-stopped");
-  check(el, "recovery-sole-operation");
-  check(el, "recovery-details-confirmed");
-  await el.updateComplete;
-  await proceed(el);
-  await vi.waitFor(() => expect(el.readCredentials()?.nodeRecoverySecret).toBe(MASTER_KEY));
-  expect(actionsOf(prepare)).toEqual(["clock-challenge", "compare-clocks", "select"]);
-  for (const [request] of prepare.mock.calls)
-    expect((request as unknown as { nodeRecoverySecret: string }).nodeRecoverySecret).toBe(
-      MASTER_KEY,
-    );
-  expect(el.shadowRoot!.querySelector("wt-master-key-input")).toBeNull();
-});
-it("leaves a key refusal to the page's own field when the page supplies the key, and Proceed sends it again", async () => {
-  const { prepare } = scripted();
-  prepare.mockImplementationOnce(async () => {
-    throw REFUSED_KEY;
-  });
-  const { el } = await mount(prepare, { masterKey: MASTER_KEY });
-  check(el, "recovery-old-box-stopped");
-  check(el, "recovery-sole-operation");
-  check(el, "recovery-details-confirmed");
-  await el.updateComplete;
-  await proceed(el);
-  await vi.waitFor(() => expect(prepare).toHaveBeenCalledTimes(1));
-  expect(await proceedEnabled(el)).toBe(true);
-  const actions = el.shadowRoot!.querySelector("wt-form-actions") as HTMLElement & {
-    error: string;
-  };
-  expect(actions.error).toBe("");
-  expect(text(el)).not.toContain(WRONG_KEY);
-  await userEvent.click(button(el, "compare"));
-  await vi.waitFor(() => expect(selects(prepare)).toHaveLength(1));
-  await vi.waitFor(() => expect(el.readCredentials()?.nodeRecoverySecret).toBe(MASTER_KEY));
-});
-it("draws its own master-key field, with the page's named line, once the page says the copy needs another master key, and sends the key typed there", async () => {
-  const pageKey = encodeMasterKeyCode(new Uint8Array(16).fill(3));
-  const { el, prepare } = await mount(undefined, { masterKey: pageKey });
-  expect(el.shadowRoot!.querySelector("wt-master-key-input")).toBeNull();
-  el.refusedField = "nodeRecoverySecret";
-  el.errorMessage = WRONG_KEY;
-  await el.updateComplete;
-  expect(await keyFieldError(el)).toBe(WRONG_KEY);
-  await ready(el);
-  await vi.waitFor(() => expect(el.readCredentials()?.nodeRecoverySecret).toBe(MASTER_KEY));
-  for (const [request] of prepare.mock.calls)
-    expect((request as unknown as { nodeRecoverySecret: string }).nodeRecoverySecret).toBe(
-      MASTER_KEY,
-    );
-  el.refusedField = undefined;
-  el.errorMessage = undefined;
-  await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("wt-master-key-input")).not.toBeNull();
-});
-it.each([
-  ["the page supplied the key", "", true],
-  ["the page supplied no key", "Request unsuccessful, please try again.", false],
-])(
-  "after a refusal naming the copy's current master key, when %s, the form's own line reads %j",
-  async (_, line, pageKey) => {
-    const { prepare } = scripted();
-    prepare.mockImplementationOnce(async () => {
-      throw { ...REFUSED_KEY, status: 400 };
-    });
-    const { el } = await mount(
-      prepare,
-      pageKey ? { masterKey: encodeMasterKeyCode(new Uint8Array(16).fill(3)) } : {},
-    );
-    if (pageKey) {
-      check(el, "recovery-old-box-stopped");
-      check(el, "recovery-sole-operation");
-      check(el, "recovery-details-confirmed");
-      await el.updateComplete;
-      await proceed(el);
-    } else await ready(el);
-    await vi.waitFor(() => expect(prepare).toHaveBeenCalledTimes(1));
-    el.refusedField = "nodeRecoverySecret";
-    el.errorMessage = WRONG_KEY;
-    await el.updateComplete;
-    expect(await keyFieldError(el)).toBe(WRONG_KEY);
-    expect(formError(el)).toBe(line);
+    expect(el.shadowRoot!.querySelector("[data-test=clock-times]")).toBeNull();
   },
 );
 it("does not accept selected material for a different operation", async () => {
@@ -615,8 +278,7 @@ it("does not accept selected material for a different operation", async () => {
     if (action === "compare-clocks") return { id: "comparison", clock };
     return { ...selected, binding: { ...binding, sourceId: "another-copy" } };
   });
-  const { el } = await mount(prepare);
-  await ready(el);
+  const { el } = await mountRestore(prepare);
   await vi.waitFor(() =>
     expect(
       (el.shadowRoot!.querySelector("wt-form-actions") as HTMLElement & { error: string }).error,
@@ -635,209 +297,36 @@ it.each([
   const { prepare } = scripted([
     { ...selected, input: { allocation: { ...selected.input.allocation, series: [entry] } } },
   ]);
-  const { el } = await mount(prepare);
-  await ready(el);
+  const { el } = await mountRestore(prepare);
   await vi.waitFor(() =>
     expect(
       (el.shadowRoot!.querySelector("wt-form-actions") as HTMLElement & { error: string }).error,
     ).toBe("Request unsuccessful, please try again."),
   );
   expect(action(el)).toBe("Try again");
-  noSeries(el);
+  expect(el.shadowRoot!.querySelector("[data-test=selected-hour]")).toBeNull();
   expect(el.readCredentials()).toBeNull();
 });
-it("ignores a selected response after the sole-recovery declaration changes", async () => {
+it("ignores a late selection after the review discards the restore step", async () => {
   let release!: (value: unknown) => void;
   const held = new Promise<unknown>((resolve) => {
     release = resolve;
   });
-  const prepare = vi.fn(async (request: { proposal: unknown }) => {
-    const action = (request.proposal as { action: string }).action;
-    if (action === "clock-challenge") return { id: "challenge" };
-    if (action === "compare-clocks") return { id: "comparison", clock };
-    return held;
-  });
-  const { el } = await mount(prepare);
-  await enterKey(el);
-  check(el, "recovery-old-box-stopped");
-  check(el, "recovery-sole-operation");
-  check(el, "recovery-details-confirmed");
-  await proceed(el);
+  const prepare = fakeBox([held]);
+  const { el } = await mountRestore(prepare);
   await vi.waitFor(() =>
     expect(prepare.mock.calls.at(-1)?.[0].proposal).toEqual({
       action: "select",
       comparisonId: "comparison",
     }),
   );
-  check(el, "recovery-sole-operation", false);
+  el.remove();
   release(selected);
   await held;
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   await el.updateComplete;
   expect(el.readCredentials()).toBeNull();
-  noSeries(el);
-});
-it("marks each missing declaration after an attempted recovery", async () => {
-  const { el } = await mount();
-  expect(el.readCredentials()).toBeNull();
-  await el.updateComplete;
-  for (const name of [
-    "recovery-old-box-stopped",
-    "recovery-sole-operation",
-    "recovery-details-confirmed",
-  ]) {
-    const input = el.shadowRoot!.querySelector<HTMLInputElement>(`[name="${name}"]`)!;
-    expect(input.getAttribute("aria-invalid")).toBe("true");
-    expect(
-      el
-        .shadowRoot!.querySelector(`#${input.getAttribute("aria-describedby")}`)!
-        .textContent!.trim(),
-    ).not.toBe("");
-  }
-});
-it("clears a parent request's key refusal when the printed control is edited", async () => {
-  const { el } = await mount();
-  await ready(el);
-  el.errorMessage = "This backup needs its older key.";
-  el.refusedField = "nodeRecoverySecret";
-  await el.updateComplete;
-  const edited: string[] = [];
-  el.addEventListener("recovery-field-edited", (event) =>
-    edited.push((event as CustomEvent).detail.field),
-  );
-  const field = await keyInput(el);
-  expect(field.error).toBe("This backup needs its older key.");
-  expect(
-    (el.shadowRoot!.querySelector("wt-form-actions") as HTMLElement & { error: string }).error,
-  ).not.toContain("This backup needs its older key.");
-  const input = field.shadowRoot!.querySelector<HTMLInputElement>("input")!;
-  input.value = input.value.toUpperCase();
-  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-  await el.updateComplete;
-  await field.updateComplete;
-  expect(field.error).toBe("");
-  expect(edited).toEqual(["nodeRecoverySecret"]);
-});
-it("drops a late selected answer after the matching printed key changes", async () => {
-  let release!: (value: unknown) => void;
-  const held = new Promise<unknown>((resolve) => {
-    release = resolve;
-  });
-  const prepare = vi.fn(async (request: { proposal: unknown }) => {
-    const action = (request.proposal as { action: string }).action;
-    if (action === "clock-challenge") return { id: "challenge" };
-    if (action === "compare-clocks") return { id: "comparison", clock };
-    return held;
-  });
-  const { el } = await mount(prepare);
-  await enterKey(el);
-  check(el, "recovery-old-box-stopped");
-  check(el, "recovery-sole-operation");
-  check(el, "recovery-details-confirmed");
-  await proceed(el);
-  await vi.waitFor(() =>
-    expect(prepare.mock.calls.at(-1)?.[0].proposal).toEqual({
-      action: "select",
-      comparisonId: "comparison",
-    }),
-  );
-  await typeKey(el, "bad");
-  release(selected);
-  await held;
-  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-  await el.updateComplete;
-  expect(el.readCredentials()).toBeNull();
-  noSeries(el);
-});
-it("both actions expose a visible native button", async () => {
-  const { el } = await mount();
-  for (const name of ["compare", "clear"]) {
-    const action = button(el, name) as LitElement & { disabled: boolean };
-    await action.updateComplete;
-    const native = action.shadowRoot!.querySelector("button")!;
-    expect(native.getBoundingClientRect().width).toBeGreaterThan(0);
-    expect(native.getBoundingClientRect().height).toBeGreaterThan(0);
-  }
-});
-it("explains a missing key at its real field and focuses it after an attempted recovery", async () => {
-  const { el } = await mount();
-  el.readCredentials();
-  await el.updateComplete;
-  const field = await keyInput(el);
-  expect(field.error).toBe("Complete this field.");
-  await vi.waitFor(() =>
-    expect(field.shadowRoot!.activeElement).toBe(field.shadowRoot!.querySelector("input")),
-  );
-});
-class RecoveryShell extends LitElement {
-  readonly leave = new LeaveController(this);
-  override render() {
-    return html`<slot></slot
-      >${this.leave.render({ heading: "Discard?", message: "Unsaved recovery", keepLabel: "Keep editing", discardLabel: "Discard" })}`;
-  }
-}
-customElements.define("recovery-hour-test-shell", RecoveryShell);
-it("tracks declarations and clears native fields and selected input on Discard", async () => {
-  const shell = document.createElement("recovery-hour-test-shell") as RecoveryShell;
-  document.body.append(shell);
-  hosts.push(shell);
-  await shell.updateComplete;
-  const { el } = await mount();
-  shell.append(el);
-  await el.updateComplete;
-  await ready(el);
-  await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
-  expect(shell.leave.coordinator.isDirty([el])).toBe(true);
-  const pending = shell.leave.coordinator.request({
-    scopes: [el],
-    reason: "navigation",
-    proceed() {},
-  });
-  await shell.updateComplete;
-  shell.shadowRoot!.querySelector("wt-unsaved-changes")!.dispatchEvent(
-    new CustomEvent("wt-unsaved-choice", {
-      detail: { decision: "discard" },
-      bubbles: true,
-      composed: true,
-    }),
-  );
-  expect(await pending).toBe("proceeded");
-  await el.updateComplete;
-  expect(el.readCredentials()).toBeNull();
-  const field = await keyInput(el);
-  expect(field.shadowRoot!.querySelector<HTMLInputElement>("input")!.value).toBe("");
-  expect(
-    el.shadowRoot!.querySelector<HTMLInputElement>('[name="recovery-old-box-stopped"]')!.checked,
-  ).toBe(false);
-  expect(shell.leave.coordinator.isDirty([el])).toBe(false);
-});
-it("counts a partly typed key as the recovery form's draft", async () => {
-  const shell = document.createElement("recovery-hour-test-shell") as RecoveryShell;
-  document.body.append(shell);
-  hosts.push(shell);
-  await shell.updateComplete;
-  const { el } = await mount();
-  shell.append(el);
-  await el.updateComplete;
-  await typeKey(el, "ABCD");
-  await el.updateComplete;
-  expect(shell.leave.coordinator.isDirty([el])).toBe(true);
-});
-it("places the recovery authenticator's real refusal beside the key and leaves Proceed enabled to send it again", async () => {
-  const { el } = await mount(
-    vi.fn(async () => {
-      throw { code: "promotion.break_glass_invalid", params: {}, status: 403 };
-    }),
-  );
-  await ready(el);
-  await vi.waitFor(() =>
-    expect(
-      (el.shadowRoot!.querySelector("wt-form-actions") as HTMLElement & { error: string }).error,
-    ).not.toBe(""),
-  );
-  const field = await keyInput(el);
-  expect(field.error).toBe("The master key was not accepted.");
-  expect(button(el, "compare").disabled).toBe(false);
+  expect(el.shadowRoot!.querySelector("[data-test=selected-hour]")).toBeNull();
 });
 it.each([
   { releaseBlocked: true, rangeBlocked: false },
@@ -848,8 +337,9 @@ it.each([
       ? { id: "challenge" }
       : { id: "comparison", clock: { ...clock, ...blocking } },
   );
-  const { el } = await mount(prepare);
-  await ready(el);
+  const { el } = await mountRestore(prepare);
+  await vi.waitFor(() => expect(action(el)).toBe("Compare the clocks again"));
+  expect(actionsOf(prepare)).toEqual(["clock-challenge", "compare-clocks"]);
   expect(selects(prepare)).toEqual([]);
 });
 it("a box clock before this release shows only the release line", async () => {
@@ -860,15 +350,13 @@ it("a box clock before this release shows only the release line", async () => {
       return { id: "comparison", clock: { ...clock, releaseBlocked: true } };
     throw { code: "sif.allocation_invalid", params: { reason: "clock_unconfirmed" } };
   });
-  const { el } = await mount(prepare);
-  await ready(el);
+  const { el } = await mountRestore(prepare);
   await vi.waitFor(() => expect(button(el, "compare").disabled).toBe(false));
   expect(text(el)).toContain("The box's time is earlier than this Waitron release.");
   expect(formError(el)).toBe("");
 });
 it("sends no installation code", async () => {
-  const { el, prepare } = await mount();
-  await ready(el);
+  const { el, prepare } = await mountRestore();
   await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
   expect(prepare.mock.calls.at(-1)?.[0].proposal).toEqual({
     action: "select",
@@ -877,7 +365,7 @@ it("sends no installation code", async () => {
 });
 
 it("has no installation-code field", async () => {
-  const { el } = await mount();
+  const { el } = await mountRestore();
   expect(el.shadowRoot!.querySelector('[name="recovery-installation-codes"]')).toBeNull();
 });
 
@@ -890,16 +378,15 @@ it("explains a waiting restore with a countdown that goes back to the server at 
     { status: "waiting", targetMs: instant + 84_000, remainingMs: 84_000 },
     selected,
   ]);
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   fakeClock();
   try {
-    await ready(el);
     await vi.waitFor(() => expect(remaining(el)).toBeDefined());
     vi.advanceTimersByTime(0);
     await el.updateComplete;
     expect(text(el)).toContain(WHY_WAIT);
-    expect(text(el)).toContain(NOTHING_TO_DO);
-    expect(text(el)).toContain("Continues in 1:24");
+    expect(text(el)).not.toContain("Nothing to do");
+    expect(text(el)).toContain("The restore starts by itself in 1:24");
     expect(
       el.shadowRoot!.querySelector("[data-test=remaining]")!.closest("[role=timer]"),
     ).not.toBeNull();
@@ -918,7 +405,7 @@ it("explains a waiting restore with a countdown that goes back to the server at 
       { action: "select", comparisonId: "comparison-2" },
     ]);
     await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
-    expect(text(el)).not.toContain("0CSQW");
+    expect(el.readCredentials()!.recoveryOperation.input).toEqual(selected.input);
   } finally {
     vi.useRealTimers();
   }
@@ -928,10 +415,9 @@ it("a countdown reaching zero accepts nothing the server did not select", async 
     { status: "waiting", targetMs: instant + 1_000, remainingMs: 1_000 },
     { status: "waiting", targetMs: instant + 31_000, remainingMs: 30_000 },
   ]);
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   fakeClock();
   try {
-    await ready(el);
     await vi.waitFor(() => expect(remaining(el)).toBe("0:01"));
     vi.advanceTimersByTime(1_000);
     await vi.waitFor(() => expect(selects(prepare)).toHaveLength(2));
@@ -954,10 +440,9 @@ it("clocks that differ explain the refusal, not a failure", async () => {
     ],
     disagreement: true,
   };
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   fakeClock();
   try {
-    await ready(el);
     await vi.waitFor(() => expect(text(el)).toContain(DIFFER));
     expect(text(el)).not.toContain(WHY_REFUSED);
     expect(text(el)).not.toMatch(/ask for help/);
@@ -976,10 +461,9 @@ it("clocks that differ explain the refusal, not a failure", async () => {
 it("with no second clock it explains itself and carries on when the internet arrives", async () => {
   const { state, prepare } = scripted();
   state.decision = noSecondClock;
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   fakeClock();
   try {
-    await ready(el);
     await vi.waitFor(() => expect(text(el)).toContain(RESTORE_FIX));
     expect(text(el)).toContain(RESTORE_LEAD);
     expect(text(el)).toContain(ON_BOX);
@@ -1006,8 +490,7 @@ it("a phone with no second clock does not say it is the box", async () => {
       { source: "internet", result: "unavailable" as const, reason: "offline" },
     ],
   };
-  const { el } = await mount(prepare);
-  await ready(el);
+  const { el } = await mountRestore(prepare);
   await vi.waitFor(() => expect(text(el)).toContain(RESTORE_FIX));
   expect(text(el)).toContain(RESTORE_LEAD);
   expect(text(el)).not.toContain(ON_BOX);
@@ -1036,10 +519,9 @@ it.each([
   async (locale, lead, choices, onBox) => {
     const { state, prepare } = scripted();
     state.decision = noSecondClock;
-    const { el } = await mount(prepare, { boxAddress: "https://192.168.10.10" });
+    const { el } = await mountRestore(prepare, { boxAddress: "https://192.168.10.10" });
     el.locale = locale;
     await el.updateComplete;
-    await ready(el);
     await vi.waitFor(() => expect(choicesOf(el)).toEqual(choices));
     const section = el.shadowRoot!.querySelector("[data-test=clock-wait]")!;
     expect(
@@ -1066,10 +548,9 @@ it("a clock refusal shows each clock's reading and no countdown, and waits for C
     unavailable: [{ source: "internet", result: "unavailable" as const, reason: "offline" }],
     disagreement: true,
   };
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   fakeClock();
   try {
-    await ready(el);
     await vi.waitFor(() => expect(text(el)).toContain(DIFFER));
     expect(text(el)).not.toContain(WHY_REFUSED);
     expect(text(el)).not.toMatch(/ask for help/);
@@ -1099,8 +580,7 @@ it("a clock refusal from the server explains itself the same way", async () => {
   const { prepare } = scripted([
     { code: "sif.allocation_invalid", params: { reason: "clock_disagreement" } },
   ]);
-  const { el } = await mount(prepare);
-  await ready(el);
+  const { el } = await mountRestore(prepare);
   await vi.waitFor(() => expect(text(el)).toContain(DIFFER));
   expect(text(el)).not.toMatch(/ask for help/);
 });
@@ -1109,10 +589,9 @@ it("a missing second clock reported by the server starts the 15-second check", a
     { code: "sif.allocation_invalid", params: { reason: "second_clock_missing" } },
     selected,
   ]);
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   fakeClock();
   try {
-    await ready(el);
     await vi.waitFor(() => expect(text(el)).toContain(RESTORE_FIX));
     vi.advanceTimersByTime(15_000);
     await vi.waitFor(() => expect(selects(prepare)).toHaveLength(2));
@@ -1128,10 +607,9 @@ it("a later minute in use is explained and does not count down", async () => {
       params: { reason: "minute_not_later", allowedFromMs: Date.parse("2026-10-18T20:04:00Z") },
     },
   ]);
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   fakeClock();
   try {
-    await ready(el);
     await vi.waitFor(() =>
       expect(text(el)).toContain(
         "The venue cannot start yet: this box's time is earlier than a time this venue has already used.",
@@ -1160,28 +638,21 @@ it("a minute in use shows one countdown, checks again quietly and keeps saying w
     },
     { status: "waiting", targetMs: instant + 180_000, remainingMs: 150_000 },
   ]);
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   fakeClock();
   try {
-    await ready(el);
     const taken = () =>
       el
         .shadowRoot!.querySelector("[data-test=minute-taken]")
         ?.textContent?.replace(/\s+/g, " ")
         .trim();
-    await vi.waitFor(() =>
-      expect(taken()).toBe(
-        "This minute has already been used. Waitron will try again when the countdown ends.",
-      ),
-    );
+    await vi.waitFor(() => expect(taken()).toBe(WHY_WAIT));
     expect(remaining(el)).toBe("03:00");
-    expect(text(el)).toContain("Trying again in 03:00");
+    expect(text(el)).toContain("The restore starts by itself in 03:00");
     vi.advanceTimersByTime(30_000);
     await vi.waitFor(() => expect(selects(prepare)).toHaveLength(2));
     await el.updateComplete;
-    expect(taken()).toBe(
-      "This minute has already been used. Waitron will try again when the countdown ends.",
-    );
+    expect(taken()).toBe(WHY_WAIT);
     expect(remaining(el)).toBe("02:30");
     expect(el.shadowRoot!.querySelector("[data-test=minute-in-use]")).toBeNull();
     expect(el.readCredentials()).toBeNull();
@@ -1204,19 +675,16 @@ it("a lost re-check during a taken minute keeps counting and checks again", asyn
     new TypeError("Failed to fetch"),
     { status: "waiting", targetMs: instant + 180_000, remainingMs: 135_000 },
   ]);
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   fakeClock();
   try {
-    await ready(el);
     await vi.waitFor(() => expect(remaining(el)).toBe("03:00"));
     vi.advanceTimersByTime(30_000);
     await vi.waitFor(() => expect(selects(prepare)).toHaveLength(2));
     vi.advanceTimersByTime(1_000);
     await el.updateComplete;
     expect(remaining(el)).toBe("02:29");
-    expect(text(el)).toContain(
-      "This minute has already been used. Waitron will try again when the countdown ends.",
-    );
+    expect(text(el)).toContain(WHY_WAIT);
     expect(
       (el.shadowRoot!.querySelector("wt-form-actions") as HTMLElement & { error: string }).error,
     ).toBe("");
@@ -1224,9 +692,7 @@ it("a lost re-check during a taken minute keeps counting and checks again", asyn
     await vi.waitFor(() => expect(selects(prepare)).toHaveLength(3));
     await el.updateComplete;
     expect(remaining(el)).toBe("02:15");
-    expect(text(el)).toContain(
-      "This minute has already been used. Waitron will try again when the countdown ends.",
-    );
+    expect(text(el)).toContain(WHY_WAIT);
   } finally {
     vi.useRealTimers();
   }
@@ -1244,10 +710,9 @@ it("an answer it cannot read during a taken minute shows the failure", async () 
     },
     { status: "waiting", targetMs: "soon", remainingMs: 150_000 },
   ]);
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   fakeClock();
   try {
-    await ready(el);
     await vi.waitFor(() => expect(remaining(el)).toBe("03:00"));
     vi.advanceTimersByTime(30_000);
     await vi.waitFor(() =>
@@ -1267,10 +732,9 @@ it("keeps the countdown's explanation on screen while its re-check is in flight"
   const { state, prepare } = scripted([
     { status: "waiting", targetMs: instant + 1_000, remainingMs: 1_000 },
   ]);
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   fakeClock();
   try {
-    await ready(el);
     await vi.waitFor(() => expect(remaining(el)).toBe("0:01"));
     let release!: () => void;
     state.hold = new Promise((resolve) => {
@@ -1288,10 +752,9 @@ it("keeps the countdown's explanation on screen while its re-check is in flight"
 it("keeps checking for a second clock after one automatic re-check is lost", async () => {
   const { state, prepare } = scripted();
   state.decision = noSecondClock;
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   fakeClock();
   try {
-    await ready(el);
     await vi.waitFor(() => expect(text(el)).toContain(RESTORE_FIX));
     let release!: () => void;
     state.hold = new Promise((resolve) => {
@@ -1319,10 +782,9 @@ it("keeps checking for a second clock after one automatic re-check is lost", asy
 it("stops checking for a second clock when a re-check is refused, and shows the failure", async () => {
   const { state, prepare } = scripted();
   state.decision = noSecondClock;
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   fakeClock();
   try {
-    await ready(el);
     await vi.waitFor(() => expect(text(el)).toContain(RESTORE_FIX));
     state.refusal = { code: "setup.attempt_conflict" };
     vi.advanceTimersByTime(15_000);
@@ -1345,10 +807,9 @@ it("stops checking for a second clock when a re-check is refused, and shows the 
 it("an answer it cannot read while waiting for a second clock shows the failure", async () => {
   const { state, prepare } = scripted();
   state.decision = noSecondClock;
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   fakeClock();
   try {
-    await ready(el);
     await vi.waitFor(() => expect(text(el)).toContain(RESTORE_FIX));
     // A comparison with no readings lists, which `readClocks` refuses as "invalid comparison".
     state.decision = {} as typeof clock;
@@ -1369,51 +830,28 @@ it("an answer it cannot read while waiting for a second clock shows the failure"
     vi.useRealTimers();
   }
 });
-it("an edit to a declaration stops the wait, and putting it back sends nothing until Proceed", async () => {
-  const { prepare } = scripted([
-    { status: "waiting", targetMs: instant + 1_000, remainingMs: 1_000 },
-    selected,
-  ]);
-  const { el } = await mount(prepare);
+it("unticking the handover details stops the wait until Proceed is pressed again", async () => {
+  const selections = vi
+    .fn()
+    .mockReturnValueOnce({ status: "waiting", targetMs: instant + 1_000, remainingMs: 1_000 })
+    .mockReturnValue(promotionSelected);
+  const el = await mountPromotion(answering(clock, selections));
   fakeClock();
   try {
-    await ready(el);
-    await vi.waitFor(() => expect(remaining(el)).toBe("0:01"));
-    check(el, "recovery-old-box-stopped", false);
-    await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("[data-test=remaining]")).toBeNull();
-    check(el, "recovery-old-box-stopped");
-    await el.updateComplete;
-    vi.advanceTimersByTime(200_000);
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(selects(prepare)).toHaveLength(1);
+    check(el, "recovery-details-confirmed");
     await proceed(el);
-    await vi.waitFor(() => expect(selects(prepare)).toHaveLength(2));
-  } finally {
-    vi.useRealTimers();
-  }
-});
-it("an edit to the details tick stops the wait, and putting it back sends nothing until Proceed, as a statement does", async () => {
-  const { prepare } = scripted([
-    { status: "waiting", targetMs: instant + 1_000, remainingMs: 1_000 },
-    selected,
-  ]);
-  const { el } = await mount(prepare);
-  fakeClock();
-  try {
-    await ready(el);
     await vi.waitFor(() => expect(remaining(el)).toBe("0:01"));
     check(el, "recovery-details-confirmed", false);
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("[data-test=remaining]")).toBeNull();
-    expect(el.readCredentials()).toBeNull();
+    expect(el.readOperation()).toBeNull();
     check(el, "recovery-details-confirmed");
     await el.updateComplete;
     vi.advanceTimersByTime(200_000);
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(selects(prepare)).toHaveLength(1);
+    expect(selections).toHaveBeenCalledTimes(1);
     await proceed(el);
-    await vi.waitFor(() => expect(selects(prepare)).toHaveLength(2));
+    await vi.waitFor(() => expect(selections).toHaveBeenCalledTimes(2));
   } finally {
     vi.useRealTimers();
   }
@@ -1422,13 +860,12 @@ it("explains each wait in Spanish with the restore page's words", async () => {
   const { state, prepare } = scripted([
     { status: "waiting", targetMs: instant + 84_000, remainingMs: 84_000 },
   ]);
-  const { el } = await mount(prepare);
   state.decision = noSecondClock;
+  const { el } = await mountRestore(prepare);
   el.locale = "es";
   await el.updateComplete;
   fakeClock();
   try {
-    await ready(el);
     await vi.waitFor(() =>
       expect(text(el)).toContain("arreglar la conexión a internet, y esta página seguirá sola, o"),
     );
@@ -1460,14 +897,16 @@ it("explains each wait in Spanish with the restore page's words", async () => {
     state.decision = clock;
     await userEvent.click(button(el, "compare"));
     await vi.waitFor(() => expect(remaining(el)).toBeDefined());
-    expect(text(el)).toContain("Esperando a confirmar la hora del servidor.");
-    expect(text(el)).toContain("No hace falta hacer nada; deja esta página abierta.");
-    expect(text(el)).toContain("Sigue en");
+    expect(text(el)).toContain(
+      "El servidor necesita una breve espera para crear los números de factura nuevos.",
+    );
+    expect(text(el)).not.toContain("No hace falta hacer nada");
+    expect(text(el)).toContain("La restauración empieza sola en");
   } finally {
     vi.useRealTimers();
   }
 });
-it("says in Spanish that the minute has been used, with the countdown", async () => {
+it("counts down in Spanish when the series code already exists", async () => {
   const { prepare } = scripted([
     {
       code: "sif.allocation_invalid",
@@ -1479,18 +918,17 @@ it("says in Spanish that the minute has been used, with the countdown", async ()
       },
     },
   ]);
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   el.locale = "es";
   await el.updateComplete;
   fakeClock();
   try {
-    await ready(el);
     await vi.waitFor(() =>
       expect(text(el)).toContain(
-        "Ya se ha usado este minuto. Waitron volverá a intentarlo cuando termine la cuenta atrás.",
+        "El servidor necesita una breve espera para crear los números de factura nuevos.",
       ),
     );
-    expect(text(el)).toContain("Nuevo intento en 03:00");
+    expect(text(el)).toContain("La restauración empieza sola en 03:00");
   } finally {
     vi.useRealTimers();
   }
@@ -1505,10 +943,9 @@ it.each([
   const { prepare } = scripted([
     { code: "sif.allocation_invalid", params: { reason: "minute_in_use" } },
   ]);
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   el.locale = locale;
   await el.updateComplete;
-  await ready(el);
   await vi.waitFor(() =>
     expect(
       el
@@ -1559,10 +996,9 @@ it("says in Spanish that the venue cannot start yet", async () => {
       params: { reason: "minute_not_later", allowedFromMs: Date.parse("2026-10-18T20:04:00Z") },
     },
   ]);
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   el.locale = "es";
   await el.updateComplete;
-  await ready(el);
   await vi.waitFor(() =>
     expect(text(el)).toContain(
       "El local todavía no puede iniciarse: la hora de este servidor es anterior a una hora que este local ya ha usado.",
@@ -1572,10 +1008,9 @@ it("says in Spanish that the venue cannot start yet", async () => {
 it("keeps the 15-second rhythm when a re-check again finds no second clock", async () => {
   const { state, prepare } = scripted();
   state.decision = noSecondClock;
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   fakeClock();
   try {
-    await ready(el);
     await vi.waitFor(() => expect(text(el)).toContain(RESTORE_FIX));
     let release!: () => void;
     state.hold = new Promise((resolve) => {
@@ -1618,10 +1053,9 @@ it.each([
         return (answers as { comparison?: unknown }).comparison ?? { id: "comparison", clock };
       throw new Error("unexpected proposal");
     });
-    const { el } = await mount(prepare);
-    await ready(el);
+    const { el } = await mountRestore(prepare);
     await vi.waitFor(() => expect(formError(el)).not.toBe(""));
-    expect(el.shadowRoot!.querySelector("[data-clock=read]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-test=clock-times]")).toBeNull();
     expect(actionsOf(prepare)).toEqual(sent);
     expect(el.readCredentials()).toBeNull();
   },
@@ -1629,8 +1063,7 @@ it.each([
 
 it("a wait from the box with no target fails instead of counting down", async () => {
   const { prepare } = scripted([{ status: "waiting", remainingMs: 90_000 }]);
-  const { el } = await mount(prepare);
-  await ready(el);
+  const { el } = await mountRestore(prepare);
   await vi.waitFor(() => expect(formError(el)).not.toBe(""));
   expect(remaining(el)).toBeUndefined();
   expect(text(el)).not.toContain(WHY_WAIT);
@@ -1641,8 +1074,7 @@ it("a fiscal refusal that is not about the clock fails without explaining a wait
   const { prepare } = scripted([
     { code: "sif.allocation_invalid", params: { reason: "event_mismatch" } },
   ]);
-  const { el } = await mount(prepare);
-  await ready(el);
+  const { el } = await mountRestore(prepare);
   await vi.waitFor(() => expect(formError(el)).not.toBe(""));
   expect(text(el)).not.toContain(WHY_WAIT);
   expect(text(el)).not.toContain(WHY_REFUSED);
@@ -1650,7 +1082,7 @@ it("a fiscal refusal that is not about the clock fails without explaining a wait
   expect(el.readCredentials()).toBeNull();
 });
 it("names the box's own clock reading «Servidor» in Spanish, apart from a till", async () => {
-  const { el } = await pressed(undefined, { ...clock, disagreement: true });
+  const { el } = await mountRestore(fakeBox([selected], { ...clock, disagreement: true }));
   el.locale = "es";
   await el.updateComplete;
   await vi.waitFor(() =>
@@ -1660,130 +1092,6 @@ it("names the box's own clock reading «Servidor» in Spanish, apart from a till
     dt.textContent!.trim(),
   );
   expect(labels).toEqual(["Hora del servidor", "Este dispositivo"]);
-});
-
-afterEach(() => localStorage.removeItem(observationKey));
-
-it("the invoices seen on this device keep their plain list; only Check this venue's rows sit in a label and value grid", async () => {
-  localStorage.setItem(observationKey, JSON.stringify(observation));
-  const { el } = await mount();
-  const invoices = (await deviceInvoices(el))!;
-  const style = (selector: string, root: ParentNode = el.shadowRoot!) =>
-    getComputedStyle(root.querySelector(selector)!);
-  expect(style("dl > dd", invoices).textAlign).toBe("start");
-  expect(style("dl > dd", invoices).minWidth).toBe("auto");
-  expect(style("[data-test=venue-review]").display).toBe("grid");
-  expect(style("[data-test=venue-review] > div").display).toBe("contents");
-  expect(style("[data-test=venue-review] dd").textAlign).toBe("start");
-  const space = getComputedStyle(el).getPropertyValue("--wt-space-3").trim();
-  expect(space).toMatch(/px$/);
-  for (const [list, root] of [
-    ["[data-test=device-invoices] dl", invoices.parentNode!],
-    ["[data-test=venue-review]", el.shadowRoot!],
-  ] as const) {
-    expect(style(list, root).marginBlockStart, list).toBe(space);
-    expect(style(list, root).marginBlockEnd, list).toBe(space);
-  }
-});
-it("shows the returning device's old-series observation without sending it as recovery authority", async () => {
-  localStorage.setItem(observationKey, JSON.stringify(observation));
-  const { el, prepare } = await mount();
-  const report = await deviceInvoices(el);
-  expect(report, "the recovery form reports this browser's retained invoice").not.toBeNull();
-  expect(report!.textContent).toContain("A-0CNNY/9007199254740993");
-  await ready(el);
-  await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
-  expect(el.readCredentials()).toEqual({
-    recoveryOperation: { binding, input: selected.input },
-    nodeRecoverySecret: MASTER_KEY,
-    recoveryContext: { selectedSourceId: selection.sourceId, oldBoxGone: true, soleRecovery: true },
-  });
-  expect(JSON.stringify(prepare.mock.calls)).not.toContain("9007199254740993");
-  expect(localStorage.getItem(observationKey)).toBe(JSON.stringify(observation));
-});
-
-it.each(["missing", "corrupt", "blocked"])(
-  "allows recovery with %s device invoice storage",
-  async (kind) => {
-    if (kind === "corrupt") localStorage.setItem(observationKey, "{");
-    if (kind === "blocked")
-      vi.spyOn(Storage.prototype, "length", "get").mockImplementation(() => {
-        throw new Error("site data unavailable");
-      });
-    const { el } = await mount();
-    expect(el.shadowRoot!.querySelector("vf-device-invoices")).toBeNull();
-    await ready(el);
-    await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
-    expect(el.readCredentials()?.recoveryOperation?.input).toEqual(selected.input);
-  },
-);
-
-it("lists an invoice another tab of this browser kept after the review opened", async () => {
-  const { el } = await mount();
-  expect(el.shadowRoot!.querySelector("vf-device-invoices")).toBeNull();
-  localStorage.setItem(observationKey, JSON.stringify(observation));
-  window.dispatchEvent(
-    new StorageEvent("storage", {
-      key: observationKey,
-      newValue: JSON.stringify(observation),
-      storageArea: localStorage,
-    }),
-  );
-  await el.updateComplete;
-  expect((await deviceInvoices(el))?.textContent).toContain(observation.invoiceNumber);
-  el.remove();
-  localStorage.removeItem(observationKey);
-  const redraw = vi.spyOn(el, "requestUpdate");
-  window.dispatchEvent(
-    new StorageEvent("storage", { key: observationKey, storageArea: localStorage }),
-  );
-  expect(redraw, "a removed review stops listening").not.toHaveBeenCalled();
-  redraw.mockRestore();
-  document.body.append(el);
-  await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("vf-device-invoices")).toBeNull();
-});
-it("reads this browser's invoices again only when told, not as the countdown ticks", async () => {
-  localStorage.setItem(observationKey, JSON.stringify(observation));
-  const { prepare } = scripted([
-    { status: "waiting", targetMs: instant + 84_000, remainingMs: 84_000 },
-    selected,
-  ]);
-  const { el } = await mount(prepare);
-  fakeClock();
-  try {
-    await ready(el);
-    await vi.waitFor(() => expect(remaining(el)).toBe("1:24"));
-    const read = vi.spyOn(Storage.prototype, "length", "get");
-    vi.advanceTimersByTime(2_000);
-    await el.updateComplete;
-    expect(remaining(el)).toBe("1:22");
-    expect(read).not.toHaveBeenCalled();
-    expect((await deviceInvoices(el))?.textContent).toContain(observation.invoiceNumber);
-  } finally {
-    vi.useRealTimers();
-  }
-});
-it("drops a returning device's report when the selected backup scope changes", async () => {
-  localStorage.setItem(observationKey, JSON.stringify(observation));
-  const { el } = await mount();
-  expect(await deviceInvoices(el)).not.toBeNull();
-  const recovery = el as Entry & {
-    context: Parameters<NonNullable<typeof FISCAL_SETUP.createRecovery>>[0];
-  };
-  const context = recovery.context;
-  recovery.context = { ...context, selection: { ...selection, taxId: "OTHER" } };
-  await recovery.updateComplete;
-  expect(el.shadowRoot!.querySelector("vf-device-invoices")).toBeNull();
-  recovery.context = {
-    ...context,
-    selection: { ...selection, environment: "preproduction" },
-  };
-  await recovery.updateComplete;
-  expect(el.shadowRoot!.querySelector("vf-device-invoices")).toBeNull();
-  recovery.context = context;
-  await recovery.updateComplete;
-  expect((await deviceInvoices(el))!.textContent).toContain(observation.invoiceNumber);
 });
 
 type Promotion = LitElement & ModulePromotionEntry;
@@ -1859,7 +1167,7 @@ it("an emergency switch with no second clock explains the wait, then carries on 
     });
     await el.updateComplete;
     expect(action(el)).toBeUndefined();
-    noSeries(el);
+    expect(el.shadowRoot!.querySelector("[data-test=selected-hour]")).toBeNull();
   } finally {
     vi.useRealTimers();
   }
@@ -1990,16 +1298,17 @@ it("a Spanish handover start omits series and offers Continuar", async () => {
 
   expect(button(el, "continue").textContent!.trim()).toBe("Continuar");
 });
-it("a restore omits series, in the chosen language and draws no Continue", async () => {
-  const { el } = await pressed();
+it("a selected restore returns its credentials without a series screen or Continue", async () => {
+  const { el } = await startRestore();
   await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
   for (const locale of ["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"]) {
     el.locale = locale;
     await el.updateComplete;
     noSeries(el);
   }
-
+  expect(el.shadowRoot!.querySelector("[data-test=selected-hour]")).toBeNull();
   expect(el.shadowRoot!.querySelector("[data-test=continue]")).toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-test=edit-details]")).toBeNull();
 });
 it("compares and selects a promotion without a recovery key or recovery declarations, by itself on an emergency switch", async () => {
   let decision = clock;
@@ -2252,56 +1561,18 @@ const deviceOnly = {
   usable: clock.usable.filter((r) => r.source !== "internet"),
   unavailable: [{ source: "internet", result: "unavailable" as const, reason: "offline" }],
 };
-/** Mounts with `scripted`'s double, gives the key and both statements and presses Proceed. */
-async function pressed(answers?: unknown[], decision: typeof clock = clock) {
+async function startRestore(answers?: unknown[], decision: typeof clock = clock) {
   const { state, prepare } = scripted(answers);
   state.decision = decision;
-  const { el } = await mount(prepare);
-  await ready(el);
-  return { el, prepare, state };
+  return mountRestore(prepare);
 }
 const waitingAnswer = { status: "waiting", targetMs: instant + 61_000, remainingMs: 61_000 };
-it.each<[string, string | undefined, boolean, () => Promise<Entry>]>([
-  ["nothing is in yet", "Proceed", true, async () => (await mount()).el],
+it.each<[string, string | undefined, () => Promise<Entry>]>([
   [
-    "the key and one statement are in",
-    "Proceed",
-    true,
-    async () => {
-      const { el } = await mount();
-      await enterKey(el);
-      check(el, "recovery-old-box-stopped");
-      return el;
-    },
-  ],
-  [
-    "the key and both statements are in, without the details tick",
-    "Proceed",
-    true,
-    async () => {
-      const { el } = await mount();
-      await enterKey(el);
-      check(el, "recovery-old-box-stopped");
-      check(el, "recovery-sole-operation");
-      return el;
-    },
-  ],
-  [
-    "the key, both statements and the details tick are in",
-    "Proceed",
-    false,
-    async () => {
-      const { el } = await mount();
-      await fill(el);
-      return el;
-    },
-  ],
-  [
-    "the clocks differ after a press",
+    "the clocks differ",
     "Compare the clocks again",
-    false,
     async () => {
-      const { el } = await pressed(undefined, differing);
+      const { el } = await startRestore(undefined, differing);
       await vi.waitFor(() => expect(text(el)).toContain(DIFFER));
       return el;
     },
@@ -2309,9 +1580,8 @@ it.each<[string, string | undefined, boolean, () => Promise<Entry>]>([
   [
     "the box time is before this release",
     "Compare the clocks again",
-    false,
     async () => {
-      const { el } = await pressed(undefined, { ...clock, releaseBlocked: true });
+      const { el } = await startRestore(undefined, { ...clock, releaseBlocked: true });
       await vi.waitFor(() =>
         expect(text(el)).toContain("The box's time is earlier than this Waitron release."),
       );
@@ -2321,9 +1591,8 @@ it.each<[string, string | undefined, boolean, () => Promise<Entry>]>([
   [
     "the date is out of range",
     "Compare the clocks again",
-    false,
     async () => {
-      const { el } = await pressed(undefined, { ...clock, rangeBlocked: true });
+      const { el } = await startRestore(undefined, { ...clock, rangeBlocked: true });
       await vi.waitFor(() => expect(text(el)).toContain("outside the range"));
       return el;
     },
@@ -2331,9 +1600,8 @@ it.each<[string, string | undefined, boolean, () => Promise<Entry>]>([
   [
     "a later minute is already in use",
     "Compare the clocks again",
-    false,
     async () => {
-      const { el } = await pressed([
+      const { el } = await startRestore([
         { code: "sif.allocation_invalid", params: { reason: "minute_not_later" } },
       ]);
       await vi.waitFor(() =>
@@ -2343,26 +1611,10 @@ it.each<[string, string | undefined, boolean, () => Promise<Entry>]>([
     },
   ],
   [
-    "a run after a press failed",
+    "a clock check failed",
     "Try again",
-    false,
     async () => {
-      const { el } = await pressed([{ code: "setup.attempt_conflict" }]);
-      await vi.waitFor(() => expect(formError(el)).not.toBe(""));
-      return el;
-    },
-  ],
-  [
-    "the box refused the key",
-    "Proceed",
-    false,
-    async () => {
-      const { el } = await mount(
-        vi.fn(async () => {
-          throw { code: "promotion.break_glass_invalid", params: {}, status: 403 };
-        }),
-      );
-      await ready(el);
+      const { el } = await startRestore([{ code: "setup.attempt_conflict" }]);
       await vi.waitFor(() => expect(formError(el)).not.toBe(""));
       return el;
     },
@@ -2370,9 +1622,8 @@ it.each<[string, string | undefined, boolean, () => Promise<Entry>]>([
   [
     "this attempt's own name is found taken",
     undefined,
-    false,
     async () => {
-      const { el } = await pressed([
+      const { el } = await startRestore([
         { code: "sif.allocation_invalid", params: { reason: "minute_in_use" } },
       ]);
       await vi.waitFor(() =>
@@ -2382,30 +1633,28 @@ it.each<[string, string | undefined, boolean, () => Promise<Entry>]>([
     },
   ],
   [
-    "the page is sending Proceed's request",
-    "Proceed",
-    true,
+    "the clock check is waiting for selection",
+    undefined,
     async () => {
-      const { el } = await pressed([new Promise(() => {})]);
+      const { el, prepare } = await startRestore([new Promise(() => {})]);
+      await vi.waitFor(() => expect(selects(prepare)).toHaveLength(1));
       return el;
     },
   ],
   [
-    "a countdown after a press",
+    "a countdown",
     undefined,
-    false,
     async () => {
-      const { el } = await pressed([waitingAnswer]);
+      const { el } = await startRestore([waitingAnswer]);
       await vi.waitFor(() => expect(remaining(el)).toBe("1:01"));
       return el;
     },
   ],
   [
-    "a wait for a second clock after a press",
+    "a wait for a second clock",
     undefined,
-    false,
     async () => {
-      const { el } = await pressed(undefined, noSecondClock);
+      const { el } = await startRestore(undefined, noSecondClock);
       await vi.waitFor(() => expect(text(el)).toContain(RESTORE_OPEN));
       return el;
     },
@@ -2413,9 +1662,8 @@ it.each<[string, string | undefined, boolean, () => Promise<Entry>]>([
   [
     "only this device agrees, with no internet time, and both times are shown for Confirm the time",
     undefined,
-    false,
     async () => {
-      const { el } = await pressed(undefined, deviceOnly);
+      const { el } = await startRestore(undefined, deviceOnly);
       await vi.waitFor(() =>
         expect(button(el, "confirm-time").textContent?.trim()).toBe("Confirm the time"),
       );
@@ -2426,52 +1674,24 @@ it.each<[string, string | undefined, boolean, () => Promise<Entry>]>([
   [
     "the series are made",
     undefined,
-    false,
     async () => {
-      const { el } = await pressed();
+      const { el } = await startRestore();
       await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
       return el;
     },
   ],
-  [
-    "the details tick changed since a press",
-    "Proceed",
-    true,
-    async () => {
-      const { el } = await pressed([waitingAnswer]);
-      await vi.waitFor(() => expect(remaining(el)).toBe("1:01"));
-      check(el, "recovery-details-confirmed", false);
-      return el;
-    },
-  ],
-  [
-    "a statement changed since a press",
-    "Proceed",
-    true,
-    async () => {
-      const { el } = await pressed([waitingAnswer]);
-      await vi.waitFor(() => expect(remaining(el)).toBe("1:01"));
-      check(el, "recovery-sole-operation", false);
-      return el;
-    },
-  ],
-])("while %s the restore page's one button reads %s", async (_state, label, disabled, reach) => {
+])("while %s the restore clock action is %s", async (_state, label, reach) => {
   const el = await reach();
   await el.updateComplete;
   expect(action(el)).toBe(label);
-  if (label) expect(button(el, "compare").disabled).toBe(disabled);
+  if (label) expect(button(el, "compare").disabled).toBe(false);
 });
 it("names the restore page's buttons in Spanish", async () => {
-  const first = await mount();
-  first.el.locale = "es";
-  await first.el.updateComplete;
-  expect(action(first.el)).toBe("Continuar");
   const { state, prepare } = scripted([{ code: "setup.attempt_conflict" }]);
   state.decision = differing;
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   el.locale = "es";
   await el.updateComplete;
-  await ready(el);
   await vi.waitFor(() => expect(action(el)).toBe("Volver a comparar los relojes"));
   state.decision = clock;
   await userEvent.click(button(el, "compare"));
@@ -2479,11 +1699,13 @@ it("names the restore page's buttons in Spanish", async () => {
   expect(formError(el)).toBe("No se pudo completar la solicitud. Inténtalo de nuevo.");
 });
 it("uses the generic refusal when the cause is unknown", async () => {
-  const { el } = await pressed([{ code: "setup.attempt_conflict" }]);
+  const { el } = await startRestore([{ code: "setup.attempt_conflict" }]);
   await vi.waitFor(() => expect(formError(el)).toBe("Request unsuccessful, please try again."));
 });
-it("Compare the clocks again after Proceed carries on to the series once the clocks agree", async () => {
-  const { el, prepare, state } = await pressed(undefined, differing);
+it("Compare the clocks again carries on to the series once the clocks agree", async () => {
+  const { state, prepare } = scripted();
+  state.decision = differing;
+  const { el } = await mountRestore(prepare);
   await vi.waitFor(() => expect(action(el)).toBe("Compare the clocks again"));
   expect(selects(prepare)).toEqual([]);
   state.decision = clock;
@@ -2509,10 +1731,9 @@ it.each([
 ] as const)("%s: a date out of range says the date is unsupported", async (locale, words) => {
   const { state, prepare } = scripted();
   state.decision = { ...clock, rangeBlocked: true };
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   el.locale = locale;
   await el.updateComplete;
-  await ready(el);
   await vi.waitFor(() => expect(text(el)).toContain(words));
 });
 const detailRows = (el: LitElement, list: string) =>
@@ -2520,41 +1741,6 @@ const detailRows = (el: LitElement, list: string) =>
     row.querySelector("dt")?.textContent?.trim(),
     row.querySelector("dd")?.textContent?.replace(/\s+/g, " ").trim(),
   ]);
-it("Check this venue lists the backup's details one to a row, and no clock rows", async () => {
-  const { el } = await pressed();
-  expect(el.shadowRoot!.querySelector("h4")?.textContent?.trim()).toBe("Check this venue");
-  expect(detailRows(el, "venue-review")).toEqual([
-    ["Environment", "Production"],
-    ["Country", "Spain"],
-    ["Taxpayer NIF", "B12345674"],
-    ["Time zone", "Central European Time"],
-  ]);
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-clock=read]")).not.toBeNull());
-  expect(el.shadowRoot!.querySelectorAll("[data-test=check-venue] dl.details")).toHaveLength(1);
-  for (const gone of ["Box time", "Server time", "matches", "14:30"])
-    expect(text(el)).not.toContain(gone);
-  expect(text(el)).not.toContain(new Date(instant).toISOString());
-});
-it.each(["", "E1"])(
-  "a backup whose country code %j the browser cannot name shows the code as stored",
-  async (country) => {
-    const host = document.createElement("main");
-    applyTokens(host);
-    document.body.append(host);
-    hosts.push(host);
-    const el = FISCAL_SETUP.createRecovery!({
-      locale: "en",
-      selection: { ...selection, country },
-      binding: { ...binding },
-      prepare: vi.fn(async () => {
-        throw new Error("nothing is sent before Proceed");
-      }),
-    }) as Entry;
-    host.append(el);
-    await el.updateComplete;
-    expect(detailRows(el, "venue-review")).toContainEqual(["Country", country]);
-  },
-);
 it("clocks that differ show one time per clock and ask which is correct; The box and Both times are wrong send nothing", async () => {
   const decision = {
     ...clock,
@@ -2566,7 +1752,9 @@ it("clocks that differ show one time per clock and ask which is correct; The box
     disagreement: true,
   };
   for (const choice of ["server-correct", "both-wrong"]) {
-    const { el, prepare } = await pressed(undefined, decision);
+    const { state, prepare } = scripted();
+    state.decision = decision;
+    const { el } = await mountRestore(prepare);
     await vi.waitFor(() => expect(text(el)).toContain(DIFFER));
     expect(detailRows(el, "clock-times")).toEqual([
       ["Box time", "18 Oct 2026 14:30"],
@@ -2584,46 +1772,10 @@ it("clocks that differ show one time per clock and ask which is correct; The box
     expect(action(el)).toBe("Compare the clocks again");
   }
 });
-it("Edit these details sends nothing and asks to go back to choosing the backup", async () => {
-  const { el, prepare, host } = await mount();
-  await fill(el);
-  const asked: Event[] = [];
-  host.addEventListener("recovery-edit-details", (event) => asked.push(event));
-  const change = button(el, "edit-details");
-  expect(change.textContent?.trim()).toBe("Edit these details");
-  expect(change.getAttribute("variant")).toBe("secondary");
-  await userEvent.click(change);
-  expect(asked).toHaveLength(1);
-  expect(asked[0]!.composed).toBe(true);
-  expect(prepare).not.toHaveBeenCalled();
-});
-it("after Proceed the second screen omits series, and the restore can still read its credentials", async () => {
-  const { el } = await pressed();
-  await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
-  noSeries(el);
-
-  expect(el.shadowRoot!.querySelector<HTMLElement>("[data-test=check-venue]")?.hidden).toBe(true);
-  expect(el.shadowRoot!.querySelector("[data-test=edit-details]")).toBeNull();
-  expect(el.readCredentials()).not.toBeNull();
-});
-it("in Spanish the restore page asks which clock is correct and offers Editar estos datos, never pide ayuda", async () => {
-  const { state, prepare } = scripted();
-  state.decision = { ...clock, disagreement: true };
-  const host = document.createElement("main");
-  applyTokens(host);
-  document.body.append(host);
-  hosts.push(host);
-  const el = FISCAL_SETUP.createRecovery!({
-    locale: "es",
-    selection: { ...selection },
-    binding: { ...binding },
-    prepare,
-  }) as Entry;
-  host.append(el);
+it("in Spanish the restore page asks which clock is correct, never pide ayuda", async () => {
+  const { el } = await startRestore(undefined, differing);
+  el.locale = "es";
   await el.updateComplete;
-  await fill(el);
-  expect(button(el, "edit-details").textContent?.trim()).toBe("Editar estos datos");
-  await proceed(el);
   await vi.waitFor(() =>
     expect(text(el)).toContain(
       "Es muy importante que la hora del servidor sea correcta. ¿Cuál es la correcta?",
@@ -2637,6 +1789,18 @@ it("in Spanish the restore page asks which clock is correct and offers Editar es
     "Corrige la hora de este dispositivo y vuelve a conectarte al servidor.",
   );
 });
+it("lays out the handover venue details in a label and value grid", async () => {
+  const el = await mountPromotion(vi.fn());
+  const list = el.shadowRoot!.querySelector("[data-test=venue-review]")!;
+  const space = getComputedStyle(el).getPropertyValue("--wt-space-3").trim();
+  expect(space).toMatch(/px$/);
+  expect(getComputedStyle(list).display).toBe("grid");
+  expect(getComputedStyle(list.querySelector("div")!).display).toBe("contents");
+  expect(getComputedStyle(list.querySelector("dd")!).textAlign).toBe("start");
+  expect(getComputedStyle(list).marginBlockStart).toBe(space);
+  expect(getComputedStyle(list).marginBlockEnd).toBe(space);
+});
+
 it("a handover start offers Edit these details, which sends nothing", async () => {
   const prepare = vi.fn(async () => {
     throw new Error("nothing is sent before Proceed");
@@ -2647,31 +1811,23 @@ it("a handover start offers Edit these details, which sends nothing", async () =
   const asked: Event[] = [];
   el.addEventListener("recovery-edit-details", (event) => asked.push(event));
   expect(button(el, "edit-details").textContent?.trim()).toBe("Edit these details");
+  expect(button(el, "edit-details").getAttribute("variant")).toBe("secondary");
   await userEvent.click(button(el, "edit-details"));
   expect(asked).toHaveLength(1);
+  expect(asked[0]!.composed).toBe(true);
   expect(prepare).not.toHaveBeenCalled();
   expect(detailRows(el, "venue-review")).toEqual([["Time zone", "Eastern Time"]]);
 });
-it("after Proceed focus moves to the second screen's heading, and the screen is announced", async () => {
-  const { el } = await pressed();
-  await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
-  const heading = el.shadowRoot!.querySelector("h3")!;
-  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(heading));
-
-  expect(heading.tabIndex).toBe(-1);
-  expect(heading.parentElement?.getAttribute("role")).toBe("status");
-});
-it("series that arrive while the person is in another field leave focus in that field", async () => {
+it("a restore selected while the person is in another field leaves focus there", async () => {
   let answer: ((value: unknown) => void) | undefined;
-  const { el } = await pressed([new Promise((resolve) => (answer = resolve))]);
+  const { el, prepare } = await startRestore([new Promise((resolve) => (answer = resolve))]);
   const elsewhere = document.createElement("input");
   document.body.append(elsewhere);
   hosts.push(elsewhere);
-  await vi.waitFor(() => expect(answer).toBeTypeOf("function"));
+  await vi.waitFor(() => expect(selects(prepare)).toHaveLength(1));
   elsewhere.focus();
   answer!(selected);
   await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
-
   await el.updateComplete;
   expect(document.activeElement).toBe(elsewhere);
 });
@@ -2708,14 +1864,14 @@ const deviceLine = (el: LitElement) =>
 it("a restore on clocks that differ sets the box's clock from This device and makes the series with nobody pressing", async () => {
   const answer = settable({ status: "set" });
   const prepare = vi.fn(async (request: { proposal: unknown }) => answer(request.proposal));
-  const { el } = await mount(prepare);
-  await ready(el);
+  const { el } = await mountRestore(prepare);
   await vi.waitFor(() => expect(text(el)).toContain(DIFFER));
   expect(choices(el)).toEqual(["The box", "This device", "Both times are wrong"]);
   const before = prepare.mock.calls.length;
   await userEvent.click(button(el, "device-correct"));
-  await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
-
+  await vi.waitFor(() =>
+    expect(el.readCredentials()?.recoveryOperation.input).toEqual(selected.input),
+  );
   expect(actionsOf(prepare).slice(before)).toEqual([
     "clock-challenge",
     "set-clock",
@@ -2729,7 +1885,7 @@ it("a restore on clocks that differ sets the box's clock from This device and ma
     proposal: { browser: { challengeId: string; instantMs: number } };
   };
   expect(sent.binding).toEqual(binding);
-  expect(sent.nodeRecoverySecret).toBeTruthy();
+  expect(sent.nodeRecoverySecret).toBe(MASTER_KEY);
   expect(sent.proposal.browser.challengeId).toBe("challenge");
   expect(Number.isSafeInteger(sent.proposal.browser.instantMs)).toBe(true);
 });
@@ -2742,8 +1898,7 @@ it.each([
 ])("a restore clock refusal for %s keeps its cause and choices", async (reason, line) => {
   const answer = settable({ status: "refused", reason });
   const prepare = vi.fn(async (request: { proposal: unknown }) => answer(request.proposal));
-  const { el } = await mount(prepare);
-  await ready(el);
+  const { el } = await mountRestore(prepare);
   await vi.waitFor(() => expect(choices(el)).toHaveLength(3));
   const before = prepare.mock.calls.length;
   await userEvent.click(button(el, "device-correct"));
@@ -2757,8 +1912,7 @@ it("a restore's later minute after the set says this device's time is probably w
     throw { code: "sif.allocation_invalid", params: { reason: "minute_not_later" } };
   });
   const prepare = vi.fn(async (request: { proposal: unknown }) => answer(request.proposal));
-  const { el } = await mount(prepare);
-  await ready(el);
+  const { el } = await mountRestore(prepare);
   await vi.waitFor(() => expect(choices(el)).toHaveLength(3));
   await userEvent.click(button(el, "device-correct"));
   await vi.waitFor(() =>
@@ -2794,8 +1948,7 @@ it("a handover start sets the spare's clock from This device and carries on to t
 it("when only this device agrees, Confirm the time compares again and selects with confirmed", async () => {
   const { state, prepare } = scripted();
   state.decision = deviceOnly;
-  const { el } = await mount(prepare);
-  await ready(el);
+  const { el } = await mountRestore(prepare);
   await vi.waitFor(() =>
     expect(button(el, "confirm-time").textContent?.trim()).toBe("Confirm the time"),
   );
@@ -2811,7 +1964,9 @@ it("when only this device agrees, Confirm the time compares again and selects wi
   await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
 });
 it("Compare the clocks again with no internet time, once the clocks agree, offers Confirm the time and sends no select until it is pressed", async () => {
-  const { el, prepare, state } = await pressed(undefined, differing);
+  const { state, prepare } = scripted();
+  state.decision = differing;
+  const { el } = await mountRestore(prepare);
   await vi.waitFor(() => expect(action(el)).toBe("Compare the clocks again"));
   state.decision = deviceOnly;
   await userEvent.click(button(el, "compare"));
@@ -2829,15 +1984,14 @@ it("Compare the clocks again with no internet time, once the clocks agree, offer
   );
   await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
 });
-it("a wait after a Proceed with the internet's time that ends with only this device agreeing shows both times and stops for Confirm the time", async () => {
+it("a wait that starts with the internet's time that ends with only this device agreeing shows both times and stops for Confirm the time", async () => {
   const { state, prepare } = scripted([
     { status: "waiting", targetMs: instant + 90_000, remainingMs: 90_000 },
     selected,
   ]);
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   fakeClock();
   try {
-    await ready(el);
     await vi.waitFor(() => expect(remaining(el)).toBeDefined());
     vi.advanceTimersByTime(0);
     await el.updateComplete;
@@ -2925,7 +2079,7 @@ it("an emergency switch draws no details tick, series, Edit, Clear or Proceed, c
     comparisonId: "comparison-1",
   });
   await el.updateComplete;
-  noSeries(el);
+  expect(el.shadowRoot!.querySelector("[data-test=selected-hour]")).toBeNull();
   expect(el.shadowRoot!.querySelector("[data-test=continue]")).toBeNull();
   for (const name of ["clock-times", "clock-confirm", "clock-refused", "clock-heading"])
     expect(el.shadowRoot!.querySelector(`[data-test=${name}]`), name).toBeNull();
@@ -3538,261 +2692,6 @@ it("on an emergency switch a refused check shows its refusal and Try again with 
   expect(actions.error).toBe(recoveryHourStrings.en.promotionThrottled);
 });
 
-async function recoveryPack(
-  file: Partial<import("@waitron/recovery-pack").RecoveryPackFile>,
-): Promise<Uint8Array<ArrayBuffer>> {
-  const { default: monoUrl } = await import("../assets/register-noto-sans-mono.ttf?url");
-  const { renderRecoveryPack } = await import("@waitron/recovery-pack");
-  const fontUrl = (await import("../assets/register-noto-sans.ttf?url")).default;
-  const madeAt = "2026-10-17T12:40:00.000Z";
-  return renderRecoveryPack({
-    locale: "en",
-    timeZone: "Europe/Madrid",
-    loadFonts: async () => ({
-      regular: new Uint8Array(await (await fetch(fontUrl)).arrayBuffer()),
-      mono: new Uint8Array(await (await fetch(monoUrl)).arrayBuffer()),
-    }),
-    pack: { venueName: "Olivo Centro", madeAt, number: 3 },
-    parts: [],
-    file: {
-      kind: "waitron-recovery-pack",
-      version: 2,
-      number: 3,
-      madeAt,
-      bucketCode: null,
-      masterKey: MASTER_KEY,
-      masterKeyName: selection.keyName,
-      masterKeyHeldBy: null,
-      ...file,
-    },
-  });
-}
-const attachedFile = (
-  file: Partial<import("@waitron/recovery-pack").RecoveryPackFile>,
-): import("@waitron/recovery-pack").RecoveryPackFile => ({
-  kind: "waitron-recovery-pack",
-  version: 2,
-  number: 3,
-  madeAt: "2026-10-17T12:40:00.000Z",
-  bucketCode: null,
-  masterKey: MASTER_KEY,
-  masterKeyName: selection.keyName,
-  masterKeyHeldBy: null,
-  ...file,
-});
-/**
- * A pack PDF holding these fields' file, which the renderer will not draw when it holds no master
- * key: its attached file and the digest naming it, on an otherwise blank page.
- */
-async function attachedPack(
-  file: Partial<import("@waitron/recovery-pack").RecoveryPackFile>,
-): Promise<Uint8Array<ArrayBuffer>> {
-  const { buildRecoveryPackFile } = await import("@waitron/recovery-pack");
-  return carrierPack(buildRecoveryPackFile(attachedFile(file)));
-}
-/**
- * The same, its file also carrying `archiveCode` and `backupKey`, both null, as the format required
- * of every pack file before A1323 PR 4b-2. It is written in canonical form and the PDF names its
- * true digest, so only its shape is wrong.
- */
-async function packWithArchiveFields(
-  file: Partial<import("@waitron/recovery-pack").RecoveryPackFile>,
-): Promise<Uint8Array<ArrayBuffer>> {
-  const { canonicalJson } = await import("@waitron/recovery-pack");
-  const fields = { ...attachedFile(file), archiveCode: null, backupKey: null };
-  return carrierPack(new TextEncoder().encode(canonicalJson(fields)));
-}
-async function carrierPack(bytes: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
-  const { PACK_ATTACHMENT } = await import("@waitron/recovery-pack");
-  const { default: PDFKit } = await import("pdfkit");
-  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes)));
-  const digest = "sha256-v1:" + Array.from(hash, (n) => n.toString(16).padStart(2, "0")).join("");
-  const fontUrl = (await import("../assets/register-noto-sans.ttf?url")).default;
-  const font = new Uint8Array(await (await fetch(fontUrl)).arrayBuffer());
-  // The font is given so the document never loads PDFKit's built-in one from disk.
-  const pdf = new PDFKit({
-    info: { WaitronRecoveryDigest: digest } as never,
-    font: font as unknown as string,
-  });
-  const chunks: Uint8Array[] = [];
-  const done = new Promise<Uint8Array<ArrayBuffer>>((resolve, reject) => {
-    pdf.on("data", (chunk: Uint8Array) => chunks.push(chunk));
-    pdf.on("error", reject);
-    pdf.on("end", () => {
-      const out = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
-      let offset = 0;
-      for (const chunk of chunks) {
-        out.set(chunk, offset);
-        offset += chunk.length;
-      }
-      resolve(out);
-    });
-  });
-  pdf.file(bytes.buffer as never, { name: PACK_ATTACHMENT, type: "application/json" });
-  pdf.end();
-  return done;
-}
-/**
- * Chooses a PDF through the field's own file input, as the button's file dialog would, and waits
- * for the field to show what it read.
- */
-async function choosePdf(el: Entry, bytes: Uint8Array<ArrayBuffer>) {
-  const key = el.shadowRoot!.querySelector<LitElement & { pdfRead: Promise<void> | null }>(
-    "wt-master-key-input",
-  )!;
-  await key.updateComplete;
-  const chooser = key.shadowRoot!.querySelector<HTMLInputElement>('input[type="file"]')!;
-  const files = new DataTransfer();
-  files.items.add(new File([bytes], "recovery.pdf", { type: "application/pdf" }));
-  chooser.files = files.files;
-  chooser.dispatchEvent(new Event("change", { bubbles: true }));
-  await key.pdfRead;
-  await el.updateComplete;
-}
-/** The markup and text of a node and of every shadow root under it. */
-function markupWithin(node: Element): string {
-  const root = node.shadowRoot;
-  if (root === null) return "";
-  return [
-    root.innerHTML,
-    root.textContent,
-    ...[...root.querySelectorAll("*")].map(markupWithin),
-  ].join("\n");
-}
-const sentKeys = (prepare: Mock<(request: { proposal: unknown }) => Promise<unknown>>) =>
-  prepare.mock.calls.map(
-    ([r]) => (r as unknown as { nodeRecoverySecret?: string }).nodeRecoverySecret,
-  );
-it("the restore review takes the master key, typed in any form, and sends its printed form as nodeRecoverySecret", async () => {
-  const { el, prepare } = await mount();
-  const key = el.shadowRoot!.querySelector<LitElement & { keyName?: string }>(
-    "wt-master-key-input",
-  )!;
-  expect(key, "the restore review draws the master-key field").not.toBeNull();
-  expect(key.keyName).toBe(selection.keyName);
-  const field = await keyInput(el);
-  expect((field as unknown as { label: string }).label).toBe("Master key");
-  expect(field.shadowRoot!.querySelector("input")!.placeholder).toBe("");
-  expect(text(key as unknown as Entry)).toContain("Choose the recovery pack PDF");
-  const raw = MASTER_KEY.replaceAll(" ", "");
-  await typeKey(
-    el,
-    `${raw.slice(0, 9).toLowerCase()}-\t${raw.slice(9, 20)}\n ${raw.slice(20).toLowerCase()}`,
-  );
-  check(el, "recovery-old-box-stopped");
-  check(el, "recovery-sole-operation");
-  check(el, "recovery-details-confirmed");
-  await proceed(el);
-  await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
-  expect(el.readCredentials()!.nodeRecoverySecret).toBe(MASTER_KEY);
-  expect(new Set(sentKeys(prepare))).toEqual(new Set([MASTER_KEY]));
-});
-it("choosing a pack PDF fills the master key", async () => {
-  const { el, prepare } = await mount();
-  await choosePdf(el, await recoveryPack({}));
-  expect(field(await keyInput(el)).value).toBe(MASTER_KEY);
-  const shown = [el.outerHTML, markupWithin(el)].join("\n");
-  expect(shown, "the check reads the master-key field's own markup").toContain('name="master-key"');
-  for (const form of [MASTER_KEY, MASTER_KEY.replaceAll(" ", "")]) {
-    expect(el.outerHTML).not.toContain(form);
-    expect(el.shadowRoot!.textContent).not.toContain(form);
-    expect(shown).not.toContain(form);
-  }
-  check(el, "recovery-old-box-stopped");
-  check(el, "recovery-sole-operation");
-  check(el, "recovery-details-confirmed");
-  await proceed(el);
-  await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
-  expect(new Set(sentKeys(prepare))).toEqual(new Set([MASTER_KEY]));
-});
-const field = (input: LitElement) => input.shadowRoot!.querySelector<HTMLInputElement>("input")!;
-it.each([
-  [
-    "a pack for another master key",
-    () => recoveryPack({ masterKeyName: "2026-09-02 · ABCD" }),
-    "Wrong master key. The expected key is dated 2026-10-17 · K7QX.",
-  ],
-  [
-    "a pack that does not hold the master key",
-    () => attachedPack({ masterKey: null, masterKeyHeldBy: 1 }),
-    "This recovery pack does not hold the master key. It is on recovery pack 1.",
-  ],
-  [
-    "a pack whose file still carries archiveCode and backupKey",
-    () => packWithArchiveFields({ masterKey: null, masterKeyHeldBy: 1 }),
-    "This recovery pack PDF is damaged.",
-  ],
-  [
-    "a PDF that is not a recovery pack",
-    async () => {
-      const { PDFDocument } = await import("pdf-lib");
-      const stripped = await PDFDocument.create();
-      stripped.addPage();
-      return new Uint8Array(await stripped.save());
-    },
-    "This PDF is not a recovery pack.",
-  ],
-] as const)("choosing %s says so under the field and sends no key", async (_, bytes, line) => {
-  const { el, prepare } = await mount();
-  await choosePdf(el, await bytes());
-  expect(await keyFieldError(el)).toBe(line);
-  expect(field(await keyInput(el)).value).toBe("");
-  check(el, "recovery-old-box-stopped");
-  check(el, "recovery-sole-operation");
-  check(el, "recovery-details-confirmed");
-  expect(el.readCredentials()).toBeNull();
-  expect(prepare).not.toHaveBeenCalled();
-});
-it("a pack whose file still carries archiveCode and backupKey is refused for its shape, not its digest", async () => {
-  const { readRecoveryPackPdf } = await import("@waitron/recovery-pack/src/read-pack-pdf.js");
-  const { RecoveryPackFileError } = await import("@waitron/recovery-pack");
-  const bytes = await packWithArchiveFields({ masterKey: null, masterKeyHeldBy: 1 });
-  expect(await readRecoveryPackPdf(bytes).catch((error: unknown) => error)).toEqual(
-    new RecoveryPackFileError("shape"),
-  );
-});
-it.each([
-  [
-    "identifies the key without a date",
-    {
-      code: "promotion.break_glass_invalid",
-      params: { masterKeyId: "1caa45f2d2fe567b", keyNumber: 2 },
-      status: 403,
-    },
-    "Wrong master key.",
-  ],
-  ["names another key than the preview's", REFUSED_KEY, WRONG_KEY],
-  [
-    "names no key",
-    { code: "promotion.break_glass_invalid", params: {}, status: 403 },
-    "The master key was not accepted.",
-  ],
-])("a refusal that %s says so under the field until the key changes", async (_, refusal, line) => {
-  const { prepare } = scripted();
-  prepare.mockImplementation(async () => {
-    throw refusal;
-  });
-  const { el } = await mount(prepare);
-  await ready(el);
-  await vi.waitFor(async () => expect(await keyFieldError(el)).toBe(line));
-  await typeKey(el, "q");
-  expect(await keyFieldError(el)).toBe("");
-});
-it("a key refused twice shows the wrong-key line both times", async () => {
-  const { prepare } = scripted();
-  prepare.mockImplementation(async () => {
-    throw REFUSED_KEY;
-  });
-  const { el } = await mount(prepare);
-  await ready(el);
-  await vi.waitFor(async () => expect(await keyFieldError(el)).toBe(WRONG_KEY));
-  await enterKey(el);
-  expect(await keyFieldError(el)).toBe("");
-  const before = prepare.mock.calls.length;
-  await proceed(el);
-  await vi.waitFor(() => expect(prepare.mock.calls.length).toBeGreaterThan(before));
-  await vi.waitFor(async () => expect(await keyFieldError(el)).toBe(WRONG_KEY));
-});
 it.each(["controlled", "emergency"] as const)(
   "promoting draws no master-key field (%s)",
   async (scenario) => {
@@ -3803,28 +2702,3 @@ it.each(["controlled", "emergency"] as const)(
     expect(el.shadowRoot!.querySelector("wt-master-key-input")).toBeNull();
   },
 );
-it("the parent's refusal of the master key shows under the field, and twice", async () => {
-  const { el } = await mount();
-  await fill(el);
-  const edited: string[] = [];
-  el.addEventListener("recovery-field-edited", (event) =>
-    edited.push((event as CustomEvent).detail.field),
-  );
-  const refuse = async () => {
-    el.errorMessage = WRONG_KEY;
-    el.refusedField = "nodeRecoverySecret";
-    await el.updateComplete;
-  };
-  await refuse();
-  expect(await keyFieldError(el)).toBe(WRONG_KEY);
-  expect(
-    (el.shadowRoot!.querySelector("wt-form-actions") as HTMLElement & { error: string }).error,
-  ).toBe("Request unsuccessful, please try again.");
-  await enterKey(el);
-  expect(await keyFieldError(el)).toBe("");
-  expect(edited).toEqual(["nodeRecoverySecret"]);
-  el.refusedField = undefined;
-  await el.updateComplete;
-  await refuse();
-  expect(await keyFieldError(el)).toBe(WRONG_KEY);
-});
