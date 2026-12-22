@@ -4,11 +4,15 @@ import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import type { DashboardApi } from "../api/client.js";
 import { t } from "../i18n/t.js";
+import { FirstListRead } from "./first-list-read.js";
+import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
 
 @customElement("dashboard-handover-report-warning")
 export class HandoverReportWarning extends LitElement {
   static override styles = [
     baseStyles,
+    FirstListRead.styles,
+    dashboardReadNoticeStyles,
     css`
       :host {
         display: block;
@@ -32,6 +36,8 @@ export class HandoverReportWarning extends LitElement {
   ];
   @property({ attribute: false }) api!: DashboardApi;
   @state() private status: "unconfirmed" | "empty" | "unavailable" = "empty";
+  #failure: unknown;
+  readonly #firstRead = new FirstListRead(this, () => this.loading && this.status === "empty");
   @state() private loading = false;
   @state() private hasEmergencyHandover = false;
   @state() private hasReturnedInvoices = false;
@@ -49,7 +55,8 @@ export class HandoverReportWarning extends LitElement {
       this.hasReturnedInvoices = result.hasReturnedInvoices;
       this.status =
         result.hasEmergencyHandover || result.hasReturnedInvoices ? "unconfirmed" : "empty";
-    } catch {
+    } catch (error) {
+      this.#failure = error;
       this.status = "unavailable";
     } finally {
       this.loading = false;
@@ -59,19 +66,24 @@ export class HandoverReportWarning extends LitElement {
     return html`<div role="status">
       ${
         this.status === "empty"
-          ? nothing
-          : html`<div class="notice">
-              ${
-                this.status === "unavailable"
-                  ? html`<span>${t("handover_warning.unavailable")}</span>`
-                  : html`${this.hasEmergencyHandover ? html`<span>${t("handover_warning.unconfirmed")}</span>` : nothing}
-                    ${this.hasReturnedInvoices ? html`<span>${t("handover_warning.returned")}</span>` : nothing}`
-              }
-              ${this.status === "unconfirmed" ? html`<a href="/handover-intervals">${t("handover_warning.check")}</a>` : nothing}
-              <wt-button .disabled=${this.loading} @click=${() => void this.#load()}
-                >${t("handover_warning.refresh")}</wt-button
-              >
-            </div>`
+          ? this.loading
+            ? this.#firstRead.render()
+            : nothing
+          : this.status === "unavailable"
+            ? dashboardReadNotice(
+                this.#failure,
+                () => this.#load(),
+                t("handover_warning.unavailable"),
+                this.loading,
+              )
+            : html`<div class="notice">
+                ${this.hasEmergencyHandover ? html`<span>${t("handover_warning.unconfirmed")}</span>` : nothing}
+                ${this.hasReturnedInvoices ? html`<span>${t("handover_warning.returned")}</span>` : nothing}
+                <a href="/handover-intervals">${t("handover_warning.check")}</a>
+                <wt-button .disabled=${this.loading} @click=${() => void this.#load()}
+                  >${t("handover_warning.refresh")}</wt-button
+                >
+              </div>`
       }
     </div>`;
   }
