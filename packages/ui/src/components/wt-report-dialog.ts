@@ -110,7 +110,8 @@ export class WtReportDialog extends LitElement {
   override willUpdate(changed: PropertyValues): void {
     if (!changed.has("open") && !changed.has("cloud")) return;
     this.cloudRequest?.abort();
-    if (changed.has("open") || this.localState !== "saved") this.localState = undefined;
+    if (changed.has("open")) this.localState = undefined;
+    else if (this.localState === "saving") this.localState = "failed";
     this.cloudPreview = undefined;
     this.delivery = undefined;
     this.descriptionDelivery = undefined;

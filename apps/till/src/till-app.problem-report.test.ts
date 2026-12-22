@@ -111,6 +111,7 @@ it.each([true, false])(
     expect(root.querySelector("[data-save], [data-send]")).toBeNull();
     expect(saveProblemReport).toHaveBeenCalledOnce();
     expect(root.activeElement).toBe(root.querySelector('[slot="cancel"]'));
+    expect(root.querySelector('[aria-live="polite"]')?.textContent).toBe(t("problem_report.saved"));
     connection.mockReturnValue(false);
     window.dispatchEvent(new Event("offline"));
     reportOf(el).requestUpdate();
@@ -290,33 +291,51 @@ it.each([
   },
 );
 
-it("saves edited words as a new report when the first reply is lost", async () => {
-  const saveProblemReport = vi.fn().mockRejectedValueOnce(new Error()).mockResolvedValue(undefined);
-  const { el } = await clockApp({
-    enabled: false,
-    api: { saveProblemReport, previewProblemReport: async () => ({ available: false }) },
-  });
-  await signIn(el);
-  await working(el);
-  const menu = await openTillMore(el.shadowRoot!.querySelector("till-shell")!, "phone");
-  await userEvent.click(menu.querySelector<WtButton>("[data-report-problem]")!);
-  const dialog = dialogOf(el);
-  const root = dialog.shadowRoot!;
-  const save = root.querySelector<WtButton>("[data-save]")!;
-  const first = data(preview(dialog));
-  await userEvent.click(save);
-  await expect
-    .poll(() => root.querySelector("wt-form-actions")?.error)
-    .toBe(t("first_read.failed"));
-  await editReport(dialog, "Printer jam");
-  const edited = preview(dialog);
-  expect(data(edited).id).not.toBe(first.id);
-  expect(data(edited)).toEqual({ ...first, id: data(edited).id, description: "Printer jam" });
-  await userEvent.click(save);
-  await expect.poll(() => root.querySelector("wt-modal")?.heading).toBe(t("problem_report.saved"));
-  expect(saveProblemReport.mock.calls[1]![0]).toEqual({
-    reportId: data(edited).id,
-    description: "Printer jam",
-    text: edited,
-  });
-});
+it.each(["refused", "offline"])(
+  "saves edited words as a new report after a lost reply (%s)",
+  async (reason) => {
+    const connection = vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
+    const pending = Promise.withResolvers<void>();
+    const saveProblemReport = vi.fn().mockResolvedValue(undefined);
+    if (reason === "offline") saveProblemReport.mockReturnValueOnce(pending.promise);
+    else saveProblemReport.mockRejectedValueOnce(new Error());
+    const { el } = await clockApp({
+      enabled: false,
+      api: { saveProblemReport, previewProblemReport: async () => ({ available: false }) },
+    });
+    await signIn(el);
+    await working(el);
+    const menu = await openTillMore(el.shadowRoot!.querySelector("till-shell")!, "phone");
+    await userEvent.click(menu.querySelector<WtButton>("[data-report-problem]")!);
+    const dialog = dialogOf(el);
+    const root = dialog.shadowRoot!;
+    const save = root.querySelector<WtButton>("[data-save]")!;
+    const first = data(preview(dialog));
+    await userEvent.click(save);
+    if (reason === "offline") {
+      connection.mockReturnValue(false);
+      window.dispatchEvent(new Event("offline"));
+      await expect.poll(() => root.querySelector("[data-save]")).toBeNull();
+      pending.resolve();
+      connection.mockReturnValue(true);
+      window.dispatchEvent(new Event("online"));
+      await expect.poll(() => root.querySelector("[data-save]")).not.toBeNull();
+    } else
+      await expect
+        .poll(() => root.querySelector("wt-form-actions")?.error)
+        .toBe(t("first_read.failed"));
+    await editReport(dialog, "Printer jam");
+    const edited = preview(dialog);
+    expect(data(edited).id).not.toBe(first.id);
+    expect(data(edited)).toEqual({ ...first, id: data(edited).id, description: "Printer jam" });
+    await userEvent.click(root.querySelector<WtButton>("[data-save]")!);
+    await expect
+      .poll(() => root.querySelector("wt-modal")?.heading)
+      .toBe(t("problem_report.saved"));
+    expect(saveProblemReport.mock.calls[1]![0]).toEqual({
+      reportId: data(edited).id,
+      description: "Printer jam",
+      text: edited,
+    });
+  },
+);

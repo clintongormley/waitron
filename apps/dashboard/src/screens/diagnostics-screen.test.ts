@@ -1025,29 +1025,38 @@ describe("saved till reports", () => {
     expect(el.shadowRoot!.textContent).not.toContain(t("problem_report.missing"));
   });
 
-  it("does not restore a deleted row when an older refresh finishes", async () => {
-    visit("/diagnostics");
-    const late = Promise.withResolvers<(typeof report)[]>();
-    const api = stubApi({
-      getSavedReports: vi.fn().mockResolvedValueOnce([report]).mockReturnValue(late.promise),
-      getSavedReport: async () => ({ text: "saved" }),
-      deleteSavedReport: async () => {},
-    });
-    const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", { api });
-    await flush(el);
-    await userEvent.click(q(el, "[data-refresh-reports]")!);
-    await userEvent.click(
-      q(el, "wt-data-table")!.shadowRoot!.querySelector<HTMLElement>(
-        'a[href="/diagnostics/report/r1"]',
-      )!,
-    );
-    await page.getByRole("button", { name: t("action.delete_dialog"), exact: true }).click();
-    await page.getByRole("button", { name: t("action.delete"), exact: true }).click();
-    await expect.poll(() => location.pathname).toBe("/diagnostics");
-    late.resolve([{ ...report }]);
-    await flush(el);
-    expect(q(el, "wt-data-table")!.shadowRoot!.textContent).not.toContain(report.description);
-  });
+  it.each(["before", "after"])(
+    "keeps the confirmation and deletion when refresh finishes %s delete",
+    async (when) => {
+      visit("/diagnostics");
+      const late = Promise.withResolvers<(typeof report)[]>();
+      const api = stubApi({
+        getSavedReports: vi.fn().mockResolvedValueOnce([report]).mockReturnValue(late.promise),
+        getSavedReport: async () => ({ text: "saved" }),
+        deleteSavedReport: async () => {},
+      });
+      const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", { api });
+      await flush(el);
+      await userEvent.click(q(el, "[data-refresh-reports]")!);
+      await userEvent.click(
+        q(el, "wt-data-table")!.shadowRoot!.querySelector<HTMLElement>(
+          'a[href="/diagnostics/report/r1"]',
+        )!,
+      );
+      await page.getByRole("button", { name: t("action.delete_dialog"), exact: true }).click();
+      if (when === "before") {
+        late.resolve([{ ...report }]);
+        await flush(el);
+        expect(el.shadowRoot!.querySelector("wt-delete-dialog")?.open).toBe(true);
+        expect(el.shadowRoot!.querySelector("wt-text-preview")?.text).toBe("saved");
+      }
+      await page.getByRole("button", { name: t("action.delete"), exact: true }).click();
+      await expect.poll(() => location.pathname).toBe("/diagnostics");
+      if (when === "after") late.resolve([{ ...report }]);
+      await flush(el);
+      expect(q(el, "wt-data-table")!.shadowRoot!.textContent).not.toContain(report.description);
+    },
+  );
 
   it("opens a fresh address, keeps the file on Cancel and removes only the confirmed report", async () => {
     visit("/diagnostics/report/r1");

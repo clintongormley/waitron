@@ -280,17 +280,44 @@ function menuNamed(name: string) {
   return suite.db.select().from(menus).where(eq(menus.name, name)).all();
 }
 
-it("offers a local download without a Cloud report preview on an unlinked box", async () => {
-  await withServer({}, async ({ app, venue }) => {
-    const response = await app.request("/management-api/problem-reports/preview", {
-      headers: { cookie: venue.staffCookie },
-    });
-    expect(await answerOf(response)).toEqual({ status: 200, body: { available: false } });
-    const saved = await app.request("/management-api/problem-reports/saved", {
-      headers: { cookie: venue.managerCookie, "sec-fetch-site": "same-origin" },
-    });
-    expect(await answerOf(saved)).toEqual({ status: 200, body: [] });
+async function cashierCookie() {
+  const [cashier] = await seedPersons(suite.db, {
+    displayName: "Cashier",
+    role: "staff",
+    pinHash: fixturePinHash("1234"),
   });
+  const deviceId = await seedSessionDevice(suite.db);
+  const session = await withTransaction(suite.db, (tx) =>
+    loginWithPin(tx, { personId: cashier!.id, deviceId, pin: "1234" }),
+  );
+  return sessionCookieForTest(suite.db, session.token);
+}
+
+it("offers a local download without a Cloud report preview on an unlinked box", async () => {
+  let cookie: string;
+  await withServer(
+    {},
+    async ({ app, venue }) => {
+      const response = await app.request("/management-api/problem-reports/preview", {
+        headers: { cookie: venue.staffCookie },
+      });
+      expect(await answerOf(response)).toEqual({ status: 200, body: { available: false } });
+      const saved = await app.request("/management-api/problem-reports/saved", {
+        headers: { cookie: venue.managerCookie, "sec-fetch-site": "same-origin" },
+      });
+      expect(await answerOf(saved)).toEqual({ status: 200, body: [] });
+      const reportId = randomUUID();
+      const save = await app.request("/api/problem-reports", {
+        method: "POST",
+        headers: { cookie, "content-type": "application/json" },
+        body: JSON.stringify({ reportId, text: "Till report", description: "Printer jam" }),
+      });
+      expect(await answerOf(save)).toMatchObject({ status: 200, body: { reportId } });
+    },
+    async () => {
+      cookie = await cashierCookie();
+    },
+  );
 });
 
 describe("a management change in the running server", () => {
@@ -517,16 +544,7 @@ it("a signed-in till sees address suggestions available on a connected box", asy
       expect(await answerOf(response)).toEqual({ status: 200, body: { available: true } });
     },
     async () => {
-      const [cashier] = await seedPersons(suite.db, {
-        displayName: "Cashier",
-        role: "staff",
-        pinHash: fixturePinHash("1234"),
-      });
-      const deviceId = await seedSessionDevice(suite.db);
-      const session = await withTransaction(suite.db, (tx) =>
-        loginWithPin(tx, { personId: cashier!.id, deviceId, pin: "1234" }),
-      );
-      cookie = await sessionCookieForTest(suite.db, session.token);
+      cookie = await cashierCookie();
     },
   );
 });
