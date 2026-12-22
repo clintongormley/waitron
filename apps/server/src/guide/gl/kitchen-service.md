@@ -72,7 +72,7 @@ entregar, recibes o aviso **Cambiouse a alerxia** co novo bloque. Se quitas a as
 pasa a ser para compartir. Se xa non queda ningún aviso, recibes **Retirouse a alerxia**.
 As impresoras configuradas para a estación tamén imprimen unha corrección.
 
-Engadir ou quitar un extra ou corrixir os alérxenos dun prato con **Corrixe a carta publicada**
+Engadir ou quitar un extra ou corrixir os alérxenos dun prato con **Corrixe a carta publicada…**
 tamén pode cambiar o aviso de coincidencia. Se cambia mentres a estación aínda ten traballo
 pendente, recibes unha corrección e o prato conserva as indicacións orixinais.
 
@@ -196,7 +196,7 @@ o pase. Consulta [Facer que unha estación agarde polo pase](kitchen-service.md#
 Se nin o prato nin ningún dos seus extras se enviaron a unha estación, podes cambialo con
 independencia do que permitan as estacións.
 
-Se supervisas o servizo, [escolle unha estación no Calendario](opening-hours.md#station-hours)
+Se tes o rol de Supervisor, [escolle unha estación no Calendario](opening-hours.md#station-hours)
 para consultar a súa regra de **Cambios despois do envío**.
 
 ## Traballar na pantalla da estación {#kitchen-screen}
@@ -370,7 +370,7 @@ seu pase**. Os pratos atenuados son só informativos.
 
 En **Perfís de dispositivo**, escolle unha pantalla coas súas estacións e zonas. Todos os
 dispositivos que usan o perfil herdan estas opcións. Para agochar os pratos atenuados no pase
-ou na pantalla do pase de só consulta, desactiva **Amosa no pase os pratos doutras estacións**.
+ou na pantalla do pase (só lectura), desactiva **Amosa no pase os pratos doutras estacións**.
 Usa **Columnas** no pase para escoller e ordenar as columnas.
 
 Ao cambiar ao pase, agarda a que apareza o taboleiro do Pase antes de tocar **Listo**.
@@ -460,7 +460,7 @@ En **Estacións de preparación**, abre **Rutas**, escolle unha cela e seleccion
 En **No resto do horario e despois dos últimos pedidos**, escolle a estación para as horas fóra dos períodos da lista.
 
 No punto de venda, se o período dun prato sen enviar rematou antes na mesma xornada, verás un
-sinal de aviso e **Rematou Xantar**. Se a estación xa non admite pedidos, verás **Cociña pechada**
+sinal de aviso e **Rematou Xantar**. Se a estación xa non admite pedidos, verás **Cociña: xa non admite pedidos**
 co nome da estación.
 
 Ao enviar un pedido de mesa con pratos marcados, **Cociña pechada** reúneos nunha lista,
@@ -608,7 +608,7 @@ categorías, Todas as zonas**. Escolle onde deben ir os pratos sen ruta e selecc
 Se se abre unha revisión, comproba que pratos cambian de estación e escolle **Confirma**.
 Para eliminar a estación predeterminada, escolle antes outra aquí.
 
-Os nomes en negra indican as estacións escollidas nesa cela. As celas máis claras seguen outro
+Os nomes en letra grosa indican as estacións escollidas nesa cela. As celas máis claras seguen outro
 axuste. Abre unha cela para ver de onde vén a elección ou para escoller outra estación alí.
 
 En **Estacións**, selecciona unha fila para editar os axustes. Segue un nome en **Amósase en**

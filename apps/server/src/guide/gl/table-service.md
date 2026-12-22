@@ -1091,8 +1091,8 @@ mesa ou na cesta do **Mostrador**.
 Un reloxo na esquina dun prato indica que a estación que o prepara deixará de admitir pedidos
 nos próximos dez minutos. A liña baixo a busca indica que estación é e canto tempo queda, por
 exemplo «Cociña: últimos pedidos en 8 min». Cando a estación deixa de admitir pedidos, o prato
-vese máis tenue e a liña indica «Cociña pechada». Aínda podes engadilo. Entre os pratos novos
-ou na cesta do **Mostrador** leva a marca «Cociña pechada».
+vese máis tenue e a liña indica «Cociña: xa non admite pedidos». Aínda podes engadilo. Entre os pratos novos
+ou na cesta do **Mostrador** leva a marca «Cociña: xa non admite pedidos».
 
 Se na mesa ou no pedido de Mostrador se pediu durante un período que xa rematou, a busca tamén
 amosa os pratos dese período cuxas estacións xa non admiten pedidos. Aparecen baixo o nome do

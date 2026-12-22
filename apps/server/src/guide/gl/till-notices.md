@@ -141,7 +141,7 @@ desa impresora. [Volve imprimir o tícket de cociña](table-service.md#kitchen-t
 Pode proceder dunha versión máis recente de Waitron no servidor.
 
 Se unha acción indica **Non se gardou porque o servidor non ten espazo no disco. Avisa unha persoa
-responsable.**, avisa a quen corresponda e agarda a que se libere espazo antes de volver tentalo.
+responsable.**, avisa unha persoa responsable e agarda a que se libere espazo antes de volver tentalo.
 Se se rexeita a impresión dun tícket ou dun xustificante de pagamento ou a apertura do caixón,
 o cobramento segue feito. Non volvas cobrar. Se a mensaxe di que se cobrou a tarxeta, non a volvas cobrar.
 
@@ -172,7 +172,7 @@ HTTPS para ver a opción.
 Se aparece **Envía a Waitron Cloud**, revisa o anexo para Cloud antes de envialo. Inclúe códigos
 de erro, a versión de Waitron e datos básicos da instalación. O servidor avísate cando Cloud o
 recibe ou cando gardou o informe para volver tentalo máis tarde. Se engades unha descrición,
-queda no servidor para que a revise unha persoa administradora. Se administras o sistema,
+queda no servidor para que a revise unha persoa administradora. Se tes o rol de Administrador,
 podes enviar directamente a túa propia descrición.
 
 Para gardar un ficheiro, describe o que pasou, revisa a vista previa da descarga e escolle
