@@ -134,7 +134,7 @@ export const galicianHours = {
   "myschedule.shifts_title": "As miñas próximas quendas",
   "myschedule.shifts_empty": galicianScheduleWords.shiftsEmpty,
   "myschedule.swaps_title": "Os meus cambios de quenda",
-  "myschedule.swaps_empty": "Non tes cambios de quenda",
+  "myschedule.swaps_empty": "Non tes cambios de quenda.",
   "myschedule.accept": "Acepta",
   "myschedule.shift_time_unavailable": galicianScheduleWords.shiftTimeUnavailable,
   "myschedule.cover_title": galicianScheduleWords.coverTitle,
