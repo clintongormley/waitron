@@ -140,7 +140,7 @@ function choiceRow(
         : nothing
     }
   </span>`;
-  return html`<li>
+  return html`<li role=${control ? "none" : nothing}>
     ${control ? html`<label>${control}${caption}</label>` : caption}
     ${price ? html`<span class="choice-price">${price}</span>` : nothing}
     ${
@@ -231,7 +231,7 @@ function detailContent(
                 ? html`<ul class="choices" role="radiogroup" aria-label=${group.name}>
                     ${group.labels.map(
                       (label, i) =>
-                        html`<li>
+                        html`<li role="none">
                           <label>${choices.option(group, i)}<span>${label}</span></label>
                         </li>`,
                     )}

@@ -44,6 +44,7 @@ function lineFor(dish: Dish, picks: Picks, count: number) {
   const options = [];
   const extras = [];
   let missing;
+  let excess;
   for (const group of dish.modifiers) {
     const id = group.listId!;
     const list = { id, name: group.name, active: true, kitchenName: null, customerName: null };
@@ -77,6 +78,11 @@ function lineFor(dish: Dish, picks: Picks, count: number) {
           amounts.push(grossOf(item.price, String(quantity * count)));
           return [{ productId: item.productId, quantity }];
         });
+        if (
+          group.maxPicks != null &&
+          selected.reduce((sum, pick) => sum + pick.quantity, 0) > group.maxPicks
+        )
+          excess ??= group.maxPicks;
         extras.push(
           ...validateExtraSelections(
             [{ ...list, items, minPicks: group.minPicks!, maxPicks: group.maxPicks! }],
@@ -97,7 +103,15 @@ function lineFor(dish: Dish, picks: Picks, count: number) {
     variant || dish.modifiers.length
       ? JSON.stringify([dish.menuItemId, picks.variant, options, extras])
       : dish.menuItemId!;
-  return { id, dish, count, amount: sumDecimals(amounts), description: names.join(", "), missing };
+  return {
+    id,
+    dish,
+    count,
+    amount: sumDecimals(amounts),
+    description: names.join(", "),
+    excess,
+    missing,
+  };
 }
 
 function orderable(dish: Dish) {
@@ -216,13 +230,16 @@ export class GuestBasket {
       const remaining = menu.ordering!.maxQuantity - current;
       const blocked =
         !!line.missing || draft.count > remaining || (dish.variants.length > 0 && !picks.variant);
-      const prompt = line.missing
-        ? line.missing.trimEnd().endsWith("?")
-          ? line.missing
-          : text.chooseDish!.replace("{dish}", line.missing)
-        : !remaining
-          ? text.maximumDish!.replace("{count}", String(menu.ordering!.maxQuantity))
-          : undefined;
+      const prompt =
+        line.excess !== undefined
+          ? text.maximumDish!.replace("{count}", String(line.excess))
+          : line.missing
+            ? line.missing.trimEnd().endsWith("?")
+              ? line.missing
+              : text.chooseDish!.replace("{dish}", line.missing)
+            : draft.count > remaining
+              ? text.maximumDish!.replace("{count}", String(menu.ordering!.maxQuantity))
+              : undefined;
       const radio = (
         name: string,
         label: string,

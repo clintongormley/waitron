@@ -1,3 +1,4 @@
+import { expectNoA11yViolations } from "@waitron/ui/src/a11y-helpers.js";
 import { guestMenuWords, type PublicGuestMenu } from "@waitron/shared";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -277,11 +278,7 @@ it("removes the plus for unknown allergens when the guest excludes fish", async 
   document.body.append(customer);
   await customer.updateComplete;
   await expect.element(button("Add Soup")).toBeVisible();
-  await button("Allergies and diets").click();
-  await page.getByRole("combobox", { name: "Exclude allergens" }).click();
-  await page.getByRole("option", { name: "Fish", exact: true }).click();
-  await userEvent.keyboard("{Escape}");
-  await button("Close").click();
+  await excludeFish();
   await expect
     .element(page.getByText(guestMenuWords("en", "en").text.noFilteredDishes!))
     .toBeVisible();
@@ -398,18 +395,19 @@ const topping = {
   preselected: true,
   maxQuantity: 1,
 };
+const heat = {
+  kind: "options" as const,
+  listId: "heat",
+  name: "Heat",
+  labels: ["Hot", "Cold"],
+  labelIds: ["hot", "cold"],
+  defaultLabelId: "hot",
+};
 const choices = {
   ...soup,
   variants: [small, { ...small, variantId: "large", name: "Large", price: "6.00" }],
   modifiers: [
-    {
-      kind: "options",
-      listId: "heat",
-      name: "Heat",
-      labels: ["Hot", "Cold"],
-      labelIds: ["hot", "cold"],
-      defaultLabelId: "hot",
-    },
+    heat,
     {
       kind: "extras",
       listId: "extras",
@@ -436,6 +434,9 @@ async function showDish(dish: PublicGuestMenu["members"][number]) {
 
 it("starts from the till defaults, bounds picks and keeps distinct choices on the order", async () => {
   await showDish(choices);
+  expect(page.getByRole("radiogroup", { name: "Variants" }).query()).toBeTruthy();
+  expect(page.getByRole("group", { name: "Toppings" }).query()).toBeTruthy();
+  await expectNoA11yViolations(customer);
   const radio = (name: string) => page.getByRole("radio", { name });
   const tick = (name: string) => page.getByRole("checkbox", { name });
   expect(page.getByRole("radiogroup", { name: "Heat" }).query()).toBeTruthy();
@@ -471,14 +472,7 @@ it("requires an unanswered option and rounds each extra before adding", async ()
   await showDish({
     ...soup,
     modifiers: [
-      {
-        defaultLabelId: null,
-        kind: "options",
-        labels: ["Hot"],
-        labelIds: ["hot"],
-        listId: "heat",
-        name: "Heat",
-      },
+      { ...heat, defaultLabelId: null },
       {
         kind: "extras",
         listId: "extras",
@@ -501,16 +495,14 @@ it("requires an unanswered option and rounds each extra before adding", async ()
   await expect.element(button("View order (1) €4.17")).toBeVisible();
 });
 
+const side = { kind: "extras" as const, listId: "side", name: "Side", minPicks: 1, maxPicks: 1 };
+
 it("lets a guest tap the name to replace a required single extra", async () => {
   await showDish({
     ...soup,
     modifiers: [
       {
-        kind: "extras",
-        listId: "side",
-        name: "Side",
-        minPicks: 1,
-        maxPicks: 1,
+        ...side,
         items: [
           topping,
           { ...topping, name: "Rice", productId: "rice", price: "1.50", preselected: false },
@@ -560,11 +552,7 @@ it("starts on a variant without the excluded allergen and keeps cautioned choice
   customer.place = "Table 7";
   document.body.append(customer);
   await customer.updateComplete;
-  await button("Allergies and diets").click();
-  await page.getByRole("combobox", { name: "Exclude allergens" }).click();
-  await page.getByRole("option", { name: "Fish", exact: true }).click();
-  await userEvent.keyboard("{Escape}");
-  await button("Close").click();
+  await excludeFish();
   await button("Add Soup").click();
   expect((page.getByRole("radio", { name: "Tomato" }).element() as HTMLInputElement).checked).toBe(
     true,
@@ -578,15 +566,13 @@ it("allows a guest to remove excess defaults on an optional list", async () => {
     ...soup,
     modifiers: [
       {
-        kind: "extras",
-        name: "Side",
-        listId: "side",
+        ...side,
         minPicks: 0,
-        maxPicks: 1,
         items: [topping, { ...topping, name: "Rice", productId: "rice" }],
       },
     ],
   });
+  expect(button("Maximum 1").query()).toBeTruthy();
   const rice = page.getByRole("checkbox", { name: "Rice" });
   expect((rice.element() as HTMLInputElement).disabled).toBe(false);
   await rice.click();
@@ -597,19 +583,7 @@ it("allows a guest to remove excess defaults on an optional list", async () => {
 });
 
 it("uses the unanswered question itself when a list is named as a question", async () => {
-  await showDish({
-    ...soup,
-    modifiers: [
-      {
-        kind: "options",
-        name: "How hot?",
-        listId: "heat",
-        defaultLabelId: null,
-        labelIds: ["hot"],
-        labels: ["Hot"],
-      },
-    ],
-  });
+  await showDish({ ...soup, modifiers: [{ ...heat, name: "How hot?", defaultLabelId: null }] });
   expect(button("How hot?").query()).toBeTruthy();
 });
 
@@ -630,4 +604,48 @@ it("takes a tap near the price edge and keeps lines differing in just one choice
   await button("Add €5.00").click();
   await button("View order (4) €20.50").click();
   expect(customer.shadowRoot!.querySelectorAll(".order-line")).toHaveLength(4);
+});
+
+async function excludeFish() {
+  await button("Allergies and diets").click();
+  await page.getByRole("combobox", { name: "Exclude allergens" }).click();
+  await page.getByRole("option", { name: "Fish", exact: true }).click();
+  await userEvent.keyboard("{Escape}");
+  await button("Close").click();
+}
+
+it("hides a dish when exclusions make a required list impossible", async () => {
+  const sauce = { ...topping, preselected: false, allergens: { fish: {} } };
+  customer.menu = {
+    ...menu,
+    ordering: { edition: "lunch", maxQuantity: 4 },
+    members: [
+      {
+        ...soup,
+        allergens: {},
+        modifiers: [
+          {
+            ...side,
+            items: [sauce],
+          },
+        ],
+      },
+    ],
+  };
+  customer.place = "Table 7";
+  document.body.append(customer);
+  await customer.updateComplete;
+  expect(button("Add Soup").query()).toBeTruthy();
+  await excludeFish();
+  expect(button("Add Soup").query()).toBeNull();
+});
+it("explains the remaining limit after changing variant", async () => {
+  await showDish(choices);
+  for (let n = 1; n < 4; n++) await button("Increase Soup").click();
+  await button("Add €18.00").click();
+  await button("Add Soup").click();
+  await page.getByRole("radio", { name: "Large" }).click();
+  await button("Increase Soup").click();
+  await page.getByRole("radio", { name: "Small" }).click();
+  expect(button("Maximum 5").query()).toBeTruthy();
 });
