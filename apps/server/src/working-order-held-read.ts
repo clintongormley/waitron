@@ -1,3 +1,4 @@
+import { staffOpenOrder } from "./working-order-edit-state.js";
 import { isUnansweredCopy } from "./copied-bill-mark.js";
 import "./errors.js";
 import {
@@ -216,7 +217,7 @@ export type HeldMenuLine = {
     dietOverride: unknown;
   };
 };
-/** List the venue's open bills, a party's bill and lineless ones included. */
+/** List the staff's open bills, a party's bill and lineless ones included. */
 export async function listHeldOrders(deps: WorkingOrderDeps): Promise<HeldOrderSummary[]> {
   return deps.db.withWriteLock(async () => {
     const tx = deps.db;
@@ -236,7 +237,7 @@ export async function listHeldOrders(deps: WorkingOrderDeps): Promise<HeldOrderS
       .leftJoin(persons, eq(persons.id, workingOrders.parkedBy))
       .leftJoin(workingOrderLines, eq(workingOrderLines.workingOrderId, workingOrders.id))
       // Venue-wide: `node_id` records the writer and is never filtered on here.
-      .where(eq(workingOrders.status, "open"))
+      .where(staffOpenOrder(tx))
       .groupBy(
         workingOrders.id,
         workingOrders.orderNumber,
@@ -306,7 +307,7 @@ export function getHeldOrder(deps: WorkingOrderDeps, id: string): Promise<HeldOr
 }
 /** {@link getHeldOrder} inside the caller's transaction. */
 export function readHeldOrder(tx: Transaction, id: string): Promise<HeldOrder> {
-  return readBasketOrder(tx, id, eq(workingOrders.status, "open"));
+  return readBasketOrder(tx, id, staffOpenOrder(tx));
 }
 /** A counter order sent without payment, read as {@link getHeldOrder} reads an open one, so the till
  * can take its payment. */

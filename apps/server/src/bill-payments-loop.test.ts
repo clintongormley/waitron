@@ -1,3 +1,7 @@
+import { reopenInPlace } from "./testing/split-after-print-fixture.js";
+import { getHeldOrder, listHeldOrders } from "./working-order-held-read.js";
+import { requireEditableOrder } from "./working-order-edit-state.js";
+import { abandonHeldOrder } from "./working-order-held-write.js";
 import { managementPayments } from "./testing/later-sale-date-fixture.js";
 import { billRefundFields } from "./testing/bill-payment-fixture.js";
 import { ordersWithUnfiledPayment } from "./till-sale.js";
@@ -1297,9 +1301,31 @@ async function customerOrder(captured: boolean, amount = 2500) {
   return { id, paymentId, recipient };
 }
 
+it("keeps an unissued customer order off tills even when staff know its id", async () => {
+  const { id } = await customerOrder(true);
+  const deps = { db: venue.db };
+  expect((await listHeldOrders(deps)).map((order) => order.id)).not.toContain(id);
+  await expect(getHeldOrder(deps, id)).rejects.toMatchObject({ code: "working_order.not_found" });
+  await expect(inTx(venue, (tx) => requireEditableOrder(tx, id, 0))).rejects.toMatchObject({
+    code: "working_order.not_open",
+  });
+
+  expect(await settle()).toMatchObject({ received: 1, errors: [] });
+  const result = await reopenInPlace(venue, id);
+  expect(result.status, JSON.stringify(result.json)).toBe(200);
+  expect((await listHeldOrders(deps)).map((order) => order.id)).toContain(id);
+  expect(await getHeldOrder(deps, id)).toMatchObject({ id });
+});
+
 it("clears the customer address when a confirmed noncharge releases the payment", async () => {
   const { id, paymentId } = await customerOrder(false);
   expect(await settle()).toMatchObject({ failed: 1, errors: [] });
+  await expect(
+    abandonHeldOrder({ db: venue.db }, venue.cfg, id, {
+      operatorId: venue.operatorId,
+      expectedEdit: null,
+    }),
+  ).rejects.toMatchObject({ code: "working_order.not_open" });
   expect(
     venue.db.all(sql`select state, receipt_email from bill_payments where id = ${paymentId}`),
   ).toEqual([{ state: "failed", receipt_email: null }]);
