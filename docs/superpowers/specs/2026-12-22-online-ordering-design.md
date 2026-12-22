@@ -127,7 +127,8 @@ seat.
   menu and any staff-only ones. The period editor's Menus card gains **Online menu**: **Same as the customer menu** (to start), a
   menu, or **No online orders in this period**, which offers no times in it. Prices are the menu's own, so they can differ online.
   It is a kind of its own: never offered on a till, and never refused there as a menu that is not running. Collection and
-  delivery use it. **Table codes use the customer menu**, because those guests are in the restaurant (**my call**).
+  delivery use it. **Table codes use the table's own menu**: the one a waiter there would sell from, at the same prices. Today that is the period's customer menu;
+  once a zone can have a menu of its own (A1523; **owner**, 22 December: "how easy would it be to make a menu per zone?"), it is the zone's where it has one.
 - A station's last orders limit the times too: a time whose food could not be started before them is left out.
 - A **Sold out** mark stops online orders for that dish. If a dish in a paid later order sells out first, the order says so in
   **Later** and staff call the customer or cancel and refund.
@@ -332,7 +333,8 @@ Each piece is usable or testable without the next.
 1. **SumUp proof** in a sandbox (done 22 December, but for the notification; section 7), and the joint Cloud contract (section 8).
 2. **The page can order**: ids, limits and live sold-out for the page, the basket, dish and set-menu choices.
 3. **Online payment**: SumUp checkout, recovery, cancellation, customer as the maker, receipt by email at issue.
-4. **Scheduled orders**: a wanted time, release to the kitchen, the online menu per period, the Later list, the bag slip.
+4. **Scheduled orders**: a wanted time, release to the kitchen, the online menu per period, the Later list, the bag slip. After A1523 (a menu per zone), which
+   changes the same menus settings.
 5. **Collection**: times and limits, settings, the order's page, pause, cancel and refund.
 6. **Table codes, ordering**: codes and settings, seating by a first order, the shared order, changes, bills, Calling. Needs 2,
    not 3 to 5. Until piece 7 the page has no **Pay**, only **Ask for the bill**, and the printed code says **Order from your phone**.
@@ -372,7 +374,7 @@ Santet's SumUp account allowed to take online payments.
     for then says payment on account instead of listing dishes.
 14. (Answered: "i think so", 22 December.) One fixed code per table; guests pick their bill or start their own.
 15. Delivery and company lunches, when built, share one Delivery zone on the till's home.
-16. Table codes show the customer menu, collection and delivery the online one.
+16. Table codes show the table's own menu, as a waiter there would sell it; collection and delivery show the online one.
 17. With collection on, the venue's main address opens the ordering page. Each menu's own read-only address stays.
 18. A share or an amount gets a receipt only if the payer asks for one, as at the till.
 19. The bag's slip prints at the counter's receipt printer.
