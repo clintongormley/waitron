@@ -3,6 +3,7 @@ import { readRefundBalance } from "./screens/till-bill-refund.js";
 import * as payInvoice from "./state/pay-invoice-choice.js";
 import type { ReopenedPaymentWay } from "./state/till-app-types.js";
 import { defaultReceiptGuestCount } from "./state/receipt-guests.js";
+import { needsReceiptChoice } from "./widgets/pay-delivery.js";
 import type { EquipmentCode } from "./state/equipment-nfc.js";
 import { billLabel, issuedTableBill } from "./state/bill-state.js";
 import type { StringKey } from "./i18n/strings.js";
@@ -47,24 +48,41 @@ export class TillPayViews {
     };
   }
 
-  #offer?: { id: number; billId: string; emailAvailable?: boolean };
+  #offer?: {
+    id: number;
+    billId: string;
+    options?: Awaited<ReturnType<typeof readInvoiceDeliveryOptions>>;
+  };
 
   #receiptDelivery(open: BillPaying) {
-    if (!quietPayOf(open) || open.printed || open.paymentsOnly) return null;
+    const { mayPrintReceipt: mayPrint, deviceEquipment } = this.options.bill;
+    if (
+      !quietPayOf(open) ||
+      open.printed ||
+      open.paymentsOnly ||
+      !needsReceiptChoice(mayPrint, deviceEquipment)
+    )
+      return null;
     const { id, billId } = open;
     if (this.#offer?.id !== id || this.#offer.billId !== billId) {
-      const offer = { id, billId, emailAvailable: undefined as boolean | undefined };
+      const offer = { id, billId };
       this.#offer = offer;
-      void readInvoiceDeliveryOptions(this.options.app.api, billId).then((options) => {
+      void readInvoiceDeliveryOptions(this.options.app.api, billId).then(async (options) => {
+        if (!options && this.#offer === offer)
+          options = await readInvoiceDeliveryOptions(this.options.app.api, billId);
         if (this.#offer !== offer) return;
-        offer.emailAvailable = options?.emailAvailable ?? false;
+        this.#offer.options = options;
         this.options.app.requestUpdate();
       });
     }
-    const { emailAvailable } = this.#offer;
-    return emailAvailable === undefined
-      ? null
-      : { mayPrint: this.options.bill.mayPrintReceipt, emailAvailable };
+    const options = this.#offer.options;
+    return options
+      ? {
+          mayPrint,
+          emailAvailable: options.emailAvailable,
+          invoicePrinter: options.printers.length > 0,
+        }
+      : null;
   }
 
   #receipt(open: BillPaying, event: Event, deferred = false) {

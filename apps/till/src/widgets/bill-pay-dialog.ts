@@ -695,8 +695,7 @@ export class TillBillPayDialog extends LitElement {
     this.#charge.followBill(cashQuote);
     const wasPending = (changed.get("taken") as PayTaken | null | undefined)?.pending !== undefined;
     if (changed.has("refusal")) {
-      if (this.refusal && !this.confirmationLocked && !this.taken?.pending) this.delivery.clear();
-      if (chargedOldAmount(this.refusal)) this.#retireTender();
+      if (this.delivery.refused() || chargedOldAmount(this.refusal)) this.#retireTender();
       this.#feedback.newRefusal();
       if (this.refusal?.field === "otherCardMachineId") this.otherCardMachineId = undefined;
       // Quote again if Continue finds the cash short despite the screen's checked price.

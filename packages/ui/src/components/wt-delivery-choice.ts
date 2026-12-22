@@ -15,6 +15,7 @@ interface DeliveryChoice {
   medium: string;
   showWays: boolean;
   email: string;
+  emailOptional?: boolean;
   emailError: string;
   onWay: Change;
   onEmail: Change;
@@ -53,7 +54,7 @@ export function deliveryChoice(choice: DeliveryChoice) {
       ? html`<wt-input
           name="email"
           type="email"
-          required
+          ?required=${!choice.emailOptional}
           autocomplete="off"
           .label=${labels.email}
           .value=${live(choice.email)}

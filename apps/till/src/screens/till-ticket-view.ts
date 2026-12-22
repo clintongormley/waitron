@@ -594,13 +594,13 @@ export class TillTicketView extends LitElement {
   protected renderDelivery() {
     const status = this.deliveries;
     const mayHaveArrived = this.#mayHaveArrived;
+    const receipt = !deliversAsFullInvoice(this.result);
     const words = status?.current
-      ? deliveryWords(status.current, mayHaveArrived, this.autoRefreshDelivery)
+      ? deliveryWords(status.current, mayHaveArrived, this.autoRefreshDelivery, receipt)
       : undefined;
     const lateAttempt = status?.history.some((attempt) => attempt.lateSuccess) === true;
     const currentStatus = status?.current?.status;
-    // The receipt and the delivery status are read separately, so a confirmed handover can sit
-    // beside an attempt read before it; the handover answers the doubt.
+    // A confirmed handover resolves doubt even if the delivery read predates it.
     const doubtAnswered =
       mayHaveArrived &&
       this.#handoverConfirmed &&
@@ -659,7 +659,7 @@ export class TillTicketView extends LitElement {
             </p>`
           : nothing
       }
-      ${deliveryRefusalLine(this.deliveryRefusal)}
+      ${deliveryRefusalLine(this.deliveryRefusal, receipt)}
       ${this.invoicePrintersEnabled && this.savedA4Retry === undefined && !this.#showBillA4Printer ? nothing : this.renderInvoicePrint()}
       ${
         emailAgainId

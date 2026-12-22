@@ -25,7 +25,7 @@ export function ownChoiceLine<K extends "items" | "own">(
 }
 
 export interface PayInvoiceChoiceView {
-  delivery: { readonly unavailable: boolean };
+  delivery: { readonly invoiceUnavailable: boolean };
   invoiceChoiceOffered: boolean;
   invoiceReadOnly: boolean;
   busy: boolean;
@@ -48,7 +48,7 @@ export function renderPayInvoiceChoice(
   const { busy, receiptLanguage, invoiceReadOnly } = view;
   if (!items)
     return renderPayInvoiceLine(
-      view.invoiceChoiceOffered && !view.delivery.unavailable,
+      view.invoiceChoiceOffered && !view.delivery.invoiceUnavailable,
       busy,
       view.invoice,
       receiptLanguage,

@@ -382,13 +382,13 @@ export class TillSettlementDocumentDialog extends TillTicketView {
         : fill(t(invoice ? "paid.invoice_printed" : "paid.receipt_printed"), { printer });
     if (original !== undefined)
       return {
-        text: deliveryWords(original, false) ?? printed(original.printerName),
+        text: deliveryWords(original, false, false, !invoice) ?? printed(original.printerName),
         state: "done",
       };
     if (receipt?.status === "done") return { text: printed(receipt.printerName), state: "done" };
     const current = this.deliveries?.current;
     if (current?.designation === "original") {
-      const text = deliveryWords(current, false);
+      const text = deliveryWords(current, false, false, !invoice);
       if (text !== undefined) {
         const status = current.status;
         if ((status === "queued" || status === "sending") && current.printerHold === null)
@@ -415,19 +415,20 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     }
     if (this.originalReceiptBusy || this.invoicePrinterLoading)
       return { text: t("paid.delivery_loading"), state: "pending" };
+    if (!invoice && this.deliveryRefusal)
+      return { text: t("paid.receipt_not_sent"), state: "failed" };
     const closing = this.#closingState();
     if (
       closing === "no-printer" ||
       (closing === null &&
         !invoice &&
-        !this.deliveryRefusal &&
         this.canPrintReceipt &&
         !this.invoicePrinterReadFailed &&
         !this.receiptEquipment?.resolved &&
         this.receiptDesignation() === "original")
     )
       return { text: t("paid.receipt_no_printer") };
-    if (closing === "prints")
+    if (closing === "prints" || (closing === "not-allowed" && this.emailAction() !== null))
       return {
         text: t(invoice ? "paid.invoice_options" : "paid.receipt_options"),
         state: "options",

@@ -8,6 +8,14 @@ import type { TillBillPayDialog } from "./bill-pay-dialog.js";
 export interface ReceiptDelivery {
   mayPrint: boolean;
   emailAvailable: boolean;
+  invoicePrinter?: boolean;
+}
+
+export function needsReceiptChoice(mayPrint: boolean, equipment: TillBillPayDialog["equipment"]) {
+  if (!mayPrint) return true;
+  if (!equipment) return false;
+  const printer = payPrinterOf(equipment);
+  return printer.kind === "unset" || printer.kind === "none_listed";
 }
 
 export class PayDelivery {
@@ -23,15 +31,13 @@ export class PayDelivery {
   get #mode() {
     const offer = this.pay.receiptDelivery;
     if (!offer || !this.whole() || this.pay.invoice || this.pay.savedInvoice) return "hidden";
-    const printer = payPrinterOf(this.pay.equipment);
-    if (offer.mayPrint && (printer.kind === "ready" || printer.kind === "switched_off"))
-      return "hidden";
+    if (!needsReceiptChoice(offer.mayPrint, this.pay.equipment)) return "hidden";
     if (!offer.emailAvailable) return "none";
     return offer.mayPrint ? "both" : "email";
   }
 
-  get unavailable() {
-    return this.#mode === "none";
+  get invoiceUnavailable() {
+    return this.#mode === "none" && !this.pay.receiptDelivery?.invoicePrinter;
   }
 
   get recipient() {
@@ -40,23 +46,56 @@ export class PayDelivery {
       : undefined;
   }
 
+  refused() {
+    if (
+      this.pay.refusal?.code === "declined" ||
+      this.pay.refusal?.code === "unread" ||
+      !this.pay.refusal ||
+      this.pay.confirmationLocked ||
+      this.pay.taken?.pending
+    )
+      return false;
+    const chosen = !!this.recipient;
+    this.clear();
+    return chosen;
+  }
+
+  get visible() {
+    return this.#mode !== "hidden";
+  }
+
   clear() {
     this.#email = "";
     this.#chosen = false;
     this.#invalid = false;
   }
 
-  valid() {
+  get blocked() {
+    return this.#invalid && this.recipient !== undefined;
+  }
+
+  get #acceptable() {
     const address = this.recipient;
-    if (address === undefined || isValidEmail(address)) return true;
+    return (
+      address === undefined || (address === "" && this.#mode === "email") || isValidEmail(address)
+    );
+  }
+
+  valid() {
+    if (this.#acceptable) return true;
     this.#invalid = true;
     this.pay.requestUpdate();
+    void this.pay.updateComplete.then(() => {
+      const field = this.pay.shadowRoot?.querySelector<HTMLElement>(".receipt-way wt-input");
+      field?.focus();
+      field?.scrollIntoView({ block: "nearest" });
+    });
     return false;
   }
 
   render() {
     if (this.#mode === "hidden") return nothing;
-    if (this.unavailable)
+    if (this.#mode === "none")
       return html`<div class="receipt-unavailable">${t("payment.receipt_no_way")}</div>`;
     return html`<div class="receipt-way">
       ${deliveryChoice({
@@ -69,6 +108,7 @@ export class PayDelivery {
         medium: this.recipient === undefined ? "print" : "email",
         showWays: this.#mode === "both",
         email: this.#email,
+        emailOptional: this.#mode === "email",
         emailError: this.#invalid ? t("invoice.email_invalid") : "",
         onWay: ({ detail }) => {
           this.#chosen = detail.value === "email";
@@ -77,7 +117,7 @@ export class PayDelivery {
         },
         onEmail: ({ detail }) => {
           this.#email = detail.value;
-          this.#invalid = false;
+          this.#invalid &&= !this.#acceptable;
           this.pay.requestUpdate();
         },
       })}

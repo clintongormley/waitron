@@ -1819,7 +1819,7 @@ o no s’arriba a cobrar, torna a triar l’opció abans de tornar a provar la t
 En una caixa que pren comandes, tria **Canvia** al costat de la llengua del tiquet si el local n’ofereix
 més d’una. En una caixa que només cobra, pots consultar les dades desades.
 
-Si el dispositiu no té impressora de tiquets, tria **Envia per correu** quan aparegui i escriu l’adreça abans de cobrar tot el compte. Waitron envia el tiquet quan es completa el pagament. Si el client no té correu, deixa **Imprimeix el tiquet** i cobra.
+Si el dispositiu no té impressora de tiquets, tria **Envia per correu** quan aparegui i escriu l’adreça abans de cobrar tot el compte. Waitron envia el tiquet quan es completa el pagament. Si el client no té correu, deixa **Imprimeix el tiquet** i cobra. Si només veus el camp de l’adreça, pots deixar-lo en blanc.
 
 **Tria què paga aquest comensal.** Tria **Tot el compte** per cobrar tot l’import pendent.
 Tria **Divideix a parts iguals** per cobrar una part igual, **Plats** per a plats concrets o **Un import** per a

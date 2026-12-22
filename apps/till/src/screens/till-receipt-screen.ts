@@ -45,10 +45,16 @@ export function printStatusShown(
   );
 }
 
-export function deliveryRefusalLine(refusal?: { code?: string }) {
+export function deliveryRefusalLine(refusal?: { code?: string }, receipt = false) {
   if (!refusal) return nothing;
   const words =
-    refusal.code === undefined ? t("invoice.delivery_error") : codeMessage(refusal.code);
+    receipt && refusal.code === "invoice_delivery.active"
+      ? t("paid.receipt_active")
+      : receipt && refusal.code === "invoice_delivery.email_unavailable"
+        ? t("paid.receipt_unavailable")
+        : refusal.code === undefined
+          ? t("invoice.delivery_error")
+          : codeMessage(refusal.code);
   return formMessage(html`<span data-test="delivery-refused">${words}</span>`);
 }
 

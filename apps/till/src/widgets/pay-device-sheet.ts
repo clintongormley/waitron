@@ -48,7 +48,7 @@ export function payDeviceSheet(
     .capabilities=${host.capabilities}
     .disabled=${disabled}
     .badge=${mayPrint && printer.kind === "switched_off"}
-    .noPrinter=${!mayPrint || printer.kind === "unset" || printer.kind === "none_listed"}
+    .noPrinter=${mayPrint && host.equipment !== null && (printer.kind === "unset" || printer.kind === "none_listed")}
     .saving=${host.equipmentSaving}
     .errors=${host.equipmentErrors}
     .notice=${host.notice}

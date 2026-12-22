@@ -1368,6 +1368,34 @@ describe("delivery after payment", () => {
     return el;
   }
 
+  it.each([
+    ["sending", "Sending the receipt."],
+    ["sent", "Receipt sent by email."],
+  ] as const)("names the receipt when email is %s", async (status, words) => {
+    const attempt = { ...original, medium: "email" as const, status };
+    const el = await mountPaid(attempt, [attempt]);
+    el.result = { ...invoiceOf("30.00"), invoiceType: "F2" };
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector(".receipt-status")?.textContent?.trim()).toBe(words);
+  });
+  it("shows a refused receipt email ahead of a missing printer", async () => {
+    const { el } = await mountWidget<TillSettlementDocumentDialog>(
+      "till-settlement-document-dialog",
+      {
+        ...closingProps("no-printer", true),
+        deliveryRefusal: { code: "invoice_delivery.email_unavailable" },
+        paid: { amount: "30.00", method: "cash", change: null, tip: "0.00" },
+      },
+    );
+    const link = el.shadowRoot!.querySelector<HTMLElement>("[data-paid-delivery]")!;
+    expect(link.textContent?.trim()).toBe("Receipt not sent");
+    link.click();
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("[data-test=delivery-refused]")?.textContent).toContain(
+      "This receipt can't be emailed from this box.",
+    );
+  });
+
   it("explains when a paid receipt still needs a printer and when closing will print it", async () => {
     const bar = equipmentItem("bar", "Bar", { kind: "receipt" });
     const { el } = await mountWidget<TillSettlementDocumentDialog>(
@@ -2629,6 +2657,7 @@ it("offers email on Paid without print permission", async () => {
   );
   const root = el.shadowRoot!;
   const link = root.querySelector<HTMLElement>("[data-paid-delivery]");
+  expect(link?.textContent?.trim()).toBe("Receipt options");
   expect(link).toBeTruthy();
   link!.click();
   await el.updateComplete;

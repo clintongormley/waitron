@@ -1955,7 +1955,7 @@ Para cobrar unha conta, abre **Cobra** no mostrador ou na conta da mesa. No serv
 habitual, envía ou quita primeiro os pratos sen enviar. Na parte superior de Cobra verás o
 importe **Por pagar**.
 
-Se o dispositivo non ten impresora de tíckets, escolle **Envía por correo** cando apareza e escribe o enderezo antes de cobrar toda a conta. Waitron envía o tícket ao completarse o pagamento. Se o cliente non ten correo, deixa **Imprime o tícket** e cobra.
+Se o dispositivo non ten impresora de tíckets, escolle **Envía por correo** cando apareza e escribe o enderezo antes de cobrar toda a conta. Waitron envía o tícket ao completarse o pagamento. Se o cliente non ten correo, deixa **Imprime o tícket** e cobra. Se só ves o campo do enderezo, podes deixalo en branco.
 
 Nunha mesa coa conta enteira sen pagar, estea impresa ou non, **Cobra** amósalle primeiro a
 conta ao cliente. Vira a pantalla cara a el. Para pasar a Cobra, toca **Salta** ou deixa que o

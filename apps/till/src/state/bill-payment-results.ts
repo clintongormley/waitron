@@ -585,9 +585,8 @@ export class BillPaymentResults {
   async onBillPaid(
     open: BillPaying,
     result: BillPaymentResult & { paidOn?: string; sourceBalance?: BillBalance },
-    { readerName, readerMakesSlip, dishes }: PendingBillPayment,
+    { readerName, readerMakesSlip, dishes, onReceipt }: PendingBillPayment,
     cancelled: boolean,
-    onReceipt: () => void,
   ): Promise<void> {
     const now = this.app.billPayingNow(open.id);
     if (now === null) return;
@@ -733,6 +732,7 @@ export class BillPaymentResults {
     )
       return true;
     dialog?.paymentAccepted();
+    entry?.onReceipt?.();
     this.app.closeBillPaying();
     const current = () =>
       this.app.api() === api &&
@@ -808,7 +808,6 @@ export class BillPaymentResults {
       open.expectedEdit,
       quote?.revisions ?? (open.surface === "table" ? this.app.billRevisions() : {}),
     );
-    // Named now: a tap while the card is out may change the phone's reader before the answer.
     const ready = this.app.handheldMode()
       ? readyPayReader(this.app.deviceEquipment(), this.app.fixedPayReader())
       : null;
@@ -827,6 +826,7 @@ export class BillPaymentResults {
         ? previous
         : {
             ...keyed,
+            onReceipt,
             readerName,
             readerMakesSlip,
             dishes: paidDishes(asked, open.lines),
@@ -928,7 +928,7 @@ export class BillPaymentResults {
           return;
         }
         cards.settleAnsweredCard(marks, result);
-        await this.onBillPaid(open, result, submission, cancelled, onReceipt);
+        await this.onBillPaid(open, result, submission, cancelled);
       } catch (cause) {
         const error = replaced() ? disconnected : cause;
         const code = (error as { code?: unknown } | null)?.code;

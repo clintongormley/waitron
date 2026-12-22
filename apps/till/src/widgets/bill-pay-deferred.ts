@@ -8,6 +8,7 @@ export function deferredButton(
   pay: TillBillPayDialog,
   way: string,
   press: () => void,
+  link = false,
 ): TemplateResult | typeof nothing {
   const { deferredOffered: offer, busy } = pay;
   if (way !== "whole" || offer.state === "hidden") return nothing;
@@ -20,11 +21,11 @@ export function deferredButton(
         : t(offer.reason);
   return html`<div class="deferred">
     <wt-button
-      variant="secondary"
+      variant=${link ? "ghost" : "secondary"}
       data-pay-deferred
       ${ignoreEarlyPress()}
       aria-description=${reason ?? nothing}
-      .disabled=${busy || reason !== null}
+      .disabled=${busy || pay.delivery.blocked || reason !== null}
       @click=${() => {
         if (reason === null) press();
       }}
