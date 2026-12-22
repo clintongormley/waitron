@@ -616,12 +616,18 @@ franc** no té casella pròpia. El seu import es retorna amb els plats pagats de
 tots.
 
 Tria **Cancel·la i retorna** amb el total dels plats marcats o **Cancel·la** si no n’hi ha cap de marcat.
-**Enrere** deixa la taula oberta. Si marques **Retorna** i no tens el permís **Fes devolucions en efectiu**, demana a algú
-que el tingui que introdueixi el seu PIN. Si vas cobrar amb un mitjà que aquest dispositiu no admet, la finestra diu
+**Enrere** deixa la taula oberta. Si el tiquet és de la jornada d’avui, per fer servir **Cancel·la i retorna**
+et cal **Cobra pagaments**. El PIN d’una altra persona no serveix per a aquest permís.
+Si és d’una jornada anterior, et cal **Emet rebuts i factures rectificatius** en lloc de **Cobra pagaments**.
+Si ja ha començat la preparació del plat, et cal **Aprova descomptes**. Si et falta algun dels dos
+últims permisos, una persona que tingui tots els que et falten introdueix el seu PIN.
+Si vas cobrar amb un mitjà que aquest dispositiu no admet, la finestra diu
 **Aquest dispositiu no pot retornar aquest pagament.**
 
-Un cop tancada la taula, una finestra **Retorna** llista cada tiquet amb plats marcats. Tria’n un per
-obrir la finestra **Retorna** amb les dades emplenades. Si només hi ha un tiquet, s’obre de seguida.
+En tancar la taula, Waitron treu els plats marcats de cada compte pagat i imprimeix el tiquet
+rectificatiu. Si el tiquet es va enviar per correu i el servidor pot enviar correus, l’envia per correu.
+A **Retorna**, tria un compte amb diners de més per tornar la diferència.
+Si només n’hi ha un, la finestra de devolució s’obre directament.
 
 Si els clients s’esperaran i recolliran el menjar al taulell, tria **Ho recolliran al
 taulell**. L’opció apareix quan almenys un dels plats té una comanda al punt de preparació. No es
@@ -682,7 +688,7 @@ devolució**. Si no tens **Fes devolucions en efectiu**, un responsable o encarr
 amb el seu PIN. Consulta
 [Retorna un pagament amb targeta en un datàfon separat](table-service.md#separate-terminal).
 
-Després de **Cancel·la i retorna** o de **Tanca la taula** amb plats marcats, la finestra s’obre a **Plats**, amb els plats cancel·lats, l’import i el motiu de la cancel·lació, si n’has indicat cap. En un tiquet,
+Després de **Cancel·la i retorna**, la finestra s’obre a **Plats**, amb els plats cancel·lats, l’import i el motiu de la cancel·lació, si n’has indicat cap. En un tiquet,
 l’autorització de la cancel·lació cobreix aquest import. En una factura
 completa a nom d’un client, l’autorització de la cancel·lació no cobreix els imports que s’inclouen en una factura
 rectificativa o d’anul·lació. Et cal **Emet rebuts i factures rectificatius**. Mantén la finestra oberta per fer-la servir. Si

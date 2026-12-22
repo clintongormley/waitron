@@ -706,12 +706,18 @@ Os pratos que figuran como **De balde** non teñen caixa propia. O seu importe d
 pratos de pago da conta se os marcas todos.
 
 Escolle **Cancela e devolve** co total dos pratos marcados ou **Cancela** se non marcaches ningún.
-Con **Atrás** deixas a mesa aberta. Se marcas **Devolve** e non tes o permiso **Fai
-devolucións en efectivo**, unha persoa que o teña introduce o seu PIN. Se se cobrou dun xeito que
+Con **Atrás** deixas a mesa aberta. Se o tícket é da xornada de hoxe, para **Cancela e devolve**
+precisas **Cobra pagamentos**. O PIN doutra persoa non serve para este permiso.
+Se é dunha xornada anterior, precisas **Emite tíckets e facturas rectificativas** no seu lugar.
+Se xa empezou a preparación do prato, precisas **Aproba descontos**. Se che falta algún destes
+dous últimos permisos, unha persoa que teña todos os que che faltan introduce o seu PIN.
+Se se cobrou dun xeito que
 este dispositivo non admite, a xanela indica **Este dispositivo non pode devolver este pagamento.**
 
-Ao rematar a mesa, a xanela **Devolve** amosa os tíckets con pratos marcados. Escolle un para
-abrir a súa xanela **Devolve** cos datos xa cubertos. Se só hai un tícket, ábrese directamente.
+Ao pechar a mesa, Waitron retira os pratos marcados de cada conta pagada e imprime o tícket
+rectificativo. Se o tícket se enviou por correo e o servidor pode enviar correos, envíao por esa vía.
+En **Devolve**, escolle unha conta con cartos de máis para devolver a diferenza.
+Se só hai unha, a xanela de devolución ábrese directamente.
 
 Se os clientes van agardar e recoller a comida no mostrador, escolle **Recollerano no mostrador**.
 Tes esta opción se polo menos un prato ten comanda na estación. Non se cancela nin se devolve nada.
@@ -774,7 +780,7 @@ primeiro a devolución nese datáfono. Faina, marca **Devolvín … no outro dat
 supervisora ou responsable autoriza o rexistro co seu PIN. Consulta
 [Devolver un pagamento con tarxeta noutro datáfono](table-service.md#separate-terminal).
 
-Despois de **Cancela e devolve** ou de **Pecha a mesa** con pratos marcados, a xanela ábrese en
+Despois de **Cancela e devolve**, a xanela ábrese en
 **Pratos** cos pratos cancelados, o seu importe e o motivo da cancelación, se o indicaches.
 Nun tícket, a autorización da cancelación cobre ese importe. Nunha factura completa a nome dun
 cliente, a autorización da cancelación non cobre o diñeiro que figure nunha corrección de factura
