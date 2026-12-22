@@ -32,6 +32,7 @@ export interface BillPaymentsPass {
   failed: number;
   /** Payments this pass found pending and did not settle. */
   pending: number;
+  checkoutPending?: true;
   /** A payment this pass could not settle, left for the next. */
   errors: { billPaymentId: string; error: string }[];
 }
@@ -142,7 +143,7 @@ export async function settlePendingBillPayments(
     if (deps.clockUnconfirmed?.() === true || stopSignal?.aborted === true) break;
     const now = deps.clock.now().instant;
     try {
-      const { settled } = await withIssuanceTransaction(
+      const result = await withIssuanceTransaction(
         deps.db,
         // The stop can arrive while this waits for the write lock.
         (tx): Promise<SettledFromRow | { settled: "stopped" }> =>
@@ -151,7 +152,9 @@ export async function settlePendingBillPayments(
             : settleFromProviderRow(tx, deps, id, now),
         deps.log,
       );
+      const { settled } = result;
       if (settled === "stopped") break;
+      if (settled === "left" && result.providerState === "initiated") pass.checkoutPending = true;
       if (settled !== "left") pass[settled] += 1;
       if (settled === "received" || settled === "failed") pass.pending -= 1;
     } catch (error) {
