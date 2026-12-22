@@ -28,11 +28,15 @@ const lunch = {
       count: 1,
       courses: ["Starter", "Side"],
       courseIds: ["starter", "side"],
-      choices: [{ ...pick("Soup", "starter"), allergens: { fish: {} } }, pick("Salad", "side")],
+      choices: [
+        { ...pick("Soup", "starter"), allergens: { fish: {} } },
+        pick("Salad", "side"),
+        pick("Bread", "side", "1.50"),
+      ],
     },
     {
       count: 1,
-      courses: ["a main"],
+      courses: ["Main"],
       courseIds: ["main"],
       choices: [pick("Pasta", "main"), pick("Steak", "main", "4.00", "large")],
     },
@@ -68,7 +72,7 @@ it("keeps each diner’s courses together and charges only their supplement", as
   await open();
   expect(radio("Salad").query()).not.toBeNull();
   await radio("Salad").click();
-  await button("Choose a main").click();
+  await button("Choose Main").click();
   expect(customer.shadowRoot!.activeElement?.textContent).toContain("Pasta");
   await radio("Pasta").click();
   await expect.element(button("Add €14.00")).toBeVisible();
@@ -94,7 +98,7 @@ it("keeps each diner’s courses together and charges only their supplement", as
   );
 });
 
-it("requires every portion even when the shared fitter can place fewer", async () => {
+it("requires every portion before adding the set", async () => {
   await open(2);
   await radio("Pasta").click();
   await button("Increase Soup").click();
@@ -237,4 +241,21 @@ it("keeps excluded choices out of the set", async () => {
     (page.getByRole("radio", { name: /^Soup\b/ }).element() as HTMLInputElement).disabled,
   ).toBe(true);
   await expect.element(radio("Salad")).toBeEnabled();
+});
+
+it("adds two separate lunches with both supplements and respects the quantity limit", async () => {
+  await open();
+  expect(button("Increase Lunch").query()).not.toBeNull();
+  await radio("Bread + €1.50").click();
+  await radio("Steak + €4.00").click();
+  await expect.element(button("Add €19.50")).toBeVisible();
+  await button("Increase Lunch").click();
+  await button("Add €39.00").click();
+  await button("View order (2) €39.00").click();
+  expect(customer.shadowRoot!.querySelectorAll(".order-line")).toHaveLength(2);
+  await button("Back to menu").click();
+  await button("Add Lunch").click();
+  await button("Increase Lunch").click();
+  await button("Increase Lunch").click();
+  await expect.element(button("Increase Lunch")).toBeDisabled();
 });

@@ -156,7 +156,13 @@ export class GuestBasket {
     menu: PublicGuestMenu,
     { text, language }: ReturnType<typeof guestMenuWords>,
   ) {
-    const lines = [];
+    const lines: {
+      id: string;
+      dish: Dish | GuestSet;
+      count: number;
+      description: string;
+      amount: ReturnType<typeof sumDecimals>;
+    }[] = [];
     for (const [id, entry] of this.#counts) {
       if (entry instanceof SetSelection) {
         const set = findSet(menu.members, entry.menu.setMenuId!);
@@ -297,6 +303,10 @@ export class GuestBasket {
       });
       const missing = selection.missing();
       const line = selection.line(set);
+      const remaining =
+        menu.ordering!.maxQuantity -
+        lines.filter(({ dish }) => dish.kind === "set_menu" && dish.setMenuId === set.setMenuId)
+          .length;
       return {
         missing,
         soldOut,
@@ -326,24 +336,44 @@ export class GuestBasket {
         },
         foot: !canChoose(set, excluded)
           ? nothing
-          : html`<wt-foot-button-bar class="order-bar" lang=${language}>
+          : html`<wt-foot-button-bar class="order-bar" layout="row" lang=${language}>
+              ${stepper(
+                "",
+                set.name,
+                selection.quantity,
+                (n) => {
+                  selection.quantity = n;
+                  this.refresh();
+                },
+                1,
+                remaining,
+              )}
               <wt-button
                 variant="primary"
-                ?disabled=${!line && !missing}
+                ?disabled=${!remaining || (!line && !missing)}
                 @click=${(event: MouseEvent) => {
+                  if (!remaining) return;
                   if (missing) return jump(event);
                   if (!line) return;
-                  this.#counts.set("set-" + ++this.#nextSet, selection);
+                  for (let i = 0; i < selection.quantity; i++) {
+                    const serving = new SetSelection(set, selection.picks);
+                    this.#counts.set("set-" + ++this.#nextSet, serving);
+                  }
                   this.#selection = undefined;
                   this.refresh();
                   close();
                 }}
                 >${
-                  missing
-                    ? text.chooseDish!.replace("{dish}", courseLabel(missing, menu.language))
-                    : html`<span class="order-summary"
-                        ><span>${text.add}</span> <span>${line && money(line.amount)}</span></span
-                      >`
+                  !remaining
+                    ? text.maximumDish!.replace("{count}", String(menu.ordering!.maxQuantity))
+                    : missing
+                      ? text.chooseDish!.replace("{dish}", courseLabel(missing, menu.language))
+                      : html`<span class="order-summary"
+                          ><span>${text.add}</span>
+                          <span
+                            >${line && money(grossOf(line.amount, String(selection.quantity)))}</span
+                          ></span
+                        >`
                 }</wt-button
               >
             </wt-foot-button-bar>`,
