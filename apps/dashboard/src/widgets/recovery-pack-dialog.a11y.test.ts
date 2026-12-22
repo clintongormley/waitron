@@ -92,6 +92,7 @@ describe.each(["light", "dark"] as const)("recovery pack dialog accessibility (%
     setLocale(locale);
     const api = {
       makeRecoveryPack: makeFor(state),
+      reportSetupPackUse: vi.fn().mockResolvedValue(true),
       markRecoveryPackReceived: state.startsWith("not ")
         ? vi.fn().mockRejectedValue({ code: "connection.failed" })
         : vi

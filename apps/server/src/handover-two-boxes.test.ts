@@ -20,6 +20,9 @@ import {
   openVenueDatabase,
   readDeploymentEnvironment,
   recordActivity,
+  savePackRecord,
+  readSettings,
+  RECOVERY_PACK_SETTINGS,
   withTransaction,
   type DeploymentEnvironment,
   writeNodeMembership,
@@ -886,6 +889,7 @@ describe("a controlled handover to the joined spare, then the old box back by em
       const boxes = await joined();
       const { mainId, spareId } = boxes;
       const signIn = { email: boxes.main.email, password: ADMIN_PASSWORD };
+      await withTransaction(mainBox.db, (tx) => savePackRecord(tx, { pending: true }));
       const mainSale = await saleOn(mainBox.db, mainId);
       await boxes.writeSpareRow();
       const started = await boxes.start();
@@ -931,6 +935,7 @@ describe("a controlled handover to the joined spare, then the old box back by em
         waitUntil,
       }).takeOver();
       expect((await readNodeMode(c.node, spareId)).mode).toBe("primary");
+      expect((await readSettings(c.venue, RECOVERY_PACK_SETTINGS)).doc.pending).toBe(true);
       expect(await servingPrimary(c.venue)).toEqual({
         nodeId: spareId,
         url: cUrl,

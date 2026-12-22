@@ -35,10 +35,14 @@ earlier pack, for as long as you keep any backup that might need one of those ke
 Choose **Make a new master key** and confirm it is you as above. It makes a new master key in a
 new pack, but the box keeps the current master key until the pack has reached this browser: the
 browser then sends the new key back, and only then does the box take it.
-Once the box has taken it, the dialog shows the master key with its name: use **Download** or **Print**, then
-**Continue**. **Copy** copies the master key alone and does not count: the pack holds more than the key, so use
-**Download** or **Print** before **Continue**. It is shown only this once, so **Stop** and Escape do nothing while the box is making
-or taking it. The button is offered once the card has read the box's status.
+While the box is making or taking the key, **Stop** and Escape do nothing. Once the box
+takes the key, the dialog shows it with its name. Choose **Download** or **Print**, then
+**Continue**. **Copy** puts just the key on your clipboard.
+
+If you missed the pack during setup, the Dashboard offers a new one at administrator sign-in.
+**Download**, **Print** or **Copy** ends that offer once the box verifies the key. On the
+Backups card, you still need **Download** or **Print** to see **Continue**.
+
 New backups then use a backup key from the new master key. If the dialog or the card says backups still use a backup key from the old master key, choose **Change the backup key**.
 
 If the dialog cannot finish, it says which of these happened:

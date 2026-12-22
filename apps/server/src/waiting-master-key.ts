@@ -3,6 +3,7 @@
  * box keeps its current master key. */
 export interface WaitingMasterKey {
   readonly pack: number;
+  readonly pendingOnly?: true;
   readonly personId: string;
   readonly name: string;
   readonly checkValue: string;

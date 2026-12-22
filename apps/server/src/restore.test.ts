@@ -40,6 +40,8 @@ import {
   readPackRecord,
   savePackRecord,
   taxpayer,
+  readSettings,
+  RECOVERY_PACK_SETTINGS,
   withTransaction,
   nextInvoiceNumberOf,
 } from "@waitron/db";
@@ -1867,7 +1869,7 @@ describe("backup settings and the database module list round-trip", () => {
     await seedModuleSettings(source, {});
     const archived = await openVenueDatabase(source);
     try {
-      await withTransaction(archived.venue, (tx) => savePackRecord(tx, pack));
+      await withTransaction(archived.venue, (tx) => savePackRecord(tx, pack, undefined, true));
     } finally {
       await archived.close();
     }
@@ -1898,6 +1900,7 @@ describe("backup settings and the database module list round-trip", () => {
     const restored = await openVenueDatabase(venueDir);
     try {
       expect(await readPackRecord(restored.venue)).toEqual(pack);
+      expect((await readSettings(restored.venue, RECOVERY_PACK_SETTINGS)).doc.pending).toBe(true);
     } finally {
       await restored.close();
     }

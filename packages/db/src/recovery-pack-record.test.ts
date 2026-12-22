@@ -30,6 +30,24 @@ describe("the recovery pack record", () => {
     expect(await readPackRecord(suite.db)).toBeNull();
   });
 
+  it("keeps live setup pending without a PDF and through replacement until the key is used", async () => {
+    const saved = () => readSettings(suite.db, RECOVERY_PACK_SETTINGS);
+    expect(RECOVERY_PACK_SETTINGS.parse({ pending: true })).toEqual({
+      ok: true,
+      doc: { pending: true },
+    });
+    expect(RECOVERY_PACK_SETTINGS.parse({ ...record, pending: "yes" }).ok).toBe(false);
+    expect(RECOVERY_PACK_SETTINGS.parse({ pending: true, number: 1 }).ok).toBe(false);
+    await withTransaction(suite.db, (tx) => savePackRecord(tx, { pending: true }, 0));
+    expect((await saved()).doc).toEqual({ pending: true });
+    expect(await readPackRecordForSave(suite.db)).toEqual({ record: null, revision: 1 });
+    await withTransaction(suite.db, (tx) => savePackRecord(tx, record, 1));
+    expect((await saved()).doc).toEqual({ ...record, pending: true });
+    expect(await readPackRecord(suite.db)).toEqual(record);
+    await withTransaction(suite.db, (tx) => savePackRecord(tx, record, 2, false));
+    expect((await saved()).doc).toEqual(record);
+  });
+
   it("reads back what was saved, with the maker as the document's saver", async () => {
     const madeBy = await seedPerson(suite.db);
     await withTransaction(suite.db, (tx) => savePackRecord(tx, { ...record, madeBy }));

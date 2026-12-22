@@ -5,7 +5,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
-import { CORE_MIGRATIONS, openVenueDatabase, withNodeTransaction } from "@waitron/db";
+import {
+  savePackRecord,
+  withTransaction,
+  readSettings,
+  RECOVERY_PACK_SETTINGS,
+  CORE_MIGRATIONS,
+  openVenueDatabase,
+  withNodeTransaction,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { NODE_MIGRATIONS, setNodeModeTx } from "@waitron/node-db";
 import {
@@ -130,6 +138,7 @@ describe("placeFirstCopy", () => {
     await rm(join(venueDir, NODE_FILE));
     await suite.node.archiveTo(join(venueDir, NODE_FILE));
     await rm(join(copyFolder(), VENUE_FILE));
+    await withTransaction(suite.db, (tx) => savePackRecord(tx, { pending: true }));
     await suite.db.archiveTo(join(copyFolder(), VENUE_FILE));
     const followed = readFileSync(join(copyFolder(), VENUE_FILE));
     followed[18] = 1;
@@ -147,6 +156,7 @@ describe("placeFirstCopy", () => {
     const opened = await openVenueDatabase(venueDir);
     try {
       expect(opened.venue.get(sql.raw("pragma journal_mode"))).toEqual({ journal_mode: "wal" });
+      expect((await readSettings(opened.venue, RECOVERY_PACK_SETTINGS)).doc.pending).toBe(true);
     } finally {
       await opened.close();
     }

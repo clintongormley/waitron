@@ -54,20 +54,19 @@ async function insertNewMasterKey(
   });
 }
 
-/** {@link insertNewMasterKey} in a venue.db transaction of its own, with the record of the pack
- * that showed the key, when one was drawn; with none, no record is left, since any saved one
- * names a pack that showed an earlier key. */
 export async function saveNewMasterKey(
   db: Database,
   key: NewMasterKey,
   madeAt: Date,
   madeBy: string | null,
   pack?: Pick<SetupPack, "record" | "revision">,
+  pending = false,
 ): Promise<MadeMasterKey> {
   await withTransaction(db, async (tx) => {
     await insertNewMasterKey(tx, key, madeAt, madeBy);
-    if (pack === undefined) await removePackRecord(tx);
-    else await savePackRecord(tx, pack.record, pack.revision);
+    if (pack !== undefined) await savePackRecord(tx, pack.record, pack.revision, pending);
+    else if (pending) await savePackRecord(tx, { pending: true });
+    else await removePackRecord(tx);
   });
   return key.made;
 }

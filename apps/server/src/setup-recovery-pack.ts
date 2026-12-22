@@ -32,9 +32,9 @@ export async function prepareSetupRecoveryPack(
 
   return {
     publicKey: masterKey.publicKey,
-    async save() {
+    async save(mode: "live" | "prepare" | "demo") {
       await writeBackupKeyOne(stateDir, masterKey);
-      const key = await saveNewMasterKey(db, masterKey, madeAt, null, pack);
+      const key = await saveNewMasterKey(db, masterKey, madeAt, null, pack, mode === "live");
       return { ...key, ...(pack === undefined ? {} : { recoveryPackPdf: pack.pdf }) };
     },
     async retire() {

@@ -1,4 +1,4 @@
-import { replacementPack } from "@waitron/dashboard-kit/src/replacement-pack.js";
+import { markPackUsed, replacementPack } from "@waitron/dashboard-kit/src/replacement-pack.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
@@ -89,10 +89,12 @@ describe("setup's Recovery pack step", () => {
     async (control) => {
       captureHandovers();
       const el = await mountStep({ onboardingIntent: "prepare" });
+      vi.mocked(markPackUsed).mockClear();
       expect(q(el, "[data-test=pack-continue]")).toBeNull();
       await userEvent.click(q(el, `[data-test=${control}]`)!);
       await vi.waitFor(() => expect(q(el, "[data-test=pack-continue]")).not.toBeNull());
       expect(text(el, "[data-test=pack-continue]")).toBe("Continue");
+      expect(markPackUsed).not.toHaveBeenCalled();
       expect(q(el, "[data-test=links]")).toBeNull();
       await userEvent.click(q(el, "[data-test=pack-continue]")!);
       await el.updateComplete;
@@ -101,6 +103,38 @@ describe("setup's Recovery pack step", () => {
       expect(q(el, "[data-test=links]")).not.toBeNull();
     },
   );
+
+  it.each(["download", "print", "copy"])("reports live pack use on %s", async (control) => {
+    captureHandovers();
+    vi.mocked(markPackUsed).mockClear();
+    const el = await mountStep({ onboardingIntent: "live" });
+    expect(markPackUsed).not.toHaveBeenCalled();
+    await userEvent.click(q(el, `[data-test=${control}]`)!);
+    await vi.waitFor(() => expect(q(el, "[data-test=pack-continue]")).not.toBeNull());
+    expect(markPackUsed).toHaveBeenCalledWith(KEY);
+  });
+
+  it("reports a download missed during restart when the box answers ready after Continue", async () => {
+    captureHandovers();
+    vi.mocked(markPackUsed).mockClear().mockResolvedValueOnce(false);
+    const restarted = api();
+    let ready!: () => void;
+    const health = new Promise<"ready">((resolve) => {
+      ready = () => resolve("ready");
+    });
+    restarted.getStatus = async () => {
+      throw { status: 404 };
+    };
+    restarted.getBoxHealth = () => health;
+    const el = await mountStep({ onboardingIntent: "live", startDelayMs: 0, api: restarted });
+    await userEvent.click(q(el, "[data-test=download]")!);
+    await userEvent.click(q(el, "[data-test=pack-continue]")!);
+    expect(markPackUsed).toHaveBeenCalledTimes(1);
+    ready();
+    await expect.poll(() => q(el, "[data-test=links]")).toBeTruthy();
+    expect(markPackUsed).toHaveBeenCalledTimes(2);
+    expect(markPackUsed).toHaveBeenLastCalledWith(KEY);
+  });
 
   it("Copy alone reveals Continue while there is a pack", async () => {
     const { downloads, opened } = captureHandovers();
@@ -228,7 +262,10 @@ describe("setup's Recovery pack step", () => {
   });
 });
 
-vi.mock("@waitron/dashboard-kit/src/replacement-pack.js", () => ({ replacementPack: vi.fn() }));
+vi.mock("@waitron/dashboard-kit/src/replacement-pack.js", () => ({
+  replacementPack: vi.fn(),
+  markPackUsed: vi.fn().mockResolvedValue(true),
+}));
 
 it("asks again after a refusal and hands over the confirmed replacement on Setup", async () => {
   const email = "admin@example.test";
@@ -278,6 +315,11 @@ it("asks again after a refusal and hands over the confirmed replacement on Setup
   expect(signOut).toHaveBeenCalledTimes(2);
   expect(make).toHaveBeenCalledTimes(2);
   expect(text(el, "[data-test=master-key]")).toBe(KEY);
+  captureHandovers();
+  vi.mocked(markPackUsed).mockClear();
+  await userEvent.click(q(el, "[data-test=download]")!);
+  await expect.poll(() => q(el, "[data-test=pack-continue]")).toBeTruthy();
+  expect(markPackUsed).toHaveBeenCalledWith(KEY);
 });
 
 async function replacementStep(email = "admin@example.test") {

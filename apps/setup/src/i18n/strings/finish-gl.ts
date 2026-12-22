@@ -1,3 +1,4 @@
+import { SETUP_PACK_LEAD } from "@waitron/recovery-pack/src/i18n/pack-words.js";
 import type { finishEn } from "./finish.js";
 
 export const finishGl: Record<keyof typeof finishEn, string> = {
@@ -90,8 +91,7 @@ export const finishGl: Record<keyof typeof finishEn, string> = {
   "done.pack.expired": "A túa sesión caducou.",
   "done.pack.permission": "Non tes permiso para crear un paquete de recuperación.",
   "done.pack.heading": "Paquete de recuperación",
-  "done.pack.lead":
-    "Descarga, imprime ou copia a chave mestra e gárdaa nun lugar seguro, lonxe deste servidor.",
+  "done.pack.lead": SETUP_PACK_LEAD["gl-ES"],
   "done.pack.warning": "Esta é a única vez que se amosa a chave mestra.",
   "done.pack.key_name": "Chave mestra · {name}",
   "done.pack.download": "Descarga",

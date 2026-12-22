@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { replacementPack } from "./replacement-pack.js";
+import { markPackUsed, replacementPack } from "./replacement-pack.js";
 
 const credentials = { email: "owner@example.test", password: "typed now" };
 const origin = "https://box.test";
@@ -121,4 +121,24 @@ it("hands over the confirmed key before sign-out and retries just the failed DEL
     [session, "DELETE"],
     [session, "DELETE"],
   ]);
+});
+
+it("reports use only over HTTPS, even when the person immediately leaves Setup", async () => {
+  const send = vi.fn().mockRejectedValue(new TypeError("disconnected"));
+  await markPackUsed("private key", "http://box.test", send);
+  expect(send).not.toHaveBeenCalled();
+  expect(await markPackUsed("private key", origin, send)).toBe(false);
+  send.mockResolvedValueOnce(new Response(null, { status: 404 }));
+  expect(await markPackUsed("private key", origin, send)).toBe(false);
+  send.mockResolvedValueOnce(new Response(null, { status: 204 }));
+  expect(await markPackUsed("private key", origin, send)).toBe(true);
+  expect(send).toHaveBeenCalledWith(
+    pack + "/used",
+    expect.objectContaining({
+      method: "POST",
+      body: JSON.stringify({ masterKey: "private key" }),
+      keepalive: true,
+      redirect: "error",
+    }),
+  );
 });

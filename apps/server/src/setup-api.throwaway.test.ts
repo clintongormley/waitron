@@ -15,6 +15,8 @@ import {
   readCurrentMasterKey,
   readMasterKeyName,
   readPackRecord,
+  readSettings,
+  RECOVERY_PACK_SETTINGS,
   type Database,
 } from "@waitron/db";
 import { readRecoveryPackPdf } from "@waitron/recovery-pack/src/read-pack-pdf.js";
@@ -596,6 +598,9 @@ describe("POST /setup-api/provision with the real provisionVenue", () => {
         null,
       ]);
       expect(await storedMasterKeys()).toMatchObject([{ name }]);
+      expect((await readSettings(venueDb.db, RECOVERY_PACK_SETTINGS)).doc.pending).toBe(
+        mode === "live" ? true : undefined,
+      );
       expect(await readPackRecord(venueDb.db)).toEqual({
         number: pdf.number,
         madeAt: pdf.madeAt,
@@ -915,30 +920,38 @@ describe("POST /setup-api/provision with the real provisionVenue", () => {
     expect(pack.catalog.lookupMaybe(PDFName.of("Lang"), PDFString)?.decodeText()).toBe(locale);
   });
 
-  it("delivers the text key without a pack record when PDF drawing fails", async () => {
-    const fonts = vi
-      .spyOn(invoiceFont, "loadRecoveryPackFonts")
-      .mockRejectedValueOnce(new AppError("recovery.pack_invalid", { reason: "shape" }));
-    const log = vi.fn<Logger>();
-    try {
-      const response = await realApp(PREPRODUCTION_BOX, { log })(body("prepare"));
-      expect(response.status).toBe(200);
-      const result = await response.json();
-      expect(result).not.toHaveProperty("recoveryPackPdf");
-      expect(await readPackRecord(venueDb.db)).toBeNull();
-      expect(await storedMasterKeys()).toMatchObject([
-        {
-          name: result.masterKeyName,
-          checkValue: masterKeyCheckValue(decodeMasterKeyCode(result.masterKey)),
-        },
-      ]);
-      expect(log).toHaveBeenCalledWith("warn", "setup.recovery_pack_drawing_failed", {
-        reason: "recovery.pack_invalid",
-      });
-    } finally {
-      fonts.mockRestore();
-    }
-  });
+  it.each(["prepare", "live"] as const)(
+    "%s delivers the text key without a pack record when PDF drawing fails",
+    async (mode) => {
+      const fonts = vi
+        .spyOn(invoiceFont, "loadRecoveryPackFonts")
+        .mockRejectedValueOnce(new AppError("recovery.pack_invalid", { reason: "shape" }));
+      const log = vi.fn<Logger>();
+      try {
+        const response = await realApp(mode === "live" ? DEV_BOX : PREPRODUCTION_BOX, { log })(
+          body(mode),
+        );
+        expect(response.status).toBe(200);
+        const result = await response.json();
+        expect(result).not.toHaveProperty("recoveryPackPdf");
+        expect(await readPackRecord(venueDb.db)).toBeNull();
+        expect((await readSettings(venueDb.db, RECOVERY_PACK_SETTINGS)).doc.pending).toBe(
+          mode === "live" ? true : undefined,
+        );
+        expect(await storedMasterKeys()).toMatchObject([
+          {
+            name: result.masterKeyName,
+            checkValue: masterKeyCheckValue(decodeMasterKeyCode(result.masterKey)),
+          },
+        ]);
+        expect(log).toHaveBeenCalledWith("warn", "setup.recovery_pack_drawing_failed", {
+          reason: "recovery.pack_invalid",
+        });
+      } finally {
+        fonts.mockRestore();
+      }
+    },
+  );
 
   it.each([
     [false, "http://box.test", "setup.connection_insecure", "ES-common"],

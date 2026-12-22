@@ -1,3 +1,4 @@
+import "./widgets/recovery-pack-dialog.js";
 import { dashboardReadNotice, dashboardReadNoticeStyles } from "./widgets/dashboard-read-notice.js";
 import "./widgets/fresh-sign-in-dialog.js";
 import "./widgets/about-dialog.js";
@@ -1230,6 +1231,7 @@ export class DashboardApp extends LitElement {
       else history.replaceState(history.state, "", url);
     }
     await this.#probeSession(preference);
+    if (googleCallback) void this.#offerSetupPack();
     this.checkingSession = false;
     if (googleCallback && this.sessionPersonId !== undefined) void signalAcceptedPasskeys(this.api);
     if (this.screen === "login") await this.#seedLocale();
@@ -1343,6 +1345,7 @@ export class DashboardApp extends LitElement {
       this.#enabledModules.length !== me.modules.length ||
       this.#enabledModules.some((module) => !me.modules.includes(module));
     if (changedIdentity) {
+      this.renderRoot.querySelector("dashboard-recovery-pack-dialog")?.dismiss();
       this.sessionEpoch.advance();
       this.#moduleAccountEpoch = this.sessionGeneration;
       if (changedAccount) {
@@ -1763,6 +1766,7 @@ export class DashboardApp extends LitElement {
   }
 
   #suspendIdentity(): void {
+    this.renderRoot.querySelector("dashboard-recovery-pack-dialog")?.dismiss();
     this.#closeSettingSearch();
     this.#moduleContexts.clear();
     this.#menuPeriodUsage = undefined;
@@ -1974,10 +1978,28 @@ export class DashboardApp extends LitElement {
           rememberedEmail: detail?.rememberedEmail,
         };
     await this.#probeSession(preference);
+    if (!accountSetup) void this.#offerSetupPack();
     if (this.sessionPersonId !== undefined && this.isConnected)
       void signalAcceptedPasskeys(this.api);
     if (accountSetup && this.sessionPersonId !== undefined && this.isConnected) {
       this.#openProfile();
+    }
+  }
+
+  async #offerSetupPack(): Promise<void> {
+    if (
+      this.onboardingIntent !== "live" ||
+      !this.#sessionPermissions.includes("system.manage") ||
+      this.tradingAdmission.state !== "ready"
+    )
+      return;
+    const generation = this.sessionGeneration;
+    try {
+      const { pending } = await this.api.getSetupPackPending();
+      if (pending && this.isConnected && generation === this.sessionGeneration)
+        this.renderRoot.querySelector("dashboard-recovery-pack-dialog")?.showSetupOffer();
+    } catch {
+      // Sign-in still succeeds when the box cannot answer. The next sign-in asks again.
     }
   }
 
@@ -2090,6 +2112,7 @@ export class DashboardApp extends LitElement {
     // Nothing while the reload runs: a screen would show the refusal the box's own page explains.
     if (this.reloadingForReplacedBox) return html``;
     return html`${this.leaveConfirmation()} ${this.#permissionDialog()}
+      <dashboard-recovery-pack-dialog .api=${this.api}></dashboard-recovery-pack-dialog>
       <dashboard-fresh-sign-in-dialog
         .api=${this.api}
         .onSetPassword=${(email: string) => void this.#onLogout(undefined, email)}

@@ -2774,6 +2774,15 @@ describe("DashboardApi.getDiskStop", () => {
 });
 
 describe("the recovery pack calls", () => {
+  it("checks the setup offer without extending the signed-in session", async () => {
+    const send = vi.fn().mockResolvedValue(Response.json({ pending: true }));
+    const active = vi.fn();
+    const api = new DashboardApi("", send, undefined, active);
+    expect(await api.getSetupPackPending()).toEqual({ pending: true });
+    expect(callsOf(send)).toEqual([["/api/backup/recovery-pack/pending", "POST", {}]]);
+    expect(active).not.toHaveBeenCalled();
+  });
+
   function packResponse(body: BodyInit, headers: Record<string, string>): Response {
     return new Response(body, { status: 200, headers });
   }

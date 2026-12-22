@@ -1495,6 +1495,48 @@ it("prints the Cloud QR code for a person without node.manage, since the address
   expect(await record()).toMatchObject({ cloudQr: true });
 });
 
+it("keeps the offer through activation until the signed-out page uses the current key", async () => {
+  const f = fixture();
+  const old = await mintMasterKey(suite.db);
+  await withTransaction(suite.db, (tx) => savePackRecord(tx, { pending: true }));
+  const pending = () => f.post("/api/backup/recovery-pack/pending", {});
+  const used = (masterKey: string, extra: PackPostOptions = {}) =>
+    f.post("/api/backup/recovery-pack/used", { masterKey }, { token: null, ...extra });
+  const offer = await pending();
+  expect(offer.status).toBe(200);
+  expect(await offer.json()).toEqual({ pending: true });
+  const made = await f.make(true);
+  expect((await f.confirm(made)).status).toBe(204);
+  const current = made.headers.get("x-waitron-master-key")!;
+  const pack = await record();
+  expect(pack).toMatchObject({ number: 1 });
+  const refused = await used(old.secret);
+  expect(refused.status).toBe(403);
+  expect(await codeOf(refused)).toEqual({ code: "promotion.break_glass_invalid", params: {} });
+  expect((await used(current, { tls: false })).status).toBe(403);
+  expect((await used(current, { headers: { origin: "https://other.test" } })).status).toBe(403);
+  expect(await (await pending()).json()).toEqual({ pending: true });
+  expect((await used(current)).status).toBe(204);
+  expect(await (await pending()).json()).toEqual({ pending: false });
+  expect(await record()).toEqual(pack);
+});
+
+it("offers the pack at administrator sign-in before the separate proof for replacement", async () => {
+  const f = fixture();
+  await withTransaction(suite.db, (tx) => savePackRecord(tx, { pending: true }));
+  const pending = (token: string | null) =>
+    f.post("/api/backup/recovery-pack/pending", {}, { token });
+  expect((await pending(null)).status).toBe(401);
+  expect((await pending((await openManagementSession(suite.db, "supervisor")).token)).status).toBe(
+    403,
+  );
+  const { token } = await openManagementSession(suite.db, "admin");
+  expect(await (await pending(token)).json()).toEqual({ pending: true });
+  expect((await codeOf(await f.make(true, { token }))).code).toBe(
+    "management_session.proof_required",
+  );
+});
+
 describe("the venue's pack record", () => {
   it("Print on a venue with a key and no record names its own pack as the master key's pack", async () => {
     expect(await readPackRecord(suite.db)).toBeNull();
@@ -1792,4 +1834,34 @@ it("refuses pack status when permission is removed during the Cloud read", async
   const response = await fixture({ cloud }).status();
   expect(response.status).toBe(403);
   expect((await codeOf(response)).code).toBe("authorization.not_permitted");
+});
+
+it("a sign-in offer cannot replace the key taken in another tab before make or confirm", async () => {
+  const f = fixture();
+  const current = await mintMasterKey(suite.db);
+  await withTransaction(suite.db, (tx) => savePackRecord(tx, { pending: true }));
+  const offer = () => f.make(true, {}, { locale: "en", newMasterKey: true, pendingOnly: true });
+  const made = await offer();
+  expect(made.status).toBe(200);
+  const used = await f.post("/api/backup/recovery-pack/used", { masterKey: current.secret });
+  expect(used.status).toBe(204);
+  for (const response of [await f.confirm(made), await offer()]) {
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      error: { code: "recovery.pack_invalid", params: { reason: "already_taken" } },
+    });
+  }
+  expect(await storedMasterKeys()).toHaveLength(1);
+  const manual = await f.make(true);
+  expect((await f.confirm(manual)).status).toBe(204);
+});
+
+it("limits signed-out reports separately from administrator printing", async () => {
+  const f = fixture();
+  const key = (await mintMasterKey(suite.db)).secret;
+  const report = () =>
+    f.post("/api/backup/recovery-pack/used", { masterKey: "wrong" }, { token: null });
+  for (let i = 0; i < 60; i++) await report();
+  expect((await report()).status).toBe(429);
+  expect((await f.make(key)).status).toBe(200);
 });
