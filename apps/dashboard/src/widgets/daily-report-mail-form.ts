@@ -4,6 +4,8 @@ import { baseStyles, draftScopeFor, saveActionState, type DraftScope } from "@wa
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-button.js";
+import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
+import { FirstListRead } from "./first-list-read.js";
 import type { DashboardApi } from "../api/client.js";
 import type { DailyReportSettingsDraft, DailyReportSettingsView } from "../api/email-theme-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
@@ -14,6 +16,8 @@ import { LocaleChangeController } from "../state/locale-controller.js";
 export class DailyReportMailForm extends LitElement {
   static override styles = [
     baseStyles,
+    dashboardReadNoticeStyles,
+    FirstListRead.styles,
     css`
       :host {
         display: block;
@@ -40,6 +44,8 @@ export class DailyReportMailForm extends LitElement {
   @state() private saving = false;
   #scope?: DraftScope<DailyReportSettingsDraft>;
   #generation = 0;
+  @state() private readError?: { error: unknown };
+  readonly #read = new FirstListRead(this, () => !this.draft && !this.readError);
 
   constructor() {
     super();
@@ -61,6 +67,7 @@ export class DailyReportMailForm extends LitElement {
   }
 
   async #load(): Promise<void> {
+    this.readError = undefined;
     this.error = undefined;
     const generation = ++this.#generation;
     try {
@@ -88,7 +95,7 @@ export class DailyReportMailForm extends LitElement {
         },
       }).scope;
     } catch (error) {
-      if (generation === this.#generation) this.error = codeOf(error);
+      if (generation === this.#generation) this.readError = { error };
     }
   }
 
@@ -182,14 +189,11 @@ export class DailyReportMailForm extends LitElement {
                 >
               </wt-form-actions>
             `
-          : this.error
-            ? html`
-                <p role="alert">${message}</p>
-                <wt-button variant="secondary" @click=${() => void this.#load()}
-                  >${t("email.settings.retry")}</wt-button
-                >
-              `
-            : nothing
+          : this.readError
+            ? dashboardReadNotice(this.readError.error, () => this.#load(), t("email.load_failed"))
+            : this.#read.view === "quiet"
+              ? nothing
+              : this.#read.render()
       }`;
   }
 }

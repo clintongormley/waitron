@@ -114,6 +114,7 @@ it("while asking, shows an empty paper box marked busy and the caption", async (
   expect(figure.getAttribute("aria-busy")).toBe("true");
   expect(figure.textContent!.trim()).toBe(fill("appearance.logo_print", { width: "80" }));
   expect(figure.querySelector("img")).toBeNull();
+  await expect.poll(() => el.shadowRoot!.querySelectorAll(".paper wt-placeholder").length).toBe(2);
 });
 
 it("shows the picture and the caption", async () => {
@@ -179,7 +180,9 @@ it("a failed ask says so and Try again asks again", async () => {
   const el = await mount(image);
   await vi.waitFor(() => expect(q(el, '[data-test="logo-print-failed"]')).not.toBeNull());
   const failed = q(el, '[data-test="logo-print-failed"]')!;
-  expect(failed.textContent).toContain(t("appearance.logo_print_failed"));
+  expect(failed.querySelector("[data-first-read-failed] [role=alert]")?.textContent).toContain(
+    t("appearance.logo_print_failed"),
+  );
   const retry = failed.querySelector<HTMLElementTagNameMap["wt-button"]>("wt-button")!;
   expect(retry.textContent!.trim()).toBe(t("appearance.logo_print_retry"));
   expect(q(el, '[data-test="logo-print"]')).toBeNull();

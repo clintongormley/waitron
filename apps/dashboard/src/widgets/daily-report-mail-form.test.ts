@@ -66,16 +66,29 @@ async function flip(el: Form, control: HTMLElement, checked: boolean) {
   await el.updateComplete;
 }
 
+it("shows placeholders while waiting for the recipients", async () => {
+  const load = deferred<DailyReportSettingsView>();
+  const el = await mount({ getDailyReportSettings: () => load.promise });
+  await expect.poll(() => q(el, "wt-placeholder")?.checkVisibility()).toBe(true);
+  load.resolve(view());
+  await vi.waitFor(() => expect(recipient(el, "Alex").checked).toBe(true));
+  expect(q(el, "wt-placeholder")).toBeNull();
+});
+
 it("explains a failed read without a form, and shows the form after Retry", async () => {
   const getDailyReportSettings = vi
     .fn()
     .mockRejectedValueOnce({ code: "connection.failed" })
     .mockResolvedValueOnce(view());
   const el = await mount({ getDailyReportSettings });
-  await vi.waitFor(() => expect(q(el, "[role=alert]")?.textContent?.trim()).toBe(OFFLINE));
+  await vi.waitFor(() =>
+    expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
+      "Can't reach the box.",
+    ),
+  );
   expect(q(el, "[data-test=daily-report-enabled]")).toBeNull();
 
-  q<HTMLElementTagNameMap["wt-button"]>(el, "wt-button")!.click();
+  q<HTMLElementTagNameMap["wt-button"]>(el, "[data-first-read-retry]")!.click();
   await vi.waitFor(() => expect(q(el, "[data-test=daily-report-enabled]")).not.toBeNull());
   expect(q(el, "[role=alert]")).toBeNull();
   expect(recipient(el, "Alex").checked).toBe(true);

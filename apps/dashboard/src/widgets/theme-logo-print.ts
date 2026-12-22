@@ -2,18 +2,22 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
 import { watchMediaImage } from "@waitron/ui/src/live-media-image.js";
-import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-placeholder.js";
+import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import "@waitron/ui/src/components/wt-icon.js";
+import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
+import { FirstListRead } from "./first-list-read.js";
 import type { DashboardApi } from "../api/client.js";
 import type { ThemeLogoPrint } from "../api/email-theme-api.js";
-import { fill, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { fixLineStyles } from "./fix-line-styles.js";
 import { paperGround, rasterUrl } from "./print-paper.js";
 
 type Shown =
   | { kind: "asking" }
-  | { kind: "failed" }
+  | { kind: "failed"; error: unknown }
   | { kind: "none" }
   | {
       kind: "shown";
@@ -24,6 +28,7 @@ type Shown =
 export class ThemeLogoPrintFigure extends LitElement {
   static override styles = [
     baseStyles,
+    dashboardReadNoticeStyles,
     fixLineStyles,
     css`
       :host {
@@ -49,18 +54,13 @@ export class ThemeLogoPrintFigure extends LitElement {
         height: auto;
         image-rendering: pixelated;
       }
-      figcaption,
-      .failed {
+      figcaption {
         flex: 1 1 calc(var(--wt-space-6) * 5);
         font-size: var(--wt-font-size-sm);
         color: var(--wt-color-text-muted);
       }
-      .failed {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--wt-space-2);
-        margin: 0;
+      .paper wt-placeholder {
+        height: var(--wt-space-6);
       }
     `,
   ];
@@ -70,6 +70,7 @@ export class ThemeLogoPrintFigure extends LitElement {
 
   @state() private shown: Shown = { kind: "none" };
 
+  readonly #read = new FirstListRead(this, () => this.shown.kind === "asking");
   #generation = 0;
   #watched: string | null = null;
   #stopWatching: (() => void) | undefined;
@@ -142,8 +143,8 @@ export class ThemeLogoPrintFigure extends LitElement {
     let print: ThemeLogoPrint;
     try {
       print = await this.api.getThemeLogoPrint(image);
-    } catch {
-      if (generation === this.#generation) this.shown = { kind: "failed" };
+    } catch (error) {
+      if (generation === this.#generation) this.shown = { kind: "failed", error };
       return;
     }
     if (generation !== this.#generation) return;
@@ -170,13 +171,11 @@ export class ThemeLogoPrintFigure extends LitElement {
     const shown = this.shown;
     if (shown.kind === "none") return nothing;
     if (shown.kind === "failed")
-      return html`<p class="failed" data-test="logo-print-failed">
-        <span>${t("appearance.logo_print_failed")}</span>
-        <wt-button variant="secondary" @click=${() => void this.#ask()}
-          >${t("appearance.logo_print_retry")}</wt-button
-        >
-      </p>`;
-    return (["80mm", "58mm"] as const).map((paper) => {
+      return html`<div data-test="logo-print-failed">
+        ${dashboardReadNotice(shown.error, () => this.#ask(), t("appearance.logo_print_failed"))}
+      </div>`;
+    const waiting = shown.kind === "asking";
+    const papers = (["80mm", "58mm"] as const).map((paper) => {
       const picture =
         shown.kind === "shown" ? shown.papers.find((entry) => entry.paper === paper) : undefined;
       if (shown.kind === "shown" && !picture) return nothing;
@@ -184,13 +183,18 @@ export class ThemeLogoPrintFigure extends LitElement {
       return html`<div>
         <figure data-test="logo-print" aria-busy=${picture ? "false" : "true"}>
           <div class="paper">
-            ${picture ? html`<img src=${picture.url} style=${`width:${picture.width}`} alt="" />` : nothing}
+            ${picture ? html`<img src=${picture.url} style=${`width:${picture.width}`} alt="" />` : this.#read.view !== "quiet" ? html`<wt-placeholder></wt-placeholder>` : nothing}
           </div>
           <figcaption>${fill("appearance.logo_print", { width })}</figcaption>
         </figure>
         ${picture?.blank ? html`<p class="warning" data-test="logo-print-blank"><wt-icon name="warning"></wt-icon><span>${fill("appearance.logo_print_blank", { width })}</span></p>` : nothing}
       </div>`;
     });
+    return html`${
+      waiting && this.#read.view === "waiting"
+        ? firstReadNotice("waiting", readStateCopy(currentLocale()), undefined, true)
+        : nothing
+    }${papers}`;
   }
 }
 
