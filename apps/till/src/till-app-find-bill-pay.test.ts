@@ -449,12 +449,22 @@ it("Cancel payment asks the box to stop that submission, and a decline then says
   expect(dialog(el)).toBe(shown);
 });
 
+function timeoutFor(posts: Post[]) {
+  const payment = {
+    ...windowReaderTimeout.payment,
+    submissionId: String(posts[0]!.body!.submissionId),
+  };
+  return {
+    outcome: "timeout",
+    payment,
+    balance: { ...windowReaderTimeout.balance, payments: [payment] },
+  };
+}
+
 async function readerTimedOut(direct: boolean, ...answers: Parameters<typeof findBill>[0]) {
   const { el, posts, api } = await findBill([
     () => {
-      const submissionId = String(posts[0]!.body!.submissionId);
-      const payment = { ...windowReaderTimeout.payment, submissionId };
-      const balance = { ...windowReaderTimeout.balance, payments: [payment] };
+      const { payment, balance } = timeoutFor(posts);
       vi.mocked(api.getFindBill).mockResolvedValue({
         ...found,
         pendingReader: true,
@@ -465,7 +475,9 @@ async function readerTimedOut(direct: boolean, ...answers: Parameters<typeof fin
     },
     ...answers,
   ]);
-  await payWith(el, "card");
+  const shown = await openCollectionPay(el);
+  expect(offered(shown)).toEqual(["on", "on", "on"]);
+  await takeBillPaymentFromDialog(el);
   await expect
     .poll(() => inDialog(el, "[data-pay-reserved]")?.textContent)
     .toContain(money("52.00"));
@@ -1497,31 +1509,19 @@ const shownLine = (shown: Element) =>
     .trim();
 
 it("after a reader timeout, Pay over the window takes only the reader's button, labelled Check again, Cash and Other card machine greyed, also once S/101 is opened again, and Check again looks up the same submission", async () => {
-  const { el, posts } = await findBill(
-    [() => readerAnswer("timeout"), () => receivedCard("reader")],
-    {},
-    { getDeviceEquipment: vi.fn().mockResolvedValue(holdingLector2) },
-  );
-  const cardButton = (shown: Element) =>
-    shown.shadowRoot!.querySelector<HTMLElement>("[data-quiet-pay-card]")!;
-  let shown = await openPay(el);
-  expect(offered(shown)).toEqual(["on", "on", "on"]);
-  cardButton(shown).click();
-  await vi.waitFor(() => expect(shown.refusal?.code).toBe("card_timeout"));
-  await flush(el);
-  expect(offered(shown)).toEqual(["on", "greyed", "greyed"]);
-  emit(shown, "presented-pay-close");
-  await vi.waitFor(() => expect(pay(el)).toBeNull());
+  const { el, posts } = await readerTimedOut(false, () => receivedCard("reader"));
+  expect(offered(dialog(el)!)).toEqual(["none", "none", "none"]);
+  expect(inDialog(el, "[data-check-pending]")?.textContent?.trim()).toBe(t("bill_pay.recheck"));
+  await closeBillPay(el);
   emit(windowOf(el)!, "find-bill-close");
   await vi.waitFor(() => expect(windowOf(el)).toBeNull());
 
   await reopen(el);
-  shown = await openPay(el);
-
+  const shown = await openCollectionPay(el);
   expect(offered(shown)).toEqual(["on", "greyed", "greyed"]);
   expect(redLine(shown)).toBe(t("deferred_close.payment_unconfirmed"));
-  expect(cardButton(shown).textContent!.trim()).toBe(t("bill_pay.recheck"));
-  cardButton(shown).click();
+  expect(cardLabel(shown)).toBe(t("bill_pay.recheck"));
+  await press(el, "[data-quiet-pay-card]");
   await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
   expect(pay(el)).toBeNull();
   expect(posts).toHaveLength(2);
@@ -1531,11 +1531,10 @@ it("after a reader timeout, Pay over the window takes only the reader's button, 
 it.each(["cash", "manual"])(
   "after a reader timeout, Pay over the window shows Check again and no link, and greyed %s sends the box nothing and says why",
   async (way) => {
-    const { el, posts } = await findBill([() => readerAnswer("timeout")]);
-    const shown = await openPay(el);
-    emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
-    await vi.waitFor(() => expect(shown.refusal?.code).toBe("card_timeout"));
-    await flush(el);
+    const { el, posts } = await readerTimedOut(false);
+    await closeBillPay(el);
+    const shown = await openCollectionPay(el);
+    expect(offered(shown)).toEqual(["on", "greyed", "greyed"]);
     expect(shown.shadowRoot!.querySelector("[data-recovery]")).toBeNull();
     expect(shown.shadowRoot!.querySelector("[data-quiet-pay-card]")!.textContent!.trim()).toBe(
       t("bill_pay.recheck"),
@@ -1555,18 +1554,24 @@ it.each([undefined, "42.00"])(
   "Check again on Pay over the window, answered as still pending, keeps the unconfirmed message after an earlier decline of %s",
   async (failedCountedCard) => {
     const { el, posts } = await findBill(
-      [() => readerAnswer("timeout"), () => readerAnswer("pending")],
+      [
+        () => json(timeoutFor(posts)),
+        () => readerAnswer("pending", { ...windowReaderTimeout.balance, payments: [] }),
+      ],
       {},
       { getFindBill: vi.fn().mockResolvedValue({ ...found, failedCountedCard }) },
     );
-    const shown = await openPay(el);
-    emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
-    await vi.waitFor(() => expect(shown.refusal?.code).toBe("card_timeout"));
-    expect(shownLine(shown)).not.toContain(t("bill_pay.recheck_or_manager"));
-
-    emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
-
-    await vi.waitFor(() => expect(shownLine(shown)).toBe(t("deferred_close.payment_unconfirmed")));
+    const shown = await payWith(el, "card");
+    await expect.poll(() => inDialog(el, "[data-check-pending]")).toBeTruthy();
+    const pending = t("bill_pay.card_pending").replace("{amount}", money("52.00"));
+    expect(inDialog(el, "[data-pay-taken]")?.textContent).toContain(pending);
+    expect(shown.shadowRoot!.textContent).not.toContain(t("bill_pay.recheck_or_manager"));
+    await press(el, "[data-check-pending]");
+    await expect.poll(() => posts).toHaveLength(2);
+    await expect.poll(() => shown.busy).toBe(false);
+    await flush(el);
+    expect(inDialog(el, "[data-pay-taken]")?.textContent).toContain(pending);
+    expect(shown.shadowRoot!.textContent).toContain(t("bill_pay.state_pending"));
     expectCheck(posts);
     expect(shown.shadowRoot!.querySelector("[data-recovery]")).toBeNull();
   },
