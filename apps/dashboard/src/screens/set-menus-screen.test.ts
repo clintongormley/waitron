@@ -465,7 +465,7 @@ describe("the addresses of a set menu's windows", () => {
     const frame = { width: window.innerWidth, height: window.innerHeight };
     onTestFinished(() => page.viewport(frame.width, frame.height));
     await page.viewport(390, 844);
-    const { el } = await openAt(customerStylePath("set-menus", "daily", style), undefined, {
+    await openAt(customerStylePath("set-menus", "daily", style), undefined, {
       getCustomerSettings: async () => ({
         styleId: null,
         online: { enabled: false, address: null, photos: "large" },
@@ -482,8 +482,8 @@ describe("the addresses of a set menu's windows", () => {
     if (role === "dialog") return;
     await page.getByRole("button", { name: "Close", exact: true }).click();
     await expect.element(page.getByRole(role)).not.toBeInTheDocument();
-    const styleWindow = el.shadowRoot!.querySelector("dashboard-menu-customer-style-dialog")!;
-    expect(styleWindow.shadowRoot!.activeElement).not.toBeNull();
+    const heading = page.getByRole("heading", { level: 1 }).element();
+    expect(heading.matches(":focus")).toBe(true);
   });
 
   it.each([

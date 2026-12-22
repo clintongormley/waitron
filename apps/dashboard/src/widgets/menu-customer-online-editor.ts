@@ -6,6 +6,7 @@ import { keyed } from "lit/directives/keyed.js";
 import { createRef, ref } from "lit/directives/ref.js";
 import type { DashboardApi } from "../api/client.js";
 import type { CustomerMenuCloudStatus } from "../api/cloud-api.js";
+import { customerStyleWindow } from "../screens/menu-window-address.js";
 import type { CustomerStyleChange, MenuOnlineSave } from "./menu-online-save.js";
 import "./menu-customer-style-dialog.js";
 import "./menu-online-preview.js";
@@ -16,6 +17,19 @@ function printBounds(preview: HTMLElement) {
   const actions = editor?.querySelector("wt-form-actions");
   return editor && actions ? { editor, actions } : undefined;
 }
+
+/** These take the message about a style that has gone with them. Captured, because each stops its
+ * event on the way up. */
+const tabChoices =
+  '[name="customer-menu-mode"], [name="customer-menu-view"], [name="customer-preview-language"]';
+const clearStyleGone = {
+  capture: true,
+  handleEvent(event: Event) {
+    const style = customerStyleWindow(event.currentTarget as HTMLElement);
+    const choice = event.composedPath()[0] as Element;
+    if (style && choice.matches(tabChoices)) style.gone = false;
+  },
+};
 
 export function renderCustomerOnlineEditor({
   api,
@@ -59,6 +73,7 @@ export function renderCustomerOnlineEditor({
     class="customer-menu-editor"
     ?data-print=${print !== undefined}
     data-view=${online.view}
+    @wt-change=${clearStyleGone}
     @customer-style-default-changed=${(event: CustomEvent<CustomerMenuStyleAppearance>) => {
       online.defaultStyleChanged(event.detail);
       reloadPreview(event);

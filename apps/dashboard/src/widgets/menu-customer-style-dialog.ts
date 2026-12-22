@@ -20,7 +20,6 @@ import {
   baseStyles,
   draftScopeFor,
   FormFeedback,
-  ListRefusalActions,
   leaveCoordinatorFor,
   pressLinkOnSpace,
   saveActionState,
@@ -59,6 +58,7 @@ import "./image-upload.js";
 import {
   customerStyleCardStyles,
   renderCustomerStyleCard,
+  renderCustomerStyleGone,
   styleSwatches,
 } from "./menu-customer-style-card.js";
 import type { CustomerStyleChange } from "./menu-online-save.js";
@@ -83,7 +83,6 @@ export class MenuCustomerStyleDialog extends LitElement {
     baseStyles,
     colourValueStyles,
     fixLineStyles,
-    ListRefusalActions.styles,
     customerStyleCardStyles,
     css`
       .style-choice {
@@ -178,10 +177,7 @@ export class MenuCustomerStyleDialog extends LitElement {
   @state() private copyName: string | null = null;
   @state() private managing?: CustomerMenuStyleCommand["action"];
   @state() open = false;
-  @state() private gone = false;
-  readonly #refusals = new ListRefusalActions(this, ".style-current", () => {
-    this.gone = false;
-  });
+  @state() gone = false;
   readonly #address = new CustomerStyleAddress(
     new UrlStateController(this, () => this.#restore(true), dashboardPath),
     () => this.menuId,
@@ -787,17 +783,16 @@ export class MenuCustomerStyleDialog extends LitElement {
   }
 
   override render() {
-    return html`<div class="style-current">
-        ${renderCustomerStyleCard(this.#styleFor(this.styleId), {
-          href: this.#href(this.styleId),
-          disabled: this.disabled || this.styles === undefined,
-          open: () => {
-            if (!this.#address.open(this.styleId))
-              this.#show({ styleId: this.styleId, rename: false }, true);
-          },
-        })}${this.#refusals.render(this.gone ? t("customer_menu.style.unavailable") : null, t("action.close"))}
-      </div>
-      ${this.open ? this.#editor() : nothing}${this.#deleteQuestion()}`;
+    return html`${renderCustomerStyleCard(this.#styleFor(this.styleId), {
+      href: this.#href(this.styleId),
+      disabled: this.disabled || this.styles === undefined,
+      open: () => {
+        if (!this.#address.open(this.styleId))
+          this.#show({ styleId: this.styleId, rename: false }, true);
+      },
+    })}
+    ${this.gone ? renderCustomerStyleGone(() => (this.gone = false)) : nothing}
+    ${this.open ? this.#editor() : nothing}${this.#deleteQuestion()}`;
   }
 
   #deleteQuestion() {

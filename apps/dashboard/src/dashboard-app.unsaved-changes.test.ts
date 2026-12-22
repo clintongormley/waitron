@@ -1,5 +1,6 @@
 // Folder Rename checks the Products side menu.
 // itemEditLink tests cover Ctrl-, Cmd- and middle-click.
+import { published } from "@waitron/customer-menu/testing";
 import type { CustomerMenuStyle } from "@waitron/shared";
 import { DEFAULT_CUSTOMER_MENU_PRINT, SUPPORTED_LOCALES } from "@waitron/shared";
 import { deferred } from "./testing/department-receipt-editor-fixture.js";
@@ -2272,6 +2273,8 @@ describe.each([
     await expect.element(change).toHaveAttribute("href");
     return {
       ...m,
+      inTab,
+      dialog,
       open: async () => {
         await change.click();
         await shows("Use venue default");
@@ -2333,6 +2336,57 @@ describe.each([
     expect(unload()).toBe(true);
     await expect.element(change).toHaveAttribute("href", `${tab}/style/terrace`);
   });
+
+  it.each([1280, 390])(
+    "a style that has gone takes its own row at %i px, and goes with the next choice or ✕",
+    async (width) => {
+      const { menu } = published();
+      const m = await onTab({ getCustomerPreview: async () => ({ state: "published", menu }) });
+      await page.viewport(width, 900);
+      const roots = () => [
+        m.inTab(".customer-menu-editor")!,
+        m.dialog(),
+        m.inTab("dashboard-menu-online-preview")!.shadowRoot!,
+      ];
+      const find = (selector: string) =>
+        roots().flatMap((root) => [...root.querySelectorAll<HTMLElement>(selector)]);
+      const box = () => find("wt-banner")[0];
+      const place = (selector: string) =>
+        JSON.stringify(find(selector)[0]?.getBoundingClientRect());
+      const fixed = ['[name="customer-menu-mode"]', ".style-card", ".style-card wt-button"];
+      const name = list === "menus" ? "Lunch" : "Daily";
+      const heading = page.getByRole("heading", { name, exact: true, level: 1 });
+      const steps = [
+        ...(list === "menus" ? [["mode", "print"]] : []),
+        ...(width === 390 ? [["view", "preview"]] : []),
+        ["language", "es"],
+      ].map(([control, value]) => [
+        `[name="customer-${control === "language" ? "preview" : "menu"}-${control}"]`,
+        value!,
+      ]);
+      for (const [selector, value] of [...steps, []]) {
+        await expect.poll(() => find('[name="customer-preview-language"]').length).toBe(1);
+        const before = fixed.map(place);
+        await navigationGuardFor(window)!.write(`${tab}/style/gone`);
+        await expect.poll(box).toBeDefined();
+        expect(fixed.map(place)).toEqual(before);
+        const { left, right, top, bottom } = box()!.getBoundingClientRect();
+        const covered = find("wt-segmented-control, wt-button, wt-combobox, wt-switch, wt-input")
+          .filter((control) => control.checkVisibility({ visibilityProperty: true }))
+          .filter((control) => {
+            const at = control.getBoundingClientRect();
+            return at.left < right && at.right > left && at.top < bottom && at.bottom > top;
+          });
+        expect(covered.map((control) => control.outerHTML)).toEqual([]);
+        if (selector) await chooseOption(find(selector)[0]!, value!);
+        else await button("Close").click();
+        await expect.poll(box).toBeUndefined();
+      }
+      // A phone's Print preview hides Change….
+      const next = (width === 390 ? heading : change).element();
+      await expect.poll(() => next.matches(":focus")).toBe(true);
+    },
+  );
 
   it("Back with a changed style asks only about the style", async () => {
     const m = await onTab();

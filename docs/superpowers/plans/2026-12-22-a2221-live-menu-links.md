@@ -147,7 +147,7 @@ files:
    - The dialog owns a `CustomerStyleAddress`, in `menu-window-address.ts`, so `renderCustomerOnlineEditor` and both pages pass nothing new. When the page's address is not this menu's, a plain click opens the window locally.
    - Changes inside the window use `DialogEntryHistory.writeStep` with `replace: true`, after `leave.request(…)` has returned `proceeded` and never inside its `proceed`: with unsaved tab settings a write there is refused as busy and the address stays behind. A plain address change would lose track of which history entry the window owns, because the style is part of the address.
    - With **Use venue default** chosen, Rename…'s link and address name the default style by its id. In the original tab the choice stays **Use venue default** while renaming, after Cancel and after Save, and after Back and Forward.
-   - The dialog shows the line just below its card with `ListRefusalActions`, so it works on both pages. On a phone, Print's Preview hides the card but not the window or the line. Opening the window clears it. New string `customer_menu.style.unavailable`, in every language table and `t.test.ts`:
+   - The dialog shows the line in the page's flow under its card (`renderCustomerStyleGone`), so it works on both pages, moves what follows down and covers no control. On a phone, Print's Preview hides the card but not the window or the line. Opening the window clears it, and so does switching Online/Print or Settings/Preview, or choosing a preview language. ✕ puts focus on Change…, or on the page's heading where the card is hidden. New string `customer_menu.style.unavailable`, in every language table and `t.test.ts`:
      - en: This style is no longer available.
      - es: Este estilo ya no está disponible.
      - ca: Aquest estil ja no està disponible.
@@ -168,7 +168,7 @@ files:
 
 Description line:
 
-- `Design rule change: on the Customer menu tab of a menu or a set menu, Change… is a link with the same look, and so is Rename… in the style window. A new tab shows that tab with the style open. If the style has gone, a red box just below the style says "This style is no longer available." On a phone's Preview, where the style is hidden, the window and the box still show.`
+- `Design rule change: on the Customer menu tab of a menu or a set menu, Change… is a link with the same look, and so is Rename… in the style window. A new tab shows that tab with the style open. If the style has gone, a red box in the page's flow under the Style line says "This style is no longer available." and moves what follows down, so it covers no control. It goes with ✕, opening the style window, leaving the tab, switching Online/Print or Settings/Preview, or choosing a preview language. ✕ puts focus on Change…, or on the page's heading where the Style line is hidden. On a phone, a set menu's Preview and a menu's Print Preview hide the Style line, and the window and the box still show; a menu's Online Preview keeps the Style line.`
 
 ### PR 2 Land-check
 
