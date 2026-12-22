@@ -4151,6 +4151,7 @@ it.each(tipRefundScenarios)(
                   : undefined,
               applied: id === "card" ? "10.00" : "0.00",
               tip: id === "cash" ? "3.00" : mode === "ordinary" ? "8.00" : "2.00",
+              keptTip: id === "cash" ? "3.00" : "2.00",
               receivedAt: keptAt,
             })),
           });
@@ -4191,8 +4192,12 @@ it.each(tipRefundScenarios)(
     expect(words(sheet()?.querySelector("h2"))).toBe("T3");
     const logout = vi.fn();
     el.addEventListener("give-back-signed-out", logout);
-    if (mode === "ordinary")
+    if (mode === "ordinary") {
       expect(words(sheet()?.querySelector(".bill-order-totals"))).toContain("€21.00");
+      const [cash, card] = sheet()!.querySelectorAll("wt-menu-row");
+      expect(card!.description).toContain("Includes €6.00 tip");
+      expect(cash!.description).not.toContain("Includes");
+    }
     const label = destination === "cash" ? "Refund €5.00 in cash" : "Refund €2.00 to the card";
     expect(words(sheet())).toContain(
       "A cash refund needs Give cash refunds, or a PIN from someone who has it.",

@@ -10,6 +10,7 @@ import {
   formatAbsoluteDate,
   formatMoney,
   formatRecentMinute,
+  subtractDecimal,
 } from "@waitron/shared";
 import { clockTime, currentLocale, fill, t, vatSplitText } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -397,11 +398,18 @@ export function paymentHistory(
   choosingRefund = false,
 ) {
   const events: { at: string; row: TemplateResult }[] = [];
-  function entry(at: string, by: string | undefined, icon: string, label: string, value = "") {
+  function entry(
+    at: string,
+    by: string | undefined,
+    icon: string,
+    label: string,
+    value = "",
+    note = "",
+  ) {
     const when = formatRecentMinute(at, currentLocale(), { timeZone });
-    const description = by
-      ? [when, fill(t("find_page.history_by"), { name: by })].join(" · ")
-      : when;
+    const description = [note, when, by && fill(t("find_page.history_by"), { name: by })]
+      .filter(Boolean)
+      .join(" · ");
     return html`<wt-menu-row .label=${label} .description=${description} .value=${value}>
       <wt-icon slot="leading" name=${icon} size="lg"></wt-icon>
     </wt-menu-row>`;
@@ -412,12 +420,16 @@ export function paymentHistory(
     const label = payment.cardLast4
       ? fill(t("bill_refund.card_digits"), { last4: payment.cardLast4 })
       : t(PAYMENT_METHODS[payment.method]);
+    const originalTip = subtractDecimal(decimal(payment.tip), decimal(payment.keptTip ?? "0.00"));
     const summary = entry(
       at,
       payment.by,
       payment.method === "card" ? "card" : "cash",
       label,
       payment.state === "received" ? money(paymentTotal(payment)) : "",
+      payment.state === "received" && compareDecimal(originalTip, decimal("0")) > 0
+        ? fill(t("find_page.includes_tip"), { amount: money(originalTip) })
+        : "",
     );
     events.push({
       at,

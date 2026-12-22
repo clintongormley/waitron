@@ -59,6 +59,7 @@ export const catalanFindBill = {
   "find_page.tip_receipt": "tiquet {number}",
   "find_page.closed_receipt": "tiquet {number}, emès al tancament del dia",
   "find_page.history_by": "per {name}",
+  "find_page.includes_tip": "Inclou {amount} de propina",
   "find_page.tip_kept": "{amount} de propina",
   "find_page.tip_cash": "Propina retornada en efectiu",
   "find_page.tip_card": "Propina retornada a la targeta",

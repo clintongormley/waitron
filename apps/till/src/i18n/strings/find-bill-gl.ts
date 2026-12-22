@@ -59,6 +59,7 @@ export const galicianFindBill = {
   "find_page.tip_receipt": "tícket {number}",
   "find_page.closed_receipt": "tícket {number}, emitido ao pechar o día",
   "find_page.history_by": "por {name}",
+  "find_page.includes_tip": "Inclúe {amount} de propina",
   "find_page.tip_kept": "{amount} de propina",
   "find_page.tip_cash": "Propina devolta en efectivo",
   "find_page.tip_card": "Propina devolta á tarxeta",
