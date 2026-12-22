@@ -21,17 +21,22 @@ import type { PagePrinterRow } from "../api/printing-api.js";
 import type { AllergenDeclaration } from "../api/orders-api.js";
 import { t } from "./t.js";
 
-const UNIT_NAMES: NameTable = {
-  each: { en: "Per unit", es: "Por unidad" },
-  weight: { en: "By weight", es: "Por peso" },
+export const UNIT_NAMES: NameTable = {
+  each: { en: "Per unit", es: "Por unidad", "ca-ES": "Per unitat", "gl-ES": "Por unidade" },
+  weight: { en: "By weight", es: "Por peso", "ca-ES": "Per pes", "gl-ES": "Por peso" },
 };
 
 // These must read as three distinct strings: a screen reader and a colour-blind operator have to
 // tell them apart without relying on colour.
-const ALLERGEN_STATE_NAMES: NameTable = {
-  pending: { en: "Not reviewed", es: "Sin revisar", "gl-ES": "Sen revisar" },
-  none: { en: "None", es: "Ninguno", "gl-ES": "Ningún" },
-  declared: { en: "Declared", es: "Declarado", "gl-ES": "Declarado" },
+export const ALLERGEN_STATE_NAMES: NameTable = {
+  pending: {
+    en: "Not reviewed",
+    es: "Sin revisar",
+    "ca-ES": "Pendent de revisar",
+    "gl-ES": "Sen revisar",
+  },
+  none: { en: "None", es: "Ninguno", "ca-ES": "Cap", "gl-ES": "Ningún" },
+  declared: { en: "Declared", es: "Declarado", "ca-ES": "Declarat", "gl-ES": "Declarado" },
 };
 
 // Keep the EN/ES names aligned with the shared catalogue (scripts/allergen-names-drift.test.ts).
@@ -69,64 +74,95 @@ const ALLERGEN_KIND_NAMES: NameTable = {
   macadamia: { en: "Macadamia or Queensland nuts", es: "Nueces macadamia o nueces de Australia" },
 };
 
-const BREACH_KIND_NAMES: NameTable = {
+export const BREACH_KIND_NAMES: NameTable = {
   rest_too_short: {
     en: "Too little rest between shifts",
     es: "Descanso insuficiente entre turnos",
+    "ca-ES": "Descans insuficient entre torns",
     "gl-ES": "Descanso insuficiente entre quendas",
   },
   exceeds_daily_max: {
     en: "Over the daily maximum",
     es: "Supera el máximo diario",
+    "ca-ES": "Supera el màxim diari",
     "gl-ES": "Supera o máximo diario",
   },
   exceeds_weekly_max: {
     en: "Over the weekly maximum",
     es: "Supera el máximo semanal",
+    "ca-ES": "Supera el màxim setmanal",
     "gl-ES": "Supera o máximo semanal",
   },
   overtime_cap_exceeded: {
     en: "Over the overtime cap",
     es: "Supera el límite de horas extra",
+    "ca-ES": "Supera el límit d’hores extres",
     "gl-ES": "Supera o límite de horas extra",
   },
   weekly_rest_insufficient: {
     en: "Insufficient weekly rest",
     es: "Descanso semanal insuficiente",
+    "ca-ES": "Descans setmanal insuficient",
     "gl-ES": "Descanso semanal insuficiente",
   },
-  break_owed: { en: "A break is owed", es: "Se debe un descanso", "gl-ES": "Falta un descanso" },
-  night_work: { en: "Night work", es: "Trabajo nocturno", "gl-ES": "Traballo nocturno" },
+  break_owed: {
+    en: "A break is owed",
+    es: "Se debe un descanso",
+    "ca-ES": "Falta un descans",
+    "gl-ES": "Falta un descanso",
+  },
+  night_work: {
+    en: "Night work",
+    es: "Trabajo nocturno",
+    "ca-ES": "Treball nocturn",
+    "gl-ES": "Traballo nocturno",
+  },
 };
 
-const ABSENCE_KIND_NAMES: NameTable = {
-  holiday: { en: "Holiday", es: "Vacaciones", "gl-ES": "Vacacións" },
-  sick_leave: { en: "Sick leave", es: "Baja", "gl-ES": "Baixa médica" },
-  leave: { en: "Leave", es: "Permiso", "gl-ES": "Permiso" },
-  unpaid: { en: "Unpaid leave", es: "Permiso sin sueldo", "gl-ES": "Permiso sen soldo" },
+export const ABSENCE_KIND_NAMES: NameTable = {
+  holiday: { en: "Holiday", es: "Vacaciones", "ca-ES": "Vacances", "gl-ES": "Vacacións" },
+  sick_leave: { en: "Sick leave", es: "Baja", "ca-ES": "Baixa mèdica", "gl-ES": "Baixa médica" },
+  leave: { en: "Leave", es: "Permiso", "ca-ES": "Permís", "gl-ES": "Permiso" },
+  unpaid: {
+    en: "Unpaid leave",
+    es: "Permiso sin sueldo",
+    "ca-ES": "Permís sense sou",
+    "gl-ES": "Permiso sen soldo",
+  },
 };
 
 // Feminine agreement: "ausencia" is feminine.
-const ABSENCE_STATUS_NAMES: NameTable = {
-  requested: { en: "Requested", es: "Solicitada", "gl-ES": "Solicitada" },
-  approved: { en: "Approved", es: "Aprobada", "gl-ES": "Aprobada" },
-  rejected: { en: "Rejected", es: "Rechazada", "gl-ES": "Rexeitada" },
+export const ABSENCE_STATUS_NAMES: NameTable = {
+  requested: { en: "Requested", es: "Solicitada", "ca-ES": "Sol·licitada", "gl-ES": "Solicitada" },
+  approved: { en: "Approved", es: "Aprobada", "ca-ES": "Aprovada", "gl-ES": "Aprobada" },
+  rejected: { en: "Rejected", es: "Rechazada", "ca-ES": "Rebutjada", "gl-ES": "Rexeitada" },
 };
 
 // Masculine agreement: "cambio" is masculine.
-const SWAP_STATUS_NAMES: NameTable = {
-  requested: { en: "Requested", es: "Solicitado", "gl-ES": "Solicitado" },
-  accepted: { en: "Accepted", es: "Aceptado", "gl-ES": "Aceptado" },
-  approved: { en: "Approved", es: "Aprobado", "gl-ES": "Aprobado" },
-  rejected: { en: "Rejected", es: "Rechazado", "gl-ES": "Rexeitado" },
+export const SWAP_STATUS_NAMES: NameTable = {
+  requested: { en: "Requested", es: "Solicitado", "ca-ES": "Sol·licitat", "gl-ES": "Solicitado" },
+  accepted: { en: "Accepted", es: "Aceptado", "ca-ES": "Acceptat", "gl-ES": "Aceptado" },
+  approved: { en: "Approved", es: "Aprobado", "ca-ES": "Aprovat", "gl-ES": "Aprobado" },
+  rejected: { en: "Rejected", es: "Rechazado", "ca-ES": "Rebutjat", "gl-ES": "Rexeitado" },
 };
 
-const SWAP_DIRECTION_NAMES: NameTable = {
-  offered_to_me: { en: "Offered to me", es: "Me lo ofrecen", "gl-ES": "Ofrécenmo" },
-  requested_by_me: { en: "Requested by me", es: "Lo pido yo", "gl-ES": "Soliciteino eu" },
+export const SWAP_DIRECTION_NAMES: NameTable = {
+  offered_to_me: {
+    en: "Offered to me",
+    es: "Me lo ofrecen",
+    "ca-ES": "Me l’ofereixen",
+    "ca-ES-valencia": "Me l’oferixen",
+    "gl-ES": "Ofrécenmo",
+  },
+  requested_by_me: {
+    en: "Requested by me",
+    es: "Lo pido yo",
+    "ca-ES": "L’he sol·licitat jo",
+    "gl-ES": "Soliciteino eu",
+  },
 };
 
-const PURCHASE_REGIME_NAMES: NameTable = {
+export const PURCHASE_REGIME_NAMES: NameTable = {
   general: {
     en: "General regime",
     "ca-ES": "Règim general",
@@ -141,7 +177,7 @@ const PURCHASE_REGIME_NAMES: NameTable = {
   },
 };
 
-const PURCHASE_VAT_KIND_NAMES: NameTable = {
+export const PURCHASE_VAT_KIND_NAMES: NameTable = {
   ordinary: {
     en: "Ordinary",
     "ca-ES": "Corrent",
@@ -156,7 +192,7 @@ const PURCHASE_VAT_KIND_NAMES: NameTable = {
   },
 };
 
-const PRINT_TRANSPORT_NAMES: NameTable = {
+export const PRINT_TRANSPORT_NAMES: NameTable = {
   usb: { en: "USB", es: "USB", "ca-ES": "USB", "gl-ES": "USB" },
   network_tcp: {
     en: "Network (TCP)",
@@ -173,7 +209,7 @@ const PRINT_TRANSPORT_NAMES: NameTable = {
   },
 };
 
-const PRINT_JOB_STATUS_NAMES: NameTable = {
+export const PRINT_JOB_STATUS_NAMES: NameTable = {
   queued: { en: "Queued", es: "En cola", "ca-ES": "En cua", "gl-ES": "En cola" },
   printing: { en: "Printing", es: "Imprimiendo", "ca-ES": "Imprimint", "gl-ES": "Imprimindo" },
   held: { en: "Held", es: "En espera", "ca-ES": "En espera", "gl-ES": "En espera" },

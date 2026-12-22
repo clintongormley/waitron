@@ -4012,18 +4012,22 @@ export const TAKEAWAY_VAT_WORDS: Readonly<NameTable> = {
   changed_to: {
     en: "Its takeaway VAT changed to {rate} while you were editing.",
     es: "Su IVA para llevar cambió a {rate} mientras lo editabas.",
+    "gl-ES": "O IVE para levar cambiou ao {rate} mentres editabas.",
     "ca-ES": "L’IVA per emportar ha canviat a {rate} mentre l’editaves.",
     "ca-ES-valencia": "L’IVA per a emportar ha canviat a {rate} mentres l’editaves.",
   },
   changed_to_product: {
     en: "Its takeaway VAT changed to its product's rate while you were editing.",
     es: "Su IVA para llevar pasó a ser el de su producto mientras lo editabas.",
+    "gl-ES": "O IVE para levar pasou a ser o do produto mentres editabas.",
     "ca-ES": "L’IVA per emportar ha passat a ser el del producte mentre l’editaves.",
     "ca-ES-valencia": "L’IVA per a emportar ha passat a ser el del producte mentres l’editaves.",
   },
   own_rate_before_today: {
     en: "This variant had a takeaway VAT rate of its own before today, so it keeps one. Its product's current rate is {rate}.",
     es: "Esta variante tenía un IVA para llevar propio antes de hoy, así que lo conserva. El tipo actual de su producto es del {rate}.",
+    "gl-ES":
+      "A variante conserva o seu propio IVE para levar porque xa o tiña antes de hoxe. O tipo actual do produto é do {rate}.",
     "ca-ES":
       "La variant conserva l’IVA per emportar propi perquè ja el tenia abans d’avui. L’IVA actual del seu producte és {rate}.",
     "ca-ES-valencia":
@@ -4032,12 +4036,14 @@ export const TAKEAWAY_VAT_WORDS: Readonly<NameTable> = {
   change_started: {
     en: "That change has already started, so it can no longer be removed.",
     es: "Ese cambio ya ha empezado, así que ya no se puede quitar.",
+    "gl-ES": "O cambio xa comezou e non se pode quitar.",
     "ca-ES": "El canvi ja ha començat i no es pot treure.",
     "ca-ES-valencia": "El canvi ja ha començat i no es pot traure.",
   },
   scheduled_changes: {
     en: "This variant has takeaway VAT changes scheduled, so it keeps a rate of its own.",
     es: "Esta variante tiene cambios de IVA para llevar programados, así que conserva un IVA propio.",
+    "gl-ES": "A variante conserva o seu propio IVE para levar porque ten cambios programados.",
     "ca-ES": "La variant conserva un IVA per emportar propi perquè té canvis programats.",
     "ca-ES-valencia":
       "La variant conserva un IVA per a emportar propi perquè té canvis programats.",
@@ -4199,7 +4205,7 @@ function zoneAdmissionMessage(reason: unknown, locale: string): string {
       : reason === "restart_required"
         ? "venue.time_zone_restart"
         : "venue.time_zone_wait";
-  return pickLocale({ en: en[key], es: es[key] }, locale);
+  return t(key, locale);
 }
 
 function ordersOpenMessage(count: number, locale: string): string {

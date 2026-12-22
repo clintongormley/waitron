@@ -1,4 +1,4 @@
-import { en, es } from "./strings.js";
+import { en, es, regionalDashboardCatalogues } from "./strings.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { codeMessage, codeOf, fieldOf } from "./codes.js";
 import { currentLocale, setLocale } from "./t.js";
@@ -1169,6 +1169,12 @@ it.each([
 ] as const)("explains zone admission %s without offering the wrong action", (reason, key) => {
   expect(codeMessage("venue.time_zone_not_ready", "en-GB", { reason })).toBe(en[key]);
   expect(codeMessage("venue.time_zone_not_ready", "es-ES", { reason })).toBe(es[key]);
+  for (const locale of ["ca-ES", "ca-ES-valencia", "gl-ES"] as const) {
+    const catalogue: Readonly<Record<string, string>> = regionalDashboardCatalogues[locale];
+    expect(codeMessage("venue.time_zone_not_ready", locale, { reason })).toBe(
+      catalogue[key] ?? regionalDashboardCatalogues["ca-ES"][key],
+    );
+  }
   expect(codeMessage("venue.time_zone_not_ready", "en-GB", { reason })).not.toBe(
     codeMessage("unknown", "en-GB"),
   );

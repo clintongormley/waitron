@@ -8,7 +8,7 @@ export const catalanSignInAndShell = {
   "zone_repair.not_needed": "El local ja té una zona horària vàlida.",
   "zone_repair.heading": "Confirma la zona horària del local",
   "zone_repair.explanation":
-    "Falta la zona horària del local o no és vàlida. Les vendes estan aturades fins que es confirmi la zona horària del local.",
+    "La zona horària desada del local falta o no és vàlida. Les vendes estan aturades fins que es confirmi la zona horària del local.",
   "zone_repair.zone": "Zona horària",
   "zone_repair.confirm": "Confirma la zona horària",
   "zone_repair.local_time": "Data i hora locals",
@@ -248,7 +248,7 @@ export const valencianSignInAndShell = {
   "zone_repair.conversion_failed": "No s’ha pogut calcular l’hora local d’esta zona horària.",
   "zone_repair.invalid_zone": "Esta zona horària no és vàlida per a este local.",
   "zone_repair.explanation":
-    "Falta la zona horària del local o no és vàlida. Les vendes estan aturades fins que es confirme la zona horària del local.",
+    "La zona horària guardada del local falta o no és vàlida. Les vendes estan aturades fins que es confirme la zona horària del local.",
   "profile.data_copy_download": "Descarrega una còpia de les teues dades",
   "about.declaration_note":
     "Declaració de Waitron sobre el compliment de la normativa espanyola de programes de facturació, en castellà tal com exigix la llei.",

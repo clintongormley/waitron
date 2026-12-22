@@ -22,7 +22,7 @@ export const catalanSignInAndShell = {
   "profile.title": "Perfil d’aquest dispositiu",
   "profile.label": "Perfil de dispositiu",
   "profile.switch": "Canvia",
-  "profile.order_open": "No es pot canviar el perfil mentre hi ha una comanda oberta.",
+  "profile.order_open": "No es pot canviar de perfil mentre hi ha una comanda oberta.",
   "profile.draft_unsaved": "No s’ha pogut desar l’últim canvi de la comanda.",
   "profile.draft_replaced":
     "S’ha rebutjat l’últim canvi de la comanda. Es mostra la comanda desada.",

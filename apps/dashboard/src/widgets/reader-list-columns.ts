@@ -144,7 +144,13 @@ function phoneSummary(context: ReaderListContext, reader: ReaderRow): TablePhone
   // The time takes the sentence's language, so a locale this screen has no words for never mixes;
   // `en` alone would write "Dec 1".
   const locale = pickLocale(
-    { en: "en-GB", es: "es-ES", "ca-ES": "ca-ES", "ca-ES-valencia": "ca-ES-valencia" },
+    {
+      en: "en-GB",
+      es: "es-ES",
+      "ca-ES": "ca-ES",
+      "ca-ES-valencia": "ca-ES-valencia",
+      "gl-ES": "gl-ES",
+    },
     wordsLocale("payments.reader_seen"),
   );
   return {

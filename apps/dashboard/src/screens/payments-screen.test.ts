@@ -32,7 +32,7 @@ import {
 } from "@waitron/ui/src/test-helpers.js";
 import "./payments-screen.js";
 import { PaymentsScreen } from "./payments-screen.js";
-import { formatEquipmentCode } from "@waitron/shared";
+import { formatEquipmentCode, formatRelativeTime } from "@waitron/shared";
 import type { WtDialog } from "@waitron/ui";
 import { decodeQrImage } from "../testing/decode-qr.js";
 import type { EquipmentQrLabel } from "../widgets/equipment-qr-label.js";
@@ -3657,7 +3657,7 @@ describe("the card readers on a phone", () => {
     expect(words(part(el, "old", "detail"))).toBe("sin usar");
   });
 
-  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
     "uses the reader list language for the phone row’s last-seen time (%s)",
     async (locale) => {
       setLocale(locale);
@@ -3665,9 +3665,12 @@ describe("the card readers on a phone", () => {
       await vi.waitFor(() =>
         expect(row(el, "bar").querySelector("wt-relative-time")).not.toBeNull(),
       );
-      const yesterday = new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-1, "day");
+      const yesterday =
+        locale === "gl-ES"
+          ? formatRelativeTime(-1, "day", locale, "auto")
+          : new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-1, "day");
       const catalogue: Readonly<Record<string, string>> = {
-        ...regionalDashboardCatalogues["ca-ES"],
+        ...(locale === "ca-ES-valencia" ? regionalDashboardCatalogues["ca-ES"] : {}),
         ...regionalDashboardCatalogues[locale],
       };
       const seen = catalogue["payments.reader_seen"]!;
