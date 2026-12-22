@@ -523,7 +523,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   If you leave **Check again** with **Back**, a late confirmation can still trigger a
   [receipt request](superpowers/plans/2026-12-22-a2229-guest-two.md).
   [A2229](superpowers/plans/2026-12-21-a2229-one-pay.md) still needs payment by item.
-  Check the earlier card warning when a decline leaves the balance unchanged, and the balance
+  Check the earlier card warning for a decline that leaves the balance unchanged
+  or a part payment already counted when the bill was reopened. Check the balance
   when you reopen Pay before the reader answers. Check which amount the list names if the
   bill has both an unanswered send and a reader warning. Check how a decline reports a
   change of balance after Back and on reopening.
