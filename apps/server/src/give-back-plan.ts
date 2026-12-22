@@ -31,7 +31,6 @@ import { assertTakesTender, type DeviceBinding } from "./device-session.js";
 import {
   overpaidFirstReason,
   readFacts,
-  receiptCashSources,
   tenderKind,
   waitsForEarlierPayments,
   type Availability,
@@ -431,6 +430,7 @@ export async function planWithRights(
   filesFullCorrective: boolean;
   /** The sale of the way's first payment: for a card, the sale its refund is recorded on. */
   paidOn: string;
+  combinedPayments: PaymentTender[] | undefined;
 }> {
   const combined = request.way === "cash" && request.cashInstead === true;
   const facts = await readFacts(tx, deps, cfg, reading, saleId, device, {
@@ -450,10 +450,7 @@ export async function planWithRights(
   if (way === undefined) throw invalid("way");
   if (way.reason !== null) throw refusal(way.reason);
   const tenders = combined
-    ? receiptCashSources(
-        facts.tenders.filter((row) => row.saleId === saleId),
-        (row) => row.method,
-      )
+    ? facts.tenders
     : facts.tenders.filter((row) =>
         way.way === "cash" ? row.method === "cash" : row.tenderId === way.way,
       );
@@ -672,6 +669,7 @@ export async function planWithRights(
     refundOf,
     filesFullCorrective,
     paidOn: tenders[0]!.saleId,
+    combinedPayments: combined ? tenders : undefined,
   };
 }
 

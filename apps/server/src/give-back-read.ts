@@ -350,7 +350,7 @@ function waysOf(
   held: ReadonlyMap<string, WaitReason>,
   overpaid: number,
   combined = false,
-): { way: GiveBackWay; here: WaitReason | null; overpaidHere: number }[] {
+) {
   let cash = combined
     ? receiptCashSources(
         refundable.filter((row) => row.saleId === ownSaleId),
@@ -413,7 +413,7 @@ function waysOf(
         ? { cashInstead: { available: cashReason === null, reason: cashReason } }
         : {}),
     };
-    return { way: view, here: reason ?? refused, overpaidHere };
+    return { way: view, here: reason ?? refused, overpaidHere, group };
   });
 }
 
@@ -721,7 +721,7 @@ export async function readFacts(
       if (!positive(decimal(room))) return [];
       const money = [{ ...way, reason: here }];
       const choices = choiceAvailability(lines, money, waits);
-      if (here !== null && waits.all === null) choices.dishes = { available: false, reason: here };
+      if (!moneyAvailability(money).available) choices.dishes = moneyAvailability(money);
       const state = overpaidFirst(choices, overpaid, {
         owes,
         offered: overpaidHere,
@@ -768,7 +768,7 @@ export async function readFacts(
       }),
     },
     waits,
-    tenders: correctable.tenders,
+    tenders: combined ? (waysHere[0]?.group ?? []) : correctable.tenders,
     correctable: correctable.amounts.correctable,
     cashNow: cashGivenNow(correctable.tenders),
     overpaid,

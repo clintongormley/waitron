@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
-import { invoiceCorrections, refunds, sales, tenders } from "@waitron/db";
+import { devices, invoiceCorrections, refunds, sales, tenders } from "@waitron/db";
 import { loginWithPin } from "@waitron/identity";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -326,6 +326,42 @@ describe("Give money back on a bill closed €9.50 overpaid (€30.00 card, €2
 });
 
 describe("Give money back on a bill closed €9.50 overpaid by a card that carried a €2.00 tip", () => {
+  it.each([true, false])(
+    "keeps a blocked card tip out of combined Cash without a drawer (cash paid %s)",
+    async (mixed) => {
+      const { saleId } = await closedOverpaid({
+        tip: "2.00",
+        ...(mixed && { second: { amount: "18.00", method: "cash" as const } }),
+      });
+      const device = eq(devices.id, venue.deviceId);
+      const [row] = await venue.db.select().from(devices).where(device);
+      await venue.db.update(devices).set({ cashDrawerPrinterId: null }).where(device);
+      onTestFinished(async () => {
+        await venue.db
+          .update(devices)
+          .set({ cashDrawerPrinterId: row!.cashDrawerPrinterId })
+          .where(device);
+      });
+      const cash = (await windowOf(saleId)).refundDestinations.extra[0];
+      if (!mixed) {
+        expect(cash).toMatchObject({
+          way: "cash",
+          available: false,
+          reason: { code: "drawer.no_printer" },
+        });
+        return;
+      }
+      expect(cash).toMatchObject({ way: "cash", available: true, maximum: "9.50" });
+      ok(
+        await sendPress(
+          saleId,
+          await pressBody(saleId, "extra", "9.50", "cash", { cashInstead: true }),
+        ),
+      );
+      expect((await windowOf(saleId)).extraPaid).toBe("2.00");
+    },
+  );
+
   it("offers €11.50 paid on top and gives all of it back to the card, the tip and the overpayment, filing nothing", async () => {
     const { partyId, tabId, cardId, saleId } = await closedOverpaid({ tip: "2.00" });
     const view = await windowOf(saleId);

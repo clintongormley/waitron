@@ -53,7 +53,6 @@ import {
   type StoredGiveBack,
 } from "./give-back-press.js";
 import { giveBackOnReader, type PartAuthority } from "./give-back-reader.js";
-import { receiptCashSources } from "./give-back-read.js";
 import { giveCorrectionCash } from "./invoice-correction-cash.js";
 import { enqueueRefundDrawer } from "./receipt-print.js";
 import {
@@ -473,7 +472,7 @@ export async function giveBack(
   }
 
   await refuseReopenedBills(tx, (await resolveTransactionScope(tx, saleId)).workingOrderIds);
-  const { plan, rights, refundOf, paidOn } = await planWithRights(
+  const { plan, rights, refundOf, paidOn, combinedPayments } = await planWithRights(
     tx,
     deps,
     cfg,
@@ -500,13 +499,11 @@ export async function giveBack(
   const correction = plan.parts.find((part) => part.kind === "correction");
   const leg = correction === undefined ? 0 : cents(correction.amount) - cents(plan.leftUnderWay);
 
-  const all = await readRefundableTenders(tx, saleId);
   const payments =
-    cashInstead && ask.request.way === "cash"
-      ? receiptCashSources(all, (row) => row.method)
-      : all.filter((row) =>
-          ask.request.way === "cash" ? row.method === "cash" : row.tenderId === ask.request.way,
-        );
+    combinedPayments ??
+    (await readRefundableTenders(tx, saleId)).filter((row) =>
+      ask.request.way === "cash" ? row.method === "cash" : row.tenderId === ask.request.way,
+    );
   const written = { refund: 0, extra: 0 };
   const writes = partRefunds(
     plan.parts.map((part) => ({ kind: part.kind, amount: cents(part.amount) })),
