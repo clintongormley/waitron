@@ -41,10 +41,10 @@ function stubApi(
   } as unknown as DashboardApi;
 }
 
-function deferredLog() {
-  let resolve!: (value: DiagnosticsLog) => void;
+function deferredRead<T = DiagnosticsLog>() {
+  let resolve!: (value: T) => void;
   let reject!: (error: unknown) => void;
-  const promise = new Promise<DiagnosticsLog>((finish, fail) => {
+  const promise = new Promise<T>((finish, fail) => {
     resolve = finish;
     reject = fail;
   });
@@ -195,8 +195,8 @@ describe("diagnostics-screen", () => {
   });
 
   it("keeps a late response for the old level out of the current log", async () => {
-    const warning = deferredLog();
-    const all = deferredLog();
+    const warning = deferredRead();
+    const all = deferredRead();
     const getRecentLogs = vi.fn().mockReturnValueOnce(warning.promise).mockReturnValue(all.promise);
     const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", {
       api: stubApi({ getRecentLogs }),
@@ -223,7 +223,7 @@ describe("diagnostics-screen", () => {
   });
 
   it("shows log loading shapes before an empty answer", async () => {
-    const read = deferredLog();
+    const read = deferredRead();
     const api = stubApi({ getRecentLogs: vi.fn().mockReturnValue(read.promise) });
     const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", { api });
     await expect.poll(() => q(el, "wt-placeholder")?.checkVisibility()).toBe(true);
@@ -362,7 +362,7 @@ describe("diagnostics-screen", () => {
     try {
       // The first getRecentLogs is DEFERRED (a promise we resolve by hand); later calls resolve at
       // once. So the connect refresh stays in flight until we release it.
-      const first = deferredLog();
+      const first = deferredRead();
       const empty = { lines: [], timeZone: "Europe/Madrid", oldestScannedAt: null };
       const getRecentLogs = vi.fn().mockReturnValueOnce(first.promise).mockResolvedValue(empty);
       const api = stubApi({ getRecentLogs });
@@ -480,7 +480,7 @@ describe("diagnostics-screen verbosity and polling details", () => {
 
 describe("diagnostics-screen messages across an outage", () => {
   it("takes away the first log shapes when the read fails behind a raise refusal", async () => {
-    const read = deferredLog();
+    const read = deferredRead();
     const api = stubApi({
       getRecentLogs: vi.fn().mockReturnValue(read.promise),
       setVerbosity: vi.fn().mockRejectedValue({ code: "authorization.not_permitted" }),
@@ -500,7 +500,7 @@ describe("diagnostics-screen messages across an outage", () => {
   });
 
   it("offers Try again when the first log read fails, and moves focus to the heading once it loads", async () => {
-    const retried = deferredLog();
+    const retried = deferredRead();
     const getRecentLogs = vi
       .fn()
       .mockRejectedValueOnce({ code: "server.internal" })
@@ -524,7 +524,7 @@ describe("diagnostics-screen messages across an outage", () => {
   });
 
   it("moves focus to the heading when Try again is pressed during a poll that then loads the log", async () => {
-    const held = deferredLog();
+    const held = deferredRead();
     const getRecentLogs = vi
       .fn()
       .mockRejectedValueOnce({ code: "server.internal" })
@@ -1029,7 +1029,7 @@ describe("saved till reports", () => {
     "keeps the confirmation and deletion when refresh finishes %s delete",
     async (when) => {
       visit("/diagnostics");
-      const late = Promise.withResolvers<(typeof report)[]>();
+      const late = deferredRead<(typeof report)[]>();
       const api = stubApi({
         getSavedReports: vi.fn().mockResolvedValueOnce([report]).mockReturnValue(late.promise),
         getSavedReport: async () => ({ text: "saved" }),

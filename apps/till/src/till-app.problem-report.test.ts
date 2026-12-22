@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { chooseTheme, leaveCoordinatorFor, type WtButton, type WtTextarea } from "@waitron/ui";
-import { clockApp, signIn, working } from "../test/clock-app.js";
+import { clockApp, deferred, signIn, working } from "../test/clock-app.js";
 import type { TillApi } from "./api/client.js";
 import { cleanupWidgets, openTillMore, pageAt, resetPage } from "./widgets/test-helpers.js";
 import { dialogOpenUnder } from "./widgets/track-dialog.js";
@@ -295,7 +295,7 @@ it.each(["refused", "offline"])(
   "saves edited words as a new report after a lost reply (%s)",
   async (reason) => {
     const connection = vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
-    const pending = Promise.withResolvers<void>();
+    const pending = deferred<void>();
     const saveProblemReport = vi.fn().mockResolvedValue(undefined);
     if (reason === "offline") saveProblemReport.mockReturnValueOnce(pending.promise);
     else saveProblemReport.mockRejectedValueOnce(new Error());
