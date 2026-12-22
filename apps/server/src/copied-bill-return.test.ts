@@ -661,12 +661,12 @@ describe("closeBillsSoldOnOldBox", () => {
     it("a dish sent here after the box's clock was set back two minutes, sold on the old box with other dishes for the same total", async () => {
       const billId = await copiedBill();
       const { partyId } = await bill(billId);
-      vi.setSystemTime(new Date(Date.now() - 120_000));
+      const earlier = vi.spyOn(Date, "now").mockReturnValue(Date.now() - 120_000);
       try {
         const sent = await sendDish(billId, partyId!);
         expect(sent.status, JSON.stringify(sent.json)).toBe(200);
       } finally {
-        vi.useRealTimers();
+        earlier.mockRestore();
       }
       await soldOnOldBox(billId, { dishes: ["Steak"], total: owedHere(billId) });
 

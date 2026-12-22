@@ -5,7 +5,7 @@ let resume: (() => void) | undefined;
 if (typeof vi !== "undefined") beforeEach(() => resume?.());
 
 // Booking dates and payment lookups read Date directly. Keep them on the till's day
-// with time still running. The standalone time-zone process supplies its own clock.
+// with time still running.
 export function startVenueDay() {
   if (typeof vi === "undefined" || Date !== realDate || vi.getMockedSystemTime()) return;
   const start = Date.parse("2026-12-22T12:00:00Z") - performance.now();
