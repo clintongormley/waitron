@@ -1447,6 +1447,7 @@ CREATE TABLE `bill_payments` (
 	`method` text NOT NULL,
 	`applied` integer NOT NULL,
 	`tip` integer DEFAULT 0 NOT NULL,
+	`held` integer DEFAULT 0 NOT NULL,
 	`tendered` integer,
 	`remaining_after` integer,
 	`state` text NOT NULL,
@@ -1486,8 +1487,8 @@ CREATE TABLE `bill_payments` (
 	CONSTRAINT "bill_payments_waiter_float_ck" CHECK("bill_payments"."waiter_float_id" is null or "bill_payments"."method" = 'cash'),
 	CONSTRAINT "bill_payments_state_ck" CHECK("bill_payments"."state" in ('pending', 'received', 'failed', 'declined')),
 	CONSTRAINT "bill_payments_share_of_ck" CHECK(("bill_payments"."kind" = 'share') = ("bill_payments"."share_of" is not null) and ("bill_payments"."share_of" is null or "bill_payments"."share_of" >= 1)),
-	CONSTRAINT "bill_payments_amounts_ck" CHECK("bill_payments"."applied" >= 0 and "bill_payments"."tip" >= 0 and "bill_payments"."applied" + "bill_payments"."tip" > 0),
-	CONSTRAINT "bill_payments_tendered_ck" CHECK(("bill_payments"."method" = 'cash') = ("bill_payments"."tendered" is not null) and ("bill_payments"."tendered" is null or "bill_payments"."tendered" >= "bill_payments"."applied" + "bill_payments"."tip")),
+	CONSTRAINT "bill_payments_amounts_ck" CHECK("bill_payments"."applied" >= 0 and "bill_payments"."tip" >= 0 and typeof("bill_payments"."held") = 'integer' and "bill_payments"."held" >= 0 and "bill_payments"."applied" + "bill_payments"."tip" + "bill_payments"."held" > 0),
+	CONSTRAINT "bill_payments_tendered_ck" CHECK(("bill_payments"."method" = 'cash') = ("bill_payments"."tendered" is not null) and ("bill_payments"."tendered" is null or "bill_payments"."tendered" >= "bill_payments"."applied" + "bill_payments"."tip" + "bill_payments"."held")),
 	CONSTRAINT "bill_payments_received_at_ck" CHECK(("bill_payments"."state" in ('received', 'declined')) = ("bill_payments"."received_at" is not null)),
 	CONSTRAINT "bill_payments_failed_at_ck" CHECK(("bill_payments"."state" = 'failed') = ("bill_payments"."failed_at" is not null)),
 	CONSTRAINT "bill_payments_attestation_ck" CHECK(("bill_payments"."attested_by" is null) = ("bill_payments"."attestation_note" is null) and ("bill_payments"."attested_by" is null or ("bill_payments"."state" <> 'pending' and coalesce(length(trim("bill_payments"."attestation_note")), 0) > 0)))
@@ -3267,11 +3268,12 @@ BEGIN
     AND new.kind IS old.kind
     AND new.share_of IS old.share_of
     AND new.method IS old.method
-    AND ((new.applied IS old.applied AND new.tip IS old.tip)
-      OR (old.state = 'pending' AND new.state = 'received' AND old.method = 'card')
+    AND ((new.applied IS old.applied AND new.tip IS old.tip AND new.held IS old.held)
+      OR (old.state = 'pending' AND new.state = 'received' AND old.method = 'card' AND new.held IS old.held)
       OR (old.state = 'received' AND new.state = 'received'
-        AND new.applied + new.tip = old.applied + old.tip
-        AND new.tip > old.tip
+        AND new.applied + new.tip + new.held = old.applied + old.tip + old.held
+        AND ((new.tip > old.tip AND new.held = old.held)
+          OR (new.held > old.held AND new.tip = old.tip))
         AND new.applied >= (SELECT coalesce(sum(applied_amount), 0) FROM refunds
           WHERE state IN ('pending', 'completed')
             AND (bill_payment_id = old.id OR tender_id IN

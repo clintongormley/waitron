@@ -25,6 +25,7 @@ import { refundsOfPayments } from "./closed-bill-money.js";
 import { refundableOf, readBillBalance, type BillBalance } from "./bill-balance.js";
 import { overpaidBy } from "./bill-payment-money.js";
 import {
+  type HeldMoney,
   type PaymentRow,
   advancesTakenOff,
   readBillExcess,
@@ -104,6 +105,43 @@ export async function keepOverpaidAsTip(
   if (compareDecimal(excess, ask.overpaid) !== 0)
     throw new AppError("bill.overpaid_changed", { workingOrderId, overpaid: money(excess) });
 
+  const moves = await excessPayments(tx, workingOrderId, { held, advances }, excess);
+  const keptAt = deps.clock.now().instant.toISOString();
+  for (const { row, cents } of moves) {
+    await tx
+      .update(billPayments)
+      .set({ applied: row.applied - cents, tip: row.tip + cents })
+      .where(and(eq(billPayments.id, row.id), eq(billPayments.workingOrderId, workingOrderId)));
+    await tx
+      .insert(billKeptTips)
+      .values({ billPaymentId: row.id, amount: cents, keptBy: operator.personId, keptAt });
+  }
+  await recordActivity(tx, {
+    kind: "bill.overpaid_kept_as_tip",
+    subjectId: workingOrderId,
+    personId: operator.personId,
+    deviceId: cfg.origin.deviceId,
+    data: {
+      amount: money(excess),
+      payments: moves.map(({ row, cents }) => ({
+        billPaymentId: row.id,
+        amount: centsToDecimal(cents),
+      })),
+    },
+  });
+  await issueIfFullyPaid(tx, deps, cfg, workingOrderId, operator.personId, {
+    keptAt,
+    moneyMoved: issuedExtra !== undefined,
+  });
+  return readBillBalance(tx, workingOrderId, { now: deps.clock.now().instant });
+}
+
+export async function excessPayments(
+  tx: Transaction,
+  workingOrderId: string,
+  { held, advances }: HeldMoney,
+  excess: Decimal,
+) {
   const received = held.filter(
     ({ row }) => row.state === "received" && !advances.payments.has(row.id),
   );
@@ -137,32 +175,5 @@ export async function keepOverpaidAsTip(
       advances: money(advancesTakenOff(advances, workingOrderId)),
       excess: centsToDecimal(left),
     });
-  const keptAt = deps.clock.now().instant.toISOString();
-  for (const { row, cents } of moves) {
-    await tx
-      .update(billPayments)
-      .set({ applied: row.applied - cents, tip: row.tip + cents })
-      .where(and(eq(billPayments.id, row.id), eq(billPayments.workingOrderId, workingOrderId)));
-    await tx
-      .insert(billKeptTips)
-      .values({ billPaymentId: row.id, amount: cents, keptBy: operator.personId, keptAt });
-  }
-  await recordActivity(tx, {
-    kind: "bill.overpaid_kept_as_tip",
-    subjectId: workingOrderId,
-    personId: operator.personId,
-    deviceId: cfg.origin.deviceId,
-    data: {
-      amount: money(excess),
-      payments: moves.map(({ row, cents }) => ({
-        billPaymentId: row.id,
-        amount: centsToDecimal(cents),
-      })),
-    },
-  });
-  await issueIfFullyPaid(tx, deps, cfg, workingOrderId, operator.personId, {
-    keptAt,
-    moneyMoved: issuedExtra !== undefined,
-  });
-  return readBillBalance(tx, workingOrderId, { now: deps.clock.now().instant });
+  return moves;
 }

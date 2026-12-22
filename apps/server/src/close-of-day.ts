@@ -1,6 +1,7 @@
 import { and, count, eq, exists, inArray, isNull, not, sql } from "drizzle-orm";
 import { withIssuanceTransaction } from "@waitron/core";
 import {
+  billPayments,
   parties,
   readSettings,
   readVenueClock,
@@ -21,22 +22,30 @@ import {
   isAppError,
   jobOrigin,
   type BusinessDayClock,
-  type Decimal,
 } from "@waitron/shared";
 import { clockUnconfirmedRefusal } from "./bill-payment-failures.js";
 import { readBillAdvances, refuseWhileAdvanceCorrectionOpen } from "./bill-advances.js";
-import { readBillFigures, stillOwedOnIssuedBill } from "./bill-payment-rows.js";
+import { billHasUnsent } from "./bill-unsent.js";
+import { readBillEditState } from "./bill-editing.js";
+import { excessPayments } from "./bill-overpaid.js";
+import { partPaymentTenders } from "./bill-payment-settlement.js";
+import { readBillFigures, readHeld, stillOwedOf } from "./bill-payment-rows.js";
 import { CANCELLED } from "./cancelled-bill.js";
-import { issuedBillStanding } from "./bill-payment-money.js";
+import { issuedBillStanding, overpaidBy } from "./bill-payment-money.js";
 import { queueDailyReportMail } from "./daily-report-mail.js";
 import { DAILY_REPORT_MAIL_SETTINGS } from "./daily-report-mail-settings.js";
 import { pinnedAt } from "./issue-moment.js";
 import type { JobDefinition } from "./job-runner.js";
 import type { Logger } from "./logger.js";
-import { bumpPartyRevision } from "./parties.js";
+import { closeParty, handOverFinishedBills, readFamilyOwing } from "./party-close.js";
+import { bumpPartyRevision, partyFamily } from "./parties.js";
 import { recordReceiptUndelivered } from "./receipt-undelivered.js";
 import { readIssuedSales } from "./sale-due.js";
-import { refuseBillPaymentInFlight, settleIssuedOwingNothing } from "./till-sale.js";
+import {
+  refuseBillPaymentInFlight,
+  settleIssuedOrder,
+  settleIssuedOwingNothing,
+} from "./till-sale.js";
 import type { TradingAdmission } from "./trading-admission.js";
 import type { SaleOriginConfig, TradingContext } from "./trading-context.js";
 import { markOrderPlaced } from "./working-order-counter.js";
@@ -69,7 +78,7 @@ export type CloseOfDayOutcome =
   /** A payment, a refund or a correction of one of its advances is still under way: try again
    * later. */
   | { kind: "money_moving" }
-  | { kind: "left_open"; reason: "dish_not_made" | "owes_nothing" };
+  | { kind: "left_open"; reason: "dish_not_made" | "owes_nothing" | "unsent_dishes" };
 
 export interface CloseOfDayDeps {
   admission: TradingAdmission;
@@ -113,9 +122,22 @@ export async function issueBillAtClose(
     const figures = await readBillFigures(tx, billId, advances);
     // Decided before `priceForIssuance` writes the discounts the bill holds into its lines: a bill
     // left open keeps them held, to cover what is added to it later.
-    const standing = await standingAtClose(tx, billId, figures.due);
+    const paid = await readHeld(tx, [billId], advances);
+    const owed = stillOwedOf(paid, billId, figures.due);
+    const standing =
+      compareDecimal(figures.due, ZERO) < 0 ? "owes" : issuedBillStanding(figures.due, owed);
     if (standing === "nothing_owed") return { kind: "left_open", reason: "owes_nothing" };
     overpaid = standing === "overpaid";
+    if (overpaid) {
+      // A waiter can only send or discard the basket while its bill is open.
+      if (await billHasUnsent(tx, billId)) return { kind: "left_open", reason: "unsent_dishes" };
+      for (const { row, cents } of await excessPayments(tx, billId, paid, overpaidBy(owed)!)) {
+        await tx
+          .update(billPayments)
+          .set({ applied: row.applied - cents, held: cents })
+          .where(eq(billPayments.id, row.id));
+      }
+    }
 
     // Dated by closeOfDayEnd, as every path that issues a bill the close counts as due is.
     invoice = await priceForIssuance(
@@ -137,17 +159,27 @@ export async function issueBillAtClose(
   const { saleId } = await issueUnpaidInvoice(tx, deps, cfg, invoice, bill.openedBy);
   await recordReceiptUndelivered(tx, saleId, bill.openedBy);
   if (bill.status === "open") await markOrderPlaced(tx, deps.clock, cfg, billId, bill.openedBy);
-  if (!overpaid && decimalToCents(total) === 0)
-    await settleIssuedOwingNothing(tx, deps, billId, saleId);
+  if (overpaid) {
+    const tenders = partPaymentTenders(await readHeld(tx, [billId]));
+    await settleIssuedOrder(
+      tx,
+      { workingOrderId: billId, saleId, paid: true, paidInFull: true },
+      tenders,
+      new Date(Date.parse(dayEndedAt(rule.venueClock, bill.openedAt)) - 1),
+      deps.log,
+    );
+    const family = await partyFamily(tx, bill.partyId);
+    const { bills, owes } = await readFamilyOwing(tx, family, billId);
+    if (!owes && bills.every((b) => b.status === "settled" || b.status === "abandoned")) {
+      const edits = [];
+      for (const b of bills) edits.push(await readBillEditState(tx, b.id));
+      await closeParty(tx, bill.partyId, [], bill.openedBy, undefined, edits);
+      await handOverFinishedBills(tx, bill.partyId);
+    }
+  } else if (decimalToCents(total) === 0) await settleIssuedOwingNothing(tx, deps, billId, saleId);
   await bumpPartyRevision(tx, bill.partyId);
   deps.log?.("info", "close_of_day.issued", { workingOrderId: billId, saleId });
   return { kind: "issued", saleId };
-}
-
-/** A bill whose advances exceed its meal counts as owing, so pricing can refuse it. */
-async function standingAtClose(tx: Transaction, billId: string, due: Decimal) {
-  if (compareDecimal(due, ZERO) < 0) return "owes";
-  return issuedBillStanding(due, await stillOwedOnIssuedBill(tx, billId, due));
 }
 
 /** The bill the close considers once its business day is over: a table bill with lines and a

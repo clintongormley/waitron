@@ -504,33 +504,89 @@ describe("issueBillAtClose", () => {
     expect(await statusOf(venue, party.tabId)).toBe("settled");
   });
 
-  it.each([3000, 0])(
-    "issues a bill of %i cents holding extra money once, without settling it",
-    async (total) => {
-      let billId: string;
-      if (total === 0) {
-        ({ billId } = await zeroBillHoldingMoney(venue));
-      } else {
-        billId = (await seatedWith(venue, "Red wine bottle")).tabId;
-        await insertPayment(billId, "received", 3500);
-      }
-      const jobs = countOf(printJobs);
-      const beforeRefunds = countOf(refunds);
+  it("settles a €50 meal once and leaves the extra €10 undecided", async () => {
+    const { tabId, partyId } = await seatedWith(
+      venue,
+      "Red wine bottle",
+      "Croquettes",
+      "Croquettes",
+    );
+    await insertPayment(tabId, "received", 6000);
+    const interrupted = new Error("interrupted close");
+    await leftAlone({ tabId, partyId }, async () => {
+      await expect(
+        withTransaction(venue.db, async (tx) => {
+          const outcome = await issueBillAtClose(
+            tx,
+            deps(),
+            closeOfDayConfig(venue.cfg),
+            tabId,
+            rule,
+          );
+          expect(outcome.kind).toBe("issued");
+          throw interrupted;
+        }),
+      ).rejects.toBe(interrupted);
+    });
+    expect(
+      venue.db.all(sql`select applied, held from bill_payments where working_order_id = ${tabId}`),
+    ).toEqual([{ applied: 6000, held: 0 }]);
 
-      expect(await close(billId)).toMatchObject({ kind: "issued" });
-      expect(await close(billId)).toEqual({ kind: "not_due" });
+    const jobs = countOf(printJobs);
+    const beforeRefunds = countOf(refunds);
 
-      const issued = await salesOf(billId);
-      expect(issued).toMatchObject([{ total, source: "business_day_close" }]);
-      expect(fiscalRecordCount(venue, billId)).toBe(1);
-      expect(await statusOf(venue, billId)).toBe("placed");
-      expect(owedOn(billId)).toBe(total === 0 ? "-15.00" : "-5.00");
-      const saleId = issued[0]!.id;
-      expect(await venue.db.$count(saleSettlements, eq(saleSettlements.saleId, saleId))).toBe(0);
-      expect(countOf(printJobs)).toBe(jobs);
-      expect(countOf(refunds)).toBe(beforeRefunds);
-    },
-  );
+    expect(await close(tabId)).toMatchObject({ kind: "issued" });
+    expect(await close(tabId)).toEqual({ kind: "not_due" });
+
+    const issued = await salesOf(tabId);
+    expect(issued).toMatchObject([{ total: 5000, source: "business_day_close" }]);
+    expect(fiscalRecordCount(venue, tabId)).toBe(1);
+    const saleId = issued[0]!.id;
+    expect(await alertsOf(venue, saleId)).toEqual(["failed"]);
+    expect(countOf(printJobs)).toBe(jobs);
+    expect(countOf(refunds)).toBe(beforeRefunds);
+    expect(await venue.db.$count(saleSettlements, eq(saleSettlements.saleId, saleId))).toBe(1);
+    expect(await statusOf(venue, tabId)).toBe("settled");
+    expect(await partyStateOf(partyId)).toBe("closed");
+    const [order] = await venue.db
+      .select({ at: workingOrders.settledAt })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, tabId));
+    expect(businessDayAt(rule.venueClock, new Date(order!.at!))).toBe(
+      businessDayAt(rule.venueClock, new Date(rule.dayStartedAt.getTime() - 1)),
+    );
+    expect(
+      venue.db.all(sql`select applied, tip, held, tendered from bill_payments
+      where working_order_id = ${tabId}`),
+    ).toEqual([{ applied: 5000, tip: 0, held: 1000, tendered: 6000 }]);
+  });
+
+  it.each([3000, 0])("issues a bill of %i cents once and settles only its meal", async (total) => {
+    let billId: string;
+    if (total === 0) {
+      ({ billId } = await zeroBillHoldingMoney(venue));
+    } else {
+      billId = (await seatedWith(venue, "Red wine bottle")).tabId;
+      await insertPayment(billId, "received", 3500);
+    }
+    const jobs = countOf(printJobs);
+    const beforeRefunds = countOf(refunds);
+
+    expect(await close(billId)).toMatchObject({ kind: "issued" });
+    expect(await close(billId)).toEqual({ kind: "not_due" });
+
+    const issued = await salesOf(billId);
+    expect(issued).toMatchObject([{ total, source: "business_day_close" }]);
+    expect(fiscalRecordCount(venue, billId)).toBe(1);
+    expect(await statusOf(venue, billId)).toBe("settled");
+    expect(
+      venue.db.all(sql`select applied, held from bill_payments where working_order_id = ${billId}`),
+    ).toEqual([{ applied: total, held: total === 0 ? 1500 : 500 }]);
+    const saleId = issued[0]!.id;
+    expect(await venue.db.$count(saleSettlements, eq(saleSettlements.saleId, saleId))).toBe(1);
+    expect(countOf(printJobs)).toBe(jobs);
+    expect(countOf(refunds)).toBe(beforeRefunds);
+  });
 
   it("skips a bill whose payment is pending, and issues it once that payment is received", async () => {
     const party = await seatedWith(venue, "Red wine bottle");

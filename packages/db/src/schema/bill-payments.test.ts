@@ -440,6 +440,7 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
         method: "card",
         applied: 1000,
         tip: 0,
+        held: 0,
         tendered: null,
         state: "pending",
         requestedBy: PERSON,
@@ -946,6 +947,17 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
       await run(sql`update working_orders set status = 'placed' where id = ${placed.id}`);
       await updatePayment(id, `applied = 1000, tip = 500`);
       expect(await amounts(id)).toEqual({ applied: 1000, tip: 500 });
+    });
+
+    it("holds the unrefunded part without creating or losing money", async () => {
+      const id = await receivedPayment({ applied: 1500 });
+      await insertRefund(id, { appliedAmount: 500, state: "completed", completedAt: AT });
+      await updatePayment(id, "applied = 500, held = 1000");
+      for (const change of ["held = 1001", "held = 999", "applied = 499, held = 1001"]) {
+        const error = await captureError(() => updatePayment(id, change));
+        expect(triggerRaised(error, BILL_PAYMENT_CHANGE_REFUSAL)).toBe(true);
+      }
+      expect(await amounts(id)).toEqual({ applied: 500, tip: 0 });
     });
 
     it.each([

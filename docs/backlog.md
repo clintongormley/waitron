@@ -530,7 +530,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   December 2026). The server still needs to connect refunds to advance corrections and deliver both
   receipts. Finish still needs the two-payment refund.
   Remove the last-dish and below-advance refusals. Show undecided bills from the day close
-  in Find a bill and count them in the alert.
+  in Find a bill and count them in the alert. Track what the other box misses when only sales return (A2235).
   [Detail](backlog/till.md#overpaid-open-bills-overpaid-bills-lane-f)
 
 - **Small files in the till, after the device screens redesign (SPLIT-TILL-APP-REST, lane D).**

@@ -688,9 +688,35 @@ describe("A1515 a bill left owing less than it was paid", () => {
     expect(await invoicesOf(billId)).toEqual(["10.00"]);
   });
 
+  it("leaves the morning basket available to its waiter after day close", async () => {
+    const { partyId, billId, paymentId } = await overpaidBill();
+    const draft = await saveDish(partyId, billId, venue.offerFor("Tarta"));
+    const { outcome } = await closeBillOnNextDay(venue, billId);
+    expect(outcome).toEqual({ kind: "left_open", reason: "unsent_dishes" });
+    expect(await statusOf(venue, billId)).toBe("open");
+    expect(await paymentOf(paymentId)).toEqual({ applied: "15.00", tip: "0.00" });
+    expect(fiscalRecordCount(venue, billId)).toBe(0);
+    const [bill] = await venue.db.select().from(workingOrders).where(eq(workingOrders.id, billId));
+    const answer = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/parties/${partyId}/drafts/${draft.id}/discard`,
+      {
+        revision: draft.revision,
+        expectedRevision: bill!.revision,
+        submissionId: randomUUID(),
+        expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
+      },
+    );
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect((await closeBillOnNextDay(venue, billId)).outcome.kind).toBe("issued");
+    expect(await statusOf(venue, billId)).toBe("settled");
+    expect(fiscalRecordCount(venue, billId)).toBe(1);
+  });
+
   it("lets a waiter give back what a card paid over an issued day-close bill with no approver's PIN, never more than the card holds", async () => {
-    const { partyId, billId, paymentId } = await overpaidBill("card", false, ["15.00"], "1.00");
-    await saveDish(partyId, billId, venue.offerFor("Tarta"));
+    const { billId, paymentId } = await overpaidBill("card", false, ["15.00"], "1.00");
     const { outcome, closedAt } = await closeBillOnNextDay(venue, billId);
     if (outcome.kind !== "issued") throw new Error(`Expected to issue, got ${outcome.kind}`);
     const at = new Date(closedAt.getTime() + 60_000).toISOString();
@@ -751,7 +777,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
     "keeps excess card money as a tip on an issued bill (day closed: %s)",
     async (dayClosed) => {
       const { billId, partyId, paymentId } = await overpaidBill("hand-keyed");
-      await saveDish(partyId, billId, venue.offerFor("Tarta"));
+      if (!dayClosed) await saveDish(partyId, billId, venue.offerFor("Tarta"));
       if (dayClosed) {
         const { outcome } = await closeBillOnNextDay(venue, billId);
         expect(outcome.kind).toBe("issued");

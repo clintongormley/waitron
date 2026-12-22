@@ -19,6 +19,10 @@ the rest right before we embark on this change", so it waits for A2084 and the t
 
 ## Overpaid open bills (OVERPAID-BILLS, lane F)
 
+An overpaid bill with an unsent dish stays open at day close, so the meal may be filed a day later and the floor marks the table **Unsent**.
+
+A2235. When you return sales alone to the other box, it gets the meal but cannot show the extra money set aside at day close, whether you kept it as a tip or refunded it.
+
 A cash refund of a card payment needs Give cash refunds. The till asks a
 holder's PIN only when the person lacks it. The till offers the cash choice for a card in both
 refund windows, including an open correction.
