@@ -20,7 +20,7 @@ Se falla a creación dunha chave nova mentres Waitron prepara o disco, conserva 
 
 O servidor de substitución é agora o principal do teu local. Deixa este servidor apagado.
 
-Para volver prestar servizo con este servidor, conserva a última copia de seguridade do servidor de substitución e apágao. Neste servidor, detén o servizo de Waitron e executa o comando de restauración da sección **The operator CLIs** da guía de instalación. Usa as credenciais que abren e autorizan a copia seleccionada. Volve iniciar o servizo cando o comando remate correctamente.
+Para volver prestar servizo con este servidor, conserva a última copia de seguridade do servidor de substitución e apágao. Neste servidor, detén o servizo de Waitron e executa o comando de restauración da sección sobre os comandos do operador da guía de instalación. Usa as credenciais que abren e autorizan a copia seleccionada. Volve iniciar o servizo cando o comando remate correctamente.
 
 Se se interrompe o comando de restauración, volve executalo antes de iniciar o servizo.
 

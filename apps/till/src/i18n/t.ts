@@ -13,8 +13,6 @@ import { formatDecimalInput } from "@waitron/ui";
 import type { VatBreakdownEntry } from "../api/payments-api.js";
 import { catalogues, en, type StringKey } from "./strings.js";
 
-// Module-level on purpose: the till shows one locale at a time. till-app switches it at boot, so this
-// default governs only what renders before then.
 let locale: string = FALLBACK_LOCALE;
 
 type LocaleListener = () => void;

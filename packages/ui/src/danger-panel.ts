@@ -68,9 +68,24 @@ export function dangerPanelStyles(panel: string): CSSResult {
       margin: 0;
     }
 
-    /* A wrapped button or a further line starts under the words, past the icon and its gap. */
+    ${at}:is([data-first-read-failed], :has(> wt-button:only-of-type))
+      > :is([data-danger-title], [data-danger-words]) {
+      flex-basis: min-content;
+      overflow-wrap: break-word;
+    }
+
+    ${at}:is([data-first-read-failed], :has(> wt-button:only-of-type)) [data-danger-title] {
+      text-wrap: balance;
+    }
+
+    ${at} > wt-button:only-of-type {
+      margin-inline-start: auto;
+      max-inline-size: 100%;
+    }
+
+    /* Extra lines and groups of actions start under the words, past the icon. */
     ${at}:not([data-floating-refusal], [data-first-read-failed]):has(> [data-danger-icon])
-      > :not([data-danger-icon], [data-danger-title], [data-danger-words]) {
+      > :not([data-danger-icon], [data-danger-title], [data-danger-words], wt-button:only-of-type) {
       margin-inline-start: calc(${iconSize} + ${columnGap});
     }
 

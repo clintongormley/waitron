@@ -32,11 +32,25 @@ The estimate covers known fixes. Add affected paths and revise estimates for rep
 22 December, watcher 13:46. Split out counts while #6799 awaits the owner. The first
 connection message appeared in English before the box answered. Reuse the browser
 match in the till’s certificate instructions and check the language before any reply.
+At 15:28 the watcher added Lane P’s corrections. Translate the reference to operator
+commands in the four regional and Spanish guides. Use the existing first-read layout
+in the shared danger panel for a single action (DESIGN.md, Couldn't load, 19 December).
+Check six languages at 390 px and return the new pictures to Lane P.
 
 Land-check:
-product: 15-30
-tests: 3-10
+product: 30-50
+tests: 15-30
 files:
+- apps/till/src/i18n/t.ts
+- apps/server/src/guide/ca/backup-recovery.md
+- apps/server/src/guide/ca-ES-valencia/backup-recovery.md
+- apps/server/src/guide/es/backup-recovery.md
+- packages/ui/src/components/wt-banner.test.ts
+- packages/ui/src/danger-panel.ts
+- packages/ui/src/danger-panel.test.ts
+- packages/ui/src/first-read-notice.ts
+- docs/developers/shared-pieces.md
+- docs/developers/design-system.md
 - apps/till/src/main.ts
 - apps/till/src/main.popover.test.ts
 - apps/till/src/trust-instructions.ts

@@ -996,7 +996,8 @@ What each element sends, and what its code does not show at a glance:
   shows a warning triangle and semibold 15 px text on the warning tint. The icon slot can replace
   the triangle. On the same strip, `tone="neutral"`
   uses the neutral badge tint, bold 18 px text and a minimum height of 52 px without an accent
-  stripe or bottom border. `wt-banner-action` — `{}`
+  stripe or bottom border. With `variant="panel"`, the title wraps beside the action. If a word
+  would split, the action moves to the right of the next line. `wt-banner-action` — `{}`
   (the click is stopped). `variant="floating-dismissible"` defaults to `role="alert"`; without a
   localized `close-label` it has no Close. On a Dashboard list, put it in a positioned container below
   the toolbar, where it floats over the rows; to give it its own space in the page's flow instead, wrap the `ListRefusalActions` box, give the wrapper

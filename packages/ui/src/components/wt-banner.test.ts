@@ -511,16 +511,16 @@ test("the panel's outlined action ends the title's line when it fits, 44 px tall
   expect(pressed).toHaveBeenCalledOnce();
 });
 
-test("the panel's action goes under the title, lined up with it, when the line is too narrow", async () => {
+test("the panel's action goes under the title on the right, when the line is too narrow", async () => {
   const el = (await mount(panelMarkup)) as WtBanner;
-  el.style.width = "220px";
+  el.style.width = "180px";
   await shown(el);
   await action(el)!.updateComplete;
   const title = el.shadowRoot!.querySelector(".message")!.getBoundingClientRect();
   const drawn = button(el)!.getBoundingClientRect();
   expect(drawn.height).toBe(44);
   expect(drawn.top).toBeGreaterThanOrEqual(title.bottom);
-  expect(drawn.left).toBeCloseTo(title.left, 0);
+  expect(bar(el).getBoundingClientRect().right - drawn.right).toBeCloseTo(14, 0);
 });
 
 test("a panel with no icon starts its title at the panel's inner edge", async () => {
