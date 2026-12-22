@@ -147,4 +147,61 @@ export const SERVER_NZ_KEEPS = {
     findings: 3,
   },
   "apps/server/src/transactional-series.test.ts": { reason: VERIFACTU_NAMES, findings: 7 },
+  "apps/server/scripts/demo-seed/seed.madrid-baseline.test.ts": {
+    reason: "Madrid demo translations, workforce and Veri*Factu schema names",
+    findings: 56,
+  },
+  "apps/server/src/bill-payments-api.test.ts": {
+    reason: "Veri*Factu invoice type, Spanish refund lines and accented length inputs",
+    findings: 16,
+  },
+  "apps/server/src/bill-payments.test.ts": {
+    reason: "Spanish invoice and QR captions, accented search and length inputs",
+    findings: 5,
+  },
+  "apps/server/src/cancel-invoiced-order.test.ts": { reason: VERIFACTU_NAMES, findings: 8 },
+  "apps/server/src/receipt-preview-api.test.ts": {
+    reason: "Spanish, Galician and Catalan receipt previews and wrapped Spanish header",
+    findings: 11,
+  },
+  "apps/server/src/receipt-preview-marks.test.ts": {
+    reason: "Spanish receipt footer and verification caption",
+    findings: 2,
+  },
+  "apps/server/src/receipt-print.test.ts": {
+    reason: "Spanish receipt labels and Veri*Factu record columns",
+    findings: 30,
+  },
+  "apps/server/src/restore-fiscal-receipt.test.ts": {
+    reason: "Veri*Factu record fields and values",
+    findings: 49,
+  },
+  "apps/server/src/sale-till-source.receipt.test.ts": { reason: VERIFACTU_NAMES, findings: 34 },
+  "apps/server/src/sample-receipt.test.ts": {
+    reason: "Spanish sample receipt labels and accented text checks",
+    findings: 7,
+  },
+  "apps/server/src/served-at-fiscal-hash.test.ts": {
+    reason: "Veri*Factu identity, sequence and hash terms",
+    findings: 56,
+  },
+  "apps/server/src/simplified-limit.test.ts": { reason: "Spanish taxpayer domicile", findings: 1 },
+  "apps/server/src/split-table.fiscal.test.ts": { reason: VERIFACTU_NAMES, findings: 18 },
+  "apps/server/src/taxpayer-rename.filing.test.ts": {
+    reason: "Veri*Factu filing fields and record types",
+    findings: 42,
+  },
+  "apps/server/src/till-api.profile-actions.test.ts": {
+    reason: "Shared till beer name used to select the menu item",
+    findings: 17,
+  },
+  "apps/server/src/till-api.profile-zones.test.ts": {
+    reason: "Shared till beer name used to select the menu item",
+    findings: 1,
+  },
+  "apps/server/src/transaction-receipt-api.test.ts": {
+    reason: "Shared bill and order descriptions and Spanish receipt labels",
+    findings: 9,
+  },
+  "apps/server/src/unpaid-departure.test.ts": { reason: VERIFACTU_NAMES, findings: 8 },
 };

@@ -226,10 +226,10 @@ async function reEnable(venue: Venue, deviceId: string, profileId: string): Prom
   await inTx(async (tx) => {
     const made = await createJoinRequest(tx, venue.cfg, {
       kind: "device",
-      label: "Caja",
+      label: "Till",
       returning: { deviceId, tokenHash: row!.tokenHash, pendingTokenHash: null },
     });
-    await acceptDeviceJoinRequest(tx, venue.cfg, made.joinId, { label: "Caja", profileId });
+    await acceptDeviceJoinRequest(tx, venue.cfg, made.joinId, { label: "Till", profileId });
   });
 }
 
@@ -272,8 +272,8 @@ describe("a device's equipment as it joins, switches profile and is revoked", ()
     });
     await readerList(profile, [reader], reader);
 
-    const a = await enrol(venue, "Caja A", profile);
-    const b = await enrol(venue, "Caja B", profile);
+    const a = await enrol(venue, "Till A", profile);
+    const b = await enrol(venue, "Till B", profile);
 
     expect(await columns(a)).toEqual({ receipt: null, slip: null, drawer: null });
     expect(await readerChoice(a)).toBeNull();
@@ -297,7 +297,7 @@ describe("a device's equipment as it joins, switches profile and is revoked", ()
       paymentSlipPrinterIds: [bar, counter],
       paymentSlipPrinterDefaultId: counter,
     });
-    const a = await enrol(venue, "Caja", profile);
+    const a = await enrol(venue, "Till", profile);
 
     const orderId = await cashSale(venue, a);
     expect(await documentJobPrinters()).toEqual([]);
@@ -331,8 +331,8 @@ describe("a device's equipment as it joins, switches profile and is revoked", ()
     });
     await readerList(from, [r1], null);
     await readerList(to, [r2], r2);
-    const a = await enrol(venue, "Caja", from);
-    const b = await enrol(venue, "Otra", to);
+    const a = await enrol(venue, "Till", from);
+    const b = await enrol(venue, "Other", to);
     await inTx(async (tx) => {
       await selectDevicePrinter(tx, {
         deviceId: a,
@@ -407,7 +407,7 @@ describe("a device's equipment as it joins, switches profile and is revoked", ()
     const app = mountApp(venue);
 
     const res = await managerRequest(app, venue, "PATCH", `/management-api/devices/${s.a}`, {
-      name: "Caja",
+      name: "Till",
       profileId: s.to,
       receiptPrinterId: s.bar,
       paymentSlipPrinterId: null,
@@ -427,7 +427,7 @@ describe("a device's equipment as it joins, switches profile and is revoked", ()
     const bar = await seedPrinter("Bar");
     const listed = await seedReader("Listed");
     const unlisted = await seedReader("Unlisted");
-    const a = await enrol(venue, "Caja", profile);
+    const a = await enrol(venue, "Till", profile);
     await printerLists(profile, {
       receiptPrinterIds: [handheld],
       receiptPrinterDefaultId: handheld,
@@ -444,7 +444,7 @@ describe("a device's equipment as it joins, switches profile and is revoked", ()
     const app = mountApp(venue);
 
     const res = await managerRequest(app, venue, "PATCH", `/management-api/devices/${a}`, {
-      name: "Caja renombrada",
+      name: "Renamed till",
       profileId: profile,
       receiptPrinterId: null,
       paymentSlipPrinterId: bar,
@@ -467,8 +467,8 @@ describe("a device's equipment as it joins, switches profile and is revoked", ()
       receiptPrinterDefaultId: handheld,
     });
     await readerList(profile, [reader], reader);
-    const a = await enrol(venue, "Caja A", profile);
-    const b = await enrol(venue, "Caja B", profile);
+    const a = await enrol(venue, "Till A", profile);
+    const b = await enrol(venue, "Till B", profile);
     await inTx(async (tx) => {
       await selectDevicePrinter(tx, {
         deviceId: a,
@@ -518,7 +518,7 @@ describe("a device's equipment as it joins, switches profile and is revoked", ()
     const reader = await seedReader("Reader");
     await printerLists(profile, { receiptPrinterIds: [handheld] });
     await readerList(profile, [reader], null);
-    const a = await enrol(venue, "Caja A", profile);
+    const a = await enrol(venue, "Till A", profile);
     await inTx(async (tx) => {
       await selectDevicePrinter(tx, {
         deviceId: a,
@@ -550,7 +550,7 @@ describe("a device's equipment as it joins, switches profile and is revoked", ()
     const reader = await seedReader("Reader");
     await printerLists(profile, { receiptPrinterIds: [handheld] });
     await readerList(profile, [reader], null);
-    const a = await enrol(venue, "Caja", profile);
+    const a = await enrol(venue, "Till", profile);
     await inTx(async (tx) => {
       await selectDevicePrinter(tx, {
         deviceId: a,
@@ -587,14 +587,14 @@ describe("readDeviceEquipment", () => {
   it("offers the listed printers in list order, leaving out those switched off", async () => {
     const venue = await setupVenue(suite.db);
     const profile = await seedProfile();
-    const here = await seedPrinter("Aquí", { hasCashDrawer: true });
+    const here = await seedPrinter("Here", { hasCashDrawer: true });
     const counter = await seedPrinter("Mostrador");
     const off = await seedPrinter("Apagada");
     await printerLists(profile, {
       receiptPrinterIds: [counter, off, here],
       cashDrawerPrinterIds: [here],
     });
-    const a = await enrol(venue, "Caja A", profile);
+    const a = await enrol(venue, "Till A", profile);
     await suite.db.update(printers).set({ active: false }).where(eq(printers.id, off));
 
     const seen = await inTx((tx) => readDeviceEquipment(tx, a));
@@ -621,7 +621,7 @@ describe("readDeviceEquipment", () => {
     await readerList(profile, [sumup, stripe!.id], sumup);
     const bar = await seedPrinter("Bar");
     await printerLists(profile, { receiptPrinterIds: [bar] });
-    const a = await enrol(venue, "Caja A", profile);
+    const a = await enrol(venue, "Till A", profile);
 
     const { roles } = await inTx((tx) => readDeviceEquipment(tx, a));
     const terminal = roles[4]!;
@@ -647,7 +647,7 @@ describe("readDeviceEquipment", () => {
     const profile = await seedProfile();
     const bar = await seedPrinter("Bar");
     await printerLists(profile, { receiptPrinterIds: [bar], receiptPrinterDefaultId: bar });
-    const a = await enrol(venue, "Caja A", profile);
+    const a = await enrol(venue, "Till A", profile);
     await suite.db.update(printers).set({ active: false }).where(eq(printers.id, bar));
 
     const receipt = (await inTx((tx) => readDeviceEquipment(tx, a))).roles[0]!;
@@ -671,8 +671,8 @@ describe("readDeviceEquipment", () => {
       receiptPrinterIds: [handheld],
       receiptPrinterDefaultId: handheld,
     });
-    const b = await enrol(venue, "Caja B", profile);
-    const a = await enrol(venue, "Caja A", profile);
+    const b = await enrol(venue, "Till B", profile);
+    const a = await enrol(venue, "Till A", profile);
 
     const receipt = (await inTx((tx) => readDeviceEquipment(tx, a))).roles[0]!;
 
@@ -694,8 +694,8 @@ describe("readDeviceEquipment", () => {
       receiptPrinterIds: [handheld],
       receiptPrinterDefaultId: handheld,
     });
-    const b = await enrol(venue, "Caja B", profile);
-    const a = await enrol(venue, "Caja A", profile);
+    const b = await enrol(venue, "Till B", profile);
+    const a = await enrol(venue, "Till A", profile);
     await suite.db.update(printers).set({ active: false }).where(eq(printers.id, handheld));
 
     const receipt = (await inTx((tx) => readDeviceEquipment(tx, a))).roles[0]!;
@@ -717,7 +717,7 @@ describe("readDeviceEquipment", () => {
       const profile = await seedProfile();
       const reader = await seedReader("Lector");
       await readerList(profile, [reader], null);
-      const a = await enrol(venue, "Caja A", profile);
+      const a = await enrol(venue, "Till A", profile);
       await inTx((tx) =>
         selectDeviceReader(tx, { deviceId: a, selection: { id: reader }, via: "list" }),
       );
@@ -744,7 +744,7 @@ describe("readDeviceEquipment", () => {
     const venue = await setupVenue(suite.db);
     const profile = await seedProfile();
     const handheld = await seedPrinter("Handheld", { portable: true });
-    const drawer = await seedPrinter("Cajón", { hasCashDrawer: true });
+    const drawer = await seedPrinter("Drawer", { hasCashDrawer: true });
     const reader = await seedReader("Lector");
     await printerLists(profile, {
       receiptPrinterIds: [handheld],
@@ -752,8 +752,8 @@ describe("readDeviceEquipment", () => {
       cashDrawerPrinterIds: [drawer],
     });
     await readerList(profile, [reader], reader);
-    const b = await enrol(venue, "Caja B", profile);
-    const a = await enrol(venue, "Caja A", profile);
+    const b = await enrol(venue, "Till B", profile);
+    const a = await enrol(venue, "Till A", profile);
     await signIn(b);
 
     /** The reads `read` takes, and what it returns. */
@@ -783,7 +783,7 @@ describe("readDeviceEquipment", () => {
     const profile = await seedProfile();
     const handheld = await seedPrinter("Handheld", { portable: true });
     const bar = await seedPrinter("Bar");
-    const drawer = await seedPrinter("Cajón", { hasCashDrawer: true });
+    const drawer = await seedPrinter("Drawer", { hasCashDrawer: true });
     const reader = await seedReader("Lector");
     await printerLists(profile, {
       receiptPrinterIds: [handheld, bar],
@@ -791,11 +791,11 @@ describe("readDeviceEquipment", () => {
       cashDrawerPrinterIds: [drawer],
     });
     await readerList(profile, [reader], reader);
-    const b = await enrol(venue, "Caja B", profile);
-    const a = await enrol(venue, "Caja A", profile);
+    const b = await enrol(venue, "Till B", profile);
+    const a = await enrol(venue, "Till A", profile);
     await suite.db.update(printers).set({ active: false }).where(eq(printers.id, bar));
 
-    const holderB = { deviceId: b, deviceName: "Caja B", personName: null };
+    const holderB = { deviceId: b, deviceName: "Till B", personName: null };
     const seen = await inTx((tx) => readDeviceEquipment(tx, a));
 
     expect(seen.roles.map((role) => role.role)).toEqual([
@@ -845,7 +845,7 @@ describe("readDeviceEquipment", () => {
       role: "cash_drawer",
       default: null,
       choices: [
-        { id: drawer, name: "Cajón", portable: false, available: true, busy: false, heldBy: null },
+        { id: drawer, name: "Drawer", portable: false, available: true, busy: false, heldBy: null },
       ],
     });
     expect(seen.roles[4]).toMatchObject({

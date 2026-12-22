@@ -129,14 +129,14 @@ async function setupVenue(): Promise<{
   const cfg = tillConfigFromVenue(venue);
   const [department] = await suite.db.select().from(departments);
   await seedDepartmentReceipt(suite.db, department!.id, {
-    operationDescription: "Venta en establecimiento",
+    operationDescription: "On-site sale",
   });
   const { product, operatorId } = await withTransaction(suite.db, async (tx) => {
     const cat = await createMenu(tx, { name: "Delicatessen" });
     const drinks = await createCategory(tx, { name: "Bebidas" });
     const created = await createProduct(tx, {
       categoryId: drinks.id,
-      name: "Agua mineral",
+      name: "Mineral water",
       pricingUnit: "each",
       unitPrice: "1.50",
     });
@@ -332,7 +332,7 @@ describe("H2 receipt: a sale's device resolves from the request, the chain does 
     const app = new Hono();
     mountTillApi(app, apiDeps(cfg), noopLog);
     // Sale 1 via device X, signed in on it.
-    const deviceX = await enrolTillCookie(cfg, "Caja 1");
+    const deviceX = await enrolTillCookie(cfg, "Till 1");
     await ringSale(
       app,
       await login(app, operatorId, { cookie: deviceX }),
@@ -341,7 +341,7 @@ describe("H2 receipt: a sale's device resolves from the request, the chain does 
     );
 
     // Sale 2 via device Y — same taxpayer, same node, same operator, same basket.
-    const deviceY = await enrolTillCookie(cfg, "Caja 2");
+    const deviceY = await enrolTillCookie(cfg, "Till 2");
     await ringSale(
       app,
       await login(app, operatorId, { cookie: deviceY }),
@@ -387,7 +387,7 @@ describe("a sale posted with the dev-override header files under THAT device (de
     // devMode ON makes the override header live.
     const app = new Hono();
     mountTillApi(app, { ...apiDeps(cfg), devMode: true }, noopLog);
-    const deviceY = await enrolTillDeviceId(cfg, "Caja override");
+    const deviceY = await enrolTillDeviceId(cfg, "Till override");
     // Signed in through the same header, as a dev tab running that device does.
     const sessionCookie = await login(app, operatorId, { devHeader: deviceY });
     const billId = randomUUID();
@@ -420,8 +420,8 @@ describe("a sale names the device it was rung on", () => {
     const { cfg, product, operatorId } = await setupVenue();
     const app = new Hono();
     mountTillApi(app, apiDeps(cfg), noopLog);
-    const deviceX = await enrolTillCookie(cfg, "Caja 1");
-    const deviceY = await enrolTillCookie(cfg, "Caja 2");
+    const deviceX = await enrolTillCookie(cfg, "Till 1");
+    const deviceY = await enrolTillCookie(cfg, "Till 2");
     for (const cookie of [deviceX, deviceY]) {
       await ringSale(app, await login(app, operatorId, { cookie }), cookie, product.menuItemId);
     }

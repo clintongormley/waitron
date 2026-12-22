@@ -83,7 +83,7 @@ async function seedFiscalRecord(db: Database): Promise<void> {
     fechaExpedicionFactura: "2026-07-20",
     nombreRazonEmisor: "Waitron SL",
     tipoFactura: "F2",
-    descripcionOperacion: "Venta en establecimiento",
+    descripcionOperacion: "On-site sale",
     desglose: [],
     cuotaTotal: "12.35",
     importeTotal: "123.45",
@@ -171,12 +171,12 @@ describe("a restored venue keeps its fiscal ledger immutable", () => {
         //    THE CONTROL IN THE OTHER DIRECTION, because a restored file that refused EVERY write
         //    would satisfy step 5 for the wrong reason: a table carrying no append-only trigger
         //    takes the same kind of UPDATE.
-        restored.venue.run(sql`update devices set label = 'Caja renombrada'`);
+        restored.venue.run(sql`update devices set label = 'Renamed till'`);
         expect(
           restored.venue
             .all<{ label: string }>(sql`select label from devices`)
             .map((row) => row.label),
-        ).toEqual(["Caja renombrada"]);
+        ).toEqual(["Renamed till"]);
 
         // The fiscal record is untouched by the refused attempt.
         expect(

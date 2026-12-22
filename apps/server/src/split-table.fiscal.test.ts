@@ -158,7 +158,7 @@ async function atTwoTables(...names: string[]) {
   const party = await seatedWith(venue, ...names);
   const { id: leaving } = await withTransaction(venue.db, (tx) =>
     createTable(tx, {
-      label: `Mesa ${randomUUID().slice(0, 8)}`,
+      label: `Table ${randomUUID().slice(0, 8)}`,
       zoneId: venue.zoneId,
     }),
   );

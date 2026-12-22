@@ -776,7 +776,7 @@ const ROUTES: readonly Row[] = [
     "POST /api/sales/:id/deliveries (email)",
     "POST",
     (x) => `/api/sales/${x.deliOrder}/deliveries`,
-    () => ({ medium: "email", recipient: "cliente@example.test", requestKey: randomUUID() }),
+    () => ({ medium: "email", recipient: "customer@example.test", requestKey: randomUUID() }),
     deliOrderZone,
   ],
   [

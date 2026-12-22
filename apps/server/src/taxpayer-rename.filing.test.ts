@@ -23,7 +23,7 @@ import {
 } from "./testing/order-venue.js";
 
 const OLD_NAME = "Tarjetas SL";
-const NEW_NAME = "Cobros del Puerto SL";
+const NEW_NAME = "Harbour Payments SL";
 
 let venue: OrderVenue;
 useVenueDb({

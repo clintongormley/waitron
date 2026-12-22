@@ -60,7 +60,7 @@ const NOT_A_UUID = "not-a-uuid";
 async function seated(...names: string[]): Promise<{ partyId: string; tabId: string }> {
   return inTx(venue, async (tx) => {
     const table = await createTable(tx, {
-      label: `Mesa ${randomUUID().slice(0, 8)}`,
+      label: `Table ${randomUUID().slice(0, 8)}`,
       zoneId: venue.zoneId,
     });
     const { partyId, tabId } = await seatTable(tx, venue.cfg, {

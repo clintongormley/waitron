@@ -82,9 +82,9 @@ function tillConfigFromVenue(venue: VenueResult): TradingContext {
 
 interface Seeded {
   cfg: DeviceRequestConfig;
-  /** "Agua" — each, 1.50 gross; taken away, 21%. */
+  /** "Water" — each, 1.50 gross; taken away, 21%. */
   waterId: string;
-  /** "Jamón" — WEIGHT, 24.90/kg gross; taken away, 10%. */
+  /** "Ham" — WEIGHT, 24.90/kg gross; taken away, 10%. */
   hamId: string;
   tableId: string;
   /** Both products offered in the table's zone. */
@@ -93,7 +93,7 @@ interface Seeded {
 
 /**
  * Stand up a fresh chained venue + registered SIF, then seed the two-product menu and one
- * dining table. With `takeaway`, the department sells only takeaway, so Agua and Jamón file at
+ * dining table. With `takeaway`, the department sells only takeaway, so Water and Ham file at
  * different rates.
  */
 async function setupVenue(opts: { takeaway?: boolean } = {}): Promise<Seeded> {
@@ -134,13 +134,13 @@ async function setupVenue(opts: { takeaway?: boolean } = {}): Promise<Seeded> {
     const drinks = await createCategory(tx, { name: "Bebidas" });
     const ham = await createProduct(tx, {
       categoryId: food.id,
-      name: "Jamón cortado",
+      name: "Sliced ham",
       pricingUnit: "weight",
       unitPrice: "24.90",
     });
     const water = await createProduct(tx, {
       categoryId: drinks.id,
-      name: "Agua mineral",
+      name: "Mineral water",
       pricingUnit: "each",
       unitPrice: "1.50",
     });

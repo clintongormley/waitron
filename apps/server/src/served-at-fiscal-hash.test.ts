@@ -183,13 +183,13 @@ async function seedShop(db: Database, issuerNif: string): Promise<Shop> {
     const drinks = await createCategory(tx, { name: "Bebidas" });
     const water = await createProduct(tx, {
       categoryId: drinks.id,
-      name: "Agua mineral",
+      name: "Mineral water",
       pricingUnit: "each",
       unitPrice: "1.50",
     });
     const coffee = await createProduct(tx, {
       categoryId: drinks.id,
-      name: "Café solo",
+      name: "Espresso",
       pricingUnit: "each",
       unitPrice: "2.00",
     });

@@ -676,6 +676,7 @@ also qualifies the historical operation-description references in this section.
   A2202 moves some of the server tests for node entry, order portions, bill moves, provisioning, the till API, working orders, invoice delivery, receipts and recovery to
   individual checks. The [server exceptions](../../packages/db/src/english-only-server-nz-keeps.ts)
   name the translated text, accented inputs and module fields they keep.
+  The Madrid seed baseline, payment, device, split and refund tests also have individual checks.
   Other helpers and screen expectations remain.
   In the dashboard tests, keep translated screen wording, native language names, accent
   checks, accented receipt text and fiscal wire names in `KEEPS_NON_ENGLISH`. Keep the

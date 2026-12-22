@@ -200,15 +200,15 @@ let venue: Venue;
 // Each product's staff, customer-facing and kitchen names differ (docs/developers/products.md), so
 // a surface reading the wrong one is seen.
 const MENU: { name: string; customer: string; kitchen: string; price: string }[] = [
-  { name: "Paella", customer: "Paella valenciana", kitchen: "PAELLA", price: "35.00" },
-  { name: "Steak", customer: "Chuletón a la brasa", kitchen: "STEAK", price: "25.00" },
-  { name: "Wine bottle", customer: "Rioja crianza", kitchen: "WINE", price: "30.00" },
-  { name: "Salad", customer: "Ensalada de la casa", kitchen: "SALAD", price: "12.00" },
-  { name: "Cake", customer: "Tarta de queso", kitchen: "CAKE", price: "18.00" },
-  { name: "Beer", customer: "Caña de cerveza", kitchen: "BEER", price: "3.00" },
-  { name: "Seafood platter", customer: "Mariscada para dos", kitchen: "SEAFOOD", price: "100.01" },
-  { name: "Octopus", customer: "Pulpo a la gallega", kitchen: "OCTOPUS", price: "20.00" },
-  { name: "Croquettes", customer: "Croquetas de jamón", kitchen: "CROQUETTES", price: "10.00" },
+  { name: "Paella", customer: "Valencian paella", kitchen: "PAELLA", price: "35.00" },
+  { name: "Steak", customer: "Grilled steak", kitchen: "STEAK", price: "25.00" },
+  { name: "Wine bottle", customer: "Aged Rioja", kitchen: "WINE", price: "30.00" },
+  { name: "Salad", customer: "House salad", kitchen: "SALAD", price: "12.00" },
+  { name: "Cake", customer: "Cheesecake", kitchen: "CAKE", price: "18.00" },
+  { name: "Beer", customer: "Draught beer", kitchen: "BEER", price: "3.00" },
+  { name: "Seafood platter", customer: "Seafood for two", kitchen: "SEAFOOD", price: "100.01" },
+  { name: "Octopus", customer: "Galician octopus", kitchen: "OCTOPUS", price: "20.00" },
+  { name: "Croquettes", customer: "Ham croquettes", kitchen: "CROQUETTES", price: "10.00" },
   { name: "Bread", customer: "Complimentary bread", kitchen: "BREAD", price: "0.00" },
 ];
 
@@ -990,9 +990,12 @@ describe("the balance", () => {
   });
 
   it("answers a bill id that is not an id as not found", async () => {
-    const { status, json } = await balance("mesa-4");
+    const { status, json } = await balance("table-4");
     expect(status).toBe(404);
-    expect(json).toEqual({ code: "working_order.not_found", params: { workingOrderId: "mesa-4" } });
+    expect(json).toEqual({
+      code: "working_order.not_found",
+      params: { workingOrderId: "table-4" },
+    });
   });
 
   it("answers a preview of an unknown bill as not found", async () => {
@@ -2311,7 +2314,7 @@ describe("the invoice at full payment (design §8 test 8)", () => {
         tradingName: "New dining room",
         orderStart: "table",
       });
-      await seedDepartmentReceipt(tx, department.id, { operationDescription: "Restaurante" });
+      await seedDepartmentReceipt(tx, department.id, { operationDescription: "Restaurant" });
       const zone = await createServiceZone(tx, {
         name: `Zone ${randomUUID()}`,
         departmentId: department.id,
@@ -2543,7 +2546,7 @@ describe("the invoice at full payment (design §8 test 8)", () => {
             ? null
             : {
                 taxId: "B12345674",
-                legalName: "Cliente SL",
+                legalName: "Customer SL",
                 address: "2 Main Street, 28013 Madrid, Madrid",
                 countryCode: "ES",
               },
@@ -2611,7 +2614,7 @@ describe("the invoice at full payment (design §8 test 8)", () => {
       invoiceType: "F1",
       recipient: {
         taxId: "B12345674",
-        legalName: "Cliente SL",
+        legalName: "Customer SL",
         address: "2 Main Street, 28013 Madrid, Madrid",
         countryCode: "ES",
       },
@@ -2703,7 +2706,7 @@ describe("the invoice at full payment (design §8 test 8)", () => {
         invoiceType: "F1",
         recipient: {
           taxId: "B12345674",
-          legalName: "Cliente SL",
+          legalName: "Customer SL",
           address: "2 Main Street, 28013 Madrid, Madrid",
           countryCode: "ES",
         },
@@ -3167,7 +3170,7 @@ describe("the invoice at full payment (design §8 test 8)", () => {
         invoiceType: "F1",
         recipient: {
           taxId: "B12345674",
-          legalName: "Cliente SL",
+          legalName: "Customer SL",
           address: "2 Main Street, 28013 Madrid, Madrid",
           countryCode: "ES",
         },
@@ -3222,7 +3225,7 @@ describe("the invoice at full payment (design §8 test 8)", () => {
         invoiceType: "F1",
         recipient: {
           taxId: "B12345674",
-          legalName: "Cliente SL",
+          legalName: "Customer SL",
           address: "2 Main Street, 28013 Madrid, Madrid",
           countryCode: "ES",
         },
@@ -3440,7 +3443,7 @@ describe("the invoice at full payment (design §8 test 8)", () => {
       invoiceType: "F1",
       recipient: {
         taxId: "B12345674",
-        legalName: "Cliente SL",
+        legalName: "Customer SL",
         address: "2 Main Street, 28013 Madrid, Madrid",
         countryCode: "ES",
       },
@@ -3464,7 +3467,7 @@ describe("the invoice at full payment (design §8 test 8)", () => {
       revision: before!.revision + 1,
       invoiceType: "F1",
       taxId: "B12345674",
-      legalName: "Cliente SL",
+      legalName: "Customer SL",
       address: "2 Main Street, 28013 Madrid, Madrid",
       countryCode: "ES",
     });
@@ -3481,7 +3484,7 @@ describe("the invoice at full payment (design §8 test 8)", () => {
         invoiceType: "F1",
         recipient: {
           taxId: "B12345674",
-          legalName: "Cliente SL",
+          legalName: "Customer SL",
           address: "2 Main Street, 28013 Madrid, Madrid",
           countryCode: "ES",
         },
@@ -3497,7 +3500,7 @@ describe("the invoice at full payment (design §8 test 8)", () => {
       revision: 1,
       invoiceType: "F1",
       recipientTaxId: "B12345674",
-      recipientLegalName: "Cliente SL",
+      recipientLegalName: "Customer SL",
       recipientAddress: "2 Main Street, 28013 Madrid, Madrid",
       recipientCountryCode: "ES",
     });
@@ -3511,7 +3514,7 @@ describe("the invoice at full payment (design §8 test 8)", () => {
       invoiceType: "F1",
       recipient: {
         taxId: " b12345674 ",
-        legalName: " Cliente SL ",
+        legalName: " Customer SL ",
         address: " 2 Main Street, 28013 Madrid, Madrid ",
         countryCode: "es",
       },
@@ -3531,7 +3534,7 @@ describe("the invoice at full payment (design §8 test 8)", () => {
     );
     expect(after).toEqual({
       taxId: "B12345674",
-      legalName: "Cliente SL",
+      legalName: "Customer SL",
       address: "2 Main Street, 28013 Madrid, Madrid",
       countryCode: "ES",
     });
@@ -3552,7 +3555,7 @@ describe("the invoice at full payment (design §8 test 8)", () => {
       invoiceType: "F1",
       recipient: {
         taxId: "B12345674",
-        legalName: "Cliente SL",
+        legalName: "Customer SL",
         address,
         countryCode: "ES",
       },
@@ -3580,7 +3583,7 @@ describe("the invoice at full payment (design §8 test 8)", () => {
       invoiceType: "F1",
       recipient: {
         taxId: "B12345674",
-        legalName: "Cliente SL",
+        legalName: "Customer SL",
         address,
         countryCode: "ES",
       },
@@ -3609,7 +3612,7 @@ describe("the invoice at full payment (design §8 test 8)", () => {
       invoiceType: "F1",
       recipient: {
         taxId: "B12345674",
-        legalName: "Cliente SL",
+        legalName: "Customer SL",
         address: "2 Main Street, 28013 Madrid, Madrid",
         countryCode: "ES",
       },
@@ -3632,7 +3635,7 @@ describe("the invoice at full payment (design §8 test 8)", () => {
           invoiceType: "F1",
           recipient: {
             taxId: "B12345674",
-            legalName: "Cliente SL",
+            legalName: "Customer SL",
             address: "2 Main Street, 28013 Madrid, Madrid",
             countryCode: "ES",
           },
@@ -3648,7 +3651,7 @@ describe("the invoice at full payment (design §8 test 8)", () => {
       invoiceType: "F1",
       recipient: {
         taxId: "B12345674",
-        legalName: "Cliente SL",
+        legalName: "Customer SL",
         address: "2 Main Street, 28013 Madrid, Madrid",
         countryCode: "ES",
       },
@@ -3660,7 +3663,7 @@ describe("the invoice at full payment (design §8 test 8)", () => {
       invoiceType: "F1",
       recipient: {
         taxId: "B12345674",
-        legalName: "Otro cliente SL",
+        legalName: "Other customer SL",
         address: "3 New Street, 28013 Madrid, Madrid",
         countryCode: "ES",
       },
@@ -3685,7 +3688,7 @@ describe("the invoice at full payment (design §8 test 8)", () => {
     );
     expect(after).toEqual({
       revision: 1,
-      legalName: "Cliente SL",
+      legalName: "Customer SL",
       address: "2 Main Street, 28013 Madrid, Madrid",
     });
   });
@@ -3704,7 +3707,7 @@ describe("the invoice at full payment (design §8 test 8)", () => {
       invoiceType: "F1",
       recipient: {
         taxId: "B12345674",
-        legalName: "Cliente SL",
+        legalName: "Customer SL",
         address: "2 Main Street, 28013 Madrid, Madrid",
         countryCode: "ES",
       },
@@ -3731,7 +3734,7 @@ describe("the invoice at full payment (design §8 test 8)", () => {
       "taxId",
       {
         taxId: "B12345678",
-        legalName: "Cliente SL",
+        legalName: "Customer SL",
         address: "2 Main Street, 28013 Madrid, Madrid",
         countryCode: "ES",
       },
@@ -3745,7 +3748,7 @@ describe("the invoice at full payment (design §8 test 8)", () => {
         countryCode: "ES",
       },
     ],
-    ["address", { taxId: "B12345674", legalName: "Cliente SL", address: " ", countryCode: "ES" }],
+    ["address", { taxId: "B12345674", legalName: "Customer SL", address: " ", countryCode: "ES" }],
   ] as const)("refuses an invalid F1 %s before saving a bill choice", async (field, recipient) => {
     const billId = await tabWith("Steak");
     const [before] = await inTx((tx) =>
@@ -3830,7 +3833,7 @@ describe("the invoice at full payment (design §8 test 8)", () => {
       invoiceType: "F1",
       recipient: {
         taxId: "B12345674",
-        legalName: "Cliente SL",
+        legalName: "Customer SL",
         address: "2 Main Street, 28013 Madrid, Madrid",
         countryCode: "FR",
       },
@@ -3887,7 +3890,7 @@ describe("the invoice at full payment (design §8 test 8)", () => {
       invoiceType: "F2",
       recipient: {
         taxId: "B12345674",
-        legalName: "Cliente SL",
+        legalName: "Customer SL",
         address: "2 Main Street, 28013 Madrid, Madrid",
         countryCode: "ES",
       },
@@ -3912,7 +3915,7 @@ describe("the invoice at full payment (design §8 test 8)", () => {
       invoiceType: "F1",
       recipient: {
         taxId: "B12345674",
-        legalName: "Cliente SL",
+        legalName: "Customer SL",
         address: "2 Main Street, 28013 Madrid, Madrid",
         countryCode: "ES",
       },
@@ -3944,7 +3947,7 @@ describe("the invoice at full payment (design §8 test 8)", () => {
           .set({
             invoiceType: "F1",
             recipientTaxId: "B12345674",
-            recipientLegalName: "Cliente SL",
+            recipientLegalName: "Customer SL",
             recipientAddress: "2 Main Street, 28013 Madrid, Madrid",
             recipientCountryCode: "ES",
           })
@@ -4227,7 +4230,7 @@ describe("a line write that leaves the bill exactly paid (design §7)", () => {
       invoiceType: "F1",
       recipient: {
         taxId: "B12345674",
-        legalName: "Cliente SL",
+        legalName: "Customer SL",
         address: "2 Main Street, 28013 Madrid, Madrid",
         countryCode: "ES",
       },
@@ -4283,7 +4286,7 @@ describe("a line write that leaves the bill exactly paid (design §7)", () => {
       expect(sale).toMatchObject({
         taxpayerDomicile: "Calle Fiscal 8, 28013 Madrid",
         counterpartyTaxId: "B12345674",
-        counterpartyLegalName: "Cliente SL",
+        counterpartyLegalName: "Customer SL",
         counterpartyAddress: "2 Main Street, 28013 Madrid, Madrid",
       });
       const seriesAfter = await inTx((tx) => tx.select(seriesWithNextNumber).from(invoiceSeries));
@@ -4313,7 +4316,7 @@ describe("a line write that leaves the bill exactly paid (design §7)", () => {
       expect(replay.json).toMatchObject({
         invoiceType: "F1",
         total: route === "partial cancel" ? "28.00" : "25.00",
-        recipient: { taxId: "B12345674", legalName: "Cliente SL" },
+        recipient: { taxId: "B12345674", legalName: "Customer SL" },
       });
       expect(fiscalRecordCount(billId)).toBe(1);
       expect(await paymentRows(billId)).toEqual(before);
@@ -6917,7 +6920,7 @@ it("files the placed bill's saved full invoice once when a reader payment is ret
   );
   const savedRecipient = {
     taxId: "B12345674",
-    legalName: "Cliente SL",
+    legalName: "Customer SL",
     address: "2 Main Street, 28013 Madrid, Madrid",
     countryCode: "ES",
   };

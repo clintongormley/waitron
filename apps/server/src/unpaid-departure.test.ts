@@ -107,7 +107,7 @@ useVenueDb({
       await inTx(venue, (tx) => offerProducts(tx, { zone: "counter", orderStart: "counter" }))
     ).zoneId;
     prepayZone = await inTx(venue, async (tx) => {
-      const [zone] = [await seedZone(tx, { name: "Barra prepago" })];
+      const [zone] = [await seedZone(tx, { name: "Prepaid counter" })];
       return (await offerProducts(tx, { zone: { zoneId: zone!.id }, orderStart: "counter" }))
         .zoneId;
     });
@@ -309,7 +309,7 @@ describe("recording that a table left without paying", () => {
       invoiceType: "F1",
       recipient: {
         taxId: "B12345674",
-        legalName: "Cliente SL",
+        legalName: "Customer SL",
         address: "2 Main Street, 28013 Madrid, Madrid",
         countryCode: "ES",
       },

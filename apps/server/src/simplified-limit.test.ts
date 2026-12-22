@@ -49,13 +49,13 @@ useVenueDb({
   setup: async (db) => {
     venue = await provisionBillVenue(db);
     await inTx(venue, async (tx) => {
-      const cat = await createMenu(tx, { name: "Banquetes" });
-      const category = await createCategory(tx, { name: "Eventos" });
+      const cat = await createMenu(tx, { name: "Banquets" });
+      const category = await createCategory(tx, { name: "Events" });
       for (const [name, unitPrice] of [
-        ["Lote", "3000.00"],
-        ["Mitad", "1600.00"],
-        ["Céntimo", "0.01"],
-        ["Gratis", "0.00"],
+        ["Batch", "3000.00"],
+        ["Half", "1600.00"],
+        ["Cent", "0.01"],
+        ["Free", "0.00"],
       ] as const) {
         const created = await createProduct(tx, {
           categoryId: category.id,
@@ -69,7 +69,7 @@ useVenueDb({
       const productIds = [...product.values()];
       counter = await offerProducts(tx, { productIds });
       tables = await offerProducts(tx, { zone: "tables", productIds });
-      const [zone] = [await seedZone(tx, { name: "Barra pago posterior" })];
+      const [zone] = [await seedZone(tx, { name: "Pay later counter" })];
       ticketThenPay = await offerProducts(tx, {
         zone: { zoneId: zone!.id },
         orderStart: "counter",
@@ -261,7 +261,7 @@ describe("a counter sale", () => {
   }
 
   it("is filed at exactly the limit", async () => {
-    const answer = await cashSale({ Lote: 1 });
+    const answer = await cashSale({ Batch: 1 });
     expect(answer.status).toBe(200);
     expect(answer.json).toMatchObject({ invoice: { total: "3000.00" } });
   });
@@ -275,13 +275,13 @@ describe("a counter sale", () => {
     const id = randomUUID();
     const answer = await payCounter(
       id,
-      linesOf(counter, { Mitad: 1 }),
+      linesOf(counter, { Half: 1 }),
       { method: "cash", tendered: "1600.00" },
       {
         invoiceType: "F1",
         recipient: {
           taxId: "B12345674",
-          legalName: "Cliente SL",
+          legalName: "Customer SL",
           address: "2 Main Street, 28013 Madrid, Madrid",
           countryCode: "ES",
         },
@@ -307,10 +307,10 @@ describe("a counter sale", () => {
       venue.db.run(
         sql`update taxpayer set taxpayer_domicile = 'Calle Mayor 1, 28013 Madrid, Madrid, España'`,
       );
-      const id = stored ? await parked(venue.app, counter, { Gratis: 1 }) : randomUUID();
+      const id = stored ? await parked(venue.app, counter, { Free: 1 }) : randomUUID();
       const recipient = {
         taxId: "B12345674",
-        legalName: "Cliente SL",
+        legalName: "Customer SL",
         address: "2 Main Street, 28013 Madrid, Madrid",
         countryCode: "ES",
       };
@@ -327,7 +327,7 @@ describe("a counter sale", () => {
       const beforeJobs = venue.db.all(sql`select * from print_jobs order by id`);
 
       const basket = {
-        lines: stored ? [] : linesOf(counter, { Gratis: 1 }),
+        lines: stored ? [] : linesOf(counter, { Free: 1 }),
         zoneId: counter.zoneId,
         ...(stored ? {} : { invoiceType: "F1", recipient }),
       };
@@ -356,7 +356,7 @@ describe("a counter sale", () => {
 
   it("replays a settled cash sale despite a later F1 request", async () => {
     const id = randomUUID();
-    const first = await payCounter(id, linesOf(counter, { Mitad: 1 }), {
+    const first = await payCounter(id, linesOf(counter, { Half: 1 }), {
       method: "cash",
       tendered: "4000.00",
     });
@@ -371,7 +371,7 @@ describe("a counter sale", () => {
         invoiceType: "F1",
         recipient: {
           taxId: "B12345674",
-          legalName: "Cliente SL",
+          legalName: "Customer SL",
           address: "2 Main Street, 28013 Madrid, Madrid",
           countryCode: "ES",
         },
@@ -389,7 +389,7 @@ describe("a counter sale", () => {
     const id = randomUUID();
     const answer = await payCounter(
       id,
-      linesOf(counter, { Mitad: 1 }),
+      linesOf(counter, { Half: 1 }),
       { method: "cash", tendered: "1600.00" },
       {
         invoiceType: ["F2"],
@@ -409,13 +409,13 @@ describe("a counter sale", () => {
     const id = randomUUID();
     const answer = await payCounter(
       id,
-      linesOf(counter, { Mitad: 1 }),
+      linesOf(counter, { Half: 1 }),
       { method: "cash", tendered: "1600.00" },
       {
         invoiceType: "F2",
         recipient: {
           taxId: "B12345674",
-          legalName: "Cliente SL",
+          legalName: "Customer SL",
           address: "2 Main Street, 28013 Madrid, Madrid",
           countryCode: "ES",
         },
@@ -433,7 +433,7 @@ describe("a counter sale", () => {
   it("is refused a cent over the limit, with no sale and no order written", async () => {
     const before = written();
     const id = randomUUID();
-    const answer = await cashSale({ Lote: 1, Céntimo: 1 }, id);
+    const answer = await cashSale({ Batch: 1, Cent: 1 }, id);
     expect(answer).toEqual({
       status: 409,
       json: { ...REFUSED, params: { total: "3000.01", limit: "3000.00" } },
@@ -443,7 +443,7 @@ describe("a counter sale", () => {
   });
 
   it("paid in cash from a stored order over the limit is refused, filing nothing", async () => {
-    const id = await parked(venue.app, counter, { Lote: 1, Céntimo: 1 });
+    const id = await parked(venue.app, counter, { Batch: 1, Cent: 1 });
     const before = written();
     const answer = await send(limited, venue.cookie, "POST", `/api/working-orders/${id}/payments`, {
       dining: "eat_in",
@@ -461,9 +461,9 @@ describe("a counter sale", () => {
   });
 
   it("does not charge a stored F1 order as an F2 cash sale", async () => {
-    const id = await parked(venue.app, counter, { Mitad: 1 });
+    const id = await parked(venue.app, counter, { Half: 1 });
     venue.db.run(sql`update working_orders set invoice_type = 'F1',
-      recipient_tax_id = 'B12345674', recipient_legal_name = 'Cliente SL',
+      recipient_tax_id = 'B12345674', recipient_legal_name = 'Customer SL',
       recipient_address = 'Calle Mayor 2, 28013 Madrid', recipient_country_code = 'ES'
       where id = ${id}`);
     const before = written();
@@ -493,7 +493,7 @@ describe("a card on the integrated reader", () => {
     const id = randomUUID();
     const answer = await payCounter(
       id,
-      linesOf(counter, { Mitad: 1 }),
+      linesOf(counter, { Half: 1 }),
       {
         method: "card",
         entry: "reader",
@@ -502,7 +502,7 @@ describe("a card on the integrated reader", () => {
         invoiceType: "F1",
         recipient: {
           taxId: "B12345674",
-          legalName: "Cliente SL",
+          legalName: "Customer SL",
           address: "2 Main Street, 28013 Madrid, Madrid",
           countryCode: "ES",
         },
@@ -518,9 +518,9 @@ describe("a card on the integrated reader", () => {
   });
 
   it("does not ask the reader for a stored F1 order while original delivery is unavailable", async () => {
-    const id = await parked(venue.app, counter, { Mitad: 1 });
+    const id = await parked(venue.app, counter, { Half: 1 });
     venue.db.run(sql`update working_orders set invoice_type = 'F1',
-      recipient_tax_id = 'B12345674', recipient_legal_name = 'Cliente SL',
+      recipient_tax_id = 'B12345674', recipient_legal_name = 'Customer SL',
       recipient_address = 'Calle Mayor 2, 28013 Madrid', recipient_country_code = 'ES'
       where id = ${id}`);
     const before = written();
@@ -537,7 +537,7 @@ describe("a card on the integrated reader", () => {
   it("is refused for a walk-up basket over the limit before the reader is asked", async () => {
     const before = written();
     const id = randomUUID();
-    const answer = await payCounter(id, linesOf(counter, { Lote: 1, Céntimo: 1 }), {
+    const answer = await payCounter(id, linesOf(counter, { Batch: 1, Cent: 1 }), {
       method: "card",
       entry: "reader",
     });
@@ -550,7 +550,7 @@ describe("a card on the integrated reader", () => {
 
 describe("a bill payment", () => {
   it("in cash is refused on a bill over the limit, writing no payment", async () => {
-    const { tabId } = await seated(venue.app, { Lote: 1, Céntimo: 1 });
+    const { tabId } = await seated(venue.app, { Batch: 1, Cent: 1 });
     const before = written();
     const answer = await send(
       limited,
@@ -573,7 +573,7 @@ describe("a bill payment", () => {
   });
 
   it("on the reader is refused on a bill over the limit before the reader is asked", async () => {
-    const { tabId } = await seated(venue.app, { Lote: 1, Céntimo: 1 });
+    const { tabId } = await seated(venue.app, { Batch: 1, Cent: 1 });
     const before = written();
     const answer = await send(
       limited,
@@ -607,9 +607,9 @@ describe("placing and collecting a ticket-then-pay counter order", () => {
     });
     await venue.db.update(taxpayer).set({ taxpayerDomicile: null }).where(eq(taxpayer.id, 1));
 
-    const id = await parked(venue.app, ticketThenPay, { Mitad: 1 });
+    const id = await parked(venue.app, ticketThenPay, { Half: 1 });
     venue.db.run(sql`update working_orders set invoice_type = 'F1',
-      recipient_tax_id = 'B12345674', recipient_legal_name = 'Cliente SL',
+      recipient_tax_id = 'B12345674', recipient_legal_name = 'Customer SL',
       recipient_address = 'Calle Mayor 2, 28013 Madrid, Madrid', recipient_country_code = 'ES'
       where id = ${id}`);
     const before = written();
@@ -637,7 +637,7 @@ describe("placing and collecting a ticket-then-pay counter order", () => {
   });
 
   it("allows an order at the limit to be placed without filing or taking money", async () => {
-    const id = await parked(venue.app, ticketThenPay, { Lote: 1 });
+    const id = await parked(venue.app, ticketThenPay, { Batch: 1 });
     const before = written();
     const answer = await send(limited, venue.cookie, "POST", `/api/working-orders/${id}/place`, {});
     expect(answer.status).toBe(200);
@@ -647,7 +647,7 @@ describe("placing and collecting a ticket-then-pay counter order", () => {
   });
 
   it("places over-limit dishes without filing, then refuses collection without taking money", async () => {
-    const id = await parked(venue.app, ticketThenPay, { Lote: 1, Céntimo: 1 });
+    const id = await parked(venue.app, ticketThenPay, { Batch: 1, Cent: 1 });
     const before = written();
     const placed = await send(limited, venue.cookie, "POST", `/api/working-orders/${id}/place`, {});
     expect(placed.status).toBe(200);
@@ -672,7 +672,7 @@ describe("placing and collecting a ticket-then-pay counter order", () => {
 
 describe("an unpaid departure", () => {
   it("is refused when a bill it would invoice is over the limit, leaving the party open", async () => {
-    const { partyId, tabId } = await seated(venue.app, { Lote: 1, Céntimo: 1 });
+    const { partyId, tabId } = await seated(venue.app, { Batch: 1, Cent: 1 });
     const before = written();
     const answer = await send(
       limited,
@@ -700,7 +700,7 @@ async function printingTillCookie(): Promise<string> {
   const deviceId = await seedSessionDevice(venue.db);
   const printer = await inTx(venue, (tx) =>
     createPrinter(tx, {
-      name: "Barra",
+      name: "Counter",
       transport: "cloud_poll",
       pollId: `poll-${randomUUID()}`,
       hasCashDrawer: false,
@@ -717,7 +717,7 @@ async function printingTillCookie(): Promise<string> {
 
 describe("Print the bill", () => {
   it("is refused when the bill is over the simplified-invoice limit, leaving the bill open and unissued", async () => {
-    const { partyId, tabId } = await seated(venue.app, { Lote: 1, Céntimo: 1 });
+    const { partyId, tabId } = await seated(venue.app, { Batch: 1, Cent: 1 });
     const revision = partyRevision(partyId);
     const before = written();
     const answer = await send(
@@ -747,7 +747,7 @@ describe("an edit that grows an order", () => {
     const answer = await send(limited, venue.cookie, "POST", "/api/working-orders", {
       dining: "eat_in",
       id,
-      lines: linesOf(counter, { Lote: 1, Céntimo: 1 }),
+      lines: linesOf(counter, { Batch: 1, Cent: 1 }),
       zoneId: counter.zoneId,
     });
     expect(answer.status).toBe(409);
@@ -756,11 +756,11 @@ describe("an edit that grows an order", () => {
   });
 
   it("a held order's update over the limit is refused and the stored lines stay; up to it is saved", async () => {
-    const id = await parked(limited, counter, { Mitad: 1 });
+    const id = await parked(limited, counter, { Half: 1 });
     const revision = orderRow(id)!.revision;
     const over = await send(limited, venue.cookie, "PUT", `/api/working-orders/${id}`, {
       dining: "eat_in",
-      lines: linesOf(counter, { Mitad: 1, Lote: 1 }),
+      lines: linesOf(counter, { Half: 1, Batch: 1 }),
       revision,
     });
     expect(over.status).toBe(409);
@@ -770,14 +770,14 @@ describe("an edit that grows an order", () => {
 
     const atLimit = await send(limited, venue.cookie, "PUT", `/api/working-orders/${id}`, {
       dining: "eat_in",
-      lines: linesOf(counter, { Lote: 1 }),
+      lines: linesOf(counter, { Batch: 1 }),
       revision,
     });
     expect(atLimit.status).toBe(200);
   });
 
   it("a quantity raised over the limit on one line is refused, and the quantity stays", async () => {
-    const { tabId } = await seated(limited, { Mitad: 1 });
+    const { tabId } = await seated(limited, { Half: 1 });
     const answer = await send(
       limited,
       venue.cookie,
@@ -791,11 +791,11 @@ describe("an edit that grows an order", () => {
   });
 
   it("a round taking a table's bill over the limit is refused, and the bill keeps its lines", async () => {
-    const { partyId, tabId } = await seated(limited, { Lote: 1 });
+    const { partyId, tabId } = await seated(limited, { Batch: 1 });
     const answer = await send(limited, venue.cookie, "POST", `/api/parties/${partyId}/groups`, {
       submissionId: randomUUID(),
       expectedPartyRevision: partyRevision(partyId),
-      groups: [{ lines: linesOf(tables, { Céntimo: 1 }), release: "fire" }],
+      groups: [{ lines: linesOf(tables, { Cent: 1 }), release: "fire" }],
     });
     expect(answer.status).toBe(409);
     expect(answer.json.code).toBe(REFUSED.code);
@@ -803,7 +803,7 @@ describe("an edit that grows an order", () => {
   });
 
   it("merging two bills into one over the limit is refused, and both keep their lines", async () => {
-    const { partyId, mainBill, secondBill } = await twoBills({ Mitad: 1 }, { Lote: 1 });
+    const { partyId, mainBill, secondBill } = await twoBills({ Half: 1 }, { Batch: 1 });
     const answer = await send(
       limited,
       venue.cookie,
@@ -821,7 +821,7 @@ describe("an edit that grows an order", () => {
   });
 
   it("merges a full-invoice bill over the simplified limit into a simplified bill once its invoice is kept", async () => {
-    const { partyId, mainBill, secondBill } = await twoBills({ Mitad: 1 }, { Lote: 1 });
+    const { partyId, mainBill, secondBill } = await twoBills({ Half: 1 }, { Batch: 1 });
     const taxId = "B12345674";
     const chosen = await send(
       limited,
@@ -833,7 +833,7 @@ describe("an edit that grows an order", () => {
         invoiceType: "F1",
         recipient: {
           taxId,
-          legalName: "Cliente SL",
+          legalName: "Customer SL",
           address: "2 Main Street, 28013 Madrid, Madrid",
           countryCode: "ES",
         },
@@ -862,7 +862,7 @@ describe("an edit that grows an order", () => {
   });
 
   it("moving dishes onto a bill that would go over the limit is refused, and both keep their lines", async () => {
-    const { partyId, mainBill, secondBill } = await twoBills({ Céntimo: 1 }, { Lote: 1 });
+    const { partyId, mainBill, secondBill } = await twoBills({ Cent: 1 }, { Batch: 1 });
     const lineIds = venue.db
       .all<{ id: string }>(
         sql`select id from working_order_lines where working_order_id = ${secondBill}`,
@@ -891,7 +891,7 @@ describe("an edit that grows an order", () => {
 describe("parking a basket over the limit with a full-invoice customer", () => {
   const customer = {
     taxId: "B12345674",
-    legalName: "Cliente SL",
+    legalName: "Customer SL",
     address: "2 Main Street, 28013 Madrid, Madrid",
     countryCode: "ES",
   };
@@ -900,7 +900,7 @@ describe("parking a basket over the limit with a full-invoice customer", () => {
     return send(limited, venue.cookie, "POST", "/api/working-orders", {
       dining: "eat_in",
       id,
-      lines: linesOf(counter, { Lote: 1, Céntimo: 1 }),
+      lines: linesOf(counter, { Batch: 1, Cent: 1 }),
       zoneId: counter.zoneId,
       invoiceChoice,
     });
@@ -973,7 +973,7 @@ describe("parking a basket over the limit with a full-invoice customer", () => {
       {
         invoiceType: "F1",
         recipient: customer,
-        delivery: { medium: "email", recipient: "cliente@example.test" },
+        delivery: { medium: "email", recipient: "customer@example.test" },
       },
       409,
       { code: "invoice_delivery.email_unavailable", params: {} },
@@ -1076,7 +1076,7 @@ describe("parking a basket over the limit with a full-invoice customer", () => {
 describe("growing a bill with a saved full-invoice choice", () => {
   const recipient = {
     taxId: "B12345674",
-    legalName: "Cliente SL",
+    legalName: "Customer SL",
     address: "2 Main Street, 28013 Madrid, Madrid",
     countryCode: "ES",
   };
@@ -1102,7 +1102,7 @@ describe("growing a bill with a saved full-invoice choice", () => {
   }
 
   it("saves a held F1 basket above the simplified ceiling without issuing it", async () => {
-    const id = await parked(limited, counter, { Mitad: 1 });
+    const id = await parked(limited, counter, { Half: 1 });
     await chooseFull(id);
     const before = written();
     const choice = savedChoice(id);
@@ -1110,7 +1110,7 @@ describe("growing a bill with a saved full-invoice choice", () => {
 
     const updated = await send(limited, venue.cookie, "PUT", `/api/working-orders/${id}`, {
       dining: "eat_in",
-      lines: linesOf(counter, { Mitad: 2 }),
+      lines: linesOf(counter, { Half: 2 }),
       revision,
     });
 
@@ -1144,7 +1144,7 @@ describe("growing a bill with a saved full-invoice choice", () => {
   });
 
   it("raises a saved F1 table line above the simplified ceiling without taking money", async () => {
-    const { tabId } = await seated(limited, { Mitad: 1 });
+    const { tabId } = await seated(limited, { Half: 1 });
     await chooseFull(tabId);
     const before = written();
     const choice = savedChoice(tabId);
@@ -1169,7 +1169,7 @@ describe("growing a bill with a saved full-invoice choice", () => {
   });
 
   it("adds a table round above the simplified ceiling to its saved F1 bill", async () => {
-    const { partyId, tabId } = await seated(limited, { Lote: 1 });
+    const { partyId, tabId } = await seated(limited, { Batch: 1 });
     await chooseFull(tabId);
     const before = written();
     const choice = savedChoice(tabId);
@@ -1177,7 +1177,7 @@ describe("growing a bill with a saved full-invoice choice", () => {
     const added = await send(limited, venue.cookie, "POST", `/api/parties/${partyId}/groups`, {
       submissionId: randomUUID(),
       expectedPartyRevision: partyRevision(partyId),
-      groups: [{ lines: linesOf(tables, { Céntimo: 1 }), release: "fire" }],
+      groups: [{ lines: linesOf(tables, { Cent: 1 }), release: "fire" }],
     });
 
     expect(added.json.code).toBeUndefined();
@@ -1188,7 +1188,7 @@ describe("growing a bill with a saved full-invoice choice", () => {
   });
 
   it("adds a table round above the simplified ceiling to a saved F1 bill another box opened", async () => {
-    const { partyId, tabId } = await seated(limited, { Lote: 1 });
+    const { partyId, tabId } = await seated(limited, { Batch: 1 });
     await chooseFull(tabId);
     const otherBox = await seedNode(venue.db);
     venue.db.run(sql`update working_orders set node_id = ${otherBox} where id = ${tabId}`);
@@ -1198,7 +1198,7 @@ describe("growing a bill with a saved full-invoice choice", () => {
     const added = await send(limited, venue.cookie, "POST", `/api/parties/${partyId}/groups`, {
       submissionId: randomUUID(),
       expectedPartyRevision: partyRevision(partyId),
-      groups: [{ lines: linesOf(tables, { Céntimo: 1 }), release: "fire" }],
+      groups: [{ lines: linesOf(tables, { Cent: 1 }), release: "fire" }],
     });
 
     expect(added.json.code).toBeUndefined();
@@ -1209,7 +1209,7 @@ describe("growing a bill with a saved full-invoice choice", () => {
   });
 
   it("merges into the destination's saved F1 choice above the simplified ceiling", async () => {
-    const { partyId, mainBill, secondBill } = await twoBills({ Mitad: 1 }, { Lote: 1 });
+    const { partyId, mainBill, secondBill } = await twoBills({ Half: 1 }, { Batch: 1 });
     await chooseFull(mainBill);
     const before = written();
     const choice = savedChoice(mainBill);
@@ -1234,7 +1234,7 @@ describe("growing a bill with a saved full-invoice choice", () => {
   });
 
   it("moves a whole dish into a saved F1 destination above the ceiling", async () => {
-    const { partyId, mainBill, secondBill } = await twoBills({ Céntimo: 1 }, { Lote: 1 });
+    const { partyId, mainBill, secondBill } = await twoBills({ Cent: 1 }, { Batch: 1 });
     await chooseFull(mainBill);
     const before = written();
     const choice = savedChoice(mainBill);
@@ -1250,7 +1250,7 @@ describe("growing a bill with a saved full-invoice choice", () => {
   });
 
   it("keeps the F2 destination ceiling when the source selected F1", async () => {
-    const { partyId, mainBill, secondBill } = await twoBills({ Céntimo: 1 }, { Lote: 1, Mitad: 1 });
+    const { partyId, mainBill, secondBill } = await twoBills({ Cent: 1 }, { Batch: 1, Half: 1 });
     await chooseFull(secondBill);
     const before = written();
     const choice = savedChoice(secondBill);
@@ -1268,10 +1268,10 @@ describe("growing a bill with a saved full-invoice choice", () => {
 
 describe("an edit that does not raise an order already over the limit", () => {
   it("a held order's update that shrinks it is saved while still over, and again down to the limit", async () => {
-    const id = await parked(venue.app, counter, { Mitad: 3 });
+    const id = await parked(venue.app, counter, { Half: 3 });
     const shrunk = await send(limited, venue.cookie, "PUT", `/api/working-orders/${id}`, {
       dining: "eat_in",
-      lines: linesOf(counter, { Mitad: 2 }),
+      lines: linesOf(counter, { Half: 2 }),
       revision: orderRow(id)!.revision,
     });
     expect(shrunk.status).toBe(200);
@@ -1279,18 +1279,18 @@ describe("an edit that does not raise an order already over the limit", () => {
 
     const atLimit = await send(limited, venue.cookie, "PUT", `/api/working-orders/${id}`, {
       dining: "eat_in",
-      lines: linesOf(counter, { Lote: 1 }),
+      lines: linesOf(counter, { Batch: 1 }),
       revision: orderRow(id)!.revision,
     });
     expect(atLimit.status).toBe(200);
   });
 
   it("a held order's update that raises it further is refused, and the stored lines stay", async () => {
-    const id = await parked(venue.app, counter, { Mitad: 2 });
+    const id = await parked(venue.app, counter, { Half: 2 });
     const revision = orderRow(id)!.revision;
     const answer = await send(limited, venue.cookie, "PUT", `/api/working-orders/${id}`, {
       dining: "eat_in",
-      lines: linesOf(counter, { Mitad: 2, Céntimo: 1 }),
+      lines: linesOf(counter, { Half: 2, Cent: 1 }),
       revision,
     });
     expect(answer).toEqual({
@@ -1302,14 +1302,14 @@ describe("an edit that does not raise an order already over the limit", () => {
   });
 
   it("a partial Cancel item is saved while the bill stays over", async () => {
-    const { tabId } = await seated(venue.app, { Mitad: 3 });
+    const { tabId } = await seated(venue.app, { Half: 3 });
     const answer = await cancelItemHttp(venue.db, limited, venue.cookie, tabId, 1, "1");
     expect(answer.status).toBe(200);
     expect(storedLines(tabId)).toEqual(["1:2000"]);
   });
 
   it("a quantity raised on one line of a bill already over is refused, and the quantity stays", async () => {
-    const { tabId } = await seated(venue.app, { Mitad: 2 });
+    const { tabId } = await seated(venue.app, { Half: 2 });
     const answer = await send(
       limited,
       venue.cookie,
@@ -1323,18 +1323,18 @@ describe("an edit that does not raise an order already over the limit", () => {
   });
 
   it("a round of a free dish on a bill already over is sent", async () => {
-    const { partyId, tabId } = await seated(venue.app, { Mitad: 2 });
+    const { partyId, tabId } = await seated(venue.app, { Half: 2 });
     const answer = await send(limited, venue.cookie, "POST", `/api/parties/${partyId}/groups`, {
       submissionId: randomUUID(),
       expectedPartyRevision: partyRevision(partyId),
-      groups: [{ lines: linesOf(tables, { Gratis: 1 }), release: "fire" }],
+      groups: [{ lines: linesOf(tables, { Free: 1 }), release: "fire" }],
     });
     expect(answer.status).toBe(200);
     expect(storedLines(tabId)).toEqual(["1:2000", "2:1000"]);
   });
 
   it("moving a free whole line onto a bill already over is done", async () => {
-    const { partyId, mainBill, secondBill } = await twoBills({ Mitad: 2 }, { Gratis: 1 });
+    const { partyId, mainBill, secondBill } = await twoBills({ Half: 2 }, { Free: 1 });
     const answer = await moved(limited, partyId, secondBill, mainBill, lineIdsOf(secondBill));
     expect(answer.status).toBe(200);
     expect(storedLines(mainBill)).toEqual(["1:2000", "2:1000"]);
@@ -1342,7 +1342,7 @@ describe("an edit that does not raise an order already over the limit", () => {
   });
 
   it("moving a dish off a bill over the limit is done, the bill it leaves staying over", async () => {
-    const { partyId, mainBill, secondBill } = await twoBills({ Céntimo: 1 }, { Mitad: 1, Lote: 2 });
+    const { partyId, mainBill, secondBill } = await twoBills({ Cent: 1 }, { Half: 1, Batch: 2 });
     const [mitad] = lineIdsOf(secondBill);
     const answer = await moved(limited, partyId, secondBill, mainBill, [mitad!]);
     expect(answer.status).toBe(200);

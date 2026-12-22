@@ -1644,7 +1644,7 @@ describe("every device whose profile allows the drawer opens its chosen drawer",
   ) {
     const base = await setupVenue(orderFlow);
     const cfg = await deviceRequestCfg(suite.db, { ...base.cfg });
-    const other = await addNode(cfg, "Caja 2", otherCapabilities);
+    const other = await addNode(cfg, "Till 2", otherCapabilities);
     const printerId = await makePrinter();
     await configureReceipt(cfg, { printerId });
     await configureReceipt(other, { printerId });
@@ -2330,14 +2330,14 @@ describe("receipt issuer", () => {
       enqueueReceiptReprint(
         tx,
         cfg,
-        { ...filed, issuer: { venueName: "Emisor Registrado SL", nif: "B99999999" } },
+        { ...filed, issuer: { venueName: "Recorded issuer SL", nif: "B99999999" } },
         saleId,
       ),
     );
     const [recorded] = (await printJobsFor()).map((job) =>
       decodeTicket(new Uint8Array(job.payload)),
     );
-    expect(recorded).toContain("Emisor Registrado SL");
+    expect(recorded).toContain("Recorded issuer SL");
     expect(recorded).not.toContain(taxpayer.legalName);
   });
 });
@@ -2980,8 +2980,10 @@ describe("automatic F1 receipt delivery enrollment", () => {
         workingOrderId: brandWorkingOrderId(orderId),
         locale: LOCALE,
         invoiceLocales: [LOCALE],
-        counterparty: full ? { taxId: "12345678Z", legalName: "Cliente", countryCode: "ES" } : null,
-        recipientAddress: full ? "Calle Cliente 9, Madrid" : null,
+        counterparty: full
+          ? { taxId: "12345678Z", legalName: "Customer", countryCode: "ES" }
+          : null,
+        recipientAddress: full ? "Customer Street 9, Madrid" : null,
         total: "1.50",
         lines: [
           {
