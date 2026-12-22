@@ -26,26 +26,32 @@ the separate split-bill fault in Lane L's plan.
 1. Run `pnpm --filter @waitron/server exec vitest run src/finish-party-discounts.test.ts --maxWorkers=2`.
    POST to Finish after paying for Soup and Sirloin in a Daily plus Water. Check the original
    receipt's correction and the returned overpayment for 10% off the Daily, 7% off the bill,
-   both together and €3.33 off the bill. Include a discount on an individual dish.
-2. In `apps/server/src/line-cancel.ts` and `working-order-removal.ts`, leave the other lines at
-   their paid prices when Finish removes a separate dish from a reopened bill. Bypass only
-   the unnecessary regrouping for that removal, including grouped portions. Keep normal
-   regrouping when removing a menu member or editing an unpaid order. Check those controls
-   in `set-menu-regroup-paths.test.ts` and run `finish-party-service.test.ts`.
-3. In the till's `till-app-parties-closing.test.ts`, check the sheet's selected total and refund
-   handoff against the same paid share. In `widgets/finish-table-dialog.a11y.test.ts`, wait
-   for the sheet to finish opening before the colour check (watcher 22 December 23:57).
-   Run both files and the lane's unchanged fiscal and menu checks. The owner lands this PR.
+   both together and €3.33 off the bill. Put 10% or €0.20 off Water itself through
+   the adjustments route and expect €1.80. Read the actual cancellation quote before Finish.
+   Require success and compare the paid share, the returned amount and the receipt reduction.
+   The two observed 500s coincide with the €19 menu price exceeding the original payment
+   (€17.67 or €17.76). Confirm the exception in the diagnostic before attributing it to that.
+2. In `apps/server/src/working-order-removal.ts`, check the removed rows before
+   `deleteDishes` clears membership. For a settled bill reopened for editing, skip the
+   regroup after a whole removal only when every removed dish was outside a set menu.
+   Use the open reopening's status before reopening. Apply this to single and grouped
+   removals without a Finish flag. Keep regrouping for menu members, unpaid orders and
+   partial removals. Check that reducing two Soups to one can form a menu, alongside
+   `set-menu-regroup-paths.test.ts` and `finish-party-service.test.ts`.
+3. Run the existing till `till-app-parties-closing.test.ts` and `widgets/finish-table-dialog.test.ts`
+   cases for the chosen total and handoff. Check #6856 with the same quoted paid share.
+   In `widgets/finish-table-dialog.a11y.test.ts`, if still needed, wait for the sheet animation
+   before checking colours on opening and any reopening (watcher 22 December 23:57).
+   Run that file and the lane's unchanged fiscal and menu checks. The owner lands this PR.
 
-One PR, about 25 product and 190 test lines.
+One PR, about 30 product and 210 test lines.
 
 Land-check:
-product: 5-40
-tests: 140-230
+product: 5-45
+tests: 140-250
 files:
-- apps/server/src/line-cancel.ts
 - apps/server/src/working-order-removal.ts
 - apps/server/src/finish-party-discounts.test.ts
-- apps/till/src/till-app-parties-closing.test.ts
+- apps/server/src/set-menu-regroup-paths.test.ts
 - apps/till/src/widgets/finish-table-dialog.a11y.test.ts
 - docs/superpowers/plans/2026-12-23-a2293-finish-discounts.md
