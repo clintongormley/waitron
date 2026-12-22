@@ -354,7 +354,7 @@ function toView(
   const manual = card?.provider === MANUAL_PROVIDER ? card : undefined;
   const cardLast4 = manual === undefined && payment.state === "received" ? card?.cardLast4 : null;
   return {
-    by: choices.names.get(payment.requestedBy)!,
+    ...(payment.requestedBy !== null && { by: choices.names.get(payment.requestedBy)! }),
     ...(choices.kept && { keptTip: centsToDecimal(choices.kept) }),
     ...(payment.state === "pending" &&
       payment.readerChoice && { readerChoice: payment.readerChoice }),
@@ -487,7 +487,7 @@ export async function readBillBalance(
   );
   const shares = rows.some((row) => row.tip > 0) ? await readKeeps(tx, [workingOrderId]) : [];
   const names = await billStaffNames(tx, [
-    ...rows.map((row) => row.requestedBy),
+    ...rows.map((row) => row.requestedBy).filter((id) => id !== null),
     ...refunds.map((row) => row.requestedBy),
     ...shares.map((share) => share.keptBy),
   ]);
