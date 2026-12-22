@@ -155,7 +155,6 @@ export const catalanPay = {
   "bill_pay.reader_not_shown_unknown":
     "El dispositiu no mostra cap lector disponible. És possible que s’hagi fet el primer cobrament.",
   "bill_pay.reading": "S’estan llegint els pagaments del compte…",
-  "bill_pay.received": "Ja pagat",
   "bill_pay.recheck": "Comprova-ho de nou",
   "bill_pay.recheck_or_manager":
     "Comprova-ho de nou o demana a un responsable que finalitzi el pagament al tauler.",

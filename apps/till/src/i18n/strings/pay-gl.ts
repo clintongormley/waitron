@@ -197,7 +197,6 @@ export const galicianPay = {
     "Este dispositivo non mostra ningún lector listo. Pode que o primeiro pagamento se completase.",
   "bill_pay.reading": "Consultando os pagamentos da conta…",
   "bill_pay.receipt_for_amount": "Tícket deste importe",
-  "bill_pay.received": "Pagado ata agora",
   "bill_pay.recheck": "Comproba de novo",
   "bill_pay.refund": "Devolve",
   "bill_pay.refund_failed_row": "Non se completou a devolución de {amount}",

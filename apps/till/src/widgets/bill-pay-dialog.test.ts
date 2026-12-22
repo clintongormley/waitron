@@ -2587,6 +2587,31 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
   const row = (el: TillBillPayDialog, id: string) =>
     root(el).querySelector<HTMLElement>(`[data-payment="${id}"]`)!;
 
+  it("adds received money including held money and tips, less completed refunds only", async () => {
+    const el = await mount({
+      balance: balanceOf({
+        received: "76.00",
+        tips: "5.00",
+        payments: [
+          paymentOf({
+            applied: "48.00",
+            held: "2.00",
+            refunds: [
+              refundOf("2.00", "completed"),
+              refundOf("3.00", "pending"),
+              refundOf("4.00", "failed"),
+            ],
+          }),
+          cardPaid,
+          cardAtReader,
+          declined,
+        ],
+      }),
+    });
+    expect(text(root(el).querySelector("[data-pay-received]"))).toContain(money("83.00"));
+    expect(text(root(el).querySelector("[data-pay-tip-total]"))).toContain(money("5.00"));
+  });
+
   it("lists each payment with how it was paid, what it paid off, its tip and its state", async () => {
     const el = await mount({
       balance: balanceOf({ payments: [cashPaid, cardPaid, cardAtReader, declined] }),

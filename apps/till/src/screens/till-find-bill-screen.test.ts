@@ -514,7 +514,7 @@ async function checkTipReversal(returned: string, remaining: string, blocked: bo
         return json({
           total: "46.00",
           received: "46.00",
-          tips: "0.00",
+          tips: remaining,
           status: "settled",
           payments: [
             {
@@ -524,6 +524,20 @@ async function checkTipReversal(returned: string, remaining: string, blocked: bo
               applied: "46.00",
               tip: "4.00",
               cardLast4: "4242",
+              refunds: [
+                {
+                  id: "return",
+                  paymentId: "card",
+                  method: "cash",
+                  by: "Pat",
+                  appliedAmount: "0.00",
+                  tipAmount: returned,
+                  keptTipAmount: returned,
+                  state: "completed",
+                  createdAt: "2026-12-02T09:05:00Z",
+                  completedAt: "2026-12-02T09:05:00Z",
+                },
+              ],
               receivedAt: "2026-12-01T21:38:00Z",
             },
           ],
@@ -547,7 +561,7 @@ async function checkTipReversal(returned: string, remaining: string, blocked: bo
     "T3 · Bill 3",
     "A/1043",
     "€46.00",
-    "€50.00",
+    remaining === "0.00" ? "Paid €46.00" : "Paid €47.00",
     "€4.00",
     "Ana",
     "22:41",

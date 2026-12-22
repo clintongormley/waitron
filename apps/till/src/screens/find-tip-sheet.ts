@@ -15,7 +15,7 @@ import type { TransactionRow } from "../api/find-bill-types.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { refundMethodAllowed } from "../state/tender-refund.js";
-import { moneyPlus } from "../state/bill-payment.js";
+import { moneyPlus, paidOnBill, paymentTotal } from "../state/bill-payment.js";
 import type { FailedReadView } from "../state/first-read.js";
 import { PAYMENT_METHODS } from "../widgets/bill-payments-list.js";
 import { billTotalPair } from "../widgets/bill-total-pair.js";
@@ -436,21 +436,6 @@ export function tipSheet(
 ) {
   const payments = (balance?.payments ?? []).filter((p) => p.state === "received");
   const undecided = row.type === "overpaid";
-  const original = (p: BillBalance["payments"][number]) =>
-    moneyPlus(moneyPlus(p.applied, p.tip), p.held ?? "0.00");
-  const gross = sumOf(payments.map(original));
-  const paid = undecided
-    ? subtractDecimal(
-        gross,
-        sumOf(
-          payments.flatMap((p) =>
-            (p.refunds ?? [])
-              .filter((r) => r.state === "completed")
-              .map((r) => moneyPlus(r.appliedAmount, r.tipAmount)),
-          ),
-        ),
-      )
-    : gross;
   const busy = refund?.busy;
   const step = refund?.stepView();
   const title = tipTitle(row);
@@ -515,13 +500,13 @@ export function tipSheet(
                               ? html`<div>${billTotalPair(t("bill_pay.tip"), balance.tips)}</div>`
                               : nothing
                           }
-                          <div>${billTotalPair(t("bill_pay.paid"), paid)}</div>
+                          <div>${billTotalPair(t("bill_pay.paid"), paidOnBill(balance))}</div>
                           <div data-last>
                             ${undecided ? billTotalPair(t("bill_pay.overpaid"), balance.overpaid!) : billTotalPair(t("bill_pay.tip"), remainingTip(row))}
                           </div>
                         </dl>
                         ${undecided ? html`<p>${t(row.tableName ? "find_page.undecided_detail" : "find_page.undecided_counter")}</p>` : tipHistory(row, time, day, money)}
-                        ${payments.map((p) => html`<wt-menu-row .label=${p.cardLast4 ? fill(t("bill_refund.card_digits"), { last4: p.cardLast4 }) : t(PAYMENT_METHODS[p.method])} .description=${time(p.receivedAt ?? p.createdAt)} .value=${money(original(p))}><wt-icon slot="leading" name=${p.method === "card" ? "card" : "cash"} size="lg"></wt-icon></wt-menu-row>`)}`
+                        ${payments.map((p) => html`<wt-menu-row .label=${p.cardLast4 ? fill(t("bill_refund.card_digits"), { last4: p.cardLast4 }) : t(PAYMENT_METHODS[p.method])} .description=${time(p.receivedAt ?? p.createdAt)} .value=${money(paymentTotal(p))}><wt-icon slot="leading" name=${p.method === "card" ? "card" : "cash"} size="lg"></wt-icon></wt-menu-row>`)}`
               }
             </div>`)
       }

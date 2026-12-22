@@ -5,7 +5,13 @@ import { compareDecimal, decimal, formatAbsoluteDate, formatMoney } from "@waitr
 import { clockTime, currentLocale, fill, t, vatSplitText } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { AdvanceTicket, BillBalance, BillPaymentView } from "../api/payments-api.js";
-import { PAYMENT_STATES, moneyPlus, refundOffered, refundableOf } from "../state/bill-payment.js";
+import {
+  PAYMENT_STATES,
+  moneyPlus,
+  paidOnBill,
+  refundOffered,
+  refundableOf,
+} from "../state/bill-payment.js";
 import { billNumberLabel, overpaidOf, reservedOf } from "../state/bill-state.js";
 import type { PayWay, TillBillPayDialog } from "./bill-pay-dialog.js";
 import { lateCardRefusal, paymentTaken, pendingCheck, refundNotice } from "./payment-taken.js";
@@ -100,7 +106,12 @@ export function billPayBalance(balance: BillBalance | null): TemplateResult {
   const over = overpaidOf(balance);
   return html`<dl class="balance" data-pay-balance aria-label=${t("bill_pay.balance")}>
     <div data-pay-total>${billTotalPair(t("bill_pay.total"), balance.total)}</div>
-    <div data-pay-received>${billTotalPair(t("bill_pay.received"), balance.received)}</div>
+    <div data-pay-received>${billTotalPair(t("bill_pay.paid"), paidOnBill(balance))}</div>
+    ${
+      balance.keeps?.length || (balance.tips && balance.tips !== "0.00")
+        ? html`<div data-pay-tip-total>${billTotalPair(t("bill_pay.tip"), balance.tips)}</div>`
+        : nothing
+    }
     ${
       reservedOf(balance) === null
         ? nothing
