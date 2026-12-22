@@ -326,11 +326,13 @@ sense pagar i les comandes del Taulell encara sense acabar: toca-la i tria’n u
 sense acabar, i les devolucions amb targeta que encara esperen la companyia de la targeta, estan en una franja pròpia damunt
 d’eixa, de la més antiga a la més recent, siga quin siga el dia en què es van fer: toca-la i tria’n una per a continuar.
 
-Per a retornar un import pagat de més que es va deixar de propina, tria **Tipus** i després **Pagat de més**.
+Tria **Tipus** i després **Pagat de més**.
 La busca inclou totes les dates. Obri la fila **Propina** per a vore qui la va registrar i quan.
 Si la propina era de 3 € en efectiu i 2 € amb targeta, pots retornar 5 € en efectiu o 2 € a la targeta.
 Per a retornar efectiu necessites **Fes devolucions en efectiu** o el PIN d’algú que tinga este permís,
 fins i tot el mateix dia. L’historial conserva tant la propina com la devolució.
+
+Obri una fila **Pagat de més** per a retornar l’import sobrant o deixar-lo tot de propina. El compte es va tancar al final del dia sense que ningú decidira què fer amb estos diners.
 
 Si la llista no es carrega, tria **Torna-ho a provar**. La busca i les dates triades es mantenen.
 

@@ -106,6 +106,7 @@ export interface BillPaymentView extends OutsideCardDetails {
   /** A card's: keyed on a separate terminal (`manual`), or taken at a reader; `null` otherwise. */
   entry: "manual" | "reader" | null;
   applied: Decimal;
+  held?: Decimal;
   tip: Decimal;
   tendered: Decimal | null;
   /** Cash only: handed back when the payment was taken. */
@@ -241,6 +242,7 @@ function toView(
     method: payment.method,
     entry: payment.method !== "card" ? null : manual ? "manual" : "reader",
     applied: centsToDecimal(payment.applied),
+    ...(payment.held > 0 ? { held: centsToDecimal(payment.held) } : {}),
     tip: centsToDecimal(payment.tip),
     tendered: payment.tendered === null ? null : centsToDecimal(payment.tendered),
     change:

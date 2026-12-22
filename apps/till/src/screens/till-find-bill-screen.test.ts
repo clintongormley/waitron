@@ -4295,3 +4295,87 @@ it.each(tipRefundScenarios)(
     } else expect(payouts[0]).not.toHaveProperty("cashInstead");
   },
 );
+
+it.each(["Keep €5.00 as tip", "Refund €2.00 to the card"])(
+  "decides a day-closed overpayment separately from an ordinary tip: %s",
+  async (label) => {
+    let kept = false;
+    const { el, fetcher } = await mount(
+      findBillApi(async ({ pathname }) => {
+        if (pathname.endsWith("options")) return json(billOptions);
+        if (pathname === "/api/bills") return json(listPage([]));
+        if (pathname.endsWith("/payments"))
+          return json({
+            status: "settled",
+            total: "10.00",
+            overpaid: "5.00",
+            payments: ["cash", "card"].map((method) => ({
+              id: method,
+              method,
+              state: "received",
+              receivedAt: "2026-12-01T21:41:00Z",
+              applied: "5.00",
+              held: method === "cash" ? "3.00" : "2.00",
+              tip: method === "cash" ? "0.00" : "1.00",
+              entry: method === "card" ? "reader" : null,
+              refundable: { applied: "5.00", tip: method === "cash" ? "0.00" : "1.00" },
+              refundableWithoutOwing: "3.00",
+            })),
+          });
+        if (pathname.endsWith("/keep-as-tip")) {
+          kept = true;
+          return json({});
+        }
+        if (pathname.endsWith("/refunds")) return json({ refund: { state: "completed" } });
+        const type = kept ? "tip" : "overpaid";
+        return json({
+          ...listPage([
+            transactionRow({
+              type,
+              transactionId: type + ":order",
+              invoiceNumber: "A/1022",
+              workingOrderId: "order",
+              amount: "5.00",
+            }),
+          ]),
+          dates: resolvedDates,
+        });
+      }),
+    );
+    el.capabilities = ["take-cash", "integrated-card-payment"];
+    await ready(el);
+    const item = row(el, "overpaid:order");
+    expect(words(item.querySelector("[data-way]"))).toContain(
+      "Not decided, closed at the end of the day",
+    );
+    expect(words(item.querySelector('[data-tag][tone="danger"]'))).toBe("Overpaid");
+    await userEvent.click(item);
+    const sheet = () => el.shadowRoot!.querySelector("wt-step-sheet[data-tip]");
+    await vi.waitFor(() => expect(words(sheet())).toContain("Not decided at the table."));
+    expect(words(sheet())).toContain("€16.00");
+    expect(words(sheet())).toContain("receipt A/1022, issued when the day closed");
+    const actions = [...sheet()!.querySelectorAll(".tip-actions wt-button")];
+    expect(actions.map((button) => button.getBoundingClientRect().width)).toEqual(
+      Array(3).fill(actions[0]!.getBoundingClientRect().width),
+    );
+    expect(words(sheet())).toContain("Refund €5.00 in cash");
+    await userEvent.click(
+      [...sheet()!.querySelectorAll("wt-button")].find((b) => words(b) === label)!,
+    );
+    const keep = label.startsWith("Keep");
+    const suffix = keep ? "/order/overpaid/keep-as-tip" : "/card/refunds";
+    const request = () => fetcher.mock.calls.find(([url]) => String(url).endsWith(suffix));
+    await vi.waitFor(() => expect(request()).toBeTruthy());
+    const body = JSON.parse(String(request()![1]?.body)) as Record<string, unknown>;
+    if (keep) {
+      expect(body.overpaid).toBe("5.00");
+      await vi.waitFor(() =>
+        expect(words(row(el, "tip:order").querySelector("[data-tag]"))).toBe("Tip"),
+      );
+      expect(sheet()).toBeNull();
+    } else {
+      expect(body).toMatchObject({ overpaid: true, appliedAmount: "2.00", tipAmount: "0.00" });
+      expect(body).not.toHaveProperty("keptTip");
+    }
+  },
+);

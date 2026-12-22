@@ -381,12 +381,13 @@ o pagamento e aínda falta entregar o tícket, abre as opcións do tícket en **
 imprimilo ou envialo por correo electrónico. Se non se cobrou, comproba canto lle queda por
 pagar ao cliente antes de cobrar.
 
-Para devolver un importe pago de máis que se deixou de propina, escolle **Calquera tipo** e
-logo **Pago de máis**. A busca abrangue todas as datas. Abre a fila **Propina** para ver quen
+Escolle **Calquera tipo** e logo **Pago de máis**. A busca abrangue todas as datas. Abre a fila **Propina** para ver quen
 deixou a propina e cando. Se foron 3 € en efectivo e 2 € con tarxeta, podes devolver 5 € en
 efectivo ou 2 € á tarxeta. Para devolver cartos en efectivo cómpre o permiso **Fai devolucións
 en efectivo** ou o PIN de quen o teña, mesmo no día do pagamento. No historial quedan tanto
 a propina orixinal como a devolución.
+
+Abre unha fila **Pago de máis** para devolver o importe de máis ou deixalo todo de propina. A conta pechouse ao final do día sen que ninguén decidise que facer con eses cartos.
 
 Se a lista non carga, escolle **Téntao de novo**. Mantéñense a busca e as datas que escolliches.
 

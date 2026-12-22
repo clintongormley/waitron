@@ -122,7 +122,8 @@ export function findBillRow(
     row.amountMatch === "amount" && value === row.amount
       ? html`<span class="hl">${amount}</span>`
       : amount;
-  if (row.type === "tip") {
+  const undecided = row.type === "overpaid";
+  if (row.type === "tip" || undecided) {
     const day = formatBusinessDate(
       calendarDateKey(new Date(row.issuedAt), options.timeZone),
       currentLocale(),
@@ -135,10 +136,13 @@ export function findBillRow(
       @click=${options.open}
     >
       <span class="place" data-place>${tipTitle(row)}</span>
-      <wt-lozenge data-tag tone="neutral">${t("bill_pay.tip")}</wt-lozenge>
+      <wt-lozenge data-tag tone=${undecided ? "danger" : "neutral"}
+        >${t(undecided ? "bill_pay.overpaid" : "bill_pay.tip")}</wt-lozenge
+      >
       <span class="way" data-way
         ><span class="detail"
-          >${day} · ${fill(label("kept_by"), { name: row.staff?.name ?? "—" })}</span
+          >${day} ·
+          ${undecided ? t("find_page.undecided") : fill(label("kept_by"), { name: row.staff?.name ?? "—" })}</span
         ></span
       >
       <span class="amount" data-amount>${shown}</span>

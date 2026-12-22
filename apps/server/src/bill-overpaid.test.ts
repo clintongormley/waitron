@@ -384,8 +384,8 @@ describe("A1515 a bill left owing less than it was paid", () => {
     expect(await balanceOf(billId)).toMatchObject({
       overpaid: "5.00",
       payments: [
-        { id: paymentIds[0], refundableWithoutOwing: "2.00" },
-        { id: paymentIds[1], refundableWithoutOwing: "3.00" },
+        { id: paymentIds[0], held: "2.00", refundableWithoutOwing: "2.00" },
+        { id: paymentIds[1], held: "3.00", refundableWithoutOwing: "3.00" },
       ],
     });
   });

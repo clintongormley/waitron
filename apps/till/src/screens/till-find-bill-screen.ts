@@ -173,6 +173,10 @@ export class TillFindBillScreen extends LitElement {
         display: grid;
         gap: var(--wt-space-3);
       }
+      .tip-actions .bill-money-actions {
+        display: grid;
+        justify-content: stretch;
+      }
       .tip-actions wt-button {
         --wt-tap-min: var(--wt-form-actions-button-height, inherit);
         --wt-action-font-size: var(--wt-form-actions-button-font-size, inherit);
@@ -929,7 +933,7 @@ export class TillFindBillScreen extends LitElement {
               disabled,
               open: () => {
                 if (!this.busy && this.active) {
-                  if (row.type === "tip") {
+                  if (row.type === "tip" || row.type === "overpaid") {
                     void this.#openTip(row, timeZone);
                     return;
                   }

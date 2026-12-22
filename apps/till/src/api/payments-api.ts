@@ -418,6 +418,7 @@ export interface BillPaymentView extends OutsideCardDetails {
   /** A card's: keyed on a separate terminal (`manual`), or taken at a reader; `null` otherwise. */
   entry: "manual" | "reader" | null;
   applied: string;
+  held?: string;
   tip: string;
   tendered: string | null;
   /** Cash only: handed back when the payment was taken. */
