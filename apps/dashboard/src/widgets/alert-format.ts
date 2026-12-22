@@ -141,7 +141,9 @@ export type AlertDestination = { screen: string; orderId?: string };
 
 export function alertDestination(alert: AlertView, screen: string): AlertDestination {
   const orderId = alert.params.orderId;
-  return screen === "orders" && alert.area === "invoice_delivery" && typeof orderId === "string"
+  return screen === "orders" &&
+    (alert.area === "invoice_delivery" || alert.code === "bill.excess_refund") &&
+    typeof orderId === "string"
     ? { screen, orderId }
     : { screen };
 }

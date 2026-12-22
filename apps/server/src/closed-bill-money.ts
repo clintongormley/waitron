@@ -6,6 +6,7 @@ import {
   tenders,
   type Transaction,
 } from "@waitron/db";
+import { listedWithoutOrder } from "./orders-list.js";
 import type { RefundRow } from "./bill-payment-rows.js";
 
 /** A closed bill's money, in cents: the applied money its sale has kept, and what it owes
@@ -204,6 +205,7 @@ export function paymentMove(payment: {
 export function excessRefunds(tx: Transaction) {
   return tx.all<{
     payment: string;
+    orderId: string | null;
     receipt: number;
     code: string;
     number: number;
@@ -211,6 +213,7 @@ export function excessRefunds(tx: Transaction) {
     excess: number;
   }>(sql`
     select coalesce(p.id,t.id) as payment, i.code, s.invoice_number as number,
+      case when ${listedWithoutOrder(sql`s`)} then s.id else s.working_order_id end as orderId,
       s.counterparty_tax_id is null as receipt, max(r.completed_at) as since,
       sum(r.applied_amount + r.tip_amount) - coalesce(p.applied + p.tip, t.amount)
         + coalesce((select sum(b.applied_amount + b.tip_amount) from refunds b

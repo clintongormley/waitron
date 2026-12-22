@@ -9799,7 +9799,10 @@ describe("alerts in the shell", () => {
     expect(location.pathname).toBe("/printers");
   });
 
-  it("opens the invoice from both alert surfaces even when the Orders list omits it", async () => {
+  it.each([
+    ["invoice_delivery", "invoice_delivery.uncertain"],
+    ["bills", "bill.excess_refund"],
+  ])("opens a filtered-out order from both %s alert surfaces", async (area, code) => {
     history.replaceState(null, "", "/orders/status/open");
     const orderId = "e518d75c-cecf-41c3-9919-48e1dc522d0d";
     const getOrder = vi.fn(() => new Promise(() => undefined));
@@ -9810,13 +9813,13 @@ describe("alerts in the shell", () => {
         visible: true,
         alerts: [
           {
-            key: "invoice_delivery.undelivered:sale",
+            key: code + ":sale",
             kind: "ongoing",
-            code: "invoice_delivery.uncertain",
-            params: { invoice: "FF-16", orderId },
+            code,
+            params: { invoice: "FF-16", orderId, amount: "10.00" },
             severity: "error",
             since: null,
-            area: "invoice_delivery",
+            area,
             screen: "orders",
           },
         ],

@@ -1508,7 +1508,7 @@ it("alerts once for only the excess across refunds before and after settlement",
     {
       code: "bill.excess_refund",
       screen: "orders",
-      params: { receipt: true, invoice: expect.any(String), amount: "10.00" },
+      params: { orderId: tabId, receipt: true, invoice: expect.any(String), amount: "10.00" },
     },
   ]);
 });
