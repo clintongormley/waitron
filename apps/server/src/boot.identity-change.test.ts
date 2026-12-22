@@ -458,7 +458,7 @@ describe("a production start whose chain is filed under another producer", () =>
   });
 });
 
-// Each case that opens an installation needs its own minute.
+// Pin each opening to a distinct minute. A slow start can otherwise take a later case's minute and cause minute_in_use.
 const middleOfMinute = (nth: number) => (firstMinute + nth) * 60_000 + 30_000;
 function inMinute(nth: number): void {
   readClockAs(middleOfMinute(nth));
