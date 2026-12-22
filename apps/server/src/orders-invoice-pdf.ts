@@ -24,7 +24,7 @@ export async function readInvoiceForDownload(
   deps: { backend: FiscalBackend; tradingContext: TradingContext },
   orderId: string,
 ): Promise<{ saleId: string; document: ReceiptDocumentInput; fileName: string }> {
-  const { id: saleId } = await saleOfOrder(tx, orderId);
+  const { saleId } = await saleOfOrder(tx, orderId);
   const document = await readInvoiceDocument(deps.backend, tx, deps.tradingContext, saleId);
   const [sale] = await tx
     .select({ code: invoiceSeries.code, number: sales.invoiceNumber })

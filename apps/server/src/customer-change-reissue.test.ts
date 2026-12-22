@@ -7,7 +7,6 @@ import {
   deviceProfiles,
   devices,
   invoiceDeliveries,
-  printAgents,
   printJobs,
   printers,
   refunds,
@@ -33,7 +32,6 @@ import { decimal, saleId as brandSaleId } from "@waitron/shared";
 import type { Hono } from "hono";
 import { readInvoiceTyping } from "./invoice-typing.js";
 import { invoiceDeliveryAlertSource } from "./alert-sources.js";
-import { claimInvoicePrintJobs, reportInvoicePrintJob } from "./invoice-print.js";
 import { correctCustomer } from "./testing/customer-fix.js";
 import {
   adminSessionOf,
@@ -46,6 +44,7 @@ import { readInvoiceNumber } from "./stored-order-lines.js";
 import { inTx, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
 import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
+import { addPrintAgent, printNextJob } from "./testing/venue-printing.js";
 import { clockAtIso } from "./testing/later-sale-date-fixture.js";
 
 vi.mock("@waitron/layouts", async (importOriginal) => {
@@ -808,32 +807,17 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
 
   /** The one try `saleId`'s print has fails; the printer prints what was queued before it. */
   async function printGivesUp(saleId: string) {
-    const [agent] = await venue.db
-      .insert(printAgents)
-      .values({ name: `Agent ${randomUUID()}`, tokenHash: "scrypt$fixture" })
-      .returning({ id: printAgents.id });
-    const agentId = agent!.id;
+    const agentId = await addPrintAgent(venue);
     const [own] = await venue.db
       .select({ id: printJobs.id, printerId: printJobs.printerId })
       .from(printJobs)
       .where(eq(printJobs.saleId, saleId));
     for (let reported = ""; reported !== own!.id;) {
-      const [job] = await inTx(venue, (tx) =>
-        claimInvoicePrintJobs(tx, agentId, { visibleKeys: [], printerId: own!.printerId }),
+      reported = await printNextJob(venue, agentId, own!.printerId, (jobId) =>
+        jobId === own!.id
+          ? { status: "failed", error: "print_job.delivery_failed" }
+          : { status: "done" },
       );
-      expect(job).toBeDefined();
-      await inTx(venue, (tx) =>
-        reportInvoicePrintJob(tx, {
-          agentId,
-          jobId: job!.id,
-          invoiceClaim: job!.invoiceClaim,
-          outcome:
-            job!.id === own!.id
-              ? { status: "failed", error: "print_job.delivery_failed" }
-              : { status: "done" },
-        }),
-      );
-      reported = job!.id;
     }
   }
 

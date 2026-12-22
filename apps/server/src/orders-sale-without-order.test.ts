@@ -2,27 +2,16 @@ import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import {
-  billAdvances,
-  billPayments,
-  devices,
-  printAgents,
-  printJobs,
-  readSettings,
-  receiptReprints,
-  sales,
-  saveSettings,
-} from "@waitron/db";
+import { devices, printJobs, receiptReprints, sales } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { createPrinter, updatePrinter } from "@waitron/printing";
+import { updatePrinter } from "@waitron/printing";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { bookingAdvanceServices } from "./booking-advance.js";
 import { expireInvoiceEmail, startInvoiceEmail } from "./invoice-delivery.js";
-import { claimInvoicePrintJobs, reportInvoicePrintJob } from "./invoice-print.js";
 import { mountOrdersApi } from "./orders-api.js";
-import type { AdvanceVenue } from "./testing/advance-bills.js";
+import { advanceBills, type AdvanceVenue } from "./testing/advance-bills.js";
 import {
   cashPayment,
   fiscalRecordCount,
@@ -41,7 +30,12 @@ import {
 import { sessionHolding } from "./testing/session-holding.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { alertsOf } from "./testing/undelivered-alerts.js";
-import { VENUE_PRINTERS } from "./venue-printers.js";
+import {
+  addPrintAgent,
+  chooseVenuePrinters,
+  printNextJob,
+  receiptPrinter,
+} from "./testing/venue-printing.js";
 
 let at: AdvanceVenue;
 let adminToken: string;
@@ -49,6 +43,7 @@ let admin: string;
 let agentId: string;
 const orders = new Hono();
 const venue = () => at.venue;
+const { cash, advancesOf } = advanceBills(() => at);
 
 useVenueDb({
   resetPerTest: false,
@@ -78,58 +73,16 @@ useVenueDb({
 });
 
 beforeEach(async () => {
-  await chooseVenuePrinter(null);
-  [{ id: agentId }] = (await inTx(venue(), (tx) =>
-    tx
-      .insert(printAgents)
-      .values({ name: `Agent ${randomUUID()}`, tokenHash: "scrypt$fixture" })
-      .returning({ id: printAgents.id }),
-  )) as [{ id: string }];
+  await chooseVenuePrinters(venue(), { receiptPrinterId: null, invoicePrinterId: null });
+  agentId = await addPrintAgent(venue());
 });
-
-async function chooseVenuePrinter(printerId: string | null) {
-  await inTx(venue(), async (tx) => {
-    const { revision } = await readSettings(tx, VENUE_PRINTERS);
-    await saveSettings(tx, VENUE_PRINTERS, {
-      doc: { receiptPrinterId: printerId, invoicePrinterId: printerId },
-      expectedRevision: revision,
-      personId: null,
-    });
-  });
-}
-
-async function receiptPrinter(): Promise<string> {
-  const { id } = await inTx(venue(), (tx) =>
-    createPrinter(tx, {
-      name: `Bar ${randomUUID().slice(0, 6)}`,
-      transport: "network_tcp",
-      host: `${randomUUID()}.test`,
-      paperWidth: "80mm",
-    }),
-  );
-  return id;
-}
 
 /** The agent takes the printer's one due job and reports it printed; what it printed. */
 async function printed(printerId: string): Promise<string> {
-  const jobs = await inTx(venue(), (tx) =>
-    claimInvoicePrintJobs(tx, agentId, { visibleKeys: [], printerId }),
-  );
-  expect(jobs).toHaveLength(1);
-  const [job] = jobs;
+  const jobId = await printNextJob(venue(), agentId, printerId);
   const [stored] = await inTx(venue(), (tx) =>
-    tx.select({ payload: printJobs.payload }).from(printJobs).where(eq(printJobs.id, job!.id)),
+    tx.select({ payload: printJobs.payload }).from(printJobs).where(eq(printJobs.id, jobId)),
   );
-  expect(
-    await inTx(venue(), (tx) =>
-      reportInvoicePrintJob(tx, {
-        agentId,
-        jobId: job!.id,
-        invoiceClaim: job!.invoiceClaim,
-        outcome: { status: "done" },
-      }),
-    ),
-  ).toBe(true);
   return decodeTicket(stored!.payload);
 }
 
@@ -162,7 +115,7 @@ const bookingPayment = async (invoice: "ticket" | "full") =>
 /** A cash payment of €1.00 on an open bill, issued its own receipt or full invoice, which the till's
  * printer has printed; its sale id. */
 async function paymentOnAccount(invoice: "ticket" | "full"): Promise<string> {
-  const tillPrinter = await receiptPrinter();
+  const { id: tillPrinter } = await receiptPrinter(venue());
   await inTx(venue(), (tx) =>
     tx
       .update(devices)
@@ -170,33 +123,14 @@ async function paymentOnAccount(invoice: "ticket" | "full"): Promise<string> {
       .where(eq(devices.id, venue().deviceId)),
   );
   const { tabId } = await seatedWith(venue(), "Small beer");
-  const paid = await send(
-    venue().app,
-    venue().cookie,
-    "POST",
-    `/api/working-orders/${tabId}/payments`,
-    {
-      submissionId: randomUUID(),
-      kind: "contribution",
-      amount: "1.00",
-      method: "cash",
-      tendered: "1.00",
-      applied: "1.00",
-      tip: "0.00",
-      ownReceipt: true,
-      ...(invoice === "full" && { invoice: { invoiceType: "F1", recipient: ACME } }),
-    },
-  );
+  const paid = await cash(tabId, "1.00", {
+    ownReceipt: true,
+    ...(invoice === "full" && { invoice: { invoiceType: "F1", recipient: ACME } }),
+  });
   expect(paid.status, JSON.stringify(paid.json)).toBe(200);
-  const [advance] = await inTx(venue(), (tx) =>
-    tx
-      .select({ saleId: billAdvances.advanceSaleId })
-      .from(billAdvances)
-      .innerJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
-      .where(eq(billPayments.workingOrderId, tabId)),
-  );
+  const [saleId] = await advancesOf(tabId);
   await printed(tillPrinter);
-  return advance!.saleId;
+  return saleId!;
 }
 
 const numberOf = async (id: string) =>
@@ -204,7 +138,7 @@ const numberOf = async (id: string) =>
 
 /** Every Orders action asked for `id`, answered as an order that does not exist. */
 async function expectNotFound(id: string) {
-  const printerId = await receiptPrinter();
+  const { id: printerId } = await receiptPrinter(venue());
   const answers: Record<string, Answer> = {
     reprint: await reprint(id, printerId),
     print: await print(id, printerId),
@@ -225,7 +159,7 @@ describe("a sale with no order, asked for by its own id", () => {
     ["a payment on account", paymentOnAccount],
   ] as const)("reprints the receipt of %s, filing nothing", async (_name, issue) => {
     const saleId = await issue("ticket");
-    const printerId = await receiptPrinter();
+    const { id: printerId } = await receiptPrinter(venue());
     const filed = fiscalRecordCount(venue());
 
     const answer = await reprint(saleId, printerId);
@@ -249,7 +183,7 @@ describe("a sale with no order, asked for by its own id", () => {
   ] as const)("prints, emails and downloads the full invoice of %s", async (_, issue, first) => {
     const saleId = await issue("full");
     const number = await numberOf(saleId);
-    const printerId = await receiptPrinter();
+    const { id: printerId } = await receiptPrinter(venue());
     const filed = fiscalRecordCount(venue());
 
     expect(await print(saleId, printerId)).toMatchObject({
@@ -293,7 +227,7 @@ describe("a sale with no order, asked for by its own id", () => {
     async (invoice) => {
       const saleId = await bookingPayment(invoice);
       expect(await alertsOf(venue(), saleId)).toEqual(["failed"]);
-      const printerId = await receiptPrinter();
+      const { id: printerId } = await receiptPrinter(venue());
 
       expect((await (invoice === "ticket" ? reprint : print)(saleId, printerId)).status).toBe(
         invoice === "ticket" ? 202 : 200,
@@ -305,12 +239,12 @@ describe("a sale with no order, asked for by its own id", () => {
   );
 
   it("takes a receipt waiting at a switched-off printer off the list once it is printed elsewhere", async () => {
-    const off = await receiptPrinter();
-    await chooseVenuePrinter(off);
+    const { id: off } = await receiptPrinter(venue());
+    await chooseVenuePrinters(venue(), { receiptPrinterId: off, invoicePrinterId: off });
     const saleId = await bookingPayment("ticket");
     await inTx(venue(), (tx) => updatePrinter(tx, off, { active: false }));
     expect(await alertsOf(venue(), saleId)).toEqual(["failed"]);
-    const printerId = await receiptPrinter();
+    const { id: printerId } = await receiptPrinter(venue());
 
     expect((await reprint(saleId, printerId)).status).toBe(202);
     await printed(printerId);
@@ -320,7 +254,7 @@ describe("a sale with no order, asked for by its own id", () => {
 
   it("emails the receipt of a booking payment, and refuses it as an invoice to print or download", async () => {
     const saleId = await bookingPayment("ticket");
-    const printerId = await receiptPrinter();
+    const { id: printerId } = await receiptPrinter(venue());
     for (const answer of [await print(saleId, printerId), await pdf(saleId)])
       expect(answer).toMatchObject({
         status: 409,
@@ -334,7 +268,7 @@ describe("a sale with no order, asked for by its own id", () => {
 
   it("asks for the permissions a bill's document asks for", async () => {
     const saleId = await bookingPayment("full");
-    const printerId = await receiptPrinter();
+    const { id: printerId } = await receiptPrinter(venue());
     const { cookie: nobody } = await sessionHolding(venue().db, []);
     const { cookie: viewer } = await sessionHolding(venue().db, ["report.view"]);
     // Without report.view the Orders list shows no sale without an order.
@@ -373,7 +307,7 @@ describe("what Orders does not open stays refused", () => {
     expect((await detail(sale!.id)).status).toBe(404);
     await expectNotFound(sale!.id);
 
-    const printerId = await receiptPrinter();
+    const { id: printerId } = await receiptPrinter(venue());
     expect((await reprint(tabId, printerId)).status).toBe(202);
     expect(await printed(printerId)).toContain(await numberOf(tabId));
   });

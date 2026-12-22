@@ -35,7 +35,7 @@ export async function reprintOrderReceipt(
     tx,
     deps.tradingContext,
     sale.workingOrderId,
-    sale.id,
+    sale.saleId,
   );
   const copy = async ({ saleId, readTicket }: ReceiptCopy) => {
     const made = await enqueueReceiptCopy(

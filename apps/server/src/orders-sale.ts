@@ -9,8 +9,8 @@ import { listedWithoutOrder } from "./orders-list.js";
 export async function saleOfOrder(
   tx: Transaction,
   id: string,
-): Promise<{ id: string; workingOrderId: string | null }> {
-  const columns = { id: sales.id, workingOrderId: sales.workingOrderId };
+): Promise<{ saleId: string; workingOrderId: string | null }> {
+  const columns = { saleId: sales.id, workingOrderId: sales.workingOrderId };
   const [ofOrder] = await tx.select(columns).from(sales).where(eq(sales.workingOrderId, id));
   if (ofOrder !== undefined) return ofOrder;
   const [own] = await tx

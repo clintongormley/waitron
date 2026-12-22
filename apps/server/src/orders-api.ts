@@ -195,8 +195,7 @@ export function mountOrdersApi(app: Hono, deps: OrdersApiDeps, log: Logger): voi
       managementSessionId: sessionId,
       permission: "report.export",
     });
-    const { id: saleId, workingOrderId } = await saleOfOrder(tx, id);
-    return { saleId, workingOrderId, personId: authorizedBy };
+    return { ...(await saleOfOrder(tx, id)), personId: authorizedBy };
   };
 
   /** Finished bills outside today's business day require `report.view`. */
@@ -338,11 +337,7 @@ export function mountOrdersApi(app: Hono, deps: OrdersApiDeps, log: Logger): voi
         const recipient = body.recipient.trim();
         const transport = await settledEmailTransport();
         const attempt = await withTransaction(deps.db, async (tx) => {
-          const {
-            saleId: ownSaleId,
-            workingOrderId,
-            personId,
-          } = await exportableSale(tx, sessionId, id);
+          const { personId, ...sale } = await exportableSale(tx, sessionId, id);
           const email = (saleId: string) =>
             requestEmailDelivery(tx, saleId, {
               requestKey,
@@ -352,8 +347,8 @@ export function mountOrdersApi(app: Hono, deps: OrdersApiDeps, log: Logger): voi
             });
           const { documents, owedEarlier } = await billDocumentsOf(
             tx,
-            workingOrderId,
-            ownSaleId,
+            sale.workingOrderId,
+            sale.saleId,
             requestKey,
           );
           const [version, ...corrections] = documents;
@@ -388,7 +383,7 @@ export function mountOrdersApi(app: Hono, deps: OrdersApiDeps, log: Logger): voi
           tx,
           deps.tradingContext,
           sale.workingOrderId,
-          sale.id,
+          sale.saleId,
           requestKey,
         );
         const attempt = await print(version!);
