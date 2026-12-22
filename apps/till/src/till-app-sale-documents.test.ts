@@ -865,6 +865,9 @@ describe("till-app", () => {
       const held = await pressAndHold(el, getDeviceEquipment, button);
       const reads = getDeviceEquipment.mock.calls.length;
       expect(view.shadowRoot!.textContent).not.toContain(t("login.loading"));
+      expect(
+        view.shadowRoot!.querySelector(`[role="status"][aria-label="${t("login.loading")}"]`),
+      ).toBeNull();
       expect(button.hasAttribute("loading")).toBe(true);
       expect(view.shadowRoot!.textContent).toContain(t("document.printer_read_failed"));
       expect(retry()).toBe(button);

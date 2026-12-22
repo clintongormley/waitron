@@ -214,6 +214,11 @@ describe("till-device-chooser", () => {
       el.shadowRoot!.querySelector('.form-message[role="alert"]')!.getBoundingClientRect().bottom,
     ).toBeLessThanOrEqual(window.innerHeight);
     expect(navigate).not.toHaveBeenCalled();
+    const first = el.shadowRoot!.querySelector("[data-use]")!.getBoundingClientRect();
+    expect(first.top).toBeGreaterThanOrEqual(
+      el.shadowRoot!.querySelector(".form-message")!.getBoundingClientRect().bottom,
+    );
+    expect(first.top).toBeGreaterThanOrEqual(0);
   });
 
   it("centres the chooser and left-aligns the quiet pairing action", async () => {

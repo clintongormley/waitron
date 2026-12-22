@@ -82,7 +82,6 @@ export class TillTicketView extends LitElement {
     printAgainSheetStyles,
   ];
 
-  /** Set before the element connects. */
   @property({ attribute: false }) result!: TransactionReceipt;
   /** The receipt language for a result that names none. NEVER the operator-UI `currentLocale()`. */
   @property() invoiceLocale = "es-ES";
@@ -129,11 +128,12 @@ export class TillTicketView extends LitElement {
   @property({ type: Boolean }) invoicePrinterBlocked = false;
   @property() invoicePrinterError = "";
   @state() private invoicePrinterOpen = false;
-  readonly #printerRead = new FirstListRead(
-    this,
-    () => this.invoicePrinterOpen && this.invoicePrinterLoading && !this.invoicePrinterReadFailed,
-    { locale: currentLocale },
-  );
+  readonly #firstRead = () =>
+    this.invoicePrinterOpen &&
+    this.invoicePrinterLoading &&
+    !this.invoicePrinterReadFailed &&
+    !(this.printDocument === "receipt" ? this.receiptEquipment : this.invoiceEquipment);
+  readonly #printerRead = new FirstListRead(this, this.#firstRead, { locale: currentLocale });
   @property({ attribute: false }) receiptEquipment?: RoleEquipment;
   @property({ attribute: false }) deviceReceiptRole?: RoleEquipment;
   @property({ attribute: false }) copyLanguages: string[] = [];
@@ -429,7 +429,7 @@ export class TillTicketView extends LitElement {
       ${
         this.invoicePrinterOpen
           ? html`
-              ${!role && this.invoicePrinterLoading && !this.invoicePrinterReadFailed ? html`<div role="status" aria-label=${t("login.loading")}>${this.#printerRead.render()}</div>` : nothing}
+              ${this.#firstRead() ? html`<div role="status" aria-label=${t("login.loading")}>${this.#printerRead.render()}</div>` : nothing}
               ${
                 this.invoicePrinterReadFailed
                   ? printerReadFailure(

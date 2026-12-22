@@ -296,7 +296,7 @@ export class DeviceZonesDialog extends LitElement {
         <p>${t("device_zones.explanation")}</p>
         ${this.#firstZoneRead ? html`<div role="status" aria-label=${t("device_zones.loading")}>${this.#zoneRead.render()}</div>` : nothing}
         ${this.selection?.adjusted ? html`<p class="notice">${t("device_zones.adjusted")}</p>` : nothing}
-        ${empty && !this.loading ? emptyReadMessage(codeMessage("device_profile.no_service_zone")) : nothing}
+        ${empty ? emptyReadMessage(codeMessage("device_profile.no_service_zone")) : nothing}
         ${
           this.selection
             ? html`<table class="choices">

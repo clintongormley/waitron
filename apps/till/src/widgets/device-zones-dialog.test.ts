@@ -80,7 +80,9 @@ it("replaces the zone placeholders with the empty message when no zones arrive",
   );
   el.loading = true;
   await el.updateComplete;
-  expect(root.querySelector(".empty-read-message")).toBeNull();
+  expect(root.querySelector(".empty-read-message")?.textContent).toBe(
+    codeMessage("device_profile.no_service_zone"),
+  );
 });
 
 it("keeps Retry beside the empty zone message on the till", () => {

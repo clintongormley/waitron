@@ -133,7 +133,7 @@ export class TillDeviceChooser extends LitElement {
     }
   }
 
-  async #use(id: string, kind?: string): Promise<void> {
+  #use(id: string, kind?: string): void {
     try {
       setDevDeviceId(id, kind !== "kds_station" ? this.pickedLocale?.() : undefined);
       this.navigate("/app/");
@@ -141,18 +141,16 @@ export class TillDeviceChooser extends LitElement {
       if (this.settingUp) {
         this.settingUp = false;
         this.list = undefined;
-        await this.#load();
+        void this.#load();
       }
       this.useFailed = true;
-      await this.updateComplete;
-      this.renderRoot.querySelector(".form-message")?.scrollIntoView({ block: "nearest" });
     }
   }
 
   #onEnrolled(event: Event): void {
     event.stopPropagation();
     const { deviceId } = (event as CustomEvent<{ deviceId: string }>).detail;
-    void this.#use(deviceId);
+    this.#use(deviceId);
   }
 
   override render(): TemplateResult {
@@ -176,8 +174,8 @@ export class TillDeviceChooser extends LitElement {
         ${this.#reading.render()}
       </div>`;
     }
-    return html`${this.#devicesSection(this.list)}
-    ${formMessage(this.useFailed ? t("boot.error") : "")} ${this.#setupSection()}`;
+    return html`${formMessage(this.useFailed ? t("boot.error") : "")}
+    ${this.#devicesSection(this.list)} ${this.#setupSection()}`;
   }
 
   #devicesSection({ devices }: DevDeviceList) {
@@ -198,7 +196,7 @@ export class TillDeviceChooser extends LitElement {
                   divider
                   data-use=${id}
                   label=${label}
-                  @click=${() => void this.#use(id, kind)}
+                  @click=${() => this.#use(id, kind)}
                 ></wt-menu-row>
               </li>`,
           )}
