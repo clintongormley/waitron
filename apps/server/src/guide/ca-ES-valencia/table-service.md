@@ -392,8 +392,10 @@ no ha pogut imprimir el tiquet d’un compte que ha quedat sense pagar, o quan n
 jornada: **Ves a Comandes** obri la seua comanda, on pots imprimir-lo.
 El tiquet o la factura completa del pagament d’una reserva, i la correcció que s’emet quan tries
 **No s’ha presentat**, **Cancel·la** o **Retornar…**, també tenen un avís si no s’han pogut imprimir o esperen una
-impressora desactivada. Si és el pagament, **Ves a Comandes** l’obri i allí pots imprimir-lo. Una factura
-completa, o la seua correcció, que espera una impressora desactivada s’imprimix quan la tornes a activar.
+impressora desactivada. Si és el pagament, **Ves a Comandes** l’obri i allí pots imprimir-lo, llevat
+que siga una factura completa que encara espera la seua impressora. Una factura completa, o la seua
+correcció, que espera una impressora de tiquets desactivada s’imprimix quan la tornes a activar. També
+pots triar **Imprimix en una altra impressora** en la [Cua d’impressió](printers.md#print-queue).
 Un avís d’una correcció de tiquet, una correcció de tiquet
 per substitució, un tiquet d’anul·lació o un abonament d’un tiquet no té botó: obri el document en **Busca
 un compte o tiquet** en una caixa per a imprimir-lo. Cada avís desapareix quan s’imprimix el seu document.

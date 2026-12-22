@@ -398,8 +398,10 @@ could not print the receipt of a bill left unpaid, or when a bill still open at 
 business day has not had its receipt printed: **Go to Orders** opens its order, where you can print it.
 A booking payment's receipt or full invoice, and the correction that **No-show**, **Cancel** or
 **Refund…** issues for it, have an alert too when they could not print or are waiting for a printer that is switched off.
-For the payment, **Go to Orders** opens it, where you can print it. A full invoice, or its correction,
-that is waiting for a switched-off printer prints once you switch that printer back on.
+For the payment, **Go to Orders** opens it, where you can print it, unless it is a full invoice still
+waiting for its printer. A full invoice, or its correction, that is waiting for a switched-off receipt
+printer prints once you switch that printer back on. You can also choose **Print on another printer** in
+[Print queue](printers.md#print-queue).
 An alert for a receipt correction, a replacement
 receipt correction, a cancellation receipt or a credit of a receipt has no button: open it in **Find
 a bill or receipt** on a till to print it. Each alert goes once its document prints.

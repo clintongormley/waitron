@@ -212,9 +212,9 @@ async function filedAfter(
 /** A document a copy of a bill prints, and how its ticket is read. */
 export type ReceiptCopy = { saleId: SaleId; readTicket: () => Promise<TillSaleResult> };
 
-/** The receipts a copy of bill `workingOrderId`, whose own sale is `ownSaleId`, prints, in order:
- * each document {@link receiptDocumentsOf} names under `requestKey`, its ticket as filed once the
- * bill was reopened. */
+/** The receipts a copy of sale `ownSaleId` prints, in order: for bill `workingOrderId`'s own sale,
+ * each document {@link receiptDocumentsOf} names under `requestKey`; for a sale with no order (null),
+ * itself. A reopened bill's tickets, and those of a sale with no order, are read as filed. */
 export async function receiptCopiesOf(
   backend: FiscalBackend,
   tx: Transaction,

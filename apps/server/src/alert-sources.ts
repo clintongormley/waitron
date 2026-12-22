@@ -815,7 +815,7 @@ export function invoiceDeliveryAlertSource(deps: {
           severity: "error",
           since: found.since,
           // Orders opens no other document, so its alert names no screen.
-          ...(corrective || !sale.inOrders ? {} : { screen: "orders" }),
+          ...(sale.inOrders ? { screen: "orders" } : {}),
         } as const;
         switch (found.kind) {
           case "failed":
