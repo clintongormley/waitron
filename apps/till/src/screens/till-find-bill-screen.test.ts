@@ -4150,9 +4150,7 @@ it.each(tipRefundScenarios)(
     );
     expect(words(sheet())).toContain(label);
     expect(words(sheet()?.querySelector("[slot=footer]"))).toBe("Close");
-    expect(sheet()!.querySelector(".tip-actions wt-button")!.getBoundingClientRect().height).toBe(
-      52,
-    );
+    expect(sheet()!.querySelector<HTMLElement>(".tip-actions wt-button")!.offsetHeight).toBe(52);
     await userEvent.click(
       [...sheet()!.querySelectorAll("wt-button")].find((b) => words(b) === label)!,
     );
@@ -4160,7 +4158,7 @@ it.each(tipRefundScenarios)(
       const leave = () =>
         sheet()!.querySelector<HTMLElement>(manual ? "[data-terminal-back]" : "[data-close]");
       await vi.waitFor(() => expect(leave()).toBeTruthy());
-      expect.soft(leave()!.getBoundingClientRect().height).toBe(52);
+      expect.soft(leave()!.offsetHeight).toBe(52);
       failed = true;
       await userEvent.click(leave()!);
       await vi.waitFor(() =>

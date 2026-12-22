@@ -8563,7 +8563,7 @@ describe("till-app: a bill payment on the card reader", () => {
       if (two) {
         check.mockResolvedValueOnce({ payment: answer, balance: final });
         again.click();
-        await flush(el, 6);
+        await expect.poll(() => text(screen)).toContain("€80.00 by card");
         if (!charged) {
           expect(screen.heading).toBe(t("bill_pay.balance"));
           expect(text(screen.querySelector("[data-pay-outstanding]"))).toContain("€40.00");
@@ -8573,10 +8573,11 @@ describe("till-app: a bill payment on the card reader", () => {
         expect(text(screen)).toContain("€80.00 by card");
         expect(screen.payRest).toBe(t("bill_pay.recheck"));
         screen.shadowRoot!.querySelector<HTMLElement>("[data-pay-next]")!.click();
-        await flush(el, 10);
-        expect(screen.isConnected).toBe(false);
+        await expect.poll(() => screen.isConnected).toBe(false);
         getBillBalance.mockClear();
+        const orderReads = vi.mocked(api.getTabLines).mockClear();
         stream.event("change", '[{"type":"bill_payments"}]');
+        await expect.poll(() => orderReads.mock.calls.length).toBeGreaterThan(0);
         await flush(el, 10);
         expect(getBillBalance).not.toHaveBeenCalled();
         return;
