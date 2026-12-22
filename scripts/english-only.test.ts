@@ -39,7 +39,7 @@ const repoRoot = join(import.meta.dirname, "..");
  * `STILL_TO_CLEAN`'s length, pinned equal so a change in either direction fails: deleting entries
  * lowers this in the same change, and adding one has to raise it where the diff shows it.
  */
-const STILL_TO_CLEAN_COUNT = 32;
+const STILL_TO_CLEAN_COUNT = 15;
 
 // A per-call kill timeout for a hung `git` (Vitest's timer cannot interrupt a blocking child), and
 // a per-test bound above it for the case that builds a repository.
@@ -561,11 +561,14 @@ describe("the lists", () => {
       "apps/server/src/qr-link-range.test.ts",
       "apps/server/src/qr-matrix.test.ts",
       "apps/server/src/receipt-device-evidence.test.ts",
+      "apps/server/src/receipt-document.test.ts",
       "apps/server/src/receipt-issuer.test.ts",
+      "apps/server/src/receipt-language.test.ts",
       "apps/server/src/receipt-preview-api.test.ts",
       "apps/server/src/receipt-preview-drafts.test.ts",
       "apps/server/src/receipt-print.test.ts",
       "apps/server/src/receipt-styles.test.ts",
+      "apps/server/src/receipt-ticket.test.ts",
       "apps/server/src/recovery-module-operation.fiscal.test.ts",
       "apps/server/src/recovery-operation.fiscal.test.ts",
       "apps/server/src/recovery-paper-source.fiscal.test.ts",
@@ -581,6 +584,7 @@ describe("the lists", () => {
       "apps/server/src/restore-emergency-attempts.test.ts",
       "apps/server/src/restore-emergency-crash.e2e.test.ts",
       "apps/server/src/restore-emergency.test.ts",
+      "apps/server/src/restore-fiscal-e2e.test.ts",
       "apps/server/src/restore-fiscal-receipt.test.ts",
       "apps/server/src/restore-paper-export.test.ts",
       "apps/server/src/restore.test.ts",
@@ -619,8 +623,10 @@ describe("the lists", () => {
       "apps/server/src/testing/zone-process-child.ts",
       "apps/server/src/text-order.test.ts",
       "apps/server/src/till-api.deliveries.test.ts",
+      "apps/server/src/till-api.fiscal-sale-paths.test.ts",
       "apps/server/src/till-api.profile-actions.test.ts",
       "apps/server/src/till-api.profile-zones.test.ts",
+      "apps/server/src/till-api.receipt.test.ts",
       "apps/server/src/till-api.test.ts",
       "apps/server/src/till-attendance-api.test.ts",
       "apps/server/src/till-box-clock-api.test.ts",
@@ -698,17 +704,20 @@ describe("the lists", () => {
       "apps/till/src/state/bill-unsent.test.ts",
       "apps/till/src/state/floor-today.test.ts",
       "apps/till/src/state/printer-order.test.ts",
+      "apps/till/src/till-app-bill-payments.test.ts",
       "apps/till/src/till-app-boot-and-counter.test.ts",
       "apps/till/src/till-app-chain-handed-over.test.ts",
       "apps/till/src/till-app-counter-adjustments.test.ts",
       "apps/till/src/till-app-late-send.test.ts",
       "apps/till/src/till-app-menu-timetable.test.ts",
       "apps/till/src/till-app-move-dishes.test.ts",
+      "apps/till/src/till-app-parties.test.ts",
       "apps/till/src/till-app-split-table.reads.test.ts",
       "apps/till/src/till-app-table-service.test.ts",
       "apps/till/src/till-app.a11y.test.ts",
       "apps/till/src/till-app.test.ts",
       "apps/till/src/widgets/basket-refresh-dialog.test.ts",
+      "apps/till/src/widgets/bill-pay-dialog.test.ts",
       "apps/till/src/widgets/bill-pay-dialog.unsent.test.ts",
       "apps/till/src/widgets/cancel-credit-dialog.test.ts",
       "apps/till/src/widgets/dead-ends-section.test.ts",

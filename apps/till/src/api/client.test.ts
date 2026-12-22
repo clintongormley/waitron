@@ -242,12 +242,12 @@ describe("TillApi", () => {
       invoiceNumber: "FF/7",
       locale: "es-ES",
       issuedAt: "2026-10-05T13:00:00.000Z",
-      issuer: { venueName: "Deli SL", nif: "B12345674", domicile: "Calle Mayor 1, Madrid" },
+      issuer: { venueName: "Deli SL", nif: "B12345674", domicile: "Main Street 1, Madrid" },
       recipient: {
-        legalName: "Cliente SL",
+        legalName: "Customer Ltd",
         taxId: "B87654321",
         countryCode: "ES",
-        address: "Calle Mayor 2, Madrid",
+        address: "Main Street 2, Madrid",
       },
       orderLabel: null,
       orderNumber: 7,
@@ -345,8 +345,8 @@ describe("TillApi", () => {
       invoiceType: "F1" as const,
       recipient: {
         taxId: "B12345674",
-        legalName: "Cliente SL",
-        address: "Calle Mayor 2, 28013 Madrid, Madrid, España",
+        legalName: "Customer Ltd",
+        address: "Main Street 2, 28013 Madrid, Madrid, Spain",
         countryCode: "ES",
       },
     };
@@ -420,7 +420,7 @@ describe("TillApi", () => {
 
   it("retries a fresh cash basket as the same single save-and-pay request", async () => {
     const ticket = {
-      receiptTrim: { headerSubtitle: "Terraza", email: "terraza@example.com" },
+      receiptTrim: { headerSubtitle: "Terrace", email: "terrace@example.com" },
       venueAddress: ["Current Street"],
       receiptSettings: { printAddress: false },
       orderLabel: null,
@@ -485,8 +485,8 @@ describe("TillApi", () => {
     const api = new TillApi("", fetchStub);
     const recipient = {
       taxId: "B12345674",
-      legalName: "Cliente SL",
-      address: "Calle Mayor 2, 28013 Madrid",
+      legalName: "Customer Ltd",
+      address: "Main Street 2, 28013 Madrid",
       countryCode: "ES",
     };
 
@@ -559,7 +559,7 @@ describe("TillApi", () => {
       issuedAt: "2026-08-06T10:00:00.000Z",
       total: "3.00",
       vatBreakdown: [],
-      lines: [{ descriptions: { "es-ES": "Café" }, quantity: "2", gross: "3.00" }],
+      lines: [{ descriptions: { "es-ES": "Coffee" }, quantity: "2", gross: "3.00" }],
       tender: { method: "cash", change: "0.00" },
       qr: "x",
     };
@@ -620,8 +620,8 @@ describe("TillApi", () => {
     const fetchStub = wholeBillReplies("open", "5.00");
     const recipient = {
       taxId: "B12345674",
-      legalName: "Cliente SL",
-      address: "Calle Mayor 2, 28013 Madrid",
+      legalName: "Customer Ltd",
+      address: "Main Street 2, 28013 Madrid",
       countryCode: "ES",
     };
 
@@ -2448,8 +2448,8 @@ describe("TillApi", () => {
 
   it("listStations GETs the venue's active kitchen stations", async () => {
     const stations = [
-      { id: "st-1", name: "Cocina", displayOrder: 0, isDefault: true, active: true, open: true },
-      { id: "st-2", name: "Barra", displayOrder: 1, isDefault: false, active: true, open: false },
+      { id: "st-1", name: "Kitchen", displayOrder: 0, isDefault: true, active: true, open: true },
+      { id: "st-2", name: "Bar", displayOrder: 1, isDefault: false, active: true, open: false },
     ];
     const fetchStub = vi.fn().mockResolvedValue(jsonResponse(stations));
 
@@ -2489,7 +2489,7 @@ describe("TillApi", () => {
 
   it("deviceStations GETs the venue's active stations through the kitchen display's route", async () => {
     const stations = [
-      { id: "st-1", name: "Cocina", displayOrder: 0, isDefault: true, active: true, open: true },
+      { id: "st-1", name: "Kitchen", displayOrder: 0, isDefault: true, active: true, open: true },
     ];
     const fetchStub = vi.fn().mockResolvedValue(jsonResponse(stations));
     const signal = new AbortController().signal;
@@ -2591,7 +2591,7 @@ describe("TillApi", () => {
         unitName: null,
         soldInEach: false,
         quantity: "1",
-        note: "sin gambas",
+        note: "no prawns",
         wasStarted: true,
         movedTo: null,
         reroutedTo: null,
@@ -3652,7 +3652,7 @@ describe("TillApi", () => {
       kind: "holiday",
       startsOn: "2026-07-01",
       endsOn: "2026-07-05",
-      note: "Vacaciones",
+      note: "Holidays",
     });
 
     expect(fetchStub).toHaveBeenCalledWith(
@@ -3665,7 +3665,7 @@ describe("TillApi", () => {
           kind: "holiday",
           startsOn: "2026-07-01",
           endsOn: "2026-07-05",
-          note: "Vacaciones",
+          note: "Holidays",
         }),
       }),
     );
@@ -3695,7 +3695,7 @@ describe("TillApi", () => {
     const zones: FloorZone[] = [
       {
         id: "z1",
-        name: "Terraza",
+        name: "Terrace",
         displayOrder: 0,
         active: true,
         closesAt: null,
@@ -3825,7 +3825,7 @@ describe("TillApi", () => {
         productId: "cafe-large",
         parentProductId: "cafe",
         menuItemId: "mi-cafe",
-        note: "sin azúcar",
+        note: "no sugar",
         listId: null,
         quantity: "1.000",
         unitPriceGross: "1.50",
@@ -4603,7 +4603,7 @@ describe("TillApi", () => {
     const fetchStub = vi.fn(async () => jsonResponse(answer));
     const api = new TillApi("", fetchStub);
 
-    await expect(api.nameToday("t1", "García birthday", 7)).resolves.toEqual(answer);
+    await expect(api.nameToday("t1", "Smith birthday", 7)).resolves.toEqual(answer);
     await expect(api.nameToday("t1", null, 7)).resolves.toEqual(answer);
 
     const sent = fetchStub.mock.calls.map((call) => {
@@ -4611,7 +4611,7 @@ describe("TillApi", () => {
       return [path, init.method, JSON.parse(String(init.body)) as unknown];
     });
     expect(sent).toEqual([
-      ["/api/tables/t1/today/name", "POST", { name: "García birthday", zoneRevision: 7 }],
+      ["/api/tables/t1/today/name", "POST", { name: "Smith birthday", zoneRevision: 7 }],
       ["/api/tables/t1/today/name", "POST", { name: null, zoneRevision: 7 }],
     ]);
   });
@@ -5086,7 +5086,7 @@ describe("TillApi", () => {
       stations: [
         {
           id: "st-1",
-          name: "Cocina",
+          name: "Kitchen",
           available: true,
           today: { open: true, isDefault: true, byHand: null, sendsTo: null, why: "default" },
           queue: [
@@ -5125,7 +5125,7 @@ describe("TillApi", () => {
           ],
           notices: [],
           printersDown: [
-            { printerId: "pr-1", printerName: "Cocina", since: "2026-08-17T10:00:00.000Z" },
+            { printerId: "pr-1", printerName: "Kitchen", since: "2026-08-17T10:00:00.000Z" },
           ],
         },
         { id: "st-2", name: "Deli", available: false, switchedOff: false },
@@ -5170,7 +5170,7 @@ describe("TillApi", () => {
             { id: "st-1", name: "Plancha", available: true },
             { id: "st-2", name: "Deli", available: false },
           ],
-          zones: [{ id: "z-1", name: "Terraza", available: true }],
+          zones: [{ id: "z-1", name: "Terrace", available: true }],
           showNonPassStations: true,
         },
         {
@@ -5324,7 +5324,7 @@ describe("TillApi", () => {
   it("getLocales GETs the public /api/locales list with the browser match", async () => {
     const body = {
       locales: [
-        { code: "es-ES", label: "Español" },
+        { code: "es-ES", label: "Spanish" },
         { code: "en-GB", label: "English" },
       ],
       venueDefault: "es-ES",
@@ -5619,7 +5619,7 @@ describe("TillApi: a seated party", () => {
           workingOrderId: "bill-1",
           invoiceNumber: "FF/12",
           issuedAt: "2026-10-05T12:00:00Z",
-          customerName: "Cliente SL",
+          customerName: "Customer Ltd",
           total: "3.00",
         },
       ],
@@ -5711,7 +5711,7 @@ describe("TillApi: a seated party", () => {
       firedAt: "2026-09-27T10:00:00.000Z",
       remindAt: null,
       lineIds: ["l1"],
-      summary: "2 × Caña",
+      summary: "2 × Beer",
     },
     {
       allergy: null,
@@ -5724,7 +5724,7 @@ describe("TillApi: a seated party", () => {
       firedAt: null,
       remindAt: null,
       lineIds: ["l2", "l3"],
-      summary: "1 × Tarta, 1 × Flan",
+      summary: "1 × Cake, 1 × Flan",
     },
   ];
 
@@ -5733,7 +5733,7 @@ describe("TillApi: a seated party", () => {
       {
         workingOrderId: "wo-4",
         stationId: "st-1",
-        stationName: "Cocina",
+        stationName: "Kitchen",
         since: "2026-09-27T12:00:00.000Z",
       },
     ];
@@ -5770,7 +5770,7 @@ describe("TillApi: a seated party", () => {
         { lines: [{ menuItemId: "mi-cana", quantity: "2" }], release: "fire" as const },
         {
           lines: [
-            { menuItemId: "mi-tarta", quantity: "1" },
+            { menuItemId: "mi-cake", quantity: "1" },
             { menuItemId: "mi-flan", quantity: "1", courseId: "c-postres" },
           ],
           release: "hold" as const,
@@ -5791,7 +5791,7 @@ describe("TillApi: a seated party", () => {
       submissionId: "sub-2",
       expectedPartyRevision: 7,
       expectedEdit: { billId: "wo-1", editorVersion: 3, draftId: null, draftRevision: null },
-      groups: [{ lines: [{ menuItemId: "mi-tarta", quantity: "1" }], release: "hold" as const }],
+      groups: [{ lines: [{ menuItemId: "mi-cake", quantity: "1" }], release: "hold" as const }],
       joinGroupId: "g2",
     };
 
@@ -5810,7 +5810,7 @@ describe("TillApi: a seated party", () => {
         submissionId: "sub-3",
         expectedPartyRevision: 1,
         expectedEdit: { billId: "wo-1", editorVersion: 4, draftId: null, draftRevision: null },
-        groups: [{ lines: [{ menuItemId: "mi-tarta", quantity: "1" }], release: "fire" }],
+        groups: [{ lines: [{ menuItemId: "mi-cake", quantity: "1" }], release: "fire" }],
       }),
     ).rejects.toMatchObject({ code: "party.out_of_date", status: 409 });
   });
@@ -5952,7 +5952,7 @@ describe("TillApi: a seated party", () => {
               lineId: "l1",
               workingOrderId: "wo-1",
               lineNo: 1,
-              name: "Croquetas",
+              name: "Croquettes",
               quantity: "4.000",
               unitPrecision: 0,
               servedQuantity: "2.000",
@@ -6559,7 +6559,7 @@ describe("TillApi: a party's drafts", () => {
           firedAt: "2026-09-28T10:00:00.000Z",
           remindAt: null,
           lineIds: ["l1"],
-          summary: "1 × Caña",
+          summary: "1 × Beer",
         },
       ],
       draft: null,
@@ -6886,11 +6886,11 @@ describe("menuOfferToTillProduct", () => {
       description: null,
       menuName: "Carta",
       placements: [[]],
-      name: "Vino",
+      name: "Wine",
       customerName: null,
       kitchenName: null,
       unit: parentUnit,
-      category: "Vinos",
+      category: "Wines",
       allergens: null,
       diet: null,
       dietOverride: null,
@@ -6900,16 +6900,16 @@ describe("menuOfferToTillProduct", () => {
       variants: [
         {
           id: "wine-carafe",
-          name: "Jarra",
-          customerName: { es: "Jarra carta" },
-          kitchenName: "Jarra KDS",
+          name: "Jug",
+          customerName: { es: "House jug" },
+          kitchenName: "Jug KDS",
           image: "carafe.webp",
           unitPrice: "9.00",
           menuPrice: "9.00",
           available: true,
           unit: litre,
           pricingUnit: "weight",
-          category: "Jarras",
+          category: "Jugs",
           allergens: { sulphites: {} },
           diet: { vegan: "yes", vegetarian: "yes", contains: [] },
           dietOverride: { vegan: "yes" },
@@ -6921,15 +6921,15 @@ describe("menuOfferToTillProduct", () => {
     expect(product.variants).toEqual([
       {
         id: "wine-carafe",
-        name: "Jarra",
-        customerName: { es: "Jarra carta" },
-        kitchenName: "Jarra KDS",
+        name: "Jug",
+        customerName: { es: "House jug" },
+        kitchenName: "Jug KDS",
         image: "carafe.webp",
         unitPrice: "9.00",
         available: true,
         unit: litre,
         pricingUnit: "weight",
-        category: "Jarras",
+        category: "Jugs",
         allergens: { sulphites: {} },
         diet: { vegan: "yes", vegetarian: "yes", contains: [] },
         dietOverride: { vegan: "yes" },
@@ -6939,7 +6939,7 @@ describe("menuOfferToTillProduct", () => {
     ]);
     expect(product).toMatchObject({
       unit: parentUnit,
-      category: "Vinos",
+      category: "Wines",
       allergens: null,
       courseId: null,
     });
@@ -7076,7 +7076,7 @@ describe("menuOfferToTillProduct", () => {
       description: null,
       menuName: "Carta",
       placements: [[]],
-      name: "Café",
+      name: "Coffee",
       customerName: null,
       kitchenName: null,
       unit: {

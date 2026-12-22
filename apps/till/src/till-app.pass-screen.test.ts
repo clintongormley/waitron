@@ -120,7 +120,7 @@ function stubApi(overrides: Record<string, unknown> = {}): TillApi {
     reportBattery: vi.fn().mockResolvedValue(undefined),
     listStaff: vi.fn().mockResolvedValue([]),
     getLocales: vi.fn().mockResolvedValue({
-      locales: [{ code: "es-ES", label: "Español" }],
+      locales: [{ code: "es-ES", label: "Spanish" }],
       venueDefault: "es-ES",
       loginDefault: "es-ES",
     }),
@@ -298,7 +298,7 @@ describe("A773 pass screen: app", () => {
       });
       await flush(el);
       const shell = el.shadowRoot!.querySelector("till-shell")!;
-      const checkTime = page.getByRole("button", { name: "Comprobar la hora" });
+      const checkTime = page.getByRole("button", { name: es["staff_notice.check_time"] });
       if (checkTimeOnPass) await expect.element(checkTime).toBeVisible();
       const more = shell.shadowRoot!.querySelector("[data-floor-bar] .floor-menu")!;
       await openAllZones(shell);
@@ -705,7 +705,7 @@ describe("A773 pass screen: app", () => {
     const options = {
       getLocales: vi.fn().mockResolvedValue({
         locales: [
-          { code: "es-ES", label: "Español" },
+          { code: "es-ES", label: "Spanish" },
           { code: "en-GB", label: "English" },
         ],
         venueDefault: "es-ES",

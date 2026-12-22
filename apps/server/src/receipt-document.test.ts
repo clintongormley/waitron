@@ -250,7 +250,7 @@ describe("the top block (A497)", () => {
     ...FULL_INVOICE_DOCUMENT_FIXTURE.result,
     invoiceType: "F2" as const,
     qr: "",
-    issuer: { venueName: "Charcutería La Buena SL", nif: "B12345678", domicile: "Filed domicile" },
+    issuer: { venueName: "The Good Deli SL", nif: "B12345678", domicile: "Filed domicile" },
   };
   const FULL = { ...SIMPLIFIED, invoiceType: "F1" as const };
 
@@ -298,7 +298,7 @@ describe("the top block (A497)", () => {
       { kind: "logo" },
       bold("Bar La Buena"),
       t("Desde 1952"),
-      t("Charcutería La Buena SL"),
+      t("The Good Deli SL"),
       t("IFZ: B12345678"),
       t("Calle Mayor 1, Local 2"),
       t("03001 Alicante, Alicante/Alacant"),
@@ -315,7 +315,7 @@ describe("the top block (A497)", () => {
       { kind: "logo" },
       bold("Bar La Buena"),
       t("Desde 1952"),
-      t("Charcutería La Buena SL"),
+      t("The Good Deli SL"),
       t("NIF: B12345678"),
       t("Calle Mayor 1, Local 2"),
       t("03001 Alicante, Alicante/Alacant"),
@@ -343,7 +343,7 @@ describe("the top block (A497)", () => {
     );
     expect(block).toEqual([
       { kind: "logo" },
-      bold("Charcutería La Buena SL"),
+      bold("The Good Deli SL"),
       t("NIF: B12345678"),
       t(want),
     ]);
@@ -612,14 +612,14 @@ describe("the simplified receipt's own layout (A663)", () => {
     const input = structuredClone(SIMPLIFIED);
     input.result.lines = [
       {
-        descriptions: { "es-ES": "Jamón ibérico" },
+        descriptions: { "es-ES": "Cured ham" },
         unitName: { es: "kg" },
         quantity: "0.300",
         gross: "9.00",
         net: { unitPrice: "2.73", priceQuantity: "0.100", base: "8.18", tax: "0.82", rate: "10" },
       },
     ];
-    expect(rows(input)).toContainEqual(["Jamón ibérico\u00a00,3\u00a0kg", "9,00", undefined]);
+    expect(rows(input)).toContainEqual(["Cured ham\u00a00,3\u00a0kg", "9,00", undefined]);
   });
 
   it("names a line missing the receipt's language by the non-blank text whose language code sorts first", () => {
@@ -671,8 +671,8 @@ describe("the simplified receipt's price each is the price the line was sold at"
   const locked = (overrides: Partial<LockedLine>): LockedLine => ({
     grossUnitPrice: "1.00",
     quantity: "1",
-    name: "Jamón",
-    descriptions: { "es-ES": "Jamón" },
+    name: "Ham",
+    descriptions: { "es-ES": "Ham" },
     category: null,
     unitName: { es: "kg" },
     unitPrecision: 3,
@@ -712,7 +712,7 @@ describe("the simplified receipt's price each is the price the line was sold at"
 
   it("prints none for a line that carries no recorded price", () => {
     const input = structuredClone(SIMPLIFIED);
-    input.result.lines = [{ descriptions: { "es-ES": "Caña" }, quantity: "2", gross: "5.40" }];
+    input.result.lines = [{ descriptions: { "es-ES": "Beer" }, quantity: "2", gross: "5.40" }];
     const printed = buildReceiptDocument(input).elements.flatMap((e) =>
       e.kind === "text" ? [e.text] : [],
     );
@@ -732,7 +732,7 @@ describe("the full invoice's heading, customer block, table and totals (A663)", 
     const input = structuredClone(FULL_INVOICE_DOCUMENT_FIXTURE);
     input.result.lines = [
       {
-        descriptions: { "es-ES": "Menú del día" },
+        descriptions: { "es-ES": "Set lunch" },
         unitName: { es: "ud" },
         quantity: "1",
         gross: "9.00",
@@ -795,11 +795,11 @@ describe("the full invoice's heading, customer block, table and totals (A663)", 
     ]);
   });
 
-  it("prints the owner's menu del día: 9,09, less 0,91, base imponible 8,18, IVA 0,82", () => {
+  it("prints the owner's set lunch: 9,09, less 0,91, tax base 8,18, VAT 0,82", () => {
     const document = ownerMenu([{ rate: "10.00", base: "8.18", tax: "0.82" }]);
     expect(tableOf(document).withRate).toBe(false);
     expect(tableOf(document).rows).toMatchObject([
-      { units: "1", item: "Menú del día", price: "9,09", amount: "9,09" },
+      { units: "1", item: "Set lunch", price: "9,09", amount: "9,09" },
       { units: "", item: "Descuento 10\u00a0%", price: "", amount: "-0,91" },
     ]);
     expect(amountRows(document)).toEqual(
@@ -827,7 +827,7 @@ describe("the full invoice's heading, customer block, table and totals (A663)", 
     const input = structuredClone(FULL_INVOICE_DOCUMENT_FIXTURE);
     input.result.lines[0]!.unitName = { es: "ud" };
     input.result.lines[1] = {
-      descriptions: { "es-ES": "Jamón ibérico" },
+      descriptions: { "es-ES": "Cured ham" },
       unitName: { es: "kg" },
       quantity: "0.35",
       gross: "42.00",
@@ -835,7 +835,7 @@ describe("the full invoice's heading, customer block, table and totals (A663)", 
     };
     const rows = tableOf(buildReceiptDocument(input)).rows;
     expect(rows[0]).toMatchObject({ units: "1" });
-    expect(rows.find((r) => r.item === "Jamón ibérico")).toMatchObject({
+    expect(rows.find((r) => r.item === "Cured ham")).toMatchObject({
       units: "0,35 kg",
       price: "109,09",
       amount: "38,18",
@@ -845,7 +845,7 @@ describe("the full invoice's heading, customer block, table and totals (A663)", 
   it("prints an extra priced per portion at its price per portion and nothing after it", () => {
     const input = structuredClone(FULL_INVOICE_DOCUMENT_FIXTURE);
     input.result.lines.push({
-      descriptions: { "es-ES": "Queso extra" },
+      descriptions: { "es-ES": "Extra cheese" },
       parentLineNo: 2,
       unitName: { es: "kg" },
       quantity: "0.100",
@@ -853,7 +853,7 @@ describe("the full invoice's heading, customer block, table and totals (A663)", 
       net: { unitPrice: "1.24", priceQuantity: "0.050", base: "2.48", tax: "0.52", rate: "21" },
     });
     const rows = tableOf(buildReceiptDocument(input)).rows;
-    expect(rows.find((r) => r.item === "Queso extra")).toMatchObject({
+    expect(rows.find((r) => r.item === "Extra cheese")).toMatchObject({
       units: "2",
       itemIndent: 2,
       price: "1,24",
@@ -880,7 +880,7 @@ describe("the full invoice's heading, customer block, table and totals (A663)", 
         },
       },
       {
-        descriptions: { "es-ES": "Pan de pueblo" },
+        descriptions: { "es-ES": "Farmhouse bread" },
         quantity: "1",
         gross: "2.25",
         listGross: "2.50",
@@ -904,7 +904,7 @@ describe("the full invoice's heading, customer block, table and totals (A663)", 
     const rows = tableOf(document).rows;
     expect(rows.map((r) => [r.item, r.amount, r.rate])).toEqual([
       ["Rioja crianza", "24,79", "21\u00a0%"],
-      ["Pan de pueblo", "2,27", "10\u00a0%"],
+      ["Farmhouse bread", "2,27", "10\u00a0%"],
       ["Descuento 10\u00a0%", "-2,48", "21\u00a0%"],
       ["Descuento 10\u00a0%", "-0,22", "10\u00a0%"],
     ]);
@@ -929,7 +929,7 @@ describe("the full invoice's heading, customer block, table and totals (A663)", 
   it("puts the end rows in the table with the header, before «Precios sin IVA», when an unfiled dish comes last", () => {
     const input = burgerAndBread();
     input.result.billAdjustments = [{ kind: "discount", percentBp: 1000, amount: "1.33" }];
-    input.result.lines.push({ descriptions: { "es-ES": "Café" }, quantity: "1", gross: "1.50" });
+    input.result.lines.push({ descriptions: { "es-ES": "Coffee" }, quantity: "1", gross: "1.50" });
     const elements = buildReceiptDocument(input).elements;
     const tables = elements.flatMap((e) => (e.kind === "table" ? [e.table] : []));
     expect(tables).toHaveLength(1);
@@ -961,7 +961,7 @@ describe("the full invoice's heading, customer block, table and totals (A663)", 
     const input = structuredClone(FULL_INVOICE_DOCUMENT_FIXTURE);
     input.result.lines = [
       {
-        descriptions: { "es-ES": "Jamón ibérico" },
+        descriptions: { "es-ES": "Cured ham" },
         unitName: { es: "kg" },
         quantity: "0.123",
         gross: comped ? "0.00" : "2.65",
@@ -992,16 +992,16 @@ describe("the full invoice's heading, customer block, table and totals (A663)", 
     return tableOf(buildReceiptDocument(input)).rows;
   };
 
-  it("prints the jamón under a kilo at its price, with its own discount (owner, Q9)", () => {
+  it("prints the ham under a kilo at its price, with its own discount (owner, Q9)", () => {
     expect(hamRows(false)).toMatchObject([
-      { units: "0,123 kg", item: "Jamón ibérico", price: "21,82", amount: "2,68" },
+      { units: "0,123 kg", item: "Cured ham", price: "21,82", amount: "2,68" },
       { item: "Descuento 10\u00a0%", amount: "-0,27" },
     ]);
   });
 
-  it("prints a comped jamón's value and Descuento 100 %", () => {
+  it("prints a comped ham's value and Descuento 100 %", () => {
     expect(hamRows(true)).toMatchObject([
-      { units: "0,123 kg", item: "Jamón ibérico", price: "21,82", amount: "2,68" },
+      { units: "0,123 kg", item: "Cured ham", price: "21,82", amount: "2,68" },
       { item: "Descuento 100\u00a0%", amount: "-2,68" },
     ]);
   });
@@ -1010,7 +1010,7 @@ describe("the full invoice's heading, customer block, table and totals (A663)", 
     const input = structuredClone(FULL_INVOICE_DOCUMENT_FIXTURE);
     input.result.lines = [
       {
-        descriptions: { "es-ES": "Hamburguesa" },
+        descriptions: { "es-ES": "Burger" },
         quantity: "1",
         gross: "0.00",
         listGross: "10.00",
@@ -1029,7 +1029,7 @@ describe("the full invoice's heading, customer block, table and totals (A663)", 
     input.result.vatBreakdown = [{ rate: "10.00", base: "0.00", tax: "0.00" }];
     input.result.total = "0.00";
     expect(tableOf(buildReceiptDocument(input)).rows.map((r) => r.item)).toEqual([
-      "Hamburguesa",
+      "Burger",
       "Descuento",
       "Descuento 100\u00a0%",
     ]);
@@ -1074,7 +1074,7 @@ describe("the full invoice's heading, customer block, table and totals (A663)", 
     const input = structuredClone(FULL_INVOICE_DOCUMENT_FIXTURE);
     input.result.lines = [
       {
-        descriptions: { "es-ES": "Jamón ibérico" },
+        descriptions: { "es-ES": "Cured ham" },
         unitName: { es: "kg" },
         quantity: "0.300",
         gross: "9.00",
@@ -1089,7 +1089,7 @@ describe("the full invoice's heading, customer block, table and totals (A663)", 
       },
     ];
     expect(amountRows(buildReceiptDocument(input))).toContainEqual([
-      "0,3 kg Jamón ibérico (IVA incluido)",
+      "0,3 kg Cured ham (IVA incluido)",
       "9,00 €",
     ]);
   });
@@ -1098,7 +1098,7 @@ describe("the full invoice's heading, customer block, table and totals (A663)", 
     const input = structuredClone(FULL_INVOICE_DOCUMENT_FIXTURE);
     input.result.lines = [
       {
-        descriptions: { "es-ES": "Tostada" },
+        descriptions: { "es-ES": "Toast" },
         unitName: { es: "ud" },
         quantity: "1",
         gross: "3.00",
@@ -1111,7 +1111,7 @@ describe("the full invoice's heading, customer block, table and totals (A663)", 
         gross: "1.00",
       },
       {
-        descriptions: { "es-ES": "Jamón" },
+        descriptions: { "es-ES": "Ham" },
         parentLineNo: 1,
         unitName: { es: "kg" },
         quantity: "0.050",
@@ -1121,7 +1121,7 @@ describe("the full invoice's heading, customer block, table and totals (A663)", 
     expect(amountRows(buildReceiptDocument(input))).toEqual(
       expect.arrayContaining([
         ["2 × Pan", "1,00 €"],
-        ["0,05 kg Jamón", "2,00 €"],
+        ["0,05 kg Ham", "2,00 €"],
       ]),
     );
   });
@@ -1479,7 +1479,7 @@ it.each(["58mm", "80mm"] as const)(
 );
 
 describe("identical dishes on the receipt (A803)", () => {
-  const draftBeer = { descriptions: { "es-ES": "Caña" }, quantity: "1", gross: "1.50" };
+  const draftBeer = { descriptions: { "es-ES": "Beer" }, quantity: "1", gross: "1.50" };
   const spicyPotatoes = { descriptions: { "es-ES": "Bravas" }, quantity: "1", gross: "6.00" };
   const oneRate = [{ rate: "10.00", base: "8.18", tax: "0.82" }];
   const simplified = (lines: ReceiptDocumentInput["result"]["lines"], vatBreakdown = oneRate) => {
@@ -1502,10 +1502,10 @@ describe("identical dishes on the receipt (A803)", () => {
     );
   };
 
-  it("A803 portion grouping: two filed rows of Caña at 1.50 print Caña 2 3,00", () => {
+  it("A803 portion grouping: two filed rows of Beer at 1.50 print Beer 2 3,00", () => {
     const rows = simplified([draftBeer, spicyPotatoes, draftBeer]);
     expect(rows.slice(2, 4)).toEqual([
-      ["Caña\u00a0×\u00a02", "3,00"],
+      ["Beer\u00a0×\u00a02", "3,00"],
       ["Bravas", "6,00"],
     ]);
   });
@@ -1523,10 +1523,10 @@ describe("identical dishes on the receipt (A803)", () => {
       },
     ]);
     expect(rows.slice(2, 7)).toEqual([
-      ["Caña", "1,50"],
-      ["Caña", "1,60"],
-      ["Caña", "2,00"],
-      ["Caña", "1,50"],
+      ["Beer", "1,50"],
+      ["Beer", "1,60"],
+      ["Beer", "2,00"],
+      ["Beer", "1,50"],
       ["  Descuento 100\u00a0%", "-1,50"],
     ]);
     const twoRates = [
@@ -1534,8 +1534,8 @@ describe("identical dishes on the receipt (A803)", () => {
       { rate: "21.00", base: "1.24", tax: "0.26" },
     ];
     expect(simplified([draftBeer, draftBeer], twoRates).slice(2, 4)).toEqual([
-      ["Caña", "1,50"],
-      ["Caña", "1,50"],
+      ["Beer", "1,50"],
+      ["Beer", "1,50"],
     ]);
   });
 
@@ -1555,15 +1555,15 @@ describe("identical dishes on the receipt (A803)", () => {
 
   it("A803 portion grouping: measured rows never group", () => {
     const ham = {
-      descriptions: { "es-ES": "Jamón" },
+      descriptions: { "es-ES": "Ham" },
       unitName: { es: "kg" },
       unitPrecision: 3,
       quantity: "0.150",
       gross: "4.50",
     };
     expect(simplified([ham, ham]).slice(2, 4)).toEqual([
-      ["Jamón\u00a00,15\u00a0kg", "4,50"],
-      ["Jamón\u00a00,15\u00a0kg", "4,50"],
+      ["Ham\u00a00,15\u00a0kg", "4,50"],
+      ["Ham\u00a00,15\u00a0kg", "4,50"],
     ]);
   });
 
@@ -1594,8 +1594,8 @@ describe("identical dishes on the receipt (A803)", () => {
       e.kind === "table" ? e.table.rows : [],
     );
     expect(rows.map((row) => [row.units, row.item, row.amount])).toEqual([
-      ["1", "Caña", "1,36"],
-      ["1", "Caña", "1,36"],
+      ["1", "Beer", "1,36"],
+      ["1", "Beer", "1,36"],
     ]);
   });
 });
@@ -2006,7 +2006,7 @@ describe("the corrective invoice (R5)", () => {
   const corrective = (paperWidth: "58mm" | "80mm", invoiceLocale: string) => {
     const bytes = formatReceipt({
       result: CORRECTIVE,
-      issuer: { venueName: "Charcutería La Buena", nif: "B12345678" },
+      issuer: { venueName: "The Good Deli", nif: "B12345678" },
       receipt: {},
       invoiceLocale,
       namesLocale: invoiceLocale,
@@ -2071,7 +2071,7 @@ describe("the corrective invoice (R5)", () => {
     printedLines(
       formatReceipt({
         result,
-        issuer: { venueName: "Charcutería La Buena", nif: "B12345678" },
+        issuer: { venueName: "The Good Deli", nif: "B12345678" },
         receipt: {},
         invoiceLocale: locale,
         namesLocale: locale,
@@ -2137,7 +2137,7 @@ describe("the corrective invoice (R5)", () => {
   it("carries the real day of sale onto the A4 page", () => {
     const [page] = layoutA4Invoice({
       result: { ...REPLACEMENT, saleDay: SALE_DAY },
-      issuer: { venueName: "Charcutería La Buena", nif: "B12345678" },
+      issuer: { venueName: "The Good Deli", nif: "B12345678" },
       receipt: {},
       invoiceLocale: "en-GB",
     });
@@ -2206,7 +2206,7 @@ describe("the corrective invoice (R5)", () => {
       );
       const table = buildReceiptDocument({
         result: FULL_REPLACEMENT,
-        issuer: { venueName: "Charcutería La Buena", nif: "B12345678" },
+        issuer: { venueName: "The Good Deli", nif: "B12345678" },
         receipt: {},
         invoiceLocale: locale,
         paperWidth,
@@ -2215,7 +2215,7 @@ describe("the corrective invoice (R5)", () => {
     },
   );
 
-  // A restatement of A/41 (croquetas 6.00 at 10%, a caña 2.00 at 21%): the caña given back whole and
+  // A restatement of A/41 (croquettes 6.00 at 10%, a beer 2.00 at 21%): the beer given back whole and
   // 1.00 of goodwill naming no dish, so the bill comes to 5.00 and nothing is left at 21%.
   const RESTATEMENT: ReceiptDocumentInput["result"] = {
     ...CORRECTIVE,
@@ -2265,7 +2265,7 @@ describe("the corrective invoice (R5)", () => {
       expect(lines.slice(at).join(" ").startsWith(`${heading} ---`), lines.join("\n")).toBe(true);
       const [croquetas, cana] = RESTATEMENT.lines.map((line) => line.descriptions[locale]!);
       expect(lines).toContain(`${croquetas} ${formatAmount("6.00", locale)}`);
-      // Nothing is left at 21%, so the caña and its comp name their rate.
+      // Nothing is left at 21%, so the beer and its comp name their rate.
       expect(lines).toContain(`${cana} ${formatAmount("2.00", locale)} ${rateIn(locale, "21")}`);
       const comp = adjustmentLabel({ kind: "comp" }, locale, label).replace("\u00a0", " ");
       expect(lines).toContain(`${comp} -${formatAmount("2.00", locale)} ${rateIn(locale, "21")}`);
@@ -2374,7 +2374,7 @@ describe("the corrective invoice (R5)", () => {
       expect(text).toContain(`${label.total} ${formatMoney("18.59", locale)}`);
       const table = buildReceiptDocument({
         result: FULL_RESTATEMENT,
-        issuer: { venueName: "Charcutería La Buena", nif: "B12345678" },
+        issuer: { venueName: "The Good Deli", nif: "B12345678" },
         receipt: {},
         invoiceLocale: locale,
         paperWidth,
@@ -2390,7 +2390,7 @@ describe("the corrective invoice (R5)", () => {
     },
   );
 
-  // A/41 with bread 1.04 at 4% beside it, restated: 1.00 back at 10% and the caña's 3.63 back at
+  // A/41 with bread 1.04 at 4% beside it, restated: 1.00 back at 10% and the beer's 3.63 back at
   // 21%, both naming no dish, so the VAT table holds 10% and 4% and nothing at 21%.
   const RESTATED_AWAY: ReceiptDocumentInput["result"] = {
     ...RESTATEMENT,
@@ -2502,7 +2502,7 @@ describe("the corrective invoice (R5)", () => {
       expect(text).not.toContain(`${label.taxableBase} ${rateIn(locale, "21")}`);
       const table = buildReceiptDocument({
         result: FULL_RESTATED_AWAY,
-        issuer: { venueName: "Charcutería La Buena", nif: "B12345678" },
+        issuer: { venueName: "The Good Deli", nif: "B12345678" },
         receipt: {},
         invoiceLocale: locale,
         paperWidth,
@@ -2531,7 +2531,7 @@ describe("the corrective invoice (R5)", () => {
     expect(lines.join("\n")).not.toContain(`-${formatAmount("0.00", "es-ES")}`);
     const table = buildReceiptDocument({
       result,
-      issuer: { venueName: "Charcutería La Buena", nif: "B12345678" },
+      issuer: { venueName: "The Good Deli", nif: "B12345678" },
       receipt: {},
       invoiceLocale: "es-ES",
       paperWidth: "80mm",
@@ -2628,7 +2628,7 @@ describe("the corrective invoice (R5)", () => {
       const page = (result: ReceiptDocumentInput["result"]) =>
         layoutA4Invoice({
           result,
-          issuer: { venueName: "Charcutería La Buena", nif: "B12345678" },
+          issuer: { venueName: "The Good Deli", nif: "B12345678" },
           receipt: {},
           invoiceLocale: locale,
         })[0]!.elements.flatMap((element) => (element.kind === "text" ? [element.text] : []));
@@ -2647,7 +2647,7 @@ describe("the corrective invoice (R5)", () => {
   it("marks a reprint as a copy", () => {
     const input = {
       result: CORRECTIVE,
-      issuer: { venueName: "Charcutería La Buena", nif: "B12345678" },
+      issuer: { venueName: "The Good Deli", nif: "B12345678" },
       receipt: {},
       invoiceLocale: "es-ES",
     };
