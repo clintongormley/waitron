@@ -13,7 +13,11 @@ import type { FiscalBackend } from "@waitron/fiscal";
 import { enqueuePrintJob, type EscSetting } from "@waitron/printing";
 import { AppError, saleId as brandSaleId, type SaleId } from "@waitron/shared";
 import { readInvoicePrinterChoices } from "./document-printer-offers.js";
-import { endQueuedEmails, reserveInvoiceDelivery } from "./invoice-delivery.js";
+import {
+  endQueuedEmails,
+  reserveInvoiceDelivery,
+  type InvoiceDelivery,
+} from "./invoice-delivery.js";
 import { readReceiptEmailDeliveries, type PrinterOffer } from "./invoice-delivery-status.js";
 import { optionalDocument } from "./optional-document.js";
 import { deliverOwedEarlier } from "./owed-earlier-documents.js";
@@ -109,14 +113,15 @@ async function owedCreditOf(tx: Transaction, invoiceSaleId: string): Promise<Sal
 
 /**
  * Ends the original email, waiting for any address but `keepTo`, of the credit filed beside
- * `invoiceSaleId`, and answers that credit, which is then owed whatever {@link owedCreditOf} says.
+ * `invoiceSaleId`, and answers that credit unless a receipt printer has printed it: it is then owed
+ * whatever {@link owedCreditOf} says.
  */
 export async function endWaitingCreditEmail(
   tx: Transaction,
   invoiceSaleId: string,
   keepTo?: string,
 ): Promise<SaleId[]> {
-  const credit = await creditOf(tx, invoiceSaleId, noCompletedPrint(tx));
+  const credit = await creditOf(tx, invoiceSaleId);
   if (credit === undefined) return [];
   const ended = await optionalDocument(tx, "deliverReissueCredit", credit, () =>
     endQueuedEmails(
@@ -128,26 +133,56 @@ export async function endWaitingCreditEmail(
       )!,
     ),
   );
-  return ended?.length ? [credit] : [];
+  if (!ended?.length) return [];
+  return (await creditOf(tx, invoiceSaleId, noCompletedPrint(tx))) === undefined ? [] : [credit];
 }
 
-/** Emails the credit owed with full invoice `invoiceSaleId` to the address that invoice goes to,
- * instead of any other its email still waits for. One that cannot be sent stays, or is recorded as,
- * not delivered. */
+/** Whether an original of full invoice `invoiceSaleId` was emailed to `recipient` and sent. */
+async function originalEmailedTo(
+  tx: Transaction,
+  invoiceSaleId: string,
+  recipient: string,
+): Promise<boolean> {
+  const [sent] = await tx
+    .select({ id: invoiceDeliveries.id })
+    .from(invoiceDeliveries)
+    .where(
+      and(
+        eq(invoiceDeliveries.saleId, invoiceSaleId),
+        eq(invoiceDeliveries.medium, "email"),
+        eq(invoiceDeliveries.designation, "original"),
+        eq(invoiceDeliveries.status, "sent"),
+        eq(invoiceDeliveries.recipient, recipient),
+      ),
+    )
+    .limit(1);
+  return sent !== undefined;
+}
+
+/**
+ * Emails the credit owed with full invoice `invoiceSaleId` to the address that invoice goes to. With
+ * the invoice's original, that replaces any other address its email still waits for. A duplicate may
+ * go to somebody other than the customer, so it takes the credit only to an address an original was
+ * emailed to. A credit that cannot be sent stays, or is recorded as, not delivered.
+ */
 export async function emailOwedCredit(
   tx: Transaction,
   invoiceSaleId: string,
+  designation: InvoiceDelivery["designation"],
   request: { requestKey: string; personId: string; recipient: string },
 ): Promise<void> {
-  const moved = await endWaitingCreditEmail(tx, invoiceSaleId, request.recipient);
+  const original = designation === "original";
+  if (!original && !(await originalEmailedTo(tx, invoiceSaleId, request.recipient))) return;
+  const moved = original ? await endWaitingCreditEmail(tx, invoiceSaleId, request.recipient) : [];
   const owed = moved.length > 0 ? moved : await owedCreditOf(tx, invoiceSaleId);
   await deliverOwedEarlier(tx, owed, request.personId, (creditId) =>
     reserveInvoiceDelivery(tx, creditId, { ...request, medium: "email" }),
   );
 }
 
-/** {@link emailOwedCredit}, printing its original on receipt printer `printer`; `moved` is the
- * credit {@link endWaitingCreditEmail} answered, if the caller ended one. */
+/** Prints the original of the credit owed with full invoice `invoiceSaleId` on receipt printer
+ * `printer`; `moved` is the credit {@link endWaitingCreditEmail} answered, if the caller ended one.
+ * One that cannot be printed stays, or is recorded as, not delivered. */
 export async function printOwedCredit(
   tx: Transaction,
   deps: { backend: FiscalBackend; cfg: TradingContext },

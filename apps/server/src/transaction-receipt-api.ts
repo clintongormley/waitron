@@ -502,6 +502,7 @@ export function mountTransactionReceiptApi(
           await tx
             .insert(receiptReprints)
             .values({ saleId: id, printJobId: copy.jobId, personId: session.personId });
+        await printOwedCredit(tx, deps, id, session.personId, printer);
       });
       return c.body(null, 200);
     }),

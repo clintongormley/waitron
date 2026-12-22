@@ -160,8 +160,8 @@ export async function requestPrintDelivery(
   return rowAttempt(row);
 }
 
-/** Emails the invoice, and a credit owed with it. `transport` is asked only for a new request, so a
- * replay is answered even when it would throw. */
+/** Emails the invoice, and a credit owed with it as {@link emailOwedCredit} allows. `transport` is
+ * asked only for a new request, so a replay is answered even when it would throw. */
 export async function requestEmailDelivery(
   tx: Transaction,
   saleId: string,
@@ -186,7 +186,7 @@ export async function requestEmailDelivery(
     medium: "email",
     recipient: request.recipient,
   });
-  await emailOwedCredit(tx, saleId, request);
+  await emailOwedCredit(tx, saleId, row.designation, request);
   return rowAttempt(row);
 }
 
@@ -229,7 +229,10 @@ export async function retryEmailDelivery(
     recipient: ended.recipient!,
     madeByRetry: true,
   });
-  await emailOwedCredit(tx, saleId, { ...request, recipient: ended.recipient! });
+  await emailOwedCredit(tx, saleId, row.designation, {
+    ...request,
+    recipient: ended.recipient!,
+  });
   return rowAttempt(row);
 }
 

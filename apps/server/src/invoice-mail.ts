@@ -3,6 +3,7 @@ import {
   invoiceDeliveries,
   printJobs,
   readVenue,
+  sales,
   withTransaction,
   type Database,
   type OutgoingMailFailureCode,
@@ -20,7 +21,18 @@ import {
 } from "./invoice-delivery.js";
 import { composeInvoiceEmail, invoiceOutcome, type InvoiceEmailPrivacy } from "./invoice-email.js";
 import type { ClaimedMail, MailKindOwner } from "./mail-sender.js";
+import { listableDocument } from "./owed-receipts.js";
 import type { ReceiptDocumentInput } from "./receipt-document.js";
+
+/** Whether a failed email of sale `saleId` may be sent again: only while {@link listableDocument}
+ * keeps it, so never a receipt a full invoice has replaced. */
+async function stillDeliverable(tx: Transaction, saleId: string): Promise<boolean> {
+  const [sale] = await tx
+    .select({ id: sales.id })
+    .from(sales)
+    .where(and(eq(sales.id, saleId), listableDocument(tx, sales.id)));
+  return sale !== undefined;
+}
 
 /** Email refusals the queue does not resend by itself. */
 const RESEND_REFUSALS: ReadonlySet<OutgoingMailFailureCode> = new Set([
@@ -98,7 +110,10 @@ export function invoiceMail(deps: {
       }
       const attempt = mail.params.attempt as number;
       if (delivery) {
-        const retry = !(outcome.status === "rejected" && RESEND_REFUSALS.has(outcome.failureCode));
+        const retry =
+          outcome.status === "rejected" &&
+          !RESEND_REFUSALS.has(outcome.failureCode) &&
+          (await stillDeliverable(tx, delivery.saleId));
         await settleInvoiceEmail(tx, delivery, attempt, invoiceOutcome(outcome), now, retry);
       } else if (outcome.status === "unknown" && outcome.failureCode === "mail.claim_abandoned") {
         await abandonInvoiceEmail(tx, mail.subjectId, now);

@@ -40,6 +40,7 @@ import { completeBillPayment, issueIfFullyPaid } from "./bill-payment-settlement
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { closeOfDayConfig, issueBillAtClose } from "./close-of-day.js";
 import { startInvoiceEmail } from "./invoice-delivery.js";
+import { invoiceMail } from "./invoice-mail.js";
 import type { CloseDeferredRequest } from "./deferred-close-types.js";
 import { departureOwesReceipt, printOwedTickets } from "./owed-receipts.js";
 import * as receiptPrint from "./receipt-print.js";
@@ -936,7 +937,7 @@ describe("a payer's own receipt", () => {
         }),
       );
       expect(queued.json).toMatchObject({ status: "queued", designation: "original" });
-      return { saleId: made.saleId, deliveryId: String(queued.json.id) };
+      return { ...made, deliveryId: String(queued.json.id) };
     }
 
     const replace = async (saleId: string) =>
@@ -976,6 +977,59 @@ describe("a payer's own receipt", () => {
       await replace(saleId);
 
       expect(await mailOf(deliveryId)).toEqual(before);
+    });
+
+    it.each(
+      RECEIPTS.flatMap((receipt) => [
+        { kind: receipt[0], receipt, replaced: true, then: "is not retried" },
+        { kind: receipt[0], receipt, replaced: false, then: "is retried while it stands" },
+      ]),
+    )("$kind the mail server refuses $then", async ({ receipt, replaced }) => {
+      const { saleId, deliveryId } = await emailed(receipt);
+      const owner = invoiceMail({
+        db: venue.db,
+        readDocument: () => Promise.reject(new Error("not composed here")),
+      });
+      const [mail] = await venue.db
+        .select()
+        .from(outgoingMail)
+        .where(eq(outgoingMail.dedupeKey, `invoice:${deliveryId}`));
+      const claimed = await inTx(venue, (tx) => owner.claim(tx, mail!, new Date()));
+      if (claimed === null || !("prepared" in claimed))
+        throw new Error("the email was not claimed");
+      if (replaced) await replace(saleId);
+      await inTx(venue, (tx) =>
+        owner.settle(
+          tx,
+          mail!,
+          { status: "rejected", failureCode: "email.test_refused", serverRefused: true },
+          new Date(),
+          claimed.prepared,
+        ),
+      );
+
+      const emails = (await deliveriesOf(saleId)).filter(({ medium }) => medium === "email");
+      expect(emails).toMatchObject([
+        { designation: "original", status: "failed" },
+        ...(replaced ? [] : [{ designation: "original", status: "queued" }]),
+      ]);
+      expect(await alertsOf(venue, saleId)).toEqual([]);
+    });
+
+    it("a bill's own receipt ended before it went offers no retry, and refuses one", async () => {
+      const { tabId, saleId, deliveryId } = await emailed(RECEIPTS[1]!);
+      await replace(saleId);
+      const path = `/api/sales/${tabId}/deliveries`;
+      const offered = await send(venue.app, venue.cookie, "GET", `${path}?medium=email`);
+
+      expect(ok(offered).json).toMatchObject({
+        current: { id: deliveryId, failureCode: "switched" },
+        actions: { retryOriginal: null },
+      });
+      expect(await post(`${path}/${deliveryId}/retry`, { requestKey: randomUUID() })).toMatchObject(
+        { status: 409, json: { code: "invoice_delivery.active" } },
+      );
+      expect((await deliveriesOf(saleId)).map(({ status }) => status)).not.toContain("queued");
     });
 
     it.each(RECEIPTS)("%s already sent stays sent", async (...receipt) => {
