@@ -51,7 +51,7 @@ describe("bounded certificate opening", () => {
     });
   });
 
-  it("accepts a valid reply after four seconds on a busy box", async () => {
+  it("does not stop the opener at four seconds", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       const opening = openCertificate(candidate.pfx, candidate.passphrase, { rewriteOld: true });
