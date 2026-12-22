@@ -2126,7 +2126,7 @@ describe("till-app", () => {
         const reopened = await selectDebt(el);
 
         expect(pausedDialog(el)).toBeNull();
-        expect((reopened as unknown as { unconfirmed: boolean }).unconfirmed).toBe(true);
+        expect(reopened.tenderUnanswered).toBe(true);
         expect((await openSharedFoundPay(reopened)).confirmationLocked).toBe(true);
         expect(inDialog(el, "wt-form-actions")?.error).toBe(t("bill_pay.unconfirmed"));
       } finally {
@@ -2327,13 +2327,13 @@ describe("till-app", () => {
     );
     it("A773 Find a bill keeps the original request through a retry authentication refusal", async () => {
       const { el, form, collect, first, pay } = await unansweredCard();
-      expect(form.unconfirmed).toBe(true);
+      expect(form.tenderUnanswered).toBe(true);
       collect
         .mockRejectedValueOnce({ code: "session.required", status: 401 })
         .mockResolvedValue(receivedManual());
       await press(el, "[data-pay-confirm]");
       await expect.poll(() => collect.mock.calls.length).toBe(4);
-      expect(form.unconfirmed).toBe(true);
+      expect(form.tenderUnanswered).toBe(true);
       expect(pay.confirmationLocked).toBe(true);
       await press(el, "[data-pay-confirm]");
       await expect.poll(() => collect.mock.calls.length).toBe(5);

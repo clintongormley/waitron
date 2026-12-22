@@ -16,6 +16,7 @@ import {
   cardPaymentOf,
   cash,
   choosePayMethod,
+  choosePayWay,
   closeBillPay,
   dialog,
   diskFullNotice,
@@ -4646,17 +4647,22 @@ it.each([false, true])("the guest share names the found bill (Counter %s)", asyn
   );
 });
 
-it.each([true, false])(
-  "an unanswered guest card offers Check again without the next guest (phone %s)",
-  async (smallScreen) => {
+it.each([
+  [true, "share"],
+  [false, "share"],
+  [true, "contribution"],
+  [false, "contribution"],
+] as const)(
+  "an unanswered card offers Check again without the next guest (phone %s, %s)",
+  async (smallScreen, kind) => {
     await pageAt(smallScreen ? 390 : 1280, smallScreen ? 844 : 800);
     onTestFinished(resetPage);
     const payment = cardPaymentOf({
       state: "pending",
       applied: "26.00",
       entry: "reader",
-      kind: "share",
-      shareOf: 2,
+      kind,
+      ...(kind === "share" && { shareOf: 2 }),
     });
     const balance = { ...owing, reserved: "26.00", outstanding: "26.00", payments: [payment] };
     const { el, api } = await findBill(
@@ -4666,12 +4672,17 @@ it.each([true, false])(
     );
     previewCard(api, "26.00");
     await openCollectionPay(el);
-    await splitAmong(el, 2);
+    if (kind === "share") await splitAmong(el, 2);
+    else {
+      await choosePayWay(el, "contribution");
+      await type(el, "amount", "26");
+    }
     await takeBillPaymentFromDialog(el);
     await expect.poll(() => dialog(el)?.taken?.pending).toBeTruthy();
     expect(inDialog(el, "till-paid-screen")).toBeNull();
     expect(inDialog(el, "[data-check-pending]")).toBeTruthy();
     await flush(el);
+    expect(amountOn(dialog(el)!)).toBe(money("26.00"));
     expect(edges(dialog(el)!)).toEqual(smallScreen ? [0, 390] : [860, 1280]);
     expect(offered(dialog(el)!)).toEqual(["none", "none", "none"]);
   },
