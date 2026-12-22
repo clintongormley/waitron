@@ -3465,14 +3465,23 @@ it.each([...new Set([...SUPPORTED_LOCALE_CODES, "ca-ES", "ca-ES-valencia", "gl-E
   (locale) => {
     const english = printedReportText("en-GB");
     const words = printedReportText(locale);
-    expect(Object.keys(words).sort()).toEqual(Object.keys(english).sort());
-    checkWords(english, words);
+    const captions = CALIBRATION_PAGE_WORDS[locale];
+    expect(Object.keys(captions).sort()).toEqual(
+      Object.keys(CALIBRATION_PAGE_WORDS["en-GB"]).sort(),
+    );
+    checkWords({ ...CALIBRATION_PAGE_WORDS["en-GB"] }, { ...captions });
+    // The printed reports topic checks the Catalan base and only the Valencian overrides.
+    if (locale !== "ca-ES") {
+      expect(Object.keys(words).sort()).toEqual(Object.keys(english).sort());
+      checkWords(english, words);
+    }
+    if (locale === "gl-ES")
+      expect(unchangedWording(english, words)).toEqual(["categorySales.total"]);
   },
 );
 
 function printedReportText(locale: keyof typeof CALIBRATION_PAGE_WORDS): Strings {
   return Object.fromEntries([
-    ...textLeaves("calibration", CALIBRATION_PAGE_WORDS[locale]),
     ...calledLeaves("categorySales", CATEGORY_SALES_WORDS[locale]),
     ...calledLeaves("drawerClose", DRAWER_CLOSE_TICKET_WORDS[locale]),
   ]);
