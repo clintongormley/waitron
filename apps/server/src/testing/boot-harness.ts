@@ -36,7 +36,7 @@ export async function seedSharedVenue(db: Database): Promise<void> {
   // A distinctive NIF (90M base) stays clear of every other seed generator.
   await db
     .insert(taxpayer)
-    .values({ id: 1, country: "ES", taxId: "90000000K", legalName: "Boot Venue SL" });
+    .values({ id: 1, country: "ES", taxId: "90000000B", legalName: "Boot Venue SL" });
   await seedVenueSettings(db, {
     name: "Main room",
     invoiceLocales: ["es-ES"],
