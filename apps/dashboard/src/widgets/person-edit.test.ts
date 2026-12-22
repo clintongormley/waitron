@@ -30,6 +30,27 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+it("retries all three failed reads together for one outage", async () => {
+  const down = { code: "connection.failed" };
+  const api = new DashboardApi();
+  const languages = vi.mocked(DashboardApi.prototype.getLocales).mockRejectedValueOnce(down);
+  const jobs = vi.spyOn(api, "listJobRoles").mockRejectedValueOnce(down).mockResolvedValue([]);
+  const access = vi.spyOn(api, "listAccessRoles").mockRejectedValueOnce(down).mockResolvedValue([]);
+  vi.spyOn(api, "listStaff").mockResolvedValue([person]);
+  const { el } = await mountWidget<PersonEdit>("dashboard-person-edit", {
+    open: true,
+    person,
+    canManageSchedule: true,
+    canAdminister: true,
+    api,
+  });
+  const root = el.shadowRoot!;
+  await expect.poll(() => root.querySelectorAll("[data-first-read-retry]").length).toBe(1);
+  root.querySelector<HTMLElement>("[data-stage=unreachable] [data-first-read-retry]")!.click();
+  await expect.poll(() => root.querySelector("[data-first-read-failed]")).toBeNull();
+  for (const read of [languages, jobs, access]) expect(read).toHaveBeenCalledTimes(2);
+});
+
 const person: PersonSummary = {
   personId: "p1",
   displayName: "Ada",

@@ -5954,7 +5954,7 @@ it("names the offered lists and menus before saving a product unit change", asyn
   const api = {
     getProductExtraUsage: vi
       .fn()
-      .mockRejectedValueOnce(new Error("offline"))
+      .mockRejectedValueOnce({ code: "connection.failed" })
       .mockResolvedValue(usage),
   };
   const el = await mountPricing(saved, {
@@ -5965,6 +5965,7 @@ it("names the offered lists and menus before saving a product unit change", asyn
   await chooseOption(sharedField(el, "wt-combobox", "unit"), kg.id);
   const retry = () => el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
   await expect.poll(retry).not.toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-stage=unreachable]")).not.toBeNull();
   retry()!.click();
   await expect
     .poll(() => el.shadowRoot!.querySelector("[data-test=unit-usage-warning]")?.textContent)

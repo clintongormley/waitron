@@ -581,7 +581,11 @@ export class UnitForm extends LitElement {
               : nothing
           }
           ${
-            this.precisionUsageUnavailable
+            this.precisionUsageUnavailable &&
+            !(
+              this.precisionUsageUnavailable === "unreachable" &&
+              this.measureUsageUnavailable === "unreachable"
+            )
               ? firstReadNotice(
                   this.precisionUsageUnavailable === "unreachable"
                     ? "unreachable"
@@ -589,7 +593,6 @@ export class UnitForm extends LitElement {
                   readStateCopy(currentLocale()),
                   () => this.#readPrecisionUsage(),
                   true,
-                  this.busy,
                 )
               : nothing
           }
@@ -607,7 +610,26 @@ export class UnitForm extends LitElement {
             measureHint,
           )}
           ${this.measureUsage > 0 ? html`<p role="status" data-test="measure-usage-warning">${t(this.measureUsage === 1 ? "units.measure_usage_warning_one" : "units.measure_usage_warning").replace("{count}", String(this.measureUsage))}</p>` : nothing}
-          ${this.measureUsageUnavailable ? html`<div data-test="measure-usage-unavailable">${firstReadNotice(this.measureUsageUnavailable === "unreachable" ? "unreachable" : { failed: t("units.measure_usage_unavailable") }, readStateCopy(currentLocale()), () => (this.#measureRead = this.#readMeasureUsage()), true, this.busy)}</div>` : nothing}
+          ${
+            this.measureUsageUnavailable
+              ? html`<div data-test="measure-usage-unavailable">
+                  ${firstReadNotice(
+                    this.measureUsageUnavailable === "unreachable"
+                      ? "unreachable"
+                      : { failed: t("units.measure_usage_unavailable") },
+                    readStateCopy(currentLocale()),
+                    () =>
+                      Promise.all([
+                        this.measureUsageUnavailable === "unreachable" &&
+                          this.precisionUsageUnavailable === "unreachable" &&
+                          this.#readPrecisionUsage(),
+                        (this.#measureRead = this.#readMeasureUsage()),
+                      ]),
+                    true,
+                  )}
+                </div>`
+              : nothing
+          }
         </fieldset>
         <wt-form-actions slot="footer" .error=${bottom}>
           <wt-button

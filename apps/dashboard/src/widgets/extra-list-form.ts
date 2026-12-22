@@ -1,3 +1,6 @@
+import { isUnreachableReadError } from "@waitron/dashboard-kit";
+import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { fieldStyles } from "@waitron/ui-core/field-styles";
 import { unitPresentation } from "@waitron/menu/src/unit-presentation.js";
 import { sameValue } from "./product-editor-model.js";
@@ -314,6 +317,12 @@ export class ExtraListForm extends LitElement {
   }
 
   protected override updated(changes: PropertyValues<this>): void {
+    if (changes.has("productReadError") && this.productReadError)
+      requestAnimationFrame(() =>
+        this.shadowRoot
+          ?.querySelector("[data-first-read-failed]")
+          ?.scrollIntoView({ block: "center" }),
+      );
     if (changes.has("fieldErrors") && this.#messages(this.#visibleValidation()).fieldKeys.size > 0)
       void this.#focusFirstInvalid();
   }
@@ -1039,11 +1048,21 @@ export class ExtraListForm extends LitElement {
         ></wt-combobox>
         ${
           this.productReadError
-            ? dashboardReadNotice(
-                this.productReadError.error,
-                this.retryProducts,
-                t(this.creatingProduct ? "extras.new_product_reload" : "extras.new_product_load"),
-              )
+            ? this.creatingProduct && isUnreachableReadError(this.productReadError.error)
+              ? firstReadNotice(
+                  "unreachable",
+                  {
+                    ...readStateCopy(currentLocale()),
+                    connectionDetail: t("extras.new_product_reload"),
+                  },
+                  this.retryProducts,
+                  true,
+                )
+              : dashboardReadNotice(
+                  this.productReadError.error,
+                  this.retryProducts,
+                  t(this.creatingProduct ? "extras.new_product_reload" : "extras.new_product_load"),
+                )
             : nothing
         }
       </div>`;

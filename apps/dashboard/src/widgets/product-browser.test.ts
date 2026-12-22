@@ -3483,11 +3483,13 @@ it("still asks what happens to the contents when a category holding only routing
   expect(el.shadowRoot!.querySelector("input[value=move_up]")).not.toBeNull();
   expect(el.shadowRoot!.querySelector("input[value=delete]")).not.toBeNull();
 });
-it.each(["network", "missing", "partial"])(
+it.each(["network", "offline", "missing", "partial"])(
   "keeps deletion disabled and quiet on %s summary",
   async (state) => {
     const el = await mountBrowser();
-    if (state === "network")
+    if (state === "offline")
+      vi.mocked(el.api.summariseFolders).mockRejectedValue({ code: "connection.failed" });
+    else if (state === "network")
       vi.mocked(el.api.summariseFolders).mockRejectedValue(new Error("network"));
     else
       vi.mocked(el.api.summariseFolders).mockResolvedValue(
@@ -3500,7 +3502,7 @@ it.each(["network", "missing", "partial"])(
     const retry = () => deleteRoot(el)?.querySelector<HTMLElement>("[data-first-read-retry]");
     await expect.poll(() => retry()?.textContent?.trim()).toBe("Try again");
     expect(deleteRoot(el)?.querySelector("[role=alert]")?.textContent).toContain(
-      en["folders.summary_error"],
+      state === "offline" ? "Can't reach the box." : en["folders.summary_error"],
     );
     const confirm = operationConfirm(el)!;
     expect(confirm.getAttribute("disabled")).not.toBeNull();

@@ -2,7 +2,7 @@ import { productDeclarationValues } from "@waitron/menu/src/declaration-values.j
 import { applyMenuPatch } from "@waitron/menu/src/menu-patch.js";
 import { LiveData } from "@waitron/dashboard-kit";
 import { createLeaveCoordinator } from "@waitron/ui-core/unsaved-changes";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { currentContentLanguages, setContentLanguages } from "@waitron/ui";
 import type { FrozenExtraItem, FrozenOfferVariant, MenuDocument } from "@waitron/shared";
@@ -2543,6 +2543,9 @@ it("names the higher of a delivered newer version and the one a refused send nam
 });
 
 it("keeps a failed Reload's message when the version it offered is delivered again", async () => {
+  const before = [innerWidth, innerHeight] as const;
+  await page.viewport(390, 700);
+  onTestFinished(() => page.viewport(...before));
   const data = new LiveData();
   const getLiveMenu = vi
     .fn()
@@ -2557,6 +2560,10 @@ it("keeps a failed Reload's message when the version it offered is delivered aga
   await vi.waitFor(() => expect(bottomMessage(el)).toBe(newerNotice(4)));
   await press(el, "reload");
   expect(reloadMessage(el)).toBe(codeMessage("server.internal"));
+  const panel = el.shadowRoot!.querySelector("[data-first-read-failed]")!;
+  await expect
+    .poll(() => panel.getBoundingClientRect().bottom)
+    .toBeLessThanOrEqual(footerButton(el, "reload")!.getBoundingClientRect().top);
   data.invalidate([{ type: "menu_versions", id: "v-4" }]);
   await vi.waitFor(() => expect(getLiveMenu).toHaveBeenCalledTimes(4));
   await flush(el);

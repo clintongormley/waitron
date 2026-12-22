@@ -692,6 +692,10 @@ export class MenuPatchDialog extends LitElement {
     if (session !== this.#session) return;
     if ("error" in read) {
       this.reloadFailure = read;
+      await this.updateComplete;
+      this.shadowRoot
+        ?.querySelector("[data-first-read-failed]")
+        ?.scrollIntoView({ block: "nearest" });
       return;
     }
     setContentLanguages(read.languages);
@@ -842,7 +846,7 @@ export class MenuPatchDialog extends LitElement {
         this.#close();
       }}
       >${this.#renderBody()}
-      ${this.reloadFailure ? dashboardReadNotice(this.reloadFailure.error, () => this.#reload(), undefined, this.busy) : nothing}
+      ${this.reloadFailure ? dashboardReadNotice(this.reloadFailure.error, () => this.#reload()) : nothing}
       ${this.#renderFooter()}</wt-modal
     >`;
   }

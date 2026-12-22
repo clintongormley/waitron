@@ -1590,7 +1590,6 @@ export class ProductEditor extends LitElement {
               readStateCopy(currentLocale()),
               () => this.readUnitUsage(),
               true,
-              this.busy,
             )
           : nothing
       }`;

@@ -981,6 +981,27 @@ describe("unit-form measure switch", () => {
     expect(el.shadowRoot!.querySelector("[data-test=measure-usage-warning]")).toBeNull();
   });
 
+  it("retries both usage checks together for one outage", async () => {
+    const failed = () => vi.fn().mockRejectedValueOnce({ code: "connection.failed" });
+    const api = {
+      getUnitExtraUsage: failed().mockResolvedValue([]),
+      getUnitAttachedExtrasCount: failed().mockResolvedValue({ dishCount: 2 }),
+    };
+    const { el } = await mountWidget<UnitForm>("dashboard-unit-form", {
+      open: true,
+      value: storedUnit,
+      api,
+    });
+    await chooseOption(precisionBox(el), "2");
+    await switchMeasure(el);
+    const root = el.shadowRoot!;
+    expect(root.querySelectorAll("[data-first-read-retry]")).toHaveLength(1);
+    root.querySelector<HTMLElement>("[data-stage=unreachable] [data-first-read-retry]")!.click();
+    await expect.poll(() => root.querySelector("[data-test=measure-usage-warning]")).not.toBeNull();
+    expect(api.getUnitExtraUsage).toHaveBeenCalledTimes(2);
+    expect(root.querySelector("[data-first-read-failed]")).toBeNull();
+  });
+
   it("waits for the retried count before accepting Save", async () => {
     let resolve!: (value: { dishCount: number }) => void;
     const promise = new Promise<{ dishCount: number }>((done) => {

@@ -389,7 +389,7 @@ describe("the ways in", () => {
     });
     const root = el.shadowRoot!;
     await expect.poll(() => root.querySelector("wt-placeholder")).not.toBeNull();
-    fail({ code: "connection.failed" });
+    fail({ code: "server.internal" });
     await vi.waitFor(() => expect(root.querySelector("[data-first-read-failed]")).not.toBeNull());
     expect(root.querySelector("[data-first-read-failed]")!.textContent).toContain(
       t("fresh_sign_in.profile_failed"),
@@ -404,6 +404,7 @@ describe("the ways in", () => {
           root.activeElement?.matches("[data-first-read-retry]") && root.activeElement !== retry,
       )
       .toBe(true);
+    expect(root.querySelector("[data-stage=unreachable]")).not.toBeNull();
     root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
     await vi.waitFor(() => expect(el.ways).toEqual({ password: true, passkey: false }));
   });

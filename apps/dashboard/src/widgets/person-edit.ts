@@ -1,3 +1,5 @@
+import { isUnreachableReadError } from "@waitron/dashboard-kit";
+import { dashboardReadNotice } from "./dashboard-read-notice.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { invalidFieldsMessage } from "@waitron/dashboard-kit";
@@ -84,7 +86,7 @@ export class PersonEdit extends LitElement {
   @state() private jobRoleIds: string[] = [];
   @state() private jobRolesLoaded = false;
   @state() private jobRolesBusy = false;
-  @state() private jobRolesError: string | null = null;
+  @state() private jobRolesError: { error: unknown } | null = null;
   #expectedJobRoleIds: string[] = [];
   #jobScope?: DraftScope<string[]>;
   readonly #jobScopeId = {};
@@ -93,7 +95,7 @@ export class PersonEdit extends LitElement {
   @state() private accessRoleIds: string[] = [];
   @state() private accessRolesLoaded = false;
   @state() private accessRolesBusy = false;
-  @state() private accessRolesError: string | null = null;
+  @state() private accessRolesError: { error: unknown } | null = null;
   #expectedAccessRoleIds: string[] = [];
   #accessScope?: DraftScope<string[]>;
   readonly #accessScopeId = {};
@@ -116,7 +118,7 @@ export class PersonEdit extends LitElement {
   @state() private locales: Array<{ code: string; label: string }> = [];
   @state() private venueLocale = "en-GB";
   @state() private localesReady = false;
-  @state() private localeLoadError: string | null = null;
+  @state() private localeLoadError: { error: unknown } | null = null;
   #localeGeneration = 0;
   readonly #feedback = new FormFeedback(this);
   #personId: string | null = null;
@@ -242,16 +244,45 @@ export class PersonEdit extends LitElement {
       !this.accessRolesError,
   );
 
-  #readNotice(read: FirstListRead, error: string | null, retry: () => Promise<void>) {
-    if (!error && read.view === "quiet") return nothing;
-    if (!error && read.view === "placeholder") return html`<wt-placeholder></wt-placeholder>`;
-    return firstReadNotice(
-      error ? { failed: codeMessage(error) } : read.view,
-      readStateCopy(currentLocale()),
-      retry,
-      true,
-      this.busy,
-    );
+  #readNotice(
+    read: FirstListRead,
+    failure: { error: unknown } | null,
+    retry: () => Promise<void>,
+    subject: string,
+  ) {
+    if (failure)
+      return isUnreachableReadError(failure.error)
+        ? nothing
+        : dashboardReadNotice(failure.error, retry, subject);
+    return read.view === "placeholder" ? html`<wt-placeholder></wt-placeholder>` : nothing;
+  }
+
+  #connectionNotice() {
+    const languages = isUnreachableReadError(this.localeLoadError?.error);
+    const jobs =
+      this.canManageSchedule &&
+      !this.jobRolesLoaded &&
+      isUnreachableReadError(this.jobRolesError?.error);
+    const access =
+      this.canAdminister &&
+      !this.accessRolesLoaded &&
+      isUnreachableReadError(this.accessRolesError?.error);
+    const copy = readStateCopy(currentLocale());
+    if (languages || jobs || access)
+      return firstReadNotice(
+        "unreachable",
+        copy,
+        () =>
+          Promise.all([
+            languages && this.#loadLocales(),
+            jobs && this.#loadJobRoles(),
+            access && this.#loadAccessRoles(true),
+          ]),
+        true,
+      );
+    return [this.#languages, this.#jobs, this.#access].some((read) => read.view === "waiting")
+      ? firstReadNotice("waiting", copy, undefined, true)
+      : nothing;
   }
 
   async #loadLocales(): Promise<void> {
@@ -266,7 +297,7 @@ export class PersonEdit extends LitElement {
       this.localesReady = true;
     } catch (error) {
       if (generation === this.#localeGeneration && this.isConnected && this.open)
-        this.localeLoadError = codeOf(error);
+        this.localeLoadError = { error };
     }
   }
 
@@ -432,7 +463,7 @@ export class PersonEdit extends LitElement {
       scope.commit(this.jobRoleIds);
       this.jobRolesLoaded = true;
     } catch (error) {
-      if (read === this.#jobRead) this.jobRolesError = codeOf(error);
+      if (read === this.#jobRead) this.jobRolesError = { error };
     }
   }
 
@@ -458,7 +489,7 @@ export class PersonEdit extends LitElement {
       this.jobRoleIds = [...staffRoleIds];
       this.#jobScope?.commit(staffRoleIds);
     } catch (error) {
-      this.jobRolesError = codeOf(error);
+      this.jobRolesError = { error };
     } finally {
       this.jobRolesBusy = false;
     }
@@ -486,10 +517,10 @@ export class PersonEdit extends LitElement {
           this.#jobScope?.changed();
         }}
       ></wt-combobox>
-      ${this.jobRolesLoaded ? nothing : this.#readNotice(this.#jobs, this.jobRolesError, () => this.#loadJobRoles())}
+      ${this.jobRolesLoaded ? nothing : this.#readNotice(this.#jobs, this.jobRolesError, () => this.#loadJobRoles(), t("device_profiles.roles_load_failed"))}
       <wt-form-actions
         data-test="job-role-actions"
-        .error=${this.jobRolesLoaded && this.jobRolesError ? codeMessage(this.jobRolesError) : ""}
+        .error=${this.jobRolesLoaded && this.jobRolesError ? codeMessage(codeOf(this.jobRolesError.error)) : ""}
       >
         ${this.jobRolesLoaded && this.jobRolesError ? html`<wt-button slot="cancel" data-test="reload-job-roles" variant="secondary" ?disabled=${this.jobRolesBusy} @click=${() => void this.#loadJobRoles()}>${t("person.reload_job_roles")}</wt-button>` : nothing}
         <wt-button
@@ -548,7 +579,7 @@ export class PersonEdit extends LitElement {
       scope.commit(this.accessRoleIds);
       this.accessRolesLoaded = true;
     } catch (error) {
-      if (read === this.#accessRead) this.accessRolesError = codeOf(error);
+      if (read === this.#accessRead) this.accessRolesError = { error };
     }
   }
 
@@ -576,7 +607,7 @@ export class PersonEdit extends LitElement {
       this.person = { ...this.person!, roleIds: [...roleIds] };
       this.#emit("access-roles-saved", { personId: this.person.personId, roleIds: [...roleIds] });
     } catch (error) {
-      this.accessRolesError = codeOf(error);
+      this.accessRolesError = { error };
     } finally {
       this.accessRolesBusy = false;
     }
@@ -621,10 +652,10 @@ export class PersonEdit extends LitElement {
           this.#accessScope?.changed();
         }}
       ></wt-combobox>
-      ${this.accessRolesLoaded ? nothing : this.#readNotice(this.#access, this.accessRolesError, () => this.#loadAccessRoles(true))}
+      ${this.accessRolesLoaded ? nothing : this.#readNotice(this.#access, this.accessRolesError, () => this.#loadAccessRoles(true), t("access_roles.load_error"))}
       <wt-form-actions
         data-test="access-role-actions"
-        .error=${this.accessRolesLoaded && this.accessRolesError ? codeMessage(this.accessRolesError) : ""}
+        .error=${this.accessRolesLoaded && this.accessRolesError ? codeMessage(codeOf(this.accessRolesError.error)) : ""}
       >
         ${this.accessRolesLoaded && this.accessRolesError ? html`<wt-button slot="cancel" data-test="reload-access-roles" variant="secondary" ?disabled=${this.accessRolesBusy} @click=${() => void this.#loadAccessRoles(true)}>${t("person.reload_access_roles")}</wt-button>` : nothing}
         <wt-button
@@ -691,6 +722,7 @@ export class PersonEdit extends LitElement {
           person
             ? html`
                 <div class="fields">
+                  ${this.#connectionNotice()}
                   ${this.#input(
                     "edit-first-names",
                     "given-name",
@@ -727,7 +759,7 @@ export class PersonEdit extends LitElement {
                     error=${errors.locale ?? ""}
                     @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("locale", event)}
                   ></wt-combobox>
-                  ${this.localesReady ? nothing : this.#readNotice(this.#languages, this.localeLoadError, () => this.#loadLocales())}
+                  ${this.localesReady ? nothing : this.#readNotice(this.#languages, this.localeLoadError, () => this.#loadLocales(), t("content_languages.load_error"))}
 
                   <wt-combobox
                     ?preserve-order=${true /* Preserve account lifecycle. */}

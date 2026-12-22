@@ -890,7 +890,7 @@ export class ModifiersScreen extends LitElement {
         ${t(`${kind}.description`)} <a href=${`/${other}`}>${t(`${other}.title`)}</a>.
       </p>
       ${
-        this.loadError
+        this.loadError && this.productReadError !== this.loadError
           ? html`<div data-test="load-error">
               ${dashboardReadNotice(this.loadError.error, () => this.#load(), t(`${kind}.load_error`))}
             </div>`
