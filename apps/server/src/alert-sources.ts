@@ -60,6 +60,7 @@ import {
   noCompletedPrint,
 } from "./owed-receipts.js";
 import { latestNextAttempt } from "./invoice-delivery.js";
+import { listedWithoutOrder } from "./orders-list.js";
 import { correctiveNames, type CorrectiveName } from "./corrective-to-zero.js";
 import type { PageTestPages } from "./page-test-pages.js";
 import type { AwaitingCertStatus } from "./pass.js";
@@ -680,6 +681,9 @@ async function undeliveredCandidates(tx: Transaction) {
     correctsSaleId: sales.correctsSaleId,
     creditsSaleId: sales.creditsSaleId,
     warnWhileOff: warnWhileOff.mapWith(Boolean),
+    inOrders: or(isNotNull(sales.workingOrderId), listedWithoutOrder(sql`${sales}`))!.mapWith(
+      Boolean,
+    ),
     full: sql<boolean>`${deliversAsFullInvoiceSql()}`.mapWith(Boolean),
     code: invoiceSeries.code,
     number: sales.invoiceNumber,
@@ -781,8 +785,8 @@ function correctiveVariant(full: boolean, name: CorrectiveName | undefined): str
   return full ? "corrective" : "receiptCorrection";
 }
 
-/** The alert names the invoice number, whether it is a receipt, and its Orders destination or, for a
- * corrective or a receipt's credit, which kind it is, without including customer details. */
+/** The alert names the invoice number, whether it is a receipt, and its Orders destination if it has
+ * one or, for a corrective or a receipt's credit, which kind it is, without including customer details. */
 export function invoiceDeliveryAlertSource(deps: {
   testPages: Pick<PageTestPages, "holdOn">;
 }): AlertSource {
@@ -798,20 +802,20 @@ export function invoiceDeliveryAlertSource(deps: {
       );
       for (const { sale, found } of undelivered) {
         const invoice = formatInvoiceNumber(sale.code, sale.number);
-        // Neither has an order of its own, so its alert names no screen.
         const corrective = sale.correctsSaleId !== null || sale.creditsSaleId !== null;
         const params = corrective
           ? { invoice, [correctiveVariant(sale.full, names.get(sale.id))]: true }
           : {
               invoice,
               ...(sale.full ? {} : { receipt: true }),
-              orderId: sale.workingOrderId ?? sale.id,
+              ...(sale.inOrders ? { orderId: sale.workingOrderId ?? sale.id } : {}),
             };
         const alert = {
           key: `invoice_delivery.undelivered:${sale.id}`,
           severity: "error",
           since: found.since,
-          ...(corrective ? {} : { screen: "orders" }),
+          // Orders opens no other document, so its alert names no screen.
+          ...(corrective || !sale.inOrders ? {} : { screen: "orders" }),
         } as const;
         switch (found.kind) {
           case "failed":
