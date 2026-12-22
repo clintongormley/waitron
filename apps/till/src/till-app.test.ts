@@ -1501,6 +1501,7 @@ describe("till-app", () => {
   });
 
   it("a failing listStaff on the first login leaves the roster empty and never blocks the counter (no unhandled rejection)", async () => {
+    // An empty roster alone cannot distinguish a handled failure from an unhandled rejection.
     const rejections: unknown[] = [];
     const onRejection = (event: PromiseRejectionEvent): void => {
       rejections.push(event.reason);
@@ -1534,6 +1535,7 @@ describe("till-app", () => {
   ])(
     "a failing getTill ($label) surfaces the boot error, never an unhandled rejection",
     async ({ reason }) => {
+      // The lock screen must show the failure even when getTill rejects.
       const rejections: unknown[] = [];
       const onRejection = (event: PromiseRejectionEvent): void => {
         rejections.push(event.reason);
@@ -2642,6 +2644,7 @@ describe("till-app", () => {
   });
 
   it("a NON-401 identity-probe failure (transient) stays on the LOGIN screen, never the enrol front door", async () => {
+    // A temporary failure must not send an enrolled till back through device approval.
     const { el } = await mountApp({
       getDeviceIdentity: vi.fn().mockRejectedValue(new Error("network")), // no `code` → not a 401
     });
@@ -2974,6 +2977,7 @@ describe("till-app", () => {
     expect(currentApi.getDeviceIdentity).toHaveBeenCalledTimes(2);
   });
 
+  // Enrolment can run boot again on the same element, so the old device mode must be reset.
   it("a re-boot resolving handheld after a prior kds device-mode state ends in handheld mode on login", async () => {
     const { el } = await mountApp({
       getTill: vi.fn().mockResolvedValue({ ...till, formFactor: kdsFormFactor, capabilities: [] }),

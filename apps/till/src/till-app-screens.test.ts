@@ -2892,6 +2892,7 @@ describe("till-app", () => {
     });
 
     it("after boot the UI is the venue default (getTill.locale), before any login", async () => {
+      // The venue default must differ from the starting locale for a missed switch to show.
       const { el } = await mountApp({
         getTill: vi.fn().mockResolvedValue({ ...till, locale: "en-GB" }),
       });
@@ -2913,6 +2914,7 @@ describe("till-app", () => {
     });
 
     it("boot does NOT clobber an operator locale applied while getTill was still in flight (slow-link race)", async () => {
+      // TillLanguages must keep the operator’s choice when the venue default arrives after sign-in.
       let resolveTill!: (v: typeof till) => void;
       const getTill = vi.fn(() => new Promise<typeof till>((r) => (resolveTill = r)));
       const { el } = await mountApp({ getTill }); // fixture venue default es-ES, DIFFERENT from en-GB
@@ -3148,6 +3150,7 @@ describe("till-app", () => {
     });
 
     it("does not revert the locale if the app disconnects mid-logout", async () => {
+      // During logout the element can disconnect while a live sibling still uses the shared locale.
       let resolveLogout!: () => void;
       const logout = vi.fn(() => new Promise<void>((r) => (resolveLogout = r)));
       const { el, host } = await mountApp({ logout });
