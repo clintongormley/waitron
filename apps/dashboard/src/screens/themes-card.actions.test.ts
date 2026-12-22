@@ -218,7 +218,7 @@ describe("dashboard-themes-card actions", () => {
     expect(xmasItems.use!.textContent!.trim()).toBe("Use on every screen");
     for (const [kind, item] of Object.entries(xmasItems)) {
       if (item instanceof HTMLAnchorElement) {
-        expect(kind).toBe("edit");
+        expect(["edit", "rename"]).toContain(kind);
         expect(getComputedStyle(item).justifyContent).toBe("start");
       } else {
         await item.updateComplete;
@@ -293,6 +293,32 @@ describe("dashboard-themes-card actions", () => {
     const { el } = await mount(four, { canEdit: false });
     expect(table(el).shadowRoot!.querySelectorAll("tbody tr")).toHaveLength(4);
     expect(table(el).shadowRoot!.querySelector(".row-activate")).toBeNull();
+  });
+
+  it("Rename links to its own address; Ctrl-click leaves it to the browser; a plain click opens it", async () => {
+    const { el } = await mount({ ...four, themes: [{ ...xmas, id: "t/xmas" }] });
+    const link = (await openMenu(el, "t/xmas")).querySelector<HTMLAnchorElement>(
+      'a[data-test="rename-t/xmas"]',
+    );
+    expect(link?.getAttribute("href")).toBe("/appearance/rename/t%2Fxmas");
+    let left: boolean | undefined;
+    table(el).addEventListener(
+      "click",
+      (event) => {
+        left = !event.defaultPrevented;
+        event.preventDefault();
+      },
+      { once: true },
+    );
+    link!.dispatchEvent(
+      new MouseEvent("click", { ctrlKey: true, bubbles: true, composed: true, cancelable: true }),
+    );
+    expect(left).toBe(true);
+    const host = el.shadowRoot!.querySelector("dashboard-theme-name-dialog")!;
+    await host.updateComplete;
+    expect(host.shadowRoot!.querySelector<WtDialog>("wt-dialog")!.open).toBe(false);
+    await choose(el, "t/xmas", "rename");
+    expect(input(await nameDialog(el)).value).toBe("Christmas");
   });
 
   it("a row menu item does only its own action, without opening the editor", async () => {
@@ -424,10 +450,12 @@ describe("dashboard-themes-card actions", () => {
     expect(renameTheme).toHaveBeenCalledTimes(1);
     await table(el).updateComplete;
     const actions = menu(el, "t-lucia");
-    const edit = actions.querySelector('a[data-test="edit-t-lucia"]');
-    expect(edit).not.toBeNull();
-    expect(edit!.getAttribute("aria-disabled")).toBeNull();
-    for (const item of ["rename", "copy", "delete"]) {
+    for (const item of ["edit", "rename"]) {
+      const link = actions.querySelector(`a[data-test="${item}-t-lucia"]`);
+      expect(link).not.toBeNull();
+      expect(link!.getAttribute("aria-disabled")).toBeNull();
+    }
+    for (const item of ["copy", "delete"]) {
       expect(actions.querySelector<WtButton>(`[data-test=${item}-t-lucia]`)!.disabled).toBe(false);
     }
   });

@@ -112,6 +112,10 @@ export function themeHref(view: ThemeView): string {
   return "/appearance/theme/" + encodePathSegment(view.id);
 }
 
+function menuButton(item: HTMLElement): HTMLElement | null {
+  return item.closest("wt-row-actions")!.shadowRoot!.querySelector<HTMLElement>("button");
+}
+
 function coloursOf(view: ThemeView | null): [string, string, string] {
   const brand = view?.choices?.brandColor ?? WAITRON_DEFAULTS.light[PRIMARY]!;
   const light = (view?.choices && view.light) || WAITRON_DEFAULTS.light;
@@ -240,7 +244,7 @@ export class ThemesCard extends LitElement {
 
   #item(
     row: Row,
-    kind: "use" | "rename" | "copy" | "delete",
+    kind: "use" | "copy" | "delete",
     label: string,
     onClick: (menu: HTMLElement | null) => void,
   ): TemplateResult {
@@ -249,12 +253,7 @@ export class ThemesCard extends LitElement {
       data-test=${`${kind}-${row.key}`}
       variant=${kind === "delete" ? "danger" : "secondary"}
       ?disabled=${this.submitting}
-      @click=${(event: Event) =>
-        onClick(
-          (event.currentTarget as HTMLElement)
-            .closest("wt-row-actions")!
-            .shadowRoot!.querySelector<HTMLElement>("button"),
-        )}
+      @click=${(event: Event) => onClick(menuButton(event.currentTarget as HTMLElement))}
       >${label}</wt-button
     >`;
   }
@@ -273,7 +272,14 @@ export class ThemesCard extends LitElement {
               disabled: this.submitting,
               open: () => this.#edit({ id: view.id }),
             })}
-            ${this.#item(row, "rename", t("appearance.rename"), (menu) => this.#rename(view, menu))}`
+            ${itemEditLink({
+              test: "rename-" + row.key,
+              icon: "menu-rename",
+              href: "/appearance/rename/" + encodePathSegment(view.id),
+              content: t("appearance.rename"),
+              disabled: this.submitting,
+              open: (link) => this.#rename(view, menuButton(link)),
+            })}`
       }
       ${this.#item(row, "copy", t("appearance.make_copy"), (menu) => this.#copy(row, menu))}
       ${
