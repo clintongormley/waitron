@@ -61,3 +61,16 @@ it.each([
     expect(GUIDE_FRAME_WORDS[lang].missingTwin).toContain(language);
   },
 );
+
+it.each(["ca", "ca-ES-valencia", "gl"] as const)(
+  "uses the Setup and Opening hours names in %s",
+  async (lang) => {
+    const { GUIDE_FRAME_WORDS } = await import("./guide-pages.js");
+    expect(GUIDE_FRAME_WORDS[lang].names).toMatchObject({
+      "backup-recovery":
+        lang === "gl" ? "Recupera unha copia de seguridade" : "Recupera una còpia de seguretat",
+      "opening-hours":
+        lang === "gl" ? "Festivos en Horario de apertura" : "Festius a Horari d’obertura",
+    });
+  },
+);
