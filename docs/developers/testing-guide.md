@@ -136,8 +136,12 @@ processes.
 In the Chromium Vitest frame, `patches/@vitest__browser-playwright@4.1.12.patch` rounds each
 `x`, `y`, `width` and `height` from `Element.getBoundingClientRect()` to the nearest 1/64 px
 only when the difference is less than 1/4096 px. This includes reads by the app during a test.
-A height of 43.99994 becomes 44. A height of 43.5 stays 43.5. Rounding every value put the measured centre of
-a zoomed refusal 0.0078125 px off its table’s centre in `wt-floor-plan-canvas.view.test.ts`.
+A height of 43.99994 becomes 44. A height of 43.5 stays 43.5.
+
+The same tolerance applies at every size. A genuine fraction inside that tolerance moves too.
+Errors at or above the cutoff remain, even on a tall page. Rounding every value put the measured
+centre of a zoomed refusal 0.0078125 px off its table’s centre in
+`wt-floor-plan-canvas.view.test.ts`.
 
 If you compare measurements, remember that the patch leaves `getClientRects()`, text ranges,
 other frames and WebKit alone.
