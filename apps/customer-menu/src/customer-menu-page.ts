@@ -757,8 +757,7 @@ export class CustomerMenuPage extends LitElement {
                 ${detailImage ? html`<img src=${detailImage} alt="" />` : nothing}
               </div>
               ${staticHtml`<${titleTag} class="menu-title" tabindex="-1">${detail.member.name}</${titleTag}>`}
-              ${detail.member.kind === "basket" ? html`${place}${basket?.order}` : detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered)}
-              ${this.#reportLink(words, detail.member)}
+              ${detail.member.kind === "basket" ? html`${place}${basket?.order}` : html`${detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered)}${this.#reportLink(words, detail.member)}`}
             </div>`
           : nothing
       }
