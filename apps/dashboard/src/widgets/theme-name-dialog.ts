@@ -116,6 +116,7 @@ export class ThemeNameDialog extends LitElement {
     this.#leave = coordinator;
     this.#scope = scope;
     scope.commit({ name: request.name.trim(), inUse });
+    void this.#focusField();
   }
 
   /** Closes without asking and sends nothing. */
@@ -219,7 +220,10 @@ export class ThemeNameDialog extends LitElement {
 
   async #focusField(): Promise<void> {
     await this.updateComplete;
-    this.#dialog()?.querySelector<HTMLElement>("wt-input[name=name]")?.focus();
+    await this.#dialog()?.updateComplete;
+    // Focusing the `wt-input` itself would select the whole name.
+    const field = this.#dialog()?.querySelector("wt-input[name=name]");
+    field?.shadowRoot?.querySelector("input")?.focus();
   }
 
   #warnings(request: ThemeNameRequest): TemplateResult | typeof nothing {

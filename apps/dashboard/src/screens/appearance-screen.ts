@@ -73,11 +73,9 @@ export class AppearanceScreen extends LitElement {
         gap: var(--wt-space-5);
         min-width: 0;
       }
-      .cards > :is(dashboard-look-card, .list-refusal) {
-        grid-area: 1 / 1;
-      }
       .cards > .list-refusal {
-        align-self: start;
+        --wt-floating-refusal-position: static;
+        position: static;
       }
     `,
   ];
@@ -262,6 +260,7 @@ export class AppearanceScreen extends LitElement {
 
   #lookEditing({ id, saved }: LookEditing): void {
     this.editingId = id;
+    if (this.#look?.editing) this.themeLinkProblem = undefined;
     // Discard can close the old draft and open its replacement in the same turn.
     queueMicrotask(() => {
       const linked = this.#linkedTheme;

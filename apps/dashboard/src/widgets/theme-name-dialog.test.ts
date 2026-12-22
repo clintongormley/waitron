@@ -76,6 +76,13 @@ it("Make a copy opens savable with its proposal and the switch off", async () =>
   expect(dialog.open).toBe(false);
 });
 
+it("opens with the caret after the name", async () => {
+  const { el, dialog } = await open({ kind: "rename", name: "Christmas" });
+  const native = () => input(dialog).shadowRoot!.querySelector("input")!;
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(input(dialog));
+  expect([native().selectionStart, native().selectionEnd]).toEqual([9, 9]);
+});
+
 it.each([390, 1280])("shows an ordinary copy name whole at %ipx", async (width) => {
   const before = [window.innerWidth, window.innerHeight] as const;
   onTestFinished(() => page.viewport(...before));

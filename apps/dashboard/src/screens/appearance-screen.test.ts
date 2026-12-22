@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { captureAppLinks, type WtButton, type WtDialog, type WtRowActions } from "@waitron/ui";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { WAITRON_CHOICES, type ThemeChoices } from "@waitron/ui-core/theme";
@@ -675,15 +675,43 @@ describe("the page opens the Look card's editor from the Themes card", () => {
           ? "This theme is no longer available."
           : "You don’t have permission to edit this theme.",
       );
-      const banner = refusal!.getBoundingClientRect();
-      const look = card(el)!.getBoundingClientRect();
-      expect(getComputedStyle(refusal!).position).toBe("absolute");
-      expect(banner.top).toBeCloseTo(look.top, 0);
       expect(table(el).shadowRoot!.querySelector('[data-test="theme-row-t-xmas"]')).not.toBeNull();
       await userEvent.click(refusal!.shadowRoot!.querySelector("wt-icon-button")!);
       await expect.poll(() => linkRefusal(el)).toBeNull();
+      expect(focused()).toBe(q(el, "h1"));
     },
   );
+
+  it.each(
+    [1280, 390].flatMap((width) =>
+      ["theme", "rename"].map((kind) => ({ width, kind, address: `/appearance/${kind}/gone` })),
+    ),
+  )("a theme that has gone takes its own row at $width px ($kind)", async ({ width, address }) => {
+    const before = [window.innerWidth, window.innerHeight] as const;
+    onTestFinished(() => page.viewport(...before));
+    await page.viewport(width, 900);
+    history.replaceState(null, "", address);
+    const { el } = await mountBoth();
+    await expect.poll(() => linkRefusal(el)).not.toBeNull();
+    const box = linkRefusal(el)!.getBoundingClientRect();
+    expect(box.height).toBeGreaterThan(0);
+    expect(box.top).toBeGreaterThanOrEqual(q(el, "h1")!.getBoundingClientRect().bottom);
+    const controls = [card(el)!, themesCard(el)!].flatMap((part) => [
+      ...part.shadowRoot!.querySelectorAll("wt-button"),
+    ]);
+    expect(controls).toContain(lookQ(el, "[data-test=edit]"));
+    for (const at of [card(el)!, ...controls].map((part) => part.getBoundingClientRect()))
+      expect(at.top).toBeGreaterThanOrEqual(box.bottom);
+  });
+
+  it("editing the built-in look clears a missing theme's notice", async () => {
+    history.replaceState(null, "", "/appearance/rename/gone");
+    const { el } = await mountBoth([{ ...BOTH, inUse: null }]);
+    await expect.poll(() => linkRefusal(el)).not.toBeNull();
+    await userEvent.click(lookQ(el, "[data-test=edit]")!);
+    await expect.poll(() => lookQ(el, "form")).not.toBeNull();
+    expect(linkRefusal(el)).toBeNull();
+  });
 
   const RENAME = "/appearance/rename/t-xmas";
   const nameHost = (el: Screen) =>
@@ -691,6 +719,8 @@ describe("the page opens the Look card's editor from the Themes card", () => {
   const nameDialog = (el: Screen) => nameHost(el).shadowRoot!.querySelector<WtDialog>("wt-dialog")!;
   const typedName = (el: Screen) =>
     nameDialog(el).querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=name]")?.value;
+  const nameInput = (el: Screen) =>
+    nameDialog(el).querySelector("wt-input[name=name]")!.shadowRoot!.querySelector("input")!;
   async function clickRename(list = BOTH): Promise<Screen> {
     history.replaceState(null, "", "/appearance");
     const { el } = await mountBoth([list]);
@@ -716,11 +746,12 @@ describe("the page opens the Look card's editor from the Themes card", () => {
     return at;
   }
 
-  it("a fresh rename address opens the name window, and closing it leaves the list", async () => {
+  it("a fresh rename address opens the name window, and closing it leaves the Appearance page", async () => {
     history.replaceState(null, "", RENAME);
     const { el } = await mountBoth();
     await expect.poll(() => nameDialog(el).open).toBe(true);
     expect(typedName(el)).toBe("Christmas");
+    await expect.poll(focused).toBe(nameInput(el));
     const back = vi.spyOn(history, "back");
     await pressName(el, "back");
     await expect.poll(() => location.pathname).toBe("/appearance");
@@ -733,6 +764,7 @@ describe("the page opens the Look card's editor from the Themes card", () => {
     const el = await clickRename();
     expect(push).toHaveBeenCalledOnce();
     await expect.poll(() => nameDialog(el).open).toBe(true);
+    await expect.poll(focused).toBe(nameInput(el));
     history.back();
     await expect.poll(() => nameDialog(el).open).toBe(false);
     await expect.poll(focused).toBe(menu(el, "t-xmas").shadowRoot!.querySelector("button"));
