@@ -9,7 +9,7 @@ import type { ProblemDescription } from "./problem-report-api.js";
 import { draftLifetime } from "./problem-report-description.js";
 import "./errors.js";
 
-type Report = ProblemDescription & { device: string; text: string };
+type Report = ProblemDescription & { device: string; deviceName: string; text: string };
 export function createProblemReportStore(
   stateDir: string,
   writable: () => boolean,
@@ -61,7 +61,12 @@ export function createProblemReportStore(
       }),
     list: () =>
       turn(async () =>
-        (await all()).map(({ reportId, description, time }) => ({ reportId, description, time })),
+        (await all()).map(({ reportId, description, deviceName, time }) => ({
+          reportId,
+          description,
+          deviceName,
+          time,
+        })),
       ),
     read: (id: string) => turn(async () => (await all()).find((row) => row.reportId === id)?.text),
     remove: (id: string) =>

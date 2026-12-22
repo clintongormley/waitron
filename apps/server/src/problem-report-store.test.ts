@@ -15,11 +15,15 @@ it("keeps the first receipt and exact file across restarts and removes expired f
       () => new Date(time),
     );
   const first = open();
-  const report = { reportId: randomUUID(), description: "", text: "first\r\n" };
+  const report = { reportId: randomUUID(), deviceName: "Bar", description: "", text: "first\r\n" };
   await first.save("till", report);
   time++;
   const restarted = open();
-  expect(await restarted.save("till", report)).toEqual({ reportId: report.reportId, time: 100 });
+  expect(await restarted.save("till", { ...report, deviceName: "Patio" })).toEqual({
+    reportId: report.reportId,
+    time: 100,
+  });
+  expect((await restarted.list())[0]?.deviceName).toBe("Bar");
   await expect(restarted.save("till", { ...report, text: "other" })).rejects.toMatchObject({
     code: "problem_report.conflict",
   });
@@ -39,7 +43,12 @@ it("evicts the oldest on the submitting device first and then the oldest on the 
     () => new Date(++time),
   );
   const save = (device: string) =>
-    store.save(device, { reportId: randomUUID(), description: "", text: "preview" });
+    store.save(device, {
+      reportId: randomUUID(),
+      deviceName: "Bar",
+      description: "",
+      text: "preview",
+    });
   await save("other");
   await Promise.all(Array.from({ length: 11 }, () => save("one")));
   expect((await store.list()).map((r) => r.time)).toEqual([12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 1]);

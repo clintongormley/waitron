@@ -238,7 +238,7 @@ it("saves a till preview without Cloud and reserves local review and deletion fo
     pinHash: hashPin("1234"),
     role: "staff",
   });
-  const { deviceId } = await seedDevice(db);
+  const { deviceId } = await seedDevice(db, { label: "Till 2" });
   const proof = await deviceCookieForTest(db, deviceId);
   const session = await withTransaction(db, (tx) =>
     loginWithPin(tx, { deviceId, personId: staff!.id, pin: "1234" }),
@@ -277,7 +277,10 @@ it("saves a till preview without Cloud and reserves local review and deletion fo
   writable = false;
   expect((await save(till)).status).toBe(409);
   writable = true;
-  expect(await (await save(till)).json()).toEqual({ reportId, time: 12345 });
+  expect(await (await save(till, { ...report, deviceName: "Wrong till" })).json()).toEqual({
+    reportId,
+    time: 12345,
+  });
   const login = async (role: "manager" | "supervisor") => {
     const [person] = await seedPersons(db, { displayName: role, role });
     const { token } = await withTransaction(db, (tx) =>
@@ -297,7 +300,9 @@ it("saves a till preview without Cloud and reserves local review and deletion fo
   }
   const list = await request(manager);
   expect(list.headers.get("cache-control")).toBe("no-store");
-  expect(await list.json()).toEqual([{ reportId, time: 12345, description: "Printer jam" }]);
+  expect(await list.json()).toEqual([
+    { reportId, time: 12345, deviceName: "Till 2", description: "Printer jam" },
+  ]);
   const read = await request(manager, item);
   expect(read.headers.get("cache-control")).toBe("no-store");
   expect(await read.json()).toEqual({ text: report.text });

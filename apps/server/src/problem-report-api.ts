@@ -108,6 +108,7 @@ export function mountProblemReportApi(
           return c.json(
             await saved.save(who.deviceId, {
               reportId: body.reportId,
+              deviceName: who.device.label,
               text: body.text,
               description: checkedDescription(body.description, true),
             }),
