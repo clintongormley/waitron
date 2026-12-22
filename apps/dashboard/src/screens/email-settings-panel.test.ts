@@ -55,7 +55,9 @@ async function mount(settings: EmailSettingsView = stored, canConfigureDailyRepo
 }
 it("names the mail server settings when the box refuses the read", async () => {
   const { el } = await mountWidget<Panel>("dashboard-email-settings-panel", {
-    api: { getEmailSettings: vi.fn().mockRejectedValue({ code: "server.internal" }) },
+    api: {
+      getEmailSettings: vi.fn().mockRejectedValue({ code: "server.internal" }),
+    } as unknown as DashboardApi,
   });
   await expect
     .poll(() => q(el, "[data-first-read-failed]")?.textContent)
