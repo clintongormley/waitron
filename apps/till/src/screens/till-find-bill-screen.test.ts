@@ -4310,7 +4310,8 @@ it.each(decisionCases)(
   async (label) => {
     const partial = label === "partial";
     let kept = false;
-    const answer = Promise.withResolvers<Response>();
+    let answer!: (response: Response) => void;
+    let loseAnswer!: (error: Error) => void;
     const { el, fetcher } = await mount(
       findBillApi(async ({ pathname }) => {
         if (pathname.endsWith("options")) return json(billOptions);
@@ -4339,7 +4340,11 @@ it.each(decisionCases)(
             })),
           });
         if (pathname.endsWith("/keep-as-tip")) {
-          if (label === "lost" || label === "refused") return answer.promise;
+          if (label === "lost" || label === "refused")
+            return new Promise<Response>((resolve, reject) => {
+              answer = resolve;
+              loseAnswer = reject;
+            });
           kept = true;
           return json({});
         }
@@ -4400,12 +4405,12 @@ it.each(decisionCases)(
       );
       expect(keepButton()?.loading).toBe(true);
       if (label === "lost") {
-        answer.reject(new TypeError("Failed to fetch"));
+        loseAnswer(new TypeError("Failed to fetch"));
         await vi.waitFor(() => expect(words(sheet())).toContain("Check again"));
         expect(words(sheet())).toContain("The box did not answer.");
         expect(keepButton()).toBeNull();
       } else {
-        answer.resolve(json({ error: { code: "bill.overpaid_changed" } }, 409));
+        answer(json({ error: { code: "bill.overpaid_changed" } }, 409));
         await vi.waitFor(() =>
           expect(requests(fetcher, "/api/working-orders/order/payments")).toHaveLength(2),
         );
