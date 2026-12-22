@@ -272,6 +272,43 @@ describe("kitchen service attendance", () => {
     },
   );
 
+  it.each(["served", "group-served"] as const)(
+    "refuses %s from a revision ahead of the table",
+    async (action) => {
+      const order = await prepare(action);
+      const ahead = { ...order, revision: order.revision + 1 };
+      expect(await command(api(), action, ahead)).toMatchObject({
+        status: 409,
+        json: { code: "party.out_of_date" },
+      });
+    },
+  );
+
+  it("Undo Serve still needs the current revision after Ready", async () => {
+    const order = await prepare("unserved");
+    const app = api();
+    expect(await command(app, "group-ready", order)).toMatchObject({ status: 200 });
+    expect(await command(app, "unserved", { ...order, submissionId: newId() })).toMatchObject({
+      status: 409,
+      json: { code: "party.out_of_date" },
+    });
+  });
+
+  it("another table's Ready cannot hide a Serve at the same revision", async () => {
+    const app = api();
+    const order = await prepare("served");
+    const other = await prepare("group-ready");
+    expect(await command(app, "group-ready", other)).toMatchObject({
+      status: 200,
+      json: { revision: order.revision + 1 },
+    });
+    expect(await command(app, "served", order)).toMatchObject({ status: 200 });
+    expect(await command(app, "served", { ...order, submissionId: newId() })).toMatchObject({
+      status: 409,
+      json: { code: "party.out_of_date" },
+    });
+  });
+
   it("a later Ready cannot hide an intervening Undo from Serve", async () => {
     const order = await prepare("group-ready");
     const app = api(recordAttendanceFact);
