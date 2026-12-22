@@ -22,11 +22,21 @@ it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"])(
       "swap.not_found",
       "shift.not_found",
       "absence.overlaps",
+    ])
+      expect(codeMessage(code, locale), code).not.toBe(generic);
+
+    const translations = CODE_TABLES.CODE_MESSAGES as Record<string, Record<string, string>>;
+    const messages = [
       "absence.invalid",
       "department_transfer.not_allowed",
       "department_transfer.reason_required",
-    ])
-      expect.soft(codeMessage(code, locale), code).not.toBe(generic);
+    ].map((code) => {
+      const message = codeMessage(code, locale);
+      expect(message, code).toBe(translations[code]?.[locale]);
+      return message;
+    });
+    expect(messages).not.toContain(generic);
+    expect(new Set(messages).size).toBe(3);
   },
 );
 
