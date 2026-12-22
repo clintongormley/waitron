@@ -96,7 +96,7 @@ it("wires real setup requests, HTTP IDs, build observation and errors into the d
       fields: expect.objectContaining({
         phase: "end",
         requestId: requests[0]!.id,
-        path: "/:id/:id",
+        path: "/setup-api/status",
       }),
     }),
   );
