@@ -238,6 +238,27 @@ describe("setup-done-screen", () => {
     expect(q(el, "[data-test=link-server]")).toBeNull();
   });
 
+  it("keeps the pack wait when the box answers but cannot trade yet", async () => {
+    const getStatus = vi.fn<() => Promise<unknown>>(readySetupRoute);
+    const getBoxHealth = vi.fn().mockResolvedValue("needs-attention");
+    const el = await mountDone(getStatus, {
+      api: apiWith(getStatus, { getBoxHealth }),
+      replacementEmail: "admin@example.test",
+    });
+    await vi.waitFor(() => expect(q(el, "[data-test=link-server]")).not.toBeNull());
+    const words = () => q(el, "[data-test=status]")!.textContent!;
+    expect.soft(words()).toContain("Keep this page open.");
+    expect.soft(words()).not.toContain("Dashboard");
+    const clock = vi.spyOn(performance, "now").mockReturnValue(performance.now() + 600_000);
+    try {
+      getStatus.mockResolvedValue({ provisioned: false });
+      await vi.waitFor(() => expect(q(el, "[data-test=link-server]")).toBeNull());
+      expect(words()).toContain("This is taking longer than usual. Keep this page open");
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it("returns to checking when the box goes offline after saying it cannot take sales", async () => {
     const getStatus = vi.fn(readySetupRoute);
     const getBoxHealth = vi.fn().mockResolvedValue("needs-attention");

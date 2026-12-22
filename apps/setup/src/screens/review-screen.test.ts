@@ -48,13 +48,34 @@ function fullDraft(): DeepPartial<ProvisionBody> {
 
 afterEach(cleanupWidgets);
 
+it("keeps each Edit label together beside the Spanish values on a phone", async () => {
+  setLocale("es-ES");
+  try {
+    const { el } = await mountWidget<SetupReviewScreen>("setup-review-screen", {
+      draft: fullDraft(),
+      fiscalResult: { status: "rejected", rejections: [replies[4107]] },
+    });
+    const refusal = actionRefusal(el)!;
+    refusal.style.width = "340px";
+    const buttons = refusal.querySelectorAll("wt-button");
+    expect(buttons).toHaveLength(2);
+    for (const button of buttons) {
+      const label = document.createRange();
+      label.selectNodeContents(button);
+      expect(label.getClientRects()).toHaveLength(1);
+    }
+  } finally {
+    setLocale("en-GB");
+  }
+});
+
 it.each([4104, 4107, 1109] as const)("offers both corrections for AEAT %i", async (code) => {
   const { el, host } = await mountWidget<SetupReviewScreen>("setup-review-screen", {
     draft: fullDraft(),
     fiscalResult: { status: "rejected", rejections: [replies[code]] },
   });
   const refusal = actionRefusal(el)!;
-  expect(refusal.textContent?.replaceAll("Edit", "")).toContain(
+  expect(refusal.textContent).toContain(
     "AEAT does not recognise the tax ID B12345678 with the name Sunny Deli SL.",
   );
   expect(refusal.querySelector("small")?.textContent).toBe(`${code}: ${replies[code].message}`);
@@ -79,6 +100,9 @@ it.each([
   });
   const refusal = actionRefusal(el)!;
   expect(refusal.textContent).toContain(reason);
+  expect(refusal.querySelector("wt-button")!.parentElement!.textContent).toMatch(
+    /^Tax ID B12345678/,
+  );
   expect(refusal.querySelector("small")?.textContent).toBe(`${code}: ${replies[code].message}`);
   let destination;
   host.addEventListener("setup-goto", (event) => {

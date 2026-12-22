@@ -186,6 +186,9 @@ export class SetupDoneScreen extends LitElement {
       .clock {
         --wt-form-actions-in-place: true;
       }
+      wt-input[name="password"] {
+        margin-block-end: var(--wt-space-4);
+      }
       .pack-warning {
         margin: var(--wt-space-3) 0;
         padding: var(--wt-space-3) var(--wt-space-4);
@@ -685,16 +688,18 @@ export class SetupDoneScreen extends LitElement {
   }
 
   #replacementStep(email: string): TemplateResult {
+    const fieldError =
+      this.packError === "admin.password.error" || this.packError === "done.pack.invalid";
     return html`<h1>${t("done.pack.heading")}</h1>
       <p>${format("done.pack.replace", { email })}</p>
       <wt-input
         type="password"
         name="password"
         required
-        ?invalid=${this.packError === "admin.password.error"}
-        error=${this.packError === "admin.password.error" ? t(this.packError) : ""}
+        ?invalid=${fieldError}
+        error=${fieldError && this.packError ? t(this.packError) : ""}
         @wt-change=${() => {
-          if (this.packError === "admin.password.error") this.packError = undefined;
+          if (fieldError) this.packError = undefined;
         }}
         autocomplete="current-password"
         .passwordVisibility=${passwordVisibility()}
@@ -707,13 +712,11 @@ export class SetupDoneScreen extends LitElement {
           );
         }}
       ></wt-input>
-      <wt-form-actions
-        .error=${this.packError && this.packError !== "admin.password.error" ? t(this.packError) : ""}
-      >
+      <wt-form-actions .error=${this.packError && !fieldError ? t(this.packError) : ""}>
         <wt-button
           variant="primary"
           data-test="make-pack"
-          ?disabled=${this.makingPack}
+          ?loading=${this.makingPack}
           @click=${() => void this.#makePack(email)}
           >${t("done.pack.make")}</wt-button
         >
@@ -787,18 +790,27 @@ export class SetupDoneScreen extends LitElement {
       status === "done.restarting" ||
       status === "done.slow_restart" ||
       status === "done.extended_restart";
+    const heading =
+      this.replacementEmail && !this.ready
+        ? "provisioning.heading"
+        : HEADINGS[this.restored ?? "none"];
+    const message =
+      this.replacementEmail && (checking || this.needsAttention)
+        ? this.needsAttention
+          ? t("provisioning.attention")
+          : this.restartWait
+            ? t("provisioning.slow")
+            : t("provisioning.busy") + " " + t("provisioning.keep_open")
+        : format(status, { address: location.origin });
     return html`
-      <h1>
-        ${t(this.replacementEmail && !this.ready ? "provisioning.heading" : HEADINGS[this.restored ?? "none"])}
-      </h1>
+      <h1>${t(heading)}</h1>
       ${
         this.onboardingIntent === undefined
           ? nothing
           : html`<div class="mode">${modePill(this.onboardingIntent, "mode-indicator")}</div>`
       }
       <p class="intro restart-status" data-test="status" role="status">
-        ${checking ? html`<wt-spinner decorative size="sm"></wt-spinner>` : nothing}
-        ${this.replacementEmail && status === "done.restarting" ? t("provisioning.busy") : format(status, { address: location.origin })}
+        ${checking ? html`<wt-spinner decorative size="sm"></wt-spinner>` : nothing} ${message}
       </p>
       ${
         this.cloudStaffEmailUnavailable

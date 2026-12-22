@@ -256,9 +256,10 @@ it("asks again after a refusal and hands over the confirmed replacement on Setup
   const { el, field } = await replacementStep(email);
   field.value = "wrong";
   q(el, "[data-test=make-pack]")!.click();
-  await expect
-    .poll(() => el.shadowRoot!.querySelector("wt-form-actions")?.error)
-    .toBe("The email or password is incorrect.");
+  await el.updateComplete;
+  expect.soft(q(el, "[data-test=make-pack]")).toHaveProperty("loading", true);
+  await expect.poll(() => field.error).toBe("Incorrect password");
+  expect(el.shadowRoot!.querySelector("wt-form-actions")?.error).toBe("");
   expect(field.value).toBe("");
   expect(q(el, "wt-master-key-box")).toBeNull();
   field.value = "correct";

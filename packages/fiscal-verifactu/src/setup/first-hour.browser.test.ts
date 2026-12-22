@@ -344,7 +344,7 @@ it("asks for confirmation of just the developer box reading before selecting", a
   });
 });
 it.each(["same_machine", "challenge"])(
-  "Provision gives the connection instruction only on the box (%s)",
+  "Provision gives the connection instruction whenever a second reading is unavailable (%s)",
   async (reason) => {
     const decision = {
       ...boxOnly,
@@ -360,7 +360,8 @@ it.each(["same_machine", "challenge"])(
       .shadowRoot!.querySelector('[part="heading-row"]')!;
     expect(getComputedStyle(row).justifyContent).toBe("space-between");
     expect(text(el)).not.toContain(ON_BOX);
-    expect(text(el).includes(CONNECT_BOX)).toBe(reason === "same_machine");
+    expect(text(el)).toContain(CONNECT_BOX);
+    expect(text(el)).not.toContain("It carries on by itself");
     expect(text(el)).not.toContain(SETUP_DO);
   },
 );

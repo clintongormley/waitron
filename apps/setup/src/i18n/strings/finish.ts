@@ -40,6 +40,9 @@ export const finishEn = {
   "done.heading_restored": "Restored from your backup",
   "done.restarting":
     "The box is restarting. This page is checking for it and will show Dashboard and Point of Sale here when it is back. Keep it open.",
+  "provisioning.slow":
+    "This is taking longer than usual. Keep this page open so it can keep checking.",
+  "provisioning.attention": "The box is back but cannot take sales yet. Keep this page open.",
   "done.slow_restart":
     "This is taking longer than usual. Restoring a large backup can take several minutes. Keep this page open so it can keep checking.",
   "done.extended_restart":
@@ -80,7 +83,7 @@ export const finishEn = {
     "A print agent on this box reconnects by itself. If you gave an agent on another computer an IP address, change the box address on the agent’s page at port 9110 on that computer.",
   "done.pack.replace": "Use the password for {email} to make a new master key and recovery pack.",
   "done.pack.make": "Make recovery pack",
-  "done.pack.invalid": "The email or password is incorrect.",
+  "done.pack.invalid": "Incorrect password",
   "done.pack.sign_out_failed": "Sign-out failed.",
   "done.pack.expired": "Your sign-in has expired.",
   "done.pack.permission": "You do not have permission to make a recovery pack.",
@@ -169,6 +172,10 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "done.heading_restored": "Restaurado desde tu copia de seguridad",
   "done.restarting":
     "El servidor se está reiniciando. Esta página lo está comprobando y mostrará aquí Panel y Punto de venta cuando vuelva. Mantenla abierta.",
+  "provisioning.slow":
+    "Está tardando más de lo habitual. Mantén esta página abierta para que siga comprobándolo.",
+  "provisioning.attention":
+    "El servidor vuelve a estar disponible, pero todavía no puede cobrar. Mantén esta página abierta.",
   "done.slow_restart":
     "Está tardando más de lo habitual. Restaurar una copia de seguridad grande puede llevar varios minutos. Mantén esta página abierta para que siga comprobándolo.",
   "done.extended_restart":
@@ -211,7 +218,7 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "done.pack.replace":
     "Usa la contraseña de {email} para crear una clave maestra y un paquete de recuperación nuevos.",
   "done.pack.make": "Crear paquete de recuperación",
-  "done.pack.invalid": "El correo o la contraseña son incorrectos.",
+  "done.pack.invalid": "Contraseña incorrecta",
   "done.pack.sign_out_failed": "No se ha podido cerrar la sesión.",
   "done.pack.expired": "Tu sesión ha caducado.",
   "done.pack.permission": "No tienes permiso para crear un paquete de recuperación.",
@@ -303,6 +310,10 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "done.heading_restored": "Restaurat des de la còpia de seguretat",
   "done.restarting":
     "El servidor es reinicia. Aquesta pàgina ho està comprovant i mostrarà aquí Tauler i Punt de venda quan torni a estar disponible. Mantén-la oberta.",
+  "provisioning.slow":
+    "Està trigant més del que és habitual. Mantén aquesta pàgina oberta perquè ho continuï comprovant.",
+  "provisioning.attention":
+    "El servidor torna a estar disponible, però encara no pot cobrar. Mantén aquesta pàgina oberta.",
   "done.slow_restart":
     "Està trigant més del que és habitual. Restaurar una còpia de seguretat gran pot trigar uns quants minuts. Mantén aquesta pàgina oberta perquè ho continuï comprovant.",
   "done.extended_restart":
@@ -348,7 +359,7 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "done.pack.replace":
     "Fes servir la contrasenya de {email} per crear una clau mestra i un paquet de recuperació nous.",
   "done.pack.make": "Crea el paquet de recuperació",
-  "done.pack.invalid": "El correu electrònic o la contrasenya són incorrectes.",
+  "done.pack.invalid": "La contrasenya no és correcta.",
   "done.pack.sign_out_failed": "No s’ha pogut tancar la sessió.",
   "done.pack.expired": "La sessió ha caducat.",
   "done.pack.permission": "No tens permís per crear un paquet de recuperació.",
@@ -399,6 +410,9 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
 };
 
 export const finishValencia = {
+  "done.pack.replace":
+    "Fes servir la contrasenya de {email} per a crear una clau mestra i un paquet de recuperació nous.",
+  "done.pack.permission": "No tens permís per a crear un paquet de recuperació.",
   "provisioning.heading": "S’està configurant este servidor",
   "provisioning.keep_open": "Mantín esta pàgina oberta.",
   "provisioning.trust_help_after":
@@ -421,6 +435,10 @@ export const finishValencia = {
   "done.cloud_staff_email_link": "Obri Sistema → Correu",
   "done.restarting":
     "El servidor es reinicia. Esta pàgina ho està comprovant i mostrarà ací Tauler i Punt de venda quan torne a estar disponible. Mantín-la oberta.",
+  "provisioning.slow":
+    "Està tardant més del que és habitual. Mantín esta pàgina oberta perquè ho continue comprovant.",
+  "provisioning.attention":
+    "El servidor torna a estar disponible, però encara no pot cobrar. Mantín esta pàgina oberta.",
   "done.slow_restart":
     "Està tardant més del que és habitual. Restaurar una còpia de seguretat gran pot tardar uns quants minuts. Mantín esta pàgina oberta perquè ho continue comprovant.",
   "done.extended_restart":

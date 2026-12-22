@@ -103,7 +103,7 @@ export const venueEn = {
   "venue.combobox_no_results": "No results",
   "venue.fiscal_territory": "Fiscal territory: {territory}",
   "venue.time_zone": "Time zone: {zone}",
-  "venue.invoice_locales_help_label": "Help with the receipt language",
+  "venue.invoice_locales_help_label": "Help with the default receipt language",
   "venue.invoice_locales_help":
     "Choose the language receipts print in by default. Staff can choose another available language at the till.",
 
@@ -141,7 +141,7 @@ export const venueEn = {
   "venue.help.day_cutover":
     "Sales before this time belong to the previous business day. Choose a time when the venue is closed. Table bills still open then get their receipt, without printing.",
 
-  "venue.error.invoice_locales": "Choose the receipt language.",
+  "venue.error.invoice_locales": "Choose the default receipt language.",
   "venue.error.tax_id": "Enter a valid tax ID for the selected country.",
   "venue.error.postal_code": "Enter a valid postal code that matches the province.",
   "venue.error.territory_unsupported": "Setup is not available for this fiscal territory yet.",
@@ -373,9 +373,9 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "venue.combobox_no_results": "Sin resultados",
   "venue.fiscal_territory": "Territorio fiscal: {territory}",
   "venue.time_zone": "Zona horaria: {zone}",
-  "venue.invoice_locales_help_label": "Ayuda sobre el idioma del recibo",
+  "venue.invoice_locales_help_label": "Ayuda sobre el idioma predeterminado del recibo",
   "venue.invoice_locales_help":
-    "Elige el idioma en que se imprimen los recibos por defecto. El personal puede elegir otro idioma disponible en la caja.",
+    "Elige el idioma predeterminado de los recibos. El personal puede elegir otro idioma disponible en la caja.",
 
   "venue.field.country": "el país",
   "venue.field.tax_id": "el número de identificación fiscal",
@@ -409,7 +409,7 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "venue.help.day_cutover":
     "Las ventas anteriores a esta hora pertenecen al día comercial anterior. Elige una hora en que el local esté cerrado. Las cuentas de mesa que sigan abiertas entonces reciben su ticket, sin imprimirlo.",
 
-  "venue.error.invoice_locales": "Elige el idioma del recibo.",
+  "venue.error.invoice_locales": "Elige el idioma predeterminado del recibo.",
   "venue.error.tax_id": "Introduce un número de identificación fiscal válido para el país elegido.",
   "venue.error.postal_code": "Introduce un código postal válido que corresponda a la provincia.",
   "venue.error.territory_unsupported":
@@ -648,7 +648,7 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "venue.combobox_no_results": "Cap resultat",
   "venue.fiscal_territory": "Territori fiscal: {territory}",
   "venue.time_zone": "Fus horari: {zone}",
-  "venue.invoice_locales_help_label": "Ajuda sobre la llengua dels tiquets",
+  "venue.invoice_locales_help_label": "Ajuda sobre la llengua predeterminada dels tiquets",
   "venue.invoice_locales_help":
     "Tria la llengua predeterminada per als tiquets impresos. El personal pot triar una altra llengua disponible a la caixa.",
 
@@ -684,7 +684,7 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "venue.help.day_cutover":
     "Les vendes fetes abans d’aquesta hora compten per al dia comercial anterior. Tria una hora en què el local estigui tancat. Quan arriba aquesta hora, Waitron emet el tiquet dels comptes de taula que encara estan oberts sense imprimir-lo.",
 
-  "venue.error.invoice_locales": "Tria la llengua dels tiquets.",
+  "venue.error.invoice_locales": "Tria la llengua predeterminada dels tiquets.",
   "venue.error.tax_id": "Indica un número d’identificació fiscal vàlid per al país triat.",
   "venue.error.postal_code": "Indica un codi postal vàlid que correspongui a la província.",
   "venue.error.territory_unsupported": "El territori fiscal triat encara no admet la configuració.",

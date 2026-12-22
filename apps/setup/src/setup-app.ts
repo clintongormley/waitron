@@ -696,6 +696,10 @@ export class SetupApp extends LitElement {
         margin-block-end: var(--wt-space-2);
       }
 
+      section > wt-form-actions:has(+ [data-test="reconnect-first"]) {
+        margin-block-end: 0;
+        padding-bottom: 0;
+      }
       /* Keeps a wrapped row of the repair page's buttons, and a form's button row, off the row above. */
       section > wt-button,
       section > wt-form-actions {
@@ -3160,7 +3164,6 @@ export class SetupApp extends LitElement {
       ${missing ? html`<p data-test="missing-database">${t.missingDatabase}</p>` : nothing}
       ${noLongerHeld ? html`<p data-test="owner-required">${say("shell.first_setup.owner_required")()}</p>` : nothing}
       ${this.firstOwnerBusy ? html`<p role="status">${t.waiting}</p>` : nothing}
-      ${heldError ? html`<wt-form-actions .error=${heldError()}></wt-form-actions>` : nothing}
       ${
         inspection && !restarting
           ? this.firstStopConfirm
@@ -3198,6 +3201,7 @@ export class SetupApp extends LitElement {
       ${!missing && state?.status === "abandoned" && !state.consumptionIntent ? html`<wt-button data-test="replace-attempt" @click=${() => this.#replaceFirstSetup()}>${t.replace}</wt-button>` : nothing}
       ${!missing && state && !terminal ? html`<wt-button data-test="abandon-attempt" variant="ghost" ?disabled=${this.firstOwnerBusy} @click=${() => void this.#abandonFirstSetup()}>${t.abandon}</wt-button>` : nothing}
       ${refused === undefined ? nothing : html`<div data-test="start-again-refused" tabindex="-1">${formMessage(refusalWords)}</div>`}
+      ${heldError ? html`<wt-form-actions .error=${heldError()}></wt-form-actions>` : nothing}
       <wt-button
         data-test="reconnect-first"
         variant="secondary"

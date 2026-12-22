@@ -977,16 +977,29 @@ async function checkActivationReply(scenario: (typeof activationReplies)[number]
     try {
       elapsed.mockReturnValue(start + 5000);
       await expect.poll(() => polls("/setup-api/status")).toBeGreaterThan(checks);
-      expect(waiting.shadowRoot!.textContent).toContain("Provisioning…");
+      expect.soft(waiting.shadowRoot!.textContent).toContain("Provisioning… Keep this page open.");
       if (!("finishes" in scenario) || scenario.finishes === 90) {
         elapsed.mockReturnValue(start + 60000);
         if ("finishes" in scenario) {
           await expect.poll(() => polls("/first-setup/status")).toBeGreaterThan(reads + 1);
           expect(waiting.isConnected).toBe(true);
-          expect(waiting.shadowRoot!.textContent).toContain("taking longer than usual");
+          expect(waiting.shadowRoot!.textContent).toContain(
+            "This is taking longer than usual. Keep this page open so it can keep checking.",
+          );
           elapsed.mockReturnValue(start + 90000);
         } else {
-          await screen(app, "first-owner");
+          const stopped = await screen(app, "first-owner");
+          const reconnect = stopped.querySelector("[data-test=reconnect-first]")!;
+          await expect
+            .poll(() => {
+              const line = stopped
+                .querySelector("wt-form-actions")
+                ?.shadowRoot?.querySelector("[role=alert]");
+              return (
+                line && reconnect.getBoundingClientRect().top - line.getBoundingClientRect().bottom
+              );
+            })
+            .toBe(12);
         }
       }
       if ("finishes" in scenario) {

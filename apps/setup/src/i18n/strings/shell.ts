@@ -63,7 +63,7 @@ export const shellEn = {
   "shell.already_provisioned": "This box is already set up.",
 
   "shell.venue_error.territory_country_mismatch": "The country must match the fiscal territory.",
-  "shell.venue_error.invalid_locales": "Choose the receipt language.",
+  "shell.venue_error.invalid_locales": "Choose the default receipt language.",
   "shell.venue_error.regime_not_implemented": "That fiscal territory isn't supported yet.",
   "shell.venue_error.other": "The venue details were rejected. ({code})",
 
@@ -259,7 +259,7 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
 
   "shell.venue_error.territory_country_mismatch":
     "El país debe coincidir con el territorio fiscal.",
-  "shell.venue_error.invalid_locales": "Elige el idioma del recibo.",
+  "shell.venue_error.invalid_locales": "Elige el idioma predeterminado del recibo.",
   "shell.venue_error.regime_not_implemented": "Ese territorio fiscal aún no está disponible.",
   "shell.venue_error.other": "Se han rechazado los datos del local. ({code})",
 
@@ -464,7 +464,7 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
 
   "shell.venue_error.territory_country_mismatch":
     "El país ha de coincidir amb el territori fiscal.",
-  "shell.venue_error.invalid_locales": "Tria la llengua dels tiquets.",
+  "shell.venue_error.invalid_locales": "Tria la llengua predeterminada dels tiquets.",
   "shell.venue_error.regime_not_implemented":
     "El territori fiscal indicat encara no és compatible.",
   "shell.venue_error.other": "S’han rebutjat les dades del local. ({code})",

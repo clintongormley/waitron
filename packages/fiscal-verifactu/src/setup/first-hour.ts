@@ -22,7 +22,6 @@ import {
   emergencyClockWords,
   recoveryHourStrings,
   internetCheckByLocale,
-  promotionWords,
 } from "./recovery-hour-words.js";
 import { fiscalSetupLocale, seriesPurposes, type FiscalSetupLocale } from "./strings.js";
 
@@ -289,10 +288,8 @@ export class FirstSetupHour extends LitElement {
       clock = this.comparison?.clock;
     const t = {
       ...firstHourStrings[this.locale],
-      secondClockDo: "",
-      secondClockEnds: browserOnBox(clock)
-        ? ""
-        : promotionWords.emergency[this.locale].secondClockEnds,
+      secondClockDo: browserOnBox(clock) ? "" : firstHourStrings[this.locale].onBox,
+      secondClockEnds: "",
     };
     const result = this.#wait.result;
     if (this.testing || result?.status === "selected") return nothing;

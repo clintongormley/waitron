@@ -63,7 +63,7 @@ export const shellGl: Record<keyof typeof shellEn, string> = {
   "shell.already_provisioning": "A configuración xa está en curso neste servidor.",
   "shell.already_provisioned": "Este servidor xa está configurado.",
   "shell.venue_error.territory_country_mismatch": "O país debe coincidir co territorio fiscal.",
-  "shell.venue_error.invalid_locales": "Escolle o idioma do recibo.",
+  "shell.venue_error.invalid_locales": "Escolle o idioma predeterminado do recibo.",
   "shell.venue_error.regime_not_implemented": "Ese territorio fiscal aínda non está dispoñible.",
   "shell.venue_error.other": "Rexeitáronse os datos do local. ({code})",
   "shell.review.request_invalid": "O servidor rexeitou os datos.",

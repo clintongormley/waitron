@@ -178,27 +178,22 @@ export class SetupReviewScreen extends LitElement {
   }
 
   #correction(explanation: StringKey, taxId: string, edit: "cert" | "venue"): TemplateResult {
-    const idEdit = html`<wt-button
-      variant="ghost"
-      aria-label=${t("review.edit") + " " + t(edit === "cert" ? "review.cert" : "review.tax_id")}
-      @click=${() => dispatchSetupGoto(this, edit, edit === "venue" ? "taxId" : undefined)}
-      >${t("review.edit")}</wt-button
-    >`;
-    if (explanation !== "review.aeat_unknown_id")
-      return html`${format(explanation, { taxId })}${idEdit}`;
-    const nameEdit = html`<wt-button
-      variant="ghost"
-      aria-label=${t("review.edit") + " " + t("review.legal_name")}
-      @click=${() => dispatchSetupGoto(this, "venue", "legalName")}
-      >${t("review.edit")}</wt-button
-    >`;
-    return html`${t(explanation)
-      .split(/(\{taxId\}|\{legalName\})/)
-      .map((part) => {
-        if (part === "{taxId}") return html`${taxId}${idEdit}`;
-        if (part === "{legalName}") return html`${this.draft.venue?.legalName}${nameEdit}`;
-        return part;
-      })}`;
+    const legalName = this.draft.venue?.legalName ?? "";
+    const row = (field: "taxId" | "legalName", value: string) => {
+      const target = field === "taxId" ? edit : "venue";
+      const label = t(field === "taxId" ? "review.tax_id" : "review.legal_name");
+      return html`<br /><span style="display:inline-flex;align-items:center;max-width:100%"
+          ><span>${label} ${value}</span
+          ><wt-button
+            style="flex:none"
+            variant="ghost"
+            aria-label=${t("review.edit") + " " + (target === "cert" ? t("review.cert") : label)}
+            @click=${() => dispatchSetupGoto(this, target, target === "venue" ? field : undefined)}
+            >${t("review.edit")}</wt-button
+          ></span
+        >`;
+    };
+    return html`${format(explanation, { taxId, legalName })}${row("taxId", taxId)}${explanation === "review.aeat_unknown_id" ? row("legalName", legalName) : nothing}`;
   }
 
   #refusal(): string | TemplateResult {

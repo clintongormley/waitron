@@ -2170,7 +2170,10 @@ describe("one receipt language", () => {
     expect(q(el, "fieldset.locales legend wt-help-tooltip")!.textContent).toContain(
       "Staff can choose another available language at the till.",
     );
-    expect(t("venue.error.invoice_locales")).toBe("Choose the receipt language.");
+    expect(q(el, "fieldset.locales legend wt-help-tooltip")!.getAttribute("aria-label")).toBe(
+      "Help with the default receipt language",
+    );
+    expect(t("venue.error.invoice_locales")).toBe("Choose the default receipt language.");
   });
 });
 

@@ -2064,7 +2064,7 @@ describe("setup-app", () => {
 
   it.each([
     ["provisioning.territory_country_mismatch", "country must match the fiscal territory"],
-    ["provisioning.invalid_locales", "Choose the receipt language."],
+    ["provisioning.invalid_locales", "Choose the default receipt language."],
     ["fiscal.regime_not_implemented", "isn't supported yet"],
   ])(
     "routes venue-data code %s BACK to the venue form with its message",

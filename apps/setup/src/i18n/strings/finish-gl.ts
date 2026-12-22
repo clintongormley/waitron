@@ -39,6 +39,10 @@ export const finishGl: Record<keyof typeof finishEn, string> = {
   "done.heading_restored": "Restaurado desde a túa copia de seguridade",
   "done.restarting":
     "O servidor estase a reiniciar. Esta páxina comproba se xa está dispoñible e amosará o Panel e o Punto de venda cando volva. Mantena aberta.",
+  "provisioning.slow":
+    "Está tardando máis do habitual. Mantén esta páxina aberta para que siga comprobándoo.",
+  "provisioning.attention":
+    "O servidor volve estar dispoñible, pero aínda non pode cobrar. Mantén esta páxina aberta.",
   "done.slow_restart":
     "Está tardando máis do habitual. Restaurar unha copia de seguridade grande pode levar varios minutos. Mantén esta páxina aberta para que siga comprobándoo.",
   "done.extended_restart":
@@ -80,8 +84,8 @@ export const finishGl: Record<keyof typeof finishEn, string> = {
     "Un axente de impresión neste servidor volve conectarse automaticamente. Se está noutro ordenador e se lle deu un enderezo IP, cambia o enderezo do servidor na páxina do axente, no porto 9110 dese ordenador.",
   "done.pack.replace":
     "Usa o contrasinal de {email} para crear unha chave mestra e un paquete de recuperación novos.",
-  "done.pack.make": "Crear paquete de recuperación",
-  "done.pack.invalid": "O correo ou o contrasinal son incorrectos.",
+  "done.pack.make": "Crea o paquete de recuperación",
+  "done.pack.invalid": "Contrasinal incorrecto.",
   "done.pack.sign_out_failed": "Non se puido pechar a sesión.",
   "done.pack.expired": "A túa sesión caducou.",
   "done.pack.permission": "Non tes permiso para crear un paquete de recuperación.",

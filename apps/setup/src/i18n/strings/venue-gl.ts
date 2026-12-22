@@ -104,7 +104,7 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
   "venue.combobox_no_results": "Sen resultados",
   "venue.fiscal_territory": "Territorio fiscal: {territory}",
   "venue.time_zone": "Fuso horario: {zone}",
-  "venue.invoice_locales_help_label": "Axuda sobre o idioma do recibo",
+  "venue.invoice_locales_help_label": "Axuda sobre o idioma predeterminado do recibo",
   "venue.invoice_locales_help":
     "Escolle o idioma no que se imprimen os recibos por defecto. O persoal pode escoller outro idioma dispoñible na caixa.",
   "venue.field.country": "o país",
@@ -136,7 +136,7 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
     "A provincia debe corresponder ao código postal. Determina o territorio fiscal e o fuso horario.",
   "venue.help.day_cutover":
     "As vendas anteriores a esta hora pertencen ao día comercial anterior. Escolle unha hora en que o local estea pechado. As contas de mesa que sigan abertas entón reciben o seu tícket, sen imprimilo.",
-  "venue.error.invoice_locales": "Escolle o idioma do recibo.",
+  "venue.error.invoice_locales": "Escolle o idioma predeterminado do recibo.",
   "venue.error.tax_id":
     "Introduce un número de identificación fiscal válido para o país escollido.",
   "venue.error.postal_code": "Introduce un código postal válido que corresponda á provincia.",
