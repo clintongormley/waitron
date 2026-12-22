@@ -474,7 +474,8 @@ En **Platos**, elige **Añadir productos** para seleccionar platos o **Copiar pl
 para partir de otra lista. Pulsa la fila de un plato para abrir su ficha y
 [asignarle un orden de plato](products.md#course). Deja los platos que se venden al peso en la
 carta completa, donde puedes venderlos por separado. Abre el menú ⋮ del plato y elige **Variantes…**
-para decidir qué versiones incluyes. Indica el suplemento junto a cada plato que cueste más y pulsa **Guardar** en
+para decidir qué versiones incluyes. Para abrirlas en otra pestaña,
+mantén pulsada la tecla Ctrl (Cmd en Mac) y haz clic en **Variantes…**. Indica el suplemento junto a cada plato que cueste más y pulsa **Guardar** en
 **Platos**. Deja el importe en blanco si el plato está incluido en el precio del menú.
 En **Variantes**, deja el importe en blanco para usar el suplemento del plato que aparece
 junto a la flecha. Escribe un importe para fijarlo en esa variante.

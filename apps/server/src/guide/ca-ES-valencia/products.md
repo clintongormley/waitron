@@ -441,6 +441,7 @@ A **Plats**, tria **Afig productes** per triar plats o **Copia plats d’un altr
 per partir de la llista d’un altre menú. Selecciona la fila d’un plat per obrir-ne el producte i
 [assignar-li l’ordre de plat](products.md#course). Deixa els plats que es venen per pes a la carta completa, on el personal
 els pot vendre per separat. Obri el menú ⋮ d’un plat i tria **Variants…** per triar quines versions s’hi inclouen.
+Fes Ctrl+clic en **Variants…** (Ordre+clic en un Mac) per obrir-les en una pestanya nova.
 Introduïx un suplement al costat de cada plat que costa més i després tria **Guarda** a **Plats**.
 Deixa l’import en blanc per a un plat inclòs en el preu del menú tancat. A **Variants**,
 deixa el suplement en blanc per seguir el suplement del plat que apareix al costat de la fletxa. Introduïx un

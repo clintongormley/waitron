@@ -6,7 +6,8 @@ import { baseStyles, ContentLanguageController, currentContentLanguages } from "
 import type { DashboardApi, SetMenuDetails } from "../api/client.js";
 import { type SetMenuProblem } from "@waitron/shared";
 import { fill, t } from "../i18n/t.js";
-import { productAddress } from "../navigation.js";
+import { leftToBrowser, productAddress, setMenuVariantsPath } from "../navigation.js";
+import type { ChildEditorAddress } from "../screens/child-editor-address.js";
 import "./set-menu-terms-form.js";
 import "./set-menu-lines-form.js";
 import type { SetMenuDishesSaved } from "./set-menu-dishes.js";
@@ -33,6 +34,8 @@ export class SetMenuEditor extends LitElement {
 
   @property({ attribute: false }) api!: DashboardApi;
   @property() menuId = "";
+  @property({ attribute: false }) variantsAddress?: ChildEditorAddress;
+  @property({ attribute: false }) variantsId: string | null = null;
   @state() private details: SetMenuDetails | null = null;
   @state() private readError: { error: unknown } | null = null;
   readonly #firstRead = new FirstListRead(this, () => this.details === null && !this.readError);
@@ -133,7 +136,13 @@ export class SetMenuEditor extends LitElement {
           product?.variants.length && problem.kind === "dish_not_included"
             ? html`<wt-button
                 variant="secondary"
-                @click=${() => this.renderRoot.querySelector("dashboard-set-menu-dishes")!.showVariants(product)}
+                data-own-click
+                .href=${setMenuVariantsPath(details.id, product.menuItemId)}
+                @click=${(event: MouseEvent) => {
+                  if (leftToBrowser(event)) return;
+                  event.preventDefault();
+                  this.renderRoot.querySelector("dashboard-set-menu-dishes")!.showVariants(product);
+                }}
                 >${fill("menus.set_menu_edit_variants", { name: product.name })}</wt-button
               >`
             : nothing
@@ -171,6 +180,8 @@ export class SetMenuEditor extends LitElement {
       <dashboard-set-menu-dishes
         .api=${this.api}
         .details=${details}
+        .variantsAddress=${this.variantsAddress}
+        .variantsId=${this.variantsId}
         @set-menu-dishes-saved=${(event: CustomEvent<SetMenuDishesSaved>) => this.#dishesSaved(event)}
       ></dashboard-set-menu-dishes>
       <h2>${t("menus.set_menu_inclusions")}</h2>

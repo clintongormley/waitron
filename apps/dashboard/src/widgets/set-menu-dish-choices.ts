@@ -91,6 +91,7 @@ export class SetMenuDishChoices extends LitElement {
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) details!: SetMenuDetails;
   @property({ attribute: false }) dish: Dish | null = null;
+  @property({ attribute: false }) open = true;
   @property({ attribute: false }) openCopy?: () => void;
   @state() private products: Product[] | null = null;
   @state() private categories: CategorySummary[] = [];
@@ -104,6 +105,10 @@ export class SetMenuDishChoices extends LitElement {
   @state() private error = "";
   #scope?: DraftScope<VariantChoice[]>;
   #switchingToCopy = false;
+
+  get savingVariants(): boolean {
+    return this.saving && this.dish !== null;
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -421,7 +426,7 @@ export class SetMenuDishChoices extends LitElement {
   override render() {
     const dish = this.dish;
     return html`<wt-modal
-      open
+      .open=${this.open}
       size="standard"
       height="medium"
       heading=${dish ? fill("menus.set_menu_variants_for", { name: dish.name }) : t("sections.add_products")}

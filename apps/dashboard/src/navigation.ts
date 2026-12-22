@@ -11,6 +11,12 @@ export function setMenuAddress(id: string): string {
   return `/set-menus/menu/${encodePathSegment(id)}`;
 }
 
+export const dishVariantsEditor = "variants";
+
+export function setMenuVariantsPath(setMenuId: string, menuItemId: string): string {
+  return `${setMenuAddress(setMenuId)}/${dishVariantsEditor}/${encodePathSegment(menuItemId)}`;
+}
+
 export function invoicePreviewAddress(from: string, to: string, saleId: string): string {
   return `/invoices/from/${encodePathSegment(from)}/to/${encodePathSegment(to)}/invoice/${encodePathSegment(saleId)}`;
 }
@@ -174,7 +180,7 @@ export const dashboardPath: UrlPathConfig = {
       "product-field": "product-field",
       "edit-variant": "edit-variant",
     },
-    "set-menus": { setMenu: "menu", view: "view" },
+    "set-menus": { setMenu: "menu", view: "view", [dishVariantsEditor]: dishVariantsEditor },
     units: { view: "view", unit: "unit" },
     sales: { "daily-report": "daily-report", view: "view" },
     staff: { person: "person" },

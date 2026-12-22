@@ -1,13 +1,21 @@
 import { LiveData } from "@waitron/dashboard-kit";
 import { formatMoney } from "@waitron/shared";
-import { afterEach, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { DashboardApi, DashboardMenuSummary } from "../api/client.js";
 import { fill, setLocale, t } from "../i18n/t.js";
-import { details, hake } from "../widgets/set-menu-dishes.test-fixture.js";
+import {
+  bravas,
+  details,
+  hake,
+  soup,
+  wine,
+  wineDetails,
+} from "../widgets/set-menu-dishes.test-fixture.js";
 import { useLocale } from "../testing/locale-setup.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { expectRowMenusOnScreen, rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
+import { NavigationGuard } from "@waitron/ui";
 import { SetMenusScreen } from "./set-menus-screen.js";
 
 useLocale("en-GB");
@@ -377,4 +385,147 @@ it("follows a wrapped offering link on a phone, without opening the set menu", a
   await page.getByRole("link", { name, exact: true }).click();
   await vi.waitFor(() => expect(location.pathname).toBe("/menus/menu/lunch/view/structure"));
   expect(route).toHaveBeenCalledOnce();
+});
+
+describe("a dish's variants address", () => {
+  const list = "/set-menus/menu/daily";
+  const address = `${list}/variants/wine-item`;
+  const dialog = page.getByRole("dialog", { name: "Variants for Wine" });
+  const bottle = page.getByRole("switch", { name: "Include Bottle" });
+
+  async function openAt(path: string, read: DashboardApi["readSetMenu"] = async () => wineDetails) {
+    const before = location.href;
+    onTestFinished(() => history.replaceState(null, "", before));
+    history.replaceState(null, "", path);
+    const guard = new NavigationGuard(window, {
+      isDirty: () => false,
+      request: async () => "proceeded",
+    });
+    onTestFinished(() => guard.dispose());
+    const save = vi.fn(async () => wineDetails);
+    const { el } = await mountWidget<SetMenusScreen>("dashboard-set-menus-screen", {
+      api: {
+        liveData: new LiveData(),
+        listMenus: async () => [daily],
+        getContentLanguages: async () => ({ defaultLanguage: "en", languages: ["en"] }),
+        readSetMenu: read,
+        updateMenuItem: async () => {},
+        saveSetMenuVariantChoices: save,
+      } as unknown as DashboardApi,
+    });
+    const editor = () => el.shadowRoot!.querySelector("dashboard-set-menu-editor")!;
+    const dishes = () => editor().shadowRoot!.querySelector("dashboard-set-menu-dishes")!;
+    const press = (name: string) =>
+      page
+        .elementLocator(dishes().shadowRoot!.querySelector("dashboard-set-menu-dish-choices")!)
+        .getByRole("button", { name, exact: true })
+        .click();
+    return { save, press };
+  }
+  const exclude = async () => {
+    (bottle.element() as HTMLElement).focus();
+    await userEvent.keyboard(" ");
+    await expect.element(bottle).not.toBeChecked();
+  };
+
+  it.each([
+    ["Save", "Variants…"],
+    ["Cancel", "Variants…"],
+    ["Back", "Variants…"],
+    ["Back", "Edit variants for Wine"],
+  ])("closes with %s and returns focus after opening from %s", async (leave, link) => {
+    const { save, press } = await openAt(list);
+    const menu = page.getByRole("button", { name: "Actions for Wine" });
+    if (link === "Variants…") await menu.click();
+    const opener = page.getByRole("link", { name: link });
+    await expect.element(menu).toBeVisible();
+    const from = (link === "Variants…" ? menu : opener).element();
+    await opener.click();
+    await expect.element(dialog).toBeVisible();
+    expect(location.pathname).toBe(address);
+    if (leave === "Back") history.back();
+    else {
+      if (leave === "Save") await exclude();
+      await press(leave);
+    }
+    await expect.poll(() => location.pathname).toBe(list);
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(save).toHaveBeenCalledTimes(leave === "Save" ? 1 : 0);
+    await expect.poll(() => (from.getRootNode() as ShadowRoot).activeElement).toBe(from);
+    history.forward();
+    await expect.element(dialog).toBeVisible();
+  });
+
+  it("opens a fresh address once the set menu loads, and Cancel stays on its set menu", async () => {
+    let reply!: (value: typeof wineDetails) => void;
+    const { press } = await openAt(address, () => new Promise((resolve) => (reply = resolve)));
+    await vi.waitFor(() => expect(reply).toBeDefined());
+    expect(location.pathname).toBe(address);
+    reply(wineDetails);
+    await expect.element(dialog).toBeVisible();
+    await press("Cancel");
+    await expect.poll(() => location.pathname).toBe(list);
+    await expect.element(dialog).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["the Customer menu tab", "tab", "Customer menu", `${list}/view/customer`],
+    ["the list link", "link", "Set menus", "/set-menus"],
+  ] as const)(
+    "clears the variants from the address with %s, while the set menu is loading",
+    async (_, role, name, left) => {
+      await openAt(address, () => new Promise(() => {}));
+      const control = page.getByRole(role, { name, exact: true });
+      await expect.element(control).toBeVisible();
+      expect(location.pathname).toBe(address);
+      await control.click();
+      await expect.poll(() => location.pathname).toBe(left);
+    },
+  );
+
+  it("keeps the choices being edited when a refresh behind the window drops the dish", async () => {
+    let reply!: (value: typeof wineDetails) => void;
+    const read = vi
+      .fn()
+      .mockResolvedValueOnce(wineDetails)
+      .mockImplementationOnce(() => new Promise((resolve) => (reply = resolve)));
+    await openAt(list, read);
+    await page.getByRole("textbox", { name: "Surcharge for Wine" }).fill("3.00");
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(reply).toBeDefined());
+    await page.getByRole("link", { name: "Edit variants for Wine" }).click();
+    await exclude();
+    reply({ ...wineDetails, dishes: [soup], problems: [] });
+    await vi.waitFor(() => expect(page.getByText("Soup").query()).not.toBeNull());
+    await expect.element(dialog).toBeVisible();
+    await expect.element(bottle).not.toBeChecked();
+    expect(location.pathname).toBe(address);
+  });
+
+  it.each([
+    ["a dish that has gone", [bravas, soup]],
+    ["a dish with no variants left", [{ ...wine, variants: [] }, soup]],
+    ["a set menu with no dishes", []],
+  ])("says once that the variants have gone, in the first table, for %s", async (_, dishes) => {
+    await openAt(address, async () => ({ ...wineDetails, dishes, problems: [] }));
+    const refusal = page.getByRole("alert");
+    await expect.element(refusal).toBeVisible();
+    expect((refusal.element() as HTMLElementTagNameMap["wt-banner"]).message).toBe(
+      "These variants are no longer available.",
+    );
+    const table = refusal.element().closest("wt-data-table")!;
+    expect(table).toBe((table.getRootNode() as ShadowRoot).querySelector("wt-data-table"));
+    expect(location.pathname).toBe(list);
+    expect(dialog.query()).toBeNull();
+  });
+
+  it("clears an earlier refusal when a dish's variants open from the warning", async () => {
+    await openAt(`${list}/variants/gone-item`);
+    const refusal = page.getByText("These variants are no longer available.");
+    await expect.element(refusal).toBeVisible();
+    await page.getByRole("link", { name: "Edit variants for Wine" }).click();
+    await expect.element(dialog).toBeVisible();
+    expect(location.pathname).toBe(address);
+    await expect.element(refusal).not.toBeInTheDocument();
+  });
 });

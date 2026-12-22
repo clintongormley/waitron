@@ -5,6 +5,7 @@ export const galicianSetMenus = {
   "set_menus.empty": "Aínda non hai menús pechados.",
   "set_menus.unavailable": "Este menú pechado non está dispoñible nesta lista.",
   "set_menus.link_unavailable": "Este menú pechado xa non está dispoñible.",
+  "set_menus.variants_unavailable": "Estas variantes xa non están dispoñibles.",
   "set_menus.offered_on": "Ofrécese en",
   "set_menus.no_holder": "Non se ofrece en ningunha carta",
   "menus.set_menu_help_label": "Axuda cos menús pechados",
