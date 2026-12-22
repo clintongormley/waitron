@@ -1582,6 +1582,14 @@ With that charge, the seven-job draft packed using test durations alone weighed 
 757 seconds across its four whole-file jobs. Repacking with the charge gave each about 695 weight
 seconds. Use the job logs to check elapsed time on GitHub-hosted runners.
 
+**Shared, 22 December 2026.** For jobs 4–7, the median weights from runs
+[51148241106](https://github.com/clintongormley/waitron/actions/runs/51148241106) and
+[51151920061](https://github.com/clintongormley/waitron/actions/runs/51151920061) gave the assignments
+at `2cc8d7f44a` totals of 799.9, 910.4, 841.5 and 1,475.9 weight seconds. Running
+`node scripts/mutation-shard.mjs shared <job> 7` with the refreshed table gave 1,006.9, 1,006.9,
+1,006.9 and 1,007.0. Both selections covered the same 135 whole files once each. These estimates
+include the charge per mutation described above.
+
 To refresh `packages/shared/mutation-costs.json`, download `mutation-report-shared-shard-*` from
 completed runs. Use the whole-file jobs, currently 4 through 7, and prefer jobs with the `ubuntu-latest`
 runner label. The reports expire after one day. List files from `config.mutate`, leaving the separately
