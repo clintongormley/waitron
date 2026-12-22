@@ -283,7 +283,7 @@ export class AeatCertificateDiagnosis extends LitElement {
           </dd>
         </dl>
         <div role="status" aria-live="polite">
-          ${busy ? t("aeat_certificate.diagnosis.busy") : view?.revisionChanged ? t("aeat_certificate.diagnosis.revision_changed") : view?.resultUnavailable ? t("aeat_certificate.diagnosis.unavailable") : nothing}
+          ${busy ? t("aeat_certificate.diagnosis.busy") : nothing}
         </div>
         ${
           result
@@ -307,7 +307,7 @@ export class AeatCertificateDiagnosis extends LitElement {
                   ${this.permissionContinuation ? html`<wt-button data-test="diagnosis-sign-in" variant="secondary" @click=${() => void this.#signIn()}>${t("aeat_certificate.diagnosis.sign_in")}</wt-button>` : nothing}`
               : nothing
           }
-          ${this.copyOutcome === "failed" ? formMessage(t("aeat_certificate.diagnosis.copy_failed")) : nothing}
+          ${view?.revisionChanged ? formMessage(t("aeat_certificate.diagnosis.revision_changed")) : view?.resultUnavailable ? formMessage(t("aeat_certificate.diagnosis.unavailable")) : this.copyOutcome === "failed" ? formMessage(t("aeat_certificate.diagnosis.copy_failed")) : nothing}
           <div class="actions">
             ${
               view?.revisionChanged

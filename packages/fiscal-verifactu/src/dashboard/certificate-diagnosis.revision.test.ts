@@ -1,3 +1,4 @@
+import { applyTokens } from "@waitron/ui";
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { currentLocale, setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
@@ -105,6 +106,7 @@ it.each(["en", "es"])(
     card = document.createElement("dashboard-aeat-certificate-card");
     card.client = new AeatCertificateClient(request as DashboardRequest);
     card.permissionContinuation = permission().hook;
+    applyTokens(card);
     document.body.append(card);
     const query = (root: ShadowRoot, test: string) =>
       root.querySelector<HTMLElementTagNameMap["wt-button"]>(`[data-test=${test}]`)!;
@@ -116,12 +118,17 @@ it.each(["en", "es"])(
     await userEvent.click(query(panel.shadowRoot!, "diagnosis-confirm"));
     await userEvent.click(query(panel.shadowRoot!, "diagnosis-inspect"));
     await vi.waitFor(() =>
-      expect(panel.shadowRoot!.textContent).toContain(
+      expect(panel.shadowRoot!.querySelector(".form-message[role=alert]")?.textContent).toContain(
         language === "en"
           ? "The installed certificate changed. Nothing was changed by this check."
           : "El certificado instalado ha cambiado. Esta comprobación no ha cambiado nada.",
       ),
     );
+    expect(
+      panel
+        .shadowRoot!.querySelector(".form-message")
+        ?.nextElementSibling?.contains(query(panel.shadowRoot!, "diagnosis-reload-card")),
+    ).toBe(true);
     expect(query(panel.shadowRoot!, "diagnosis-inspect").disabled).toBe(true);
     expect(query(panel.shadowRoot!, "diagnosis-check").disabled).toBe(true);
     expect(query(panel.shadowRoot!, "diagnosis-copy")).toBeNull();
