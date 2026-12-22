@@ -13,6 +13,7 @@ import {
   resetPage,
   tokenColour,
 } from "../widgets/test-helpers.js";
+import { es } from "../i18n/strings.js";
 import { clockTime, setLocale } from "../i18n/t.js";
 import { noOrderWarning, quietWarning } from "../../test/table-warning.js";
 import { warningAnswerKey } from "../state/warning-replies.js";
@@ -723,7 +724,7 @@ describe("Table and bill actions", () => {
               billId: "wo-1",
               billNumber: 1,
               ownerId: "clerk",
-              ownerName: "Maximiliana Concepción de los Santos Villanueva",
+              ownerName: "Alexandra Elizabeth Montgomery Featherstonewood",
               lineCount: 3,
               savedAt: openedAt,
             },
@@ -813,7 +814,7 @@ describe("Table and bill actions", () => {
           const row = root.querySelector<HTMLElementTagNameMap["wt-menu-row"]>(
             '[data-action="name"] wt-menu-row',
           )!;
-          expect(row.getAttribute("label")).toBe("Poner nombre al grupo");
+          expect(row.getAttribute("label")).toBe(es["table.action_name"]);
           const drawn = row.shadowRoot!.querySelector<HTMLElement>(".row")!;
           const style = getComputedStyle(drawn);
           const content =
@@ -1053,7 +1054,7 @@ describe("Table and bill actions", () => {
 
   it.each([
     ["en", "Join tables", "Split the table"],
-    ["es", "Unir mesas", "Separar la mesa"],
+    ["es", es["table.action_join"], es["table.action_split_table"]],
   ] as const)("shows the joined-table action labels in %s", async (locale, join, split) => {
     setLocale(locale);
     const el = await mountScreen();
@@ -1401,7 +1402,7 @@ describe("Table and bill actions", () => {
       recipient: {
         taxId: "B12345678",
         legalName: "Acme SL",
-        address: "Calle 1",
+        address: "High Street 1",
         countryCode: "ES",
       },
     });
@@ -1481,7 +1482,7 @@ describe("Table and bill actions", () => {
       recipient: {
         taxId: "B12345678",
         legalName: "Acme SL",
-        address: "Calle 1",
+        address: "High Street 1",
         countryCode: "ES",
       },
     });

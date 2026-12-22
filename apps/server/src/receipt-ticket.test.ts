@@ -32,7 +32,7 @@ type TillSaleResult = ReceiptDocumentInput["result"];
 // `formatReceipt` is pure, so these are unit tests. `printedLines` and `decodeTicket` read the text
 // back from the images each line is drawn as; `printedCommands` lists the commands themselves.
 //
-// The printed paper is a factura simplificada, a legal document: the completeness test pins that it
+// The printed paper is a simplified invoice, a legal document: the completeness test pins that it
 // carries every mandated art. 7.1 / arts. 20-21 element, never fewer than the on-screen receipt.
 
 /** GS V 0 (full cut) — the final three bytes of every ticket (`escpos.ts` / `escpos.test.ts`). */
@@ -1060,23 +1060,23 @@ describe("formatReceipt — the faithful, legally-complete customer receipt", ()
       expect(s).toContain(ISSUER.venueName);
       expect(s).toContain(`NIF: ${ISSUER.nif}`);
 
-      // Serie + número (7.1.a).
+      // Series and number (7.1.a).
       expect(s).toContain(FILED_SALE.invoiceNumber);
 
-      // Fecha de expedición (7.1.b): no caption on a simplified receipt, so the day itself.
+      // Issue date (7.1.b): no caption on a simplified receipt, so the day itself.
       expect(s).toContain(printer.paperWidth === "58mm" ? "17/08/2026" : "17 ago 2026");
       expect(s).toContain("2026");
 
       // Identification of the goods (7.1.e): one row per filed line, resolved in the invoice locale.
       for (const line of FILED_SALE.lines) expect(s).toContain(lineName(line));
 
-      // Tipo(s) impositivo(s) + base imponible per rate, plus the cuota (allowed extra) (7.1.f).
+      // Tax rates and taxable base per rate, plus the tax amount (allowed extra) (7.1.f).
       for (const v of FILED_SALE.vatBreakdown) {
         const comma = (value: string): string => value.replace(".", ",");
         expect(s).toMatch(new RegExp(` ${v.rate} % +${comma(v.base)} +${comma(v.tax)} `, "u"));
       }
 
-      // Contraprestación total (7.1.g).
+      // Total amount (7.1.g).
       expect(s).toContain("TOTAL");
 
       // Allowed operational extras: cash tendered (= total + change) and change.
@@ -1432,7 +1432,7 @@ describe("formatReceipt — the faithful, legally-complete customer receipt", ()
     expect(text).not.toContain("Milk × 150");
   });
 
-  it("groups modifier lines under their dish — dish at its price, options indented at their delta, and the lines reconcile with the filed desglose", () => {
+  it("groups modifier lines under their dish — dish at its price, options indented at their delta, and the lines reconcile with the filed breakdown", () => {
     // The dish is a PARENT line and each option a CHILD line pointing at it, each a filed sale
     // line. Σ(line.gross) === total and Σ(base + tax) === total: the receipt groups the filed lines
     // and never recomputes a fiscal figure.
@@ -1475,7 +1475,7 @@ describe("formatReceipt — the faithful, legally-complete customer receipt", ()
     expect(s).toMatch(/\n {2,}Sin cebolla[^\n]*0,00/u);
 
     // The printed total, and the reconciliation the receipt must preserve: the filed lines (dish + both
-    // options) sum to the total, and the filed desglose (base + cuota) sums to the same total.
+    // options) sum to the total, and the filed breakdown (base + tax) sums to the same total.
     expect(s).toContain("10,50");
     const lineSum = sumDecimals(withOptions.lines.map((l) => decimal(l.gross)));
     expect(compareDecimal(lineSum, decimal(withOptions.total))).toBe(0);

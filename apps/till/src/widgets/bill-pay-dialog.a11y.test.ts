@@ -37,8 +37,8 @@ const balance: BillBalance = {
 
 const lines: PayLine[] = [
   { lineNo: 1, lineId: "line-1", name: "Paella", quantity: "1", total: "35.00", unitTotal: null },
-  { lineNo: 2, lineId: "line-2", name: "Caña", quantity: "3", total: "9.00", unitTotal: "3.00" },
-  { lineNo: 3, lineId: "line-3", name: "Tiramisú", quantity: "1", total: "6.00", unitTotal: null },
+  { lineNo: 2, lineId: "line-2", name: "Beer", quantity: "3", total: "9.00", unitTotal: "3.00" },
+  { lineNo: 3, lineId: "line-3", name: "Tiramisu", quantity: "1", total: "6.00", unitTotal: null },
 ];
 
 const pressed = async (el: TillBillPayDialog, selector: string) => {
@@ -87,7 +87,7 @@ const READER_2: EquipmentItem = {
 };
 const BAR_PRINTER: EquipmentItem = {
   id: "p1",
-  name: "Barra",
+  name: "Bar",
   portable: false,
   available: true,
   busy: false,
@@ -1644,7 +1644,7 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
                 submissionId: "rs-1",
                 appliedAmount: "10.00",
                 tipAmount: "0.00",
-                reason: "Cobrado de más",
+                reason: "Overcharged",
                 state: "completed",
                 createdAt: "2026-09-30T20:10:00.000Z",
                 completedAt: "2026-09-30T20:10:00.000Z",
@@ -1691,7 +1691,7 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
           refusal: {
             code: "bill.unsent_dishes",
             unsent: { billId: "wo-4" },
-            billLabel: "Terraza · Cuenta 2",
+            billLabel: "Terrace · Bill 2",
           },
         }),
       button: "[data-pay-continue]",

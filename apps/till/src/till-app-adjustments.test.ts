@@ -266,7 +266,7 @@ function stubApi(overrides: Record<string, unknown> = {}): TillApi {
       .mockResolvedValue({ defaultLanguage: "es", languages: ["es", "en"] }),
     getLocales: vi.fn().mockResolvedValue({
       locales: [
-        { code: "es-ES", label: "Español" },
+        { code: "es-ES", label: "Spanish" },
         { code: "en-GB", label: "English" },
       ],
       venueDefault: "en",

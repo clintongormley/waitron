@@ -184,7 +184,7 @@ describe("till-equipment-dialog", () => {
     el.requestUpdate();
     await el.updateComplete;
     expect(row(el, "invoice")!.querySelector("[data-equipment-label]")!.textContent!.trim()).toBe(
-      "Impresora de facturas",
+      es["equipment.invoice"],
     );
     expect(optionLabels(combobox(el, "invoicePrinterId")!).slice(1)).toEqual([
       "Office HP",
@@ -671,8 +671,12 @@ describe("till-equipment-dialog", () => {
       }),
     });
 
-    expect(contextText(el, "receipt")).toBe("Bar printer está desactivada");
-    expect(contextText(el, "card_terminal")).toBe("Reader two está desactivado");
+    expect(contextText(el, "receipt")).toBe(
+      es["equipment.printer_switched_off"].replace("{item}", "Bar printer"),
+    );
+    expect(contextText(el, "card_terminal")).toBe(
+      es["equipment.switched_off"].replace("{item}", "Reader two"),
+    );
   });
 
   it("a switched-off chosen reader stays shown as chosen, its row still a sentence with no paper", async () => {

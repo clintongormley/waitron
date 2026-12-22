@@ -199,4 +199,40 @@ export const SERVER_NZ_KEEPS = {
     findings: 9,
   },
   "apps/server/src/unpaid-departure.test.ts": { reason: VERIFACTU_NAMES, findings: 8 },
+  "apps/server/src/receipt-document.test.ts": {
+    reason: "Spanish receipt labels, shared invoice examples and locale-specific dish names",
+    findings: 102,
+  },
+  "apps/server/src/receipt-language.test.ts": {
+    reason: "Receipt language selection, translated units and Veri*Factu fields",
+    findings: 61,
+  },
+  "apps/server/src/receipt-ticket.test.ts": {
+    reason: "Exact receipt text, wrapping, translated examples and filing fields",
+    findings: 256,
+  },
+  "apps/server/src/restore-fiscal-e2e.test.ts": {
+    reason: "Veri*Factu restore record fields and operation description",
+    findings: 76,
+  },
+  "apps/server/src/till-api.fiscal-sale-paths.test.ts": {
+    reason: "Veri*Factu filing fields, record types and operation description",
+    findings: 157,
+  },
+  "apps/server/src/till-api.receipt.test.ts": {
+    reason: "Spanish payment and receipt wording, address and operation description",
+    findings: 12,
+  },
+  "apps/till/src/till-app-bill-payments.test.ts": {
+    reason: "Spanish receipt language choices shown before and after a change",
+    findings: 3,
+  },
+  "apps/till/src/till-app-parties.test.ts": {
+    reason: "Spanish invoice recipient wording for moving and merging bills",
+    findings: 15,
+  },
+  "apps/till/src/widgets/bill-pay-dialog.test.ts": {
+    reason: "Exact payment and invoice wording across receipt locales",
+    findings: 16,
+  },
 };

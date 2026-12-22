@@ -40,6 +40,7 @@ import {
   openMenuBox,
 } from "../widgets/menu-switcher.test-helpers.js";
 import { WorkingOrderStore } from "../state/working-order.js";
+import { es } from "../i18n/strings.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import type { ServiceZoneSummary, TillProduct, TillZoneMenu } from "../api/menu-api.js";
 import { pendingTransfer } from "../../test/department-transfer.js";
@@ -48,8 +49,8 @@ import { line as tabLine } from "../../test/bill-pay-app.js";
 const coffee: TillProduct = {
   id: "p1",
   menuId: "cat-default",
-  name: "Café",
-  customerName: { es: "Café para el cliente" },
+  name: "Coffee",
+  customerName: { es: "House coffee" },
   pricingUnit: "each",
   unitPrice: "1.50",
   category: null,
@@ -220,7 +221,7 @@ it.each(["en", "es"] as const)(
       await Promise.all([basket.updateComplete, pay.updateComplete]);
       expect(basket.shadowRoot!.querySelector(".draft-title")).toBeNull();
       expect(basket.shadowRoot!.querySelector('[role="status"]')?.textContent).not.toBe(
-        locale === "en" ? "Basket is empty" : "La cesta está vacía",
+        locale === "en" ? "Basket is empty" : es["basket.empty"],
       );
       expect(
         pay.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>('[data-foot="pay"]')!
@@ -356,10 +357,10 @@ describe("the Counter's heading", () => {
   };
 
   it.each([
-    ["a name", { heldOrderNumber: 428, heldOrderName: "Lucía" }, "No. 428 · Lucía"],
+    ["a name", { heldOrderNumber: 428, heldOrderName: "Lucy" }, "No. 428 · Lucy"],
     ["an empty name", { heldOrderNumber: 428, heldOrderName: "" }, "No. 428"],
     ["no name", { heldOrderNumber: 428 }, "No. 428"],
-    ["a round", { heldOrderNumber: 41, heldOrderName: "Lucía", roundNumber: 41 }, "No. 41 · Lucía"],
+    ["a round", { heldOrderNumber: 41, heldOrderName: "Lucy", roundNumber: 41 }, "No. 41 · Lucy"],
     ["only a round number", { roundNumber: 41 }, "No. 41"],
   ])(
     "names the held order it has open, with %s",
@@ -575,7 +576,7 @@ describe("the Counter's menu cover", () => {
     await userEvent.click(await lastAddedStep(sheet, -1));
     expect(store.lineCount).toBe(0);
     const offer = sheet.querySelector("[data-undo-bar]");
-    expect(offer?.getAttribute("message")).toBe("Café removed");
+    expect(offer?.getAttribute("message")).toBe("Coffee removed");
     await userEvent.click(offer!.querySelector<HTMLButtonElement>("[data-undo]")!);
     expect(store.lines.map(({ product, quantity }) => [product.id, quantity])).toEqual([
       ["p1", "1"],
@@ -1359,16 +1360,16 @@ describe("till-counter-screen", () => {
   const veganDish: TillProduct = {
     ...coffee,
     id: "vegan",
-    name: "Ensalada",
-    customerName: { es: "Ensalada para el cliente" },
+    name: "Salad",
+    customerName: { es: "House salad" },
     diet: UNDECLARED_DIET,
     dietaryDeclarations: ["vegan"],
   };
   const meatDish: TillProduct = {
     ...coffee,
     id: "meat",
-    name: "Chuleta",
-    customerName: { es: "Chuleta para el cliente" },
+    name: "Chop",
+    customerName: { es: "Pork chop" },
     diet: UNDECLARED_DIET,
     dietaryDeclarations: ["no_fish"],
   };
@@ -1572,9 +1573,9 @@ describe("Undo after removing an unsent dish from the Counter's basket", () => {
     await basket.updateComplete;
     const rows = [...basket.shadowRoot!.querySelectorAll<HTMLElement>("[data-draft-row]")];
     const before = new Map(rows.map((row) => [row, row.getBoundingClientRect().top]));
-    await userEvent.click(rows.find((row) => row.textContent?.includes("Café"))!);
+    await userEvent.click(rows.find((row) => row.textContent?.includes("Coffee"))!);
     const bin = basket.querySelector<HTMLButtonElement>("[data-draft-open-remove]")!;
-    expect(bin.getAttribute("aria-label")).toBe("Remove Café");
+    expect(bin.getAttribute("aria-label")).toBe("Remove Coffee");
     await userEvent.click(bin);
     await el.updateComplete;
     return { el, store, basket, before, foot: el.shadowRoot!.querySelector(".payment-cell")! };
@@ -1598,7 +1599,7 @@ describe("Undo after removing an unsent dish from the Counter's basket", () => {
     const { el, store, foot } = await removedFromBasket(width, height);
     expect(store.lineCount).toBe(0);
     const offer = foot.querySelector<HTMLElement>("[data-undo-bar]");
-    expect(offer?.getAttribute("message")).toBe("Café removed");
+    expect(offer?.getAttribute("message")).toBe("Coffee removed");
     expect(offer).toBeVisible();
     expectInFoot(el, offer!);
     expect(getComputedStyle(foot).backgroundColor).toBe(
@@ -1621,7 +1622,7 @@ describe("Undo after removing an unsent dish from the Counter's basket", () => {
     "at %i px, a part-paid order's total stays under its rows while Undo shows",
     async (width, height) => {
       const store = new WorkingOrderStore();
-      const beer = { ...coffee, id: "beer", name: "Jarra de cerveza", unitPrice: "5.00" };
+      const beer = { ...coffee, id: "beer", name: "Beer jug", unitPrice: "5.00" };
       store.loadFrom("order-41", [{ product: beer, quantity: "1", workingOrderLineId: "beer" }]);
       store.addProduct({ ...coffee, id: "bravas", name: "Patatas bravas", unitPrice: "6.50" }, "1");
       const { el, basket, before } = await removedFromBasket(
@@ -1638,9 +1639,9 @@ describe("Undo after removing an unsent dish from the Counter's basket", () => {
         store,
       );
       const offer = el.shadowRoot!.querySelector<HTMLElement>("[data-undo-bar]");
-      expect(offer?.getAttribute("message")).toBe("Café removed");
+      expect(offer?.getAttribute("message")).toBe("Coffee removed");
       const rows = [...basket.shadowRoot!.querySelectorAll<HTMLElement>("[data-draft-row]")];
-      expect(rows.map((row) => row.textContent?.includes("Café"))).not.toContain(true);
+      expect(rows.map((row) => row.textContent?.includes("Coffee"))).not.toContain(true);
       expect(rows.map((row) => row.getBoundingClientRect().top)).toEqual(
         rows.map((row) => before.get(row)),
       );
@@ -1677,7 +1678,7 @@ describe("Undo after removing an unsent dish from the Counter's basket", () => {
   it("ends the offer when another dish is added, leaving the removal in place", async () => {
     const { el, store, foot } = await removedFromBasket(390, 844);
     expect(foot.querySelector("[data-undo-bar]")).not.toBeNull();
-    store.addProduct({ ...coffee, id: "p2", name: "Té" }, "1");
+    store.addProduct({ ...coffee, id: "p2", name: "Tea" }, "1");
     await el.updateComplete;
     expect(foot.querySelector("[data-undo-bar]")).toBeNull();
     expect(store.lines.map(({ product }) => product.id)).toEqual(["p2"]);

@@ -218,7 +218,7 @@ async function typeRecipient(form: InvoiceScreen, fields: [string, string][]) {
 
 const anaGarcia: [string, string][] = [
   ["taxId", "12345678Z"],
-  ["legalName", "Ana García"],
+  ["legalName", "Ann Walker"],
   ["address", "1 Main Street"],
   ["postalCode", "28013"],
   ["locality", "Madrid"],
@@ -401,7 +401,7 @@ describe("stored station-choice ownership", () => {
 describe("A773 bill document choices retain their editing observation", () => {
   const recipient = {
     taxId: "12345678Z",
-    legalName: "Ana García",
+    legalName: "Ann Walker",
     address: "1 Main Street, 28013 Madrid, Madrid",
     countryCode: "ES",
   };
@@ -725,7 +725,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
   it("saves a full-invoice recipient on a partly paid bill and shows the saved choice", async () => {
     const recipient = {
       taxId: "12345678Z",
-      legalName: "Ana García",
+      legalName: "Ann Walker",
       address: "1 Main Street, 28013 Madrid, Madrid",
       countryCode: "ES",
     };
@@ -761,7 +761,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
     });
     expect(
       order.bills.find((bill) => bill.workingOrderId === order.orderId)?.recipient?.legalName,
-    ).toContain("Ana García");
+    ).toContain("Ann Walker");
   });
 
   it("reports a bill refresh failure after saving a full-invoice recipient", async () => {
@@ -779,7 +779,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
       invoiceType: "F1",
       recipient: {
         taxId: "12345678Z",
-        legalName: "Ana García",
+        legalName: "Ann Walker",
         address: "1 Main Street, 28013 Madrid, Madrid",
         countryCode: "ES",
       },
@@ -805,7 +805,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
     await typeRecipient(form, anaGarcia);
     const recipient = {
       taxId: "12345678Z",
-      legalName: "Ana García",
+      legalName: "Ann Walker",
       address: "1 Main Street, 28013 Madrid, Madrid",
       countryCode: "ES",
     };
@@ -842,7 +842,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
       invoiceType: "F1",
       recipient: {
         taxId: "12345678Z",
-        legalName: "Ana García",
+        legalName: "Ann Walker",
         address: "1 Main Street, 28013 Madrid, Madrid",
         countryCode: "ES",
       },
@@ -860,7 +860,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
     const street = dialog.shadowRoot!.querySelector<HTMLElement>(
       "wt-address-lookup[name=address]",
     )!;
-    emit(street, "wt-change", { value: "Calle Nueva 3" });
+    emit(street, "wt-change", { value: "New Street 3" });
     await flush(el);
     expect(
       dialog.shadowRoot!.querySelector<HTMLElement & { error: string }>(
@@ -977,7 +977,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
   describe("a bill saved as a full invoice goes back to a simplified one", () => {
     const recipient = {
       taxId: "12345678Z",
-      legalName: "Ana García",
+      legalName: "Ann Walker",
       address: "1 Main Street, 28013 Madrid, Madrid",
       countryCode: "ES",
     };
@@ -1000,7 +1000,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
       const order = await openTable(el);
       expect(
         order.bills.find((bill) => bill.workingOrderId === order.orderId)?.recipient?.legalName,
-      ).toContain("Ana García");
+      ).toContain("Ann Walker");
       await chooseInvoiceFromTableMenu(order);
       await flush(el);
       const form = invoiceScreen(el)!;
@@ -1148,7 +1148,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
       expect(setOrderInvoiceChoice.mock.calls[0]![1].invoiceType).toBe("F1");
       expect(
         order.bills.find((bill) => bill.workingOrderId === order.orderId)?.recipient?.legalName,
-      ).toContain("Ana García");
+      ).toContain("Ann Walker");
 
       (await open()).shadowRoot!.querySelector<HTMLElement>("[data-invoice-simplified]")!.click();
       await flush(el);
@@ -1904,7 +1904,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
 describe("A803 invoice entry: the ⋮ and the payment step open one Full invoice editor", () => {
   const recipient = {
     taxId: "12345678Z",
-    legalName: "Ana García",
+    legalName: "Ann Walker",
     address: "1 Main Street, 28013 Madrid, Madrid",
     countryCode: "ES",
   };
@@ -2295,7 +2295,7 @@ describe("Pay on the table's order screen needs Take payments", () => {
 describe("A803 LOOK F7: focus goes back to what opened Full invoice", () => {
   const recipient = {
     taxId: "12345678Z",
-    legalName: "Ana García",
+    legalName: "Ann Walker",
     address: "1 Main Street, 28013 Madrid, Madrid",
     countryCode: "ES",
   };
@@ -5667,7 +5667,7 @@ describe("till-app: a change refused on a bill that holds money", () => {
 
     emit(order, "change-line", {
       lineNo: 5,
-      lineName: "Vino",
+      lineName: "Wine",
       patch: { quantity: "0.5" },
       revision: 0,
     });
@@ -6071,7 +6071,7 @@ describe("till-app: a partly paid order at the counter", () => {
       id: "cana",
       menuItemId: "offer-cana",
       menuId: "cat-default",
-      name: "Caña",
+      name: "Beer",
       pricingUnit: "each" as const,
       unitPrice: "2.50",
       category: null,
@@ -6095,7 +6095,7 @@ describe("till-app: a partly paid order at the counter", () => {
     const listed = (ids: string[]) => ({
       revision: ids.length,
       lines: ids.map((id, index) =>
-        line({ id, lineNo: index + 1, name: "Caña", unitPriceGross: "2.50", portion: true }),
+        line({ id, lineNo: index + 1, name: "Beer", unitPriceGross: "2.50", portion: true }),
       ),
     });
     const el = await retrieved({
@@ -6755,7 +6755,7 @@ describe("till-app: a partly paid order at the counter", () => {
       invoiceType: "F1",
       recipient: {
         taxId: "12345678Z",
-        legalName: "Ana García",
+        legalName: "Ann Walker",
         address: "1 Main Street, 28013 Madrid, Madrid",
         countryCode: "ES",
       },
@@ -6769,7 +6769,7 @@ describe("till-app: a partly paid order at the counter", () => {
       "wo-1",
       expect.objectContaining({
         invoiceType: "F1",
-        recipient: expect.objectContaining({ taxId: "12345678Z", legalName: "Ana García" }),
+        recipient: expect.objectContaining({ taxId: "12345678Z", legalName: "Ann Walker" }),
       }),
     );
     expect(sent()).toHaveLength(1);
@@ -6926,7 +6926,7 @@ describe("till-app: the owner's split after a contribution", () => {
     const original = { tabLines: [paella, chuleton, ensalada] };
     const moved = [
       line({ lineNo: 1, name: "Tarta", unitPriceGross: "12.00", id: "line-t" }),
-      line({ lineNo: 2, name: "Vino", unitPriceGross: "18.00", id: "line-v" }),
+      line({ lineNo: 2, name: "Wine", unitPriceGross: "18.00", id: "line-v" }),
     ];
     let split = false;
     const newBill = billOf({
@@ -7079,8 +7079,8 @@ describe("till-app: a venue that takes no tips", () => {
 
 describe("till-app: a bill payment on the card reader", () => {
   const readers = [
-    { id: "5b1c3a52-0000-4000-8000-000000000001", name: "Barra", provider: "stripe_terminal" },
-    { id: "5b1c3a52-0000-4000-8000-000000000002", name: "Terraza", provider: "stripe_terminal" },
+    { id: "5b1c3a52-0000-4000-8000-000000000001", name: "Bar", provider: "stripe_terminal" },
+    { id: "5b1c3a52-0000-4000-8000-000000000002", name: "Terrace", provider: "stripe_terminal" },
   ];
   const withReader = {
     getTill: vi.fn().mockResolvedValue({
@@ -7090,7 +7090,7 @@ describe("till-app: a bill payment on the card reader", () => {
       activeReaders: readers,
       defaultReaderId: readers[0]!.id,
     }),
-    // Pay's device sheet shows the till holding Terraza, and Charge names it.
+    // Pay's device sheet shows the till holding Terrace, and Charge names it.
     getDeviceEquipment: vi
       .fn()
       .mockResolvedValue(
@@ -7806,7 +7806,7 @@ describe("till-app: a bill payment on the card reader", () => {
     await expect
       .element(page.getByText(`${money("40.00")} by card`), { timeout: 2000 })
       .toBeVisible();
-    await expect.element(page.getByText("Card · Terraza"), { timeout: 2000 }).toBeVisible();
+    await expect.element(page.getByText("Card · Terrace"), { timeout: 2000 }).toBeVisible();
     await page.getByRole("button", { name: "Print payment slip" }).click({ timeout: 2000 });
     await expect
       .element(page.getByText("Slip sent to the printer"), { timeout: 2000 })
@@ -8912,7 +8912,7 @@ describe("till-app: a bill payment on the card reader", () => {
       }),
       getDeviceIdentity: vi.fn().mockResolvedValue({
         deviceId: "d1",
-        name: "Móvil",
+        name: "Mobile",
         formFactor: "pos",
       }),
       previewBillPayment: vi.fn().mockResolvedValue(cardPreview),
@@ -9028,7 +9028,7 @@ describe("till-app: a bill payment on the card reader", () => {
       }),
       getDeviceIdentity: vi.fn().mockResolvedValue({
         deviceId: "d1",
-        name: "Móvil",
+        name: "Mobile",
         formFactor: "pos",
       }),
       getDeviceEquipment: vi
@@ -9140,7 +9140,7 @@ describe("till-app: a bill payment on the card reader", () => {
         }),
         getDeviceIdentity: vi.fn().mockResolvedValue({
           deviceId: "d1",
-          name: "Móvil",
+          name: "Mobile",
           formFactor: "pos",
         }),
         getDeviceEquipment: vi
@@ -11634,7 +11634,7 @@ describe("till-app: a bill's full invoice offers A4 on the device's invoice prin
   };
   const recipient = {
     taxId: "12345678Z",
-    legalName: "Ana García",
+    legalName: "Ann Walker",
     address: "1 Main Street, 28013 Madrid, Madrid",
     countryCode: "ES",
   };
@@ -11848,12 +11848,12 @@ describe("till-app: a bill's full invoice keeps its saved delivery and re-reads 
   };
   const recipient = {
     taxId: "12345678Z",
-    legalName: "Ana García",
+    legalName: "Ann Walker",
     address: "1 Main Street, 28013 Madrid, Madrid",
     countryCode: "ES",
   };
   const recipientDialog = (el: TillApp) => invoiceScreen(el);
-  async function fillAndSave(el: TillApp, legalName = "Ana García") {
+  async function fillAndSave(el: TillApp, legalName = "Ann Walker") {
     const form = recipientDialog(el)!;
     for (const [name, value] of [
       ["taxId", "12345678Z"],
@@ -11894,12 +11894,12 @@ describe("till-app: a bill's full invoice keeps its saved delivery and re-reads 
     const order = await openTable(el);
     await chooseInvoiceFromTableMenu(order);
     await flush(el);
-    await fillAndSave(el, "Ana García López");
+    await fillAndSave(el, "Ann Walker Jones");
     expect(setOrderInvoiceChoice).toHaveBeenCalledWith("wo-4", {
       expectedEdit: { billId: "wo-4", editorVersion: 0, draftId: null, draftRevision: null },
       revision: 7,
       invoiceType: "F1",
-      recipient: { ...recipient, legalName: "Ana García López" },
+      recipient: { ...recipient, legalName: "Ann Walker Jones" },
       delivery: { medium: "a4", pagePrinterId: "pp-office" },
     });
   });
@@ -12475,7 +12475,7 @@ describe("till-app: a part payer's own receipt", () => {
 
     expect(sent()).toHaveLength(1);
     expect(sent()[0]).toMatchObject({ ownReceipt: true });
-    expect(paidScreen(el)?.receiptLine).toBe("Separate invoice sent to Barra");
+    expect(paidScreen(el)?.receiptLine).toBe("Separate invoice sent to Bar");
   });
 });
 

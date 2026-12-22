@@ -197,13 +197,13 @@ async function setupVenue(taxId: string = nextNif()): Promise<{
     const kgId = seededUnits.rows.find((unit) => unit.seed_key === "kg")!.id;
     const ham = await createProduct(tx, {
       categoryId: foodCategory.id,
-      name: "Jamón cortado",
+      name: "Sliced ham",
       unitId: kgId,
       unitPrice: "24.90",
     });
     const water = await createProduct(tx, {
       categoryId: drinkCategory.id,
-      name: "Agua mineral",
+      name: "Fresh water",
       unitId: null, // Each (no unit).
       unitPrice: "1.50",
     });
@@ -842,7 +842,7 @@ describe("the fiscal sale path over HTTP", () => {
     const products = offers.map((offer) => ({ ...offer, menuItemId: offer.id }));
     // The two seeded, sellable products come back — taken away, the weighed one at 10% and the
     // each one at 21% — so the basket below genuinely mixes VAT rates.
-    expect(products.map((p) => p.name).sort()).toEqual(["Agua mineral", "Jamón cortado"]);
+    expect(products.map((p) => p.name).sort()).toEqual(["Fresh water", "Sliced ham"]);
     const ham = products.find((p) => p.unit.hardwareUnit === "kg")!;
     const water = products.find((p) => p.unit.hardwareUnit === null)!;
 
@@ -879,10 +879,10 @@ describe("the fiscal sale path over HTTP", () => {
 
     // 4. Every legally-required ticket field (findings §14).
     const { invoice: ticket } = await saleRes.json();
-    expect(ticket.invoiceNumber).toMatch(/^A\/\d+$/); // número + serie
-    expect(ticket.issuedAt).toMatch(/^\d{4}-\d\d-\d\dT/); // fecha de expedición, ISO-8601…
+    expect(ticket.invoiceNumber).toMatch(/^A\/\d+$/);
+    expect(ticket.issuedAt).toMatch(/^\d{4}-\d\d-\d\dT/);
     expect(Number.isNaN(Date.parse(ticket.issuedAt))).toBe(false); // …and a real instant
-    expect(ticket.total).toBe("7.98"); // contraprestación total
+    expect(ticket.total).toBe("7.98");
     // base imponible per rate — ≥2 rate groups, asserted order-independently.
     expect(ticket.vatBreakdown).toHaveLength(2);
     expect(ticket.vatBreakdown).toEqual(
@@ -920,7 +920,7 @@ describe("the fiscal sale path over HTTP", () => {
     expect(secondRes.status).toBe(200);
 
     // 6. Two chained fiscal records: the first opens the chain (`primerRegistro`, no predecessor
-    // pointer), and the second increments `secuencia` and carries the first's huella as
+    // pointer), and the second increments `secuencia` and carries the first's hash as
     // `anteriorHuella`.
     const fiscalRecords = await withTransaction(suite.db, async (tx) => {
       return tx.select().from(verifactuRecords).orderBy(verifactuRecords.secuencia);
@@ -937,7 +937,7 @@ describe("the fiscal sale path over HTTP", () => {
     expect(second!.secuencia).toBe(2); // the per-node sequence increments
     expect(second!.primerRegistro).toBe(false);
     expect(second!.huella).toMatch(/^[0-9A-F]{64}$/);
-    // …and the chain links: the second's predecessor pointer IS the first's actual huella.
+    // …and the chain links: the second's predecessor pointer IS the first's actual hash.
     expect(second!.anteriorHuella).toBe(first!.huella);
     expect(second!.anteriorNumSerieFactura).toBe("A/1");
   });
@@ -1038,7 +1038,7 @@ describe("/api/working-orders → pay (park & retrieve, idempotent over HTTP)", 
         dining: "eat_in",
         id: workingOrderId,
         lines: [{ menuItemId: each.menuItemId, quantity: "1" }],
-        label: "Mesa 3",
+        label: "Table 3",
       }),
     });
     expect(parkRes.status).toBe(200);
@@ -1054,7 +1054,7 @@ describe("/api/working-orders → pay (park & retrieve, idempotent over HTTP)", 
     const got = await app.request(`/api/working-orders/${workingOrderId}`, { headers: { cookie } });
     expect(got.status).toBe(200);
     const held = await got.json();
-    expect(held).toMatchObject({ id: workingOrderId, orderNumber: 1, label: "Mesa 3" });
+    expect(held).toMatchObject({ id: workingOrderId, orderNumber: 1, label: "Table 3" });
     const [line] = await suite.db
       .select()
       .from(workingOrderLines)
@@ -1198,7 +1198,7 @@ describe("paying a parked pay-first order sends its dishes to the kitchen", () =
           dining: "eat_in",
           id: workingOrderId,
           lines: [{ menuItemId: each.menuItemId, quantity: "2" }],
-          label: "Mesa 3",
+          label: "Table 3",
         }),
       });
       expect(park.status).toBe(200);
@@ -1923,7 +1923,7 @@ describe("place → station queue → per-line advance → collect, over HTTP", 
         dining: "eat_in",
         id: workingOrderId,
         lines: [{ menuItemId: each.menuItemId, quantity: "2" }],
-        label: "Mesa 9",
+        label: "Table 9",
       }),
     });
     expect(park.status).toBe(200);
@@ -1979,7 +1979,7 @@ describe("place → station queue → per-line advance → collect, over HTTP", 
       workingOrderLineId: expect.any(String),
       state: "queued",
       // The kitchen name, falling back to the staff name because this product carries none.
-      name: "Agua mineral",
+      name: "Fresh water",
       quantity: "1.000",
       unitName: { es: "ud" },
       unitPrecision: 0,
@@ -2011,7 +2011,7 @@ describe("place → station queue → per-line advance → collect, over HTTP", 
         dining: "eat_in",
         orderId: workingOrderId,
         orderNumber: expect.any(Number),
-        label: "Mesa 9",
+        label: "Table 9",
         queuedAt: expect.any(String),
         // A fired-at-PLACING order (Modes I/T) is on the queue as `placed`; the station queue offers
         // Collect on a settled order alone. This one is paid by the fiscal
@@ -2817,12 +2817,12 @@ it("files an extras pick and an options answer through cash checkout and reprint
       const options = await createOptionList(
         tx,
         {
-          name: "Preparación",
+          name: "Preparation",
           customerName: null,
           kitchenName: null,
           defaultLabelId: null,
           active: true,
-          labels: [{ name: "Frío", customerName: null, kitchenName: null, available: true }],
+          labels: [{ name: "Cold", customerName: null, kitchenName: null, available: true }],
         },
         LOCALE,
       );
@@ -2878,16 +2878,16 @@ it("files an extras pick and an options answer through cash checkout and reprint
     return readContentLanguages(tx, cfg.locale);
   });
   const frozenAnswer = {
-    listName: { [defaultLanguage]: "Preparación" },
+    listName: { [defaultLanguage]: "Preparation" },
     listCustomerName: null,
     listKitchenName: null,
-    labelName: { [defaultLanguage]: "Frío" },
+    labelName: { [defaultLanguage]: "Cold" },
     labelCustomerName: null,
     labelKitchenName: null,
   };
   expect(ticket.lines).toEqual([
     {
-      descriptions: { [LOCALE]: "Agua mineral" },
+      descriptions: { [LOCALE]: "Fresh water" },
       quantity: "2",
       gross: "3.00",
       unitPriceGross: "1.50",
@@ -2967,7 +2967,7 @@ it("files an extras pick and an options answer through cash checkout and reprint
   expect(frozen).toEqual([
     {
       ...dish1,
-      name: "Agua mineral",
+      name: "Fresh water",
       quantity: 1000,
       parentLineId: null,
       optionSnapshots: [{ ...frozenAnswer, listId: optionListId }],
@@ -2981,7 +2981,7 @@ it("files an extras pick and an options answer through cash checkout and reprint
     },
     {
       ...dish2,
-      name: "Agua mineral",
+      name: "Fresh water",
       quantity: 1000,
       parentLineId: null,
       optionSnapshots: [{ ...frozenAnswer, listId: optionListId }],
@@ -3033,7 +3033,7 @@ it("files an extras pick and an options answer through cash checkout and reprint
     )
   ).rows;
   expect(Object.fromEntries(menuNames.map((row) => [row.id, row.name]))).toEqual({
-    [product.id]: "Agua mineral",
+    [product.id]: "Fresh water",
     [cheeseId]: "Manchego",
   });
   const replay = await pay();
@@ -3060,7 +3060,7 @@ it("files an extras pick and an options answer through cash checkout and reprint
   expect(text).not.toContain("Manchego");
   // The dish's options answer reached the paper. This list and label stored no customer text, so the
   // staff names are what a diner reads.
-  expect(text).toContain("Preparación: Frío");
+  expect(text).toContain("Preparation: Cold");
   expect(text).toContain("DUPLICADO");
   const recordCount = await withTransaction(suite.db, async (tx) => {
     return tx.select({ id: verifactuRecords.id }).from(verifactuRecords);
@@ -3766,12 +3766,12 @@ describe("a sale cannot hand over settled extras or options", () => {
         const options = await createOptionList(
           tx,
           {
-            name: "Preparación",
+            name: "Preparation",
             customerName: null,
             kitchenName: null,
             defaultLabelId: null,
             active: true,
-            labels: [{ name: "Frío", customerName: null, kitchenName: null, available: true }],
+            labels: [{ name: "Cold", customerName: null, kitchenName: null, available: true }],
           },
           LOCALE,
         );
@@ -3797,10 +3797,10 @@ describe("a sale cannot hand over settled extras or options", () => {
         ],
         frozenOptions: [
           {
-            listName: { [LOCALE]: "Preparación" },
+            listName: { [LOCALE]: "Preparation" },
             listCustomerName: null,
             listKitchenName: null,
-            labelName: { [LOCALE]: "Frío" },
+            labelName: { [LOCALE]: "Cold" },
             labelCustomerName: null,
             labelKitchenName: null,
           },
@@ -3990,8 +3990,8 @@ describe("a weighed line's filed rows and hash input stay as they are while its 
       {
         ...VARYING.saleLines,
         line_no: 1,
-        name: "Jamón cortado",
-        descriptions: '{"es-ES":"Jamón cortado"}',
+        name: "Sliced ham",
+        descriptions: '{"es-ES":"Sliced ham"}',
         variant_name: null,
         variant_descriptions: null,
         variant_kitchen_name: null,
@@ -4063,12 +4063,12 @@ describe("a weighed line's filed rows and hash input stay as they are while its 
         "&FechaHoraHusoGenRegistro=2026-06-15T12:00:00+02:00",
     );
 
-    const paper = await print("Jamón");
+    const paper = await print("ham");
     expect(await filedRows(saleId)).toEqual(before);
     expect(paper).toEqual({
-      es: ["Jamón cortado 0,35 kg                 8,72"],
-      en: ["Jamón cortado 0.35 kg                 8.72"],
-      a4: [["Jamón cortado", "0,35 kg", "", "8,72 €"]],
+      es: ["Sliced ham 0,35 kg                    8,72"],
+      en: ["Sliced ham 0.35 kg                    8.72"],
+      a4: [["Sliced ham", "0,35 kg", "", "8,72 €"]],
     });
   });
 
@@ -4081,7 +4081,7 @@ describe("a weighed line's filed rows and hash input stay as they are while its 
       ).rows;
       const ham = await createProduct(tx, {
         categoryId: null,
-        name: "Jamón ibérico",
+        name: "Smoked ham",
         unitId: kg!.id,
         unitPrice: "90.00",
       });
@@ -4123,7 +4123,7 @@ describe("a weighed line's filed rows and hash input stay as they are while its 
     expect(before.saleLines).toMatchObject([
       {
         line_no: 1,
-        descriptions: '{"es-ES":"Agua mineral"}',
+        descriptions: '{"es-ES":"Fresh water"}',
         unit_name: '{"es":"ud"}',
         quantity: 1000,
         line_total: 136,
@@ -4131,7 +4131,7 @@ describe("a weighed line's filed rows and hash input stay as they are while its 
       },
       {
         line_no: 2,
-        descriptions: '{"es-ES":"Jamón ibérico"}',
+        descriptions: '{"es-ES":"Smoked ham"}',
         unit_name: '{"es":"kg"}',
         unit_precision: 3,
         quantity: 350,
@@ -4156,12 +4156,12 @@ describe("a weighed line's filed rows and hash input stay as they are while its 
         "&FechaHoraHusoGenRegistro=2026-06-15T12:00:00+02:00",
     );
 
-    const paper = await print("Jamón");
+    const paper = await print("ham");
     expect(await filedRows(saleId)).toEqual(before);
     expect(paper).toEqual({
-      es: ["  Jamón ibérico 0,35 kg               3,50"],
-      en: ["  Jamón ibérico 0.35 kg               3.50"],
-      a4: [["Jamón ibérico", "0,35 kg", "", "3,50 €"]],
+      es: ["  Smoked ham 0,35 kg                  3,50"],
+      en: ["  Smoked ham 0.35 kg                  3.50"],
+      a4: [["Smoked ham", "0,35 kg", "", "3,50 €"]],
     });
   });
 });

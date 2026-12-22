@@ -200,7 +200,7 @@ async function setupVenue(): Promise<{
         name: "Sala principal",
         fiscalTerritory: "ES-common",
         invoiceLocales: [LOCALE],
-        addressLine1: "Calle Mayor 1",
+        addressLine1: "Main Street 1",
         addressLine2: null,
         postalCode: "28013",
         city: "Madrid",
@@ -228,7 +228,7 @@ async function setupVenue(): Promise<{
     const drinksCategory = await createCategory(tx, { name: "Bebidas" });
     const product = await createProduct(tx, {
       categoryId: drinksCategory.id,
-      name: "Agua mineral",
+      name: "Mineral water",
       pricingUnit: "each",
       unitPrice: "1.50",
     });
@@ -612,7 +612,7 @@ describe("GET /api/sales/:id (filed ticket recovery)", () => {
         issuedAt: new Date(before.sales[0]!.issuedAt).toISOString(),
         total: "1.50",
         tender: { method: "cash", change: "0.00" },
-        lines: [{ descriptions: { "ca-ES": "Agua mineral" }, quantity: "1", gross: "1.50" }],
+        lines: [{ descriptions: { "ca-ES": "Mineral water" }, quantity: "1", gross: "1.50" }],
       });
     }
     for (const path of [
@@ -626,11 +626,11 @@ describe("GET /api/sales/:id (filed ticket recovery)", () => {
         "A/1",
         "Terrace Bar",
         "PROVA",
-        '"caption":"Agua mineral"',
+        '"caption":"Mineral water"',
         "2 comensals · per persona",
       ])
         expect(preview).toContain(words);
-      expect(preview).not.toContain("Calle Mayor 1");
+      expect(preview).not.toContain("Main Street 1");
     }
     expect(await snapshot()).toEqual(before);
   });
@@ -899,7 +899,7 @@ describe("POST /api/sales/:id/receipt/retry (failed original)", () => {
       const cookie = await login(app, cfg, operatorId);
       const orderId = randomUUID();
       const original = await withTransaction(suite.db, async (tx) => {
-        await tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" });
+        await tx.update(taxpayer).set({ taxpayerDomicile: "Tax Street 8, Madrid" });
         const [series] = await tx
           .select()
           .from(invoiceSeries)
@@ -919,14 +919,14 @@ describe("POST /api/sales/:id/receipt/retry (failed original)", () => {
           workingOrderId: brandWorkingOrderId(orderId),
           locale: LOCALE,
           invoiceLocales: [LOCALE],
-          counterparty: { taxId: "12345678Z", legalName: "Cliente", countryCode: "ES" },
-          recipientAddress: "Calle Cliente 9, Madrid",
+          counterparty: { taxId: "12345678Z", legalName: "Customer", countryCode: "ES" },
+          recipientAddress: "Customer Street 9, Madrid",
           total: "1.00",
           lines: [
             {
               lineNo: 1,
               name: "Coffee",
-              descriptions: { "es-ES": "Café" },
+              descriptions: { "es-ES": "Coffee" },
               quantity: "1",
               unitPrice: "1.00",
               vatRate: "0",
@@ -1325,7 +1325,7 @@ describe("POST /api/sales/:id/reprint (manual receipt reprint over HTTP)", () =>
       await updateProduct(tx, each.id, {
         name: "Staff water",
         kitchenName: "KITCHEN WATER",
-        customerName: { es: "Agua para clientes" },
+        customerName: { es: "Guest water" },
       });
       await publishWorkingMenu(tx, each.menuId);
     });
@@ -1360,7 +1360,7 @@ describe("POST /api/sales/:id/reprint (manual receipt reprint over HTTP)", () =>
     expect((await suite.db.select().from(saleLines))[0]).toMatchObject({
       name: "Staff water",
       kitchenName: "KITCHEN WATER",
-      descriptions: { "es-ES": "Agua para clientes" },
+      descriptions: { "es-ES": "Guest water" },
     });
     const managerCookie = await withTransaction(suite.db, async (tx) => {
       const [manager] = await seedPersons(tx, {
@@ -1394,7 +1394,7 @@ describe("POST /api/sales/:id/reprint (manual receipt reprint over HTTP)", () =>
             language: "es",
             field: "name",
             expected: target.expected,
-            text: "Agua recién traducida",
+            text: "New water translation",
           },
         ],
       }),
@@ -1405,14 +1405,14 @@ describe("POST /api/sales/:id/reprint (manual receipt reprint over HTTP)", () =>
     ).toMatchObject({
       name: "Staff water",
       kitchenName: "KITCHEN WATER",
-      customerName: { es: "Agua recién traducida" },
+      customerName: { es: "New water translation" },
     });
     const preview = await withTransaction(suite.db, (tx) => previewMenu(tx, each.menuId));
     expect(preview.document.offers[each.menuItemId]!.customerName).toEqual({
-      es: "Agua recién traducida",
+      es: "New water translation",
     });
     expect(preview.live!.document.offers[each.menuItemId]!.customerName).toEqual({
-      es: "Agua para clientes",
+      es: "Guest water",
     });
     expect(retained()).toEqual(before);
     const reprint = await app.request(`/api/sales/${orderId}/reprint`, {
@@ -1421,8 +1421,8 @@ describe("POST /api/sales/:id/reprint (manual receipt reprint over HTTP)", () =>
     });
     expect(reprint.status).toBe(200);
     const printed = decodeTicket(new Uint8Array((await printJobsFor())[0]!.payload));
-    expect(printed).toContain("Agua para clientes");
-    expect(printed).not.toContain("Agua recién traducida");
+    expect(printed).toContain("Guest water");
+    expect(printed).not.toContain("New water translation");
     expect(printed).not.toContain("Staff water");
     expect(printed).not.toContain("KITCHEN WATER");
     expect(retained()).toEqual(before);
@@ -1481,12 +1481,12 @@ describe("POST /api/sales/:id/reprint (manual receipt reprint over HTTP)", () =>
     expect(jobs).toHaveLength(2);
     const text = decodeTicket(new Uint8Array(jobs[1]!.payload));
     expect(text).not.toContain("New venue display");
-    expect(beforeText).toContain("Calle Mayor 1");
+    expect(beforeText).toContain("Main Street 1");
     expect(beforeText).toContain("28013 Madrid");
     expect(text).toContain("New street 17");
     expect(text).toContain("28013 Alcalá de Henares");
     expect(text).toContain("Madrid");
-    const oldAddress = ["Calle Mayor 1", "28013 Madrid"];
+    const oldAddress = ["Main Street 1", "28013 Madrid"];
     const currentAddress = ["New street 17", "28013 Alcalá de Henares, Madrid"];
     expect(
       printedLines(new Uint8Array(jobs[1]!.payload)).filter(
@@ -3356,7 +3356,7 @@ describe("receipts, payment slips and the cash drawer follow the requesting devi
 });
 
 describe("explicit F1 receipt delivery enrollment", () => {
-  async function issued(domicile = "Calle Fiscal 8, Madrid", withDepartment = false) {
+  async function issued(domicile = "Tax Street 8, Madrid", withDepartment = false) {
     const { cfg, each, operatorId, supervisorId } = await setupVenue();
     const printerId = await makePrinter();
     await configureReceipt({ printerId });
@@ -3392,14 +3392,14 @@ describe("explicit F1 receipt delivery enrollment", () => {
         workingOrderId: brandWorkingOrderId(orderId),
         locale: LOCALE,
         invoiceLocales: [LOCALE],
-        counterparty: { taxId: "12345678Z", legalName: "Cliente", countryCode: "ES" },
-        recipientAddress: "Calle Cliente 9, Madrid",
+        counterparty: { taxId: "12345678Z", legalName: "Customer", countryCode: "ES" },
+        recipientAddress: "Customer Street 9, Madrid",
         total: "1.50",
         lines: [
           {
             lineNo: 1,
             name: "Coffee",
-            descriptions: { "es-ES": "Café" },
+            descriptions: { "es-ES": "Coffee" },
             quantity: "1",
             unitPrice: "1.50",
             vatRate: "21",

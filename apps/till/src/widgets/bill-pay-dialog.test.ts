@@ -4237,7 +4237,7 @@ describe("till-bill-pay-dialog: the buttons stay in view at the sheet's foot", (
     const el = await mount({
       balance: longBill(),
       way: "contribution",
-      refusal: { code: "bill.unsent_dishes", unsent: { billId: "wo-4" }, billLabel: "Terraza" },
+      refusal: { code: "bill.unsent_dishes", unsent: { billId: "wo-4" }, billLabel: "Terrace" },
     });
 
     await expectInView(el, "[data-pay-continue]");
