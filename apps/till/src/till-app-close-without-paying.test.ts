@@ -39,6 +39,7 @@ import {
   type,
 } from "../test/bill-pay-app.js";
 import { takeCash } from "../test/cash-pay.js";
+import { pendingTransfer } from "../test/department-transfer.js";
 import { heldMenu, menuGone, refused, sentences } from "./till-app-discounts.test-helpers.js";
 
 const originalLocale = currentLocale();
@@ -851,6 +852,67 @@ describe("a receipt that was neither printed nor emailed", () => {
       await flush(el, 6);
       expect(tableOrder(el).party!.id).toBe("v5");
       expect(said(el)).toEqual([]);
+    },
+  );
+
+  it("says nothing once the table's bill has gone to another department before the closed answer", async () => {
+    let answer!: (result: object) => void;
+    let announce!: () => void;
+    const transfer = { ...pendingTransfer, tabId: "wo-4" };
+    const listSent = vi.fn().mockResolvedValue({ requests: [transfer] });
+    const { el } = await openClose(
+      closeApi({
+        ...printsOn(roleOf("receipt", null, [])),
+        closeWithoutPaying: vi.fn(() => new Promise((resolve) => (answer = resolve))),
+        listIncomingDepartmentTransfers: vi.fn().mockResolvedValue({ requests: [] }),
+        listDepartmentSentTransfers: listSent,
+        listSentDepartmentTransfers: listSent,
+        readLiveEvents: vi.fn((_: unknown, onEvent: (name: string, data: string) => void) => {
+          announce = () => onEvent("change", '[{"type":"department_transfer_requests"}]');
+          return new Promise(() => {});
+        }),
+      }),
+    );
+    await press(el);
+    expect(tableOrder(el).party!.id).toBe("v1");
+    listSent.mockResolvedValue({
+      requests: [
+        { ...transfer, status: "accepted", currentDepartmentId: transfer.destinationDepartmentId },
+      ],
+    });
+    announce();
+    await waitForTableExit(el);
+    await flush(el, 6);
+    expect(said(el)).toEqual([]);
+    answer({ state: "closed", departures: [], receiptPrint: NOT_QUEUED });
+    await expect.poll(() => screen(el)).toBeNull();
+    await flush(el, 6);
+    expect(floor(el).checkVisibility()).toBe(true);
+    expect(said(el)).toEqual([]);
+  });
+
+  it.each([
+    ["the receipt's line", NOT_QUEUED, "No receipt printer is available to this device."],
+    [
+      "that the table could not be read, with no print to tell of",
+      undefined,
+      "The order was updated, but the table could not be read again.",
+    ],
+  ])(
+    "on a table left open whose floor cannot be read again, says %s",
+    async (_, receiptPrint, line) => {
+      const { el, api } = await openClose(
+        closeApi({
+          ...printsOn(roleOf("receipt", null, [])),
+          closeWithoutPaying: answering("open", receiptPrint),
+        }),
+      );
+      const reads = vi.mocked(api.getTablesState).mock.calls.length;
+      vi.mocked(api.getTablesState).mockRejectedValue({ code: "server.internal" });
+      await press(el);
+      expect(vi.mocked(api.getTablesState).mock.calls.length).toBeGreaterThan(reads);
+      expect(tableOrder(el).party!.id).toBe("v1");
+      expect(said(el)).toEqual([line]);
     },
   );
 });

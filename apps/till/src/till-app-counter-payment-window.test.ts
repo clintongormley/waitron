@@ -4803,14 +4803,20 @@ it.each(["cancel", "unpaid", "changed"])(
 );
 
 it.each([
-  ["on the Counter's list: nothing when the box's answer names no print", false, undefined],
-  ["on the Counter's list: why the receipt did not print", false, "not_queued"],
-  ["behind and after the refund window: why the credit did not print", true, "not_queued"],
-] as const)("Counter close says %s", async (_, held, status) => {
+  ["on the Counter's list: nothing when the box's answer names no print", false, undefined, true],
+  ["on the Counter's list: why the receipt did not print", false, "not_queued", true],
+  [
+    "on the Counter's list: why the receipt did not print and that the list could not refresh",
+    false,
+    "not_queued",
+    false,
+  ],
+  ["behind and after the refund window: why the credit did not print", true, "not_queued", true],
+] as const)("Counter close says %s", async (_, held, status, listRead) => {
   const empty = { total: "0.00", dishes: [], cancelSlip: false };
   const payment = paymentOf({ id: "p1", applied: "5.00", tendered: "5.00" });
   let closed = false;
-  const { el } = await sentWaitingOrder(
+  const { el, api } = await sentWaitingOrder(
     () => "no",
     {
       getDeviceEquipment: vi
@@ -4853,6 +4859,13 @@ it.each([
     "ready-printed",
   );
   const said = () => appRefusals(el).map((line) => line.textContent!.trim());
+  const listFailure = () =>
+    el
+      .shadowRoot!.querySelector('[data-refresh-notice="held"] .refresh-message')!
+      .textContent!.trim();
+  expect(listFailure()).toBe("");
+  if (!listRead)
+    vi.mocked(api.listWorkingOrders).mockRejectedValue({ code: "server.internal", status: 500 });
   const counter = el.shadowRoot!.querySelector("till-counter-screen")!;
   emit(counter, "close-without-paying", { workingOrderId: "placed-order", counterLabel: "No. 7" });
   await flush(el);
@@ -4865,6 +4878,7 @@ it.each([
   expect(refund() !== null).toBe(held);
   expect(counter.store.id === "placed-order").toBe(held);
   expect(said()).toEqual(line);
+  expect(listFailure()).toBe(listRead ? "" : "The list of parked orders could not refresh.");
   if (!held) return;
   emit(refund()!, "bill-refund-close");
   await expect.poll(refund).toBeNull();
