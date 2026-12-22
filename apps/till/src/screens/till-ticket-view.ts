@@ -110,7 +110,6 @@ export class TillTicketView extends LitElement {
   @property({ type: Boolean }) originalReceiptReadFailed = false;
   @property({ type: Boolean }) canPrintReceipt = true;
   @property({ type: Boolean }) canOpenDrawer = true;
-  /** A full invoice's delivery status; undefined until read. */
   @property({ attribute: false }) deliveries?: InvoiceDeliveryStatus | null;
   @property({ type: Boolean }) deliveriesReadFailed = false;
   @property({ type: Boolean }) deliveryBusy = false;
@@ -229,7 +228,8 @@ export class TillTicketView extends LitElement {
     const receipt = this.printDocument === "receipt";
     const designation = this.receiptDesignation();
     const destination = this.receiptEquipment?.resolved;
-    const firstRead = this.#firstRead();
+    const firstRead =
+      !this.receiptEquipment && this.invoicePrinterLoading && !this.invoicePrinterReadFailed;
     return html`<section class="invoice-printer" aria-label=${t("document.print")}>
       <wt-button
         data-test="document-print-toggle"

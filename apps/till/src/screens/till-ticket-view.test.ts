@@ -2709,6 +2709,10 @@ describe("A790 recorded document then printer", () => {
     el.invoicePrinterLoading = true;
     await el.updateComplete;
     expect(positions(el)).toEqual(before);
+    el.invoicePrinterLoading = false;
+    el.originalReceiptPrint = { ...done, status: "queued" };
+    await el.updateComplete;
+    expect(positions(el)).toEqual(before);
   });
 
   it("keeps actions still when the original finishes and the copy appears", async () => {
@@ -2727,9 +2731,14 @@ describe("A790 recorded document then printer", () => {
     expect(positions(el)).toEqual(before);
   });
 
-  it.each([390, 844, 1280])(
-    "keeps all three actions still when the one-line copy appears at %i px",
-    async (width) => {
+  it.each([
+    [390, true],
+    [390, false],
+    [844, true],
+    [1280, true],
+  ] as const)(
+    "keeps all three actions still when the one-line copy appears at %i px (list open: %s)",
+    async (width, open) => {
       const previous = [innerWidth, innerHeight] as const;
       await page.viewport(width, 844);
       try {
@@ -2744,6 +2753,7 @@ describe("A790 recorded document then printer", () => {
           "F2",
         );
         await press(el, "document-print-toggle");
+        if (!open) await press(el, "invoice-printer-toggle");
         expect(part(el, "reprint")).toBeNull();
         const before = positions(el);
         el.receiptEquipment = roleOf("receipt", bar, [bar]);

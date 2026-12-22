@@ -1216,7 +1216,7 @@ _Formerly B8, parts of B9, and the old Track C's correctness items; part of A9._
 The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-of-each-ui-design.md#a1795--keeping-it-one-of-each) to the watcher.
 
 - **A1799. One of each, round 2: loading, couldn't load, nothing here** (owner, 2026-12-02).
-  Keep Paid actions in place when printer text wraps or no printer is available.
+  Keep Paid actions in place when printer text wraps or printer selection or loading fails.
   [Detail](backlog/architecture.md#a1799-one-of-each-round-2-loading-couldnt-load-nothing-here)
 - **A1308 closeout.** The 174 tables comprise 144 of the 145 planned tables, 24 later feature
   tables and six retained by recorded decisions. A1325 retired the planned `daily_closes` table.
