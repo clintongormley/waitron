@@ -20,7 +20,7 @@ Si no se puede crear una clave nueva al preparar el disco, guarda ambas claves.
 
 El servidor de sustitución es ahora el principal de tu local. Deja este servidor apagado.
 
-Para volver a usar este servidor, guarda la copia de seguridad más reciente del servidor de sustitución y apágalo. En este servidor, detén el servicio de Waitron y ejecuta el comando de restauración indicado en la sección sobre los comandos del operador de la guía de instalación. Usa las credenciales que permiten abrir y autorizar la copia elegida. Vuelve a iniciar el servicio cuando el comando termine correctamente.
+Para volver a usar este servidor, guarda la copia de seguridad más reciente del servidor de sustitución y apágalo. En este servidor, detén el servicio de Waitron y ejecuta el comando de restauración indicado en la sección sobre los comandos del operador (`bin-restore.js`) de la guía de instalación. Usa las credenciales que permiten abrir y autorizar la copia elegida. Vuelve a iniciar el servicio cuando el comando termine correctamente.
 
 Si el comando de restauración se interrumpe, ejecútalo de nuevo antes de iniciar el servicio.
 

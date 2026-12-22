@@ -39,9 +39,10 @@ Check six languages at 390 px and return the new pictures to Lane P.
 
 Land-check:
 product: 30-50
-tests: 15-30
+tests: 15-45
 files:
 - apps/till/src/i18n/t.ts
+- apps/till/src/till-app.phone-notices.layout.test.ts
 - apps/server/src/guide/ca/backup-recovery.md
 - apps/server/src/guide/ca-ES-valencia/backup-recovery.md
 - apps/server/src/guide/es/backup-recovery.md

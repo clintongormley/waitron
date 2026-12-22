@@ -11,7 +11,7 @@ const titleSize = css`var(--wt-danger-title-size, calc((3 * var(--wt-font-size-m
  * The danger panel's rules for the element matched by `panel`. Its children, in order: an optional
  * `dangerIcon`; the words, either the `[data-danger-title]` line itself or a
  * `[data-danger-words]` box holding it and any further lines; its `wt-button`s, which end the
- * words' line while they fit and otherwise take the next line; then any other line, which runs
+ * words' line while they fit. A single retry stays on the right even below the words. Further text runs
  * under the words at their full width.
  */
 export function dangerPanelStyles(panel: string): CSSResult {
@@ -78,7 +78,7 @@ export function dangerPanelStyles(panel: string): CSSResult {
       text-wrap: balance;
     }
 
-    ${at} > wt-button:only-of-type {
+    ${at} > :is([data-danger-title], [data-danger-words]) + wt-button:only-of-type {
       margin-inline-start: auto;
       max-inline-size: 100%;
     }

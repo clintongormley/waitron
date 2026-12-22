@@ -144,7 +144,7 @@ it("insets the both-lists notice on a 390 px phone Counter like the New order bu
   expect(notice.right).toBeCloseTo(button.right, 0);
 });
 
-it("draws the both-lists notice on a 390 px phone Counter as the danger panel with the warning icon, its Try again wrapping under the words", async () => {
+it("draws the both-lists notice on a 390 px phone Counter as the danger panel with the warning icon, its Try again beside the words", async () => {
   const el = await phoneCounter(true);
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("[data-refresh-notice=both][data-active]")).not.toBeNull(),
@@ -169,8 +169,10 @@ it("draws the both-lists notice on a 390 px phone Counter as the danger panel wi
   expect(button.height).toBe(44);
   expect(countdown.top).toBeGreaterThanOrEqual(message.getBoundingClientRect().bottom);
   expect(countdown.left).toBeCloseTo(message.getBoundingClientRect().left, 0);
-  expect(button.top).toBeGreaterThanOrEqual(countdown.bottom);
-  expect(button.left).toBeCloseTo(message.getBoundingClientRect().left, 0);
+  expect(button.left).toBeGreaterThan(
+    Math.max(message.getBoundingClientRect().right, countdown.right),
+  );
+  expect(notice.getBoundingClientRect().right - button.right).toBeCloseTo(14, 0);
   const icon = notice.querySelector("svg[data-danger-icon]")!;
   expect(icon.querySelector("path")!.getAttribute("d")).toContain("M12 3 2 21h20L12 3Z");
   expect(icon.getBoundingClientRect().right).toBeLessThan(message.getBoundingClientRect().left);

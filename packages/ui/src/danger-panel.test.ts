@@ -229,3 +229,14 @@ it.each([
     expect(icon.right).toBeLessThan(allWords.left);
   },
 );
+
+it("leaves a menu review action under the plain message at its start edge", async () => {
+  const { title, button } = await mountPanel(false, 220);
+  title.removeAttribute("data-danger-title");
+  title.textContent = "The menu changed while you were taking this order.";
+  button.textContent = "Review";
+  const words = title.getBoundingClientRect();
+  const control = button.getBoundingClientRect();
+  expect(control.top).toBeGreaterThanOrEqual(words.bottom);
+  expect(control.left).toBeCloseTo(words.left, 0);
+});

@@ -66,6 +66,7 @@ async function bootTill(): Promise<void> {
     withDevDeviceHeader(withServerTarget(watchedFetch, router)),
     diag,
   );
+  // After mount, the till would save this guess over the offline page’s last language.
   setLocale(browserLocale());
   router.start();
   void registerOfflineWorker();
