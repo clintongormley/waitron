@@ -35,6 +35,7 @@ import {
 import * as menuPackage from "@waitron/menu";
 import { AppError, type CustomerMenuPhotoSize } from "@waitron/shared";
 import { eq } from "drizzle-orm";
+import { chromium } from "playwright";
 import sharp from "sharp";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { createCustomerMenuApp, startCustomerMenuListener } from "./customer-menu-public.js";
@@ -705,6 +706,47 @@ it.each([
   );
   expect(await front()).toMatch(/<\/ul>\s*<\/main>/);
   expect(await front()).not.toContain("report");
+});
+
+it("draws the front page's report link small, muted and easy to tap", async () => {
+  const { person, view } = await fixture();
+  await withTransaction(suite.db, async (tx) => {
+    const dinner = await createMenu(tx, { name: "Dinner" });
+    await publishMenu(tx, dinner.id, (await previewMenu(tx, dinner.id)).hash, person);
+    await saveCustomerMenuOnlineSettings(tx, dinner.id, { ...online, address: "dinner" });
+  });
+  const app = createCustomerMenuApp(
+    await guestBuild(),
+    view,
+    async () => true,
+    () => {},
+    undefined,
+    undefined,
+    "https://cloud.example",
+  );
+  const html = await (await ask(app, "/")).text();
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.setContent(html);
+    const look = (name: string) =>
+      page.getByRole("link", { name }).evaluate((element) => {
+        const { fontSize, color, textDecorationLine } = getComputedStyle(element);
+        const { height, left } = element.getBoundingClientRect();
+        return { fontSize: parseFloat(fontSize), color, textDecorationLine, height, left };
+      });
+    const report = await look("Report illegal content");
+    const menu = await look("Dinner");
+    expect(report.height).toBeGreaterThanOrEqual(44);
+    expect(report.textDecorationLine).toBe("underline");
+    expect(report.fontSize).toBeLessThan(menu.fontSize);
+    expect(report.color).not.toBe(menu.color);
+    expect(report.left).toBe(
+      await page.locator(".box-page-header").evaluate((el) => el.getBoundingClientRect().left),
+    );
+  } finally {
+    await browser.close();
+  }
 });
 
 it("gives the guest page the Cloud address only where the box has one", async () => {
