@@ -9353,7 +9353,13 @@ describe("till-app: a bill payment on the card reader", () => {
       return { el, takeBillPayment };
     }
 
-    async function takenAsANewPayment(el: TillApp, takeBillPayment: ReturnType<typeof vi.fn>) {
+    async function takenOnlyAfterClosure(el: TillApp, takeBillPayment: ReturnType<typeof vi.fn>) {
+      expect(dialog(el)!.confirmationLocked).toBe(true);
+      const checks = vi.mocked(api.checkBillReaderPayment).mock.calls.length;
+      takeBillPayment.mockRejectedValueOnce({ code: "not_received" });
+      await press(el, "[data-pay-confirm]");
+      expectReaderChecks(api, checks + 1);
+      expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.not_received"));
       takeBillPayment.mockResolvedValueOnce(received());
       await takeBillPaymentFromDialog(el);
       expect(sent().at(-1)!.submissionId).not.toBe(sent()[0]!.submissionId);
@@ -9361,33 +9367,33 @@ describe("till-app: a bill payment on the card reader", () => {
     }
 
     it.each(["reader.not_held", "reader.payment_in_progress"])(
-      "a card whose first attempt got no answer and whose retry was refused %s says the server could not check it",
+      "a card whose first attempt got no answer and whose retry was refused %s keeps the first card unconfirmed",
       async (code) => {
         const { takeBillPayment, answers } = heldSends();
         const el = await takeOnReader(takeBillPayment);
         await unansweredBefore(answers, 2);
         answers[1]!({ code, status: 409 });
         await flush(el);
-        expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.not_checked"));
+        expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.unconfirmed"));
         expectReaderChecks(api, 1);
         expect(shownText(dialog(el)!.shadowRoot!)).not.toContain(codeMessage(code));
 
-        await takenAsANewPayment(el, takeBillPayment);
+        await takenOnlyAfterClosure(el, takeBillPayment);
       },
     );
 
-    it("a locked resend refused reader.not_held says the server could not check it", async () => {
+    it("a locked resend refused reader.not_held keeps the first card unconfirmed", async () => {
       const { el, takeBillPayment } = await lockedConfirmation();
 
       takeBillPayment.mockRejectedValueOnce({ code: "reader.not_held", status: 409 });
       await press(el, "[data-pay-confirm]");
-      expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.not_checked"));
+      expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.unconfirmed"));
       expect(shownText(dialog(el)!.shadowRoot!)).not.toContain(codeMessage("reader.not_held"));
 
-      await takenAsANewPayment(el, takeBillPayment);
+      await takenOnlyAfterClosure(el, takeBillPayment);
     });
 
-    it("an uncertain server answer checked again, then refused reader.not_held, says the server could not check it", async () => {
+    it("an uncertain server answer checked again, then refused reader.not_held, keeps the first card unconfirmed", async () => {
       const takeBillPayment = vi
         .fn()
         .mockRejectedValueOnce({ code: "server.internal", status: 502 })
@@ -9398,21 +9404,23 @@ describe("till-app: a bill payment on the card reader", () => {
 
       await press(el, "[data-pay-confirm]");
       expectReaderChecks(api, 1);
-      expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.not_checked"));
+      expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.unconfirmed"));
       expect(shownText(dialog(el)!.shadowRoot!)).not.toContain(codeMessage("reader.not_held"));
 
-      await takenAsANewPayment(el, takeBillPayment);
+      await takenOnlyAfterClosure(el, takeBillPayment);
     });
 
-    it("a locked resend refused device.profile_changed keeps that code's words", async () => {
+    it("a locked resend refused device.profile_changed never claims the first card was not charged", async () => {
       const { el, takeBillPayment } = await lockedConfirmation();
 
       takeBillPayment.mockRejectedValueOnce({ code: "device.profile_changed", status: 409 });
       await press(el, "[data-pay-confirm]");
-      expect(inDialog(el, "wt-form-actions")!.error).toBe(codeMessage("device.profile_changed"));
-      expect(shownText(dialog(el)!.shadowRoot!)).toContain(codeMessage("device.profile_changed"));
+      expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.unconfirmed"));
+      expect(shownText(dialog(el)!.shadowRoot!)).not.toContain(
+        codeMessage("device.profile_changed"),
+      );
 
-      await takenAsANewPayment(el, takeBillPayment);
+      await takenOnlyAfterClosure(el, takeBillPayment);
     });
   });
 });

@@ -5936,13 +5936,35 @@ describe("checking a card payment again", () => {
     expect((await checkMissing(id, randomUUID())).json).toEqual({ outcome: "unknown" });
   });
 
-  it("requires permission to take payments before checking a submission", async () => {
+  it("checks after a profile change removes card access", async () => {
+    const id = await bill120();
+    const move = (deviceProfileId: string) =>
+      suite.db.update(devices).set({ deviceProfileId }).where(eq(devices.id, venue.deviceId));
+    await move(venue.handheldProfileId);
+    try {
+      expect((await checkMissing(id, randomUUID())).json).toEqual({ outcome: "not_received" });
+    } finally {
+      await move(venue.profileId);
+    }
+  });
+
+  it("checks after signing back in without payment permission, never signed out", async () => {
+    const url = `/api/working-orders/${await bill120()}/payments/${randomUUID()}/check`;
+    const device = venue.cookie.split("; ").find((part) => part.startsWith(`${DEVICE_COOKIE}=`));
+    const body = { closeIfMissing: true };
+    expect((await request("POST", url, body, device)).status).toBe(401);
+    const { token } = await signInWithoutPermissions();
+    const checked = await request("POST", url, body, `${SESSION_COOKIE}=${token}; ${device}`);
+    expect(checked.json).toEqual({ outcome: "not_received" });
+  });
+
+  it.each(["replace", "count-paid"])("requires payment.take for %s", async (choice) => {
     const billId = await bill120();
     const session = await signInWithoutPermissions();
     const device = venue.cookie.split("; ").find((part) => part.startsWith(`${DEVICE_COOKIE}=`));
     const refused = await request(
       "POST",
-      `/api/working-orders/${billId}/payments/${randomUUID()}/check`,
+      `/api/working-orders/${billId}/payments/${randomUUID()}/${choice}`,
       undefined,
       `${SESSION_COOKIE}=${session.token}; ${device}`,
     );

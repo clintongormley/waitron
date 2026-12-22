@@ -5154,30 +5154,51 @@ it("a failed check leaves the lost reader request locked", async () => {
   expect(dialog(el)?.confirmationLocked).toBe(true);
 });
 
-it("a missing second charge keeps the first card warning and requests the receipt", async () => {
-  const getFindBill = vi.fn().mockResolvedValue(closedParty);
+it("a missing second charge never adopts another till's pending card", async () => {
   const { el, api } = await findBill(
     [lostReply, () => json({ outcome: "not_received" })],
+    {},
+    { boxBalance: waitingTwenty },
+  );
+  previewCard(api, "32.00");
+  const shown = await payWith(el, "card");
+  await press(el, "[data-pay-card-ask-take]");
+  await expect.poll(() => redLine(shown)).toBe(t("bill_pay.not_received"));
+  expect(windowOf(el)?.error).toBeUndefined();
+});
+
+it("a missing second charge keeps the first card warning, decline and receipt", async () => {
+  const getFindBill = vi.fn().mockResolvedValue(closedParty);
+  const first = waitingTwenty.payments[0]!;
+  const { el, api, posts } = await findBill(
+    [
+      () => json({ outcome: "timeout", payment: first, balance: waitingTwenty }),
+      lostReply,
+      refusal("server.internal", 500),
+      () => json({ outcome: "not_received" }),
+    ],
     {},
     { getFindBill, boxBalance: waitingTwenty },
   );
   api.printReceipt = vi.fn().mockResolvedValue(undefined);
   previewCard(api, "32.00");
+  await payWith(el, "card");
+  await press(el, "[data-pay-card-ask-take]");
+  await expect.poll(() => windowOf(el)?.error).toBe("find_bill.reader_unanswered");
+  await closeBillPay(el);
   const shown = await payWith(el, "card");
   await press(el, "[data-pay-card-ask-take]");
-  await expect.poll(() => redLine(shown)).toBe(t("bill_pay.not_received"));
-  expect.soft(windowOf(el)?.error).toBe("deferred_close.payment_unconfirmed");
+  await expect.poll(() => redLine(shown)).toBe(t("bill_pay.unconfirmed"));
   getFindBill.mockResolvedValue(settledElsewhere);
-  api.getBillBalance = vi
-    .fn()
-    .mockResolvedValue({
-      ...settled,
-      payments: [
-        cardPaymentOf({ state: "received", applied: "20.00", submissionId: "earlier" }),
-        paymentOf({ applied: "32.00" }),
-      ],
-    });
-  await closeBillPay(el);
+  const declined = { ...first, state: "declined", submissionId: posts[0]!.body!.submissionId };
+  api.getBillBalance = vi.fn().mockResolvedValue({
+    ...settled,
+    payments: [declined, paymentOf({ applied: "52.00" })],
+  });
+  await press(el, "[data-pay-confirm]");
+  const message = t("bill_pay.late_not_charged").replace("{amount}", money("20.00"));
+  await expect.poll(() => pageOf(el)?.textContent).toContain(message);
+  expect(appText(el)).toContain(t("bill_pay.not_received"));
   await expect
     .poll(() => api.printReceipt)
     .toHaveBeenCalledExactlyOnceWith("wo-52", { ifOwed: true });
@@ -5193,12 +5214,10 @@ it("a missing charge is explained on the list after another till settles", async
   await payWith(el, "card");
   await expect.poll(() => inDialog(el, "wt-form-actions")?.error).toBe(t("bill_pay.unconfirmed"));
   getFindBill.mockResolvedValue(settledElsewhere);
-  api.getBillBalance = vi
-    .fn()
-    .mockResolvedValue({
-      ...settled,
-      payments: [paymentOf({ applied: "52.00", tendered: "52.00" })],
-    });
+  api.getBillBalance = vi.fn().mockResolvedValue({
+    ...settled,
+    payments: [paymentOf({ applied: "52.00", tendered: "52.00" })],
+  });
   await press(el, "[data-pay-confirm]");
   await expect.poll(() => dialog(el)).toBeNull();
   await expect.poll(() => appText(el)).toContain(t("bill_pay.not_received"));

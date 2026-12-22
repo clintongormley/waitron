@@ -98,10 +98,7 @@ async function closeRefreshedBill(host: FoundBillOpeningHost, id: string, failed
   const paying = checks.billPaying;
   const refusal = paying?.found && paying.billId === id ? paying.refusal : null;
   if (refusal?.code === "not_received") warning = "bill_pay.not_received";
-  else if (
-    refusal?.code === "working_order.not_open" ||
-    refusal?.code === "bill.nothing_outstanding"
-  )
+  if (refusal?.code === "working_order.not_open" || refusal?.code === "bill.nothing_outstanding")
     warning = owedChangedWords({ method: refusal.manualCard ? "card" : "cash" });
   else if (held || (readerKey && !failed)) {
     if (failed || checks.billPaymentSending(id)) return false;

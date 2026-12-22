@@ -804,6 +804,7 @@ export class BillPaymentResults {
       open.expectedEdit,
       quote?.revisions ?? (open.surface === "table" ? this.app.billRevisions() : {}),
     );
+    // Named now: a tap while the card is out may change the phone's reader before the answer.
     const ready = this.app.handheldMode()
       ? readyPayReader(this.app.deviceEquipment(), this.app.fixedPayReader())
       : null;
@@ -871,12 +872,8 @@ export class BillPaymentResults {
     };
     const card = asked.pay.method === "card";
     const markUnknown = (windowCause?: "reader" | "pending") => {
-      this.app.unknownCardOutcome.set(key, {
-        ...this.app.unknownCardOutcome.get(key),
-        fromWindow: true,
-        windowSubmissionId: request.submissionId,
-        windowCause,
-      });
+      const marks = this.app.unknownCardOutcome;
+      marks.set(key, reader.markWindow(marks.get(key), request.submissionId, windowCause));
       this.app.requestUpdate();
     };
     const stripeReader = this.app.cardReader() === "stripe_terminal";
@@ -932,8 +929,7 @@ export class BillPaymentResults {
           (keyed.request.submissionId === previous?.request.submissionId || noAnswer) &&
           READER_REFUSED_BEFORE_LOOKUP.has(code);
         const missing = reader.missingCharge(out.checking, code, submission.pendingRefusal);
-        if (missing)
-          reader.clearMissing(this.app.unknownCardOutcome, key, request.submissionId, open.balance);
+        if (missing) reader.clearMissing(this.app.unknownCardOutcome, key, request.submissionId);
         else if (card && (noAnswer || previous?.unconfirmed === true))
           markUnknown(reader.refusedCause(error));
         settle(missing ? undefined : error);

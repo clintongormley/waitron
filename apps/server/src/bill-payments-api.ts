@@ -702,9 +702,9 @@ export function mountBillPaymentsApi(
 
   const checkReader = (c: Context, choice?: "count-paid" | "replace") =>
     run(c, log, async () => {
-      const session = await requireSession(deps, c, { permission: "payment.take" });
+      const session = await requireSession(deps, c, choice ? { permission: "payment.take" } : {});
       await assertRequestDevice(deps, c, session);
-      assertTakesTender(session.device, "reader-card");
+      if (choice) assertTakesTender(session.device, "reader-card");
       const id = requireBillParam(c.req.param("id") ?? "");
       await gateZones(deps, session, [{ orderId: id }]);
       const submissionId = submissionIdOf({ submissionId: c.req.param("submissionId") });

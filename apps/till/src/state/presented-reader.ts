@@ -86,33 +86,37 @@ export interface CardOutcomeMark {
   fromWindow?: true;
   windowCause?: Cause;
   windowSubmissionId?: string;
+  earlierWindow?: { id: string; cause?: Cause };
 }
 
 export function missingCharge(checking: boolean, code: unknown, pending?: PayRefusal) {
   return checking && code === "not_received" && pending?.code !== CHARGED_NOT_RECORDED;
 }
 
+export function markWindow(
+  mark: CardOutcomeMark = {},
+  id: string,
+  windowCause?: Cause,
+): CardOutcomeMark {
+  const prior = mark.windowSubmissionId;
+  const earlierWindow =
+    prior && prior !== id ? { id: prior, cause: mark.windowCause } : mark.earlierWindow;
+  return { ...mark, earlierWindow, fromWindow: true, windowSubmissionId: id, windowCause };
+}
+
 export function clearMissing(
   marks: Map<string, CardOutcomeMark>,
   id: string,
   submissionId: string,
-  balance: BillBalance | null | undefined,
 ) {
   const mark = marks.get(id);
-  if (mark?.windowSubmissionId && mark.windowSubmissionId !== submissionId) return;
-  const earlier = balance?.payments.find(
-    (p) => p.state === "pending" && p.submissionId !== submissionId,
-  );
-  if (earlier) {
-    marks.set(id, {
-      ...mark,
-      fromWindow: true,
-      windowCause: "pending",
-      windowSubmissionId: earlier.submissionId,
-    });
+  if (mark?.windowSubmissionId !== submissionId) return;
+  if (mark.earlierWindow) {
+    mark.windowSubmissionId = mark.earlierWindow.id;
+    mark.windowCause = mark.earlierWindow.cause;
+    delete mark.earlierWindow;
     return;
   }
-  if (!mark?.windowSubmissionId) return;
   if (mark.submissionId) {
     delete mark.fromWindow;
     delete mark.windowSubmissionId;
