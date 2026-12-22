@@ -78,6 +78,10 @@ export const finishGl: Record<keyof typeof finishEn, string> = {
   "done.devices.trust_new_tab": "{address} (ábrese nunha pestana nova)",
   "done.devices.print_agent":
     "Un axente de impresión neste servidor volve conectarse automaticamente. Se está noutro ordenador e se lle deu un enderezo IP, cambia o enderezo do servidor na páxina do axente, no porto 9110 dese ordenador.",
+  "done.pack.replace":
+    "Usa o contrasinal de {email} para crear unha chave mestra e un paquete de recuperación novos.",
+  "done.pack.make": "Crear paquete de recuperación",
+  "done.pack.invalid": "O correo ou o contrasinal son incorrectos.",
   "done.pack.heading": "Paquete de recuperación",
   "done.pack.lead":
     "Descarga, imprime ou copia a chave mestra e gárdaa nun lugar seguro, lonxe deste servidor.",

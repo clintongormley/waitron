@@ -470,6 +470,9 @@ importers:
       '@waitron/country-packs':
         specifier: workspace:*
         version: link:../../packages/country-packs
+      '@waitron/dashboard-kit':
+        specifier: workspace:*
+        version: link:../../packages/dashboard-kit
       '@waitron/dashboard-modules':
         specifier: workspace:*
         version: link:../../packages/dashboard-modules

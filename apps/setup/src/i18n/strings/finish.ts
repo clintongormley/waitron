@@ -78,6 +78,9 @@ export const finishEn = {
   "done.devices.trust_new_tab": "{address} (opens in a new tab)",
   "done.devices.print_agent":
     "A print agent on this box reconnects by itself. If you gave an agent on another computer an IP address, change the box address on the agent’s page at port 9110 on that computer.",
+  "done.pack.replace": "Use the password for {email} to make a new master key and recovery pack.",
+  "done.pack.make": "Make recovery pack",
+  "done.pack.invalid": "The email or password is incorrect.",
   "done.pack.heading": "Recovery pack",
   "done.pack.lead":
     "Download, print or copy the master key, then keep it somewhere safe, away from this box.",
@@ -202,6 +205,10 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "done.devices.trust_new_tab": "{address} (se abre en una pestaña nueva)",
   "done.devices.print_agent":
     "Un agente de impresión en este servidor se vuelve a conectar solo. Si está en otro ordenador y se le dio una dirección IP, cambia la dirección del servidor en la página del agente, en el puerto 9110 de ese ordenador.",
+  "done.pack.replace":
+    "Usa la contraseña de {email} para crear una clave maestra y un paquete de recuperación nuevos.",
+  "done.pack.make": "Crear paquete de recuperación",
+  "done.pack.invalid": "El correo o la contraseña son incorrectos.",
   "done.pack.heading": "Paquete de recuperación",
   "done.pack.lead":
     "Descarga, imprime o copia la clave maestra y guárdala en un lugar seguro, lejos de este servidor.",
@@ -332,6 +339,10 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "done.devices.trust_new_tab": "{address} (s’obre en una pestanya nova)",
   "done.devices.print_agent":
     "L’agent d’impressió d’aquest servidor es reconnecta automàticament. Si un agent d’un altre ordinador es va configurar amb una adreça IP, canvia l’adreça del servidor a la pàgina de l’agent, al port 9110 d’aquell ordinador.",
+  "done.pack.replace":
+    "Fes servir la contrasenya de {email} per crear una clau mestra i un paquet de recuperació nous.",
+  "done.pack.make": "Crea el paquet de recuperació",
+  "done.pack.invalid": "El correu electrònic o la contrasenya són incorrectes.",
   "done.pack.heading": "Paquet de recuperació",
   "done.pack.lead":
     "Descarrega, imprimeix o copia la clau mestra i guarda-la en un lloc segur, lluny d’aquest servidor.",

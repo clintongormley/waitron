@@ -35,6 +35,10 @@ the owner stopped: "this screen doesn't make sense. don't land". The tracing beh
    Download / Print / Copy, and Continue appearing once one of them is used. No tick, no password,
    nothing reported to the box.
 
+**22 December 2026 amendment to step 9.** If the reply containing the pack is lost, the owner
+asked for recovery on this page. See [the password step](../plans/2026-12-22-a2158-clock-and-pack.md).
+The watcher separated the Dashboard prompt into A2260.
+
 Gone from first setup: the separate **Check fiscal readiness** page, the whole **Fiscal setup**
 page (its "Check this venue" list, tick and Proceed; its password and clock step; "We've created
 these invoice series:"; its recovery pack and Continue), and every series code, row or sentence on

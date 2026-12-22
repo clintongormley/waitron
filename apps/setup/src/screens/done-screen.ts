@@ -1,6 +1,6 @@
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { TickingClock, baseStyles, pageTitleStyles } from "@waitron/ui";
+import { TickingClock, submitOnEnter, baseStyles, pageTitleStyles } from "@waitron/ui";
 import { formatAbsoluteTime } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-card.js";
@@ -12,7 +12,11 @@ import { helpLinkStyles, introStyles, statusStyles } from "../form-styles.js";
 import { modePill } from "../mode-pill.js";
 import type { JoinCopyStage, SetupApi } from "../api/client.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
-import { currentLocale, format, t } from "../i18n/t.js";
+import { replacementPack } from "@waitron/dashboard-kit/src/replacement-pack.js";
+import { initialOwnerWords } from "./initial-owner-strings.js";
+import { wordsLanguage } from "../i18n/master-key-words.js";
+import "@waitron/ui/src/components/wt-input.js";
+import { currentLocale, format, passwordVisibility, t } from "../i18n/t.js";
 import "../widgets/box-label.js";
 
 const HEADINGS = {
@@ -183,6 +187,11 @@ export class SetupDoneScreen extends LitElement {
 
   @property({ attribute: false }) recoveryPackPdf?: string;
   #recoveryPackUrl?: string;
+  @property({ attribute: false }) replacementEmail?: string;
+  @state() private makingPack = false;
+  @state() private packError?:
+    "done.pack.invalid" | "connect.refusal.generic" | "admin.password.error";
+  @state() private insecurePack = false;
 
   /** The setup's new master key, as printed; the server keeps none, so this step shows it once. */
   @property({ attribute: false }) masterKey?: string;
@@ -397,6 +406,8 @@ export class SetupDoneScreen extends LitElement {
     const confirmationsBefore = this.#confirmations;
     try {
       await this.api.getStatus(signal);
+      if (this.replacementEmail && this.isConnected)
+        this.dispatchEvent(new CustomEvent("setup-returned"));
     } catch (error) {
       const waiting = waitingForClock(error);
       if (waiting !== undefined && this.isConnected) {
@@ -607,6 +618,61 @@ export class SetupDoneScreen extends LitElement {
     </wt-card>`;
   }
 
+  async #makePack(email: string): Promise<void> {
+    const input = this.shadowRoot!.querySelector("wt-input")!;
+    if (this.makingPack) return;
+    const password = input.value;
+    if (!password) {
+      this.packError = "admin.password.error";
+      return;
+    }
+    input.value = "";
+    this.makingPack = true;
+    this.packError = undefined;
+    try {
+      const { pdf, masterKey } = await replacementPack({ email, password }, wordsLanguage());
+      if (!this.isConnected) return;
+      this.#recoveryPackUrl = URL.createObjectURL(pdf);
+      this.masterKeyName = masterKey.name;
+      this.masterKey = masterKey.key;
+    } catch (error) {
+      const code = (error as { code?: string })?.code;
+      this.insecurePack = code === "recovery.pack_connection_insecure";
+      this.packError =
+        code === "password.invalid" ? "done.pack.invalid" : "connect.refusal.generic";
+    } finally {
+      this.makingPack = false;
+    }
+  }
+
+  #replacementStep(email: string): TemplateResult {
+    return html`<h1>${t("done.pack.heading")}</h1>
+      <p>${format("done.pack.replace", { email })}</p>
+      <wt-input
+        type="password"
+        autocomplete="current-password"
+        .passwordVisibility=${passwordVisibility()}
+        label=${t("admin.password.label")}
+        ?disabled=${this.makingPack}
+        @keydown=${(event: KeyboardEvent) => {
+          submitOnEnter(
+            event,
+            this.shadowRoot!.querySelector<HTMLElement>("[data-test=make-pack]"),
+          );
+        }}
+      ></wt-input>
+      <wt-form-actions .error=${this.packError ? t(this.packError) : ""}>
+        <wt-button
+          variant="primary"
+          data-test="make-pack"
+          ?disabled=${this.makingPack}
+          @click=${() => void this.#makePack(email)}
+          >${t("done.pack.make")}</wt-button
+        >
+      </wt-form-actions>
+      ${this.insecurePack ? html`<a href="/setup/connection">${initialOwnerWords(currentLocale()).secureConnection}</a>` : nothing}`;
+  }
+
   #recoveryPackStep(key: string): TemplateResult {
     return html`
       <h1>${t("done.pack.heading")}</h1>
@@ -650,6 +716,8 @@ export class SetupDoneScreen extends LitElement {
   #renderTrading(): TemplateResult {
     if (this.masterKey !== undefined && !this.packContinued)
       return this.#recoveryPackStep(this.masterKey);
+    if (this.ready && this.replacementEmail && !this.packContinued)
+      return this.#replacementStep(this.replacementEmail);
     const links = this.ready
       ? this.#appLinks()
       : this.startFailed || this.needsAttention

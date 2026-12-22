@@ -1042,6 +1042,9 @@ What each element sends, and what its code does not show at a glance:
   button that carries on. `wt-master-key-used` — `{ action }`, for Download, a Print whose window
   opened and a Copy the browser accepted. A refused Copy or Print shows `copyFailed` or
   `printFailed` on the shared red line above the buttons.
+  When Setup loses the reply containing the pack, [`replacementPack`](../../packages/dashboard-kit/src/replacement-pack.ts)
+  takes the administrator’s email, a fresh password and the cover language. It returns the confirmed
+  key and PDF. Pass the key, its name and a URL for the PDF to the same box. The screen owns the URL.
 - `wt-master-key-input`: set `readPack` to `loadRecoveryPackReader` and `maxPdfBytes` to
   `MAX_PACK_PDF`: until it is set every PDF is refused. Nothing is drawn until `copy` is set
   (`MASTER_KEY_FIELD_WORDS`). A server's refusal of the key goes in `error`, worded by the host and

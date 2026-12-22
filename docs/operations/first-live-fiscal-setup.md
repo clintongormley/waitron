@@ -40,6 +40,11 @@ open a backup. Choose **Download** to save the PDF, **Print** to open the same d
 for printing, or **Copy** to copy the key. After you use one of these controls, choose
 **Continue**.
 
+If the box finishes setup but the reply with the pack never reaches this page, keep the page
+open while the box restarts. When **Recovery pack** asks for your password, enter the password
+for the administrator account you just created. Choose **Make recovery pack** to create a new
+master key and save its pack.
+
 Keep the PDF or paper outside the box and its backups. Keep an older pack while you retain
 backups that need its key. Your Cloud login stays separate.
 

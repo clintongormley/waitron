@@ -794,11 +794,24 @@ const activationReplies = [
     resultWords: "First setup was interrupted",
   },
   {
+    name: "returns to interrupted setup if the restart check finds the unfinished attempt",
+    status: "publication",
+    offline: true,
+    reply: () => Promise.reject(new TypeError("lost response")),
+    resultWords: "First setup was interrupted",
+  },
+  {
     name: "reads back a completed activation after a lost response and offers no second activation",
     status: "complete",
     reply: () => Promise.reject(new TypeError("lost response")),
-    resultWords:
-      "Setup is complete. The recovery pack was not shown. You can make a new one under Backups in the Dashboard.",
+    resultWords: "Recovery pack",
+  },
+  {
+    name: "waits for trading after the setup routes disappear with the reply",
+    status: "complete",
+    gone: true,
+    reply: () => Promise.reject(new TypeError("lost response")),
+    resultWords: "Recovery pack",
   },
   {
     name: "reads back an unfinished activation after a 500 and offers no second activation",
@@ -859,11 +872,9 @@ function clockResponse(_body: unknown, retained: typeof initial, online = true, 
           },
   });
 }
-async function checkActivationReply({
-  status,
-  reply,
-  resultWords,
-}: (typeof activationReplies)[number]) {
+async function checkActivationReply(scenario: (typeof activationReplies)[number]) {
+  const { status, reply, resultWords } = scenario;
+  let offline = "offline" in scenario;
   let retained = { ...initial };
   const { app, requests } = await mount({
     intercept(path, _body, headers) {
@@ -890,6 +901,16 @@ async function checkActivationReply({
         retained = { ...retained, status, revision: 7 };
         return reply();
       }
+      if (offline && retained.status === "publication" && path.endsWith("/first-setup/status")) {
+        offline = false;
+        throw new TypeError("connection lost during restart");
+      }
+      if (retained.status === "complete") {
+        if (path === "/health")
+          return Response.json({ ok: true, startedAt: "2026-12-22T09:00:00Z" });
+        if (path === "/setup-api/status" || "gone" in scenario)
+          return new Response(null, { status: 404 });
+      }
       if (path.endsWith("/first-setup/status") && headers.has("X-Waitron-Setup-Owner"))
         return Response.json({ claimed: true, state: retained });
     },
@@ -913,6 +934,22 @@ async function checkActivationReply({
       ),
     ),
   ).toEqual([]);
+  if ("offline" in scenario) {
+    await screen(app, "done");
+    const interrupted = await screen(app, "first-owner");
+    await expect.poll(() => interrupted.textContent).toContain(resultWords);
+    expect(requests.filter((r) => r.path.endsWith("/provision"))).toHaveLength(1);
+    return;
+  }
+  if (status === "complete") {
+    const done = await screen(app, "done");
+    expect(done.shadowRoot!.querySelector("wt-input")).toBeNull();
+    await expect.poll(() => done.shadowRoot!.textContent).toContain(resultWords);
+    expect(done.shadowRoot!.textContent).toContain(initial.venue.admin.email);
+    expect(done.shadowRoot!.querySelector("wt-input")?.type).toBe("password");
+    expect(requests.filter((r) => r.path.endsWith("/provision"))).toHaveLength(1);
+    return;
+  }
   const owner = await screen(app, "first-owner");
   await expect
     .poll(() => ownerWords(owner))

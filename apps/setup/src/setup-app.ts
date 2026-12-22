@@ -1138,7 +1138,7 @@ export class SetupApp extends LitElement {
   @state() private restored: "bucket" | "archive" | "cloud" | undefined;
   @state() private recoveryPackPdf?: string;
   @state() private masterKey?: string;
-  #unansweredProvision?: string;
+  private replacementEmail?: string;
   @state() private masterKeyName?: string;
   @state() private cloudRecoveryView?: CloudRecoveryView;
   @state() private cloudRecoveryError?: Message;
@@ -2060,7 +2060,8 @@ export class SetupApp extends LitElement {
         this.firstInspection = inspection;
       }
       if (!this.isConnected || generation !== this.#firstGeneration) return;
-      if (carriesOn(session))
+      if (this.replacementEmail && session.state?.status === "complete") this.screen = "done";
+      else if (carriesOn(session))
         await this.#carryOnFirstSession(
           () => this.isConnected && generation === this.#firstGeneration,
         );
@@ -2203,9 +2204,25 @@ export class SetupApp extends LitElement {
       }
       if (this.#mapCertificateError(error)) return;
       if (this.#firstSession) {
-        this.#unansweredProvision = this.#firstSession.state?.attemptId;
+        const session = this.#firstSession;
+        const email = session.state?.venue.admin.email;
         const retry = await this.#firstSession.canRetryPublication(error);
         if (!this.isConnected || generation !== this.#rootGeneration) return;
+        let restarting = false;
+        if (!(error as ApiError)?.status) {
+          try {
+            await session.refresh();
+          } catch (readError) {
+            restarting = (readError as ApiError)?.status === 404 || readError instanceof TypeError;
+          }
+        }
+        if (!this.isConnected || generation !== this.#rootGeneration) return;
+        if (email && (session.state?.status === "complete" || restarting)) {
+          this.firstReady = false;
+          this.replacementEmail = email;
+          this.screen = "done";
+          return;
+        }
         const message = this.#describeFirstError(error, "activate");
         if (retry) {
           this.provisionMessage = message;
@@ -2831,6 +2848,7 @@ export class SetupApp extends LitElement {
 
   /** Every flag the provisioning screen reads, so no answer outlives the request it answered. */
   #clearProvisionOutcome(): void {
+    this.replacementEmail = undefined;
     this.recoveryPackPdf = undefined;
     this.masterKey = undefined;
     this.masterKeyName = undefined;
@@ -3145,7 +3163,7 @@ export class SetupApp extends LitElement {
           : nothing
       }
       ${state?.status === "abandoned" ? html`<p>${t.retired}</p>` : nothing}
-      ${!missing && state?.status === "complete" ? html`<p>${state.attemptId === this.#unansweredProvision ? t.packNotShown : t.complete}</p>` : nothing}
+      ${!missing && state?.status === "complete" ? html`<p>${t.complete}</p>` : nothing}
       ${
         !heldError && !inspection && (!state || pastActivation(state)) && !this.firstOwnerBusy
           ? html`<wt-form-actions .error=${this.firstOwnerError?.() ?? ""}></wt-form-actions>`
@@ -3406,6 +3424,8 @@ export class SetupApp extends LitElement {
           .contactUrl=${this.contactUrl}
           .onboardingIntent=${this.draft.mode}
           .restored=${this.restored}
+          .replacementEmail=${this.replacementEmail}
+          @setup-returned=${() => void this.#reconnectFirstSetup()}
           .recoveryPackPdf=${this.recoveryPackPdf}
           .masterKey=${this.masterKey}
           .masterKeyName=${this.masterKeyName}

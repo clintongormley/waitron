@@ -1,3 +1,4 @@
+import { passwordLogin, logout, type PasswordSignInResult } from "@waitron/dashboard-kit";
 import type { DashboardRequest, DownloadedFile, RequestOptions } from "@waitron/dashboard-kit";
 import type { LegalAbout } from "@waitron/shared";
 import { VenueApi, type TradingAdmissionView } from "./venue-api.js";
@@ -78,9 +79,6 @@ export type FreshSignInBody = (
   | { method: "passkey"; challengeHandle: string; response: unknown }
 ) & { totp?: string; recoveryCode?: string };
 
-type PasswordSignInResult =
-  { personId: string; offerPasskey: boolean } | { changeRequired: "invitation" | "password_reset" };
-
 export class AccountApi extends VenueApi {
   readonly #request: DashboardRequest;
   constructor(request: DashboardRequest) {
@@ -96,7 +94,7 @@ export class AccountApi extends VenueApi {
     totp?: string;
     recoveryCode?: string;
   }): Promise<PasswordSignInResult> {
-    return this.#request<PasswordSignInResult>("/management-api/session", "POST", input);
+    return passwordLogin(this.#request, input);
   }
   passkeyOfferSeen(): Promise<void> {
     return this.#request<void>("/management-api/session/me/passkey-offer", "POST");
@@ -195,7 +193,7 @@ export class AccountApi extends VenueApi {
     });
   }
   logout(): Promise<void> {
-    return this.#request<void>("/management-api/session", "DELETE");
+    return logout(this.#request);
   }
   passkeyRegisterOptions(input: ProfileCredentials): Promise<PasskeyChallenge> {
     return this.#request<PasskeyChallenge>(

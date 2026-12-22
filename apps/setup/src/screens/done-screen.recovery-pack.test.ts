@@ -1,3 +1,4 @@
+import { replacementPack } from "@waitron/dashboard-kit/src/replacement-pack.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
@@ -225,4 +226,45 @@ describe("setup's Recovery pack step", () => {
     await vi.waitFor(() => expect(text(el, "[data-test=copied]")).toBe("Copiada."));
     expect(text(el, "[data-test=pack-continue]")).toBe("Continuar");
   });
+});
+
+vi.mock("@waitron/dashboard-kit/src/replacement-pack.js", () => ({ replacementPack: vi.fn() }));
+
+it("asks again after a refusal and hands over the confirmed replacement on Setup", async () => {
+  const email = "admin@example.test";
+  const make = vi
+    .mocked(replacementPack)
+    .mockRejectedValueOnce({ code: "password.invalid" })
+    .mockResolvedValueOnce({
+      masterKey: { key: KEY, name: KEY_NAME },
+      pdf: new Blob(["%PDF-pack"]),
+    });
+  const restarted = api();
+  restarted.getStatus = async () => {
+    throw { status: 404 };
+  };
+  restarted.getBoxHealth = async () => "ready";
+  const el = await mountStep({
+    masterKey: undefined,
+    masterKeyName: undefined,
+    recoveryPackPdf: undefined,
+    replacementEmail: email,
+    startDelayMs: 0,
+    api: restarted,
+  });
+  await expect.poll(() => q(el, "wt-input")).toBeTruthy();
+  const field = el.shadowRoot!.querySelector("wt-input")!;
+  field.value = "wrong";
+  q(el, "[data-test=make-pack]")!.click();
+  await expect
+    .poll(() => el.shadowRoot!.querySelector("wt-form-actions")?.error)
+    .toBe("The email or password is incorrect.");
+  expect(field.value).toBe("");
+  expect(q(el, "wt-master-key-box")).toBeNull();
+  field.value = "correct";
+  q(el, "[data-test=make-pack]")!.click();
+  await expect.poll(() => text(el, "[data-test=master-key]")).toBe(KEY);
+  expect(make).toHaveBeenLastCalledWith({ email, password: "correct" }, "en");
+  expect(text(el, "[data-test=master-key-name]")).toContain(KEY_NAME);
+  expect(q(el, "[data-test=download]")).toBeTruthy();
 });

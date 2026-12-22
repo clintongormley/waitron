@@ -61,8 +61,6 @@ export const initialOwnerStrings = {
     replace: "Enter new setup details",
     retired: "This attempt is abandoned. Its history is retained.",
     complete: "Setup is complete. Reconnect to the box.",
-    packNotShown:
-      "Setup is complete. The recovery pack was not shown. You can make a new one under Backups in the Dashboard.",
     reconnect: "Reconnect",
     secureConnection: "Set up secure connection",
     statusUnreadable: "This page could not check the setup status.",
@@ -135,8 +133,6 @@ export const initialOwnerStrings = {
     replace: "Introducir nuevos datos",
     retired: "Intento abandonado. Su historial se conserva.",
     complete: "Configuración completa. Reconecta con el servidor.",
-    packNotShown:
-      "La configuración se ha completado. No se ha mostrado el paquete de recuperación. Puedes crear uno nuevo en Copias de seguridad del Panel.",
     reconnect: "Reconectar",
     secureConnection: "Configurar conexión segura",
     statusUnreadable: "Esta página no pudo comprobar el estado de la configuración.",
@@ -211,8 +207,6 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
   replace: "Introdueix les noves dades de configuració",
   retired: "S’ha abandonat l’intent i se n’ha conservat l’historial.",
   complete: "La configuració s’ha completat. Torna a connectar amb el servidor.",
-  packNotShown:
-    "La configuració s’ha completat. No s’ha mostrat el paquet de recuperació. Pots crear-ne un de nou a Còpies de seguretat del Tauler.",
   reconnect: "Torna a connectar",
   secureConnection: "Configura la connexió segura",
   statusUnreadable: "Aquesta pàgina no ha pogut comprovar l’estat de la configuració.",
@@ -330,8 +324,6 @@ const galicianOwnerWords: typeof initialOwnerCa = {
   replace: "Introduce os novos datos de configuración",
   retired: "Abandonouse o intento e conservouse o historial.",
   complete: "Completouse a configuración. Volve conectar co servidor.",
-  packNotShown:
-    "Completouse a configuración. Non se amosou o paquete de recuperación. Podes crear un novo en Copias de seguridade do Panel.",
   reconnect: "Volve conectar",
   secureConnection: "Configura a conexión segura",
   statusUnreadable: "Esta páxina non puido comprobar o estado da configuración.",
