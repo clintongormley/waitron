@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { currentLocale, setLocale } from "@waitron/dashboard-kit";
@@ -67,6 +67,15 @@ const swap = (el: Dialog) => find(el, "wt-button", "[data-test=swap-invoice-kind
 const record = (el: Dialog) => find(el, "wt-button", "[data-test=record-payment]")!;
 const noWay = (el: Dialog) => el.shadowRoot!.querySelector("[data-test=no-way]");
 const failedRead = (el: Dialog) => el.shadowRoot!.querySelector("[data-first-read-failed]");
+/** The address field as drawn: its value, its error, and whether it is marked invalid. */
+const addressMarks = (el: Dialog) => {
+  const field = address(el)!;
+  return [
+    field.value,
+    field.error,
+    field.shadowRoot!.querySelector("input")!.getAttribute("aria-invalid") === "true",
+  ];
+};
 const words = (el: Element | null) => el?.textContent?.trim() ?? null;
 
 async function settle(el: Dialog): Promise<void> {
@@ -267,6 +276,20 @@ describe("Record a payment: how the receipt goes", () => {
     expect(el.shadowRoot!.querySelector("wt-placeholder")).toBeNull();
     expect(printer(el)).not.toBeNull();
     expect(record(el).disabled).toBe(false);
+  });
+
+  it("keeps 8 px between the grey shape and the slow notice", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+    onTestFinished(() => void vi.useRealTimers());
+    const { el } = await open(() => new Promise(() => {}));
+    await vi.advanceTimersByTimeAsync(5_000);
+    vi.useRealTimers();
+    await settle(el);
+    const notice = el.shadowRoot!.querySelector(".first-read-notice[data-stage=waiting]")!;
+    const shape = el.shadowRoot!.querySelector("wt-placeholder")!;
+    expect(
+      Math.round(notice.getBoundingClientRect().top - shape.getBoundingClientRect().bottom),
+    ).toBe(8);
   });
 
   it("offers Try again when the printers could not be read, keeping what was typed", async () => {
@@ -668,7 +691,7 @@ describe("Record a payment: what the box refuses", () => {
     ["receipt", "Receipt email is unavailable."],
     ["full invoice", "Invoice email is unavailable."],
   ])(
-    "says refused email is unavailable under the address of a %s, and prints instead",
+    "says refused email of a %s is unavailable above the buttons, keeps the address unmarked, and prints instead",
     async (kind, sentence) => {
       const { el, box } = await openOnScreen(TWO);
       if (kind === "full invoice") {
@@ -678,19 +701,67 @@ describe("Record a payment: what the box refuses", () => {
       await change(el, "delivery", "email");
       await change(el, "email", "ana@example.com");
       box.ways = { ...TWO, emailAvailable: false };
+      let answer!: () => void;
+      box.held = new Promise((resolve) => (answer = resolve));
       await press(el, record(el));
-      expect(address(el)!.error).toBe(sentence);
-      expect(address(el)!.value).toBe("ana@example.com");
-      expect(await foot(el)).toBeNull();
+      expect(await foot(el)).toBe(sentence);
+      expect(record(el).disabled).toBe(true);
+
+      answer();
+      await settle(el);
+      expect(await foot(el)).toBe(sentence);
+      expect(addressMarks(el)).toEqual(["ana@example.com", "", false]);
+      expect(bar(el)!.options.map(({ value }) => value)).toEqual(["print", "email"]);
       expect(record(el).disabled).toBe(false);
+      expect(record(el).variant).toBe("primary");
 
       await change(el, "delivery", "print");
+      expect(await foot(el)).toBeNull();
       expect(printer(el)!.error).toBe("");
       await press(el, record(el));
       await expect.poll(() => el.open).toBe(false);
       expect(box.payments.size).toBe(1);
     },
   );
+
+  const refusedEmail = async () => {
+    const opened = await openOnScreen(TWO);
+    const { el, box } = opened;
+    await change(el, "delivery", "email");
+    await change(el, "email", "ana@example.com");
+    box.ways = { ...TWO, emailAvailable: false };
+    await userEvent.click(record(el));
+    await expect.poll(() => foot(el)).toBe("Receipt email is unavailable.");
+    await settle(el);
+    return opened;
+  };
+
+  it("leaves the focus alone when email is refused", async () => {
+    const { el } = await refusedEmail();
+    expect(el.shadowRoot!.activeElement?.getAttribute("name") ?? null).toBeNull();
+  });
+
+  it("drops the refused email's line when the address is edited", async () => {
+    const { el } = await refusedEmail();
+    await change(el, "email", "ana@example.org");
+    expect(await foot(el)).toBeNull();
+    expect(addressMarks(el)).toEqual(["ana@example.org", "", false]);
+  });
+
+  it("drops the refused email's line for the other document, which keeps the address", async () => {
+    const { el } = await refusedEmail();
+    await press(el, swap(el)!);
+    expect(await foot(el)).toBeNull();
+    expect(addressMarks(el)).toEqual(["ana@example.com", "", false]);
+  });
+
+  it("drops the refused email's line while a new press is under way", async () => {
+    const { el, recordBookingPayment } = await refusedEmail();
+    recordBookingPayment.mockImplementationOnce(() => new Promise(() => {}));
+    await press(el, record(el));
+    expect(recordBookingPayment).toHaveBeenCalledTimes(2);
+    expect(await foot(el)).toBeNull();
+  });
 
   it("records without a document sent when email was the only way and has gone", async () => {
     const { el, box } = await openOnScreen(EMAIL_ONLY);

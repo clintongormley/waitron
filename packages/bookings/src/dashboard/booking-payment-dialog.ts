@@ -154,6 +154,9 @@ export class BookingPaymentDialog extends LitElement {
         max-inline-size: var(--wt-field-max-width);
         block-size: var(--wt-field-height);
       }
+      wt-placeholder + .first-read-notice[data-stage="waiting"] {
+        margin-block-start: var(--wt-space-2);
+      }
       [data-first-read-failed] {
         max-inline-size: var(--wt-field-max-width);
       }
@@ -207,7 +210,7 @@ export class BookingPaymentDialog extends LitElement {
   @state() private carried?: InvoiceSend;
   /** A printer was refused, so the list opens on none: only the person picks its replacement. */
   @state() private printerRefused = false;
-  /** Email was refused, so it stays on screen with its refusal while there is a printer to turn to. */
+  /** Email was refused, so its address stays on screen while there is a printer to turn to. */
   @state() private emailRefused = false;
   readonly #feedback = new FormFeedback(this);
   readonly #waysRead = new FirstListRead(
@@ -479,21 +482,23 @@ export class BookingPaymentDialog extends LitElement {
     return { message: codeMessage(refusal.code), field: typeof field === "string" ? field : "" };
   }
 
-  /** A refusal of how the document goes, with the field it names; no field when a way appeared
-   * after the window read them. */
-  #deliveryRefusal(): { message: string; field: "printer" | "email" | "" } | undefined {
+  /** A refusal of how the document goes, with the field it names, and whether that field is at
+   * fault and so shows it; no field when a way appeared after the window read them. */
+  #deliveryRefusal():
+    { message: string; field: "printer" | "email" | ""; atFault: boolean } | undefined {
     const refusal = this.refusal;
     if (refusal === null || !this.#feedback.shows("refusal")) return undefined;
     const invalid = refusal.code === "management.request_invalid" ? refusal.params?.field : "";
     if (refusal.code === "invoice_delivery.printer_invalid" || invalid === "delivery.printerId")
-      return { message: t("payment.printer_unavailable"), field: "printer" };
+      return { message: t("payment.printer_unavailable"), field: "printer", atFault: true };
     if (refusal.code === "invoice_delivery.email_unavailable") {
       const key = this.kind === "full" ? "invoice_email_unavailable" : "receipt_email_unavailable";
-      return { message: t(`payment.${key}`), field: "email" };
+      return { message: t(`payment.${key}`), field: "email", atFault: false };
     }
     if (invalid === "delivery.recipient")
-      return { message: t("payment.email_invalid"), field: "email" };
-    if (invalid === "delivery") return { message: t("payment.ways_changed"), field: "" };
+      return { message: t("payment.email_invalid"), field: "email", atFault: true };
+    if (invalid === "delivery")
+      return { message: t("payment.ways_changed"), field: "", atFault: false };
     return undefined;
   }
 
@@ -506,7 +511,9 @@ export class BookingPaymentDialog extends LitElement {
     if (recipient && fields?.showsRefusal(recipient.message, recipient.field)) return "";
     const delivery = this.#deliveryRefusal();
     if (delivery)
-      return fields?.showsRefusal(delivery.message, delivery.field) ? "" : delivery.message;
+      return delivery.atFault && fields?.showsRefusal(delivery.message, delivery.field)
+        ? ""
+        : delivery.message;
     const limit = refusal.params?.limit;
     if (refusal.code === "sale.total_exceeds_simplified_limit" && typeof limit === "string")
       return t("payment.over_limit").replace("{limit}", () => formatMoney(limit, currentLocale()));
@@ -602,7 +609,7 @@ export class BookingPaymentDialog extends LitElement {
     const send = this.#startSend(ways);
     const recipient = this.#recipientRefusal();
     const delivery = this.#deliveryRefusal();
-    // A way that appeared is no field's fault, yet choosing one answers it.
+    // Editing this field answers the refusal, whether or not the field shows it.
     const deliveryField = delivery?.field || (document.printers.length > 0 ? "printer" : "email");
     return keyed(
       kind,
@@ -629,7 +636,7 @@ export class BookingPaymentDialog extends LitElement {
             ? send.printer !== this.#startPrinter(document)
             : send === this.carried
         }
-        .refusal=${recipient?.message ?? (delivery?.field ? delivery.message : "")}
+        .refusal=${recipient?.message ?? (delivery?.atFault ? delivery.message : "")}
         .refusalField=${recipient?.field ?? (delivery ? deliveryField : "")}
         .lookupAddress=${kind === "full" ? this.lookupAddress : undefined}
         .submitButton=${() => this.shadowRoot?.querySelector<HTMLElement>("[data-test=record-payment]") ?? null}
