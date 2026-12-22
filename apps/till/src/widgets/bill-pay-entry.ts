@@ -458,6 +458,7 @@ export class BillPayEntry {
                     (!replacement && !checkEntry && checked == null) ||
                     this.charge.heldForEquipment(this.charge.cardOnReader("card")),
                   run: () => {
+                    if (!this.pay.delivery.valid()) return;
                     if (replacement) return replace("card");
                     if (checkEntry) return this.opts.feedback().refuse(this.pay.renderRoot);
                     this.opts.setMethod("card");
@@ -470,11 +471,12 @@ export class BillPayEntry {
               primary: !waiting && !card && !this.pay.takesManualCard,
               disabled: !replacement && !checkCash && cashChecked == null,
               run: () =>
-                replacement
+                this.pay.delivery.valid() &&
+                (replacement
                   ? replace("cash")
                   : checkCash
                     ? this.opts.feedback().refuse(this.pay.renderRoot)
-                    : this.opts.quietMethod("cash"),
+                    : this.opts.quietMethod("cash")),
               ...barred,
             },
         manual: !manual
@@ -489,11 +491,12 @@ export class BillPayEntry {
                   this.opts.chosenWay() !== "whole" &&
                   receipt === null),
               run: () =>
-                replacement
+                this.pay.delivery.valid() &&
+                (replacement
                   ? replace("manual")
                   : checkEntry
                     ? this.opts.feedback().refuse(this.pay.renderRoot)
-                    : this.opts.quietMethod("manual"),
+                    : this.opts.quietMethod("manual")),
               ...barred,
             },
       }),
@@ -692,7 +695,7 @@ export class BillPayEntry {
 
   #deferred(): TemplateResult | typeof nothing {
     return deferredButton(this.pay, this.opts.chosenWay(), () => {
-      if (this.pay.isConnected && this.opts.active() && !this.pay.busy)
+      if (this.pay.isConnected && this.opts.active() && !this.pay.busy && this.pay.delivery.valid())
         this.opts.emit("bill-pay-deferred");
     });
   }
@@ -825,6 +828,6 @@ export class BillPayEntry {
   #invoiceLine(receipt: AllocationPreview | null) {
     const items = this.opts.chosenWay() === "items" && this.charge.choice().kind !== "whole";
     const warning = receipt === null ? nothing : itemsReceiptWarning(receipt, this.pay);
-    return renderPayInvoiceChoice(items, this.pay, warning, (name) => this.opts.emit(name));
+    return html`${this.pay.delivery.render()}${renderPayInvoiceChoice(items, this.pay, warning, (name) => this.opts.emit(name))}`;
   }
 }

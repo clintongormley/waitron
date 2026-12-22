@@ -40,6 +40,13 @@ const quietPanelStyles = css`
     text-wrap: wrap;
   }
 
+  .receipt-way {
+    display: grid;
+    gap: var(--wt-space-2);
+  }
+  .receipt-unavailable {
+    color: var(--wt-color-text-muted);
+  }
   [data-quiet-pay-amount][data-muted] {
     color: var(--wt-color-text-muted);
   }
