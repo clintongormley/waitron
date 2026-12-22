@@ -326,6 +326,13 @@ without paying and the counter orders not yet finished: tap it and choose one to
 yet finished, and card refunds still waiting for the card company, sit in a strip of their own above
 it, oldest first, whatever day they were made: tap it and choose one to carry on.
 
+After a restore, check with your card provider before you take a pending payment again.
+If the card shows **Record confirmed outcome**, choose it and select **Payment received**
+or **Payment not charged**. Enter what the provider confirmed. A manager selects their
+name and enters their PIN. If the payment went through and the receipt still needs to
+go out, open the receipt options on **Paid** to print or email it. If it didn't go through,
+check how much the guest still owes before taking payment.
+
 If the list fails to load, choose **Try again**. Your search and date choice stay in place.
 
 In a receipt or refund acknowledgment, choose **Find a bill** or use browser Back to return to

@@ -268,6 +268,24 @@ export class TillDocumentDelivery {
   askForOwedReceipt(): Promise<void> | undefined {
     const owed = this.callbacks.orderId();
     if (!this.callbacks.settlementOpen() || owed === undefined) return;
+    const advance = this.callbacks.result()?.restoredCard?.advanceSaleId;
+    if (advance) {
+      if (
+        this.callbacks.mayPrintReceipt() &&
+        this.#view.originalReceiptPrint?.status === "not_queued" &&
+        !this.#view.originalReceiptBusy &&
+        !this.#view.invoiceDeliveryBusy &&
+        this.#view.invoiceDeliveries?.originalCompleted === false &&
+        !this.#view.invoiceDeliveries.history.some(
+          (a) => a.designation === "original" && a.status !== "failed",
+        )
+      )
+        return this.callbacks
+          .api()
+          .reprintTransaction(advance)
+          .catch(() => undefined);
+      return;
+    }
     return this.printOwedReceipt(owed);
   }
 
@@ -302,9 +320,11 @@ export class TillDocumentDelivery {
   async #sendReprint(workingOrderId: string, language?: string): Promise<void> {
     const target = this.ticketDeliveryTarget();
     const send = () =>
-      language === undefined
-        ? this.callbacks.api().reprint(workingOrderId)
-        : this.callbacks.api().reprint(workingOrderId, language);
+      this.callbacks.result()?.restoredCard?.advanceSaleId && target
+        ? this.callbacks.api().reprintTransaction(target.id, language)
+        : language === undefined
+          ? this.callbacks.api().reprint(workingOrderId)
+          : this.callbacks.api().reprint(workingOrderId, language);
     if (deliversAsFullInvoice(this.callbacks.result()) && target !== undefined) {
       await this.#deliveryAction(target, send);
       return;
@@ -441,6 +461,8 @@ export class TillDocumentDelivery {
   }
 
   ticketDeliveryTarget(): TicketDeliveryTarget | undefined {
+    const advance = this.callbacks.result()?.restoredCard?.advanceSaleId;
+    if (advance) return { id: advance, transaction: true };
     return ticketDeliveryTarget(
       this.callbacks.historicalReceipt(),
       this.callbacks.result(),
@@ -828,7 +850,7 @@ export class TillDocumentDelivery {
       );
     if (
       target === undefined ||
-      (target.transaction && !retry) ||
+      (target.transaction && !retry && !this.callbacks.result()?.restoredCard?.advanceSaleId) ||
       this.#view.originalReceiptBusy ||
       this.#view.invoiceDeliveryBusy
     )
@@ -850,7 +872,8 @@ export class TillDocumentDelivery {
       if (retry) {
         if (target.transaction) await this.callbacks.api().retryTransactionReceipt(target.id);
         else await this.callbacks.api().retryReceipt(target.id);
-      } else await this.callbacks.api().printReceipt(target.id);
+      } else if (target.transaction) await this.callbacks.api().reprintTransaction(target.id);
+      else await this.callbacks.api().printReceipt(target.id);
       if (!this.#ticketIsCurrent(target, session, visit)) return;
       this.#update({ originalReceiptAvailable: false, originalReceiptPrint: undefined });
       await Promise.all([

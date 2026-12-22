@@ -1487,6 +1487,13 @@ const ROUTES: readonly Row[] = [
     deliOrderZone,
   ],
   [
+    "POST /api/working-orders/:id/payments/:paymentId/attest",
+    "POST",
+    (x) => `/api/working-orders/${x.deliOrder}/payments/${id}/attest`,
+    () => ({ outcome: "failed", note: "Confirmed", override: { personId: id, pin: "1234" } }),
+    deliOrderZone,
+  ],
+  [
     "POST /api/working-orders/:id/payments/:submissionId/check",
     "POST",
     (x) => `/api/working-orders/${x.deliOrder}/payments/${id}/check`,

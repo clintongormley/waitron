@@ -225,6 +225,7 @@ export interface TransactionReceipt extends TillSaleResult {
 }
 /** The recorded ticket carried by payment answers and receipt reads. */
 export interface TillSaleResult extends ReceiptPresentation {
+  restoredCard?: { ref: string; advanceSaleId?: string };
   /** The payment returned by this action. Ticket reads have no payment from the current action. */
   payment?: BillPaymentView;
   slipPaymentId?: string;
@@ -661,6 +662,22 @@ export class PaymentsApi extends KitchenApi {
       options.signal,
     );
   }
+  attestRestoredCard(
+    bill: string,
+    id: string,
+    body: {
+      outcome: "received" | "failed";
+      note: string;
+      override: { personId: string; pin: string };
+    },
+  ): Promise<{
+    outcome: "received" | "not_charged";
+    invoiceNumber?: string;
+    advanceSaleId?: string;
+  }> {
+    return this.#request(`/api/working-orders/${bill}/payments/${id}/attest`, "POST", body);
+  }
+
   /** How a payment would split between the bill, change and tip, writing nothing →
    * `POST /api/working-orders/:id/payments/preview`. Refuses as the payment would. */
   previewBillPayment(

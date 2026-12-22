@@ -1,7 +1,8 @@
-import { eq } from "drizzle-orm";
-import { invoiceDeliveries, type Transaction } from "@waitron/db";
+import { and, eq } from "drizzle-orm";
+import { billAdvances, invoiceDeliveries, type Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { recordUnsentInvoiceDelivery } from "./invoice-delivery.js";
+import { readReceiptEmailDeliveries } from "./invoice-delivery-status.js";
 import { optionalDocument } from "./optional-document.js";
 import { UNDELIVERED_KEY } from "./owed-receipts.js";
 import { deviceMayPrintReceipts, printerLookup, type PrinterLookup } from "./receipt-print.js";
@@ -83,4 +84,42 @@ async function deliveryStatuses(tx: Transaction, saleId: string) {
     .from(invoiceDeliveries)
     .where(eq(invoiceDeliveries.saleId, saleId));
   return rows.map(({ status }) => status);
+}
+
+const restoredAdvanceKey = (id: string) => "restored-advance:" + id;
+
+export async function recordRestoredAdvance(tx: Transaction, paymentId: string, personId: string) {
+  const [advance] = await tx
+    .select({ id: billAdvances.advanceSaleId })
+    .from(billAdvances)
+    .where(eq(billAdvances.billPaymentId, paymentId));
+  if (!advance) return;
+  const delivery = await readReceiptEmailDeliveries(tx, advance.id, { emailAvailable: false });
+  if (delivery.current) return;
+  await recordUnsentInvoiceDelivery(tx, advance.id, {
+    requestKey: restoredAdvanceKey(advance.id),
+    personId,
+    medium: "receipt",
+    failureCode: null,
+  });
+  return advance.id;
+}
+
+export async function isRestoredAdvance(tx: Transaction, id: string): Promise<boolean> {
+  const [marked] = await tx
+    .select({ id: invoiceDeliveries.id })
+    .from(invoiceDeliveries)
+    .where(
+      and(
+        eq(invoiceDeliveries.saleId, id),
+        eq(invoiceDeliveries.requestKey, restoredAdvanceKey(id)),
+      ),
+    );
+  return !!marked;
+}
+
+export async function owesRestoredAdvance(tx: Transaction, id: string): Promise<boolean> {
+  if (!(await isRestoredAdvance(tx, id))) return false;
+  const delivery = await readReceiptEmailDeliveries(tx, id, { emailAvailable: false });
+  return !delivery.originalCompleted;
 }

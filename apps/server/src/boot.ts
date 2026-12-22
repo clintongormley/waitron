@@ -2768,6 +2768,7 @@ async function bootServer(
     {
       db,
       exporter: timeRecordExporter,
+      isPrimary: () => holders.singletonRole.current === "primary",
       backend: nodeBackend,
       admission: tradingAdmission,
       liveEvents,

@@ -1,5 +1,7 @@
-import { and, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
+import { and, eq, exists, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import {
+  billPayments,
+  workingOrders,
   correctivesOf,
   orderPlaceFactsSql,
   readPlacedOrders,
@@ -8,6 +10,7 @@ import {
   type Transaction,
   workingOrderLines,
 } from "@waitron/db";
+import { payments } from "@waitron/payments";
 import { persons } from "@waitron/identity";
 import {
   AppError,
@@ -94,7 +97,7 @@ function findBillsRelation(
           and (bp.state = 'pending'
             or (bp.state = 'received' and f.collection_candidate = 'waiting_for_payment')))`;
   return sql`with facts as (
-    select wo.id, wo.opened_at, wo.order_number, wo.party_id, p.state as party_state,
+    select wo.id, wo.opened_at, wo.order_number, wo.bill_number, wo.party_id, p.state as party_state,
       case when ud.id is null then wo.bill_name else coalesce(wo.bill_name, wo.label) end as bill_name,
       wo.delivery_table_id,
       case when ud.id is not null then
@@ -153,13 +156,13 @@ function findBillsRelation(
   )`;
 }
 
-function filtered(query: BillsQuery): SQL {
+function filtered(tx: Transaction, query: BillsQuery, canConfirm: boolean): SQL {
   const clauses = [sql`r.search_rank is not null`];
   const kinds: SQL[] = [];
-  // Owed: the guests left with the bill unpaid. Not `collection_status`, which a pending payment
-  // clears. A departure always issues the invoice and places the bill; cancelling the bill abandons
-  // its order.
-  if (query.owed === true) kinds.push(sql`(r.departed_at is not null and r.owing_cents > 0)`);
+  if (query.owed === true) {
+    kinds.push(sql`(r.departed_at is not null and r.owing_cents > 0)`);
+    if (canConfirm) kinds.push(exists(restoredCards(tx, sql`r.id`)));
+  }
   if (query.counter === true) kinds.push(sql`r.party_id is null`);
   if (kinds.length > 0) clauses.push(sql`(${sql.join(kinds, sql` or `)})`);
   if (query.staffId !== undefined)
@@ -268,6 +271,7 @@ export async function readFindBills(
   query: BillsQuery,
   inZones?: OrderZoneCondition,
   now: Date = new Date(),
+  canConfirm = false,
 ): Promise<FindBillPage<BillRow>> {
   const relation = findBillsRelation(await readPendingOff(tx), inZones);
   const place =
@@ -298,7 +302,7 @@ export async function readFindBills(
         ${query.q === "" ? sql`0` : sql`waitron_search_rank(${query.q}, r.bill_name, ${partyName}, ${searchTables}, cast(r.order_number as text), r.invoice_number, ${reissuedNumber}, ${replacementNumber}, ${reissuedTo}, ${correctedTo})`} as search_rank
       from named r
     )`;
-  const where = filtered(query);
+  const where = filtered(tx, query, canConfirm);
   const { rows: counts } = await tx.execute<{ total: number }>(sql`${ranked}
     select count(*) as total from ranked r where ${where}`);
   const key = sorts[query.sort.key] ?? sorts.openedAt!;
@@ -316,6 +320,30 @@ export async function readFindBills(
 
 export const failedCountedCardSql = sql`bp.reader_choice = 'count-paid' and bp.state in ('failed','declined')`;
 
+function restoredCards(tx: Transaction, billId: string | SQL) {
+  return tx
+    .select({ id: billPayments.id })
+    .from(billPayments)
+    .innerJoin(workingOrders, eq(workingOrders.id, billPayments.workingOrderId))
+    .leftJoin(payments, eq(payments.billPaymentId, billPayments.id))
+    .where(
+      and(
+        eq(workingOrders.id, billId),
+        eq(workingOrders.beforeRestore, true),
+        isNull(workingOrders.copiedFingerprint),
+        inArray(workingOrders.status, ["open", "placed"]),
+        eq(billPayments.state, "pending"),
+        eq(billPayments.method, "card"),
+        isNull(payments.id),
+      ),
+    );
+}
+
+export async function restoredCardIds(tx: Transaction, billId: string): Promise<string[]> {
+  const rows = await restoredCards(tx, billId);
+  return rows.map(({ id }) => id);
+}
+
 /** One bill, with `partyClosed` when its guests left it unpaid and its party has since closed: the
  * one bill Reopen bill takes onto a table or the counter. */
 export async function readFindBill(
@@ -327,6 +355,8 @@ export async function readFindBill(
   BillRow & {
     failedCountedCard?: string;
     pendingReader?: true;
+    restoredCardIds?: string[];
+    billNumber?: number;
     partyClosed?: true;
     latestCustomer?: string;
     latestCustomerTaxId?: string;
@@ -336,11 +366,12 @@ export async function readFindBill(
     RawBill & {
       failed_card: number | null;
       pending_reader: number;
+      bill_number: number | null;
       latest_customer: string | null;
       latest_customer_tax_id: string | null;
     }
   >(
-    sql`${findBillsRelation(await readPendingOff(tx, { bills: [workingOrderId] }), inZones, workingOrderId)} select ${selection}, r.party_state,
+    sql`${findBillsRelation(await readPendingOff(tx, { bills: [workingOrderId] }), inZones, workingOrderId)} select ${selection}, r.party_state, r.bill_number,
       exists(select 1 from bill_payments bp where bp.working_order_id = r.id
         and bp.state = 'pending' and bp.method = 'card'
         and (bp.reader_choice is not null or bp.applied >= r.owing_cents)) as pending_reader,
@@ -359,7 +390,12 @@ export async function readFindBill(
     from bills r left join sales own on own.id = r.sale_id ${newestCustomerJoin(sql`own`)} limit 1`,
   );
   if (rows.length === 0) throw new AppError("working_order.not_found", { workingOrderId });
-  const projected = (await projectBills(tx, rows, now))[0]!;
+  const cards = await restoredCardIds(tx, workingOrderId);
+  const projected = {
+    ...(await projectBills(tx, rows, now))[0]!,
+    ...(cards.length ? { restoredCardIds: cards } : {}),
+    ...(rows[0]!.bill_number !== null ? { billNumber: rows[0]!.bill_number } : {}),
+  };
   const { latest_customer: latestCustomer, latest_customer_tax_id: latestCustomerTaxId } = rows[0]!;
   const failed = rows[0]!.failed_card;
   const bill = {

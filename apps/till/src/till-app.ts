@@ -3542,7 +3542,6 @@ export class TillApp extends LitElement {
     if (table) void this.#partyKitchenNote.start(event.detail, editor);
     else void this.#counterKitchenNote.start(event.detail, editor);
   }
-
   readonly #opening = this.#createOpening(this);
   #createOpening(app: TillApp) {
     return new FoundBillOpening({
@@ -3563,6 +3562,7 @@ export class TillApp extends LitElement {
       leave: () => app.leave,
       collectionBill: () => app.collectionBill,
       setCollectionBill: (value) => (app.collectionBill = value),
+      showCardReceived: () => app.renderRoot.querySelector<WtToast>("[data-card-received]")!.show(),
       findBillError: () => app.findBillError,
       setFindBillError: (value) => (app.findBillError = value),
       foundSlip: () => app.foundSlip,

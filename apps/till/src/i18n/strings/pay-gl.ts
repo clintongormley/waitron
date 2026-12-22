@@ -155,6 +155,9 @@ export const galicianPay = {
   "bill_pay.late_not_charged": "Rexeitouse o pagamento anterior de {amount} con tarxeta.",
   "bill_pay.earlier_pending":
     "O pagamento anterior de {amount} con tarxeta aínda non tivo resposta.",
+  "bill_pay.restored_not_charged":
+    "O pagamento anterior de {amount} con tarxeta non se cobrou. O importe segue por pagar.",
+  "bill_pay.restored_received": "Cobrouse o pagamento anterior de {amount} con tarxeta.",
   "bill_pay.late_received":
     "O pagamento anterior de {amount} con tarxeta realizouse correctamente.",
   "bill_pay.method": "Pagado con",
@@ -217,6 +220,13 @@ export const galicianPay = {
   "bill_pay.state_failed": "Fallou",
   "bill_pay.last_checked": "Última comprobación: {time}.",
   "bill_pay.count_paid": "Dar por pagado",
+  "bill_pay.restored": "Conta restaurada",
+  "bill_pay.confirm_note": "Nota de confirmación do provedor",
+  "bill_pay.confirm_failed_payment_option": "Non se cobrou o pagamento",
+  "bill_pay.confirm_received_option": "Recibiuse o pagamento",
+  "bill_pay.confirm_choose_outcome": "Escolle un resultado",
+  "bill_pay.confirm_outcome": "Resultado confirmado",
+  "bill_pay.record": "Rexistra o resultado confirmado",
   "bill_pay.no_answer": "Sen resposta",
   "bill_pay.unanswered_card": "A tarxeta de {amount} non tivo resposta e pode que se cobrase.",
   "bill_pay.counted_pending": "Pendente: aínda sen resposta",

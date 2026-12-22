@@ -1,3 +1,4 @@
+import { mountRestoredCard } from "./bill-payments-restored.js";
 import { issueCountedBill } from "./meal-end.js";
 import { claimLive, perDatabase } from "./live-in-process.js";
 import { readOutsideCardDetails, type OutsideCardDetails } from "./outside-card.js";
@@ -363,6 +364,7 @@ export function mountBillPaymentsApi(
   run: Run,
   pinThrottle: PinThrottle,
 ): void {
+  mountRestoredCard(app, deps, log, run, pinThrottle);
   const readerStops = new Map<
     string,
     { sessionId: string; deviceId: string; stop: RequestReaderStop }

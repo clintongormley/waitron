@@ -114,6 +114,9 @@ export const catalanPay = {
   "bill_pay.late_not_charged": "S’ha rebutjat el pagament anterior de {amount} amb targeta.",
   "bill_pay.earlier_pending":
     "El pagament anterior de {amount} amb targeta encara no ha tingut resposta.",
+  "bill_pay.restored_not_charged":
+    "No s’ha cobrat el pagament anterior de {amount} amb targeta. L’import continua pendent.",
+  "bill_pay.restored_received": "S’ha cobrat el pagament anterior de {amount} amb targeta.",
   "bill_pay.late_received": "El pagament anterior de {amount} amb targeta s’ha fet correctament.",
   "bill_pay.manager_finalises": "Demana a un responsable que finalitzi el pagament al tauler.",
   "bill_pay.method": "Forma de pagament",
@@ -179,6 +182,13 @@ export const catalanPay = {
   "bill_pay.state_failed": "Ha fallat",
   "bill_pay.last_checked": "Última comprovació: {time}.",
   "bill_pay.count_paid": "Dona per pagat",
+  "bill_pay.restored": "Compte restaurat",
+  "bill_pay.confirm_note": "Nota sobre la confirmació del proveïdor",
+  "bill_pay.confirm_failed_payment_option": "Pagament no cobrat",
+  "bill_pay.confirm_received_option": "Pagament rebut",
+  "bill_pay.confirm_choose_outcome": "Tria un resultat",
+  "bill_pay.confirm_outcome": "Resultat confirmat",
+  "bill_pay.record": "Registra el resultat confirmat",
   "bill_pay.no_answer": "Sense resposta",
   "bill_pay.unanswered_card":
     "La targeta de {amount} no ha tingut resposta i pot ser que s’hagi cobrat.",

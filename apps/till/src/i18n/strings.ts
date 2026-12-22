@@ -2784,6 +2784,9 @@ export const en = {
   "bill_pay.uncertain":
     "The reader has not answered. {amount} stays held on the bill and this screen updates itself.",
   "bill_pay.earlier_pending": "The earlier card payment of {amount} has no answer yet.",
+  "bill_pay.restored_received": "The earlier card of {amount} was charged.",
+  "bill_pay.restored_not_charged":
+    "The earlier card of {amount} was not charged: it is still owed.",
   "bill_pay.late_received": "The earlier card payment of {amount} was successful.",
   "bill_pay.late_not_charged": "The earlier card payment of {amount} was declined.",
   "bill_pay.read_failed": "The bill's payments could not be read again.",
@@ -2797,6 +2800,13 @@ export const en = {
   "bill_pay.state_received": "Received",
   "bill_pay.last_checked": "Last checked {time}.",
   "bill_pay.count_paid": "Count as paid",
+  "bill_pay.restored": "Restored bill",
+  "bill_pay.confirm_note": "Provider confirmation note",
+  "bill_pay.confirm_failed_payment_option": "Payment not charged",
+  "bill_pay.confirm_received_option": "Payment received",
+  "bill_pay.confirm_choose_outcome": "Choose an outcome",
+  "bill_pay.confirm_outcome": "Confirmed outcome",
+  "bill_pay.record": "Record confirmed outcome",
   "bill_pay.no_answer": "No answer",
   "bill_pay.unanswered_card": "The card of {amount} got no answer and may have gone through.",
   "bill_pay.counted_pending": "Pending: no answer yet",
@@ -5924,6 +5934,9 @@ export const es: Record<StringKey, string> = {
     "El lector aún no ha respondido. Quedan {amount} reservados en la cuenta y esta pantalla se actualiza sola.",
   "bill_pay.earlier_pending":
     "El pago anterior con tarjeta de {amount} aún no ha recibido respuesta.",
+  "bill_pay.restored_received": "La tarjeta anterior de {amount} se ha cobrado.",
+  "bill_pay.restored_not_charged":
+    "La tarjeta anterior de {amount} no se ha cobrado: sigue por pagar.",
   "bill_pay.late_received":
     "El pago anterior con tarjeta de {amount} se ha realizado correctamente.",
   "bill_pay.late_not_charged": "Se ha rechazado el pago anterior con tarjeta de {amount}.",
@@ -5938,6 +5951,13 @@ export const es: Record<StringKey, string> = {
   "bill_pay.state_received": "Cobrado",
   "bill_pay.last_checked": "Última comprobación: {time}.",
   "bill_pay.count_paid": "Dar por pagado",
+  "bill_pay.restored": "Cuenta restaurada",
+  "bill_pay.confirm_note": "Nota de confirmación del proveedor",
+  "bill_pay.confirm_failed_payment_option": "Pago no cobrado",
+  "bill_pay.confirm_received_option": "Pago recibido",
+  "bill_pay.confirm_choose_outcome": "Elige un resultado",
+  "bill_pay.confirm_outcome": "Resultado confirmado",
+  "bill_pay.record": "Registrar resultado confirmado",
   "bill_pay.no_answer": "Sin respuesta",
   "bill_pay.unanswered_card":
     "La tarjeta de {amount} no ha tenido respuesta y puede que se haya cobrado.",

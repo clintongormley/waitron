@@ -81,6 +81,8 @@ export interface InvoiceLookupRow {
 }
 
 export interface BillLookupRow {
+  billNumber?: number;
+  restoredCards?: { payment: import("./payments-api.js").BillPaymentView; number: number }[];
   workingOrderId: string;
   orderNumber: number | null;
   label: string | null;
@@ -137,6 +139,8 @@ export class FindBillApi extends DrawerApi {
       close: FoundBillClose | null;
       pendingReader?: true;
       failedCountedCard?: string;
+      billNumber?: number;
+      restoredCardIds?: string[];
       partyClosed?: true;
       /** As {@link PartyBill.latestCustomer}. */
       latestCustomer?: string;

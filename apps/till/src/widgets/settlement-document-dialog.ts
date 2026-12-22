@@ -548,7 +548,8 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     const retryRead =
       counter === undefined ? retry : counter.remaining === null ? counter.retry : undefined;
     const billsUnconfirmed = loading || retryRead !== undefined;
-    const place = counter !== undefined ? order : table;
+    const restored = this.result.restoredCard;
+    const place = restored ? t("find_bill.title") : counter !== undefined ? order : table;
     const back =
       place !== ""
         ? fill(t(counter === undefined ? "paid.back_to" : "paid.counter_back_order"), { place })
@@ -572,13 +573,14 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     const paidBy = t(payment.method === "cash" ? "tender.cash" : "tender.card");
     const screen = html`<till-paid-screen
       ?data-counted-paid=${!!counted}
+      ?data-restored-paid=${!!restored}
       ?data-counter-paid=${counter !== undefined}
       ?data-counter-docked=${inline}
       ?data-items-paid=${itemView !== undefined}
       .heading=${heading}
       .refusal=${this.paidDelivery ? nothing : bottomMessage(this.actionError, this.#earlier.failed ? t("first_read.failed") : null, refusal)}
-      .subtitle=${itemView?.subtitle ?? bill}
-      .backLabel=${counter === undefined ? table || t("action.back") : t("tab.counter")}
+      .subtitle=${restored?.ref ?? itemView?.subtitle ?? bill}
+      .backLabel=${restored ? place : counter === undefined ? table || t("action.back") : t("tab.counter")}
       .back=${counter === undefined ? undefined : backToCounter}
       .sentence=${fill(t(payment.method === "cash" ? "paid.in_cash" : "paid.by_card"), { amount })}
       .extraLine=${counter === undefined && itemView !== undefined && payment.change !== null && payment.change !== "0.00" ? fill(t("paid.change"), { amount: money(payment.change) }) : null}
@@ -639,7 +641,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
                 }
                 ${tableBalance}
               </dl>`
-            : itemView !== undefined
+            : itemView !== undefined || (restored && payment.tip === "0.00")
               ? tableBalance === nothing
                 ? nothing
                 : html`<dl class="paid-facts">${tableBalance}</dl>`

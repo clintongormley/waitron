@@ -54,6 +54,13 @@ export function showNfcToast(
 /** The toasts the till draws over any page, and the dishes to make now that sit among them. */
 export function pageToasts(view: PageToastsView): TemplateResult {
   return html`<wt-toast
+      class="equipment-toast"
+      data-card-received
+      tone="info"
+      close-label=${t("table.submitted_close")}
+      .message=${t("bill_pay.confirm_received_option")}
+    ></wt-toast>
+    <wt-toast
       data-kitchen-pin-toast
       tone="info"
       close-label=${t("table.submitted_close")}

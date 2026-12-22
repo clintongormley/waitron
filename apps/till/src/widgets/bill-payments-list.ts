@@ -236,9 +236,23 @@ export function paymentsList(host: PaymentsListHost): TemplateResult | typeof no
   </section>`;
 }
 
+export function restoredPayments(
+  cards: NonNullable<import("../api/find-bill-api.js").BillLookupRow["restoredCards"]>,
+  busy: boolean,
+  record: (index: number) => void,
+) {
+  return html`<section class="payments">
+    <ol>
+      ${cards.map(({ payment, number }, index) =>
+        paymentRow({ busy, record: () => record(index) }, payment, number, "open", false),
+      )}
+    </ol>
+  </section>`;
+}
+
 function paymentRow(
   host: Pick<PaymentsListHost, "countPending" | "checkPending" | "busy"> &
-    Partial<Pick<PaymentsListHost, "emit">>,
+    Partial<Pick<PaymentsListHost, "emit">> & { record?: () => void },
   payment: BillPaymentView,
   n: number,
   status: BillBalance["status"],
@@ -272,7 +286,7 @@ function paymentRow(
           .replace("{method}", () => method)}
         ·
         <span ?data-no-answer=${payment.state === "pending"}
-          >${t(payment.canChoose ? "bill_pay.no_answer" : payment.state === "pending" && payment.readerChoice === "count-paid" ? "bill_pay.counted_pending" : PAYMENT_STATES[payment.state])}</span
+          >${t(host.record || payment.canChoose ? "bill_pay.no_answer" : payment.state === "pending" && payment.readerChoice === "count-paid" ? "bill_pay.counted_pending" : PAYMENT_STATES[payment.state])}</span
         >
       </span>
       ${
@@ -300,6 +314,7 @@ function paymentRow(
             </p>`
           : nothing
       }
+      ${host.record ? html`<p class="muted">${t("bill_pay.restored")}</p>` : nothing}
       ${timeout ? formMessage(t("card.payment_unconfirmed")) : nothing}
       ${
         payment.givenBack !== undefined &&
@@ -332,6 +347,7 @@ function paymentRow(
             }`,
       )}
     </div>
+    ${host.record ? html`<wt-button variant="secondary" size="sm" data-record-outcome .disabled=${host.busy} @click=${host.record}>${t("bill_pay.record")}</wt-button>` : nothing}
     ${
       payment.state === "pending" && payment.entry === "reader" && host.checkPending
         ? pendingCheck(() => host.checkPending!(payment.submissionId), host.busy)

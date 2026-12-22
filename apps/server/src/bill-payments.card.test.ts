@@ -1,3 +1,8 @@
+import * as readerPayments from "./bill-reader-payment.js";
+import { seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
+import { completeBillPayment } from "./bill-payment-settlement.js";
+
+import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
 import { invoiceDeliveryAlertSource } from "./alert-sources.js";
 import * as receipts from "./receipt-print.js";
@@ -18,10 +23,12 @@ import { testTradingAdmission } from "./testing/trading-admission.js";
 import { observedPaymentBody } from "./testing/bill-payment-fixture.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import {
   billPayments,
+  billAdvances,
+  printJobs,
   deviceProfiles,
   printers,
   devices,
@@ -29,7 +36,7 @@ import {
   taxpayer,
   workingOrders,
 } from "@waitron/db";
-import { setProfileServiceAccess } from "@waitron/venue-service";
+import { departments, setProfileServiceAccess } from "@waitron/venue-service";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   SimulatorPaymentProvider,
@@ -55,7 +62,14 @@ import {
   partyRevisionOf,
 } from "./testing/bill-venue.js";
 
-import { revokedDeviceSessionCookie } from "./testing/session-device.js";
+import { fixturePinHash } from "./testing/known-secret-hashes.js";
+import { personHolding } from "./testing/session-holding.js";
+import { loginWithPin } from "@waitron/identity";
+import {
+  sessionCookieForTest,
+  seedSessionDevice,
+  revokedDeviceSessionCookie,
+} from "./testing/session-device.js";
 import "./errors.js";
 
 // A card on a reader against a bill (bill payments design §5, §8 tests 1, 3, 10 and 12): three
@@ -529,6 +543,10 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
       expect(issued.stillOwed).toBe(count ? "0.00" : "35.00");
       expect(issued).not.toHaveProperty("failedCountedCard");
       if (answer === "declined" || answer === "declined-tip") {
+        expect(issued).not.toHaveProperty("restoredCardIds");
+        expect((await attest(billId, billPaymentId, { outcome: "failed" })).json.code).toBe(
+          "bill.payment_not_stuck",
+        );
         await inTx(venue, (tx) => failAttempting(tx, { provider, paymentRef }));
         await venue.db
           .update(payments)
@@ -1419,3 +1437,241 @@ describe("several devices (design §8 test 12, §5.2), each race in both orders"
     expect((await balance(billId)).json).toMatchObject({ total: "53.00", received: "10.00" });
   });
 });
+
+async function listed(cookie: string) {
+  return (await send(venue.app, cookie, "GET", "/api/bills?owed=true&counter=true")).json.rows;
+}
+
+function attest(
+  bill: string,
+  id: string,
+  changes: Record<string, unknown> = {},
+  app = venue.app,
+  cookie = venue.cookie,
+) {
+  return send(app, cookie, "POST", `/api/working-orders/${bill}/payments/${id}/attest`, {
+    outcome: "received",
+    note: " Confirmed ",
+    override: { personId: venue.adminId, pin: "1234" },
+    ...changes,
+  });
+}
+
+it("only a manager with a fresh PIN can release the exact restored reservation", async () => {
+  const bill = await tabWithDishes("Seafood rice");
+  const other = await tabWithDishes("Seafood rice");
+  const id = await strandedPending(venue, bill, 500);
+  expect((await attest(bill, id)).json.code).toBe("bill.payment_not_stuck");
+  await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+  const personId = await personHolding(venue.db, [], { pinHash: fixturePinHash("5555") });
+  const deviceId = await seedSessionDevice(venue.db);
+  const { token } = await inTx(venue, (tx) =>
+    loginWithPin(tx, { personId, deviceId, pin: "5555" }),
+  );
+  const cookie = await sessionCookieForTest(venue.db, token);
+  expect(await listed(cookie)).not.toContainEqual(
+    expect.objectContaining({ workingOrderId: bill }),
+  );
+  expect((await attest(bill, id, {}, venue.app, cookie)).json).toMatchObject({
+    code: "authorization.not_permitted",
+    params: { permission: "payment.take" },
+  });
+  const revoked = await revokedDeviceSessionCookie(venue.db, venue.operatorId, "5555");
+  expect((await attest(bill, id, {}, venue.app, revoked)).json.code).toBe("device.unauthorized");
+  expect((await attest(bill, id, {}, venue.appWith({ isPrimary: () => false }))).json.code).toBe(
+    "bill.payment_not_stuck",
+  );
+  expect(
+    (await attest(bill, id, { override: { personId: venue.operatorId, pin: "5555" } })).json.code,
+  ).toBe("authorization.not_permitted");
+  const live = vi.spyOn(readerPayments, "billPaymentIsLive").mockReturnValueOnce(true);
+  try {
+    expect((await attest(bill, id)).json.code).toBe("bill.payment_not_stuck");
+  } finally {
+    live.mockRestore();
+  }
+  const refuse = vi
+    .spyOn(venue.backend, "refuseUntilRecordable")
+    .mockRejectedValueOnce(new AppError("clock.unconfirmed", {}));
+  try {
+    expect((await attest(bill, id)).json.code).toBe("clock.unconfirmed");
+  } finally {
+    refuse.mockRestore();
+  }
+  expect((await attest(other, id)).json.code).toBe("bill.payment_not_stuck");
+  expect(
+    (await attest(bill, id, { override: { personId: venue.adminId, pin: "0000" } })).json.code,
+  ).toBe("pin.invalid");
+  expect((await attest(bill, id, { note: " " })).json.code).toBe("management.request_invalid");
+  expect((await cashContribution(bill, "10.00")).json.code).toBe("copied_bill.unanswered");
+  expect((await attest(bill, id, { outcome: "failed" })).json).toEqual({ outcome: "not_charged" });
+  expect((await cashContribution(bill, "10.00")).json.code).toBe("copied_bill.unanswered");
+  expect(await venue.db.select().from(billPayments).where(eq(billPayments.id, id))).toMatchObject([
+    { state: "failed", attestedBy: venue.adminId, attestationNote: "Confirmed" },
+  ]);
+  expect((await attest(bill, id)).json.code).toBe("bill.payment_not_stuck");
+});
+
+it("Find a bill offers only the restored part payment without a provider record", async () => {
+  const billId = await tabWithDishes("Seafood rice");
+  const missing = await strandedPending(venue, billId, 500);
+  const captured = await capturedPendingPayment(venue, billId, 700);
+  const found = () => inTx(venue, (tx) => readFindBill(tx, billId));
+  expect(await found()).not.toHaveProperty("restoredCardIds");
+  await inTx(venue, (tx) =>
+    tx.update(workingOrders).set({ beforeRestore: true }).where(eq(workingOrders.id, billId)),
+  );
+  expect(await found()).toMatchObject({ restoredCardIds: [missing] });
+  expect((await attest(billId, captured)).json.code).toBe("bill.payment_not_stuck");
+});
+
+it("Find a bill excludes an emergency switch even after a later restore", async () => {
+  const bill = await tabWithDishes("Seafood rice");
+  const switched = await strandedPending(venue, bill, 500);
+  await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "emergency_switch"));
+  await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+  expect((await attest(bill, switched)).json.code).toBe("bill.payment_not_stuck");
+  expect(await inTx(venue, (tx) => readFindBill(tx, bill))).not.toHaveProperty("restoredCardIds");
+});
+
+it("Find a bill keeps the pending reader flag when a restored card covers the bill", async () => {
+  const bill = await tabWithDishes("Seafood rice");
+  const id = await strandedPending(venue, bill, 3500);
+  await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+  expect(await inTx(venue, (tx) => readFindBill(tx, bill))).toMatchObject({
+    pendingReader: true,
+    restoredCardIds: [id],
+    billNumber: 1,
+  });
+  expect(await listed(venue.cookie)).toContainEqual(
+    expect.objectContaining({ workingOrderId: bill, partyId: expect.any(String) }),
+  );
+});
+
+it.each(["print", "email", "later restore", "printer assigned", "final print", "final email"])(
+  "restored card original — %s",
+  async (action) => {
+    for (const department of await inTx(venue, (tx) => tx.select().from(departments)))
+      await seedDepartmentReceipt(venue.db, department.id, {
+        operationDescription: "Dining",
+        email: "dining@example.test",
+      });
+    const bill = await tabWithDishes("Seafood rice");
+    const till = eq(devices.id, venue.device2Id);
+    const [device] = await venue.db.select().from(devices).where(till);
+    onTestFinished(async () => {
+      await venue.db
+        .update(devices)
+        .set({ receiptPrinterId: device!.receiptPrinterId })
+        .where(till);
+    });
+    if (action !== "printer assigned")
+      await venue.db
+        .update(devices)
+        .set({ receiptPrinterId: null })
+        .where(eq(devices.id, venue.device2Id));
+    const app = venue.appWith({ invoiceEmailAvailable: async () => true });
+    if (action.startsWith("final")) {
+      const card = await strandedPending(venue, bill, 3500);
+      await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+      expect((await attest(bill, card)).json).toEqual({
+        outcome: "received",
+        invoiceNumber: expect.any(String),
+      });
+      const base = "/api/sales/" + bill;
+      if (action === "final email") {
+        expect(
+          (
+            await send(app, venue.cookie, "POST", base + "/deliveries", {
+              medium: "email",
+              recipient: "guest@example.org",
+              requestKey: randomUUID(),
+            })
+          ).json,
+        ).toMatchObject({ medium: "email", designation: "original", status: "queued" });
+      } else {
+        const jobs = () =>
+          venue.db.all(
+            sql`select j.receipt_copy from print_jobs j join sales s on s.id=j.sale_id where s.working_order_id=${bill} and j.kind='document'`,
+          );
+        expect(jobs()).toEqual([]);
+        expect(
+          (await send(app, venue.cookie, "POST", base + "/receipt", { ifOwed: true })).status,
+        ).toBe(200);
+        expect(jobs()).toEqual([{ receipt_copy: 0 }]);
+      }
+      return;
+    }
+    const id = await strandedPending(
+      venue,
+      bill,
+      500,
+      0,
+      action === "printer assigned" ? { deviceId: venue.deviceId } : undefined,
+      true,
+    );
+    if (action !== "later restore") {
+      await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+      expect((await attest(bill, id)).json).toMatchObject({ outcome: "received" });
+    }
+    const saleId = await inTx(venue, async (tx) => {
+      if (action === "later restore")
+        await completeBillPayment(
+          tx,
+          { ...venue, admission: testTradingAdmission(), log: () => {} },
+          venue.cfg,
+          id,
+          venue.clock.now().instant,
+          {
+            attestation: { attestedBy: venue.operatorId, note: "Confirmed" },
+            datedByLatestAcceptance: true,
+          },
+        );
+      const [advance] = await tx
+        .select()
+        .from(billAdvances)
+        .where(eq(billAdvances.billPaymentId, id));
+      const saleId = advance!.advanceSaleId;
+      if (action === "later restore") await leaveOpenBillsForStaffTx(tx, "restore");
+
+      return saleId;
+    });
+    if (action === "printer assigned") {
+      expect(
+        venue.db.all(sql`select receipt_copy from print_jobs where sale_id=${saleId}`),
+      ).toEqual([{ receipt_copy: 0 }]);
+      expect(
+        venue.db.all(sql`select medium from invoice_deliveries where sale_id=${saleId}`),
+      ).toEqual([]);
+      return;
+    }
+    const base = "/api/transactions/" + saleId;
+    const email = () =>
+      send(app, venue.cookie, "POST", base + "/deliveries", {
+        medium: "email",
+        recipient: "guest@example.org",
+        requestKey: randomUUID(),
+      });
+    if (action === "email") {
+      expect((await send(app, venue.cookie, "GET", base + "/receipt-print")).json).toMatchObject({
+        status: "not_queued",
+      });
+      expect((await send(app, venue.cookie, "GET", base + "/deliveries")).json).toMatchObject({
+        actions: { email: expect.any(Object) },
+      });
+      expect((await email()).json).toMatchObject({
+        medium: "email",
+        designation: "original",
+        status: "queued",
+      });
+      return;
+    }
+    expect((await send(app, venue.cookie, "POST", base + "/reprint", {})).status).toBe(200);
+    expect(venue.db.all(sql`select receipt_copy from print_jobs where sale_id=${saleId}`)).toEqual([
+      { receipt_copy: action === "print" ? 0 : 1 },
+    ]);
+    if (action === "print")
+      await venue.db.update(printJobs).set({ status: "done" }).where(eq(printJobs.saleId, saleId));
+    expect((await email()).json.code).toBe("invoice_delivery.full_invoice_required");
+  },
+);

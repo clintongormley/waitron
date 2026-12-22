@@ -176,7 +176,7 @@ export async function readInvoiceDeliveries(
 export async function readInvoiceDeliveryState(
   tx: Transaction,
   saleId: string,
-  options: InvoiceDeliverySaleReadOptions,
+  options: InvoiceDeliverySaleReadOptions & { includeSimplifiedEmail?: boolean },
 ): Promise<InvoiceDeliveryState | null> {
   const state = (await readStates(tx, [saleId], { ...options, includePageHolds: true })).get(
     saleId,

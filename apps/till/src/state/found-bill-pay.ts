@@ -1,3 +1,5 @@
+import { t } from "../i18n/t.js";
+import type { BillPaymentView } from "../api/payments-api.js";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { BillLookupRow } from "../api/find-bill-api.js";
 import type { BillUnsent, ShownInvoice, Tender, TillSaleResult } from "../api/payments-api.js";
@@ -30,7 +32,39 @@ import {
 import type { BillPaying } from "./table-pay-quote.js";
 import type { SettlementDocument, WholePayment } from "./till-app-types.js";
 
-export type FoundBillError =
+export type RecordedCard =
+  | { refusal: string }
+  | {
+      refusal?: never;
+      ref: string;
+      answer: Awaited<ReturnType<TillApi["attestRestoredCard"]>>;
+      payment: BillPaymentView;
+      amount: string;
+    };
+
+export function cardMessage(recorded?: RecordedCard): FoundBillError | undefined {
+  let message: FoundBillError | undefined;
+  if (recorded && recorded.refusal === undefined)
+    message = {
+      received: recorded.answer.outcome === "received",
+      cardNotice: t(
+        recorded.answer.outcome === "received"
+          ? "bill_pay.restored_received"
+          : "bill_pay.restored_not_charged",
+      ).replace("{amount}", recorded.amount),
+    };
+  else if (recorded) {
+    const code = recorded.refusal;
+    if (code === "authorization.not_permitted") message = "override.not_permitted";
+    else if (code === "bill.payment_not_stuck") message = "bill_pay.cash_bill_changed";
+    else message = code === "server.internal" ? "sale.error" : { code };
+  }
+  return message;
+}
+
+export type FoundBillError = FoundBillRefusal | { cardNotice: string; received: boolean };
+
+type FoundBillRefusal =
   | StringKey
   | { overLimit: string }
   | { code: string }
@@ -133,6 +167,17 @@ export interface FoundBillPayHost {
 export class FoundBillPay {
   constructor(private readonly host: FoundBillPayHost) {}
 
+  received(billId: string, result: TillSaleResult) {
+    this.host.paid(billId, result, false, {
+      ...settlementForTicket("counter", result),
+      keepsBasket: true,
+    });
+  }
+
+  refreshAfterConfirmation() {
+    this.host.refreshAfterWrite(this.host.session());
+  }
+
   /** Pay `payId` just opened on a bill whose card may be unconfirmed: {@link settleCardMark}. The
    * window keeps the amount it read, so unless the bill still owes that, it closes, and opens again
    * on a bill that still owes, saying that the bill changed. */
@@ -234,7 +279,7 @@ export class FoundBillPay {
     const host = this.host;
     if (host.submitting()) return;
     const { payId } = way;
-    const refuse = (error: FoundBillError) =>
+    const refuse = (error: FoundBillRefusal) =>
       payId === undefined ? host.setWindowError(error) : host.payRefused(payId, error);
     const held = host.holdRefusal(workingOrderId);
     if (held !== null) return refuse(held);

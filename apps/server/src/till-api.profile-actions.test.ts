@@ -338,6 +338,13 @@ const ROUTES: readonly Row[] = [
   ],
   [
     "POST",
+    `/api/working-orders/${id}/payments/${id}/attest`,
+    "integrated-card-payment",
+    forbidden("pay"),
+    {},
+  ],
+  [
+    "POST",
     `/api/working-orders/${id}/payments/${id}/check`,
     "integrated-card-payment",
     forbidden("pay"),

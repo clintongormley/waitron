@@ -1,3 +1,5 @@
+import type { BillPaymentDeps } from "./bill-payment-types.js";
+import type { TradingContext } from "./trading-context.js";
 import "./errors.js";
 import { type Transaction, workingOrders, billPayments, devices } from "@waitron/db";
 import {
@@ -560,42 +562,51 @@ export function mountPaymentsResolutionRoutes(
       const answer = await pinGated(sessionId, pin, async (tx, personId) => {
         await refuseUntilRecordable(tx);
         await requireStuckBillPayment(tx, id);
-        // A provider row still `attempting` can yet be charged, so no outcome is recorded over it;
-        // one that shows the card charged contradicts a failure.
-        const provided = await findPaymentByBillPayment(tx, id);
-        if (provided?.state === "partially_refunded") {
-          throw new AppError("bill.attestation_contradicted", { id, evidence: "captured" });
-        }
-        if (provided?.state === "attempting") {
-          throw new AppError("bill.payment_outcome_unconfirmed", {
-            paymentId: id,
-            reason: "attempting",
-          });
-        }
-        if (outcome === "failed" && provided !== undefined && CHARGED.has(provided.state)) {
-          throw new AppError("bill.attestation_contradicted", { id, evidence: "captured" });
-        }
-        const attestation = { attestedBy: personId, note };
-        const now = deps.clock.now().instant;
-        if (outcome === "failed") {
-          await failBillPayment(tx, fiscal, deps.cfg, id, now, attestation);
-          return { outcome: "not_charged" as const };
-        }
-        // Dated when the provider settled it, as the work loop does.
-        const receivedAt =
-          provided === undefined || provided.settledAt === null
-            ? now
-            : new Date(provided.settledAt);
-        const done = await completeBillPayment(tx, fiscal, deps.cfg, id, receivedAt, {
-          attestation,
-          datedByLatestAcceptance: true,
-        });
-        return {
-          outcome: "received" as const,
-          ...(done.invoice === null ? {} : { invoiceNumber: done.invoice.invoiceNumber }),
-        };
+        return attestBillPayment(tx, fiscal, id, personId, outcome, note);
       });
       return c.json(answer);
     }),
   );
+}
+
+export async function attestBillPayment(
+  tx: Transaction,
+  fiscal: BillPaymentDeps & { cfg: TradingContext },
+  id: string,
+  personId: string,
+  outcome: "received" | "failed",
+  note: string,
+) {
+  // A provider row still `attempting` can yet be charged, so no outcome is recorded over it;
+  // one that shows the card charged contradicts a failure.
+  const provided = await findPaymentByBillPayment(tx, id);
+  if (provided?.state === "partially_refunded") {
+    throw new AppError("bill.attestation_contradicted", { id, evidence: "captured" });
+  }
+  if (provided?.state === "attempting") {
+    throw new AppError("bill.payment_outcome_unconfirmed", {
+      paymentId: id,
+      reason: "attempting",
+    });
+  }
+  if (outcome === "failed" && provided !== undefined && CHARGED.has(provided.state)) {
+    throw new AppError("bill.attestation_contradicted", { id, evidence: "captured" });
+  }
+  const attestation = { attestedBy: personId, note };
+  const now = fiscal.clock.now().instant;
+  if (outcome === "failed") {
+    await failBillPayment(tx, fiscal, fiscal.cfg, id, now, attestation);
+    return { outcome: "not_charged" as const };
+  }
+  // Dated when the provider settled it, as the work loop does.
+  const receivedAt =
+    provided === undefined || provided.settledAt === null ? now : new Date(provided.settledAt);
+  const done = await completeBillPayment(tx, fiscal, fiscal.cfg, id, receivedAt, {
+    attestation,
+    datedByLatestAcceptance: true,
+  });
+  return {
+    outcome: "received" as const,
+    ...(done.invoice === null ? {} : { invoiceNumber: done.invoice.invoiceNumber }),
+  };
 }

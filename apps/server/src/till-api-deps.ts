@@ -24,6 +24,7 @@ import type { OnboardingIntent } from "./trading-config.js";
 import type { TradingContext } from "./trading-context.js";
 
 export interface TillApiDeps {
+  isPrimary?: () => boolean;
   addressLookup?: AddressLookupAccess;
   cloudEmergency?: () => { address: string } | null;
   paymentsEnabled?: boolean;
