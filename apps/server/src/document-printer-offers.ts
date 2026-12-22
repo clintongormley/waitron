@@ -245,7 +245,7 @@ function offeredOn(
   return [...offered.values()].sort(byName);
 }
 
-function byName(a: { id: string; name: string }, b: { id: string; name: string }): number {
+export function byName(a: { id: string; name: string }, b: { id: string; name: string }): number {
   return a.name < b.name ? -1 : a.name > b.name ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 

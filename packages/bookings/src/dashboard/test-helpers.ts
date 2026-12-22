@@ -1,4 +1,5 @@
 import { applyTokens } from "@waitron/ui";
+import type { DocumentPrinters, PaymentDeliveryWays } from "./client.js";
 
 // Mounts by assigning properties, not markup: the widgets take objects that cannot travel through an
 // attribute.
@@ -29,4 +30,14 @@ export async function mountWidget<T extends HTMLElement>(
 /** Use as `afterEach(cleanupWidgets)`. */
 export function cleanupWidgets(): void {
   for (const host of mounted.splice(0)) host.remove();
+}
+
+/** What the box answers Record a payment about its printers and email: one receipt printer, the
+ * venue's own for both documents, and email working, unless `over` says otherwise. */
+export function paymentWays(over: Partial<PaymentDeliveryWays> = {}): PaymentDeliveryWays {
+  const bar: DocumentPrinters = {
+    printers: [{ id: "bar", name: "Bar", paper: "80mm", switchedOff: false }],
+    startsOn: "bar",
+  };
+  return { receipt: bar, invoice: bar, emailAvailable: true, ...over };
 }

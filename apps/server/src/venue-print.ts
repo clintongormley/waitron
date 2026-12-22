@@ -11,9 +11,9 @@ import type { InvoicePrinter } from "./receipt-print.js";
 import type { VenueReceiptPrinter } from "./venue-printers.js";
 
 /**
- * Queues filed receipt `saleId`'s original on the venue's receipt `printer`, which never opens a
- * drawer, the job waiting while it is switched off; records it as not delivered when none is set,
- * or nothing was queued.
+ * Queues filed receipt `saleId`'s original on `printer`, the venue's or the one staff chose, which
+ * never opens a drawer, the job waiting while it is switched off; records it as not delivered when
+ * there is none, or nothing was queued.
  */
 export async function printOnVenueReceiptPrinter(
   tx: Transaction,
@@ -41,8 +41,9 @@ export async function printOnVenueReceiptPrinter(
 }
 
 /**
- * Sends filed full invoice `saleId` to the venue's invoice `printer` by {@link sendFiledInvoice},
- * the job waiting while it is switched off; recorded as unsent when none is set.
+ * Sends filed full invoice `saleId` to `printer`, the venue's or the one staff chose, by
+ * {@link sendFiledInvoice}, the job waiting while it is switched off; recorded as unsent when there
+ * is none, or nothing was queued.
  */
 export async function printOnVenueInvoicePrinter(
   tx: Transaction,

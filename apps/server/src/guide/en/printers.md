@@ -116,10 +116,12 @@ If the list of printers fails to load, choose **Try again**. You can still print
 
 ## Venue printers {#venue-printers}
 
-At the top of the **Printers** tab, **Venue printers** sets where the dashboard prints a booking's
-payment and its correction: a receipt on the **Receipt printer**, a full invoice on the **Invoice
-printer**. The invoice printer can be a receipt or an A4 printer. Choose a printer in each, or
-**None** to print nothing there, and choose **Save**. You need **Manage devices and printers**.
+At the top of the **Printers** tab, **Venue printers** sets where the dashboard prints the
+correction of a booking's payment: a receipt on the **Receipt printer**, a full invoice on the
+**Invoice printer**. **Record a payment…** starts on the same printers, and staff can choose another
+there ([Record a booking's payment](modules.md#booking-payment-record)). The invoice printer can be a
+receipt or an A4 printer. Choose a printer in each, or **None** to print no corrections there, and
+choose **Save**. You need **Manage devices and printers**.
 Deleting a venue printer clears that choice.
 
 ## Print queue {#print-queue}

@@ -7,28 +7,52 @@ import {
   draftScopeFor,
   focusFirstInvalid,
   parseDecimalInput,
+  printerDetail,
   saveActionState,
   submitOnEnter,
 } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
-import type { WtInvoiceRecipientFields } from "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
-import { invoiceRecipientLabels } from "@waitron/ui/src/components/invoice-recipient-labels.js";
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
+import {
+  firstReadNotice,
+  firstReadNoticeStyles,
+  keptRead,
+} from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import {
+  invoiceRecipientFieldsStyles,
+  type InvoiceRecipientFieldsLabels,
+  type InvoiceSend,
+  type WtInvoiceRecipientFields,
+} from "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
+import {
+  invoiceRecipientLabels,
+  type InvoiceSendLabelKey,
+} from "@waitron/ui/src/components/invoice-recipient-labels.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
+import "@waitron/ui/src/components/wt-placeholder.js";
 import "@waitron/ui/src/components/wt-price-input.js";
 import "@waitron/ui/src/components/wt-segmented-control.js";
 import "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
-import { codeMessage, currentLocale } from "@waitron/dashboard-kit";
+import { codeMessage, currentLocale, readFailure } from "@waitron/dashboard-kit";
 import {
   formatAbsoluteDate,
   formatInvalidFieldsMessage,
   formatMoney,
   localToday,
 } from "@waitron/shared";
-import { t } from "./strings.js";
-import type { Booking, BookingPaymentInput } from "./client.js";
+import { t, type BookingsKey } from "./strings.js";
+import type {
+  Booking,
+  BookingApi,
+  BookingPaymentInput,
+  DocumentPrinters,
+  PaymentDelivery,
+  PaymentDeliveryWays,
+} from "./client.js";
 
 export interface RecordBookingPaymentDetail {
   bookingId: string;
@@ -54,6 +78,38 @@ interface PaymentDraft {
 
 type OwnField = "amount" | "receivedOn";
 
+const SEND_WORDS: Record<InvoiceKind, Record<InvoiceSendLabelKey, BookingsKey>> = {
+  ticket: {
+    "invoice.send_heading": "payment.receipt",
+    "invoice.send_print": "payment.print_receipt",
+    "invoice.send_email": "payment.email_receipt",
+    "invoice.printer": "payment.receipt_printer",
+    "invoice.email": "payment.receipt_address",
+    "invoice.email_invalid": "payment.email_invalid",
+  },
+  full: {
+    "invoice.send_heading": "payment.full_invoice",
+    "invoice.send_print": "payment.print_invoice",
+    "invoice.send_email": "payment.email_invoice",
+    "invoice.printer": "payment.invoice_printer",
+    "invoice.email": "payment.invoice_address",
+    "invoice.email_invalid": "payment.email_invalid",
+  },
+};
+
+function formLabels(kind: InvoiceKind): InvoiceRecipientFieldsLabels {
+  return {
+    ...invoiceRecipientLabels(t, (key) => t(SEND_WORDS[kind][key])),
+    printerRequired: t("payment.printer_required"),
+  };
+}
+
+function wireDelivery(send: InvoiceSend | undefined): PaymentDelivery | null {
+  if (send?.by === "print") return { medium: "print", printerId: send.printer };
+  if (send?.by === "email") return { medium: "email", recipient: send.address.trim() };
+  return null;
+}
+
 const AMOUNT = /^(\d{1,12})(?:\.(\d{1,2}))?$/;
 
 /** The amount as the route reads it, two decimals; undefined when it cannot be one over zero. */
@@ -77,6 +133,8 @@ export function guestsText(count: number, locale = currentLocale()): string {
 export class BookingPaymentDialog extends LitElement {
   static override styles = [
     baseStyles,
+    firstReadNoticeStyles,
+    invoiceRecipientFieldsStyles,
     css`
       :host {
         display: block;
@@ -84,6 +142,45 @@ export class BookingPaymentDialog extends LitElement {
       .field {
         display: block;
         margin-bottom: var(--wt-space-4);
+      }
+      wt-modal::part(description),
+      .no-way {
+        color: var(--wt-color-text-muted);
+      }
+      .no-way {
+        margin: 0 0 var(--wt-space-4);
+      }
+      wt-placeholder {
+        max-inline-size: var(--wt-field-max-width);
+        block-size: var(--wt-field-height);
+      }
+      wt-placeholder + .first-read-notice[data-stage="waiting"] {
+        margin-block-start: var(--wt-space-2);
+      }
+      [data-first-read-failed] {
+        max-inline-size: var(--wt-field-max-width);
+      }
+      .read-kept > [data-first-read-failed] {
+        margin-block-end: var(--wt-space-4);
+      }
+      wt-invoice-recipient-fields {
+        max-inline-size: var(--wt-field-max-width);
+        gap: var(--wt-space-4);
+        margin-block-end: var(--wt-space-2);
+      }
+      wt-invoice-recipient-fields .pair {
+        row-gap: var(--wt-space-4);
+      }
+      wt-invoice-recipient-fields [name="delivery"] + * {
+        margin-block-start: calc(var(--wt-space-2) - var(--wt-space-4));
+      }
+      .swap {
+        --wt-action-text: var(--wt-color-primary-text);
+        --wt-action-weight: var(--wt-font-weight-bold);
+        --wt-action-border-color: transparent;
+        display: flex;
+        justify-content: center;
+        max-inline-size: var(--wt-field-max-width);
       }
       /* wt-dialog's max-height still bounds it, so the company fields scroll inside it. */
       wt-modal::part(dialog) {
@@ -93,6 +190,7 @@ export class BookingPaymentDialog extends LitElement {
   ];
 
   @property({ type: Boolean, reflect: true }) open = false;
+  @property({ attribute: false }) api!: Pick<BookingApi, "readPaymentDelivery">;
   @property({ attribute: false }) booking: Booking | null = null;
   @property({ type: Boolean }) busy = false;
   @property({ attribute: false }) refusal: PaymentRefusal | null = null;
@@ -103,7 +201,24 @@ export class BookingPaymentDialog extends LitElement {
   @state() private amount = "";
   @state() private receivedOn = "";
   @state() private kind: InvoiceKind = "ticket";
+  /** Null until the first read of an opening answers. */
+  @state() private ways: PaymentDeliveryWays | null = null;
+  @state() private readError: { error: unknown } | null = null;
+  /** Whether the latest read is still under way; the ways on screen may be out of date until then. */
+  @state() private reading = false;
+  /** The way chosen for the other document, for this one to open on. */
+  @state() private carried?: InvoiceSend;
+  /** A printer was refused, so the list opens on none: only the person picks its replacement. */
+  @state() private printerRefused = false;
+  /** Email was refused, so its address stays on screen while there is a printer to turn to. */
+  @state() private emailRefused = false;
   readonly #feedback = new FormFeedback(this);
+  readonly #waysRead = new FirstListRead(
+    this,
+    () => this.open && this.ways === null && this.readError === null,
+    { locale: currentLocale },
+  );
+  #reads = 0;
 
   #identity: string | null | undefined;
   #opening = {};
@@ -126,6 +241,70 @@ export class BookingPaymentDialog extends LitElement {
 
   #fields(): WtInvoiceRecipientFields | null {
     return this.shadowRoot?.querySelector("wt-invoice-recipient-fields") ?? null;
+  }
+
+  /** Resolves once the box has answered, or refused, this read. */
+  async #readWays(): Promise<void> {
+    const read = ++this.#reads;
+    this.readError = null;
+    this.reading = true;
+    try {
+      const ways = await this.api.readPaymentDelivery(this.booking!.id);
+      if (read === this.#reads) this.ways = ways;
+    } catch (error) {
+      if (read === this.#reads) this.readError = { error };
+    } finally {
+      if (read === this.#reads) this.reading = false;
+    }
+  }
+
+  /** As a press that finds an empty field does, moves the focus to the refused one, unless the
+   * person has moved on from the button. */
+  async #readWaysAfterRefusal(): Promise<void> {
+    const opening = this.#opening;
+    await this.#readWays();
+    await this.updateComplete;
+    if (!this.isConnected || !this.open || opening !== this.#opening) return;
+    const focused = this.shadowRoot!.activeElement;
+    if (focused === null || focused.matches("[data-test=record-payment]"))
+      await focusFirstInvalid(this.shadowRoot!);
+  }
+
+  #printers(ways: PaymentDeliveryWays): DocumentPrinters {
+    return this.kind === "full" ? ways.invoice : ways.receipt;
+  }
+
+  #emailOffered(ways: PaymentDeliveryWays, { printers }: DocumentPrinters): boolean {
+    return ways.emailAvailable || (this.emailRefused && printers.length > 0);
+  }
+
+  #hasWay(ways: PaymentDeliveryWays, document: DocumentPrinters): boolean {
+    return document.printers.length > 0 || this.#emailOffered(ways, document);
+  }
+
+  /** Whether the shared form is drawn: for a company always, for a receipt while it has a way. */
+  #drawsForm(ways: PaymentDeliveryWays): boolean {
+    return this.kind === "full" || this.#hasWay(ways, ways.receipt);
+  }
+
+  /** The shared form while it is drawn; one about to be taken off the page no longer counts. */
+  #drawnForm(): WtInvoiceRecipientFields | null {
+    return this.ways !== null && this.#drawsForm(this.ways) ? this.#fields() : null;
+  }
+
+  #startPrinter({ printers, startsOn }: DocumentPrinters): string {
+    return !this.printerRefused && printers.some(({ id }) => id === startsOn) ? startsOn! : "";
+  }
+
+  #startSend(ways: PaymentDeliveryWays): InvoiceSend {
+    const document = this.#printers(ways);
+    const { carried } = this;
+    if (carried?.by === "email" && this.#emailOffered(ways, document)) return carried;
+    if (carried?.by === "print" && document.printers.some(({ id }) => id === carried.printer))
+      return carried;
+    return document.printers.length === 0 && ways.emailAvailable
+      ? { by: "email", address: "" }
+      : { by: "print", printer: this.#startPrinter(document) };
   }
 
   #value(): PaymentDraft {
@@ -195,8 +374,22 @@ export class BookingPaymentDialog extends LitElement {
       this.#baseline = undefined;
       this.#restore({ purpose: "", amount: "", receivedOn: localToday(), kind: "ticket" });
       this.#feedback.reset();
+      this.#reads += 1;
+      this.ways = null;
+      this.readError = null;
+      this.carried = undefined;
+      this.printerRefused = false;
+      this.emailRefused = false;
+      if (this.open && this.booking) void this.#readWays();
     } else if (changed.has("refusal")) {
       this.#feedback.newRefusal("refusal");
+      const refused = this.#deliveryRefusal();
+      if (refused?.field === "printer") {
+        this.printerRefused = true;
+        this.carried = undefined;
+      }
+      if (refused?.field === "email") this.emailRefused = true;
+      if (refused) void this.#readWaysAfterRefusal();
     }
     if (!this.open) this.#disposeDraft();
     else if (this.isConnected && !this.#scope) {
@@ -236,11 +429,18 @@ export class BookingPaymentDialog extends LitElement {
     this.#scope?.changed();
   }
 
-  #chooseKind(event: CustomEvent<{ value: string }>, opening: object): void {
-    event.stopPropagation();
-    if (!this.isConnected || !this.open || opening !== this.#opening) return;
-    if (this.#refusalIsTheLimit()) this.#feedback.dismiss("refusal");
-    this.kind = event.detail.value === "full" ? "full" : "ticket";
+  #swapKind(opening: object): void {
+    if (this.busy || !this.isConnected || !this.open || opening !== this.#opening) return;
+    if (this.#refusalIsTheLimit() || this.#recipientRefusal() || this.#deliveryRefusal())
+      this.#feedback.dismiss("refusal");
+    const chosen = this.#fields()?.chosenSend;
+    const untouched =
+      chosen?.by === "print"
+        ? chosen.printer === this.#printers(this.ways!).startsOn
+        : chosen?.by === "email" && chosen.address === "";
+    this.carried = untouched ? undefined : chosen;
+    this.printerRefused = false;
+    this.kind = this.kind === "full" ? "ticket" : "full";
     this.#scope?.changed();
   }
 
@@ -282,12 +482,38 @@ export class BookingPaymentDialog extends LitElement {
     return { message: codeMessage(refusal.code), field: typeof field === "string" ? field : "" };
   }
 
+  /** A refusal of how the document goes, with the field it names, and whether that field is at
+   * fault and so shows it; no field when a way appeared after the window read them. */
+  #deliveryRefusal():
+    { message: string; field: "printer" | "email" | ""; atFault: boolean } | undefined {
+    const refusal = this.refusal;
+    if (refusal === null || !this.#feedback.shows("refusal")) return undefined;
+    const invalid = refusal.code === "management.request_invalid" ? refusal.params?.field : "";
+    if (refusal.code === "invoice_delivery.printer_invalid" || invalid === "delivery.printerId")
+      return { message: t("payment.printer_unavailable"), field: "printer", atFault: true };
+    if (refusal.code === "invoice_delivery.email_unavailable") {
+      const key = this.kind === "full" ? "invoice_email_unavailable" : "receipt_email_unavailable";
+      return { message: t(`payment.${key}`), field: "email", atFault: false };
+    }
+    if (invalid === "delivery.recipient")
+      return { message: t("payment.email_invalid"), field: "email", atFault: true };
+    if (invalid === "delivery")
+      return { message: t("payment.ways_changed"), field: "", atFault: false };
+    return undefined;
+  }
+
   /** The refusal's bottom message, when no field shows it. */
   #requestMessage(): string {
     const refusal = this.refusal;
     if (refusal === null || !this.#feedback.shows("refusal") || this.#refusedField()) return "";
+    const fields = this.#drawnForm();
     const recipient = this.#recipientRefusal();
-    if (recipient && this.#fields()?.showsRefusal(recipient.message, recipient.field)) return "";
+    if (recipient && fields?.showsRefusal(recipient.message, recipient.field)) return "";
+    const delivery = this.#deliveryRefusal();
+    if (delivery)
+      return delivery.atFault && fields?.showsRefusal(delivery.message, delivery.field)
+        ? ""
+        : delivery.message;
     const limit = refusal.params?.limit;
     if (refusal.code === "sale.total_exceeds_simplified_limit" && typeof limit === "string")
       return t("payment.over_limit").replace("{limit}", () => formatMoney(limit, currentLocale()));
@@ -296,13 +522,15 @@ export class BookingPaymentDialog extends LitElement {
     return codeMessage(refusal.code);
   }
 
-  /** The company fields now drawn with an error. */
-  #invalidRecipientFields(): number {
-    const fields = this.#fields();
-    if (!fields?.failed) return 0;
-    return [...fields.querySelectorAll<HTMLElement & { error?: unknown }>("[name]")].filter(
-      (field) => typeof field.error === "string" && field.error !== "",
-    ).length;
+  /** The shared form's fields now drawn with an error: the company's, and how it is sent. */
+  #invalidFormFields(): { company: number; send: number } {
+    const fields = this.#drawnForm();
+    if (!fields?.failed) return { company: 0, send: 0 };
+    const invalid = [
+      ...fields.querySelectorAll<HTMLElement & { error?: unknown }>("[name]"),
+    ].filter((field) => typeof field.error === "string" && field.error !== "");
+    const send = invalid.filter((field) => field.matches("[name=printer], [name=email]")).length;
+    return { company: invalid.length - send, send };
   }
 
   #confirm(event: Event, opening: object): void {
@@ -310,10 +538,13 @@ export class BookingPaymentDialog extends LitElement {
     const booking = this.booking;
     if (this.busy || !booking || !this.isConnected || !this.open || opening !== this.#opening)
       return;
-    if (saveActionState(this.#scope).unchanged) return;
+    if (this.ways === null || this.reading || saveActionState(this.#scope).unchanged) return;
     this.#feedback.press();
+    const fields = this.#drawnForm();
+    void fields?.updateComplete.then(() => this.requestUpdate());
     const purpose = this.purpose;
     if (Object.keys(this.#ownErrors()).length > 0 || purpose === "") {
+      fields?.checkSend(false);
       void this.updateComplete.then(() => {
         if (this.isConnected && this.open && opening === this.#opening)
           focusFirstInvalid(this.shadowRoot!);
@@ -321,13 +552,17 @@ export class BookingPaymentDialog extends LitElement {
       return;
     }
     let invoice: BookingPaymentInput["invoice"] = { kind: "ticket" };
+    let send: InvoiceSend | undefined;
     if (this.kind === "full") {
-      const fields = this.#fields()!;
-      const details = fields.check();
-      void fields.updateComplete.then(() => this.requestUpdate());
+      const details = fields!.check();
       if (details === undefined) return;
       invoice = { kind: "full", recipient: details.recipient };
-    } else this.#fields()?.forgetCheck();
+      send = details.send;
+    } else if (fields !== null) {
+      const choice = fields.checkSend();
+      if (choice === undefined) return;
+      send = choice.send;
+    }
     this.#submitted = this.#value();
     this.dispatchEvent(
       new CustomEvent<RecordBookingPaymentDetail>("record-booking-payment", {
@@ -337,6 +572,7 @@ export class BookingPaymentDialog extends LitElement {
             amount: wireAmount(this.amount)!,
             receivedOn: this.receivedOn,
             invoice,
+            delivery: wireDelivery(send),
             purpose,
             submissionId: this.#submissionId,
           },
@@ -365,22 +601,103 @@ export class BookingPaymentDialog extends LitElement {
     );
   }
 
-  #companyFields(opening: object) {
+  /** The company of a full invoice, then how the document goes. Each document has a form of its own,
+   * so going back to a receipt keeps nothing of the company. */
+  #renderForm(ways: PaymentDeliveryWays, opening: object) {
+    const { kind } = this;
+    const document = this.#printers(ways);
+    const send = this.#startSend(ways);
     const recipient = this.#recipientRefusal();
-    return html`<wt-invoice-recipient-fields
-      .labels=${invoiceRecipientLabels(t)}
-      .locale=${currentLocale()}
-      .refusal=${recipient?.message ?? ""}
-      .refusalField=${recipient?.field ?? ""}
-      .lookupAddress=${this.lookupAddress}
-      .submitButton=${() => this.shadowRoot?.querySelector<HTMLElement>("[data-test=record-payment]") ?? null}
-      @wt-invoice-recipient-change=${(event: Event) => {
-        event.stopPropagation();
-        if (opening !== this.#opening) return;
-        if (recipient) this.#feedback.dismiss("refusal");
-        void this.#fields()?.updateComplete.then(() => this.requestUpdate());
-      }}
-    ></wt-invoice-recipient-fields>`;
+    const delivery = this.#deliveryRefusal();
+    // Editing this field answers the refusal, whether or not the field shows it.
+    const deliveryField = delivery?.field || (document.printers.length > 0 ? "printer" : "email");
+    return keyed(
+      kind,
+      html`<wt-invoice-recipient-fields
+        .labels=${formLabels(kind)}
+        .locale=${currentLocale()}
+        .sendOnly=${kind === "ticket"}
+        .offerSend=${true}
+        .hideSendHeading=${true}
+        .floatPrinterList=${true}
+        .printers=${document.printers.map(({ id, name, paper, switchedOff }) => ({
+          value: id,
+          label: name,
+          trailing: printerDetail(currentLocale(), {
+            paper,
+            ...(switchedOff ? { state: "switched_off" as const } : {}),
+          }),
+        }))}
+        .startPrinter=${this.#startPrinter(document)}
+        .emailOffered=${this.#emailOffered(ways, document)}
+        .send=${send}
+        .openedChanged=${
+          send.by === "print"
+            ? send.printer !== this.#startPrinter(document)
+            : send === this.carried
+        }
+        .refusal=${recipient?.message ?? (delivery?.atFault ? delivery.message : "")}
+        .refusalField=${recipient?.field ?? (delivery ? deliveryField : "")}
+        .lookupAddress=${kind === "full" ? this.lookupAddress : undefined}
+        .submitButton=${() => this.shadowRoot?.querySelector<HTMLElement>("[data-test=record-payment]") ?? null}
+        @wt-invoice-recipient-change=${(event: Event) => {
+          event.stopPropagation();
+          if (opening !== this.#opening) return;
+          if (recipient) this.#feedback.dismiss("refusal");
+          void this.#fields()?.updateComplete.then(() => this.requestUpdate());
+        }}
+        @wt-invoice-recipient-edit=${(event: Event) => {
+          event.stopPropagation();
+          if (opening === this.#opening && delivery) this.#feedback.dismiss("refusal");
+        }}
+      ></wt-invoice-recipient-fields>`,
+    );
+  }
+
+  #renderFailedRead() {
+    if (this.readError === null) return nothing;
+    const { message, unreachable } = readFailure(
+      this.readError.error,
+      t("payment.printers_load_failed"),
+    );
+    return firstReadNotice(
+      unreachable ? "unreachable" : { failed: message },
+      readStateCopy(currentLocale()),
+      () => this.#readWays(),
+      true,
+    );
+  }
+
+  /** The document's part: how it goes, or that it cannot, and the link to the other document. */
+  #renderDocument(opening: object) {
+    const { ways } = this;
+    const full = this.kind === "full";
+    if (ways === null) {
+      const { view } = this.#waysRead;
+      return html`<div class="field" data-test="delivery-loading">
+        ${view === "quiet" ? nothing : html`<wt-placeholder></wt-placeholder>`}
+        ${firstReadNotice(view, readStateCopy(currentLocale()), undefined, true)}
+      </div>`;
+    }
+    return html`${this.#drawsForm(ways) ? this.#renderForm(ways, opening) : nothing}
+    ${
+      this.#hasWay(ways, this.#printers(ways))
+        ? nothing
+        : html`<p class="no-way" data-test="no-way">
+            ${t(full ? "payment.invoice_no_way" : "payment.receipt_no_way")}
+          </p>`
+    }
+    ${
+      full || this.#hasWay(ways, ways.invoice)
+        ? html`<wt-button
+            class="swap"
+            variant="ghost"
+            data-test="swap-invoice-kind"
+            @click=${() => this.#swapKind(opening)}
+            >${t(full ? "payment.receipt_instead" : "payment.full_instead")}</wt-button
+          >`
+        : nothing
+    }`;
   }
 
   override render() {
@@ -391,14 +708,15 @@ export class BookingPaymentDialog extends LitElement {
     const ownValid = Object.keys(own).length === 0;
     const purposeError =
       this.#feedback.attempted && this.purpose === "" ? t("payment.purpose_required") : "";
-    const failed = this.#fields()?.failed === true || purposeError !== "";
+    const failed = this.#drawnForm()?.failed === true;
     const fieldKeys = new Set<string>(Object.keys(shown));
-    const companyInvalid = this.kind === "full" ? this.#invalidRecipientFields() : 0;
-    const counted = fieldKeys.size + companyInvalid + (purposeError === "" ? 0 : 1);
+    const form = this.#invalidFormFields();
+    // How the document goes sits just above the buttons, so alone it needs no line there.
+    const others = fieldKeys.size + form.company + (purposeError === "" ? 0 : 1);
     const message = [
       this.#requestMessage(),
-      this.kind === "full" && counted > 0
-        ? formatInvalidFieldsMessage(counted, currentLocale())
+      this.kind === "full" && others > 0
+        ? formatInvalidFieldsMessage(others + form.send, currentLocale())
         : "",
     ]
       .filter((part) => part !== "")
@@ -458,19 +776,11 @@ export class BookingPaymentDialog extends LitElement {
             .error=${shown.receivedOn ?? ""}
             @wt-change=${(e: CustomEvent<{ value: string }>) => this.#edit("receivedOn", e, opening)}
           ></wt-input>
-          <wt-segmented-control
-            class="field"
-            name="invoice-kind"
-            label=${t("payment.invoice_kind")}
-            hide-label
-            .options=${[
-              { value: "ticket", label: t("payment.receipt") },
-              { value: "full", label: t("payment.full_invoice") },
-            ]}
-            .value=${this.kind}
-            @wt-change=${(e: CustomEvent<{ value: string }>) => this.#chooseKind(e, opening)}
-          ></wt-segmented-control>
-          ${this.kind === "full" ? this.#companyFields(opening) : nothing}
+          ${
+            this.readError !== null && this.ways === null
+              ? html`<div class="field">${this.#renderFailedRead()}</div>`
+              : keptRead(this.#renderFailedRead(), this.#renderDocument(opening))
+          }
 
           <wt-form-actions slot="footer" .error=${message}>
             <wt-button
@@ -484,10 +794,18 @@ export class BookingPaymentDialog extends LitElement {
               >${t("action.cancel")}</wt-button
             >
             <wt-button
-              variant=${ownValid && !failed ? save.variant : "secondary"}
+              variant=${save.variant}
               data-test="record-payment"
               ?loading=${this.busy}
-              ?disabled=${save.unchanged || this.busy || !ownValid || failed}
+              ?disabled=${
+                save.unchanged ||
+                this.busy ||
+                this.ways === null ||
+                this.reading ||
+                !ownValid ||
+                purposeError !== "" ||
+                failed
+              }
               @click=${(e: Event) => this.#confirm(e, opening)}
               >${t("payment.record_action")}</wt-button
             >

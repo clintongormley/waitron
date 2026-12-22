@@ -57,8 +57,7 @@ Un administrador sense contrasenya no pot usar esta opció de recuperació.
 
 Quan una empresa paga la reserva per transferència abans del dia reservat, registra el pagament
 a la reserva. Waitron emet el tiquet o la factura completa per a l’empresa al moment i
-l’imprimix a la impressora de tiquets o de factures del local, si n’hi ha una triada
-([Impressores del local](printers.md#venue-printers)).
+l’imprimix o l’envia per correu, segons el que tries.
 El dia de la reserva, el personal descompta el pagament del compte de la taula per no tornar-lo
 a cobrar ([Descompta el pagament d’una reserva](table-service.md#booking-payment)).
 Et cal **Gestiona les reserves**. Els encarregats tenen este permís per defecte.
@@ -68,8 +67,18 @@ Pots registrar el pagament mentres la reserva estiga **Reservada**.
 Introduïx l’**Import** i, a **Data de cobrament**, la data en què va arribar la transferència.
 No pot ser posterior a hui. Tria **Senyal** per als diners que garanteixen la reserva, o
 **Pagament a compte** per als diners pagats a compte del menjar; no n’hi ha cap de triat fins que
-en tries un. Tria **Tiquet** o bé **Factura completa** i indica el nom,
-el número d’identificació fiscal, l’adreça i el país de l’empresa. Tria **Registra el pagament**.
+en tries un.
+
+Tria **Imprimix el tiquet** i una **Impressora de tiquets**, o **Envia per correu** i introduïx
+l’adreça. La llista s’obre amb la impressora del mateix local, si n’hi ha una triada
+([Impressores del local](printers.md#venue-printers)). Per a una factura completa, tria **Fes una
+factura completa**, indica el nom, el número d’identificació fiscal, l’adreça i el país de l’empresa
+i tria **Imprimix la factura** o **Envia la factura**. Després tria **Registra el pagament**.
+
+Si el tiquet no es pot imprimir ni enviar per correu, pots registrar el pagament igualment, i el
+tauler mostra un avís per al tiquet
+([Imprimix des de Comandes del tauler](table-service.md#dashboard-documents)). **Fes una factura
+completa** només apareix quan la factura es pot imprimir o enviar per correu.
 
 El tiquet o la factura porta la data del registre del pagament i una línia amb la data de la
 reserva i el nombre de comensals. S’hi aplica el tipus d’IVA del consum al local del dia que van

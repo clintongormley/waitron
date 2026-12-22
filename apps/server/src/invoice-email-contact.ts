@@ -6,6 +6,7 @@ import { readSaleLetterhead } from "./sale-letterhead.js";
 export type InvoiceEmailContactSource =
   | { kind: "order"; orderId: string }
   | { kind: "sale"; saleId: string }
+  | { kind: "department"; departmentId: string | null }
   /** A bill with no row yet: the department of the zone saving it would open it in. */
   | { kind: "new-order"; zoneId: string | undefined; profileId: string };
 
@@ -16,6 +17,8 @@ async function departmentOf(
   switch (source.kind) {
     case "sale":
       return (await readSaleLetterhead(tx, source.saleId))?.departmentId ?? null;
+    case "department":
+      return source.departmentId;
     case "order":
       return VENUE_SERVICE.receiptDepartmentForOrder(tx, source.orderId);
     case "new-order":

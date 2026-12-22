@@ -893,6 +893,7 @@ Searches run on main at 61f95850d7 (read-only helper plus my own reads):
    Email refuses (`invoice_delivery.active`) while that print job waits, and once printed an email goes
    as a copy (`duplicate: true`). See question 1. Email stays the
    row's Email button, as today.
+   _2026-12-22 (A2011): staff now choose a printer or an email address in the window; the venue's printer is only where the list starts._
 4. **No-show and Cancel, Keep (Dashboard).** The corrected receipt or invoice (`deliverPartialCorrective`
    on the 5a-i branch) is emailed when the original was emailed, exactly as 5a-i does; otherwise it prints
    on the venue's receipt printer (a receipt) or invoice printer (a full invoice). Cash refund's
@@ -915,6 +916,7 @@ Searches run on main at 61f95850d7 (read-only helper plus my own reads):
    The No-show/Cancel quiet line keeps "The corrected receipt is in Find a bill on the till." when no other line names a
    receipt (_changed 21 Dec 2026, owner, 17:54: no line at all_); Record a
    payment shows nothing new. Nothing refuses the recording or the Keep. (See question 2.)
+   _2026-12-22 (A2011): for Record a payment, with none set staff still choose any switched-on printer or email; only with neither is the document recorded as not delivered._
 7. **The Printers page (look change, needs a drawing first).** On the Printers tab, above the list, a small
    box "Venue printers", a new widget file (`printers-screen.ts` is at 5,234 of its 5,250-line cap), with
    two pickers, Receipt printer and Invoice printer, each with
@@ -991,7 +993,9 @@ Plan read (fresh context, 20 Dec 22:5x): CHANGE, 11 edits, all taken.
 
 ### Answers (watcher 2026-12-20 22:53, cleared inside the owner's 21:05 answer)
 1. Accepted: Record a payment prints every time a venue receipt printer is set; Email's refusal while the print waits and the copy mark afterwards are fine; no email box.
+   _2026-12-22 (A2011): staff now choose a printer or an email address in the window; the venue's printer is only where the list starts._
 2. None set: nothing prints, nothing refuses; listed as not delivered. Never block taking a deposit on a missing setting.
+   _2026-12-22 (A2011): for Record a payment, with none set staff still choose any switched-on printer or email; only with neither is the document recorded as not delivered._
 3. Not in this PR. Written into A2011's ledger (`~/waitron-campaign-l/item-a2011-ledger.md`) as an open point, no promise.
 4. The Printers page's Printers tab, beside the printers. Lane P draws it first.
 5. 5a-p is its own PR after #6482.

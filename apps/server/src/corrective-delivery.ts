@@ -270,7 +270,7 @@ export interface CorrectiveChoice {
 
 /** Whether this box can send invoice email now; a failed read counts as no, so email is then
  * neither offered nor sent. */
-async function emailTransportNow(
+export async function emailTransportNow(
   tx: Transaction,
   deps: Pick<InvoiceCorrectionDeps, "invoiceEmailAvailable">,
 ): Promise<boolean> {
@@ -588,12 +588,13 @@ export async function sendFiledCorrective(
 }
 
 /**
- * Sends the filed full invoice, or receipt's replacement, `saleId` under `request`: the way
+ * Sends the filed full invoice, receipt's replacement, or booking payment's emailed receipt,
+ * `saleId` under `request`: the way
  * `chosen` while this box can still email it, or its printer is still on and not deleted, whichever
  * till files it (receipt printer `waitsOn`, the venue's, may be switched off: the job waits), since a device that chose it at the press was checked then. When that way is gone,
- * sending it threw, or there is no way, it tries to record a failed attempt, so the document shows
- * as undelivered, keeping the filing if that fails; a receipt print the receipt path does not queue
- * (`"exists"`, `"not_queued"`) records none.
+ * sending it threw, the receipt path answers `"not_queued"`, or there is no way, it tries to record a
+ * failed attempt, so the document shows as undelivered, keeping the filing if that fails; `"exists"`
+ * records none, since the document already has a job.
  */
 export async function sendFiledInvoice(
   tx: Transaction,
@@ -601,7 +602,11 @@ export async function sendFiledInvoice(
   cfg: OriginConfig,
   request: {
     operation:
-      "sendFiledCorrective" | "deliverReissue" | "sendFiledReplacement" | "printOnVenuePrinter";
+      | "sendFiledCorrective"
+      | "deliverReissue"
+      | "sendFiledReplacement"
+      | "printOnVenuePrinter"
+      | "emailBookingPayment";
     requestKey: string;
     personId: string;
     waitsOn?: string;
@@ -654,7 +659,7 @@ export async function sendFiledInvoice(
       });
       return "sent" as const;
     }
-    await enqueueOriginalReceipt(
+    const queued = await enqueueOriginalReceipt(
       tx,
       cfg,
       await readTransactionReceipt(deps.backend, tx, cfg, saleId),
@@ -681,7 +686,7 @@ export async function sendFiledInvoice(
         printerChosen: chosen.ownReceiptPrinter !== true,
       },
     );
-    return "sent" as const;
+    return queued === "not_queued" ? null : ("sent" as const);
   });
   if (outcome === "sent") return;
   // `optionalDocument` answers undefined when the send threw; it has already reported that.

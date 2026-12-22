@@ -27,12 +27,13 @@ import {
 } from "@waitron/shared";
 import { advancesLeftWaiting, currentDocuments } from "./booking-advance-left.js";
 import { paymentOnAccountLines } from "./bill-advances.js";
+import { checkBookingDelivery, readBookingPaymentDelivery } from "./booking-payment-delivery.js";
 import { wholeCreditGoes } from "./cancel-credit.js";
+import { sendFiledInvoice } from "./corrective-delivery.js";
 import { requestEmailDelivery } from "./invoice-delivery-actions.js";
 import { selectOrderInvoice } from "./invoice-selection.js";
 import { creditBookingAdvances, giveBackBookingAdvance } from "./booking-advance-outcome.js";
 import { pinnedAt } from "./issue-moment.js";
-import { optionalDocument } from "./optional-document.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { receiptDayNumeric } from "./receipt-dates.js";
 import { readTradingNameHeader } from "./receipt-guests.js";
@@ -81,7 +82,8 @@ async function receiptFacts(tx: Transaction, tableId: string | null) {
 /**
  * A booking's payment before its day: one line of `amount` at the dine-in rate of the day it
  * arrived, filed from the dashboard with that day as its operation date, settled by one `other`
- * tender at the recording moment.
+ * tender at the recording moment. A `req.delivery` this box cannot use is refused before anything is
+ * filed; a filed payment whose document then reaches nobody stays filed, its document listed.
  */
 export async function issueBookingAdvance(
   tx: Transaction,
@@ -116,6 +118,13 @@ export async function issueBookingAdvance(
     receiptLocale: null,
   });
   const receipt = await receiptFacts(tx, req.tableId);
+  const printer = await checkBookingDelivery(
+    tx,
+    deps,
+    receipt.departmentId,
+    recipient === null ? "receipt" : "invoice",
+    req.delivery,
+  );
   const configured = await readSaleOperationDescription(tx, cfg, {
     kind: "department",
     departmentId: receipt.departmentId,
@@ -146,13 +155,22 @@ export async function issueBookingAdvance(
       ],
     },
   });
-  // A choice that cannot be read leaves the payment filed and listed as not delivered.
-  const venue = await optionalDocument(tx, "printOnVenuePrinter", saleId, () =>
-    readVenuePrinters(tx),
-  );
-  if (recipient === null)
-    await printOnVenueReceiptPrinter(tx, deps, cfg, saleId, req.operatorId, venue?.receipt);
-  else await printOnVenueInvoicePrinter(tx, deps, cfg, saleId, req.operatorId, venue?.invoice);
+  if (req.delivery?.medium === "email")
+    await sendFiledInvoice(
+      tx,
+      deps,
+      cfg,
+      {
+        operation: "emailBookingPayment",
+        requestKey: `issuance:${saleId}`,
+        personId: req.operatorId,
+      },
+      saleId,
+      req.delivery,
+    );
+  else if (recipient === null)
+    await printOnVenueReceiptPrinter(tx, deps, cfg, saleId, req.operatorId, printer);
+  else await printOnVenueInvoicePrinter(tx, deps, cfg, saleId, req.operatorId, printer);
   return { saleId };
 }
 
@@ -260,6 +278,8 @@ export function bookingAdvanceServices(
   const fromDashboard = (): SaleOriginConfig => ({ ...cfg, origin: jobOrigin("dashboard") });
   return {
     withIssuance: (db, fn) => withIssuanceTransaction(db, fn, deps.log),
+    readBookingPaymentDelivery: async (tx, tableId) =>
+      readBookingPaymentDelivery(tx, deps, (await receiptFacts(tx, tableId)).departmentId),
     issueBookingAdvance: (tx, req) => issueBookingAdvance(tx, deps, fromDashboard(), req),
     describeAdvances: (tx, saleIds) => describeAdvances(tx, deps, fromDashboard(), saleIds),
     creditBookingAdvances: (tx, req) => creditBookingAdvances(tx, deps, fromDashboard(), req),

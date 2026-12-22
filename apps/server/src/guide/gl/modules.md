@@ -60,9 +60,8 @@ Un administrador sen contrasinal non pode usar esta opción de recuperación.
 ## Rexistra o pagamento dunha reserva {#booking-payment-record}
 
 Se unha empresa paga a reserva por transferencia antes do día reservado, rexistra o pagamento
-na reserva. Waitron emite decontado o tícket ou a factura completa da empresa e imprímeo na
-impresora de tíckets ou de facturas do local se hai unha escollida
-([Impresoras do local](printers.md#venue-printers)). O día da reserva, o persoal desconta
+na reserva. Waitron emite decontado o tícket ou a factura completa da empresa e imprímeo ou
+envíao por correo, segundo escollas. O día da reserva, o persoal desconta
 o pagamento da conta da mesa para non cobralo outra vez
 ([Desconta o pagamento dunha reserva](table-service.md#booking-payment)).
 Precisas **Xestiona reservas**, que as persoas responsables teñen por defecto.
@@ -71,9 +70,18 @@ En **Reservas**, busca a reserva e escolle **Rexistra un pagamento…** (no men�
 Podes rexistralo mentres a reserva figure como **Reservada**. Introduce o **Importe** e,
 en **Data de cobramento**, o día en que chegou a transferencia, que non pode ser posterior a hoxe.
 Escolle **Sinal** se os cartos garanten a reserva ou **Pagamento a conta** se adiantan parte
-do custo da comida. Ningún dos dous vén marcado. Escolle **Tícket** ou **Factura completa**.
-Para a factura completa, indica o nome, o número fiscal, o enderezo e o país da empresa.
-Escolle **Rexistra o pagamento**.
+do custo da comida. Ningún dos dous vén marcado.
+
+Escolle **Imprime o tícket** e unha **Impresora de tíckets**, ou **Envía por correo** e introduce
+o enderezo. A lista ábrese coa impresora do propio local se hai unha escollida
+([Impresoras do local](printers.md#venue-printers)). Para unha factura completa, escolle
+**Usa unha factura completa**, indica o nome, o número fiscal, o enderezo e o país da empresa
+e escolle **Imprime a factura** ou **Envía a factura**. Despois escolle **Rexistra o pagamento**.
+
+Se o tícket non se pode imprimir nin enviar por correo, podes rexistrar o pagamento igualmente
+e o panel amosa un aviso para o tícket
+([Imprimir desde Pedidos no panel de control](table-service.md#dashboard-documents)).
+**Usa unha factura completa** só aparece cando a factura se pode imprimir ou enviar por correo.
 
 O tícket ou a factura leva a data do rexistro e unha liña coa data da reserva e o número
 de comensais. Aplícase o tipo de IVE do consumo no local do día en que chegaron os cartos.

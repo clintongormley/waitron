@@ -81,6 +81,8 @@ export interface InvoiceRecipientFieldsLabels {
   sendPrint: string;
   sendEmail: string;
   printer: string;
+  /** Shown under an empty Printer field; without it, no printer is required. */
+  printerRequired?: string;
   identifierRequired: string;
   taxIdInvalid: string;
   documentNumberInvalid: string;
@@ -249,6 +251,12 @@ export class WtInvoiceRecipientFields extends LitElement {
   @property({ attribute: false }) unconfirmedLabel = "";
   /** Shows the send choice, even when receipt paper is all it offers. */
   @property({ attribute: false }) offerSend = false;
+  /** Leaves out the recipient, which is then neither drawn nor checked: {@link checkSend}. */
+  @property({ attribute: false }) sendOnly = false;
+  /** Leaves out the heading over the send choice, which still names the bar aloud. */
+  @property({ attribute: false }) hideSendHeading = false;
+  /** Opens the printer list over what surrounds it, instead of making room below the field. */
+  @property({ attribute: false }) floatPrinterList = false;
   /** Chosen on opening, and again whenever the chosen option is withdrawn. */
   @property({
     attribute: false,
@@ -323,15 +331,16 @@ export class WtInvoiceRecipientFields extends LitElement {
   /** Whether a refusal naming `refusalField` shows under that field as the block is drawn now. */
   showsRefusal(refusal: string, refusalField: string): boolean {
     if (refusal === "" || !REFUSABLE_FIELDS.has(refusalField)) return false;
-    if (refusalField === "identifierCountryCode") return this.identifierType !== "tax-number";
     if (refusalField === "email" || refusalField === "printer")
       return this.#offered().length > 0 && (this.medium === "email") === (refusalField === "email");
+    if (this.sendOnly) return false;
+    if (refusalField === "identifierCountryCode") return this.identifierType !== "tax-number";
     return true;
   }
 
   invalidFieldCount(refusal: string, refusalField: string): number {
     const marked = this.#feedback.attempted
-      ? Object.entries(this.#errors()).filter(([, error]) => error !== "")
+      ? Object.entries(this.#drawnErrors()).filter(([, error]) => error !== "")
       : [];
     const additionalRefusal =
       this.showsRefusal(refusal, refusalField) && !marked.some(([field]) => field === refusalField);
@@ -355,7 +364,12 @@ export class WtInvoiceRecipientFields extends LitElement {
 
   /** A check found an invalid field that is still invalid. */
   get failed(): boolean {
-    return this.#feedback.attempted && Object.values(this.#errors()).some(Boolean);
+    return this.#feedback.attempted && this.#invalid();
+  }
+
+  /** The send choice as it stands, unchecked. */
+  get chosenSend(): InvoiceSend | undefined {
+    return this.#send();
   }
 
   #value(): RecipientDraft {
@@ -390,7 +404,7 @@ export class WtInvoiceRecipientFields extends LitElement {
   }
 
   #send(): InvoiceSend | undefined {
-    if (!this.offerSend || this.medium === "receipt") return undefined;
+    if (!this.offerSend || this.medium === "receipt" || this.medium === "") return undefined;
     if (this.medium === "email") return { by: "email", address: this.email };
     if (this.medium === "saved") return { by: "saved" };
     return { by: "print", printer: this.medium };
@@ -412,12 +426,7 @@ export class WtInvoiceRecipientFields extends LitElement {
    * Otherwise returns the details and keeps them for {@link commit}.
    */
   check(): InvoiceDetails | undefined {
-    if (!this.isConnected || !this.#active) return undefined;
-    this.#feedback.press();
-    if (Object.values(this.#errors()).some(Boolean)) {
-      void this.#feedback.focus(this);
-      return undefined;
-    }
+    if (!this.#press(true)) return undefined;
     const identifier = this.#identifierResult();
     if (!identifier.valid) return undefined;
     this.#submitted = this.#value();
@@ -434,6 +443,25 @@ export class WtInvoiceRecipientFields extends LitElement {
       send: this.#send(),
       typedAddress: { address, fields: { streetAddress, postalCode, locality, province } },
     };
+  }
+
+  /**
+   * As {@link check}, answering only how the document is sent; for {@link sendOnly}. `focus` false
+   * marks the errors and leaves the focus alone.
+   */
+  checkSend(focus = true): { send: InvoiceSend | undefined } | undefined {
+    if (!this.#press(focus)) return undefined;
+    this.#submitted = this.#value();
+    return { send: this.#send() };
+  }
+
+  /** Marks the errors, and answers whether there are none. */
+  #press(focus: boolean): boolean {
+    if (!this.isConnected || !this.#active) return false;
+    this.#feedback.press();
+    if (!this.#invalid()) return true;
+    if (focus) void this.#feedback.focus(this);
+    return false;
   }
 
   /** Forgets the latest check, for a save that keeps none of these fields. */
@@ -631,7 +659,34 @@ export class WtInvoiceRecipientFields extends LitElement {
     });
   }
 
-  #errors() {
+  #sendErrors() {
+    return {
+      email:
+        !this.offerSend || this.medium !== "email" || isValidEmail(this.email)
+          ? ""
+          : this.labels.emailInvalid,
+      printer: this.#printerMissing() ? this.labels.printerRequired! : "",
+    };
+  }
+
+  #printerMissing(): boolean {
+    if (this.labels.printerRequired === undefined || this.medium === "email") return false;
+    const offered = this.#offered();
+    return offered.length > 0 && !offered.includes(this.medium);
+  }
+
+  /** The errors of the fields now drawn. */
+  #drawnErrors(): Record<string, string> {
+    return this.sendOnly
+      ? this.#sendErrors()
+      : { ...this.#recipientErrors(), ...this.#sendErrors() };
+  }
+
+  #invalid(): boolean {
+    return Object.values(this.#drawnErrors()).some(Boolean);
+  }
+
+  #recipientErrors() {
     const identity = this.#identifierResult();
     const address = recipientAddressErrors(this.#value());
     const taxNumber = this.identifierType === "tax-number";
@@ -669,10 +724,6 @@ export class WtInvoiceRecipientFields extends LitElement {
           : address.province
             ? this.labels.provinceRequired
             : "",
-      email:
-        !this.offerSend || this.medium !== "email" || isValidEmail(this.email)
-          ? ""
-          : this.labels.emailInvalid,
     };
   }
 
@@ -795,45 +846,55 @@ export class WtInvoiceRecipientFields extends LitElement {
   }
 
   /** Print it or Email it, then the printer or the customer's email. */
-  #renderSendSection(emailError: string) {
+  #renderSendSection() {
     if (this.#offered().length === 0) return nothing;
     const byEmail = this.medium === "email";
-    return html`<h2 class="send-heading" data-send-heading>${this.labels.sendHeading}</h2>
-      ${
-        this.emailOffered
-          ? html`<wt-segmented-control
-              name="delivery"
-              equal-width
-              hide-label
-              .label=${this.labels.sendHeading}
-              .options=${[
-                { value: "print", label: this.labels.sendPrint },
-                { value: "email", label: this.labels.sendEmail },
-              ]}
-              .value=${byEmail ? "email" : "print"}
-              @wt-change=${(event: CustomEvent<{ value: string }>) => this.#chooseBy(event)}
-            ></wt-segmented-control>`
-          : nothing
-      }
-      ${
-        byEmail
-          ? this.#emailField(emailError)
-          : html`<wt-combobox
-              name="printer"
-              search="never"
-              open-below
-              ?preserve-order=${true /* The opener's order: its own printers first, then the others by name. */}
-              .label=${this.labels.printer}
-              .options=${this.#printerChoices()}
-              .value=${this.medium}
-              .error=${this.#fieldError("printer", "")}
-              @wt-change=${(event: CustomEvent<{ value: string }>) => this.#chooseSend(event)}
-            ></wt-combobox>`
-      }`;
+    const errors = this.#sendErrors();
+    const required = this.labels.printerRequired !== undefined;
+    // The refusal is why a printer has left the list, so it speaks before the empty field does.
+    const refusedPrinter = this.refusalField === "printer" ? this.refusal : "";
+    return html`${this.hideSendHeading ? nothing : html`<h2 class="send-heading" data-send-heading>${this.labels.sendHeading}</h2>`}
+    ${
+      this.emailOffered && (!required || this.#printerChoices().length > 0)
+        ? html`<wt-segmented-control
+            name="delivery"
+            equal-width
+            hide-label
+            .label=${this.labels.sendHeading}
+            .options=${[
+              { value: "print", label: this.labels.sendPrint },
+              { value: "email", label: this.labels.sendEmail },
+            ]}
+            .value=${byEmail ? "email" : "print"}
+            @wt-change=${(event: CustomEvent<{ value: string }>) => this.#chooseBy(event)}
+          ></wt-segmented-control>`
+        : nothing
+    }
+    ${
+      byEmail
+        ? this.#emailField(errors.email)
+        : html`<wt-combobox
+            name="printer"
+            search="never"
+            ?open-below=${!this.floatPrinterList}
+            ?required=${required}
+            ?preserve-order=${true /* The opener's order: its own printers first, then the others by name. */}
+            .label=${this.labels.printer}
+            .options=${this.#printerChoices()}
+            .value=${this.medium}
+            .error=${refusedPrinter || this.#fieldError("printer", errors.printer)}
+            @wt-change=${(event: CustomEvent<{ value: string }>) => this.#chooseSend(event)}
+          ></wt-combobox>`
+    }`;
   }
 
   override render() {
-    const errors = this.#errors();
+    return html`${this.sendOnly ? nothing : this.#renderRecipient()}${this.#renderSendSection()}
+    ${this.emailNote === "" ? nothing : html`<p class="note" data-email-note>${this.emailNote}</p>`}`;
+  }
+
+  #renderRecipient() {
+    const errors = this.#recipientErrors();
     return html`${invoiceIdentifierFields({
         values: this.#value(),
         numberLabel:
@@ -923,9 +984,7 @@ export class WtInvoiceRecipientFields extends LitElement {
         .error=${this.#feedback.attempted ? errors.province : ""}
         @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("province", event)}
         @keydown=${(event: KeyboardEvent) => this.#enter(event)}
-      ></wt-input>
-      ${this.#renderSendSection(errors.email)}
-      ${this.emailNote === "" ? nothing : html`<p class="note" data-email-note>${this.emailNote}</p>`}`;
+      ></wt-input>`;
   }
 }
 

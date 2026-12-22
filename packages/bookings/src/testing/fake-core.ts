@@ -29,6 +29,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import type {
+  BookingPaymentDelivery,
   CoreServices,
   CreditBookingAdvancesRequest,
   IssueBookingAdvanceRequest,
@@ -51,6 +52,10 @@ let nextOrderNumber = 0;
 
 export interface FakeCore extends CoreServices {
   issued: IssueBookingAdvanceRequest[];
+  /** What a read of the ways a payment's document can go answers; none until a test sets some. */
+  ways: BookingPaymentDelivery;
+  /** The table each of those reads named. */
+  waysAsked: (string | null)[];
   emailed: { saleId: string; requestKey: string; personId: string; recipient: string }[];
   credited: CreditBookingAdvancesRequest[];
 }
@@ -87,12 +92,23 @@ export function fakeCore(cfg: FakeCoreConfig): FakeCore {
       };
     });
   };
-  return {
+  const waysAsked: (string | null)[] = [];
+  const fake: FakeCore = {
     issued,
+    ways: {
+      receipt: { printers: [], startsOn: null },
+      invoice: { printers: [], startsOn: null },
+      emailAvailable: false,
+    },
+    waysAsked,
     emailed,
     credited,
     bookingAdvances: {
       withIssuance: (db, fn) => withTransaction(db, fn),
+      async readBookingPaymentDelivery(_tx, tableId) {
+        waysAsked.push(tableId);
+        return fake.ways;
+      },
       async issueBookingAdvance(tx, req) {
         issued.push(req);
         let [series] = await tx
@@ -214,6 +230,7 @@ export function fakeCore(cfg: FakeCoreConfig): FakeCore {
       return { tabId, partyId: party!.id };
     },
   };
+  return fake;
 }
 
 const unasked = () => Promise.reject(new Error("core asked about a booking with no payments"));

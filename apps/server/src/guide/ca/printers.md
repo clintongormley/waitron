@@ -141,10 +141,12 @@ imprimir l’etiqueta des d’aquest ordinador.
 
 ## Impressores del local {#venue-printers}
 
-A dalt de la pestanya **Impressores**, **Impressores del local** fixa on imprimeix el tauler el
-pagament d’una reserva i la seva correcció: un tiquet a la **Impressora de tiquets** i una factura
-completa a la **Impressora de factures**. La impressora de factures pot ser una impressora de
-tiquets o una A4. Tria una impressora a cada una, o **Cap** per no imprimir-hi res, i tria
+A dalt de la pestanya **Impressores**, **Impressores del local** fixa on imprimeix el tauler la
+correcció del pagament d’una reserva: un tiquet a la **Impressora de tiquets** i una factura completa
+a la **Impressora de factures**. **Registra un pagament…** proposa les mateixes impressores, i el
+personal hi pot triar una altra ([Registra el pagament d’una
+reserva](modules.md#booking-payment-record)). La impressora de factures pot ser una impressora de
+tiquets o una A4. Tria una impressora a cada una, o **Cap** per no imprimir-hi correccions, i tria
 **Desa**. Et cal **Gestiona els dispositius i les impressores**. Si elimines una impressora
 del local, aquesta tria es treu.
 

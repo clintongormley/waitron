@@ -333,6 +333,8 @@ and the previous way is no longer available, then create an alert"). The form's 
 documents carry the letterhead of the invoice they stand for (`readSaleLetterhead`), and the venue service's
 `readSaleReceiptHeader` is gone._
 
+_2026-12-22 (A2011): a receipt print answered `"not_queued"` now records a failed attempt too; `"exists"` still records none._
+
 ## PR 5 — staff can change it (till)
 
 _2026-11-28 (PR 4a-choice), built ahead of this section: the give-back form's line "Corrective invoice: …" with **Change** (`widgets/corrective-choice.ts`), and Task 18's three corrective-invoice lines on the end screen. The press field is `correctiveDelivery` (`{ medium: "print", printerId }` or `{ medium: "email", recipient }`), checked by `checkCorrectiveDelivery`, not Pay's `delivery` and `checkedInvoiceChoiceDelivery`: Pay's shape has no slot for a receipt printer chosen by id, so Task 14 stores one of the two shapes and Task 16 reconciles the sheet's Delivery field with the recipient dialog's. Its refusals are forgotten on a first send only (`refusesChosenWay` in `state/give-back.ts`), so Task 17 adds neither `invoice_delivery` code to `PROVES_NOTHING`; `fiscal.taxpayer_domicile_missing` is still Task 17's. Not stored: until PR 4b only a corrective filed during a Give back press goes the chosen way._ _2026-11-29: PR 4b stores it (its as-built note)._

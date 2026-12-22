@@ -270,6 +270,7 @@ describe("BookingApi — a booking's payments", () => {
       invoice: { kind: "ticket" as const },
       purpose: "deposit" as const,
       submissionId: "11111111-1111-4111-8111-111111111111",
+      delivery: { medium: "email" as const, recipient: "ana@example.com" },
     };
     expect(
       await api(fetchImpl as unknown as typeof fetch).recordBookingPayment("bk-1", body),
@@ -279,6 +280,22 @@ describe("BookingApi — a booking's payments", () => {
       method: "POST",
       body,
     });
+  });
+
+  it("readPaymentDelivery reads the ways that booking's payment document can go", async () => {
+    const ways = {
+      receipt: { printers: [], startsOn: null },
+      invoice: { printers: [], startsOn: null },
+      emailAvailable: true,
+    };
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(ways));
+    expect(await api(fetchImpl as unknown as typeof fetch).readPaymentDelivery("bk-1")).toEqual(
+      ways,
+    );
+    expect(fetchImpl.mock.calls[0]).toMatchObject([
+      "/management-api/bookings/bk-1/payment-delivery",
+      { method: "GET" },
+    ]);
   });
 
   it("emailBookingPayment POSTs the address and request key to that payment's delivery route", async () => {

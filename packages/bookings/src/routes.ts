@@ -4,6 +4,7 @@ import { AppError, decimal, isValidEmail, type Decimal } from "@waitron/shared";
 import { withTransaction, type Database, type Transaction } from "@waitron/db";
 import { authorizeManager } from "@waitron/identity";
 import type {
+  BookingDocumentDelivery,
   ConfirmedAdvance,
   InvoiceRecipientInput,
   IssueBookingAdvanceRequest,
@@ -15,6 +16,7 @@ import {
   cancelBooking,
   completeBooking,
   createBooking,
+  getBooking,
   isBookingAdvance,
   listBookings,
   markNoShow,
@@ -71,6 +73,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "fiscal.taxpayer_domicile_missing": 409,
   "venue.time_zone_not_ready": 409,
   "invoice_delivery.email_unavailable": 409,
+  "invoice_delivery.printer_invalid": 409,
   "invoice_delivery.active": 409,
   "invoice_delivery.not_found": 404,
   "submission.id_reused": 409,
@@ -139,6 +142,25 @@ function requireInvoice(v: unknown): IssueBookingAdvanceRequest["invoice"] {
     return { kind, recipient: requireRecipient((v as { recipient?: unknown }).recipient) };
   }
   throw new AppError("management.request_invalid", { field: "invoice" });
+}
+
+/** The way staff chose for the document; null when the body names none, which
+ * {@link recordBookingAdvance} refuses while there is one to choose. */
+function requireDelivery(v: unknown): BookingDocumentDelivery | null {
+  if (v === undefined || v === null) return null;
+  const { medium, printerId, recipient } = v as Record<string, unknown>;
+  if (medium === "print") {
+    return { medium, printerId: requireBodyUuid(printerId, "delivery.printerId").toLowerCase() };
+  }
+  if (medium !== "email") throw new AppError("management.request_invalid", { field: "delivery" });
+  return { medium, recipient: requireEmail(recipient, "delivery.recipient") };
+}
+
+function requireEmail(v: unknown, field: string): string {
+  if (typeof v !== "string" || !isValidEmail(v)) {
+    throw new AppError("management.request_invalid", { field });
+  }
+  return v.trim();
 }
 
 function requireBodyObject(v: unknown): Record<string, unknown> {
@@ -336,6 +358,7 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
           amount: requireAmount(body.amount),
           receivedOn: requirePeriod(body.receivedOn, "receivedOn"),
           invoice: requireInvoice(body.invoice),
+          delivery: requireDelivery(body.delivery),
           purpose: requirePurpose(body.purpose),
           submissionId: requireBodyUuid(body.submissionId, "submissionId"),
         };
@@ -354,6 +377,19 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
       }),
     );
 
+    app.get("/management-api/bookings/:id/payment-delivery", (c) =>
+      run(c, log, async () => {
+        const sessionId = requireManagementSession(c);
+        const id = requireUuidParam(c.req.param("id"), "BookingId");
+        const ways = await gated(sessionId, async (tx) => {
+          const booking = await getBooking(tx, id);
+          if (booking === undefined) throw new AppError("booking.not_found", { bookingId: id });
+          return core.bookingAdvances.readBookingPaymentDelivery(tx, booking.tableId);
+        });
+        return c.json(ways);
+      }),
+    );
+
     app.post("/management-api/bookings/:id/payments/:saleId/invoice-deliveries", (c) =>
       run(c, log, async () => {
         const sessionId = requireManagementSession(c);
@@ -361,10 +397,7 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
         const saleId = requireUuidParam(c.req.param("saleId"), "SaleId");
         const body = await readJsonBody<Record<string, unknown>>(c);
         const requestKey = requireBodyUuid(body.requestKey, "requestKey");
-        if (typeof body.recipient !== "string" || !isValidEmail(body.recipient)) {
-          throw new AppError("management.request_invalid", { field: "recipient" });
-        }
-        const recipient = body.recipient.trim();
+        const recipient = requireEmail(body.recipient, "recipient");
         const attempt = await gated(sessionId, async (tx, { authorizedBy }) => {
           if (!(await isBookingAdvance(tx, id, saleId))) {
             throw new AppError("management.request_invalid", { field: "saleId" });
