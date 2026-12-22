@@ -201,9 +201,9 @@ export async function readCorrectionReceiptPrint(
  * original is queued on the receipt printer of `cfg`'s device when its profile may print receipts
  * and one resolves; when nothing was queued, it is emailed where {@link emailCorrectiveReceipt}
  * finds an email can go. With no person asking, the email comes first and the print second. Either
- * way, with a device, it is recorded as not delivered when neither was queued. With no device, an email that cannot
- * go now is recorded as unsent, and with no address the corrective is printed only when `venue` is
- * given, on its receipt printer, and recorded as not delivered when that is none.
+ * way, with a device, it is recorded as not delivered when neither was queued. With no device, an
+ * email that cannot go now is recorded as unsent, and with no address the corrective is printed only
+ * when `venue` is given, on its receipt printer, and recorded as not delivered when that is none.
  */
 export async function deliverPartialCorrective(
   tx: Transaction,
