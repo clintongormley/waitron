@@ -1,4 +1,6 @@
-import { currentLocale } from "@waitron/dashboard-kit";
+import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import { currentLocale, readFailure } from "@waitron/dashboard-kit";
 import { css, html, nothing, type ReactiveController, type ReactiveControllerHost } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
 import { businessDayAt, formatClockTime, formatWeekday, zoneDateFormatter } from "@waitron/shared";
@@ -114,7 +116,7 @@ export class CalendarNow implements ReactiveController {
   #api?: OpeningHoursApi;
   #watched = "";
   #month?: OpeningHoursMonth;
-  #failed = false;
+  #failure?: ReturnType<typeof readFailure>;
   #moment?: Moment;
   #day?: Day;
   mark?: NowMark;
@@ -166,24 +168,26 @@ export class CalendarNow implements ReactiveController {
         : undefined;
   }
 
-  #follow(api: OpeningHoursApi | undefined, month: string) {
-    if (this.#api === api && this.#watched === month) return;
+  #follow(api: OpeningHoursApi | undefined, month: string, retry = false) {
+    if (!retry && this.#api === api && this.#watched === month) return;
     this.#detach?.();
     this.#detach = undefined;
     this.#api = api;
     this.#watched = month;
-    this.#month = undefined;
-    this.#failed = false;
+    if (!retry) {
+      this.#month = undefined;
+      this.#failure = undefined;
+    }
     if (!api || !month) return;
     this.#detach = api.watchMonth(
       month,
       (model) => {
         this.#month = model;
-        this.#failed = false;
+        this.#failure = undefined;
         this.host.requestUpdate();
       },
-      () => {
-        this.#failed = true;
+      (error) => {
+        this.#failure = readFailure(error, t("opening.load_error"), "");
         this.host.requestUpdate();
       },
       () => {},
@@ -203,6 +207,16 @@ export class CalendarNow implements ReactiveController {
           time: moment.time,
         })}</strong
       >
+      ${
+        !stationsOnly && this.#failure && this.#watched
+          ? firstReadNotice(
+              this.#failure.unreachable ? "unreachable" : { failed: this.#failure.message },
+              readStateCopy(currentLocale()),
+              () => this.#follow(this.#api, this.#watched, true),
+              true,
+            )
+          : nothing
+      }
       <span class="now-services" role="status">
         ${
           stationsOnly
@@ -211,9 +225,7 @@ export class CalendarNow implements ReactiveController {
               ? departments.map((department) =>
                   this.#service(department, this.#day!, this.mark!.minute),
                 )
-              : this.#failed
-                ? t("opening.load_error")
-                : nothing
+              : nothing
         }
       </span>
     </div>`;
