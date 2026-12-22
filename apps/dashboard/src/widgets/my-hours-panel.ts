@@ -164,9 +164,7 @@ export class MyHoursPanel extends LitElement {
     api: () => ownCommandApi(this.#own!),
     generation: () => this.#generation,
     editorOpen: () => this.editorOpen,
-    closeEditor: () => {
-      this.editorOpen = false;
-    },
+    closeEditor: () => this.#closeEditor(),
     refresh: () => this.#refresh(),
     active: () => this.active,
     saved: () => this.#hours?.invalidate(),
@@ -508,11 +506,15 @@ export class MyHoursPanel extends LitElement {
     else if (this.day && !this.#blocked && !this.editorOpen)
       void this.#editEntry.writeStep(hoursTimesEditor, {}, { start: true });
   }
+  blocksNavigation(): true | undefined {
+    return this.editorOpen && this.#commands.busy ? true : undefined;
+  }
   #closeEditor(): void {
     this.editorOpen = false;
     const { day, editing } = this.#followed;
     if (!editing || day === null) return;
     if (this.#editEntry.owns(hoursTimesEditor)) void this.#editEntry.close(hoursTimesEditor);
+    // Not `close`, which would ask about the draft just saved: the window has yet to drop it.
     else this.#rewriteAddress(ownDayAddress(day));
   }
   async #readDay(date: string): Promise<boolean> {

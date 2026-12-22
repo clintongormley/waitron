@@ -148,7 +148,10 @@ async function mount(
     fetchImpl: async (path, init) => {
       requests.push(path);
       const ownReply = own?.(path, init.method ?? "GET");
-      if (ownReply) return Response.json(await ownReply);
+      if (ownReply) {
+        const value = await ownReply;
+        return value instanceof Response ? value : Response.json(value);
+      }
       if (path.endsWith("/attendance/commands") && init.method === "POST") {
         await commandReply;
         const { commandId } = JSON.parse(String(init.body)) as { commandId: string };
@@ -1318,6 +1321,54 @@ it("while a correction's outcome is unknown, Forward to Fix my hours only clears
   await own.panel.updateComplete;
   expect(own.editor().open).toBe(false);
   expect(own.day()).not.toBeNull();
+});
+
+it.each(["a new tab", "the day"])(
+  "saving Fix my hours opened from %s returns to the day and asks nothing",
+  async (source) => {
+    const own = await mountOwn(source === "the day" ? "/my-hours" : ownEditAddress);
+    if (source === "the day") {
+      await openOwnDay(own);
+      await openOwnFix(own);
+    }
+    await expect.poll(() => own.editor().open).toBe(true);
+    await fillOwnCorrection(own);
+    const inboxReads = () => own.requests.filter((path) => path.endsWith("/me/attendance/inbox"));
+    await userEvent.click(own.editor().shadowRoot!.querySelector("[data-save]")!);
+    await expect.poll(() => location.pathname).toBe(ownDayAddress);
+    await expect.poll(() => inboxReads().length).toBe(2);
+    await expect.poll(() => own.day()!.busy).toBe(false);
+    expect(own.editor().open).toBe(false);
+    expect(own.day()!.date).toBe("2026-01-05");
+    expect(own.el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
+    expect(location.pathname).toBe(ownDayAddress);
+  },
+);
+
+it("Back while a correction is sending does nothing, and a refusal keeps its window", async () => {
+  const reply = deferred<void>();
+  onTestFinished(() => reply.resolve());
+  const own = await mountOwn("/my-hours", (_path, method) =>
+    method === "POST"
+      ? reply.promise.then(() =>
+          Response.json({ error: { code: "attendance.invalid" } }, { status: 422 }),
+        )
+      : undefined,
+  );
+  await openOwnDay(own);
+  await openOwnFix(own);
+  await fillOwnCorrection(own);
+  await userEvent.click(own.editor().shadowRoot!.querySelector("[data-save]")!);
+  await expect.poll(() => own.editor().busy).toBe(true);
+  await step("back");
+  await expect.poll(() => location.pathname).toBe(ownEditAddress);
+  expect(own.editor().open).toBe(true);
+  expect(own.el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
+  reply.resolve();
+  await expect.poll(() => own.editor().busy).toBe(false);
+  expect(own.editor().error).toBeTruthy();
+  expect(own.editor().open).toBe(true);
+  expect(location.pathname).toBe(ownEditAddress);
 });
 
 it("opening My hours from an Hours day opens no day", async () => {
