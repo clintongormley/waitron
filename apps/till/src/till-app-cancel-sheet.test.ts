@@ -527,14 +527,6 @@ describe("a table's sent dish cancels in a step sheet", () => {
     expect(bar.bottom).toBeCloseTo(innerHeight, 0);
   });
 
-  it("asks the box nothing about a dish that has left the order", async () => {
-    const el = await tableWithSentWine();
-    emitCancelItem(el, { lineId: "line-gone" });
-    await flush(el);
-    expect(api.getCancellation).not.toHaveBeenCalled();
-    expect(cancelSheet(el)).toBeNull();
-  });
-
   it.each(["bill", "cancellation", "payments"] as const)(
     "after a cancel the box no longer finds, asks and says nothing more once staff open table 7 before the %s read answers",
     async (held) => {

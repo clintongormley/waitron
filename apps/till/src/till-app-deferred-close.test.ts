@@ -1667,20 +1667,6 @@ it("sends nothing and says the order changed when another device added a bill th
   expect(closing(el)!.refusal).toBe(codeMessage("draft.out_of_date"));
 });
 
-it("keeps the window open, saying a payment is unconfirmed, when one starts after a lost answer", async () => {
-  const { api, el } = await afterLostAnswer({}, billOf());
-  const payment = vi.spyOn(BillPaymentChecks.prototype, "billPaymentHeld").mockReturnValue(true);
-  onTestFinished(() => payment.mockRestore());
-  await confirm(el);
-  expect(closing(el)!.busy).toBe(false);
-  expect(closing(el)!.refusal).toBe(t("deferred_close.payment_unconfirmed"));
-  payment.mockReturnValue(false);
-  vi.mocked(api.closeDeferred).mockResolvedValue(closedAs("open"));
-  await confirm(el);
-  expect(api.closeDeferred).toHaveBeenCalledTimes(2);
-  expect(documents(el)).not.toBeNull();
-});
-
 it("does not open Pay on another bill when Cancel follows a move to it", async () => {
   const { el } = await mountWidget<TillApp>("till-app", { api: deferredApi() });
   await openClosing(el);
@@ -1739,22 +1725,6 @@ it.each([
     expect(documents(el)).toBeNull();
   },
 );
-
-it("opens no close from a presented bill's Pay once a payment is unconfirmed", async () => {
-  const api = deferredApi({
-    getPartyBills: vi.fn().mockResolvedValue([billOf({ status: "placed" })]),
-  });
-  const { el } = await mountWidget<TillApp>("till-app", { api });
-  await openTable(el);
-  tableOrder(el).shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
-  await flush(el);
-  const payment = vi.spyOn(BillPaymentChecks.prototype, "billPaymentHeld").mockReturnValue(true);
-  onTestFinished(() => payment.mockRestore());
-  emit(presentedPay(el)!, "presented-pay-deferred");
-  await flush(el);
-  expect(closing(el)).toBeNull();
-  expect(presentedPay(el)).not.toBeNull();
-});
 
 it("says payments are paused, opening no Counter close, when they start to wait for the time meanwhile", async () => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });

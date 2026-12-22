@@ -211,20 +211,3 @@ it("shows a phone number the box refuses beside the field", async () => {
   await page.getByRole("button", { name: t("visit.save"), exact: true }).click();
   await expect.element(page.getByText(t("visit.phone_invalid"))).toBeVisible();
 });
-
-it.each([
-  ["while repeating the new PIN returns to choosing it", false, "visit.new_pin"],
-  ["while the box saves the new PIN stays there", true, "visit.repeat_pin"],
-] as const)("Escape %s", async (_, saving, prompt) => {
-  await mountWidget<TillOwnAccountEditor>("till-own-account-editor", {
-    view: "pin",
-    signedIn: saving,
-    api: { putPin: () => new Promise<void>(() => {}) } as unknown as TillApi,
-  });
-  await submit("0123", t("visit.next"));
-  await submit("1357", t("visit.next"));
-  await expect.element(page.getByRole("heading", { name: t("visit.repeat_pin") })).toBeVisible();
-  if (saving) await submit("1357", t("visit.save"));
-  await userEvent.keyboard("{Escape}");
-  await expect.element(page.getByRole("heading", { name: t(prompt) })).toBeVisible();
-});

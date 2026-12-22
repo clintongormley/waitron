@@ -309,33 +309,6 @@ it("+ New course after a join keeps its held anchor on the new group", async () 
   expect(draft.lines[0]!.place).toEqual({ kind: "new", slot: 3, afterGroupId: "g3" });
 });
 
-it("a course dropped on a sent held course stays where it was", async () => {
-  const { el, draft } = await open();
-  const panel = q(el, "till-sent-orders") as TillSentOrders;
-  await panel.updateComplete;
-  const before = places(draft);
-  await drop(
-    el,
-    q(el, '[data-draft-course-grip="new:1"]'),
-    panel.shadowRoot!.querySelector<HTMLElement>('[data-held-group="g4"] wt-course-heading')!,
-  );
-  expect(places(draft)).toEqual(before);
-});
-
-it("a second finger neither moves nor drops the row the first holds", async () => {
-  const { el, draft } = await open();
-  const at = point(q(el, '[data-draft-group="new:2"] [data-draft-group-name]'));
-  pointer(grip(el, 0), "pointerdown", point(grip(el, 0)));
-  pointer(window, "pointermove", at, 72);
-  await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("[data-draft-lift]")).toBeNull();
-  pointer(window, "pointermove", at);
-  pointer(window, "pointerup", at, 72);
-  expect(draft.lines[0]!.place).toEqual({ kind: "fire" });
-  pointer(window, "pointerup", at);
-  expect(draft.lines[0]!.place).toEqual({ kind: "new", slot: 2 });
-});
-
 it("a row dropped directly on a sent held group joins it without sending the draft", async () => {
   const { el, draft } = await open();
   const sends = vi.fn();

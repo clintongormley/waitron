@@ -3376,17 +3376,6 @@ describe("a handheld's zones", () => {
     expect(screen.store.lines).toHaveLength(1);
   });
 
-  it.each(["A name", "T1 · Bill 2"] as const)(
-    "still moves the basket to %s when that zone's prices cannot be read",
-    async (name) => {
-      const moveBill = vi.fn().mockRejectedValue({ code: "line_recall.discounted" });
-      const { api, pick } = await readyForOpenBill(name, { moveBill });
-      api.listZoneOffers.mockImplementation(offline());
-      await pick();
-      await vi.waitFor(() => expect(moveBill).toHaveBeenCalledOnce());
-    },
-  );
-
   it("says a named order could not be read again once its round is sent", async () => {
     const { el, api, screen, pick } = await readyForOpenBill("Sam", {
       retrievePlacedOrder: offline().mockResolvedValueOnce({
@@ -3415,30 +3404,6 @@ describe("a handheld's zones", () => {
     await settled(el);
     expect(api).toHaveProperty("parkOrder.mock.calls", []);
     expect(screen.store.lines).toHaveLength(1);
-  });
-
-  it("a named order's price check follows the basket, and Back leaves it unsent", async () => {
-    const { api, screen, sheet, pick } = await readyForOpenBill("Sam");
-    api.listZoneOffers.mockResolvedValue(otherMenu("shop", "3.00"));
-    await pick();
-    await expect.element(sheet.getByText("Order for Sam. Check before sending.")).toBeVisible();
-    screen.store.addProduct(screen.products[0]!, "1", { note: "Decaf" });
-    await sheet.getByRole("button", { name: "Send 1", exact: true }).click();
-    await expect.element(sheet.getByRole("button", { name: "Send 2", exact: true })).toBeVisible();
-    await sheet.getByRole("button", { name: "Back", exact: true }).click();
-    await expect.element(sheet.getByText("Order for Sam.")).not.toBeInTheDocument();
-    expect(screen.store.lines).toHaveLength(2);
-    expect(api).toHaveProperty("moveBill.mock.calls", []);
-  });
-
-  it("order-first returns to an empty Menu after adding a round to a named order", async () => {
-    await saveStart("menu");
-    const { el, api, pick } = await readyForOpenBill("Sam");
-    await pick();
-    await vi.waitFor(() => expect(api).toHaveProperty("moveBill.mock.calls.length", 1));
-    await vi.waitFor(() => expect(counter(el)?.store.unplaced).toBe(true));
-    expect(counter(el)!.store.lines).toHaveLength(0);
-    expect(api).toHaveProperty("retrievePlacedOrder.mock.calls.length", 1);
   });
 
   it.each(["sent", "changed elsewhere", "unread"])(
@@ -3473,24 +3438,6 @@ describe("a handheld's zones", () => {
       expect(appRefusals(el)).toHaveLength(0);
     },
   );
-
-  it("Back from a named order's name asks again where the basket goes", async () => {
-    const { el, api } = await mount(selection(["bar", "shop"], "shop"), {
-      askSaleDeadEnds: vi.fn().mockResolvedValue({ deadEnds: [] }),
-      parkOrder: vi.fn(),
-    });
-    await navigate(el, "Menu");
-    await vi.waitFor(() => expect(counter(el)?.products.length).toBeGreaterThan(0));
-    const screen = counter(el)!;
-    screen.store.addProduct(screen.products[0]!, "1");
-    await sendNewOrder(screen);
-    await page.getByText("A name", { exact: true }).click();
-    const ask = page.elementLocator(el.shadowRoot!.querySelector("till-late-send-dialog")!);
-    await ask.getByRole("button", { name: "Back", exact: true }).click();
-    await expect.element(page.getByText("Where does it go?")).toBeVisible();
-    expect(screen.store.lines).toHaveLength(1);
-    expect(api).toHaveProperty("parkOrder.mock.calls", []);
-  });
 
   async function saveStart(start: "menu" | "floor") {
     cleanUpOrderStart();

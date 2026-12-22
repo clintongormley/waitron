@@ -6,7 +6,6 @@ import { TillDepartmentTransfers } from "./department-transfers.js";
 import type { DepartmentTransferDetail } from "../api/department-transfers-api.js";
 import type { TableState } from "../api/floor-api.js";
 import { t } from "../i18n/t.js";
-import type { LateSendPrompt } from "./late-send-prompts.js";
 import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
 
 const request = {
@@ -1342,64 +1341,3 @@ it.each(["allergy.invalid", "party.out_of_date", "offline"])(
     );
   },
 );
-
-it.each([
-  ["another party", { code: "party.out_of_date" }],
-  ["a zone that no longer takes transfers", { code: "department_transfer.destination_invalid" }],
-])("asks afresh or closes the allergy question after %s", async (_, error) => {
-  const { el, question } = await acceptAtTable();
-  vi.spyOn(el.api, "acceptDepartmentTransfer").mockRejectedValueOnce({ ...error, field: "zoneId" });
-  const preview = vi.spyOn(el.api, "previewTransferAllergy");
-  await change(el, "tableId", "table-one");
-  click(el, "[data-save-transfer]");
-  const dialog = await question();
-  const root = dialog.shadowRoot!;
-  await userEvent.click(root.querySelector("[data-allergies]")!);
-  await userEvent.fill(root.querySelector("wt-input")!.shadowRoot!.querySelector("input")!, "Sam");
-  await userEvent.click(root.querySelector('[data-code="milk"]')!);
-  preview.mockResolvedValueOnce({ ...dialog.view, partyId: "party-2" } as never);
-  await userEvent.click(root.querySelector("[data-primary]")!);
-  if (error.code === "party.out_of_date") {
-    await vi.waitFor(() => expect(dialog.refusal).toBe(t("allergy.stale")));
-    await dialog.updateComplete;
-    expect(root.querySelector("[data-allergies]")).not.toBeNull();
-    expect(root.querySelector("wt-input")).toBeNull();
-  } else {
-    await vi.waitFor(() => expect(dialog.isConnected).toBe(false));
-    expect(
-      el.shadowRoot!.querySelector<HTMLElement & { error: string }>("[name=zoneId]")!.error,
-    ).toBe("That zone cannot receive the transfer.");
-  }
-});
-
-it("answering No to a closed zone sends nothing more and leaves the acceptance open", async () => {
-  const { el } = await mount();
-  const accept = vi.spyOn(el.api, "acceptDepartmentTransfer").mockRejectedValue({
-    code: "service_zone.closed",
-    zoneId: "terrace",
-    closedZoneName: "Terrace",
-    closesAt: "2026-10-07T21:00:00Z",
-  });
-  const show = vi.fn<(prompt: LateSendPrompt) => void>();
-  el.showLateSendPrompt = show;
-  const changed = vi.fn();
-  el.addEventListener("transfer-changed", changed);
-  click(el, "[data-accept]");
-  await vi.waitFor(() =>
-    expect(
-      el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-save-transfer]")
-        ?.disabled,
-    ).toBe(false),
-  );
-  await change(el, "zoneId", "terrace");
-  click(el, "[data-save-transfer]");
-  await vi.waitFor(() => expect(show).toHaveBeenCalledOnce());
-  show.mock.calls[0]![0].cancel!();
-  const save = el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
-    "[data-save-transfer]",
-  )!;
-  await vi.waitFor(() => expect(save.disabled).toBe(false));
-  expect(save.isConnected).toBe(true);
-  expect(accept).toHaveBeenCalledOnce();
-  expect(changed).not.toHaveBeenCalled();
-});

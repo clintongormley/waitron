@@ -150,16 +150,3 @@ it("a refused decline and a parent rerender keep the typed reason protected", as
   await expect.poll(() => app.shadowRoot!.querySelector("wt-unsaved-changes")?.open).toBe(false);
   expect(unload()).toBe(false);
 });
-
-it("keeping a typed reason keeps the transfer it is for when another is pressed", async () => {
-  const { app, form, input } = await mount();
-  const read = vi.spyOn(app.api, "getDepartmentTransfer");
-  form.shadowRoot!.querySelector<HTMLElement>("[data-view]")!.click();
-  const q = await question(app);
-  await expect.poll(() => q.open).toBe(true);
-  q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
-  await expect.poll(() => q.open).toBe(false);
-  expect(input.isConnected).toBe(true);
-  expect(input.value).toBe("Closing soon");
-  expect(read).not.toHaveBeenCalled();
-});

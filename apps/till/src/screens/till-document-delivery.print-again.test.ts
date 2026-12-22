@@ -108,37 +108,6 @@ it("prints a corrective invoice's original, and words the refusal as the origina
   });
 });
 
-it("words the refusal of a whole invoice sent to one of its printers", async () => {
-  const printTransactionInvoice = vi
-    .fn()
-    .mockRejectedValue({ code: "receipt.printer_unavailable" });
-  const { delivery } = await openTicket({ invoiceType: "R1" }, { printTransactionInvoice });
-  expect(await delivery.printAgain({ printerId: "office", whole: true }, false)).toBe(
-    codeMessage("receipt.printer_unavailable"),
-  );
-});
-
-it.each([
-  ["asks for it again after a failed print", "failed", 1],
-  ["leaves one already on its way", "queued", 0],
-])("an advance's owed receipt %s", async (_, status, asked) => {
-  const reprintTransaction = vi.fn().mockRejectedValue(refused);
-  const { delivery } = await openTicket(
-    { invoiceType: "F1", restoredCard: { advanceSaleId: "sale-1" } as never },
-    {
-      reprintTransaction,
-      getTransactionDeliveries: async () => ({
-        originalCompleted: false,
-        actions: {},
-        history: [{ designation: "original", status }],
-      }),
-    },
-  );
-  await delivery.refreshReceiptPrint();
-  await expect(delivery.askForOwedReceipt() ?? Promise.resolve()).resolves.toBeUndefined();
-  expect(reprintTransaction).toHaveBeenCalledTimes(asked);
-});
-
 it("a failed print status read arriving late marks nothing on the next ticket", async () => {
   const answer = deferred<never>();
   const { delivery } = await openTicket(

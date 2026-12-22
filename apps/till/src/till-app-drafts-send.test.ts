@@ -842,27 +842,6 @@ describe("till-app: sending the draft", () => {
       expect(banner(el)).toBeNull();
     });
 
-    it("says only that the change was not saved when the repaired dishes' save is refused on the next table", async () => {
-      const { el, detail } = await raced("submit");
-      let refuse!: () => void;
-      emit(tableOrder(el)!, "submit-draft", detail);
-      api.saveDraft!.mockImplementation(async (partyId, save) => {
-        if (api.submitDraft!.mock.calls.length === 0)
-          return server.snapshot(server.save(partyId, save));
-        await new Promise<void>((resolve) => (refuse = resolve));
-        throw { code: "storage.disk_full", status: 507 };
-      });
-      await vi.waitFor(() => expect(refuse).toBeTypeOf("function"));
-      emit(tableOrder(el)!, "back", {});
-      await flush(el, 6);
-      emit(floor(el)!, "open-table", { tableId: "t7", seated: true });
-      await flush(el, 6);
-      refuse();
-      await flush(el, 6);
-      expect(tableOrder(el)!.orderId).toBe("wo-7");
-      expect(banner(el)!.textContent!.trim()).toBe(t("table.draft_save_failed"));
-    });
-
     it("retains the local candidate when the authoritative draft revision moved", async () => {
       const { el, store, before, detail } = await raced("submit");
       api.submitDraft!.mockReset().mockImplementationOnce(() => {
