@@ -4,7 +4,7 @@ Abre **Copias de seguridade** no panel para escoller onde gardar as copias e pre
 
 ## Paquete de recuperación {#recovery-pack}
 
-Se non gardaches o paquete durante a configuración, inicia sesión no panel como administrador. Cando o panel che ofreza un paquete novo, escolle **Crea unha chave mestra nova**. Descarga ou imprime o paquete ou copia a chave. Se escolles **Detén**, a sesión segue aberta e o panel volve ofrecer o paquete a próxima vez que un administrador inicie sesión.
+Se non gardaches o paquete durante a configuración, inicia sesión no panel como administrador. Se o servidor non ten constancia de que se gardase o paquete, escolle **Crea unha chave mestra nova**. Descarga ou imprime o paquete ou copia a chave. Se escolles **Detén**, a sesión segue aberta e o panel volve ofrecer o paquete a próxima vez que un administrador inicie sesión.
 
 Escolle **Imprime o paquete de recuperación**, escribe a túa chave mestra, volve escoller **Imprime o paquete de recuperación** e identifícate como che pide a pantalla. Usa **Descarga o PDF** ou **Abre para imprimir** e garda o paquete baixo chave, fóra do servidor.
 

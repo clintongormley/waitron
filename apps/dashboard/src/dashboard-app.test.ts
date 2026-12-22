@@ -14125,6 +14125,15 @@ describe("the setup recovery pack at sign-in", () => {
   it("lets the administrator dismiss the offer without replacing a key or signing out", async () => {
     const { api, el, dialog } = await enter(true);
     await expect.poll(() => dialog()?.isOpen).toBe(true);
+    setLocale("en-GB");
+    await dialog()!.updateComplete;
+    const root = dialog()!.shadowRoot!;
+    expect
+      .soft(root.querySelector("[data-test=intro]")!.textContent!.trim())
+      .toBe("The box has no record of anyone saving the recovery pack during setup.");
+    expect
+      .soft(root.querySelector("wt-button[data-test=make-pack]")!.getAttribute("variant"))
+      .toBe("primary");
     expect(dialog()!.shadowRoot!.querySelector("[data-test=intro]")!.textContent).toContain(
       t("master_key_dialog.setup"),
     );

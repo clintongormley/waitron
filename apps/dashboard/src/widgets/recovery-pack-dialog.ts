@@ -710,7 +710,7 @@ export class RecoveryPackDialog extends LitElement {
           this.lostMasterKey
             ? html`<wt-button
                 data-test="remake-pack"
-                variant="danger"
+                variant=${this.#setupOffer ? "primary" : "danger"}
                 @click=${() => this.#remake()}
                 >${t("master_key_dialog.make")}</wt-button
               >`
@@ -758,7 +758,7 @@ export class RecoveryPackDialog extends LitElement {
             ? nothing
             : html`<wt-button
                 data-test="make-pack"
-                variant=${master ? "danger" : this.busy || this.key !== "" ? "primary" : "secondary"}
+                variant=${this.#setupOffer ? "primary" : master ? "danger" : this.busy || this.key !== "" ? "primary" : "secondary"}
                 ?disabled=${this.busy || (!master && this.key === "")}
                 @click=${() => void this.#make()}
                 >${t(master ? "master_key_dialog.make" : this.kind === "check" ? "backup_check.submit" : "recovery_pack_dialog.make")}</wt-button

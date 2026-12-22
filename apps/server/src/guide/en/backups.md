@@ -4,7 +4,7 @@ Use **Backups** in the dashboard to choose where you keep copies and to prepare 
 
 ## Recovery pack {#recovery-pack}
 
-If you missed the pack during setup, sign in to the dashboard as an administrator. When offered a new pack, choose **Make a new master key**. Download or print the pack, or copy the key. If you choose **Stop**, you stay signed in and the offer returns at the next administrator sign-in.
+If you missed the pack during setup, sign in to the dashboard as an administrator. If the box has no record of anyone saving the pack, choose **Make a new master key**. Download or print the pack, or copy the key. If you choose **Stop**, you stay signed in and the offer returns at the next administrator sign-in.
 
 Choose **Print the recovery pack**, type your master key, then choose **Print the recovery pack** and complete the sign-in it asks for. Use **Download PDF** or **Open to print**, then keep the pack locked away, off the box.
 

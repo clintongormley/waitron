@@ -4,7 +4,7 @@ A **Còpies de seguretat**, al tauler, tria on vols desar les còpies i prepara 
 
 ## Paquet de recuperació {#recovery-pack}
 
-Si no vas desar el paquet durant la configuració, inicia la sessió al tauler com a administrador. Quan el tauler t’ofereixi un paquet nou, tria **Crea una clau mestra nova**. Descarrega o imprimeix el paquet o copia la clau. Si tries **Atura**, la sessió es manté oberta i el tauler torna a oferir el paquet el proper cop que un administrador iniciï la sessió.
+Si no vas desar el paquet durant la configuració, inicia la sessió al tauler com a administrador. Si al servidor no li consta que s’hagi desat el paquet, tria **Crea una clau mestra nova**. Descarrega o imprimeix el paquet o copia la clau. Si tries **Atura**, la sessió es manté oberta i el tauler torna a oferir el paquet el proper cop que un administrador iniciï la sessió.
 
 Tria **Imprimeix el paquet de recuperació**, escriu la clau mestra, torna a triar **Imprimeix el paquet de recuperació** i inicia la sessió quan se’t demani. Tria **Descarrega el PDF** o **Obre per imprimir**. Guarda el paquet sota clau, fora del servidor.
 

@@ -4,7 +4,7 @@ Usa **Copias de seguridad** en el panel para elegir dónde guardas las copias y 
 
 ## Paquete de recuperación {#recovery-pack}
 
-Si no guardaste el paquete durante la configuración, inicia sesión en el panel como administrador. Cuando se te ofrezca un paquete nuevo, elige **Crear una clave maestra nueva**. Descarga o imprime el paquete o copia la clave. Si eliges **Parar**, tu sesión sigue abierta y el panel vuelve a ofrecer el paquete la próxima vez que un administrador inicie sesión.
+Si no guardaste el paquete durante la configuración, inicia sesión en el panel como administrador. Si el servidor no tiene constancia de que se haya guardado el paquete, elige **Crear una clave maestra nueva**. Descarga o imprime el paquete o copia la clave. Si eliges **Parar**, tu sesión sigue abierta y el panel vuelve a ofrecer el paquete la próxima vez que un administrador inicie sesión.
 
 Elige **Imprimir el paquete de recuperación**, escribe tu clave maestra, elige **Imprimir el paquete de recuperación** y completa la identificación que te pida. Usa **Descargar PDF** o **Abrir para imprimir** y guarda el paquete bajo llave, fuera del servidor.
 

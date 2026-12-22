@@ -2038,7 +2038,7 @@ export const en = {
   "recovery_pack.make_master_key": "Make a new master key",
   "master_key_dialog.heading": "Make a new master key?",
   "master_key_dialog.setup":
-    "The box has no record of anyone saving the recovery pack during setup. A new pack replaces the master key. Earlier backups still need the old key.",
+    "The box has no record of anyone saving the recovery pack during setup.",
   "master_key_dialog.taken": "Someone has already downloaded, printed or copied a recovery pack.",
   "master_key_dialog.text":
     "Do this only if the master key is lost, or someone who should not have it may have seen it. Backups made before now still need the old key. Keep the old pack, and every earlier pack, for as long as you keep any backup that might need one of those keys. The new key is shown once, in a new recovery pack.",
@@ -7456,7 +7456,7 @@ export const es: Record<StringKey, string> = {
   "recovery_pack.make_master_key": "Crear una clave maestra nueva",
   "master_key_dialog.heading": "¿Crear una clave maestra nueva?",
   "master_key_dialog.setup":
-    "El servidor no tiene constancia de que se haya guardado el paquete de recuperación durante la configuración. Un paquete nuevo cambia la clave maestra. Las copias de seguridad anteriores siguen necesitando la clave antigua.",
+    "El servidor no tiene constancia de que se haya guardado el paquete de recuperación durante la configuración.",
   "master_key_dialog.taken":
     "Alguien ya ha descargado, impreso o copiado un paquete de recuperación.",
   "master_key_dialog.text":
