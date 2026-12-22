@@ -93,8 +93,8 @@ async function venue(db: Database): Promise<Venue> {
       {
         country: "ES",
         taxId: "66000001Y",
-        legalName: "Comensales SL",
-        name: "Sala",
+        legalName: "Diners SL",
+        name: "Main room",
         fiscalTerritory: "ES-common",
         invoiceLocales: ["es-ES"],
         addressLine1: "1 Main Street",

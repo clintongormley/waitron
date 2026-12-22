@@ -127,7 +127,7 @@ export const SERVER_NZ_KEEPS = {
     findings: 7,
   },
   "apps/server/src/receipt-preview-drafts.test.ts": {
-    reason: "Spanish and Catalan receipt header and footer translations",
+    reason: "Spanish and Catalan receipt header and footer translations and shared venue address",
     findings: 5,
   },
   "apps/server/src/receipt-styles.test.ts": {

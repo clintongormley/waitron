@@ -38,7 +38,7 @@ useVenueDb({
         .values({ name: "Back office agent", tokenHash: "x" })
         .returning({ id: printAgents.id });
       officeId = await insertA4Printer(tx, {
-        name: "Oficina",
+        name: "Office",
         host: "192.0.2.20",
         resolutionDpi: 600,
         agentId: agent!.id,

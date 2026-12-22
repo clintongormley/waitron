@@ -75,7 +75,7 @@ useVenueDb({
         .values({ name: "Back office agent", tokenHash: "x" })
         .returning({ id: printAgents.id });
       officeId = await insertA4Printer(tx, {
-        name: "Oficina",
+        name: "Office",
         host: "192.0.2.20",
         resolutionDpi: 600,
         agentId: agent!.id,
@@ -170,8 +170,8 @@ async function extraOffice(name: string) {
 /** Runs `act` with extra A4 printers that are switched off afterwards, for the suites after it. */
 async function withExtraOffices(act: (extra: { upstairs: string; off: string }) => Promise<void>) {
   const extra = {
-    upstairs: await extraOffice("Arriba"),
-    off: await extraOffice("Apagada"),
+    upstairs: await extraOffice("First floor"),
+    off: await extraOffice("Disabled"),
   };
   await inTx(venue, (tx) =>
     tx.update(printers).set({ active: false }).where(eq(printers.id, extra.off)),
@@ -539,7 +539,7 @@ describe("the order detail's delivery status", () => {
           print: {
             printers: [
               { id: venue.printerId, name: "Receipt printer", kind: "receipt" },
-              { id: officeId, name: "Oficina", kind: "a4" },
+              { id: officeId, name: "Office", kind: "a4" },
             ],
             designation: "original",
           },
@@ -575,8 +575,8 @@ describe("the order detail's delivery status", () => {
             print: {
               printers: [
                 { id: venue.printerId, name: "Receipt printer", kind: "receipt" },
-                { id: upstairs, name: "Arriba", kind: "a4" },
-                { id: officeId, name: "Oficina", kind: "a4" },
+                { id: upstairs, name: "First floor", kind: "a4" },
+                { id: officeId, name: "Office", kind: "a4" },
               ],
               designation: "original",
             },
@@ -913,7 +913,7 @@ describe("dashboard email", () => {
       await emailIt(venue.adminDashboard, billId, { requestKey: key }),
       await emailIt(venue.adminDashboard, billId, {
         requestKey: key,
-        recipient: "otra@example.test",
+        recipient: "other@example.test",
       }),
       await emailIt(venue.adminDashboard, billId),
     ];
@@ -946,7 +946,7 @@ describe("dashboard email", () => {
     expect(JSON.stringify(await deliveriesOf(saleId))).toContain(CUSTOMER_EMAIL);
     for (const haystack of [responses, logs]) {
       expect(haystack).not.toContain("private.customer");
-      expect(haystack).not.toContain("otra@");
+      expect(haystack).not.toContain("other@");
     }
   });
 });
@@ -986,7 +986,7 @@ describe("dashboard print on a receipt printer", () => {
           print: {
             printers: [
               { id: venue.printerId, name: "Receipt printer", kind: "receipt" },
-              { id: officeId, name: "Oficina", kind: "a4" },
+              { id: officeId, name: "Office", kind: "a4" },
             ],
           },
         },
@@ -1051,8 +1051,8 @@ describe("dashboard print on a receipt printer", () => {
       inTx(venue, (tx) =>
         createPrinter(tx, { name, transport: "cloud_poll", pollId: `poll-${randomUUID()}` }),
       );
-    const off = (await make("Apagada")).id;
-    const deleted = (await make("Borrada")).id;
+    const off = (await make("Disabled")).id;
+    const deleted = (await make("Deleted")).id;
     await inTx(venue, async (tx) => {
       await tx.update(printers).set({ active: false }).where(eq(printers.id, off));
       await tx

@@ -54,7 +54,7 @@ function venueRequest() {
     country: "ES",
     taxId: "00000001K",
     legalName: "Deli Test SL",
-    name: "Sala principal",
+    name: "Main room",
     fiscalTerritory: "ES-common",
     invoiceLocales: ["es-ES"],
     operationDescription: "In-store sale",
