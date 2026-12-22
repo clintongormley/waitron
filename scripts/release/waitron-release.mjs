@@ -165,7 +165,7 @@ export async function tagRelease({ version, run }) {
   const subject = isStableVersion(version) ? `Waitron ${version}` : `Waitron prerelease ${version}`;
   run("git", ["tag", "-a", tag, "-m", subject]);
   try {
-    run("git", ["push", "origin", tag], SHOWN);
+    run("git", ["push", "origin", tag], { show: true, timeout: 60 * 60_000 });
   } catch (error) {
     try {
       run("git", ["tag", "-d", tag]);
