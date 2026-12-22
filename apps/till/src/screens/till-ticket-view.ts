@@ -97,23 +97,19 @@ export class TillTicketView extends LitElement {
   @property({ type: Boolean }) useDeviceInvoicePrinter = false;
   @property({ type: Boolean }) receiptCopiesOnly = false;
   @property({ type: Boolean }) refundable = false;
-  /** With `saleId`, offers a past receipt's Make it a full invoice. */
   @property({ attribute: false }) fullInvoiceApi?: TillReceiptFullInvoice["api"];
   @property() saleId = "";
-  /** With `saleId`, offers a past full invoice's Change customer. */
   @property({ attribute: false }) customerChangeApi?: TicketActions["customerChangeApi"];
   @property() fullInvoiceLine = "";
   @property({ attribute: false }) fullInvoiceLineParts: EndLineParts = NO_END_PARTS;
   /** A full invoice made from this receipt during this sign-in when the till did not open it. */
   @property() fullInvoiceMade = "";
-  /** True only while the issuance-time original action remains available on this completion screen. */
   @property({ type: Boolean }) originalReceiptAvailable = false;
   @property({ attribute: false }) originalReceiptPrint?: OriginalReceiptPrint;
   @property({ type: Boolean }) originalReceiptBusy = false;
   @property({ type: Boolean }) originalReceiptReadFailed = false;
   @property({ type: Boolean }) canPrintReceipt = true;
   @property({ type: Boolean }) canOpenDrawer = true;
-  /** A full invoice's delivery status; undefined until read. */
   @property({ attribute: false }) deliveries?: InvoiceDeliveryStatus | null;
   @property({ type: Boolean }) deliveriesReadFailed = false;
   @property({ type: Boolean }) deliveryBusy = false;
@@ -232,6 +228,8 @@ export class TillTicketView extends LitElement {
     const receipt = this.printDocument === "receipt";
     const designation = this.receiptDesignation();
     const destination = this.receiptEquipment?.resolved;
+    const firstRead =
+      !this.receiptEquipment && this.invoicePrinterLoading && !this.invoicePrinterReadFailed;
     return html`<section class="invoice-printer" aria-label=${t("document.print")}>
       <wt-button
         data-test="document-print-toggle"
@@ -262,8 +260,10 @@ export class TillTicketView extends LitElement {
                       ${receipt || !this.#showBillA4Printer ? this.renderInvoicePrinter() : nothing}
                       ${
                         receipt
-                          ? designation === null
-                            ? nothing
+                          ? designation === null || firstRead
+                            ? destination || firstRead
+                              ? html`<div class="receipt-print-space" aria-hidden="true"></div>`
+                              : nothing
                             : destination == null
                               ? this.renderReceiptPrinterNote(designation)
                               : html`<wt-button

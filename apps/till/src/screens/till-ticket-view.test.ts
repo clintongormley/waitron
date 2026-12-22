@@ -2690,6 +2690,83 @@ describe("A790 recorded document then printer", () => {
   const noPrinter = (el: TillTicketView) => part(el, "receipt-no-printer")?.textContent?.trim();
   const done: OriginalReceiptPrint = { status: "done", jobId: "original", canRetry: false };
 
+  const positions = (el: TillTicketView) =>
+    [
+      part(el, "document-back")!,
+      part(el, "open-drawer")!,
+      el.shadowRoot!.querySelector(".new-sale")!,
+    ].map((button) => button.getBoundingClientRect().top);
+  it("keeps actions still while refreshing an empty receipt printer list", async () => {
+    const { el } = await mountChoice(
+      {
+        originalReceiptPrint: done,
+        receiptEquipment: roleOf("receipt", null, []),
+      },
+      "F2",
+    );
+    await press(el, "document-print-toggle");
+    const before = positions(el);
+    el.invoicePrinterLoading = true;
+    await el.updateComplete;
+    expect(positions(el)).toEqual(before);
+    el.invoicePrinterLoading = false;
+    el.originalReceiptPrint = { ...done, status: "queued" };
+    await el.updateComplete;
+    expect(positions(el)).toEqual(before);
+  });
+
+  it("keeps actions still when the original finishes and the copy appears", async () => {
+    const { el } = await mountChoice(
+      {
+        originalReceiptPrint: { ...done, status: "queued" },
+      },
+      "F2",
+    );
+    await press(el, "document-print-toggle");
+    expect(part(el, "reprint")).toBeNull();
+    const before = positions(el);
+    el.originalReceiptPrint = done;
+    await el.updateComplete;
+    expect(part(el, "reprint")).not.toBeNull();
+    expect(positions(el)).toEqual(before);
+  });
+
+  it.each([
+    [390, true],
+    [390, false],
+    [844, true],
+    [1280, true],
+  ] as const)(
+    "keeps all three actions still when the one-line copy appears at %i px (list open: %s)",
+    async (width, open) => {
+      const previous = [innerWidth, innerHeight] as const;
+      await page.viewport(width, 844);
+      try {
+        const { el } = await mountChoice(
+          {
+            canOpenDrawer: true,
+            originalReceiptAvailable: false,
+            originalReceiptPrint: done,
+            receiptEquipment: undefined,
+            invoicePrinterLoading: true,
+          },
+          "F2",
+        );
+        await press(el, "document-print-toggle");
+        if (!open) await press(el, "invoice-printer-toggle");
+        expect(part(el, "reprint")).toBeNull();
+        const before = positions(el);
+        el.receiptEquipment = roleOf("receipt", bar, [bar]);
+        el.invoicePrinterLoading = false;
+        await el.updateComplete;
+        expect(part(el, "reprint")!.textContent).toContain("Print a copy on Bar");
+        expect(positions(el)).toEqual(before);
+      } finally {
+        await page.viewport(...previous);
+      }
+    },
+  );
+
   it.each([
     ["an F2 copy", "F2", done, "reprint", uiText("document.no_receipt_printer_assigned_copy")],
     ["an F1 copy", "F1", done, "reprint", uiText("document.no_receipt_printer_assigned_copy")],

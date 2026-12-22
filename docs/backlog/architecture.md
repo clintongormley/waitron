@@ -8,13 +8,8 @@ their full text.
 Owner, 2026-12-02. Grey shapes while loading on every app (the till's first read, timer and notice), a pale red notice box
 with Try again for a failed load, a grey sentence centred in the list's frame for nothing here.
 
-**Paid (A2240, Lane H, 22 December 2026).** Keep Back, Open drawer and New sale in place
-when “Print a copy on Bar” appears above them. In
-`apps/till/src/screens/till-ticket-view.ts`, `#renderDocumentPrinter` waits for the printer
-list to identify Bar, and `receiptDesignation()` withholds the copy action while the original
-receipt is queued or printing. Either answer can add a row and move the buttons down 52 px.
-Allow for wrapped printer names and messages of different heights when a printer is missing,
-switched off or could not be read.
+**Paid.** Keep Back, Open drawer and New sale in place when a printer name or message
+wraps, no printer is selected, the printer is off or missing, or the list fails to load.
 
 A missing order keeps its own message.
 Shared tables and the Menus and Set menus lists show the loading shapes. Servers and the alerts
