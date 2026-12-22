@@ -7,9 +7,10 @@ import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type {
   CloseWithoutPayingRequest,
+  CloseWithoutPayingResult,
   CloseWithoutPayingView,
 } from "../api/close-without-paying-types.js";
-import type { StaffMember } from "../api/device-session-api.js";
+import type { DeviceEquipment, StaffMember } from "../api/device-session-api.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
@@ -25,7 +26,9 @@ import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import type { BillPaying, PayingOrder } from "../state/table-pay-quote.js";
 import { APPROVER_REFUSALS } from "../state/late-send.js";
 import { otherBillRefused } from "../state/table-action-checks.js";
+import { NO_RECEIPT_PRINTER } from "../widgets/give-back-steps.js";
 import { approverRefusal, type ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
+import { receiptPrinterFault } from "./receipt-printer-note.js";
 import "../widgets/close-without-paying-screen.js";
 import "../widgets/supervisor-override-dialog.js";
 
@@ -36,6 +39,8 @@ export interface CloseWithoutPayingHost {
   readonly orderParty: TableParty | null;
   readonly partyBills: readonly PartyBill[];
   readonly activeTabId: string | undefined;
+  readonly deviceEquipment: DeviceEquipment | null;
+  readonly mayPrintReceipt: boolean;
   readonly renderRoot: HTMLElement | DocumentFragment;
   readonly copiedBills: Pick<CopiedBillQuestion, "refused">;
   readonly billDiscounts: Pick<BillDiscountsController, "ask">;
@@ -56,7 +61,7 @@ export interface CloseWithoutPayingHost {
   refreshAfterWrite(list: "held", message: "refresh.held_after_sale"): Promise<void>;
   onTableClosed(partyId: string, visit: number, sent: Sent): Promise<void>;
   onTableRefusal(error: unknown): Promise<void>;
-  hasLeftParty(partyId: string, sent: Sent): boolean;
+  hasLeftParty(partyId: string | undefined, sent: Sent): boolean;
   rereadAmounts(billId: string, visit: number): Promise<void>;
   loadPartyBills(): Promise<unknown>;
   retakePartyFromFloor(): Promise<boolean>;
@@ -404,12 +409,12 @@ export class CloseWithoutPaying {
     const sent = this.host.sentNow();
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
     try {
-      const { state } = await this.host.resend(
+      const result = await this.host.resend(
         (signal) => asked.api.closeWithoutPaying(closing.billId, request, { signal }),
         limit.signal,
         live,
       );
-      if (live()) await this.#done(closing, visit, sent, state);
+      if (live()) await this.#done(closing, visit, sent, result);
     } catch (error) {
       if (!live()) return;
       if (isNetworkFailure(error))
@@ -426,7 +431,28 @@ export class CloseWithoutPaying {
     }
   }
 
-  async #done(closing: Closing, visit: number, sent: Sent, state: "open" | "closed") {
+  /** Why the receipt the box filed did not print, when it answered one that went nowhere: this
+   * device's printer fault when the box queued nothing. A switched-off printer's own sentence names
+   * the printer, so it gets the plain one. */
+  #unprinted({ receiptPrint }: CloseWithoutPayingResult): StringKey | undefined {
+    if (receiptPrint === undefined) return undefined;
+    const role = this.host.mayPrintReceipt
+      ? this.host.deviceEquipment?.roles.find(({ role }) => role === "receipt")
+      : NO_RECEIPT_PRINTER;
+    const kind =
+      receiptPrint.status === "not_queued"
+        ? receiptPrinterFault(role, "document.no_receipt_printer_assigned")?.kind
+        : undefined;
+    if (kind === "none") return "document.no_printers_note";
+    if (kind === "unchosen") return "document.no_receipt_printer_assigned";
+    return "paid.receipt_failed";
+  }
+
+  async #done(closing: Closing, visit: number, sent: Sent, result: CloseWithoutPayingResult) {
+    const unprinted = this.#unprinted(result);
+    const say = () => {
+      if (unprinted !== undefined) this.host.errorKey = unprinted;
+    };
     if (this.#closing?.id === closing.id) {
       this.#closing = null;
       this.update();
@@ -435,6 +461,7 @@ export class CloseWithoutPaying {
       if (!this.#current(closing)) return;
       // The box reports the party state. A Counter order has no party even while a refund is due.
       if (holdsMoney(closing.view)) {
+        say();
         await this.#refund(closing.view.paid, {
           surface: "counter",
           billId: closing.billId,
@@ -442,13 +469,19 @@ export class CloseWithoutPaying {
         });
       } else {
         this.host.releaseCounterOrder(closing.billId);
+        say();
         await this.host.refreshAfterWrite("held", "refresh.held_after_sale");
       }
       return;
     }
-    if (state === "closed") await this.host.onTableClosed(closing.partyId, visit, sent);
-    else if (!this.host.hasLeftParty(closing.partyId, sent)) {
+    const left = this.host.hasLeftParty(closing.partyId, sent);
+    if (result.state === "closed") {
+      await this.host.onTableClosed(closing.partyId, visit, sent);
+      // The table's party is gone from the screen now, so any party there is another one.
+      if (!left && !this.host.hasLeftParty(undefined, sent)) say();
+    } else if (!left) {
       await this.host.rereadAmounts(closing.billId, visit);
+      if (!this.host.hasLeftParty(closing.partyId, sent)) say();
       if (holdsMoney(closing.view) && this.host.activeTabId === closing.billId) {
         void this.host.rereadBillDraftNow();
         await this.#refund(closing.view.paid, { surface: "table", billId: closing.billId, visit });

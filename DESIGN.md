@@ -2047,6 +2047,12 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   - **Foot:** one main button, teal for "Record €24.50 unpaid", red for "Cancel Bill 1" and "Cancel
     and refund €20.00". Back joins it at the left only when a message shows above them. "A corrected
     receipt prints." shows there, muted and centred, when one will.
+  - **After the press, when the corrected receipt neither printed nor went by email:** the till says
+    "No receipt printer is available to this device.", "No receipt printer is assigned to this
+    device." or, for any other cause, "Receipt could not print". On the floor and the Counter's list
+    it is the floating red box; on an order that stays open, the red line in its foot, still there
+    after the refund window closes (Patterns, "Refusal line"). If another table is open by then,
+    nothing shows (the watcher, 22 Dec 2026 03:58, A2011 part 3m; not an owner decision).
   - **After "Someone else changed this bill.":** each dish that is new or has moved, and the bottom
     total if it changed, are tinted `surface-lifted` until the main button is next pressed.
 - **Table and bill menus, the bill switcher, Move dishes:** `mockups/2026-12-09-order-screen-quieter/`

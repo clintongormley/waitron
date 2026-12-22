@@ -3,7 +3,7 @@ import { TillNavigation } from "./till-navigation.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { openDialogs, pageEntry, pressBack, pressForward, settledAt } from "../test/window-back.js";
 import { invoiceScreen, refusalFullInvoice } from "../test/invoice-screen.js";
-import { appRefusal, appText } from "../test/order-refusal.js";
+import { appRefusal, appRefusals, appText } from "../test/order-refusal.js";
 import { deferred } from "../test/clock-app.js";
 import { pressCashFoot, pressCashKeys } from "../test/cash-pay.js";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
@@ -4801,6 +4801,75 @@ it.each(["cancel", "unpaid", "changed"])(
     } else expect(counter.store.id).not.toBe("placed-order");
   },
 );
+
+it.each([
+  ["on the Counter's list: nothing when the box's answer names no print", false, undefined],
+  ["on the Counter's list: why the receipt did not print", false, "not_queued"],
+  ["behind and after the refund window: why the credit did not print", true, "not_queued"],
+] as const)("Counter close says %s", async (_, held, status) => {
+  const empty = { total: "0.00", dishes: [], cancelSlip: false };
+  const payment = paymentOf({ id: "p1", applied: "5.00", tendered: "5.00" });
+  let closed = false;
+  const { el } = await sentWaitingOrder(
+    () => "no",
+    {
+      getDeviceEquipment: vi
+        .fn()
+        .mockResolvedValue({ roles: [roleOf("receipt", null, [BAR_PRINTER])] }),
+      getBillBalance: vi.fn(async () =>
+        balanceOf({
+          workingOrderId: "placed-order",
+          status: "placed",
+          total: closed ? "0.00" : "35.00",
+          ...(held && { payments: [payment], received: "5.00" }),
+          outstanding: closed ? "0.00" : "35.00",
+          ...(held && closed && { overpaid: "5.00", cancelled: true as const }),
+        }),
+      ),
+      readCloseWithoutPaying: vi.fn().mockResolvedValue({
+        ending: held ? "cancel" : "unpaid",
+        receipt: null,
+        served: empty,
+        sent: empty,
+        held: empty,
+        payments: [],
+        paid: held ? "5.00" : "0.00",
+        tips: "0.00",
+        unpaid: "35.00",
+        correctedReceiptPrints: false,
+        needs: [],
+        refusal: null,
+        shown: "box-preview",
+      }),
+      closeWithoutPaying: vi.fn(async () => {
+        closed = true;
+        return {
+          state: "closed",
+          departures: [],
+          ...(status && { receiptPrint: { status, thisDevice: true } }),
+        };
+      }),
+    },
+    "ready-printed",
+  );
+  const said = () => appRefusals(el).map((line) => line.textContent!.trim());
+  const counter = el.shadowRoot!.querySelector("till-counter-screen")!;
+  emit(counter, "close-without-paying", { workingOrderId: "placed-order", counterLabel: "No. 7" });
+  await flush(el);
+  await userEvent.click(
+    el.shadowRoot!.querySelector("till-close-without-paying")!.shadowRoot!.querySelector(".main")!,
+  );
+  await flush(el);
+  const line = status ? ["No receipt printer is assigned to this device."] : [];
+  const refund = () => el.shadowRoot!.querySelector("till-bill-refund-dialog");
+  expect(refund() !== null).toBe(held);
+  expect(counter.store.id === "placed-order").toBe(held);
+  expect(said()).toEqual(line);
+  if (!held) return;
+  emit(refund()!, "bill-refund-close");
+  await expect.poll(refund).toBeNull();
+  expect(said()).toEqual(line);
+});
 
 it("Counter close offers a refund when cancelling a printed order holding money", async () => {
   const empty = { total: "0.00", dishes: [], cancelSlip: false };

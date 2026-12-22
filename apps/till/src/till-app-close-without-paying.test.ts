@@ -5,8 +5,8 @@ import { formatMoney } from "@waitron/shared";
 import { TillApp } from "./till-app.js";
 import { cancelReason, cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
-import { appText } from "../test/order-refusal.js";
 import { codeMessage } from "./i18n/codes.js";
+import { appRefusals, appText } from "../test/order-refusal.js";
 import type { CloseWithoutPayingView, TillApi } from "./api/client.js";
 import type { TillCloseWithoutPaying } from "./widgets/close-without-paying-screen.js";
 import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
@@ -14,6 +14,7 @@ import type { BillBalance, BillPaymentResult, BillPaymentView } from "./api/paym
 import type { BillRefunding } from "./state/till-app-types.js";
 import type { TillBillRefundDialog } from "./widgets/bill-refund-dialog.js";
 import {
+  BAR_PRINTER,
   balanceOf,
   billOf,
   closeBillPay,
@@ -29,10 +30,12 @@ import {
   openTable,
   paymentOf,
   resetBillPayDrafts,
+  roleOf,
   skipGuestBill,
   stubApi,
   tableOrder,
   text,
+  till,
   type,
 } from "../test/bill-pay-app.js";
 import { takeCash } from "../test/cash-pay.js";
@@ -171,6 +174,60 @@ async function openClose(api = closeApi(), beforeOpen = () => {}) {
   await flush(el, 5);
   return { el, api };
 }
+
+const said = (el: TillApp) => appRefusals(el).map((line) => line.textContent!.trim());
+const NOT_QUEUED = { status: "not_queued", thisDevice: true } as const;
+const OFF_PRINTER = { ...BAR_PRINTER, available: false };
+const causes: [string, ReturnType<typeof roleOf> | null, string, string, string][] = [
+  [
+    "no printer is available to the till",
+    roleOf("receipt", null, []),
+    "not_queued",
+    "No receipt printer is available to this device.",
+    "Este dispositivo no tiene ninguna impresora de tickets disponible.",
+  ],
+  [
+    "the till may not print receipts",
+    null,
+    "not_queued",
+    "No receipt printer is available to this device.",
+    "Este dispositivo no tiene ninguna impresora de tickets disponible.",
+  ],
+  [
+    "no printer is assigned to the till",
+    roleOf("receipt", null, [BAR_PRINTER]),
+    "not_queued",
+    "No receipt printer is assigned to this device.",
+    "Este dispositivo no tiene ninguna impresora de tickets asignada.",
+  ],
+  [
+    "the till's printer is switched off",
+    roleOf("receipt", OFF_PRINTER, [OFF_PRINTER]),
+    "not_queued",
+    "Receipt could not print",
+    "No se pudo imprimir el ticket",
+  ],
+  [
+    "the box could not write the print",
+    roleOf("receipt", BAR_PRINTER, [BAR_PRINTER]),
+    "not_queued",
+    "Receipt could not print",
+    "No se pudo imprimir el ticket",
+  ],
+  [
+    "the print failed",
+    roleOf("receipt", null, []),
+    "failed",
+    "Receipt could not print",
+    "No se pudo imprimir el ticket",
+  ],
+];
+const printsOn = (role: ReturnType<typeof roleOf> | null) => ({
+  getTill: vi.fn().mockResolvedValue(role === null ? { ...till, capabilities: [] } : till),
+  getDeviceEquipment: vi
+    .fn()
+    .mockResolvedValue({ roles: [role ?? roleOf("receipt", BAR_PRINTER, [BAR_PRINTER])] }),
+});
 
 async function press(el: TillApp): Promise<void> {
   confirmButton(el).click();
@@ -691,6 +748,113 @@ it("takes the order column on a wide till, the menu side dimmed", async () => {
   expect(screen(el)!.panelInset).toBe(inset);
 });
 
+describe("a receipt that was neither printed nor emailed", () => {
+  const answering = (state: "open" | "closed", receiptPrint?: object) =>
+    vi.fn().mockResolvedValue({ state, departures: [], ...(receiptPrint && { receiptPrint }) });
+
+  it.each(
+    causes.flatMap((cause) =>
+      (["open", "closed"] as const).map((state) => [state, ...cause] as const),
+    ),
+  )(
+    "with the table left %s, says why where the person is: %s",
+    async (state, _, role, status, en, es) => {
+      const { el } = await openClose(
+        closeApi({
+          ...printsOn(role),
+          closeWithoutPaying: answering(state, { status, thisDevice: true }),
+        }),
+      );
+      await press(el);
+      expect(screen(el)).toBeNull();
+      expect(said(el)).toEqual([en]);
+      expect(floor(el) !== null && tableOrder(el) === null).toBe(state === "closed");
+      setLocale("es");
+      el.requestUpdate();
+      await flush(el);
+      expect(said(el)).toEqual([es]);
+    },
+  );
+
+  it.each(["open", "closed"] as const)(
+    "says nothing when the box's answer names no print, the table left %s",
+    async (state) => {
+      const { el } = await openClose(
+        closeApi({
+          ...printsOn(roleOf("receipt", null, [])),
+          closeWithoutPaying: answering(state),
+        }),
+      );
+      await press(el);
+      expect(screen(el)).toBeNull();
+      expect(said(el)).toEqual([]);
+    },
+  );
+
+  it.each(["open", "closed"] as const)(
+    "says nothing on another table opened before the box answered, the first left %s",
+    async (state) => {
+      let answer!: (result: object) => void;
+      const { el } = await openClose(
+        closeApi({
+          ...printsOn(roleOf("receipt", null, [])),
+          closeWithoutPaying: vi.fn(() => new Promise((resolve) => (answer = resolve))),
+          getTablesState: vi
+            .fn()
+            .mockResolvedValue([
+              heldTable(),
+              { ...heldTable({ id: "v5", tableIds: ["t5"] }), id: "t5", label: "5" },
+            ]),
+        }),
+      );
+      await press(el);
+      emit(tableOrder(el), "back-to-floor");
+      await waitForTableExit(el);
+      emit(floor(el), "open-table", { tableId: "t5", seated: true });
+      await expect.poll(() => tableOrder(el)?.party?.id).toBe("v5");
+      answer({ state, departures: [], receiptPrint: NOT_QUEUED });
+      await flush(el, 6);
+      expect(tableOrder(el).party!.id).toBe("v5");
+      expect(said(el)).toEqual([]);
+    },
+  );
+
+  it.each(["open", "closed"] as const)(
+    "says nothing on another table opened while the floor is read after the answer, the first left %s",
+    async (state) => {
+      let answer!: (result: object) => void;
+      const table5 = { ...heldTable({ id: "v5", tableIds: ["t5"] }), id: "t5", label: "5" };
+      const tables = [heldTable(), table5];
+      const { el, api } = await openClose(
+        closeApi({
+          ...printsOn(roleOf("receipt", null, [])),
+          closeWithoutPaying: vi.fn(() => new Promise((resolve) => (answer = resolve))),
+          getTablesState: vi.fn().mockResolvedValue(tables),
+        }),
+      );
+      const toFloor = async () => {
+        emit(tableOrder(el), "back-to-floor");
+        await waitForTableExit(el);
+      };
+      await press(el);
+      if (state === "closed") await toFloor();
+      let readFloor!: () => void;
+      const held = new Promise<void>((resolve) => (readFloor = resolve));
+      const reads = vi.mocked(api.getTablesState).mock.calls.length;
+      vi.mocked(api.getTablesState).mockImplementationOnce(() => held.then(() => tables));
+      answer({ state, departures: [], receiptPrint: NOT_QUEUED });
+      await expect.poll(() => vi.mocked(api.getTablesState).mock.calls.length).toBe(reads + 1);
+      if (state === "open") await toFloor();
+      emit(floor(el), "open-table", { tableId: "t5", seated: true });
+      await expect.poll(() => tableOrder(el)?.party?.id).toBe("v5");
+      readFloor();
+      await flush(el, 6);
+      expect(tableOrder(el).party!.id).toBe("v5");
+      expect(said(el)).toEqual([]);
+    },
+  );
+});
+
 describe("a bill cancelled while it holds money", () => {
   const receipt = {
     number: "T-7",
@@ -817,6 +981,28 @@ describe("a bill cancelled while it holds money", () => {
     expect(refundsSent(api)).toMatchObject([
       { appliedAmount: "20.00", tipAmount: "2.00", manualConfirmed: true },
     ]);
+  });
+
+  it("says its credit did not print behind the refund window, and still once that closes", async () => {
+    const api = cancelApi(
+      heldView,
+      balanceOf({ status: "placed", saleId: "sale-7" }),
+      waiting(tipped),
+    );
+    const cancel = vi.mocked(api.closeWithoutPaying).getMockImplementation()!;
+    Object.assign(api, printsOn(roleOf("receipt", null, [BAR_PRINTER])), {
+      closeWithoutPaying: vi.fn(async (...args: Parameters<typeof cancel>) => ({
+        ...(await cancel(...args)),
+        receiptPrint: NOT_QUEUED,
+      })),
+    });
+    const { el } = await openClose(api);
+    await press(el);
+    expect(refundDialog(el)).not.toBeNull();
+    const line = "No receipt printer is assigned to this device.";
+    expect(said(el)).toEqual([line]);
+    await closeRefund(el);
+    expect(said(el)).toEqual([line]);
   });
 
   const cash = paymentOf({ applied: "8.00", tendered: "8.00", refundNeeds: tipped.refundNeeds });

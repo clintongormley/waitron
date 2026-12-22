@@ -1,3 +1,4 @@
+import type { CorrectionReceiptPrint } from "./give-back-types.js";
 import type { BillEditExpected } from "./order-types.js";
 
 /** One dish on the Close without paying screen, as `apps/server/src/close-without-paying.ts`'s
@@ -59,4 +60,6 @@ export interface CloseWithoutPayingResult {
     invoiceNumber: string;
     amount: string;
   }[];
+  /** Only when a receipt this filed neither printed nor went by email. */
+  receiptPrint?: CorrectionReceiptPrint;
 }

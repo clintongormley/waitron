@@ -55,9 +55,9 @@ A reopened bill that closes by itself when it can neither email nor print lists 
 delivered, but still records `closed_how = 'printed'` (`apps/server/src/bill-reopen-close.ts`).
 Close without paying (`apps/server/src/close-without-paying-cancel.ts`, `close-without-paying.ts`), Reopen to split
 (`apps/server/src/split-after-print.ts`) and Pay for items (`apps/server/src/pay-for-items.ts`, through
-`split-after-print.ts`) deliver a corrected receipt or credit through `deliverPartialCorrective`, and unlike a refund no
-screen says when it did not print; Close without paying's "A corrected receipt prints." can promise a print the box then
-could not queue, and emails or lists instead.
+`split-after-print.ts`) deliver a corrected receipt or credit through `deliverPartialCorrective`. Reopen to split and Pay
+for items do not say on the till when it neither printed nor went by email; Close without paying does, unless another table
+is open by then. Its "A corrected receipt prints." can promise a print the box then could not queue, and emails or lists instead.
 When another till's Check again finishes a card refund and files its correction, the box files the corrective
 under the till that opened the correction (`fileCorrectionAutomatically`, `apps/server/src/invoice-correction-alerts.ts`)
 but prints it at the till that asked. When nothing was queued there, that till shows "Receipt could not print"
