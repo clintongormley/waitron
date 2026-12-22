@@ -48,7 +48,7 @@ import {
 } from "./table-pay-quote.js";
 import type { TableBillActionsHost } from "../screens/table-bill-actions.js";
 import type { BillRevisions } from "../api/floor-api.js";
-import type { AllocationPreview, BillBalance } from "../api/payments-api.js";
+import type { AllocationPreview, BillBalance, Tender } from "../api/payments-api.js";
 import type { BillPaymentInFlight, PendingBillPayment } from "./till-app-types.js";
 
 type Actions = Pick<
@@ -125,33 +125,10 @@ export class BillPaymentChecks {
   private set billPaying(open: BillPaying) {
     this.shared.showBillPaying(open);
   }
-  async refreshCheckedCard(id: number, balance: BillBalance) {
+  refreshFoundInvoice(id: number, found: NonNullable<PayingOrder["found"]>) {
     const open = this.actions.billPayingNow(id);
-    if (!open?.found || open.balance !== balance || !open.refusal || open.busy) return;
-    this.billPaying = { ...open, busy: true };
-    await this.host.refreshCollection(open.billId, id);
-    const now = this.actions.billPayingNow(id);
-    if (now?.busy && now.refusal === open.refusal)
-      this.billPaying = { ...now, balance: null, busy: false };
-  }
-
-  refreshFoundInvoice(
-    id: number,
-    found: NonNullable<PayingOrder["found"]>,
-    checked?: { balance: BillBalance; owedWas?: string },
-  ) {
-    const open = this.actions.billPayingNow(id);
-    if (!open?.found || !open.refusal) return;
-    if (!checked && open.refusal.code !== "invoice.choice_changed") return;
-    this.billPaying = {
-      ...open,
-      found: { ...open.found, ...found },
-      ...(checked && {
-        balance: checked.balance,
-        busy: false,
-        refusal: { ...open.refusal, owedWas: checked.owedWas },
-      }),
-    };
+    if (open?.found && open.refusal?.code === "invoice.choice_changed")
+      this.billPaying = { ...open, found: { ...open.found, ...found } };
   }
   /** True, after the dialog says why, when the bill on screen has an unsent dish: no new payment
    * starts from the dialog then, as none does from the screen's quiet Pay, however long the
@@ -475,8 +452,23 @@ export class BillPaymentChecks {
     return this.host.paymentsOut.has(billId);
   }
 
-  clearFoundPayment(billId: string): boolean {
-    return !this.billPaymentSending(billId) && this.host.unansweredPayments.delete(billId);
+  /** Forgets the bill's unanswered payment once `balance` answers its key. A settled bill takes no
+   * later payment, so there a missing key is one the box never recorded, returned to be said. */
+  answeredBy(billId: string, balance?: BillBalance): "waiting" | "recorded" | Tender["method"] {
+    const held = this.host.unansweredPayments.get(billId);
+    if (held?.unconfirmed !== true) return "recorded";
+    const key = held.request.submissionId;
+    const kept = balance?.payments.find((payment) => payment.submissionId === key);
+    if (!balance || this.billPaymentSending(billId) || kept?.state === "pending") return "waiting";
+    if (
+      !kept &&
+      (balance.status !== "settled" ||
+        balance.outstanding !== "0.00" ||
+        balance.reserved !== "0.00")
+    )
+      return "waiting";
+    this.host.unansweredPayments.delete(billId);
+    return kept?.state === "received" ? "recorded" : held.request.method;
   }
 
   unconfirmedTender(billId: string): boolean {

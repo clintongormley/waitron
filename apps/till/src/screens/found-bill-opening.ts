@@ -12,7 +12,6 @@ import { owingTableBill } from "../state/bill-edit.js";
 import type { CustomerChangeOpen } from "./till-receipt-customer-change.js";
 import type { CustomerChangeFlow } from "../customer-change-flow.js";
 import type { FullInvoiceReissueFlow } from "../full-invoice-reissue-flow.js";
-import { heldInvoiceOf, shownInvoiceOf } from "../state/held-invoice.js";
 import type { CounterPlacementOptions } from "./till-counter-placement.js";
 import { heldOrderLoadRefusal } from "../till-app-helpers.js";
 import type { CardOutcomeMark } from "../state/presented-reader.js";
@@ -760,26 +759,23 @@ export class FoundBillOpening {
         },
       });
     } catch (error) {
-      if (current()) h.setErrorKey(heldOrderLoadRefusal(error));
+      if (!current()) return;
+      if (isOrderGone(error) && h.paymentChecks().billPaymentHeld(workingOrderId)) {
+        if (!(await collection.closeRefreshedBill(h, workingOrderId, false)))
+          h.setErrorKey("sale.unconfirmed");
+      } else h.setErrorKey(heldOrderLoadRefusal(error));
     } finally {
       if (session === h.operatorSession() && visit === this.visit) h.setFindBillBusy(false);
     }
   }
   async rereadFoundInvoice(billId: string): Promise<void> {
-    const observation = this.#collectionObservation;
-    const row = await this.host
-      .api()
-      .getFindBill(billId)
-      .catch(() => undefined);
-    if (row?.workingOrderId !== billId || this.#collectionObservation !== observation) return;
-    if (observation?.billId === billId)
-      this.#collectionObservation = {
-        ...observation,
-        row,
-        shownInvoice: shownInvoiceOf(heldInvoiceOf(undefined, row)),
-      };
+    const before = this.observation;
+    if (before?.billId !== billId) return;
+    const api = this.host.api();
+    const row = await api.getFindBill(billId).catch(() => undefined);
+    if (row?.workingOrderId === billId && before === this.observation)
+      this.#collectionObservation = { ...before, ...collection.invoiceUpdate(row) };
   }
-
   #canLoadFoundCounterBill(): boolean {
     return (
       this.host.opening.formFactor() === "till" &&
@@ -803,9 +799,13 @@ export class FoundBillOpening {
   }
 
   backToCollection(open: BillPaying): boolean {
-    if (!open.found || !this.host.findingBill()) return false;
+    if (!open.found) return false;
+    if (!this.host.findingBill()) {
+      this.host.renderRoot().querySelector("till-find-bill-screen")?.readAgain();
+      return false;
+    }
     this.host.closeBillPaying();
-    void this.refreshCollection(open.billId, undefined, true);
+    void collection.refreshCollection(this.host, this, open.billId, undefined, open);
     return true;
   }
 
@@ -869,18 +869,19 @@ export class FoundBillOpening {
     collection.openFoundPay(this.host, this, billId, check);
   }
 
-  refreshCollection(billId: string, invoicePayId?: number, back = false) {
-    return collection.refreshCollection(this.host, this, billId, invoicePayId, back);
+  refreshCollection(billId: string, invoicePayId?: number) {
+    return collection.refreshCollection(this.host, this, billId, invoicePayId);
   }
 
   showCollection(
     row: Awaited<ReturnType<TillApi["getFindBill"]>>,
     restored?: BillLookupRow["restoredCards"],
     recorded?: RecordedCard,
+    waiting = false,
   ) {
     const h = this.host;
     const pending = h.unansweredWholePayments.get(row.workingOrderId);
-    this.#collectionObservation = collection.observeCollection(h, row);
+    this.#collectionObservation = collection.observeCollection(h, row, waiting);
     const bill = h.foundReopen().collection(row, pending, {
       fullInvoices: h.placement.fullInvoices(),
       capabilities: h.capabilities(),
@@ -919,7 +920,7 @@ export class FoundBillOpening {
         .takesReaderCard=${h.capabilities().includes("integrated-card-payment")}
         .busy=${h.findBillBusy()}
         .paymentSending=${sending}
-        .cardUnanswered=${!!bill?.restoredCards || (bill !== null && h.unknownCardOutcome.has(bill.workingOrderId)) || (!sending && bill !== null && h.paymentChecks().billPaymentHeld(bill.workingOrderId))}
+        .cardUnanswered=${this.observation?.waiting || !!bill?.restoredCards || (bill !== null && h.unknownCardOutcome.has(bill.workingOrderId)) || (!sending && bill !== null && h.paymentChecks().billPaymentHeld(bill.workingOrderId))}
         .error=${this.foundWindowError()}
         .paymentSlip=${this.#foundSlipAction()}
         .reopen=${h.foundReopen().view(h.opening.tables(), h.zones())}

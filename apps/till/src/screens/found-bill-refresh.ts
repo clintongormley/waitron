@@ -1,6 +1,8 @@
+import type { BillPaying } from "../state/table-pay-quote.js";
 import type { FoundBillOpening, FoundBillOpeningHost } from "./found-bill-opening.js";
 import { readRefundBalance } from "./till-bill-refund.js";
 import type { TillApi } from "../api/client.js";
+import type { Tender } from "../api/payments-api.js";
 import { owedChangedWords } from "../state/counter-owed.js";
 import { isOrderGone } from "../state/counter-copies-read.js";
 import { TABLE_REQUEST_LIMIT_MS } from "../state/draft-request.js";
@@ -11,14 +13,19 @@ import { heldInvoiceOf, shownInvoiceOf } from "../state/held-invoice.js";
 
 type Bill = Awaited<ReturnType<TillApi["getFindBill"]>>;
 
-export function observeCollection(h: FoundBillOpeningHost, row: Bill) {
+export const invoiceUpdate = (row: Bill) => ({
+  row,
+  shownInvoice: shownInvoiceOf(heldInvoiceOf(undefined, row)),
+});
+
+export function observeCollection(h: FoundBillOpeningHost, row: Bill, waiting = false) {
   return {
-    row,
+    ...invoiceUpdate(row),
+    waiting,
     billId: row.workingOrderId,
     api: h.api(),
     session: h.operatorSession(),
     expectedEdit: foundBillEdit(row),
-    shownInvoice: shownInvoiceOf(heldInvoiceOf(undefined, row)),
   };
 }
 
@@ -34,8 +41,8 @@ async function readFoundDebt(api: TillApi, id: string, stop: AbortSignal) {
 }
 
 // A pending reader can remove the collection options from the reply while the bill still owes.
-function collectionAfterRead(before: Bill, row: Bill) {
-  return row.pendingReader
+function collectionAfterRead(before: Bill, row: Bill, waiting: boolean) {
+  return row.pendingReader || waiting
     ? {
         ...row,
         collectionStatus: before.collectionStatus,
@@ -45,17 +52,31 @@ function collectionAfterRead(before: Bill, row: Bill) {
     : row;
 }
 
-function closeRefreshedBill(host: FoundBillOpeningHost, id: string, failed: boolean) {
+export async function closeRefreshedBill(host: FoundBillOpeningHost, id: string, failed: boolean) {
   const checks = host.paymentChecks();
+  const session = host.operatorSession();
+  const held = checks.billPaymentHeld(id);
+  let notRecorded: Tender["method"] | undefined;
+  if (held) {
+    if (failed || checks.billPaymentSending(id)) return false;
+    const api = host.api();
+    const balance = await readRefundBalance(api, id);
+    if (session !== host.operatorSession() || api !== host.api()) return false;
+    const answer = checks.answeredBy(id, balance);
+    if (answer === "waiting") return false;
+    if (answer !== "recorded") notRecorded = answer;
+  }
   const open = checks.billPaying;
-  if (open?.found && open.billId === id) host.closeBillPaying();
-  if (open?.found && open.billId === id && open.refusal?.code === "working_order.not_open")
-    host.setErrorKey(owedChangedWords({ method: open.refusal.manualCard ? "card" : "cash" }));
+  if (open?.found && open.billId === id) {
+    host.closeBillPaying();
+    if (open.refusal?.code === "working_order.not_open")
+      notRecorded = open.refusal.manualCard ? "card" : "cash";
+  }
+  if (notRecorded) host.setErrorKey(owedChangedWords({ method: notRecorded }));
   else if (failed) host.setErrorKey("held.open_failed");
-  if (failed) return;
-  const unanswered = checks.clearFoundPayment(id);
-  const marked = host.unknownCardOutcome.delete(id);
-  if (unanswered || marked) void host.documentDelivery().printOwedReceipt(id);
+  if (failed) return true;
+  if (host.unknownCardOutcome.delete(id) || held) void host.documentDelivery().printOwedReceipt(id);
+  return true;
 }
 
 export function openBillPay(
@@ -104,7 +125,7 @@ export async function refreshCollection(
   opening: FoundBillOpening,
   billId: string,
   invoicePayId?: number,
-  back = false,
+  back?: BillPaying,
 ): Promise<void> {
   const checks = h.paymentChecks();
   const before = h.findingBill() ? opening.observation : undefined;
@@ -116,45 +137,37 @@ export async function refreshCollection(
       : invoicePayId === undefined
   )
     return;
-  const current = checks.billPaying;
-  const checking =
-    current?.busy &&
-    current.id === invoicePayId &&
-    ["declined", "payment_failed", "card_network"].includes(current.refusal?.code ?? "")
-      ? current
-      : undefined;
   const stop = opening.startRead().signal;
   const row = await readFoundDebt(api, billId, stop);
-  const balance =
-    checking && row && !stop.aborted && checking.balance?.outstanding !== row.stillOwed
-      ? await readRefundBalance(api, billId)
-      : checking?.balance;
   const open = checks.billPaying;
   if (
     stop.aborted ||
     session !== h.operatorSession() ||
     api !== h.api() ||
     (back && open !== null) ||
-    (checking ? open !== checking : open?.busy) ||
+    open?.busy ||
     checks.billPaymentSending(billId) ||
     (before && (!h.findingBill() || before !== opening.observation)) ||
     (invoicePayId !== undefined && open?.id !== invoicePayId)
   )
     return;
-  if (checking && (row === undefined || (row && balance?.outstanding !== row.stillOwed))) return;
   if (row && invoicePayId !== undefined)
-    checks.refreshFoundInvoice(
-      invoicePayId,
-      { invoice: row, expectedEdit: foundBillEdit(row) },
-      balance ? { balance, owedWas: before?.row.stillOwed } : undefined,
-    );
+    checks.refreshFoundInvoice(invoicePayId, { invoice: row, expectedEdit: foundBillEdit(row) });
   const mark = h.unknownCardOutcome.get(billId);
   if (!row) {
-    closeRefreshedBill(h, billId, row === undefined);
-    return opening.refreshPaidBill(billId);
+    if (await closeRefreshedBill(h, billId, row === undefined)) opening.refreshPaidBill(billId);
+    return;
   }
   if (!before) return;
-  opening.showCollection(collectionAfterRead(before.row, row));
+  const waiting = !!back?.balance?.payments.some(
+    (p) => p.state === "pending" && p.entry === "reader",
+  );
+  opening.showCollection(
+    collectionAfterRead(before.row, row, waiting),
+    undefined,
+    undefined,
+    waiting,
+  );
   if (back && row.stillOwed === before.row.stillOwed) return;
   if (back && mark?.fromWindow) h.setFindBillError({ code: "bill.allocation_changed" });
   h.renderRoot().querySelector("till-find-bill-screen")?.readAgain();

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import {
   cardPaymentOf,
+  paymentOf,
   cash,
   dialog as pay,
   openCollectionPay,
@@ -370,7 +371,7 @@ it("Back keeps Pay on its unanswered cash, as over a table; the Back button retu
 });
 
 it("Back requests the owed receipt when the box settled cash but the reply was lost", async () => {
-  const { el, api, bill, answer, sent } = await foundBill();
+  const { el, api, bill, answer, sent, bodies } = await foundBill();
   await openPay(el, bill);
   await takeCash(el, { tendered: "60.00" });
   await expect.poll(() => sent.mock.calls).toHaveLength(1);
@@ -381,6 +382,13 @@ it("Back requests the owed receipt when the box settled cash but the reply was l
   back.addEventListener(
     "click",
     () => {
+      const { submissionId } = bodies[0] as { submissionId: string };
+      api.getBillBalance = vi.fn().mockResolvedValue({
+        ...settled,
+        payments: [
+          paymentOf({ submissionId, applied: "52.00", tendered: "60.00", change: "8.00" }),
+        ],
+      });
       vi.mocked(api.getFindBill).mockRejectedValue({
         code: "working_order.not_found",
         status: 404,

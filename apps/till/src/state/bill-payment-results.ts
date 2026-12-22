@@ -16,9 +16,11 @@ import * as tillStorage from "./local-storage.js";
 import { shownInvoiceOf } from "./held-invoice.js";
 import { unansweredBillPayment } from "./unanswered-bill-payment.js";
 import {
+  cardRefusal,
   confirmationOf,
   refusalOf,
   isLatestSend,
+  moneyPlus,
   paymentAsk,
   submissionFor,
 } from "./bill-payment.js";
@@ -368,11 +370,11 @@ export class BillPaymentResults {
     const found = checkedFoundBill(this.app.billPayingNow(id), balance, payment, taken);
     if (found) return void (await this.#showSettledTicket(billId, found, payment));
     if (payment.state === "pending" || taken?.paymentId !== payment.id) return;
-    if (await this.#onPendingEnded({ dialogId: id }, taken, payment, balance)) {
+    const owedWas =
+      open.found && open.balance ? moneyPlus(open.balance.outstanding, payment.applied) : undefined;
+    if (await this.#onPendingEnded({ dialogId: id }, taken, payment, balance, owedWas)) {
       if (watch?.pending.delete(payment.id) && !watch.pending.size && watch === this.#pendingReread)
         this.stopPendingReread();
-      if (open.found && payment.state !== "received")
-        await this.app.paymentChecks().refreshCheckedCard(id, balance);
     }
   }
 
@@ -448,6 +450,7 @@ export class BillPaymentResults {
     taken: PayTaken,
     payment: BillPaymentView,
     balance: BillBalance,
+    owedWas?: string,
   ): Promise<boolean> {
     const dialog = () =>
       this.app.shadowRoot()!.querySelector<TillBillPayDialog>("till-bill-pay-dialog");
@@ -493,7 +496,10 @@ export class BillPaymentResults {
             }
           : {
               taken: null,
-              refusal: { code: payment.state === "declined" ? "declined" : "payment_failed" },
+              refusal: {
+                code: payment.state === "declined" ? "declined" : "payment_failed",
+                ...(owedWas && { owedWas }),
+              },
             }),
       };
       return true;
@@ -612,27 +618,17 @@ export class BillPaymentResults {
       return;
     }
     if (notCharged) {
-      // The put-back moved the table's bill's revisions, so its confirmation could only be refused.
+      const owedWas = open.found ? open.balance?.outstanding : undefined;
       this.app.billPaying = {
         ...items.withoutItemsInvoice(now),
         ...shown,
         ...(own === undefined || now.quote?.request.asked === now.asked
           ? { asked: null, preview: null }
           : {}),
-        refusal: cancelled
-          ? { code: "payment_failed", text: t("bill_pay.no_payment_taken") }
-          : {
-              code:
-                result.outcome === "network_unavailable"
-                  ? "card_network"
-                  : result.outcome === "failed"
-                    ? "payment_failed"
-                    : "declined",
-            },
+        refusal: cardRefusal(result.outcome, cancelled, owedWas),
         busy: false,
       };
       if (own === undefined) await reread();
-      else if (open.found) await this.app.paymentChecks().refreshCheckedCard(open.id, own);
       return;
     }
     this.app
@@ -758,7 +754,10 @@ export class BillPaymentResults {
     } catch {
       if (!current()) return true;
       this.app.placement().say("bill_pay.ticket_unread");
-      if (open.found) this.app.releasePaidBill(open);
+      if (open.found) {
+        void this.app.printOwedReceipt(billId);
+        this.app.releasePaidBill(open);
+      }
       if (open.surface === "counter") {
         this.app.releaseCounterOrder(billId);
         await this.app.refreshAfterWrite("held", "refresh.held_after_sale");

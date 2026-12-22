@@ -282,7 +282,7 @@ export class BillPayEntry {
           amount: this.opts.money(moneyPlus(replacement.applied, replacement.tip)),
         })
       : "";
-    const waiting = heldRemainder(this.pay.balance);
+    const waiting = replacement ? undefined : heldRemainder(this.pay.balance);
     const unavailable = waiting ? t("deferred_close.payment_unconfirmed") : "";
     const barred = waiting
       ? { unavailable, disabled: false, run: () => this.opts.feedback().dismiss("refusal") }
