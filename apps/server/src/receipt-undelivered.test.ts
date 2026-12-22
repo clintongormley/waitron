@@ -794,11 +794,11 @@ describe("a table gone without paying", () => {
 
   it("prints once the receipt of a bill paid more than a day before", async () => {
     const now = Date.now();
-    onTestFinished(() => void vi.useRealTimers());
-    vi.setSystemTime(now - 25 * 60 * 60_000);
+    const yesterday = vi.spyOn(Date, "now").mockReturnValue(now - 25 * 60 * 60_000);
+    onTestFinished(() => yesterday.mockRestore());
     const { sale } = await depart(async (billId) => {
       await paidThenOwing(billId);
-      vi.useRealTimers();
+      yesterday.mockRestore();
     });
 
     expect(now - Date.parse(sale.issuedAt)).toBeGreaterThan(24 * 60 * 60_000);
