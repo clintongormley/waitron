@@ -52,6 +52,9 @@ import {
   menuEditorNamePlaceholder,
 } from "./menu-editor-heading.js";
 import { menuListStyles } from "./menu-list-layout.js";
+import { clearCustomerStyle } from "./menu-window-address.js";
+
+const clearEditors = { [dishVariantsEditor]: null, ...clearCustomerStyle };
 
 @customElement("dashboard-set-menus-screen")
 export class SetMenusScreen extends LitElement {
@@ -212,7 +215,7 @@ export class SetMenusScreen extends LitElement {
         const address = new URL(guard.href);
         address.pathname = "/set-menus";
         guard.rewrite(address);
-      } else this.#url.write({ setMenu: null, view: null, [dishVariantsEditor]: null }, true);
+      } else this.#url.write({ setMenu: null, view: null, ...clearEditors }, true);
     }
   }
 
@@ -221,7 +224,7 @@ export class SetMenusScreen extends LitElement {
       dashboard: "set-menus",
       setMenu: id,
       view: null,
-      [dishVariantsEditor]: null,
+      ...clearEditors,
     });
     if (!navigationGuardFor(window)) this.#restore();
   }
@@ -490,7 +493,7 @@ export class SetMenusScreen extends LitElement {
               tabs.value = this.customer ? "customer" : "set-menu";
               void this.#url.write({
                 view: event.detail.value === "customer" ? "customer" : null,
-                [dishVariantsEditor]: null,
+                ...clearEditors,
               });
               if (!navigationGuardFor(window)) this.#restore();
             }}

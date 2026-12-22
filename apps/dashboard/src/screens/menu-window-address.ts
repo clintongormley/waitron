@@ -5,6 +5,12 @@ import { menuPatchPath } from "../navigation.js";
 const patchKey = "patch";
 const itemKey = "patch-item";
 
+export const clearCustomerStyle = { style: null, "style-edit": null };
+
+export function namesCustomerStyle(url: UrlStateController): boolean {
+  return Object.keys(clearCustomerStyle).some((key) => url.read(key) !== null);
+}
+
 interface PatchRestored {
   menu: { id: string; name: string } | null;
   refusal: "menus.unavailable" | "menus.link_unavailable" | null;

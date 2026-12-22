@@ -159,6 +159,7 @@ import { deviceSettingSearchDestinations } from "./device-setting-search.js";
 import { printerSettingSearchDestinations } from "./printer-setting-search.js";
 import "./screens/floor-plan-editor.js";
 import { clearStructureAddress } from "./screens/menu-section-address.js";
+import { clearCustomerStyle } from "./screens/menu-window-address.js";
 import "./screens/device-profiles-screen.js";
 import "./screens/diagnostics-screen.js";
 import "./screens/box-status-screen.js";
@@ -2719,7 +2720,13 @@ export class DashboardApp extends LitElement {
           );
         case "set-menus":
           return this.#url.write(
-            { dashboard: destination, setMenu: null, view: null, [dishVariantsEditor]: null },
+            {
+              dashboard: destination,
+              setMenu: null,
+              view: null,
+              [dishVariantsEditor]: null,
+              ...clearCustomerStyle,
+            },
             false,
             removeQuery,
           );

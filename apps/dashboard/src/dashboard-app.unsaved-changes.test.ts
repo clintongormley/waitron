@@ -13,6 +13,7 @@ import type { OwnProfile } from "./api/account-api.js";
 import type { CategorySummary } from "./api/catalog-api.js";
 import { codeMessage } from "./i18n/codes.js";
 import { DashboardApp } from "./dashboard-app.js";
+import { customerStylePath } from "./navigation.js";
 import {
   menuProduct,
   menuProductApi,
@@ -2205,6 +2206,12 @@ describe("Set menu variants browser history", () => {
   it("clears the variants address when selecting Set menus again", async () => {
     const m = await onSetMenu(address);
     await expect.element(m.dialog).toBeVisible();
+    m.app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-set-menus]")!.click();
+    await expect.poll(() => location.pathname).toBe("/set-menus");
+  });
+
+  it("clears a customer style address when selecting Set menus again", async () => {
+    const m = await onSetMenu(customerStylePath("set-menus", "daily", "terrace", true));
     m.app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-set-menus]")!.click();
     await expect.poll(() => location.pathname).toBe("/set-menus");
   });

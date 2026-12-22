@@ -145,7 +145,7 @@ import {
   ownedSections,
   placesOf,
 } from "./menu-section-address.js";
-import { MenuPatchAddress } from "./menu-window-address.js";
+import { clearCustomerStyle, MenuPatchAddress, namesCustomerStyle } from "./menu-window-address.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf, fieldOf, paramsOf } from "../i18n/codes.js";
 import {
@@ -1298,8 +1298,10 @@ export class MenusScreen extends LitElement {
     const addressView = this.#url.read("view");
     const priceFilter = this.#url.read("price-filter");
     const section = this.#url.read("section");
+    const customerStyle = namesCustomerStyle(this.#url);
     if (this.menuId === null) {
       if (
+        customerStyle ||
         addressView !== null ||
         priceFilter !== null ||
         section !== null ||
@@ -1325,6 +1327,7 @@ export class MenusScreen extends LitElement {
       menu &&
       (view !== addressView ||
         this.#structureAddress.needsNormalization ||
+        (customerStyle && view !== "customer-menu") ||
         ((section !== null || this.#structureAddress.editor !== null) && view !== "structure") ||
         (priceFilter !== null && !clashes))
     )
@@ -1333,6 +1336,7 @@ export class MenusScreen extends LitElement {
           view,
           section: view === "structure" ? section : null,
           "price-filter": clashes ? priceFilter : null,
+          ...(view === "customer-menu" ? {} : clearCustomerStyle),
           ...this.#structureAddress.fields(view === "structure"),
         },
         true,

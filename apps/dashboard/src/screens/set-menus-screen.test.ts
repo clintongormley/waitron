@@ -16,6 +16,7 @@ import { useLocale } from "../testing/locale-setup.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { expectRowMenusOnScreen, rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
 import { NavigationGuard } from "@waitron/ui";
+import { customerStylePath } from "../navigation.js";
 import { SetMenusScreen } from "./set-menus-screen.js";
 
 useLocale("en-GB");
@@ -386,6 +387,32 @@ it("follows a wrapped offering link on a phone, without opening the set menu", a
   await vi.waitFor(() => expect(location.pathname).toBe("/menus/menu/lunch/view/structure"));
   expect(route).toHaveBeenCalledOnce();
 });
+
+it.each([
+  ["the Set menu tab", "tab", "Set menu", "daily", "/set-menus/menu/daily"],
+  ["the list link", "link", "Set menus", "daily", "/set-menus"],
+  ["a set menu that has gone", null, "", "gone", "/set-menus"],
+] as const)(
+  "clears the customer style from the address with %s",
+  async (_, role, name, menu, left) => {
+    const before = location.href;
+    onTestFinished(() => history.replaceState(null, "", before));
+    history.replaceState(null, "", customerStylePath("set-menus", menu, "terrace", true));
+    await mountWidget<SetMenusScreen>("dashboard-set-menus-screen", {
+      api: {
+        liveData: new LiveData(),
+        listMenus: async () => [daily],
+        getContentLanguages: async () => ({ defaultLanguage: "en", languages: ["en"] }),
+        getCustomerSettings: () => new Promise(() => {}),
+        getCustomerStyles: () => new Promise(() => {}),
+        getCustomerPreview: async () => ({ state: "unpublished" }),
+        readSetMenu: async () => wineDetails,
+      } as unknown as DashboardApi,
+    });
+    if (role) await page.getByRole(role, { name, exact: true }).click();
+    await expect.poll(() => location.pathname).toBe(left);
+  },
+);
 
 describe("a dish's variants address", () => {
   const list = "/set-menus/menu/daily";
