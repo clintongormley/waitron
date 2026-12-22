@@ -445,10 +445,6 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 - **Mark a new dish as urgent** — owner, 2026-09-27.
   [Detail](backlog/kitchen.md#mark-a-new-dish-as-urgent)
 
-- **Changing sent lines and the kitchen screen (Task 7c, #710, and the kitchen fixes after it).** —
-  left open by the menus plan.
-  [Detail](backlog/kitchen.md#changing-sent-lines-and-the-kitchen-screen-task-7c-710-and-the-kitchen-fixes-after-it)
-
 ### The till, devices and table service
 
 - **The till does not yet ask Keep or Discard when moved or merged dishes meet a whole-bill
@@ -515,12 +511,6 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 - **A2037. One look for each kind of error (owner, 2026-12-13).** [Till plan](superpowers/plans/2026-12-17-a2037-till-errors.md). [Print agent setup](superpowers/plans/2026-12-20-a2126-print-refusals.md). Part 4 still needs a placement for a refused tax-office file save. Show refusals
   above the buttons and reserve the floating red box for places with no buttons.
   [Detail](backlog/till.md#a2037-one-look-for-each-kind-of-error-owner-2026-12-13)
-
-- **A1976. Refusals the person notices (owner, 2026-12-09).** Redirected by A2037 (13 Dec): the
-  order screen and windows go back to the restyled red line; the floating box stays for the floor
-  map, the boards and the Counter's list.
-  [Detail](backlog/till.md#a1976-refusals-the-person-notices).
-
 
 - **Till and handheld redesign, passes 1 and 2: the floor, the order, the menu and payment
   (TILL-REDESIGN-1).**
@@ -629,21 +619,15 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
   own booking system, including online booking (A1013), works first. Without it, a venue taking
   bookings in both places can double-book a table. Not started.
 
-- **One measuring pass over the till at 390 and 1024** (1 entry remains for the owner's floor-map redesign). [Detail](backlog/till.md#bundle-one-measuring-pass-over-the-till-at-390-and-1024)
-
 - **Loose ends left by service Task 5 (#750, kitchen, pass and table screen by group).**
   If the pass marks a group Ready, the box refuses a Serve request from the previous table view.
   [Detail](backlog/kitchen.md#task-5-750-kitchen-pass-and-table-screen-by-group-printing-problems)
 
 - **Loose ends left by service Task 11 (#916, cancellations, comps and discounts; B11a–B11g).**
-  Should moving part of a weighed dish also split its extras?
+  Cancelling a waiting dish on a paid bill moved to the counter remains part of unified refunds.
   [Detail](backlog/till.md#task-11-916-cancellations-comps-and-discounts-b11ab11g)
 
-- **Loose ends left by service Task 16 (#981, counter handover).**
-  Till-profile defaults.
-  [Detail](backlog/till.md#task-16-981-counter-handover-with-b25-b26-b29-b30)
-
-- **Loose ends left by the table actions plan (Task 8, #869; C77/C86).**
+- **Table actions (Task 6, #818, C50).** Check the ticket and captured amount after a correction.
   [Detail](backlog/till.md#tables-parties-and-bills--the-tills-table-actions)
 
 - **Later: optional seat/guest item assignment (owner, 2026-09-20).** Include shared items when this

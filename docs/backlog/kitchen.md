@@ -57,11 +57,6 @@ Left open:
   designed: what the flag looks like on the kitchen screen, the pass and a printed ticket, and who
   may set it. A773 assigns requests to cook held work to the waiter.
 
-## Changing sent lines and the kitchen screen (Task 7c, #710, and the kitchen fixes after it)
-
-A refusal that lands after the tab is paid, or after a
-server switch, shows the ordinary unnamed message.
-
 ## Bundle: Held paper followups
 
 1 entry, size M.
