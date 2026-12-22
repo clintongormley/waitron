@@ -427,7 +427,7 @@ const galicianAdjustments = {
   "adjustments.column_always_shown": "Sempre visible",
   "adjustments.column_last_shown": "Deixa polo menos unha columna visible",
   "adjustments.column_position": "{position} de {total}",
-  "adjustments.limit_percent": "Ata un {percent} % de desconto nun artigo",
+  "adjustments.limit_percent": "Ata un {percent}\u00a0% de desconto nun artigo",
   "adjustments.limit_amount": "Ata {amount} de desconto nunha conta",
   "adjustments.no_limit": "Sen límite",
   "adjustments.note_required": noteRequired,
@@ -481,7 +481,7 @@ const galicianAdjustments = {
   "adjustments.error.maxAmount":
     "Introduce un importe maior ca 0 con dous decimais como máximo, por exemplo 30,00.",
   "adjustments.error.kind": "Escolle Cancelación ou Desconto.",
-  "adjustments.error.free_over_limit": "De balde supón un desconto do 100 %.",
+  "adjustments.error.free_over_limit": "De balde supón un desconto do 100\u00a0%.",
   "adjustments.error.noteRequired": "Escolle se o persoal debe escribir unha nota.",
   "adjustments.error.void_required": "O local debe conservar polo menos un motivo de cancelación.",
   "adjustments.error.void_required_note":
@@ -892,7 +892,7 @@ const ACTION_CHOICES: NameTable = {
     en: "Free (100%)",
     es: "Gratis (100 %)",
     "ca-ES": "Gratis (100 %)",
-    "gl-ES": "De balde (100 %)",
+    "gl-ES": "De balde (100\u00a0%)",
   },
   discount_percent: {
     en: "A percentage",
