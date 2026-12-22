@@ -263,12 +263,15 @@ export class FoundBillPay {
     if (session !== host.session()) return;
     const bill = host.collectionBill();
     if (bill?.workingOrderId === billId && bill.stillOwed !== owed) {
-      if (!payment || payment.state === "received") host.setWindowError(CHANGED);
-      else
+      if (!payment) host.setWindowError(CHANGED);
+      else {
+        const { message, tone } = lateCardNotice(payment);
+        const received = tone === "info";
         host.setWindowError({
-          received: false,
-          cardNotice: lateCardNotice(payment).message + " " + codeMessage(CHANGED.code),
+          received,
+          cardNotice: received ? message : message + " " + codeMessage(CHANGED.code),
         });
+      }
     } else this.#sayChangedOnPart(billId, owed);
   }
 

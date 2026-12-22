@@ -10,7 +10,12 @@ import type { TableActionChecks } from "./table-action-checks.js";
 import type { BillPaymentChecks } from "./bill-payment-checks.js";
 import { listedMachineName } from "../widgets/outside-card.js";
 import { readyPayReader, type FixedReader } from "./pay-equipment.js";
-import { countedReceipt, settlementForPaidBill, checkedFoundBill } from "./paid-settlement.js";
+import {
+  reportCheckedCard,
+  countedReceipt,
+  settlementForPaidBill,
+  checkedFoundBill,
+} from "./paid-settlement.js";
 import * as payInvoice from "./pay-invoice-choice.js";
 import * as tillStorage from "./local-storage.js";
 import { shownInvoiceOf } from "./held-invoice.js";
@@ -76,7 +81,7 @@ import type {
   PaidTicketContext,
 } from "./till-app-types.js";
 
-interface PaymentHost {
+export interface PaymentHost {
   api(): TillApi;
   live(): TillLiveConnection | undefined;
   shadowRoot(): ShadowRoot | null;
@@ -347,14 +352,7 @@ export class BillPaymentResults {
     const result = await this.#checkReader(billId, submissionId, choice);
     const open = this.app.billPayingNow(id);
     if (!open && original.found && api === this.app.api() && "payment" in result) {
-      const { balance, payment } = result;
-      if (payment.state === "pending") return;
-      checkedWindowCard(this.app.unknownCardOutcome, billId, result);
-      if (balance.status === "settled") void this.app.printOwedReceipt(billId);
-      await this.app.rereadPayingOrder(original, balance);
-      if (original.visit === this.app.placement().operatorSession() && api === this.app.api())
-        this.app.sayLateCard(payment, billId);
-      return;
+      return reportCheckedCard(this.app, original, result);
     }
     if (
       !open ||

@@ -1,3 +1,4 @@
+import { BillPaymentResults } from "./state/bill-payment-results.js";
 import {
   expectApprovalStepLinesUp,
   chooseApprover,
@@ -31,6 +32,7 @@ import {
   lock,
   money,
   openCollectionPay,
+  openDialog,
   openTable,
   paymentOf,
   pollDiskNotice,
@@ -1701,7 +1703,7 @@ const windowLine = (el: TillApp) =>
     ?.textContent.trim() ?? "";
 
 it.each(["failed", "received"] as const)(
-  "Pay closing because the box ended the card as %s on a bill that owes another amount by then leaves its window saying the bill changed, and Pay opened from it does not",
+  "Check again reports the earlier card as %s in the changed bill window and opens Pay without a refusal",
   async (state) => {
     const { el, end, getFindBill } = await unsettledCard();
     end(state, { received: "20.00", outstanding: "32.00" });
@@ -1710,10 +1712,15 @@ it.each(["failed", "received"] as const)(
     emit(windowOf(el)!, "find-bill-open-pay", { workingOrderId: "wo-52" });
 
     await vi.waitFor(() => expect(windowOf(el)?.bill?.stillOwed).toBe("32.00"));
-    await vi.waitFor(() =>
-      expect(windowLine(el)).toContain(codeMessage("bill.allocation_changed")),
-    );
-    if (state === "failed") expect(windowLine(el)).toContain(earlierDecline());
+    if (state === "failed") {
+      expect(windowLine(el)).toContain(codeMessage("bill.allocation_changed"));
+      expect(windowLine(el)).toContain(earlierDecline());
+    } else {
+      expect(windowOf(el)!.shadowRoot!.querySelector("[data-pay-notice]")?.textContent).toContain(
+        t("bill_pay.late_received").replace("{amount}", money("20.00")),
+      );
+      expect(windowLine(el)).toBe("");
+    }
     expect((await openCollectionPay(el)).refusal).toBeNull();
   },
 );
@@ -4920,5 +4927,122 @@ it.each([true, false])(
     reply.resolve(json({ outcome: "declined", payment, balance }));
     if (windowOpen) await expect.poll(() => windowLine(el)).toContain(earlierDecline());
     else await expectLateDecline(el);
+  },
+);
+it("a late table payment requests the receipt after a change of staff", async () => {
+  const answer = deferred<BillPaymentResult>();
+  const printReceipt = vi.fn().mockResolvedValue(undefined);
+  const takeBillPayment = vi.fn(() => answer.promise);
+  const api = stubApi({
+    printReceipt,
+    takeBillPayment,
+    previewBillPayment: vi.fn().mockResolvedValue(cash("120.00", "0.00")),
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  await openTable(el);
+  await openDialog(el, "rest");
+  await takeCash(el, { tendered: "120" });
+  await expect.poll(() => takeBillPayment).toHaveBeenCalledOnce();
+  await signInAgain(el);
+  answer.resolve(
+    takenOf(
+      { applied: "120.00", tendered: "120.00" },
+      { status: "settled", received: "120.00", outstanding: "0.00" },
+      invoiceOf("120.00"),
+    ),
+  );
+  await expect.poll(() => printReceipt).toHaveBeenCalledExactlyOnceWith("wo-4", { ifOwed: true });
+  expect(ticket(el)).toBeNull();
+});
+
+it.each(["staff", "bill", "window"])(
+  "keeps a late decline for the original bill after a change of %s",
+  async (change) => {
+    const reply = deferred<Response>();
+    const { el, api, posts } = await readerTimedOut(false, () => reply.promise);
+    const checked = vi.spyOn(BillPaymentResults.prototype, "checkPending");
+    onTestFinished(() => void checked.mockRestore());
+    inDialog(el, "[data-quiet-pay-card]")!.click();
+    await expect.poll(() => posts).toHaveLength(2);
+    await closeBillPay(el);
+    await closeWindow(el);
+    const payment = { ...timeoutFor(posts).payment, state: "declined" as const };
+    const balance = { ...owing, payments: [payment] };
+    vi.mocked(api.getFindBill).mockImplementation(async (id) =>
+      id === "wo-53" ? otherBill : found,
+    );
+    vi.mocked(api.getBillBalance).mockResolvedValue(owing);
+    if (change === "staff") {
+      await signInAgain(el);
+      emit(shell(el), "find-bill");
+      await flush(el);
+    } else {
+      emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", {
+        row: otherBill,
+      });
+      await expect.poll(() => windowOf(el)?.bill?.workingOrderId).toBe("wo-53");
+      if (change === "bill") await openCollectionPay(el);
+    }
+    reply.resolve(json({ outcome: "declined", payment, balance }));
+    await checked.mock.results[0]!.value;
+    await flush(el);
+    expect(page.getByText(earlierDecline()).query()).toBeNull();
+    if (change !== "staff") {
+      if (change === "bill") await closeBillPay(el);
+      await closeWindow(el);
+    }
+    await reopen(el);
+    expect(redLine(windowOf(el)!)).toBe(t("find_bill.reader_unanswered"));
+  },
+);
+
+it.each(["pending", "received", "staff change during refresh"])(
+  "a late reader answer after Back keeps the window accurate (%s)",
+  async (state) => {
+    const reply = deferred<Response>();
+    const { el, api, posts } = await readerTimedOut(false, () => reply.promise);
+    const checked = vi.spyOn(BillPaymentResults.prototype, "checkPending");
+    onTestFinished(() => void checked.mockRestore());
+    inDialog(el, "[data-quiet-pay-card]")!.click();
+    await expect.poll(() => posts).toHaveLength(2);
+    await closeBillPay(el);
+    const row = deferred<typeof found>();
+    const read = vi
+      .mocked(api.getFindBill)
+      .mockClear()
+      .mockImplementation(() => row.promise);
+    if (state === "pending") {
+      reply.resolve(json({ ...timeoutFor(posts), outcome: "pending" }));
+      await checked.mock.results[0]!.value;
+      await flush(el);
+      expect(read).not.toHaveBeenCalled();
+      expect(redLine(windowOf(el)!)).toBe(t("find_bill.reader_unanswered"));
+      return;
+    }
+    const payment = {
+      ...timeoutFor(posts).payment,
+      state: "received" as const,
+      applied: "20.00",
+      charged: "20.00",
+    };
+    const balance = { ...owing, received: "20.00", outstanding: "32.00", payments: [payment] };
+    reply.resolve(json({ outcome: "received", payment, balance }));
+    await expect.poll(() => read).toHaveBeenCalled();
+    if (state !== "received") await signInAgain(el);
+    const changed = { ...found, stillOwed: "32.00", paid: "20.00" };
+    row.resolve(changed);
+    await checked.mock.results[0]!.value;
+    if (state === "received") {
+      await expect.poll(() => windowOf(el)?.bill?.stillOwed).toBe("32.00");
+      expect(windowOf(el)!.shadowRoot!.querySelector("[data-pay-notice]")?.textContent).toContain(
+        money("20.00"),
+      );
+      expect(windowLine(el)).toBe("");
+    } else {
+      emit(shell(el), "find-bill");
+      await flush(el);
+      await reopen(el);
+      expect(redLine(windowOf(el)!)).toBe(t("find_bill.reader_unanswered"));
+    }
   },
 );
