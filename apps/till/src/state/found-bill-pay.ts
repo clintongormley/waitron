@@ -208,6 +208,27 @@ export class FoundBillPay {
     });
   }
 
+  reconcileWindow(id: number, marks: Map<string, CardOutcomeMark>, close: () => void): void {
+    const pay = this.host.billPaying();
+    const row = this.host.collectionBill();
+    if (!pay || pay.id !== id || pay.busy || pay.asked || pay.refusal) return;
+    if (!pay.balance || row?.workingOrderId !== pay.billId) return;
+    const { billId, balance } = pay;
+    const mark = marks.get(billId);
+    if (
+      !mark?.fromWindow ||
+      mark.submissionId ||
+      balance.payments.some((p) => p.state === "pending")
+    )
+      return;
+    marks.delete(billId);
+    if (balance.status !== "settled" && balance.outstanding === row.stillOwed) return;
+    close();
+    this.host.paidLate(billId);
+    if (balance.status !== "settled")
+      void this.#reopenChanged(billId, row.stillOwed, this.host.session());
+  }
+
   /** Opens `billId` again for what it owes and, when it owes another amount than `owed`, says that
    * the bill changed on the window, or on the part payment that opens in its place unless that
    * already shows a refusal. */

@@ -895,7 +895,16 @@ export class FoundBillOpening {
       return h.wholePay().openFoundPay(billId, check);
     const current = this.#collectionObservation;
     if (current?.billId === billId && current.session === h.operatorSession())
-      void this.#openBillPay(current.row, current.session, true);
+      void this.#openBillPay(current.row, current.session, true).then((opened) => {
+        if (
+          opened &&
+          current === this.#collectionObservation &&
+          current.session === h.operatorSession()
+        )
+          h.foundBillPay().reconcileWindow(opened.id, h.unknownCardOutcome, () =>
+            h.closeBillPaying(),
+          );
+      });
   }
 
   #showCollection(row: Awaited<ReturnType<TillApi["getFindBill"]>>) {
