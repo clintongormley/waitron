@@ -1,6 +1,6 @@
 import { formMessage } from "@waitron/ui";
 import { UPRIGHT_PHONE } from "../widgets/chooser-styles.js";
-import { html, nothing } from "lit";
+import { html, nothing, type TemplateResult } from "lit";
 import {
   calendarDateKey,
   formatBusinessDate,
@@ -372,6 +372,7 @@ export function tipSheet(
     refusal?: string;
     error?: FailedReadView;
   },
+  loading: TemplateResult,
   capabilities: readonly string[],
   close: () => void,
   retry: () => void,
@@ -439,7 +440,7 @@ export function tipSheet(
                 error
                   ? firstReadNotice(error, retry, true)
                   : !balance
-                    ? html`<p role="status">${t("find_page.loading")}</p>`
+                    ? loading
                     : html` <dl>
                           <div>${billTotalPair(t("bill_pay.total"), balance.total)}</div>
                           <div>${billTotalPair(t("bill_pay.paid"), paid)}</div>

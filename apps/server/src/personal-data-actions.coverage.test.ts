@@ -119,6 +119,7 @@ const COLUMNS: Record<string, { readonly in: string[]; readonly out: string[] }>
     ],
     out: [
       "id",
+      "kept_tip_amount", // Already included in tip_amount.
       "tender_id",
       "submission_id",
       "fingerprint",

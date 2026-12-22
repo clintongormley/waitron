@@ -1,3 +1,4 @@
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { formMessageStyles, baseStyles, visuallyHiddenStyles } from "@waitron/ui";
@@ -77,6 +78,7 @@ export class TillFindBillScreen extends LitElement {
     billMoneyNoticeStyles,
     findBillSheetStyles,
     firstReadNoticeStyles,
+    FirstListRead.styles,
     css`
       :host {
         display: block;
@@ -236,6 +238,11 @@ export class TillFindBillScreen extends LitElement {
     error?: FailedReadView;
   };
   #retryTip: { submission: RefundSubmission | null } = { submission: null };
+  readonly #tipLoading = new FirstListRead(
+    this,
+    () => !!this.tip && !this.tip.balance && !this.tip.error && !this.tip.ending,
+    { locale: currentLocale },
+  );
   #tipRead?: AbortController;
   #closeTip() {
     this.#tipRead?.abort();
@@ -973,6 +980,7 @@ export class TillFindBillScreen extends LitElement {
         this.tip
           ? tipSheet(
               this.tip,
+              this.#tipLoading.render(),
               this.capabilities,
               () => this.#closeTip(),
               () => void this.#openTip(this.tip!.row, this.tip!.timeZone),
