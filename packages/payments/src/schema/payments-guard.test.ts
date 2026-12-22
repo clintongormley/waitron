@@ -83,6 +83,10 @@ it("keeps the hosted checkout, cancellation request and released payment claim a
     resolvedAt: AT,
     resolutionCancelledAtProvider: true,
   });
+  const saleId = await seedSale(db, await seedWorkingOrder(db));
+  for (const change of [{ saleId }, { externalRef: null }]) {
+    await expect(update({ ...claim, ...change })).rejects.toThrow("payments_customer_claim_ck");
+  }
   await expect(update(claim)).resolves.toMatchObject([
     { ...claim, checkoutId: "checkout", cancelRequestedAt: AT, resolutionOutcome: "failed" },
   ]);

@@ -258,6 +258,10 @@ export const sales = table(
       "sales_receipt_guest_count_recorded_ck",
       sql`${t.receiptGuestCount} is null or ${t.receiptTradingName} is not null`,
     ),
+    check(
+      "sales_customer_original_ck",
+      sql`${t.source} <> 'customer' or (${t.correctsSaleId} is null and ${t.creditsSaleId} is null)`,
+    ),
     check("sales_customer_operator_ck", sql`${t.source} <> 'customer' or ${t.operatorId} is null`),
     ...originChecks("sales", t.source, t.deviceId),
   ],

@@ -96,7 +96,7 @@ export const invoiceDeliveries = table(
       "invoice_deliveries_person_ck",
       sql`${t.personId} is not null or ${t.medium} = 'receipt'
         or (${t.medium} = 'email' and ${t.designation} = 'original'
-          and ${t.generation} = 1 and ${t.madeByRetry} = 0)`,
+          and ${t.madeByRetry} = 0)`,
     ),
     check(
       "invoice_deliveries_email_ck",

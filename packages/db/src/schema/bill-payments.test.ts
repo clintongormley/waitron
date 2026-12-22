@@ -333,16 +333,24 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
     });
   }
 
-  it("only the first original email of a customer-made, customer-paid sale needs no staff", async () => {
+  it("only the original email of a customer-made, customer-paid sale needs no staff", async () => {
     const db = suite.db;
     const payment = await receivedPayment({
+      receiptEmail: "guest@example.org",
       source: "customer",
       deviceId: null,
       requestedBy: null,
     });
     const saleId = await tenderFor(payment, 1000, null, "customer");
     const staffPaid = await tenderFor(await receivedPayment(), 1000, null, "customer");
-    const tillSale = await tenderFor(await receivedPayment());
+    const tillSale = await tenderFor(
+      await receivedPayment({
+        source: "customer",
+        deviceId: null,
+        requestedBy: null,
+        receiptEmail: "guest@example.org",
+      }),
+    );
     const email = {
       saleId,
       requestKey: "original",
@@ -365,7 +373,22 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
     await expect(
       db.insert(invoiceDeliveries).values({ ...email, madeByRetry: true }),
     ).rejects.toThrow(refusal);
+    await expect(
+      db.insert(invoiceDeliveries).values({ ...email, recipient: "other@example.org" }),
+    ).rejects.toThrow(refusal);
     const [saved] = await db.insert(invoiceDeliveries).values(email).returning();
+    await expect(
+      db
+        .update(invoiceDeliveries)
+        .set({ status: "queued" })
+        .where(eq(invoiceDeliveries.id, saved!.id)),
+    ).rejects.toThrow(refusal);
+    await expect(
+      db
+        .update(invoiceDeliveries)
+        .set({ recipient: "other@example.org" })
+        .where(eq(invoiceDeliveries.id, saved!.id)),
+    ).rejects.toThrow(refusal);
     expect(saved).toMatchObject({ saleId, personId: null, recipient: email.recipient });
     await expect(
       db.insert(invoiceDeliveries).values({ ...email, requestKey: "again", generation: 2 }),

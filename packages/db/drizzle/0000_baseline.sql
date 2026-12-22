@@ -1736,6 +1736,7 @@ CREATE TABLE `sales` (
 	CONSTRAINT "sales_receipt_header_ck" CHECK(("sales"."receipt_trading_name" is null) = ("sales"."receipt_prints_trading_name" is null)
         and ("sales"."receipt_department_id" is null or "sales"."receipt_trading_name" is not null)),
 	CONSTRAINT "sales_receipt_guest_count_recorded_ck" CHECK("sales"."receipt_guest_count" is null or "sales"."receipt_trading_name" is not null),
+	CONSTRAINT "sales_customer_original_ck" CHECK("sales"."source" <> 'customer' or ("sales"."corrects_sale_id" is null and "sales"."credits_sale_id" is null)),
 	CONSTRAINT "sales_customer_operator_ck" CHECK("sales"."source" <> 'customer' or "sales"."operator_id" is null),
 	CONSTRAINT "sales_source_ck" CHECK("sales"."source" in ('device', 'dashboard', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close', 'customer')),
 	CONSTRAINT "sales_source_device_ck" CHECK(("sales"."source" = 'device') = ("sales"."device_id" is not null))
@@ -1923,7 +1924,7 @@ CREATE TABLE `invoice_deliveries` (
 	CONSTRAINT "invoice_deliveries_generation_ck" CHECK("invoice_deliveries"."generation" > 0),
 	CONSTRAINT "invoice_deliveries_person_ck" CHECK("invoice_deliveries"."person_id" is not null or "invoice_deliveries"."medium" = 'receipt'
         or ("invoice_deliveries"."medium" = 'email' and "invoice_deliveries"."designation" = 'original'
-          and "invoice_deliveries"."generation" = 1 and "invoice_deliveries"."made_by_retry" = 0)),
+          and "invoice_deliveries"."made_by_retry" = 0)),
 	CONSTRAINT "invoice_deliveries_email_ck" CHECK(("invoice_deliveries"."medium" = 'email') = ("invoice_deliveries"."recipient" is not null))
 );
 --> statement-breakpoint
@@ -3213,17 +3214,30 @@ BEGIN
   WHERE NOT EXISTS (
     SELECT 1 FROM sales s JOIN sale_settlements st ON st.sale_id = s.id
     WHERE s.id = new.sale_id AND s.source = 'customer' AND s.operator_id IS NULL
-      AND EXISTS (SELECT 1 FROM tenders WHERE sale_id = s.id)
+      AND EXISTS (
+        SELECT 1 FROM tenders t JOIN bill_payments b ON b.id = t.bill_payment_id
+        WHERE t.sale_id = s.id AND b.receipt_email = new.recipient)
       AND NOT EXISTS (
         SELECT 1 FROM tenders t LEFT JOIN bill_payments b ON b.id = t.bill_payment_id
         WHERE t.sale_id = s.id AND (b.source IS NOT 'customer' OR b.state IS NOT 'received'))
+  ) AND new.generation = 1;
+  -- The payment address is cleared once the original is queued.
+  SELECT raise(abort, 'CHECK constraint failed: invoice_deliveries_person_ck')
+  WHERE new.generation > 1 AND NOT EXISTS (
+    SELECT 1 FROM invoice_deliveries d WHERE d.sale_id = new.sale_id
+      AND d.generation = new.generation - 1 AND d.medium = 'email'
+      AND d.person_id IS NULL AND d.status = 'failed' AND d.recipient = new.recipient
   );
 END;
 --> statement-breakpoint
 CREATE TRIGGER invoice_deliveries_customer_update
 BEFORE UPDATE ON invoice_deliveries
-WHEN new.medium = 'email' AND new.person_id IS NULL
-  AND (old.medium IS NOT new.medium OR old.person_id IS NOT NULL OR old.sale_id IS NOT new.sale_id)
+WHEN ((new.medium = 'email' AND new.person_id IS NULL)
+    OR (old.medium = 'email' AND old.person_id IS NULL))
+  AND (old.medium IS NOT new.medium OR old.person_id IS NOT new.person_id
+    OR old.sale_id IS NOT new.sale_id OR old.recipient IS NOT new.recipient
+    OR old.generation IS NOT new.generation OR old.request_key IS NOT new.request_key
+    OR (old.status = 'sent' AND new.status <> 'sent'))
 BEGIN
   SELECT raise(abort, 'CHECK constraint failed: invoice_deliveries_person_ck');
 END;

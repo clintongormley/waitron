@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "5e3e98d3-8c5a-4e23-b37d-622f0eb95c3e",
+  "id": "6e82ac1d-3fc1-43ca-ac18-3fc2b8f3ef8a",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -11425,6 +11425,10 @@
           "name": "sales_receipt_guest_count_recorded_ck",
           "value": "\"sales\".\"receipt_guest_count\" is null or \"sales\".\"receipt_trading_name\" is not null"
         },
+        "sales_customer_original_ck": {
+          "name": "sales_customer_original_ck",
+          "value": "\"sales\".\"source\" <> 'customer' or (\"sales\".\"corrects_sale_id\" is null and \"sales\".\"credits_sale_id\" is null)"
+        },
         "sales_customer_operator_ck": {
           "name": "sales_customer_operator_ck",
           "value": "\"sales\".\"source\" <> 'customer' or \"sales\".\"operator_id\" is null"
@@ -12672,7 +12676,7 @@
         },
         "invoice_deliveries_person_ck": {
           "name": "invoice_deliveries_person_ck",
-          "value": "\"invoice_deliveries\".\"person_id\" is not null or \"invoice_deliveries\".\"medium\" = 'receipt'\n        or (\"invoice_deliveries\".\"medium\" = 'email' and \"invoice_deliveries\".\"designation\" = 'original'\n          and \"invoice_deliveries\".\"generation\" = 1 and \"invoice_deliveries\".\"made_by_retry\" = 0)"
+          "value": "\"invoice_deliveries\".\"person_id\" is not null or \"invoice_deliveries\".\"medium\" = 'receipt'\n        or (\"invoice_deliveries\".\"medium\" = 'email' and \"invoice_deliveries\".\"designation\" = 'original'\n          and \"invoice_deliveries\".\"made_by_retry\" = 0)"
         },
         "invoice_deliveries_email_ck": {
           "name": "invoice_deliveries_email_ck",

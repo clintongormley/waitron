@@ -300,6 +300,7 @@ describe("settled-tender refund ledger", () => {
       { state: "completed", completed_at: AT, attested_by: PERSON, attestation_note: "  " },
       "attestation",
     ],
+    [{ source: "customer", device_id: null }, "source"],
     [{ device_id: null }, "source_device"],
   ] as const)("refuses inconsistent metadata %j", async (overrides, constraint) => {
     const error = await captureError(() => insert(overrides));

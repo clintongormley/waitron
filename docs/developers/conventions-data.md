@@ -155,13 +155,10 @@ comment lists:
 The guard also requires wording for `alert.source_unavailable`, the alert the server builds in place
 of an ongoing check that failed.
 
-**The `backup` source is for incidents only.** `incidents.source` takes `INCIDENT_SOURCES` (every
-entry of `SOURCES` plus `backup`, `packages/shared/src/origin.ts`, declared through
-`incidentSourceColumn` in `packages/db/src/schema/origin.ts`); every other column declared from
-that file takes `SOURCES` (`sourceColumn`) or `SALE_SOURCES` (`saleSourceColumn`). Why: a backup
-run writes only incidents, and widening the general list would rebuild `working_orders`, `order_amendments`, `unpaid_departures` and
-`time_entries` too, and `working_orders` has many children pointing at it (A1167 slice 1 plan,
-deviation 3).
+**The `backup` source is for incidents only.** `INCIDENT_SOURCES` adds `customer` and `backup` to
+`SOURCES` in [origin.ts](../../packages/shared/src/origin.ts). Use the [customer columns](../../packages/db/src/schema/origin.ts)
+for working orders, bill payments, payments, sales and fiscal records. Keep attendance on
+`sourceColumn` and refunds and correction requests on `saleSourceColumn`.
 
 A sibling guard, `scripts/ongoing-alert-codes.test.ts`, holds the ongoing (non-incident) source codes
 to the same English-and-Spanish wording bar; it too reads source TEXT and hand-lists its source files
