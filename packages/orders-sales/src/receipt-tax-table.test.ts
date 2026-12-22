@@ -134,6 +134,14 @@ describe("taxTableLines", () => {
       row("B", "21", "-2479.34", "-520.66", "-3000.00"),
     ];
 
+    if (locale === "gl-ES") {
+      it("leaves two spaces between grouped Galician refund amounts on 58 mm", () => {
+        expect(taxTableLines(header, refund, 30).map(({ text }) => text)).toContain(
+          " -2\u00a0727,27  -272,73  -3\u00a0000,00",
+        );
+      });
+    }
+
     const bigRefund = [
       row("A", "10", "-27272.73", "-2727.27", "-30000.00"),
       row("B", "21", "-24793.39", "-5206.61", "-30000.00"),

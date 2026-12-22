@@ -10,6 +10,7 @@ import type { MailMessage, MailSettlement } from "./mail-sender.js";
 import type { Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { readPrivacyContact } from "@waitron/provisioning";
+import { moneySpacing } from "./receipt-money.js";
 import { formatMoney, saleId as brandSaleId } from "@waitron/shared";
 import { INVOICE_EMAIL_NOTICE_WORDS } from "./i18n/invoice-email-notice.js";
 import { invoiceEmailSentence } from "./i18n/invoice-email-message.js";
@@ -83,7 +84,7 @@ export async function composeInvoiceEmail({
     locale,
     title.toLocaleLowerCase(locale),
     invoiceNumber,
-    formatMoney(total, locale).replace(/[\u00a0\u202f]/g, " "),
+    moneySpacing(formatMoney(total, locale), locale),
     letterhead.tradingName ?? letterhead.legalName,
   );
   const notice = privacyNotice(document, privacy);

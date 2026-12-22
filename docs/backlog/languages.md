@@ -19,10 +19,16 @@ their full text.
 - **Printer checks before release (A2243).** In Catalan, Valencian and Galician, compare the
   printed ruler and QR questions with the Dashboard. Check that the drawer close and category
   sales totals fit both 58 mm and 80 mm rolls.
-  Before offering Galician, choose one thousands separator for screens and paper. In the
-  22 December A2243 print review, the Dashboard grouped thousands with a space. The box’s
-  Node 26 image (CLDR 48) printed a point. Check customer
-  receipts and invoices as well as staff reports before changing the shared formatter.
+  Check that Galician receipts, invoices and staff reports print `1 310,00 €` with a space
+  between digit groups, as on screen ([A2259](../superpowers/plans/2026-12-22-g-a2259-money.md)).
+
+- **Galician counts before release (A2252).** Use the same thousands space as money in
+  the Orders and staff page ranges (`apps/dashboard/src/screens/orders-screen.ts` and
+  `apps/dashboard/src/widgets/staff-list.ts`), adjustments
+  (`packages/adjustments/src/dashboard/adjustment-report-presentation.ts`), filing
+  (`packages/fiscal-verifactu/src/dashboard/fiscal-filing-screen.ts` and
+  `packages/fiscal-verifactu/src/dashboard/filing-progress.ts`) and alerts
+  (`packages/dashboard-kit/src/alert-messages.ts`). Check `1 310` beside `1 310,00 €`.
 
 - **Galician for Setup and Dashboard release checks (A2064).** Check first setup,
   Dashboard sign-in, a saved setting and language changes in the

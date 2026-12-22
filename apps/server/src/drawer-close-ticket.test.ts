@@ -84,12 +84,7 @@ it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
   "prints the %s words, dates and money within the 58 mm and 80 mm print areas",
   (locale) => {
     const words = DRAWER_CLOSE_TICKET_WORDS[locale];
-    const cards =
-      locale === "gl-ES"
-        ? new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" })
-            .format(1310)
-            .replace(/\s/g, " ")
-        : "1.310,00 €";
+    const cards = locale === "gl-ES" ? "1 310,00 €" : "1.310,00 €";
     expect(words.heading).not.toBe(DRAWER_CLOSE_TICKET_WORDS["es-ES"].heading);
     for (const [paperWidth, columns] of [
       ["58mm", 30],

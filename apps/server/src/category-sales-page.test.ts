@@ -447,7 +447,7 @@ describe("formatCategorySalesPage", () => {
           .filter((command) => command.name === "GS v 0")
           .map((command) => command.text!);
         expect(lines.length).toBeGreaterThan(40);
-        if (locale === "gl-ES") expect(lines.join(" ")).toMatch(/123[. ]456,78 €/);
+        if (locale === "gl-ES") expect(lines.join(" ")).toContain("123 456,78 €");
         expect(lines).not.toContain(undefined);
         for (const line of lines) expect(line.length, line).toBeLessThanOrEqual(columns);
       }

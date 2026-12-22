@@ -437,6 +437,17 @@ describe("invoice SMTP transport", () => {
     }
   });
 
+  it("keeps Galician thousands together in the invoice email", async () => {
+    const message = await composeInvoiceEmail({
+      document: {
+        ...fixture,
+        invoiceLocale: "gl-ES",
+        result: { ...fixture.result, total: "1320.00" },
+      },
+    });
+    expect(message.text).toContain("1\u00a0320,00 €");
+  });
+
   it.each([
     ["es-ES", "F1", "Adjuntamos la factura FF-0EBGA/4, de 2,00 €."],
     ["en-GB", "F1", "Attached is invoice FF-0EBGA/4 for €2.00."],

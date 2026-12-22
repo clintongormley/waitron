@@ -22,7 +22,9 @@ export function taxTableLines(
     Math.max(...all.map((row) => amountsOf(row)[at]!.length)),
   );
   // A one-space gap would merge with a space inside a figure, such as Galician "1 234,56".
-  const minGap = all.some((row) => amountsOf(row).some((amount) => amount.includes(" "))) ? 2 : 1;
+  const minGap = all.some((row) => amountsOf(row).some((amount) => /[ \u00a0]/u.test(amount)))
+    ? 2
+    : 1;
   const amountsWidth = widths.reduce((sum, width) => sum + width, 0);
   const spread = (room: number): ((row: TaxTableRow) => string) => {
     const spare = room - amountsWidth;

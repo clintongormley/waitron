@@ -4566,7 +4566,7 @@ describe("simplified receipt: tax table", () => {
         `A ${formatVatRate("10", invoiceLocale).replace("\u00a0", " ")}`,
         `B ${formatVatRate("21", invoiceLocale).replace("\u00a0", " ")}`,
         ...["-2727.27", "-272.73", "-2479.34", "-520.66", "-3000.00"].map((amount) =>
-          formatAmount(amount, invoiceLocale),
+          formatAmount(amount, invoiceLocale).replaceAll("\u00a0", " "),
         ),
       ];
       for (const word of words) {
