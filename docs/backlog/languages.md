@@ -89,7 +89,7 @@ their full text.
   the same regional names. The watcher confirmed on 11 December that this covers the kitchen notice
   display in stage 4.
 
-- On 1 December 2026 the watcher chose Spanish as the staff default in provinces 03, 07, 08, 12, 17, 25, 43 and 46.
+- On 1 December 2026 the watcher [chose Spanish as the starting staff interface language](../superpowers/plans/2026-12-01-c125-4a-regional-staff.md) for new venues in provinces 03, 07, 08, 12, 17, 25, 43 and 46.
 - On 30 November 2026 at 19:28, the owner chose “Suggest Spanish (Recommended)” for new venues in
   03, 12 and 46. The Spain pack offers Valencian and suggests Spanish there. It keeps saved
   Spanish choices and Catalonia’s fixed Catalan receipt default.
