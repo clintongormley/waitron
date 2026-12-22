@@ -515,6 +515,7 @@ async function checkTipReversal(returned: string, remaining: string, blocked: bo
           total: "46.00",
           received: "46.00",
           tips: remaining,
+          keeps: [{ at: keptAt, by: "Ana", amount: "4.00" }],
           status: "settled",
           payments: [
             {
@@ -523,6 +524,8 @@ async function checkTipReversal(returned: string, remaining: string, blocked: bo
               state: "received",
               applied: "46.00",
               tip: "4.00",
+              by: "Ana",
+              keptTip: "4.00",
               cardLast4: "4242",
               refunds: [
                 {
@@ -554,7 +557,12 @@ async function checkTipReversal(returned: string, remaining: string, blocked: bo
   const sheet = () => el.shadowRoot!.querySelector("wt-step-sheet[data-tip]");
   const payment = () => sheet()?.querySelector("wt-menu-row");
   await vi.waitFor(() => expect(payment()?.label).toBe("Card ending 4242"));
-  expect(payment()?.description).toBe("22:38");
+  const history = [...sheet()!.querySelectorAll("wt-menu-row")];
+  expect(history.map((r) => [r.label, r.description, r.value])).toEqual([
+    ["Card ending 4242", expect.stringMatching(/^.+ 22:38 · by Ana$/), "€50.00"],
+    ["€4.00 kept as tip", expect.stringMatching(/^.+ 22:41 · by Ana$/), ""],
+    ["Tip refunded in cash", expect.stringMatching(/^.+ 10:05 · by Pat$/), "−€" + returned],
+  ]);
   expect(payment()?.value).toBe("€50.00");
   const text = words(sheet());
   for (const part of [
@@ -562,19 +570,12 @@ async function checkTipReversal(returned: string, remaining: string, blocked: bo
     "A/1043",
     "€46.00",
     remaining === "0.00" ? "Paid €46.00" : "Paid €47.00",
-    "€4.00",
-    "Ana",
-    "22:41",
-    "Pat",
-    "Pat refunded €" + returned + " in cash",
-    "10:05",
   ])
     expect(text).toContain(part);
   expect(text).not.toContain("Keep as tip");
   if (blocked || remaining === "0.00") expect(text).not.toContain("Refund €");
-  expect(words(sheet()?.querySelector("[data-last]"))).toContain("€" + remaining);
+  expect(words(sheet()?.querySelector("[data-tip-total]"))).toContain("€" + remaining);
   expect(text).toContain("receipt A/1043");
-  expect(text).toContain("Ana kept €4.00 as tip, 22:41");
   await userEvent.click(
     [...sheet()!.querySelectorAll("wt-button")].find((b) => words(b) === "Close")!,
   );
@@ -3940,6 +3941,8 @@ it.each(tipActionCases)(
         if (pathname.endsWith("/payments"))
           return json({
             total: "0.00",
+            tips: "2.00",
+            keeps: [{ at: keptAt, by: "Ana", amount: "2.00" }],
             status: "settled",
             payments: ids.map((id) => ({
               id,
@@ -3949,7 +3952,20 @@ it.each(tipActionCases)(
               receivedAt: keptAt,
               applied: "0.00",
               tip: "1.00",
-              refunds: mode === "balance" && id === "first" ? [{ state: "pending" }] : [],
+              refunds:
+                (waiting || mode === "balance") && id === "first"
+                  ? [
+                      {
+                        id: "waiting",
+                        state: "pending",
+                        by: "Pat",
+                        createdAt: "2026-12-01T21:45:00Z",
+                        tipAmount: "1.00",
+                        appliedAmount: "0.00",
+                        keptTipAmount: "1.00",
+                      },
+                    ]
+                  : [],
             })),
           });
         if (readFailed) return json({}, 500);
@@ -3991,7 +4007,11 @@ it.each(tipActionCases)(
       [...sheet()!.querySelectorAll("wt-button")].filter((b) => words(b).startsWith("Refund €"));
     await vi.waitFor(() => expect(sheet()?.querySelector("wt-menu-row")).toBeTruthy());
     if (mode === "waiting") {
-      expect(words(sheet()?.querySelector("[data-last]"))).toContain("€1.00");
+      expect(words(sheet()?.querySelector("dl"))).toContain("Tip €2.00 Paid €2.00");
+      const pending = [...sheet()!.querySelectorAll("wt-menu-row")].at(-1)!;
+      expect(pending.label).toBe("Refund of €1.00 waiting for the card provider");
+      expect(pending.description).toMatch(/22:45 · by Pat$/);
+      expect(pending.value).toBe("");
       readFailed = true;
       await userEvent.click(sheet()!.querySelector<HTMLElement>("[data-check-again]")!);
       await vi.waitFor(() =>
@@ -4113,6 +4133,8 @@ it.each(tipRefundScenarios)(
           return json({
             total: "10.00",
             received: "10.00",
+            tips: mode === "ordinary" ? "11.00" : "5.00",
+            keeps: [{ at: keptAt, by: "Ana", amount: "5.00" }],
             status: "settled",
             payments: ["cash", "card"].map((id) => ({
               id,
@@ -4157,7 +4179,11 @@ it.each(tipRefundScenarios)(
     await userEvent.click(row(el, "tip:order"));
     const sheet = () => el.shadowRoot!.querySelector("wt-step-sheet[data-tip]");
     await vi.waitFor(() => expect(sheet()?.querySelector("wt-menu-row")).toBeTruthy());
-    expect(words(sheet()).match(/Kept as tip by Ana, 22:41\./g)).toHaveLength(1);
+    expect(
+      [...sheet()!.querySelectorAll("wt-menu-row")]
+        .filter((r) => r.label === "€5.00 kept as tip")
+        .map((r) => r.description),
+    ).toEqual([expect.stringMatching(/^.+ 22:41 · by Ana$/)]);
     expect(words(sheet()?.querySelector("h2"))).toBe("T3");
     const logout = vi.fn();
     el.addEventListener("give-back-signed-out", logout);
@@ -4350,7 +4376,16 @@ it.each(decisionCases)(
               refundable: { applied: "5.00", tip: method === "cash" ? "0.00" : "1.00" },
               refunds:
                 partial && method === "card"
-                  ? [{ state: "completed", appliedAmount: "2.00", tipAmount: "0.00" }]
+                  ? [
+                      {
+                        state: "completed",
+                        appliedAmount: "2.00",
+                        tipAmount: "0.00",
+                        createdAt: "2026-12-01T21:42:00Z",
+                        completedAt: "2026-12-01T21:43:00Z",
+                        by: "Pat",
+                      },
+                    ]
                   : [],
               refundableWithoutOwing: partial && method === "card" ? "1.00" : "3.00",
             })),
@@ -4399,6 +4434,10 @@ it.each(decisionCases)(
     expect(totals).toContain("Tip €1.00");
     if (partial) {
       expect(totals).toContain("Paid €14.00");
+      const returned = [...sheet()!.querySelectorAll("wt-menu-row")].at(-1)!;
+      expect(returned.label).toBe("Refunded to the card");
+      expect(returned.description).toMatch(/22:43 · by Pat$/);
+      expect(returned.value).toBe("−€2.00");
       expect(words(sheet())).not.toContain("at the table");
       expect(words(sheet())).toContain("Not decided");
       return;

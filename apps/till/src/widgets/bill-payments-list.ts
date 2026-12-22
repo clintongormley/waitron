@@ -1,7 +1,13 @@
 import { formMessage } from "@waitron/ui";
 import { captureText } from "./page-toasts.js";
 import { html, nothing, type TemplateResult } from "lit";
-import { compareDecimal, decimal, formatAbsoluteDate, formatMoney } from "@waitron/shared";
+import {
+  compareDecimal,
+  decimal,
+  formatAbsoluteDate,
+  formatMoney,
+  formatRecentMinute,
+} from "@waitron/shared";
 import { clockTime, currentLocale, fill, t, vatSplitText } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { AdvanceTicket, BillBalance, BillPaymentView } from "../api/payments-api.js";
@@ -9,6 +15,7 @@ import {
   PAYMENT_STATES,
   moneyPlus,
   paidOnBill,
+  paymentTotal,
   refundOffered,
   refundableOf,
 } from "../state/bill-payment.js";
@@ -400,4 +407,59 @@ function paymentRow(
         : nothing
     }
   </li>`;
+}
+
+export function paymentHistory(balance: BillBalance, timeZone: string) {
+  const events: { at: string; row: TemplateResult }[] = [];
+  function add(at: string, by: string | undefined, icon: string, label: string, value = "") {
+    const when = formatRecentMinute(at, currentLocale(), { timeZone });
+    const description = by
+      ? [when, fill(t("find_page.history_by"), { name: by })].join(" · ")
+      : when;
+    events.push({
+      at,
+      row: html`<wt-menu-row .label=${label} .description=${description} .value=${value}>
+        <wt-icon slot="leading" name=${icon} size="lg"></wt-icon>
+      </wt-menu-row>`,
+    });
+  }
+  for (const payment of balance.payments) {
+    if (payment.state !== "received") continue;
+    const label = payment.cardLast4
+      ? fill(t("bill_refund.card_digits"), { last4: payment.cardLast4 })
+      : t(PAYMENT_METHODS[payment.method]);
+    add(
+      payment.receivedAt ?? payment.createdAt,
+      payment.by,
+      payment.method === "card" ? "card" : "cash",
+      label,
+      money(paymentTotal(payment)),
+    );
+  }
+  for (const keep of balance.keeps ?? []) {
+    add(keep.at, keep.by, "check", fill(t("find_page.tip_kept"), { amount: money(keep.amount) }));
+  }
+  for (const payment of balance.payments) {
+    for (const refund of payment.refunds ?? []) {
+      const amount = money(moneyPlus(refund.appliedAmount, refund.tipAmount));
+      const at = refund.completedAt ?? refund.createdAt;
+      if (refund.state !== "completed") {
+        const waiting = refund.state === "pending";
+        add(
+          at,
+          refund.by,
+          waiting ? "clock" : "undo",
+          fill(t(waiting ? "bill_pay.refund_waiting" : "bill_pay.refund_failed_row"), { amount }),
+        );
+        continue;
+      }
+      const cash = (refund.method ?? payment.method) === "cash";
+      const label =
+        refund.appliedAmount === "0.00"
+          ? t(cash ? "find_page.tip_cash" : "find_page.tip_card")
+          : t(cash ? "find_page.history_cash" : "find_page.history_card");
+      add(at, refund.by, "undo", label, "−" + amount);
+    }
+  }
+  return events.sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).map((event) => event.row);
 }
