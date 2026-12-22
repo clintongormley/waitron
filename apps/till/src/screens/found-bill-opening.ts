@@ -899,11 +899,7 @@ export class FoundBillOpening {
   openFoundPay(billId: string, check?: boolean): void {
     const h = this.host;
     if (h.collectionBill()?.workingOrderId !== billId) return;
-    if (
-      h.unansweredWholePayments.has(billId) ||
-      h.readerOnly(billId) ||
-      !h.paymentChecks().billPaymentHeld(billId)
-    ) {
+    if (h.unansweredWholePayments.has(billId) || h.readerOnly(billId)) {
       h.wholePay().openFoundPay(billId, check);
       return;
     }
