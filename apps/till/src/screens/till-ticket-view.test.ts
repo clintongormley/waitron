@@ -2690,6 +2690,43 @@ describe("A790 recorded document then printer", () => {
   const noPrinter = (el: TillTicketView) => part(el, "receipt-no-printer")?.textContent?.trim();
   const done: OriginalReceiptPrint = { status: "done", jobId: "original", canRetry: false };
 
+  const positions = (el: TillTicketView) =>
+    [
+      part(el, "document-back")!,
+      part(el, "open-drawer")!,
+      el.shadowRoot!.querySelector(".new-sale")!,
+    ].map((button) => button.getBoundingClientRect().top);
+  it("keeps actions still while refreshing an empty receipt printer list", async () => {
+    const { el } = await mountChoice(
+      {
+        originalReceiptPrint: done,
+        receiptEquipment: roleOf("receipt", null, []),
+      },
+      "F2",
+    );
+    await press(el, "document-print-toggle");
+    const before = positions(el);
+    el.invoicePrinterLoading = true;
+    await el.updateComplete;
+    expect(positions(el)).toEqual(before);
+  });
+
+  it("keeps actions still when the original finishes and the copy appears", async () => {
+    const { el } = await mountChoice(
+      {
+        originalReceiptPrint: { ...done, status: "queued" },
+      },
+      "F2",
+    );
+    await press(el, "document-print-toggle");
+    expect(part(el, "reprint")).toBeNull();
+    const before = positions(el);
+    el.originalReceiptPrint = done;
+    await el.updateComplete;
+    expect(part(el, "reprint")).not.toBeNull();
+    expect(positions(el)).toEqual(before);
+  });
+
   it.each([390, 844, 1280])(
     "keeps all three actions still when the one-line copy appears at %i px",
     async (width) => {
@@ -2707,19 +2744,13 @@ describe("A790 recorded document then printer", () => {
           "F2",
         );
         await press(el, "document-print-toggle");
-        const positions = () =>
-          [
-            part(el, "document-back")!,
-            part(el, "open-drawer")!,
-            el.shadowRoot!.querySelector(".new-sale")!,
-          ].map((button) => button.getBoundingClientRect().top);
         expect(part(el, "reprint")).toBeNull();
-        const before = positions();
+        const before = positions(el);
         el.receiptEquipment = roleOf("receipt", bar, [bar]);
         el.invoicePrinterLoading = false;
         await el.updateComplete;
         expect(part(el, "reprint")!.textContent).toContain("Print a copy on Bar");
-        expect(positions()).toEqual(before);
+        expect(positions(el)).toEqual(before);
       } finally {
         await page.viewport(...previous);
       }

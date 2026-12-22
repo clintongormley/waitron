@@ -229,6 +229,7 @@ export class TillTicketView extends LitElement {
     const receipt = this.printDocument === "receipt";
     const designation = this.receiptDesignation();
     const destination = this.receiptEquipment?.resolved;
+    const firstRead = this.#firstRead();
     return html`<section class="invoice-printer" aria-label=${t("document.print")}>
       <wt-button
         data-test="document-print-toggle"
@@ -259,11 +260,10 @@ export class TillTicketView extends LitElement {
                       ${receipt || !this.#showBillA4Printer ? this.renderInvoicePrinter() : nothing}
                       ${
                         receipt
-                          ? designation === null ||
-                            (destination == null &&
-                              this.invoicePrinterLoading &&
-                              !this.invoicePrinterReadFailed)
-                            ? html`<div class="receipt-print-space" aria-hidden="true"></div>`
+                          ? designation === null || firstRead
+                            ? destination || firstRead
+                              ? html`<div class="receipt-print-space" aria-hidden="true"></div>`
+                              : nothing
                             : destination == null
                               ? this.renderReceiptPrinterNote(designation)
                               : html`<wt-button
