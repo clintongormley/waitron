@@ -16181,7 +16181,7 @@ describe("Deleting a printer", () => {
     await vi.waitFor(() => expect(q(el, "[data-test=edit-printer-modal]")).toBeNull());
     await flush(el);
     expect(questionOf(el).open).toBe(false);
-    expect(location.pathname).not.toContain("/printer/p1");
+    await expect.poll(() => location.pathname).toBe("/printers/view/printers");
     expect(listRefusal(el)?.message).toBe(codeMessage("printer.not_found"));
     expect(api.updatePrinter).not.toHaveBeenCalled();
   });
