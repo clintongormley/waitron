@@ -45,10 +45,16 @@ the workbook's three columns alone; **5b-v**, recording the VAT handed back, is 
 adviser's Q9 and the owner. Task 7 below says what of the 5b row and bullet, of the bullets marked
 (5b) below, and of K1's workbook line is no longer true.
 
+_2026-12-21:_ 5a-ii's row is replaced by
+[Piece 5a-ii as cleared, 21 December 2026](#piece-5a-ii-as-cleared-21-december-2026): Refund… on a
+waiting payment, and a booking completing by itself when a bill takes its payment off; no
+Complete button.
+
 **5a-ii's additions are the watcher's, not the owner's.** The whole Give back on the ⋮ menu, booked
 to completed and the Complete button came from the watcher's clearance of 6 Dec 04:51, not from the
 owner's words. When 5a-ii's drawing goes to the owner, the question says so and asks the owner for
 each of them explicitly.
+_2026-12-21:_ Answered 21 Dec 16:48 (see [Piece 5a-ii as cleared](#piece-5a-ii-as-cleared-21-december-2026)).
 
 ## Revision, 19 December 2026 (lane N)
 
@@ -324,6 +330,30 @@ files:
 - packages/module/src/*
 - scripts/*
 
+## Piece 5a-ii as cleared, 21 December 2026
+
+The owner's answer of 21 Dec 16:48, relayed by the watcher: on the Complete button, "not the
+complete button, a deposit is used by adding it to a bill, not by pressing complete"; on the other
+two, "Both". Lane N's revised plan (`~/waitron-campaign-n/ledgers/2026-12-21-5a-ii-plan-revision.md`,
+kept outside the repository) replaces Task 5 and 5a-ii's row of the table above. What was built:
+
+- **A. Refund… on a waiting payment.** Each payment still waiting, whatever the booking's status,
+  has Refund… on its row and in the ⋮. Its dialog offers Back and one Cash refund of the whole of
+  what is left, which files the corrective that takes the payment to zero
+  (`POST /management-api/bookings/:id/payments/:saleId/give-back`, `giveBackBookingAdvance` in
+  `apps/server/src/booking-advance-outcome.ts`). The route needs `booking.manage`; the corrective
+  needs `sale.rectify`. A payment no longer waiting is refused `advance.not_waiting`.
+  _2026-12-22: the owner's words are "Refund €40.00 to Ana López."_
+- **B. A booking completes by itself when a bill takes its payment off.** When a bill takes off
+  the payment of a booked or seated booking and none of its other payments is still waiting, the
+  booking becomes completed in the same transaction (`usedOnBill` in
+  `packages/bookings/src/payments-seat.ts`, called from
+  `apps/server/src/booking-advance-take-off.ts`). No button, no route, nothing filed.
+- **C. A Complete button: dropped by the owner.**
+
+Decision 8(a) under §7 carries a dated line for B. The owner's words are kept in
+[the fiscal backlog's decisions](../../backlog/fiscal.md#decisions-and-deliberate-limits).
+
 ## 1. What a person can do once it lands
 
 - **5a-i.** In **Bookings**, a manager marks a booking **No-show**. When it holds a waiting booking
@@ -344,6 +374,7 @@ files:
   of what is left, for a party that cancelled early or a bill paid in full without taking the
   payment off (piece 4's Q9). A booking whose payment a bill took off can be marked **Complete**
   while still booked.
+  _2026-12-21:_ for 5a-ii, read [Piece 5a-ii as cleared](#piece-5a-ii-as-cleared-21-december-2026): Refund…, not Give back; no Complete button; K7's booking completes at take-off.
 - **5b.** On a booking whose payment was kept, **Give back the VAT (3,64 €)** records that the
   customer had the VAT back on request (D8); no invoice is filed for it. **Download for accountant
   (XLSX)** on Sales & takings shows, on each booking payment's corrective, **Kept as compensation**,
@@ -404,10 +435,12 @@ the till's Take off write or read it. `packages/module/src/module.ts` is near it
 - **No repeat files twice.** No-show and Cancel meet `booking.invalid_transition` on a repeat; a
   whole Give back pressed again finds nothing left and is refused `advance.not_waiting`; VAT given
   back meets its unique index. No submission id is needed.
+  _2026-12-21:_ for 5a-ii, read [Piece 5a-ii as cleared](#piece-5a-ii-as-cleared-21-december-2026): Refund…, not Give back; no Complete button; K7's booking completes at take-off.
 - **No-show keeps without asking** (D8: "we should issue a corrective to reduce the whole deposit
   to zero"); a venue that wants to give it back uses Cancel's **Give it back**, or (5a-ii) **Give
   back** first (Q1). A no-show or cancel with no waiting payment is as today: no sale permission, no
   clock check.
+  _2026-12-21:_ for 5a-ii, read [Piece 5a-ii as cleared](#piece-5a-ii-as-cleared-21-december-2026): Refund…, not Give back; no Complete button; K7's booking completes at take-off.
 - **Permissions.** The routes stay under `booking.manage`; the corrective checks `sale.rectify` on
   the same management session (`record-correction.ts:274-278`, READ). Managers hold both by default
   (`packages/bookings/src/permissions.ts:4`, `packages/identity/src/permissions.ts:14`, READ).
@@ -481,6 +514,8 @@ the till's Take off write or read it. `packages/module/src/module.ts` is near it
 - **K7 taken off at the till.** Piece 4's E2, the party seated at the till (booking still `booked`),
   F/3 taken off. No-show and Cancel: status changes, nothing filed, no outcome row, no choice asked.
   (5a-ii) Complete: status changes to completed, nothing filed.
+
+_2026-12-21:_ for 5a-ii, read [Piece 5a-ii as cleared](#piece-5a-ii-as-cleared-21-december-2026): Refund…, not Give back; no Complete button; K7's booking completes at take-off.
 
 ## Review Focus
 
@@ -634,6 +669,9 @@ do not wait.
 
 ### Task 5 (5a-ii): whole Give back, and Complete on a booked booking
 
+_2026-12-21: replaced by [Piece 5a-ii as cleared, 21 December 2026](#piece-5a-ii-as-cleared-21-december-2026);
+where they differ, that section wins._
+
 **Waits for** 5a-i on main. Its screen step's look waits for lane P's read of lane N's pictures and the owner's OK; that
 question says the three additions below came from the watcher's 6 Dec clearance, not the owner's
 words, and asks the owner for each.
@@ -717,6 +755,8 @@ task and the revision differ, the revision won; the text below it is the plan as
   (5a-i); beside piece 4's `#booking-payment` in `table-service.md`, Refund the difference (5c); the
   workbook's three columns (5b). Backlog A447 (`docs/backlog/fiscal.md`, RUN `rg`): delete what each
   pull request builds.
+  _2026-12-21:_ for 5a-ii, read [Piece 5a-ii as cleared](#piece-5a-ii-as-cleared-21-december-2026):
+  Refund…, not Give back; no Complete button; K7's booking completes at take-off.
 - [ ] `/finish-branch`.
 
 ## 5. Should this exist?
@@ -773,6 +813,10 @@ the largest, each touch three product files).
    changes and nothing is filed: the payment is the bill's; (b) refuse No-show and Cancel while the
    booking holds such a payment, which leaves a party seated at the till with no way to close its
    booking. **Recommended: (a).**
+   _2026-12-21:_ (a) no longer applies to a booking whose only payments a bill used: it is
+   Completed by itself, so No-show and Cancel no longer apply to it. (a) still holds for a booking
+   that also has a payment still waiting
+   ([Piece 5a-ii as cleared](#piece-5a-ii-as-cleared-21-december-2026), B).
 
 ## 8. In the old plan, no longer true
 

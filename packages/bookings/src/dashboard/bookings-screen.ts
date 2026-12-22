@@ -20,6 +20,7 @@ import {
   rowActionTail,
 } from "@waitron/ui";
 import { ListRefusalActions } from "@waitron/ui/src/list-refusal-actions.js";
+import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import {
@@ -57,7 +58,14 @@ import { bookingsScreenStyles } from "./bookings-screen-styles.js";
 import { today } from "./date-utils.js";
 import "./booking-form.js";
 import "./booking-payment-dialog.js";
-import { paymentLine, paymentStateLine } from "./booking-payment-row.js";
+import {
+  emailHeading,
+  paymentLine,
+  paymentMenuItems,
+  paymentPanel,
+  paymentStateLine,
+  type PaymentHandlers,
+} from "./booking-payment-row.js";
 import {
   asksBeforeClosing,
   closeBooking,
@@ -65,6 +73,7 @@ import {
   notSentText,
   type BookingClosedDetail,
   type NotSent,
+  type BookingDroppedDetail,
   type ClosingBooking,
 } from "./booking-payment-actions.js";
 import type { PaymentRefusal, RecordBookingPaymentDetail } from "./booking-payment-dialog.js";
@@ -86,12 +95,6 @@ function refusalOf(error: unknown): PaymentRefusal {
   return typeof params === "object" && params !== null
     ? { code: codeOf(error), params: params as Record<string, unknown> }
     : { code: codeOf(error) };
-}
-
-function emailHeading(payment: BookingPayment): string {
-  const key =
-    payment.kind === "full" ? "payment.email_heading_full" : "payment.email_heading_ticket";
-  return t(key).replace("{number}", () => payment.invoiceNumber);
 }
 
 type BookingLinkRefusal = "missing" | "unavailable";
@@ -298,6 +301,14 @@ export class BookingsScreen extends LitElement {
     void this.updateComplete.then(() => {
       if (this.isConnected && !this.formOpen) this.renderRoot.querySelector("h1")?.focus();
     });
+  }
+
+  /** The row's button a dialog hands focus back to is gone once the list read after it no longer
+   * offers that action. */
+  async #headingIfFocusLost(read: Promise<void>): Promise<void> {
+    await read;
+    await this.updateComplete;
+    if (deepActiveElement() === document.body) this.#focusHeading();
   }
 
   #restoreAddress(): void {
@@ -670,12 +681,7 @@ export class BookingsScreen extends LitElement {
               >`
             : nothing
       }
-      ${b.payments.map(
-        (payment) =>
-          html`<wt-button icon="menu-resend" @click=${() => this.#openEmail(b.id, payment)}
-            >${emailHeading(payment)}…</wt-button
-          >`,
-      )}
+      ${paymentMenuItems(b, this.#paymentHandlers(b))}
       ${
         b.status === "booked"
           ? rowActionTail(true, [
@@ -754,7 +760,7 @@ export class BookingsScreen extends LitElement {
             </div>`
           : nothing
       }
-      ${this.#renderPayments(b)}
+      ${paymentPanel(b, this.invoicePreviewHref, this.#paymentHandlers(b))}
     </wt-card>`;
   }
 
@@ -814,27 +820,15 @@ export class BookingsScreen extends LitElement {
     </wt-modal>`;
   }
 
-  #renderPayments(b: Booking): TemplateResult | typeof nothing {
-    if (b.payments.length === 0) return nothing;
-    return html`<div class="payments">
-      ${b.payments.map(
-        (payment) =>
-          html`<div class="payment">
-            <span class="payment-text">
-              <span class="payment-line" data-test="payment-line"
-                >${paymentLine(payment, this.invoicePreviewHref)}</span
-              >${paymentStateLine(payment, "panel")}
-            </span>
-            <wt-button
-              size="sm"
-              variant="secondary"
-              data-test=${`email-payment-${payment.saleId}`}
-              @click=${() => this.#openEmail(b.id, payment)}
-              >${t("payment.email")}</wt-button
-            >
-          </div>`,
-      )}
-    </div>`;
+  #paymentHandlers(b: Booking): PaymentHandlers {
+    return {
+      email: (payment) => this.#openEmail(b.id, payment),
+      refund: (payment) => {
+        this.#listRefusal.clear();
+        this.errorKey = null;
+        this.closing = { booking: b, action: "refund", payment };
+      },
+    };
   }
 
   #readPanel() {
@@ -953,10 +947,13 @@ export class BookingsScreen extends LitElement {
         @booking-closed=${(e: CustomEvent<BookingClosedDetail>) => {
           this.closing = null;
           this.closeNotice = e.detail.date === this.date ? e.detail.notice : null;
-          void this.#reload();
+          void this.#headingIfFocusLost(this.#reload());
         }}
         @booking-close-refused=${(e: CustomEvent) => this.#rereadIfBookingChanged(e.detail)}
-        @booking-close-dropped=${(e: CustomEvent<string>) => (this.errorKey = e.detail)}
+        @booking-close-dropped=${(e: CustomEvent<BookingDroppedDetail>) => {
+          this.errorKey = e.detail.code;
+          if (e.detail.reread) void this.#headingIfFocusLost(this.#reload());
+        }}
         @wt-close=${() => (this.closing = null)}
       ></dashboard-booking-payment-actions>
 

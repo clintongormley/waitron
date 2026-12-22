@@ -1219,7 +1219,7 @@ describe("recordBookingAdvance", () => {
     });
   });
 
-  it("reads how a corrective would go only for a booking No-show or Cancel can still close", async () => {
+  it("reads how a corrective would go for every waiting payment, whatever the booking's status", async () => {
     const { core, createdBy, recordedBy } = await setupPaymentVenue();
     const byStatus = {} as Record<"booked" | "seated" | "completed" | "no_show", string>;
     for (const status of ["booked", "seated", "completed", "no_show"] as const) {
@@ -1253,8 +1253,8 @@ describe("recordBookingAdvance", () => {
     ).toEqual({
       booked: [[true, "none"]],
       seated: [[true, "none"]],
-      completed: [[true, null]],
-      no_show: [[true, null]],
+      completed: [[true, "none"]],
+      no_show: [[true, "none"]],
     });
   });
 });

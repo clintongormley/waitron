@@ -808,25 +808,6 @@ describe("describeAdvances: what became of a payment, and how its corrective wou
     ]);
   });
 
-  it("a ticket emailed reads no way for its corrective when the caller does not ask for it", async () => {
-    const asked = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
-    const notAsked = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
-    await emailPayment(asked.advanceSaleId, "ana@example.com");
-    await emailPayment(notAsked.advanceSaleId, "ana@example.com");
-
-    const described = await inTx(venue(), (tx) =>
-      services().describeAdvances(
-        tx,
-        [asked.advanceSaleId, notAsked.advanceSaleId],
-        new Set([asked.advanceSaleId]),
-      ),
-    );
-    expect(described.map(({ waiting, correctiveGoes }) => ({ waiting, correctiveGoes }))).toEqual([
-      { waiting: true, correctiveGoes: "email" },
-      { waiting: true, correctiveGoes: null },
-    ]);
-  });
-
   it("a ticket never emailed reads none, and nothing is queued for its corrective", async () => {
     const party = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
 
@@ -947,52 +928,173 @@ describe("No-show and Cancel through the bookings routes", () => {
     expect(takenOff.status, JSON.stringify(takenOff.json)).toBe(200);
   }
 
-  it("K7: no-show and cancel without a choice change the status and file nothing", async () => {
+  /** A booked booking with nothing waiting: its €40.00 taken off at the till while its €20.00
+   * waited, then the €20.00 given back whole by Refund…. */
+  async function usedThenRefunded() {
+    const party = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
+    const second = await issueBookingPayment(
+      at,
+      { ...party, day: venueToday() },
+      { invoice: "ticket", amount: "20.00" },
+    );
+    await takenOffAtTheTill(party);
+    const [secondShown] = await shownFor([second]);
+    const core = services();
+    await core.withIssuance(venue().db, (tx) =>
+      core.giveBackBookingAdvance(tx, {
+        saleId: second,
+        payment: secondShown!,
+        authz: { managementSessionId: adminSession },
+        personId: venue().adminId,
+      }),
+    );
+    expect(await statusOf(party.bookingId)).toBe("booked");
+    expect(await shownFor([party.advanceSaleId, second])).toEqual([]);
+    return party;
+  }
+
+  it("K7 with a second payment still waiting: no-show and cancel file one corrective each, for the waiting payment only", async () => {
     const post = bookingRoutes();
-    const noShow = await bookedParty(at, "Set dinner");
-    const cancelled = await bookedParty(at, "Set dinner");
-    await takenOffAtTheTill(noShow);
-    await takenOffAtTheTill(cancelled);
+    const noShow = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
+    const cancelled = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
+    const waiting = [noShow, cancelled];
+    const [noShowWaiting, cancelledWaiting] = [
+      await issueBookingPayment(
+        at,
+        { ...noShow, day: venueToday() },
+        { invoice: "ticket", amount: "20.00" },
+      ),
+      await issueBookingPayment(
+        at,
+        { ...cancelled, day: venueToday() },
+        { invoice: "ticket", amount: "20.00" },
+      ),
+    ];
+    for (const party of waiting) await takenOffAtTheTill(party);
+    expect(await statusOf(noShow.bookingId)).toBe("booked");
+    expect(await statusOf(cancelled.bookingId)).toBe("booked");
     const before = written();
 
-    expect(
-      await post(`/management-api/bookings/${noShow.bookingId}/no-show`, { payments: [] }),
-    ).toEqual({ status: 200, json: { correctives: [] } });
-    expect(
-      await post(`/management-api/bookings/${cancelled.bookingId}/cancel`, { payments: [] }),
-    ).toEqual({ status: 200, json: { correctives: [] } });
+    const numberOf = async (advanceSaleId: string) => {
+      const [filed] = await outcomesOf(advanceSaleId);
+      return `R/${(await correctiveOf(filed!.correctiveSaleId!)).invoiceNumber}`;
+    };
+    const noShowAnswer = await post(`/management-api/bookings/${noShow.bookingId}/no-show`, {
+      payments: await shownFor([noShow.advanceSaleId, noShowWaiting!]),
+      deposit: "keep",
+    });
+    expect(noShowAnswer).toEqual({
+      status: 200,
+      json: {
+        correctives: [
+          { saleId: noShowWaiting, invoiceNumber: await numberOf(noShowWaiting!), emailed: false },
+        ],
+      },
+    });
+    const cancelAnswer = await post(`/management-api/bookings/${cancelled.bookingId}/cancel`, {
+      payments: await shownFor([cancelled.advanceSaleId, cancelledWaiting!]),
+      deposit: "keep",
+    });
+    expect(cancelAnswer).toEqual({
+      status: 200,
+      json: {
+        correctives: [
+          {
+            saleId: cancelledWaiting,
+            invoiceNumber: await numberOf(cancelledWaiting!),
+            emailed: false,
+          },
+        ],
+      },
+    });
 
-    expect(written()).toEqual(before);
+    expect(written()).toEqual({
+      ...before,
+      sales: before.sales! + 2,
+      records: before.records! + 2,
+      outcomes: before.outcomes! + 2,
+      deliveries: before.deliveries! + 2,
+    });
+    for (const used of [noShow.advanceSaleId, cancelled.advanceSaleId]) {
+      expect(await outcomesOf(used)).toEqual([]);
+      expect(
+        venue().db.get<{ n: number }>(
+          sql`select count(*) as n from sales where corrects_sale_id = ${used}`,
+        ),
+      ).toEqual({ n: 0 });
+    }
+    expect(await outcomesOf(noShowWaiting!)).toMatchObject([{ outcome: "kept", amount: 2000 }]);
+    expect(await outcomesOf(cancelledWaiting!)).toMatchObject([{ outcome: "kept", amount: 2000 }]);
     expect(await statusOf(noShow.bookingId)).toBe("no_show");
     expect(await statusOf(cancelled.bookingId)).toBe("cancelled");
   });
 
-  it("K7 while the box waits for its time: no-show and cancel succeed and write nothing", async () => {
+  it("K7 while the box waits for its time: after the take-off the booking is completed; no-show and cancel answer 409 booking.invalid_transition and write nothing", async () => {
     const post = bookingRoutes({ backend: gateSeatOnStartClock(venue().backend, () => true) });
     const noShow = await bookedParty(at, "Set dinner");
     const cancelled = await bookedParty(at, "Set dinner");
     await takenOffAtTheTill(noShow);
     await takenOffAtTheTill(cancelled);
+    expect(await statusOf(noShow.bookingId)).toBe("completed");
+    expect(await statusOf(cancelled.bookingId)).toBe("completed");
     const before = written();
 
     expect(
       await post(`/management-api/bookings/${noShow.bookingId}/no-show`, { payments: [] }),
-    ).toEqual({ status: 200, json: { correctives: [] } });
+    ).toEqual({
+      status: 409,
+      json: {
+        error: { code: "booking.invalid_transition", params: { bookingId: noShow.bookingId } },
+      },
+    });
     expect(
       await post(`/management-api/bookings/${cancelled.bookingId}/cancel`, { payments: [] }),
-    ).toEqual({ status: 200, json: { correctives: [] } });
+    ).toEqual({
+      status: 409,
+      json: {
+        error: { code: "booking.invalid_transition", params: { bookingId: cancelled.bookingId } },
+      },
+    });
 
     expect(written()).toEqual(before);
-    expect(await statusOf(noShow.bookingId)).toBe("no_show");
-    expect(await statusOf(cancelled.bookingId)).toBe("cancelled");
+    expect(await statusOf(noShow.bookingId)).toBe("completed");
+    expect(await statusOf(cancelled.bookingId)).toBe("completed");
+
+    // A close that files nothing does not wait for the box's time.
+    const nothingWaiting = [await usedThenRefunded(), await usedThenRefunded()];
+    const beforeClose = written();
+    expect(
+      await post(`/management-api/bookings/${nothingWaiting[0]!.bookingId}/no-show`, {
+        payments: [],
+      }),
+    ).toEqual({ status: 200, json: { correctives: [] } });
+    expect(
+      await post(`/management-api/bookings/${nothingWaiting[1]!.bookingId}/cancel`, {
+        payments: [],
+      }),
+    ).toEqual({ status: 200, json: { correctives: [] } });
+
+    expect(written()).toEqual(beforeClose);
+    expect(await statusOf(nothingWaiting[0]!.bookingId)).toBe("no_show");
+    expect(await statusOf(nothingWaiting[1]!.bookingId)).toBe("cancelled");
   });
 
-  it("booking.manage without sale.rectify: K1 no-show is refused and stays booked; K7 no-show succeeds", async () => {
+  it("booking.manage without sale.rectify: K1 no-show is refused and stays booked; a no-show of a booking with no payment succeeds", async () => {
     const { cookie } = await sessionHolding(venue().db, ["booking.manage"]);
     const post = bookingRoutes({ session: cookie.split("=")[1]! });
     const k1 = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
-    const k7 = await bookedParty(at, "Set dinner");
-    await takenOffAtTheTill(k7);
+    const [unpaid] = await inTx(venue(), (tx) =>
+      tx
+        .insert(bookings)
+        .values({
+          bookingDate: venueToday(),
+          bookingTime: "21:00",
+          partySize: 4,
+          contactName: "Ana Lopez",
+          createdBy: venue().adminId,
+        })
+        .returning({ id: bookings.id }),
+    );
     const before = written();
 
     expect(
@@ -1005,12 +1107,22 @@ describe("No-show and Cancel through the bookings routes", () => {
       json: { error: { code: "authorization.not_permitted" } },
     });
     expect(await statusOf(k1.bookingId)).toBe("booked");
-    expect(
-      await post(`/management-api/bookings/${k7.bookingId}/no-show`, { payments: [] }),
-    ).toEqual({ status: 200, json: { correctives: [] } });
+    expect(await post(`/management-api/bookings/${unpaid!.id}/no-show`, { payments: [] })).toEqual({
+      status: 200,
+      json: { correctives: [] },
+    });
 
     expect(written()).toEqual(before);
-    expect(await statusOf(k7.bookingId)).toBe("no_show");
+    expect(await statusOf(unpaid!.id)).toBe("no_show");
+
+    // A close of payments that are all used or given back files nothing, so needs no sale.rectify.
+    const refunded = await usedThenRefunded();
+    const beforeRefunded = written();
+    expect(
+      await post(`/management-api/bookings/${refunded.bookingId}/no-show`, { payments: [] }),
+    ).toEqual({ status: 200, json: { correctives: [] } });
+    expect(written()).toEqual(beforeRefunded);
+    expect(await statusOf(refunded.bookingId)).toBe("no_show");
   });
 
   it("a no-show of a seated booking holding a waiting payment, while the box waits for its time, is refused booking.invalid_transition and writes nothing", async () => {
@@ -1342,8 +1454,7 @@ describe("No-show and Cancel through the bookings routes", () => {
 
   it("cancel with nothing waiting refuses a null deposit, field deposit", async () => {
     const post = bookingRoutes();
-    const party = await bookedParty(at, "Set dinner");
-    await takenOffAtTheTill(party);
+    const party = await usedThenRefunded();
 
     expect(
       await post(`/management-api/bookings/${party.bookingId}/cancel`, {

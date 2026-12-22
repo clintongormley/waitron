@@ -1299,7 +1299,7 @@ it("refreshes the selected day's bookings after an external change", async () =>
   await vi.waitFor(() => expect((el as unknown as { bookings: Booking[] }).bookings).toEqual([]));
 });
 
-it.each(["booking_advances", "sale_reissues"])(
+it.each(["booking_advances", "bill_advances", "advance_outcomes", "sale_reissues"])(
   "re-reads the day's bookings when a booking payment's %s change, so its payments follow",
   async (type) => {
     const liveData = new LiveData();

@@ -89,6 +89,12 @@ On such a booking, **No-show** and **Cancel** need the **Issue corrective receip
 permission as well as **Manage bookings**. Without them, the dialog says so and keeps its choices:
 choose one again to sign in as someone who has them, and Waitron then makes that choice.
 
+A payment still waiting has **Refund…**, whatever the booking's status. On a phone, it is in the
+booking's row menu, for example **Refund €40.00 deposit…**. It opens a dialog that says
+how much to refund to the guest. **Cash refund** records the whole of what is left as refunded in
+cash, and Waitron corrects the payment's receipt or invoice to zero straight away. **Refund…** needs
+**Manage bookings** and **Issue corrective receipts and invoices**.
+
 The corrected receipt or invoice is emailed to the address the original was emailed to. If the
 original was not emailed, it prints on the venue's receipt printer (a receipt) or invoice printer (a full invoice)
 ([Venue printers](printers.md#venue-printers)). If it cannot be emailed or printed that way, it is not
@@ -100,6 +106,9 @@ In **Download for accountant (XLSX)** in **Sales & takings**, the correction's o
 original's, shows the money you kept, less its VAT, under **Kept as compensation (EUR)**, that VAT
 under **VAT the customer could ask back (EUR)**, or the money you refunded under **Refunded to the
 customer (EUR)**.
+
+When a bill takes off the payment of a **Booked** or **Seated** booking, and none of the booking's
+other payments is still waiting, the booking becomes **Completed** by itself.
 
 ## Turn Payments or Spanish workforce rules on or off {#module-state}
 

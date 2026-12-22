@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -81,5 +82,131 @@ describe("BOOKINGS_PAYMENTS.waiting", () => {
         bookingDate: "2026-12-14",
       },
     ]);
+  });
+});
+
+describe("BOOKINGS_PAYMENTS.usedOnBill", () => {
+  const suite = useVenueDb({ migrations: BOOKINGS_TEST_MIGRATIONS, timeoutMs: 60_000 });
+  let recorded = 0;
+
+  async function booking(
+    status: "booked" | "seated" | "completed" | "no_show" | "cancelled",
+  ): Promise<string> {
+    await seedVenue(suite.db, {
+      name: "Sala",
+      invoiceLocales: ["es-ES"],
+      timeZone: "Europe/Madrid",
+    });
+    await seedPerson(suite.db, { id: RECORDER });
+    const [row] = await suite.db
+      .insert(bookings)
+      .values({
+        bookingDate: "2026-12-15",
+        bookingTime: "21:00",
+        partySize: 4,
+        contactName: "Ana Lopez",
+        status,
+        createdBy: RECORDER,
+      })
+      .returning({ id: bookings.id });
+    return row!.id;
+  }
+
+  async function pay(bookingId: string): Promise<string> {
+    const { saleId } = await seedCashSale(suite.db);
+    await suite.db.insert(bookingAdvances).values({
+      createdAt: new Date(Date.UTC(2026, 11, 1, 10, 0, recorded++)).toISOString(),
+      bookingId,
+      advanceSaleId: saleId,
+      recordedBy: RECORDER,
+      submissionId: randomUUID(),
+      fingerprint: "seeded",
+      purpose: "deposit",
+    });
+    return saleId;
+  }
+
+  async function statusOf(bookingId: string): Promise<string | undefined> {
+    const [row] = await suite.db
+      .select({ status: bookings.status })
+      .from(bookings)
+      .where(eq(bookings.id, bookingId));
+    return row?.status;
+  }
+
+  function waitingAnswer(answer: boolean) {
+    const asked: (readonly string[])[] = [];
+    return {
+      asked,
+      stillWaiting: (saleIds: readonly string[]) => {
+        asked.push(saleIds);
+        return Promise.resolve(answer);
+      },
+    };
+  }
+
+  it("completes a booked booking whose other payments no longer wait", async () => {
+    const id = await booking("booked");
+    const used = await pay(id);
+    const other = await pay(id);
+    const { asked, stillWaiting } = waitingAnswer(false);
+
+    await withTransaction(suite.db, (tx) => BOOKINGS_PAYMENTS.usedOnBill(tx, used, stillWaiting));
+
+    expect(await statusOf(id)).toBe("completed");
+    expect(asked).toEqual([[other]]);
+  });
+
+  it("completes a seated booking", async () => {
+    const id = await booking("seated");
+    const used = await pay(id);
+
+    await withTransaction(suite.db, (tx) =>
+      BOOKINGS_PAYMENTS.usedOnBill(tx, used, waitingAnswer(false).stillWaiting),
+    );
+
+    expect(await statusOf(id)).toBe("completed");
+  });
+
+  it("leaves a booking whose other payment still waits as it was", async () => {
+    const id = await booking("seated");
+    const used = await pay(id);
+    const other = await pay(id);
+    const { asked, stillWaiting } = waitingAnswer(true);
+
+    await withTransaction(suite.db, (tx) => BOOKINGS_PAYMENTS.usedOnBill(tx, used, stillWaiting));
+
+    expect(await statusOf(id)).toBe("seated");
+    expect(asked).toEqual([[other]]);
+  });
+
+  it.each(["completed", "no_show", "cancelled"] as const)(
+    "leaves a %s booking alone, refusing nothing and asking about no payment",
+    async (status) => {
+      const id = await booking(status);
+      const used = await pay(id);
+      const { asked, stillWaiting } = waitingAnswer(false);
+
+      await expect(
+        withTransaction(suite.db, (tx) => BOOKINGS_PAYMENTS.usedOnBill(tx, used, stillWaiting)),
+      ).resolves.toBeUndefined();
+
+      expect(await statusOf(id)).toBe(status);
+      expect(asked).toEqual([]);
+    },
+  );
+
+  it("changes nothing for a payment no booking holds", async () => {
+    const id = await booking("booked");
+    await pay(id);
+    const { saleId: stray } = await seedCashSale(suite.db);
+    const { asked, stillWaiting } = waitingAnswer(false);
+
+    await expect(
+      withTransaction(suite.db, (tx) => BOOKINGS_PAYMENTS.usedOnBill(tx, stray, stillWaiting)),
+    ).resolves.toBeUndefined();
+
+    expect(await statusOf(id)).toBe("booked");
+    expect(asked).toEqual([]);
   });
 });

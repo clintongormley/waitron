@@ -1113,4 +1113,111 @@ describe("Bookings API: no-show and cancel with a waiting payment", () => {
     expect(core.credited).toEqual([]);
     expect(await statusOf()).toBe("booked");
   });
+
+  describe("Refund… gives a waiting payment back", () => {
+    const giveBackPath = (id: string, saleId: string) =>
+      `/management-api/bookings/${id}/payments/${saleId}/give-back`;
+
+    it("answers 200 with each corrective, crediting it given_back for the signed-in manager inside the seat's withIssuance", async () => {
+      const { app, core, id, saleId, payments, filings, managerCookie, managerId, statusOf } =
+        await paidBooking();
+      const { amount, invoiceNumber } = payments[0]!;
+      const res = await send(app, "POST", giveBackPath(id, saleId), managerCookie, {
+        amount,
+        invoiceNumber,
+      });
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({
+        correctives: [{ saleId, invoiceNumber: "R/1", emailed: false }],
+      });
+      expect(filings).toEqual(["withIssuance"]);
+      expect(core.credited).toEqual([
+        {
+          saleIds: [saleId],
+          payments,
+          outcome: "given_back",
+          authz: { managementSessionId: sessionOf(managerCookie) },
+          personId: managerId,
+        },
+      ]);
+      expect(await statusOf()).toBe("booked");
+    });
+
+    it("answers each corrective's number and whether its email went, as core reports them", async () => {
+      const { app, core, id, saleId, payments, managerCookie } = await paidBooking();
+      const credit = core.bookingAdvances.creditBookingAdvances;
+      core.bookingAdvances.creditBookingAdvances = async (tx, req) =>
+        (await credit(tx, req)).map((each) => ({ ...each, invoiceNumber: "FR/9", emailed: true }));
+      const res = await send(app, "POST", giveBackPath(id, saleId), managerCookie, {
+        amount: payments[0]!.amount,
+        invoiceNumber: payments[0]!.invoiceNumber,
+      });
+      expect(await res.json()).toEqual({
+        correctives: [{ saleId, invoiceNumber: "FR/9", emailed: true }],
+      });
+    });
+
+    it("a second press answers 409 advance.not_waiting and credits nothing more", async () => {
+      const { app, core, id, saleId, payments, managerCookie } = await paidBooking();
+      const body = { amount: payments[0]!.amount, invoiceNumber: payments[0]!.invoiceNumber };
+      expect((await send(app, "POST", giveBackPath(id, saleId), managerCookie, body)).status).toBe(
+        200,
+      );
+      const again = await send(app, "POST", giveBackPath(id, saleId), managerCookie, body);
+      expect(again.status).toBe(409);
+      expect(await again.json()).toEqual({
+        error: { code: "advance.not_waiting", params: { advanceSaleId: saleId } },
+      });
+      expect(core.credited).toHaveLength(1);
+    });
+
+    it("give-back for another booking's sale: management.request_invalid field saleId, seat never called", async () => {
+      const { app, core, saleId, payments, managerCookie } = await paidBooking();
+      const other = await createBooking(app, managerCookie);
+      let asked = 0;
+      const giveBack = core.bookingAdvances.giveBackBookingAdvance;
+      core.bookingAdvances.giveBackBookingAdvance = (tx, req) => {
+        asked += 1;
+        return giveBack(tx, req);
+      };
+      const res = await send(app, "POST", giveBackPath(other, saleId), managerCookie, {
+        amount: payments[0]!.amount,
+        invoiceNumber: payments[0]!.invoiceNumber,
+      });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({
+        error: { code: "management.request_invalid", params: { field: "saleId" } },
+      });
+      expect(asked).toBe(0);
+      expect(core.credited).toEqual([]);
+    });
+
+    it("without booking.manage: refused 403 and credits nothing", async () => {
+      const { app, core, id, saleId, payments, staffCookie } = await paidBooking();
+      const res = await send(app, "POST", giveBackPath(id, saleId), staffCookie, {
+        amount: payments[0]!.amount,
+        invoiceNumber: payments[0]!.invoiceNumber,
+      });
+      expect(res.status).toBe(403);
+      expect(core.credited).toEqual([]);
+    });
+
+    it.each([
+      [[], "body"],
+      [{ invoiceNumber: "F/1" }, "amount"],
+      [{ amount: "40", invoiceNumber: "F/1" }, "amount"],
+      [{ amount: 40, invoiceNumber: "F/1" }, "amount"],
+      [{ amount: "40.00" }, "invoiceNumber"],
+      [{ amount: "40.00", invoiceNumber: 1 }, "invoiceNumber"],
+    ])("the body %j is refused field %s and credits nothing", async (body, field) => {
+      const { app, core, id, saleId, managerCookie, filings } = await paidBooking();
+      const res = await send(app, "POST", giveBackPath(id, saleId), managerCookie, body);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({
+        error: { code: "management.request_invalid", params: { field } },
+      });
+      expect(filings).toEqual([]);
+      expect(core.credited).toEqual([]);
+    });
+  });
 });

@@ -338,8 +338,8 @@ If the list fails to load, choose **Try again**. Your search and date choice sta
 In a receipt or refund acknowledgment, choose **Find a bill** or use browser Back to return to
 your search.
 
-The correction Waitron files when a manager marks a booking with a payment a no-show, or cancels
-it, is listed here too ([Record a booking's payment](modules.md#booking-payment-record)). Open an
+The correction Waitron files when a manager marks a booking with a payment a no-show, cancels
+it, or refunds the payment, is listed here too ([Record a booking's payment](modules.md#booking-payment-record)). Open an
 invoice correction that was not emailed and choose **Send by email**.
 
 ## Choose a document and printer {#invoice-printer}
@@ -1979,6 +1979,9 @@ taken off by its invoice number, date and amount.
 Take off is final. The payment stays on this bill: no till can take it off again, a refund of it
 is refused, and reopening the printed bill keeps it on the reopened bill. It moves no money on the
 night, so the day's cash-up leaves it out.
+
+When none of the booking's other payments is still waiting, the booking becomes **Completed** by
+itself ([Record a booking's payment](modules.md#booking-payment-record)).
 
 Take off is refused when the bill is no longer open, when a card payment on it has not finished,
 when the payment is no longer waiting, for example because another till has taken it off, when a correction of a payment already on the

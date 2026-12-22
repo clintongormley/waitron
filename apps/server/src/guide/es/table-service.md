@@ -355,7 +355,7 @@ Desde un recibo o justificante de devolución, pulsa **Buscar cuenta** o el bot�
 navegador para volver a tu búsqueda.
 
 La corrección que Waitron registra cuando un encargado marca como no presentada, o cancela, una
-reserva con un pago también aparece aquí
+reserva con un pago, o devuelve el pago, también aparece aquí
 ([Registrar el pago de una reserva](modules.md#booking-payment-record)). Abre una corrección de
 factura que no se haya enviado por correo y elige **Enviar por correo electrónico**.
 
@@ -2097,6 +2097,9 @@ platos y después descuenta el pago con su número de factura, su fecha y su imp
 Descontarlo es definitivo. El pago se queda en esta cuenta: ninguna caja puede volver a
 descontarlo, se rechaza devolverlo y, si se reabre la cuenta impresa, sigue en la cuenta reabierta.
 Esa noche no mueve dinero, así que el arqueo del día no lo incluye.
+
+Cuando ningún otro pago de la reserva sigue pendiente, la reserva pasa a **Completada** por sí sola
+([Registrar el pago de una reserva](modules.md#booking-payment-record)).
 
 Se rechaza descontarlo cuando la cuenta ya no está abierta, cuando un pago con tarjeta de la cuenta
 no ha terminado, cuando el pago ya no está pendiente, por ejemplo porque otra caja lo ha

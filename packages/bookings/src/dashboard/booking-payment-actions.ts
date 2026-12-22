@@ -32,15 +32,20 @@ import type {
 
 export type CloseAction = "no_show" | "cancel";
 
-export interface ClosingBooking {
-  booking: Booking;
-  action: CloseAction;
-}
+export type ClosingBooking =
+  | { booking: Booking; action: CloseAction }
+  | { booking: Booking; action: "refund"; payment: BookingPayment };
 
 /** The correctives a close could not email, by their own numbers, for the guest `name`. */
 export interface NotSent {
   documents: { kind: BookingPayment["kind"]; number: string }[];
   name: string;
+}
+
+/** `reread` when the list has not been read since the refusal. */
+export interface BookingDroppedDetail {
+  code: string;
+  reread: boolean;
 }
 
 export interface BookingClosedDetail {
@@ -61,9 +66,10 @@ export function notSentText(notSent: NotSent): string {
   );
 }
 
-const FROM: Record<CloseAction, readonly Booking["status"][]> = {
+const FROM: Record<ClosingBooking["action"], readonly Booking["status"][]> = {
   no_show: ["booked"],
   cancel: ["booked", "seated"],
+  refund: ["booked", "seated", "completed", "no_show", "cancelled"],
 };
 
 /** No-show and Cancel ask first only when they would file a corrective. */
@@ -71,7 +77,7 @@ export function asksBeforeClosing(booking: Booking): boolean {
   return booking.payments.some((payment) => payment.waiting);
 }
 
-/** Keep, or Cash refund: the same answer on No-show and Cancel. */
+/** Keep, or Cash refund: the answers on No-show and Cancel; Refund… offers only Cash refund. */
 type Choice = "keep" | "give_back";
 
 function close(
@@ -101,11 +107,18 @@ function namedPayments(booking: Booking): ConfirmedPayment[] {
 
 function sendChoice(
   api: BookingApi,
-  action: CloseAction,
+  closing: ClosingBooking,
   choice: Choice,
   booking: Booking,
+  waiting: readonly BookingPayment[],
 ): Promise<CloseAnswer> {
-  return close(api, action, booking.id, { payments: namedPayments(booking), deposit: choice });
+  if (closing.action !== "refund")
+    return close(api, closing.action, booking.id, {
+      payments: namedPayments(booking),
+      deposit: choice,
+    });
+  const [{ saleId, left, invoiceNumber }] = waiting as [BookingPayment];
+  return api.refundBookingPayment(booking.id, saleId, { amount: left!, invoiceNumber });
 }
 
 /** A signed-in account change redraws the screen, so the refused choice crosses it as a hand-over. */
@@ -224,14 +237,14 @@ function notSentOf(
 }
 
 /**
- * The confirmation No-show and Cancel open on a booking holding a waiting payment. It sends the
- * request itself and answers with one of these events:
+ * The confirmation No-show and Cancel open on a booking holding a waiting payment, and Refund… on
+ * one waiting payment. It sends the request itself and answers with one of these events:
  * - `booking-closed` when the close went through, carrying `notice` (the correctives it said are
  *   emailed that could not go, or null) and `date` (the day the screen showed when
  *   the close opened or was resumed);
  * - `booking-close-refused` with the error, while it stays open;
- * - `booking-close-dropped` with the refusal's code, before closing itself because no payment is
- *   left to confirm;
+ * - `booking-close-dropped` with a {@link BookingDroppedDetail}, before closing itself because no
+ *   payment is left to confirm;
  * - `wt-close` when the person stops or it closes itself.
  */
 @customElement("dashboard-booking-payment-actions")
@@ -307,24 +320,38 @@ export class BookingPaymentActions extends LitElement {
     const found = this.bookings.find((b) => b.id === active?.booking.id);
     this.#paymentsChanged = false;
     if (!active || !found || !FROM[active.action].includes(found.status)) return;
-    if (asksBeforeClosing(found)) this.reread = found;
+    const refunding = active.action === "refund" ? active.payment.saleId : null;
+    const stillAsks =
+      refunding === null
+        ? asksBeforeClosing(found)
+        : found.payments.some((p) => p.saleId === refunding && p.waiting);
+    if (stillAsks) this.reread = found;
     else
-      queueMicrotask(() => {
-        if (this.sending !== null) return;
-        this.#emit("booking-close-dropped", "booking.payments_changed");
-        this.#stop();
+      this.#drop({
+        code: refunding === null ? "booking.payments_changed" : "advance.not_waiting",
+        reread: false,
       });
   }
 
+  /** Closes the dialog once nothing is being sent, the list showing `code` in its red box. */
+  #drop(detail: BookingDroppedDetail): void {
+    queueMicrotask(() => {
+      if (this.sending !== null) return;
+      this.#emit("booking-close-dropped", detail);
+      this.#stop();
+    });
+  }
+
   /**
-   * The waiting payments of `booking` with the amounts the person confirmed, each saying where
-   * its corrective goes as the latest list read says, since the venue's printers can change while
-   * the dialog is open.
+   * The waiting payments of `booking` (for Refund…, only its payment) with the amounts the person
+   * confirmed, each saying where its corrective goes as the latest list read says, since the
+   * venue's printers can change while the dialog is open.
    */
-  #waiting(booking: Booking): BookingPayment[] {
+  #waiting(booking: Booking, closing: ClosingBooking): BookingPayment[] {
     const latest = this.bookings.find((b) => b.id === booking.id)?.payments;
+    const only = closing.action === "refund" ? closing.payment.saleId : null;
     return booking.payments.flatMap((payment) => {
-      if (!payment.waiting) return [];
+      if (!payment.waiting || (only !== null && payment.saleId !== only)) return [];
       const now = latest?.find((p) => p.saleId === payment.saleId);
       return [now ? { ...payment, correctiveGoes: now.correctiveGoes } : payment];
     });
@@ -342,8 +369,8 @@ export class BookingPaymentActions extends LitElement {
     this.refused = null;
     try {
       const booking = this.reread ?? active.booking;
-      const waiting = this.#waiting(booking);
-      const answer = await sendChoice(this.api, active.action, choice, booking);
+      const waiting = this.#waiting(booking, active);
+      const answer = await sendChoice(this.api, active, choice, booking, waiting);
       this.resumed = this.reread = null;
       const closed: BookingClosedDetail = {
         notice: notSentOf(waiting, answer, booking.contactName),
@@ -351,6 +378,10 @@ export class BookingPaymentActions extends LitElement {
       };
       this.#emit("booking-closed", closed);
     } catch (error) {
+      if (active.action === "refund" && codeOf(error) === "advance.not_waiting") {
+        this.#drop({ code: "advance.not_waiting", reread: true });
+        return;
+      }
       this.error = codeMessage(codeOf(error));
       this.#paymentsChanged = codeOf(error) === "booking.payments_changed";
       const permission = refusedPermission(error);
@@ -394,10 +425,10 @@ export class BookingPaymentActions extends LitElement {
     this.#emit("wt-close", {});
   }
 
-  #choice(choice: Choice, label: string): TemplateResult {
+  #choice(choice: Choice, label: string, variant = "secondary"): TemplateResult {
     const busy = this.sending ?? this.signingIn;
     return html`<wt-button
-      variant="secondary"
+      variant=${variant}
       ?loading=${busy === choice}
       ?disabled=${busy !== null && busy !== choice}
       @click=${() => this.#press(choice)}
@@ -409,29 +440,34 @@ export class BookingPaymentActions extends LitElement {
     const shown = this.#shown;
     if (shown === null) return nothing;
     const name = shown.booking.contactName;
-    const waiting = this.#waiting(this.reread ?? shown.booking);
+    const waiting = this.#waiting(this.reread ?? shown.booking, shown);
     const amount = heldMoney(waiting);
+    const refund = shown.action === "refund";
+    const heading = refund
+      ? t(`payment.refund_heading_${shown.payment.purpose}`)
+      : tf(shown.action === "no_show" ? "payment.no_show_heading" : "payment.cancel_heading", {
+          name,
+        });
     return html`<wt-modal
       size="compact"
       .open=${this.#active !== null}
       .dismissible=${this.sending === null && this.signingIn === null}
-      heading=${tf(
-        shown.action === "no_show" ? "payment.no_show_heading" : "payment.cancel_heading",
-        {
-          name,
-        },
-      )}
+      heading=${heading}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
         this.#stop();
       }}
     >
-      <p>${paidLine(waiting, name)}</p>
+      <p>${refund ? tf("payment.refund_to", { left: amount, name }) : paidLine(waiting, name)}</p>
       ${quietLines(waiting).map((line) => html`<p class="quiet">${line}</p>`)}
-      <div class="answers">
-        ${this.#choice("keep", tf("payment.keep", { amount }))}
-        ${this.#choice("give_back", tf("payment.cash_refund", { amount }))}
-      </div>
+      ${
+        refund
+          ? nothing
+          : html`<div class="answers">
+              ${this.#choice("keep", tf("payment.keep", { amount }))}
+              ${this.#choice("give_back", tf("payment.cash_refund", { amount }))}
+            </div>`
+      }
       <wt-form-actions slot="footer" .error=${this.error}>
         <wt-button
           slot="cancel"
@@ -440,6 +476,11 @@ export class BookingPaymentActions extends LitElement {
           @click=${() => this.#stop()}
           >${t("action.back")}</wt-button
         >
+        ${
+          refund
+            ? this.#choice("give_back", tf("payment.cash_refund", { amount }), "primary")
+            : nothing
+        }
       </wt-form-actions>
     </wt-modal>`;
   }

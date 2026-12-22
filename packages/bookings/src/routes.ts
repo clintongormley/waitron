@@ -19,6 +19,7 @@ import {
   listBookings,
   markNoShow,
   recordBookingAdvance,
+  refundBookingPayment,
   seatBooking,
   updateBooking,
   type BookingCloser,
@@ -55,6 +56,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "booking.invalid": 400,
   "booking.invalid_transition": 409,
   "booking.payments_changed": 409,
+  "advance.not_waiting": 409,
   "booking.table_required": 400,
   "table.not_found": 400,
   "table.inactive": 400,
@@ -163,6 +165,18 @@ function requirePayments(v: unknown): ConfirmedAdvance[] {
     }
     return { saleId, amount: decimal(amount), invoiceNumber };
   });
+}
+
+/** What is left of the payment `saleId` and its document's number, as Refund… showed them. */
+function requireGiveBack(saleId: string, body: Record<string, unknown>): ConfirmedAdvance {
+  const { amount, invoiceNumber } = body;
+  if (typeof amount !== "string" || !MONEY.test(amount)) {
+    throw new AppError("management.request_invalid", { field: "amount" });
+  }
+  if (typeof invoiceNumber !== "string") {
+    throw new AppError("management.request_invalid", { field: "invoiceNumber" });
+  }
+  return { saleId, amount: decimal(amount), invoiceNumber };
 }
 
 function requirePurpose(v: unknown): BookingAdvancePurpose {
@@ -362,6 +376,27 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
           });
         });
         return c.json(attempt);
+      }),
+    );
+
+    app.post("/management-api/bookings/:id/payments/:saleId/give-back", (c) =>
+      run(c, log, async () => {
+        const sessionId = requireManagementSession(c);
+        const id = requireUuidParam(c.req.param("id"), "BookingId");
+        const saleId = requireUuidParam(c.req.param("saleId"), "SaleId");
+        const payment = requireGiveBack(saleId, requireBodyObject(await readJsonBody<unknown>(c)));
+        const correctives = await gated(
+          sessionId,
+          (tx, { authorizedBy }) =>
+            refundBookingPayment(tx, id, saleId, {
+              core: core.bookingAdvances,
+              payment,
+              managementSessionId: sessionId,
+              personId: authorizedBy,
+            }),
+          core.bookingAdvances.withIssuance,
+        );
+        return c.json({ correctives });
       }),
     );
 

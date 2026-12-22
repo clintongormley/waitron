@@ -8,10 +8,11 @@
 // issue writes a bare `sales` row in series "F" with no fiscal record, so `booking_advances` can
 // name it, a description reads that row as left untouched until a credit names it (its corrective
 // then dated 2026-12-07, and never emailed nor taken off by a bill), and a credit refuses as core
-// does unless the waiting payments are exactly those confirmed.
+// does unless the waiting payments are exactly those confirmed; a give-back refuses
+// `advance.not_waiting` once a credit has named the payment.
 //
-// `table.inactive`/`tab.already_open` are apps/server's codes, declared here so the package's
-// production errors.ts does not claim them.
+// `table.inactive`/`tab.already_open`/`advance.not_waiting` are apps/server's codes, declared here
+// so the package's production errors.ts does not claim them.
 import "@waitron/shared";
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, isNull } from "drizzle-orm";
@@ -38,6 +39,7 @@ declare module "@waitron/shared" {
   interface ErrorParams {
     "table.inactive": { tableId: string };
     "tab.already_open": { tableId: string };
+    "advance.not_waiting": { advanceSaleId: string };
   }
 }
 
@@ -61,11 +63,7 @@ export function fakeCore(cfg: FakeCoreConfig): FakeCore {
   const creditOf = (saleId: string) => credited.find((req) => req.saleIds.includes(saleId));
   const isCredited = (saleId: string) => creditOf(saleId) !== undefined;
   const kinds = new Map<string, "ticket" | "full">();
-  const describe = async (
-    tx: Transaction,
-    saleIds: readonly string[],
-    correctiveFor?: ReadonlySet<string>,
-  ) => {
+  const describe = async (tx: Transaction, saleIds: readonly string[]) => {
     const rows = await tx
       .select({ id: sales.id, number: sales.invoiceNumber, total: sales.total })
       .from(sales)
@@ -84,8 +82,7 @@ export function fakeCore(cfg: FakeCoreConfig): FakeCore {
         waiting: !isCredited(saleId),
         left: isCredited(saleId) ? null : total,
         outcome: isCredited(saleId) ? { kind: creditOf(saleId)!.outcome, on: "2026-12-07" } : null,
-        correctiveGoes:
-          isCredited(saleId) || correctiveFor?.has(saleId) === false ? null : ("none" as const),
+        correctiveGoes: isCredited(saleId) ? null : ("none" as const),
         usedOn: null,
       };
     });
@@ -152,6 +149,19 @@ export function fakeCore(cfg: FakeCoreConfig): FakeCore {
           invoiceNumber: `R/${++correctiveNumbers}`,
           emailed: false,
         }));
+      },
+      async giveBackBookingAdvance(tx, req) {
+        const [payment] = await describe(tx, [req.saleId]);
+        if (!payment!.waiting) {
+          throw new AppError("advance.not_waiting", { advanceSaleId: req.saleId });
+        }
+        return this.creditBookingAdvances(tx, {
+          saleIds: [req.saleId],
+          payments: [req.payment],
+          outcome: "given_back",
+          authz: req.authz,
+          personId: req.personId,
+        });
       },
       async emailBookingAdvance(_tx, saleId, req) {
         emailed.push({ saleId, ...req });

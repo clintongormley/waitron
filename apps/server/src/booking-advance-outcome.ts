@@ -5,6 +5,7 @@ import type {
   ConfirmedAdvance,
   CreditBookingAdvancesRequest,
   CreditedAdvance,
+  GiveBackBookingAdvanceRequest,
 } from "@waitron/module";
 import {
   AppError,
@@ -109,5 +110,30 @@ export async function creditBookingAdvances(
       invoiceNumber: numbers.get(each.correctiveSaleId)!,
       emailed: current?.medium === "email" && current.status !== "failed",
     };
+  });
+}
+
+/**
+ * Gives back in cash the whole of what is left of the booking's payment `saleId`, as
+ * {@link creditBookingAdvances} credits it with `given_back`, once `payment` names what is left.
+ * Refuses `advance.not_waiting` when it is not waiting: a bill took it off, nothing is left, or it
+ * was already kept or given back.
+ */
+export async function giveBackBookingAdvance(
+  tx: Transaction,
+  deps: Parameters<typeof creditBookingAdvances>[1],
+  cfg: SaleOriginConfig,
+  req: GiveBackBookingAdvanceRequest,
+): Promise<CreditedAdvance[]> {
+  const left = await advancesLeftWaiting(tx, [req.saleId]);
+  if (left.size === 0) {
+    throw new AppError("advance.not_waiting", { advanceSaleId: req.saleId });
+  }
+  return creditBookingAdvances(tx, deps, cfg, {
+    saleIds: [req.saleId],
+    payments: [req.payment],
+    outcome: "given_back",
+    authz: req.authz,
+    personId: req.personId,
   });
 }

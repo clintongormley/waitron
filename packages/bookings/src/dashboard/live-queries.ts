@@ -3,6 +3,8 @@ export const QUERY_DEPENDENCIES = {
     "bookings",
     "dining_tables",
     "booking_advances",
+    "bill_advances",
+    "advance_outcomes",
     "sale_reissues",
     "settings.venue_printers",
     "printers",

@@ -141,7 +141,7 @@ export const en = {
   "permission.adjustment.manage.help":
     "Set the cancel reasons, and the discount reasons and their limits, in Cancellations and discounts. Applying or approving discounts uses separate permissions.",
   "permission.booking.manage.help":
-    "Create and change reservations on Bookings. Seat guests, cancel a reservation or mark it as completed or a no-show. When a no-show or cancellation corrects a booking's payment, it needs Issue corrective receipts and invoices.",
+    "Create and change reservations on Bookings. Seat guests, cancel a reservation or mark it as completed or a no-show. When a no-show, cancellation or refund corrects a booking's payment, it needs Issue corrective receipts and invoices.",
   "permission.system.manage.help":
     "Manage backups and the Cloud connection, download recovery files, read diagnostics and restart the box. Install tax certificates and retry fiscal submissions. Changing the clock or mail server needs Manage boxes.",
   "permission.node.manage.help":
@@ -5514,7 +5514,7 @@ export const es: Record<StringKey, string> = {
   "permission.adjustment.manage.help":
     "Configura los motivos de cancelación y los motivos y límites de descuento en Cancelaciones y descuentos. Aplicar o aprobar descuentos requiere permisos distintos.",
   "permission.booking.manage.help":
-    "Crea y cambia reservas en Reservas. Sienta a los clientes, cancela una reserva o márcala como finalizada o no presentada. Si marcarla como no presentada o cancelarla corrige el pago de la reserva, necesita Emitir tickets y facturas rectificativos.",
+    "Crea y cambia reservas en Reservas. Sienta a los clientes, cancela una reserva o márcala como finalizada o no presentada. Si marcarla como no presentada, cancelarla o hacer una devolución corrige el pago de la reserva, necesita Emitir tickets y facturas rectificativos.",
   "permission.system.manage.help":
     "Gestiona copias de seguridad y la conexión a Cloud, descarga archivos de recuperación, consulta diagnósticos y reinicia el servidor. Instala certificados fiscales y reintenta envíos fiscales. Para cambiar el reloj o el servidor de correo necesitas Gestionar servidores.",
   "permission.node.manage.help":

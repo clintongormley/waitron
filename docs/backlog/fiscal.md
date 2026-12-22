@@ -194,14 +194,13 @@ it in `booking_advances`. On the night staff take it off the bill in Pay (`POST
 moves no money); a take-off is final, and a refund of it is refused `bill.refund_of_advance`. When
 the meal comes to less, a `sale.rectify` holder can keep the difference: the bill's invoice comes to
 €0.00 and the difference stays declared on the payment's own invoice. No-show and Cancel on a
-booking whose payment is still waiting file the corrective that takes it to zero, recorded in
-`advance_outcomes` as kept or given back. Record a payment's receipt or full invoice, and the correction No-show or Cancel files for a
+booking whose payment is still waiting, and Refund… on that payment, file the corrective that takes it to zero, recorded in
+`advance_outcomes` as kept or given back. Record a payment's receipt or full invoice, and the correction No-show, Cancel or Refund… files for a
 payment whose receipt or invoice was not emailed, print on the venue's receipt or invoice
 printer chosen on the Printers page (`apps/server/src/venue-print.ts`); with none chosen nothing
 prints and they are recorded as not delivered (owner, 2026-12-20: "Main printer, automatic. but we should have a setting
 for a receipt printer and an invoice printer for the venue"). Piece 5 still owes giving the difference back
-(`correctAdvance`), a whole Give back on a waiting payment, and Complete for a booked booking whose
-payment a bill took off. Recording the VAT given back waits for the adviser's Q9 and the owner; D4's tip choice is
+(`correctAdvance`). Recording the VAT given back waits for the adviser's Q9 and the owner; D4's tip choice is
 held until the adviser answers Q8. Where the company can pay afterwards instead, the dinner can
 be closed as a deferred payment (`POST /api/working-orders/:id/close-deferred`,
 `apps/server/src/deferred-close-api.ts`), which issues the invoice on the night, so no advance
@@ -210,7 +209,7 @@ arises (owner, 2026-11-18). A walkout's ticket is for the full amount, with ever
 already issued; see the note of that date under
 [Reopen bill](#adviser-split-after-print-a-printed-bill-is-split-by-a-whole-credit-note-and-copies-of-its-dishes-watcher-2026-11-20).)
 
-Owner, 2026-11-19 (decision D1 and the 20:30 answers): a part payment during the meal is an advance, with its own invoice and VAT, only when its payer wants their own receipt, and the final ticket takes it off; the adviser is still to confirm the details. The till's advance ticket is built, and since TILL-REDESIGN-FISCAL PR 7b its ticket can be made a full invoice in Find a bill until the table's bill takes it off; an advance paid before the day is built (piece 4); left is the rest of piece 5: giving back the part of a booking's payment the meal did not use, or the whole of a waiting one, and the VAT given back. Fiscal: the owner lands it.
+Owner, 2026-11-19 (decision D1 and the 20:30 answers): a part payment during the meal is an advance, with its own invoice and VAT, only when its payer wants their own receipt, and the final ticket takes it off; the adviser is still to confirm the details. The till's advance ticket is built, and since TILL-REDESIGN-FISCAL PR 7b its ticket can be made a full invoice in Find a bill until the table's bill takes it off; an advance paid before the day is built (piece 4); left is the rest of piece 5: giving back the part of a booking's payment the meal did not use, and the VAT given back. Fiscal: the owner lands it.
 
 ## Adviser confirmation: supplier invoice numbers by issue year
 
@@ -1956,6 +1955,14 @@ activation writes the spare's dormant setup first.
   cancelling a placed Counter order, is refused: a placed order whose ticket took a deposit off
   cannot be cancelled.
   [Plan §3, §5, §11](../superpowers/plans/2026-12-06-a1885-route-a.md)
+- **A booking's deposit is used by adding it to a bill, not by a Complete button (owner,
+  2026-12-21 16:48).** The owner: "not the complete button, a deposit is used by adding it to a
+  bill, not by pressing complete". So a Booked or Seated booking becomes Completed by itself when a
+  bill takes its payment off and none of its other payments is still waiting
+  (`packages/bookings/src/payments-seat.ts`, `usedOnBill`); no Complete button was built for it.
+  A payment still waiting, whatever the booking's status, has Refund…, which gives the whole of
+  what is left back in cash and files its corrective.
+  [Piece 5 plan, "Piece 5a-ii as cleared"](../superpowers/plans/2026-12-05-adviser-advances-piece5.md#piece-5a-ii-as-cleared-21-december-2026)
 - **`packages/fiscal-verifactu` restates rules the validator owns** — Exporting the patterns from the library instead was DEFERRED on purpose (owner, 2026-09-12).
   Revisit when something else needs those patterns.
   [Detail](fiscal.md#packagesfiscal-verifactu-restates-rules-the-validator-owns)

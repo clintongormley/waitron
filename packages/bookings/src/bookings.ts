@@ -148,17 +148,12 @@ export async function listBookings(
             ),
           )
           .orderBy(asc(bookingAdvances.createdAt), asc(bookingAdvances.id));
-  // Only No-show and Cancel read how a corrective would go.
-  const closable = new Set(
-    rows.filter((row) => CANCELLABLE.includes(row.status)).map((row) => row.id),
-  );
   const described =
     links.length === 0
       ? []
       : await core.describeAdvances(
           tx,
           links.map((link) => link.saleId),
-          new Set(links.filter((link) => closable.has(link.bookingId)).map((link) => link.saleId)),
         );
   const payments = new Map<string, BookingPayment[]>();
   links.forEach((link, i) => {
@@ -431,8 +426,41 @@ export async function markNoShow(
   return closeWithPayments(tx, id, by, outcome);
 }
 
+/**
+ * Refund…: gives back whole the booking's payment `saleId`, which must be one of its own, once
+ * `payment` names what is left of it.
+ */
+export async function refundBookingPayment(
+  tx: Transaction,
+  id: string,
+  saleId: string,
+  by: {
+    core: Pick<BookingAdvanceServices, "giveBackBookingAdvance">;
+    payment: ConfirmedAdvance;
+    /** The session whose person the corrective's `sale.rectify` check reads. */
+    managementSessionId: string;
+    personId: string;
+  },
+): Promise<ClosedPayment[]> {
+  if (!(await isBookingAdvance(tx, id, saleId))) {
+    throw new AppError("management.request_invalid", { field: "saleId" });
+  }
+  const credited = await by.core.giveBackBookingAdvance(tx, {
+    saleId,
+    payment: by.payment,
+    authz: { managementSessionId: by.managementSessionId },
+    personId: by.personId,
+  });
+  return credited.map(({ saleId, invoiceNumber, emailed }) => ({ saleId, invoiceNumber, emailed }));
+}
+
 export async function completeBooking(tx: Transaction, id: string): Promise<void> {
   await advanceStatus(tx, id, ["seated"], "completed");
+}
+
+/** Completes the booking `id` once a bill has used its payments; refuses unless booked or seated. */
+export async function completeAfterUse(tx: Transaction, id: string): Promise<void> {
+  await advanceStatus(tx, id, ["booked", "seated"], "completed");
 }
 
 /**

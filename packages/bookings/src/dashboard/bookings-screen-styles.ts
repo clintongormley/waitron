@@ -94,6 +94,11 @@ export const bookingsScreenStyles = css`
     gap: var(--wt-space-3);
     flex-wrap: wrap;
   }
+  .payment-actions {
+    display: flex;
+    gap: var(--wt-space-2);
+    margin-inline-start: auto;
+  }
   .payment-text {
     display: flex;
     flex-direction: column;
