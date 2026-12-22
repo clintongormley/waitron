@@ -909,7 +909,13 @@ describe("job roles on the person editor", () => {
     );
     expect(field().values).toEqual(["chef"]);
     expect(reads).toBe(1);
+    vi.spyOn(el.api!, "listJobRoles").mockRejectedValueOnce({ code: "server.internal" });
     el.shadowRoot!.querySelector<HTMLElement>('[data-test="reload-job-roles"]')!.click();
+    const retry = () =>
+      el.shadowRoot!.querySelector<HTMLElement>('[data-test="job-roles"] [data-first-read-retry]');
+    await expect.poll(retry).not.toBeNull();
+    expect(field().disabled).toBe(true);
+    retry()!.click();
     await vi.waitFor(() => expect(field().values).toEqual([]));
     expect(actions().error).toBe("");
   });

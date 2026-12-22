@@ -108,7 +108,9 @@ it("lets contact details save while locale metadata is unavailable, and retries 
     .mockResolvedValue(metadata);
   const { el, submitted } = await mount(getLocales);
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector('[data-test="locale-retry"]')).not.toBeNull(),
+    expect(
+      el.shadowRoot!.querySelector("[data-first-read-failed] [data-first-read-retry]"),
+    ).not.toBeNull(),
   );
   expect(picker(el).disabled).toBe(true);
   el.shadowRoot!.querySelector('[data-test="edit-first-names"]')!.dispatchEvent(
@@ -117,7 +119,9 @@ it("lets contact details save while locale metadata is unavailable, and retries 
   await el.updateComplete;
   await pressSave(el);
   expect(submitted).toEqual([expect.objectContaining({ locale: null, firstNames: "Augusta" })]);
-  el.shadowRoot!.querySelector<HTMLElement>('[data-test="locale-retry"]')!.click();
+  el.shadowRoot!.querySelector<HTMLElement>(
+    "[data-first-read-failed] [data-first-read-retry]",
+  )!.click();
   await ready(el);
   expect(el.shadowRoot!.querySelector('[data-test="edit-first-names"]')!.getAttribute("name")).toBe(
     "given-name",
@@ -149,6 +153,9 @@ it("ignores an earlier editor's locale metadata after reopening for another pers
     .mockResolvedValue({ ...metadata, venueDefault: "es-ES" });
   const { el } = await mount(getLocales);
   await vi.waitFor(() => expect(getLocales).toHaveBeenCalledTimes(1));
+  await expect
+    .poll(() => el.shadowRoot!.querySelector("wt-placeholder")?.getBoundingClientRect().height)
+    .toBeGreaterThan(0);
   el.open = false;
   await el.updateComplete;
   el.person = { ...person, personId: "p2", displayName: "Grace" };

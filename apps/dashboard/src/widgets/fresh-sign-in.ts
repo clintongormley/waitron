@@ -8,7 +8,10 @@ import type { DashboardApi } from "../api/client.js";
 import type { FreshSignInBody, OwnProfile } from "../api/account-api.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { passwordVisibility, t } from "../i18n/t.js";
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { FirstListRead } from "./first-list-read.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import { currentLocale, passwordVisibility, t } from "../i18n/t.js";
 import {
   authenticateWithPasskey,
   classifyPasskeySignInError,
@@ -35,6 +38,8 @@ type Field = "password" | "code";
 export class FreshSignIn extends LitElement {
   static override styles = [
     baseStyles,
+    FirstListRead.styles,
+    firstReadNoticeStyles,
     autofillUsernameStyles,
     css`
       :host {
@@ -66,6 +71,11 @@ export class FreshSignIn extends LitElement {
   @state() private code = "";
   @state() private errors: Partial<Record<Field, string>> = {};
   @state() private message = "";
+
+  readonly #initial = new FirstListRead(
+    this,
+    () => !!this.api && !this.profile && !this.profileFailed,
+  );
 
   #attempt = 0;
   #prompting = false;
@@ -145,7 +155,6 @@ export class FreshSignIn extends LitElement {
     this.#prompting = false;
   }
 
-  /** The shared cache reads again after any read in flight. */
   #readProfile(): void {
     this.profileFailed = false;
     this.api.liveData.invalidate([{ type: "persons" }]);
@@ -266,17 +275,19 @@ export class FreshSignIn extends LitElement {
   }
 
   override render() {
-    if (this.profileFailed)
-      return html`<p data-test="profile-failed" role="alert">
-          ${t("fresh_sign_in.profile_failed")}
-        </p>
-        <div>
-          <wt-button data-test="profile-retry" @click=${() => this.#readProfile()}
-            >${t("fresh_sign_in.retry")}</wt-button
-          >
-        </div>`;
     const ways = this.ways;
-    if (ways === null) return nothing;
+    if (ways === null) {
+      if (!this.profileFailed) return this.#initial.render();
+      return firstReadNotice(
+        { failed: t("fresh_sign_in.profile_failed") },
+        readStateCopy(currentLocale()),
+        () => {
+          this.#readProfile();
+          return this.#queries.settled("getProfile");
+        },
+        true,
+      );
+    }
     if (!ways.password && !ways.passkey)
       return this.passwordOnly
         ? html`<p data-test="no-way-in">${t("box_status.shutdown.add_password")}</p>`

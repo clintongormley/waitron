@@ -180,7 +180,13 @@ it("keeps a stale draft until explicit reload reads the new membership", async (
     .poll(() => el.shadowRoot!.querySelector('[data-test="reload-access-roles"]'))
     .not.toBeNull();
   expect(field().values).toEqual(["manager", "waiter"]);
+  vi.spyOn(el.api!, "listStaff").mockRejectedValueOnce({ code: "server.internal" });
   el.shadowRoot!.querySelector<HTMLElement>('[data-test="reload-access-roles"]')!.click();
+  const retry = () =>
+    el.shadowRoot!.querySelector<HTMLElement>('[data-test="access-roles"] [data-first-read-retry]');
+  await expect.poll(retry).not.toBeNull();
+  expect(field().disabled).toBe(true);
+  retry()!.click();
   await expect
     .poll(
       () =>

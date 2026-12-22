@@ -224,11 +224,11 @@ it("keeps Continue disabled when the profile cannot be read after a passkey refu
   api.getProfile.mockRejectedValueOnce({ code: "connection.failed" });
   const root = signIn.shadowRoot!;
   await userEvent.click(root.querySelector<HTMLElement>("[data-test=use-passkey]")!);
-  await expect.poll(() => root.querySelector("[data-test=profile-failed]")).not.toBeNull();
+  await expect.poll(() => root.querySelector("[data-first-read-failed]")).not.toBeNull();
   const proceed = () =>
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=confirm-proof]");
   expect(proceed()?.disabled).toBe(true);
-  await userEvent.click(root.querySelector<HTMLElement>("[data-test=profile-retry]")!);
+  await userEvent.click(root.querySelector<HTMLElement>("[data-first-read-retry]")!);
   await expect.poll(() => proceed()?.disabled).toBe(false);
   expect(api.freshSignInPasskeyOptions).toHaveBeenCalledOnce();
   stop.abort();
