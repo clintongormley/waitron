@@ -117,10 +117,8 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
       : null;
   const received = full ?? (held ? moneyPlus(balance.received, held) : balance.received);
   const paid = !isZeroDecimal(decimal(received));
-  const hasRefund = notice.balance?.payments.some(({ refunds }) =>
-    refunds.some(({ state }) => state === "completed"),
-  );
-  const history = hasRefund
+  const hasPayments = notice.balance && notice.balance.payments.length > 0;
+  const history = hasPayments
     ? html`<div class="bill-money-actions">
         <wt-button
           variant="secondary"
@@ -132,7 +130,7 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
         >
       </div>`
     : nothing;
-  if (!paid && !pending) return hasRefund ? html`${outcome}${history}` : outcome;
+  if (!paid && !pending) return hasPayments ? html`${outcome}${history}` : outcome;
   const { draftTotal } = notice;
   const total = draftTotal === undefined ? balance.total : draftTotal;
   const outstanding =
