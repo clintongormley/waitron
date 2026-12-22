@@ -2049,6 +2049,20 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     receipt prints." shows there, muted and centred, when one will.
   - **After "Someone else changed this bill.":** each dish that is new or has moved, and the bottom
     total if it changed, are tinted `surface-lifted` until the main button is next pressed.
+  - **After the press, when its receipt went nowhere:** when no print of the receipt it filed, a
+    bill's first or a corrected one, could be queued and it is not going by email, the till says so.
+    The reason is "No receipt printer is available to this device." or "No receipt printer is
+    assigned to this device." On the floor and the Counter's list it is the floating red box, "Receipt
+    could not print." and then the reason; for any other cause, a switched-off printer included, that
+    first sentence alone. On an order that stays open it is the red line in the foot: the reason
+    alone, or "Receipt could not print" for any other cause. The line shows behind the refund window
+    and stays when that closes, until the next press on the order. A Counter order with no Pay or Send
+    keeps the foot for it: the divider, 10 px, the line 12 px in from each side, then the foot's usual
+    space below (22 px on a phone, 12 px in the wide order column). When the refund that opened with
+    the cancellation settles that Counter order, the floating red box shows on the screen the till
+    returns to. Nothing shows once the till has left that table or order, or for a full invoice
+    (Alerts lists one that was not sent). No frame (plan cleared by the watcher, 22 Dec 2026 03:58,
+    changes ordered 10:56; A2011, #6786; not an owner decision).
 - **Table and bill menus, the bill switcher, Move dishes:** `mockups/2026-12-09-order-screen-quieter/`
   `b2` frames 4–6 (⋮ the bill's menu, its first row opening the table's menu, the title's arrow
   picking a bill); on a tablet or till, `b6` frame 14 (sheets open inside the order column). Frame 5
