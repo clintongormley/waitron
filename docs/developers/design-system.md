@@ -1219,6 +1219,12 @@ What each element sends, and what its code does not show at a glance:
   form's footer. Pass the refusal you are handing to the fields so that the footer and inline
   errors update together.
   `focusTaxId()` focuses the tax number field with the cursor after its text.
+  `sendOnly` leaves out the recipient, so the element draws only how a document is sent; then call
+  `checkSend()` in place of `check()`, or `checkSend(false)` to mark the errors without moving the
+  focus. `hideSendHeading` leaves out the heading over that choice. `floatPrinterList` opens the
+  printer list over what surrounds it, instead of making room below. `labels.printerRequired` makes
+  an empty Printer field an error with that sentence, and draws the email address without the bar
+  when no printer is offered. `chosenSend` reads the choice as it stands, unchecked.
   `wt-invoice-recipient-change` — `{}`;
   `wt-invoice-recipient-edit` — `{ field }`, only for the refused field.
 - `wt-colour-chooser`: `value` is controlled: the host sets it from `wt-change`.
