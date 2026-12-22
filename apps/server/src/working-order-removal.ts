@@ -434,7 +434,6 @@ async function preservesPaidMenus(tx: Transaction, tabId: string, ids: string[])
         isNull(billReopenings.closedAt),
         eq(billReopenings.statusBefore, "settled"),
         inArray(workingOrderLines.id, ids),
-        isNull(workingOrderLines.parentLineId),
       ),
     );
   return rows.length === ids.length && rows.every((row) => row.role === null);

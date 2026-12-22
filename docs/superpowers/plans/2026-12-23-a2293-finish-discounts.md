@@ -1,8 +1,8 @@
 # A2293 — Keep the paid price when Finish table cancels a dish
 
-This covers standalone dishes on paid bills. Cancelling a dish inside the Daily can still
+This covers standalone dishes and extras on paid bills. Cancelling a dish inside the Daily can still
 give a different amount or fail, and printed unpaid bills remain outside this fix.
-The watcher is queuing the menu cases separately (23 December, 00:22).
+A2294 covers the menu cases.
 
 ## Reuse search
 
@@ -37,7 +37,7 @@ the separate split-bill fault in Lane L's plan.
    (€17.67 or €17.76). Confirm the exception in the diagnostic before attributing it to that.
 2. In `apps/server/src/working-order-removal.ts`, check the removed rows before
    `deleteDishes` clears membership. For a settled bill reopened for editing, skip the
-   regroup after a whole or partial removal only when every removed dish was outside a set menu.
+   regroup after a whole or partial removal when no removed row is itself a menu or a menu dish.
    Use the open reopening's status before reopening. Apply this to single and grouped
    removals without a Finish flag and to the adjustment preview (watcher 00:22).
    Test one Water served out of two and preview against saved cancellation. Keep regrouping
@@ -49,11 +49,15 @@ the separate split-bill fault in Lane L's plan.
    before checking colours on opening and any reopening (watcher 22 December 23:57).
    Run that file and the lane's unchanged fiscal and menu checks. The owner lands this PR.
 
-One PR, about 30 product and 210 test lines.
+4. The watcher cleared extras on 23 December at 00:52. Test Bread on both a separate
+   Soup and a Soup in the Daily, grouped Water, a menu dish and a second reopening.
+   Record the known wrong reduction on a printed unpaid bill without changing it.
+
+One PR, about 30 product and 280 test lines.
 
 Land-check:
 product: 5-45
-tests: 140-250
+tests: 140-310
 files:
 - apps/server/src/working-order-removal.ts
 - apps/server/src/finish-party-discounts.test.ts

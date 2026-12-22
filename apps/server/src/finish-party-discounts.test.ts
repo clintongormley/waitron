@@ -23,6 +23,7 @@ import { saveSetMenuDraft } from "./testing/set-menu-bill-fixture.js";
 import {
   addSpecDishesToFullMenu,
   makeSpecRowOfTwo,
+  printSpecBill,
   sendSpecDraft,
   setupSetMenuSpecVenue,
   specDeps,
@@ -49,10 +50,13 @@ async function paidDaily(
   const draft = await saveSetMenuDraft(
     venue,
     table,
-    ...[ordinary.Soup, ordinary.Sirloin, venue.item("Water")].map((menuItemId) => ({
-      menuItemId,
-      quantity: waters === "group" && menuItemId === venue.item("Water") ? "2" : "1",
-    })),
+    ...(waters === "bread" ? [ordinary.Soup, ordinary.Soup] : [ordinary.Soup])
+      .concat(ordinary.Sirloin, venue.item("Water"))
+      .map((menuItemId) => ({
+        ...(waters === "bread" && menuItemId === ordinary.Soup ? { extras: [spec.bread] } : {}),
+        menuItemId,
+        quantity: waters === "group" && menuItemId === venue.item("Water") ? "2" : "1",
+      })),
   );
   await sendSpecDraft(spec, partyId, draft.id, "fire");
   const rows = await specRows(spec, tabId);
@@ -97,21 +101,23 @@ async function paidDaily(
       { ...command, submissionId: randomUUID() },
     ),
   );
-  await takeBillPayment(
-    specDeps(spec),
-    venue.cfg,
-    tabId,
-    {
-      submissionId: randomUUID(),
-      kind: "share",
-      shareOf: 1,
-      applied: paid,
-      tip: "0.00",
-      method: "cash",
-      tendered: paid,
-    },
-    venue.operator,
-  );
+  if (paid === "printed") await printSpecBill(spec, partyId, tabId);
+  else
+    await takeBillPayment(
+      specDeps(spec),
+      venue.cfg,
+      tabId,
+      {
+        submissionId: randomUUID(),
+        kind: "share",
+        shareOf: 1,
+        applied: paid,
+        tip: "0.00",
+        method: "cash",
+        tendered: paid,
+      },
+      venue.operator,
+    );
   return { venue, app, cookie, headers, water, partyId, tabId, rows, spec };
 }
 
@@ -192,8 +198,10 @@ async function reopenedDaily(daily: number, paid: string, waters = "1") {
   await post("reopen");
   return { ...bill, post };
 }
-it("previews the same reduction it records when cancelling Water after reopening", async () => {
+it("previews the same reduction it records when cancelling Water after a second reopening", async () => {
   const { venue, app, cookie, water, tabId, post } = await reopenedDaily(1000, "19.10");
+  await post("close-reopened", { how: "unchanged" });
+  await post("reopen");
   const reasonId = await inTx(venue, cancelReasonId);
   const preview = await post("adjustments/preview", {
     submissionId: randomUUID(),
@@ -232,4 +240,36 @@ it("regroups the paid Daily when its Sirloin is cancelled", async () => {
   });
   expect(saved.status, JSON.stringify(saved.json)).toBe(200);
   expect(toScale(await inTx(venue, (tx) => storedOrderTotal(tx, tabId)), 2)).toBe("8.00");
+});
+
+it.each([true, false])(
+  "keeps the paid Daily when cancelling Bread (Soup in Daily: %s)",
+  async (inside) => {
+    const { venue, tabId, rows, post, spec } = await reopenedDaily(1000, "28.10", "bread");
+    const soup = rows.find(
+      (r) => r.productId === spec.productIds.Soup && (r.setMenuRole !== null) === inside,
+    )!;
+    const bread = rows.find((r) => r.parentLineId === soup.id)!;
+    const ask = {
+      submissionId: randomUUID(),
+      expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, tabId)),
+      lineId: bread.id,
+      reasonId: await inTx(venue, cancelReasonId),
+      action: "cancel",
+      note: null,
+    };
+    expect.soft(await post("adjustments/preview", ask)).toMatchObject({ reduction: "1.50" });
+    await post("adjustments", ask);
+    expect(toScale(await inTx(venue, (tx) => storedOrderTotal(tx, tabId)), 2)).toBe("26.60");
+  },
+);
+
+it("keeps regrouping printed unpaid bills (known wrong €0.10 reduction, see A2294)", async () => {
+  const { venue, app, cookie, water, tabId } = await reopenedDaily(1000, "printed");
+  const saved = await cancelItemHttp(venue.db, app, cookie, tabId, water.lineNo, undefined, {
+    reasonId: await inTx(venue, cancelReasonId),
+    preparationStarted: false,
+  });
+  expect(saved.status, JSON.stringify(saved.json)).toBe(200);
+  expect(toScale(await inTx(venue, (tx) => storedOrderTotal(tx, tabId)), 2)).toBe("19.00");
 });
