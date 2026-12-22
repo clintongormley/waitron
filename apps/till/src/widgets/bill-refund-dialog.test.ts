@@ -311,6 +311,51 @@ describe("the overpaid refund's main button names only the amount", () => {
       overpaid: { excess: "9.50", bill: "Bill 1", payments: [payment] },
     });
 
+  it("caps the refund at the chosen destination and shows the unpaid balance", async () => {
+    const cash = paymentOf({ id: "cash-1", applied: "30.00" });
+    const reader = { ...card, applied: "17.00", cardLast4: "4242" };
+    const el = await mount({
+      payment: cash,
+      takesCash: true,
+      suggested: "20.00",
+      overpaid: {
+        excess: "20.00",
+        bill: "Bill 1",
+        payments: [cash, reader],
+        destinations: [
+          { method: "cash", maximum: "20.00", available: true, reason: null },
+          { method: "card", paymentId: reader.id, maximum: "17.00", available: true, reason: null },
+        ],
+      },
+    });
+    const asks = capture<RefundAsk>(el, "bill-refund-continue");
+    el.addEventListener("bill-refund-payment", (event) => {
+      el.payment = (event as CustomEvent<BillPaymentView>).detail;
+    });
+    const choices = () => [...root(el).querySelectorAll("wt-choice-tile")];
+    expect(choices().map((row) => [row.label, row.selected, row.hint])).toEqual([
+      ["Cash", true, "up to €20.00"],
+      ["Card ending 4242", false, "up to €17.00"],
+    ]);
+    expect(root(el).querySelector("[data-refund-payment-choice]")).toBeNull();
+    expect(continueText(el)).toBe("Refund €20.00");
+    await click(el, '[data-way="card"]');
+    expect(el.payment.id).toBe(reader.id);
+    expect(continueText(el)).toBe("Refund €17.00");
+    expect(text(root(el).querySelector("[data-left]"))).toBe("€3.00 left to refund.");
+    await click(el, "[data-refund-continue]");
+    expect(asks).toEqual([
+      { appliedAmount: "17.00", tipAmount: "0.00", reason: "Overpaid", overpaid: true },
+    ]);
+    await click(el, '[data-way="cash"]');
+    expect(continueText(el)).toBe("Refund €20.00");
+    expect(root(el).querySelector("[data-left]")).toBeNull();
+    await type(el, "amount", "5.00");
+    expect(choices().map((row) => row.hint)).toEqual(["up to €5.00", "up to €5.00"]);
+    await click(el, '[data-way="card"]');
+    expect(continueText(el)).toBe("Refund €5.00");
+  });
+
   it.each(["cash", "card"])(
     "sends the displayed amount by %s on a card-only bill",
     async (method) => {

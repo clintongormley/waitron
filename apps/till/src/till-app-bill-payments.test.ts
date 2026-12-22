@@ -9763,6 +9763,89 @@ describe("till-app: giving back a bill payment", () => {
     );
   });
 
+  it("refunds the box's single €5 share in cash from the card despite €3 later cash", async () => {
+    const card = {
+      ...readerCard,
+      id: "reader",
+      applied: "12.00",
+      receivedAt: "2026-09-30T20:01:00.000Z",
+    };
+    const cash = {
+      ...cashPaid,
+      id: "later",
+      applied: "3.00",
+      tendered: "3.00",
+      receivedAt: "2026-09-30T20:06:00.000Z",
+    };
+    const due = { total: "10.00", outstanding: "-5.00", overpaid: "5.00" };
+    const { el } = await mountApp({
+      listApprovers: vi.fn().mockResolvedValue(manager),
+      getTill: vi
+        .fn()
+        .mockResolvedValue({ ...till, capabilities: [...till.capabilities, "take-cash"] }),
+      getPartyBills: vi.fn().mockResolvedValue([billOf({ ...due, hasPayments: true })]),
+      getBillBalance: vi.fn().mockResolvedValue(
+        balanceOf({
+          ...due,
+          received: "15.00",
+          payments: [card, cash],
+          refundDestinations: {
+            keptTip: [],
+            overpaid: [
+              {
+                method: "cash",
+                paymentId: card.id,
+                maximum: "5.00",
+                available: true,
+                reason: null,
+              },
+              {
+                method: "card",
+                paymentId: card.id,
+                maximum: "5.00",
+                available: true,
+                reason: null,
+              },
+            ],
+          },
+        }),
+      ),
+      refundBillPayment: vi
+        .fn()
+        .mockResolvedValue(
+          givenBack(card, refundOf({ paymentId: card.id, method: "cash", appliedAmount: "5.00" })),
+        ),
+    });
+    const order = await openTable(el);
+    const button = () => order.shadowRoot!.querySelector<HTMLElement>("[data-give-back]");
+    await expect.poll(button).not.toBeNull();
+    button()!.click();
+    await expect.poll(() => refundDialog(el)).not.toBeNull();
+    expect(text(inRefund(el, "[data-refund-continue]"))).toBe("Refund €5.00");
+    expect(inRefund(el, "[data-refund-payment-choice]")).toBeNull();
+    inRefund(el, "[data-refund-continue]")!.click();
+    await expect
+      .poll(() => approval(el)?.reason)
+      .toBe("Enter a PIN with Give cash refunds permission");
+    expect(refunds()).toEqual([]);
+    await pinPad(el, "1234");
+    expect(refunds()).toEqual([
+      {
+        billId: "wo-4",
+        paymentId: card.id,
+        request: {
+          submissionId: expect.any(String),
+          appliedAmount: "5.00",
+          tipAmount: "0.00",
+          reason: "Overpaid",
+          overpaid: true,
+          cashInstead: true,
+          override: { personId: "m-1", pin: "1234" },
+        },
+      },
+    ]);
+  });
+
   it("opens Refund directly from the overpaid Table bill and picks the newest cash payment", async () => {
     const newestCash = { ...cashPaid, id: "cash-new", receivedAt: "2026-09-30T20:06:00.000Z" };
     const oldCash = { ...cashPaid, id: "cash-old", createdAt: "2026-09-30T20:01:00.000Z" };
@@ -10015,6 +10098,7 @@ describe("till-app: giving back a bill payment", () => {
     await expect.poll(button).not.toBeNull();
     button()!.click();
     await expect.poll(() => refundDialog(el)).not.toBeNull();
+    inRefund(el, `[data-way="${payment.id}"]`)!.click();
     inRefund(el, "[data-refund-continue]")!.click();
     const outcome = () => text(order.shadowRoot!.querySelector("[data-refund-outcome]"));
     await expect.poll(outcome).toBe(t("bill_refund.pending").replace("{amount}", money("30.00")));
@@ -10514,6 +10598,7 @@ describe("till-app: giving back a bill payment", () => {
     emit(order, "refund-excess", { excess: "50.00" });
     await flush(el);
     expect(text(inRefund(el, "[data-refund-reason]"))).toContain(t("bill_pay.overpaid"));
+    inRefund(el, `[data-way="${keyedCard.id}"]`)!.click();
     inRefund(el, "[data-refund-continue]")!.click();
     await flush(el);
     inRefund(el, "[data-refund-terminal-done]")!.click();
@@ -10666,6 +10751,7 @@ describe("till-app: giving back a bill payment", () => {
       await expect.poll(button).not.toBeNull();
       button()!.click();
       await expect.poll(() => refundDialog(el)).not.toBeNull();
+      inRefund(el, `[data-way="${payment.id}"]`)!.click();
       inRefund(el, "[data-refund-continue]")!.click();
       await expect.poll(() => approval(el)).not.toBeNull();
       expect(refundBillPayment).not.toHaveBeenCalled();

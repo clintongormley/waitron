@@ -462,10 +462,19 @@ export interface KeepAsTipAsk {
   overpaid: string;
 }
 
+export interface RefundDestination {
+  method: "cash" | "card";
+  paymentId?: string;
+  maximum: string;
+  available: boolean;
+  reason: { code: string } | null;
+}
+
 export interface BillBalance {
   alreadyRefunded?: string;
   timeZone?: string;
   keeps?: { by: string; at: string; amount: string }[];
+  refundDestinations?: { overpaid: RefundDestination[]; keptTip: RefundDestination[] };
   captureWarning?: CaptureWarning;
   workingOrderId: string;
   /** The bill's revision, read with these figures: the one its lines are read at. */

@@ -272,7 +272,9 @@ export function directBillRefund(
   if (balance.payments.some(({ refunds }) => refunds.some(({ state }) => state === "pending")))
     return { error: { code: "bill.refund_in_progress" } };
   if (overpaidOf(balance) === null) return { error: { code: "bill.not_overpaid" } };
-  const payment = liveRefundPayments(balance)[0];
+  const payments = liveRefundPayments(balance);
+  const source = balance.refundDestinations?.overpaid[0]?.paymentId;
+  const payment = source === undefined ? payments[0] : payments.find((p) => p.id === source);
   if (payment === undefined) return { error: liveRefundRefusal(balance) };
   return billRefunding(
     id,
@@ -318,8 +320,13 @@ export function renderBillRefunding(view: {
   const { open, balance, billLabel } = view;
   const excess = excessUpTo(balance, open.most);
   const excessOnly = issuedRefund(balance);
+  const offers = open.live?.balance.refundDestinations?.overpaid;
   const overpaid = open.live
-    ? { payments: liveRefundPayments(open.live.balance), excess: excess ?? "0.00" }
+    ? {
+        payments: liveRefundPayments(open.live.balance),
+        destinations: offers?.[0]?.paymentId ? offers : undefined,
+        excess: excess ?? "0.00",
+      }
     : excessOnly && excess !== null
       ? { payments: [open.payment], excess }
       : undefined;
