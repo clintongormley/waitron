@@ -4,7 +4,7 @@ import { CLOUD_SIGN_IN_CALLBACK } from "./cloud-sign-in.js";
 import { resolveLoginLocale } from "./login-locale.js";
 import { cloudSignInCallbackCopy } from "./i18n/cloud-sign-in-callback.js";
 import { isRemoteStaffRequest } from "./request-from-box.js";
-import { BOX_PAGE_STYLE, boxLanguage, renderBoxPage } from "./guide-pages.js";
+import { BOX_PAGE_STYLE, boxLanguage, pageLanguage, renderBoxPage } from "./guide-pages.js";
 import { escapeHtml } from "./html-page.js";
 import { TRUST_PAGE_LOGO_STYLE } from "./trust-page-logo.js";
 
@@ -61,7 +61,11 @@ export function mountCloudSignInCallback(
       `default-src 'none'; script-src ${scriptSource}; style-src ${styleSources}; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'`,
     );
     if (isRemoteStaffRequest(c) || !isAvailable(c)) return c.notFound();
-    const lang = boxLanguage(resolveLoginLocale(c.req.header("accept-language"), "en-GB"));
+    const lang = pageLanguage(
+      cloudSignInCallbackCopy,
+      boxLanguage(resolveLoginLocale(c.req.header("accept-language"), "en-GB")),
+      "en",
+    );
     const message = cloudSignInCallbackCopy[lang][setup ? "setup" : "installed"];
     return c.html(
       renderBoxPage(lang, message, `<p>${escapeHtml(message)}</p>`, "", {

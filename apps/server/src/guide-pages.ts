@@ -347,13 +347,21 @@ ${body}
 </html>`;
 }
 
-export function boxLanguage(locale: WaitingUiLocale) {
+export function pageLanguage<T extends object>(
+  words: T,
+  requested: string,
+  fallback: keyof T & string,
+) {
+  return Object.hasOwn(words, requested) ? (requested as keyof T & string) : fallback;
+}
+
+export function boxLanguage(locale: WaitingUiLocale | "gl-ES") {
   return locale === "en-GB" ? "en" : locale === "es-ES" ? "es" : locale;
 }
 
 /** `renderBoxPage` for a page read in a sign-in locale. */
 export function renderLogoBoxPage(
-  locale: WaitingUiLocale,
+  locale: WaitingUiLocale | "gl-ES",
   title: string,
   body: string,
   extraStyle = "",

@@ -7,7 +7,7 @@ import { corsForVenue } from "./cors.js";
 import { createHandoverGate, type HandoverGate } from "./handover-gate.js";
 import { STANDING_DOWN_PAGE_WORDS } from "./i18n/restricted-page.js";
 
-const previewLocales = ["ca-ES", "ca-ES-valencia"] as const;
+const previewLocales = ["ca-ES", "ca-ES-valencia", "gl-ES"] as const;
 
 vi.mock("./login-locale.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./login-locale.js")>();

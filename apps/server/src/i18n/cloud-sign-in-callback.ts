@@ -7,6 +7,10 @@ export const cloudSignInCallbackCopy = {
     setup: "S’està tornant a la configuració…",
     installed: "S’està tornant als servicis de Cloud…",
   },
+  "gl-ES": {
+    setup: "Volvendo á configuración…",
+    installed: "Volvendo aos servizos de Cloud…",
+  },
   en: {
     setup: "Returning to setup…",
     installed: "Returning to Cloud services…",

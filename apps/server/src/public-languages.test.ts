@@ -19,15 +19,18 @@ const previewLocales = ["ca-ES", "ca-ES-valencia"] as const;
 
 vi.mock("@waitron/shared", async (original) => {
   const shared = await original<typeof import("@waitron/shared")>();
-  const extra = ["ca-ES", "ca-ES-valencia"];
+  const extra = ["ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"];
   return {
     ...shared,
     SUPPORTED_LOCALE_CODES: [...shared.SUPPORTED_LOCALE_CODES, ...extra],
-    SUPPORTED_LOCALES: [...shared.SUPPORTED_LOCALES, ...extra.map((code) => ({ code }))],
+    SUPPORTED_LOCALES: [
+      ...shared.SUPPORTED_LOCALES,
+      ...extra.map((code) => ({ code, label: code === "gl-ES" ? "Galego" : code })),
+    ],
   };
 });
 
-it.each(previewLocales)(
+it.each([...previewLocales, "en", "gl-ES"] as const)(
   "prefers the %s connection link and localizes low storage",
   async (locale) => {
     const app = new Hono();
@@ -42,11 +45,20 @@ it.each(previewLocales)(
       log: vi.fn(),
       freeSpace: async () => 400_000,
     });
-    const html = await (
-      await app.request("http://waitron.local:8080/?lang=" + locale, {
-        headers: { "Accept-Language": "es" },
-      })
-    ).text();
+    const preview = locale === "en" || locale === "gl-ES";
+    const response = await app.request(
+      "http://waitron.local:8080/" + (preview ? "" : "?lang=" + locale),
+      {
+        headers: { "Accept-Language": preview ? locale : "es" },
+      },
+    );
+    expect(response.status).toBe(200);
+    const html = await response.text();
+    if (preview) {
+      expect(html).toContain('href="?lang=gl-ES" lang="gl-ES">Galego</a>');
+      expect(html).toContain(CONNECTION_TEXT.en.title);
+      return;
+    }
     expect(html).toContain(`<html lang="${locale}">`);
     expect(html).toContain(`href="?lang=${locale}" lang="${locale}" aria-current="page"`);
     expect(html).toContain(CONNECTION_TEXT[locale].spaceRetry);
@@ -54,20 +66,31 @@ it.each(previewLocales)(
   },
 );
 
-it.each(previewLocales)(
-  "keeps %s on both Cloud returns and missing declarations",
+it.each([...previewLocales, "gl-ES", "eu-ES"] as const)(
+  "renders both Cloud returns for %s",
   async (locale) => {
     const headers = { "Accept-Language": locale };
     for (const setup of [true, false]) {
       const app = new Hono();
       mountCloudSignInCallback(app, () => true, setup);
-      const html = await (await app.request("/cloud/pairing/callback", { headers })).text();
-      expect(html).toContain(`<html lang="${locale}">`);
-      expect(html).toContain(cloudSignInCallbackCopy[locale][setup ? "setup" : "installed"]);
+      const response = await app.request("/cloud/pairing/callback", { headers });
+      expect(response.status).toBe(200);
+      const html = await response.text();
+      const lang = locale === "eu-ES" ? "en" : locale;
+      expect(html).toContain(`<html lang="${lang}">`);
+      expect(html).toContain(cloudSignInCallbackCopy[lang][setup ? "setup" : "installed"]);
     }
+  },
+);
+it.each([...previewLocales, "gl-ES"] as const)(
+  "renders a missing declaration for %s",
+  async (locale) => {
+    const headers = { "Accept-Language": locale };
     const legal = new Hono();
     mountDeclarationPages(legal, { root: join(empty, "absent"), build: "preview" }, vi.fn());
     const response = await legal.request("/legal/declaration", { headers });
-    expect(await response.text()).toContain(DECLARATION_PAGE_WORDS[locale].noneTitle);
+    expect(await response.text()).toContain(
+      DECLARATION_PAGE_WORDS[locale === "gl-ES" ? "en" : locale].noneTitle,
+    );
   },
 );

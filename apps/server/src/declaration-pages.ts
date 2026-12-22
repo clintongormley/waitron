@@ -5,7 +5,7 @@ import { applicationVersion } from "@waitron/db";
 import { compareReleaseVersions, isReleaseVersion, type LegalAbout } from "@waitron/shared";
 import { codeOf } from "@waitron/server-kit";
 import type { Context, Hono } from "hono";
-import { boxPageAnswer, boxLanguage, renderBoxPage } from "./guide-pages.js";
+import { boxPageAnswer, boxLanguage, pageLanguage, renderBoxPage } from "./guide-pages.js";
 import { escapeHtml } from "./html-page.js";
 import { DECLARATION_LINK_WORDS, DECLARATION_PAGE_WORDS } from "./i18n/declaration-page.js";
 import { resolveLoginLocale } from "./login-locale.js";
@@ -124,7 +124,11 @@ export async function readDeclarationFolder(root: string): Promise<DeclarationFo
 }
 
 function languageOf(c: Context) {
-  return boxLanguage(resolveLoginLocale(c.req.header("Accept-Language"), "en-GB"));
+  return pageLanguage(
+    DECLARATION_PAGE_WORDS,
+    boxLanguage(resolveLoginLocale(c.req.header("Accept-Language"), "en-GB")),
+    "en",
+  );
 }
 
 function wordsPage(c: Context, title: string, text: string | undefined, status: 404 | 500) {

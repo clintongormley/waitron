@@ -1,6 +1,6 @@
 import type { Context, MiddlewareHandler } from "hono";
 import { AppError, FALLBACK_LOCALE, isDashboardPath } from "@waitron/shared";
-import { boxPageAnswer, renderLogoBoxPage } from "./guide-pages.js";
+import { boxPageAnswer, pageLanguage, renderLogoBoxPage } from "./guide-pages.js";
 import { escapeHtml } from "./html-page.js";
 import { STANDING_DOWN_PAGE_WORDS } from "./i18n/restricted-page.js";
 import { resolveLoginLocale } from "./login-locale.js";
@@ -53,7 +53,11 @@ const ASK_AGAIN_SCRIPT = `(() => {
 
 function standingDownPage(c: Context, successorKnown: boolean): Response {
   c.set("refusalCode", "handover.stepping_down");
-  const locale = resolveLoginLocale(c.req.header("Accept-Language"), FALLBACK_LOCALE);
+  const locale = pageLanguage(
+    STANDING_DOWN_PAGE_WORDS,
+    resolveLoginLocale(c.req.header("Accept-Language"), FALLBACK_LOCALE),
+    FALLBACK_LOCALE,
+  );
   const text = STANDING_DOWN_PAGE_WORDS[locale];
   c.header("Vary", "Accept-Language");
   c.header(STANDING_DOWN_HEADER, "1");

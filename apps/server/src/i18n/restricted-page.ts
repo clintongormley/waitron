@@ -31,7 +31,7 @@ export const RESTRICTED_PAGE_WORDS: Readonly<
 
 /** The page a box answers between closing its handover gate and restarting (`../handover-gate.ts`). */
 export const STANDING_DOWN_PAGE_WORDS: Readonly<
-  Record<WaitingUiLocale, { title: string; body: string; restarting: string }>
+  Record<WaitingUiLocale | "gl-ES", { title: string; body: string; restarting: string }>
 > = {
   "en-GB": {
     title: "This box is standing down",
@@ -41,6 +41,11 @@ export const STANDING_DOWN_PAGE_WORDS: Readonly<
   "es-ES": {
     title: "Este servidor se está retirando",
     body: "Otro servidor lleva ahora el local.",
+    restarting: "Reiniciando…",
+  },
+  "gl-ES": {
+    title: "Este servidor está deixando de ser o principal",
+    body: "Outro servidor xa se encarga do local.",
     restarting: "Reiniciando…",
   },
   "ca-ES": {
