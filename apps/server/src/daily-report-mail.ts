@@ -1,4 +1,3 @@
-import { mailWords, type RegionalMailLocale } from "./i18n/mail-words.js";
 import {
   enqueueMail,
   MAIL_LIFETIME_MS,
@@ -8,7 +7,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { computeDailyClose, resolveVenueClock } from "@waitron/reporting";
-import { formatMoney, nodeId } from "@waitron/shared";
+import { formatMoney, nodeId, type OutputLanguage } from "@waitron/shared";
 import { DAILY_REPORT_MAIL_SETTINGS } from "./daily-report-mail-settings.js";
 import { readStaffEmailRecipients } from "./manager-email-recipients.js";
 import { summariseClosures } from "./daily-sales-figures.js";
@@ -41,7 +40,7 @@ export interface DailyReportFacts {
 
 interface PreparedReport {
   language: "en" | "es";
-  regionalLocale?: RegionalMailLocale;
+  localLanguage: OutputLanguage;
   venue: string;
   timeZone: string;
   facts: DailyReportFacts;
@@ -88,7 +87,7 @@ export function dailyReportMail(deps: {
         prepared: {
           timeZone: clock.timeZone,
           language: recipient.language,
-          regionalLocale: recipient.regionalLocale,
+          localLanguage: recipient.localLanguage,
           venue: (await readVenue(tx)).name,
           facts: {
             businessDay,
@@ -102,13 +101,10 @@ export function dailyReportMail(deps: {
         },
       };
     },
-    async compose({ language, regionalLocale, venue, timeZone, facts }, mail) {
+    async compose({ language, localLanguage, venue, timeZone, facts }, mail) {
       const { businessDay, salesUrl, totals } = facts;
-      const copy = mailWords<keyof (typeof DAILY_REPORT_EMAIL_WORDS)["ca-ES"]>(
-        DAILY_REPORT_EMAIL_WORDS,
-        regionalLocale ?? language,
-      );
-      const money = (amount: string) => formatMoney(amount, regionalLocale ?? language);
+      const copy = DAILY_REPORT_EMAIL_WORDS[localLanguage];
+      const money = (amount: string) => formatMoney(amount, localLanguage);
       const subject = `${copy.title} · ${businessDay}`;
       return {
         subject,

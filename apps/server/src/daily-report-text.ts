@@ -1,6 +1,12 @@
 import { persons, readVenue, waiterFloats, type Transaction } from "@waitron/db";
 import { and, asc, eq, gte, isNull, lt, or } from "drizzle-orm";
-import { businessDayBounds, formatMoney, formatPercent, type NodeId } from "@waitron/shared";
+import {
+  businessDayBounds,
+  formatMoney,
+  formatPercent,
+  type OutputLanguage,
+  type NodeId,
+} from "@waitron/shared";
 import { type DailyCloseInput } from "@waitron/reporting";
 import { readDailySalesFigures } from "./daily-sales-figures.js";
 import { listDrawerCloses } from "./drawer-close-report.js";
@@ -11,7 +17,7 @@ export async function renderDailyReportText(
   tx: Transaction,
   input: DailyCloseInput & { nodeIds: readonly NodeId[] },
   figures: Awaited<ReturnType<typeof readDailySalesFigures>>,
-  language: "en" | "es" | "gl-ES",
+  language: OutputLanguage,
 ): Promise<string> {
   const { businessDay } = input;
   const venue = (await readVenue(tx)).name;
@@ -50,7 +56,9 @@ export async function renderDailyReportText(
   const money = (amount: string) => formatMoney(amount, language);
   const number = (value: string) => quantityForDisplay(value, language);
   const percent = (rate: string) =>
-    language === "gl-ES" ? formatPercent(Number(rate), language) : `${number(rate)}%`;
+    language === "en" || language === "es"
+      ? `${number(rate)}%`
+      : formatPercent(Number(rate), language);
   const tender = ({ method, amount, tip }: (typeof cash.byOrigin)[number]["byMethod"][number]) =>
     `${copy.methods[method]}  ${money(amount)}  (${copy.tips} ${money(tip)})`;
   const subject = `${copy.title} · ${businessDay}`;

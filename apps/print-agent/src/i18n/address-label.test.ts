@@ -182,3 +182,9 @@ it("returns a plain Spanish instruction beneath an invalid address", async () =>
   expect(html).toContain('value="ftp://box.test"');
   expect(html).not.toContain("not a valid http");
 });
+
+it("contracts the Galician article only for the generic box label", () => {
+  const words = setupPageWords["gl-ES"];
+  expect(words.cannotReach(box)).toContain("con https://box.test ");
+  expect(words.cannotReach(words.box)).toContain("co servidor ");
+});

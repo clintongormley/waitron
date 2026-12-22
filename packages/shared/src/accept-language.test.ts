@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { matchLanguage } from "@waitron/shared";
+import { matchLanguage } from "./language-match.js";
 import { parseAcceptLanguage } from "./accept-language.js";
 
 it("sorts valid ranges by positive weight and header order, retaining login exclusions", () => {

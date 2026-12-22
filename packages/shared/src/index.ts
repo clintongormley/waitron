@@ -704,6 +704,7 @@ export { normalisePrefix } from "./bucket-prefix.js";
 
 export { steadyNow } from "./steady-clock.js";
 
+export { parseAcceptLanguage } from "./accept-language.js";
 export { matchLanguage, matchLocale, type LocalePreference } from "./language-match.js";
 export { pickStaffText, staffCatalogueText, type RegionalStaffText } from "./staff-catalogue.js";
 export { formatInvalidFieldsMessage } from "./i18n/form-counts.js";

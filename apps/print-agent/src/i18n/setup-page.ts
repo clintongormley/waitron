@@ -2,7 +2,7 @@ import type { BluetoothUnavailableReason } from "@waitron/print-agent";
 import { addressLabels } from "./address-label.js";
 
 export interface SetupPageWords {
-  lang: "en" | "es" | "ca-ES" | "ca-ES-valencia";
+  lang: "en" | "es" | "ca-ES" | "ca-ES-valencia" | "gl-ES";
   title: string;
   addressLabel: string;
   addressFixed: string;
@@ -91,6 +91,56 @@ const printCa: SetupPageWords = {
 
 export const setupPageWords: Record<SetupPageWords["lang"], SetupPageWords> = {
   "ca-ES": printCa,
+  "gl-ES": {
+    lang: "gl-ES",
+    title: "Axente de impresión de Waitron",
+    addressLabel: addressLabels.gl,
+    addressFixed:
+      "A configuración do axente fixa o enderezo do servidor e non se pode cambiar aquí.",
+    addressPrompt:
+      "Escribe o enderezo do servidor do local para conectar este axente de impresión.",
+    invalidAddress: "Escribe o enderezo do servidor, comezando por https://",
+    name: "Nome",
+    save: "Garda",
+    checking: "Comprobando a conexión co local.",
+    waiting: "Agardando polo emparellamento.",
+    verification: "Agardando polo emparellamento. Número:",
+    matchCode:
+      "No panel de control, preme Emparella a carón deste axente e despois preme este número.",
+    pairingClosed: "O axente de impresión non se puido emparellar. Seguirá intentándoo.",
+    connected: "Conectado e listo para imprimir.",
+    following: "Servidor conectado",
+    lastJob: "Último traballo",
+    noJobs: "Aínda non se imprimiu ningún traballo",
+    lastError: "Último erro",
+    unauthorized: "Este axente de impresión xa non está emparellado.",
+    box: "o servidor",
+    cannotReach: (box) =>
+      `Non hai conexión ${box === "o servidor" ? "co servidor" : `con ${box}`} neste momento. O axente volverá tentalo.`,
+    spare:
+      "Este é o servidor de reserva do local e non pode comunicarse co servidor principal. O axente volverá imprimir cando se restableza a conexión ou cando o servidor de reserva pase a ser o principal.",
+    resetTitle: "Conecta co servidor doutro local",
+    resetExplanation:
+      "Este axente non pode conectar co seu local. Se restableces a conexión de rede, o servidor actual terá cinco minutos para recuperarse antes de que o axente perda a autorización.",
+    joinNetwork: "Conecta a outra rede",
+    resetPending: "Restablecemento da rede pendente",
+    resetting: (remaining) => `Restablecerase en ${remaining}.`,
+    cancelReset: "Cancela o restablecemento",
+    bluetoothUnavailable: "Non se poden atopar impresoras Bluetooth:",
+    bluetoothReason: {
+      dbus_unreachable: "o bus de mensaxes do sistema (D-Bus) rexeitou o axente.",
+      bluez_not_answering: "o servizo Bluetooth non responde.",
+      no_controller: "o axente non detecta ningún adaptador Bluetooth.",
+      failed: "fallou a consulta ao servizo Bluetooth do ordenador.",
+    },
+    networkRefused:
+      "Esta páxina de configuración non está dispoñible na rede mentres o axente de impresión está conectado.",
+    requestFailed: "Non se puido completar a solicitude. Téntao de novo.",
+    alreadyJoined: "Este axente de impresión xa está emparellado cun servidor.",
+    addressReadOnly: "A configuración do axente fixa o enderezo do servidor.",
+    resetUnavailable: "Agora non se pode restablecer a conexión de rede.",
+    noReset: "Non hai ningún restablecemento da rede pendente de cancelar.",
+  },
   "ca-ES-valencia": {
     ...printCa,
     lang: "ca-ES-valencia",

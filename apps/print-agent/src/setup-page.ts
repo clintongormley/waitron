@@ -1,20 +1,25 @@
 import { getConnInfo } from "@hono/node-server/conninfo";
 import type { AgentSetupSnapshot, AgentStatus } from "@waitron/print-agent";
 import { Hono, type Context } from "hono";
-import { languageDetector } from "hono/language";
+import {
+  FALLBACK_LOCALE,
+  matchLocale,
+  outputLanguage,
+  parseAcceptLanguage,
+  SUPPORTED_LOCALE_CODES,
+} from "@waitron/shared";
 import { isIP } from "node:net";
 import type { BluetoothAvailability } from "./bluetooth-availability.js";
 import { setupPageWords, type SetupPageWords } from "./i18n/setup-page.js";
 
-const setupLanguage = languageDetector({
-  supportedLanguages: ["en", "es"],
-  order: ["header"],
-  caches: [],
-});
-
 function wordsFor(c: Context): SetupPageWords {
   c.header("Vary", "Accept-Language");
-  return setupPageWords[c.var.language === "es" ? "es" : "en"];
+  const locale = matchLocale(
+    parseAcceptLanguage(c.req.header("Accept-Language")),
+    SUPPORTED_LOCALE_CODES,
+    FALLBACK_LOCALE,
+  );
+  return setupPageWords[outputLanguage(locale)];
 }
 
 export interface SetupDeps {
@@ -388,14 +393,14 @@ function refused(
 export function createSetupApp(deps: SetupDeps): Hono {
   const app = new Hono();
 
-  app.get("/", setupLanguage, async (c) => {
+  app.get("/", async (c) => {
     const snapshot = await deps.snapshot();
     const words = wordsFor(c);
     if (networkRefused(snapshot, c)) return c.text(words.networkRefused, 403);
     return c.html(renderRoot(deps, snapshot, words));
   });
 
-  app.post("/setup", setupLanguage, async (c) => {
+  app.post("/setup", async (c) => {
     const snapshot = await deps.snapshot();
     const words = wordsFor(c);
     if (networkRefused(snapshot, c)) return c.text(words.networkRefused, 403);
@@ -424,7 +429,7 @@ export function createSetupApp(deps: SetupDeps): Hono {
     return c.redirect("/", 303);
   });
 
-  app.post("/network/reset", setupLanguage, async (c) => {
+  app.post("/network/reset", async (c) => {
     const snapshot = await deps.snapshot();
     const words = wordsFor(c);
     if (networkRefused(snapshot, c)) return c.text(words.networkRefused, 403);
@@ -442,7 +447,7 @@ export function createSetupApp(deps: SetupDeps): Hono {
     return c.redirect("/", 303);
   });
 
-  app.post("/network/reset/cancel", setupLanguage, async (c) => {
+  app.post("/network/reset/cancel", async (c) => {
     const snapshot = await deps.snapshot();
     const words = wordsFor(c);
     if (networkRefused(snapshot, c)) return c.text(words.networkRefused, 403);

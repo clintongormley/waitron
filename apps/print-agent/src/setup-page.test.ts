@@ -845,7 +845,19 @@ describe("createSetupApp — the word for the venue's Waitron machine", () => {
 });
 
 import { setupPageWords } from "./i18n/setup-page.js";
-it.each(["ca-ES", "ca-ES-valencia"] as const)(
+const preview = vi.hoisted(() => ({ enabled: false }));
+vi.mock("@waitron/shared", async (load) => {
+  const actual = await load<typeof import("@waitron/shared")>();
+  return {
+    ...actual,
+    get SUPPORTED_LOCALE_CODES() {
+      return preview.enabled
+        ? [...actual.SUPPORTED_LOCALE_CODES, "ca-ES", "ca-ES-valencia", "gl-ES"]
+        : actual.SUPPORTED_LOCALE_CODES;
+    },
+  };
+});
+it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
   "keeps %s setup and refusal copy in preview",
   async (locale) => {
     const app = createSetupApp(deps());
@@ -856,11 +868,16 @@ it.each(["ca-ES", "ca-ES-valencia"] as const)(
     );
     expect(await response.text()).toContain(setupPageWords.es.title);
     const words = setupPageWords[locale];
+    expect(words).toBeDefined();
     expect(words.addressFixed + words.addressReadOnly).not.toMatch(/contenidor/i);
-    const english = setupPageWords.en;
+    const headers = { "Accept-Language": locale + ", es;q=0.9" };
     try {
-      setupPageWords.en = words;
+      preview.enabled = true;
+      const form = await (await app.request("/", { headers })).text();
+      expect(form).toContain(words.addressPrompt);
+      expect(form).toContain(words.save);
       const refused = await app.request("/setup", {
+        headers,
         method: "POST",
         body: new URLSearchParams({ serverUrl: "invalid" }),
       });
@@ -870,7 +887,7 @@ it.each(["ca-ES", "ca-ES-valencia"] as const)(
       expect(html).toContain(words.invalidAddress);
       expect(html).toContain(words.addressLabel);
     } finally {
-      setupPageWords.en = english;
+      preview.enabled = false;
     }
     expect(words.invalidAddress).toContain("https://");
     expect(words.resetting("1:23")).toContain("1:23");

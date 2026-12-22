@@ -1,4 +1,4 @@
-import type { LocalePreference } from "@waitron/shared";
+import type { LocalePreference } from "./language-match.js";
 
 const MAX_ENTRIES = 32;
 

@@ -1,4 +1,7 @@
-import { expectedDailyReport } from "./testing/i18n/report-mail-expected-words.js";
+import {
+  expectedDailyReport,
+  expectedGalicianDailyReport,
+} from "./testing/i18n/report-mail-expected-words.js";
 import { paidMailReaders } from "./paid-mail-retry.js";
 import { Hono } from "hono";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
@@ -81,37 +84,38 @@ async function downloadReport(nodeId: string, token: string): Promise<string> {
   return response.text();
 }
 
-it.each(["ca-ES", "ca-ES-valencia"] as const)(
-  "sends the selected manager the %s report",
-  async (locale) => {
-    const venue = await provisionBillVenue(suite.db);
-    await recordSyntheticInvoice(suite.db, venue.cfg.nodeId, {
-      full: false,
-      operationDescription: "Coffee sale",
-      quantity: "1.5",
-    });
-    await withTransaction(suite.db, async (tx) => {
-      const [manager] = await seedPersons(tx, [
-        { displayName: "Alex", email: "alex@example.test", role: "supervisor", locale },
-      ]);
-      await saveSettings(tx, DAILY_REPORT_MAIL_SETTINGS, {
-        doc: { enabled: true, recipientIds: [manager!.id] },
-        expectedRevision: 0,
-        personId: null,
-      });
-      await queueDailyReportMail(tx, businessDay, now);
-    });
-    const { deps, sent } = mailPass(venue.cfg.nodeId);
-    await runMailPass(deps);
-    expect(sent).toEqual([
-      {
-        to: "alex@example.test",
-        subject: "Vendes i cobraments · 2026-10-12",
-        text: expectedDailyReport,
-      },
+it.each([
+  ["ca-ES", expectedDailyReport],
+  ["ca-ES-valencia", expectedDailyReport],
+  ["gl-ES", expectedGalicianDailyReport],
+] as const)("sends the selected manager the %s report", async (locale, expected) => {
+  const venue = await provisionBillVenue(suite.db);
+  await recordSyntheticInvoice(suite.db, venue.cfg.nodeId, {
+    full: false,
+    operationDescription: "Coffee sale",
+    quantity: "1.5",
+  });
+  await withTransaction(suite.db, async (tx) => {
+    const [manager] = await seedPersons(tx, [
+      { displayName: "Alex", email: "alex@example.test", role: "supervisor", locale },
     ]);
-  },
-);
+    await saveSettings(tx, DAILY_REPORT_MAIL_SETTINGS, {
+      doc: { enabled: true, recipientIds: [manager!.id] },
+      expectedRevision: 0,
+      personId: null,
+    });
+    await queueDailyReportMail(tx, businessDay, now);
+  });
+  const { deps, sent } = mailPass(venue.cfg.nodeId);
+  await runMailPass(deps);
+  expect(sent).toEqual([
+    {
+      to: "alex@example.test",
+      subject: expected.split("\n")[1],
+      text: expected,
+    },
+  ]);
+});
 it("queues a report once per day and recipient and rechecks each recipient at send time", async () => {
   const venue = await provisionBillVenue(suite.db);
   await recordSyntheticInvoice(suite.db, venue.cfg.nodeId, {
