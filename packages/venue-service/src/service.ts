@@ -64,6 +64,7 @@ import {
   readMenuDeletePeriods,
   resolveDefaultMenu,
   resolveDepartmentService,
+  resolveZoneMainMenu,
 } from "./menu-timetable.js";
 import {
   copyOrderServiceContext,
@@ -183,6 +184,7 @@ export const VENUE_SERVICE: VenueServiceContribution = {
   listServiceZones,
   resolveZoneContext,
   resolveDepartmentService,
+  resolveZoneMainMenu,
   readLateSendNeedsManager,
   productsOfferedIn,
   resolveSalePolicy,

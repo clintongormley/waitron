@@ -273,6 +273,9 @@ before sending."**, and the waiter presses Send again. Two things count as somet
   they exist): the old price struck through beside the new one, and the dish's second line naming the
   reason ("Terrace price").
 
+_2026-12-22. The [zone menu decision](../../backlog/service-periods.md#decisions-and-deliberate-limits)
+replaces the proposed cover charge and supplement with the menu’s full price._
+
 **How it looks.** The order screen as on any table, titled with the place. Under the top line, the
 amber notice band (the warning tint, amber text 15 px semibold, the ⚠ icon). A changed price: the old
 amount 13 px grey struck through, then the new one in amber semibold. Pay greyed until it is sent, as
