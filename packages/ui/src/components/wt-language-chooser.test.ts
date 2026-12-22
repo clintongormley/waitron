@@ -458,13 +458,14 @@ describe("wt-language-chooser", () => {
     ["ca-ES", "Català", "CA"],
     ["ca-ES-valencia", "Valencià", "VA"],
     ["gl-ES", "Galego", "GL"],
+    ["eu-ES", "Euskara", "EU"],
   ])(
     "names a staged %s on the trigger while keeping the offered choices",
     async (active, label, short) => {
       const el = await mountChooser({ active });
       await triggerOf(el).updateComplete;
-      await expect.element(page.elementLocator(innerTriggerOf(el))).toHaveAccessibleName(label);
       expect(nameOf(el)).toBe(label);
+      await expect.element(page.elementLocator(innerTriggerOf(el))).toHaveAccessibleName(label);
       expect(codeTextOf(el)).toBe(short);
       expect(hiddenNameOf(el).textContent!.trim()).toBe(label);
 

@@ -274,6 +274,39 @@ describe("till-floor-screen: the map's look", () => {
     }
   });
 
+  it("keeps both Basque reminders on small round tables", async () => {
+    const previous = currentLocale();
+    const face = await loadPhoneFont();
+    await pageAt(390, 844);
+    try {
+      setLocale("eu-ES");
+      const fire = await phoneMap(
+        { party: party("p3", { reminder: { groupId: "g3", dueAt: inMinutes(-1) } }) },
+        29.4,
+      );
+      const caption = (map: WtFloorMap) =>
+        map.shadowRoot!.querySelector('[data-table-id="t3"] [part="caption"]')?.textContent;
+      await expect.poll(() => caption(fire)).toMatch(/Hasi orain\s*1′/);
+      cleanupWidgets();
+      const named = await phoneMap(
+        {
+          party: party("p3", {
+            reminder: { groupId: "g3", dueAt: inMinutes(-1), courseName: "Mains" },
+          }),
+        },
+        29.4,
+      );
+      await expect.poll(() => caption(named)).toMatch(/Hasi: mains\s*1′/);
+      cleanupWidgets();
+      const sold = await phoneMap({ signals: [unavailable] }, 29.4);
+      await expect.poll(() => caption(sold)).toContain("Abisatu");
+    } finally {
+      setLocale(previous);
+      document.fonts.delete(face);
+      await resetPage();
+    }
+  });
+
   it("keeps Tell table on a 62 px phone circle", async () => {
     const face = await loadPhoneFont();
     await pageAt(390, 844);

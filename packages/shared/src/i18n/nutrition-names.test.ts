@@ -4,6 +4,57 @@ import { allergenKindName } from "./nutrition-names.js";
 import { allergenLabel, allergenName, dietName, nutritionWords } from "./nutrition-names.js";
 
 describe("staff nutrition names", () => {
+  it("preserves the Basque kitchen ticket names for every allergen and kind", () => {
+    const names = ALLERGEN_CODES.map((code) => [code, allergenName(code, "eu-ES")]);
+    const kinds = [...CEREAL_KINDS, ...NUT_KINDS].map((kind) => [
+      kind,
+      allergenKindName(kind, "eu-ES"),
+    ]);
+    expect(Object.fromEntries([...names, ...kinds])).toEqual({
+      gluten: "Glutena duten zerealak",
+      crustaceans: "Krustazeoak",
+      eggs: "Arrautzak",
+      fish: "Arraina",
+      peanuts: "Kakahueteak",
+      soybeans: "Soja",
+      milk: "Esnea",
+      nuts: "Oskoldun fruitu lehorrak",
+      celery: "Apioa",
+      mustard: "Ziapea",
+      sesame: "Sesamo-haziak",
+      sulphites: "Sufre dioxidoa eta sulfitoak",
+      lupin: "Lupinuak",
+      molluscs: "Moluskuak",
+      wheat: "Garia",
+      rye: "Zekalea",
+      barley: "Garagarra",
+      oats: "Oloa",
+      spelt: "Espelta",
+      kamut: "Khorasan garia",
+      almonds: "Arbendolak",
+      hazelnuts: "Hurrak",
+      walnuts: "Intxaurrak",
+      cashews: "Anakardoak",
+      pecans: "Pekan-intxaurrak",
+      brazil_nuts: "Brasilgo intxaurrak",
+      pistachios: "Pistatxoak",
+      macadamia: "Makadamia edo Queenslandeko intxaurrak",
+    });
+  });
+
+  it.each(["eu", "eu-ES"])("uses Basque staff labels in %s", (locale) => {
+    expect(allergenLabel("gluten", { kinds: ["wheat"] }, locale)).toBe(
+      "Glutena duten zerealak (Garia)",
+    );
+    expect(allergenLabel("nuts", { kinds: ["almonds"] }, locale)).toBe(
+      "Oskoldun fruitu lehorrak (Arbendolak)",
+    );
+    expect(dietName("vegan", locale)).toBe("Beganoa");
+    expect(dietName("vegetarian", locale)).toBe("Begetarianoa");
+    expect(dietName("no_meat", locale)).toBe("Haragirik gabe");
+    expect(dietName("no_fish", locale)).toBe("Arrainik gabe");
+  });
+
   it("keeps the staff English fallback for unsupported locales", () => {
     expect(allergenName("milk", "fr")).toBe("Milk");
     expect(dietName("vegetarian", "fr")).toBe("Vegetarian");

@@ -183,6 +183,13 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
     "help.floor.needs_moving":
       "No es pot fer seure ningú en esta taula fins que s’haja resolt. Deixa-la ací manté la taula al seu lloc fins que es torne a preparar la sala i permet fer-la servir de seguida.",
   },
+  "eu-ES": {
+    "help.label": "Laguntza",
+    "help.badge_label": "Laguntza: {part}",
+    "help.guide_link": "Irakurri gehiago gidan",
+    "help.guide_title": "Gida",
+    "help.guide_close": "Itxi",
+  },
   "gl-ES": {
     "help.more.equipment":
       "Escolle onde imprime este dispositivo os tíckets, os xustificantes de pagamento e as facturas, que lector de tarxetas usa e que caixón abre. Escolle nas listas ou escanea o adhesivo da impresora ou do lector.",

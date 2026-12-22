@@ -818,7 +818,8 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
 - **Native speaker review** (bundle of 3, size S, needs a third party). [Detail](backlog/languages.md#bundle-native-speaker-review)
 
 - **Regional languages** (bundle of 2, size L, needs the owner). C125, the staff screens in every
-  official language, is off hold (owner, 2026-11-08). The shared waiting, retry and connection-failure
+  official language, is off hold (owner, 2026-11-08). Basque sign-in and Tables are staged for till preview.
+  The shared waiting, retry and connection-failure
   labels, the box’s startup waiting, standing-down, spare status, removed-spare and restore clock pages,
   Dashboard Returned invoices, and Find a bill’s cancellation and refund labels are staged for Catalan and Valencian.
   Dashboard Staff roles, staffing needs, the rota, Hours and approvals also have staged wording in both languages.

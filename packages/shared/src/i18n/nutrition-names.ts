@@ -102,6 +102,43 @@ const GALICIAN_ALLERGENS = {
   macadamia: "Noces de macadamia ou de Australia",
 };
 
+const BASQUE_STAFF_NAMES = {
+  gluten: "Glutena duten zerealak",
+  crustaceans: "Krustazeoak",
+  eggs: "Arrautzak",
+  fish: "Arraina",
+  peanuts: "Kakahueteak",
+  soybeans: "Soja",
+  milk: "Esnea",
+  nuts: "Oskoldun fruitu lehorrak",
+  celery: "Apioa",
+  mustard: "Ziapea",
+  sesame: "Sesamo-haziak",
+  sulphites: "Sufre dioxidoa eta sulfitoak",
+  lupin: "Lupinuak",
+  molluscs: "Moluskuak",
+  wheat: "Garia",
+  rye: "Zekalea",
+  barley: "Garagarra",
+  oats: "Oloa",
+  spelt: "Espelta",
+  kamut: "Khorasan garia",
+  almonds: "Arbendolak",
+  hazelnuts: "Hurrak",
+  walnuts: "Intxaurrak",
+  cashews: "Anakardoak",
+  pecans: "Pekan-intxaurrak",
+  brazil_nuts: "Brasilgo intxaurrak",
+  pistachios: "Pistatxoak",
+  macadamia: "Makadamia edo Queenslandeko intxaurrak",
+  vegan: "Beganoa",
+  vegetarian: "Begetarianoa",
+  halal: "Halal",
+  kosher: "Kosher",
+  no_meat: "Haragirik gabe",
+  no_fish: "Arrainik gabe",
+} satisfies Record<AllergenCode | Kind | DietaryLabel, string>;
+
 const allergenCodes = new Set<string>(ALLERGEN_CODES);
 const allergenKinds = new Set<string>([...CEREAL_KINDS, ...NUT_KINDS]);
 
@@ -113,6 +150,7 @@ function staffAllergenWords(locale: string): Readonly<Record<string, string>> {
   if (locale === "ca-ES-valencia") return VALENCIAN_ALLERGENS;
   if (locale === "ca" || locale === "ca-ES") return CATALAN_ALLERGENS;
   if (locale === "gl" || locale === "gl-ES") return GALICIAN_ALLERGENS;
+  if (locale === "eu" || locale === "eu-ES") return BASQUE_STAFF_NAMES;
   const dash = locale.indexOf("-");
   const language =
     dash === -1 || /[\r\n\u2028\u2029]/.test(locale) ? locale : locale.slice(0, dash);
@@ -144,5 +182,6 @@ export function dietName(label: DietaryLabel, locale: string): string {
     return nutritionWords("ca")[label]!;
   }
   if (locale === "gl" || locale === "gl-ES") return nutritionWords("gl")[label]!;
+  if (locale === "eu" || locale === "eu-ES") return BASQUE_STAFF_NAMES[label];
   return nutritionWords(locale === "es" || locale === "es-ES" ? "es" : "en")[label]!;
 }

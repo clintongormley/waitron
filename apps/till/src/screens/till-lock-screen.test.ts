@@ -1622,7 +1622,8 @@ describe("till-lock-screen", () => {
     },
   );
 
-  it.each(["en-GB", "ca-ES", "ca-ES-valencia", "gl-ES"])("PIN refusal in %s", async (locale) => {
+  const pinLocales = ["en-GB", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"];
+  it.each(pinLocales)("PIN refusal in %s", async (locale) => {
     const before = currentLocale();
     onTestFinished(() => setLocale(before));
     setLocale(locale);
