@@ -214,62 +214,39 @@ describe("mountSetup — setup-mode routes for an unprovisioned box", () => {
         (await post("return", input, { ...origin, cookie: setCookie.split(";")[0]! })).status,
       ).toBe(204);
       expect(returnSignIn.mock.calls[0]?.[0]).toEqual(startSignIn.mock.calls[0]?.[0]);
-      expect(
-        (
-          await post(
-            "start",
-            { tab, setupIntent: "demo", admin: asRec(demoBody().venue).admin },
-            origin,
-          )
-        ).status,
-      ).toBe(200);
+      const demo = { tab, setupIntent: "demo", admin: asRec(demoBody().venue).admin };
+      const withoutSwitch = await post("start", demo, origin);
+      expect(await withoutSwitch.json()).toMatchObject({ error: { code: "cloud.not_configured" } });
+      expect(startSignIn).toHaveBeenCalledTimes(1);
+      const offers = async (offered: boolean, installationOrigin?: "usb") => {
+        const target = new Hono();
+        const cloudSignIn = { ...deps.cloudSignIn!, demo: offered };
+        mountSetup(target, { ...deps, cloudSignIn, installationOrigin }, noopLog);
+        const reply = await target.request(
+          "https://box.test/setup-api/status",
+          {},
+          { incoming: { socket } },
+        );
+        const { cloudSignInAvailable, demoCloudSignInAvailable } = await reply.json();
+        return { target, prepare: cloudSignInAvailable, demo: demoCloudSignInAvailable };
+      };
+      expect(await offers(false)).toMatchObject({ prepare: true, demo: undefined });
+      const both = await offers(true);
+      expect(both).toMatchObject({ prepare: true, demo: true });
+      expect((await post("start", demo, origin, both.target)).status).toBe(200);
       expect(startSignIn.mock.lastCall?.[0]).toMatchObject({
         kind: "setup",
         tab,
         setupIntent: "demo",
       });
-      const usb = new Hono();
-      mountSetup(usb, { ...deps, installationOrigin: "usb" }, noopLog);
-      const refused = await post("start", { tab, setupIntent: "demo" }, origin, usb);
-      expect(await refused.json()).toMatchObject({ error: { code: "setup.mode_not_allowed" } });
-      expect(startSignIn).toHaveBeenCalledTimes(2);
-      const demoOnly = new Hono();
-      const demoDeps = { ...deps, cloudSignIn: { ...deps.cloudSignIn!, demoOnly: true } };
-      mountSetup(demoOnly, demoDeps, noopLog);
-      const usbDemo = new Hono();
-      mountSetup(usbDemo, { ...demoDeps, installationOrigin: "usb" }, noopLog);
-      const usbOffer = await usbDemo.request(
-        "https://box.test/setup-api/status",
-        {},
-        { incoming: { socket } },
-      );
-      expect(await usbOffer.json()).not.toHaveProperty("demoCloudSignInAvailable");
-      expect((await post("start", { tab, setupIntent: "demo" }, origin, usbDemo)).status).toBe(404);
-      const demoStatus = await demoOnly.request(
-        "https://box.test/setup-api/status",
-        {},
-        { incoming: { socket } },
-      );
-      const offer = await demoStatus.json();
-      expect(offer).toHaveProperty("demoCloudSignInAvailable", true);
-      expect(offer).not.toHaveProperty("cloudSignInAvailable");
       const prepare = { tab, prepare: true, admin: asRec(prepareBody().venue).admin };
-      expect((await post("start", prepare, origin, demoOnly)).status).toBe(409);
-      expect(startSignIn).toHaveBeenCalledTimes(2);
-      expect(
-        (
-          await post(
-            "start",
-            {
-              tab,
-              setupIntent: "demo",
-              admin: asRec(demoBody().venue).admin,
-            },
-            origin,
-            demoOnly,
-          )
-        ).status,
-      ).toBe(200);
+      expect((await post("start", prepare, origin, both.target)).status).toBe(200);
+      const usb = await offers(true, "usb");
+      expect(usb).toMatchObject({ prepare: true, demo: undefined });
+      const refused = await post("start", demo, origin, usb.target);
+      expect(await refused.json()).toMatchObject({ error: { code: "setup.mode_not_allowed" } });
+      expect(startSignIn).toHaveBeenCalledTimes(3);
+      expect((await post("start", prepare, origin, usb.target)).status).toBe(200);
     } finally {
       socket.destroy();
     }
@@ -642,6 +619,7 @@ describe("POST /setup-api/provision — orchestration, onboarding intent, cert g
           ...deps,
           cloudSignIn: {
             origin: "https://box.test",
+            demo: true,
             connection: {
               setupSignInAvailable: async () => true,
               setupAddressLookup: async () => ({ available: false }),

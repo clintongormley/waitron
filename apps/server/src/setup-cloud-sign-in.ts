@@ -12,7 +12,7 @@ import { isSecure } from "./encrypted-connection.js";
 import { sentFromThisOrigin } from "./own-page.js";
 import { isRemoteStaffRequest } from "./request-from-box.js";
 import type { Logger } from "./logger.js";
-import type { TradingConfig } from "./trading-config.js";
+import { writeTradingEnv, type TradingConfig } from "./trading-config.js";
 import "./errors.js";
 
 const COOKIE = "__Host-waitron-setup-cloud";
@@ -20,7 +20,7 @@ const ROOT = "/setup-api/cloud/sign-in";
 
 export interface SetupCloudSignIn {
   origin: string;
-  demoOnly?: boolean;
+  demo?: boolean;
   connection: Pick<
     CloudConnection,
     | "setupSignInAvailable"
@@ -112,8 +112,6 @@ export function mountSetupCloudSignIn(
         )
           throw new AppError("cloud.request_invalid", {});
         const session = sessionFrom(c);
-        if (deps.demoOnly && (action === "staff-email" || action === "address-lookup"))
-          throw new AppError("cloud.not_configured", {});
         if (action === "staff-email") {
           if (!session) throw new AppError("setup.owner_required", {});
           if (Object.keys(input).some((key) => key !== "tab"))
@@ -151,9 +149,9 @@ export function mountSetupCloudSignIn(
           )
         )
           throw new AppError("cloud.request_invalid", {});
-        if (deps.demoOnly && !demo) throw new AppError("cloud.not_configured", {});
         if (demo && !allowDemo)
           throw new AppError("setup.mode_not_allowed", { installationOrigin: "usb" });
+        if (demo && !deps.demo) throw new AppError("cloud.not_configured", {});
         const token = session ?? randomBytes(32).toString("base64url");
         setCookie(c, COOKIE, token, {
           path: "/",
@@ -181,7 +179,7 @@ export function mountSetupCloudSignIn(
 export function setupCloudBinding(c: Context, deps: SetupCloudSignIn | undefined, demo = false) {
   if (
     !deps ||
-    (deps.demoOnly && !demo) ||
+    (demo && !deps.demo) ||
     !onSetupOrigin(c, deps) ||
     c.req.header("Origin") !== deps.origin ||
     !sentFromThisOrigin(c)
@@ -212,4 +210,20 @@ export async function recordSetupCloudPublication(
   } catch (error) {
     log("warn", "cloud.refresh_failed", { errorCode: codeOf(error) });
   }
+}
+
+export async function saveSetupTrading(
+  deps: SetupCloudSignIn | undefined,
+  stateDir: string,
+  cfg: TradingConfig,
+  log: Logger,
+): Promise<void> {
+  const maySignIn =
+    cfg.developmentMode || cfg.onboardingIntent === "demo" || cfg.onboardingIntent === "prepare";
+  // The venue may already be written, so a failed deletion must not stop the save.
+  if (!maySignIn)
+    await deps?.connection.clearSetupAdmin(true).catch((error: unknown) => {
+      log("warn", "setup.cloud_admin_clear_failed", { errorCode: codeOf(error) });
+    });
+  await writeTradingEnv(stateDir, cfg);
 }

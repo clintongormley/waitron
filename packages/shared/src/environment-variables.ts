@@ -111,9 +111,6 @@ export const ENVIRONMENT_VARIABLES = {
   WAITRON_DEMO_CLOUD_SIGN_IN: variable("compose", "choice", server, {
     rule: "enabled, outside production only",
   }),
-  WAITRON_TEST_CLOUD_SIGN_IN_CALLBACK: variable("compose", "url", server, {
-    rule: "HTTPS, outside production only",
-  }),
   WAITRON_HTTP_PORT: variable("operator", "port", ["server", "print agent development"], {
     default: "8080",
     rule: port,

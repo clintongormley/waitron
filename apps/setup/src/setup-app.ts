@@ -794,11 +794,7 @@ export class SetupApp extends LitElement {
   }
 
   #offersCloudSignIn(mode: ProvisionBody["mode"] | undefined): boolean {
-    if (mode === "demo")
-      return (
-        this.installationOrigin !== "usb" &&
-        (this.#cloudSignInAvailable || this.#demoCloudSignInAvailable)
-      );
+    if (mode === "demo") return this.installationOrigin !== "usb" && this.#demoCloudSignInAvailable;
     return this.#cloudSignInAvailable;
   }
 

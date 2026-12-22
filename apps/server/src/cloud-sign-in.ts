@@ -45,34 +45,21 @@ export interface CloudSignInState {
   origin: string;
   privateKey: string;
   publicKey: string;
-  publicDemo?: true;
+  /** Made in Setup and not yet saved with a venue; an installed box ignores the file. */
+  setupOnly?: true;
+  /** Remote access was off before Connect again. */
+  remoteAccessEnabled?: false;
   attempt?: Attempt;
   setupAdmin?: HeldSetupAdmin;
 }
 
-export function readPublicDemoMarker(
-  value: unknown,
-  attempt: Attempt | undefined,
-  setupAdmin: HeldSetupAdmin | undefined,
-): true | undefined {
-  if (value === undefined) return;
-  if (
-    value !== true ||
-    (attempt && attempt.setupIntent !== "demo") ||
-    (setupAdmin && setupAdmin.setupIntent !== "demo")
-  )
-    throw new AppError("cloud.state_invalid", {});
-  return true;
-}
-
-export function newPublicDemoSignInState(origin: string): CloudSignInState {
+export function newCloudSignInState(origin: string): CloudSignInState {
   const { privateKey, publicKey } = generateKeyPairSync("ed25519");
   return {
     version: 4,
     origin,
     privateKey: privateKey.export({ format: "der", type: "pkcs8" }).toString("base64url"),
     publicKey: publicKey.export({ format: "der", type: "spki" }).toString("base64url"),
-    publicDemo: true,
   };
 }
 

@@ -6,7 +6,7 @@ import { expect, it, vi } from "vitest";
 import { cloudFixture as fixture } from "../test/cloud-fixture.js";
 import { createCloudConnection } from "./cloud-client.js";
 
-async function installedSignInFixture(setup = false, provisional = false, publicDemo = false) {
+async function installedSignInFixture(setup = false, provisional = false, freshKey = false) {
   const callback = "https://box.waitron.test/cloud/pairing/callback";
   const code = randomBytes(32).toString("base64url");
   const key = generateKeyPairSync("ed25519");
@@ -36,7 +36,7 @@ async function installedSignInFixture(setup = false, provisional = false, public
     const [, origin, action, requestId, presentedKey, , , args] = values;
     if (
       action === "status" &&
-      ((requestId === expiredRequest && !registered) || (!publicDemo && presentedKey !== publicKey))
+      ((requestId === expiredRequest && !registered) || (!freshKey && presentedKey !== publicKey))
     ) {
       res.writeHead(400);
       res.end('{"error":"pairing_unavailable"}');
@@ -92,7 +92,7 @@ async function installedSignInFixture(setup = false, provisional = false, public
     res.end(JSON.stringify(answer));
   });
   await f.options.forgetVenueId();
-  if (!publicDemo) {
+  if (!freshKey) {
     await mkdir(join(f.stateDir, "cloud"), { mode: 0o700 });
     const privateKey = key.privateKey
       .export({ format: "der", type: "pkcs8" })
@@ -112,29 +112,26 @@ async function installedSignInFixture(setup = false, provisional = false, public
     signIn: {
       callback,
       setup,
-      publicDemo,
       readProfile: async () => profile,
       currentNodeId: () => (published ? nodeId : undefined),
     },
   };
   return {
     ...f,
-    client: (configured = true, offerPublicDemo = publicDemo) =>
-      createCloudConnection(
-        configured
-          ? {
-              ...options,
-              signIn: { ...options.signIn, publicDemo: offerPublicDemo },
-            }
-          : f.options,
-      ),
+    handMadeKey: publicKey,
+    client: (configured = true) => createCloudConnection(configured ? options : f.options),
     binding: { tab: randomUUID(), session: randomUUID() },
     nodeId,
-    restartAsPublished: (demo = false) => {
+    restartAsPublished: (intent?: "demo" | "prepare") => {
       published = true;
       return createCloudConnection({
         ...options,
-        signIn: { ...options.signIn, setup: false, demo },
+        signIn: {
+          ...options.signIn,
+          setup: false,
+          demo: intent === "demo",
+          prepare: intent === "prepare",
+        },
       });
     },
     authorize: async () => {},
@@ -163,7 +160,7 @@ async function installedSignInFixture(setup = false, provisional = false, public
   };
 }
 
-const publicDemoAdmin = {
+const setupAdmin = {
   displayName: "Sam",
   firstNames: null,
   lastNames: null,
@@ -179,7 +176,7 @@ it("persists the fresh Demo signing key before Start and reuses it after cancell
     await expect(readFile(path)).rejects.toMatchObject({ code: "ENOENT" });
     const binding = { ...f.binding, kind: "setup", setupIntent: "demo" } as const;
     const client = f.client();
-    const started = await client.startSignIn(binding, f.authorize, () => publicDemoAdmin);
+    const started = await client.startSignIn(binding, f.authorize, () => setupAdmin);
     const query = new URL(started.authorizationUrl!).searchParams;
     const key = f.requests[0]?.[4];
     expect(f.requests[0]?.slice(0, 3)).toEqual([
@@ -199,43 +196,179 @@ it("persists the fresh Demo signing key before Start and reuses it after cancell
       ),
     ).rejects.toMatchObject({ code: "cloud.request_unavailable" });
     expect(JSON.parse(await readFile(path, "utf8"))).not.toHaveProperty("attempt");
-    await f.client().startSignIn(binding, f.authorize, () => publicDemoAdmin);
+    await f.client().startSignIn(binding, f.authorize, () => setupAdmin);
     expect(f.requests[1]?.[4]).toBe(key);
   } finally {
     await f.close();
   }
 });
 
-it("keeps the public Demo offer and the configured setup offer bound to their own keys", async () => {
-  for (const publicDemo of [false, true]) {
-    const f = await installedSignInFixture(true, false, publicDemo);
+it("uses one key when Demo is chosen first and Prepare second", async () => {
+  for (const freshKey of [false, true]) {
+    const f = await installedSignInFixture(true, false, freshKey);
     try {
-      if (publicDemo)
-        await f
-          .client()
-          .startSignIn(
-            { ...f.binding, kind: "setup", setupIntent: "demo" },
-            f.authorize,
-            () => publicDemoAdmin,
-          );
+      const setup = f.client();
+      const prepare = { ...f.binding, kind: "setup" } as const;
+      await setup.startSignIn({ ...prepare, setupIntent: "demo" }, f.authorize, () => setupAdmin);
+      expect(await setup.setupSignInAvailable()).toBe(true);
+      await setup.startSignIn(prepare, f.authorize, () => setupAdmin);
+      const [demoRequest, prepareRequest] = f.requests;
+      expect([demoRequest?.[0], prepareRequest?.[0]]).toEqual([
+        "waitron-cloud-pair-demo-v1",
+        "waitron-cloud-pair-v5",
+      ]);
+      expect(prepareRequest?.[4]).toBe(demoRequest?.[4]);
+      if (freshKey) continue;
+      expect(prepareRequest?.[4]).toBe(f.handMadeKey);
       const path = join(f.stateDir, "cloud/connection.json");
       const saved = await readFile(path, "utf8");
-      expect(await f.client().setupSignInAvailable()).toBe(true);
-      const other = f.client(true, !publicDemo);
-      expect(await other.setupSignInAvailable()).toBe(false);
-      await expect(
-        other.startSignIn(
-          { ...f.binding, kind: "setup", ...(publicDemo ? {} : { setupIntent: "demo" }) },
-          f.authorize,
-          () => publicDemoAdmin,
-        ),
-      ).rejects.toMatchObject({ code: "cloud.binding_conflict" });
-      if (!publicDemo) await other.clearSetupAdmin(true);
+      await setup.clearSetupAdmin(true);
       expect(await readFile(path, "utf8")).toBe(saved);
-      expect(f.requests).toHaveLength(publicDemo ? 1 : 0);
     } finally {
       await f.close();
     }
+  }
+});
+
+type SignInFixture = Awaited<ReturnType<typeof installedSignInFixture>>;
+async function signIn(
+  f: SignInFixture,
+  client: ReturnType<SignInFixture["client"]>,
+  binding: Parameters<typeof client.startSignIn>[0],
+) {
+  const started = await client.startSignIn(
+    binding,
+    f.authorize,
+    binding.kind && (() => setupAdmin),
+  );
+  const query = new URL(started.authorizationUrl!).searchParams;
+  await client.returnSignIn(
+    binding,
+    { requestId: query.get("request_id")!, state: query.get("state")!, code: f.code },
+    f.authorize,
+  );
+}
+const signInOffer = { state: "not_connected", code: "", sameTabSignIn: true };
+
+it.each(["Skip", "a closed tab", "a hand-made key"])(
+  "connects an installed Prepare box in v5 after %s",
+  async (before) => {
+    const f = await installedSignInFixture(true, true, before !== "a hand-made key");
+    try {
+      if (before === "a closed tab") await signIn(f, f.client(), { ...f.binding, kind: "setup" });
+      const setupKey = f.requests[0]?.[4];
+      const setupRequests = f.requests.length;
+      const dashboard = f.restartAsPublished("prepare");
+      expect(await dashboard.status()).toEqual(signInOffer);
+      expect(await dashboard.refresh()).toEqual(signInOffer);
+      expect(await dashboard.check()).toEqual(signInOffer);
+      await signIn(f, dashboard, { tab: randomUUID(), session: randomUUID() });
+      const sent = f.requests.slice(setupRequests);
+      expect(sent.map(([format, , action]) => [format, action])).toEqual([
+        ["waitron-cloud-pair-v5", "start"],
+        ["waitron-cloud-pair-v5", "redeem"],
+        ["waitron-cloud-pair-v5", "complete"],
+      ]);
+      if (before === "a hand-made key") expect(sent[0]?.[4]).toBe(f.handMadeKey);
+      if (before === "a closed tab") expect(sent[0]?.[4]).not.toBe(setupKey);
+      expect((await dashboard.status()).registration?.installationId).toBe(f.installationId);
+      expect(await f.options.readVenueId()).toBe(f.venueId);
+    } finally {
+      await f.close();
+    }
+  },
+);
+
+it("keeps a code-paired Prepare box connected, and signs in on Connect again with remote access still off", async () => {
+  const f = await installedSignInFixture(true, true, true);
+  try {
+    const path = join(f.stateDir, "cloud/connection.json");
+    const byCode = f.client(false);
+    const { requestId } = await byCode.start();
+    f.approve();
+    await byCode.check();
+    const { organisationId, legalBusinessId } = f;
+    await byCode.complete({ requestId: requestId!, organisationId, legalBusinessId }, f.authorize);
+    const paired = await readFile(path, "utf8");
+    const dashboard = f.restartAsPublished("prepare");
+    expect(await dashboard.start()).toMatchObject({ state: "complete" });
+    expect(await readFile(path, "utf8")).toBe(paired);
+
+    const stopped = { ...JSON.parse(paired), remoteAccessEnabled: false };
+    stopped.lifecycle = { unavailable: false, revoked: true };
+    await writeFile(path, JSON.stringify(stopped));
+    const codeRequests = f.requests.length;
+    expect(await dashboard.start(false, f.authorize)).toEqual(signInOffer);
+    expect(await f.options.readVenueId()).toBeNull();
+    await signIn(f, f.restartAsPublished("prepare"), f.binding);
+    expect(f.requests.slice(codeRequests).map(([format]) => format)).toEqual(
+      Array.from({ length: 3 }, () => "waitron-cloud-pair-v5"),
+    );
+    expect(f.requests.at(-1)?.[4]).not.toBe(stopped.publicKey);
+    expect(await dashboard.status()).toMatchObject({
+      state: "complete",
+      remoteAccessEnabled: false,
+    });
+  } finally {
+    await f.close();
+  }
+});
+
+it("leads a lapsed code request on a Prepare box to sign-in", async () => {
+  const f = await installedSignInFixture(true, false, true);
+  try {
+    await f.client(false).start();
+    const dashboard = f.restartAsPublished("prepare");
+    expect(await dashboard.check()).toMatchObject({ state: "awaiting_cloud" });
+    f.unavailable();
+    expect(await dashboard.start(true)).toEqual(signInOffer);
+    await signIn(f, dashboard, f.binding);
+    expect(f.requests.map(([format, , action]) => `${format} ${action}`)).toEqual([
+      "waitron-cloud-pair-v3 start",
+      "waitron-cloud-pair-v3 status",
+      "waitron-cloud-pair-v3 status",
+      "waitron-cloud-pair-v5 start",
+      "waitron-cloud-pair-v5 redeem",
+      "waitron-cloud-pair-v5 complete",
+    ]);
+  } finally {
+    await f.close();
+  }
+});
+
+it("still pairs a restored Prepare box by code when its database names a Cloud venue", async () => {
+  const f = await installedSignInFixture(true, false, true);
+  try {
+    await f.options.recordVenueId(f.venueId);
+    const dashboard = f.restartAsPublished("prepare");
+    expect(await dashboard.status()).toHaveProperty("signupUrl", f.options.origin + "/signup");
+    await expect(dashboard.startSignIn(f.binding, f.authorize)).rejects.toMatchObject({
+      code: "cloud.binding_conflict",
+    });
+    expect(await dashboard.start()).toMatchObject({ state: "awaiting_cloud" });
+    expect(f.requests.map(([format]) => format)).toEqual(["waitron-cloud-pair-v3"]);
+  } finally {
+    await f.close();
+  }
+});
+
+it("ignores a setup key in production", async () => {
+  const f = await installedSignInFixture(true, false, true);
+  try {
+    await signIn(f, f.client(), { ...f.binding, kind: "setup" });
+    const path = join(f.stateDir, "cloud/connection.json");
+    const saved = await readFile(path, "utf8");
+    const live = createCloudConnection({ ...f.options, environment: "production" });
+    expect(await live.status()).toEqual({
+      state: "not_connected",
+      code: "",
+      signupUrl: f.options.origin + "/signup",
+    });
+    expect(await live.refresh()).toMatchObject({ state: "not_connected" });
+    expect(await readFile(path, "utf8")).toBe(saved);
+    await expect(live.start()).resolves.toMatchObject({ environment: "production" });
+  } finally {
+    await f.close();
   }
 });
 
@@ -244,7 +377,7 @@ it("keeps ordinary Cloud pairing available if another setup mode follows Demo", 
   try {
     const setup = f.client();
     const binding = { ...f.binding, kind: "setup", setupIntent: "demo" } as const;
-    await setup.startSignIn(binding, f.authorize, () => publicDemoAdmin);
+    await setup.startSignIn(binding, f.authorize, () => setupAdmin);
     await setup.clearSetupAdmin(true);
     const ordinary = f.client(false);
     expect(await ordinary.status()).toHaveProperty("signupUrl", f.options.origin + "/signup");
@@ -257,7 +390,7 @@ it("keeps ordinary Cloud pairing available if another setup mode follows Demo", 
 it("keeps Cloud disconnected after Skip on a fresh public Demo with no saved attempt", async () => {
   const f = await installedSignInFixture(true, false, true);
   try {
-    const demo = f.restartAsPublished(true);
+    const demo = f.restartAsPublished("demo");
     expect(await demo.status()).toEqual({ state: "not_connected", code: "", configured: false });
     await expect(demo.start()).rejects.toMatchObject({ code: "cloud.not_configured" });
     expect(f.requests).toEqual([]);
@@ -266,59 +399,64 @@ it("keeps Cloud disconnected after Skip on a fresh public Demo with no saved att
   }
 });
 
-it("leaves a fresh Demo key absent until setup admission and administrator validation succeed", async () => {
-  const f = await installedSignInFixture(true, false, true);
-  try {
-    const path = join(f.stateDir, "cloud/connection.json");
-    const client = f.client();
-    const binding = { ...f.binding, kind: "setup", setupIntent: "demo" } as const;
-    await expect(
-      client.startSignIn(
-        binding,
-        async () => {
-          throw new AppError("setup.owner_required", {});
-        },
-        () => publicDemoAdmin,
-      ),
-    ).rejects.toMatchObject({ code: "setup.owner_required" });
-    await expect(
-      client.startSignIn(binding, f.authorize, () => {
-        throw new AppError("setup.request_invalid", { field: "admin.email" });
-      }),
-    ).rejects.toMatchObject({ code: "setup.request_invalid" });
-    await expect(
-      client.startSignIn(
-        { ...binding, setupIntent: undefined },
-        f.authorize,
-        () => publicDemoAdmin,
-      ),
-    ).rejects.toMatchObject({ code: "cloud.not_configured" });
-    await expect(readFile(path)).rejects.toMatchObject({ code: "ENOENT" });
-    expect(f.requests).toEqual([]);
-  } finally {
-    await f.close();
-  }
-});
-
-it.each(['{"version":1}', "invalid"])(
-  "keeps a legacy or invalid connection file intact (%s)",
-  async (saved) => {
+it.each([undefined, "demo" as const])(
+  "leaves a fresh key absent until setup admission and administrator validation succeed (%s)",
+  async (setupIntent) => {
     const f = await installedSignInFixture(true, false, true);
     try {
       const path = join(f.stateDir, "cloud/connection.json");
-      await mkdir(join(f.stateDir, "cloud"), { mode: 0o700 });
-      await writeFile(path, saved, { mode: 0o600 });
-      const binding = { ...f.binding, kind: "setup", setupIntent: "demo" } as const;
+      const client = f.client();
+      const binding = { ...f.binding, kind: "setup", setupIntent } as const;
       await expect(
-        f.client().startSignIn(binding, f.authorize, () => publicDemoAdmin),
-      ).rejects.toMatchObject({ code: "cloud.state_invalid" });
-      expect(await readFile(path, "utf8")).toBe(saved);
+        client.startSignIn(
+          binding,
+          async () => {
+            throw new AppError("setup.owner_required", {});
+          },
+          () => setupAdmin,
+        ),
+      ).rejects.toMatchObject({ code: "setup.owner_required" });
+      await expect(
+        client.startSignIn(binding, f.authorize, () => {
+          throw new AppError("setup.request_invalid", { field: "admin.email" });
+        }),
+      ).rejects.toMatchObject({ code: "setup.request_invalid" });
+      await expect(client.startSignIn(binding, f.authorize)).rejects.toMatchObject({
+        code: "cloud.not_configured",
+      });
+      await expect(readFile(path)).rejects.toMatchObject({ code: "ENOENT" });
       expect(f.requests).toEqual([]);
     } finally {
       await f.close();
     }
   },
 );
+
+it.each([
+  ['{"version":1}', "demo" as const],
+  ["invalid", "demo" as const],
+  ['{"version":1}', undefined],
+  ["invalid", undefined],
+])("keeps a legacy or invalid connection file intact (%s, %s)", async (saved, setupIntent) => {
+  const f = await installedSignInFixture(true, false, true);
+  try {
+    const path = join(f.stateDir, "cloud/connection.json");
+    await mkdir(join(f.stateDir, "cloud"), { mode: 0o700 });
+    await writeFile(path, saved, { mode: 0o600 });
+    const binding = { ...f.binding, kind: "setup", setupIntent } as const;
+    await expect(
+      f.client().startSignIn(binding, f.authorize, () => setupAdmin),
+    ).rejects.toMatchObject({ code: "cloud.state_invalid" });
+    if (saved === "invalid")
+      await expect(
+        f.restartAsPublished("prepare").startSignIn(f.binding, f.authorize),
+      ).rejects.toMatchObject({ code: "cloud.state_invalid" });
+    expect(await readFile(path, "utf8")).toBe(saved);
+    expect(f.requests).toEqual([]);
+  } finally {
+    await f.close();
+  }
+});
 
 async function rememberSetupStaffEmail(stateDir: string) {
   const path = join(stateDir, "cloud/connection.json");
@@ -331,11 +469,13 @@ it.each([
   { provisional: false, setupIntent: undefined },
   { provisional: true, setupIntent: undefined },
   { provisional: false, setupIntent: "demo" as const },
-  { provisional: false, setupIntent: "demo" as const, publicDemo: true },
+  { provisional: false, setupIntent: "demo" as const, freshKey: true },
+  { provisional: false, setupIntent: undefined, freshKey: true },
+  { provisional: true, setupIntent: undefined, freshKey: true },
 ])(
-  "files early setup only after local publication ($setupIntent, provisional IDs: $provisional, public Demo: $publicDemo)",
-  async ({ provisional, setupIntent, publicDemo }) => {
-    const f = await installedSignInFixture(true, provisional, publicDemo);
+  "files early setup only after local publication ($setupIntent, provisional IDs: $provisional, fresh key: $freshKey)",
+  async ({ provisional, setupIntent, freshKey }) => {
+    const f = await installedSignInFixture(true, provisional, freshKey);
     try {
       const client = f.client();
       const binding = { ...f.binding, kind: "setup" as const, setupIntent };
@@ -344,7 +484,7 @@ it.each([
       const { authorizationUrl } = await client.startSignIn(
         binding,
         f.authorize,
-        publicDemo ? () => publicDemoAdmin : undefined,
+        freshKey ? () => setupAdmin : undefined,
       );
       expect(f.requests[0]?.[0]).toBe(format);
       const query = new URL(authorizationUrl!).searchParams;
@@ -360,7 +500,7 @@ it.each([
       expect(f.requests.map((request) => request[2])).toEqual(["start", "redeem"]);
       expect(await f.options.readVenueId()).toBeNull();
 
-      const restarted = f.restartAsPublished(setupIntent === "demo");
+      const restarted = f.restartAsPublished(setupIntent ?? (freshKey ? "prepare" : undefined));
       await client.publishSetupSignIn({ ...binding, tab: randomUUID() }, f.nodeId);
       if (setupIntent === "demo")
         await client.publishSetupSignIn({ ...binding, setupIntent: undefined }, f.nodeId);
@@ -419,7 +559,7 @@ it("keeps an expired Demo on its saved sign-in when Cloud has no completed regis
       f.authorize,
     );
     await setup.publishSetupSignIn(binding, f.nodeId);
-    const dashboard = f.restartAsPublished(true);
+    const dashboard = f.restartAsPublished("demo");
     f.refuseComplete();
     await expect(dashboard.refresh()).rejects.toMatchObject({ code: "cloud.unavailable" });
     vi.setSystemTime(Date.now() + 600_001);
@@ -444,7 +584,7 @@ it("keeps an expired Demo on its saved sign-in when Cloud has no completed regis
 it("keeps the Dashboard sign-in unavailable when Demo setup was skipped", async () => {
   const f = await installedSignInFixture(true);
   try {
-    const dashboard = f.restartAsPublished(true);
+    const dashboard = f.restartAsPublished("demo");
     expect(await dashboard.status()).toMatchObject({ configured: false });
     await expect(dashboard.startSignIn(f.binding, f.authorize)).rejects.toMatchObject({
       code: "cloud.request_unavailable",

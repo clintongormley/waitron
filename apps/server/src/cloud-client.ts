@@ -2,7 +2,6 @@ import { cloudHandoverConnection } from "./cloud-handover-connection.js";
 import {
   readCloudSignInAttempt,
   readHeldSetupAdmin,
-  readPublicDemoMarker,
   type CloudSignInState,
 } from "./cloud-sign-in.js";
 import { rememberPaidEmailConfiguration } from "./cloud-email.js";
@@ -202,14 +201,12 @@ export function createCloudConnection(options: CloudConnectionOptions) {
     else delete state.emergencyHints;
     return hints;
   }
-  const publicDemoSetup = options.signIn?.setup && options.signIn.publicDemo;
-  const localDemoSignIn = options.signIn?.demo && options.signIn.publicDemo;
 
   async function readState(): Promise<SavedCloudState | CloudSignInState | undefined> {
     try {
       const value = await readPrivateCloudState(path);
       if (record(value) && value.version === 1) {
-        if (publicDemoSetup) throw new Error();
+        if (options.signIn?.setup) throw new Error();
         heldEmergencyHints = undefined;
         return undefined;
       }
@@ -232,17 +229,21 @@ export function createCloudConnection(options: CloudConnectionOptions) {
       )
         throw new Error();
       if (value.version === 4) {
-        if (options.environment !== "test") throw new Error();
         heldEmergencyHints = undefined;
+        if (value.setupOnly === true && !options.signIn?.setup) return undefined;
+        if (options.environment !== "test") throw new Error();
+        if (value.setupOnly !== undefined && value.setupOnly !== true) throw new Error();
+        if (value.remoteAccessEnabled !== undefined && value.remoteAccessEnabled !== false)
+          throw new Error();
         const attempt = readCloudSignInAttempt(value.attempt);
         const setupAdmin = readHeldSetupAdmin(value.setupAdmin);
-        const publicDemo = readPublicDemoMarker(value.publicDemo, attempt, setupAdmin);
         return {
           version: 4,
           origin: options.origin,
           privateKey: value.privateKey,
           publicKey: value.publicKey,
-          ...(publicDemo && { publicDemo }),
+          ...(value.setupOnly && { setupOnly: true }),
+          ...(value.remoteAccessEnabled === false && { remoteAccessEnabled: false }),
           ...(attempt ? { attempt } : {}),
           ...(setupAdmin ? { setupAdmin } : {}),
         };
@@ -272,7 +273,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
       if (state.venueId === "" && venueId !== null) state.venueId = venueId;
       if (state.lifecycle !== undefined)
         state.lifecycle = readCloudInstallation(state.lifecycle, state);
-      if (!publicDemoSetup && !state.goLive && venueId === null && state.venueId !== "") {
+      if (!options.signIn?.setup && !state.goLive && venueId === null && state.venueId !== "") {
         heldEmergencyHints = undefined;
         return undefined;
       }
@@ -322,9 +323,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
     await save(state);
     await resumeGoLive(state, options, writeState, project);
   }
-  function project(state: SavedCloudState | undefined): CloudConnectionStatus {
-    if (!state && localDemoSignIn) return { state: "not_connected", code: "", configured: false };
-    if (!state) return { state: "not_connected", code: "", signupUrl: `${options.origin}/signup` };
+  function project(state: SavedCloudState): CloudConnectionStatus {
     const installation = projectCloudInstallation(state);
     const remoteAccessEnabled = remoteAccessEnabledFor(state);
     const planRequired =
@@ -477,7 +476,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
       }
     | undefined;
   let emergencyFacts: { registration: string; display: EmergencyDisplay } | undefined;
-  const { recoverSignIn, ...signIn } = createCloudClientSignIn({
+  const { recoverSignIn, signInStatus, ...signIn } = createCloudClientSignIn({
     options,
     run,
     readState,
@@ -485,6 +484,8 @@ export function createCloudConnection(options: CloudConnectionOptions) {
     save,
     requestPairing,
   });
+  const statusOf = async (state: SavedCloudState | CloudSignInState | undefined) =>
+    state?.version === 2 ? project(state) : signInStatus(state);
   return {
     async plannedHandoverSource() {
       const state = await read();
@@ -769,24 +770,14 @@ export function createCloudConnection(options: CloudConnectionOptions) {
       const state = await read();
       if (options.environment === "production" && (!state || !remoteAccessEnabledFor(state)))
         return { status: "unavailable" } as const;
-      return projectCustomerMenuCloudStatus(state, project(state), options.customerMenuTls?.());
+      return projectCustomerMenuCloudStatus(
+        state,
+        await statusOf(state),
+        options.customerMenuTls?.(),
+      );
     },
     async status(): Promise<CloudConnectionStatus> {
-      const state = await readState();
-      if (state?.version !== 4) return project(state);
-      const attempt = state.attempt;
-      const canSignIn =
-        options.signIn &&
-        (!options.signIn.demo ||
-          (attempt?.setupIntent === "demo" &&
-            attempt.publishedNodeId &&
-            attempt.publishedNodeId === options.signIn.currentNodeId?.() &&
-            (attempt.profile || Date.parse(attempt.expiresAt) > Date.now())));
-      return {
-        state: "not_connected",
-        code: "",
-        ...(canSignIn ? { sameTabSignIn: true } : { configured: false }),
-      };
+      return statusOf(await readState());
     },
     async syncTunnel() {
       return run(async () => {
@@ -811,7 +802,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
               attempt.publishedNodeId !== options.signIn?.currentNodeId?.() ||
               Date.parse(attempt.expiresAt) <= Date.now()
             )
-              return project(undefined);
+              return await signInStatus(stored);
             const authorize = async () => {
               signal?.throwIfAborted();
               if (attempt.publishedNodeId !== options.signIn?.currentNodeId?.())
@@ -820,10 +811,10 @@ export function createCloudConnection(options: CloudConnectionOptions) {
             await authorize();
             await recoverSignIn(stored, attempt, authorize);
             state = await read();
-            return project(state);
+            return await statusOf(state);
           }
           state = stored;
-          if (!state?.view?.registration) return project(state);
+          if (!state?.view?.registration) return await statusOf(state);
           const client = installationClient(state, save, options, rememberPaidEmailConfiguration);
           await client.refresh(signal);
           await resumeGoLive(state, options, writeState, project, true);
@@ -881,7 +872,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
     async start(restart = false, reconnect?: () => Promise<void>) {
       return run(async () => {
         const saved = await readState();
-        if (!saved && localDemoSignIn) throw new AppError("cloud.not_configured", {});
+        if (!saved && options.signIn?.demo) throw new AppError("cloud.not_configured", {});
         if (saved?.version === 4) throw new AppError("cloud.binding_conflict", {});
         let state = saved;
         let remoteAccessOff = false;
@@ -908,6 +899,8 @@ export function createCloudConnection(options: CloudConnectionOptions) {
             if (!(error instanceof AppError) || error.code !== "cloud.request_unavailable")
               throw error;
           }
+          if (await signIn.signInDue())
+            return signIn.resetSignIn(state.remoteAccessEnabled === false);
           state = state.goLive
             ? await newPairing(options, false)
             : {
@@ -920,6 +913,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
           await save(state);
         }
         if (!state) {
+          if (await signIn.signInDue()) return signIn.resetSignIn(remoteAccessOff);
           state = await newPairing(options, remoteAccessOff);
           await save(state);
         }
@@ -930,8 +924,8 @@ export function createCloudConnection(options: CloudConnectionOptions) {
     },
     async check() {
       return run(async () => {
-        const state = await read();
-        if (!state || state.signedIn) return project(state);
+        const state = await readState();
+        if (state?.version !== 2 || state.signedIn) return statusOf(state);
         state.view = await exchange(state, "status");
         await savePairing(state);
         return project(state);

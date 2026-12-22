@@ -61,8 +61,7 @@ export function mountSetup(app: Hono, deps: SetupDeps, log: Logger): void {
       deps.devMode === true ? "preproduction" : "production",
       deps,
     );
-  const cloudSignIn =
-    deps.cloudSignIn?.demoOnly && deps.installationOrigin === "usb" ? undefined : deps.cloudSignIn;
+  const cloudSignIn = deps.cloudSignIn;
   if (cloudSignIn && deps.environment === "preproduction") {
     mountSetupCloudSignIn(
       app,
@@ -185,10 +184,11 @@ export function mountSetup(app: Hono, deps: SetupDeps, log: Logger): void {
         ...errorReportExampleField(),
         ...(cloudSignIn &&
           deps.environment === "preproduction" &&
-          (await setupCloudSignInAvailable(c, cloudSignIn, log)) &&
-          (cloudSignIn.demoOnly
-            ? { demoCloudSignInAvailable: true }
-            : { cloudSignInAvailable: true })),
+          (await setupCloudSignInAvailable(c, cloudSignIn, log)) && {
+            cloudSignInAvailable: true,
+            ...(cloudSignIn.demo &&
+              deps.installationOrigin !== "usb" && { demoCloudSignInAvailable: true }),
+          }),
         ...(operation &&
           isUnfinishedAdopt(operation) &&
           !setupBusy() &&
