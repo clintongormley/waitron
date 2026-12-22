@@ -2630,7 +2630,7 @@ directly before that line, or let the row take the full width while it has a mes
 "Dashboard authentication".
 
 In `painter-frame`, pass a failed Save in `refusal` and information such as dropped edits in `notice`.
-For a failed read, put `firstReadNotice` in the header’s `hint` slot, as in `special-day-painter`. It draws the refusal with `formMessage` under the
+For a failed read, put `firstReadNotice` in the header’s `hint` slot, as in `special-day-painter`. The frame draws the refusal with `formMessage` under the
 top bar or, when the buttons move to the phone footer, directly above them.
 
 Outside a dialog's footer, the row stays at the bottom of whatever scrolls while the form above it

@@ -6511,6 +6511,23 @@ describe("A773 station policy: the pass coverage warning", () => {
     );
   });
 
+  it("one outage panel retries both routing and pass coverage", async () => {
+    const offline = { code: "connection.failed" };
+    const load = vi.fn().mockRejectedValueOnce(offline).mockResolvedValue(view);
+    const readPassCoverage = vi
+      .fn()
+      .mockRejectedValueOnce(offline)
+      .mockResolvedValue(gaps.slice(2));
+    const el = await mount(api({ load, readPassCoverage }));
+    await settle(el);
+    const retries = () => el.shadowRoot!.querySelectorAll<HTMLElement>("[data-first-read-retry]");
+    expect(retries()).toHaveLength(1);
+    await userEvent.click(retries()[0]!);
+    await vi.waitFor(() => expect(stationRow(el, "bar")).not.toBeNull());
+    expect(warning(el)?.textContent).toContain("Grill");
+    expect(retries()).toHaveLength(0);
+  });
+
   it("A773 station policy: a failed coverage read has its own line, which the routing read's failure and recovery leave alone", async () => {
     setLocale("en");
     const liveData = new LiveData();
@@ -6566,6 +6583,7 @@ describe("A773 station policy: the pass coverage warning", () => {
       expect(warning(el)?.textContent).toContain(readStateCopy("en").unreachable),
     );
     expect(el.shadowRoot!.textContent).not.toContain("Prep stations could not be loaded.");
+    expect(warning(el)?.closest("[slot=stations]")).not.toBeNull();
     const loads = load.mock.calls.length;
     readPassCoverage.mockResolvedValue([]);
     await page.getByRole("button", { name: "Try again" }).click();

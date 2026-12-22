@@ -135,3 +135,14 @@ it("retries the failed clock refresh without repeating Delete", async () => {
   await userEvent.click(confirm());
   expect(saveSeasons).toHaveBeenLastCalledWith({ save: [], delete: ["spring"] }, 7);
 });
+
+it("keeps the warning about unknown effects when the box cannot be reached", async () => {
+  await mount({
+    readOpeningHours: async () => opening(),
+    readSeasonDeleteImpact: vi.fn().mockRejectedValue({ code: "connection.failed" }),
+    saveSeasons: vi.fn(),
+  });
+  await expect.poll(() => actions().textContent).toContain("Can't reach the box.");
+  expect(impact()).toContain("Which departments lose hours could not be read.");
+  expect(confirm().disabled).toBe(false);
+});

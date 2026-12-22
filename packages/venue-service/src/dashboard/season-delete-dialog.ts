@@ -114,7 +114,8 @@ export class SeasonDeleteDialog extends LitElement {
   }
 
   private losses() {
-    if (!this.impact) return nothing;
+    if (!this.impact)
+      return this.unreachable && !this.loading ? t("season.delete_loses_unknown") : nothing;
     const { departments } = this.impact;
     const name = this.season.name;
     if (!departments.length) return format("season.delete_loses_none", { name });

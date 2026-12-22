@@ -173,6 +173,7 @@ export class PrepStationsScreen extends LitElement {
       [data-test="routing-preview"] {
         --wt-modal-compact-width: calc(var(--wt-space-6) * 20);
       }
+      [slot] > [data-test="pass-coverage"],
       [slot] > [data-first-read-failed] {
         margin-bottom: var(--wt-space-3);
       }
@@ -1359,8 +1360,12 @@ export class PrepStationsScreen extends LitElement {
     if (!this.isConnected) return nothing;
     const failed = this.#queries.failure("routing");
     const failure = failed && readFailure(failed.error, t("prep.load_error"), "");
-    const retry = () => this.#load({ retry: true });
-    const panel = failure
+    const coverage = this.#coverageQueries.failure("pass-coverage");
+    const shared = failure?.unreachable && coverage && isUnreachableReadError(coverage.error);
+    const retry = async () => {
+      await Promise.all([this.#load({ retry: true }), shared && this.#loadPassCoverage()]);
+    };
+    const routingPanel = failure
       ? firstReadNotice(
           failure.unreachable ? "unreachable" : { failed: failure.message },
           readStateCopy(currentLocale()),
@@ -1368,6 +1373,7 @@ export class PrepStationsScreen extends LitElement {
           true,
         )
       : nothing;
+    const panel = html`${coverage && !shared ? this.#passCoverageWarning() : nothing}${routingPanel}`;
     const source = this.view;
     const view = source && {
       ...source,
@@ -1376,7 +1382,7 @@ export class PrepStationsScreen extends LitElement {
     return html`<div class="toolbar">
         <h1>${t("prep.title")}</h1>
       </div>
-      ${this.#passCoverageWarning()}${
+      ${coverage ? nothing : this.#passCoverageWarning()}${
         view
           ? html`<wt-tabs
               label=${t("prep.title")}
@@ -1465,7 +1471,7 @@ export class PrepStationsScreen extends LitElement {
                 >
               </div>
             </wt-tabs>`
-          : failure
+          : failure || coverage
             ? panel
             : this.#firstRead.render()
       }${this.#previewDialog()}${this.#stationActionDialog()}${this.#stationEditor()}`;

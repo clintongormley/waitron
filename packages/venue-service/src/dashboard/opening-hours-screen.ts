@@ -560,6 +560,10 @@ export class OpeningHoursScreen extends LitElement {
     super.connectedCallback();
     this.detach = this.api.watchOpeningHours(
       (model) => {
+        if (this.failedSelection?.failure.unreachable) {
+          this.failedSelection.failure.unreachable = false;
+          this.requestUpdate();
+        }
         const first = !this.model;
         this.model = model;
         if (first) {
@@ -1322,18 +1326,27 @@ export class OpeningHoursScreen extends LitElement {
   }
   private openTicks = async (dates: readonly LocalDate[]) => {
     const current = () => this.selection.ticks?.dates === dates && !this.moduleView;
-    this.failedSelection = undefined;
-    const failed = (error: unknown) => {
-      if (current())
-        this.failedSelection = {
-          dates,
-          failure: readFailure(error, t("calendar.selection_read_error"), ""),
-        };
-    };
     const args = [this.api, dates[0]!, this.monthModel, this.yearModel] as const;
-    const id = dates.length === 1 ? await tickedSpecialDay(...args).catch(failed) : null;
+    const id =
+      dates.length === 1
+        ? await tickedSpecialDay(...args).catch(async (error: unknown) => {
+            if (!current()) return;
+            this.failedSelection = {
+              dates,
+              failure: readFailure(error, t("calendar.selection_read_error"), ""),
+            };
+            await this.updateComplete;
+            if (current())
+              this.shadowRoot
+                ?.querySelector("[data-first-read-failed]")
+                ?.scrollIntoView({ block: "nearest" });
+          })
+        : null;
     const address = { specialDayId: id ?? null, date: null, dates: id ? undefined : dates };
-    if (id !== undefined && current()) await this.openSpecialPainter(address);
+    if (id !== undefined && current()) {
+      this.failedSelection = undefined;
+      await this.openSpecialPainter(address);
+    }
   };
   private openDays(event: CustomEvent<CalendarDaysOpen>) {
     event.stopPropagation();
@@ -1546,11 +1559,14 @@ export class OpeningHoursScreen extends LitElement {
     if (!failure) return nothing;
     const dayFailure = this.boxMonthError ?? this.stationReadError;
     if (this.dayBox && failure.unreachable && dayFailure?.unreachable) return nothing;
+    const detail = selected && selected.failure !== failure ? selected.failure.message : undefined;
     return firstReadNotice(
-      failure.unreachable ? "unreachable" : { failed: failure.message },
+      failure.unreachable
+        ? "unreachable"
+        : { failed: [failure.message, detail].filter(Boolean).join(" ") },
       {
         ...readStateCopy(currentLocale()),
-        connectionDetail: selected?.failure.unreachable ? selected.failure.message : undefined,
+        connectionDetail: selected?.failure.message,
       },
       () => {
         if (page) this.api.rereadWithSpecialDays();
