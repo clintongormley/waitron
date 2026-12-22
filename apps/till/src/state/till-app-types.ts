@@ -1,6 +1,7 @@
 import type { BillReaderStop } from "./bill-reader-stop.js";
 import type { FailedReadView } from "./first-read.js";
 import type { MergeInvoiceQuestion } from "./merge-invoice.js";
+import type { OriginalDiscountsAsk } from "./original-discounts.js";
 import type { BillEditConflictsPrompt } from "../widgets/bill-edit-conflicts-dialog.js";
 import type { TillApi } from "../api/client.js";
 import type { DeadEndAnswer } from "../api/drafts-api.js";
@@ -312,10 +313,12 @@ export interface OwnBillsHold {
   release: () => void;
 }
 
-export interface MergeInvoiceAsk {
-  kind: "merge" | "move";
-  question: MergeInvoiceQuestion;
-  answer: (keep: "into" | "from") => Promise<void>;
-}
+export type BillQuestion =
+  | {
+      kind: "merge" | "move";
+      question: MergeInvoiceQuestion;
+      answer: (keep: "into" | "from") => Promise<void>;
+    }
+  | OriginalDiscountsAsk;
 
 export type ActiveBillEditConflict = BillEditConflictsPrompt & { current: () => boolean };

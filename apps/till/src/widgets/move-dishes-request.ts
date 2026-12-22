@@ -1,6 +1,6 @@
 import type { BillSetMenuState } from "@waitron/shared";
 import type { TillApi } from "../api/client.js";
-import type { BillRevisions, MergeInvoiceChoice } from "../api/floor-api.js";
+import type { BillRevisions, MergeInvoiceChoice, OriginalDiscounts } from "../api/floor-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { MoveDishesDetail } from "../screens/till-table-order-screen.js";
@@ -21,6 +21,7 @@ export function writeDishMove(
   relocation: { target: SeatedRead; expectedEdits: BillEditExpected[] } | null | undefined,
   choice: MergeInvoiceChoice | undefined,
   { show, current }: { show: (prompt: LateSendPrompt) => void; current: () => boolean },
+  originalDiscounts?: OriginalDiscounts,
 ) {
   const revisions = {
     ...source.revisions,
@@ -28,8 +29,11 @@ export function writeDishMove(
     ...(part === undefined ? {} : { part }),
   };
   const invoice = choice === undefined ? ([] as const) : ([choice] as const);
-  if (toTableId === undefined || relocation == null)
-    return source.api.moveDishes(source.billId, lineIds, toBillId, revisions, ...invoice);
+  const send = (to: string | null | { toTableId: string }, sent: typeof revisions) =>
+    originalDiscounts === undefined
+      ? source.api.moveDishes(source.billId, lineIds, to, sent, ...invoice)
+      : source.api.moveDishes(source.billId, lineIds, to, sent, choice, originalDiscounts);
+  if (toTableId === undefined || relocation == null) return send(toBillId, revisions);
   const tableRevisions = {
     ...revisions,
     ...otherPartyRead(relocation.target, source.partyId),
@@ -37,12 +41,9 @@ export function writeDishMove(
   };
   return writeWithClosedZone(
     (closedZoneId) =>
-      source.api.moveDishes(
-        source.billId,
-        lineIds,
+      send(
         { toTableId },
         { ...tableRevisions, ...(closedZoneId === undefined ? {} : { closedZoneId }) },
-        ...invoice,
       ),
     show,
     current,

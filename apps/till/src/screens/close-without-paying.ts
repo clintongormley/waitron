@@ -24,6 +24,7 @@ import type { CounterError } from "../state/counter-error.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import type { BillPaying, PayingOrder } from "../state/table-pay-quote.js";
 import { APPROVER_REFUSALS } from "../state/late-send.js";
+import { otherBillRefused } from "../state/table-action-checks.js";
 import { approverRefusal, type ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
 import "../widgets/close-without-paying-screen.js";
 import "../widgets/supervisor-override-dialog.js";
@@ -86,6 +87,8 @@ interface Closing {
   label: string;
   view: CloseWithoutPayingView | null;
   refusal: string | null;
+  /** The other bill `refusal` names, said before its words. */
+  refusalBill?: string;
   changed: boolean;
   /** The view someone else's change replaced, kept with `changed` until the next press. */
   before: CloseWithoutPayingView | null;
@@ -157,7 +160,11 @@ export class CloseWithoutPaying {
 
   #set(id: number, change: Partial<Closing>): Closing | null {
     if (this.#closing?.id !== id) return null;
-    this.#closing = { ...this.#closing, ...change };
+    this.#closing = {
+      ...this.#closing,
+      ...("refusal" in change ? { refusalBill: undefined } : {}),
+      ...change,
+    };
     this.update();
     return this.#closing;
   }
@@ -509,6 +516,10 @@ export class CloseWithoutPaying {
       approvers: undefined,
       approverError: null,
       refusal: refusalForDisplay(code, approverId !== undefined),
+      refusalBill:
+        closing.partyId === null
+          ? undefined
+          : otherBillRefused(error, closing.billId, this.host.partyBills),
       busy: false,
     });
     if (
@@ -542,6 +553,7 @@ export class CloseWithoutPaying {
         .backLabel=${closing.label}
         .billName=${closing.label}
         .refusal=${closing.refusal}
+        .refusalBill=${closing.refusalBill ?? null}
         .changed=${closing.changed}
         .replaced=${closing.before}
         .busy=${closing.busy}

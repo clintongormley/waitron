@@ -12420,6 +12420,15 @@ const press = async (el: TillApp, selector: string) => {
   await flush(el);
 };
 
+/** The box's side of D19 for a merge: refused `party.out_of_date` unless it carries the party's
+ * current revision. */
+const atRevision =
+  (current: number) =>
+  async (_into: string, _from: string, revisions: { expectedPartyRevision?: number }) => {
+    if (revisions.expectedPartyRevision !== current)
+      throw { code: "party.out_of_date", partyId: "v1", revision: current };
+  };
+
 describe("till-app: merging a bill set for a full invoice", () => {
   const acmeCheck: PartyBill = { ...checkBill, invoiceType: "F1", recipient: acme };
   const barSolTab: PartyBill = { ...tabBill, invoiceType: "F1", recipient: barSol };
@@ -12708,6 +12717,43 @@ describe("till-app: merging a bill set for a full invoice", () => {
     expect(vi.mocked(api.mergeBills).mock.calls[0]).toEqual(["wo-4", "wo-check", mergeEdits]);
   });
 
+  it("an answer given after the party changed merges at the revision asked, and says what the box refused", async () => {
+    const reads = floorThat(
+      [table4, table7, table9],
+      [seated({}, { revision: 4 }), table7, table9],
+    );
+    const request = held();
+    const { el } = await mountApp({
+      getPartyBills: vi.fn().mockResolvedValue([tabBill, acmeCheck]),
+      getTablesState: reads.getTablesState,
+      requestBill: request.call,
+      mergeBills: vi.fn(atRevision(4)),
+    });
+    const order = await openPartyTable(el);
+    // A bill request sent before the question is refused while it is open, so the order is read
+    // again at the other device's revision.
+    emit(order, "request-bill", { requested: true });
+    await flush(el);
+    emit(order, "merge-bills", { fromBillId: "wo-check" });
+    await flush(el);
+    reads.other.acted = true;
+    request.answer.refuse({ code: "party.out_of_date", partyId: "v1", revision: 4 });
+    await flush(el);
+    expect(tableOrder(el)!.party!.revision).toBe(4);
+    expect(question(el)).not.toBeNull();
+
+    await press(el, '[data-merge-keep="from"]');
+
+    expect(question(el)).toBeNull();
+    expect(vi.mocked(api.mergeBills).mock.calls).toEqual([
+      ["wo-4", "wo-check", mergeEdits, { keep: "from", into: null, from: { taxId: "B11111111" } }],
+    ]);
+    await expect(vi.mocked(api.mergeBills).mock.results[0]!.value).rejects.toMatchObject({
+      code: "party.out_of_date",
+    });
+    expect(banner(el)!.textContent).toContain(t("party.changed").replace("{table}", "4"));
+  });
+
   it("a refusal for a changed invoice reads the bills again and asks the question they now raise", async () => {
     let bills: PartyBill[] = [tabBill, acmeCheck];
     const el = await mergeCheckInto([], {
@@ -12741,6 +12787,128 @@ describe("till-app: merging a bill set for a full invoice", () => {
     expect(question(el)).toBeNull();
     expect(banner(el)!.textContent).toContain("The bills' invoice details have changed.");
     expect(api.mergeBills).toHaveBeenCalledOnce();
+  });
+
+  describe("into a bill with a whole-bill percentage", () => {
+    const unanswered = {
+      code: "bill.original_discounts_choice_required",
+      status: 409,
+      workingOrderId: "wo-check",
+      intoWorkingOrderId: "wo-4",
+      percentBp: 1000,
+    };
+    const asked = (el: TillApp) =>
+      el.shadowRoot!.querySelector<WtDialog & HTMLElement>("[data-original-discounts]");
+    const pressAnswer = async (el: TillApp, selector: string) => {
+      asked(el)!.querySelector<HTMLElement>(selector)!.click();
+      await flush(el);
+    };
+    const refusedOnce = () =>
+      vi.fn().mockRejectedValueOnce(unanswered).mockResolvedValue(undefined);
+
+    it("asks Keep or Discard and merges again with Discard", async () => {
+      const el = await mergeCheckInto([tabBill, checkBill], { mergeBills: refusedOnce() });
+
+      expect(asked(el)!.textContent).toContain(
+        "One or more items from Bill 2 are discounted, but Bill 1 has 10% off the whole bill already.",
+      );
+      expect(
+        [...asked(el)!.querySelectorAll<HTMLElement>("wt-button")].map((b) =>
+          b.textContent!.trim(),
+        ),
+      ).toEqual(["Do not merge", "Keep", "Discard"]);
+      await pressAnswer(el, '[data-original-discounts-answer="discard"]');
+
+      expect(asked(el)).toBeNull();
+      expect(vi.mocked(api.mergeBills).mock.calls).toEqual([
+        ["wo-4", "wo-check", mergeEdits],
+        ["wo-4", "wo-check", mergeEdits, undefined, "discard"],
+      ]);
+    });
+
+    it("Do not merge closes the question and merges nothing more", async () => {
+      const el = await mergeCheckInto([tabBill, checkBill], { mergeBills: refusedOnce() });
+
+      await pressAnswer(el, "[data-merge-cancel]");
+
+      expect(asked(el)).toBeNull();
+      expect(api.mergeBills).toHaveBeenCalledOnce();
+    });
+
+    it("sends both answers when a merge needs the invoice answer and Keep", async () => {
+      const el = await mergeCheckInto([tabBill, acmeCheck], { mergeBills: refusedOnce() });
+      const choice = { keep: "from", into: null, from: { taxId: "B11111111" } };
+
+      await press(el, '[data-merge-keep="from"]');
+      await pressAnswer(el, '[data-original-discounts-answer="keep"]');
+
+      expect(vi.mocked(api.mergeBills).mock.calls).toEqual([
+        ["wo-4", "wo-check", mergeEdits, choice],
+        ["wo-4", "wo-check", mergeEdits, choice, "keep"],
+      ]);
+    });
+
+    it("an answer given after the party changed merges at the revision asked, and says what the box refused", async () => {
+      const reads = floorThat(
+        [table4, table7, table9],
+        [seated({}, { revision: 4 }), table7, table9],
+      );
+      const request = held();
+      const { el } = await mountApp({
+        getPartyBills: vi.fn().mockResolvedValue([tabBill, checkBill]),
+        getTablesState: reads.getTablesState,
+        requestBill: request.call,
+        mergeBills: vi.fn().mockRejectedValueOnce(unanswered).mockImplementation(atRevision(4)),
+      });
+      const order = await openPartyTable(el);
+      // A bill request sent before the question is refused while it is open, so the order is read
+      // again at the other device's revision.
+      emit(order, "request-bill", { requested: true });
+      await flush(el);
+      emit(order, "merge-bills", { fromBillId: "wo-check" });
+      await flush(el);
+      expect(asked(el)).not.toBeNull();
+      reads.other.acted = true;
+      request.answer.refuse({ code: "party.out_of_date", partyId: "v1", revision: 4 });
+      await flush(el);
+      expect(tableOrder(el)!.party!.revision).toBe(4);
+      expect(asked(el)).not.toBeNull();
+
+      await pressAnswer(el, '[data-original-discounts-answer="discard"]');
+
+      expect(asked(el)).toBeNull();
+      expect(vi.mocked(api.mergeBills).mock.calls).toEqual([
+        ["wo-4", "wo-check", mergeEdits],
+        ["wo-4", "wo-check", mergeEdits, undefined, "discard"],
+      ]);
+      await expect(vi.mocked(api.mergeBills).mock.results[1]!.value).rejects.toMatchObject({
+        code: "party.out_of_date",
+      });
+      expect(banner(el)!.textContent).toContain(t("party.changed").replace("{table}", "4"));
+    });
+
+    it("a Keep or Discard answer sent after the bill was set for a full invoice does not ask the full-invoice question", async () => {
+      let bills: PartyBill[] = [tabBill, checkBill];
+      const el = await mergeCheckInto([], {
+        getPartyBills: vi.fn(async () => bills),
+        mergeBills: vi
+          .fn()
+          .mockImplementationOnce(async () => {
+            bills = [tabBill, acmeCheck];
+            throw unanswered;
+          })
+          .mockRejectedValue({ code: "party.out_of_date", partyId: "v1", revision: 4 }),
+      });
+
+      await pressAnswer(el, '[data-original-discounts-answer="discard"]');
+
+      expect(question(el)).toBeNull();
+      expect(vi.mocked(api.mergeBills).mock.calls).toEqual([
+        ["wo-4", "wo-check", mergeEdits],
+        ["wo-4", "wo-check", mergeEdits, undefined, "discard"],
+      ]);
+      expect(banner(el)!.textContent).toContain(t("party.changed").replace("{table}", "4"));
+    });
   });
 });
 

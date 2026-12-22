@@ -1158,6 +1158,41 @@ describe("A803 move dishes app:", () => {
       expect(bannerText(el)).toContain("Este pedido ya tiene un cobro con tarjeta en curso.");
     });
 
+    const threeBills = () => [...onDestination(), bill("bill-3", 3)];
+    const inFlight = (workingOrderId: string) => ({
+      code: "order.payment_in_flight",
+      status: 409,
+      workingOrderId,
+    });
+    const send = {
+      move: (order: HTMLElement) =>
+        emit(order, "move-dishes", { lineIds: ["line-1"], toBillId: "bill-1" }),
+      merge: (order: HTMLElement) => emit(order, "merge-bills", { fromBillId: "bill-1" }),
+      close: (order: HTMLElement) => emit(order, "close-bill", { workingOrderId: "wo-4" }),
+    };
+    const write = { move: "moveDishes", merge: "mergeBills", close: "closeBill" } as const;
+
+    it.each([
+      ["move", "bill-3", "Bill 3: "],
+      ["merge", "bill-3", "Bill 3: "],
+      ["close", "bill-3", "Bill 3: "],
+      ["move", "at-another-table", "Another bill: "],
+      ["merge", "at-another-table", "Another bill: "],
+      ["close", "at-another-table", "Another bill: "],
+      ["merge", "wo-4", ""],
+      ["close", "wo-4", ""],
+    ] as const)("%s refused for bill %s says %j before its words", async (verb, billId, named) => {
+      const { el, order } = await open({
+        getPartyBills: vi.fn().mockResolvedValue(threeBills()),
+        [write[verb]]: vi.fn().mockRejectedValue(inFlight(billId)),
+      });
+
+      send[verb](order);
+      await flush(el, 6);
+
+      expect(bannerText(el)).toBe(`${named}${codeMessage("order.payment_in_flight")}`);
+    });
+
     it.each(["order.payment_in_flight", "bill.refund_in_progress", "bill.presented", "bill.paid"])(
       "%s naming the bill on screen keeps its words as they are",
       async (code) => {
@@ -1907,4 +1942,224 @@ describe("a copied bill still awaiting its answer", () => {
       expect(copiedSheet(el)).toBeNull();
     },
   );
+});
+
+describe("moving dishes into a bill with a whole-bill percentage", () => {
+  const unanswered = {
+    code: "bill.original_discounts_choice_required",
+    status: 409,
+    workingOrderId: "wo-4",
+    intoWorkingOrderId: "bill-1",
+    percentBp: 1000,
+  };
+  const question = (el: TillApp) =>
+    el.shadowRoot!.querySelector<HTMLElement & { heading: string }>("[data-original-discounts]");
+  const buttonTexts = (el: TillApp) =>
+    [...question(el)!.querySelectorAll<HTMLElement>("wt-button")].map((b) => b.textContent!.trim());
+  const answerButton = (el: TillApp, answer: "keep" | "discard") =>
+    question(el)!.querySelector<HTMLElement & { variant: string }>(
+      `[data-original-discounts-answer="${answer}"]`,
+    )!;
+
+  async function moveToBill2(
+    move = vi.fn().mockRejectedValueOnce(unanswered).mockResolvedValue({ billId: "bill-1" }),
+    overrides: Record<string, unknown> = {},
+    first?: (order: HTMLElement) => void,
+  ) {
+    const { el, order } = await open({ moveDishes: move, ...overrides });
+    first?.(order);
+    const root = order.shadowRoot!;
+    const menu = root.querySelector<HTMLElement>("[data-table-menu]")!;
+    await openTableMenu(order);
+    await userEvent.click(menu.querySelector<HTMLElement>('[data-action="move-dishes"]')!);
+    const picker = () => root.querySelector<TillPortionPicker>("till-portion-picker")!;
+    await vi.waitFor(() => expect(picker()).not.toBeNull());
+    await picker().updateComplete;
+    await userEvent.click(
+      quantityButton(picker().shadowRoot!.querySelector('[data-pick="line-1"]')!),
+    );
+    await userEvent.click(root.querySelector<HTMLElement>('[data-move-dishes-to="bill-1"]')!);
+    const confirm = () => root.querySelector<HTMLElement>("[data-move-dishes-confirm]");
+    const label = confirm()!.textContent!.trim();
+    await userEvent.click(confirm()!);
+    await flush(el, 6);
+    return { el, order, root, move, confirm, label };
+  }
+
+  it("asks Keep or Discard, naming both bills and the percentage, before moving", async () => {
+    const { el, move } = await moveToBill2();
+    await vi.waitFor(() => expect(question(el)).not.toBeNull());
+
+    expect(question(el)!.heading).toBe("Original discounts");
+    const text = question(el)!.textContent!.replace(/\s+/g, " ");
+    expect(text).toContain(
+      "One or more items from Bill 1 are discounted, but Bill 2 has 10% off the whole bill already.",
+    );
+    expect(text).toContain("Keep or Discard the original discounts?");
+    expect(buttonTexts(el)).toEqual(["Do not move", "Keep", "Discard"]);
+    expect(answerButton(el, "discard").variant).toBe("primary");
+    expect(answerButton(el, "keep").variant).toBe("secondary");
+    expect(move).toHaveBeenCalledOnce();
+    expect(bannerText(el)).toBe("");
+  });
+
+  it("says the statement before the question, under the short heading", async () => {
+    const { el } = await moveToBill2();
+    await vi.waitFor(() => expect(question(el)).not.toBeNull());
+
+    expect(question(el)!.heading).toBe("Original discounts");
+    expect(
+      [...question(el)!.querySelectorAll("p")].map((p) =>
+        p.textContent!.replace(/\s+/g, " ").trim(),
+      ),
+    ).toEqual([
+      "One or more items from Bill 1 are discounted, but Bill 2 has 10% off the whole bill already.",
+      "Keep or Discard the original discounts?",
+    ]);
+  });
+
+  it.each(["keep", "discard"] as const)("%s moves again with that answer", async (answer) => {
+    const { el, move } = await moveToBill2();
+
+    answerButton(el, answer).click();
+    await flush(el, 6);
+
+    expect(question(el)).toBeNull();
+    expect(move).toHaveBeenCalledTimes(2);
+    expect(move.mock.calls[1]).toEqual([...move.mock.calls[0]!.slice(0, 4), undefined, answer]);
+  });
+
+  it("an answer given after the party changed moves at the revision asked, and says what the box refused", async () => {
+    let changed = false;
+    let refuseRequest!: (error: unknown) => void;
+    const move = vi
+      .fn()
+      .mockRejectedValueOnce(unanswered)
+      .mockImplementation(async (...args: unknown[]) => {
+        if ((args[3] as { expectedPartyRevision?: number }).expectedPartyRevision !== 4)
+          throw { code: "party.out_of_date", partyId: "v1", revision: 4 };
+        return { billId: "bill-1" };
+      });
+    // A bill request sent before the question is refused while it is open, so the order is read
+    // again at the other device's revision.
+    const { el } = await moveToBill2(
+      move,
+      {
+        getTablesState: vi.fn(async () => [
+          table("t4", "4", changed ? party({ billCount: 2, revision: 4 }) : seated),
+          table7,
+        ]),
+        requestBill: vi.fn(() => new Promise((_, reject) => (refuseRequest = reject))),
+      },
+      (order) => emit(order, "request-bill", { requested: true }),
+    );
+    await vi.waitFor(() => expect(question(el)).not.toBeNull());
+    changed = true;
+    refuseRequest({ code: "party.out_of_date", partyId: "v1", revision: 4 });
+    await flush(el, 6);
+    expect(tableOrder(el)!.party!.revision).toBe(4);
+    expect(question(el)).not.toBeNull();
+
+    answerButton(el, "discard").click();
+    await flush(el, 6);
+
+    expect(question(el)).toBeNull();
+    expect(move).toHaveBeenCalledTimes(2);
+    expect(move.mock.calls[1]![3]).toMatchObject({ expectedPartyRevision: 3 });
+    expect(move.mock.calls[1]![5]).toBe("discard");
+    await expect(move.mock.results[1]!.value).rejects.toMatchObject({ code: "party.out_of_date" });
+    expect(bannerText(el)).toContain(t("party.changed").replace("{table}", "4"));
+  });
+
+  it.each(["cancel", "close"])(
+    "%s moves nothing and shows Move dishes again with the dish picked",
+    async (how) => {
+      const { el, root, move, confirm, label } = await moveToBill2();
+
+      if (how === "cancel")
+        question(el)!.querySelector<HTMLElement>("[data-merge-cancel]")!.click();
+      else question(el)!.dispatchEvent(new CustomEvent("wt-close"));
+      await flush(el, 6);
+
+      expect(question(el)).toBeNull();
+      expect(move).toHaveBeenCalledOnce();
+      await vi.waitFor(() => expect(root.querySelector("[data-move-dishes]")).not.toBeNull());
+      expect(confirm()!.textContent!.trim()).toBe(label);
+    },
+  );
+
+  it("writes the percentage the Spanish way in Spanish", async () => {
+    const { el } = await moveToBill2();
+    try {
+      setLocale("es");
+      await flush(el);
+      const text = question(el)!.textContent!.replace(/\s+/g, " ");
+      expect(text).toContain(" 10 % ");
+      expect(text).toContain(es["table.original_discounts_question"]);
+      expect(buttonTexts(el)).toEqual([
+        es["table.move_invoice_cancel"],
+        es["table.original_discounts_keep"],
+        es["table.original_discounts_discard"],
+      ]);
+    } finally {
+      setLocale("en");
+    }
+  });
+
+  it("words Keep in Valencian as the till's other Keep for a discount does", async () => {
+    const { el } = await moveToBill2();
+    try {
+      setLocale("ca-ES-valencia");
+      await flush(el);
+      expect(answerButton(el, "keep").textContent!.trim()).toBe(t("discount_check.keep"));
+      expect(question(el)!.textContent).toContain(
+        "Vols conservar o descartar els descomptes originals?",
+      );
+    } finally {
+      setLocale("en");
+    }
+  });
+
+  it("asks the question in Galician", async () => {
+    const { el } = await moveToBill2();
+    try {
+      setLocale("gl-ES");
+      await flush(el);
+      expect(question(el)!.textContent).toContain(
+        "Queres manter ou descartar os descontos orixinais?",
+      );
+    } finally {
+      setLocale("en");
+    }
+  });
+
+  it("says the bills have changed when the receiving bill is gone on the read again", async () => {
+    let bills = twoBills();
+    const move = vi.fn(async () => {
+      bills = [bill("wo-4", 1)];
+      throw unanswered;
+    });
+    const { el } = await moveToBill2(move, { getPartyBills: vi.fn(async () => bills) });
+
+    expect(question(el)).toBeNull();
+    expect(bannerText(el)).toContain("The bills have changed.");
+    expect(move).toHaveBeenCalledOnce();
+  });
+
+  it("says only that the request was unsuccessful when the bills cannot be read again", async () => {
+    let readFails = false;
+    const move = vi.fn(async () => {
+      readFails = true;
+      throw unanswered;
+    });
+    const getPartyBills = vi.fn(async () => {
+      if (readFails) throw new TypeError("Failed to fetch");
+      return twoBills();
+    });
+    const { el } = await moveToBill2(move, { getPartyBills });
+
+    expect(question(el)).toBeNull();
+    expect(bannerText(el)).toBe("Request unsuccessful, please try again.");
+    expect(move).toHaveBeenCalledOnce();
+  });
 });

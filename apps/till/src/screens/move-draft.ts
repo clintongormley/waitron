@@ -3,7 +3,8 @@ import type { BillComposition } from "../state/bill-windows.js";
 import type { TableRelocation } from "../state/till-app-types.js";
 import { closedZoneQuestionOf } from "../state/late-send.js";
 import { isPartyOutOfDate } from "../state/refusal-errors.js";
-import { TABLE_REFUSALS, DESTINATION_REFUSALS } from "../state/table-refusals.js";
+import { TABLE_REFUSALS } from "../state/table-refusals.js";
+import { otherBillRefused } from "../state/table-action-checks.js";
 import { writeWithClosedZone } from "../widgets/late-send-prompts.js";
 import { otherPartyRead } from "../widgets/table-targets.js";
 import type { TableBillActionsHost } from "./table-bill-actions.js";
@@ -81,11 +82,9 @@ export async function moveDraft(
       await host.onTableRefusal(refusal, live);
       if (!live()) return;
     } else {
-      const bill = host.refusedBill(
-        refusal,
-        toBillId === null ? [] : [toBillId],
-        DESTINATION_REFUSALS,
-      );
+      const bill = otherBillRefused(refusal, billId, host.partyBills, {
+        among: toBillId === null ? [] : [toBillId],
+      });
       host.errorKey =
         outcome.refused === "tab.not_open"
           ? "table.move_bill_gone"

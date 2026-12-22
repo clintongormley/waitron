@@ -228,6 +228,8 @@ export class TillCloseWithoutPaying extends LitElement {
   /** A request's refusal: said in red, the button left live. The box's own refusal, in the view,
    * is said when there is none and makes the button unavailable. */
   @property() refusal: string | null = null;
+  /** The other bill `refusal` names, said before its words: "Bill 3: …". */
+  @property() refusalBill: string | null = null;
   /** The view was read again after someone else changed the bill. */
   @property({ type: Boolean }) changed = false;
   /** The view someone else's change replaced: rows and the bottom line it differs by are tinted. */
@@ -371,7 +373,10 @@ export class TillCloseWithoutPaying extends LitElement {
   #refusalText(code: string | null): string {
     if (code !== null) {
       const own = REFUSALS[code];
-      return own === undefined ? codeMessage(code) : t(own);
+      const message = own === undefined ? codeMessage(code) : t(own);
+      return this.refusalBill === null || code !== this.refusal
+        ? message
+        : fill(t("table.refused_on_bill"), { bill: this.refusalBill, message });
     }
     return this.changed ? t("close_without_paying.changed") : "";
   }

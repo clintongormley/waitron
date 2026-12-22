@@ -222,7 +222,7 @@ export async function moveOrderLines(
         ? []
         : await setMenuDiscountsArriving(tx, toTabId, moved, lineNos === undefined);
     if (into === "into_existing")
-      await dropSharesMovedIn(tx, toTabId, lineIds, opts.originalDiscounts);
+      await dropSharesMovedIn(tx, fromTabId, toTabId, lineIds, opts.originalDiscounts);
     await regroupBills(tx, deferTarget ? [fromTabId] : [fromTabId, toTabId]);
     if (into !== undefined)
       await shareMovedDiscounts(

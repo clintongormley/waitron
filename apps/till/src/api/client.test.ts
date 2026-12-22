@@ -4934,6 +4934,37 @@ describe("TillApi", () => {
     },
   );
 
+  it("mergeBills and moveDishes send originalDiscounts only when given, beside an invoice choice or none", async () => {
+    const fetchStub = vi.fn(async () => jsonResponse({ billId: "wo-into" }));
+    const api = new TillApi("", fetchStub);
+    const revisions = { expectedEdits: [] };
+    const choice = { keep: "from" as const, into: null, from: { taxId: "B12345678" } };
+
+    await api.mergeBills("wo-into", "wo-from", revisions, undefined, "keep");
+    await api.mergeBills("wo-into", "wo-from", revisions, choice, "discard");
+    await api.moveDishes("wo-from", ["line-1"], "wo-into", revisions, undefined, "discard");
+    await api.moveDishes("wo-from", ["line-1"], "wo-into", revisions, choice, "keep");
+    await api.moveDishes("wo-from", ["line-1"], "wo-into", revisions, choice);
+
+    const bodies = fetchStub.mock.calls.map((call) =>
+      JSON.parse((call as unknown as [string, RequestInit])[1].body as string),
+    );
+    const moved = { lineIds: ["line-1"], toBillId: "wo-into", expectedEdits: [] };
+    expect(bodies).toEqual([
+      { fromBillId: "wo-from", expectedEdits: [], originalDiscounts: "keep" },
+      {
+        fromBillId: "wo-from",
+        expectedEdits: [],
+        invoiceChoice: choice,
+        originalDiscounts: "discard",
+      },
+      { ...moved, originalDiscounts: "discard" },
+      { ...moved, invoiceChoice: choice, originalDiscounts: "keep" },
+      { ...moved, invoiceChoice: choice },
+    ]);
+    expect(Object.hasOwn(bodies[4], "originalDiscounts")).toBe(false);
+  });
+
   it("moveDishes sends invoiceChoice only when given", async () => {
     const fetchStub = vi.fn(async () => jsonResponse({ billId: "wo-into" }));
     const api = new TillApi("", fetchStub);

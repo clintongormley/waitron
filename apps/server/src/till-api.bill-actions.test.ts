@@ -267,7 +267,6 @@ describe("the bill action routes", () => {
         [
           ["keep", 1],
           ["discard", 0],
-          [undefined, 0],
         ] as const
       ).map(([answer, shares]) => [route, answer, shares] as const),
     ),
@@ -291,6 +290,39 @@ describe("the bill action routes", () => {
       expect(answer.status).toBeLessThan(300);
       const held = await inTx(venue, (tx) => discountRowsHeldOn(tx, into));
       expect(held.filter(({ origin }) => origin === "bill_share")).toHaveLength(shares);
+    },
+  );
+
+  it.each(ROUTES)(
+    "%s: no originalDiscounts between two bills each holding 10% off is 409 bill.original_discounts_choice_required naming both bills and the 10%, changing nothing",
+    async (route) => {
+      const { partyId, main, second } = await twoBills();
+      const [reason] = await inTx(venue, (tx) => listAdjustmentReasons(tx));
+      for (const billId of [main, second]) await holdTenPercent(venue, reason!.id, billId);
+      const [from, into] = route === "merge" ? [second, main] : [main, second];
+      const expectedPartyRevision = await revisionOf(partyId);
+      const held = async () =>
+        Promise.all(
+          [main, second].map((billId) => inTx(venue, (tx) => discountRowsHeldOn(tx, billId))),
+        );
+      const before = await held();
+
+      const answer = await post(
+        `/api/bills/${main}/${route}`,
+        bodyFor(route, second, { expectedPartyRevision, partyId }),
+      );
+
+      expect(answer.status).toBe(409);
+      expect(answer.json).toMatchObject({
+        code: "bill.original_discounts_choice_required",
+        params: { workingOrderId: from, intoWorkingOrderId: into, percentBp: 1000 },
+      });
+      expect(await revisionOf(partyId)).toBe(expectedPartyRevision);
+      expect([await statusOf(venue, main), await statusOf(venue, second)]).toEqual([
+        "open",
+        "open",
+      ]);
+      expect(await held()).toEqual(before);
     },
   );
 

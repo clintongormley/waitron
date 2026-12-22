@@ -432,7 +432,7 @@ describe("TableBillActions merging two bills", () => {
 
     await merge();
 
-    expect(host.mergeInvoiceAsk).toBeUndefined();
+    expect(host.billQuestion).toBeUndefined();
     expect(host.errorKey).toBeUndefined();
     expect(host.refreshBillDraft).not.toHaveBeenCalled();
   });
@@ -443,11 +443,13 @@ describe("TableBillActions merging two bills", () => {
     host.partyBills = [bill("b1"), invoiced];
 
     await merge();
-    expect(host.mergeInvoiceAsk?.question.from.workingOrderId).toBe("b2");
+    expect(host.billQuestion?.question.from.workingOrderId).toBe("b2");
     expect(mergeBills).not.toHaveBeenCalled();
 
     moveOn();
-    await host.mergeInvoiceAsk!.answer("from");
+    const asked = host.billQuestion!;
+    if (asked.kind === "original-discounts") throw new Error("expected the invoice question");
+    await asked.answer("from");
 
     expect(host.ownBillsChange).not.toHaveBeenCalled();
     expect(mergeBills).not.toHaveBeenCalled();

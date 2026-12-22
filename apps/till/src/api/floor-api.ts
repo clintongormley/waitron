@@ -126,6 +126,10 @@ export interface InvoiceIdentity {
   identifierType?: RecipientIdentifierType;
   identifierCountryCode?: string;
 }
+/** The waiter's answer, on dishes moving into a bill holding a percentage off the whole bill,
+ * on whether they keep the discounts of the bill they left. */
+export type OriginalDiscounts = "keep" | "discard";
+
 /** Which bill's invoice a merged bill, or the bill every dish moves to, keeps, and each bill's
  * customer as the till read it; `into` is null when the receiving bill was simplified or new. */
 export interface MergeInvoiceChoice {
@@ -872,19 +876,22 @@ export class FloorApi extends InvoiceDeliveryApi {
     return this.#request(`/api/bills/${billId}/name`, "PUT", { name, ...revisions });
   }
   /**
-   * The source has no payments; payments on the receiving open bill stay with it. `invoiceChoice` is
-   * sent only when given: the server refuses a `null` one as malformed.
+   * The source has no payments; payments on the receiving open bill stay with it. `invoiceChoice`
+   * and `originalDiscounts` are each sent only when given: the server refuses a `null` one as
+   * malformed.
    */
   async mergeBills(
     intoBillId: string,
     fromBillId: string,
     revisions: BillRevisions & { expectedEdits: BillEditExpected[] },
     invoiceChoice?: MergeInvoiceChoice,
+    originalDiscounts?: OriginalDiscounts,
   ): Promise<void> {
     await this.#request<void>(`/api/bills/${intoBillId}/merge`, "POST", {
       fromBillId,
       ...revisions,
       ...(invoiceChoice === undefined ? {} : { invoiceChoice }),
+      ...(originalDiscounts === undefined ? {} : { originalDiscounts }),
     });
   }
   /** Closes an open bill holding no dish and no payment, filing nothing; the table stays seated. */
@@ -908,12 +915,14 @@ export class FloorApi extends InvoiceDeliveryApi {
       part?: MoveDishPart;
     },
     invoiceChoice?: MergeInvoiceChoice,
+    originalDiscounts?: OriginalDiscounts,
   ): Promise<{ billId: string; invoice?: TillSaleResult }> {
     return this.#request(`/api/bills/${fromBillId}/move-dishes`, "POST", {
       lineIds,
       ...(to === null || typeof to === "string" ? { toBillId: to } : to),
       ...revisions,
       ...(invoiceChoice === undefined ? {} : { invoiceChoice }),
+      ...(originalDiscounts === undefined ? {} : { originalDiscounts }),
     });
   }
 }

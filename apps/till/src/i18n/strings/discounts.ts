@@ -166,6 +166,12 @@ export const catalanDiscounts = {
   "cancel_below_paid.unknown": "Si ho cancel·les, el compte queda per sota del que ja s’ha pagat.",
   "cancel_below_paid.remove_percent": "Treu el descompte ({value})",
   "cancel_below_paid.remove_amount": "Treu el descompte ({value})",
+  "table.original_discounts_title": "Descomptes originals",
+  "table.original_discounts_text":
+    "Un o més articles de {from} tenen descompte, però {into} ja té un {percent} de descompte en tot el compte.",
+  "table.original_discounts_question": "Vols conservar o descartar els descomptes originals?",
+  "table.original_discounts_keep": "Conserva",
+  "table.original_discounts_discard": "Descarta",
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianDiscounts = {
@@ -395,4 +401,10 @@ export const galicianDiscounts = {
   "cancel_below_paid.unknown": "Se o cancelas, a conta queda por debaixo do xa pagado.",
   "cancel_below_paid.remove_percent": "Retira o desconto ({value})",
   "cancel_below_paid.remove_amount": "Retira o desconto ({value})",
+  "table.original_discounts_title": "Descontos orixinais",
+  "table.original_discounts_text":
+    "Un ou máis artigos de {from} teñen desconto, pero {into} xa ten un {percent} de desconto en toda a conta.",
+  "table.original_discounts_question": "Queres manter ou descartar os descontos orixinais?",
+  "table.original_discounts_keep": "Mantén",
+  "table.original_discounts_discard": "Descarta",
 } satisfies Partial<Record<StringKey, string>>;

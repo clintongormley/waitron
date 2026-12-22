@@ -22,6 +22,7 @@ import { limited, pause, type DraftReadBounds, type DraftSync } from "./draft-sy
 import { carryRevisions, type CarriedRevision } from "./floor-today.js";
 import { billWriteError, refusedBillIn, tableWriteError } from "./refusal-errors.js";
 import { refusedSplitSide, selectedBills } from "./split-selection.js";
+import { otherBillRefused } from "./table-action-checks.js";
 import { SPLIT_BILL_REFUSALS } from "./table-refusals.js";
 import type { OwnBillsHold, SplitRefusalReads, SplitSent } from "./till-app-types.js";
 
@@ -68,11 +69,6 @@ interface TillTableSplitHost {
   hasLeftParty(partyId: string, sent: Sent): boolean;
   copiedBillRefused(error: unknown, billId: string | undefined): boolean;
   askBillDiscounts: BillDiscountsController["ask"];
-  refusedBill(
-    error: unknown,
-    billIds: readonly string[],
-    codes: ReadonlySet<string>,
-  ): string | undefined;
   onPartyOutOfDate(
     error: unknown,
     live: () => boolean,
@@ -751,11 +747,10 @@ export class TillTableSplit {
       return false;
     }
     if (SPLIT_BILL_REFUSALS.has(code)) {
-      const named = this.host.refusedBill(
-        error,
-        selectedBills(sent.selection),
-        SPLIT_BILL_REFUSALS,
-      );
+      const named = otherBillRefused(error, this.host.activeTabId(), this.host.partyBills(), {
+        codes: SPLIT_BILL_REFUSALS,
+        among: selectedBills(sent.selection),
+      });
       const said = billWriteError(error);
       await rereadBills();
       say(
