@@ -671,6 +671,65 @@ it("lists every published menu on the front page, and finds nothing for an unkno
     expect((await ask(app, path)).status, path).toBe(404);
 });
 
+it.each([
+  ["en", "Report illegal content", "en"],
+  ["es", "Denunciar contenido ilegal", "es"],
+  ["ca", "Denunciar contingut il·legal", "es"],
+  ["ca-ES-valencia", "Denunciar contingut il·legal", "es"],
+  ["gl", "Denunciar contido ilegal", "es"],
+])("ends the front page's list with the report link in %s", async (language, words, lang) => {
+  const { person, view } = await fixture();
+  await withTransaction(suite.db, async (tx) => {
+    await writeContentLanguages(tx, { defaultLanguage: language, languages: [language] });
+    const dinner = await createMenu(tx, { name: "Dinner" });
+    await publishMenu(tx, dinner.id, (await previewMenu(tx, dinner.id)).hash, person);
+    await saveCustomerMenuOnlineSettings(tx, dinner.id, { ...online, address: "dinner" });
+  });
+  const root = await guestBuild();
+  const front = async (cloudOrigin?: string) => {
+    const app = createCustomerMenuApp(
+      root,
+      view,
+      async () => true,
+      () => {},
+      undefined,
+      undefined,
+      cloudOrigin,
+    );
+    return (await app.request("https://guest.example/")).text();
+  };
+  expect(await front("https://cloud.example")).toMatch(
+    new RegExp(
+      `</ul><a class="report-link" lang="[a-z]+" href="https://cloud\\.example/report#menu=https%3A%2F%2Fguest\\.example%2F&amp;lang=${lang}" target="_top">${words}</a>\\s*</main>`,
+    ),
+  );
+  expect(await front()).toMatch(/<\/ul>\s*<\/main>/);
+  expect(await front()).not.toContain("report");
+});
+
+it("gives the guest page the Cloud address only where the box has one", async () => {
+  const { view } = await fixture();
+  const root = await guestBuild();
+  const snapshot = async (cloudOrigin?: string) => {
+    const app = createCustomerMenuApp(
+      root,
+      view,
+      async () => true,
+      () => {},
+      undefined,
+      undefined,
+      cloudOrigin,
+    );
+    const body = await (await ask(app, "/lunch/en")).text();
+    return JSON.parse(/id="customer-menu-data">(.*?)<\/script>/.exec(body)![1]!) as object;
+  };
+  expect(await snapshot("https://cloud.example")).toHaveProperty(
+    "cloudOrigin",
+    "https://cloud.example",
+  );
+  expect(await snapshot()).not.toHaveProperty("cloudOrigin");
+});
+
 it("finds no front page when no menu is online", async () => {
   const { menu, view } = await fixture();
   await withTransaction(suite.db, (tx) =>

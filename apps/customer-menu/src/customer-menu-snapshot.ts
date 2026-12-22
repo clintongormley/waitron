@@ -18,4 +18,5 @@ export interface CustomerMenuSnapshot {
   logoUrl?: string;
   fontUrls?: Record<string, string>;
   appearance?: PreparedMenuAppearance;
+  cloudOrigin?: string;
 }

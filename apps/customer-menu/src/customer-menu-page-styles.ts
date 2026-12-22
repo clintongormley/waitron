@@ -454,6 +454,19 @@ export const customerMenuPageStyles = [
       gap: var(--wt-space-2) var(--wt-space-4);
       padding: 0;
     }
+    .report-link {
+      display: flex;
+      align-items: center;
+      inline-size: fit-content;
+      min-block-size: var(--wt-tap-min);
+      margin-block-start: var(--wt-space-4);
+      color: var(--wt-color-text-muted);
+      font-size: var(--wt-font-size-sm);
+    }
+    .report-link:focus-visible {
+      outline: var(--wt-focus-ring);
+      outline-offset: var(--wt-focus-offset);
+    }
     @container (min-width: 640px) {
       article[data-dish-lines] .dish {
         border-block-end: 1px solid var(--wt-menu-dish-line);

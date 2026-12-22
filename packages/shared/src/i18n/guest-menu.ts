@@ -37,6 +37,7 @@ selectedAllergen|Contains a selected allergen|Contiene un alérgeno seleccionado
 unreviewedAllergens|Allergens not reviewed|Alérgenos sin revisar|Al·lèrgens sense revisar|Alérxenos sen revisar
 variants|Variants|Variantes|Variants|Variantes
 perPerson|{price} per person|{price} por persona|{price} per persona|{price} por persoa
+reportContent|Report illegal content|Denunciar contenido ilegal|Denunciar contingut il·legal|Denunciar contido ilegal
 `
   .trim()
   .split("\n")
@@ -57,4 +58,10 @@ export function guestMenuWords(
       ...Object.fromEntries(wording.map((row) => [row[0]!, row[index]!])),
     },
   };
+}
+
+/** Cloud's report page has only English and Spanish. Everything after `#` stays out of server logs. */
+export function reportContentUrl(cloudOrigin: string, address: string, language: string): string {
+  const lang = matchLanguage([language], ["es", "ca", "gl"]) ? "es" : "en";
+  return `${cloudOrigin}/report#menu=${encodeURIComponent(address)}&lang=${lang}`;
 }

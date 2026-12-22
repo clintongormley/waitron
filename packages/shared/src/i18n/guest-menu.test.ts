@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { guestMenuWords } from "./guest-menu.js";
+import { guestMenuWords, reportContentUrl } from "./guest-menu.js";
 it.each([
   ["es-MX", "en", "es", "Trigo"],
   ["ca-ES-valencia", "en", "ca", "Blat"],
@@ -49,4 +49,32 @@ it("keeps the venue's allergy warning for guests requesting Basque", () => {
   expect(menu.text.askAboutAllergens).toBe(
     "Los iconos muestran los alérgenos declarados. La ausencia de iconos no significa que no haya alérgenos. Informa al personal de tus alergias.",
   );
+});
+
+it.each([
+  ["en-GB", "Report illegal content", "en"],
+  ["es-MX", "Denunciar contenido ilegal", "es"],
+  ["ca-ES", "Denunciar contingut il·legal", "es"],
+  ["ca-ES-valencia", "Denunciar contingut il·legal", "es"],
+  ["gl", "Denunciar contido ilegal", "es"],
+  ["de", "Report illegal content", "en"],
+])(
+  "words the report link in %s and opens Cloud's page in a language it has",
+  (language, words, lang) => {
+    expect(guestMenuWords(language, "en").text.reportContent).toBe(words);
+    expect(
+      reportContentUrl("https://cloud.example", "https://guest.example/lunch/en", language),
+    ).toBe(
+      `https://cloud.example/report#menu=https%3A%2F%2Fguest.example%2Flunch%2Fen&lang=${lang}`,
+    );
+  },
+);
+
+it("keeps an address with its own marks whole in the report link", () => {
+  const address = "https://guest.example/caf%C3%A9%20%26%20bar/en?a=1&lang=gl#x+y";
+  const { hash } = new URL(reportContentUrl("https://cloud.example", address, "en"));
+  expect([...new URLSearchParams(hash.slice(1))]).toEqual([
+    ["menu", address],
+    ["lang", "en"],
+  ]);
 });

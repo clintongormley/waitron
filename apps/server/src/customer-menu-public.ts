@@ -7,8 +7,10 @@ import { getMimeType } from "hono/utils/mime";
 import {
   CUSTOMER_MENU_FONT_HASH,
   findGuestDish,
+  guestMenuWords,
   isCustomerMenuAddress,
   isUuid,
+  reportContentUrl,
 } from "@waitron/shared";
 import { codeOf } from "@waitron/server-kit";
 import { startCloudTlsListener } from "./cloud-remote.js";
@@ -31,6 +33,9 @@ const MAX_ACTIVE = 8;
 const MAX_PER_SECOND = 120;
 const REQUEST_MS = 4000;
 const PREVIEW_CHOICE_MIN_WIDTH = 300;
+const REPORT_LINK_STYLE = `
+.report-link { display: flex; align-items: center; inline-size: fit-content; min-block-size: var(--wt-tap-min); margin-block-start: var(--wt-space-4); color: var(--wt-color-text-muted); font-size: var(--wt-font-size-sm); }
+`;
 type PublicView = Pick<ReturnType<typeof createPublicMenuView>, "read" | "readPhoto" | "readFont">;
 
 function previewTags(
@@ -55,6 +60,12 @@ function previewTags(
     .join("");
 }
 
+function reportLink(cloudOrigin: string, address: string, requested: string) {
+  const { language, text } = guestMenuWords(requested, "en");
+  const href = escapeHtml(reportContentUrl(cloudOrigin, address, requested));
+  return `<a class="report-link" lang="${language}" href="${href}" target="_top">${escapeHtml(text.reportContent!)}</a>`;
+}
+
 export function createCustomerMenuApp(
   root: string,
   view: PublicView,
@@ -62,6 +73,7 @@ export function createCustomerMenuApp(
   log: Logger,
   serving = () => true,
   publicOrigin?: () => Promise<string | undefined>,
+  cloudOrigin?: string,
 ) {
   const index = readFileSync(join(root, "index.html"), "utf8");
   if (!index.includes(SLOT)) throw new Error("Customer menu snapshot slot missing");
@@ -165,10 +177,17 @@ export function createCustomerMenuApp(
               `<li><a href="/${s.address}/${s.defaultLanguage}">${escapeHtml(s.menu.name)}</a></li>`,
           )
           .join("");
+        const report = cloudOrigin
+          ? reportLink(cloudOrigin, new URL(url).origin + pathname, first.defaultLanguage)
+          : "";
         return reply(
-          renderBoxPage(first.defaultLanguage, "Menus", `<ul>${links}</ul>`, "", {
-            documentTitle: "Menus",
-          }),
+          renderBoxPage(
+            first.defaultLanguage,
+            "Menus",
+            `<ul>${links}</ul>${report}`,
+            report && REPORT_LINK_STYLE,
+            { documentTitle: "Menus" },
+          ),
           "text/html; charset=UTF-8",
           SHORT_CACHE,
         );
@@ -215,7 +234,10 @@ export function createCustomerMenuApp(
       const html = index
         .replace('<html lang="en">', () => `<html lang="${language}">`)
         .replace("<title>Menu</title>", () => `<title>${escapeHtml(title)}</title>${tags}`)
-        .replace(SLOT, () => SLOT + JSON.stringify(snapshot).replaceAll("<", "\\u003c"));
+        .replace(
+          SLOT,
+          () => SLOT + JSON.stringify({ ...snapshot, cloudOrigin }).replaceAll("<", "\\u003c"),
+        );
       return reply(html, "text/html; charset=UTF-8", SHORT_CACHE);
     };
 
@@ -245,7 +267,7 @@ export function createCustomerMenuApp(
 }
 
 export function startCustomerMenuListener(
-  config: { root: string; socketPath: string; stateDir: string },
+  config: { root: string; socketPath: string; stateDir: string; cloudOrigin?: string },
   view: PublicView,
   log: Logger,
   admitted: () => Promise<boolean>,
@@ -265,6 +287,7 @@ export function startCustomerMenuListener(
         log,
         serving,
         publicOrigin,
+        config.cloudOrigin,
       );
       return (request, { incoming }) => {
         const socket = incoming.socket;

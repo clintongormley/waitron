@@ -199,6 +199,19 @@ describe("the customer menu Online preview", () => {
     }
   });
 
+  it("keeps the public menu's report link out of the preview", async () => {
+    const { el } = await open(() => Response.json(published()));
+    await expect.element(page.getByRole("heading", { name: "Lunch for guests" })).toBeVisible();
+    const link = page.getByRole("link", { name: "Report illegal content" });
+    expect(link.query()).toBeNull();
+    await page.getByRole("button", { name: "Roast pepper", exact: true }).click();
+    expect(link.query()).toBeNull();
+    const guest = customerPage(el)!;
+    guest.publicMenuPath = "/lunch/en";
+    guest.cloudOrigin = "https://cloud.example";
+    await expect.element(link).toBeVisible();
+  });
+
   it("waits for the saved photo setting before showing the phone preview", async () => {
     const viewport = [innerWidth, innerHeight] as const;
     const settings = gate<Response>();

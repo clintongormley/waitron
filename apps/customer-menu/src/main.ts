@@ -6,8 +6,17 @@ export function mountCustomerMenu(doc: Document): void {
   const data = doc.getElementById("customer-menu-data")?.textContent;
   const main = doc.getElementById("customer-menu");
   if (!data || !main) return;
-  const { address, defaultLanguage, photos, menu, photoUrls, logoUrl, fontUrls, appearance } =
-    JSON.parse(data) as CustomerMenuSnapshot;
+  const {
+    address,
+    defaultLanguage,
+    photos,
+    menu,
+    photoUrls,
+    logoUrl,
+    fontUrls,
+    appearance,
+    cloudOrigin,
+  } = JSON.parse(data) as CustomerMenuSnapshot;
   doc.documentElement.lang = menu.language;
   doc.title = menu.name;
   const prepared =
@@ -23,6 +32,7 @@ export function mountCustomerMenu(doc: Document): void {
   const languagePath = (language: string) =>
     `/${encodeURIComponent(address)}/${encodeURIComponent(language)}`;
   page.publicMenuPath = languagePath(menu.language);
+  page.cloudOrigin = cloudOrigin;
   page.menu = menu;
   page.defaultLanguage = defaultLanguage;
   page.photos = photos;

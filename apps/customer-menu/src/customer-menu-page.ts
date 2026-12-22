@@ -9,6 +9,7 @@ import {
   findGuestDish,
   formatMoney,
   guestMenuWords,
+  reportContentUrl,
   type CustomerMenuPhotoSize,
   type GuestChoice,
   type GuestDeclarations,
@@ -268,6 +269,7 @@ export class CustomerMenuPage extends LitElement {
   @property({ attribute: false }) menu?: PublicGuestMenu;
   @property({ type: Boolean, reflect: true }) standalone = false;
   @property({ attribute: false }) publicMenuPath?: string;
+  @property({ attribute: false }) cloudOrigin?: string;
   @property({ attribute: false }) onDishChange?: (dishId?: string) => void;
   @property({ attribute: false }) photoSource?: (
     image: string,
@@ -482,16 +484,32 @@ export class CustomerMenuPage extends LitElement {
     button.focus({ preventScroll: true });
   }
 
+  #dishPath(member?: MenuEntry): string | undefined {
+    return this.publicMenuPath && member?.kind === "product" && member.dishId
+      ? `${this.publicMenuPath}/dish/${member.dishId}`
+      : undefined;
+  }
+
+  #reportLink({ language, text }: Words, member?: MenuEntry) {
+    const path = this.#dishPath(member) ?? this.publicMenuPath;
+    if (!this.cloudOrigin || !path || !this.menu) return nothing;
+    // `_top`: Cloud refuses to be framed, and a venue can embed this menu in its own website.
+    return html`<a
+      class="report-link"
+      lang=${language}
+      href=${reportContentUrl(this.cloudOrigin, location.origin + path, this.menu.language)}
+      target="_top"
+      >${text.reportContent}</a
+    >`;
+  }
+
   #entryName(member: MenuEntry, context?: { words: Words; declarationsId: string }) {
     const hasDeclarations =
       member.kind === "product" &&
       context &&
       (member.dietary.length || Object.keys(member.allergens ?? {}).length);
     const finalWord = hasDeclarations ? member.name.match(/\S+$/) : null;
-    const path =
-      this.publicMenuPath && member.kind === "product" && member.dishId
-        ? `${this.publicMenuPath}/dish/${member.dishId}`
-        : undefined;
+    const path = this.#dishPath(member);
     const tag = path ? literal`a` : literal`button`;
     return staticHtml`<${tag}
       class="entry-name"
@@ -740,6 +758,7 @@ export class CustomerMenuPage extends LitElement {
               </div>
               ${staticHtml`<${titleTag} class="menu-title" tabindex="-1">${detail.member.name}</${titleTag}>`}
               ${detail.member.kind === "basket" ? html`${place}${basket?.order}` : detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered)}
+              ${this.#reportLink(words, detail.member)}
             </div>`
           : nothing
       }
@@ -799,7 +818,7 @@ export class CustomerMenuPage extends LitElement {
           ${noResults ? emptyMessage : nothing}
         </div>
         ${members(visible, this.standalone ? 2 : 3)} ${legend(subtitleTag, words)}
-        ${this.#filterDialog(words)} ${basket?.bar}
+        ${this.#reportLink(words)} ${this.#filterDialog(words)} ${basket?.bar}
       </div>
     </article>`;
   }
