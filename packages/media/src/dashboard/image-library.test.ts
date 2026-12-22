@@ -2013,17 +2013,79 @@ it.each([
   },
 );
 
-it("opens framing directly from the photo's tile menu", async () => {
-  await mount();
+async function openFrameItem(): Promise<HTMLElement> {
   const menu = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
     "[data-image=one] wt-row-actions",
   )!;
   await menu.updateComplete;
   await userEvent.click(menu.shadowRoot!.querySelector("button")!);
-  await userEvent.click(menu.querySelector("[data-test=frame-one]")!);
+  return menu.querySelector<HTMLElement>("[data-test=frame-one]")!;
+}
+
+it("opens framing directly from the photo's tile menu", async () => {
+  await mount();
+  await userEvent.click(await openFrameItem());
   const framing = el.shadowRoot!.querySelector("media-photo-framing-dialog");
   expect(framing?.framing).toEqual({ x: 5000, y: 5000, zoom: 100 });
   expect(framing?.source).toBe(`/media/${image.sourceFilename}`);
+});
+
+it("Space on Adjust framing in the photo's menu opens it", async () => {
+  await mount();
+  (await openFrameItem()).focus();
+  await userEvent.keyboard(" ");
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("media-photo-framing-dialog")).not.toBeNull(),
+  );
+});
+
+it("Adjust framing in the photo's menu links to its own address; Ctrl-click leaves it to the browser; a plain click opens it", async () => {
+  await mount();
+  const item = await openFrameItem();
+  expect(item.getAttribute("href")).toBe("/images/photo/one/view/framing");
+  expect(item.textContent?.trim()).toBe("Adjust framing");
+  let handled = true;
+  el.addEventListener(
+    "click",
+    (event) => {
+      handled = event.defaultPrevented;
+      event.preventDefault();
+    },
+    { once: true },
+  );
+  item.dispatchEvent(
+    new MouseEvent("click", { bubbles: true, composed: true, cancelable: true, ctrlKey: true }),
+  );
+  expect(handled).toBe(false);
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector(".photo-editor")).toBeNull();
+  await userEvent.click(await openFrameItem());
+  expect(el.shadowRoot!.querySelector("media-photo-framing-dialog")).not.toBeNull();
+});
+
+it("draws a photo's menu links in the menu's text colour and its use links in the link colour", async () => {
+  const client = api();
+  client.getImage.mockResolvedValue({
+    image,
+    uses: [{ kind: "product", id: "toast", name: "Toast", active: true }],
+  });
+  await mountWithTokens(client);
+  const resolved = (token: string) => {
+    const probe = document.createElement("span");
+    probe.style.color = `var(${token})`;
+    el.parentElement!.append(probe);
+    return getComputedStyle(probe).color;
+  };
+  const text = resolved("--wt-color-text");
+  const link = resolved("--wt-color-primary-text");
+  expect(text).not.toBe(link);
+  const frame = await openFrameItem();
+  const edit = el.shadowRoot!.querySelector("[data-test=edit-one]")!;
+  expect([getComputedStyle(edit).color, getComputedStyle(frame).color]).toEqual([text, text]);
+  thumbnail().click();
+  const modal = await openedViewer();
+  await vi.waitFor(() => expect(modal.querySelector(".uses li a")).not.toBeNull());
+  expect(getComputedStyle(modal.querySelector(".uses li a")!).color).toBe(link);
 });
 
 it("says plainly when the image is not used anywhere", async () => {
@@ -2637,12 +2699,13 @@ it.each(["", "/view/edit"])("opens a photo outside the page by address %s", asyn
 });
 
 it.each([
-  ["image.not_found", "This photo is no longer available."],
-  ["authorization.not_permitted", codeMessage("authorization.not_permitted")],
-])("clears a refused photo link but keeps the search for %s", async (code, message) => {
+  ["image.not_found", "edit", "This photo is no longer available."],
+  ["image.not_found", "framing", "This photo is no longer available."],
+  ["authorization.not_permitted", "edit", codeMessage("authorization.not_permitted")],
+])("clears a refused photo link but keeps the search for %s at %s", async (code, view, message) => {
   const address = location.href;
   const state: unknown = history.state;
-  history.replaceState(null, "", "/images/photo/other/view/edit?image-search=bread");
+  history.replaceState(null, "", `/images/photo/other/view/${view}?image-search=bread`);
   onTestFinished(() => history.replaceState(state, "", address));
   const client = api();
   client.getImage.mockRejectedValueOnce({ code });
@@ -2682,22 +2745,31 @@ it("retries a temporary photo read and ignores its late refusal after another ph
   expect(el.shadowRoot!.querySelector(".list-refusal")).toBeNull();
 });
 
-it("keeps the picker's preview and editor independent of the parent address", async () => {
-  const address = location.href;
-  const state: unknown = history.state;
-  const parent = "/images/photo/other/view/edit";
-  history.replaceState(null, "", parent);
-  onTestFinished(() => history.replaceState(state, "", address));
-  const client = await mount(api(), true);
-  expect(client.getImage).not.toHaveBeenCalled();
-  thumbnail().click();
-  await openedViewer();
-  expect(location.pathname).toBe(parent);
-  click("[data-test=close-preview]");
-  await el.updateComplete;
-  expect(location.pathname).toBe(parent);
-  click("[data-test=edit-one]");
-  await el.updateComplete;
-  expect(el.shadowRoot!.querySelector(".photo-editor")).not.toBeNull();
-  expect(location.pathname).toBe(parent);
-});
+it.each(["/images/photo/other/view/edit", "/images/photo/one/view/framing"])(
+  "keeps the picker's preview and editor independent of the parent address %s",
+  async (parent) => {
+    const address = location.href;
+    const state: unknown = history.state;
+    history.replaceState(null, "", parent);
+    onTestFinished(() => history.replaceState(state, "", address));
+    const client = await mount(api(), true);
+    expect(client.getImage).not.toHaveBeenCalled();
+    thumbnail().click();
+    await openedViewer();
+    expect(location.pathname).toBe(parent);
+    click("[data-test=close-preview]");
+    await el.updateComplete;
+    expect(location.pathname).toBe(parent);
+    click("[data-test=edit-one]");
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector(".photo-editor")).not.toBeNull();
+    expect(location.pathname).toBe(parent);
+    click("[data-test=adjust-framing]");
+    await el.updateComplete;
+    const framing = el.shadowRoot!.querySelector("media-photo-framing-dialog")!;
+    framing.dispatchEvent(new CustomEvent("close"));
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("media-photo-framing-dialog")).toBeNull();
+    expect(location.pathname).toBe(parent);
+  },
+);

@@ -189,8 +189,9 @@ can prepare a different copy, which is stored as a new photo. If an original fil
 entry whose picture you replaced, and no current photo uses that file, Waitron asks you to edit
 that entry or choose another file.
 
-In the image library, right-click a photo or **Edit** and open the link in a new tab.
-You can check the photo or change it there without losing your place in the first tab.
+In the image library, right-click a photo, or **Edit** or **Adjust framing** in its **⋮** menu,
+and open the link in a new tab. You can check the photo or change it there without losing your
+place in the first tab.
 
 Open the photograph's **⋮** menu and choose **Edit** to change a name, including a regional
 version, frame the picture or replace it. You can also change regional names in **Translations**

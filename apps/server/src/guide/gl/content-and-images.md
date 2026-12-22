@@ -197,8 +197,9 @@ indica que conserva o nome. Tras unha actualización da biblioteca, Waitron pode
 copia distinta e gardala como foto nova. Se o ficheiro era o orixinal dunha foto que substituíches
 e ningunha foto actual o usa, Waitron pídeche que edites esa entrada ou escollas outro ficheiro.
 
-Na biblioteca, fai clic co botón dereito nunha foto ou en **Edita** e abre a ligazón noutra
-lapela. Alí podes revisar ou cambiar a foto sen perder a túa posición na primeira lapela.
+Na biblioteca, fai clic co botón dereito nunha foto, ou en **Edita** ou
+**Axusta o encadramento** no menú **⋮**, e abre a ligazón noutra lapela. Alí podes revisar ou
+cambiar a foto sen perder a túa posición na primeira lapela.
 
 Abre o menú **⋮** da foto e escolle **Edita** para cambiar un nome, mesmo o dunha variante
 rexional, axustar o encadramento ou substituír a foto. Tamén podes cambiar os nomes rexionais

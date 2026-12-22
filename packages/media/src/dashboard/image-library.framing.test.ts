@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { applyTokens, setContentLanguages } from "@waitron/ui";
+import { applyTokens, NavigationGuard, setContentLanguages } from "@waitron/ui";
 import { codeMessage, currentLocale, setLocale, LiveData } from "@waitron/dashboard-kit";
 import type { ImageApi, LibraryImage } from "./client.js";
 import type { ImageLibrary } from "./image-library.js";
@@ -34,7 +34,7 @@ afterEach(() => {
   setContentLanguages({ defaultLanguage: "en", languages: ["en"] });
   vi.restoreAllMocks();
 });
-async function mount(value = image) {
+async function mount(value = image, edit = true) {
   const api = {
     liveData: new LiveData(),
     listImages: vi.fn().mockResolvedValue({ images: [value], total: 1 }),
@@ -49,6 +49,7 @@ async function mount(value = image) {
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("[data-test=edit-photo]")).not.toBeNull(),
   );
+  if (!edit) return api;
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-photo]")!.click();
   await el.updateComplete;
   await el.shadowRoot!.querySelector("wt-modal")!.updateComplete;
@@ -529,4 +530,118 @@ it("replacement URLs are revoked on replacement and disconnect, and reconnect ma
   expect(third.source).not.toBe(recent);
   expect(create).toHaveBeenCalled();
   expect(api.updateImage).not.toHaveBeenCalled();
+});
+
+function startAt(path: string) {
+  const address = location.href;
+  const state: unknown = history.state;
+  history.replaceState(null, "", path);
+  onTestFinished(() => history.replaceState(state, "", address));
+}
+function guardNavigation(isDirty: boolean) {
+  const request = vi.fn().mockResolvedValue("stayed");
+  const guard = new NavigationGuard(window, { isDirty: () => isDirty, request });
+  onTestFinished(() => guard.dispose());
+  return request;
+}
+const framingAddress = "/images/photo/photo/view/framing";
+const editor = () => el.shadowRoot!.querySelector(".photo-editor");
+const framingDialog = () => el.shadowRoot!.querySelector("media-photo-framing-dialog");
+async function openedFraming() {
+  await expect.poll(framingDialog).not.toBeNull();
+  const dialog = framingDialog()!;
+  await dialog.updateComplete;
+  await dialog.shadowRoot!.querySelector("wt-modal")!.updateComplete;
+  return dialog;
+}
+function openFromMenu() {
+  el.shadowRoot!.querySelector<HTMLElement>("[data-test=frame-photo]")!.click();
+  return openedFraming();
+}
+
+it("a fresh framing address opens Edit photo with Adjust framing over it", async () => {
+  startAt(framingAddress);
+  const api = await mount(image, false);
+  const dialog = await openedFraming();
+  expect(api.getImage).toHaveBeenCalledExactlyOnceWith("photo");
+  expect(editor()!.contains(dialog)).toBe(true);
+  expect(dialog.framing).toEqual(image.framing);
+  expect(location.pathname).toBe(framingAddress);
+});
+
+it("a click adds one history step at the framing address, and Back closes both windows", async () => {
+  startAt("/images");
+  await mount(image, false);
+  const push = vi.spyOn(history, "pushState");
+  await openFromMenu();
+  expect(location.pathname).toBe(framingAddress);
+  expect(push).toHaveBeenCalledOnce();
+  history.back();
+  await expect.poll(editor).toBeNull();
+  expect(framingDialog()).toBeNull();
+  expect(location.pathname).toBe("/images");
+});
+
+it.each([
+  ["slot=cancel", false],
+  ["data-test=done", false],
+  ["data-test=done", true],
+])(
+  "Cancel and Done move the address to Edit photo, and closing Edit photo returns to the list (%s, guarded %s)",
+  async (button, guarded) => {
+    startAt("/images");
+    if (guarded) guardNavigation(false);
+    await mount(image, false);
+    const dialog = await openFromMenu();
+    expect(location.pathname).toBe(framingAddress);
+    const push = vi.spyOn(history, "pushState");
+    const back = vi.spyOn(history, "back");
+    dialog.shadowRoot!.querySelector<HTMLElement>(`[${button}]`)!.click();
+    await expect.poll(framingDialog).toBeNull();
+    expect(location.pathname).toBe("/images/photo/photo/view/edit");
+    expect(editor()).not.toBeNull();
+    el.shadowRoot!.querySelector<HTMLElement>(".photo-editor wt-button[slot=cancel]")!.click();
+    await expect.poll(() => location.pathname).toBe("/images");
+    expect(editor()).toBeNull();
+    expect(push).not.toHaveBeenCalled();
+    expect(back).toHaveBeenCalledOnce();
+  },
+);
+
+it("framing opened inside Edit photo leaves the address alone", async () => {
+  startAt("/images/photo/photo/view/edit");
+  await mount(image, false);
+  await expect.poll(editor).not.toBeNull();
+  const replaceState = vi.spyOn(history, "replaceState");
+  const dialog = await adjust();
+  expect(location.pathname).toBe("/images/photo/photo/view/edit");
+  await done(dialog);
+  expect(location.pathname).toBe("/images/photo/photo/view/edit");
+  expect(replaceState).not.toHaveBeenCalled();
+});
+
+it("Done with a changed framing, opened from its address, asks nothing and keeps the change", async () => {
+  startAt(framingAddress);
+  const asked = guardNavigation(true);
+  await mount(image, false);
+  const dialog = await openedFraming();
+  dialog.shadowRoot!.querySelector<HTMLElement>("[data-test=reset]")!.click();
+  await done(dialog);
+  expect(location.pathname).toBe("/images/photo/photo/view/edit");
+  expect(asked).not.toHaveBeenCalled();
+  expect(save().disabled).toBe(false);
+  expect((await adjust()).framing).toEqual({ x: 5000, y: 5000, zoom: 100 });
+});
+
+it("Cancel at a framing address with a trailing slash moves to Edit photo and keeps the query and hash", async () => {
+  startAt(`${framingAddress}/?image-search=bread#mark`);
+  const asked = guardNavigation(true);
+  await mount(image, false);
+  const dialog = await openedFraming();
+  dialog.shadowRoot!.querySelector<HTMLElement>("[slot=cancel]")!.click();
+  await expect.poll(framingDialog).toBeNull();
+  expect(location.pathname).toBe("/images/photo/photo/view/edit");
+  expect(new URLSearchParams(location.search).get("image-search")).toBe("bread");
+  expect(location.hash).toBe("#mark");
+  expect(asked).not.toHaveBeenCalled();
 });

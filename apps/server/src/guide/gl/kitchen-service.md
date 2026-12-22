@@ -610,6 +610,7 @@ Para eliminar a estación predeterminada, escolle antes outra aquí.
 
 Os nomes en letra grosa indican as estacións escollidas nesa cela. As celas máis claras seguen outro
 axuste. Abre unha cela para ver de onde vén a elección ou para escoller outra estación alí.
+Para abrir unha cela noutra lapela, mantén premida Ctrl (Cmd nun Mac) e preme nela.
 
 En **Estacións**, selecciona unha fila para editar os axustes. Segue un nome en **Amósase en**
 para editar ese dispositivo. Nunha estación distinta da predeterminada, abre **Cando está pechada**.

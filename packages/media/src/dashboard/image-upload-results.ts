@@ -1,4 +1,4 @@
-import { photoHref, followPhoto } from "./image-address.js";
+import { framingHref, photoHref, followPhoto } from "./image-address.js";
 import { codeMessage, currentLocale, formatBytes } from "@waitron/dashboard-kit";
 import { liveMediaImage } from "@waitron/ui/src/live-media-image.js";
 import { html, nothing } from "lit";
@@ -81,6 +81,7 @@ function outcome(item: BatchPhoto, actions: Actions) {
     return {
       kind: "warning",
       text: t(image.width > image.height ? "image.upload_wide" : "image.upload_tall"),
+      href: framingHref(image.id),
       label: actions.canFrame ? t("image.adjust_framing") : undefined,
       run: () => actions.frame(image),
     };
