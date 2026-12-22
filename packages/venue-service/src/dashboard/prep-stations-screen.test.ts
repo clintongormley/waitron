@@ -6511,11 +6511,23 @@ describe("A773 station policy: the pass coverage warning", () => {
     );
   });
 
+  it("keeps the loading shapes when coverage fails first", async () => {
+    const el = await mount(
+      api({
+        load: () => new Promise(() => {}),
+        readPassCoverage: vi.fn().mockRejectedValue({ code: "connection.failed" }),
+      }),
+    );
+    await expect.poll(() => q(el, "wt-placeholder")).toBeTruthy();
+    expect(warning(el)?.textContent).toContain(readStateCopy("en").unreachable);
+  });
+
   it("one outage panel retries both routing and pass coverage", async () => {
     const offline = { code: "connection.failed" };
     const load = vi.fn().mockRejectedValueOnce(offline).mockResolvedValue(view);
     const readPassCoverage = vi
       .fn()
+      .mockRejectedValueOnce(offline)
       .mockRejectedValueOnce(offline)
       .mockResolvedValue(gaps.slice(2));
     const el = await mount(api({ load, readPassCoverage }));
@@ -6524,7 +6536,9 @@ describe("A773 station policy: the pass coverage warning", () => {
     expect(retries()).toHaveLength(1);
     await userEvent.click(retries()[0]!);
     await vi.waitFor(() => expect(stationRow(el, "bar")).not.toBeNull());
-    expect(warning(el)?.textContent).toContain("Grill");
+    await expect.poll(() => el.shadowRoot!.activeElement).toBe(retries()[0]!);
+    await userEvent.click(retries()[0]!);
+    await expect.poll(() => warning(el)?.textContent).toContain("Grill");
     expect(retries()).toHaveLength(0);
   });
 

@@ -1202,6 +1202,26 @@ describe("Year view", () => {
     expect(placed().right).toBeLessThanOrEqual(390);
   });
 
+  it("shows the same month failure only in the open day window", async () => {
+    vi.setSystemTime(new Date("2026-10-12T12:00:00Z"));
+    history.replaceState(null, "", "/opening-hours/view/year/year/2026");
+    const el = await mount((async (path: string) => {
+      if (path.includes("/opening-hours/month?")) throw { code: "server.internal" };
+      if (path.includes("/opening-hours/year?")) return yearModel(2026);
+      return path.endsWith("/special-days") ? [] : model();
+    }) as DashboardRequest);
+    const panel = () => el.shadowRoot!.querySelector("[data-first-read-failed]");
+    await expect.poll(panel).not.toBeNull();
+    yearDate(
+      await shownYear(() => el.shadowRoot!.querySelector("opening-hours-year")),
+      "2026-10-13",
+    ).click();
+    await expect.poll(() => dayBox(el)?.failure?.message).toBe(t("opening.load_error"));
+    expect(panel()).toBeNull();
+    dayBox(el)!.hide();
+    await expect.poll(panel).not.toBeNull();
+  });
+
   it("says when the date's month cannot be read", async () => {
     vi.setSystemTime(new Date("2026-10-12T12:00:00Z"));
     history.replaceState(null, "", "/opening-hours/view/year/year/2026");

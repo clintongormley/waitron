@@ -561,8 +561,8 @@ export class OpeningHoursScreen extends LitElement {
     this.detach = this.api.watchOpeningHours(
       (model) => {
         if (this.failedSelection?.failure.unreachable) {
-          this.failedSelection.failure.unreachable = false;
-          this.requestUpdate();
+          const { dates, failure } = this.failedSelection;
+          this.failedSelection = { dates, failure: { ...failure, unreachable: false } };
         }
         const first = !this.model;
         this.model = model;
@@ -1554,19 +1554,24 @@ export class OpeningHoursScreen extends LitElement {
         ? this.failedSelection
         : undefined;
     const now =
-      this.shownGroup() === "stations" || this.shownStation() ? undefined : this.now.failure;
+      this.shownGroup() === "stations" ||
+      this.shownStation() ||
+      (this.boxMonthError && this.boxMonthNeeded() === this.now.watchedMonth)
+        ? undefined
+        : this.now.failure;
     const failure = panelReadFailure(page ?? undefined, selected?.failure, now);
     if (!failure) return nothing;
     const dayFailure = this.boxMonthError ?? this.stationReadError;
     if (this.dayBox && failure.unreachable && dayFailure?.unreachable) return nothing;
-    const detail = selected && selected.failure !== failure ? selected.failure.message : undefined;
+    const hours = page ?? now;
+    const detail = [hours && !hours.unreachable && hours.message, selected?.failure.message]
+      .filter(Boolean)
+      .join(" ");
     return firstReadNotice(
-      failure.unreachable
-        ? "unreachable"
-        : { failed: [failure.message, detail].filter(Boolean).join(" ") },
+      failure.unreachable ? "unreachable" : { failed: detail },
       {
         ...readStateCopy(currentLocale()),
-        connectionDetail: selected?.failure.message,
+        connectionDetail: detail || undefined,
       },
       () => {
         if (page) this.api.rereadWithSpecialDays();

@@ -192,6 +192,10 @@ export class CalendarNow implements ReactiveController {
     );
   }
 
+  get watchedMonth() {
+    return this.#watched;
+  }
+
   get failure() {
     return this.#failure;
   }

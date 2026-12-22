@@ -1,3 +1,4 @@
+import { RetryFocus } from "./retry-focus.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import {
@@ -185,6 +186,10 @@ export class PrepStationsScreen extends LitElement {
       }
     `,
   ];
+  constructor() {
+    super();
+    new RetryFocus(this);
+  }
   @property({ attribute: false }) api!: PrepStationsApi;
   @state() private view?: PrepStationsView;
   readonly #firstRead = new FirstListRead(
@@ -1471,9 +1476,7 @@ export class PrepStationsScreen extends LitElement {
                 >
               </div>
             </wt-tabs>`
-          : failure || coverage
-            ? panel
-            : this.#firstRead.render()
+          : html`${panel}${failure ? nothing : this.#firstRead.render()}`
       }${this.#previewDialog()}${this.#stationActionDialog()}${this.#stationEditor()}`;
   }
 }
