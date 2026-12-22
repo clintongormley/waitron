@@ -17,7 +17,6 @@ const shared = new Set([
   "packages/ui/src/components/wt-slider.ts",
 ]);
 const existing: Readonly<Record<string, number>> = {
-  "apps/dashboard/src/screens/email-settings-panel.ts": 1,
   "apps/setup/src/form-styles.ts": 1,
   "apps/setup/src/widgets/drive-backups.ts": 1,
   "packages/fiscal-verifactu/src/setup/recovery-hour.ts": 1,

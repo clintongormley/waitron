@@ -995,6 +995,39 @@ describe("email-screen failed loads", () => {
     expect(q(el, "[data-test=message-body]")).not.toBeNull();
   });
 
+  it("retries the daily report and inbox together without rereading mail settings", async () => {
+    const settings = vi.fn().mockResolvedValue({ mode: "smtp", editable: false });
+    const report = vi.fn().mockRejectedValueOnce(UNREACHABLE).mockResolvedValue({
+      enabled: false,
+      recipients: [],
+      recipientIds: [],
+      revision: 1,
+    });
+    const client = Object.assign(api(), {
+      getEmailSettings: settings,
+      getDailyReportSettings: report,
+    });
+    vi.mocked(client.getEmailInbox).mockRejectedValueOnce(UNREACHABLE);
+    const { el } = await mountWidget<EmailScreen>("dashboard-email-screen", {
+      api: client,
+      canManage: true,
+      canConfigureDailyReport: true,
+    });
+    await vi.waitFor(() => expect(report).toHaveBeenCalledOnce());
+    const form = q(el, "dashboard-email-settings-panel")!.shadowRoot!.querySelector(
+      "dashboard-daily-report-mail-form",
+    )!;
+    await form.updateComplete;
+    await vi.waitFor(() => expect(panelWords(el, "connection-error")).toBe("Can't reach the box."));
+    expect(heading(el).nextElementSibling).toBe(q(el, "[data-test=connection-error]"));
+    expect(form.shadowRoot!.querySelector("[data-first-read-failed]")).toBeNull();
+    await pressTryAgain(el, "connection-error");
+    await vi.waitFor(() => expect(form.shadowRoot!.querySelector("wt-switch")).not.toBeNull());
+    expect(client.getEmailInbox).toHaveBeenCalledTimes(2);
+    expect(settings).toHaveBeenCalledOnce();
+    expect(panels(el)).toHaveLength(0);
+  });
+
   it("retries settings alone without captured access and drops its panel on lost access", async () => {
     const settings = vi.fn().mockRejectedValue(UNREACHABLE);
     const client = Object.assign(api(), { getEmailSettings: settings });

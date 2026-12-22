@@ -244,7 +244,7 @@ it("clears every plan value when a later read fails, without the screen's own er
   api.liveData.refresh();
   await expect
     .poll(() => section(el)!.textContent)
-    .toContain("Your plan's details are not available right now.");
+    .toContain("Your plan's details could not be loaded.");
   expect(rows(el)).toEqual([]);
   expect(section(el)!.textContent).not.toContain("Free trial");
   expect(section(el)!.textContent).not.toContain("€30.00");
@@ -254,7 +254,7 @@ it("clears every plan value when a later read fails, without the screen's own er
   );
 });
 
-it("says the plan is not available when the first read fails, and the status still shows", async () => {
+it("names the plan when the first read fails, and the status still shows", async () => {
   const { api } = screenApi(
     Response.json(connected()),
     Response.json({ error: { code: "cloud.unavailable", params: {} } }, { status: 503 }),
@@ -262,7 +262,7 @@ it("says the plan is not available when the first read fails, and the status sti
   const { el } = await open(api);
   await expect
     .poll(() => section(el)?.textContent)
-    .toContain("Your plan's details are not available right now.");
+    .toContain("Your plan's details could not be loaded.");
   expect(el.shadowRoot!.textContent).toContain("Cloud access active");
   expect(el.shadowRoot!.querySelector("[data-test=cloud-error]")).toBeNull();
 });
@@ -364,11 +364,12 @@ it("shows the plan again when a read succeeds after a failure", async () => {
   const { el } = await open(api);
   await expect
     .poll(() => section(el)?.textContent)
-    .toContain("Your plan's details are not available right now.");
+    .toContain("Your plan's details could not be loaded.");
   fail = false;
   api.liveData.refresh();
   await expect.poll(() => rows(el).length).toBe(6);
   expect(section(el)!.textContent).not.toContain("not available");
+  expect(section(el)!.querySelector("[data-first-read-failed]")).toBeNull();
 });
 
 it("forgets the plan when access stops, so a later connection never shows the old one", async () => {

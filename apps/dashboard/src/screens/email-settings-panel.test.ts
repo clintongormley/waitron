@@ -71,7 +71,7 @@ it("opens a blank tab on the Enable click and removes its opener before sending 
   }
 });
 
-it("closes the blank tab and points to mail server setup when Cloud lacks approval", async () => {
+it("closes the blank tab and keeps mail server settings available when Cloud lacks approval", async () => {
   const { el, client } = await mount({ ...stored, cloudStaffEmail: false });
   const tab = { opener: window, close: vi.fn() };
   const open = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
@@ -79,8 +79,11 @@ it("closes the blank tab and points to mail server setup when Cloud lacks approv
     vi.mocked(client.startStaffEmailApproval).mockResolvedValue({ url: null });
     q(el, "[data-test=cloud-enable]")!.click();
     await vi.waitFor(() =>
-      expect(q(el, "[data-test=cloud-status]")?.textContent).toContain("mail server"),
+      expect(q(el, "[data-test=cloud-status] [role=alert]")?.textContent?.trim()).toBe(
+        "Cloud does not offer staff email approval for this box.",
+      ),
     );
+    expect(q(el, "[data-test=change]")?.checkVisibility()).toBe(true);
     expect(tab.close).toHaveBeenCalledOnce();
   } finally {
     open.mockRestore();
@@ -102,11 +105,20 @@ it("offers an administrator sign-in when Cloud approval is unavailable and the m
     vi.mocked(client.startStaffEmailApproval).mockResolvedValue({ url: null });
     q(el, "[data-test=cloud-enable]")!.click();
     await vi.waitFor(() =>
-      expect(q(el, "[data-test=cloud-status]")?.textContent).toContain(
-        "Doing so signs you out first.",
+      expect(q(el, "[data-test=cloud-status] [role=alert]")?.textContent?.trim()).toBe(
+        "Cloud does not offer staff email approval for this box.",
       ),
     );
-    q(el, "[data-test=cloud-admin-sign-in]")!.click();
+    const button = q(el, "[data-test=cloud-admin-sign-in]")!;
+    expect(button.parentElement?.textContent).toContain(
+      "Signing in as an administrator signs you out.",
+    );
+    const row = button.parentElement!;
+    expect(
+      row.getBoundingClientRect().top - row.previousElementSibling!.getBoundingClientRect().bottom,
+    ).toBeCloseTo(12);
+    expect(getComputedStyle(row).alignItems).toBe("center");
+    button.click();
     expect(signIn).toHaveBeenCalledOnce();
   } finally {
     open.mockRestore();
@@ -122,6 +134,15 @@ it.each(["none", "off"] as const)("offers Enable when Check returns %s", async (
       "Cloud staff email is not on yet. Choose Enable Cloud staff email.",
     ),
   );
+});
+
+it("shows a refused Cloud check as an alert", async () => {
+  const { el, client } = await mount({ ...stored, cloudStaffEmail: true });
+  vi.mocked(client.checkStaffEmail).mockRejectedValue(new Error());
+  q(el, "[data-test=cloud-check]")!.click();
+  await expect
+    .poll(() => q(el, "[data-test=cloud-status] [role=alert]")?.textContent)
+    .toContain(t("email.cloud.failed"));
 });
 
 it("labels the saved on status as last confirmed", async () => {
@@ -608,7 +629,9 @@ it("says the browser blocked the Cloud approval tab and asks Cloud for nothing",
   try {
     q(el, "[data-test=cloud-enable]")!.click();
     await vi.waitFor(() =>
-      expect(q(el, "[data-test=cloud-status]")?.textContent).toContain(t("email.cloud.blocked")),
+      expect(q(el, "[data-test=cloud-status] .form-message[role=alert]")?.textContent).toContain(
+        t("email.cloud.blocked"),
+      ),
     );
     expect(client.startStaffEmailApproval).not.toHaveBeenCalled();
   } finally {

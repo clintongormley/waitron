@@ -141,7 +141,11 @@ export const catalanCloudAndEmail = {
   "cloud.emergency_needs_authenticator":
     "Aquests usuaris tenen permís, però encara han de configurar l’autorització de dos factors:",
   "cloud.emergency_nobody": "Ningú",
-  "cloud.emergency_people_unavailable": "No s’ha pogut consultar qui pot iniciar el local.",
+  "cloud.recovery_load_error": "No s’han pogut carregar les sol·licituds de recuperació.",
+  "cloud.billing_load_error": "No s’han pogut carregar els detalls del teu pla.",
+  "cloud.emergency_load_error": "No s’han pogut carregar els detalls de l’inici d’emergència.",
+  "cloud.emergency_people_unavailable":
+    "No s’ha pogut carregar la llista de persones que poden iniciar el local.",
   "cloud.menu_permission": "Per publicar aquestes cartes cal el permís Gestiona les cartes.",
   "cloud.emergency_permission":
     "Per veure qui pot iniciar aquest local cal el permís Gestiona els servidors.",
@@ -167,6 +171,7 @@ export const catalanCloudAndEmail = {
     "El correu no està configurat. No es poden enviar invitacions ni correus per restablir la contrasenya.",
   "email.empty": "Encara no s’ha desat cap missatge.",
   "email.load_failed": "No s’ha pogut carregar el correu.",
+  "email.daily_report.load_error": "No s’ha pogut carregar la configuració de l’informe diari.",
   "email.message_load_failed": "No s’ha pogut carregar el missatge.",
   "email.pause.notice":
     "Waitron Cloud ha suspès l’enviament de correus de pagament perquè últimament se n’han retornat massa o s’han marcat com a correu brossa. Durant la pausa no es poden enviar correus de pagament, com ara factures i informes diaris de vendes.",
@@ -222,8 +227,8 @@ export const catalanCloudAndEmail = {
   "email.cloud.on": "El correu del personal a Cloud està activat.",
   "email.cloud.last_on":
     "El correu del personal a Cloud estava activat en l’última confirmació. Comprova’n l’estat actual.",
-  "email.cloud.unsupported_admin":
-    "Cloud no permet aprovar el correu del personal en aquest servidor. Per configurar un servidor de correu cal iniciar sessió com a administrador. Això tancarà primer la sessió actual.",
+  "email.cloud.admin_sign_out":
+    "Si inicies la sessió com a administrador, es tancarà la sessió actual.",
   "email.cloud.smtp":
     "El correu del personal a Cloud està activat. Es fa servir el teu servidor de correu.",
   "email.cloud.off": "El correu del personal a Cloud encara no està activat.",
@@ -257,7 +262,6 @@ export const catalanCloudAndEmail = {
   "email.settings.captured":
     "Els correus amb factures es desen en aquest servidor i no s’envien a l’exterior.",
   "email.settings.gateway": "Les factures s’envien per aquest servidor de correu.",
-  "email.settings.retry": "Torna a carregar la configuració del correu",
   "email.settings.authentication": "Fes servir l’autenticació",
   "email.settings.server": "Servidor de correu",
   "email.settings.port": "Port",
@@ -360,8 +364,8 @@ export const valencianCloudAndEmail = {
     "Waitron Cloud pot desbloquejar una adreça una vegada cada 30 dies. El pròxim desbloqueig estarà disponible a partir de {date}.",
   "email.cloud.approve":
     "Aprova el correu del personal a Cloud, torna ací i tria «Comprova el correu del personal a Cloud».",
-  "email.cloud.unsupported_admin":
-    "Cloud no permet aprovar el correu del personal en este servidor. Per configurar un servidor de correu cal iniciar sessió com a administrador. Això tancarà primer la sessió actual.",
+  "email.cloud.admin_sign_out":
+    "Si inicies la sessió com a administrador, es tancarà la sessió actual.",
   "email.cloud.smtp":
     "El correu del personal a Cloud està activat. S’usa el teu servidor de correu.",
   "email.cloud.unsupported": "Cloud no permet aprovar el correu del personal en este servidor.",

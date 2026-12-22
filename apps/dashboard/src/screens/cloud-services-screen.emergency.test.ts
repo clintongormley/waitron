@@ -342,3 +342,27 @@ it("spaces Print the recovery pack and Open Cloud account apart as an action row
   const apart = sameLine ? second.left - first.right : second.top - first.bottom;
   expect(apart).toBeGreaterThanOrEqual(space - 0.5);
 });
+
+it("names each failed Cloud read separately when the box answers", async () => {
+  const api = new DashboardApi("", async (url) =>
+    String(url).endsWith("/status")
+      ? Response.json(status)
+      : Response.json({ error: { code: "server.internal", params: {} } }, { status: 500 }),
+  );
+  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
+    api,
+    canManageEmergency: true,
+  });
+  const errors = () =>
+    [...el.shadowRoot!.querySelectorAll("[data-first-read-failed] [role=alert]")].map((node) =>
+      node.textContent?.trim(),
+    );
+  await expect.poll(errors).toHaveLength(3);
+  expect(errors()).toEqual(
+    expect.arrayContaining([
+      "Your plan's details could not be loaded.",
+      "The emergency-start details could not be loaded.",
+      "Who can start could not be loaded.",
+    ]),
+  );
+});
