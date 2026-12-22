@@ -9306,6 +9306,7 @@ describe("patching the live menu", () => {
       await vi.waitFor(() => expect(row(el).label).toContain("Lunch Menu today"));
       expect(location.pathname).toBe(address);
       expect(dialog(el).open).toBe(false);
+      expect(dialog(el).menuId).toBe("");
     });
 
     const words = "/patch/menu-lunch/item/offer%3Ami-burger";

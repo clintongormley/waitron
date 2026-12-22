@@ -238,7 +238,7 @@ export class MenuPatchDialog extends LitElement {
 
   override updated(): void {
     this.#leaveDisabledPutLive();
-    if (this.open && this.live !== null) this.#itemAddress.follow(this.menuId, this.picked);
+    if (this.live !== null) this.#itemAddress.follow(this.menuId, this.picked);
     const layout = this.renderRoot.querySelector(".layout");
     if (layout === this.#layout) return;
     this.#resize.disconnect();
