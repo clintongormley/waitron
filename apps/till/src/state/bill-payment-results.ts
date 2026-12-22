@@ -850,6 +850,8 @@ export class BillPaymentResults {
     this.app.billPaying = { ...open, refusal: null, taken: null, refunded: null, busy: true };
     const session = this.app.placement().operatorSession();
     const api = this.app.api();
+    const replaced = () => !!open.found && api !== this.app.api();
+    const disconnected = new DOMException("Connection changed", "AbortError");
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
     // Refreshes can wait indefinitely, so release the hold before starting them.
     const release = () => {
@@ -899,7 +901,7 @@ export class BillPaymentResults {
                 checking: out.checking,
               }),
             limit.signal,
-            () => session === this.app.placement().operatorSession(),
+            () => !replaced() && session === this.app.placement().operatorSession(),
             () => {
               noAnswer = true;
               if (out.checking || !readerPayment) return;
@@ -909,12 +911,13 @@ export class BillPaymentResults {
             },
           ),
         );
-        if (card && result.outcome === "timeout") markUnknown("reader");
-        if (card && result.outcome === "pending") markUnknown("pending");
         const stopOutcome =
           result.payment.state === "failed" && NOT_CHARGED_OUTCOMES.has(result.outcome)
             ? await readerStop?.answer
             : undefined;
+        if (replaced()) throw disconnected;
+        if (card && result.outcome === "timeout") markUnknown("reader");
+        if (card && result.outcome === "pending") markUnknown("pending");
         const cancelled = stoppedOnReader(stopOutcome, stripeReader, result);
         settle(undefined, result.payment.state === "pending");
         this.app.taken(open.billId, asked.choice.kind === "items", result);
@@ -925,20 +928,15 @@ export class BillPaymentResults {
           return;
         }
         await this.onBillPaid(open, result, submission, cancelled);
-      } catch (error) {
+      } catch (cause) {
+        const error = replaced() ? disconnected : cause;
         const notChecked =
           (keyed.request.submissionId === previous?.request.submissionId || noAnswer) &&
           READER_REFUSED_BEFORE_LOOKUP.has((error as { code?: unknown } | null)?.code);
         if (card && (noAnswer || previous?.unconfirmed === true)) markUnknown(refusedCause(error));
         settle(error);
-        await this.app
-          .paymentChecks()
-          .onBillPayRefused(
-            open.id,
-            notChecked ? { code: "not_checked" } : error,
-            original,
-            "take",
-          );
+        const refusal = notChecked ? { code: "not_checked" } : error;
+        await this.app.paymentChecks().onBillPayRefused(open.id, refusal, original, "take");
       } finally {
         limit.done();
         release();

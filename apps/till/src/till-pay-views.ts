@@ -237,7 +237,12 @@ export class TillPayViews {
         .readerStopRefusal=${stop?.refusal ?? null}
         @bill-pay-stop=${() => void results.onBillPayStop()}
         @bill-pay-confirm=${(event: Event) =>
-          (!overCollection || this.options.opening().observation?.api === this.options.app.api) &&
+          (!overCollection ||
+            this.options.opening().observation?.api === this.options.app.api ||
+            (this.options.billPaying?.id === open.id &&
+              this.options.found.collectionBill()?.workingOrderId === open.billId &&
+              this.options.paymentChecks().billPayLocked(open) &&
+              !this.options.paymentChecks().billPaymentSending(open.billId))) &&
           void results.onBillPayConfirm(event)}
         @bill-pay-reader-missing=${() => this.options.paymentChecks().onBillPayReaderMissing(open)}
         @bill-pay-edit=${() => this.options.paymentChecks().onBillPayEdit()}
