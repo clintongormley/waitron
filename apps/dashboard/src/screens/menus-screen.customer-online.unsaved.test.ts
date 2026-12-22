@@ -24,6 +24,7 @@ import { setLocale, t } from "../i18n/t.js";
 import { useLocale } from "../testing/locale-setup.js";
 import {
   cleanupWidgets,
+  computedColour,
   dialogClosed,
   menuReadFixture,
   mountWidget,
@@ -1089,6 +1090,10 @@ it("copies the saved address in the inline embed code", async () => {
     await copyCode.click();
     const failure = page.getByText("Could not copy.", { exact: true });
     await expect.element(failure).toBeVisible();
+    expect(failure.element().closest(".form-message[role=alert]")).not.toBeNull();
+    expect(getComputedStyle(failure.element()).color).toBe(
+      computedColour(failure.element().getRootNode() as ShadowRoot, "var(--wt-color-danger)"),
+    );
     expect(failure.element().closest("wt-disclosure")).not.toBeNull();
     await copyCode.click();
     await expect.element(failure).not.toBeInTheDocument();

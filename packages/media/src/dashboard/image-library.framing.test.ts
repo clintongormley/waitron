@@ -310,6 +310,11 @@ function reloadButton() {
     "[data-test=reload-photo]",
   );
 }
+function reloadError() {
+  return el
+    .shadowRoot!.querySelector("wt-modal [data-first-read-failed] [role=alert]")
+    ?.textContent?.trim();
+}
 function formError() {
   return el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>(
     "wt-modal wt-form-actions",
@@ -331,7 +336,8 @@ async function pressReload() {
 async function reloadFails(api: Awaited<ReturnType<typeof mount>>) {
   api.getImage.mockRejectedValueOnce({ code: "image.busy" });
   await pressReload();
-  await vi.waitFor(() => expect(formError()).toBe(`${conflict} ${reloadBusy}`));
+  await vi.waitFor(() => expect(reloadError()).toBe(reloadBusy));
+  expect(formError()).toBe(conflict);
 }
 async function cancel() {
   el.shadowRoot!.querySelector<HTMLElement>("wt-modal wt-button[slot=cancel]")!.click();
@@ -350,9 +356,12 @@ it("a reload that fails keeps the conflict and the draft, says why, and can be t
     image: { ...image, names: { en: "Newer" }, revision: 7 },
     uses: [],
   });
-  await pressReload();
+  await userEvent.click(
+    page.elementLocator(el.shadowRoot!.querySelector("wt-modal [data-first-read-retry]")!),
+  );
   await vi.waitFor(() => expect(nameField().value).toBe("Newer"));
   expect(filename()).not.toContain(file.name);
+  expect(reloadError()).toBeUndefined();
   expect(formError()).toBe("");
   expect(reloadButton()).toBeNull();
 });
@@ -363,16 +372,14 @@ it("a failed reload is worded in Spanish too", async () => {
   api.getImage.mockRejectedValueOnce({ code: "image.busy" });
   await pressReload();
   await vi.waitFor(() =>
-    expect(formError()).toBe(
-      [
-        MEDIA_STRINGS.es["image.save_error"],
-        codeMessage("image.changed", "es"),
-        MEDIA_STRINGS.es["image.reload_error"],
-        codeMessage("image.busy", "es"),
-      ].join(" "),
+    expect(reloadError()).toBe(
+      [MEDIA_STRINGS.es["image.reload_error"], codeMessage("image.busy", "es")].join(" "),
     ),
   );
-  expect(formError()).not.toContain(MEDIA_STRINGS.en["image.reload_error"]);
+  expect(formError()).toBe(
+    [MEDIA_STRINGS.es["image.save_error"], codeMessage("image.changed", "es")].join(" "),
+  );
+  expect(reloadError()).not.toContain(MEDIA_STRINGS.en["image.reload_error"]);
 });
 
 it("a new reload takes the last reload's failure away while it runs", async () => {
@@ -388,7 +395,8 @@ it("a new reload takes the last reload's failure away while it runs", async () =
   await vi.waitFor(() => expect(reloadButton()!.disabled).toBe(true));
   expect(formError()).toBe(conflict);
   fail({ code: "image.busy" });
-  await vi.waitFor(() => expect(formError()).toBe(`${conflict} ${reloadBusy}`));
+  await vi.waitFor(() => expect(reloadError()).toBe(reloadBusy));
+  expect(formError()).toBe(conflict);
   expect(reloadButton()!.disabled).toBe(false);
 });
 
@@ -399,6 +407,7 @@ it("pressing Save takes a reload's failure away", async () => {
   save().click();
   await vi.waitFor(() => expect(api.updateImage).toHaveBeenCalledTimes(2));
   await vi.waitFor(() => expect(formError()).toBe(conflict));
+  expect(reloadError()).toBeUndefined();
   expect(reloadButton()).not.toBeNull();
 });
 
@@ -407,8 +416,9 @@ it("a reload that finds the photo deleted keeps the conflict and the reload butt
   api.getImage.mockRejectedValueOnce({ code: "image.not_found" });
   await pressReload();
   await vi.waitFor(() =>
-    expect(formError()).toBe(`${conflict} The photo could not be reloaded. ${photoDeleted}`),
+    expect(reloadError()).toBe(`The photo could not be reloaded. ${photoDeleted}`),
   );
+  expect(formError()).toBe(conflict);
   expect(reloadButton()).not.toBeNull();
   expect(filename()).toContain(file.name);
   expect(nameField().value).toBe("Spicy potatoes");
@@ -441,6 +451,7 @@ it("closing the editor takes a reload's failure away", async () => {
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-photo]")!.click();
   await el.updateComplete;
   await el.shadowRoot!.querySelector("wt-modal")!.updateComplete;
+  expect(reloadError()).toBeUndefined();
   expect(formError()).toBe("");
   expect(reloadButton()).toBeNull();
 });

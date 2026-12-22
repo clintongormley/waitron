@@ -46,6 +46,7 @@ import {
 import type { ExtraList, ExtraListInput, Product } from "../api/client.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { extraProductChoices, type ExtraProductChoice } from "./extra-product-choices.js";
+import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
 import { extraListFormPhoneStyles } from "./extra-list-form-phone.styles.js";
 
 const decreaseLabel = (label: string) => fill("action.decrease", { label });
@@ -73,6 +74,7 @@ interface DraftItem {
 export class ExtraListForm extends LitElement {
   static override styles = [
     baseStyles,
+    dashboardReadNoticeStyles,
     fieldStyles,
     ReorderController.styles,
     ReorderController.tableStyles,
@@ -216,7 +218,8 @@ export class ExtraListForm extends LitElement {
   @property({ type: Boolean }) creatingProduct = false;
   @property({ attribute: false }) productPickerError = "";
   @property({ attribute: false }) productPickerHint = "";
-  @property({ type: Boolean }) retryProducts = false;
+  @property({ attribute: false }) productReadError: { error: unknown } | null = null;
+  @property({ attribute: false }) retryProducts?: () => Promise<void>;
   /** The server's refusal, keyed by the field path `parseExtraListInput` reports. */
   @property({ attribute: false }) fieldErrors: Record<string, string> = {};
   @state() private name = "";
@@ -1035,13 +1038,12 @@ export class ExtraListForm extends LitElement {
           }}
         ></wt-combobox>
         ${
-          this.retryProducts
-            ? html`<wt-button
-                variant="secondary"
-                data-test="retry-products"
-                @click=${() => this.dispatchEvent(new Event("retry-products"))}
-                >${t("content_languages.retry")}</wt-button
-              >`
+          this.productReadError
+            ? dashboardReadNotice(
+                this.productReadError.error,
+                this.retryProducts,
+                t(this.creatingProduct ? "extras.new_product_reload" : "extras.new_product_load"),
+              )
             : nothing
         }
       </div>`;

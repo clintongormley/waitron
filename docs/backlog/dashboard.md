@@ -5,7 +5,8 @@ their full text.
 
 ## A1912. Shared refusal lines
 
-Move the remaining local lines on staff screens onto shared feedback.
+Move the remaining local lines in Dashboard settings, equipment and module windows onto shared feedback.
+The Customer menu uses the shared error line when copying a link or embed code fails.
 In Setup, a failed read of the saved request still shows a separate message below Resume
 (`packages/fiscal-verifactu/src/setup/first-fiscal-screen.ts`, `#resume`).
 [A1976 PR 2b](../superpowers/plans/2026-12-09-a1976-refusal-box.md#pr-2b-paid-the-sheets-and-the-windows-with-their-own-red-line)

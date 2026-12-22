@@ -36,7 +36,6 @@ import {
   pageTitleStyles,
   ListRefusalActions,
   ChangeObserver,
-  bottomMessage,
   ContentLanguageController,
   currentContentLanguages,
   FormFeedback,
@@ -365,7 +364,7 @@ export class ImageLibrary extends LitElement {
   /** The last save's refusal, until Save is pressed again or, for a field's, that field changes. */
   @state() private refusal: { field: string; code: string } | null = null;
   /** Why the last reload failed. Apart from `refusal`, whose conflict a failed read must not replace. */
-  @state() private reloadFailure: string | null = null;
+  @state() private reloadFailure: { error: unknown } | null = null;
   @state() private deletion: { image: LibraryImage; uses: ImageUsage[] } | null = null;
   @state() private deleteError = false;
   readonly #deleteRefusal = new ListRefusalActions(this, ".grid", () => {
@@ -765,7 +764,7 @@ export class ImageLibrary extends LitElement {
         });
       else this.#edit(image, uses);
     } catch (error) {
-      if (generation === this.#editorGeneration) this.reloadFailure = codeOf(error);
+      if (generation === this.#editorGeneration) this.reloadFailure = { error };
     } finally {
       this.reloading = false;
     }
@@ -773,7 +772,6 @@ export class ImageLibrary extends LitElement {
   #dropRefusal(field: string): void {
     if (this.refusal?.field === field) this.refusal = null;
   }
-  /** The default content language first, then the other enabled ones. */
   #languages(): string[] {
     const config = currentContentLanguages();
     return [
@@ -1058,17 +1056,10 @@ export class ImageLibrary extends LitElement {
     if (refusedField && !checked.get(refusal.field))
       errors.set(refusal.field, codeMessage(refusal.code));
     const fileError = errors.get("file") ?? "";
-    const reloadFailure = this.reloadFailure;
-    const bottom = bottomMessage(
-      refusal && !refusedField ? `${t("image.save_error")} ${codeMessage(refusal.code)}` : null,
-      reloadFailure
-        ? `${t("image.reload_error")} ${
-            reloadFailure === "image.not_found"
-              ? t("image.reload_deleted")
-              : codeMessage(reloadFailure)
-          }`
-        : null,
-    );
+    const failure = this.reloadFailure;
+    const deleted = failure && codeOf(failure.error) === "image.not_found";
+    const bottom =
+      refusal && !refusedField ? `${t("image.save_error")} ${codeMessage(refusal.code)}` : "";
     const image = editor.image;
     const preview = liveMediaImage(image.filename, "square");
     const sourceName = editor.file?.name ?? image.originalFilename;
@@ -1181,6 +1172,17 @@ export class ImageLibrary extends LitElement {
               @click=${() => void this.#reloadPhoto()}
               >${t("image.reload_photo")}</wt-button
             >`
+          : nothing
+      }
+      ${
+        failure
+          ? imageReadFailure(
+              deleted ? null : failure.error,
+              deleted
+                ? `${t("image.reload_error")} ${t("image.reload_deleted")}`
+                : t("image.reload_error"),
+              () => this.#reloadPhoto(),
+            )
           : nothing
       }
       <wt-form-actions slot="footer" .error=${bottom}

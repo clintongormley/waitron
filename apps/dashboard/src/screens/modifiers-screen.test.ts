@@ -1517,13 +1517,14 @@ it("adds a newly saved measured product to the existing draft after retrying its
   await closed;
   const rows = () => form.shadowRoot!.querySelectorAll("tbody tr");
   await vi.waitFor(() =>
-    expect(form.shadowRoot!.querySelector('[data-test="retry-products"]')).not.toBeNull(),
+    expect(form.shadowRoot!.querySelector("[data-first-read-retry]")).not.toBeNull(),
   );
   expect(rows()).toHaveLength(2);
   expect(form.open).toBe(true);
   expect(client.updateExtraList).not.toHaveBeenCalled();
-  form.shadowRoot!.querySelector<HTMLElement>('[data-test="retry-products"]')!.click();
+  form.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
   await vi.waitFor(() => expect(rows()).toHaveLength(3));
+  expect(client.createProductEditor).toHaveBeenCalledTimes(1);
   expect(rows()[2]!.textContent).toContain("Oat milk");
   expect(rows()[0]!.textContent).toContain("White bread");
   expect(rows()[1]!.textContent).toContain("Rye bread");
@@ -1555,19 +1556,25 @@ it("adds a newly saved measured product to the existing draft after retrying its
 it("keeps the extras draft open and reports a lookup failure at the picker", async () => {
   setLocale("en-GB");
   const client = extraProductApi({
-    listUnits: vi.fn().mockRejectedValue(new Error("offline")),
+    listUnits: vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue([]),
   });
   const screen = await mount(client);
   await clickInTable(screen, "extra-lists", "edit-extra-e1");
   const form = extraForm(screen);
   await newExtraProduct(form);
   await vi.waitFor(() =>
-    expect(form.shadowRoot!.querySelector<WtCombobox>('[name="add-product"]')!.error).toBeTruthy(),
+    expect(form.shadowRoot!.querySelector("[data-first-read-failed]")).not.toBeNull(),
   );
   expect(screen.shadowRoot!.querySelector<ProductEditor>("dashboard-product-editor")?.open).toBe(
     false,
   );
   expect(form.open).toBe(true);
+  form.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+  await vi.waitFor(() =>
+    expect(screen.shadowRoot!.querySelector<ProductEditor>("dashboard-product-editor")?.open).toBe(
+      true,
+    ),
+  );
 });
 
 it("returns to the picker to choose a variant of the saved product", async () => {
