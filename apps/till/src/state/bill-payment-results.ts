@@ -51,12 +51,7 @@ import type {
   PayTaken,
 } from "../widgets/bill-pay-dialog.js";
 import type { PayRefusal } from "../widgets/pay-refusal.js";
-import {
-  takePayment,
-  withItems,
-  withoutItemsInvoice,
-  withoutPayInvoices,
-} from "./pay-for-items.js";
+import * as items from "./pay-for-items.js";
 import type { BillPaying, PayingOrder } from "./table-pay-quote.js";
 import {
   billAfterItems,
@@ -619,7 +614,7 @@ export class BillPaymentResults {
     if (notCharged) {
       // The put-back moved the table's bill's revisions, so its confirmation could only be refused.
       this.app.billPaying = {
-        ...withoutItemsInvoice(now),
+        ...items.withoutItemsInvoice(now),
         ...shown,
         ...(own === undefined || now.quote?.request.asked === now.asked
           ? { asked: null, preview: null }
@@ -670,7 +665,7 @@ export class BillPaymentResults {
     if (result.invoice !== undefined && result.paidOn !== undefined)
       void this.app.printOwedReceipt(result.paidOn);
     this.app.billPaying = {
-      ...withoutPayInvoices(now),
+      ...items.withoutPayInvoices(now),
       ...shown,
       asked: null,
       preview: null,
@@ -762,7 +757,7 @@ export class BillPaymentResults {
     } catch {
       if (!current()) return true;
       this.app.placement().say("bill_pay.ticket_unread");
-      // The payment settled the order, so the basket lets it go.
+      if (open.found) this.app.releasePaidBill(open);
       if (open.surface === "counter") {
         this.app.releaseCounterOrder(billId);
         await this.app.refreshAfterWrite("held", "refresh.held_after_sale");
@@ -798,7 +793,7 @@ export class BillPaymentResults {
     }
     const original = open.asked!;
     const asked = manualCard === undefined ? original : { ...original, card: manualCard };
-    const confirmation = withItems(
+    const confirmation = items.withItems(
       confirmationOf(
         paymentAsk(asked.choice, asked.pay, open.expectedEdit),
         open.preview!,
@@ -898,7 +893,7 @@ export class BillPaymentResults {
         const result = await this.app.withReaderPayment(asked.card?.entry === "reader", () =>
           this.app.box.resend(
             (signal) =>
-              takePayment(api, key, shown.asked.choice, request, {
+              items.takePayment(api, key, shown.asked.choice, request, {
                 signal,
                 checking: out.checking,
               }),
@@ -924,6 +919,10 @@ export class BillPaymentResults {
         this.app.taken(open.billId, asked.choice.kind === "items", result);
         if (result.payment.state === "received" && asked.card?.entry === "manual")
           tillStorage.rememberOtherCardMachine(this.app.issuerNif(), asked.card.otherCardMachineId);
+        if (open.found && !result.paidOn && result.invoice && !this.app.billPayingNow(open.id)) {
+          if (api === this.app.api()) this.app.releasePaidBill(open);
+          return;
+        }
         await this.onBillPaid(open, result, submission, cancelled);
       } catch (error) {
         const notChecked =

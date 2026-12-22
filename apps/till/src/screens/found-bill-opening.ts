@@ -823,6 +823,8 @@ export class FoundBillOpening {
   }
 
   refreshPaidBill(billId: string): void {
+    const pay = this.host.paymentChecks().billPaying;
+    if (pay?.found && pay.billId === billId) this.host.closeBillPaying();
     if (this.host.findingBill() && this.host.collectionBill()?.workingOrderId === billId) {
       this.host.wholePay().closePresented();
       this.closeFoundPaid();

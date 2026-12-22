@@ -3,6 +3,7 @@ import {
   chooseApprover,
   typeApproverPin,
 } from "./widgets/approval-step.test-helpers.js";
+import { FoundBillOpening } from "./screens/found-bill-opening.js";
 import { deferred } from "../test/clock-app.js";
 import { closeDocuments } from "../test/handheld-pay-app.js";
 import { stalledBox } from "../test/stalled-read.js";
@@ -2183,7 +2184,8 @@ it("a cash payment that got no answer leaves the window saying the box did not a
 
 async function signInAgain(el: TillApp): Promise<void> {
   emit(shell(el), "logout");
-  await flush(el);
+  if (dialog(el)) await discardUnsavedLeave(el);
+  else await flush(el);
   emit(lock(el), "logged-in", {
     personId: "p2",
     displayName: "Luis",
@@ -2267,18 +2269,23 @@ async function cashOutAsAnotherSignsIn(source: "Find a bill" | "the table") {
         (done) => (goThrough = () => done(invoiceOf("52.00"))),
       ),
   );
-  const { el, api } = await findWaiting([], {
-    listBills,
-    collectOrder,
-    getFindBill: vi.fn(async (id: string) => (id === "wo-53" ? otherBill : waiting)),
-  });
-  if (source === "Find a bill")
-    emit(await openPay(el), "presented-pay", { method: "cash", tendered: "60.00" });
-  else {
+  const { el, api } = await findWaiting(
+    [() => new Promise<Response>((resolve) => (goThrough = () => resolve(receivedCash())))],
+    {
+      getBillBalance: vi.fn(async (workingOrderId: string) => ({ ...owing, workingOrderId })),
+      listBills,
+      collectOrder,
+      getFindBill: vi.fn(async (id: string) => (id === "wo-53" ? otherBill : waiting)),
+    },
+  );
+  if (source === "Find a bill") {
+    await payWith(el, "cash");
+    await expect.poll(() => goThrough).toBeDefined();
+  } else {
     await closeWindow(el);
     await payWholeAtTable(el, api);
+    await vi.waitFor(() => expect(collectOrder).toHaveBeenCalledOnce());
   }
-  await vi.waitFor(() => expect(collectOrder).toHaveBeenCalledOnce());
   await signInAgain(el);
   return { el, api, listBills, goThrough: () => goThrough() };
 }
@@ -2295,7 +2302,13 @@ it.each([
     emit(shell(el), "find-bill");
     await flush(el);
     await reopen(el);
-    if (shown === "Pay over its window") expect((await openPay(el)).confirmation).toBeDefined();
+    if (shown === "Pay over its window") {
+      if (source === "the table") expect((await openPay(el)).confirmation).toBeDefined();
+      else {
+        emit(windowOf(el)!, "find-bill-open-pay", { workingOrderId: "wo-52" });
+        await expect.poll(() => dialog(el)?.busy).toBe(true);
+      }
+    }
     await vi.waitFor(() => expect(openBills(el)).toEqual(["wo-52"]));
     listBills.mockResolvedValue(listPage([], 0));
 
@@ -2303,6 +2316,7 @@ it.each([
 
     await vi.waitFor(() => expect(windowOf(el)).toBeNull());
     expect(pay(el)).toBeNull();
+    expect(dialog(el)).toBeNull();
     await vi.waitFor(() => expect(openBills(el)).toEqual([]));
     expect(ticket(el)).toBeNull();
 
@@ -2313,7 +2327,13 @@ it.each([
 
 it("cash for S/101 that goes through once another person has Pay open over S/102's window leaves both open and reads the page's lists again", async () => {
   const { el, listBills, goThrough } = await cashOutAsAnotherSignsIn("Find a bill");
-  const shown = await payFound(el, otherBill);
+  emit(shell(el), "find-bill");
+  await flush(el);
+  emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", {
+    row: otherBill,
+  });
+  await expect.poll(() => windowOf(el)?.bill?.workingOrderId).toBe("wo-53");
+  const shown = await openCollectionPay(el);
   await vi.waitFor(() => expect(openBills(el)).toEqual(["wo-52"]));
   listBills.mockResolvedValue(listPage([otherBill], 1));
 
@@ -2322,7 +2342,7 @@ it("cash for S/101 that goes through once another person has Pay open over S/102
   await vi.waitFor(() => expect(openBills(el)).toEqual(["wo-53"]));
   await flush(el);
   expect(windowOf(el)?.bill?.workingOrderId).toBe("wo-53");
-  expect(pay(el)).toBe(shown);
+  expect(dialog(el)).toBe(shown);
   expect(ticket(el)).toBeNull();
 });
 
@@ -2341,13 +2361,17 @@ it("cash for S/101 from Find a bill that goes through once another person has Pa
   emit(tableOrder(el), "pay-presented", { workingOrderId: "wo-60" });
   await vi.waitFor(() => expect(pay(el)).not.toBeNull());
   const shown = pay(el)!;
-  await vi.waitFor(() => expect(shown.busy).toBe(true));
+  expect(shown.busy).toBe(false);
+  const refreshed = vi.spyOn(FoundBillOpening.prototype, "refreshPaidBill");
+  onTestFinished(() => void refreshed.mockRestore());
 
   goThrough();
 
-  await vi.waitFor(() => expect(shown.busy).toBe(false));
+  await expect.poll(() => refreshed).toHaveBeenCalledWith("wo-52");
   await flush(el);
   expect(pay(el)).toBe(shown);
+  expect(shown.busy).toBe(false);
+  expect(ticket(el)).toBeNull();
 });
 
 it("Defer payment and Reopen bill are greyed once the reader does not answer, and usable again once it declines", async () => {
@@ -3532,6 +3556,7 @@ it.each(["paid", "ticket unread", "part paid", "declined", "timed out"])(
         payments: [checked],
       },
     };
+    const listBills = vi.fn().mockResolvedValue(listPage([found], 1));
     const checkBillReaderPayment = vi.fn().mockResolvedValue(reply);
     const getFiledTicket = vi
       .fn()
@@ -3544,6 +3569,7 @@ it.each(["paid", "ticket unread", "part paid", "declined", "timed out"])(
       {},
       {
         listOnly: true,
+        listBills,
         basket: true,
         printPaymentSlip,
         getDeviceEquipment: vi.fn().mockResolvedValue({
@@ -3560,6 +3586,8 @@ it.each(["paid", "ticket unread", "part paid", "declined", "timed out"])(
         getFiledTicket,
       },
     );
+    await expect.poll(() => openBills(el)).toEqual(["wo-52"]);
+    listBills.mockResolvedValue(listPage([], 0));
     const store = counter!.store;
     store.addProduct(coffee, "2");
     emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row });
@@ -3619,6 +3647,7 @@ it.each(["paid", "ticket unread", "part paid", "declined", "timed out"])(
       expect(ticket(el)).toBeNull();
     } else if (result === "ticket unread") {
       await expect.poll(() => appRefusal(el)?.textContent).toContain(t("bill_pay.ticket_unread"));
+      await expect.poll(() => openBills(el)).toEqual([]);
       expect(ticket(el)).toBeNull();
       expect(dialog(el)).toBeNull();
     } else {
