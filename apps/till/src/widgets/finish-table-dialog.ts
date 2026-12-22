@@ -470,7 +470,7 @@ export class TillFinishTableDialog extends LitElement {
           const bill = this.bills.find((row) => row.workingOrderId === id);
           const rows = this.dishes.filter((dish) => dish.billId === id);
           const label = bill && billLabel(bill);
-          return html`${label ? html`<p class="bill">${fill(t("finish_table.on_bill"), { dishes: heading(rows), bill: label, billInText: billLabelInText(label) })}</p>` : nothing}
+          return html`${label ? html`<p class="bill">${fill(t("finish_table.on_bill"), { dishes: heading(rows), billInText: ["es", "ca", "gl"].includes(currentLocale().split("-")[0]!) ? billLabelInText(label) : label })}</p>` : nothing}
           ${rows.map((dish) => this.#dish(dish, this.draft.choices[this.dishes.indexOf(dish)]!))}`;
         })}
         ${this.refundAtTill ? html`<p data-refund-at-till>${t("cancel_item.refund_at_till")}</p>` : nothing}

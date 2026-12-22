@@ -146,7 +146,7 @@ export const en = {
   "finish_table.unserved_one": "{n} dish not served",
   "finish_table.already_refunded": "{amount} already refunded",
   "finish_table.unsent": "Not sent to the kitchen · take it off the bill",
-  "finish_table.on_bill": "{dishes} on {bill}",
+  "finish_table.on_bill": "{dishes} on {billInText}",
   "finish_table.preparation_required": "Choose whether preparation has started",
   "finish_table.collect": "They'll collect it at the counter",
   "finish_table.free_refunded": "Given free: refunded with the paid dishes",
