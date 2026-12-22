@@ -412,7 +412,8 @@ menú de acciones de una fila para trabajar con un tema de la lista.
 
 - **Editar** abre ese tema en el editor de la tarjeta Aspecto. Un tema que no está en uso se abre
   con la línea «No está en uso. Al guardar no cambia ninguna pantalla hasta que lo uses.»
-- **Cambiar el nombre** le da al tema un nombre nuevo.
+- **Cambiar el nombre** le da al tema un nombre nuevo. Para editar el nombre en otra pestaña, haz
+  Ctrl-clic (Cmd-clic en Mac).
 - **Hacer una copia** guarda una copia del tema con un nombre nuevo. El diálogo del nombre propone
   el nombre del tema seguido de «(copia)». La copia no está en uso salvo que actives **Usarlo ya en
   todas las pantallas** antes de guardar.

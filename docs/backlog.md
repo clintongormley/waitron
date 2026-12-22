@@ -706,7 +706,7 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
 - **A1844. Every item the dashboard opens is a real link** (owner, 2026-12-04, "i agree"). Ctrl-,
   Cmd- or middle-click, or the right-click link menu, opens the item in a new tab: the list with that
   item's window open. Each table row becomes one link and item windows without an address get one. Back closes them.
-  Remaining work includes My hours and saved theme names.
+  Remaining work includes My hours.
   [Detail](backlog/dashboard.md#a1844-every-item-the-dashboard-opens-is-a-real-link)
 
 - **A venue without Cloud gets no dashboard email codes, texts or Google sign-in (left by A1437).**

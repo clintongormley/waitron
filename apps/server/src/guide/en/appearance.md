@@ -380,7 +380,8 @@ already in the list.
 
 - **Edit** opens that theme in the Look card's editor. A theme that is not in use opens with the
   line "Not in use. Saving changes no screen until you use it."
-- **Rename** gives the theme a new name.
+- **Rename** gives the theme a new name. Ctrl-click it (Cmd-click on a Mac) to edit the name in a new
+  tab.
 - **Make a copy** stores a copy of the theme under a new name. The name dialog proposes the theme's
   name followed by "(copy)". The copy is not in use unless you turn on **Use it on every screen
   now** before you save.
