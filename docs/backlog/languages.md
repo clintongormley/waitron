@@ -16,7 +16,7 @@ their full text.
 
 - **Basque staff screens (A2236).** Preview sign-in and Tables locally. A guest requesting Basque sees the venue’s menu language when supported, otherwise English, including the allergy warning. Check the allergy and diet names with a Basque reader and finish the [remaining batches](../superpowers/plans/2026-12-22-k-a2236-basque.md) before offering Basque to staff.
 
-- **Galician staff guides (A2218).** Check the [Table service guide](../../apps/server/src/guide/gl/table-service.md)
+- **Galician for Setup and Dashboard release checks (A2064).** Check first setup,
   Dashboard sign-in, a saved setting and language changes in the
   [release build](../superpowers/plans/2026-12-15-e-a2064-galician-dashboard.md).
   The [Galician guide previews](../superpowers/plans/2026-12-21-k-a2218-galician-guides.md)
