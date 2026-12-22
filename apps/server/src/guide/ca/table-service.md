@@ -630,7 +630,7 @@ Si vas cobrar amb un mitjà que aquest dispositiu no admet, la finestra diu
 
 En tancar la taula, Waitron treu els plats marcats de cada compte pagat i imprimeix el tiquet
 rectificatiu. Si el tiquet es va enviar per correu i el servidor pot enviar correus, l’envia per correu.
-A **Retorna**, tria un compte amb diners de més per tornar la diferència.
+A **Devolució**, tria un compte amb diners de més per tornar la diferència.
 Si només n’hi ha un, la finestra de devolució s’obre directament.
 
 Si els clients s’esperaran i recolliran el menjar al taulell, tria **Ho recolliran al
@@ -692,7 +692,7 @@ devolució**. Si no tens **Fes devolucions en efectiu**, un responsable o encarr
 amb el seu PIN. Consulta
 [Retorna un pagament amb targeta en un datàfon separat](table-service.md#separate-terminal).
 
-Després de **Cancel·la i retorna**, la finestra s’obre a **Plats**, amb els plats cancel·lats, l’import i el motiu de la cancel·lació, si n’has indicat cap. En un tiquet,
+Després de cancel·lar un plat des de la comanda amb **Cancel·la i retorna**, la finestra s’obre a **Plats**, amb els plats cancel·lats, l’import i el motiu de la cancel·lació, si n’has indicat cap. En un tiquet,
 l’autorització de la cancel·lació cobreix aquest import. En una factura
 completa a nom d’un client, l’autorització de la cancel·lació no cobreix els imports que s’inclouen en una factura
 rectificativa o d’anul·lació. Et cal **Emet rebuts i factures rectificatius**. Mantén la finestra oberta per fer-la servir. Si

@@ -720,7 +720,7 @@ este dispositivo non admite, a xanela indica **Este dispositivo non pode devolve
 
 Ao pechar a mesa, Waitron retira os pratos marcados de cada conta pagada e imprime o tícket
 rectificativo. Se o tícket se enviou por correo e o servidor pode enviar correos, envíao por esa vía.
-En **Devolve**, escolle unha conta con cartos de máis para devolver a diferenza.
+En **Devolución**, escolle unha conta cun importe pagado de máis para devolver a diferenza.
 Se só hai unha, a xanela de devolución ábrese directamente.
 
 Se os clientes van agardar e recoller a comida no mostrador, escolle **Recollerano no mostrador**.
@@ -784,7 +784,7 @@ primeiro a devolución nese datáfono. Faina, marca **Devolvín … no outro dat
 supervisora ou responsable autoriza o rexistro co seu PIN. Consulta
 [Devolver un pagamento con tarxeta noutro datáfono](table-service.md#separate-terminal).
 
-Despois de **Cancela e devolve**, a xanela ábrese en
+Despois de cancelar un prato desde o pedido con **Cancela e devolve**, a xanela ábrese en
 **Pratos** cos pratos cancelados, o seu importe e o motivo da cancelación, se o indicaches.
 Nun tícket, a autorización da cancelación cobre ese importe. Nunha factura completa a nome dun
 cliente, a autorización da cancelación non cobre o diñeiro que figure nunha corrección de factura

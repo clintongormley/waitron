@@ -702,7 +702,7 @@ refund**. If you do not have **Give cash refunds**, a supervisor or manager appr
 with their PIN. See
 [Refund a card payment on a separate terminal](table-service.md#separate-terminal).
 
-After **Cancel and refund**, the window opens on **Dishes**, filled in with the cancelled dishes, their amount and the cancel's reason, if one was given. On a receipt, the
+After you cancel a dish from the order with **Cancel and refund**, the window opens on **Dishes**, filled in with the cancelled dishes, their amount and the cancel's reason, if one was given. On a receipt, the
 cancel's approval covers that money. On a full
 invoice naming a customer, the cancel's approval does not cover money that goes on an invoice
 correction or a cancellation invoice, which needs **Issue corrective receipts and invoices**. Keep the window open to use it: one

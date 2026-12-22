@@ -733,6 +733,20 @@ it("never brings back a free item that follows no paid dish in the list", async 
   await click(el, "[data-confirm]");
   expect(refundOf(calls, "water")).toBeUndefined();
 });
+it("shows only the free item message when a previous refund was spread over the bill", async () => {
+  const el = await mountFree({
+    dishes: [
+      { ...water(), alreadyRefunded: "0.50" },
+      { ...salad(), alreadyRefunded: "2.50" },
+    ],
+    refunds: {},
+    freeItems: { water: ["flan"] },
+  });
+  const free = root(el).querySelector('[data-dish="water"]')!;
+  expect(free.textContent).toContain("Given free: no refund");
+  expect(free.textContent).not.toContain("already refunded");
+  expect(root(el).textContent).toContain("€2.50 already refunded");
+});
 it("says on a free item's row whether it gives money back, in English and Spanish", async () => {
   const el = await mountFree();
   const line = () => root(el).querySelector('[data-dish="water"] [data-free]')?.textContent?.trim();

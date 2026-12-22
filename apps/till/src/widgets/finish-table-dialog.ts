@@ -433,7 +433,7 @@ export class TillFinishTableDialog extends LitElement {
                 : nothing
             }
             ${
-              dish.alreadyRefunded !== undefined
+              dish.alreadyRefunded !== undefined && !this.#isFree(dish.lineId)
                 ? html`<p>
                     ${t("finish_table.already_refunded").replace("{amount}", () =>
                       formatMoney(decimal(dish.alreadyRefunded!), currentLocale()),

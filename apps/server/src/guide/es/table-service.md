@@ -731,7 +731,7 @@ devolución**. Si no tienes **Dar devoluciones en efectivo**, un responsable o e
 registrarla con su PIN. Consulta
 [Devolver una tarjeta en un datáfono aparte](table-service.md#separate-terminal).
 
-Después de **Cancelar y devolver**, la ventana se abre en **Platos**, rellenada con los platos cancelados, su importe y el motivo de la cancelación, si se dio uno. En un
+Después de cancelar un plato desde el pedido con **Cancelar y devolver**, la ventana se abre en **Platos**, rellenada con los platos cancelados, su importe y el motivo de la cancelación, si se dio uno. En un
 ticket, la aprobación de la cancelación cubre ese dinero. En una factura completa a nombre de un cliente, la aprobación de la cancelación no
 cubre el dinero que va en una corrección de factura o una factura de anulación, que necesita **Emitir tickets y facturas
 rectificativos**.

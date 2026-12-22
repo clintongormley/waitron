@@ -710,7 +710,7 @@ devolució**. Si no tens **Fes devolucions en efectiu**, un responsable o encarr
 registre amb el seu PIN. Consulta
 [Retorna un pagament amb targeta en un datàfon separat](table-service.md#separate-terminal).
 
-Després de **Cancel·la i retorna**, la finestra s’obri en
+Després de cancel·lar un plat des de la comanda amb **Cancel·la i retorna**, la finestra s’obri en
 **Plats**, emplenada amb els plats cancel·lats, el seu import i el motiu de la cancel·lació, si se’n
 va donar un. En un tiquet, l’aprovació de la cancel·lació cobrix eixos diners. En una factura
 completa a nom d’un client, l’aprovació de la cancel·lació no cobrix els diners que van en una
