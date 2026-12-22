@@ -463,7 +463,6 @@ it("takes each of the dialog's sentences from its own translation key", () => {
     warning: "problem_report.warning",
     description: "problem_report.description",
     preview: "problem_report.preview",
-    invalid: "problem_report.invalid",
     cancel: "action.cancel",
     download: "problem_report.download",
     cloud: {

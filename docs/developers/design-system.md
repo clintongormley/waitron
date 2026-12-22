@@ -1115,7 +1115,8 @@ What each element sends, and what its code does not show at a glance:
   close's done screen. Give the confirmation its own text because the
   mark is decorative. A screen that needs another size or margin sets it on `.large-success-mark`
   in its own styles, after the shared ones.
-- `wt-report-dialog`: give it a stable `beforeClose`. Closing, changing `cloud` or removing the dialog
+- `wt-report-dialog`: give it a stable `beforeClose`. Pass the field message in `validationError`.
+  Closing, changing `cloud` or removing the dialog
   cancels its preview or send request. `wt-description-change`, `wt-description-saved`,
   `wt-report-download` — `{ description, preview }`, and `wt-close`, all bubbling and composed.
 - `wt-delete-dialog`: see "Switching off versus deleting". `wt-delete-confirm` — `{ id }`;

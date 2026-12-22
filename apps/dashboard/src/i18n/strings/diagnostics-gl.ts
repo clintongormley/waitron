@@ -27,7 +27,6 @@ export const galicianDiagnostics = {
   "problem_report.warning":
     "A túa descrición pode identificar a alguén. Non inclúas contrasinais, datos de pagamento nin información persoal.",
   "problem_report.preview": "Vista previa do informe",
-  "problem_report.invalid": "Non se aceptou a descrición.",
   "problem_report.description_invalid":
     "A descrición supera os 2000 caracteres ou contén caracteres non admitidos.",
   "problem_report.download": "Descarga o informe",

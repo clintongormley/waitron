@@ -1018,7 +1018,6 @@ for (const panel of app.querySelectorAll(".panel")) {
       "Your description may identify someone. Do not include passwords, payment details or personal information.",
     description: "What happened?",
     preview: "Report preview",
-    invalid: "Check your description.",
     cancel: "Cancel",
     download: "Download report",
   };

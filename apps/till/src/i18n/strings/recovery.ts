@@ -256,7 +256,6 @@ export const galicianRecovery = {
     "A túa descrición está pendente de que a envíe unha persoa administradora.",
   "problem_report.download": "Descarga o informe",
   "problem_report.download_failed": "Non se puido crear a descarga.",
-  "problem_report.invalid": "Non se aceptou a descrición.",
   "problem_report.preview": "Vista previa do informe",
   "problem_report.queued": "Gardouse neste servidor. Volverá tentar envialo.",
   "problem_report.refused": "Non se puido enviar o informe.",

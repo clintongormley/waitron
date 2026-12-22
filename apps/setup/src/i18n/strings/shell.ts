@@ -9,7 +9,6 @@ export const shellEn = {
   "shell.problem_report.warning":
     "Your description may identify someone. Do not include passwords, payment details or personal information.",
   "shell.problem_report.preview": "Report preview",
-  "shell.problem_report.invalid": "Check your description.",
   "shell.problem_report.description_invalid":
     "Use up to 2,000 characters and remove unsupported characters.",
   "shell.problem_report.download": "Download report",
@@ -202,7 +201,6 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   "shell.problem_report.warning":
     "Tu descripción puede identificar a alguien. No incluyas contraseñas, datos de pago ni información personal.",
   "shell.problem_report.preview": "Vista previa del informe",
-  "shell.problem_report.invalid": "Revisa la descripción.",
   "shell.problem_report.description_invalid":
     "Usa hasta 2000 caracteres y elimina los caracteres no admitidos.",
   "shell.problem_report.download": "Descargar informe",
@@ -410,7 +408,6 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.problem_report.warning":
     "La descripció pot identificar algú. No hi incloguis contrasenyes, dades de pagament ni informació personal.",
   "shell.problem_report.preview": "Previsualització de l’informe",
-  "shell.problem_report.invalid": "Revisa la descripció.",
   "shell.problem_report.description_invalid":
     "Fes servir un màxim de 2.000 caràcters i treu els caràcters no admesos.",
   "shell.problem_report.download": "Baixa l’informe",

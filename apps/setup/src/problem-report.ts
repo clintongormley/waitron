@@ -51,7 +51,6 @@ export class SetupProblemReport extends LitElement {
         warning: t("shell.problem_report.warning"),
         description: t("shell.problem_report.description"),
         preview: t("shell.problem_report.preview"),
-        invalid: t("shell.problem_report.invalid"),
         cancel: t("shell.problem_report.cancel"),
         download: t("shell.problem_report.download"),
       })}`;

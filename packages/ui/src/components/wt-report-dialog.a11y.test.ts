@@ -11,7 +11,6 @@ const copy: ReportDialogCopy = {
   warning: "Do not include personal information.",
   description: "What happened?",
   preview: "Report preview",
-  invalid: "Check your description.",
   cancel: "Cancel",
   download: "Download report",
 };

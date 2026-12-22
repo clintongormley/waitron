@@ -27,7 +27,6 @@ export interface ReportDialogCopy {
   warning: string;
   description: string;
   preview: string;
-  invalid: string;
   cancel: string;
   download: string;
   cloud?: {
@@ -219,7 +218,7 @@ export class WtReportDialog extends LitElement {
       <wt-text-preview .label=${c.preview} .text=${this.preview}></wt-text-preview>
       <wt-form-actions
         slot="footer"
-        .error=${this.feedback.message({ report: fields.size ? undefined : feedback }, fields, c.invalid)}
+        .error=${this.feedback.message({ report: fields.size ? undefined : feedback }, fields)}
       >
         <wt-button slot="cancel" variant="secondary" @click=${this.cancel}>${c.cancel}</wt-button>
         ${

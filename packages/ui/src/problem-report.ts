@@ -178,7 +178,6 @@ type StaffReportKey =
       | "warning"
       | "description"
       | "preview"
-      | "invalid"
       | "download"
       | "description_invalid"
       | "download_failed"
@@ -203,7 +202,6 @@ export function staffProblemReportCopy(t: (key: StaffReportKey) => string): Prob
     warning: t("problem_report.warning"),
     description: t("problem_report.description"),
     preview: t("problem_report.preview"),
-    invalid: t("problem_report.invalid"),
     cancel: t("action.cancel"),
     download: t("problem_report.download"),
     cloud: {

@@ -9,7 +9,6 @@ export const shellGl: Record<keyof typeof shellEn, string> = {
   "shell.problem_report.warning":
     "A túa descrición pode identificar a alguén. Non inclúas contrasinais, datos de pagamento nin información persoal.",
   "shell.problem_report.preview": "Vista previa do informe",
-  "shell.problem_report.invalid": "Revisa a descrición.",
   "shell.problem_report.description_invalid":
     "Usa ata 2000 caracteres e elimina os caracteres non admitidos.",
   "shell.problem_report.download": "Descarga o informe",

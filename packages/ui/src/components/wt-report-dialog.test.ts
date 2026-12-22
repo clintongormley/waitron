@@ -14,13 +14,13 @@ import type {
 import "../index.js";
 
 afterEach(cleanup);
+const descriptionError = "Use up to 2,000 characters.";
 const copy: ReportDialogCopy = {
   heading: "Report a problem",
   scope: "Save only this browser's activity.",
   warning: "Do not include personal information.",
   description: "What happened?",
   preview: "Report preview",
-  invalid: "Check your description.",
   cancel: "Cancel",
   download: "Download report",
 };
@@ -92,7 +92,7 @@ test("downloads the visible bytes and keeps a failed download retryable", async 
   ).toBe("Could not create the download. Try again.");
   await userEvent.click(download(el)!);
   expect(sends).toHaveLength(2);
-  el.validationError = copy.invalid;
+  el.validationError = descriptionError;
   await settle(el);
   expect(download(el)!.disabled).toBe(true);
 });
@@ -470,21 +470,21 @@ test("says Cloud is busy only for a busy refusal of a written description", asyn
   }
 });
 
-test("a description error disables Send, marks the field and asks for a fix below it; after a refusal, the message below is the refusal", async () => {
+test("a description error disables Send and marks only the field, preserving a send refusal", async () => {
   const { el, sends } = await cloudReady();
-  el.validationError = copy.invalid;
+  el.validationError = descriptionError;
   await settle(el);
   expect(sendButton(el)!.disabled).toBe(true);
   expect(sendButton(el)!.getAttribute("variant")).toBe("secondary");
-  expect(el.shadowRoot!.querySelector<WtTextarea>("wt-textarea")!.error).toBe(copy.invalid);
-  expect(await messageText(el)).toBe(copy.invalid);
+  expect(el.shadowRoot!.querySelector<WtTextarea>("wt-textarea")!.error).toBe(descriptionError);
+  expect(await messageText(el)).toBeUndefined();
   el.validationError = "";
   await settle(el);
   await sendAnswered(el, sends, (p) => p.reject(new Error("down")));
-  el.validationError = copy.invalid;
+  el.validationError = descriptionError;
   await settle(el);
   expect(await messageText(el)).toBe(words.refused);
-  expect(el.shadowRoot!.querySelector<WtTextarea>("wt-textarea")!.error).toBe(copy.invalid);
+  expect(el.shadowRoot!.querySelector<WtTextarea>("wt-textarea")!.error).toBe(descriptionError);
 });
 
 test("forgets a send whose dialog closed before Cloud answered", async () => {
