@@ -779,7 +779,7 @@ export class BookingPaymentDialog extends LitElement {
               >${t("action.cancel")}</wt-button
             >
             <wt-button
-              variant=${ownValid && purposeError === "" ? save.variant : "secondary"}
+              variant=${ownValid ? save.variant : "secondary"}
               data-test="record-payment"
               ?loading=${this.busy}
               ?disabled=${

@@ -183,7 +183,7 @@ describe("Record a payment", () => {
     );
     const record = q<HTMLElementTagNameMap["wt-button"]>(el, "[data-test=record-payment]")!;
     expect(record.disabled).toBe(true);
-    expect(record.variant).toBe("secondary");
+    expect(record.variant).toBe("primary");
 
     await choosePurpose(el, "advance");
     expect(purpose.error).toBe("");
