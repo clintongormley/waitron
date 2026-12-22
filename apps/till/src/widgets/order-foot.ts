@@ -60,7 +60,7 @@ export const drawsCounterFoot = (
   foot !== undefined &&
   ((payOffered && foot.amount !== null) ||
     foot.sendCount !== null ||
-    (idleOrder && (foot.message ?? nothing) !== nothing));
+    (!payOffered && idleOrder && (foot.message ?? nothing) !== nothing));
 
 /** For a shadow root that draws the app's refusals as lines: the red line, and a refusal's own
  * button under its sentence. */

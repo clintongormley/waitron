@@ -5937,7 +5937,7 @@ export class TillApp extends LitElement {
       const warning = this.errorKey;
       this.#onNewSale();
       if (typeof warning === "object" && "unprintedReceipt" in warning)
-        this.errorKey = { ...warning, onList: true };
+        this.errorKey = { ...warning, orderGone: true };
     });
     await this.#refreshAfterWrite("held", "refresh.held_after_sale");
   }

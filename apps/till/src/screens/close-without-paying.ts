@@ -444,8 +444,8 @@ export class CloseWithoutPaying {
 
   async #done(closing: Closing, visit: number, sent: Sent, result: CloseWithoutPayingResult) {
     const unprinted = this.#unprinted(result);
-    const say = (onList: boolean) => {
-      if (unprinted !== undefined) this.host.errorKey = { unprintedReceipt: unprinted, onList };
+    const say = (orderGone: boolean) => {
+      if (unprinted !== undefined) this.host.errorKey = { unprintedReceipt: unprinted, orderGone };
     };
     if (this.#closing?.id === closing.id) {
       this.#closing = null;

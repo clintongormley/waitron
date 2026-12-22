@@ -40,7 +40,7 @@ export function errorText(
   if (typeof error === "string") return t(error);
   if ("unprintedReceipt" in error) {
     const reason = error.unprintedReceipt;
-    if (!error.onList) return t(reason);
+    if (!error.orderGone) return t(reason);
     const failed = t("paid.receipt_failed") + ".";
     return reason === "paid.receipt_failed" ? failed : failed + " " + t(reason);
   }
