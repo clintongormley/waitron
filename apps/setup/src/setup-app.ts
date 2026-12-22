@@ -696,10 +696,10 @@ export class SetupApp extends LitElement {
         margin-block-end: var(--wt-space-2);
       }
 
-      section > wt-button:has(~ wt-form-actions + [data-test="reconnect-first"]) {
+      section > wt-button:has(~ wt-form-actions:empty + [data-test="reconnect-first"]) {
         margin-block-end: 0;
       }
-      section > wt-form-actions:has(+ [data-test="reconnect-first"]) {
+      section > wt-form-actions:empty:has(+ [data-test="reconnect-first"]) {
         margin-block-end: 0;
         padding-bottom: 0;
       }
