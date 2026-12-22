@@ -1103,7 +1103,7 @@ export class AdjustmentReportScreen extends LitElement {
     </div>`;
   }
 
-  #entriesSection(report: AdjustmentReport): TemplateResult | typeof nothing {
+  #entriesSection(report: AdjustmentReport, notice: unknown): TemplateResult | typeof nothing {
     const of = this.entriesOf;
     if (of === undefined) return nothing;
     const heading =
@@ -1160,6 +1160,7 @@ export class AdjustmentReportScreen extends LitElement {
               .noMatchesMessage=${tableNoMatches()}
             ></wt-data-table>`
       }
+      ${this.moreError ? notice : nothing}
       ${
         this.entriesNext === null
           ? nothing
@@ -1177,6 +1178,19 @@ export class AdjustmentReportScreen extends LitElement {
 
   override render(): TemplateResult {
     const failure = panelReadFailure(this.loadError, this.entriesError, this.moreError);
+    const notice = failure
+      ? firstReadNotice(
+          failure.unreachable ? "unreachable" : { failed: failure.message },
+          readStateCopy(currentLocale()),
+          () =>
+            Promise.all([
+              this.loadError && this.#watchReport(this.#range()),
+              this.entriesError && this.#watchEntries(this.#listed!),
+              this.moreError && !this.loadingMore && this.#showMore(),
+            ]),
+          true,
+        )
+      : nothing;
     const backwards = this.#backwards();
     const report = this.report;
     const picker = (field: "from" | "to") => ({
@@ -1204,24 +1218,10 @@ export class AdjustmentReportScreen extends LitElement {
         >${!this.customDates && this.from ? html`<span class="intro">${formatAbsoluteDate(this.from, currentLocale())}</span>` : nothing}</wt-date-range-filter
       >
       ${this.entryNotice ? html`<wt-notice duration="0" data-test="entry-address-notice">${t(this.entryNotice)}</wt-notice>` : nothing}
-      ${
-        failure
-          ? firstReadNotice(
-              failure.unreachable ? "unreachable" : { failed: failure.message },
-              readStateCopy(currentLocale()),
-              () =>
-                Promise.all([
-                  this.loadError && this.#watchReport(this.#range()),
-                  this.entriesError && this.#watchEntries(this.#listed!),
-                  this.moreError && !this.loadingMore && this.#showMore(),
-                ]),
-              true,
-            )
-          : nothing
-      }
+      ${this.moreError ? nothing : notice}
       ${
         report
-          ? html`${this.#summary(report)}${this.#people(report)}${this.#entriesSection(report)}${this.#breakdowns(report)}`
+          ? html`${this.#summary(report)}${this.#people(report)}${this.#entriesSection(report, notice)}${this.#breakdowns(report)}`
           : this.firstRead === "quiet" || this.loadError
             ? nothing
             : html`<div class="first-content-read" data-test="loading">

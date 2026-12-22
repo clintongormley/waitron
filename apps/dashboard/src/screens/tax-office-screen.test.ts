@@ -1792,8 +1792,8 @@ it("retries More from the same cursor and keeps the invoices already shown", asy
   await expect.poll(retry).toBeTruthy();
   expect(failure()?.textContent).toContain("Can't reach the box.");
   const row = table(el).shadowRoot!.querySelector("tbody tr[data-row-key]")!;
-  expect(failure()!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-    row.getBoundingClientRect().top,
+  expect(failure()!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    row.getBoundingClientRect().bottom,
   );
   expect(table(el).rows).toEqual([invoice()]);
   await chooseDate(el, "issued", "custom");

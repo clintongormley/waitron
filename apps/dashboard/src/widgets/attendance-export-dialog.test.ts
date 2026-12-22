@@ -444,3 +444,13 @@ it("offers to read the export options again after a failed read, and enables Dow
   expect(panel()).toBeNull();
   expect(request).toHaveBeenCalledTimes(2);
 });
+
+it("names the export options when the box answers but cannot load them", async () => {
+  const { el } = await fixture({}, undefined, {
+    readOptions: () => Promise.reject({ code: "report.failed" }),
+    awaitDownload: false,
+  });
+  await expect
+    .poll(() => el.shadowRoot!.querySelector("[data-first-read-failed]")?.textContent)
+    .toContain(t("attendance_export.options_load_failed"));
+});

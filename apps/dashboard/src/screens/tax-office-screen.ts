@@ -945,19 +945,22 @@ export class TaxOfficeScreen extends LitElement {
         .readError=${moreError ? undefined : this.readError}
         .errorMessage=${listError}
         >${this.#dateFilter("issued")} ${this.#searchField()} ${this.#panelFields()}
-        ${
-          moreError
-            ? html`<div slot="toolbar-bottom">
-                ${firstReadNotice(moreError.unreachable ? "unreachable" : { failed: moreError.message }, readStateCopy(currentLocale()), moreError.retry, true)}
-              </div>`
-            : nothing
-        }
         ${this.#listRefusals.render(
           this.invoiceUnavailable ? codeMessage("invoice_delivery.not_found") : null,
           t("action.close"),
           "row-refusal",
         )}</wt-data-table
       >
+      ${
+        moreError
+          ? firstReadNotice(
+              moreError.unreachable ? "unreachable" : { failed: moreError.message },
+              readStateCopy(currentLocale()),
+              moreError.retry,
+              true,
+            )
+          : nothing
+      }
       ${
         this.next === null
           ? nothing

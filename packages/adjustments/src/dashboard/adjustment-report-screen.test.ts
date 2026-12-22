@@ -1286,6 +1286,10 @@ describe("more of a long list", () => {
     api.listEntries.mockRejectedValueOnce({ code: "x" });
     await showMore(el);
     const root = el.shadowRoot!;
+    const panel = root.querySelector("[data-first-read-failed]")!;
+    expect(panel.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      part(el, "entries-heading")!.getBoundingClientRect().bottom,
+    );
     expect(text(root.querySelector("[role=alert][data-first-read-status]"))).toBe(
       "More adjustments could not be loaded.",
     );

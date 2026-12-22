@@ -375,7 +375,7 @@ export class AttendanceExportDialog extends LitElement {
                 ?disabled=${this.busy}
                 @wt-change=${(e: CustomEvent<{ value: string }>) => this.#change(e, "format")}
               ></wt-combobox>
-              ${this.readError ? dashboardReadNotice(this.readError.error, () => this.#loadOptions()) : nothing}
+              ${this.readError ? dashboardReadNotice(this.readError.error, () => this.#loadOptions(), t("attendance_export.options_load_failed")) : nothing}
             </div>`
           : nothing
       }
