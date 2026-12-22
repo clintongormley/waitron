@@ -718,6 +718,7 @@ describe("disposable server routing", () => {
           "server-probe",
           "test-webkit-startup",
           "test-guides",
+          "test-till-readers",
           "root-process-guards",
         ].includes(entry.id)
       )
@@ -8993,6 +8994,52 @@ describe("staff guide checks", () => {
     const enabled = (id) => jobCondition(job(id).body, context);
     return { outputs, enabled };
   }
+
+  const till = "apps/till/src/api/server-router.ts";
+  it.each([{ paths: [till] }, { paths: [page, till, "apps/setup/src/app.ts"] }])(
+    "runs only the server readers for $paths",
+    ({ paths }) => {
+      const { enabled, outputs } = selection(paths);
+      expect(outputs).toMatchObject({ scope: "packages", code: "true", server: "false" });
+      for (const id of ["test-till-readers", "test-till", "typecheck", "bundle-smoke"])
+        expect(enabled(id), id).toBe(true);
+      for (const id of ["test-server", "test-server-stream"]) expect(enabled(id), id).toBe(false);
+      for (const id of ["test-guides", "test-setup"])
+        expect(enabled(id), id).toBe(paths.includes(page));
+    },
+  );
+  it.each(["apps/server/src/boot.ts", "unknown.txt"])(
+    "keeps all server tests for till alongside %s",
+    (other) => {
+      const { enabled } = selection([other, till]);
+      expect(enabled("test-server")).toBe(true);
+      expect(enabled("test-server-stream")).toBe(true);
+      expect(enabled("test-till-readers")).toBe(false);
+    },
+  );
+  it("keeps till readers inside ordinary main and full verification rules", () => {
+    expect(selection([till], "push").enabled("test-till-readers")).toBe(false);
+    expect(selection([till], "schedule", "true").enabled("test-till-readers")).toBe(false);
+  });
+
+  it("keeps the reader job off for brand assets", () => {
+    const { outputs, enabled } = selection(["packages/ui/brand/png/waitron-lockup.png"]);
+    expect(outputs).toMatchObject({ scope: "brand", till: "true", server: "false" });
+    expect(enabled("test-till-readers")).toBe(false);
+  });
+
+  it("requires a successful result for selected till readers", () => {
+    expect(workflow.ci.needs).toContain("test-till-readers");
+    const changes = {
+      result: "success",
+      outputs: { full: "false", scope: "packages", till: "true", server: "false" },
+    };
+    expect(runVerdict({ changes }).status).not.toBe(0);
+    for (const result of ["skipped", "cancelled", "failure", "success"])
+      expect(runVerdict({ changes, "test-till-readers": { result } }).status === 0).toBe(
+        result === "success",
+      );
+  });
 
   it("runs guide suites and server typechecking without broad jobs for guide tests", () => {
     const { outputs, enabled } = selection([page, test, "docs/backlog.md"]);

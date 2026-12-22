@@ -952,10 +952,12 @@ describe("implicit package test readers", () => {
       packages: ["@waitron/server", "@waitron/till"],
     });
   });
-  it("runs globally if the implicit reader is absent from the workspace", () => {
+  it.each([false, true])("runs globally if the implicit reader is absent (PR mode %s)", (pr) => {
     expect(
-      scopeForPaths(["apps/till/src/api/client.ts"], () =>
-        packages.filter((p) => p.name !== "@waitron/server"),
+      scopeForPaths(
+        ["apps/till/src/api/client.ts"],
+        () => packages.filter((p) => p.name !== "@waitron/server"),
+        pr,
       ).kind,
     ).toBe("global");
   });
@@ -1030,7 +1032,7 @@ describe("staff guide pull requests", () => {
 
   it.each([
     ["apps/setup/src/i18n/strings/restore-gl.ts", ["@waitron/setup"]],
-    ["apps/till/src/app.ts", ["@waitron/server", "@waitron/till"]],
+    ["apps/till/src/app.ts", ["@waitron/till"]],
     ["apps/server/src/guide-pages.ts", ["@waitron/server"]],
     ["apps/server/src/guide/helper.ts", ["@waitron/server"]],
     ["apps/server/src/moved.md", ["@waitron/server"]],
