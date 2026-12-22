@@ -18,12 +18,12 @@
 
 Run each file before and after its change with `pnpm --filter @waitron/<app> exec vitest run src/<file>`. See the delayed Charge fail first. Keep the opposite order green.
 
-1. **“Check beats delayed Charge”** in `apps/server/src/bill-payments-api.test.ts`. Hold the reader POST before delivery. Check, restart over the same database, check again, release and await Charge. Expect unknown and a reader call today. Require `not_received` twice, late `submission.id_reused`, zero `provider.collect` calls, no payment or dish move. **“Charge wins”** pauses `readerOnStripe` at collection after the pending row commits. Check keeps the reservation, then reports one charge.
-2. In `bill-payments-api.ts` keep device, permission and zone checks. Only for `/check` with `closeIfMissing: true`, when `findSubmission` (including reopens and refunds) and `earlierItemsBill` both miss, require write admission and save `reader.missing` via `runServiceCommand` in that transaction. Reply only after commit. Extend `parties.ts`’s `isServiceCommandRecorded` with an optional kind. Reject that kind on the original bill under `reader-missing:<submissionId>` inside both reader transactions, before insertion in `bill-payments.ts` and before moving dishes in `pay-for-items.ts`. Verify fresh keys and other bills still work. Command conflicts, failed writes and missing provider rows never release Pay.
-3. **“Lost Charge releases only this bill”** in `apps/till/src/till-app-bill-payments.test.ts` and **“Back clears the warning”** in `till-app-find-bill-pay.test.ts`. Lose Charge and the automatic check. Press **Check again**. Replace today’s lock with “The box didn’t receive this card payment.” Verify **Charge**, **Cash** and **Other card machine** for the remainder. Only Ana’s next payment sends a fresh key. Cover automatic recovery too.
-4. `state/pay-for-items.ts` opts in for Pay’s saved reader request. `api/payments-api.ts` maps only `not_received` to a local refusal before the missing-bill fallback. In `state/bill-payment-results.ts` skip `markUnknown`, call `settle()` and clear only the latest matching window warning via `state/presented-reader.ts`. Reuse `onBillPayRefused` and its refresh. Keep unknown replies locked, other cards and late receipts intact. Translate the line and correct “Wi-Fi dropped” in all five guides.
+1. **“Check beats delayed Charge”** in `apps/server/src/bill-payments-api.test.ts`. Hold Check inside its write lock. Start each reader POST (`/payments`, `/item-payments`) through its preliminary reads until it waits for that lock. Finish Check, then await Charge. Expect unknown and a reader call today. Require `not_received`, late `submission.id_reused`, zero `provider.collect` calls and no payment or dish move. Repeat Check after restart. **“Charge wins”** pauses collection after the pending row commits. Check keeps the reservation, then reports one charge.
+2. Keep device, permission and zone checks in `bill-payments-api.ts`. Only on `/check` with `closeIfMissing: true`, when `findSubmission` (including reopens and refunds) and `earlierItemsBill` both miss, require write admission. In that transaction use `runServiceCommand` on the original bill with key `reader-missing:<submissionId>`, kind `reader.missing`, arguments `{ workingOrderId }` and result `not_received`. Reply after commit. Under the same database write lock, reject a recorded key via `isServiceCommandRecorded` on reader starts after replay lookup in `beginBillPayment` before basket work, and in `billFor` on `fromBillId` before moving dishes. Verify fresh keys and other bills work. Conflicts, failed writes and missing provider rows never release Pay.
+3. **“Lost Charge releases only this bill”** in `apps/till/src/till-app-bill-payments.test.ts` and `till-app-pay-for-items.test.ts`, **“Back clears the warning”** in `till-app-find-bill-pay.test.ts`. Lose Charge and the automatic check. Press **Check again**. Expect “The box didn’t receive this card payment.” Verify **Charge**, **Cash** and **Other card machine** for the remainder and a fresh key on the next payment, including Items. Cover automatic recovery too.
+4. Only `takePayment` in `state/pay-for-items.ts` opts in on a saved reader check. Other callers keep empty bodies. `api/payments-api.ts` maps only `not_received` to a local refusal before the missing-bill fallback. In `state/bill-payment-results.ts` skip `markUnknown`, call `settle()` without an error so Items also drops the old key, and clear only the latest matching window warning via `state/presented-reader.ts`. Reuse `onBillPayRefused` and its refresh. Keep unknown replies locked, other cards and late receipts intact. Translate the line and correct “Wi-Fi dropped” in all five guides.
 
-No new table, timeout, provider, direct Counter, receipt or filing changes. Two Claude money reviews, fresh fixes read and lane P’s phone/wide pass in both themes before requesting watcher landing. Any filing change goes to the owner.
+Await the decision on A2092 line 22 before building. Direct Counter, tender Pay and background checks retain their current behaviour. No new table, timeout, provider, receipt or filing changes. Two Claude money reviews, fresh fixes read and lane P’s phone/wide pass in both themes before requesting watcher landing. Any filing change goes to the owner.
 
 Land-check:
 product: 40-60
@@ -32,7 +32,6 @@ files:
 - apps/server/src/bill-payments-api.ts
 - apps/server/src/bill-payments-api.test.ts
 - apps/server/src/bill-payments.ts
-- apps/server/src/parties.ts
 - apps/server/src/pay-for-items.ts
 - apps/till/src/api/payments-api.ts
 - apps/till/src/state/pay-for-items.ts
@@ -43,5 +42,6 @@ files:
 - apps/till/src/i18n/strings/pay.ts
 - apps/till/src/i18n/strings/pay-gl.ts
 - apps/till/src/till-app-bill-payments.test.ts
+- apps/till/src/till-app-pay-for-items.test.ts
 - apps/till/src/till-app-find-bill-pay.test.ts
 - apps/server/src/guide/*/table-service.md
