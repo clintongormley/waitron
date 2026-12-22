@@ -504,9 +504,7 @@ export function tipSheet(
                                 </div>`
                               : nothing
                           }
-                          <div ?data-last=${!undecided}>
-                            ${billTotalPair(t("bill_pay.paid"), paidOnBill(balance))}
-                          </div>
+                          <div>${billTotalPair(t("bill_pay.paid"), paidOnBill(balance))}</div>
                           ${undecided ? html`<div data-last>${billTotalPair(t("bill_pay.overpaid"), balance.overpaid!)}</div>` : nothing}
                         </dl>
                         ${undecided ? html`<p>${t(row.tableName ? "find_page.undecided_detail" : "find_page.undecided_counter")}</p>` : nothing}

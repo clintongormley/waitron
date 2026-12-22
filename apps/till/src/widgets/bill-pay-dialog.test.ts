@@ -2587,10 +2587,28 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
   const row = (el: TillBillPayDialog, id: string) =>
     root(el).querySelector<HTMLElement>(`[data-payment="${id}"]`)!;
 
+  it("shows earlier goodwill once alongside the resulting overpayment", async () => {
+    const el = await mount({
+      paymentsOnly: true,
+      balance: balanceOf({
+        total: "20.00",
+        received: "30.00",
+        outstanding: "-10.00",
+        overpaid: "10.00",
+        alreadyRefunded: "10.00",
+        payments: [{ ...cardPaid, tip: "0.00", refunds: [refundOf("10.00", "completed")] }],
+      }),
+    });
+    expect(text(root(el).querySelector("[data-pay-balance]"))).toMatch(
+      /Total €20.00.*Already refunded −\u2060?€10.00.*Paid €20.00.*Overpaid €10.00/,
+    );
+  });
+
   it("shows Paid once above View payments and puts Refund below the payment", async () => {
     await page.viewport(390, 844);
     onTestFinished(() => page.viewport(414, 896));
     const el = await mount({ paymentsOnly: true, balance: balanceOf({ payments: [cashPaid] }) });
+    expect(root(el).querySelector("[data-already-refunded]")).toBeNull();
     const paid = root(el).querySelectorAll("[data-pay-received]");
     expect([...paid].map((node) => text(node))).toEqual([
       `${t("bill_pay.paid")} ${money("50.00")}`,
@@ -2613,6 +2631,10 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
         payments: [
           paymentOf({
             by: "Ana",
+            hasTicket: true,
+            givenBack: "4.00",
+            left: "50.00",
+            tipLeft: "0.00",
             refunds: [
               {
                 ...refundOf("4.00", "completed"),
@@ -2638,6 +2660,7 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
       "−" + money("4.00"),
       money("35.00"),
     ]);
+    expect(row(el, "pay-1").querySelector("[data-payment-given-back]")).toBeNull();
     expect(history[0]!.description).toMatch(/16:00.*Ana/);
     expect(history[1]!.description).toMatch(/16:11.*Sam/);
     expect(history[2]!.description).toMatch(/16:12.*Pat/);
@@ -2672,7 +2695,7 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
     const returns = root(el).querySelectorAll<HTMLElementTagNameMap["wt-menu-row"]>(
       "[data-payment-refunded] wt-menu-row",
     );
-    expect.soft(returns[0]!.label).toBe(t("find_page.history_card") + " 3721");
+    expect.soft(returns[0]!.label).toBe("Refunded to card 3721");
     expect(returns[1]!.label).toBe(t("find_page.history_cash"));
     expect(text(root(el).querySelector("[data-pay-tip-total]"))).toContain(money("0.00"));
     expect(text(root(el).querySelector("[data-pay-received]"))).toContain(money("28.00"));
@@ -2773,6 +2796,7 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
       ["Refund of €5.00 to the card", ""],
     ]);
     const returns = root(el).querySelectorAll("[data-payment-refunded]");
+    expect(getComputedStyle(returns[1]!).borderTopWidth).toBe("1px");
     expect(text(returns[1]!)).toContain("Did not go through");
     expect(text(returns[2]!)).toContain("Waiting for the card provider");
   });

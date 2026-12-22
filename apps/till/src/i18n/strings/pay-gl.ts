@@ -205,7 +205,6 @@ export const galicianPay = {
   "bill_pay.return_card": "Devolución de {amount} á tarxeta",
   "bill_pay.return_digits": "Devolución de {amount} á tarxeta {card}",
   "bill_pay.refund_waiting": "Á espera do provedor de tarxetas",
-  "bill_pay.refunded": "Devolto: {amount}",
   "bill_pay.remove_tip": "Retira a propina",
   "bill_pay.reserved": "Pagamento con tarxeta en curso",
   "bill_pay.retry": "Téntao de novo",
@@ -261,6 +260,7 @@ export const galicianPay = {
   "bill_pay.tip_invalid": "A propina debe ser cero ou máis e ter como máximo dous decimais.",
   "bill_pay.title": "Cobra",
   "bill_pay.title_table": "Cobra · {table}",
+  "bill_pay.already_refunded": "Xa devolto",
   "bill_pay.total": "Total",
   "bill_pay.unanswered_title": "Pagamento sen confirmar",
   "bill_pay.uncertain":

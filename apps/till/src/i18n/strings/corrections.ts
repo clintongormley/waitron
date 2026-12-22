@@ -292,7 +292,6 @@ export const catalanCorrections = {
   "refund_payout.amount": "Es retornaran {amount} en efectiu.",
   "refund_payout.drawer":
     "S’obre el calaix. Als totals del dia hi consta una devolució en efectiu d’un pagament amb targeta.",
-  "refund_payout.given": "Retornat en efectiu: {amount}",
   "bill_refund.done_cash": "Devolució registrada. Dona {amount} en efectiu al client.",
   "bill_refund.done_card": "S’han retornat {amount} a la targeta.",
   "bill_refund.done_terminal": "S’ha registrat la devolució de {amount} feta al datàfon.",

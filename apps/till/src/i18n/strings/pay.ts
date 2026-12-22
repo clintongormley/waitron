@@ -165,7 +165,6 @@ export const catalanPay = {
   "bill_pay.return_card": "Devolució de {amount} a la targeta",
   "bill_pay.return_digits": "Devolució de {amount} a la targeta {card}",
   "bill_pay.refund_waiting": "Pendent de resposta del proveïdor de la targeta",
-  "bill_pay.refunded": "Retornat: {amount}",
   "bill_pay.remove_tip": "Treu la propina",
   "bill_pay.reserved": "Pagament amb targeta en curs",
   "bill_pay.retry": "Torna-ho a provar",
@@ -223,6 +222,7 @@ export const catalanPay = {
   "bill_pay.tip_invalid": "La propina ha de ser zero o més i tenir com a màxim dos decimals.",
   "bill_pay.title": "Cobra",
   "bill_pay.title_table": "Cobra · {table}",
+  "bill_pay.already_refunded": "Ja retornat",
   "bill_pay.total": "Total",
   "bill_pay.unanswered_title": "Pagament sense confirmar",
   "bill_pay.uncertain":

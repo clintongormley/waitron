@@ -123,11 +123,20 @@ export function hasTipHistory(balance: BillBalance) {
   );
 }
 
+export function alreadyRefundedRow(balance: BillBalance) {
+  return balance.alreadyRefunded
+    ? html`<div data-already-refunded>
+        ${billTotalPair(t("bill_pay.already_refunded"), "-" + balance.alreadyRefunded)}
+      </div>`
+    : nothing;
+}
+
 export function billPayBalance(balance: BillBalance | null): TemplateResult {
   if (balance === null) return html`<p class="muted" data-pay-balance>${t("bill_pay.reading")}</p>`;
   const over = overpaidOf(balance);
   return html`<dl class="balance" data-pay-balance aria-label=${t("bill_pay.balance")}>
     <div data-pay-total>${billTotalPair(t("bill_pay.total"), balance.total)}</div>
+    ${alreadyRefundedRow(balance)}
     ${
       hasTipHistory(balance)
         ? html`<div data-pay-tip-total>${billTotalPair(t("bill_pay.tip"), balance.tips)}</div>`
@@ -361,6 +370,7 @@ function paymentRow(
       ${timeout ? formMessage(t("card.payment_unconfirmed")) : nothing}
       ${
         payment.givenBack !== undefined &&
+        !payment.refunds.some((refund) => refund.state === "completed") &&
         compareDecimal(decimal(payment.givenBack), decimal("0")) > 0
           ? html`<p class="muted" data-payment-given-back>
               ${t("bill_pay.given_back").replace("{amount}", () => money(payment.givenBack!))}
@@ -505,13 +515,17 @@ export function paymentHistory(
       const amount = money(moneyPlus(refund.appliedAmount, refund.tipAmount));
       const at = refund.completedAt ?? refund.createdAt;
       const cash = (refund.method ?? payment.method) === "cash";
-      const label =
+      const kept =
         refund.keptTipAmount &&
         refund.keptTipAmount === refund.tipAmount &&
-        refund.appliedAmount === "0.00"
-          ? t(cash ? "find_page.tip_cash" : "find_page.tip_card")
-          : t(cash ? "find_page.history_cash" : "find_page.history_card");
-      const destination = !cash && payment.cardLast4 ? label + " " + payment.cardLast4 : label;
+        refund.appliedAmount === "0.00";
+      const destination = cash
+        ? t(kept ? "find_page.tip_cash" : "find_page.history_cash")
+        : payment.cardLast4
+          ? fill(t(kept ? "find_page.tip_digits" : "find_page.history_digits"), {
+              card: payment.cardLast4,
+            })
+          : t(kept ? "find_page.tip_card" : "find_page.history_card");
       const completed = refund.state === "completed";
       const waiting = refund.state === "pending";
       const summary = completed

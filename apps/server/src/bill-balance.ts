@@ -56,7 +56,7 @@ import {
 } from "./closed-bill-money.js";
 import { refundNeedsOf, type RefundNeeds } from "./refund-permission.js";
 import { billStaffNames, readKeeps } from "./kept-tip-shares.js";
-import { reopenedOwed } from "./reopened-bill-money.js";
+import { reopenedMoneyAt } from "./reopened-bill-money.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { sentCounterOrderWithoutReceipt } from "./sent-order-open.js";
 import type { TillSaleDeps } from "./working-order-context.js";
@@ -134,6 +134,7 @@ export interface BillPaymentView extends OutsideCardDetails {
 }
 
 export interface BillBalance {
+  alreadyRefunded?: Decimal;
   timeZone?: string;
   keeps?: { by: string; at: string; amount: Decimal }[];
   captureWarning?: import("@waitron/payments").CaptureMismatch;
@@ -152,7 +153,7 @@ export interface BillBalance {
   cancelled?: true;
   total: Decimal;
   /** The net applied of the received payments; on a settled or reopened bill, the total less what
-   * it owes ({@link closedBillMoney}, {@link reopenedOwed}), so a refund given back from a tender
+   * it owes ({@link closedBillMoney}, {@link reopenedMoneyAt}), so a refund given back from a tender
    * counts. */
   received: Decimal;
   /** Pending amounts still held against the bill, including cards counted as paid. */
@@ -501,14 +502,17 @@ export async function readBillBalance(
   );
   const { meal, due, issued } = await readBillFigures(tx, workingOrderId, advances, total);
   const funds = fundsOf(workingOrderId, meal, held);
+  const reopened =
+    order.status === "open" &&
+    issued !== undefined &&
+    (await isReopenedIn(tx, null, workingOrderId))
+      ? await reopenedMoneyAt(tx, workingOrderId, due)
+      : undefined;
+  const alreadyRefunded = reopened && money(subtractDecimal(due, centsToDecimal(reopened.due)));
   const owed =
     order.status === "settled"
       ? (await closedBillMoney(tx, [workingOrderId])).get(workingOrderId)?.owed
-      : order.status === "open" &&
-          issued !== undefined &&
-          (await isReopenedIn(tx, null, workingOrderId))
-        ? await reopenedOwed(tx, workingOrderId, due)
-        : undefined;
+      : reopened?.owed;
   const received =
     owed === undefined ? funds.received : subtractDecimal(funds.total, centsToDecimal(owed));
   const outstanding = subtractDecimal(subtractDecimal(funds.total, received), funds.reserved);
@@ -586,6 +590,7 @@ export async function readBillBalance(
     ...((order.status === "placed" || undecided.length > 0) &&
       issued?.dayClosed && { dayClosed: true }),
     total: money(funds.total),
+    ...(alreadyRefunded && compareDecimal(alreadyRefunded, ZERO) > 0 && { alreadyRefunded }),
     received: money(received),
     reserved: money(funds.reserved),
     outstanding: order.status === "abandoned" ? ZERO : money(outstanding),

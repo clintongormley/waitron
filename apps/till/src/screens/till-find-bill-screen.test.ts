@@ -563,6 +563,7 @@ async function checkTipReversal(returned: string, remaining: string, blocked: bo
     ["€4.00 kept as tip", expect.stringMatching(/^.+ 22:41 · by Ana$/), ""],
     ["Tip refunded in cash", expect.stringMatching(/^.+ 10:05 · by Pat$/), "−€" + returned],
   ]);
+  expect(sheet()!.querySelector("dl [data-last]")).toBeNull();
   expect(payment()?.value).toBe("€50.00");
   const text = words(sheet());
   for (const part of [

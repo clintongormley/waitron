@@ -63,8 +63,10 @@ export const catalanFindBill = {
   "find_page.tip_kept": "{amount} de propina",
   "find_page.tip_cash": "Propina retornada en efectiu",
   "find_page.tip_card": "Propina retornada a la targeta",
+  "find_page.tip_digits": "Propina retornada a la targeta {card}",
   "find_page.history_cash": "Retornat en efectiu",
   "find_page.history_card": "Retornat a la targeta",
+  "find_page.history_digits": "Retornat a la targeta {card}",
   "find_page.tip_changed": "Ha canviat la propina que es pot retornar.",
   "find_page.tip_permission":
     "Per retornar diners en efectiu cal el permís Fes devolucions en efectiu o el PIN d’algú que el tingui.",

@@ -20,10 +20,23 @@ export const historyStyles = css`
     white-space: nowrap;
   }
 
-  [data-history]:not(.payment-text > *) {
+  [data-pay-payments] li:not(.payment),
+  [data-history]:not([data-pay-payments] *) {
     border: 1px solid var(--wt-color-border);
     border-radius: var(--wt-radius-md);
+  }
+
+  [data-history]:not([data-pay-payments] *) {
     margin-block-start: var(--wt-space-2);
+  }
+
+  [data-pay-payments] .payment-text [data-history] {
+    --wt-menu-row-padding-start: 0px;
+    --wt-menu-row-padding-end: 0px;
+  }
+
+  [data-pay-payments] [data-payment-refund-ack] {
+    margin: 0 var(--wt-space-3) var(--wt-space-2);
   }
 
   [data-refund-state] {
