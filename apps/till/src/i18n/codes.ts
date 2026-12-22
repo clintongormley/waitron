@@ -16,7 +16,7 @@ import { en, es } from "./strings.js";
 import { currentLocale, named, pickLocale, t } from "./t.js";
 
 const JOIN_RETRY = {
-  "eu-ES": "Waitron zerbitzariak ezin du eskaera hau onartu une honetan.",
+  "eu-ES": "Waitron zerbitzariak ezin du parekatze-eskaera hau onartu une honetan.",
   en: "The box can't take this request right now.",
   es: "El servidor no puede aceptar esta solicitud ahora mismo.",
   "ca-ES": "El servidor no pot acceptar aquesta sol·licitud ara mateix.",

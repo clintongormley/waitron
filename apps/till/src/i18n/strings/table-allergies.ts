@@ -137,7 +137,7 @@ export const galicianTableAllergies = {
 
 export const basqueTableAllergies = {
   "allergens.as_served_none": "Ez da alergenorik adierazi",
-  "allergens.contains": "Honako hauek ditu",
+  "allergens.contains": "Baditu",
   "allergens.extras_not_reviewed": "Berrikusteko: {extras}",
   "allergens.recorded_when_sent": "Bidaltzean erregistratua",
   "allergens.sent_not_recorded": "Plater hau bidaltzean ez zen adierazpena erregistratu.",
@@ -152,7 +152,7 @@ export const basqueTableAllergies = {
   "allergy.back": "Atzera",
   "allergy.banner": "Alergia",
   "allergy.change": "Aldatu",
-  "allergy.contains_list": "Osagai hauek ditu: {allergens}",
+  "allergy.contains_list": "Baditu: {allergens}",
   "allergy.continue_anyway": "Jarraitu hala ere",
   "allergy.delete": "Ezabatu",
   "allergy.delete_message": "Mahaikide honi esleitutako platerak esleipenik gabe geratuko dira.",

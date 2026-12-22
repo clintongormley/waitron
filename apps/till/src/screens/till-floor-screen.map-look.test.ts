@@ -288,6 +288,16 @@ describe("till-floor-screen: the map's look", () => {
         map.shadowRoot!.querySelector('[data-table-id="t3"] [part="caption"]')?.textContent;
       await expect.poll(() => caption(fire)).toMatch(/Hasi orain\s*1′/);
       cleanupWidgets();
+      const named = await phoneMap(
+        {
+          party: party("p3", {
+            reminder: { groupId: "g3", dueAt: inMinutes(-1), courseName: "Mains" },
+          }),
+        },
+        29.4,
+      );
+      await expect.poll(() => caption(named)).toMatch(/Hasi: mains\s*1′/);
+      cleanupWidgets();
       const sold = await phoneMap({ signals: [unavailable] }, 29.4);
       await expect.poll(() => caption(sold)).toContain("Abisatu");
     } finally {

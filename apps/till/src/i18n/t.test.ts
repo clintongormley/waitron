@@ -478,3 +478,8 @@ it("names the other counter sections on All zones in Basque", () => {
   expect(t("counter.floor_preparing", "eu-ES")).toBe("Prestatzen");
   expect(t("counter.floor_parked_heading", "eu-ES")).toBe("Aparkatuta");
 });
+
+it("distinguishes a single table from the label of table one in Basque", () => {
+  expect(t("floor.job_table_one", "eu-ES")).toBe("Mahai bat");
+  expect(t("floor.job_free_one", "eu-ES")).toBe("Mahai bat libre");
+});
