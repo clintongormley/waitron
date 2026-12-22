@@ -118,16 +118,19 @@ describe("setup's Recovery pack step", () => {
     captureHandovers();
     vi.mocked(markPackUsed).mockClear().mockResolvedValueOnce(false);
     const restarted = api();
-    const health = Promise.withResolvers<"ready">();
+    let ready!: () => void;
+    const health = new Promise<"ready">((resolve) => {
+      ready = () => resolve("ready");
+    });
     restarted.getStatus = async () => {
       throw { status: 404 };
     };
-    restarted.getBoxHealth = () => health.promise;
+    restarted.getBoxHealth = () => health;
     const el = await mountStep({ onboardingIntent: "live", startDelayMs: 0, api: restarted });
     await userEvent.click(q(el, "[data-test=download]")!);
     await userEvent.click(q(el, "[data-test=pack-continue]")!);
     expect(markPackUsed).toHaveBeenCalledTimes(1);
-    health.resolve("ready");
+    ready();
     await expect.poll(() => q(el, "[data-test=links]")).toBeTruthy();
     expect(markPackUsed).toHaveBeenCalledTimes(2);
     expect(markPackUsed).toHaveBeenLastCalledWith(KEY);
