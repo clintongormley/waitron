@@ -142,7 +142,7 @@ export function keptTipRelation(inZones?: OrderZoneCondition): SQL {
       (select json_group_array(json_object('method',m.method,'last4',m.last4) order by m.method,m.last4)
         from bill_methods m where m.working_order_id = wo.id) as methods,
       (select group_concat(m.last4,' ') from bill_methods m where m.working_order_id = wo.id) as card_search
-    from shares k join working_orders wo on wo.id = k.working_order_id
+    from shares k cross join working_orders wo on wo.id = k.working_order_id
     left join sales s on s.working_order_id = wo.id
     left join invoice_series sr on sr.id = s.series_id
     left join persons person on person.id = k.kept_by

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "3f7ebdb8-97c7-4cbe-875a-bebd4acad545",
+  "id": "0e7d0fa9-6636-43f7-97f1-c44e81f42597",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -9584,6 +9584,14 @@
         }
       },
       "indexes": {
+        "bill_payments_held_idx": {
+          "name": "bill_payments_held_idx",
+          "columns": [
+            "working_order_id"
+          ],
+          "isUnique": false,
+          "where": "\"bill_payments\".\"held\" > 0"
+        },
         "bill_payments_submission_key": {
           "name": "bill_payments_submission_key",
           "columns": [

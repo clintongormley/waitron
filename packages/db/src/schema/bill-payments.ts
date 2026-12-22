@@ -99,6 +99,9 @@ export const billPayments = table(
       foreignColumns: [persons.id],
       name: "bill_payments_attested_by_fk",
     }).onDelete("restrict"),
+    index("bill_payments_held_idx")
+      .on(t.workingOrderId)
+      .where(sql`${t.held} > 0`),
     unique("bill_payments_submission_key").on(t.workingOrderId, t.submissionId),
     check("bill_payments_kind_ck", enumCheck(t.kind)),
     ...originChecks("bill_payments", t.source, t.deviceId),

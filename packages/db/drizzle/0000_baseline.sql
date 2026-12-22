@@ -1494,6 +1494,7 @@ CREATE TABLE `bill_payments` (
 	CONSTRAINT "bill_payments_attestation_ck" CHECK(("bill_payments"."attested_by" is null) = ("bill_payments"."attestation_note" is null) and ("bill_payments"."attested_by" is null or ("bill_payments"."state" <> 'pending' and coalesce(length(trim("bill_payments"."attestation_note")), 0) > 0)))
 );
 --> statement-breakpoint
+CREATE INDEX `bill_payments_held_idx` ON `bill_payments` (`working_order_id`) WHERE "bill_payments"."held" > 0;--> statement-breakpoint
 CREATE UNIQUE INDEX `bill_payments_submission_key` ON `bill_payments` (`working_order_id`,`submission_id`);--> statement-breakpoint
 CREATE TABLE `bill_advances` (
 	`id` text PRIMARY KEY NOT NULL,

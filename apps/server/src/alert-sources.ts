@@ -2,20 +2,7 @@
 // polls. The registry stamps each returned alert's `kind` and `area`; a source only supplies the
 // per-alert facts.
 
-import {
-  and,
-  eq,
-  exists,
-  gt,
-  ne,
-  inArray,
-  isNotNull,
-  isNull,
-  lt,
-  notExists,
-  or,
-  sql,
-} from "drizzle-orm";
+import { and, eq, exists, inArray, isNotNull, isNull, lt, notExists, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { deliversAsFullInvoiceSql } from "./invoice-selection.js";
 import {
@@ -31,7 +18,6 @@ import {
   billPayments,
   invoiceDeliveries,
   invoiceSeries,
-  parties,
   isA4Printer,
   printAgents,
   printJobs,
@@ -40,10 +26,8 @@ import {
   readNodeMembership,
   readVenueClock,
   sales,
-  workingOrders,
   type Transaction,
 } from "@waitron/db";
-import { centsToDecimal, businessDayAt, businessDayBounds, partyTablesName } from "@waitron/shared";
 import { listDevices } from "@waitron/layouts";
 import { isFencedStanding } from "@waitron/membership";
 import type { FiscalCertificateSeat } from "@waitron/fiscal";
@@ -88,10 +72,6 @@ import {
 import { FIRST_START_PENDING, type HostStreamView } from "./stream-host.js";
 import type { SpareFollowFacts } from "./spare-follow.js";
 import { readDrawerCloseReminders } from "./drawer-close-reminders.js";
-import { excessRefunds, undecidedPayments } from "./closed-bill-money.js";
-import { readBillExcess } from "./bill-payment-rows.js";
-import { refusalOrderName } from "./current-order-label.js";
-import { readPartyTables } from "./orders-list.js";
 import type { TtlCache } from "./ttl-cache.js";
 import "./errors.js";
 
@@ -1170,101 +1150,4 @@ export function drawerCloseAlertSource(): AlertSource {
   };
 }
 
-export function overpaidBillAlertSource(): AlertSource {
-  return {
-    area: "bills",
-    permission: "report.view",
-    async read({ tx, now }) {
-      const clock = await readVenueClock(tx);
-      const { startAt } = businessDayBounds(clock, businessDayAt(clock, now));
-      const bills = await tx
-        .select({
-          id: workingOrders.id,
-          partyId: parties.id,
-          orderNumber: workingOrders.orderNumber,
-          label: workingOrders.label,
-          tableNames: parties.tableNames,
-          status: workingOrders.status,
-          openedAt: workingOrders.trustedOpenedAt,
-          billName: workingOrders.billName,
-          billNumber: workingOrders.billNumber,
-          source: sales.source,
-        })
-        .from(workingOrders)
-        .leftJoin(parties, eq(parties.id, workingOrders.partyId))
-        .leftJoin(sales, eq(sales.workingOrderId, workingOrders.id))
-        .where(
-          and(
-            or(
-              and(or(isNull(workingOrders.partyId),eq(parties.state, "open")), inArray(workingOrders.status, ["open", "placed"])),
-              eq(workingOrders.status, "settled"),
-            ),
-            eq(workingOrders.beforeRestore, false),
-            lt(workingOrders.trustedOpenedAt, startAt),
-            or(isNull(sales.id), eq(sales.source, "business_day_close")),
-            exists(
-              tx
-                .select({ id: billPayments.id })
-                .from(billPayments)
-                .where(
-                  and(
-                    eq(billPayments.workingOrderId, workingOrders.id),
-                    eq(billPayments.state, "received"),
-                    or(ne(workingOrders.status, "settled"), gt(billPayments.held, 0)),
-                  ),
-                ),
-            ),
-          ),
-        );
-      const tables = await readPartyTables(
-        tx,
-        bills.flatMap((bill) => (bill.partyId === null ? [] : [bill.partyId])),
-        { currentOnly: true },
-      );
-      const alerts: OngoingAlert[] = [];
-      for (const bill of bills) {
-        const table =
-          bill.partyId === null
-            ? bill.label || refusalOrderName(bill.orderNumber, undefined)
-            : partyTablesName(bill.tableNames ?? tables.get(bill.partyId) ?? []);
-        if (table === "") continue;
-        const excess =
-          bill.status === "settled"
-            ? centsToDecimal(
-                (await undecidedPayments(tx, bill.id)).reduce((sum, move) => sum + move.cents, 0),
-              )
-            : (await readBillExcess(tx, bill.id, { receivedOnly: true })).excess;
-        if (excess === undefined || excess === "0.00") continue;
-        const { billName, billNumber } = bill;
-        const billLabel = billName !== null ? "named" : billNumber !== null ? "numbered" : "plain";
-        const alert = {
-          key: `bill.refund_due:${bill.id}`,
-          severity: "warning",
-          since: businessDayBounds(clock, businessDayAt(clock, new Date(bill.openedAt!))).endAt,
-          params: { table, amount: excess, billLabel, billName, billNumber },
-        } as const;
-        alerts.push(
-          bill.source === null
-            ? { ...alert, code: "bill.refund_due_open" }
-            : { ...alert, code: "bill.refund_due_issued" },
-        );
-      }
-      for (const row of excessRefunds(tx)) {
-        alerts.push({
-          key: `bill.excess_refund:${row.payment}`,
-          severity: "error",
-          code: "bill.excess_refund",
-          ...(row.orderId ? { screen: "orders" } : {}),
-          since: row.since,
-          params: {
-            ...(row.orderId ? { orderId: row.orderId } : {}),
-            ...(row.receipt ? { receipt: true } : {}),
-            invoice: formatInvoiceNumber(row.code, row.number),
-            amount: centsToDecimal(row.excess),
-          },
-        });
-      }
-      return alerts;
-    },
-  };
-}
+export { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
