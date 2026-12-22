@@ -1,4 +1,9 @@
-import { BUILT_IN_LABEL, PERSON_ROLE_NAMES, pickStaffText } from "@waitron/shared";
+import {
+  formatAbsoluteTime,
+  BUILT_IN_LABEL,
+  PERSON_ROLE_NAMES,
+  pickStaffText,
+} from "@waitron/shared";
 import { mailLanguage, mailWords } from "./i18n/mail-words.js";
 import { expected } from "./testing/i18n/account-mail-words.js";
 import {
@@ -219,6 +224,7 @@ it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
           notAfter: new Date(now.getTime() + 86400000),
         }),
       );
+      if (change === "removed") await suite.db.delete(roles).where(eq(roles.id, "custom"));
       const send = vi.fn(async () => ({ status: "sent" as const }));
       await runMailPass({
         db: suite.db,
@@ -239,7 +245,11 @@ it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
         expect.anything(),
         expect.objectContaining({
           subject: copy[change].subject(label),
-          text: expect.stringContaining(" " + label + " "),
+          text: copy[change].text(
+            "Editor",
+            label,
+            formatAbsoluteTime(now.toISOString(), locale, { timeZone: "Europe/Madrid" }),
+          ),
         }),
       );
     }
