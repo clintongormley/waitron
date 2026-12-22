@@ -45,7 +45,6 @@ const connectionCa = {
   warning:
     "Comprova la pàgina que s’obre. Continua només si HTTPS no mostra cap avís de certificat.",
   language: "Idioma",
-  languageName: "Català",
 };
 export const CONNECTION_TEXT = {
   "ca-ES": connectionCa,
@@ -79,7 +78,6 @@ export const CONNECTION_TEXT = {
       "Si este dispositiu bloqueja la instal·lació del certificat, utilitza’n un del local que la permeta.",
     warning:
       "Comprova la pàgina que s’obri. Continua només si HTTPS no mostra cap avís de certificat.",
-    languageName: "Valencià",
   },
   en: {
     title: "Set up secure connection",
@@ -120,7 +118,6 @@ export const CONNECTION_TEXT = {
     continue: "Continue to Waitron",
     warning: "Check the page that opens: continue only when HTTPS shows no certificate warning.",
     language: "Language",
-    languageName: "English",
   },
   es: {
     title: "Configurar conexión segura",
@@ -167,7 +164,6 @@ export const CONNECTION_TEXT = {
     warning:
       "Comprueba la página que se abre: continúa solo si HTTPS no muestra avisos del certificado.",
     language: "Idioma",
-    languageName: "Español",
   },
 } as const;
 

@@ -278,7 +278,7 @@ const MALFORMED_PRODUCER_ES =
 const SALES_NOT_STARTED_EN = "This box did not start selling.";
 const SALES_NOT_STARTED_ES = "Este servidor no ha empezado a vender.";
 
-// A venue’s fiscal records cannot be recreated. Never suggest wiping them.
+// A venue’s fiscal records cannot be recreated. Never suggest wiping them (owner, 2026-09-10).
 export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords>>> = {
   "provisioning.database_ahead": {
     ...regional(

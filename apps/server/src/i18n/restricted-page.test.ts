@@ -8,6 +8,18 @@ import {
 
 describe("stepped-down page wording", () => {
   it.each([
+    ["ca-ES", "es perdran si s’esborra aquest servidor", "Comprova l’hora dels dos servidors"],
+    [
+      "ca-ES-valencia",
+      "es perdran si s’esborra este servidor",
+      "Comprova l’hora dels dos servidors",
+    ],
+    ["gl-ES", "perderanse se se borra este servidor", "Comproba a hora dos dous servidores"],
+  ] as const)("warns about unsaved hours and both clocks in %s", (locale, loss, clocks) => {
+    expect(RESTRICTED_RETURN_WORDS[locale]["hours-refused"]).toContain(loss);
+    expect(RESTRICTED_RETURN_WORDS[locale].clock).toContain(clocks);
+  });
+  it.each([
     ["ca-ES", "Mantén aquest servidor encès", "accepti la diferència", "només"],
     ["ca-ES-valencia", "Mantín este servidor encés", "accepte la diferència", "només"],
     ["gl-ES", "Mantén este servidor acendido", "acepte a diferenza", "só está nel"],
