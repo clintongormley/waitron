@@ -778,12 +778,6 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
 
 _Formerly A5, and the logging part of A9._ Detail: [backlog/alerts.md](backlog/alerts.md).
 
-- **A982. Logging Slice 2 — one-touch bug report.** Signed-in till users can save a report on the box.
-  Managers can read, download and delete it in Diagnostics. Saving from Dashboard remains in
-  [PR 2 of the local report plan](superpowers/plans/2026-12-22-k-a982-s2-reports.md).
-  Cloud forwarding and automatic crash or freeze reports are separate.
-  [Detail](backlog/alerts.md#logging-diagnostics--one-touch-bug-report-a9-slice-1-landed-192).
-
 ### Working time and staff
 
 _Formerly A10; part of A9._ Detail: [backlog/workforce.md](backlog/workforce.md).

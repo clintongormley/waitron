@@ -34,9 +34,12 @@ export const catalanDiagnostics = {
   "problem_report.cloud_scope":
     "Revisa l’annex abans d’enviar-lo a Waitron Cloud. La descàrrega desa l’activitat d’aquest navegador i la teva descripció en un fitxer.",
   "problem_report.description_review":
-    "Un administrador pot revisar la teva descripció en aquest servidor i decidir si l’envia.",
+    "Després de desar, pots enviar aquest resum a Waitron Cloud. Un administrador revisa la teva descripció abans d’enviar-la.",
+  "problem_report.local_scope": "«Informa d’un problema» desa aquest informe al servidor.",
+  "problem_report.readers": "Els responsables i administradors el poden llegir.",
+  "problem_report.saved_title": "Informe desat",
   "problem_report.description_direct":
-    "Quan envies l’informe, també envies la teva descripció a Waitron Cloud.",
+    "Després de desar, pots enviar aquest resum i la teva descripció a Waitron Cloud.",
   "problem_report.description_waiting":
     "La teva descripció està pendent que un administrador l’enviï.",
   "problem_report.description_queued": "La teva descripció és a la cua d’enviament.",
@@ -73,8 +76,11 @@ export const catalanDiagnostics = {
 
 export const valencianDiagnostics = {
   "problem_report.file_failed": "No s’ha pogut carregar este informe.",
+  "problem_report.local_scope": "«Informa d’un problema» guarda este informe en el servidor.",
+  "problem_report.readers": "Els responsables i administradors el poden llegir.",
+  "problem_report.saved_title": "Informe guardat",
   "problem_report.description_direct":
-    "Quan envies l’informe, també envies la teua descripció a Waitron Cloud.",
+    "Després de guardar, pots enviar este resum i la teua descripció a Waitron Cloud.",
   "diagnostics.action.resume": "Reprén",
   "diagnostics.no_matches": "Cap línia del registre no coincidix amb la busca.",
   "diagnostics.filter.search": "Busca en el registre",
@@ -85,7 +91,7 @@ export const valencianDiagnostics = {
   "problem_report.cloud_scope":
     "Revisa l’annex abans d’enviar-lo a Waitron Cloud. La descàrrega guarda l’activitat d’este navegador i la teua descripció en un fitxer.",
   "problem_report.description_review":
-    "Un administrador pot revisar la teua descripció en este servidor i decidir si l’envia.",
+    "Després de guardar, pots enviar este resum a Waitron Cloud. Un administrador revisa la teua descripció abans d’enviar-la.",
   "problem_report.description_waiting":
     "La teua descripció està pendent que un administrador l’envie.",
   "problem_report.description_queued": "La teua descripció està en la cua d’enviament.",

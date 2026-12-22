@@ -24,15 +24,10 @@ separate follow-ups.
 **2026-12-22 update:** The watcher cleared the [local report plan](../superpowers/plans/2026-12-22-k-a982-s2-reports.md)
 for Slice 2. Keep the preview in a file on the box for manager review, outside backups. The plan
 replaces the proposed table and server log collection below. The owner approved the revised drawings on 22 December 2026.
-The till can now save its preview and managers can open, download and delete it in Diagnostics.
-Dashboard still needs its own save action. Setup stays download-only.
+Signed-in staff can save the till or Dashboard preview on the box. Managers can open, download
+and delete it in Diagnostics. Setup stays download-only. Cloud descriptions still have their
+own administrator review. Combining the lists waits for a drawing (watcher, 22 December 21:09).
 
-- **Slice 2 — one-touch bug report.** A `bug_reports` table (`local`, grants in its
-  module's set), a capture endpoint that FREEZES a self-contained bundle (the projected client
-  trail + `LogReader.byRequestIds()` + environment), a `wt-report-dialog`
-  and "Report a problem" trigger in the till and dashboard chrome, and a GitHub-ready markdown
-  serialiser. Send only the client trail fields projected by
-  `captureClientReport` (`packages/diagnostics/src/client-report.ts`).
 - **Slice 3 — triage and forwarding.** A dashboard _Problem reports_ screen and automated GitHub-issue
   creation (through Waitron Cloud — see below).
 - **Owner decisions 2026-09-24 — crash and freeze reports, and where reports go.** These extend

@@ -40,6 +40,16 @@ export class DashboardProblemReport extends LitElement {
 
   override render() {
     if (!reportAvailable()) return nothing;
+    const copy = staffProblemReportCopy(t);
+    if (this.api)
+      copy.local = {
+        scope: t("problem_report.local_scope"),
+        readers: t("problem_report.readers"),
+        saved: t("problem_report.saved_title"),
+        details: t("problem_report.details"),
+        close: t("action.close"),
+        failed: t("problem_report.review_failed"),
+      };
     return html`<wt-button
         data-report-problem
         variant="ghost"
@@ -52,7 +62,7 @@ export class DashboardProblemReport extends LitElement {
         }}
         ><wt-icon name="report-problem" size="lg"></wt-icon
       ></wt-button>
-      ${this.report.renderDialog(staffProblemReportCopy(t), this.api)}`;
+      ${this.report.renderDialog(copy, this.api)}`;
   }
 }
 declare global {

@@ -239,6 +239,7 @@ it.each([
 it("downloads exactly the visible file, releases its URL and makes no network or storage write", async () => {
   const { dialog } = await fixture();
   await describeProblem(dialog, "The bill is hard to read.");
+  expect(dialog.shadowRoot!.querySelector("[data-save]")).toBeNull();
   const visible = preview(dialog),
     urls: string[] = [],
     blobs: Blob[] = [];
@@ -309,6 +310,7 @@ it.each([
           attachment: '{"version":"1.2.3"}',
           admin,
         });
+      if (url === "/management-api/problem-reports") return Response.json({});
       expect(init.body).toBe(text ? JSON.stringify({ description: text }) : undefined);
       return Response.json({ delivery: "sent", description: result });
     });
@@ -322,12 +324,22 @@ it.each([
           )?.text,
       )
       .toBe('{"version":"1.2.3"}');
+    expect(dialog.shadowRoot!.querySelector("[data-send]")).toBeNull();
+    await userEvent.click(dialog.shadowRoot!.querySelector<WtButton>("[data-save]")!);
+    await expect
+      .poll(() => dialog.shadowRoot!.querySelector("wt-modal")?.heading)
+      .toBe("Report saved");
+    expect(urls).toEqual([
+      "GET /management-api/problem-reports/preview",
+      "POST /management-api/problem-reports",
+    ]);
     await userEvent.click(dialog.shadowRoot!.querySelector<WtButton>("[data-send]")!);
     await expect
       .poll(() => dialog.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim())
       .toBe(status);
     expect(urls).toEqual([
       "GET /management-api/problem-reports/preview",
+      "POST /management-api/problem-reports",
       "POST /management-api/problem-reports/preview/send",
     ]);
   },
@@ -339,14 +351,17 @@ it.each([
   ["Printer jammed", "cloud.not_configured", "es-ES", "No se ha podido enviar el informe."],
   ["Printer jammed", "cloud.busy", "en-GB", "Could not send the report with the description."],
 ] as const)("recovery for %s and %s in %s", async (description, code, locale, message) => {
-  const api = new DashboardApi("", async (_, init) =>
-    init.method === "GET"
-      ? Response.json({ available: true, id: "preview", attachment: '{"version":"1.2.3"}' })
-      : Response.json({ error: { code, params: {} } }, { status: 409 }),
+  const api = new DashboardApi("", async (url, init) =>
+    url === "/management-api/problem-reports"
+      ? Response.json({})
+      : init.method === "GET"
+        ? Response.json({ available: true, id: "preview", attachment: '{"version":"1.2.3"}' })
+        : Response.json({ error: { code, params: {} } }, { status: 409 }),
   );
   const { dialog } = await fixture(api, locale);
-  await expect.poll(() => dialog.shadowRoot!.querySelector("[data-send]")).not.toBeNull();
   if (description) await describeProblem(dialog, description);
+  await userEvent.click(dialog.shadowRoot!.querySelector<WtButton>("[data-save]")!);
+  await expect.poll(() => dialog.shadowRoot!.querySelector("[data-send]")).not.toBeNull();
   await userEvent.click(dialog.shadowRoot!.querySelector<WtButton>("[data-send]")!);
   await expect.poll(() => dialog.shadowRoot!.querySelector("wt-form-actions")?.error).toBe(message);
   expect(dialog.shadowRoot!.querySelector<WtButton>("[data-download]")!.disabled).toBe(false);
@@ -361,4 +376,47 @@ it("reports a Spanish dashboard's language as Spanish", async () => {
   const dialog = el.shadowRoot!.querySelector<WtReportDialog>("wt-report-dialog")!;
   await dialog.updateComplete;
   expect(data(preview(dialog)).client.locale).toBe("es");
+});
+
+it("keeps the Dashboard preview for download and retry when the session expires", async () => {
+  const files: unknown[] = [];
+  const api = new DashboardApi("", async (_, init) => {
+    if (init.method === "GET") return Response.json({ available: false });
+    files.push(JSON.parse(String(init.body)));
+    return files.length === 1
+      ? Response.json(
+          { error: { code: "management_session.expired", params: {} } },
+          { status: 401 },
+        )
+      : Response.json({});
+  });
+  const { dialog } = await fixture(api);
+  await describeProblem(dialog, "Printer jam");
+  const root = dialog.shadowRoot!;
+  const text = preview(dialog);
+  const save = root.querySelector<WtButton>("[data-save]");
+  expect(save).not.toBeNull();
+  await userEvent.click(save!);
+  await expect
+    .poll(() => root.querySelector("wt-form-actions")?.error)
+    .toBe("Request unsuccessful, please try again.");
+  expect(preview(dialog)).toBe(text);
+  expect(root.querySelector<WtButton>("[data-download]")!.disabled).toBe(false);
+  await userEvent.click(save!);
+  await expect.poll(() => root.querySelector("wt-modal")?.heading).toBe("Report saved");
+  const file = { reportId: data(text).id, text, description: "Printer jam" };
+  expect(files).toEqual([file, file]);
+});
+
+it("offers only download while offline and returns Save on reconnect", async () => {
+  const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  const { dialog } = await fixture(
+    new DashboardApi("", async () => Response.json({ available: false })),
+  );
+  const root = dialog.shadowRoot!;
+  expect(root.querySelector("[data-save]")).toBeNull();
+  expect(root.querySelector<WtButton>("[data-download]")!.disabled).toBe(false);
+  online.mockReturnValue(true);
+  window.dispatchEvent(new Event("online"));
+  await expect.poll(() => root.querySelector("[data-save]")).not.toBeNull();
 });

@@ -10,6 +10,8 @@ an alert says to. To read the box's log, use **Diagnostics** instead.
 To keep a file about a problem in the dashboard, choose the speech-bubble button with an exclamation mark
 in the top banner (**Report a problem**). You can use it before signing in too. Open the dashboard
 over HTTPS if the button is missing.
+When signed in and online, open **Technical details** to check the file. Choose **Report a problem** to save it on the box for managers and administrators. Before signing in or while offline, you can only download it. Sending to Cloud is a separate step after saving.
+
 During setup, choose **Report a problem** in the page header. You can keep a report even if
 the box cannot answer or this already-open page loses its connection.
 If you see **Send to Waitron Cloud**, review the Cloud attachment before sending it. It contains
@@ -37,7 +39,7 @@ venue’s time zone. Use the date in front of the time to spot entries from earl
 event, detail or request ID. You can leave out accents or enter part of a request ID. To reproduce a problem, choose **Turn on detailed logging**. Right after
 reproducing the problem, choose **All levels (last 5 minutes)**.
 
-Under **Problem reports**, choose **Refresh reports** to see new reports from tills. Open a report to read the description, expand **Technical details** or choose **Download report**. **Delete…** removes the report from the box once you confirm.
+Under **Problem reports**, choose **Refresh reports** to see new reports from tills and the dashboard. Open a report to read the description, expand **Technical details** or choose **Download report**. **Delete…** removes the report from the box once you confirm.
 
 As an administrator, read staff descriptions under **Problem descriptions awaiting review**.
 Choose **Send description** to share one with Waitron Cloud or **Discard description** to delete

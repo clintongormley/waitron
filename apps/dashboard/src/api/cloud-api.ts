@@ -164,6 +164,12 @@ export class CloudApi extends OrdersApi {
     super(request);
     this.#request = request;
   }
+  saveProblemReport(
+    file: { reportId: string; text: string; description: string },
+    signal: AbortSignal,
+  ): Promise<void> {
+    return this.#request("/management-api/problem-reports", "POST", file, { signal });
+  }
   previewProblemReport(signal: AbortSignal): ReturnType<ReportDialogCloud["previewProblemReport"]> {
     return this.#request("/management-api/problem-reports/preview", "GET", undefined, {
       passive: true,

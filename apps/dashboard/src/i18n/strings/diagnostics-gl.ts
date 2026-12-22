@@ -34,9 +34,12 @@ export const galicianDiagnostics = {
   "problem_report.cloud_scope":
     "Revisa o informe adxunto antes de envialo a Cloud. A descarga garda a actividade deste navegador e a túa descrición nun ficheiro.",
   "problem_report.description_review":
-    "Unha persoa administradora pode revisar a túa descrición neste servidor e decidir se a envía.",
+    "Despois de gardar, podes enviar este resumo a Waitron Cloud. Unha persoa administradora revisa a túa descrición antes de enviala.",
+  "problem_report.local_scope": "«Informa dun problema» garda este informe no servidor.",
+  "problem_report.readers": "Os responsables e administradores poden lelo.",
+  "problem_report.saved_title": "Informe gardado",
   "problem_report.description_direct":
-    "Ao enviar este informe tamén envías a túa descrición a Waitron Cloud.",
+    "Despois de gardar, podes enviar este resumo e a túa descrición a Waitron Cloud.",
   "problem_report.description_waiting":
     "A túa descrición está pendente de que a envíe unha persoa administradora.",
   "problem_report.description_queued": "A túa descrición está en cola para o envío.",
