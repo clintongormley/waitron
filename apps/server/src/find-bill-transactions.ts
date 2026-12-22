@@ -112,12 +112,12 @@ export function keptTipRelation(inZones?: OrderZoneCondition): SQL {
     select bp.working_order_id, k.kept_by, k.kept_at,
       row_number() over (partition by bp.working_order_id order by k.kept_at desc,k.rowid desc) as position,
       sum(k.amount) over (partition by bp.working_order_id) as amount_cents
-    from bill_kept_tips k join bill_payments bp on bp.id = k.bill_payment_id
+    from bill_kept_tips k cross join bill_payments bp on bp.id = k.bill_payment_id
   ), bill_methods as (
     select distinct bp.working_order_id, bp.method, pay.card_last4 as last4
     from bill_payments bp left join payments pay on bp.method = 'card'
       and pay.bill_payment_id = bp.id and pay.state in ('captured','refunded','partially_refunded')
-    where bp.state = 'received'
+    where bp.state = 'received' and bp.working_order_id in (select working_order_id from shares)
   ), transactions as (
     select wo.id, wo.id as working_order_id, null as sale_id, null as refund_id,
       k.kept_at as issued_at, sr.code || '/' || s.invoice_number as invoice_number, 'tip' as type, null as customer_name,
@@ -225,7 +225,12 @@ function filtered(query: TransactionsQuery, dates: DateWindow): SQL {
     );
   else if (query.type !== undefined && query.type !== "overpaid")
     clauses.push(sql`r.type = ${query.type}`);
-  if (query.staffId !== undefined) clauses.push(sql`r.operator_id = ${query.staffId}`);
+  if (query.staffId !== undefined)
+    clauses.push(
+      query.type === "overpaid"
+        ? sql`r.working_order_id in (select working_order_id from shares where kept_by = ${query.staffId})`
+        : sql`r.operator_id = ${query.staffId}`,
+    );
   return sql.join(clauses, sql` and `);
 }
 
@@ -294,6 +299,7 @@ export async function readFindTransactions(
     amount === null
       ? sql`null`
       : sql`case when abs(r.amount_cents) = ${amount.cents} then 'amount'
+          ${query.type === "overpaid" ? sql`when r.amount_cents - coalesce((select amount from reversed where working_order_id=r.working_order_id),0) = ${amount.cents} then 'amount'` : sql``}
           when r.type = 'tip' and exists(select 1 from bill_payments bp
             where bp.working_order_id = r.working_order_id and bp.state = 'received'
               and bp.applied + bp.tip = ${amount.cents}) then 'payment'
@@ -312,7 +318,16 @@ export async function readFindTransactions(
         : sql`coalesce(m.word_rank, case when m.amount_match is not null then 1e18 end)`;
   const relation =
     query.type === "overpaid" ? keptTipRelation(inZones) : findTransactionsRelation(inZones);
-  const ranked = sql`${relation}, matched as (
+  const reversed =
+    query.type === "overpaid" && amount !== null
+      ? sql`, reversed as materialized (
+    select bp.working_order_id,sum(f.kept_tip_amount) as amount from refunds f
+    left join tenders t on t.id = f.tender_id
+    join bill_payments bp on bp.id = coalesce(f.bill_payment_id,t.bill_payment_id)
+    where f.state <> 'failed' and f.kept_tip_amount > 0 group by bp.working_order_id
+  )`
+      : sql``;
+  const ranked = sql`${relation}${reversed}, matched as (
     select r.*, ${words} as word_rank, ${amountMatch} as amount_match from transactions r
   ), ranked as materialized (select m.*, ${rank} as search_rank from matched m)`;
   const where = filtered(query, dates);

@@ -352,6 +352,12 @@ describe("settled-tender refund ledger", () => {
     expect(triggerRaised(error, REFUND_CHANGE_REFUSAL)).toBe(true);
   });
 
+  it("refuses rewriting the kept part of a reserved tip", async () => {
+    const refundId = await insert({ applied_amount: 0, tip_amount: 100 });
+    const error = await captureError(() => update(refundId, sql`kept_tip_amount = 50`));
+    expect(triggerRaised(error, REFUND_CHANGE_REFUSAL)).toBe(true);
+  });
+
   it("records send intent, fixed pre-send references and a stable provider event before completing once", async () => {
     const refundId = await insert();
     await update(refundId, sql`sent_at = ${AT}, send_count = 1, refs_before_send = '["re_old"]'`);

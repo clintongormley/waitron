@@ -6,6 +6,7 @@ import { SQLiteSyncDialect } from "drizzle-orm/sqlite-core";
 import {
   allocateInvoiceNumber,
   billAdvances,
+  billKeptTips,
   billPayments,
   invoiceSeries,
   persons,
@@ -1584,4 +1585,21 @@ it("finds one kept tip across two payments without an invoice, within zone and s
       }),
     ]),
   });
+  await inTx(venue, (tx) =>
+    tx.insert(billKeptTips).values({
+      billPaymentId: cash.id,
+      amount: 100,
+      keptBy: venue.supervisorId,
+      keptAt: "2025-01-01T12:00:00.000Z",
+    }),
+  );
+  expect
+    .soft((await inTx(venue, (tx) => readFindBillOptions(tx))).transactionStaff.map((p) => p.id))
+    .toContain(venue.supervisorId);
+  for (const staffId of [venue.supervisorId, venue.operatorId]) {
+    expect
+      .soft(await list({ type, staffId }))
+      .toMatchObject({ total: 1, rows: [{ amount: "6.00" }] });
+  }
+  expect(await list({ type, staffId: venue.adminId })).toMatchObject({ total: 0 });
 });

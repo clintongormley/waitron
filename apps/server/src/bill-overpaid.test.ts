@@ -1273,6 +1273,13 @@ describe("a bill reopened in place and left owing less than it was paid", () => 
     expect(after.map((s) => s.amount)).toEqual(["10.00", "10.00"]);
     expect(after.reduce((sum, s) => sum + Number(s.refundable), 0)).toBe(16);
     expect(after.flatMap((s) => s.refunds)).toMatchObject([{ amount: "4.00" }]);
+    for (const q of ["€20.00", "€16.00"]) {
+      expect(
+        (await inTx(venue, (tx) => readFindTransactions(tx, { ...filter, q }))).rows.map(
+          (r) => r.workingOrderId,
+        ),
+      ).toContain(tabId);
+    }
   });
 
   it("keeps only the money left after a refund through the newer tender", async () => {

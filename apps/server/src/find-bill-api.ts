@@ -30,7 +30,10 @@ export async function readFindBillOptions(
   ) => sql`select operator_id as id,coalesce(staff_name,operator_id) as name
     from (${relation} select operator_id,staff_name from transactions) where operator_id is not null`;
   const { rows: transactionStaff } = await tx.execute<{ id: string; name: string }>(
-    sql`${staff(findTransactionsRelation(inZones))} union ${staff(keptTipRelation(inZones))} order by name,id`,
+    sql`${staff(findTransactionsRelation(inZones))} union
+       select person.id,person.display_name as name from (${keptTipRelation(inZones)}
+         select distinct k.kept_by from shares k join transactions r on r.working_order_id=k.working_order_id
+       ) keepers join persons person on person.id=keepers.kept_by order by name,id`,
   );
   const { timeZone } = await readVenueClock(tx);
   return { timeZone, transactionStaff };
