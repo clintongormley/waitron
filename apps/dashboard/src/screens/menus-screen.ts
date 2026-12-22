@@ -67,7 +67,6 @@ import "@waitron/ui/src/components/wt-toast.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-icon-button.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
-import "@waitron/ui/src/components/wt-menu-row.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -86,6 +85,7 @@ import "../widgets/section-add-products.js";
 import "../widgets/device-home-preview.js";
 import "../widgets/home-shortcut-picker.js";
 import "../widgets/menu-patch-dialog.js";
+import { renderPatchAction } from "../widgets/menu-patch-tree.js";
 import "../widgets/status-dot.js";
 import "../widgets/menu-copy-dialog.js";
 import "../widgets/menu-delete-dialog.js";
@@ -146,7 +146,6 @@ import {
   placesOf,
 } from "./menu-section-address.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { guideHref } from "../help-guide.js";
 import { codeMessage, codeOf, fieldOf, paramsOf } from "../i18n/codes.js";
 import {
   menuEditorHeading,
@@ -1930,7 +1929,9 @@ export class MenusScreen extends LitElement {
               >${t("menus.copy")}</wt-button
             >${
               typeof menu.status !== "string" && menu.status.state !== "unpublished"
-                ? this.#renderPatchAction(menu)
+                ? renderPatchAction(menu.id, () => {
+                    this.patching = { id: menu.id, name: menu.name };
+                  })
                 : nothing
             }${rowActionTail(true, [
               html`<wt-button
@@ -2955,23 +2956,6 @@ export class MenusScreen extends LitElement {
       panel()?.requestPublish(event, preview),
     );
     return schedule === nothing && publish === nothing ? nothing : html`${schedule}${publish}`;
-  }
-
-  #renderPatchAction(menu: MenuRow) {
-    return html`<wt-menu-row
-      help=${t("menus.patch_live_help")}
-      help-label=${t("menus.patch_live_help_label")}
-      guide-href=${guideHref("products.patch-live-menu")}
-      guide-label=${t("menus.patch_live_help_guide")}
-      ><wt-button
-        icon="menu-edit"
-        data-test=${`patch-${menu.id}`}
-        @click=${() => {
-          this.patching = { id: menu.id, name: menu.name };
-        }}
-        >${t("menus.patch_live")}</wt-button
-      ></wt-menu-row
-    >`;
   }
 
   #renderPatchDialog() {

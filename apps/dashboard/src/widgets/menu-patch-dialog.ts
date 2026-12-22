@@ -75,7 +75,7 @@ import {
 import { conjunctionList } from "../i18n/list.js";
 import { localTimeWords } from "./menu-publications.js";
 import { menuPatchDialogStyles } from "./menu-patch-dialog-styles.js";
-import { matching, findNode, renderPatchTree } from "./menu-patch-tree.js";
+import { matching, findNode, renderPatchTree, renderVariants } from "./menu-patch-tree.js";
 
 const TRANSLATED = new Set(["customerName", "names", "description"]);
 
@@ -1048,38 +1048,13 @@ export class MenuPatchDialog extends LitElement {
       (field) => this.#liveValue(target, field) !== undefined,
     );
     const offer = target.kind === "offer" ? this.live!.document.offers[target.menuItemId]! : null;
-    const variants = offer?.variants ?? [];
     return html`<div class="form" data-test="form">
       <h3 tabindex="-1">${label}</h3>
       ${fields.map((field) => this.#renderField(target, field))}
-      ${
-        variants.length === 0
-          ? nothing
-          : html`<p class="note" data-test="variants-note">${t("menu_patch.variants_note")}</p>
-              <h4>${t("menu_patch.variants")}</h4>
-              <ul>
-                ${variants.map((variant) => {
-                  const target: MenuPatchTarget = {
-                    kind: "variant",
-                    menuItemId: offer!.id,
-                    variantId: variant.id,
-                  };
-                  return html`<li class="variant" data-test="variant">
-                    <button
-                      type="button"
-                      class="link"
-                      data-test="variant-link"
-                      @click=${() => void this.#pick(target)}
-                    >
-                      ${variant.name}
-                    </button>
-                    <span class="variant-values" data-test="variant-values"
-                      >${this.#variantValues(target)}</span
-                    >
-                  </li>`;
-                })}
-              </ul>`
-      }
+      ${renderVariants(offer, {
+        pick: (target) => this.#pick(target),
+        values: (target) => this.#variantValues(target),
+      })}
     </div>`;
   }
 

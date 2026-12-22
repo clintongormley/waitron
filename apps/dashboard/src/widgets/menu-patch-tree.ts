@@ -1,6 +1,9 @@
 import { html, nothing, type TemplateResult } from "lit";
-import { foldForSearch, type TextSearch } from "@waitron/shared";
+import { foldForSearch, type MenuDocument, type TextSearch } from "@waitron/shared";
+import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-menu-row.js";
 import type { MenuPatchTarget } from "../api/client.js";
+import { guideHref } from "../help-guide.js";
 import { t } from "../i18n/t.js";
 import { targetKey, type PatchTreeNode } from "./menu-patch-draft.js";
 import "./status-dot.js";
@@ -72,4 +75,47 @@ function renderNode(target: MenuPatchTarget, label: string, state: PatchTreeStat
         : nothing
     }
   </button>`;
+}
+
+/** The variants under a product's fields, each with its price. */
+export function renderVariants(
+  offer: MenuDocument["offers"][string] | null,
+  state: { pick(target: MenuPatchTarget): Promise<void>; values(target: MenuPatchTarget): string },
+): TemplateResult | typeof nothing {
+  if (offer === null || offer.variants.length === 0) return nothing;
+  return html`<p class="note" data-test="variants-note">${t("menu_patch.variants_note")}</p>
+    <h4>${t("menu_patch.variants")}</h4>
+    <ul>
+      ${offer.variants.map((variant) => {
+        const target: MenuPatchTarget = {
+          kind: "variant",
+          menuItemId: offer.id,
+          variantId: variant.id,
+        };
+        return html`<li class="variant" data-test="variant">
+          <button
+            type="button"
+            class="link"
+            data-test="variant-link"
+            @click=${() => void state.pick(target)}
+          >
+            ${variant.name}
+          </button>
+          <span class="variant-values" data-test="variant-values">${state.values(target)}</span>
+        </li>`;
+      })}
+    </ul>`;
+}
+
+/** Patch live menu… in a menu's row actions. */
+export function renderPatchAction(menuId: string, open: () => void): TemplateResult {
+  return html`<wt-menu-row
+    help=${t("menus.patch_live_help")}
+    help-label=${t("menus.patch_live_help_label")}
+    guide-href=${guideHref("products.patch-live-menu")}
+    guide-label=${t("menus.patch_live_help_guide")}
+    ><wt-button icon="menu-edit" data-test=${`patch-${menuId}`} @click=${open}
+      >${t("menus.patch_live")}</wt-button
+    ></wt-menu-row
+  >`;
 }
