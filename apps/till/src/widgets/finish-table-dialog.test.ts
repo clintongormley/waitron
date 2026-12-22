@@ -107,13 +107,18 @@ function collections(el: Dialog) {
   el.addEventListener("finish-table-collect", (event) => calls.push((event as CustomEvent).detail));
   return calls;
 }
+function unsentDessert() {
+  const row = dish("flan");
+  row.context.components[0]!.id = null;
+  return row;
+}
 function collect(el: Dialog) {
   const calls: unknown[] = [];
   el.addEventListener("finish-table-choice", (event) => calls.push((event as CustomEvent).detail));
   return calls;
 }
 it("lists the entire unserved set with known preparation and waits for a reason", async () => {
-  const el = await mount();
+  const el = await mount({ dishes: [unsentDessert(), dish("croquetas", "started")] });
   expect(el.shadowRoot?.textContent ?? "").toContain("Flan");
   expect(root(el).querySelector("wt-top-bar")!.subtitle).toBe("3 dishes not served");
   expect(root(el).textContent).toContain("Croquetas");
@@ -127,16 +132,20 @@ it("lists the entire unserved set with known preparation and waits for a reason"
   expect(dialogOpenUnder(el)).toBe(true);
 });
 it("states a known preparation as a statement, not the question with a colon", async () => {
-  const el = await mount();
+  const el = await mount({ dishes: [unsentDessert(), dish("croquetas", "started")] });
   const line = (lineId: string) =>
     root(el).querySelector(`[data-dish="${lineId}"] [data-preparation]`)!.textContent!.trim();
-  expect(line("croquetas")).toContain("Started · Fired");
+  expect(root(el).querySelector<HTMLElement>("[data-preparation]")!.innerText).toContain(
+    "Started · fired",
+  );
   expect(root(el).querySelector("[data-removal]")!.textContent).toContain("Not sent");
   setLocale("es-ES");
   el.requestUpdate();
   await el.updateComplete;
   expect(line("croquetas")).toContain(es["table.sent_started"]);
   expect(root(el).textContent).toContain(es["finish_table.unsent"]);
+  setLocale("ca-ES-valencia");
+  expect(t("finish_table.unsent")).toContain(t("cancel.off_bill").toLowerCase());
 });
 it("offers the counter collection under Back and the main action", async () => {
   for (const refundAtTill of [false, true]) {
@@ -848,7 +857,7 @@ it("reserves one field from the start of a slow first reasons read", async () =>
 
 it("waits for both kitchen decisions before adding the unsent dessert to the refund", async () => {
   const el = await mount({
-    dishes: [dish("salad", "fired"), dish("steak", "started"), dish("flan")],
+    dishes: [dish("salad", "fired"), dish("steak", "started"), unsentDessert()],
     refunds: { salad: "9.50", steak: "22.00", flan: "6.00" },
     defaultReasonId: "house",
   });
@@ -861,6 +870,10 @@ it("waits for both kitchen decisions before adding the unsent dessert to the ref
     "Started, don't charge",
   ]);
   expect(cards.every((card) => !card.selected)).toBe(true);
+  expect(cards[0]!.closest('[role="group"]')?.getAttribute("aria-label")).toBe(
+    "Has the kitchen started it?",
+  );
+  expect(cards[3]!.closest('[role="group"]')?.getAttribute("aria-label")).toBe("Croquetas");
   expect(root(el).querySelector('[data-dish="flan"]')!.textContent).toContain("−\u2060€6.00");
   await userEvent.click(cards[0]!);
   expect(button(el).disabled).toBe(true);
@@ -901,4 +914,14 @@ it("still asks the kitchen question for a free or previously refunded dish witho
 it("names a single unserved dish in the singular", async () => {
   const el = await mount({ dishes: [dish("flan")] });
   expect(root(el).querySelector("wt-top-bar")!.subtitle).toBe("1 dish not served");
+});
+
+it.each([true, false])("does not describe a held ticket as unsent (paper %s)", async (paper) => {
+  const held = dish("flan");
+  if (paper) held.context.components[0]!.holdPaperQueued = true;
+  const el = await mount({ dishes: [held] });
+  const line = root(el).querySelector("[data-removal]")!.textContent!;
+  expect(line).toContain("Take it off the bill");
+  expect(line).toContain("−\u2060€5.50");
+  expect(line).not.toContain("Not sent");
 });

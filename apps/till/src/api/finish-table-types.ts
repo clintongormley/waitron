@@ -36,6 +36,6 @@ export interface FinishTableCollect {
 
 export interface FinishTableAnswer {
   state: "closed";
-  /** Each bill reopened for its dishes ticked Refund, and what it is now overpaid. */
+  /** Each bill reopened to remove dishes and the resulting overpayment. */
   refunds?: { billId: string; overpaid: string }[];
 }

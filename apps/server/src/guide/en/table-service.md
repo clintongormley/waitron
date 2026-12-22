@@ -620,11 +620,14 @@ counter. You choose a refund for each dish. The kitchen's cancellation slip foll
 
 For each dish sent to the kitchen, choose **Not started yet**, **Started, still charge** or
 **Started, don't charge**. If the kitchen has marked it started, only the last two apply.
-Dishes you haven’t sent come off the bill automatically when you can refund them.
+Held dishes and dishes you haven’t sent come off the bill automatically when you can refund them.
 If the charge must stay, answer the kitchen question where it appears.
 
 One **Reason** covers every dish. It starts on **Not served** if your venue keeps that reason.
 A dish marked **Given free** comes back with the paid dishes when you take them all off the bill.
+
+If the device can’t print the correction or you lack **Take payments**, you can choose
+**Cancel, still charge** after the refusal. The dish stays on the bill.
 
 If you can’t take the last paid dish off the bill when you finish the table, keep the charge,
 then open **Refund** on the receipt and choose **An amount** to return the full amount.
@@ -642,7 +645,7 @@ instead, and a dish you take off whose preparation has started needs
 When a payment was taken in a way this device does not take, the window says
 **This device cannot refund this payment.**
 
-Once the table is finished, each paid bill shows the dishes you took off, and its corrected
+When you finish the table, the dishes you chose to refund come off each paid bill. Its corrected
 receipt prints, or is emailed when the bill's receipt was and the box can send email. A **Refund**
 window lists each bill now paid over; choose one to refund the difference. When there is only one,
 it opens straight away.

@@ -50,14 +50,11 @@ export const catalanCorrections = {
   "finish_table.unserved_one": "{n} plat sense servir",
   "finish_table.already_refunded": "Ja s’han retornat {amount}",
   "finish_table.unsent": "Sense enviar a cuina · treu-ho del compte",
-  "finish_table.on_bill": "{dishes} a {bill}",
+  "finish_table.on_bill": "{dishes} al {bill}",
   "finish_table.preparation_required": "Indica si ja ha començat la preparació",
   "finish_table.collect": "Ho recolliran al taulell",
   "finish_table.free_refunded": "De franc: es retorna amb els plats pagats",
   "finish_table.free_kept": "De franc: no es retornen diners",
-  "cancel_item.preparation": "Ja se n’ha començat la preparació?",
-  "cancel_item.yes": "Sí",
-  "cancel_item.no": "No",
   "cancel_item.refund_at_till": "Aquest dispositiu no pot retornar aquest pagament.",
   "cancel_item.refund": "Cancel·la i retorna {amount}",
   "cancel_item.with_free": "També es retiren els plats de franc: {dishes}",
@@ -531,6 +528,7 @@ export const catalanCorrections = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianCorrections = {
+  "finish_table.unsent": "Sense enviar a cuina · trau-lo del compte",
   "invoice.email_note":
     "Vos enviarem el tiquet a esta adreça. Podeu demanar una còpia en paper en qualsevol moment.",
   "settlement.closing_prints": "En tancar, s’imprimix el tiquet si no l’envies per correu.",

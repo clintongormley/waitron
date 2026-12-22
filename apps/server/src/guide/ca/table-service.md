@@ -610,11 +610,14 @@ taulell. Tria si retornes l’import de cada plat. El justificant de cancel·lac
 
 Per a cada plat enviat a cuina, tria **Encara no**, **Ja començat, es cobra** o **Ja començat,
 no es cobra**. Si a cuina ja han indicat que l’han començat, només veuràs les dues últimes opcions.
-Els plats sense enviar es treuen del compte automàticament si en pots retornar l’import.
+Els plats en espera i els que encara no has enviat es treuen del compte automàticament si en pots retornar l’import.
 Si es manté el cobrament, respon a la pregunta sobre la preparació quan aparegui.
 
 Un sol **Motiu** s’aplica a tots els plats. D’entrada hi ha **No servit** si el local conserva aquest
 motiu. Quan treus tots els plats pagats, també es treuen els plats **De franc**.
+
+Si el dispositiu no pot imprimir la rectificació o no tens **Cobra pagaments**, després del rebuig
+pots triar **Cancel·la, es cobra**. El plat es queda al compte.
 
 Si en tancar la taula no pots treure del compte l’últim plat pagat, mantén el cobrament
 i obre **Devolució** al tiquet per retornar l’import sencer amb **Un import**.

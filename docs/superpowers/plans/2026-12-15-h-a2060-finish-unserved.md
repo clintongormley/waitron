@@ -37,6 +37,8 @@ In `till-app-parties-closing.test.ts` preserve quantities, revisions, contexts, 
 
 Watcher, 22 December at 14:20 and 14:29. Only after `tab.free_item_with_dish` with reason `served`, offer “Cancel, still charge” even for a dish that hasn’t been started. Keep the kitchen answer. In the guides, explain how to refund the full amount from the receipt. Test both served water cases with the existing `giveBackBody` helper, checking the completed €10 refund and all three choices afterwards. Leave the filed shares alone.
 
+Watcher, 22 December at 15:19. Also offer the same retry when this device may not print receipts, has no receipt printer or the operator lacks Take payments. Keep the refusal visible. Drop the two printer exceptions when lane N brings print or email to Finish. A held dish with a kitchen paper ticket says only “Take it off the bill” with its amount.
+
 Land-check:
 product: 125-190
 tests: 140-210

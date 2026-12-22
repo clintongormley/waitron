@@ -1433,15 +1433,23 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       );
     expect(getCancellation).toHaveBeenCalledTimes(4);
     expect(finishDialog(el)!.freeItems).toEqual({ "line-w": ["line-1"] });
+    expect(finishDialog(el)!.shadowRoot!.querySelector("[data-removal]")).not.toBeNull();
   });
 
-  it("keeps an unstarted dish charged only after the served free dish refusal", async () => {
+  it.each([
+    [{ code: "tab.free_item_with_dish", reason: "served" }, true],
+    [{ code: "tab.free_item_with_dish", reason: "served" }, false],
+    [{ code: "device.forbidden_action", action: "receipt" }, true],
+    [{ code: "receipt.no_printer" }, false],
+    [{ code: "authorization.not_permitted", permission: "payment.take" }, false],
+  ] as const)("keeps an unstarted dish charged after %o", async (error, fired) => {
     const row = dish();
-    row.context.components[0]!.firedAt = "2026-10-19T12:00:00Z";
+    if (fired) row.context.components[0]!.firedAt = "2026-10-19T12:00:00Z";
+    else row.context.components[0]!.id = null;
     const finish = vi
       .fn()
       .mockRejectedValueOnce(refusal([row]))
-      .mockRejectedValueOnce({ code: "tab.free_item_with_dish", reason: "served" })
+      .mockRejectedValueOnce(error)
       .mockResolvedValue({ state: "closed" });
     const { el } = await mountFinish({
       finishTable: finish,
@@ -1451,12 +1459,15 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     const card = (key: string) =>
       finishDialog(el)!.shadowRoot!.querySelector<HTMLElement>(`[data-answer="${key}"]`);
     expect(card("cancel.paid_still_charge")).toBeNull();
-    await userEvent.click(card("table.sent_not_started")!);
+    if (fired) await userEvent.click(card("table.sent_not_started")!);
     await choose(el, true);
     expect(finish.mock.calls[1]![3].cancellations[0]).toMatchObject({
-      preparationStarted: false,
+      ...(fired ? { preparationStarted: false } : {}),
       refundHandoff: true,
     });
+    expect(card("cancel.paid_still_charge")).not.toBeNull();
+    if (error.code === "receipt.no_printer" || error.code === "device.forbidden_action")
+      expect(finishDialog(el)!.refusal).toBe(t("reopened_close.correction_unsendable"));
     await userEvent.click(card("cancel.paid_still_charge")!);
     await choose(el);
     expect(finish.mock.calls[2]![3].cancellations[0]).toEqual({
@@ -1464,7 +1475,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       quantity: row.quantity,
       expectedBillRevision: 0,
       expectedContext: row.context,
-      preparationStarted: false,
+      ...(fired ? { preparationStarted: false } : {}),
       reasonId: "r-cancel",
     });
   });
@@ -3366,6 +3377,9 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
             const dialog = finishDialog(el)!;
             expect(dialog.shadowRoot!.querySelector("wt-top-bar")!.subtitle).toBe(
               locale === "es" ? "2 platos sin servir" : "2 dishes not served",
+            );
+            expect(dialog.shadowRoot!.textContent).toContain(
+              locale === "es" ? "1 plato sin servir en la Cuenta 1" : "1 dish not served on Bill 1",
             );
             await expectNoA11yViolations(dialog);
             expect(innerWidth).toBe(width);

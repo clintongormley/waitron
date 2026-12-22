@@ -700,11 +700,14 @@ prato. O aviso de cancelación para a cociña segue a
 
 Para cada prato enviado á cociña, escolle **Aínda sen empezar**, **Xa iniciado, cóbrase** ou
 **Xa iniciado, non se cobra**. Se na cociña xa o marcaron como iniciado, só verás as dúas últimas
-opcións. Os pratos sen enviar retíranse da conta automaticamente se podes devolver o seu importe.
+opcións. Os pratos en espera e os que aínda non enviaches retíranse da conta automaticamente se podes devolver o seu importe.
 Se se mantén o cobramento, responde á pregunta sobre a preparación cando apareza.
 
 Un só **Motivo** vale para todos os pratos. Se o local conserva o motivo **Non servido**, aparece
 seleccionado de entrada. Ao retirar todos os pratos de pago, tamén se retiran os pratos **De balde**.
+
+Se o dispositivo non pode imprimir a corrección ou non tes **Cobra pagamentos**, tras o
+rexeitamento podes escoller **Cancela e mantén o cobramento**. O prato queda na conta.
 
 Se ao pechar a mesa non podes quitar da conta o último prato pagado, mantén o cobramento
 e abre **Devolución** no tícket para devolver o importe completo con **Un importe**.

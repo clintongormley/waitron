@@ -72,10 +72,12 @@ export class TillFinishTableDialog extends LitElement {
       .name {
         font-weight: var(--wt-font-weight-bold);
       }
-      [role="group"],
-      .answers {
+      [role="group"] {
         display: grid;
         gap: var(--wt-space-2);
+      }
+      [data-started] till-fired-ago {
+        text-transform: lowercase;
       }
       .amount {
         float: inline-end;
@@ -91,7 +93,7 @@ export class TillFinishTableDialog extends LitElement {
   /** Each free item holding a share of the price paid, by line id, with the paid dishes of its bill
    * it comes back with: it comes back only when every linked dish comes off and the list is nonempty. */
   @property({ attribute: false }) freeItems: Record<string, string[]> = {};
-  @property({ type: Boolean }) servedFreeItem = false;
+  @property({ type: Boolean }) allowKeepCharge = false;
   @property({ attribute: false }) bills: readonly PartyBill[] = [];
   @property({ type: Boolean }) refundAtTill = false;
   @property({ attribute: false }) reasons: AdjustmentReason[] | null = null;
@@ -139,7 +141,7 @@ export class TillFinishTableDialog extends LitElement {
     return this.#busy() && (this.sending ? this.sentCollect : this.collectPending);
   }
   #currentKey(): string {
-    return JSON.stringify([this.dishes, this.refunds, this.freeItems, this.servedFreeItem]);
+    return JSON.stringify([this.dishes, this.refunds, this.freeItems]);
   }
   /** A paid dish whose own refund is €0.00 can still bring back a free item that gives money back. */
   #canRefund(dish: UnservedDish): boolean {
@@ -196,7 +198,7 @@ export class TillFinishTableDialog extends LitElement {
           const knownStarted = dish.context.stage === "started";
           const started =
             asksPreparation(dish.context) ||
-            (this.#canRefund(dish) && (knownStarted || this.servedFreeItem))
+            (this.#canRefund(dish) && (knownStarted || this.allowKeepCharge))
               ? null
               : knownStarted;
           return {
@@ -297,22 +299,22 @@ export class TillFinishTableDialog extends LitElement {
           })}
         >${detail ? html`<span slot="detail">${t(detail as StringKey)}</span>` : nothing}</wt-choice-tile
       >`;
-    const plain = canRefund && !asks && !started && !this.servedFreeItem;
+    const plain = canRefund && !asks && !started && !this.allowKeepCharge;
     return html`<section class="dish" data-dish=${dish.lineId} aria-label=${dish.name}>
       <p class="name">${dishQuantityText(dish.name, dish.quantity, dish.unitName)}</p>
       ${
         plain
           ? html`<p data-removal>
               <span class="amount">${answerAmount(amount, "remove_charge")}</span
-              >${t("finish_table.unsent")}
+              >${t(dish.context.components.some((row) => row.id !== null) ? "cancel.off_bill" : "finish_table.unsent")}
             </p>`
           : html`
-              ${started || fired ? html`<p data-preparation>${started ? t("table.sent_started") : nothing}${started && fired ? " · " : nothing}${fired ? html`<till-fired-ago .firedAt=${fired}></till-fired-ago>` : nothing}</p>` : nothing}
+              ${started || fired ? html`<p data-preparation ?data-started=${started}>${started ? t("table.sent_started") : nothing}${started && fired ? " · " : nothing}${fired ? html`<till-fired-ago .firedAt=${fired}></till-fired-ago>` : nothing}</p>` : nothing}
               ${
                 canRefund
-                  ? html`<div class="answers">
+                  ? html`<div role="group" aria-label=${asks ? t("table.change_ask") : dish.name}>
                       ${dishAnswers(asks, started, false, amount).map((answer) => tile(answer.words, answer.preparationStarted!, answer.outcome === "remove_charge", answer.does, answerAmount(answer.amount, answer.outcome)))}
-                      ${this.servedFreeItem && !started ? tile("cancel.paid_still_charge", false, false) : nothing}
+                      ${this.allowKeepCharge && !started ? tile("cancel.paid_still_charge", false, false) : nothing}
                     </div>`
                   : html`
                       ${asks ? sentChangeQuestion(null, t("table.change_ask"), html`${tile("table.sent_not_started", false, false)}${tile("table.sent_started", true, false)}`) : nothing}
