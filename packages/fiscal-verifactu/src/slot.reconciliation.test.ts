@@ -155,11 +155,14 @@ it("shares a pending lookup and keeps its transports separate from a concurrent 
   });
   const lookupClose = vi.fn(async () => {}),
     drainClose = vi.fn(async () => {});
-  let started = false;
+  let started!: () => void;
+  const began = new Promise<void>((resolve) => {
+    started = resolve;
+  });
   vi.mocked(mtlsFetch)
     .mockReturnValueOnce({
       fetch: async (input, init) => {
-        started = true;
+        started();
         await held;
         return authority.fetch(input, init);
       },
@@ -171,7 +174,9 @@ it("shares a pending lookup and keeps its transports separate from a concurrent 
     second = run(NOW);
   try {
     expect(first).toBe(second);
-    await vi.waitFor(() => expect(started).toBe(true));
+    expect(await Promise.race([began.then(() => "started"), first.then(() => "finished")])).toBe(
+      "started",
+    );
     const sent = await FISCAL_SLOT.drain(deps, new Date("2026-07-21T00:00:05Z"));
     expect(sent.recordsAccepted).toBe(1);
     expect(await states()).toEqual([{ estado: "aceptado" }]);

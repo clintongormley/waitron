@@ -1,3 +1,4 @@
+import { getCACertificates, setDefaultCACertificates } from "node:tls";
 import { createServer as createHttpsServer } from "node:https";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -16,6 +17,7 @@ import {
   readCertMaterial,
 } from "./aeat-transport.js";
 import type { CertKind, CertMaterial } from "./aeat-transport.js";
+import { makeAuthority } from "../test/certificate-fixtures.js";
 import { openCertificate } from "./certificate-open.js";
 import {
   mintMtlsMaterial,
@@ -146,6 +148,31 @@ describe("certMaterialFrom", () => {
 });
 
 describe("the resolved client over a real client-certificate handshake", () => {
+  it("fails locally when the opener is unavailable and retries on the next pass", async () => {
+    await provision("representante");
+    const opener = await import("./certificate-open.js");
+    const spy = vi
+      .spyOn(opener, "openCertificate")
+      .mockResolvedValueOnce({ ok: false, reason: "unavailable" });
+    const resolver = aeatClientResolver({
+      db: suite.db,
+      ring,
+      endpointFor: () => server.origin,
+      fetchFor: mtlsFetch,
+    });
+    const before = server.requests();
+    try {
+      await expect(resolver.resolve()).rejects.toMatchObject({ code: "credentials.unusable" });
+      expect(server.requests()).toBe(before);
+      const client = await resolver.resolve();
+      await captureError(() => client.submit(anyCabecera(), [anyRegistro()]));
+      expect(server.requests()).toBe(before + 1);
+    } finally {
+      spy.mockRestore();
+      await resolver.closeAll();
+    }
+  });
+
   it("presents the vaulted certificate to a server that requires one", async () => {
     await provision("representante");
     // Captured: the kind handed to `endpointFor` decides which AEAT host every submission reaches.
@@ -184,6 +211,28 @@ describe("the resolved client over a real client-certificate handshake", () => {
     const client = await resolver.resolve();
     await captureError(() => client.submit(anyCabecera(), [anyRegistro()]));
     expect(server.sawClientCn()).toBe(material.clientCn);
+  });
+
+  it("trusts a server issuer found only in Node's default store", async () => {
+    const other = makeAuthority();
+    const peer = await startMtlsServer(
+      { ...material, serverKeyPem: other.serverKeyPem, serverCertPem: other.serverCertPem },
+      MINIMAL_SOAP_BODY,
+    );
+    const defaults = getCACertificates("default");
+    try {
+      setDefaultCACertificates([other.caPem]);
+      await provision("representante");
+      const transport = mtlsFetch(await readCertMaterial(suite.db, ring));
+      try {
+        expect(await (await transport.fetch(peer.origin)).text()).toBe(MINIMAL_SOAP_BODY);
+      } finally {
+        await transport.close();
+      }
+    } finally {
+      setDefaultCACertificates(defaults);
+      await peer.close();
+    }
   });
 
   it("is refused when no client certificate is presented", async () => {
@@ -423,10 +472,28 @@ describe("aeatClientResolver lifetime", () => {
     expect(closed).toEqual(["ok"]);
   });
 
+  it("opens a directly supplied file through the same bounded opener before connecting", async () => {
+    const opener = await import("./certificate-open.js");
+    const spy = vi
+      .spyOn(opener, "openCertificate")
+      .mockResolvedValueOnce({ ok: false, reason: "unavailable" });
+    const transport = mtlsFetch(
+      { pfx: material.clientPfx, passphrase: material.clientPassphrase, certKind: "representante" },
+      material.caPem,
+    );
+    const before = server.requests();
+    try {
+      await expect(transport.fetch(server.origin)).rejects.toMatchObject({
+        code: "credentials.unusable",
+      });
+      expect(server.requests()).toBe(before);
+    } finally {
+      spy.mockRestore();
+      await transport.close();
+    }
+  });
+
   it("mtlsFetch's close closes the Agent it built", async () => {
-    // Against the suite's existing mTLS fixture: a request succeeds, close resolves, and a request
-    // after close rejects — which is what proves `close` reached the real Agent rather than a
-    // no-op wrapper.
     const certMaterial: CertMaterial = {
       pfx: material.clientPfx,
       passphrase: material.clientPassphrase,
@@ -435,7 +502,9 @@ describe("aeatClientResolver lifetime", () => {
     const transport = mtlsFetch(certMaterial, material.caPem);
     await transport.fetch(server.origin);
     await transport.close();
-    await expect(transport.fetch(server.origin)).rejects.toThrow();
+    const afterClose = transport.fetch(server.origin);
+    await expect(afterClose).rejects.toThrow();
+    await expect(afterClose).rejects.toMatchObject({ cause: { code: "UND_ERR_DESTROYED" } });
   });
 });
 

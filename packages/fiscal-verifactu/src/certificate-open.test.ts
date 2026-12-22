@@ -51,6 +51,49 @@ describe("bounded certificate opening", () => {
     });
   });
 
+  it("does not stop the opener at nine seconds", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const opening = openCertificate(candidate.pfx, candidate.passphrase, { rewriteOld: true });
+      vi.advanceTimersByTime(9_000);
+      expect(await opening).toEqual(openCertificateFile(candidate.pfx, candidate.passphrase));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("prepares the matching key and chain only for a connection, including a multiline password", async () => {
+    const file = makeAuthority().issue({ passphrase: "first\nsecond" });
+    const opened = await openCertificate(file.pfx, file.passphrase, { prepare: true });
+    expect(opened.ok && opened.identity?.chain.length).toBe(2);
+    if (!opened.ok || !opened.identity) throw new Error("missing identity");
+    const { X509Certificate, createPrivateKey } = await import("node:crypto");
+    const leaf = new X509Certificate(opened.identity.chain[0]!);
+    expect(leaf.checkPrivateKey(createPrivateKey(opened.identity.key))).toBe(true);
+    expect(leaf.fingerprint256).toBe(opened.details.fingerprint);
+    expect(await openCertificate(file.pfx, "first", { prepare: true })).toEqual({
+      ok: false,
+      reason: "passphrase_wrong",
+    });
+  });
+
+  it("keeps the file refusal when TLS rejects the client key", async () => {
+    const pair = forge.pki.rsa.generateKeyPair(1024);
+    const cert = forge.pki.createCertificate();
+    cert.publicKey = pair.publicKey;
+    cert.setSubject([{ name: "commonName", value: "Rejected client" }]);
+    cert.setIssuer(cert.subject.attributes);
+    cert.sign(pair.privateKey, forge.md.sha256.create());
+    const container = forge.pkcs12.toPkcs12Asn1(pair.privateKey, [cert], "example", {
+      algorithm: "aes256",
+    });
+    const file = Buffer.from(forge.asn1.toDer(container).getBytes(), "binary");
+    const refusal = { ok: false, reason: "unreadable" };
+    expect(openCertificateFile(file, "example")).toEqual(refusal);
+    const prepared = await openCertificate(file, "example", { prepare: true, rewriteOld: true });
+    expect(prepared.ok ? "accepted" : prepared).toEqual(refusal);
+  });
+
   it("ends hostile-cost opening while other work keeps running", async () => {
     const asn = forge.asn1.fromDer(candidate.pfx.toString("binary"));
     const mac = (asn.value as forge.asn1.Asn1[])[2]!;

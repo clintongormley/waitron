@@ -7469,16 +7469,22 @@ reuse, refusal, exact parameters and erasure. The fresh-process case in
 `restore-artifact-file.test.ts` counts one setup derivation and one in the child, then reads the
 restored taxpayer and credentials file.
 
-Certificate admission uses a dedicated child with a two-second deadline and the shared byte cap,
+Certificate admission uses a dedicated child with a ten-second deadline and the shared byte cap,
 returning certificate details, a local file refusal, or an unavailable check. Passwords travel on stdin, outside
 arguments and logs; the parent waits for child closure after a forced stop. The ordinary and
 hostile-MAC-cost cases in `certificate-open.test.ts` exercise the source entry;
 `fiscal-certificate-diagnosis-bundle.test.ts` opens through the built host and sibling child.
 A launch failure, deadline or unusable child reply refuses sealing before its transaction; setup
-and renewal offer a retry without marking a bad field. Backup verification does not use the child:
-it opens in-process after the same size checks (`certificateSizeRefusal`).
-This bounds admission only. Accepted PFX material still reaches the existing parent mTLS path
-in `certificate-install.ts` and `aeat-transport.ts`; diagnosis and filing transport are unchanged.
+and renewal offer a retry without marking a bad field. The fiscal backup check in
+`backup-verification-certificates.ts` compares installation rows and checks credential presence.
+
+For Dashboard installation and filing connections the child can return a private key and
+certificate chain on its output pipe. The box keeps the checked key in memory after installation
+commits. Filing and reconciliation share an opening per database and credential revision. A new
+revision replaces the previous entry and a missing row clears it on the next read. An existing
+client keeps its certificate. The diagnosis process still makes its own connection.
+See `certificate-install.concurrency.test.ts` for a sale committed during opening and a
+replacement between two passes, and `aeat-transport.test.ts` for a retry after a local failure.
 
 The source loader must resolve from the owning module, independently of the command's working
 directory: provisioning's CLI has no direct `tsx` dependency. Its settings and CLI tests exercise

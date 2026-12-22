@@ -57,22 +57,27 @@ export function openCertificateFile(pfx: Buffer, passphrase: string): OpenResult
       socket.destroy();
     }
     const x509 = new X509Certificate(peer.raw);
-    const identifier = first(peer.subject as Names, "organizationIdentifier");
-    const issuerCn = first(peer.issuer as Names, "CN");
-    const issuerO = first(peer.issuer as Names, "O");
-    return {
-      ok: true,
-      details: {
-        organisation: first(peer.subject as Names, "O"),
-        taxId: identifier === null ? null : normaliseTaxId(identifier).replace(/^VAT[A-Z]{2}/, ""),
-        issuer: issuerCn && issuerO ? `${issuerCn} (${issuerO})` : (issuerCn ?? issuerO),
-        validFrom: x509.validFromDate,
-        validUntil: x509.validToDate,
-        fingerprint: x509.fingerprint256,
-        kind: certificateKind(x509.raw),
-      },
-    };
+    return describeCertificate(x509);
   } catch (error) {
     return { ok: false, reason: refusal(error) };
   }
+}
+
+export function describeCertificate(x509: X509Certificate): OpenResult {
+  const peer = x509.toLegacyObject();
+  const identifier = first(peer.subject as Names, "organizationIdentifier");
+  const issuerCn = first(peer.issuer as Names, "CN");
+  const issuerO = first(peer.issuer as Names, "O");
+  return {
+    ok: true,
+    details: {
+      organisation: first(peer.subject as Names, "O"),
+      taxId: identifier === null ? null : normaliseTaxId(identifier).replace(/^VAT[A-Z]{2}/, ""),
+      issuer: issuerCn && issuerO ? `${issuerCn} (${issuerO})` : (issuerCn ?? issuerO),
+      validFrom: x509.validFromDate,
+      validUntil: x509.validToDate,
+      fingerprint: x509.fingerprint256,
+      kind: certificateKind(x509.raw),
+    },
+  };
 }

@@ -58,7 +58,7 @@ import {
   onTestFinished,
   vi,
 } from "vitest";
-import { Agent } from "undici";
+import { Agent, fetch as undiciFetch } from "undici";
 import {
   captureError,
   deviceProfiles,
@@ -3060,7 +3060,7 @@ describe("startServer, against a migrated venue directory", () => {
       count: 1,
       identity: {
         nodeId: TILL_ENV.WAITRON_NODE_ID,
-        nif: "90000000K",
+        nif: "90000000B",
       },
       producerNif: TEST_PRODUCER.WAITRON_PRODUCER_TAX_ID,
     });
@@ -3115,7 +3115,7 @@ describe("startServer, against a migrated venue directory", () => {
       count: 1,
       identity: {
         nodeId: TILL_ENV.WAITRON_NODE_ID,
-        nif: "90000000K",
+        nif: "90000000B",
       },
       producerNif: TEST_PRODUCER.WAITRON_PRODUCER_TAX_ID,
     });
@@ -3314,7 +3314,7 @@ describe("startServer, against a migrated venue directory", () => {
       count: 1,
       identity: {
         nodeId: TILL_ENV.WAITRON_NODE_ID,
-        nif: "90000000K",
+        nif: "90000000B",
       },
       producerNif: TEST_PRODUCER.WAITRON_PRODUCER_TAX_ID,
     });
@@ -3332,6 +3332,7 @@ describe("startServer, against a migrated venue directory", () => {
     );
 
     // `startServer` exposes no handle on the transport a pass built, so its release is observed here.
+    vi.mocked(undiciFetch).mockClear();
     const closeSpy = vi.spyOn(Agent.prototype, "close");
     try {
       const server = await startServer(
@@ -3349,6 +3350,10 @@ describe("startServer, against a migrated venue directory", () => {
       );
       try {
         await waitForPass(server.health);
+        expect(undiciFetch).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.objectContaining({ method: "POST" }),
+        );
         expect(closeSpy).toHaveBeenCalled();
       } finally {
         await server.close();

@@ -5,7 +5,7 @@ import { sales, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { eq } from "drizzle-orm";
-import { beforeEach, afterEach, describe, expect, it } from "vitest";
+import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import {
   makeAuthority,
   mtlsMaterialFor,
@@ -108,6 +108,59 @@ describe("installCertificate beside the sale path", () => {
     await expect(install).resolves.toMatchObject({ outcome: "installed" });
   });
 
+  it("commits a sale while two passes share the first opening after restart", async () => {
+    const { nodeId, seriesId } = await seedTaxpayerWithSif(suite.db, { nif: NIF });
+    const ring = testRing();
+    await sealAeatSecret(
+      { db: suite.db, ring, nodeId, now: () => NOW },
+      { ...bodyOf(oldCert, null), certKind: "representante" },
+    );
+    let arrive!: () => void;
+    let release!: () => void;
+    const started = new Promise<void>((resolve) => (arrive = resolve));
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const opener = await import("./certificate-open.js");
+    const open = opener.openCertificate;
+    const spy = vi.spyOn(opener, "openCertificate").mockImplementationOnce(async (...args) => {
+      arrive();
+      await gate;
+      return open(...args);
+    });
+    const resolver = aeatClientResolver({
+      db: suite.db,
+      ring,
+      endpointFor: () => "https://example.test",
+      fetchFor: mtlsFetch,
+    });
+    const passes = Promise.all([resolver.resolve(), resolver.resolve()]);
+    try {
+      expect(
+        await Promise.race([started.then(() => "opening"), passes.then(() => "resolved")]),
+      ).toBe("opening");
+      const backend = new VerifactuBackend({
+        deploymentEnvironment: "production",
+        clock: steadyClock,
+        db: suite.db,
+      });
+      const { saleId } = await withTransaction(suite.db, (tx) =>
+        recordSale(tx, backend, saleInput({ nodeId, seriesId })),
+      );
+      const [sale] = await suite.db.select().from(sales).where(eq(sales.id, saleId));
+      expect(sale?.id).toBe(saleId);
+      release();
+      const [first, second] = await passes;
+      expect(first.certificateFingerprint?.()).toBeTruthy();
+      expect(second.certificateFingerprint?.()).toBe(first.certificateFingerprint?.());
+      await resolver.resolve();
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      release();
+      spy.mockRestore();
+      await passes;
+      await resolver.closeAll();
+    }
+  });
+
   it("a pass that resolved its client before the install keeps the old certificate, and the next pass uses the new one", async () => {
     const { nodeId } = await seedTaxpayerWithSif(suite.db, { nif: NIF });
     const ring = testRing();
@@ -150,11 +203,14 @@ describe("installCertificate beside the sale path", () => {
       await running.closeAll();
     }
 
+    const spy = vi.spyOn(await import("./certificate-open.js"), "openCertificate");
     const next = aeatClientResolver(transportDeps);
     try {
       await (await next.resolve()).consultar(header, filter);
       expect(server.sawClientCn()).toBe("NEW CERT");
+      expect(spy).not.toHaveBeenCalled();
     } finally {
+      spy.mockRestore();
       await next.closeAll();
     }
   });
