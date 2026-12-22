@@ -4067,7 +4067,11 @@ it.each([...new Set([...SUPPORTED_LOCALE_CODES, "ca-ES", "ca-ES-valencia", "gl-E
     function check(name: string, source: string, text?: string) {
       // Time articles and table labels in running text have locale-specific slots.
       const expected = new Set(placeholders(source));
-      if (locale === "es-ES" && /^till\.table\.(merge|move)_invoice/.test(name)) {
+      if (
+        locale === "es-ES" &&
+        (/^till\.table\.(merge|move)_invoice/.test(name) ||
+          name === "till.table.original_discounts_text")
+      ) {
         for (const slot of ["from", "into"]) {
           if (expected.delete("{" + slot + "}")) expected.add("{" + slot + "InText}");
         }
