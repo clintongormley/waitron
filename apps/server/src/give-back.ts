@@ -24,6 +24,7 @@ import { refuseReopenedBills } from "./reopened-party-guard.js";
 import type { DeviceBinding } from "./device-session.js";
 import {
   cents,
+  cardSources,
   partRefunds,
   giveBackRefundOf,
   orderedEntries,
@@ -52,6 +53,7 @@ import {
   type StoredGiveBack,
 } from "./give-back-press.js";
 import { giveBackOnReader, type PartAuthority } from "./give-back-reader.js";
+import { receiptCashSources } from "./give-back-read.js";
 import { giveCorrectionCash } from "./invoice-correction-cash.js";
 import { enqueueRefundDrawer } from "./receipt-print.js";
 import {
@@ -189,6 +191,12 @@ async function checkResend(
     const linked = new Set(links.map((link) => link.adjustmentId));
     if (fromCancel.some((id) => !linked.has(id))) throw reused();
   }
+  const cards = ask.request.cashInstead
+    ? await cardSources(
+        tx,
+        [...stored.refund, ...stored.extra].map((row) => row.tenderId!),
+      )
+    : new Set<string>();
   for (const [index, part] of ask.expected.entries()) {
     if (!present[index]) continue;
     if (part.kind === "correction") {
@@ -250,7 +258,7 @@ async function checkResend(
           ...(splitTip(row) && { extraOf: centsToDecimal(part.amount) }),
           reason,
           ...(row.manual ? { manualConfirmed: true } : {}),
-          ...(ask.request.cashInstead ? { cashInstead: true } : {}),
+          ...(cards.has(row.tenderId!) ? { cashInstead: true } : {}),
           ...(part.cancellationIds === null ? {} : { cancellationIds: part.cancellationIds }),
         },
         { requestedBy: personId, authorizedBy: row.authorizedBy },
@@ -278,13 +286,15 @@ async function matchesPayout(
     .select({ id: tenders.id })
     .from(tenders)
     .where(
-      and(
-        inArray(
-          tenders.saleId,
-          paying.map((sale) => sale.saleId),
-        ),
-        eq(tenders.method, "cash"),
-      ),
+      cashInstead
+        ? eq(tenders.saleId, saleId)
+        : and(
+            inArray(
+              tenders.saleId,
+              paying.map((sale) => sale.saleId),
+            ),
+            eq(tenders.method, "cash"),
+          ),
     );
   return rows.every((row) => originals.some(({ id }) => id === row.tenderId));
 }
@@ -491,9 +501,13 @@ export async function giveBack(
   const correction = plan.parts.find((part) => part.kind === "correction");
   const leg = correction === undefined ? 0 : cents(correction.amount) - cents(plan.leftUnderWay);
 
-  const payments = (await readRefundableTenders(tx, saleId)).filter((row) =>
-    ask.request.way === "cash" ? row.method === "cash" : row.tenderId === ask.request.way,
-  );
+  const all = await readRefundableTenders(tx, saleId);
+  const payments =
+    cashInstead && ask.request.way === "cash"
+      ? receiptCashSources(all, (row) => row.method)
+      : all.filter((row) =>
+          ask.request.way === "cash" ? row.method === "cash" : row.tenderId === ask.request.way,
+        );
   const written = { refund: 0, extra: 0 };
   const writes = partRefunds(
     plan.parts.map((part) => ({ kind: part.kind, amount: cents(part.amount) })),
@@ -510,7 +524,10 @@ export async function giveBack(
         ...(row.extraOf !== undefined && { extraOf: centsToDecimal(row.extraOf) }),
         reason,
         ...(manual === null ? {} : { manualConfirmed: true }),
-        ...(cashInstead ? { cashInstead: true } : {}),
+        ...(cashInstead &&
+        payments.some((payment) => payment.tenderId === row.tenderId && payment.method === "card")
+          ? { cashInstead: true }
+          : {}),
         ...(part.kind === "refund" && part.cancellationIds !== undefined
           ? { cancellationIds: part.cancellationIds }
           : {}),
@@ -671,7 +688,11 @@ export async function giveBack(
         {
           submissionId: ask.ids.leg,
           amount: centsToDecimal(leg),
-          ...(cashInstead ? { tenderId: ask.request.way } : {}),
+          ...(cashInstead
+            ? ask.request.way === "cash"
+              ? { cashInstead: true }
+              : { tenderId: ask.request.way }
+            : {}),
         },
         {
           personId: who.personId,

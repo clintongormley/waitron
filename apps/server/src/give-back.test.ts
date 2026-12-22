@@ -2164,6 +2164,74 @@ describe("POST …/give-back in cash", () => {
     });
   });
 
+  it("combined Cash pays a single correction from cash first and then card only once", async () => {
+    const b = await tab(["Paella", "Cheesecake", ["Croquetas", "4"], ["Bread", "3"]]);
+    const saleId = await pay(b, [{ cash: "30.00" }, { card: "17.00" }]);
+    const cash = await tenderOf(saleId, "cash");
+    const card = await tenderOf(saleId, "card");
+    const request = ask("goodwill", "45.00", { cashInstead: true });
+    const body = { ...(await giveBody(saleId, request)), override: supervisor() };
+    const before = effects();
+    const answer = await give(saleId, body);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer.json).toMatchObject({
+      underWay: null,
+      parts: [{ kind: "correction", amount: "45.00", state: "completed" }],
+    });
+    expect(await give(saleId, body)).toEqual(answer);
+    expect(await refundRowsOf(saleId)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          tenderId: cash,
+          method: "cash",
+          appliedAmount: 3000,
+        }),
+        expect.objectContaining({
+          tenderId: card,
+          method: "cash",
+          appliedAmount: 1500,
+        }),
+      ]),
+    );
+    expect(effects()).toEqual({
+      refunds: before.refunds + 2,
+      corrections: before.corrections + 1,
+      sales: before.sales + 1,
+      drawerJobs: before.drawerJobs + 1,
+      drawerOpens: before.drawerOpens + 1,
+      drawerCents: before.drawerCents - 4500,
+    });
+  });
+
+  it("combined Cash cannot use cancellation approval for card money", async () => {
+    const b = await tab(FIVE);
+    const saleId = await pay(b, [{ cash: "5.00" }, { card: "29.00" }]);
+    const cancelId = await cancel(b, "Paella", "1", true);
+    const body = await giveBody(
+      saleId,
+      ask("dishes", "18.50", {
+        cashInstead: true,
+        lineIds: [lineOf(await read(saleId), "Paella").id],
+        fromCancel: [cancelId],
+      }),
+    );
+    const before = effects();
+    const denied = await give(saleId, body, venue.cookie);
+    expectRefusedUnwritten(denied, "authorization.not_permitted", before);
+    expect(denied.json).toMatchObject({ params: { permission: "sale.refund" } });
+    const approved = { ...body, override: supervisor() };
+    const result = await give(saleId, approved, venue.cookie);
+    expect(result.status, JSON.stringify(result.json)).toBe(200);
+    expect(await give(saleId, approved, venue.cookie)).toEqual(result);
+    expect(effects()).toEqual({
+      ...before,
+      refunds: before.refunds + 2,
+      drawerJobs: before.drawerJobs + 1,
+      drawerOpens: before.drawerOpens + 1,
+      drawerCents: before.drawerCents - 1850,
+    });
+  });
+
   it("gives the cash back and leaves the correction open for the card's share, filing nothing yet", async () => {
     const b = await tab(["Paella", "Cheesecake", ["Croquetas", "4"], ["Bread", "3"]]);
     const saleId = await pay(b, [{ cash: "30.00" }, { card: "17.00" }]);

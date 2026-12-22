@@ -1,4 +1,6 @@
 import { shareByMenuPrice } from "@waitron/core";
+import { inArray } from "drizzle-orm";
+import { tenders } from "@waitron/db";
 import type { InvoiceCorrectionAllocation, Transaction } from "@waitron/db";
 import type { TrustedReading } from "@waitron/fiscal";
 import { holds, type PersonAuthority } from "@waitron/identity";
@@ -29,6 +31,7 @@ import { assertTakesTender, type DeviceBinding } from "./device-session.js";
 import {
   overpaidFirstReason,
   readFacts,
+  receiptCashSources,
   tenderKind,
   waitsForEarlierPayments,
   type Availability,
@@ -158,7 +161,6 @@ export function parseGiveBackRequest(body: Record<string, unknown>): GiveBackReq
   if (typeof body.way !== "string" || body.way === "") throw invalid("way");
   if (body.cashInstead !== undefined && typeof body.cashInstead !== "boolean")
     throw invalid("cashInstead");
-  if (body.cashInstead === true && body.way.toLowerCase() === "cash") throw invalid("cashInstead");
   if (purpose === "dishes" ? body.lineIds === undefined : body.lineIds !== undefined)
     throw invalid("lineIds");
   const lineIds = body.lineIds === undefined ? undefined : idsOf(body.lineIds, "lineIds");
@@ -374,6 +376,15 @@ function cashDrawnFrom(
   ].map((share) => share.tenderId);
 }
 
+export async function cardSources(tx: Transaction, ids: readonly string[]) {
+  if (!ids.length) return new Set<string>();
+  const originals = await tx
+    .select({ id: tenders.id, method: tenders.method })
+    .from(tenders)
+    .where(inArray(tenders.id, ids));
+  return new Set(originals.filter((row) => row.method === "card").map((row) => row.id));
+}
+
 /** The money a give-back by `way` sends: out in cash for the cash way or cash instead of a card;
  * `cashTenderIds` are the cash payments it is taken from. */
 export async function giveBackRefundOf(
@@ -384,7 +395,11 @@ export async function giveBackRefundOf(
   cashTenderIds: readonly string[],
   now: Date,
 ): Promise<RefundOf> {
-  const paidBy = request.way === "cash" ? "cash" : "card";
+  const paidBy =
+    request.way !== "cash" ||
+    (request.cashInstead && (await cardSources(tx, cashTenderIds)).size > 0)
+      ? "card"
+      : "cash";
   return {
     payout: paidBy === "cash" || request.cashInstead === true ? "cash" : "card",
     paidBy,
@@ -419,7 +434,9 @@ export async function planWithRights(
   /** The sale of the way's first payment: for a card, the sale its refund is recorded on. */
   paidOn: string;
 }> {
+  const combined = request.way === "cash" && request.cashInstead === true;
   const facts = await readFacts(tx, deps, cfg, reading, saleId, device, {
+    combined,
     includeDishDetails: request.portionCounts !== undefined,
     ...(request.cashInstead ? { cashInstead: true } : {}),
   });
@@ -434,9 +451,14 @@ export async function planWithRights(
   const way = view.ways.find((row) => row.way === request.way);
   if (way === undefined) throw invalid("way");
   if (way.reason !== null) throw refusal(way.reason);
-  const tenders = facts.tenders.filter((row) =>
-    way.way === "cash" ? row.method === "cash" : row.tenderId === way.way,
-  );
+  const tenders = combined
+    ? receiptCashSources(
+        facts.tenders.filter((row) => row.saleId === saleId),
+        (row) => row.method,
+      )
+    : facts.tenders.filter((row) =>
+        way.way === "cash" ? row.method === "cash" : row.tenderId === way.way,
+      );
   assertTakesTender(device, request.cashInstead ? "cash" : tenderKind(tenders[0]!));
   const amount = cents(request.amount);
   const extra = request.purpose === "extra" ? amount : cents(request.extra);
@@ -568,7 +590,7 @@ export async function planWithRights(
                 .filter((id) => allocation[id] !== undefined),
         ...(allocation === undefined ? {} : { allocation }),
       };
-      const wayNow = way.way === "cash" ? facts.cashNow : wayMoney;
+      const wayNow = way.way === "cash" && !combined ? facts.cashNow : wayMoney;
       leftUnderWay = Math.max(0, rest - (wayNow - refund - extraApplied));
     }
   }

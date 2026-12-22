@@ -11,7 +11,8 @@ import {
   type Decimal,
 } from "@waitron/shared";
 import { invalid } from "./bill-allocation.js";
-import { fillFrom } from "./give-back-plan.js";
+import { receiptCashSources } from "./give-back-read.js";
+import { fillFrom, giveBackRefundOf } from "./give-back-plan.js";
 import {
   checkLegFileable,
   correctionLeft,
@@ -41,7 +42,6 @@ import { reserveTenderRefund } from "./tender-refund-reservation.js";
 import { toTenderRefundView } from "./tender-refunds.js";
 import type { TenderRefundView } from "./tender-refund-types.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
-import { anyReceivedOnEarlierDay } from "./trading-day.js";
 import "./errors.js";
 
 const ZERO = decimal("0.00");
@@ -71,13 +71,6 @@ export function parseCorrectionCash(request: {
     amount,
     ...(request.tenderId === undefined ? {} : { tenderId: uuidOf(request.tenderId, "tenderId") }),
   };
-}
-
-function receiptCashSources<T>(payments: readonly T[], method: (row: T) => string) {
-  return [
-    ...payments.filter((row) => method(row) === "cash"),
-    ...payments.filter((row) => method(row) === "card"),
-  ];
 }
 
 async function cashSources(
@@ -118,32 +111,6 @@ function takenFrom<T extends { tenderId: string; appliedRemaining: string }>(
   ).legs.map((leg) => ({ payment: byTender.get(leg.tenderId)!, cents: leg.cents }));
 }
 
-async function cashRefundOf(
-  tx: Transaction,
-  ask: CorrectionCashRequest,
-  drawnFrom: readonly string[],
-  now: Date,
-): Promise<RefundOf> {
-  if (
-    ask.tenderId !== undefined ||
-    (ask.cashInstead &&
-      drawnFrom.length > 0 &&
-      (
-        await tx
-          .select({ method: tenders.method })
-          .from(tenders)
-          .where(inArray(tenders.id, drawnFrom))
-      ).some((row) => row.method === "card"))
-  )
-    return { payout: "cash", paidBy: "card", manual: false, receivedOnEarlierDay: false };
-  return {
-    payout: "cash",
-    paidBy: "cash",
-    manual: false,
-    receivedOnEarlierDay: await anyReceivedOnEarlierDay(tx, drawnFrom, now),
-  };
-}
-
 /** The correction, its legs, the legs a repeat of `ask` wrote, the cash payments a first request
  * would take from, and the one refund rule's facts for the payout: as of `now`, or for a repeat as
  * of its first request, so whoever could make it can repeat it after the trading day changes. */
@@ -173,7 +140,18 @@ async function readCashPayout(
     legs,
     earlier,
     sources,
-    refundOf: () => cashRefundOf(tx, ask, drawnFrom, at),
+    refundOf: () =>
+      giveBackRefundOf(
+        tx,
+        {
+          way: ask.tenderId ?? "cash",
+          cashInstead: ask.cashInstead === true || ask.tenderId !== undefined,
+        },
+        false,
+        false,
+        drawnFrom,
+        at,
+      ),
   };
 }
 

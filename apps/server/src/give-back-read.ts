@@ -327,6 +327,13 @@ export function waitsForEarlierPayments(reason: WaitReason | null): boolean {
   );
 }
 
+export function receiptCashSources<T>(payments: readonly T[], method: (row: T) => string) {
+  return [
+    ...payments.filter((row) => method(row) === "cash"),
+    ...payments.filter((row) => method(row) === "card"),
+  ];
+}
+
 /** Each way, and the reason it cannot be used on this device: its own `reason`, else the device's
  * refusal, as the preview checks them in that order. `held` holds a way back by the first of its
  * payments still holding money, which `refundable` lists in the order they are taken. A way's
@@ -340,18 +347,24 @@ function waysOf(
   cashRefusal: WaitReason | null,
   held: ReadonlyMap<string, WaitReason>,
   overpaid: number,
+  combined = false,
 ): { way: GiveBackWay; here: WaitReason | null; overpaidHere: number }[] {
-  const cash = refundable.filter((tender) => tender.method === "cash");
+  const cash = combined
+    ? receiptCashSources(
+        refundable.filter((row) => row.saleId === ownSaleId),
+        (row) => row.method,
+      )
+    : refundable.filter((tender) => tender.method === "cash");
   const groups = [
     ...(cash.length === 0 ? [] : [{ way: "cash", group: cash }]),
-    ...refundable
+    ...(combined ? [] : refundable)
       .filter((tender) => tender.method === "card")
       .map((tender) => ({ way: tender.tenderId, group: [tender] })),
   ];
   return groups.map(({ way, group }) => {
     const pending = group.find((tender) => tender.pendingRefundId !== null);
     const first = group[0]!;
-    const refused = refusedHere(device, tenderKind(first));
+    const refused = combined ? cashRefusal : refusedHere(device, tenderKind(first));
     const pendingReason: WaitReason | null =
       pending === undefined
         ? null
@@ -360,11 +373,12 @@ function waysOf(
       held.get(
         (group.find((tender) => positive(decimal(tender.appliedRemaining))) ?? first).saleId,
       ) ?? null;
-    const reason: WaitReason | null =
-      pendingReason ??
-      (cannotRefund.has(first.tenderId)
-        ? { code: "tender.refund_unavailable", params: { tenderId: first.tenderId } }
-        : heldReason);
+    const reason: WaitReason | null = combined
+      ? (pendingReason ?? cashRefusal)
+      : (pendingReason ??
+        (cannotRefund.has(first.tenderId)
+          ? { code: "tender.refund_unavailable", params: { tenderId: first.tenderId } }
+          : heldReason));
     const cashReason = pendingReason ?? heldReason ?? cashRefusal;
     const own = group.filter((tender) => tender.saleId === ownSaleId);
     const overpaidHere = Math.min(
@@ -374,7 +388,7 @@ function waysOf(
     const view = {
       way,
       last4: first.last4,
-      manual: first.manual,
+      manual: !combined && first.manual,
       moneyLeft: sumDecimals(group.map((tender) => decimal(tender.appliedRemaining))),
       extraLeft: centsToDecimal(
         decimalToCents(sumDecimals(own.map((tender) => decimal(tender.tipRemaining)))) +
@@ -383,7 +397,7 @@ function waysOf(
       pending: pending !== undefined,
       allowedHere: refused === null,
       reason,
-      ...(first.method === "card"
+      ...(!combined && first.method === "card"
         ? { cashInstead: { available: cashReason === null, reason: cashReason } }
         : {}),
     };
@@ -539,8 +553,14 @@ export async function readFacts(
   {
     includeDishDetails = false,
     cashInstead = false,
+    combined = false,
     eitherPayout = false,
-  }: { includeDishDetails?: boolean; cashInstead?: boolean; eitherPayout?: boolean } = {},
+  }: {
+    includeDishDetails?: boolean;
+    cashInstead?: boolean;
+    combined?: boolean;
+    eitherPayout?: boolean;
+  } = {},
 ): Promise<GiveBackFacts> {
   await refuseCreditCorrection(tx, saleId);
   const correctable = await readCorrectableNow(tx, deps.backend, cfg, reading, saleId, () => false);
@@ -581,6 +601,7 @@ export async function readFacts(
     cashRefusal,
     await heldAdvanceSales(tx, correctable.paying, correctable.tenders),
     overpaidOffered,
+    combined,
   );
   const ways = waysHere.map(({ way }) =>
     cashInstead && way.cashInstead !== undefined
