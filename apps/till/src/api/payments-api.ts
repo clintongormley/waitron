@@ -774,14 +774,19 @@ export class PaymentsApi extends KitchenApi {
   async checkBillReaderPayment(
     billId: string,
     submissionId: string,
-    options: ReadOptions & { choice?: BillPaymentView["readerChoice"] } = {},
+    options: ReadOptions & {
+      closeIfMissing?: boolean;
+      choice?: BillPaymentView["readerChoice"];
+    } = {},
   ): Promise<(BillPaymentResult & { paidOn?: string; sourceBalance?: BillBalance }) | undefined> {
-    const checked = await this.#request<{ billId?: string; sourceId?: string }>(
+    const checked = await this.#request<{ outcome?: string; billId?: string; sourceId?: string }>(
       `/api/working-orders/${billId}/payments/${encodeURIComponent(submissionId)}/${options.choice ?? "check"}`,
       "POST",
-      undefined,
+      options.closeIfMissing ? { closeIfMissing: true } : undefined,
       options.signal,
     );
+    if (options.closeIfMissing && checked.outcome === "not_received")
+      throw { code: "not_received" };
     if (checked.billId === undefined && !options.choice) return undefined;
     // Selected dishes can have moved to their own bill before the reply was lost.
     const balance = await this.getBillBalance(checked.billId ?? billId, options);

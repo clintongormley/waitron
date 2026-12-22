@@ -111,6 +111,8 @@ function causeText(
       return t("bill_pay.unconfirmed");
     case "sending":
       return t("bill_pay.sending");
+    case "not_received":
+      return t("bill_pay.not_received");
     case "not_checked":
       return t("bill_pay.not_checked");
     case "payment_failed":

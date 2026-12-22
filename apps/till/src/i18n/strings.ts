@@ -2779,6 +2779,7 @@ export const en = {
   "bill_pay.reader_not_shown": "This device shows no card reader ready. No card was charged.",
   "bill_pay.reader_not_shown_unknown":
     "This device shows no card reader ready. The first payment may have gone through.",
+  "bill_pay.not_received": "The box didn’t receive this card payment.",
   "bill_pay.not_checked":
     "The box could not check this payment. The first payment may have gone through.",
   "bill_pay.ticket_unread": "Payment recorded. The receipt could not be loaded.",
@@ -5951,6 +5952,7 @@ export const es: Record<StringKey, string> = {
     "Este dispositivo no muestra ningún lector de tarjetas listo. No se ha cobrado ninguna tarjeta.",
   "bill_pay.reader_not_shown_unknown":
     "Este dispositivo no muestra ningún lector de tarjetas listo. Es posible que el primer pago se haya completado.",
+  "bill_pay.not_received": "El servidor no recibió este pago con tarjeta.",
   "bill_pay.not_checked":
     "El servidor no pudo comprobar este pago. Es posible que el primer pago se haya completado.",
   "bill_pay.ticket_unread": "Pago registrado. No se pudo cargar el ticket.",

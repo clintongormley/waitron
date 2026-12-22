@@ -35,7 +35,7 @@ import type { TillDocumentDelivery } from "../screens/till-document-delivery.js"
 import { pendingReplacements, watchPendingCard } from "./pending-card-watch.js";
 import type { TillApi } from "../api/client.js";
 import { TABLE_REQUEST_LIMIT_MS, limited } from "./draft-sync.js";
-import { checkedWindowCard, refusedCause, type CardOutcomeMark } from "./presented-reader.js";
+import * as reader from "./presented-reader.js";
 import {
   NOT_CHARGED_OUTCOMES,
   READER_REFUSED_BEFORE_LOOKUP,
@@ -95,7 +95,7 @@ export interface PaymentHost {
   sayLateCard(payment: BillPaymentView, billId?: string): void;
   paymentsOut: Map<string, BillPaymentInFlight>;
   unansweredPayments: Map<string, PendingBillPayment>;
-  unknownCardOutcome: Map<string, CardOutcomeMark>;
+  unknownCardOutcome: Map<string, reader.CardOutcomeMark>;
   billPayingNow(id: number): BillPaying | null;
   seen: TableTip["seen"];
   printOwedReceipt: TillDocumentDelivery["printOwedReceipt"];
@@ -329,7 +329,7 @@ export class BillPaymentResults {
       const payment = balance.payments.find((shown) => shown.id === id);
       if (payment?.state === "pending") continue;
       if (payment && this.app.billPayingNow(reread.dialogId)?.found)
-        checkedWindowCard(this.app.unknownCardOutcome, billId, { payment, balance });
+        reader.checkedWindowCard(this.app.unknownCardOutcome, billId, { payment, balance });
       if (payment === undefined || (await this.#onPendingEnded(reread, taken, payment, balance))) {
         reread.pending.delete(id);
         ended = true;
@@ -389,7 +389,7 @@ export class BillPaymentResults {
   #checkRefusal?: PayRefusal;
   #checked(open: BillPaying, result: BillPaymentResult | PayRefusal): result is BillPaymentResult {
     const checked = "payment" in result;
-    checkedWindowCard(this.app.unknownCardOutcome, open.billId, result);
+    reader.checkedWindowCard(this.app.unknownCardOutcome, open.billId, result);
     if (!open.refusal || open.refusal.code === "unread" || open.refusal === this.#checkRefusal) {
       this.#checkRefusal = checked ? undefined : result;
       if (open.refusal || !checked)
@@ -928,11 +928,15 @@ export class BillPaymentResults {
         await this.onBillPaid(open, result, submission, cancelled);
       } catch (cause) {
         const error = replaced() ? disconnected : cause;
+        const code = (error as { code?: unknown } | null)?.code;
         const notChecked =
           (keyed.request.submissionId === previous?.request.submissionId || noAnswer) &&
-          READER_REFUSED_BEFORE_LOOKUP.has((error as { code?: unknown } | null)?.code);
-        if (card && (noAnswer || previous?.unconfirmed === true)) markUnknown(refusedCause(error));
-        settle(error);
+          READER_REFUSED_BEFORE_LOOKUP.has(code);
+        const missing = out.checking && code === "not_received";
+        if (missing) reader.clearMissing(this.app.unknownCardOutcome, key, request.submissionId);
+        else if (card && (noAnswer || previous?.unconfirmed === true))
+          markUnknown(reader.refusedCause(error));
+        settle(missing ? undefined : error);
         const refusal = notChecked ? { code: "not_checked" } : error;
         await this.app.paymentChecks().onBillPayRefused(open.id, refusal, original, "take");
       } finally {

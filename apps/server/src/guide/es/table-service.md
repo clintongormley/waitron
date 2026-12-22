@@ -1298,7 +1298,7 @@ Si la cuenta se emitió al terminar el día de trabajo, selecciona el día en qu
 en las facturas pueden situar la cuenta en otro período.
 
 Si un cobro consta como no cobrado, puedes volver a cobrarlo. Si su resultado no se ha confirmado,
-elige **Comprobar de nuevo** antes de iniciar otro cobro. Si usaste un lector, esta opción solo
+elige **Comprobar de nuevo** antes de iniciar otro cobro. Si usaste un lector, esta opción
 consulta el pago original. Nunca hace un cargo en la tarjeta.
 Si un pago sigue pendiente, o la tarjeta ya se ha cobrado pero el pago no se ha registrado, abre
 **Comprobar pagos con tarjeta** en **Ventas e impuestos** del panel. No vuelvas a cobrar una tarjeta ya cobrada.
@@ -2124,8 +2124,8 @@ propina antes de confirmar.
 
 **Se perdió el wifi o no llegó el resultado.** No empieces otro cobro solo porque el teléfono
 perdió la conexión. Reconecta y mira los pagos de la cuenta. Si sigue **Cobro sin confirmar**,
-elige **Comprobar de nuevo**. Si usaste un lector, esta opción solo consulta el pago original.
-Si el servidor no lo encuentra, el cobro sigue sin confirmar.
+elige **Comprobar de nuevo**. Si Cobrar indica que el servidor no recibió el pago con tarjeta,
+la solicitud original ya no puede cargar el importe en la tarjeta. Puedes volver a cobrar.
 
 Si el pago figura como no cobrado o la caja indica que la tarjeta anterior no se ha cobrado,
 puedes cobrar ese pago de nuevo. Si sigue pendiente, o la tarjeta se

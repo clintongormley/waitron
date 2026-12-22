@@ -1302,7 +1302,7 @@ Per a trobar un compte emés quan va acabar el dia de treball, tria el dia en qu
 poden situar un compte en un altre període.
 
 Si un pagament consta com a no cobrat, pots tornar a provar-lo. Si el resultat no està confirmat,
-tria **Comprova-ho de nou** abans de cobrar un altre pagament. En un lector de targetes, això només
+tria **Comprova-ho de nou** abans de cobrar un altre pagament. En un lector de targetes, això
 consulta el pagament original. Mai fa cap càrrec en la targeta.
 Si un pagament continua pendent, o la targeta s’ha cobrat però el pagament no s’ha registrat, obri
 **Comprova els pagaments amb targeta** en **Vendes i impostos** del tauler. No tornes a cobrar una
@@ -2171,8 +2171,8 @@ Comprova tant l’import descomptat del compte com qualsevol propina abans de co
 
 **S’ha perdut la wifi o no ha arribat cap resultat.** No comences un pagament nou només perquè el mòbil
 ha perdut la connexió. Torna a connectar-te i mira els pagaments del compte. Si continua apareixent
-**Pagament sense confirmar**, tria **Comprova-ho de nou**. Per a un lector de targetes, això només
-comprova el pagament original. Si el servidor no el troba, el resultat continua sense confirmar.
+**Pagament sense confirmar**, tria **Comprova-ho de nou**. Si Cobrar indica que el servidor no ha rebut el pagament
+amb targeta, la sol·licitud original ja no pot fer el càrrec. Pots tornar a cobrar.
 
 Si el pagament apareix com a no cobrat, o la caixa diu que la targeta anterior no s’ha cobrat, pots
 tornar a cobrar eixe pagament. Si continua pendent, o la targeta s’ha cobrat però el pagament no s’ha

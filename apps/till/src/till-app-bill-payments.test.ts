@@ -7137,6 +7137,33 @@ describe("till-app: a bill payment on the card reader", () => {
     outcome,
   });
 
+  it("a lost Charge releases the amount on automatic check", async () => {
+    const takeBillPayment = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    const checkBillReaderPayment = vi.fn().mockRejectedValue({ code: "not_received" });
+    const { el } = await mountApp({
+      ...withReader,
+      takeBillPayment,
+      checkBillReaderPayment,
+      previewBillPayment: vi.fn().mockResolvedValue(cardPreview),
+    });
+    await openTable(el);
+    await openDialog(el, "contribution");
+    await type(el, "amount", "40");
+    await choosePayMethod(el, "card");
+    await readyBillCharge(el);
+    await takeBillPaymentFromDialog(el);
+    await expect
+      .poll(() => inDialog(el, "wt-form-actions")?.error)
+      .toBe("The box didn’t receive this card payment.");
+    expect(checkBillReaderPayment).toHaveBeenCalledWith(
+      "wo-4",
+      takeBillPayment.mock.calls[0]![1].submissionId,
+      expect.objectContaining({ closeIfMissing: true }),
+    );
+    expect(inDialog(el, "[data-quiet-pay-card]")?.textContent).toContain(money("40.00"));
+    expect(inDialog(el, "[data-quiet-pay-card]")?.disabled).toBe(false);
+  });
+
   describe("refused by the till itself while no box answers", () => {
     /** A real client behind the router's refusal. The box goes silent before the confirm, or, with
      * `earlierUnanswered`, during the first attempt, which then gets no answer. */

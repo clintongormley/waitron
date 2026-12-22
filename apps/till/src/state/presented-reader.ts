@@ -88,6 +88,20 @@ export interface CardOutcomeMark {
   windowSubmissionId?: string;
 }
 
+export function clearMissing(
+  marks: Map<string, CardOutcomeMark>,
+  id: string,
+  submissionId: string,
+) {
+  const mark = marks.get(id);
+  if (mark?.windowSubmissionId !== submissionId) return;
+  if (mark.submissionId) {
+    delete mark.fromWindow;
+    delete mark.windowSubmissionId;
+    delete mark.windowCause;
+  } else marks.delete(id);
+}
+
 export function checkedWindowCard(
   marks: Map<string, CardOutcomeMark>,
   id: string,

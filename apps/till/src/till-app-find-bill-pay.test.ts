@@ -160,6 +160,7 @@ function boxAnswering(answers: (() => Promise<Response> | Response)[], balance =
     if (next === undefined) throw new Error(`unexpected POST ${path}`);
     const reply = await next();
     if (!path.endsWith("/check") || !reply.ok) return reply;
+    if ((await reply.clone().json()).outcome === "not_received") return reply;
     checked = (await reply.json()) as BillPaymentResult;
     const payment = { ...checked.payment, submissionId: path.split("/").at(-2)! };
     if (checked.outcome === "declined") payment.state = "declined";
@@ -737,6 +738,29 @@ it("a check after a reader timeout that the box then leaves unanswered makes S/1
   await vi.waitFor(() => expect(windowOf(el)).toBeNull());
   await reopen(el);
   expect(windowOf(el)!.error).toBe("sale.unconfirmed");
+});
+
+it("a lost Charge releases the bill and Back clears its warning", async () => {
+  const { el, posts } = await findBill([
+    lostReply,
+    refusal("server.internal", 500),
+    () => json({ outcome: "not_received" }),
+    () => receivedCard("reader"),
+  ]);
+  await payWith(el, "card");
+  await vi.waitFor(() =>
+    expect(inDialog(el, "wt-form-actions")?.error).toBe(t("bill_pay.unconfirmed")),
+  );
+  await press(el, "[data-pay-confirm]");
+  await expect.poll(() => redLine(dialog(el)!)).toBe("The box didn’t receive this card payment.");
+  expect(posts[2]?.body).toEqual({ closeIfMissing: true });
+  expect(offered(dialog(el)!)).toEqual(["on", "on", "on"]);
+  await closeBillPay(el);
+  await vi.waitFor(() => expect(dialog(el)).toBeNull());
+  expect(windowOf(el)!.error).not.toBe("sale.unconfirmed");
+  await payWith(el, "card");
+  await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
+  expect(posts[3]!.body!.submissionId).not.toBe(posts[0]!.body!.submissionId);
 });
 
 it("a reader send with no answer from the box marks the bill: Pay and the window say the payment is unconfirmed, and the next Check again looks up the same submission", async () => {
