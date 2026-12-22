@@ -45,6 +45,11 @@ open while the box restarts. When **Recovery pack** asks for your password, ente
 for the administrator account you just created. Choose **Make recovery pack** to create a new
 master key and save its pack.
 
+If you closed Setup without taking the pack, sign in to the Dashboard as an administrator.
+The Dashboard offers to make a new master key. Choose **Stop** to stay signed in and leave
+the offer for the next administrator sign-in. If you make a new key, save the pack with
+**Download** or **Print**, or use **Copy** to keep just the key.
+
 Keep the PDF or paper outside the box and its backups. Keep an older pack while you retain
 backups that need its key. Your Cloud login stays separate.
 

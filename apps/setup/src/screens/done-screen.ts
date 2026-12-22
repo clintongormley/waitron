@@ -752,7 +752,8 @@ export class SetupDoneScreen extends LitElement {
         }}
         @wt-master-key-used=${() => {
           this.packUsed = true;
-          if (this.onboardingIntent === "live") this.#packReceipt = markPackUsed(key);
+          if (this.onboardingIntent === "live" || this.replacementEmail)
+            this.#packReceipt = markPackUsed(key);
         }}
       ></wt-master-key-box>
       ${

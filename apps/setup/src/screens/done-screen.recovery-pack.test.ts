@@ -89,10 +89,12 @@ describe("setup's Recovery pack step", () => {
     async (control) => {
       captureHandovers();
       const el = await mountStep({ onboardingIntent: "prepare" });
+      vi.mocked(markPackUsed).mockClear();
       expect(q(el, "[data-test=pack-continue]")).toBeNull();
       await userEvent.click(q(el, `[data-test=${control}]`)!);
       await vi.waitFor(() => expect(q(el, "[data-test=pack-continue]")).not.toBeNull());
       expect(text(el, "[data-test=pack-continue]")).toBe("Continue");
+      expect(markPackUsed).not.toHaveBeenCalled();
       expect(q(el, "[data-test=links]")).toBeNull();
       await userEvent.click(q(el, "[data-test=pack-continue]")!);
       await el.updateComplete;
@@ -310,6 +312,11 @@ it("asks again after a refusal and hands over the confirmed replacement on Setup
   expect(signOut).toHaveBeenCalledTimes(2);
   expect(make).toHaveBeenCalledTimes(2);
   expect(text(el, "[data-test=master-key]")).toBe(KEY);
+  captureHandovers();
+  vi.mocked(markPackUsed).mockClear();
+  await userEvent.click(q(el, "[data-test=download]")!);
+  await expect.poll(() => q(el, "[data-test=pack-continue]")).toBeTruthy();
+  expect(markPackUsed).toHaveBeenCalledWith(KEY);
 });
 
 async function replacementStep(email = "admin@example.test") {

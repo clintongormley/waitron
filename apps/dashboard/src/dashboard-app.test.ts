@@ -14034,13 +14034,18 @@ it("opts into native system text scaling where supported", () => {
 });
 
 describe("the setup recovery pack at sign-in", () => {
-  async function enter(pending: boolean, permissions = ["system.manage", "venue.view"]) {
+  async function enter(
+    pending: boolean | Promise<{ pending: boolean }>,
+    permissions = ["system.manage", "venue.view"],
+  ) {
     const api = stubApi({
       getMe: vi
         .fn()
         .mockRejectedValueOnce({ code: "management_session.required" })
         .mockResolvedValue({ ...meResponse, onboardingIntent: "live", permissions }),
-      getSetupPackPending: vi.fn().mockResolvedValue({ pending }),
+      getSetupPackPending: vi
+        .fn()
+        .mockResolvedValue(typeof pending === "boolean" ? { pending } : pending),
       makeRecoveryPack: vi.fn().mockResolvedValue({
         pdf: new Blob(["pack"]),
         number: 2,
@@ -14057,6 +14062,33 @@ describe("the setup recovery pack at sign-in", () => {
     const dialog = () => el.shadowRoot!.querySelector("dashboard-recovery-pack-dialog");
     return { api, el, dialog };
   }
+
+  it.each(["waiting", "shown"])("keeps a %s offer out of the next account", async (phase) => {
+    const reply = Promise.withResolvers<{ pending: boolean }>();
+    const { api, el, dialog } = await enter(phase === "waiting" ? reply.promise : true);
+    expect(api.getSetupPackPending).toHaveBeenCalledOnce();
+    if (phase === "shown") {
+      await expect.poll(() => dialog()?.isOpen).toBe(true);
+      dialog()!.shadowRoot!.querySelector<HTMLElement>("[data-test=make-pack]")!.click();
+      await expect
+        .poll(() => dialog()?.shadowRoot?.querySelector("wt-master-key-box"))
+        .toBeTruthy();
+    }
+    vi.mocked(api.getMe).mockResolvedValueOnce({
+      ...meResponse,
+      personId: "next",
+      displayName: "Next person",
+      onboardingIntent: "live",
+      permissions: ["venue.view"],
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+    await flush(el);
+    expect(api.getMe).toHaveBeenCalledTimes(3);
+    reply.resolve({ pending: true });
+    await flush(el);
+    expect(dialog()?.isOpen).toBe(false);
+    expect(dialog()?.shadowRoot?.querySelector("wt-master-key-box")).toBeNull();
+  });
 
   it("lets the administrator dismiss the offer without replacing a key or signing out", async () => {
     const { api, el, dialog } = await enter(true);
