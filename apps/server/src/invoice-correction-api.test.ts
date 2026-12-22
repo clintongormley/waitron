@@ -1619,12 +1619,12 @@ describe("the corrective invoice's paper", () => {
 });
 
 /** The tip alone of the sale's card payment, sent to a reader whose answer never comes. */
-async function pendingTipRefund(saleId: string) {
+async function pendingTipRefund(saleId: string, app = venue.app) {
   const card = (await inTx(venue, (tx) => readRefundableTenders(tx, saleId))).find(
     (row) => row.method === "card",
   );
   venue.card.scriptNextRefund({ made: false, answer: { kind: "uncertain", reason: "network" } });
-  expect(await plainRefund(saleId, card!.tenderId, "0.00", "1.00")).toMatchObject({
+  expect(await plainRefund(saleId, card!.tenderId, "0.00", "1.00", app)).toMatchObject({
     status: 200,
     json: { state: "pending", appliedAmount: "0.00", tipAmount: "1.00" },
   });
@@ -1740,6 +1740,53 @@ describe("Refund a payment gives back only what Correct invoice would not take n
       { code: "tender.refund_needs_correction", params: { tenderId } },
       "0.00",
       venue.appWith({}),
+    );
+  });
+
+  it("keeps a pending card visible after an emergency switch but offers only the cash", async () => {
+    const saleId = await sold([{ reader: "5.00" }, "5.00"], undefined, { tip: "1.00" });
+    const destination = venue.cfg.nodeId;
+    const source = await takeOver(venue);
+    await pendingTipRefund(saleId, venue.appWith({}));
+    await venue.db.execute(sql`insert into handover_activations
+      (operation_id, scenario, source_node_id, destination_node_id, evidence, person_id, activated_at)
+      values (${randomUUID()}, 'emergency', ${source}, ${destination}, '{}', ${venue.adminId}, ${new Date().toISOString()})`);
+    const app = venue.app;
+    const answer = await send(
+      app,
+      venue.cookie,
+      "GET",
+      `/api/transactions/${saleId}/refundable-tenders`,
+    );
+    expect(answer.status).toBe(200);
+    expect(answer.json).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          method: "card",
+          appliedRemaining: "0.00",
+          tipRemaining: "0.00",
+          pendingRefundId: expect.any(String),
+        }),
+        expect.objectContaining({
+          method: "cash",
+          appliedRemaining: "5.00",
+          pendingRefundId: null,
+        }),
+      ]),
+    );
+    const card = (await inTx(venue, (tx) => readRefundableTenders(tx, saleId))).find(
+      (row) => row.method === "card",
+    )!;
+    await refusedWithNothingWritten(
+      saleId,
+      card.tenderId,
+      "1.00",
+      {
+        code: "tender.refunded_on_another_box",
+        params: { tenderId: card.tenderId },
+      },
+      "0.00",
+      app,
     );
   });
 
