@@ -27,7 +27,13 @@ const clearEditors = {
   [productField]: null,
   [variantEditor]: null,
 };
-export const clearStructureAddress = { section: null, "price-filter": null, ...clearEditors };
+export const clearStructureAddress = {
+  section: null,
+  "price-filter": null,
+  patch: null,
+  "patch-item": null,
+  ...clearEditors,
+};
 
 export function ownedSections(
   nodes: readonly MenuStructureNode[],

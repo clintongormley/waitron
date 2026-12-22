@@ -32,6 +32,7 @@ import {
   firstInAlertRows,
   mountWidget,
   attachScheduleAction,
+  documentProduct,
   menuDocument,
   menuReadFixture,
   closeReportsDelivered,
@@ -2814,6 +2815,90 @@ it("keeps a Rename draft on Back, discards it and reopens saved details on Forwa
   history.forward();
   await expect.poll(() => location.pathname).toBe(address);
   await expect.poll(() => field()?.value).toBe("Lunch");
+});
+
+async function stagePatch(patchLiveMenu = vi.fn()) {
+  const soup = menuDocument([documentProduct("mi-soup", "p-soup")], { "p-soup": "Soup" });
+  const m = await mountMenuList({
+    getMenuPublications: async () => ({ timeZone: "Europe/Madrid", live: null, editions: [] }),
+    getLiveMenu: async () => ({
+      versionId: "v-3",
+      number: 3,
+      since: "2026-10-27T09:00:00.000Z",
+      document: soup,
+      revision: "r-3",
+      declarations: {},
+      queued: [],
+    }),
+    patchLiveMenu,
+  });
+  const address = "/menus/patch/menu-one/item/offer%3Ami-soup";
+  await navigationGuardFor(window)!.write("/menus");
+  await navigationGuardFor(window)!.write("/menus/patch/menu-one");
+  const dialog = () =>
+    m.app
+      .shadowRoot!.querySelector("dashboard-menus-screen")
+      ?.shadowRoot?.querySelector("dashboard-menu-patch-dialog");
+  const inDialog = (selector: string) =>
+    dialog()?.shadowRoot?.querySelector<HTMLElement>(selector) ?? null;
+  await expect.poll(() => inDialog('[data-test="tree"] a')).not.toBeNull();
+  await userEvent.click(inDialog('[data-test="tree"] a')!);
+  const price = () =>
+    inDialog("wt-price-input")?.shadowRoot?.querySelector<HTMLInputElement>("input");
+  await expect.poll(() => price()).toBeTruthy();
+  await userEvent.fill(price()!, "5.50");
+  expect(location.pathname).toBe(address);
+  expect(m.question.open).toBe(false);
+  return { m, address, dialog, inDialog, price };
+}
+
+it("Back with a staged change asks once, and Stay keeps the window, its item and the change", async () => {
+  const { m, address, dialog, price } = await stagePatch();
+  history.back();
+  await expect.poll(() => m.question.open).toBe(true);
+  await choose(m, "keep");
+  expect(location.pathname).toBe(address);
+  expect(dialog()!.open).toBe(true);
+  expect(price()!.value).toBe("5.50");
+  history.back();
+  await expect.poll(() => m.question.open).toBe(true);
+  await choose(m, "discard");
+  await expect.poll(() => location.pathname).toBe("/menus");
+  await expect.poll(() => dialog()!.open).toBe(false);
+  expect(m.question.open).toBe(false);
+});
+
+it("Back while Put live is sending leaves the window open and asks nothing", async () => {
+  const sent = deferred<never>();
+  const patchLiveMenu = vi.fn(() => sent.promise);
+  const { m, address, dialog, inDialog, price } = await stagePatch(patchLiveMenu);
+  await userEvent.click(inDialog('[data-test="review"]')!);
+  await userEvent.click(inDialog('[data-test="put-live"]')!);
+  await expect.poll(() => patchLiveMenu.mock.calls.length).toBe(1);
+  const popped = new Promise<void>((resolve) =>
+    window.addEventListener("popstate", () => resolve(), { once: true }),
+  );
+  history.back();
+  await popped;
+  await expect.poll(() => location.pathname).toBe(address);
+  await m.question.updateComplete;
+  expect(m.question.open).toBe(false);
+  expect(dialog()!.open).toBe(true);
+  sent.reject({ code: "connection.failed" });
+  await userEvent.click(inDialog('[data-test="keep-editing"]')!);
+  await expect.poll(() => price()?.value).toBe("5.50");
+});
+
+it("pressing Menus in the menu clears the live menu window's words", async () => {
+  const m = await mountMenuList();
+  await navigationGuardFor(window)!.write("/menus/patch/menu-one/item/offer%3Ami-soup");
+  const menus = () => m.app.shadowRoot!.querySelector("dashboard-menus-screen")?.shadowRoot;
+  await expect
+    .poll(() => menus()?.querySelector("dashboard-menu-patch-dialog")?.open ?? false)
+    .toBe(true);
+  m.app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-menus]")!.click();
+  await expect.poll(() => location.pathname).toBe("/menus");
+  await expect.poll(() => menus()?.querySelector("dashboard-menu-patch-dialog")?.open).toBe(false);
 });
 
 async function editFloorPlanName(save = async () => {}) {

@@ -1,7 +1,13 @@
 import { html, nothing, type TemplateResult } from "lit";
-import { foldForSearch, type TextSearch } from "@waitron/shared";
-import type { MenuPatchTarget } from "../api/client.js";
+import { leftToBrowser, pressLinkOnSpace } from "@waitron/ui";
+import { foldForSearch, type MenuDocument, type TextSearch } from "@waitron/shared";
+import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-menu-row.js";
+import type { DashboardApi, MenuPatchTarget } from "../api/client.js";
+import { guideHref } from "../help-guide.js";
 import { t } from "../i18n/t.js";
+import { menuPatchPath } from "../navigation.js";
+import type { MenuPatchDialog } from "./menu-patch-dialog.js";
 import { targetKey, type PatchTreeNode } from "./menu-patch-draft.js";
 import "./status-dot.js";
 
@@ -22,11 +28,39 @@ export function findNode(nodes: readonly PatchTreeNode[], key: string): PatchTre
   return undefined;
 }
 
-interface PatchTreeState {
+const openHere = (open: () => void) => (event: MouseEvent) => {
+  if (leftToBrowser(event)) return;
+  event.preventDefault();
+  open();
+};
+
+interface PatchLinkState {
+  menuId: string;
+  pick(target: MenuPatchTarget): Promise<void>;
+}
+
+function patchLink(
+  target: MenuPatchTarget,
+  state: PatchLinkState,
+  look: { className: "node" | "link"; test?: string; current?: boolean },
+  content: unknown,
+): TemplateResult {
+  return html`<a
+    class=${look.className}
+    href=${menuPatchPath(state.menuId, targetKey(target))}
+    data-own-click
+    data-test=${look.test ?? nothing}
+    aria-current=${look.current ? "true" : nothing}
+    @click=${openHere(() => void state.pick(target))}
+    @keydown=${pressLinkOnSpace}
+    >${content}</a
+  >`;
+}
+
+interface PatchTreeState extends PatchLinkState {
   picked: string | null;
   marked: ReadonlySet<string>;
   changed(target: MenuPatchTarget): boolean;
-  pick(target: MenuPatchTarget): Promise<void>;
 }
 
 export function renderPatchTree(
@@ -50,14 +84,7 @@ export function renderPatchTree(
 
 function renderNode(target: MenuPatchTarget, label: string, state: PatchTreeState): TemplateResult {
   const current = targetKey(target) === state.picked;
-  return html`<button
-    type="button"
-    class="node"
-    aria-current=${current ? "true" : nothing}
-    @click=${() => void state.pick(target)}
-  >
-    <span data-test="label">${label}</span>
-    ${
+  const content = html`<span data-test="label">${label}</span> ${
       state.changed(target)
         ? html`<dashboard-status-dot tone="primary" data-test="changed"></dashboard-status-dot
             ><span class="hidden">${t("menu_patch.changed")}</span>`
@@ -70,6 +97,69 @@ function renderNode(target: MenuPatchTarget, label: string, state: PatchTreeStat
             ><span class="hidden">${t("menu_patch.needs_correcting")}</span></span
           >`
         : nothing
-    }
-  </button>`;
+    }`;
+  return patchLink(target, state, { className: "node", current }, content);
+}
+
+/** The variants under a product's fields, each with its price. */
+export function renderVariants(
+  offer: MenuDocument["offers"][string] | null,
+  state: PatchLinkState & { values(target: MenuPatchTarget): string },
+): TemplateResult | typeof nothing {
+  if (offer === null || offer.variants.length === 0) return nothing;
+  return html`<p class="note" data-test="variants-note">${t("menu_patch.variants_note")}</p>
+    <h4>${t("menu_patch.variants")}</h4>
+    <ul>
+      ${offer.variants.map((variant) => {
+        const target: MenuPatchTarget = {
+          kind: "variant",
+          menuItemId: offer.id,
+          variantId: variant.id,
+        };
+        return html`<li class="variant" data-test="variant">
+          ${patchLink(target, state, { className: "link", test: "variant-link" }, variant.name)}
+          <span class="variant-values" data-test="variant-values">${state.values(target)}</span>
+        </li>`;
+      })}
+    </ul>`;
+}
+
+/** Patch live menu… in a menu's row actions. */
+export function renderPatchAction(menuId: string, open: () => void): TemplateResult {
+  return html`<wt-menu-row
+    help=${t("menus.patch_live_help")}
+    help-label=${t("menus.patch_live_help_label")}
+    guide-href=${guideHref("products.patch-live-menu")}
+    guide-label=${t("menus.patch_live_help_guide")}
+    ><wt-button
+      icon="menu-edit"
+      data-test=${`patch-${menuId}`}
+      href=${menuPatchPath(menuId)}
+      data-own-click
+      @click=${openHere(open)}
+      >${t("menus.patch_live")}</wt-button
+    ></wt-menu-row
+  >`;
+}
+
+/** The Menus list's live menu window. */
+export function renderPatchDialog(
+  api: DashboardApi,
+  menu: { id: string; name: string } | null,
+  on: { closed(id: string): void; patched(): void },
+): TemplateResult {
+  return html`<dashboard-menu-patch-dialog
+    .api=${api}
+    menuId=${menu?.id ?? ""}
+    menuName=${menu?.name ?? ""}
+    .open=${menu !== null}
+    @wt-close=${(event: Event) => {
+      event.stopPropagation();
+      if (menu !== null && !(event.currentTarget as MenuPatchDialog).open) on.closed(menu.id);
+    }}
+    @wt-menu-patched=${(event: Event) => {
+      event.stopPropagation();
+      on.patched();
+    }}
+  ></dashboard-menu-patch-dialog>`;
 }

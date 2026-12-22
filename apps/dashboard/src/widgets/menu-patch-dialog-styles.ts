@@ -107,6 +107,7 @@ export const menuPatchDialogStyles = [
     }
     .node {
       width: 100%;
+      text-decoration: none;
     }
     .node[aria-current="true"] {
       background: var(--wt-color-surface-sunken);

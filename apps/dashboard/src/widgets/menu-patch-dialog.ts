@@ -13,6 +13,7 @@ import {
   saveActionState,
   setContentLanguages,
   subscribeContentLanguages,
+  UrlStateController,
   type DraftScope,
   type LeaveCoordinator,
   type LeaveReason,
@@ -43,6 +44,8 @@ import type {
 } from "../api/client.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
+import { dashboardPath } from "../navigation.js";
+import { MenuPatchItemAddress } from "../screens/menu-window-address.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import {
   languageText,
@@ -75,7 +78,7 @@ import {
 import { conjunctionList } from "../i18n/list.js";
 import { localTimeWords } from "./menu-publications.js";
 import { menuPatchDialogStyles } from "./menu-patch-dialog-styles.js";
-import { matching, findNode, renderPatchTree } from "./menu-patch-tree.js";
+import { matching, findNode, renderPatchTree, renderVariants } from "./menu-patch-tree.js";
 
 const TRANSLATED = new Set(["customerName", "names", "description"]);
 
@@ -128,10 +131,12 @@ export class MenuPatchDialog extends LitElement {
   @state() private wideEdit = false;
   #layout: Element | null = null;
   #resizeFrame = 0;
+  #addressedRowPending = false;
   readonly #resize = new ResizeObserver(([entry]) => {
     cancelAnimationFrame(this.#resizeFrame);
     this.#resizeFrame = requestAnimationFrame(() => {
       this.wideEdit = entry!.contentRect.width >= 768;
+      void this.#showAddressedRow();
     });
   });
 
@@ -144,6 +149,11 @@ export class MenuPatchDialog extends LitElement {
   );
   @state() private search = "";
   @state() private picked: string | null = null;
+  /** The address named an item the live menu does not hold. */
+  @state() private itemGone = false;
+  readonly #itemAddress = new MenuPatchItemAddress(
+    new UrlStateController(this, () => {}, dashboardPath),
+  );
   @state() private step: "edit" | "review" = "edit";
   @state() private busy = false;
   /** A refusal that names no field the form shows. */
@@ -214,6 +224,11 @@ export class MenuPatchDialog extends LitElement {
     });
   }
 
+  /** Whether a patch is out, when the window must stay for the answer. */
+  get sending(): boolean {
+    return this.busy;
+  }
+
   get changes(): MenuPatchChange[] {
     return this.#draft?.changes() ?? [];
   }
@@ -225,6 +240,7 @@ export class MenuPatchDialog extends LitElement {
 
   override updated(): void {
     this.#leaveDisabledPutLive();
+    if (this.live !== null) this.#itemAddress.follow(this.menuId, this.picked);
     const layout = this.renderRoot.querySelector(".layout");
     if (layout === this.#layout) return;
     this.#resize.disconnect();
@@ -262,6 +278,7 @@ export class MenuPatchDialog extends LitElement {
     this.readError = null;
     this.search = "";
     this.picked = null;
+    this.itemGone = false;
     this.step = "edit";
     this.busy = false;
     this.refusal = null;
@@ -347,6 +364,7 @@ export class MenuPatchDialog extends LitElement {
     if (this.#draft === null) {
       this.#draft = new MenuPatchDraft(answer.document, currentContentLanguages());
       this.live = answer;
+      this.#pickAddressed(answer.document);
       return;
     }
     const offered =
@@ -805,14 +823,33 @@ export class MenuPatchDialog extends LitElement {
     }
   }
 
+  #pickAddressed(document: MenuDocument): void {
+    const key = this.#itemAddress.read(this.menuId);
+    if (key === null) return;
+    const target = findNode(patchTree(document, ""), key)?.target;
+    this.#addressedRowPending = target !== undefined;
+    if (target) void this.#pick(target);
+    else this.itemGone = true;
+  }
+
+  /** Called once the layout is measured: only the wide one makes the list its own scrolling box. */
+  async #showAddressedRow(): Promise<void> {
+    if (!this.#addressedRowPending) return;
+    this.#addressedRowPending = false;
+    await this.updateComplete;
+    this.renderRoot.querySelector(".wide nav [aria-current]")?.scrollIntoView({ block: "nearest" });
+  }
+
   /** Where the form is stacked under the tree, it is scrolled to. Focus stays on a pressed tree
    * item; a pressed variant link goes with its dish's form, so focus moves to the new form's
    * heading. */
   async #pick(target: MenuPatchTarget): Promise<void> {
     const pressed = (this.renderRoot as ShadowRoot).activeElement;
     this.picked = targetKey(target);
+    this.itemGone = false;
     await this.updateComplete;
-    const form = this.renderRoot.querySelector('[data-test="form"]')!;
+    const form = this.renderRoot.querySelector('[data-test="form"]');
+    if (form === null) return;
     if (this.wideEdit) form.scrollTop = 0;
     else form.scrollIntoView({ block: "nearest" });
     if (pressed !== null && !pressed.isConnected)
@@ -866,6 +903,7 @@ export class MenuPatchDialog extends LitElement {
       ...refusals.map(refusalWords),
       ...(errors ? [fill("menu_patch.fix_items", { items: conjunctionList(toCorrect) })] : []),
       ...this.#lostNotes(),
+      ...(this.itemGone ? [t("menu_patch.item_unavailable")] : []),
     ].join(" ");
     const count = this.#current().length;
     const reload = refusals.some(
@@ -1031,7 +1069,7 @@ export class MenuPatchDialog extends LitElement {
           shown.length === 0
             ? emptyReadMessage(t("menu_patch.no_matches"))
             : html`<nav aria-label=${t("menu_patch.tree")} data-test="tree">
-                ${renderPatchTree(shown, { picked: this.picked, marked, changed: (target) => this.#draft!.changed(target), pick: (target) => this.#pick(target) })}
+                ${renderPatchTree(shown, { menuId: this.menuId, picked: this.picked, marked, changed: (target) => this.#draft!.changed(target), pick: (target) => this.#pick(target) })}
               </nav>`
         }
       </div>
@@ -1048,38 +1086,14 @@ export class MenuPatchDialog extends LitElement {
       (field) => this.#liveValue(target, field) !== undefined,
     );
     const offer = target.kind === "offer" ? this.live!.document.offers[target.menuItemId]! : null;
-    const variants = offer?.variants ?? [];
     return html`<div class="form" data-test="form">
       <h3 tabindex="-1">${label}</h3>
       ${fields.map((field) => this.#renderField(target, field))}
-      ${
-        variants.length === 0
-          ? nothing
-          : html`<p class="note" data-test="variants-note">${t("menu_patch.variants_note")}</p>
-              <h4>${t("menu_patch.variants")}</h4>
-              <ul>
-                ${variants.map((variant) => {
-                  const target: MenuPatchTarget = {
-                    kind: "variant",
-                    menuItemId: offer!.id,
-                    variantId: variant.id,
-                  };
-                  return html`<li class="variant" data-test="variant">
-                    <button
-                      type="button"
-                      class="link"
-                      data-test="variant-link"
-                      @click=${() => void this.#pick(target)}
-                    >
-                      ${variant.name}
-                    </button>
-                    <span class="variant-values" data-test="variant-values"
-                      >${this.#variantValues(target)}</span
-                    >
-                  </li>`;
-                })}
-              </ul>`
-      }
+      ${renderVariants(offer, {
+        menuId: this.menuId,
+        pick: (target) => this.#pick(target),
+        values: (target) => this.#variantValues(target),
+      })}
     </div>`;
   }
 

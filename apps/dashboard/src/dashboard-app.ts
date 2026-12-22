@@ -158,6 +158,7 @@ import { deviceProfileSettingSearchDestinations } from "./device-profile-setting
 import { deviceSettingSearchDestinations } from "./device-setting-search.js";
 import { printerSettingSearchDestinations } from "./printer-setting-search.js";
 import "./screens/floor-plan-editor.js";
+import { clearStructureAddress } from "./screens/menu-section-address.js";
 import "./screens/device-profiles-screen.js";
 import "./screens/diagnostics-screen.js";
 import "./screens/box-status-screen.js";
@@ -2711,8 +2712,7 @@ export class DashboardApp extends LitElement {
               menu: null,
               rename: null,
               view: null,
-              section: null,
-              "price-filter": null,
+              ...clearStructureAddress,
             },
             false,
             removeQuery,

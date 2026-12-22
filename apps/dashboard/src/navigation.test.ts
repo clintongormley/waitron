@@ -8,6 +8,7 @@ import { DASHBOARD_ICONS } from "./icons.js";
 import {
   dashboardPath,
   productsPath,
+  menuPatchPath,
   setMenuVariantsPath,
   dishVariantsEditor,
 } from "./navigation.js";
@@ -213,6 +214,22 @@ it("reads a set-menu address without carrying an editor ID between the two pages
   await url.write({ menu: "dinner" }, true);
   await url.write({ dashboard: "set-menus" }, true);
   expect(location.pathname).toBe("/set-menus");
+});
+
+it.each([
+  ["/menus/patch/lunch%2Fmenu", null],
+  ["/menus/patch/lunch%2Fmenu/item/variant%3Ami-soup%3Av-large", "variant:mi-soup:v-large"],
+])("a live menu address survives a round trip, with and without an item: %s", (address, item) => {
+  expect(menuPatchPath("lunch/menu", item ?? undefined)).toBe(address);
+  history.replaceState(null, "", address);
+  const host = new NavigationHost();
+  hosts.push(host);
+  const url = new UrlStateController(host, () => {}, dashboardPath);
+  document.body.append(host);
+  expect(url.read("patch")).toBe("lunch/menu");
+  expect(url.read("patch-item")).toBe(item);
+  url.write({ dashboard: "menus" }, true);
+  expect(location.pathname).toBe(address);
 });
 
 it("a set menu's variants address survives a round trip", () => {

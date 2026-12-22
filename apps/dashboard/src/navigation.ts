@@ -7,6 +7,12 @@ export function menuClashesAddress(menuId: string): string {
   return `/menus/menu/${encodeURIComponent(menuId)}/view/structure/filter/clashes`;
 }
 
+/** `itemKey` is the item's `targetKey`. */
+export function menuPatchPath(menuId: string, itemKey?: string): string {
+  const menu = `/menus/patch/${encodePathSegment(menuId)}`;
+  return itemKey === undefined ? menu : `${menu}/item/${encodePathSegment(itemKey)}`;
+}
+
 export function setMenuAddress(id: string): string {
   return `/set-menus/menu/${encodePathSegment(id)}`;
 }
@@ -170,6 +176,8 @@ export const dashboardPath: UrlPathConfig = {
     "venue-operations": { department: "department", view: "view", zone: "zone" },
     menus: {
       rename: "rename",
+      patch: "patch",
+      "patch-item": "item",
       menu: "menu",
       view: "view",
       section: "section",

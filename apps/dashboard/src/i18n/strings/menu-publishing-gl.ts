@@ -57,6 +57,7 @@ export const galicianMenuPublishing = {
   "menu_patch.tree": "Elementos da carta publicada",
   "menu_patch.lists": "Extras e opcións",
   "menu_patch.no_matches": "Ningún elemento coincide coa busca.",
+  "menu_patch.item_unavailable": "Este elemento xa non está na carta publicada.",
   "menu_patch.pick": "Escolle un elemento para corrixilo.",
   "menu_patch.changed": "Modificado",
   "menu_patch.variants": "Variantes",

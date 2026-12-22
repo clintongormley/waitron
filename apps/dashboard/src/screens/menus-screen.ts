@@ -67,7 +67,6 @@ import "@waitron/ui/src/components/wt-toast.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-icon-button.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
-import "@waitron/ui/src/components/wt-menu-row.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -86,6 +85,7 @@ import "../widgets/section-add-products.js";
 import "../widgets/device-home-preview.js";
 import "../widgets/home-shortcut-picker.js";
 import "../widgets/menu-patch-dialog.js";
+import { renderPatchAction, renderPatchDialog } from "../widgets/menu-patch-tree.js";
 import "../widgets/status-dot.js";
 import "../widgets/menu-copy-dialog.js";
 import "../widgets/menu-delete-dialog.js";
@@ -145,8 +145,8 @@ import {
   ownedSections,
   placesOf,
 } from "./menu-section-address.js";
+import { MenuPatchAddress } from "./menu-window-address.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { guideHref } from "../help-guide.js";
 import { codeMessage, codeOf, fieldOf, paramsOf } from "../i18n/codes.js";
 import {
   menuEditorHeading,
@@ -1159,6 +1159,7 @@ export class MenusScreen extends LitElement {
 
   readonly #rename = new ItemAddress(this.#url, "menus", "rename");
   #renameTarget: string | null = null;
+  readonly #patch = new MenuPatchAddress(this.#url, () => this.#checkAddress());
 
   #restore(): void {
     if (this.#renameTarget !== null && this.#renameTarget !== this.#rename.id) {
@@ -1265,7 +1266,8 @@ export class MenusScreen extends LitElement {
     }
   }
 
-  /** Replaces an address naming a menu that does not exist, or a tab the editor does not have. */
+  /** Opens the window the address names, and replaces an address naming a menu that does not exist
+   * or a tab the editor does not have. */
   #checkAddress(): void {
     if (this.#url.read("dashboard") !== "menus") return;
     const rename = this.#rename.id;
@@ -1282,6 +1284,15 @@ export class MenusScreen extends LitElement {
           this.unavailableMenu = menu?.active ? "menus.unavailable" : "menus.link_unavailable";
           void this.#rename.clear(rename);
         } else void this.#openMenuForm(menu);
+      }
+    }
+    if (this.menuId !== null) this.#patch.clear();
+    else {
+      const judged = !this.loading && !this.loadError && this.contentLanguages !== null;
+      const patch = this.#patch.restore(judged ? this.menus : null);
+      if (patch) {
+        this.patching = patch.menu;
+        this.unavailableMenu = patch.refusal;
       }
     }
     const addressView = this.#url.read("view");
@@ -1424,7 +1435,8 @@ export class MenusScreen extends LitElement {
   }
 
   blocksNavigation(): true | undefined {
-    return this.menuForm?.id && this.busy ? true : undefined;
+    const patch = this.renderRoot.querySelector("dashboard-menu-patch-dialog");
+    return (this.menuForm?.id && this.busy) || patch?.sending ? true : undefined;
   }
 
   #closeMenuForm(): void {
@@ -1930,7 +1942,7 @@ export class MenusScreen extends LitElement {
               >${t("menus.copy")}</wt-button
             >${
               typeof menu.status !== "string" && menu.status.state !== "unpublished"
-                ? this.#renderPatchAction(menu)
+                ? renderPatchAction(menu.id, () => this.#patch.open(menu.id))
                 : nothing
             }${rowActionTail(true, [
               html`<wt-button
@@ -2135,7 +2147,16 @@ export class MenusScreen extends LitElement {
         >
       </div>
       ${readingStatuses || readError || checks || this.#cellRead.view !== "waiting" ? nothing : firstReadNotice(this.#cellRead.view, readStateCopy(currentLocale()), undefined, true)}
-      ${this.#renderMenuForm()} ${this.#renderPatchDialog()}
+      ${this.#renderMenuForm()}
+      ${renderPatchDialog(this.api, this.patching, {
+        closed: (id) => {
+          this.patching = null;
+          this.#patch.close(id);
+        },
+        patched: () => {
+          if (this.menuId === null) void this.#watchListStatuses();
+        },
+      })}
       <dashboard-menu-copy-dialog
         .open=${this.copyingMenu !== null}
         .menu=${this.copyingMenu}
@@ -2955,42 +2976,6 @@ export class MenusScreen extends LitElement {
       panel()?.requestPublish(event, preview),
     );
     return schedule === nothing && publish === nothing ? nothing : html`${schedule}${publish}`;
-  }
-
-  #renderPatchAction(menu: MenuRow) {
-    return html`<wt-menu-row
-      help=${t("menus.patch_live_help")}
-      help-label=${t("menus.patch_live_help_label")}
-      guide-href=${guideHref("products.patch-live-menu")}
-      guide-label=${t("menus.patch_live_help_guide")}
-      ><wt-button
-        icon="menu-edit"
-        data-test=${`patch-${menu.id}`}
-        @click=${() => {
-          this.patching = { id: menu.id, name: menu.name };
-        }}
-        >${t("menus.patch_live")}</wt-button
-      ></wt-menu-row
-    >`;
-  }
-
-  #renderPatchDialog() {
-    return html`<dashboard-menu-patch-dialog
-      .api=${this.api}
-      menuId=${this.patching?.id ?? ""}
-      menuName=${this.patching?.name ?? ""}
-      .open=${this.patching !== null}
-      @wt-close=${(event: Event) => {
-        event.stopPropagation();
-        const dialog = event.currentTarget as HTMLElementTagNameMap["dashboard-menu-patch-dialog"];
-        if (dialog.open) return;
-        this.patching = null;
-      }}
-      @wt-menu-patched=${(event: Event) => {
-        event.stopPropagation();
-        if (this.menuId === null) void this.#watchListStatuses();
-      }}
-    ></dashboard-menu-patch-dialog>`;
   }
 
   #renderClashes(menuId: string) {

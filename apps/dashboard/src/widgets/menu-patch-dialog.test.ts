@@ -2,9 +2,14 @@ import { productDeclarationValues } from "@waitron/menu/src/declaration-values.j
 import { applyMenuPatch } from "@waitron/menu/src/menu-patch.js";
 import { LiveData } from "@waitron/dashboard-kit";
 import { createLeaveCoordinator } from "@waitron/ui-core/unsaved-changes";
-import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { currentContentLanguages, setContentLanguages } from "@waitron/ui";
+import {
+  currentContentLanguages,
+  NavigationGuard,
+  setContentLanguages,
+  type NavigationLeave,
+} from "@waitron/ui";
 import type { FrozenExtraItem, FrozenOfferVariant, MenuDocument } from "@waitron/shared";
 import "./menu-patch-dialog.js";
 import type { MenuPatchDialog } from "./menu-patch-dialog.js";
@@ -15,6 +20,7 @@ import type {
   MenuPublicationsAnswer,
   PatchDraftAnswer,
 } from "../api/client.js";
+import { deferred } from "../testing/department-receipt-editor-fixture.js";
 import { setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import {
@@ -191,7 +197,7 @@ async function mount(api: DashboardApi = stubApi()): Promise<MenuPatchDialog> {
 const modal = (el: MenuPatchDialog) => el.shadowRoot!.querySelector("wt-modal")!;
 
 const nodes = (el: MenuPatchDialog) => [
-  ...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[data-test="tree"] button'),
+  ...el.shadowRoot!.querySelectorAll<HTMLAnchorElement>('[data-test="tree"] a[href]'),
 ];
 
 const treeLabels = (el: MenuPatchDialog) =>
@@ -199,7 +205,7 @@ const treeLabels = (el: MenuPatchDialog) =>
     label.textContent!.trim(),
   );
 
-function node(el: MenuPatchDialog, label: string): HTMLButtonElement {
+function node(el: MenuPatchDialog, label: string): HTMLAnchorElement {
   const found = nodes(el).find(
     (button) => button.querySelector('[data-test="label"]')!.textContent!.trim() === label,
   );
@@ -668,6 +674,177 @@ it("lists a dish's variants as links that pick them, and says it sells through t
   expect(form(el).querySelector('[data-test="variants-note"]')).toBeNull();
 });
 
+it("each tree item and variant links to its own address; Ctrl-click leaves it to the browser; a plain click shows its form", async () => {
+  const el = await mount();
+  const address = (key: string) => `/menus/patch/menu-lunch/item/${encodeURIComponent(key)}`;
+  const heading = () =>
+    el.shadowRoot!.querySelector('[data-test="form"] h3')?.textContent!.trim() ?? null;
+  const variantLink = (name: string) =>
+    [...form(el).querySelectorAll<HTMLElement>('[data-test="variant-link"]')].find(
+      (link) => link.textContent!.trim() === name,
+    )!;
+  const watch = vi.fn((event: Event) => {
+    const left = !event.defaultPrevented;
+    event.preventDefault();
+    return left;
+  });
+  window.addEventListener("click", watch);
+  onTestFinished(() => window.removeEventListener("click", watch));
+  const click = async (link: HTMLElement, ctrlKey: boolean) => {
+    watch.mockClear();
+    link.dispatchEvent(
+      new MouseEvent("click", { bubbles: true, composed: true, cancelable: true, ctrlKey }),
+    );
+    await el.updateComplete;
+    return watch.mock.results[0]!.value as boolean;
+  };
+  const press = async (link: HTMLElement, key: string) => {
+    link.focus();
+    await userEvent.keyboard(key);
+    await el.updateComplete;
+  };
+
+  expect(node(el, "Drinks").getAttribute("href")).toBe(address("section:sec-drinks"));
+  expect(node(el, "Large").getAttribute("href")).toBe(address("variant:mi-lemonade:v-large"));
+  const lemonade = node(el, "Lemonade");
+  expect(lemonade.getAttribute("href")).toBe(address("offer:mi-lemonade"));
+  expect(await click(lemonade, true)).toBe(true);
+  expect(heading()).toBeNull();
+  expect(await click(lemonade, false)).toBe(false);
+  expect(heading()).toBe("Lemonade");
+
+  expect(variantLink("Small").getAttribute("href")).toBe(address("variant:mi-lemonade:v-small"));
+  expect(await click(variantLink("Small"), true)).toBe(true);
+  expect(heading()).toBe("Lemonade");
+  expect(await click(variantLink("Small"), false)).toBe(false);
+  expect(heading()).toBe("Small");
+
+  await press(node(el, "Lemonade"), " ");
+  expect(heading()).toBe("Lemonade");
+  await press(variantLink("Large"), " ");
+  expect(heading()).toBe("Large");
+  await press(node(el, "Lemonade"), "{Enter}");
+  expect(heading()).toBe("Lemonade");
+  await press(variantLink("Small"), "{Enter}");
+  expect(heading()).toBe("Small");
+});
+
+describe("the item in the address", () => {
+  const address = "/menus/patch/menu-lunch";
+  const at = (key: string) => `${address}/item/${encodeURIComponent(key)}`;
+  const heading = (el: MenuPatchDialog) =>
+    el.shadowRoot!.querySelector('[data-test="form"] h3')?.textContent!.trim() ?? null;
+  const bottom = (el: MenuPatchDialog) => el.shadowRoot!.querySelector("wt-form-actions")!.error;
+  const visit = (path: string) => {
+    const before = location.href;
+    onTestFinished(() => history.replaceState(null, "", before));
+    history.replaceState(null, "", path);
+  };
+
+  it("an item address shows that item's form when the live menu loads", async () => {
+    visit(at("variant:mi-lemonade:v-large"));
+    const read = deferred<PatchDraftAnswer>();
+    const el = await mount(stubApi({ getLiveMenu: vi.fn(() => read.promise) }));
+    expect(location.pathname).toBe(at("variant:mi-lemonade:v-large"));
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+    onTestFinished(() => scrolled.mockRestore());
+    read.resolve(live());
+    await vi.waitFor(() => expect(heading(el)).toBe("Large"));
+    expect(node(el, "Large").getAttribute("aria-current")).toBe("true");
+    expect(scrolled.mock.contexts).toEqual([form(el)]);
+    expect(location.pathname).toBe(at("variant:mi-lemonade:v-large"));
+    expect(bottom(el)).toBe("");
+  });
+
+  it("picking another item changes the address, adds no history entry and asks nothing", async () => {
+    visit(`${address}?help=1`);
+    const request = vi.fn<NavigationLeave["request"]>(async () => "proceeded");
+    const el = await mount();
+    const push = vi.spyOn(history, "pushState");
+    onTestFinished(() => push.mockRestore());
+    await pick(el, "Soup");
+    expect(location.pathname + location.search).toBe(`${at("offer:mi-soup")}?help=1`);
+    const guard = new NavigationGuard(window, { isDirty: () => true, request });
+    onTestFinished(() => guard.dispose());
+    await pick(el, "Drinks");
+    expect(location.pathname).toBe(at("section:sec-drinks"));
+    expect(new URL(guard.href).pathname).toBe(at("section:sec-drinks"));
+    expect(push).not.toHaveBeenCalled();
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  /** The long menu on a wide screen, once the tree is its own scrolling box. */
+  const mountWide = async () => {
+    const before = { width: window.innerWidth, height: window.innerHeight };
+    await page.viewport(1280, 600);
+    onTestFinished(() => page.viewport(before.width, before.height));
+    const el = await mount(stubApi({ getLiveMenu: vi.fn(async () => live(3, longLunch())) }));
+    await vi.waitFor(() => expect(el.shadowRoot!.querySelector(".layout.wide")).not.toBeNull());
+    const tree = el.shadowRoot!.querySelector<HTMLElement>('[data-test="tree"]')!;
+    expect(tree.scrollHeight).toBeGreaterThan(tree.clientHeight);
+    return { el, tree };
+  };
+
+  it("an item address low in a long menu brings its row into view in the wide list", async () => {
+    const behind = document.createElement("div");
+    behind.style.height = "5000px";
+    document.body.append(behind);
+    onTestFinished(() => behind.remove());
+    visit(at("offer:mi-35"));
+    const { el, tree } = await mountWide();
+    expect(heading(el)).toBe("Dish 35");
+    await vi.waitFor(() => {
+      const shown = tree.getBoundingClientRect();
+      const row = node(el, "Dish 35").getBoundingClientRect();
+      expect(row.bottom).toBeLessThanOrEqual(shown.bottom);
+      expect(row.top).toBeGreaterThanOrEqual(shown.top);
+    });
+    // Just far enough: the row is the last one shown.
+    expect(node(el, "Dish 36").getBoundingClientRect().bottom).toBeGreaterThan(
+      tree.getBoundingClientRect().bottom,
+    );
+    expect(window.scrollY).toBe(0);
+  });
+
+  it("pressing an item leaves the wide list where it is, also when its row is partly hidden", async () => {
+    visit(address);
+    const { el, tree } = await mountWide();
+    const partly = node(el, "Dish 20");
+    tree.scrollTop +=
+      partly.getBoundingClientRect().top +
+      partly.offsetHeight / 2 -
+      tree.getBoundingClientRect().bottom;
+    const shown = tree.getBoundingClientRect();
+    expect(partly.getBoundingClientRect().top).toBeLessThan(shown.bottom);
+    expect(partly.getBoundingClientRect().bottom).toBeGreaterThan(shown.bottom);
+    const scrollTop = tree.scrollTop;
+    for (const label of ["Dish 20", "Dish 18"]) {
+      await pick(el, label);
+      await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+      expect(heading(el)).toBe(label);
+      expect(tree.scrollTop).toBe(scrollTop);
+    }
+  });
+
+  it("an item that has gone shows one line and clears its word", async () => {
+    visit(at("offer:gone"));
+    const el = await mount();
+    expect(bottom(el)).toBe("This item is no longer in the live menu.");
+    expect(heading(el)).toBeNull();
+    expect(location.pathname).toBe(address);
+    await pick(el, "Soup");
+    expect(bottom(el)).toBe("");
+  });
+
+  it("leaves an address that is not this window's alone", async () => {
+    visit("/menus/patch/menu-dinner/item/offer%3Ami-soup");
+    const el = await mount();
+    expect(heading(el)).toBeNull();
+    await pick(el, "Soup");
+    expect(location.pathname).toBe("/menus/patch/menu-dinner/item/offer%3Ami-soup");
+  });
+});
+
 it("offers no price on a dish sold through its variants", async () => {
   const el = await mount();
   await pick(el, "Lemonade");
@@ -731,11 +908,11 @@ it(`fits a dish's variants and their values in the form at 390 px`, async () => 
       return range.getBoundingClientRect();
     };
     const rows = form(el).querySelectorAll('[data-test="variant"]');
-    const link = rows[1]!.querySelector("button")!;
+    const link = rows[1]!.querySelector("a[href]")!;
     const values = textBox(rows[1]!.querySelector(".variant-values")!);
     expect(values.top).toBeGreaterThanOrEqual(link.getBoundingClientRect().bottom - 0.5);
     expect(values.left).toBeCloseTo(link.getBoundingClientRect().left + 8, 0);
-    const shortLink = rows[0]!.querySelector("button")!.getBoundingClientRect();
+    const shortLink = rows[0]!.querySelector("a[href]")!.getBoundingClientRect();
     const shortValues = textBox(rows[0]!.querySelector(".variant-values")!);
     expect(shortValues.left - shortLink.right).toBeCloseTo(8, 0);
   } finally {

@@ -600,6 +600,9 @@ canviar:
 - Una opció d’una llista d’opcions, i el nom d’una llista d’extres o d’una llista d’opcions: els seus tres noms.
 - Una secció: el nom intern, el nom per als clients i la imatge.
 
+Fes Ctrl+clic en **Corregix la carta publicada…** o en un element de la finestra (Ordre+clic en un
+Mac) per obrir-lo en una pestanya nova.
+
 Els noms per als clients i les descripcions mostren un camp per idioma. Tria el camp amb l’etiqueta
 de l’idioma en què escrius, com **Nom per als clients · Anglès**. Deixa un camp
 en blanc per usar el text del costat de la fletxa o escriu el text que vols fixar a la carta publicada. Tria
