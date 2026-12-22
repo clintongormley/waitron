@@ -905,9 +905,10 @@ const buttonLabelled = (el: TillApp, label: string) =>
 it.each([
   { refusal: { code: "management.request_invalid" }, message: "The form could not be accepted." },
   { refusal: new TypeError("offline"), message: "Can't reach the box." },
+  { refusal: { code: "server.waiting_sales", status: 503 }, message: "Can't reach the box." },
   { refusal: new Error("Server down"), message: "The hours to approve could not be loaded." },
 ])(
-  "shows a refused queue read ($message) above phone width and reads it again on Try again",
+  "shows a refused queue read ($refusal) above phone width and reads it again on Try again",
   async ({ refusal, message }) => {
     await pageAt(1024, 768);
     try {
@@ -915,6 +916,9 @@ it.each([
       f.getAttendanceManagerQueue.mockRejectedValue(refusal);
       await enterApproval(f.el);
       await vi.waitFor(() => expect(alertText(f.el)).toContain(message));
+      expect(screen(f.el)!.shadowRoot!.querySelector('[data-stage="unreachable"]') !== null).toBe(
+        message === "Can't reach the box.",
+      );
       expect(screen(f.el)!.shadowRoot!.querySelector("[data-finished-days]")).toBeNull();
       expect(approvalName(f.el)).toBe("Hours to approve");
       expect(menuEntry(f.el)!.querySelector("wt-count-badge")).toBeNull();

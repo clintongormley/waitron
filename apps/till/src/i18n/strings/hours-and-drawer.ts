@@ -207,7 +207,7 @@ export const galicianHoursAndDrawer = {
   "clock.out_summary": "Este é o resumo da túa xornada.",
   "clock.out_worked": "Tempo traballado",
   "clock.out_failed": "Non se puido cargar o resumo da túa xornada.",
-  "clock.out_unavailable": "Non se puido cargar o resumo da túa xornada.",
+  "clock.out_unavailable": "Non se pode mostrar o resumo da túa xornada.",
   "clock.stay_in": "Segue traballando",
   "clock.clocked_out": "Fóra de quenda",
   "clock.unknown": "Estado do rexistro horario descoñecido",

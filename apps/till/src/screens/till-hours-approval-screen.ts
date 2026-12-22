@@ -27,7 +27,7 @@ import { localRefusals, localRefusalStyles, refusalBox } from "../widgets/refusa
 import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import "../widgets/attendance-correction-dialog.js";
 import type { ManagerDay } from "@waitron/workforce/attendance-correction-dialog";
-import { isNetworkFailure, type TillApi } from "../api/client.js";
+import { isBoxUnreachable, isNetworkFailure, type TillApi } from "../api/client.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
@@ -181,7 +181,7 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
       if (lifetime.aborted) return;
       this.queue = this.lookups = null;
       this.#tell("hours-approval-count", null);
-      this.readUnreachable = isNetworkFailure(error);
+      this.readUnreachable = isBoxUnreachable(error) || isNetworkFailure(error);
       this.readError = this.#message(error, true);
     } finally {
       if (!lifetime.aborted) this.reading = false;
