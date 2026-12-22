@@ -109,15 +109,19 @@ export async function openFoundPay(form: TillFindBillDialog): Promise<TillPresen
   return pay;
 }
 
-/** Presses Find a bill's Pay, then Cash on the Pay it opens: returns that Pay, on its Cash screen. */
-export async function openFoundCash(form: TillFindBillDialog) {
+export async function openSharedFoundPay(form: TillFindBillDialog) {
   root(form).querySelector<HTMLElement>("[data-pay]")!.click();
   const app = form.getRootNode() as ShadowRoot;
-  const pay = await vi.waitFor(() => {
+  return vi.waitFor(() => {
     const shown = app.querySelector("till-bill-pay-dialog");
     expect(shown?.busy).toBe(false);
     return shown!;
   });
+}
+
+/** Presses Find a bill's Pay, then Cash on the Pay it opens: returns that Pay, on its Cash screen. */
+export async function openFoundCash(form: TillFindBillDialog) {
+  const pay = await openSharedFoundPay(form);
   root(pay).querySelector<HTMLElement>("[data-quiet-pay-cash]")!.click();
   await settle(pay);
   return pay;
@@ -212,7 +216,7 @@ export async function payFoundTableBill(el: TillApp, api: object, bill: Partial<
 }
 
 /** Types `reference` as Other card machine's operation number, on the Pay that shows it. */
-async function typeOperation(pay: TillPresentedPayDialog, reference: string): Promise<void> {
+async function typeOperation(pay: LitElement, reference: string): Promise<void> {
   const input = operationField(pay)!.shadowRoot!.querySelector("input")!;
   input.value = reference;
   input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
@@ -224,13 +228,13 @@ export const operationField = (pay: LitElement) =>
   root(pay).querySelector<HTMLElement & { value: string }>("[name=externalRef]");
 
 /** Presses Other card machine on Pay. */
-export async function openOtherCard(pay: TillPresentedPayDialog): Promise<void> {
+export async function openOtherCard(pay: LitElement): Promise<void> {
   root(pay).querySelector<HTMLElement>("[data-quiet-pay-manual]")!.click();
   await settle(pay);
 }
 
 /** Presses Other card machine, types the operation number and presses It went through. */
-export async function recordOtherCard(pay: TillPresentedPayDialog, reference: string) {
+export async function recordOtherCard(pay: LitElement, reference: string) {
   await openOtherCard(pay);
   await typeOperation(pay, reference);
   root(pay).querySelector<HTMLElement>("[data-quiet-pay-record]")!.click();

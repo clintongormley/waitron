@@ -10,7 +10,8 @@ import type { storedInvoiceOf } from "./bill-state.js";
 import type { BillPaymentResults } from "./bill-payment-results.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { TillDeviceEquipment } from "../screens/till-device-equipment.js";
-import { t } from "../i18n/t.js";
+import { overLimitText, t } from "../i18n/t.js";
+import { overLimitOf } from "./refusal-errors.js";
 import type { WorkingOrderStore } from "./working-order.js";
 import type { DraftSync } from "./draft-sync.js";
 import type { FoundBillPayHost } from "./found-bill-pay.js";
@@ -337,6 +338,10 @@ export class BillPaymentChecks {
       refusal.code !== "sale.charged_not_recorded"
     )
       refusal.code = "network";
+    if (now.found && refusal.code === "sale.total_exceeds_simplified_limit") {
+      const limit = overLimitOf(error);
+      refusal.text = limit ? overLimitText(limit.overLimit) : t("sale.error");
+    }
     if (now.found && refusal.code === "bill.payments_received")
       refusal.text = t("bill.pay_with_bill_payments");
     if (asked.pay.method === "card" && asked.card?.entry === "manual") refusal.manualCard = true;

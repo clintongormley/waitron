@@ -17,6 +17,8 @@ import {
   chooseCash,
   collectFindBillCashExact,
   openFoundCash,
+  openSharedFoundPay,
+  recordOtherCard,
   openFoundPay,
   payFound,
   submitFoundCash,
@@ -2169,11 +2171,14 @@ describe("till-app", () => {
       async function findBillRefused(refusal: object, tender: Tender) {
         const { el } = await mountApp({
           getFindBill: vi.fn().mockResolvedValue(debtSelection()),
-          collectOrder: vi.fn().mockRejectedValue(refusal),
+          ...cashCollection(tender.amount),
+          takeBillPayment: vi.fn().mockRejectedValue(refusal),
         });
         const form = await openCollection(el);
-        const pay = await payFound(form, tender);
+        if (tender.method === "cash") await collectFindBillCashExact(form);
+        else await recordOtherCard(await openSharedFoundPay(form), tender.externalRef!);
         await flush(el);
+        const pay = el.shadowRoot!.querySelector("till-bill-pay-dialog")!;
         await pay.updateComplete;
         return pay.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!
           .error;
@@ -2547,22 +2552,29 @@ describe("till-app", () => {
     });
 
     async function findBillPayRefused(refusal: unknown) {
-      const { el } = await mountApp({ collectOrder: vi.fn().mockRejectedValue(refusal) });
-      await toCounter(el);
-      await openFindBillFromMore(el);
-      await el.updateComplete;
-      const dialog = await selectDebt(el);
-      await payFound(dialog, { method: "cash", amount: "3010.01" });
+      const { el } = await mountApp({
+        getFindBill: vi.fn().mockResolvedValue(
+          billRow({
+            workingOrderId: "wo-debt",
+            collectionStatus: "waiting_for_payment",
+            total: "3010.01",
+            paid: "0.00",
+            stillOwed: "3010.01",
+          }),
+        ),
+        ...cashCollection("3010.01"),
+        takeBillPayment: vi.fn().mockRejectedValue(refusal),
+      });
+      const dialog = await openCollection(el);
+      await collectFindBillCashExact(dialog);
       await flush(el);
-      const pay = el.shadowRoot!.querySelector("till-presented-pay-dialog")!;
-      await pay.updateComplete;
-      const actions = pay.shadowRoot!.querySelector("wt-form-actions")!;
-      await actions.updateComplete;
       expect(el.shadowRoot!.querySelector("till-find-bill-dialog")).toBe(dialog);
-      return actions
+      const pay = el.shadowRoot!.querySelector("till-bill-pay-dialog")!;
+      return pay
+        .shadowRoot!.querySelector("wt-form-actions")!
         .shadowRoot!.querySelector("[data-error]")
-        ?.textContent?.trim()
-        .replace(/\s/g, " ");
+        ?.textContent?.replace(/\s/g, " ")
+        .trim();
     }
 
     it("explains that a Find a bill collection still cannot issue a counter F1", async () => {
@@ -2619,13 +2631,14 @@ describe("till-app", () => {
       });
 
       async function refusedThenBack() {
-        let id = "wo-12";
+        let id = "wo-debt";
         const { el } = await mountApp({
           getFindBill: vi.fn(async () => {
-            const row = bill(id, id === "wo-12" ? 12 : 13);
+            const row = bill(id, id === "wo-debt" ? 12 : 13);
             return billRow({ ...row, collectionStatus: row.status as "waiting_for_payment" });
           }),
-          collectOrder: vi.fn().mockRejectedValue({
+          ...cashCollection("3010.01"),
+          takeBillPayment: vi.fn().mockRejectedValue({
             code: "sale.total_exceeds_simplified_limit",
             limit: "3010.00",
             status: 409,
@@ -2651,15 +2664,13 @@ describe("till-app", () => {
         };
         await collectFindBillCashExact(dialog);
         await flush(el);
-        const pay = el.shadowRoot!.querySelector("till-presented-pay-dialog")!;
+        const pay = el.shadowRoot!.querySelector("till-bill-pay-dialog")!;
         expect(refusalText(pay.refusal!)).toContain("3010,00");
         await backFromCash(pay);
         pay
           .shadowRoot!.querySelector("wt-top-bar")!
           .dispatchEvent(new CustomEvent("wt-back", { bubbles: true, composed: true }));
-        await expect
-          .poll(() => el.shadowRoot!.querySelector("till-presented-pay-dialog"))
-          .toBeNull();
+        await expect.poll(() => el.shadowRoot!.querySelector("till-bill-pay-dialog")).toBeNull();
         dialog.shadowRoot!.querySelector<HTMLElement>("[slot=cancel]")!.click();
         await expect.poll(() => el.shadowRoot!.querySelector("till-find-bill-dialog")).toBeNull();
         return { search, selectFound, shownError };
