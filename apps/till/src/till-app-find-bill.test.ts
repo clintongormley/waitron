@@ -148,6 +148,7 @@ describe("A737 Find a bill page", () => {
     );
     const floor = counterFloor(el)!.host as HTMLElementTagNameMap["till-counter-floor"];
     const foot = floor.shadowRoot!.querySelector<HTMLElement>(".new-order")!;
+    // The Counter can report its controls last while the list still covers it.
     for (const hidden of [true, false]) {
       foot.hidden = hidden;
       floor.requestUpdate();
