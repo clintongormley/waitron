@@ -240,37 +240,6 @@ Open:
   screen, has the three switches off until a manager turns them on; a till with no device reads
   no capabilities, so it shows none of the three buttons.
 
-## Task 17 (#991, a bill left unpaid)
-
-Asesor Q28 was decided by the owner
-without the asesor (2026-10-01): the full simplified invoice is issued when a bill is left unpaid.
-(2026-12-10, A1986: the box can now leave the unserved dishes off the invoice, or take them off one
-already issued; see the note of that date in [fiscal.md](fiscal.md).)
-Open:
-
-- **The table screen still reads a credited presented bill at its full amount.** Its per-bill
-  "to pay" line (`apps/till/src/screens/till-table-order-screen.ts`, `bill.outstanding`) and
-  the party's total (`apps/till/src/state/till-table-reads.ts`, summing each bill's `outstanding`) read no
-  credit note either, so a presented bill whose invoice a credit note has reduced, in part or
-  to nothing, without the bill being cancelled, still shows its full total there (read, not
-  run). The partly paid bill's "to pay" line and its pay-the-rest button
-  (`apps/till/src/screens/till-table-order-screen.ts`, `partlyPaid.outstanding`) read
-  `outstanding` too, but that section is drawn only for an open bill holding a payment
-  (`paidInPart`, `apps/till/src/state/bill-state.ts`), and an open bill has no invoice, so no
-  credit note reaches it today (read, not run). **Next action:** decide whether those read
-  `amountDue` too, which W26 (#1136) left out because other screens and the floor read
-  `outstanding`.
-- **A bill presented without an invoice keeps the label it was placed with when the departure
-  or Print the bill invoices it.** Every other path that invoices such a bill saves the receipt label in the
-  update that settles it; the departure leaves the bill placed, and the placed-to-placed clause
-  of `working_orders_enforce_transition` (now in `packages/db/drizzle/0000_baseline.sql`) requires
-  the label to stay as it is
-  (measured 2026-10-01: saving it made the departure answer 500). Not measured: what its
-  invoice's reprint and the debt list then show. Fixing it needs that trigger to allow the
-  label to change. A bill the departure settles because it owes nothing goes through
-  `settleIssuedOwingNothing` (`apps/server/src/till-sale.ts`), which sets no label, although
-  the trigger allows one there.
-
 ## Tables, parties and bills — the till's table actions
 
 [plan](https://github.com/clintongormley/waitron/blob/f2e5e9fb5976f4c5f63cf1143b9befa22fe2cd12/docs/superpowers/plans/2026-09-28-table-actions.md). What stays open:
@@ -610,6 +579,11 @@ think: less is more". Approved drawings and every decision are in the spec
 - **Dish order (§8.3)** Keep mixed stations in order. Sending Burger then Water showed Water (fired) above Burger (waiting for the pass) on both be001928f2 and 5b8be18e3b.
 
 ## Decisions and deliberate limits
+
+- **A bill left unpaid (Task 17, #991, Q28).** On 1 October 2026 the owner decided without
+  consulting the asesor that a bill left unpaid gets a full simplified invoice. See
+  [the 10 December note on unserved dishes](fiscal.md#decisions-and-deliberate-limits)
+  for what goes on it (A1986).
 
 - **Till panel headings (A1975, watcher, 17 December 2026 at 22:25).** Use one
   [16 px heading](../superpowers/plans/2026-12-18-a1975-panel-heading.md) across the till’s

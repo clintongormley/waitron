@@ -659,12 +659,6 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
   Till-profile defaults.
   [Detail](backlog/till.md#task-16-981-counter-handover-with-b25-b26-b29-b30)
 
-- **Loose ends left by service Task 17 (#991, a bill left unpaid).**
-  A dish the kitchen is not making blocks the departure; the table screen reads a credited
-  presented bill at its full amount; a presented bill keeps its old label when it is invoiced.
-  [Detail](backlog/till.md#task-17-991-a-bill-left-unpaid)
-
-
 - **Loose ends left by the table actions plan (Task 8, #869; C77/C86).**
   [Detail](backlog/till.md#tables-parties-and-bills--the-tills-table-actions)
 
