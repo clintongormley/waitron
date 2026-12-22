@@ -562,13 +562,13 @@ començat un plat que volies canviar obren la mateixa finestra **Cancel·la**. S
 tria primer **Quants**. Després toca una opció:
 
 - **Treu-lo del compte**, si encara no s’ha enviat al punt de preparació;
-- **Encara no**, **Ja començat, es cobra** o **Ja començat, no es cobra**, si s’ha enviat al
+- **Encara no s’ha començat**, **Ja començat, es cobra** o **Ja començat, no es cobra**, si s’ha enviat al
   punt de preparació i ningú no ha indicat que l’hagi començat;
 - **Ja començat, es cobra** o **Ja començat, no es cobra**, si el punt de preparació indica que ja l’ha començat.
 
 **Ja començat, es cobra** manté el plat al compte i el punt de preparació deixa de fer-lo. Les altres opcions
 el treuen del compte. **Treu-lo del
-compte** i **Encara no** envien la cancel·lació de seguida. **Ja començat, no es cobra** pregunta **Per què?**
+compte** i **Encara no s’ha començat** envien la cancel·lació de seguida. **Ja començat, no es cobra** pregunta **Per què?**
 i et demana un motiu. **Ja començat, es cobra** pregunta **Per què? (opcional)**. Toca un motiu o **Sense
 motiu** al final de la llista. Si el motiu requereix una nota, et demana que triïs **Afegeix unes paraules** i l’enviïs
 amb el botó. Qualsevol altre motiu envia la cancel·lació amb un sol toc. Si la finestra et mostra
@@ -608,7 +608,7 @@ amb una capçalera com ara **2 plats sense servir** els llista. Pots cancel·lar
 taulell. Indica què ha passat amb cada plat. El justificant de cancel·lació de la cuina segueix la
 [configuració d’agrupació del punt de preparació](kitchen-service.md#identical-dishes).
 
-Per a cada plat enviat a cuina, tria **Encara no**, **Ja començat, es cobra** o **Ja començat,
+Per a cada plat enviat a cuina, tria **Encara no s’ha començat**, **Ja començat, es cobra** o **Ja començat,
 no es cobra**. Si a cuina ja han indicat que l’han començat, només veuràs les dues últimes opcions.
 Els plats en espera i els que encara no has enviat es treuen del compte automàticament si en
 pots retornar l’import.

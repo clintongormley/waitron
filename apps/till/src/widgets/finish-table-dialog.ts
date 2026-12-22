@@ -99,6 +99,7 @@ export class TillFinishTableDialog extends LitElement {
       }
       .amount {
         float: inline-end;
+        margin-inline-start: var(--wt-space-3);
         margin-inline-end: calc(var(--wt-space-6) + var(--wt-space-4) - var(--wt-field-line-width));
       }
     `,

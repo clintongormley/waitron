@@ -574,13 +574,13 @@ del plat per a començar a cancel·lar una porció. **Cancel·la…** en **Canvi
 **Cancel·la**. Quan en queda més d’un, tria primer **Quants**. Després toca una resposta:
 
 - **Trau-lo del compte**, quan encara no ha passat a l’estació;
-- **Encara no**, **Ja començat, es cobra** o **Ja començat, no es cobra**, quan ha passat a
+- **Encara no s’ha començat**, **Ja començat, es cobra** o **Ja començat, no es cobra**, quan ha passat a
   l’estació i ningú l’ha marcat com a començat;
 - **Ja començat, es cobra** o **Ja començat, no es cobra**, quan l’estació el mostra començat.
 
 **Ja començat, es cobra** el manté en el compte, i l’estació deixa de preparar-lo. Les altres
 respostes el lleven del compte. **Trau-lo del
-compte** i **Encara no** envien la cancel·lació immediatament. **Ja començat, no es cobra**
+compte** i **Encara no s’ha començat** envien la cancel·lació immediatament. **Ja començat, no es cobra**
 pregunta **Per què?** i necessita un motiu. **Ja començat, es cobra** pregunta **Per què?
 (opcional)**: toca un motiu, o **Sense motiu** al final de la llista. Un motiu que necessita una nota
 et demana **Afig unes paraules**: escriu-les i envia-les amb el botó. Qualsevol altre motiu envia la
@@ -623,7 +623,7 @@ quan algun té tiquet d’estació, passar el menjar al
 taulell. Indiques què ha passat amb cada plat. El tiquet de cancel·lació de la cuina seguix
 l’[ajust d’agrupació de l’estació](kitchen-service.md#identical-dishes).
 
-Per a cada plat enviat a cuina, tria **Encara no**, **Ja començat, es cobra** o **Ja començat,
+Per a cada plat enviat a cuina, tria **Encara no s’ha començat**, **Ja començat, es cobra** o **Ja començat,
 no es cobra**. Si a cuina ja han indicat que l’han començat, només veuràs les dues últimes opcions.
 Els plats en espera i els que encara no has enviat es lleven del compte automàticament si en
 pots retornar l’import.
