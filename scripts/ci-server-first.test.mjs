@@ -25,6 +25,7 @@ const hostedOnly = [
   "ci",
   "image-smoke",
   "test-webkit-startup",
+  "test-guides",
   "root-process-guards",
 ];
 

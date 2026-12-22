@@ -717,6 +717,7 @@ describe("disposable server routing", () => {
           "ci",
           "server-probe",
           "test-webkit-startup",
+          "test-guides",
           "root-process-guards",
         ].includes(entry.id)
       )
@@ -9006,6 +9007,7 @@ describe("staff guide checks", () => {
       expect(enabled(id), id).toBe(false);
     expect(workflow.changes.outputs.guides).toBe("${{ steps.classify.outputs.guides }}");
     expect(workflow.changes.outputs.guide_tests).toBe("${{ steps.classify.outputs.guide_tests }}");
+    expect(workflow["test-guides"]["runs-on"]).toBe("ubuntu-latest");
     const steps = workflow["test-guides"].steps;
     expect(
       steps.some(
