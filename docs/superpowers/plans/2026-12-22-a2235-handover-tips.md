@@ -2,29 +2,32 @@
 
 ## Reuse search
 
-`rg` in apps, packages and docs, plus `git show` and `git grep kept_tip_amount` at `b4c1cf5caa`. Build after #6756. Reuse its stored `refunds.kept_tip_amount` through the existing refund query. Skip `remainingKeptTip` because it already deducts refunds.
+Watcher cleared revisions at 03:12. Build after #6756 lands (three hours). Reuse its `refunds.kept_tip_amount` through the existing refund query (`git grep kept_tip_amount` at `b4c1cf5caa`). Skip `remainingKeptTip` because it already deducts refunds.
+
+Omit the kept-tip limit. The sender’s total would always cover its refunded shares. If both boxes refunded the same kept tip within the three limits, store both refunds. Even accepting a clash would leave the old box’s refund out.
 
 ## One pull request
 
-- [ ] In `bill-overpaid.test.ts`, reopen a tipless €20 card bill, cancel €10, keep then refund €10. Assert €10 stored as kept. Reproduce the stalled return in `handover-return.test.ts`. Send twice without a local bill payment, with and without the tender already present. Expect two completions and one stored refund.
-- [ ] Extend `readReturnedOriginals` in `handover-return.ts`. Send each tender’s `kept_total` as the sum of `bill_kept_tips.amount` for its payment, at least the kept shares already accepted in pending and completed refunds when forwarding. Test A → B → C without bill history. Strip this field at insertion and in `normalized` for comparisons and clash fingerprints. In `receiveReturnedOriginals`, use the incoming tender even if held locally (absent total means zero), and sum pending and completed refunds per tender from the batch alone. Limit ordinary tip (tip minus kept share) to original tip, kept share to total kept, meal plus tip to original gross, and meal to gross minus original tip. Separately preserve the combined check against independent refunds on both boxes, counting each ID once.
-- [ ] Test €4 completed plus €6 pending on one payment. Exclude failed refunds. Exceed each limit alone by one cent (€10.01 meal plus €10 kept for gross). Name the breached limit in the receiving box’s log. Hold back that sale’s payment rows through the existing clash path. Verify unrelated sales still import and preserve the existing treatment of other boxes’ records.
-- [ ] Use `testing/refunded-kept-tip.ts` to verify the payment, Keep and refund survive encrypted restore and controlled spare takeover. Record in the backlog index and under A1342 “Returning sales doesn’t copy bill payments or tip history. If the receiving box lacked them, staff won’t see those payments or who kept what and when.”
+- [ ] In `bill-overpaid.test.ts`, reopen a tipless €20 card bill, cancel €10, keep then refund €10. Assert €10 stored as kept. In `handover-return.test.ts`, reproduce the stall without a local bill payment, with and without the tender present. Send twice and expect two completions and one stored refund.
+- [ ] Test €4 completed plus €6 pending on one payment. Exclude failed refunds. Import a pending refund, fail it locally, refund again and resend the old batch. Expect `complete: true` and the local failure unchanged.
+- [ ] In `receiveReturnedOriginals`, replace `handover-return.ts:507-513` with one check per payment. Combine local and incoming refunds once per ID, using local state when present. Sum pending and completed amounts. Ordinary tip (tip minus stored kept share) ≤ original tip, meal ≤ gross minus original tip, and meal plus full tip ≤ gross.
+- [ ] Exceed each limit alone by one cent (€10.01 meal plus €10 kept on €20 for gross). Hold back only that sale’s payment rows. Verify unrelated sales import and other boxes’ records keep their existing treatment. Add optional `limit` to `ReturnDiscrepancy` outside the clash fingerprint. Assert `return-records-api.ts` logs the breached limit.
+- [ ] In `return-records.real.test.ts`, repeat the €20 case in cash. After return without bill links, expect €10 refundable for the meal and `tender.refund_needs_correction` on another €10 without a correction. In `readRefundableTenders`, cap meal money at gross minus all refunds minus tip left.
+- [ ] Check once that the payment, Keep and refund survive encrypted restore and controlled spare takeover. Run `restore-fiscal-e2e.test.ts` and `handover-two-boxes.test.ts` once for these checks. Report results in the PR. Record in the backlog index and under A1342 “Returning sales doesn’t copy bill payments or tip history. If the receiving box lacked them, staff won’t see those payments or who kept what and when.”
 
-Run `pnpm --filter @waitron/server exec vitest run bill-overpaid.test.ts restore-fiscal-e2e.test.ts handover-two-boxes.test.ts return-records.real.test.ts return-records.test.ts boot.returned-invoices.test.ts` and `pnpm --filter @waitron/fiscal-verifactu exec vitest run handover-return.test.ts write-path.e2e.test.ts inmutabilidad.test.ts handover-summary.test.ts returned-invoices.test.ts`. Keep golden huella and inmutabilidad unedited. No filing, hash or series changes. Two Claude run-it reviews, fresh read of fixes, then request owner landing.
+Run `pnpm --filter @waitron/server exec vitest run bill-overpaid.test.ts return-records.real.test.ts return-records.test.ts boot.returned-invoices.test.ts` and `pnpm --filter @waitron/fiscal-verifactu exec vitest run handover-return.test.ts write-path.e2e.test.ts inmutabilidad.test.ts handover-summary.test.ts returned-invoices.test.ts`. Keep golden huella and inmutabilidad unedited. No filing, hash or series changes. Two Claude run-it reviews. Ask one reviewer to try to get refunded twice across two boxes. Get a fresh read of fixes, then request owner landing.
 
 Land-check:
-product: 50-100
-tests: 200-350
+product: 20-60
+tests: 130-240
 files:
 - packages/fiscal-verifactu/src/handover-return.ts
-- packages/fiscal-verifactu/src/handover-summary.ts
+- packages/module/src/handover.ts
 - apps/server/src/return-records-api.ts
+- apps/server/src/tender-refund-balance.ts
 - packages/fiscal-verifactu/src/handover-return.test.ts
 - apps/server/src/bill-overpaid.test.ts
-- apps/server/src/testing/refunded-kept-tip.ts
-- apps/server/src/restore-fiscal-e2e.test.ts
-- apps/server/src/handover-two-boxes.test.ts
+- apps/server/src/return-records.real.test.ts
 - docs/backlog.md
 - docs/backlog/replication-cloud.md
 - docs/superpowers/plans/2026-12-22-a2235-handover-tips.md
