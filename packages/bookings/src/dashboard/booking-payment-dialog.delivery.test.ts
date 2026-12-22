@@ -21,7 +21,7 @@ const ANA: Booking = {
   bookingDate: "2026-12-14",
   bookingTime: "21:00:00",
   partySize: 4,
-  contactName: "Ana López",
+  contactName: "Ana Lopez",
   contactPhone: null,
   notes: null,
   tableId: null,
