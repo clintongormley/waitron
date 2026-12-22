@@ -1,6 +1,8 @@
 import type { StringKey } from "../strings.js";
 
 export const basqueFloor = {
+  "find_bill.title": "Bilatu kontu bat",
+  "menu.clear_search": "Garbitu bilaketa",
   "action.back_to_floor": "Itzuli mahaietara",
   "action.pay": "Ordaindu",
   "counter.floor_ready": "Emateko prest",

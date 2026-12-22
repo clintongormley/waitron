@@ -736,3 +736,16 @@ describe("floor zones that seat no one", () => {
     expect(el.shadowRoot!.querySelector("till-seat-dialog")).not.toBeNull();
   });
 });
+
+it("names the bill search on All zones in Basque", async () => {
+  const previous = currentLocale();
+  setLocale("eu-ES");
+  try {
+    const { el } = await mount({ useFloorFooter: true, allZones: true, bills: true });
+    const search = el.shadowRoot!.querySelector("[data-find-bill]");
+    expect(search?.getAttribute("aria-label")).toBe("Bilatu kontu bat");
+    expect(search?.querySelector("wt-input")?.getAttribute("clear-label")).toBe("Garbitu bilaketa");
+  } finally {
+    setLocale(previous);
+  }
+});
