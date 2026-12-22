@@ -982,6 +982,8 @@ describe("unit-form measure switch", () => {
   });
 
   it("retries both usage checks together for one outage", async () => {
+    setLocale("en-GB");
+    expect(t("units.measure_consequence")).toContain("extras on its dishes");
     const failed = () => vi.fn().mockRejectedValueOnce({ code: "connection.failed" });
     const api = {
       getUnitExtraUsage: failed().mockResolvedValue([]),

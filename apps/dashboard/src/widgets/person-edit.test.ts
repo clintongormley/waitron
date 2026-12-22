@@ -848,6 +848,45 @@ describe("job roles on the person editor", () => {
     },
     { id: "chef", name: "Chef", colour: "red", position: 1, holderIds: [], holderNames: [] },
   ];
+  it("never displays or saves the previous person's roles when the next reads fail", async () => {
+    const api = new DashboardApi();
+    const down = { code: "connection.failed" };
+    vi.spyOn(api, "listJobRoles").mockResolvedValueOnce(roles).mockRejectedValue(down);
+    vi.spyOn(api, "listAccessRoles").mockResolvedValueOnce([]).mockRejectedValue(down);
+    const jobs = vi.spyOn(api, "setPersonJobRoles").mockRejectedValue(down);
+    const access = vi.spyOn(api, "setPersonAccessRoles").mockRejectedValue(down);
+    const { el } = await mountWidget<PersonEdit>("dashboard-person-edit", {
+      open: true,
+      person,
+      api,
+      canManageSchedule: true,
+      canAdminister: true,
+    });
+    const root = el.shadowRoot!;
+    const field = (name: string) =>
+      root.querySelector<HTMLElementTagNameMap["wt-combobox"]>('[name="' + name + '"]')!;
+    await expect.poll(() => field("jobRoles").values).toEqual(["waiter"]);
+    expect(field("accessRoles").values).toEqual(["manager"]);
+    expect(field("locale").options.length).toBeGreaterThan(0);
+    el.open = false;
+    await el.updateComplete;
+    vi.mocked(api.getLocales).mockRejectedValueOnce(down);
+    el.person = { ...person, personId: "p2", displayName: "Grace", roleIds: [] };
+    el.open = true;
+    await el.updateComplete;
+    await expect.poll(() => root.querySelector("[data-first-read-retry]")).not.toBeNull();
+    for (const name of ["access", "job"]) {
+      const button = root.querySelector<HTMLElementTagNameMap["wt-button"]>(
+        "[data-test=save-" + name + "-roles]",
+      )!;
+      expect(button.disabled).toBe(true);
+      button.click();
+      expect.soft(field(name + "Roles").values).toEqual([]);
+    }
+    expect(access).not.toHaveBeenCalled();
+    expect(jobs).not.toHaveBeenCalled();
+    expect(field("locale").options).toEqual([]);
+  });
   it("saves job roles with the set it read, independently of the person's details", async () => {
     const calls: { path: string; init: RequestInit }[] = [];
     const api = new DashboardApi("", async (path, init) => {
@@ -955,4 +994,27 @@ describe("job roles on the person editor", () => {
     await vi.waitFor(() => expect(field().values).toEqual([]));
     expect(actions().error).toBe("");
   });
+});
+
+it("keeps all three shapes while the box is slow", async () => {
+  vi.useFakeTimers();
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const pending = () => new Promise<never>(() => {});
+  vi.mocked(DashboardApi.prototype.getLocales).mockImplementation(pending);
+  const api = new DashboardApi();
+  vi.spyOn(api, "listJobRoles").mockImplementation(pending);
+  vi.spyOn(api, "listAccessRoles").mockImplementation(pending);
+  const { el } = await mountWidget<PersonEdit>("dashboard-person-edit", {
+    open: true,
+    person,
+    api,
+    canManageSchedule: true,
+    canAdminister: true,
+  });
+  await vi.advanceTimersByTimeAsync(5100);
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("[data-stage=waiting]")).not.toBeNull();
+  expect(el.shadowRoot!.querySelectorAll("wt-placeholder")).toHaveLength(3);
 });

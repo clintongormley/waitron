@@ -755,6 +755,7 @@ export class ImageLibrary extends LitElement {
     try {
       const { image, uses } = await this.api.getImage(editor.image.id);
       if (generation !== this.#editorGeneration || this.editor !== editor) return;
+      this.reloadFailure = null;
       if (this.#leave)
         await this.#leave.request({
           scopes: [this],

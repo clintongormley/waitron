@@ -169,6 +169,14 @@ export class PersonEdit extends LitElement {
     if (personChanged) {
       this.#scope?.dispose();
       this.#scope = undefined;
+      this.#disposeJobRoles();
+      this.#disposeAccessRoles();
+      this.jobRoles = [];
+      this.jobRoleIds = [];
+      this.accessRoles = [];
+      this.accessRoleIds = [];
+      this.locales = [];
+      this.venueLocale = "";
       this.#loadPerson();
     }
     if (!this.open || !this.person) {
@@ -521,7 +529,7 @@ export class PersonEdit extends LitElement {
             this.#jobScope?.changed();
           }}
         ></wt-combobox>
-        ${this.#jobs.view === "placeholder" ? html`<wt-placeholder></wt-placeholder>` : nothing}
+        ${this.#jobs.view !== "quiet" ? html`<wt-placeholder></wt-placeholder>` : nothing}
       </div>
       ${this.jobRolesLoaded ? nothing : this.#readNotice(this.#jobs, this.jobRolesError, () => this.#loadJobRoles(), t("device_profiles.roles_load_failed"))}
       <wt-form-actions
@@ -659,7 +667,7 @@ export class PersonEdit extends LitElement {
             this.#accessScope?.changed();
           }}
         ></wt-combobox>
-        ${this.#access.view === "placeholder" ? html`<wt-placeholder></wt-placeholder>` : nothing}
+        ${this.#access.view !== "quiet" ? html`<wt-placeholder></wt-placeholder>` : nothing}
       </div>
       ${this.accessRolesLoaded ? nothing : this.#readNotice(this.#access, this.accessRolesError, () => this.#loadAccessRoles(true), t("access_roles.load_error"))}
       <wt-form-actions
@@ -768,7 +776,7 @@ export class PersonEdit extends LitElement {
                       error=${errors.locale ?? ""}
                       @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("locale", event)}
                     ></wt-combobox>
-                    ${this.#languages.view === "placeholder" ? html`<wt-placeholder></wt-placeholder>` : nothing}
+                    ${this.#languages.view !== "quiet" ? html`<wt-placeholder></wt-placeholder>` : nothing}
                   </div>
                   ${this.localesReady ? nothing : this.#readNotice(this.#languages, this.localeLoadError, () => this.#loadLocales(), t("content_languages.load_error"))}
 

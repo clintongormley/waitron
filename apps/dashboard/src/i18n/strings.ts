@@ -2212,7 +2212,7 @@ export const en = {
     "{count} dish in this unit has extras lists. Once it is a measure, the till will not offer them after you publish.",
   "units.measure_usage_unavailable": "Could not count dishes with extras lists.",
   "units.measure_consequence":
-    "Once this unit is a measure, the till will not offer their extras after you publish.",
+    "Once this unit is a measure, the till will not offer extras on its dishes after you publish.",
   "units.measure": "Sold by weight or volume",
   "units.measure_hint":
     "The till asks for the amount, such as 250 {abbr}, and the product takes no extras.",
@@ -7633,7 +7633,7 @@ export const es: Record<StringKey, string> = {
     "{count} plato con esta unidad tiene listas de extras. Al convertirla en medida, el TPV dejará de ofrecer sus extras después de publicar.",
   "units.measure_usage_unavailable": "No se han podido contar los platos con listas de extras.",
   "units.measure_consequence":
-    "Al convertir esta unidad en medida, el TPV dejará de ofrecer sus extras después de publicar.",
+    "Al convertir esta unidad en medida, el TPV dejará de ofrecer extras en sus platos después de publicar.",
   "units.measure": "Se vende por peso o volumen",
   "units.measure_hint":
     "El TPV pide la cantidad, por ejemplo 250 {abbr}, y el producto no admite extras.",
