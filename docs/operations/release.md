@@ -231,8 +231,8 @@ git tag --list v0.1.0
 If the first command fails, check again when you can reach GitHub. If it lists the tag,
 leave it in place and check the run in step 7. If it succeeds with no output, the tag
 is absent on GitHub. The release command tries to delete its local tag on a failed push.
-If the second command still lists it and the error says deletion failed, remove that
-local tag with `git tag -d v0.1.0`. Once both checks are empty, fix what stopped the push
+If GitHub does not have the tag but the second command lists it, remove the local tag
+with `git tag -d v0.1.0`. Once both checks are empty, fix what stopped the push
 and repeat `pnpm release tag 0.1.0`. Never push with `--no-verify`.
 
 ## Cut a release on an older line
