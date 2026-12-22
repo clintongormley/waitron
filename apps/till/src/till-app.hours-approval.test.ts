@@ -942,7 +942,7 @@ it("a keyboard Try again on a refused queue read keeps focus on Try again while 
   await vi.waitFor(() => expect(screen(f.el)!.shadowRoot!.activeElement).toBe(bar));
 });
 
-it("keeps the loading status visible until Hours approvals answers", async () => {
+it("labels the loading shapes until Hours approvals answers, then shows the shared empty message", async () => {
   const queue = { items: [], finishedDays: [] };
   const f = await manager(queue);
   const held = deferred<AttendanceManagerQueue>();
@@ -950,7 +950,11 @@ it("keeps the loading status visible until Hours approvals answers", async () =>
   await enterApproval(f.el);
   try {
     await expect
-      .poll(() => screen(f.el)?.shadowRoot?.querySelector(".list [role=status]")?.textContent ?? "")
+      .poll(() =>
+        screen(f.el)
+          ?.shadowRoot?.querySelector(".list [role=status]:has(.read-list-shapes)")
+          ?.getAttribute("aria-label"),
+      )
       .toBe("Reading the hours to approve…");
   } finally {
     held.resolve(queue);
@@ -958,7 +962,7 @@ it("keeps the loading status visible until Hours approvals answers", async () =>
   await expect
     .poll(
       () =>
-        screen(f.el)?.shadowRoot?.querySelector("[data-finished-days] > p:not(.empty-read-message)")
+        screen(f.el)?.shadowRoot?.querySelector("[data-finished-days] > .empty-read-message")
           ?.textContent,
     )
     .toBe("No hours are waiting for your approval.");

@@ -452,7 +452,7 @@ export class HoursApprovalQueue extends LitElement {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (this.isConnected && this.dashboard && this.reading && !this.queue && !this.readError) {
+    if (this.isConnected && this.reading && !this.queue && !this.readError) {
       this.#stopFirstRead ??= watchFirstRead((stage) => (this.firstRead = stage));
     } else this.#clearFirstRead();
   }
@@ -735,10 +735,10 @@ export class HoursApprovalQueue extends LitElement {
         this.firstRead === "quiet"
           ? nothing
           : html`<div class="first-content-read">
-              ${listReadShapes()} ${firstReadNotice(this.firstRead, readStateCopy(this.locale))}
+              ${this.dashboard ? listReadShapes() : html`<div role="status" aria-label=${this.#t("hours.approvals_reading")}>${listReadShapes()}</div>`}
+              ${firstReadNotice(this.firstRead, readStateCopy(this.locale))}
             </div>`
       }
-      ${!this.dashboard && this.reading && !this.queue ? html`<p role="status">${this.#t("hours.approvals_reading")}</p>` : nothing}
       ${
         this.readError
           ? firstReadNotice(
@@ -787,7 +787,7 @@ export class HoursApprovalQueue extends LitElement {
                   ? nothing
                   : this.dashboard
                     ? html`<wt-card>${emptyReadMessage(this.#t("hours.no_approvals"))}</wt-card>`
-                    : html`<p>${this.#t("hours.no_approvals")}</p>`
+                    : emptyReadMessage(this.#t("hours.no_approvals"))
               }
               ${
                 !this.dashboard || finishedDays.length > 0

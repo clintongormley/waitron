@@ -106,6 +106,7 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
     this.recovery = this.pending ? "retry" : null;
     if (this.active && (changed.has("active") || changed.has("api") || changed.has("personId")))
       void this.refresh();
+    super.willUpdate(changed);
   }
 
   override updated(changed: PropertyValues<this>): void {
