@@ -423,7 +423,9 @@ function warnings({ replyMismatches, recordWarnings, total }: FilingWarnings): T
     <h2 id="fiscal-filing-warnings">${t("fiscal_filing.warnings")}</h2>
     ${
       total === 0
-        ? html`<p class="muted">${t("fiscal_filing.warnings.none")}</p>`
+        ? html`<wt-card data-test="empty"
+            >${emptyReadMessage(t("fiscal_filing.warnings.none"))}</wt-card
+          >`
         : html`${
             total > shown
               ? html`<p class="muted" data-test="bounded">

@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles } from "@waitron/ui";
+import { baseStyles, formMessage, formMessageStyles } from "@waitron/ui";
 import { subscribeLocale, type DashboardPermissionContinuation } from "@waitron/dashboard-kit";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -26,7 +26,11 @@ import { day, time } from "./dates.js";
 export class AeatCertificateDiagnosis extends LitElement {
   static override styles = [
     baseStyles,
+    formMessageStyles,
     css`
+      .form-message {
+        --wt-form-message-margin: var(--wt-space-1) 0 0;
+      }
       .body,
       section {
         display: grid;
@@ -65,7 +69,7 @@ export class AeatCertificateDiagnosis extends LitElement {
   @property({ attribute: false }) candidate: DiagnosisCandidate | null = null;
   @property() source: "installed" | "candidate" = "installed";
   @property({ attribute: false }) readOnly = false;
-  @state() private copied = "";
+  @state() private copyOutcome: "copied" | "failed" | undefined;
   #controller?: DiagnosisState;
   #unsubscribe?: () => void;
   #locale?: () => void;
@@ -81,7 +85,7 @@ export class AeatCertificateDiagnosis extends LitElement {
       client: this.client,
       permissionContinuation: this.permissionContinuation,
       changed: () => {
-        this.copied = "";
+        this.copyOutcome = undefined;
         this.requestUpdate();
       },
       canManage: () => !this.readOnly,
@@ -118,7 +122,7 @@ export class AeatCertificateDiagnosis extends LitElement {
     this.#file = null;
     this.#passphrase = "";
     this.#sourceGeneration++;
-    this.copied = "";
+    this.copyOutcome = undefined;
   }
   #edit(): void {
     this.#controller?.invalidateSource();
@@ -168,6 +172,7 @@ export class AeatCertificateDiagnosis extends LitElement {
     const result = this.#controller?.view.result;
     if (!result) return;
     const generation = this.permissionContinuation?.snapshot().accountGeneration;
+    this.copyOutcome = undefined;
     try {
       await navigator.clipboard.writeText(copyCertificateDiagnosis(result));
       if (
@@ -175,10 +180,9 @@ export class AeatCertificateDiagnosis extends LitElement {
         generation === this.permissionContinuation?.snapshot().accountGeneration &&
         result === this.#controller?.view.result
       )
-        this.copied = t("aeat_certificate.diagnosis.copied");
+        this.copyOutcome = "copied";
     } catch {
-      if (this.isConnected && result === this.#controller?.view.result)
-        this.copied = t("aeat_certificate.diagnosis.copy_failed");
+      if (this.isConnected && result === this.#controller?.view.result) this.copyOutcome = "failed";
     }
   }
   #observation(result: CertificateDiagnosisResult): string {
@@ -279,7 +283,7 @@ export class AeatCertificateDiagnosis extends LitElement {
           </dd>
         </dl>
         <div role="status" aria-live="polite">
-          ${busy ? t("aeat_certificate.diagnosis.busy") : view?.revisionChanged ? t("aeat_certificate.diagnosis.revision_changed") : view?.resultUnavailable ? t("aeat_certificate.diagnosis.unavailable") : nothing}
+          ${busy ? t("aeat_certificate.diagnosis.busy") : nothing}
         </div>
         ${
           result
@@ -303,6 +307,7 @@ export class AeatCertificateDiagnosis extends LitElement {
                   ${this.permissionContinuation ? html`<wt-button data-test="diagnosis-sign-in" variant="secondary" @click=${() => void this.#signIn()}>${t("aeat_certificate.diagnosis.sign_in")}</wt-button>` : nothing}`
               : nothing
           }
+          ${view?.revisionChanged ? formMessage(t("aeat_certificate.diagnosis.revision_changed")) : view?.resultUnavailable ? formMessage(t("aeat_certificate.diagnosis.unavailable")) : this.copyOutcome === "failed" ? formMessage(t("aeat_certificate.diagnosis.copy_failed")) : nothing}
           <div class="actions">
             ${
               view?.revisionChanged
@@ -354,7 +359,9 @@ export class AeatCertificateDiagnosis extends LitElement {
             >
           </div>
         </section>
-        <p role="status">${this.copied}</p>
+        <p role="status">
+          ${this.copyOutcome === "copied" ? t("aeat_certificate.diagnosis.copied") : nothing}
+        </p>
       </div>
       <wt-form-actions slot="footer"
         ><wt-button

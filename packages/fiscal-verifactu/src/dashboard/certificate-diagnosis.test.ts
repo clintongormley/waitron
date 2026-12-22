@@ -1,3 +1,4 @@
+import { applyTokens } from "@waitron/ui";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "lit";
@@ -145,8 +146,15 @@ it("transport loss gives no remote evidence and does not reveal exception text",
   await click(panel, "diagnosis-confirm");
   await click(panel, "diagnosis-inspect");
   await vi.waitFor(() =>
-    expect(panel.shadowRoot!.textContent).toContain("Request unsuccessful, please try again."),
+    expect(panel.shadowRoot!.querySelector(".form-message[role=alert]")?.textContent).toContain(
+      "Request unsuccessful, please try again.",
+    ),
   );
+  expect(
+    panel
+      .shadowRoot!.querySelector(".form-message")
+      ?.nextElementSibling?.contains(q(panel, "diagnosis-inspect")),
+  ).toBe(true);
   expect(panel.shadowRoot!.textContent).not.toContain("PRIVATE_FAULT_TOKEN");
   expect(q(panel, "diagnosis-copy")).toBeNull();
 });
@@ -492,6 +500,26 @@ it.each(["success", "failure"])(
     expect(copy).toHaveBeenCalledTimes(1);
   },
 );
+it("clears a copy refusal while copying again and when running another check", async () => {
+  const wait = held<void>();
+  vi.spyOn(navigator.clipboard, "writeText")
+    .mockRejectedValueOnce(new Error())
+    .mockReturnValueOnce(wait.promise);
+  const { panel, host } = await mountDiagnosis();
+  applyTokens(host);
+  await click(panel, "diagnosis-confirm");
+  await click(panel, "diagnosis-inspect");
+  await vi.waitFor(() => expect(q(panel, "diagnosis-copy")).not.toBeNull());
+  const alert = () => panel.shadowRoot!.querySelector(".form-message[role=alert]");
+  await click(panel, "diagnosis-copy");
+  await expect.poll(alert).not.toBeNull();
+  await click(panel, "diagnosis-copy");
+  expect(alert()).toBeNull();
+  wait.reject(new Error());
+  await expect.poll(alert).not.toBeNull();
+  await click(panel, "diagnosis-check");
+  await expect.poll(alert).toBeNull();
+});
 it("clipboard refusal stays local, and language change rewords existing evidence without another request", async () => {
   vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("PRIVATE_COPY_FAILURE"));
   const { panel, request } = await mountDiagnosis({}, async (body) =>
@@ -503,14 +531,25 @@ it("clipboard refusal stays local, and language change rewords existing evidence
   await click(panel, "diagnosis-confirm");
   await click(panel, "diagnosis-inspect");
   await vi.waitFor(() => expect(q(panel, "diagnosis-copy")).not.toBeNull());
+  applyTokens(panel.parentElement!);
   expect(panel.shadowRoot!.textContent).toContain("matches the saved installation");
   await click(panel, "diagnosis-copy");
   await vi.waitFor(() =>
     expect(panel.shadowRoot!.textContent).toContain("The browser could not copy"),
   );
+  const refusal = panel.shadowRoot!.querySelector(".form-message[role=alert]");
+  expect(refusal?.textContent).toContain("The browser could not copy");
+  expect(refusal?.nextElementSibling?.contains(q(panel, "diagnosis-copy"))).toBe(true);
+  const box = refusal!.getBoundingClientRect();
+  expect(box.top - refusal!.previousElementSibling!.getBoundingClientRect().bottom).toBeCloseTo(
+    16,
+    0,
+  );
+  expect(refusal!.nextElementSibling!.getBoundingClientRect().top - box.bottom).toBeCloseTo(12, 0);
   setLocale("es");
   await panel.updateComplete;
   expect(panel.shadowRoot!.textContent).toContain("Observado");
+  expect(panel.shadowRoot!.textContent).not.toContain("The browser could not copy");
   expect(panel.shadowRoot!.textContent).not.toContain("PRIVATE_COPY_FAILURE");
   expect(request).toHaveBeenCalledTimes(1);
   const closed = new Promise<void>((resolve) =>
