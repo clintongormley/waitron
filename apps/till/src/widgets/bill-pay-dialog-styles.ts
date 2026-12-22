@@ -41,7 +41,7 @@ export const historyStyles = css`
     display: block;
     padding: 0;
   }
-  [data-pay-payments] li > wt-button,
+  [data-pay-payments] li:not(:has([data-count-paid])) > wt-button,
   [data-pay-payments] .payment-text > :not([data-history]) {
     margin-inline: var(--history-inset) var(--wt-space-3);
     margin-block-end: var(--wt-space-2);

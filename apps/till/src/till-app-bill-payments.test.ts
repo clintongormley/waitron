@@ -8692,7 +8692,8 @@ describe("till-app: a bill payment on the card reader", () => {
       expect(text(screen)).not.toContain(t("bill_pay.counted_pending"));
       expect.soft(screen.matches(":focus-within")).toBe(true);
       expect.soft(screen.querySelector('[slot="result"] [role="alert"]')).toBeNull();
-      if (!charged)
+      if (state === "covered") expect(screen.querySelector("[data-pay-outstanding]")).toBeNull();
+      else if (!charged)
         expect
           .soft(getComputedStyle(screen.querySelector("[data-pay-outstanding] dd")!).marginLeft)
           .toBe("0px");
@@ -8801,8 +8802,10 @@ describe("till-app: a bill payment on the card reader", () => {
     expect(inDialog(el, "[data-quiet-pay-manual]")?.disabled).toBe(false);
     expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("80.00"));
     expect(inDialog(el, "[data-pay-uncertain], [data-pay-reserved]")).toBeNull();
-    expect(text(inDialog(el, "[data-payment]"))).toContain(money("40.00"));
-    expect(text(inDialog(el, "[data-payment]"))).toContain("No answer yet");
+    expect(inDialog(el, "[data-payment]")!.querySelector("wt-menu-row")!.label).toBe(
+      "Card · " + money("40.00"),
+    );
+    expect(text(inDialog(el, "[data-payment]"))).toContain(t("bill_pay.refund_waiting"));
     const pending = inDialog(el, "[data-check-pending]")!;
     expect(pending.getBoundingClientRect().bottom).toBeLessThan(
       inDialog(el, "[data-quiet-pay-way]")!.getBoundingClientRect().top,
@@ -12267,7 +12270,12 @@ describe("till-app: switching bills reads the balance of the bill now shown", ()
   const partPaid = (workingOrderId: string, billNumber: number) =>
     billOf({ workingOrderId, billNumber, outstanding: "70.00", hasPayments: true });
   const holding = (workingOrderId: string, received: string) =>
-    balanceOf({ workingOrderId, received, outstanding: "70.00", payments: [paymentOf()] });
+    balanceOf({
+      workingOrderId,
+      received,
+      outstanding: "70.00",
+      payments: [paymentOf({ applied: received, tendered: received })],
+    });
   const receivedLine = (el: TillApp) =>
     tableOrder(el).shadowRoot!.querySelector("[data-bill-received]");
   const balanceReads = () => vi.mocked(api.getBillBalance).mock.calls.map(([id]) => id);

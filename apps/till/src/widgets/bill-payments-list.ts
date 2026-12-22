@@ -518,7 +518,9 @@ export function paymentHistory(
       at,
       row: host
         ? paymentRow(
-            host,
+            payment.submissionId === host.checkedElsewhere
+              ? { ...host, checkPending: undefined }
+              : host,
             payment,
             index + 1,
             balance.status,

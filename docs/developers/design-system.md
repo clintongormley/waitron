@@ -764,7 +764,10 @@ that follows a part payment. It gives the Back label room to fit, with wrapping 
 Pass the bill balance and venue time zone to [`paymentHistory()`](../../apps/till/src/widgets/bill-payments-list.ts)
 for a read-only list. The amount column shows money received and subtracts completed refunds.
 Keeping a tip moves money already received, so its amount appears only in the label.
-In Pay, `paymentsList(host)` keeps payment numbers tied to the original payments and sends the
+Use `billPayBalance(balance)` for the totals in Find a bill, View payments and the closed receipt.
+On the table, use `paidOnBill(balance)`, `tipRow(balance)` and `alreadyRefundedRow(balance)` for the same figures.
+In Pay, pass the submission ID in `host.checkedElsewhere` when the card button already checks that payment.
+`paymentsList(host)` keeps payment numbers tied to the original payments and sends the
 completed refund’s ID with `bill-refund-acknowledgment`.
 
 Pass the balance, `busy` and `checkPending` to [`pendingRows()`](../../apps/till/src/widgets/bill-payments-list.ts).

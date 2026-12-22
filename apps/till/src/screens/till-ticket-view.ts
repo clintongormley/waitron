@@ -92,7 +92,6 @@ export class TillTicketView extends LitElement {
   @property({ attribute: false }) backKey: "find_bill.title" | "action.back" = "find_bill.title";
   @property() found = "";
   @property({ attribute: false }) history?: (view: LitElement) => TemplateResult;
-  /** What is left to give back on each way this receipt was paid; empty until read. */
   @property({ attribute: false }) refundableTenders: RefundableTender[] = [];
   @property({ type: Boolean, attribute: "auto-refresh-bill-delivery", reflect: true })
   autoRefreshBillDelivery = false;
@@ -549,7 +548,6 @@ export class TillTicketView extends LitElement {
     this.dispatchEvent(new CustomEvent("print-receipt", { bubbles: true, composed: true }));
   }
 
-  /** A no-sale drawer kick; `till-app` owns the call. */
   #openDrawer(): void {
     this.dispatchEvent(new CustomEvent("open-drawer", { bubbles: true, composed: true }));
   }
