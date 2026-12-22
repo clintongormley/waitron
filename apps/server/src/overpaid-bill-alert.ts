@@ -1,9 +1,12 @@
 import { formatInvoiceNumber } from "@waitron/core";
+import { reopenedOverpaid } from "./reopened-bill-money.js";
+import { reopenedColumn } from "./reopened-party-guard.js";
 import { and, eq, exists, inArray, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import { billPayments, parties, readVenueClock, sales, workingOrders } from "@waitron/db";
 import type { AlertSource, OngoingAlert } from "@waitron/module";
 import { businessDayAt, businessDayBounds, centsToDecimal, partyTablesName } from "@waitron/shared";
-import { excessRefunds, undecidedPayments } from "./closed-bill-money.js";
+import { excessRefunds } from "./closed-bill-money.js";
+import { readBillBalance } from "./bill-balance.js";
 import { readBillExcess } from "./bill-payment-rows.js";
 import { refusalOrderName } from "./current-order-label.js";
 import { readPartyTables } from "./orders-list.js";
@@ -24,6 +27,7 @@ export function overpaidBillAlertSource(): AlertSource {
             label: workingOrders.label,
             tableNames: parties.tableNames,
             status: workingOrders.status,
+            reopened: reopenedColumn,
             openedAt: workingOrders.trustedOpenedAt,
             billName: workingOrders.billName,
             billNumber: workingOrders.billNumber,
@@ -43,7 +47,7 @@ export function overpaidBillAlertSource(): AlertSource {
       const bills = [
         ...(await readBills(
           and(
-            or(isNull(workingOrders.partyId), eq(parties.state, "open")),
+            or(isNull(workingOrders.partyId), eq(parties.state, "open"), reopenedColumn),
             inArray(workingOrders.status, ["open", "placed"]),
             exists(
               tx
@@ -85,10 +89,10 @@ export function overpaidBillAlertSource(): AlertSource {
         if (table === "") continue;
         const excess =
           bill.status === "settled"
-            ? centsToDecimal(
-                (await undecidedPayments(tx, bill.id)).reduce((sum, move) => sum + move.cents, 0),
-              )
-            : (await readBillExcess(tx, bill.id, { receivedOnly: true })).excess;
+            ? (await readBillBalance(tx, bill.id, { now: null })).overpaid
+            : bill.reopened
+              ? await reopenedOverpaid(tx, bill.id)
+              : (await readBillExcess(tx, bill.id, { receivedOnly: true })).excess;
         if (excess === undefined || excess === "0.00") continue;
         const { billName, billNumber } = bill;
         const billLabel = billName !== null ? "named" : billNumber !== null ? "numbered" : "plain";

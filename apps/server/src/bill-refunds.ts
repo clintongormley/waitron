@@ -1,4 +1,3 @@
-import { undecidedPayments } from "./closed-bill-money.js";
 import { remainingKeptTip } from "./kept-tip-shares.js";
 import { assertStillSignedIn } from "./till-session.js";
 import { requireEconomicWrite } from "./trading-admission.js";
@@ -368,17 +367,26 @@ export async function refundPayment(
           await refusePaymentInFlight(tx, [workingOrderId]);
         }
 
+        let heldLimit: number | undefined;
         if (req.overpaid) {
-          const excess =
-            status === "settled"
-              ? overpaidOf(await readBillBalance(tx, workingOrderId, { now: reading.instant }))
-              : status === "open" && (await isReopenedIn(tx, null, workingOrderId))
-                ? await reopenedOverpaid(tx, workingOrderId)
-                : ((await excessOnIssuedSale(
-                    tx,
-                    workingOrderId,
-                    await isCancelled(tx, workingOrderId),
-                  )) ?? (await readBillExcess(tx, workingOrderId)).excess);
+          const balance =
+            status === "settled" || payment.held > 0
+              ? await readBillBalance(tx, workingOrderId, { now: reading.instant })
+              : undefined;
+          const excess = balance
+            ? overpaidOf(balance)
+            : status === "open" && (await isReopenedIn(tx, null, workingOrderId))
+              ? await reopenedOverpaid(tx, workingOrderId)
+              : ((await excessOnIssuedSale(
+                  tx,
+                  workingOrderId,
+                  await isCancelled(tx, workingOrderId),
+                )) ?? (await readBillExcess(tx, workingOrderId)).excess);
+          if (payment.held > 0) {
+            const view = balance!.payments.find((p) => p.id === paymentId)!;
+            heldLimit =
+              decimalToCents(view.refundableWithoutOwing) - decimalToCents(view.refundable.tip);
+          }
           if (excess === undefined || applied > decimalToCents(excess))
             throw new AppError("bill.overpaid_changed", {
               workingOrderId,
@@ -397,14 +405,10 @@ export async function refundPayment(
               tip: centsToDecimal(remaining),
             });
         }
-        const heldRefund = status === "settled" && req.overpaid && payment.held > 0;
-        const heldLimit = heldRefund
-          ? ((await undecidedPayments(tx, workingOrderId)).find(({ row }) => row.id === paymentId)
-              ?.cents ?? 0)
-          : undefined;
-        const parent = heldRefund
-          ? { kind: "payment" as const }
-          : await refundParentOf(tx, paymentId, req.keptTip);
+        const parent =
+          heldLimit !== undefined
+            ? { kind: "payment" as const }
+            : await refundParentOf(tx, paymentId, req.keptTip);
         if (parent.kind === "tender") {
           const refund = await refundThroughTender(
             tx,

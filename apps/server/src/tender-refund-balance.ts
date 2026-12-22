@@ -1,5 +1,5 @@
 import { emergencyRefundTenders } from "./closed-bill-money.js";
-import { and, eq, inArray, or, sql } from "drizzle-orm";
+import { and, eq, inArray, or } from "drizzle-orm";
 import {
   receivedBeforeTip,
   refunds,
@@ -184,7 +184,6 @@ export async function readRefundableTenders(
             applied: billPayments.applied,
             held: billPayments.held,
             tip: billPayments.tip,
-            kept: sql<number>`exists(select 1 from bill_kept_tips k where k.bill_payment_id = bill_payments.id)`,
           })
           .from(billPayments)
           .where(inArray(billPayments.id, billIds));
@@ -218,7 +217,7 @@ export async function readRefundableTenders(
     // A reopened bill can move meal money into tips. A Keep from outside
     // the tender cannot reduce the meal or add a tip to that tender.
     let meal = subtractDecimal(row.amount, row.tipAmount);
-    if (original?.kept) {
+    if (original) {
       const returned = sumDecimals(
         priorBill
           .filter((refund) => refund.billPaymentId === row.billPaymentId)
@@ -227,7 +226,7 @@ export async function readRefundableTenders(
       meal = minimum(meal, subtractDecimal(centsToDecimal(receivedBeforeTip(original)), returned));
     }
     let tipAtRefund = subtractDecimal(row.amount, meal);
-    if (original?.kept) {
+    if (original) {
       // One payment can have Keeps both before and after the close. A direct
       // refund of both must also use up the tip that was on the sale.
       const returned = sumDecimals(

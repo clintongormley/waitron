@@ -17,6 +17,7 @@ import {
   type Decimal,
   type SaleId,
   centsToDecimal,
+  decimalToCents,
   AppError,
   earlierBusinessDayCheck,
   subtractDecimal,
@@ -28,7 +29,6 @@ import { and, eq } from "drizzle-orm";
 import { type TakenOffBy, advancesTakenOff } from "./advance-taken-off.js";
 import type { AdvanceTicket, AdvancePaymentMoney } from "./bill-advances.js";
 import { money, cashChange, ZERO } from "./bill-allocation.js";
-import { overpaidBy } from "./bill-payment-money.js";
 import { CANCELLED } from "./cancelled-bill.js";
 import {
   type PaymentRow,
@@ -353,16 +353,18 @@ export async function readBillBalance(
   const received =
     owed === undefined ? funds.received : subtractDecimal(funds.total, centsToDecimal(owed));
   const outstanding = subtractDecimal(subtractDecimal(funds.total, received), funds.reserved);
+  const liveExcess = Math.max(0, -decimalToCents(outstanding));
   const undecided =
-    order.status === "settled" && rows.some((row) => row.held > 0)
-      ? await undecidedPayments(tx, workingOrderId)
+    rows.some((row) => row.held > 0) && (order.status === "settled" || order.status === "open")
+      ? await undecidedPayments(
+          tx,
+          workingOrderId,
+          order.status === "open" ? liveExcess : undefined,
+        )
       : [];
-  const overpaid =
-    undecided.length > 0
-      ? centsToDecimal(undecided.reduce((sum, move) => sum + move.cents, 0))
-      : order.status === "abandoned"
-        ? ZERO
-        : (overpaidBy(outstanding) ?? ZERO);
+  const heldTotal = undecided.reduce((sum, move) => sum + move.cents, 0);
+  const mealExtra = order.status === "settled" ? liveExcess : liveExcess - heldTotal;
+  const overpaid = order.status === "abandoned" ? ZERO : centsToDecimal(heldTotal + mealExtra);
   const tendered = await tenderedPayments(
     tx,
     rows.map((row) => row.id),
@@ -436,7 +438,9 @@ export async function readBillBalance(
         {
           tendered: tendered.has(payment.row.id),
           overpaid: undecided.length
-            ? centsToDecimal(undecided.find(({ row }) => row.id === payment.row.id)?.cents ?? 0)
+            ? centsToDecimal(
+                mealExtra + (undecided.find(({ row }) => row.id === payment.row.id)?.cents ?? 0),
+              )
             : overpaid,
           now,
         },

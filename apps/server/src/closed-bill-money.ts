@@ -14,7 +14,7 @@ import type { RefundRow } from "./bill-payment-rows.js";
 
 // Direct refunds can predate the close. The tender freezes the meal share,
 // even when a later refund returns some of that meal through the sale.
-export function undecidedCentsSql(payment: SQL) {
+function heldShareSql(payment: SQL) {
   return sql<number>`${receivedBeforeTip(payment)}
         - coalesce((select sum(r.applied_amount) from refunds r
           where r.bill_payment_id = ${payment}.id and r.state = 'completed'), 0)
@@ -22,23 +22,58 @@ export function undecidedCentsSql(payment: SQL) {
           where t.bill_payment_id = ${payment}.id), 0)`;
 }
 
-export async function undecidedPayments(tx: Transaction, billId: string) {
+export function heldCentsSql(bill: SQL) {
+  return sql`(select coalesce(sum(max(0, ${heldShareSql(sql`hp`)})), 0)
+    from bill_payments hp where hp.working_order_id = ${bill}
+    and hp.state = 'received' and hp.held > 0)`;
+}
+
+// A separate return of the meal must not consume the hold. Only an increase
+// on a corrected receipt can use it, and only up to the amount still due.
+function usedCentsSql(sale: SQL, bill: SQL) {
+  return sql`min(${heldCentsSql(bill)}, max(0, ${beforeHeldSql(sale, bill)}),
+    max(0, (select coalesce(sum(rc.total + ${deductedBySql(sql`rc.id`)}), 0)
+      from sales rc where ${correctivesOf(sql`rc`, sale)} and not ${givenBackSql(sql`rc`)})))`;
+}
+
+export function undecidedCentsSql(sale: SQL, bill: SQL) {
+  return sql`(${heldCentsSql(bill)} - coalesce(${usedCentsSql(sale, bill)}, 0)
+    + max(0, -coalesce(${beforeHeldSql(sale, bill)}, 0)))`;
+}
+
+export async function undecidedPayments(tx: Transaction, billId: string, liveExcess?: number) {
   const rows = await tx
     .select({
       row: billPayments,
-      cents: undecidedCentsSql(sql`${billPayments}`),
+      cents: heldShareSql(sql`${billPayments}`),
     })
     .from(billPayments)
     .innerJoin(workingOrders, eq(workingOrders.id, billPayments.workingOrderId))
     .where(
       and(
-        eq(workingOrders.status, "settled"),
+        eq(workingOrders.status, liveExcess === undefined ? "settled" : "open"),
         eq(billPayments.workingOrderId, billId),
         gt(billPayments.held, 0),
         eq(billPayments.state, "received"),
       ),
+    )
+    .orderBy(sql`bill_payments.received_at desc, bill_payments.rowid desc`);
+  if (!rows.length) return [];
+  let left =
+    liveExcess ??
+    Number(
+      (
+        await tx.get<{ cents: number }>(sql`
+    select ${undecidedCentsSql(sql`s.id`, sql`wo.id`)} as cents
+    from working_orders wo left join sales s on s.working_order_id = wo.id where wo.id = ${billId}`)
+      )?.cents ?? 0,
     );
-  return rows.filter(({ cents }) => cents > 0);
+  return rows.flatMap(({ row, cents }) => {
+    const share = Math.min(left, cents);
+    if (share <= 0) return [];
+    left -= share;
+    return [{ row, cents: share }];
+  });
 }
 
 /** A closed bill's money, in cents: the applied money its sale has kept, and what it owes
@@ -70,8 +105,7 @@ export function keptCentsSql(sale: SQL, bill: SQL): SQL {
   // keeps the planner off `refunds_recovery_idx`, through which it reads every completed refund.
   // A tender freezes the tip at settlement. For a later Keep, use the payment,
   // whose applied amount still includes refunds made before settlement.
-  return sql`((select coalesce(sum(case when exists (
-        select 1 from bill_kept_tips k where k.bill_payment_id = kt.bill_payment_id)
+  return sql`((select coalesce(sum(case when kt.bill_payment_id is not null
       then (select min(kt.amount - kt.tip_amount, ${receivedBeforeTip(sql`bp`)} - coalesce((select sum(br.applied_amount) from refunds br
         where br.bill_payment_id = bp.id and +br.state = 'completed'), 0))
         from bill_payments bp where bp.id = kt.bill_payment_id)
@@ -113,10 +147,14 @@ export function givenBackCentsSql(sale: SQL): SQL {
 
 /** What the bill owes on its sale, in cents: the sale's total and its correctives', each without
  * the advance deductions it reverses, less {@link keptCentsSql}. */
-export function owedCentsSql(sale: SQL, bill: SQL): SQL {
+function beforeHeldSql(sale: SQL, bill: SQL): SQL {
   return sql`(select os.total + coalesce((select sum(oc.total + ${deductedBySql(sql`oc.id`)})
       from sales oc where ${correctivesOf(sql`oc`, sql`os.id`)}), 0) - ${keptCentsSql(sale, bill)}
     from sales os where os.id = ${sale})`;
+}
+
+export function owedCentsSql(sale: SQL, bill: SQL): SQL {
+  return sql`(${beforeHeldSql(sale, bill)} - ${usedCentsSql(sale, bill)})`;
 }
 
 /** {@link ClosedBillMoney} of each of these bills that has issued a sale. */
@@ -127,7 +165,7 @@ export async function closedBillMoney(
   if (billIds.length === 0) return new Map();
   const { rows } = await tx.execute<{ bill: string; kept: number; owed: number }>(
     sql`select s.working_order_id as bill,
-        ${keptCentsSql(sql`s.id`, sql`s.working_order_id`)} as kept,
+        ${keptCentsSql(sql`s.id`, sql`s.working_order_id`)} + ${usedCentsSql(sql`s.id`, sql`s.working_order_id`)} as kept,
         ${owedCentsSql(sql`s.id`, sql`s.working_order_id`)} as owed
       from sales s where s.working_order_id in (${sql.join(
         billIds.map((id) => sql`${id}`),

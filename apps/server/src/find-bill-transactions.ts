@@ -1,3 +1,4 @@
+import { reopenedBillMoney } from "./reopened-bill-money.js";
 import { undecidedCentsSql } from "./closed-bill-money.js";
 import { keptTipShares } from "./kept-tip-shares.js";
 import { inArray, sql, type SQL } from "drizzle-orm";
@@ -120,18 +121,32 @@ const tableNames = sql`coalesce((select group_concat(j.value, ', ') from json_ea
         (select group_concat(d.label, ', ') from party_tables pt join dining_tables d on d.id = pt.table_id
           where pt.party_id = wo.party_id), dt.label, wo.delivery_table_label)`;
 
-export function keptTipRelation(inZones?: OrderZoneCondition): SQL {
+async function openExcess(tx: Transaction) {
+  const { rows } = await tx.execute<{ bill: string }>(sql`
+    select distinct bp.working_order_id as bill from bill_payments bp
+    join bill_reopenings br on br.working_order_id = bp.working_order_id
+    where bp.held > 0 and bp.state = 'received' and br.closed_at is null`);
+  const money = await reopenedBillMoney(
+    tx,
+    rows.map(({ bill }) => bill),
+  );
+  return JSON.stringify([...money].map(([id, { owed }]) => ({ id, cents: -owed })));
+}
+
+export function keptTipRelation(inZones?: OrderZoneCondition, open = "[]"): SQL {
   return sql`with shares as (
     select bp.working_order_id, k.kept_by, k.kept_at, 'tip' as type,
       row_number() over (partition by bp.working_order_id order by k.kept_at desc,k.rowid desc) as position,
       sum(k.amount) over (partition by bp.working_order_id) as amount_cents
     from bill_kept_tips k cross join bill_payments bp on bp.id = k.bill_payment_id
     union all
-    select bp.working_order_id, null, wo.settled_at, 'overpaid', 1,
-      sum(${undecidedCentsSql(sql`bp`)}) as amount_cents
-    from bill_payments bp join working_orders wo on wo.id = bp.working_order_id
-    where bp.held > 0 and bp.state = 'received' and wo.status = 'settled'
-    group by bp.working_order_id having amount_cents > 0
+    select wo.id, null, coalesce(wo.settled_at, br.settled_at_before), 'overpaid', 1,
+      case when wo.status = 'settled' then ${undecidedCentsSql(sql`s.id`, sql`wo.id`)}
+        else (select value ->> 'cents' from json_each(${open}) where value ->> 'id' = wo.id) end
+    from (select distinct working_order_id from bill_payments where held > 0 and state = 'received') h
+    join working_orders wo on wo.id = h.working_order_id
+    left join sales s on s.working_order_id = wo.id
+    left join bill_reopenings br on br.working_order_id = wo.id and br.closed_at is null
   ), bill_methods as (
     select distinct bp.working_order_id, bp.method, pay.card_last4 as last4
     from bill_payments bp left join payments pay on bp.method = 'card'
@@ -154,7 +169,7 @@ export function keptTipRelation(inZones?: OrderZoneCondition): SQL {
     left join persons person on person.id = k.kept_by
     left join parties p on p.id = wo.party_id left join dining_tables dt on dt.id = wo.delivery_table_id
     left join floor_zones z on z.id = ${VENUE_SERVICE.orderZoneIdSql(sql`wo.id`)}
-    where k.position = 1 and wo.status = 'settled' and ${inZones?.(sql`wo.id`) ?? sql`1`}
+    where k.position = 1 and k.amount_cents > 0 and (wo.status = 'settled' or k.type = 'overpaid') and ${inZones?.(sql`wo.id`) ?? sql`1`}
   )`;
 }
 
@@ -338,7 +353,9 @@ export async function readFindTransactions(
         ? sql`case when m.amount_match is not null then -1 else m.word_rank end`
         : sql`coalesce(m.word_rank, case when m.amount_match is not null then 1e18 end)`;
   const relation =
-    query.type === "overpaid" ? keptTipRelation(inZones) : findTransactionsRelation(inZones);
+    query.type === "overpaid"
+      ? keptTipRelation(inZones, await openExcess(tx))
+      : findTransactionsRelation(inZones);
   const reversed =
     query.type === "overpaid" && amount !== null
       ? sql`, reversed as materialized (

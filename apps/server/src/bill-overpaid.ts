@@ -116,16 +116,27 @@ export async function keepOverpaidAsTip(
   const moves = settled
     ? undecided
     : await excessPayments(tx, workingOrderId, { held, advances }, excess);
+  const shares = settled
+    ? undecided
+    : await undecidedPayments(tx, workingOrderId, decimalToCents(excess));
   const keptAt = deps.clock.now().instant.toISOString();
   for (const { row, cents } of moves) {
-    await tx
-      .update(billPayments)
-      .set(
-        settled
-          ? { held: row.held - cents, tip: row.tip + cents }
-          : { applied: row.applied - cents, tip: row.tip + cents },
-      )
-      .where(and(eq(billPayments.id, row.id), eq(billPayments.workingOrderId, workingOrderId)));
+    // When the meal shrinks too, the same Keep can draw on both the hold and the meal.
+    const fromHold = Math.min(cents, shares.find((move) => move.row.id === row.id)?.cents ?? 0);
+    const payment = and(
+      eq(billPayments.id, row.id),
+      eq(billPayments.workingOrderId, workingOrderId),
+    );
+    if (fromHold)
+      await tx
+        .update(billPayments)
+        .set({ held: row.held - fromHold, tip: row.tip + fromHold })
+        .where(payment);
+    if (cents > fromHold)
+      await tx
+        .update(billPayments)
+        .set({ applied: row.applied - (cents - fromHold), tip: row.tip + cents })
+        .where(payment);
     await tx
       .insert(billKeptTips)
       .values({ billPaymentId: row.id, amount: cents, keptBy: operator.personId, keptAt });

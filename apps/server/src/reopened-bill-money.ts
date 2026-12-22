@@ -3,7 +3,7 @@ import type { Transaction } from "@waitron/db";
 import { centsToDecimal, decimalToCents, subtractDecimal, type Decimal } from "@waitron/shared";
 import { readBillAdvances } from "./bill-advances.js";
 import { advancesTakenOff, readBillFigures } from "./bill-payment-rows.js";
-import { givenBackCentsSql, keptCentsSql } from "./closed-bill-money.js";
+import { givenBackCentsSql, heldCentsSql, keptCentsSql } from "./closed-bill-money.js";
 
 /** A reopened bill's money, in cents: its live total less its advances and less what its give-backs
  * took off ({@link givenBackCentsSql}), which its close leaves given; what its sale has kept; and
@@ -23,7 +23,7 @@ async function readOnSale(
   if (billIds.length === 0) return new Map();
   const { rows } = await tx.execute<{ bill: string; kept: number; givenBack: number }>(
     sql`select s.working_order_id as bill,
-        ${keptCentsSql(sql`s.id`, sql`s.working_order_id`)} as kept,
+        ${keptCentsSql(sql`s.id`, sql`s.working_order_id`)} + ${heldCentsSql(sql`s.working_order_id`)} as kept,
         ${givenBackCentsSql(sql`s.id`)} as "givenBack"
       from sales s where s.working_order_id in (${sql.join(
         billIds.map((id) => sql`${id}`),

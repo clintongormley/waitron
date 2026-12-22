@@ -3278,7 +3278,9 @@ BEGIN
       OR (old.state = 'received' AND new.state = 'received'
         AND new.applied = old.applied AND new.held < old.held
         AND new.tip + new.held = old.tip + old.held
-        AND (SELECT status FROM working_orders WHERE id = old.working_order_id) = 'settled'
+        AND ((SELECT status FROM working_orders WHERE id = old.working_order_id) = 'settled'
+          OR exists (SELECT 1 FROM bill_reopenings
+            WHERE working_order_id = old.working_order_id AND closed_at IS NULL))
         AND new.applied + new.held >=
           (SELECT coalesce(sum(applied_amount), 0) FROM refunds
             WHERE bill_payment_id = old.id AND state IN ('pending', 'completed'))
@@ -3288,7 +3290,7 @@ BEGIN
         AND new.applied + new.tip + new.held = old.applied + old.tip + old.held
         AND ((new.tip > old.tip AND new.held = old.held)
           OR (new.held > old.held AND new.tip = old.tip))
-        AND new.applied >= (SELECT coalesce(sum(applied_amount), 0) FROM refunds
+        AND new.applied + CASE WHEN new.held = old.held THEN new.held ELSE 0 END >= (SELECT coalesce(sum(applied_amount), 0) FROM refunds
           WHERE state IN ('pending', 'completed')
             AND (bill_payment_id = old.id OR tender_id IN
               (SELECT id FROM tenders WHERE bill_payment_id = old.id)))
