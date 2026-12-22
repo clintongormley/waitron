@@ -1227,3 +1227,15 @@ it("uses the device chooser's own wording for a failed save in Valencian", () =>
     "No s’ha pogut guardar esta tria en este dispositiu.",
   );
 });
+
+it("ends staff and schedule empty sentences with a full stop", () => {
+  for (const locale of Object.keys(catalogues)) {
+    for (const key of [
+      "login.no_staff",
+      "schedule.shifts_empty",
+      "schedule.swaps_empty",
+      "schedule.absences_empty",
+    ] as const)
+      expect(t(key, locale)).toMatch(/\.$/);
+  }
+});

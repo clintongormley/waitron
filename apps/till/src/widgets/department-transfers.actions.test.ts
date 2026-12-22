@@ -92,6 +92,9 @@ it.each([
     expect(heading.compareDocumentPosition(root.querySelector("[data-incoming]")!)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
+    const accept = root.querySelector("[data-accept]")!.getBoundingClientRect();
+    const decline = root.querySelector("[data-decline]")!.getBoundingClientRect();
+    expect(Math.max(decline.left - accept.right, decline.top - accept.bottom)).toBeGreaterThan(0);
     click(el, "[data-accept]");
     await el.updateComplete;
     expect(root.querySelector<HTMLElement & { value: string }>("[name=zoneId]")?.value).toBe(

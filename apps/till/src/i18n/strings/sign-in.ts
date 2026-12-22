@@ -68,7 +68,7 @@ export const catalanSignInAndShell = {
   "login.loading": "Carregant…",
   "login.logged_out_by_other":
     "S’ha tancat la teva sessió perquè algú altre ha iniciat sessió en aquest dispositiu.",
-  "login.no_staff": "No hi ha personal disponible",
+  "login.no_staff": "No hi ha personal disponible.",
   "login.not_person": "No ets {name}?",
   "login.pick_operator": "Tria el teu nom",
   "login.powered_by": "Amb tecnologia de",
@@ -241,7 +241,7 @@ export const galicianSignInAndShell = {
   "login.loading": "Cargando…",
   "login.logged_out_by_other":
     "Pechouse a túa sesión porque outra persoa iniciou sesión neste dispositivo.",
-  "login.no_staff": "Non hai persoal dispoñible",
+  "login.no_staff": "Non hai persoal dispoñible.",
   "login.not_person": "Non es {name}?",
   "login.pick_operator": "Escolle o teu nome",
   "visit.pin_changed": "PIN cambiado",

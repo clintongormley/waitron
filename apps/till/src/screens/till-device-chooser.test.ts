@@ -201,9 +201,10 @@ describe("till-device-chooser", () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new DOMException("Storage blocked", "SecurityError");
     });
-    el.shadowRoot!.querySelector('wt-menu-row[data-use="d1"]')!
-      .shadowRoot!.querySelector("button")!
-      .click();
+    const last = el.shadowRoot!.querySelector('wt-menu-row[data-use="d29"]')!;
+    last.scrollIntoView();
+    expect(el.shadowRoot!.querySelector("header")!.getBoundingClientRect().bottom).toBeLessThan(0);
+    last.shadowRoot!.querySelector("button")!.click();
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("[data-use]")).not.toBeNull();
     const box = el.shadowRoot!.querySelector("[data-refusal-stack]")!;
@@ -225,6 +226,7 @@ describe("till-device-chooser", () => {
     expect(banner.getBoundingClientRect().top).toBeGreaterThanOrEqual(
       el.shadowRoot!.querySelector("header")!.getBoundingClientRect().bottom,
     );
+    expect(banner.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
     expect(banner.hasAttribute("close-label")).toBe(true);
     el.shadowRoot!.querySelector<HTMLElement>("[data-setup-new]")!.click();
     await el.updateComplete;

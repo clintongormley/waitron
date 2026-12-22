@@ -100,6 +100,7 @@ export interface FinishingTable {
   refundAtTill: boolean;
   reasons: AdjustmentReason[] | null;
   reasonsLoading: boolean;
+  reasonsFailure?: FailedReadView;
   busy: boolean;
   refusal: string;
   refusalField?: "reason" | "note" | null;

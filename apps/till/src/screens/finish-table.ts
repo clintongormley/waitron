@@ -1,3 +1,4 @@
+import { failedTillRead } from "../state/first-read.js";
 import { paidTableFoot } from "./table-order-foot-options.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { leavingSheet } from "../widgets/leaving-sheet.js";
@@ -527,10 +528,11 @@ export class FinishTable {
         this.host.finishingTable = {
           ...this.host.finishingTable,
           reasons,
+          reasonsFailure: undefined,
           reasonsLoading: false,
           refusal: "",
         };
-    } catch {
+    } catch (error) {
       if (
         this.host.finishingTable?.composition === open.composition &&
         this.host.finishCurrent(open.composition)
@@ -538,7 +540,7 @@ export class FinishTable {
         this.host.finishingTable = {
           ...this.host.finishingTable,
           reasonsLoading: false,
-          refusal: t("adjust.reasons_error"),
+          reasonsFailure: failedTillRead(error, "adjust.reasons_error"),
         };
     }
   }
@@ -915,7 +917,8 @@ export class FinishTable {
               .refusalField=${open.refusalField ?? null}
               @finish-table-choice=${(event: CustomEvent<FinishTableChoice>) => void this.#confirmFinishTable(event)}
               @finish-table-collect=${(event: Event) => void this.#collectFinishTable(event)}
-              @finish-table-reasons=${() => void this.#loadFinishReasons()}
+              .reasonsFailure=${open.reasonsFailure}
+              .retryReasons=${() => this.#loadFinishReasons()}
               @finish-table-close=${() => this.closeFinishTable()}
             ></till-finish-table-dialog>
             ${

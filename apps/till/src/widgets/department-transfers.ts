@@ -739,7 +739,7 @@ export class TillDepartmentTransfers extends LitElement {
               ${detail.outstandingWork.length === 0 ? emptyReadMessage(t("department_transfer.no_work")) : nothing}
             `
       }
-      ${detail === undefined ? nothing : this.action ? this.#actionForm() : html`<wt-button data-accept @click=${() => this.#begin("accept")}>${t("department_transfer.accept")}</wt-button><wt-button data-decline variant="secondary" @click=${() => this.#begin("decline")}>${t("department_transfer.decline")}</wt-button>`}
+      ${detail === undefined ? nothing : this.action ? this.#actionForm() : html`<wt-form-actions><wt-button data-accept @click=${() => this.#begin("accept")}>${t("department_transfer.accept")}</wt-button><wt-button data-decline variant="secondary" @click=${() => this.#begin("decline")}>${t("department_transfer.decline")}</wt-button></wt-form-actions>`}
       ${
         this.action || this.failure
           ? nothing

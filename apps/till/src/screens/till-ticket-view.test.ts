@@ -2835,6 +2835,25 @@ describe("A790 recorded document then printer", () => {
       },
     );
 
+  it("keeps Back in place while the receipt copy button arrives", async () => {
+    const { el } = await mountChoice(
+      { originalReceiptAvailable: false, originalReceiptPrint: done, receiptEquipment: undefined },
+      "F2",
+    );
+    await press(el, "document-print-toggle");
+    el.invoicePrinterLoading = true;
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector(".invoice-printer wt-placeholder")).not.toBeNull(),
+    );
+    const top = () => part(el, "document-back")!.getBoundingClientRect().top;
+    const before = top();
+    el.invoicePrinterLoading = false;
+    el.receiptEquipment = roleOf("receipt", bar, [bar]);
+    await el.updateComplete;
+    expect(part(el, "reprint")).not.toBeNull();
+    expect(top()).toBe(before);
+  });
+
   it("says nothing about a missing printer while the read is out, after it fails, or with a printer", async () => {
     const { el } = await mountChoice(
       { originalReceiptAvailable: false, originalReceiptPrint: done, receiptEquipment: undefined },

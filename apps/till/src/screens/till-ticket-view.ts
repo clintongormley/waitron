@@ -265,7 +265,12 @@ export class TillTicketView extends LitElement {
                           ? designation === null
                             ? nothing
                             : destination == null
-                              ? this.renderReceiptPrinterNote(designation)
+                              ? this.#firstRead()
+                                ? html`<div
+                                    aria-hidden="true"
+                                    style="block-size: var(--wt-tap-min)"
+                                  ></div>`
+                                : this.renderReceiptPrinterNote(designation)
                               : html`<wt-button
                                     data-test=${designation === "original" ? "print-receipt" : "reprint"}
                                     variant="secondary"

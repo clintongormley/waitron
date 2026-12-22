@@ -151,6 +151,9 @@ export class TillDeviceChooser extends LitElement {
         void this.#load();
       }
       this.useFailed = true;
+      void this.updateComplete.then(() =>
+        this.shadowRoot?.querySelector("header")?.scrollIntoView({ block: "nearest" }),
+      );
     }
   }
 
