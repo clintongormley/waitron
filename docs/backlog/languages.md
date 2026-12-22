@@ -14,7 +14,8 @@ their full text.
   [C125 spec](../superpowers/specs/2026-11-30-c125-regional-languages.md) has the receipt wording
   sources and the remaining work for setup, dashboard and till.
 
-- **Galician Help (A2218).** Check the Purchases and Sales links from the Dashboard when you can select Galician.
+- **Galician Help (A2218).** When you can select Galician, check the Dashboard links to Purchases, Sales and Invoices.
+  Match the sheet names in Invoices to the Galician corrections workbook before release.
 - **Galician for Setup and Dashboard release checks (A2064).** Check first setup,
   Dashboard sign-in, a saved setting and language changes in the
   [release build](../superpowers/plans/2026-12-15-e-a2064-galician-dashboard.md).

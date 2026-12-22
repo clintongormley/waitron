@@ -157,6 +157,7 @@ describe("the user guides", () => {
     ["modules", "gl"],
     ["email", "gl"],
     ["about", "gl"],
+    ["invoices", "gl"],
     ["purchases", "gl"],
     ["sales", "gl"],
     ["products", "ca"],

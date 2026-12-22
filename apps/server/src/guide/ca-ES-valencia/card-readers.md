@@ -1,7 +1,7 @@
 # Lectors de targetes
 
 Obri **Lectors de targetes** a **Equipament** per veure tots els lectors i si funcionen.
-Si veus un punt ambre a la columna **Bateria**, queda un 20 % de càrrega o menys. Carrega el lector.
+Si veus un punt ambre a la columna **Bateria**, queda un 20 % de càrrega o menys. Carrega el lector.
 Si no hi veus el percentatge, comprova la càrrega al lector mateix.
 
 Si totes dues llistes perden la connexió amb el servidor, **Torna-ho a provar** torna a carregar
