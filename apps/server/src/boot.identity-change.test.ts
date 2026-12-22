@@ -296,9 +296,12 @@ async function alerts(
   return ((await answer.json()) as { alerts: never }).alerts;
 }
 
+let firstMinute: number;
 let firstSale: Awaited<ReturnType<typeof sell>>;
 beforeAll(async () => {
   const stateDir = await newStateDir();
+  // Provisioning starts the venue clock. Installation minutes must use that same clock.
+  firstMinute = Math.floor(Date.now() / 60_000);
   firstSale = await serving({ producer: FIRST, host: synchronisedBoxHost(), stateDir }, sell);
 });
 
@@ -454,9 +457,6 @@ describe("a production start whose chain is filed under another producer", () =>
   });
 });
 
-/** Puts the box's clock in the middle of the `nth` minute after this file's first, where no two
- * cases open an installation on the same one. The steady clock is left alone. */
-const firstMinute = Math.floor(Date.now() / 60_000);
 const middleOfMinute = (nth: number) => (firstMinute + nth) * 60_000 + 30_000;
 function inMinute(nth: number): void {
   readClockAs(middleOfMinute(nth));
