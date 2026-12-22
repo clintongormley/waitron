@@ -358,7 +358,8 @@ cos axustes de Waitron. Preme un tema que engadiches para editalo ou abre o men�
 
 - **Edita** abre o tema no editor de **Deseño**. Se non está activo, lerás «Fóra de uso. Gardar
   non cambia ningunha pantalla ata que actives o tema.»
-- **Cambia o nome…** dálle outro nome ao tema.
+- **Cambia o nome…** dálle outro nome ao tema. Para editar o nome noutra lapela, mantén premida a
+  tecla Ctrl (Cmd nun Mac) e fai clic nesta opción.
 - **Fai unha copia…** garda unha copia con outro nome. Verás o nome seguido de «(copia)».
   A copia só se activa se marcas **Úsao agora en todas as pantallas** antes de gardar.
 - **Usa en todas as pantallas** activa o tema. Non aparece na fila do tema en uso.

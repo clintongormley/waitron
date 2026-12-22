@@ -3,6 +3,8 @@
 import { published } from "@waitron/customer-menu/testing";
 import type { CustomerMenuStyle } from "@waitron/shared";
 import { DEFAULT_CUSTOMER_MENU_PRINT, SUPPORTED_LOCALES } from "@waitron/shared";
+import { WAITRON_CHOICES } from "@waitron/ui-core/theme";
+import { deriveTheme } from "@waitron/ui-core/theme/waitron";
 import { deferred } from "./testing/department-receipt-editor-fixture.js";
 import { observeNavigation } from "@waitron/ui/src/navigation-guard.js";
 import {
@@ -2967,7 +2969,10 @@ describe("allergen warning product links with a dirty schedule", () => {
   });
 });
 
-async function mountMenuList(overrides: Partial<DashboardApi> = {}) {
+async function mountMenuList(
+  overrides: Partial<DashboardApi> = {},
+  permissions = ["menu.manage", "venue.view"],
+) {
   return mount({
     ...menuProductApi(),
     ...overrides,
@@ -2980,7 +2985,7 @@ async function mountMenuList(overrides: Partial<DashboardApi> = {}) {
       venueLocale: "en-GB",
       sessionDefault: "en-GB",
       venueName: "Venue",
-      permissions: ["menu.manage", "venue.view"],
+      permissions,
       modules: [],
     }),
   });
@@ -3229,4 +3234,176 @@ it("keeps a floor plan name on Back, discards it and restores the saved name on 
   history.forward();
   await expect.poll(() => location.pathname).toBe(address);
   await expect.poll(() => field()?.value).toBe("Lunch");
+});
+
+describe("a theme's name window over Appearance", () => {
+  const choices = WAITRON_CHOICES;
+  const theme = { id: "t-0", name: "Christmas", updatedAt: "", choices, ...deriveTheme(choices) };
+  const renamed = { ...theme, name: "Holiday" };
+  const address = "/appearance/rename/t-0";
+  const popped = () => new Promise((done) => addEventListener("popstate", done, { once: true }));
+
+  async function onAppearance(renameTheme = vi.fn<DashboardApi["renameTheme"]>()) {
+    const listThemes = async () => ({ themes: [theme], inUse: null });
+    const api: Partial<DashboardApi> = { liveData: new LiveData(), listThemes, renameTheme };
+    const permissions = ["venue.view", "venue.configure"];
+    const m = await mountMenuList({ ...api, background: api as DashboardApi }, permissions);
+    await navigationGuardFor(window)!.write("/appearance");
+    const inScreen = (tag: string) =>
+      m.app.shadowRoot!.querySelector("dashboard-appearance-screen")?.shadowRoot?.querySelector(tag)
+        ?.shadowRoot;
+    const cardRoot = () => inScreen("dashboard-themes-card");
+    const row = () =>
+      cardRoot()
+        ?.querySelector("wt-data-table")
+        ?.shadowRoot?.querySelector('tr[data-row-key="t-0"] wt-row-actions');
+    await expect.poll(row).toBeTruthy();
+    const name = () => cardRoot()!.querySelector("dashboard-theme-name-dialog")!;
+    const field = () =>
+      name().shadowRoot!.querySelector('wt-input[name="name"]')?.shadowRoot?.querySelector("input");
+    const press = async (kind: "edit" | "rename" | "copy") => {
+      await userEvent.click(row()!.shadowRoot!.querySelector("button")!);
+      await userEvent.click(row()!.querySelector(`[data-test="${kind}-t-0"]`)!);
+    };
+    const typeName = async () => {
+      await press("rename");
+      await expect.poll(() => location.pathname).toBe(address);
+      await expect.poll(() => field()?.value).toBe("Christmas");
+      await userEvent.fill(field()!, "Holiday");
+    };
+    const save = () =>
+      userEvent.click(name().shadowRoot!.querySelector('[data-test="name-save"]')!);
+    return { m, inScreen, name, field, press, typeName, save };
+  }
+
+  async function saving() {
+    const write = deferred<typeof renamed>();
+    const found = await onAppearance(vi.fn(() => write.promise));
+    await found.typeName();
+    await found.save();
+    return { ...found, write };
+  }
+
+  it("Rename over an unsaved theme asks nothing and keeps the theme's changes", async () => {
+    const { m, inScreen, name, field, press, save } = await onAppearance(
+      vi.fn(async () => renamed),
+    );
+    const editing = "/appearance/theme/t-0";
+    await press("edit");
+    await expect.poll(() => location.pathname).toBe(editing);
+    const choice = () => inScreen("dashboard-look-card")!.querySelector("wt-segmented-control")!;
+    await expect.poll(choice).toBeTruthy();
+    const before = choice().value;
+    await userEvent.click(choice().shadowRoot!.querySelectorAll("button")[1]!);
+    const changed = choice().value;
+    expect(changed).not.toBe(before);
+    for (const how of ["back", "save"]) {
+      await press("rename");
+      await expect.poll(() => location.pathname).toBe(`${editing}/rename/t-0`);
+      await expect.poll(() => field()?.value).toBe("Christmas");
+      expect(m.question.open).toBe(false);
+      if (how === "back") history.back();
+      else {
+        await userEvent.fill(field()!, "Holiday");
+        await save();
+      }
+      await expect.poll(() => location.pathname).toBe(editing);
+      await expect.poll(() => name().open).toBe(false);
+      expect(m.question.open).toBe(false);
+    }
+    expect(choice().value).toBe(changed);
+    expect(leaveCoordinatorFor(m.app)!.isDirty()).toBe(true);
+  });
+
+  it("Back with a half-typed theme name asks about the name only; Keep keeps it, Discard closes it", async () => {
+    const { m, name, field, typeName } = await onAppearance();
+    await typeName();
+    const asked = vi.spyOn(leaveCoordinatorFor(m.app)!, "request");
+    history.back();
+    await expect.poll(() => m.question.open).toBe(true);
+    expect(asked.mock.lastCall![0].scopes).toEqual([name()]);
+    await choose(m, "keep");
+    expect(location.pathname).toBe(address);
+    expect(field()?.value).toBe("Holiday");
+    history.back();
+    await expect.poll(() => m.question.open).toBe(true);
+    await choose(m, "discard");
+    await expect.poll(() => location.pathname).toBe("/appearance");
+    await expect.poll(() => name().open).toBe(false);
+  });
+
+  it("Forward to a rename keeps a copy's typed name and asks nothing", async () => {
+    const { m, field, press } = await onAppearance();
+    await press("rename");
+    await expect.poll(() => location.pathname).toBe(address);
+    history.back();
+    await expect.poll(() => field()).toBeFalsy();
+    await press("copy");
+    await expect.poll(() => field()?.value).toBe("Christmas (copy)");
+    await userEvent.fill(field()!, "Easter");
+    history.forward();
+    await popped();
+    await expect.poll(() => location.pathname).toBe("/appearance");
+    expect(m.question.open).toBe(false);
+    expect(field()?.value).toBe("Easter");
+  });
+
+  it.each(["saved", "refused"])(
+    "blocks Back while a theme name is being saved (%s)",
+    async (outcome) => {
+      const { m, name, field, write } = await saving();
+      history.back();
+      await popped();
+      await expect.poll(() => navigationGuardFor(window)!.hasPendingNavigation).toBe(false);
+      expect(location.pathname).toBe(address);
+      expect(m.question.open).toBe(false);
+      if (outcome === "saved") {
+        write.resolve(renamed);
+        await expect.poll(() => location.pathname).toBe("/appearance");
+        expect(name().open).toBe(false);
+        return;
+      }
+      write.reject({ code: "theme.not_found" });
+      await expect.poll(() => field()?.disabled).toBe(false);
+      expect(field()?.value).toBe("Holiday");
+      history.back();
+      await expect.poll(() => m.question.open).toBe(true);
+      await choose(m, "keep");
+      expect(location.pathname).toBe(address);
+    },
+  );
+
+  it("a session ending while a theme name is being saved leaves no rename address", async () => {
+    const { m, write } = await saving();
+    const code = "management_session.expired";
+    window.dispatchEvent(new CustomEvent("waitron-session-invalid", { detail: { code } }));
+    const signIn = () => m.app.shadowRoot!.querySelector("dashboard-login-screen");
+    await expect.poll(signIn).toBeTruthy();
+    await expect.poll(() => location.pathname).toBe("/");
+    write.resolve(renamed);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await m.app.updateComplete;
+    expect(signIn()).toBeTruthy();
+    expect(location.pathname).toBe("/");
+  });
+
+  it("goes back one step when the name is saved while Back is being held", async () => {
+    const { name, write } = await saving();
+    const opened = navigationGuardFor(window)!.position;
+    const go = history.go.bind(history);
+    // The window closes before the guard has put its address back.
+    vi.spyOn(history, "go").mockImplementationOnce((delta) => {
+      write.resolve(renamed);
+      void expect
+        .poll(() => name().open)
+        .toBe(false)
+        .then(() => go(delta));
+    });
+    const back = vi.spyOn(history, "back");
+    history.back();
+    await expect.poll(() => location.pathname).toBe("/appearance");
+    await expect.poll(() => navigationGuardFor(window)!.hasPendingNavigation).toBe(false);
+    expect(back).toHaveBeenCalledOnce();
+    expect(navigationGuardFor(window)!.position.index).toBe(opened.index - 1);
+  });
 });

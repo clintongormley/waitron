@@ -25,6 +25,18 @@ afterEach(() => {
   history.replaceState(null, "", before);
 });
 
+it("reads a theme's Rename address over the theme being edited", () => {
+  const address = "/appearance/theme/a/rename/b";
+  history.replaceState(null, "", address);
+  const host = new NavigationHost();
+  hosts.push(host);
+  const url = new UrlStateController(host, () => {}, dashboardPath);
+  document.body.append(host);
+  expect(url.read("theme-rename")).toBe("b");
+  url.write({ dashboard: "appearance" }, true);
+  expect(location.pathname).toBe(address);
+});
+
 it("round-trips the folder Rename target separately from the open category", () => {
   const address = "/products/rename-folder/a%2Fb/category/c%2Fd";
   history.replaceState(null, "", address);

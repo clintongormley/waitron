@@ -31,6 +31,8 @@ export interface ThemeNameRequest {
   readonly opener: HTMLElement | null;
   /** Throws the request's error. */
   readonly submit: (input: { name: string; inUse: boolean }) => Promise<void>;
+  /** Called once, however the dialog shuts. */
+  readonly closed?: () => void;
 }
 
 interface Draft {
@@ -78,6 +80,14 @@ export class ThemeNameDialog extends LitElement {
   #leave?: LeaveCoordinator;
   #opening = 0;
 
+  get open(): boolean {
+    return this.request !== null;
+  }
+
+  get saving(): boolean {
+    return this.busy;
+  }
+
   show(request: ThemeNameRequest): void {
     if (this.request !== null) return;
     this.#opening += 1;
@@ -91,7 +101,7 @@ export class ThemeNameDialog extends LitElement {
     this.refusal = "";
     this.bottom = "";
     const { coordinator, scope } = draftScopeFor<Draft>(this, {
-      id: {},
+      id: this,
       current: () => ({ name: this.name.trim(), inUse: this.inUse }),
       snapshot: (draft) => ({ ...draft }),
       equal: (a, b) => a.name === b.name && a.inUse === b.inUse,
@@ -106,6 +116,7 @@ export class ThemeNameDialog extends LitElement {
     this.#leave = coordinator;
     this.#scope = scope;
     scope.commit({ name: request.name.trim(), inUse });
+    void this.#focusField();
   }
 
   /** Closes without asking and sends nothing. */
@@ -123,8 +134,10 @@ export class ThemeNameDialog extends LitElement {
     this.#scope?.dispose();
     this.#scope = undefined;
     this.#leave = undefined;
+    const closed = this.request?.closed;
     this.request = null;
     this.busy = false;
+    closed?.();
   }
 
   #dialog(): WtDialog | null {
@@ -207,7 +220,10 @@ export class ThemeNameDialog extends LitElement {
 
   async #focusField(): Promise<void> {
     await this.updateComplete;
-    this.#dialog()?.querySelector<HTMLElement>("wt-input[name=name]")?.focus();
+    await this.#dialog()?.updateComplete;
+    // Focusing the `wt-input` itself would select the whole name.
+    const field = this.#dialog()?.querySelector("wt-input[name=name]");
+    field?.shadowRoot?.querySelector("input")?.focus();
   }
 
   #warnings(request: ThemeNameRequest): TemplateResult | typeof nothing {

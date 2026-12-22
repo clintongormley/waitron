@@ -5,6 +5,7 @@ import {
 } from "../widgets/dashboard-read-notice.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { ItemAddress } from "@waitron/ui/src/item-address.js";
 import {
   DialogEntryHistory,
   ListRefusalActions,
@@ -21,11 +22,13 @@ import type { ThemeList, ThemeView } from "../api/email-theme-api.js";
 import { dashboardQuery } from "../api/live-queries.js";
 import { t } from "../i18n/t.js";
 import { dashboardPath } from "../navigation.js";
+import type { ThemeNameDialog } from "../widgets/theme-name-dialog.js";
 import { readAfterSave } from "../widgets/read-after-save.js";
+import { childNavigationScopes } from "./child-editor-address.js";
 import "./look-card.js";
 import "./themes-card.js";
 import type { LookCard, LookEditing } from "./look-card.js";
-import type { ThemeEdit, ThemesChanged } from "./themes-card.js";
+import type { ThemeEdit, ThemesCard, ThemesChanged } from "./themes-card.js";
 
 /** Placed by name key, as the server orders the list, until the next read. */
 function placed(themes: readonly ThemeView[], view: ThemeView): ThemeView[] {
@@ -91,7 +94,12 @@ export class AppearanceScreen extends LitElement {
   });
   readonly #url = new UrlStateController(this, () => this.#restoreAddress(), dashboardPath);
   readonly #themeEntry = new DialogEntryHistory(this.#url, "theme");
+  readonly #rename = new ItemAddress(this.#url, "appearance", "theme-rename");
   #linkedTheme: string | null = null;
+  /** Kept after its window closes, until the address leaves it, so a re-read opens nothing. */
+  #linkedRename: string | null = null;
+  /** The logo's open image library; one removed from the page never says it closed. */
+  #library?: Element;
   #generation = 0;
   #writes = 0;
   #places = 0;
@@ -115,6 +123,8 @@ export class AppearanceScreen extends LitElement {
   override disconnectedCallback(): void {
     this.#generation++;
     this.#reads.abort();
+    // The name window closes with the page, and must not take the address with it.
+    this.#linkedRename = null;
     super.disconnectedCallback();
   }
   override updated(changed: PropertyValues): void {
@@ -125,6 +135,23 @@ export class AppearanceScreen extends LitElement {
 
   get #look(): LookCard | null {
     return this.renderRoot.querySelector<LookCard>("dashboard-look-card");
+  }
+
+  get #themes(): ThemesCard | null {
+    return this.renderRoot.querySelector<ThemesCard>("dashboard-themes-card");
+  }
+
+  /** Null while the card's one name window is making a copy. */
+  get #renameWindow(): ThemeNameDialog | null | undefined {
+    return this.#linkedRename === null ? null : this.#themes?.nameDialog;
+  }
+
+  navigationScopes(destination: URL): readonly object[] | undefined {
+    return childNavigationScopes(destination, "rename", () => this.#renameWindow);
+  }
+
+  blocksNavigation(): true | undefined {
+    return this.#renameWindow?.saving || undefined;
   }
 
   readonly #editTheme = (id: string) => this.#edit({ id });
@@ -154,6 +181,11 @@ export class AppearanceScreen extends LitElement {
 
   #restoreAddress(): void {
     if (this.#url.read("dashboard") !== "appearance") return;
+    this.#restoreTheme();
+    this.#restoreRename();
+  }
+
+  #restoreTheme(): void {
     const id = this.#url.read("theme");
     if (id === null) {
       if (this.#linkedTheme !== null) {
@@ -178,8 +210,59 @@ export class AppearanceScreen extends LitElement {
     });
   }
 
+  #restoreRename(): void {
+    const id = this.#rename.id;
+    if (id === this.#linkedRename && (id === null || this.canEdit)) return;
+    if (this.#linkedRename !== null) {
+      this.#linkedRename = null;
+      this.#themes?.nameDialog?.dismiss();
+    }
+    if (id === null || !this.list || this.readError) return;
+    const view = this.list.themes.find((theme) => theme.id === id);
+    if (!this.canEdit || !view) {
+      this.themeLinkProblem = this.canEdit
+        ? "appearance.link_unavailable"
+        : "appearance.link_refused";
+      void this.#rename.clear(id);
+      return;
+    }
+    this.#linkedRename = id;
+    void this.#openRename(view);
+  }
+
+  async #openRename(view: ThemeView): Promise<void> {
+    await this.updateComplete;
+    await this.#themes?.updateComplete;
+    if (this.#linkedRename !== view.id) return;
+    const lookWindows = this.#look?.shadowRoot?.querySelectorAll<HTMLElement & { open: boolean }>(
+      "dashboard-theme-name-dialog, dashboard-hard-to-read-dialog",
+    );
+    if (
+      this.#library?.isConnected ||
+      [...(lookWindows ?? [])].some(({ open }) => open) ||
+      !this.#themes?.rename(view)
+    ) {
+      this.#linkedRename = null;
+      void this.#rename.clear(view.id);
+    }
+  }
+
+  #themeRenaming(id: string | null): void {
+    if (id !== null) {
+      // Opened from the address, it keeps a notice the same address raised.
+      if (this.#linkedRename !== id) this.themeLinkProblem = undefined;
+      this.#linkedRename = id;
+      void this.#rename.open(id);
+      return;
+    }
+    // A Back the guard is holding leaves this address itself; closing it asks for a second Back.
+    if (this.#linkedRename !== null && !navigationGuardFor(window)?.hasPendingNavigation)
+      void this.#rename.close(this.#linkedRename);
+  }
+
   #lookEditing({ id, saved }: LookEditing): void {
     this.editingId = id;
+    if (this.#look?.editing) this.themeLinkProblem = undefined;
     // Discard can close the old draft and open its replacement in the same turn.
     queueMicrotask(() => {
       const linked = this.#linkedTheme;
@@ -279,6 +362,11 @@ export class AppearanceScreen extends LitElement {
                 .legalName=${this.legalName}
                 .canOpen=${this.canOpen}
                 @themes-changed=${(event: CustomEvent<ThemesChanged>) => this.#changed(event.detail)}
+                @image-picker-state=${(event: CustomEvent<{ open: boolean }>) => {
+                  this.#library = event.detail.open
+                    ? (event.composedPath()[0] as Element)
+                    : undefined;
+                }}
                 @look-editing=${(event: CustomEvent<LookEditing>) =>
                   this.#lookEditing(event.detail)}
               ></dashboard-look-card>
@@ -287,6 +375,8 @@ export class AppearanceScreen extends LitElement {
                 .list=${this.list}
                 .canEdit=${this.canEdit}
                 .editingId=${this.editingId}
+                @theme-renaming=${(event: CustomEvent<string | null>) =>
+                  this.#themeRenaming(event.detail)}
                 @theme-edit=${(event: CustomEvent<ThemeEdit>) => this.#edit(event.detail)}
                 @themes-changed=${(event: CustomEvent<ThemesChanged>) => this.#changed(event.detail)}
               ></dashboard-themes-card>

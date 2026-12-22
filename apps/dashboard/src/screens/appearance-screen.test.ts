@@ -657,12 +657,14 @@ describe("the page opens the Look card's editor from the Themes card", () => {
   });
 
   it.each([
-    { id: "gone", canEdit: true },
-    { id: "t-xmas", canEdit: false },
+    { kind: "theme", id: "gone", canEdit: true },
+    { kind: "theme", id: "t-xmas", canEdit: false },
+    { kind: "rename", id: "gone", canEdit: true },
+    { kind: "rename", id: "t-xmas", canEdit: false },
   ])(
-    "returns an unavailable theme link to the list ($id, can edit $canEdit)",
-    async ({ id, canEdit }) => {
-      history.replaceState(null, "", "/appearance/theme/" + id);
+    "returns an unavailable theme link to the list ($kind $id, can edit $canEdit)",
+    async ({ kind, id, canEdit }) => {
+      history.replaceState(null, "", `/appearance/${kind}/${id}`);
       const { api } = stubApi([json(BOTH)]);
       const el = await mount(api, canEdit);
       await expect.poll(() => location.pathname).toBe("/appearance");
@@ -680,8 +682,196 @@ describe("the page opens the Look card's editor from the Themes card", () => {
       expect(table(el).shadowRoot!.querySelector('[data-test="theme-row-t-xmas"]')).not.toBeNull();
       await userEvent.click(refusal!.shadowRoot!.querySelector("wt-icon-button")!);
       await expect.poll(() => linkRefusal(el)).toBeNull();
+      expect(focused()).toBe(q(el, "h1"));
     },
   );
+
+  it("editing the built-in look clears a missing theme's notice", async () => {
+    history.replaceState(null, "", "/appearance/rename/gone");
+    const { el } = await mountBoth([{ ...BOTH, inUse: null }]);
+    await expect.poll(() => linkRefusal(el)).not.toBeNull();
+    // The box covers the middle of Edit; the keyboard still reaches it.
+    lookQ(el, "[data-test=edit]")!.shadowRoot!.querySelector("button")!.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => lookQ(el, "form")).not.toBeNull();
+    expect(linkRefusal(el)).toBeNull();
+  });
+
+  const RENAME = "/appearance/rename/t-xmas";
+  const nameHost = (el: Screen) =>
+    themesCard(el)!.shadowRoot!.querySelector("dashboard-theme-name-dialog")!;
+  const nameDialog = (el: Screen) => nameHost(el).shadowRoot!.querySelector<WtDialog>("wt-dialog")!;
+  const typedName = (el: Screen) =>
+    nameDialog(el).querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=name]")?.value;
+  const nameInput = (el: Screen) =>
+    nameDialog(el).querySelector("wt-input[name=name]")!.shadowRoot!.querySelector("input")!;
+  async function clickRename(list = BOTH): Promise<Screen> {
+    history.replaceState(null, "", "/appearance");
+    const { el } = await mountBoth([list]);
+    await choose(el, "t-xmas", "rename");
+    await expect.poll(() => location.pathname).toBe(RENAME);
+    return el;
+  }
+  async function pressName(el: Screen, button: "save" | "back"): Promise<void> {
+    const closed = dialogClosed(nameDialog(el));
+    await userEvent.click(
+      nameDialog(el).querySelector<WtButton>(`wt-button[data-test=name-${button}]`)!,
+    );
+    await closed;
+  }
+  async function typeName(el: Screen, name: string): Promise<void> {
+    await expect.poll(() => nameDialog(el).open).toBe(true);
+    const field = nameDialog(el).querySelector("wt-input[name=name]")!;
+    await userEvent.fill(field.shadowRoot!.querySelector("input")!, name);
+  }
+  function focused(): Element | null {
+    let at = document.activeElement;
+    while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
+    return at;
+  }
+
+  it("a fresh rename address opens the name window, and closing it leaves the Appearance page", async () => {
+    history.replaceState(null, "", RENAME);
+    const { el } = await mountBoth();
+    await expect.poll(() => nameDialog(el).open).toBe(true);
+    expect(typedName(el)).toBe("Christmas");
+    await expect.poll(focused).toBe(nameInput(el));
+    const back = vi.spyOn(history, "back");
+    await pressName(el, "back");
+    await expect.poll(() => location.pathname).toBe("/appearance");
+    expect(back).not.toHaveBeenCalled();
+    expect(linkRefusal(el)).toBeNull();
+  });
+
+  it("a click adds one step, Back closes the window and returns focus to ⋮, and Forward opens it again", async () => {
+    const push = vi.spyOn(history, "pushState");
+    const el = await clickRename();
+    expect(push).toHaveBeenCalledOnce();
+    await expect.poll(() => nameDialog(el).open).toBe(true);
+    await expect.poll(focused).toBe(nameInput(el));
+    history.back();
+    await expect.poll(() => nameDialog(el).open).toBe(false);
+    await expect.poll(focused).toBe(menu(el, "t-xmas").shadowRoot!.querySelector("button"));
+    history.forward();
+    await expect.poll(() => nameDialog(el).open).toBe(true);
+    expect(location.pathname).toBe(RENAME);
+    expect(typedName(el)).toBe("Christmas");
+  });
+
+  it("saving returns to the list once and does not open the window again", async () => {
+    const el = await clickRename();
+    await typeName(el, "Holiday");
+    const show = vi.spyOn(nameHost(el), "show");
+    const back = vi.spyOn(history, "back").mockImplementationOnce(() => {});
+    void pressName(el, "save");
+    await expect.poll(() => back.mock.calls.length).toBe(1);
+    // A new list can arrive while the browser has still to step back.
+    const detail: ThemesChanged = { kind: "switched", inUse: null };
+    themesCard(el)!.dispatchEvent(new CustomEvent("themes-changed", { detail }));
+    await settle(el);
+    history.back();
+    await expect.poll(() => location.pathname).toBe("/appearance");
+    expect(show).not.toHaveBeenCalled();
+  });
+
+  it("a live list refresh keeps the typed name; losing the right to edit closes its window", async () => {
+    history.replaceState(null, "", RENAME);
+    const { el, api } = await mountBoth([BOTH, { ...BOTH, inUse: CHRISTMAS.id }]);
+    await typeName(el, "Holiday");
+    api.liveData.invalidate([{ type: "custom_themes" }]);
+    await expect.poll(() => themesCard(el)!.list!.inUse).toBe(CHRISTMAS.id);
+    await settle(el);
+    expect(nameDialog(el).open).toBe(true);
+    expect(typedName(el)).toBe("Holiday");
+    expect(location.pathname).toBe(RENAME);
+    el.canEdit = false;
+    await expect.poll(() => location.pathname).toBe("/appearance");
+    expect(linkRefusal(el)?.message).toBe("You don’t have permission to edit this theme.");
+  });
+
+  it("taking the page away leaves the rename address", async () => {
+    const el = await clickRename();
+    const back = vi.spyOn(history, "back");
+    el.remove();
+    await flush(el);
+    expect(back).not.toHaveBeenCalled();
+    expect(location.pathname).toBe(RENAME);
+  });
+
+  const logoRoot = (el: Screen) =>
+    lookQ(el, "dashboard-theme-logo-field")?.shadowRoot?.querySelector("dashboard-image-upload")
+      ?.shadowRoot;
+  async function openLibrary(el: Screen): Promise<void> {
+    await userEvent.click(lookQ(el, "[data-test=edit]")!);
+    await expect.poll(() => logoRoot(el)?.querySelector("[data-test=choose-image]")).toBeTruthy();
+    await userEvent.click(logoRoot(el)!.querySelector("[data-test=choose-image]")!);
+    await expect.poll(() => logoRoot(el)!.querySelector("wt-modal")?.open).toBe(true);
+  }
+
+  it.each(["copy", "use", "delete", "first save", "image library"])(
+    "Forward to a rename leaves an open %s window alone and drops the address",
+    async (kind) => {
+      const el = await clickRename({ ...BOTH, inUse: null });
+      await pressName(el, "back");
+      await expect.poll(() => location.pathname).toBe("/appearance");
+      if (kind === "first save") {
+        await userEvent.click(lookQ(el, "[data-test=edit]")!);
+        await squareCorners(el);
+        await userEvent.click(lookQ(el, "[data-test=save]")!);
+      } else if (kind === "image library") await openLibrary(el);
+      else await choose(el, "t-xmas", kind);
+      const open = () =>
+        [card(el)!.shadowRoot!, themesCard(el)!.shadowRoot!, logoRoot(el)]
+          .flatMap((root) => [...(root?.querySelectorAll<WtDialog>("*") ?? [])])
+          .filter((window) => /-dialog$|^wt-modal$/.test(window.localName) && window.open);
+      await expect.poll(() => open().length).toBe(1);
+      const before = open();
+      history.forward();
+      await new Promise((resolve) => window.addEventListener("popstate", resolve, { once: true }));
+      await expect.poll(() => location.pathname).toBe("/appearance");
+      await settle(el);
+      expect(open()).toEqual(before);
+      if (kind === "copy") expect(typedName(el)).toBe("Christmas (copy)");
+    },
+  );
+
+  it("Forward opens a rename after the editor closed with its image library open", async () => {
+    const el = await clickRename({ ...BOTH, inUse: null });
+    await pressName(el, "back");
+    await expect.poll(() => location.pathname).toBe("/appearance");
+    await openLibrary(el);
+    card(el)!.closeFromAddress();
+    await expect.poll(() => lookQ(el, "form")).toBeNull();
+    history.forward();
+    await expect.poll(() => nameDialog(el).open).toBe(true);
+    expect(location.pathname).toBe(RENAME);
+  });
+
+  it("a rename opened from the address keeps the missing theme's notice; a click clears it", async () => {
+    history.replaceState(null, "", "/appearance/theme/gone/rename/t-xmas");
+    const { el } = await mountBoth();
+    await expect.poll(() => nameDialog(el).open).toBe(true);
+    await expect.poll(() => location.pathname).toBe(RENAME);
+    expect(linkRefusal(el)?.message).toBe("This theme is no longer available.");
+    await pressName(el, "back");
+    await expect.poll(() => location.pathname).toBe("/appearance");
+    expect(linkRefusal(el)).not.toBeNull();
+    await choose(el, "t-xmas", "rename");
+    await expect.poll(() => location.pathname).toBe(RENAME);
+    expect(linkRefusal(el)).toBeNull();
+  });
+
+  it("choosing Rename clears a notice that arrived while the row's menu was open", async () => {
+    history.replaceState(null, "", "/appearance");
+    const { el } = await mountBoth();
+    const actions = await openMenu(el, "t-xmas");
+    history.pushState(history.state, "", "/appearance/theme/gone");
+    window.dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
+    await expect.poll(() => linkRefusal(el)).not.toBeNull();
+    await userEvent.click(actions.querySelector<HTMLElement>('[data-test="rename-t-xmas"]')!);
+    await expect.poll(() => nameDialog(el).open).toBe(true);
+    expect(linkRefusal(el)).toBeNull();
+  });
 
   it("clears the linked editor when the right to edit is removed", async () => {
     history.replaceState(null, "", "/appearance/theme/t-xmas");
