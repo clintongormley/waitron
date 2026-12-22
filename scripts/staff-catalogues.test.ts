@@ -3907,6 +3907,8 @@ it("covers Galician connection, device steps and declaration messages", () => {
   });
   const english = Object.fromEntries(textLeaves("public", connectionWords("en")));
   const words = Object.fromEntries(textLeaves("public", connectionWords("gl-ES")));
+  expect(unchangedWording(english, words)).toEqual(["public.devices.chromeos.summary"]);
+  expect(CONNECTION_DEVICES["gl-ES"].macos.install[1]).toContain("«Confiar»");
   expect(Object.keys(words).sort()).toEqual(Object.keys(english).sort());
   checkWords(english, words);
 });

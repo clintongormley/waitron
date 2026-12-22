@@ -74,7 +74,7 @@ export const CONNECTION_TEXT = {
     javascript: "Activa JavaScript no navegador e volve cargar a páxina para usar estas opcións.",
     check: "Comproba de novo",
     stop: "Detén",
-    stopped: "Detívose o intento. Podes pechar esta lapela ou comprobar de novo a conexión.",
+    stopped: "Detívose o intento. Podes pechar esta pestana ou comprobar de novo a conexión.",
     choiceHelp: "«Comproba de novo» revisa a conexión sen reparala. «Detén» remata este intento.",
     retained: "Conserva o certificado actual deste servidor.",
     retainedHelp:
@@ -455,7 +455,7 @@ const devicesGl: Record<DeviceId, DeviceHelp> = {
     ],
     install: [
       "Abre o ficheiro descargado con «Acceso a Llaveros» e engádeo ao chaveiro de inicio de sesión.",
-      "Abre o certificado, desprega «Confianza» e escolle «Confiar siempre» para «Secure Sockets Layer (SSL)». Pecha a xanela e confirma co contrasinal do Mac se cho pide.",
+      "Abre o certificado, desprega «Confiar» e escolle «Confiar siempre» para «Secure Sockets Layer (SSL)». Pecha a xanela e confirma co contrasinal do Mac se cho pide.",
       closeGl,
     ],
     notes: [
