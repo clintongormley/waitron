@@ -23,7 +23,6 @@ export const catalanAppearance = {
     "Així s’imprimeix als rebuts de {width} mm dels departaments sense logotip propi per als rebuts.",
   "appearance.logo_print_blank": "Aquest logotip queda en blanc als rebuts de {width} mm.",
   "appearance.logo_print_failed": "No s’ha pogut mostrar com s’imprimeix el logotip.",
-  "appearance.logo_print_retry": "Torna-ho a provar",
   "appearance.theme_in_use": "Tema en ús",
   "appearance.brand": "Color de marca",
   "appearance.brand_waitron": "De Waitron",

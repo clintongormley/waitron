@@ -778,6 +778,29 @@ it.each(reviewFailures)("keeps review hidden after %s", async (code) => {
 
 const DRAFT = { reportId: "report", description: "Printer jammed", time: 1767225600000 };
 
+it("keeps separate Diagnostics failures visible and retries only the descriptions", async () => {
+  const api = stubApi({
+    getProblemDescriptions: vi.fn().mockRejectedValueOnce({ status: 500 }).mockResolvedValue([]),
+  });
+  vi.mocked(api.getRecentLogs).mockRejectedValueOnce({ status: 500 });
+  const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", {
+    api,
+    canReviewDescriptions: true,
+  });
+  await flush(el);
+  const alerts = () =>
+    [...el.shadowRoot!.querySelectorAll("[data-first-read-failed] [role=alert]")].map((node) =>
+      node.textContent?.trim(),
+    );
+  expect(alerts()).toEqual([
+    t("problem_report.descriptions_load_failed"),
+    t("diagnostics.load_error"),
+  ]);
+  q(el, "[data-first-read-retry]")!.click();
+  await expect.poll(alerts).toEqual([t("diagnostics.load_error")]);
+  expect(api.getRecentLogs).toHaveBeenCalledOnce();
+});
+
 it("retries failed descriptions and logs together and retains drafts on failed refresh", async () => {
   const failure = { code: "connection.failed" };
   const load = vi
@@ -802,6 +825,7 @@ it("retries failed descriptions and logs together and retains drafts on failed r
   expect(q(el, ".event")?.textContent).toBe("db.timeout");
   await userEvent.click(q(el, "[data-description-refresh]")!);
   await expect.poll(() => q(el, retry)).not.toBeNull();
+  expect(el.shadowRoot!.activeElement).toBe(q(el, retry));
   expect(q(el, "[data-problem-description]")?.textContent).toContain(DRAFT.description);
   await userEvent.click(q(el, retry)!);
   await expect.poll(() => q(el, ".review-empty")).not.toBeNull();

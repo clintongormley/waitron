@@ -31,7 +31,9 @@ import "@waitron/ui/src/components/wt-switch.js";
 import "../widgets/switch-label.js";
 import { joinRefusal, serverListError } from "./servers-screen-errors.js";
 import { resetThisBoxRefusal } from "./reset-this-box-dialog.js";
-import { fill, t } from "../i18n/t.js";
+import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { serverAddress, serverPhoneRow, serverTableCell, webAddress } from "./servers-table.js";
@@ -869,7 +871,7 @@ export class ServersScreen extends LitElement {
                       this.#readHandoverProfile(this.handoverTarget!),
                     )
                   : this.handoverHasPassword === null
-                    ? this.#profileRead.render()
+                    ? firstReadNotice(this.#profileRead.view, readStateCopy(currentLocale()))
                     : nothing
               }`
           : nothing
@@ -885,6 +887,7 @@ export class ServersScreen extends LitElement {
         >
         <wt-button
           data-test="confirm-handover"
+          aria-busy=${this.handoverHasPassword === null && !this.profileFailure ? "true" : nothing}
           variant=${this.handoverHasPassword ? "primary" : "secondary"}
           .loading=${this.handoverBusy}
           .disabled=${this.handoverBusy || !this.handoverHasPassword}

@@ -439,9 +439,10 @@ export class CloudServicesScreen extends LitElement {
       !!this.#emergencyKey && this.canManageEmergency && !this.emergencyPeople && !this.peopleError,
   );
   @state() private retryingDetails = false;
-  #detailNotice(name: "recovery" | "billing" | "emergency" | "people") {
+  #detailNotice(name: "status" | "recovery" | "billing" | "emergency" | "people") {
     const key = this.#emergencyKey;
     const reads = {
+      status: [this.readError, t("cloud.status_load_error"), () => this.#watchStatus()],
       recovery: [this.recoveryReadError, undefined, () => this.#loadRecovery()],
       billing: [this.#billingFailure, t("cloud.billing_unavailable"), () => this.#loadBilling()],
       emergency: [
@@ -1028,10 +1029,10 @@ export class CloudServicesScreen extends LitElement {
         }}
         >${label}</wt-button
       >`;
-    const error =
-      this.error || (this.readError ? codeOf(this.readError.error) : s.replacementError);
+    const error = this.error || s.replacementError;
     const checking = s.configured && (s.state === "awaiting_cloud" || s.state === "awaiting_local");
     return html`<wt-card>
+      ${this.readError ? html`<div data-test="cloud-error" tabindex="-1">${this.#detailNotice("status")}</div>` : nothing}
       ${checking ? nothing : this.#errorLine(error)}
       ${
         !s.configured

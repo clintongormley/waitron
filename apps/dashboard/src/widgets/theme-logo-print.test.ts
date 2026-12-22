@@ -1,9 +1,10 @@
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { invalidateMediaImages } from "@waitron/ui/src/live-media-image.js";
 import type { DashboardApi } from "../api/client.js";
 import type { ThemeLogoPrint } from "../api/email-theme-api.js";
 import { es } from "../i18n/strings.js";
-import { fill, setLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import type { ThemeLogoPrintFigure } from "./theme-logo-print.js";
 import "./theme-logo-print.js";
@@ -184,7 +185,7 @@ it("a failed ask says so and Try again asks again", async () => {
     t("appearance.logo_print_failed"),
   );
   const retry = failed.querySelector<HTMLElementTagNameMap["wt-button"]>("wt-button")!;
-  expect(retry.textContent!.trim()).toBe(t("appearance.logo_print_retry"));
+  expect(retry.textContent!.trim()).toBe(readStateCopy(currentLocale()).retry);
   expect(q(el, '[data-test="logo-print"]')).toBeNull();
   retry.click();
   await vi.waitFor(() => expect(q(el, '[data-test="logo-print"] img')).not.toBeNull());

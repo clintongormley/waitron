@@ -425,6 +425,11 @@ describe("Copy code", () => {
     });
     expect(message(el)).toBeUndefined();
     expect(q<WtButton>(el, "copy-equipment-code").disabled).toBe(false);
+    choose(el, OTHER);
+    await vi.waitFor(() =>
+      expect(q(el, "equipment-label-printer-status")?.textContent).toContain("queued"),
+    );
+    expect(error(el)).toBe("");
   });
 
   it.each(["success", "refusal"] as const)(

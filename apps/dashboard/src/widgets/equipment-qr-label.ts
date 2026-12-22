@@ -194,6 +194,7 @@ export class EquipmentQrLabel extends LitElement {
   async #send(printer: Printer): Promise<void> {
     if (!this.api || this.sending) return;
     const generation = this.#generation;
+    if (this.copyMessage === "equipment.copy_failed") this.copyMessage = null;
     this.sending = true;
     this.printError = null;
     this.queued = false;
@@ -208,6 +209,7 @@ export class EquipmentQrLabel extends LitElement {
   }
 
   #printHere(): void {
+    if (this.copyMessage === "equipment.copy_failed") this.copyMessage = null;
     this.print({ qr: this.qr, code: this.#code(), name: this.name });
   }
 

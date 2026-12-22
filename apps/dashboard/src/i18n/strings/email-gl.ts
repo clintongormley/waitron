@@ -98,7 +98,6 @@ export const galicianEmail = {
   "email.settings.captured":
     "Os correos das facturas quedan gardados neste servidor. Non se envían fóra del.",
   "email.settings.gateway": "As facturas por correo envíanse por este servidor de correo.",
-  "email.settings.retry": "Volve cargar a configuración do correo",
   "email.settings.authentication": "Usa autenticación",
   "email.settings.server": "Servidor de correo",
   "email.settings.port": "Porto",

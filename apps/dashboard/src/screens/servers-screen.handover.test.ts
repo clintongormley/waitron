@@ -563,9 +563,16 @@ it("ignores a failed profile read for a spare whose dialog was closed", async ()
   );
   q(q(el, "wt-data-table"), '[data-test="handover-new"]').click();
   await el.updateComplete;
+  const confirm = q(el, "[data-test=confirm-handover]");
+  expect(confirm.getAttribute("aria-busy")).toBe("true");
+  const top = confirm.getBoundingClientRect().top;
   await expect
-    .poll(() => q(el, "[data-test=handover-dialog] wt-placeholder")?.checkVisibility())
+    .poll(() => q(el, "[data-test=handover-dialog] [data-stage=waiting]")?.checkVisibility(), {
+      timeout: 7000,
+    })
     .toBe(true);
+  expect(q(el, "[data-test=handover-dialog] wt-placeholder")).toBeNull();
+  expect(confirm.getBoundingClientRect().top).toBeCloseTo(top, 0);
   const handoverDialog = () =>
     q(el, "[data-test=handover-dialog]") as HTMLElement & { open: boolean };
   const closed = new Promise((resolve) =>

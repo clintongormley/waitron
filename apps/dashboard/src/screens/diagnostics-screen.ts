@@ -218,7 +218,14 @@ export class DiagnosticsScreen extends LitElement {
         if (codeOf(error) === "authorization.not_permitted") {
           this.descriptions = undefined;
           this.reviewFailure = undefined;
-        } else this.reviewFailure = { error };
+        } else {
+          const focused = this.shadowRoot?.activeElement?.matches("[data-description-refresh]");
+          this.reviewFailure = { error };
+          if (focused) {
+            await this.updateComplete;
+            this.renderRoot.querySelector<HTMLElement>("[data-first-read-retry]")?.focus();
+          }
+        }
       }
     } finally {
       this.reviewBusy = false;
@@ -244,16 +251,25 @@ export class DiagnosticsScreen extends LitElement {
     }
   }
 
+  get #sharedOutage() {
+    return (
+      this.canReviewDescriptions &&
+      this.reviewFailure &&
+      this.logReadError &&
+      dashboardReadError(this.reviewFailure.error).unreachable &&
+      dashboardReadError(this.logReadError.error).unreachable
+    );
+  }
+
   #draftNotice() {
     if (!this.reviewFailure) return nothing;
-    const failure =
-      this.logReadError && dashboardReadError(this.logReadError.error).unreachable
-        ? this.logReadError
-        : this.reviewFailure;
     return dashboardReadNotice(
-      failure.error,
-      () => Promise.all([this.#loadDescriptions(), this.logReadError && this.#refresh()]),
-      t("problem_report.review_failed"),
+      this.reviewFailure.error,
+      () =>
+        this.#sharedOutage
+          ? Promise.all([this.#loadDescriptions(), this.#refresh()])
+          : this.#loadDescriptions(),
+      t("problem_report.descriptions_load_failed"),
       this.reviewBusy,
     );
   }
@@ -273,7 +289,7 @@ export class DiagnosticsScreen extends LitElement {
           : html`<wt-button
               data-description-refresh
               variant="secondary"
-              ?disabled=${this.reviewBusy}
+              ?loading=${this.reviewBusy}
               @click=${this.#loadDescriptions}
               >${t("problem_report.review_refresh")}</wt-button
             >`
@@ -474,7 +490,7 @@ export class DiagnosticsScreen extends LitElement {
         ></wt-input>
       </div>
 
-      ${this.logReadError && !(this.canReviewDescriptions && this.reviewFailure) ? dashboardReadNotice(this.logReadError.error, () => this.#refresh(), t("diagnostics.load_error")) : nothing}
+      ${this.logReadError && !this.#sharedOutage ? dashboardReadNotice(this.logReadError.error, () => this.#refresh(), t("diagnostics.load_error")) : nothing}
       ${this.recent ? this.#renderLog() : this.logReadError ? nothing : this.#logRead.render()}
     `;
   }

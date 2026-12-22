@@ -1,3 +1,4 @@
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { LitElement, html } from "lit";
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -194,12 +195,26 @@ it("keeps Add another reader available with Try again when the profiles fail to 
     [...actions().querySelectorAll("wt-button")].map((button) => button.textContent?.trim()),
   ).toEqual([t("equipment_profiles.add_another_reader")]);
   expect(el.shadowRoot!.querySelector("[data-first-read-retry]")?.textContent?.trim()).toBe(
-    t("equipment_profiles.retry"),
+    readStateCopy(currentLocale()).retry,
   );
   const addAnother = actions().querySelector<HTMLElement & { disabled: boolean }>(
     "[data-test=add-another-reader]",
   )!;
   expect(addAnother.disabled).toBe(false);
+});
+
+it("keeps a box refusal distinct from a lost connection on profile reads", async () => {
+  const { el } = await mountWidget<EquipmentProfilePicker>("dashboard-equipment-profile-picker", {
+    assignment: {
+      kind: "reader",
+      name: "Terrace Solo",
+      load: () => Promise.reject({ code: "connection.failed", status: 503 }),
+      save: vi.fn(),
+    },
+  });
+  await expect
+    .poll(() => el.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")?.textContent)
+    .toContain(t("device_profiles.load_failed"));
 });
 
 it("keeps Done and Add another reader quiet and disabled while the profiles load", async () => {

@@ -108,7 +108,6 @@ export const galicianDevices = {
   "equipment_profiles.empty": "Non hai perfís de dispositivo dispoñibles.",
   "equipment_profiles.leave": "Deixa sen asignar",
   "equipment_profiles.save": "Garda os perfís",
-  "equipment_profiles.retry": "Téntao de novo",
   "device_profiles.title": galicianSignInAndShell["nav.device_profiles"],
   "device_profiles.create": "Engade un perfil",
   "device_profiles.add_title": "Engade un perfil",

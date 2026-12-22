@@ -105,6 +105,7 @@ it("shows a scan refusal and an empty scan, and scans again only on request", as
   await expect
     .poll(() => dialog.querySelector("[data-first-read-failed]")?.textContent)
     .toContain("No Wi-Fi adapter");
+  expect(el.shadowRoot!.activeElement).toBe(dialog.querySelector("[data-first-read-retry]"));
   scanBoxNetwork.mockResolvedValueOnce({ networks: [] });
   expect(dialog.querySelector("[data-test=wifi-scan-again]")).toBeNull();
   await userEvent.click(dialog.querySelector<HTMLElement>("[data-first-read-retry]")!);

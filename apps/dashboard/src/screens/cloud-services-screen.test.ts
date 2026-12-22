@@ -1631,7 +1631,7 @@ it("shows slow Cloud details and retries a shared outage without rereading succe
   const api = new DashboardApi("", async (url) => {
     const part = String(url).split("/").pop()!;
     calls.push(part);
-    if (part === "status")
+    if (part === "status" && !(offline && calls.length > 1))
       return Response.json({
         state: "complete",
         configured: true,
@@ -1673,4 +1673,20 @@ it("shows slow Cloud details and retries a shared outage without rereading succe
   expect(calls.sort()).toEqual(["billing", "emergency", "people"]);
   expect(root.querySelector("a[href='https://emergency.example.test/']")).toBeTruthy();
   expect(root.textContent).toContain(t("cloud.emergency_nobody"));
+
+  offline = true;
+  api.liveData.refresh();
+  await expect.poll(() => calls.includes("status")).toBe(true);
+  await flush(el);
+  await expect.poll(() => retryRead(el)).not.toBeNull();
+  expect(
+    [...root.querySelectorAll("[role=alert]")]
+      .map((node) => node.textContent?.trim())
+      .filter(Boolean),
+  ).toHaveLength(1);
+  calls.length = 0;
+  offline = false;
+  retryRead(el)!.click();
+  await expect.poll(() => root.querySelector("[data-first-read-failed]")).toBeNull();
+  expect(calls.sort()).toEqual(["billing", "emergency", "people", "status"]);
 });

@@ -149,7 +149,12 @@ export class BoxWifiDialog extends LitElement {
       }
     } catch (error) {
       if (generation === this.#generation) {
+        const focused = this.shadowRoot?.activeElement?.matches("[data-test=wifi-scan-again]");
         this.scanFailure = { error };
+        if (focused) {
+          await this.updateComplete;
+          this.renderRoot.querySelector<HTMLElement>("[data-first-read-retry]")?.focus();
+        }
       }
     } finally {
       if (generation === this.#generation) this.scanning = false;
@@ -254,7 +259,7 @@ export class BoxWifiDialog extends LitElement {
                   : html`<wt-button
                       data-test="wifi-scan-again"
                       variant="secondary"
-                      ?disabled=${disabled}
+                      ?disabled=${this.busy || this.blocked}
                       ?loading=${this.scanning}
                       @click=${() => void this.#scan()}
                       >${t("box_status.network.scan_again")}</wt-button

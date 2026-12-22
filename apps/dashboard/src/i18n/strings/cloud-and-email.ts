@@ -257,7 +257,6 @@ export const catalanCloudAndEmail = {
   "email.settings.captured":
     "Els correus amb factures es desen en aquest servidor i no s’envien a l’exterior.",
   "email.settings.gateway": "Les factures s’envien per aquest servidor de correu.",
-  "email.settings.retry": "Torna a carregar la configuració del correu",
   "email.settings.authentication": "Fes servir l’autenticació",
   "email.settings.server": "Servidor de correu",
   "email.settings.port": "Port",

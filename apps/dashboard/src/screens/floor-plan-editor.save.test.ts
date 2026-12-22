@@ -974,3 +974,30 @@ it("the save body never carries a remembered place", async () => {
     partKeys: [],
   });
 });
+
+it("clears the stale warning when retry replaces the plan after undoing the edit", async () => {
+  const el = await open(
+    stubApi({
+      saveFloorPlan: vi
+        .fn()
+        .mockRejectedValue({
+          code: "floor_plan.out_of_date",
+          params: { zoneId: "z1", revision: 4 },
+        }),
+      getFloorPlan: vi
+        .fn()
+        .mockResolvedValueOnce(plan())
+        .mockRejectedValueOnce({ code: "connection.failed" })
+        .mockResolvedValueOnce(plan(7)),
+    }),
+  );
+  await move(el, "m1", 5);
+  await press(el, "save");
+  await press(el, "undo");
+  await press(el, "load-newer");
+  await flush(el);
+  el.shadowRoot!.querySelector<WtButton>("[data-first-read-retry]")!.click();
+  await expect.poll(() => placed(el, "m1").x).toBe(7);
+  expect(button(el, "load-newer")).toBeNull();
+  expect(message(el)).toBe("");
+});

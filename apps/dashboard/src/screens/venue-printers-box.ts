@@ -261,7 +261,7 @@ export class VenuePrintersBox extends LitElement {
             ? dashboardReadNotice(
                 this.refreshFailure.error,
                 () => this.#retry(),
-                t("printers.venue_heading"),
+                t("equipment.printers_load_failed"),
                 this.saving,
               )
             : nothing

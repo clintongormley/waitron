@@ -47,6 +47,7 @@ export const galicianDiagnostics = {
   "problem_report.review_discard": "Descarta a descrición",
   "problem_report.review_queued": "A descrición está en cola para enviala a Waitron Cloud.",
   "problem_report.review_discarded": "Descartouse a descrición.",
+  "problem_report.descriptions_load_failed": "Non se puideron cargar as descricións de problemas.",
   "problem_report.review_failed": "Non se puido completar a solicitude. Téntao de novo.",
   "problem_report.cloud_preview": "Informe adxunto para Cloud",
   "problem_report.send": "Envía a Waitron Cloud",

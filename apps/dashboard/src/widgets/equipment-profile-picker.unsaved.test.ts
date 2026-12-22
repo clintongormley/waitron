@@ -1,9 +1,10 @@
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { LitElement, html } from "lit";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LeaveController, type WtDialog } from "@waitron/ui";
 import { codeMessage } from "../i18n/codes.js";
-import { t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import "./equipment-profile-picker.js";
 
@@ -49,7 +50,7 @@ it("retries a refused profile load and explains an empty choice list", async () 
     .toBe(`${t("device_profiles.load_failed")} ${codeMessage("management.request_invalid")}`);
   expect(actions().error).toBe("");
   const retry = el.shadowRoot!.querySelector("[data-first-read-retry]")!;
-  expect(retry.textContent?.trim()).toBe(t("equipment_profiles.retry"));
+  expect(retry.textContent?.trim()).toBe(readStateCopy(currentLocale()).retry);
   await userEvent.click(retry);
   expect(save).not.toHaveBeenCalled();
   await expect

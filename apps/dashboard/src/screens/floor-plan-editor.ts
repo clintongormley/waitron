@@ -606,6 +606,7 @@ export class FloorPlanEditor extends LitElement {
   override willUpdate(): void {
     if (
       this.readError === undefined &&
+      !this.#queries.anyFailure &&
       this.shadowRoot?.activeElement?.hasAttribute("data-first-read-retry")
     )
       this.renderRoot.querySelector("h1")?.focus();
@@ -1072,7 +1073,7 @@ export class FloorPlanEditor extends LitElement {
     if (!this.isConnected || request !== this.#request) return;
     this.loadingNewer = false;
     this.readError = undefined;
-    if (replace) {
+    if (replace || (this.outOfDate && saveActionState(this.#scope).unchanged)) {
       this.#clearFeedback();
     } else if (!saveActionState(this.#scope).unchanged) {
       this.#adoptLiveTables(draftFromPlan(plan));

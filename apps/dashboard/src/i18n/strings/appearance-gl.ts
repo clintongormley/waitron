@@ -29,7 +29,6 @@ export const galicianAppearance = {
     "Así queda impreso nos tíckets de {width} mm dos departamentos sen logotipo de tícket propio.",
   "appearance.logo_print_blank": "Este logotipo sae en branco nos tíckets de {width} mm.",
   "appearance.logo_print_failed": "Non se puido amosar como queda o logotipo impreso.",
-  "appearance.logo_print_retry": "Téntao de novo",
   "appearance.theme_in_use": "Tema en uso",
   "appearance.brand": "Cor da marca",
   "appearance.brand_waitron": "De Waitron",

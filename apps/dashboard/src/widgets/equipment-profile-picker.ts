@@ -54,7 +54,7 @@ export class EquipmentProfilePicker extends LitElement {
   @state() private choices?: Awaited<ReturnType<EquipmentProfileAssignment["load"]>>;
   @state() private selected: string[] = [];
   @state() private busy = false;
-  @state() private error: string | null = null;
+  @state() private error: { cause: unknown } | null = null;
   #scope?: DraftScope<string[]>;
   #leave?: LeaveCoordinator;
   readonly #profilesRead = new FirstListRead(this, () => this.#loading);
@@ -90,7 +90,7 @@ export class EquipmentProfilePicker extends LitElement {
         },
       }));
     } catch (error) {
-      this.error = codeOf(error);
+      this.error = { cause: error };
     }
   }
 
@@ -129,7 +129,7 @@ export class EquipmentProfilePicker extends LitElement {
       if (addAnother) this.dispatchEvent(new CustomEvent("equipment-profiles-add-another"));
       this.renderRoot.querySelector<WtDialog>("wt-dialog")!.closeAfter("saved");
     } catch (error) {
-      this.error = codeOf(error);
+      this.error = { cause: error };
     } finally {
       this.busy = false;
     }
@@ -162,7 +162,7 @@ export class EquipmentProfilePicker extends LitElement {
           ? this.error === null
             ? this.#profilesRead.render()
             : dashboardReadNotice(
-                { code: this.error },
+                this.error.cause,
                 () => this.#load(),
                 t("device_profiles.load_failed"),
               )
@@ -188,7 +188,7 @@ export class EquipmentProfilePicker extends LitElement {
       ${reader ? html`<p class="later">${t("equipment_profiles.reader_later")}</p>` : nothing}
       <wt-form-actions
         slot="footer"
-        .error=${failed || this.error === null ? "" : codeMessage(this.error)}
+        .error=${failed || this.error === null ? "" : codeMessage(codeOf(this.error.cause))}
       >
         ${
           reader

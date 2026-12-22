@@ -180,6 +180,10 @@ it.each([false, true])(
     const message = () => editor.shadowRoot!.querySelector("wt-form-actions")!.error;
     const retry = () => editor.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
     await expect.poll(retry).not.toBeNull();
+    retry()!.focus();
+    editor.requestUpdate();
+    await editor.updateComplete;
+    expect(editor.shadowRoot!.activeElement).toBe(retry());
     expect(message()).toBe("");
     if (action) {
       app.save.mockRejectedValueOnce({ code: "permission.denied" });

@@ -286,7 +286,7 @@ it("reads the settings again after someone else saved first, keeps the edit, and
 it("retries just the failed refresh with the latest printer choice", async () => {
   let reads = 0;
   const get = () => {
-    if (++reads === 2) return json({ error: { code: "connection.failed" } }, 503);
+    if (++reads === 2) return json({ error: { code: "server.internal" } }, 500);
     return json({
       receiptPrinterId: null,
       invoicePrinterId: reads === 1 ? null : "pp1",
@@ -300,6 +300,9 @@ it("retries just the failed refresh with the latest printer choice", async () =>
   saveButton(screen).click();
   const retry = () => box(screen)?.querySelector<HTMLElement>("[data-first-read-retry]");
   await expect.poll(retry).toBeTruthy();
+  expect(box(screen)?.querySelector("[data-first-read-failed]")?.textContent).toContain(
+    "The printers could not be loaded.",
+  );
   expect(picker(screen, "receipt")!.value).toBe("p2");
   await choose(screen, "receipt", "p1");
   retry()!.click();
