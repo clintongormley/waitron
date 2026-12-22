@@ -46,7 +46,9 @@ import {
   type TaxOfficeKind,
   type TaxOfficeQuery,
 } from "../api/reporting-api.js";
-import { dashboardReadError } from "../widgets/dashboard-read-notice.js";
+import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import { dashboardReadError, dashboardReadNoticeStyles } from "../widgets/dashboard-read-notice.js";
 import type { TableReadError } from "@waitron/ui/src/components/wt-data-table-message.js";
 import { codeMessage, codeOf, paramsOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -127,6 +129,7 @@ export class TaxOfficeScreen extends LitElement {
     pageTitleStyles,
     titleRowStyles,
     tableFilterSectionStyles,
+    dashboardReadNoticeStyles,
     ListRefusalActions.styles,
     css`
       :host {
@@ -890,6 +893,7 @@ export class TaxOfficeScreen extends LitElement {
     const number =
       openedFrom?.invoice.number ?? this.invoices.find(({ id }) => id === invoiceId)?.number;
     const refusal = this.refusal;
+    const moreError = this.invoices.length ? this.readError : undefined;
     const listError =
       refusal && PANEL_FIELDS.some((field) => field === refusal.field) ? refusal.message : "";
     return html`<div class="heading">
@@ -938,9 +942,16 @@ export class TaxOfficeScreen extends LitElement {
         .loadingMessage=${t("tax_office.loading")}
         .emptyMessage=${tableNoMatches()}
         noMatchesMessage=${tableNoMatches()}
-        .readError=${this.readError}
+        .readError=${moreError ? undefined : this.readError}
         .errorMessage=${listError}
         >${this.#dateFilter("issued")} ${this.#searchField()} ${this.#panelFields()}
+        ${
+          moreError
+            ? html`<div slot="toolbar-bottom">
+                ${firstReadNotice(moreError.unreachable ? "unreachable" : { failed: moreError.message }, readStateCopy(currentLocale()), moreError.retry, true)}
+              </div>`
+            : nothing
+        }
         ${this.#listRefusals.render(
           this.invoiceUnavailable ? codeMessage("invoice_delivery.not_found") : null,
           t("action.close"),

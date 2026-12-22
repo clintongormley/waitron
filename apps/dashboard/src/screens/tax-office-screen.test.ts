@@ -1785,9 +1785,16 @@ it("retries More from the same cursor and keeps the invoices already shown", asy
   const el = await mount({ listTaxOfficeInvoices });
   await expect.poll(() => table(el).rows).toHaveLength(1);
   await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-test=more]")!);
-  const retry = () => table(el).shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
-  await expect.poll(retry).not.toBeNull();
-  expect(table(el).readError?.unreachable).toBe(true);
+  const failure = () =>
+    el.shadowRoot!.querySelector("[data-first-read-failed]") ??
+    table(el).shadowRoot!.querySelector("[data-first-read-failed]");
+  const retry = () => failure()?.querySelector<HTMLElement>("[data-first-read-retry]") ?? null;
+  await expect.poll(retry).toBeTruthy();
+  expect(failure()?.textContent).toContain("Can't reach the box.");
+  const row = table(el).shadowRoot!.querySelector("tbody tr[data-row-key]")!;
+  expect(failure()!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    row.getBoundingClientRect().top,
+  );
   expect(table(el).rows).toEqual([invoice()]);
   await chooseDate(el, "issued", "custom");
   field(el, "from").dispatchEvent(
