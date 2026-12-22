@@ -11,12 +11,17 @@
 
 ## Pieces used by file
 
-- In `widgets/finish-table-dialog.ts` use `finish-overpaid-sheet.ts`’s modal `wt-step-sheet` with table title and scrolling dishes by bill (`state/bill-state.ts`). Use `dish-format.ts`, `fired-ago.ts` and Cancel’s `wt-answer-row` (`current` marks the selection) with effect below and `formatMoney` (`packages/shared/src/money-format.ts`) at right.
+- In `widgets/finish-table-dialog.ts` use `finish-overpaid-sheet.ts`’s modal `wt-step-sheet` with table title and scrolling dishes by bill (`state/bill-state.ts`). Use `dish-format.ts`, `fired-ago.ts` and `wt-choice-tile size="row"` as in `give-back-lines.ts` with a tick, effect in `detail` and amount in `hint` using `formatMoney` (`packages/shared/src/money-format.ts`) at right.
 - Reason uses `wt-menu-row`, `first-read-notice.ts`, `reason-picker.ts`’s cancel reasons and `reason-steps.ts`’s list and note field extracted for both `fewWordsStep` and Finish. Use `approval-step.ts` in place. Follow `late-send-dialog.ts` for the fixed `wt-foot-button-bar`, aligned `wt-form-actions` refusal, red action and `wt-button` counter link below.
 
-## Decision for the watcher
+## Watcher clearance, 22 December at 14:13
 
-Without a refund, test that the charge stays, with no deduction or `refundHandoff`. For started or unsent dishes show `cancel.paid_still_charge` as text. For an unknown start ask only “Not started yet” or “Started” with `sentChangeQuestion` and Cancel’s rows (`apps/server/src/finish-party-service.ts:193–200`). Keep the specific prior-refund or free message in place of the charge text and preserve linked free items.
+Without a refund, test that the charge stays, with no deduction or `refundHandoff`. For started or unsent dishes show `cancel.paid_still_charge` as text. For an unknown start ask only “Not started yet” or “Started” with `sentChangeQuestion` and show “Cancel, still charge” below the choices (`apps/server/src/finish-party-service.ts:193–200`). Keep the specific prior-refund or free message in place of the charge text and preserve linked free items. Both still need the kitchen question if sent with an unknown start. Keep “This device cannot refund this payment.” when applicable.
+
+Design rule change: Use c7’s answer cards in PR 1. Show “3 dishes not served on Bill 1”, “Fired 14 min ago”, “Started · fired 14 min ago” and “Not sent to the kitchen · take it off the bill”. Omit the quantity for one dish.
+Design rule change: In PR 2 c7 replaces the full-screen window. Keep Finish under 1,000 lines.
+
+Picture and list the undrawn states first in the relevant PR for lane P. Include a charge that must stay (started, unsent, unknown), prior refund, free dish, several bills, all kept (“Cancel”), embedded reasons and PIN, and #6496’s bill picker.
 
 ## Size and checks
 
@@ -28,7 +33,7 @@ Each PR updates translations and all five guides. Run changed suites, Cancel, Fi
 
 In `finish-table-dialog.test.ts` first fail on missing cards. The €9.50 dish sent to the kitchen offers “Not started yet”, “Started, still charge” and “Started, don’t charge”. The €22 dish already started offers the last two. Neither has a default. The unsent Flan shows a plain −€6.00 line. Until all answers are in, show disabled “Cancel and refund” with no amount. Removing the first and keeping the second gives €15.50. Removing both gives €37.50. Zero reads “Cancel”.
 
-In `till-app-parties-closing.test.ts` preserve quantities, revisions, contexts, `preparationStarted` only when asked (false/true/true) and `refundHandoff` only for removals. Check the watcher and lane P’s 22 Dec cases. “€5.00 already refunded” replaces removal choices and adds nothing. Free dishes show only their own message (“Given free: no refund” after a bill-wide refund). Count their share once with all linked paid dishes. One overpaid bill opens Refund, several open the small bill picker. Remove “ticked” from refusals.
+In `till-app-parties-closing.test.ts` preserve quantities, revisions, contexts, `preparationStarted` only when asked (false/true/true) and `refundHandoff` only for removals. Check the watcher and lane P’s 22 Dec cases. “€5.00 already refunded” replaces removal choices and adds nothing. Free dishes replace the charge text with their own message (“Given free: no refund” after a bill-wide refund). Count their share once with all linked paid dishes. One overpaid bill opens Refund, several open the small bill picker. Remove “ticked” from refusals.
 
 Land-check:
 product: 125-190
