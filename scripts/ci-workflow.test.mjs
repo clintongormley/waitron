@@ -8995,9 +8995,10 @@ describe("staff guide checks", () => {
     return { outputs, enabled };
   }
 
-  it("runs only the server readers for till changes, including mixed guide edits", () => {
-    const till = "apps/till/src/api/server-router.ts";
-    for (const paths of [[till], [page, till, "apps/setup/src/app.ts"]]) {
+  const till = "apps/till/src/api/server-router.ts";
+  it.each([{ paths: [till] }, { paths: [page, till, "apps/setup/src/app.ts"] }])(
+    "runs only the server readers for $paths",
+    ({ paths }) => {
       const { enabled, outputs } = selection(paths);
       expect(outputs).toMatchObject({ scope: "packages", code: "true", server: "false" });
       for (const id of ["test-till-readers", "test-till", "typecheck", "bundle-smoke"])
@@ -9005,15 +9006,26 @@ describe("staff guide checks", () => {
       for (const id of ["test-server", "test-server-stream"]) expect(enabled(id), id).toBe(false);
       for (const id of ["test-guides", "test-setup"])
         expect(enabled(id), id).toBe(paths.includes(page));
-    }
-    for (const other of ["apps/server/src/boot.ts", "unknown.txt"]) {
+    },
+  );
+  it.each(["apps/server/src/boot.ts", "unknown.txt"])(
+    "keeps all server tests for till alongside %s",
+    (other) => {
       const { enabled } = selection([other, till]);
       expect(enabled("test-server")).toBe(true);
       expect(enabled("test-server-stream")).toBe(true);
       expect(enabled("test-till-readers")).toBe(false);
-    }
+    },
+  );
+  it("keeps till readers inside ordinary main and full verification rules", () => {
     expect(selection([till], "push").enabled("test-till-readers")).toBe(false);
     expect(selection([till], "schedule", "true").enabled("test-till-readers")).toBe(false);
+  });
+
+  it("keeps the reader job off for brand assets", () => {
+    const { outputs, enabled } = selection(["packages/ui/brand/png/waitron-lockup.png"]);
+    expect(outputs).toMatchObject({ scope: "brand", till: "true", server: "false" });
+    expect(enabled("test-till-readers")).toBe(false);
   });
 
   it("requires a successful result for selected till readers", () => {

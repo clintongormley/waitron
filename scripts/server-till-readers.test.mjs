@@ -11,7 +11,7 @@ function readsTill(file) {
     if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) {
       if (/(?:\.\.\/|apps\/|@waitron\/)till(?:\/|$)/.test(node.text)) return true;
       if (
-        node.text === "till" &&
+        /^till(?:\/|$)/.test(node.text) &&
         ts.isCallExpression(node.parent) &&
         /^(?:.*\.)?(?:join|resolve)$/.test(node.parent.expression.getText())
       )
