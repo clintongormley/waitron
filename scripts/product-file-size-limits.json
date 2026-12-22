@@ -29,7 +29,7 @@
   "apps/setup/src/screens/venue-screen.ts": 1500,
   "apps/setup/src/setup-app.ts": 3500,
   "apps/till/src/screens/till-table-order-screen.ts": 1610,
-  "apps/till/src/till-app.ts": 7195,
+  "apps/till/src/till-app.ts": 6783,
   "apps/till/src/widgets/bill-pay-dialog.ts": 1480,
   "packages/adjustments/src/dashboard/adjustment-report-screen.ts": 1250,
   "packages/adjustments/src/dashboard/reasons-screen.ts": 1500,

@@ -553,6 +553,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   Other card machine, the second card question, waiting for the reader and confirmation.
   `bill-pay-entry.ts` draws both forms and the guest panel. `till-pay-views.ts` draws Pay and
   the settlement document. `till-screen-bodies.ts` draws the tabs and drill-ins.
+  `till-startup.ts` handles startup, sign-in and profile refresh.
   The Till app, Table Order screen and Bill pay dialog still exceed 1,000 lines.
   Size each subsequent move to open within three hours. [Detail](backlog/till.md#small-files-in-the-till-after-the-device-screens-redesign-split-till-app-rest-lane-f)
 
