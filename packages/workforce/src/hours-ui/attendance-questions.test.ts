@@ -871,7 +871,7 @@ describe("attendance questions before work", () => {
     el.error = "Hours could not be read";
     el.canRetryRead = true;
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("[role=status]")!.textContent).toBe(
+    expect(el.shadowRoot!.querySelector("[data-error][role=alert]")!.textContent).toBe(
       "Hours could not be read",
     );
     await userEvent.click(button(el, "[data-retry]"));
@@ -926,7 +926,10 @@ describe("attendance questions before work", () => {
     el.leaving = false;
     el.reading = true;
     await el.updateComplete;
-    expect(words(el.shadowRoot!.querySelector("[role=status]")!)).toBe("Reading your hours…");
+    const pending = el.shadowRoot!.querySelector("[role=status]")!;
+    expect(pending.getAttribute("aria-label")).toBe("Reading your hours…");
+    expect(pending.querySelector("wt-placeholder")).toBeNull();
+    await vi.waitFor(() => expect(pending.querySelector("wt-placeholder")).not.toBeNull());
   });
 
   it("keeps answers blocked in the dashboard while the worker retries the recorded response", async () => {

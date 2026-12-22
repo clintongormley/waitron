@@ -1,3 +1,4 @@
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import {
   firstReadNotice,
   firstReadNoticeStyles,
@@ -6,7 +7,7 @@ import {
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { LitElement, type PropertyValues, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { baseStyles } from "@waitron/ui";
+import { formMessage, formMessageStyles, baseStyles } from "@waitron/ui";
 import { MovedItems } from "@waitron/ui/src/moved-press.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
@@ -22,7 +23,9 @@ import { hoursText } from "./strings.js";
 export class AttendanceQuestions extends LitElement {
   static override styles = [
     baseStyles,
+    formMessageStyles,
     firstReadNoticeStyles,
+    FirstListRead.styles,
     attendanceQuestionBodyStyles,
     css`
       :host {
@@ -110,6 +113,11 @@ export class AttendanceQuestions extends LitElement {
   @property({ attribute: false }) retryRead?: () => Promise<void>;
   @property({ attribute: false }) readError?: { message: string; unreachable: boolean };
 
+  readonly #pending = new FirstListRead(
+    this,
+    () => this.reading && !this.leaving && !this.error && !this.readError,
+    { locale: () => this.locale },
+  );
   #moved = new MovedItems();
 
   #t(key: Parameters<typeof hoursText>[1]): string {
@@ -183,8 +191,8 @@ export class AttendanceQuestions extends LitElement {
               <h1>${this.#t("attendance.questions")}</h1>
             </header>`
       }
-      ${this.error ? html`<p role="status">${this.error}</p>` : this.reading && !this.leaving ? html`<p role="status">${this.#t("attendance.reading")}</p>` : nothing}
-      ${failure ? firstReadNotice(failure.unreachable ? "unreachable" : { failed: failure.message }, readStateCopy(this.locale), this.retryRead ?? (() => this.#emit(null, "retry-attendance")), true, this.busy || this.reading) : nothing}
+      ${this.error ? formMessage(this.error) : this.reading && !this.leaving && !failure ? html`<div role="status" aria-label=${this.#t("attendance.reading")}>${this.#pending.render()}</div>` : nothing}
+      ${failure ? firstReadNotice(failure.unreachable ? "unreachable" : { failed: failure.message }, readStateCopy(this.locale), this.retryRead ?? (() => this.#emit(null, "retry-attendance")), true, this.busy || this.reading || this.leaving) : nothing}
       ${this.inbox?.prompts.map((prompt) => this.#prompt(prompt))}
     </div>`;
     return html`

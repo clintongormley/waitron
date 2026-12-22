@@ -901,8 +901,8 @@ export class TillOwnTime {
       () => this.refreshClock(),
     );
   }
-
   renderQuestions(attendanceMessage: string) {
+    const readFailure = attendanceMessage && !this.#attendanceActionFailed();
     return html`<workforce-attendance-questions
       .locale=${currentLocale()}
       .canRetryRead=${Boolean(attendanceMessage)}
@@ -913,7 +913,8 @@ export class TillOwnTime {
       @retry-attendance-command=${this.#onRetryAttendanceCommand}
       .reading=${this.attendanceSnapshot?.reading || this.clockSnapshot.reading}
       .leaving=${this.#answeringLater}
-      .error=${attendanceMessage}
+      .error=${readFailure ? "" : attendanceMessage}
+      .readError=${readFailure ? { message: attendanceMessage, unreachable: false } : undefined}
       @attendance-edit=${this.#questionListeners.edit}
       @attendance-confirm=${this.#questionListeners.confirm}
       @attendance-not-working=${this.#questionListeners.notWorking}
@@ -973,7 +974,6 @@ export class TillOwnTime {
         (this.clockSnapshot.error === "write" || this.clockSnapshot.error === "uncertain"))
     );
   }
-
   #attendanceReadUnreachable(): boolean {
     const error = this.attendanceSnapshot?.readError ?? this.attendanceSnapshot?.dayError;
     return error ? error.code === NO_BOX_ANSWERING : this.clockReadUnreachable;

@@ -6,7 +6,14 @@ import {
   formatDayLength,
   TIME_RANGE_SEPARATOR,
 } from "@waitron/shared";
-import { baseStyles, cardFrameStyles, visuallyHiddenStyles, type WtDialog } from "@waitron/ui";
+import {
+  formMessage,
+  formMessageStyles,
+  baseStyles,
+  cardFrameStyles,
+  visuallyHiddenStyles,
+  type WtDialog,
+} from "@waitron/ui";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import {
@@ -46,6 +53,7 @@ type RotaShift = {
 export class HoursDayDialog extends LitElement {
   static override styles = [
     baseStyles,
+    formMessageStyles,
     hoursAmountStyles,
     firstReadNoticeStyles,
     emptyReadMessageStyles,
@@ -503,7 +511,7 @@ export class HoursDayDialog extends LitElement {
               )}
             </div>`
           : this.error
-            ? html`<p class="message" role="status">${this.error}</p>`
+            ? formMessage(this.error)
             : nothing
       }
       ${

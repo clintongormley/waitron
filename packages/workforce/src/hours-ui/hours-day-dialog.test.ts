@@ -190,7 +190,7 @@ describe("chosen-day attendance detail", () => {
     el.actionFailure = true;
     await el.updateComplete;
     expect(button(el, "[data-fix-entry]").hasAttribute("disabled")).toBe(false);
-    expect(el.shadowRoot!.querySelector("[role=status]")!.textContent).toBe(
+    expect(el.shadowRoot!.querySelector("[data-error][role=alert]")!.textContent).toBe(
       "Could not send the request",
     );
     expect(el.shadowRoot!.querySelector(".first-read-notice")).toBeNull();
