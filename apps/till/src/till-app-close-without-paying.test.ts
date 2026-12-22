@@ -768,12 +768,14 @@ describe("a receipt that was neither printed nor emailed", () => {
       );
       await press(el);
       expect(screen(el)).toBeNull();
-      expect(said(el)).toEqual([en]);
+      const shown = (reason: string, failure: string) =>
+        state === "open" ? reason : failure + "." + (reason === failure ? "" : " " + reason);
+      expect(said(el)).toEqual([shown(en, "Receipt could not print")]);
       expect(floor(el) !== null && tableOrder(el) === null).toBe(state === "closed");
       setLocale("es");
       el.requestUpdate();
       await flush(el);
-      expect(said(el)).toEqual([es]);
+      expect(said(el)).toEqual([shown(es, "No se pudo imprimir el ticket")]);
     },
   );
 
@@ -1045,27 +1047,41 @@ describe("a bill cancelled while it holds money", () => {
     ]);
   });
 
-  it("says its credit did not print behind the refund window, and still once that closes", async () => {
-    const api = cancelApi(
-      heldView,
-      balanceOf({ status: "placed", saleId: "sale-7" }),
-      waiting(tipped),
-    );
-    const cancel = vi.mocked(api.closeWithoutPaying).getMockImplementation()!;
-    Object.assign(api, printsOn(roleOf("receipt", null, [BAR_PRINTER])), {
-      closeWithoutPaying: vi.fn(async (...args: Parameters<typeof cancel>) => ({
-        ...(await cancel(...args)),
-        receiptPrint: NOT_QUEUED,
-      })),
-    });
-    const { el } = await openClose(api);
-    await press(el);
-    expect(refundDialog(el)).not.toBeNull();
-    const line = "No receipt printer is assigned to this device.";
-    expect(said(el)).toEqual([line]);
-    await closeRefund(el);
-    expect(said(el)).toEqual([line]);
-  });
+  it.each([false, true])(
+    "says its credit did not print behind and after the refund window (completed %s)",
+    async (complete) => {
+      const api = cancelApi(
+        heldView,
+        balanceOf({ status: "placed", saleId: "sale-7" }),
+        waiting(tipped),
+      );
+      const cancel = vi.mocked(api.closeWithoutPaying).getMockImplementation()!;
+      Object.assign(api, printsOn(roleOf("receipt", null, [BAR_PRINTER])), {
+        closeWithoutPaying: vi.fn(async (...args: Parameters<typeof cancel>) => ({
+          ...(await cancel(...args)),
+          receiptPrint: NOT_QUEUED,
+        })),
+      });
+      const { el } = await openClose(api);
+      await press(el);
+      expect(refundDialog(el)).not.toBeNull();
+      const line = "No receipt printer is assigned to this device.";
+      expect(said(el)).toEqual([line]);
+      if (complete) {
+        vi.mocked(api.refundBillPayment).mockResolvedValueOnce({
+          refund: { ...appliedBack, tipAmount: "2.00" },
+          balance: waiting(
+            { ...tipped, left: "0.00" },
+            { status: "settled", overpaid: "0.00", received: "0.00", tips: "0.00" },
+          ),
+        });
+        await giveBack(el);
+        await expect.poll(() => refundDialog(el)).toBeNull();
+        expect(refundsSent(api)).toHaveLength(1);
+      } else await closeRefund(el);
+      expect(said(el)).toEqual([line]);
+    },
+  );
 
   const cash = paymentOf({ applied: "8.00", tendered: "8.00", refundNeeds: tipped.refundNeeds });
   const cashRefund = { ...appliedBack, appliedAmount: "8.00" };

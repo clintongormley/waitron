@@ -52,8 +52,15 @@ export interface CounterFoot {
 }
 
 /** Whether `foot` draws a foot bar. */
-export const drawsCounterFoot = (foot: CounterFoot | undefined, payOffered: boolean): boolean =>
-  foot !== undefined && ((payOffered && foot.amount !== null) || foot.sendCount !== null);
+export const drawsCounterFoot = (
+  foot: CounterFoot | undefined,
+  payOffered: boolean,
+  idleOrder: boolean,
+): boolean =>
+  foot !== undefined &&
+  ((payOffered && foot.amount !== null) ||
+    foot.sendCount !== null ||
+    (idleOrder && (foot.message ?? nothing) !== nothing));
 
 /** For a shadow root that draws the app's refusals as lines: the red line, and a refusal's own
  * button under its sentence. */
@@ -78,6 +85,12 @@ export const orderFootStyles = css`
     --wt-foot-padding-bottom: calc(var(--wt-space-5) - var(--wt-space-1) / 2);
     --wt-foot-action-font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
     --wt-foot-actions-wrap: nowrap;
+  }
+
+  /* A message alone needs no space before the empty action row. */
+  [data-counter-order-foot]:not(:has([data-foot]))::part(footer) {
+    gap: 0;
+    --wt-form-message-margin: 0;
   }
 
   .foot-bar [data-selected-cancel],

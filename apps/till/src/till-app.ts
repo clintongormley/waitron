@@ -5933,7 +5933,12 @@ export class TillApp extends LitElement {
   /** A settled order is no longer held, so reading it again would only say it is gone. */
   async #newSaleAfterSettled(): Promise<void> {
     void this.#handOver.afterPayment(this.#store.id);
-    this.#replaceBasket(() => this.#onNewSale());
+    this.#replaceBasket(() => {
+      const warning = this.errorKey;
+      this.#onNewSale();
+      if (typeof warning === "object" && "unprintedReceipt" in warning)
+        this.errorKey = { ...warning, onList: true };
+    });
     await this.#refreshAfterWrite("held", "refresh.held_after_sale");
   }
 

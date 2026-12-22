@@ -11,6 +11,7 @@ export type ExcessCause = "move" | "line" | "send" | "merge";
  * screen, with a second message when something else failed since. */
 export type CounterError =
   | StringKey
+  | { unprintedReceipt: StringKey; onList: boolean }
   /** `tableId`: the table a refusal names, for wording that names it; `bill`: the label of the
    * bill it names when that is not the bill on screen. */
   | {

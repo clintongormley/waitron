@@ -444,8 +444,8 @@ export class CloseWithoutPaying {
 
   async #done(closing: Closing, visit: number, sent: Sent, result: CloseWithoutPayingResult) {
     const unprinted = this.#unprinted(result);
-    const say = () => {
-      if (unprinted !== undefined) this.host.errorKey = unprinted;
+    const say = (onList: boolean) => {
+      if (unprinted !== undefined) this.host.errorKey = { unprintedReceipt: unprinted, onList };
     };
     if (this.#closing?.id === closing.id) {
       this.#closing = null;
@@ -455,7 +455,7 @@ export class CloseWithoutPaying {
       if (!this.#current(closing)) return;
       // The box reports the party state. A Counter order has no party even while a refund is due.
       if (holdsMoney(closing.view)) {
-        say();
+        say(false);
         await this.#refund(closing.view.paid, {
           surface: "counter",
           billId: closing.billId,
@@ -463,7 +463,7 @@ export class CloseWithoutPaying {
         });
       } else {
         this.host.releaseCounterOrder(closing.billId);
-        say();
+        say(true);
         await this.host.refreshAfterWrite("held", "refresh.held_after_sale");
       }
       return;
@@ -472,10 +472,10 @@ export class CloseWithoutPaying {
     if (result.state === "closed") {
       await this.host.onTableClosed(closing.partyId, visit, sent);
       // The table's party is gone from the screen now, so any party there is another one.
-      if (!left && !this.host.hasLeftParty(undefined, sent)) say();
+      if (!left && !this.host.hasLeftParty(undefined, sent)) say(true);
     } else if (!left) {
       await this.host.rereadAmounts(closing.billId, visit);
-      if (!this.host.hasLeftParty(closing.partyId, sent)) say();
+      if (!this.host.hasLeftParty(closing.partyId, sent)) say(false);
       if (holdsMoney(closing.view) && this.host.activeTabId === closing.billId) {
         void this.host.rereadBillDraftNow();
         await this.#refund(closing.view.paid, { surface: "table", billId: closing.billId, visit });

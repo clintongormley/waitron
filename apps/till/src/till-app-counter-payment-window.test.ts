@@ -15,6 +15,7 @@ import { COUNTER_PAID_PANES } from "../test/counter-paid-pane.js";
 import { TillApp } from "./till-app.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import {
+  cancelReason,
   cleanupWidgets,
   mountWidget,
   segmentedButton,
@@ -4812,13 +4813,31 @@ it.each([
     false,
   ],
   ["behind and after the refund window: why the credit did not print", true, "not_queued", true],
-] as const)("Counter close says %s", async (_, held, status, listRead) => {
+  ["after a completed refund: why the credit did not print", true, "not_queued", true, true],
+] as const)("Counter close says %s", async (_, held, status, listRead, complete) => {
   const empty = { total: "0.00", dishes: [], cancelSlip: false };
   const payment = paymentOf({ id: "p1", applied: "5.00", tendered: "5.00" });
   let closed = false;
   const { el, api } = await sentWaitingOrder(
-    () => "no",
+    () => (closed ? "handed-over" : "no"),
     {
+      listAdjustmentReasons: vi.fn().mockResolvedValue([cancelReason]),
+      refundBillPayment: vi.fn().mockResolvedValue({
+        refund: {
+          id: "r1",
+          paymentId: "p1",
+          appliedAmount: "5.00",
+          tipAmount: "0.00",
+          state: "completed",
+          reason: "Charged twice",
+        },
+        balance: balanceOf({
+          workingOrderId: "placed-order",
+          status: "settled",
+          total: "0.00",
+          outstanding: "0.00",
+        }),
+      }),
       getDeviceEquipment: vi
         .fn()
         .mockResolvedValue({ roles: [roleOf("receipt", null, [BAR_PRINTER])] }),
@@ -4873,16 +4892,38 @@ it.each([
     el.shadowRoot!.querySelector("till-close-without-paying")!.shadowRoot!.querySelector(".main")!,
   );
   await flush(el);
-  const line = status ? ["No receipt printer is assigned to this device."] : [];
+  const reason = "No receipt printer is assigned to this device.";
+  const box = ["Receipt could not print. " + reason];
+  const line = status ? (held ? [reason] : box) : [];
   const refund = () => el.shadowRoot!.querySelector("till-bill-refund-dialog");
   expect(refund() !== null).toBe(held);
   expect(counter.store.id === "placed-order").toBe(held);
   expect(said()).toEqual(line);
   expect(listFailure()).toBe(listRead ? "" : "The list of parked orders could not refresh.");
   if (!held) return;
+  if (complete) {
+    const dialog = refund()!.shadowRoot!;
+    emit(dialog.querySelector("wt-combobox[name=reason]")!, "wt-change", {
+      value: cancelReason.id,
+    });
+    await flush(el);
+    await userEvent.click(dialog.querySelector("[data-refund-continue]")!);
+    await expect.poll(refund).toBeNull();
+    expect(api.refundBillPayment).toHaveBeenCalledOnce();
+    await expect.poll(said).toEqual(box);
+    expect(appRefusals(el)[0]!.matches('wt-banner[variant="floating-dismissible"]')).toBe(true);
+    return;
+  }
   emit(refund()!, "bill-refund-close");
   await expect.poll(refund).toBeNull();
   expect(said()).toEqual(line);
+  const warning = appRefusals(el)[0]!;
+  const foot = warning.closest("wt-foot-button-bar")!.getBoundingClientRect();
+  const bounds = warning.getBoundingClientRect();
+  expect(bounds.left - foot.left).toBeCloseTo(12, 0);
+  expect(foot.right - bounds.right).toBeCloseTo(12, 0);
+  expect(bounds.top - foot.top).toBeCloseTo(11, 0);
+  expect(foot.bottom - bounds.bottom).toBeCloseTo(22, 0);
 });
 
 it("Counter close offers a refund when cancelling a printed order holding money", async () => {
