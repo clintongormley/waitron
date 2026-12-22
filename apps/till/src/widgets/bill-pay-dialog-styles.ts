@@ -15,6 +15,69 @@ import { quietPayStyles } from "./quiet-pay.js";
 import { sharePaidStyles } from "./share-paid.js";
 import { bookingPaymentsStyles } from "./booking-payments-pay.js";
 
+export const historyStyles = css`
+  [data-history]::part(trailing) {
+    white-space: nowrap;
+  }
+
+  [data-history]:not(.payment-text > *) {
+    border: 1px solid var(--wt-color-border);
+    border-radius: var(--wt-radius-md);
+    margin-block-start: var(--wt-space-2);
+  }
+
+  [data-refund-state] {
+    display: block;
+    color: var(--wt-color-danger);
+    padding-inline: var(--wt-space-4);
+  }
+
+  [data-refund-state="pending"] {
+    color: var(--wt-color-warning);
+  }
+`;
+
+export const billBalanceStyles = css`
+  ${historyStyles}
+  .payments .balance {
+    grid-template-columns: 1fr;
+  }
+  .payments .balance div {
+    flex-direction: row;
+    justify-content: space-between;
+  }
+
+  [data-pay-payments] .payment-text {
+    flex-basis: 100%;
+  }
+
+  .balance {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--wt-space-2) var(--wt-space-4);
+    margin: 0;
+    padding: var(--wt-space-3);
+    border: 1px solid var(--wt-color-border);
+    border-radius: var(--wt-radius-md);
+  }
+
+  .balance div {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .balance dt {
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+  }
+
+  .balance dd {
+    margin: 0;
+    font-weight: var(--wt-font-weight-bold);
+  }
+`;
+
 export const billPayDialogStyles = css`
   wt-dialog:not([full-screen]):has(> .body > [data-pay-own-receipt])::part(dialog) {
     inline-size: var(--wt-modal-compact-width);
@@ -57,32 +120,6 @@ export const billPayDialogStyles = css`
 
   p {
     margin: 0;
-  }
-
-  .balance {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--wt-space-2) var(--wt-space-4);
-    margin: 0;
-    padding: var(--wt-space-3);
-    border: 1px solid var(--wt-color-border);
-    border-radius: var(--wt-radius-md);
-  }
-
-  .balance div {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
-
-  .balance dt {
-    color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
-  }
-
-  .balance dd {
-    margin: 0;
-    font-weight: var(--wt-font-weight-bold);
   }
 
   .deferred {
@@ -319,6 +356,7 @@ export const billPayDialogStyleSheets = [
   paymentSlipStyles,
   cardWaitingStyles,
   paymentTakenStyles,
+  billBalanceStyles,
   billPayDialogStyles,
   paymentRowStyles,
   dockedPayPanelStyles,

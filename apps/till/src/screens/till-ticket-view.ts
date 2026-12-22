@@ -22,6 +22,7 @@ import {
   invoicePrintDestination,
   originalEmailEnded,
 } from "./ticket-delivery.js";
+import { billBalanceStyles } from "../widgets/bill-pay-dialog-styles.js";
 import { tillTicketViewStyles } from "./till-ticket-view-styles.js";
 import { fieldLoading, firstReadNoticeStyles } from "../widgets/first-read-notice.js";
 import { printerReadFailure, receiptPrinterNote } from "./receipt-printer-note.js";
@@ -76,6 +77,7 @@ export class TillTicketView extends LitElement {
   static override styles = [
     baseStyles,
     tillTicketViewStyles,
+    billBalanceStyles,
     firstReadNoticeStyles,
     FirstListRead.styles,
     receiptScreenStyles,

@@ -258,6 +258,7 @@ export function paymentsList(host: PaymentsListHost): TemplateResult | typeof no
     data-pay-payments
     aria-labelledby=${host.showHeading ? "payments-heading" : nothing}
   >
+    ${host.showHeading ? nothing : billPayBalance(balance)}
     ${balance.cancelled ? refundNotice(host.refunded) : nothing}
     ${host.showHeading ? html`<h3 id="payments-heading">${t("bill_pay.payments")}</h3>` : nothing}
     ${choosingRefund && balance.cancelled !== true ? html`<p class="muted" data-refund-excess-guidance>${t("bill_pay.choose_refund_payment")}</p>` : nothing}
@@ -279,6 +280,10 @@ export function restoredPayments(
       )}
     </ol>
   </section>`;
+}
+
+function paymentHeading(n: number, method: string) {
+  return fill(t("bill_pay.payment"), { n: String(n), method });
 }
 
 function paymentRow(
@@ -307,15 +312,16 @@ function paymentRow(
     <div class="payment-text">
       ${history} ${outsideCardSummary(payment)}
       ${payment.externalRef ? html`<p>${t("tender.operation_number")} ${payment.externalRef}</p>` : nothing}
-      <span class="payment-head">
-        ${t("bill_pay.payment")
-          .replace("{n}", String(n))
-          .replace("{method}", () => method)}
-        ·
-        <span ?data-no-answer=${payment.state === "pending"}
-          >${t(host.record || payment.canChoose ? "bill_pay.no_answer" : payment.state === "pending" && payment.readerChoice === "count-paid" ? "bill_pay.counted_pending" : PAYMENT_STATES[payment.state])}</span
-        >
-      </span>
+      ${
+        history && payment.state === "received"
+          ? nothing
+          : html`<span class="payment-head">
+              ${history ? nothing : html`${paymentHeading(n, method)} · `}
+              <span ?data-no-answer=${payment.state === "pending"}
+                >${t(host.record || payment.canChoose ? "bill_pay.no_answer" : payment.state === "pending" && payment.readerChoice === "count-paid" ? "bill_pay.counted_pending" : PAYMENT_STATES[payment.state])}</span
+              >
+            </span>`
+      }
       ${
         choosingRefund && canRefund
           ? html`<p class="muted" data-refund-limit>
@@ -331,9 +337,18 @@ function paymentRow(
               ${t("bill_pay.taken_off_on").replace("{number}", () => payment.takenOffBy!.invoiceNumber)}
             </p>`
       }
-      <p>
-        ${bill ? html`<span class="nowrap">${bill} ·</span> <span class="nowrap">${amounts}</span>` : amounts}
-      </p>
+      ${
+        history && payment.state === "received"
+          ? payment.hasTicket ||
+            (payment.left !== undefined && payment.left !== payment.applied) ||
+            payment.tip !== "0.00" ||
+            (payment.held && payment.held !== "0.00")
+            ? html`<p>${t("bill_pay.applied")} ${money(payment.left ?? payment.applied)}</p>`
+            : nothing
+          : html`<p>
+              ${bill ? html`<span class="nowrap">${bill} ·</span> <span class="nowrap">${amounts}</span>` : amounts}
+            </p>`
+      }
       ${
         payment.state === "pending" && payment.readerCheckedAt
           ? html`<p class="muted">
@@ -420,7 +435,12 @@ export function paymentHistory(
     const description = [note, when, by && fill(t("find_page.history_by"), { name: by })]
       .filter(Boolean)
       .join(" · ");
-    return html`<wt-menu-row .label=${label} .description=${description} .value=${value}>
+    return html`<wt-menu-row
+      data-history
+      .label=${label}
+      .description=${description}
+      .value=${value}
+    >
       <wt-icon slot="leading" name=${icon} size="lg"></wt-icon>
     </wt-menu-row>`;
   }
@@ -435,7 +455,12 @@ export function paymentHistory(
       at,
       payment.by,
       payment.method === "card" ? "card" : "cash",
-      label,
+      host
+        ? [
+            paymentHeading(index + 1, label),
+            ...(payment.state === "received" ? [t("bill_pay.state_received")] : []),
+          ].join(" · ")
+        : label,
       payment.state === "received" ? money(paymentTotal(payment)) : "",
       payment.state === "received" && compareDecimal(originalTip, decimal("0")) > 0
         ? fill(t("find_page.includes_tip"), { amount: money(originalTip) })
@@ -480,12 +505,23 @@ export function paymentHistory(
       const waiting = refund.state === "pending";
       const summary = completed
         ? entry(at, refund.by, "undo", destination, "−" + amount)
-        : entry(
-            at,
-            refund.by,
-            waiting ? "clock" : "undo",
-            fill(t(waiting ? "bill_pay.refund_waiting" : "bill_pay.refund_failed_row"), { amount }),
-          );
+        : html`${entry(
+              at,
+              refund.by,
+              waiting ? "clock" : "undo",
+              fill(
+                t(
+                  cash
+                    ? "bill_pay.return_cash"
+                    : payment.cardLast4
+                      ? "bill_pay.return_digits"
+                      : "bill_pay.return_card",
+                ),
+                { amount, card: payment.cardLast4 ?? "" },
+              ),
+            )}<small data-refund-state=${refund.state}
+              >${t(waiting ? "bill_pay.refund_waiting" : "bill_pay.refund_failed_row")}</small
+            >`;
       events.push({
         at,
         row: host

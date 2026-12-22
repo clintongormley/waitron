@@ -2587,6 +2587,25 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
   const row = (el: TillBillPayDialog, id: string) =>
     root(el).querySelector<HTMLElement>(`[data-payment="${id}"]`)!;
 
+  it("shows Paid once above View payments and puts Refund below the payment", async () => {
+    await page.viewport(390, 844);
+    onTestFinished(() => page.viewport(414, 896));
+    const el = await mount({ paymentsOnly: true, balance: balanceOf({ payments: [cashPaid] }) });
+    const paid = root(el).querySelectorAll("[data-pay-received]");
+    expect([...paid].map((node) => text(node))).toEqual([
+      `${t("bill_pay.paid")} ${money("50.00")}`,
+    ]);
+    const payment = row(el, "pay-1");
+    const amount = document.createRange();
+    amount.selectNodeContents(
+      payment.querySelector("wt-menu-row")!.shadowRoot!.querySelector(".value")!,
+    );
+    expect(amount.getClientRects()).toHaveLength(1);
+    expect(
+      payment.querySelector("[data-payment-refund]")!.getBoundingClientRect().top,
+    ).toBeGreaterThanOrEqual(payment.querySelector("wt-menu-row")!.getBoundingClientRect().bottom);
+  });
+
   it("orders money by venue time and keeps the original payment numbers and refund links", async () => {
     const el = await mount({
       balance: balanceOf({
@@ -2697,14 +2716,23 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
       "pay-3",
       "pay-4",
     ]);
-    const second = text(row(el, "pay-2"));
+    const card = row(el, "pay-2");
+    const summary = card.querySelector("wt-menu-row")!;
+    expect(text(card)).not.toContain(t("tender.card"));
+    expect(text(card)).not.toContain(money("5.00"));
+    expect(summary.value).toBe(money("35.00"));
+    expect(summary.description).toContain(
+      t("find_page.includes_tip").replace("{amount}", money("5.00")),
+    );
+    const second = summary.label;
     expect(second).toContain(
       t("bill_pay.payment").replace("{n}", "2").replace("{method}", t("tender.card")),
     );
-    expect(second).toContain(`${t("bill_pay.applied")} ${money("30.00")}`);
-    expect(second).toContain(`${t("bill_pay.tip")} ${money("5.00")}`);
+    expect(text(card)).toContain(`${t("bill_pay.applied")} ${money("30.00")}`);
+
     expect(second).toContain(t("bill_pay.state_received"));
-    expect(text(row(el, "pay-1"))).toContain(t("tender.cash"));
+    expect(row(el, "pay-1").querySelector("wt-menu-row")!.label).toContain(t("tender.cash"));
+    expect(text(row(el, "pay-1"))).not.toContain(money("50.00"));
     expect(text(row(el, "pay-4"))).toContain(t("bill_pay.state_declined"));
   });
 
@@ -2722,8 +2750,9 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
       balance: balanceOf({
         payments: [
           paymentOf({
+            method: "card",
             refunds: [
-              refundOf("10.00", "completed"),
+              { ...refundOf("10.00", "completed"), method: "cash" },
               refundOf("5.00", "failed"),
               refundOf("5.00", "pending"),
             ],
@@ -2740,9 +2769,12 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
       ].map((r) => [r.label, r.value]),
     ).toEqual([
       [t("find_page.history_cash"), "−" + money("10.00")],
-      [t("bill_pay.refund_failed_row").replace("{amount}", money("5.00")), ""],
-      [t("bill_pay.refund_waiting").replace("{amount}", money("5.00")), ""],
+      ["Refund of €5.00 to the card", ""],
+      ["Refund of €5.00 to the card", ""],
     ]);
+    const returns = root(el).querySelectorAll("[data-payment-refunded]");
+    expect(text(returns[1]!)).toContain("Did not go through");
+    expect(text(returns[2]!)).toContain("Waiting for the card provider");
   });
 
   it("offers Refund on each received payment with money left to give back, and says which it is", async () => {

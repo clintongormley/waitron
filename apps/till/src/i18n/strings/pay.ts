@@ -159,10 +159,12 @@ export const catalanPay = {
   "bill_pay.recheck_or_manager":
     "Comprova-ho de nou o demana a un responsable que finalitzi el pagament al tauler.",
   "bill_pay.refund": "Fes una devolució",
-  "bill_pay.refund_failed_row": "No s’ha completat la devolució de {amount}",
+  "bill_pay.refund_failed_row": "No s’ha completat",
   "bill_pay.refund_label": "Retorna el pagament {n}, {amount}",
-  "bill_pay.refund_waiting":
-    "Devolució de {amount} pendent de resposta del proveïdor de la targeta",
+  "bill_pay.return_cash": "Devolució de {amount} en efectiu",
+  "bill_pay.return_card": "Devolució de {amount} a la targeta",
+  "bill_pay.return_digits": "Devolució de {amount} a la targeta {card}",
+  "bill_pay.refund_waiting": "Pendent de resposta del proveïdor de la targeta",
   "bill_pay.refunded": "Retornat: {amount}",
   "bill_pay.remove_tip": "Treu la propina",
   "bill_pay.reserved": "Pagament amb targeta en curs",

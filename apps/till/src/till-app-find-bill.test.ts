@@ -661,6 +661,7 @@ describe("A737 Find a bill page", () => {
     await expect
       .poll(() => [...root.querySelectorAll("wt-menu-row")].map((row) => row.value))
       .toEqual([amount, "−" + amount]);
+    expect(getComputedStyle(root.querySelector("[data-pay-balance]")!).display).toBe("grid");
     expect(root.querySelector("article")!.querySelector("wt-menu-row")).toBeNull();
   });
   it("uses the historical sale ID for Reprint and a different offered language", async () => {

@@ -14,6 +14,7 @@ import { choiceChip, choiceChipStyles } from "@waitron/ui/src/components/choice-
 import type { RefundSubmission } from "../state/bill-payment.js";
 import { giveBackStyles } from "../widgets/give-back-styles.js";
 import { type RefundEnding } from "../widgets/give-back-result.js";
+import { historyStyles } from "../widgets/bill-pay-dialog-styles.js";
 import { tipActionStyles, tipSheet, TipRefund } from "./find-tip-sheet.js";
 import { billMoneyNoticeStyles } from "./bill-money-notice.js";
 import type { BillBalance } from "../api/payments-api.js";
@@ -169,11 +170,7 @@ export class TillFindBillScreen extends LitElement {
         color: var(--wt-color-text-muted);
         margin: 0;
       }
-      [data-tip] wt-menu-row {
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-        margin-block-start: var(--wt-space-2);
-      }
+      ${historyStyles}
       .more {
         padding-block-end: var(--wt-space-4);
       }

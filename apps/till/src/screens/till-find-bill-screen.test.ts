@@ -3933,6 +3933,7 @@ it.each(tipActionCases)(
       payments: ids.map((id) => ({
         id,
         method: "card",
+        cardLast4: id === "first" ? "4242" : "3721",
         entry: "reader",
         state: "received",
         receivedAt: keptAt,
@@ -4009,7 +4010,8 @@ it.each(tipActionCases)(
     if (mode === "waiting") {
       expect(words(sheet()?.querySelector("dl"))).toContain("Tip €2.00 Paid €2.00");
       const pending = [...sheet()!.querySelectorAll("wt-menu-row")].at(-1)!;
-      expect(pending.label).toBe("Refund of €1.00 waiting for the card provider");
+      expect(pending.label).toBe("Refund of €1.00 to card 4242");
+      expect(words(sheet())).toContain("Waiting for the card provider");
       expect(pending.description).toMatch(/22:45 · by Pat$/);
       expect(pending.value).toBe("");
       readFailed = true;
@@ -4025,7 +4027,7 @@ it.each(tipActionCases)(
       expect(words(sheet())).not.toContain("Nothing was refunded");
       expect(words(sheet())).toContain("€1.00 is waiting for the card company's answer.");
       expect([...sheet()!.querySelectorAll("wt-menu-row")].at(-1)?.label).toBe(
-        "Refund of €1.00 waiting for the card provider",
+        "Refund of €1.00 to card 4242",
       );
       expect(words(sheet()?.querySelector("dl"))).toContain("Tip €2.00 Paid €2.00");
       expect(sent).toEqual(["first"]);
