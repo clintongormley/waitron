@@ -3925,6 +3925,35 @@ it.each(tipActionCases)(
     let readFailed = false;
     let waiting = mode === "waiting";
     const sent: string[] = [];
+    const balance = () => ({
+      total: "0.00",
+      tips: "2.00",
+      keeps: [{ at: keptAt, by: "Ana", amount: "2.00" }],
+      status: "settled",
+      payments: ids.map((id) => ({
+        id,
+        method: "card",
+        entry: "reader",
+        state: "received",
+        receivedAt: keptAt,
+        applied: "0.00",
+        tip: "1.00",
+        refunds:
+          (waiting || mode === "balance") && id === "first"
+            ? [
+                {
+                  id: "waiting",
+                  state: "pending",
+                  by: "Pat",
+                  createdAt: "2026-12-01T21:45:00Z",
+                  tipAmount: "1.00",
+                  appliedAmount: "0.00",
+                  keptTipAmount: "1.00",
+                },
+              ]
+            : [],
+      })),
+    });
     const { el, fetcher } = await mount(
       findBillApi(async ({ pathname }) => {
         if (pathname.endsWith("options")) return json(billOptions);
@@ -3936,38 +3965,9 @@ it.each(tipActionCases)(
             return json({ error: { code: "server.waiting_sales" } }, 503);
           }
           waiting = true;
-          return json({ refund: { state: "pending" } });
+          return json({ refund: { state: "pending" }, balance: balance() });
         }
-        if (pathname.endsWith("/payments"))
-          return json({
-            total: "0.00",
-            tips: "2.00",
-            keeps: [{ at: keptAt, by: "Ana", amount: "2.00" }],
-            status: "settled",
-            payments: ids.map((id) => ({
-              id,
-              method: "card",
-              entry: "reader",
-              state: "received",
-              receivedAt: keptAt,
-              applied: "0.00",
-              tip: "1.00",
-              refunds:
-                (waiting || mode === "balance") && id === "first"
-                  ? [
-                      {
-                        id: "waiting",
-                        state: "pending",
-                        by: "Pat",
-                        createdAt: "2026-12-01T21:45:00Z",
-                        tipAmount: "1.00",
-                        appliedAmount: "0.00",
-                        keptTipAmount: "1.00",
-                      },
-                    ]
-                  : [],
-            })),
-          });
+        if (pathname.endsWith("/payments")) return json(balance());
         if (readFailed) return json({}, 500);
         return json({
           ...listPage([
@@ -4024,6 +4024,10 @@ it.each(tipActionCases)(
       await vi.waitFor(() => expect(words(sheet())).toContain("€1.00 still waiting"));
       expect(words(sheet())).not.toContain("Nothing was refunded");
       expect(words(sheet())).toContain("€1.00 is waiting for the card company's answer.");
+      expect([...sheet()!.querySelectorAll("wt-menu-row")].at(-1)?.label).toBe(
+        "Refund of €1.00 waiting for the card provider",
+      );
+      expect(words(sheet()?.querySelector("dl"))).toContain("Tip €2.00 Paid €2.00");
       expect(sent).toEqual(["first"]);
       expect(actions()).toEqual([]);
       const check = sheet()!.querySelector<HTMLElement>("[data-check-again]");

@@ -148,7 +148,11 @@ export class TipRefund {
     private retry: { submission: RefundSubmission | null },
     private bill: string,
     private signal: AbortSignal,
-    private refresh: (refusal?: string, ending?: RefundEnding, pending?: boolean) => Promise<void>,
+    private refresh: (
+      refusal?: string,
+      ending?: RefundEnding,
+      pending?: BillBalance,
+    ) => Promise<void>,
     public refusal?: string,
     public ending?: RefundEnding,
   ) {}
@@ -354,7 +358,7 @@ export class TipRefund {
           this.#pending = submission;
           this.approval = undefined;
           this.ending = this.#result(true);
-          await this.refresh(undefined, this.ending, true);
+          await this.refresh(undefined, this.ending, result.balance);
           return;
         }
         this.#pending = undefined;

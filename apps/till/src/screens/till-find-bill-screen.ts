@@ -249,6 +249,8 @@ export class TillFindBillScreen extends LitElement {
         row.workingOrderId!,
         signal,
         async (refusal, ending, pending) => {
+          if (signal.aborted) return;
+          if (pending && this.tip) this.tip = { ...this.tip, balance: pending };
           await this.#reread();
           if (signal.aborted) return;
           const updated = this.rows.find((r) => r.transactionId === row.transactionId);
