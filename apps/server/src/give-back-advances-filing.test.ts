@@ -16,6 +16,7 @@ import { replaceRefused } from "./testing/customer-fix.js";
 import {
   giveTheSecondTillAPrinter,
   letTheTillPrintReceipts,
+  takeTheTillsPrinter,
 } from "./testing/receipt-printing-till.js";
 import {
   adminTillCookie,
@@ -423,9 +424,7 @@ describe("the deposit's card refund failing, then File now", () => {
         const { saleId, advanceId, card } = await filedForOwnMoney();
         venue().db.run(sql`update print_jobs set status = 'done' where status = 'queued'`);
         await letTheTillPrintReceipts(venue());
-        venue().db.run(
-          sql`update devices set receipt_printer_id = null where id = ${venue().deviceId}`,
-        );
+        await takeTheTillsPrinter(venue());
         await markDelivered(venue(), saleId, { medium: "email", recipient: "table@example.test" });
         const deposit = { medium: "email", recipient: "deposit@example.test" } as const;
         if (depositEmailed) await markDelivered(venue(), advanceId, deposit);

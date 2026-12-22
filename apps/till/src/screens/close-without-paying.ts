@@ -26,9 +26,9 @@ import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import type { BillPaying, PayingOrder } from "../state/table-pay-quote.js";
 import { APPROVER_REFUSALS } from "../state/late-send.js";
 import { otherBillRefused } from "../state/table-action-checks.js";
-import { NO_RECEIPT_PRINTER } from "../widgets/give-back-steps.js";
+import { receiptPrinterOf } from "../widgets/give-back-steps.js";
 import { approverRefusal, type ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
-import { receiptPrinterFault } from "./receipt-printer-note.js";
+import { filingReceiptFault } from "./receipt-printer-note.js";
 import "../widgets/close-without-paying-screen.js";
 import "../widgets/supervisor-override-dialog.js";
 
@@ -431,21 +431,15 @@ export class CloseWithoutPaying {
     }
   }
 
-  /** Why the receipt the box filed did not print, when it answered one that went nowhere: this
-   * device's printer fault when the box queued nothing. A switched-off printer's own sentence names
-   * the printer, so it gets the plain one. */
+  /** Why the receipt the box filed did not print, when it answered one that went nowhere. */
   #unprinted({ receiptPrint }: CloseWithoutPayingResult): StringKey | undefined {
-    if (receiptPrint === undefined) return undefined;
-    const role = this.host.mayPrintReceipt
-      ? this.host.deviceEquipment?.roles.find(({ role }) => role === "receipt")
-      : NO_RECEIPT_PRINTER;
-    const kind =
-      receiptPrint.status === "not_queued"
-        ? receiptPrinterFault(role, "document.no_receipt_printer_assigned")?.kind
-        : undefined;
-    if (kind === "none") return "document.no_printers_note";
-    if (kind === "unchosen") return "document.no_receipt_printer_assigned";
-    return "paid.receipt_failed";
+    const { mayPrintReceipt, deviceEquipment } = this.host;
+    const fault = filingReceiptFault(
+      receiptPrint,
+      receiptPrinterOf(mayPrintReceipt, deviceEquipment),
+    );
+    if (fault === null) return undefined;
+    return (fault !== "failed" && fault.key) || "paid.receipt_failed";
   }
 
   async #done(closing: Closing, visit: number, sent: Sent, result: CloseWithoutPayingResult) {

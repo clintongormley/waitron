@@ -253,16 +253,12 @@ export async function deliverPartialCorrective(
         );
       return;
     }
-    const print = await optionalDocument(tx, "enqueueCorrectiveReceipt", saleId, async () => {
-      if (!(await deviceMayPrintReceipts(tx, cfg.origin.deviceId))) return "not_queued";
-      return enqueueOriginalReceipt(
-        tx,
-        cfg,
-        await readTransactionReceipt(deps.backend, tx, cfg, saleId),
-        saleId,
-      );
+    const printed = await optionalDocument(tx, "enqueueCorrectiveReceipt", saleId, async () => {
+      if (!(await deviceMayPrintReceipts(tx, cfg.origin.deviceId))) return false;
+      const receipt = await readTransactionReceipt(deps.backend, tx, cfg, saleId);
+      return (await enqueueOriginalReceipt(tx, cfg, receipt, saleId)) !== "not_queued";
     });
-    if (print !== undefined && print !== "not_queued") return;
+    if (printed === true) return;
     if (request.personAsked && (await email())) return;
     await recordReceiptUndelivered(tx, saleId, request.requestedBy);
   }

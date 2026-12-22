@@ -22,13 +22,18 @@ export interface ReceiptPrinterNoteState {
 export const printerReadFailure = (message: string, loading: boolean, read: () => void) =>
   firstReadNotice({ failed: message }, readStateCopy(currentLocale()), read, true, loading);
 
+/** `off` has no `key`: its sentence names the printer. */
+type PrinterFault =
+  | { kind: "off"; text: string; key?: undefined }
+  | { kind: "none" | "unchosen"; text: string; key: StringKey };
+
 /** Why `role`'s receipt printer cannot print: switched off (`off`), none available to the device
  * (`none`), or offered but none chosen (`unchosen`, in `unchosen`'s words). Null while the role is
  * unread, or its printer is ready. */
 export function receiptPrinterFault(
   role: RoleEquipment | undefined,
   unchosen: StringKey,
-): { kind: "off" | "none" | "unchosen"; text: string } | null {
+): PrinterFault | null {
   const destination = role?.resolved;
   if (role === undefined || destination?.available) return null;
   const noOther = role.choices.length === 0;
@@ -39,25 +44,31 @@ export function receiptPrinterFault(
         noOther ? "document.printer_off_no_other" : "document.printer_off_choose_other",
       ).replace("{item}", () => destination.name),
     };
-  return noOther
-    ? { kind: "none", text: t("document.no_printers_note") }
-    : { kind: "unchosen", text: t(unchosen) };
+  const key = noOther ? "document.no_printers_note" : unchosen;
+  return { kind: noOther ? "none" : "unchosen", text: t(key), key };
 }
 
-/** What a filed correction's red line says of the receipts its filing printed: this device's
- * printer fault only when the box queued nothing for this device's own filing, and the settings
- * `role` read at filing explain why. */
+/** Why a filing's receipts did not print, or null when they may have: this device's printer fault
+ * only when the box queued nothing for this device's own filing and `role`'s settings explain why. */
+export function filingReceiptFault(
+  print: CorrectionReceiptPrint | undefined,
+  role: RoleEquipment | undefined,
+): PrinterFault | "failed" | null {
+  if (print?.status !== "not_queued") return print?.status === "failed" ? "failed" : null;
+  const fault =
+    print.thisDevice && receiptPrinterFault(role, "document.no_receipt_printer_assigned");
+  return fault || "failed";
+}
+
+/** What a filed correction's red line says of the receipts its filing printed, `role` read at
+ * filing. */
 export function filingReceiptNote(
   print: CorrectionReceiptPrint | undefined,
   role: RoleEquipment | undefined,
 ): string {
-  if (print === undefined || (print.status !== "not_queued" && print.status !== "failed"))
-    return "";
-  const fault =
-    print.status === "not_queued" && print.thisDevice
-      ? receiptPrinterFault(role, "document.no_receipt_printer_assigned")
-      : null;
-  return fault?.text ?? t("paid.receipt_failed");
+  const fault = filingReceiptFault(print, role);
+  if (fault === null) return "";
+  return fault === "failed" ? t("paid.receipt_failed") : fault.text;
 }
 
 const FAULT_TEST = {

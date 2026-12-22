@@ -8,7 +8,6 @@ import {
 } from "@waitron/adjustments";
 import {
   adjustments,
-  devices,
   orderAmendments,
   printJobs,
   refunds,
@@ -43,6 +42,7 @@ import { printedLines } from "./testing/decode-ticket.js";
 import { billRefundFields, takeBillPayment } from "./testing/bill-payment-fixture.js";
 import { deviceCookieForTest } from "./testing/enrol.js";
 import { markDelivered, setReceiptContact } from "./testing/full-invoice-give-back.js";
+import { takeTheTillsPrinter } from "./testing/receipt-printing-till.js";
 import { alertsOf } from "./testing/undelivered-alerts.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import {
@@ -580,12 +580,7 @@ describe("cancelling it", () => {
       venue.db.run(sql`update print_jobs set status = 'done' where sale_id = ${receiptId}`);
       const from = { db: venue.db, adminId: venue.operator.personId };
       if (recipient !== null) await markDelivered(from, receiptId, { medium: "email", recipient });
-      const till = eq(devices.id, venue.cfg.origin.deviceId);
-      const [{ receiptPrinterId }] = await venue.db.select().from(devices).where(till);
-      await venue.db.update(devices).set({ receiptPrinterId: null }).where(till);
-      onTestFinished(async () => {
-        await venue.db.update(devices).set({ receiptPrinterId }).where(till);
-      });
+      await takeTheTillsPrinter({ db: venue.db, deviceId: venue.cfg.origin.deviceId });
       const request = await requestFor(bill);
       const recordsBefore = (await records()).length;
 

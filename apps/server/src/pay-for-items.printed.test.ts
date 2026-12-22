@@ -28,6 +28,7 @@ import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
 import "./errors.js";
 import { withoutRefundNeeds } from "./testing/refund-advice.js";
 import { markDelivered, setReceiptContact } from "./testing/full-invoice-give-back.js";
+import { takeTheTillsPrinter } from "./testing/receipt-printing-till.js";
 import { alertsOf } from "./testing/undelivered-alerts.js";
 
 // Pay for items on a printed bill (A1515-1 PR4-D7): the bill is reopened, the chosen
@@ -328,15 +329,7 @@ describe("Pay for items on a printed bill", () => {
     await inTx(venue, (tx) => setReceiptContact(tx, "venue@example.test"));
     onTestFinished(() => inTx(venue, (tx) => setReceiptContact(tx)));
     if (recipient !== null) await markDelivered(venue, original.id, { medium: "email", recipient });
-    const [till] = venue.db.all<{ printerId: string | null }>(
-      sql`select receipt_printer_id as printerId from devices where id = ${venue.deviceId}`,
-    );
-    venue.db.run(sql`update devices set receipt_printer_id = null where id = ${venue.deviceId}`);
-    onTestFinished(() => {
-      venue.db.run(
-        sql`update devices set receipt_printer_id = ${till!.printerId} where id = ${venue.deviceId}`,
-      );
-    });
+    await takeTheTillsPrinter(venue);
     const mailApp = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
     const pick = [{ lineId: await lineOf(party.tabId, "hake") }];
     const body = await itemsBody(party, pick, cashFor("15.00"));

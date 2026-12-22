@@ -49,7 +49,8 @@ import type {
 } from "./till-document-delivery.js";
 import { deliversAsFullInvoice, standsAsFullInvoice } from "./ticket-delivery.js";
 import { InvoiceCorrectionSession } from "../state/invoice-correction.js";
-import { NO_RECEIPT_PRINTER } from "../widgets/give-back-dialog.js";
+import { receiptPrinterOf } from "../widgets/give-back-steps.js";
+import "../widgets/give-back-dialog.js";
 import type { GiveBackCloseDetail, GiveBackFill } from "../widgets/give-back-dialog.js";
 import { GiveBackSession } from "../state/give-back.js";
 import type { RefundableTender } from "../api/tender-refund-types.js";
@@ -507,7 +508,7 @@ export class FoundBillOpening {
       .invoiceNumber=${this.host.result()?.invoiceNumber ?? ""}
       .orderLabel=${this.host.result()?.orderLabel ?? ""}
       .fullInvoice=${standsAsFullInvoice(this.host.result())}
-      .receiptPrinter=${this.host.mayPrintReceipt() ? this.host.deviceEquipment()?.roles.find((role) => role.role === "receipt") : NO_RECEIPT_PRINTER}
+      .receiptPrinter=${receiptPrinterOf(this.host.mayPrintReceipt(), this.host.deviceEquipment())}
       .namesLocale=${this.host.result()?.namesLocale ?? this.host.result()?.locale ?? ""}
       .session=${open.session}
       .corrections=${open.corrections}

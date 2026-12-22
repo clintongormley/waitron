@@ -97,6 +97,7 @@ import {
   specSaleLines,
   type SpecVenue,
 } from "./testing/set-menu-spec-fixture.js";
+import { refuseSalePrints, takeTheTillsPrinter } from "./testing/receipt-printing-till.js";
 import { sendAsTill } from "./testing/signed-in-till.js";
 import { setStationPrinting } from "./testing/station-printing.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -144,6 +145,12 @@ beforeAll(async () => {
   deviceCookie = await deviceCookieForTest(venue.db, venue.cfg.origin.deviceId);
   cookie = await signedInHolding("sale.void", "sale.rectify");
 });
+
+const theTill = () => ({ db: venue.db, deviceId: venue.cfg.origin.deviceId });
+
+const tillPrinter = async () =>
+  (await venue.db.select().from(devices).where(eq(devices.id, theTill().deviceId)))[0]!
+    .receiptPrinterId!;
 
 const holding = (...permissions: string[]) =>
   personHolding(venue.db, permissions, { pinHash: fixturePinHash("5555") });
@@ -1107,35 +1114,16 @@ describe("closing it", () => {
   it("a till with no receipt printer: the corrective does not print", async () => {
     const bill = await soupServed();
     await print(bill);
-    const till = eq(devices.id, venue.cfg.origin.deviceId);
-    const [{ receiptPrinterId }] = await venue.db.select().from(devices).where(till);
-    await venue.db.update(devices).set({ receiptPrinterId: null }).where(till);
-    onTestFinished(async () => {
-      await venue.db.update(devices).set({ receiptPrinterId }).where(till);
-    });
+    await takeTheTillsPrinter(theTill());
     await filesUnprinted(bill);
   });
 
   describe("a corrected receipt that cannot print", () => {
-    const till = () => eq(devices.id, venue.cfg.origin.deviceId);
-    const causes = {
-      "with no receipt printer": async () => {
-        const [{ receiptPrinterId }] = await venue.db.select().from(devices).where(till());
-        await venue.db.update(devices).set({ receiptPrinterId: null }).where(till());
-        onTestFinished(async () => {
-          await venue.db.update(devices).set({ receiptPrinterId }).where(till());
-        });
-      },
-      "whose print the box cannot write": async () => {
-        venue.db.run(sql`create trigger refuse_document before insert on print_jobs
-          when new.sale_id is not null begin select raise(abort, 'refused'); end`);
-        onTestFinished(() => {
-          venue.db.run(sql`drop trigger refuse_document`);
-        });
-      },
+    const causes: Record<string, () => Promise<void> | void> = {
+      "with no receipt printer": () => takeTheTillsPrinter(theTill()),
+      "whose print the box cannot write": () => refuseSalePrints(venue),
       "whose receipt printer is switched off": async () => {
-        const [{ receiptPrinterId }] = await venue.db.select().from(devices).where(till());
-        const printer = eq(printers.id, receiptPrinterId!);
+        const printer = eq(printers.id, await tillPrinter());
         await venue.db.update(printers).set({ active: false }).where(printer);
         onTestFinished(async () => {
           await venue.db.update(printers).set({ active: true }).where(printer);
@@ -1143,26 +1131,13 @@ describe("closing it", () => {
       },
     };
 
-    it.each<[keyof typeof causes, string | null, object, string[]]>([
-      ["with no receipt printer", "guest@example.test", { medium: "email" }, []],
-      ["with no receipt printer", null, { medium: "receipt", status: "failed" }, ["failed"]],
-      ["whose print the box cannot write", "guest@example.test", { medium: "email" }, []],
-      [
-        "whose print the box cannot write",
-        null,
-        { medium: "receipt", status: "failed" },
-        ["failed"],
-      ],
-      ["whose receipt printer is switched off", "guest@example.test", { medium: "email" }, []],
-      [
-        "whose receipt printer is switched off",
-        null,
-        { medium: "receipt", status: "failed" },
-        ["failed"],
-      ],
-    ])(
-      "on a till %s, its receipt emailed to %s: goes once as %o",
-      async (cause, recipient, delivery, alerts) => {
+    it.each(
+      Object.keys(causes).flatMap((cause) =>
+        ["guest@example.test", null].map((recipient) => [cause, recipient] as const),
+      ),
+    )(
+      "on a till %s, its receipt emailed to %s: emailed there once, or listed once with no address",
+      async (cause, recipient) => {
         await inTx(venue, (tx) => setReceiptContact(tx, "dining@example.test"));
         onTestFinished(() => inTx(venue, (tx) => setReceiptContact(tx)));
         const bill = await soupServed();
@@ -1173,7 +1148,7 @@ describe("closing it", () => {
             medium: "email",
             recipient,
           });
-        await causes[cause]();
+        await causes[cause]!();
         const request = await requestFor(bill);
         const filedBefore = (await filedSaleIds()).length;
 
@@ -1194,8 +1169,12 @@ describe("closing it", () => {
             .select()
             .from(invoiceDeliveries)
             .where(eq(invoiceDeliveries.saleId, corrective!)),
-        ).toMatchObject([{ recipient, ...delivery }]);
-        expect(await alertsOf(venue, corrective!)).toEqual(alerts);
+        ).toMatchObject([
+          recipient === null
+            ? { recipient, medium: "receipt", status: "failed" }
+            : { recipient, medium: "email" },
+        ]);
+        expect(await alertsOf(venue, corrective!)).toEqual(recipient === null ? ["failed"] : []);
       },
     );
 
@@ -2597,19 +2576,6 @@ describe("closing it", () => {
     });
 
     describe("its receipt", () => {
-      const till = () => eq(devices.id, venue.cfg.origin.deviceId);
-
-      const tillPrinter = async () =>
-        (await venue.db.select().from(devices).where(till()))[0]!.receiptPrinterId!;
-
-      async function withoutTillPrinter() {
-        const receiptPrinterId = await tillPrinter();
-        await venue.db.update(devices).set({ receiptPrinterId: null }).where(till());
-        onTestFinished(async () => {
-          await venue.db.update(devices).set({ receiptPrinterId }).where(till());
-        });
-      }
-
       const bills: [string, () => Promise<CloseBill>, number][] = [
         ["left unpaid", () => soupServed(), 600],
         ["of 0.00", () => freeWaterServed(), 0],
@@ -2650,7 +2616,7 @@ describe("closing it", () => {
       it.each(bills)(
         "%s: listed once as not delivered, on a till with no receipt printer",
         async (_, served, total) => {
-          await withoutTillPrinter();
+          await takeTheTillsPrinter(theTill());
           const { receiptPrint, printed, deliveries } = await delivered(await served(), total);
           expect(receiptPrint).toEqual({ status: "not_queued", thisDevice: true });
           expect(printed).toEqual([]);
@@ -2660,11 +2626,7 @@ describe("closing it", () => {
 
       it("whose print the box cannot write: answers so, and is listed", async () => {
         const bill = await soupServed();
-        venue.db.run(sql`create trigger refuse_document before insert on print_jobs
-          when new.sale_id is not null begin select raise(abort, 'refused'); end`);
-        onTestFinished(() => {
-          venue.db.run(sql`drop trigger refuse_document`);
-        });
+        refuseSalePrints(venue);
         const { receiptPrint, printed, deliveries } = await delivered(bill, 600);
         expect(receiptPrint).toEqual({ status: "not_queued", thisDevice: true });
         expect(printed).toEqual([]);

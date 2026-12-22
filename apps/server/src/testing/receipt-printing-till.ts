@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { onTestFinished } from "vitest";
 import { deviceProfiles, devices, withTransaction, type Database } from "@waitron/db";
 import { createPrinter } from "@waitron/printing";
@@ -55,4 +55,28 @@ export async function giveTheSecondTillAPrinter(venue: { db: Database; device2Id
     .set({ receiptPrinterId: printer.id })
     .where(eq(devices.id, venue.device2Id));
   return printer;
+}
+
+/** Leaves `venue`'s till with no receipt printer until the case ends. */
+export async function takeTheTillsPrinter(venue: { db: Database; deviceId: string }) {
+  const till = eq(devices.id, venue.deviceId);
+  const [was] = await venue.db
+    .select({ receiptPrinterId: devices.receiptPrinterId })
+    .from(devices)
+    .where(till);
+  if (was === undefined) throw new Error(`no device ${venue.deviceId}`);
+  onTestFinished(async () => {
+    await venue.db.update(devices).set(was).where(till);
+  });
+  await venue.db.update(devices).set({ receiptPrinterId: null }).where(till);
+}
+
+/** Makes the box refuse to write any print of a sale until the case ends, or until the case drops
+ * the trigger `refuse_document` itself. */
+export function refuseSalePrints(venue: { db: Database }) {
+  venue.db.run(sql`create trigger refuse_document before insert on print_jobs
+    when new.sale_id is not null begin select raise(abort, 'refused'); end`);
+  onTestFinished(() => {
+    venue.db.run(sql`drop trigger if exists refuse_document`);
+  });
 }

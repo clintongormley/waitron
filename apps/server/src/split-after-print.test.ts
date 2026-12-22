@@ -96,7 +96,7 @@ import {
 } from "./testing/order-venue.js";
 import * as fixture from "./testing/split-after-print-fixture.js";
 import { markDelivered, setReceiptContact } from "./testing/full-invoice-give-back.js";
-import { letTheTillPrintReceipts } from "./testing/receipt-printing-till.js";
+import { letTheTillPrintReceipts, takeTheTillsPrinter } from "./testing/receipt-printing-till.js";
 import { alertsOf } from "./testing/undelivered-alerts.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import "./errors.js";
@@ -803,7 +803,7 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
     const party = await printed("Tarta");
     const saleId = (await invoiceOf(party.tabId)).id;
     await letTheTillPrintReceipts(venue);
-    venue.db.run(sql`update devices set receipt_printer_id = null where id = ${venue.deviceId}`);
+    await takeTheTillsPrinter(venue);
     await inTx(venue, (tx) => setReceiptContact(tx, "venue@example.test"));
     onTestFinished(() => inTx(venue, (tx) => setReceiptContact(tx)));
     const mailApp = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });

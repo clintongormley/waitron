@@ -29,6 +29,8 @@ import { replaceRefused } from "./testing/customer-fix.js";
 import {
   giveTheSecondTillAPrinter,
   letTheTillPrintReceipts,
+  refuseSalePrints,
+  takeTheTillsPrinter,
 } from "./testing/receipt-printing-till.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import type { TenderRefundDeps } from "./tender-refunds.js";
@@ -1083,20 +1085,10 @@ describe("automatic filing of a correction whose money is all back", () => {
   });
 
   describe("where the correction a person's card leg files goes", () => {
-    const assignPrinter = (printerId: string | null) =>
-      v.db.run(
-        sql`update devices set receipt_printer_id = ${printerId} where id = ${v.cfg.origin.deviceId}`,
-      );
     const TILLS = {
       "a till that can print": () => {},
-      "a till whose print the box cannot write": () => {
-        v.db.run(sql`create trigger refuse_document before insert on print_jobs
-          when new.kind = 'document' begin select raise(abort, 'refused'); end`);
-        onTestFinished(() => {
-          v.db.run(sql`drop trigger if exists refuse_document`);
-        });
-      },
-      "a till with no receipt printer": () => assignPrinter(null),
+      "a till whose print the box cannot write": () => refuseSalePrints(v),
+      "a till with no receipt printer": () => takeTheTillsPrinter(v),
       "a till whose receipt printer is switched off": (printerId: string) => {
         v.db.run(sql`update printers set active = 0 where id = ${printerId}`);
       },
@@ -1156,7 +1148,7 @@ describe("automatic filing of a correction whose money is all back", () => {
       const t = await paidOnTheReader();
       await emailed(t.saleId);
       const correctionId = await open(t.saleId, "10.00");
-      TILLS[till](printer.id);
+      await TILLS[till](printer.id);
       const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
       onTestFinished(() => warned.mockRestore());
 
@@ -1175,7 +1167,7 @@ describe("automatic filing of a correction whose money is all back", () => {
       // Nothing stands in the way of a print or an email any more.
       v.db.run(sql`drop trigger if exists refuse_document`);
       v.db.run(sql`update printers set active = 1 where id = ${printer.id}`);
-      assignPrinter(printer.id);
+      v.db.run(sql`update devices set receipt_printer_id = ${printer.id} where id = ${v.deviceId}`);
       at(1);
       await sweepInvoiceCorrections(mailing, mailing.clock.now().instant);
       await recoverTenderRefunds(mailing);
@@ -1188,7 +1180,7 @@ describe("automatic filing of a correction whose money is all back", () => {
       const t = await paidOnTheReader();
       const correctionId = await open(t.saleId, "10.00");
       await cardLeg(t, correctionId, "10.00", standIn(true).backend);
-      assignPrinter(null);
+      await takeTheTillsPrinter(v);
 
       at(1);
       await sweepInvoiceCorrections(mailing, mailing.clock.now().instant);
