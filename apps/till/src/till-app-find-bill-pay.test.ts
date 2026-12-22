@@ -3764,13 +3764,16 @@ it.each(["collection", "table", "Counter", "failed quote", "amount"] as const)(
       {
         boxBalance,
         smallScreen: route === "Counter",
-        ...(route === "failed quote"
-          ? {
-              previewBillPayment: vi
-                .fn()
-                .mockRejectedValue({ code: "bill.allocation_changed", status: 409 }),
-            }
-          : {}),
+        previewBillPayment:
+          route === "failed quote"
+            ? vi.fn().mockRejectedValue({ code: "bill.allocation_changed", status: 409 })
+            : vi.fn().mockResolvedValue({
+                kind: "allocated",
+                applied: row.stillOwed,
+                charged: row.stillOwed,
+                tip: "0.00",
+                change: null,
+              }),
       },
     );
     emit(windowOf(el)!, "find-bill-close");
@@ -3779,9 +3782,9 @@ it.each(["collection", "table", "Counter", "failed quote", "amount"] as const)(
     emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row });
     if (route === "collection" || route === "Counter") {
       await vi.waitFor(() => expect(windowOf(el)?.bill?.stillOwed).toBe("40.00"));
-      await openPay(el);
+      await openCollectionPay(el);
     }
-    const panel = () => pay(el) ?? contribution(el);
+    const panel = () => dialog(el);
     if (route === "failed quote") {
       const next = () => panel()?.shadowRoot?.querySelector<HTMLElement>("[data-amount-continue]");
       await expect.poll(next).toBeTruthy();
@@ -3794,7 +3797,10 @@ it.each(["collection", "table", "Counter", "failed quote", "amount"] as const)(
           ? codeMessage("bill.allocation_changed")
           : `The earlier card payment of ${money("42.00")} was declined. ${money("40.00")} is still owed.`,
       );
-    expect(panel()?.amount).toBe("40.00");
+    if (route === "collection" || route === "Counter") {
+      expect(panel()?.balance?.outstanding).toBe("40.00");
+      expect(amountOn(panel()!)).toBe(money("40.00"));
+    } else expect(panel()?.amount).toBe("40.00");
     if (route === "table" || route === "amount" || route === "collection") {
       const dialog = panel()!;
       const root = dialog.shadowRoot!;
@@ -3820,7 +3826,7 @@ it("uses the earlier card sentence for a whole card owed without a tip", async (
       getFindBill: vi.fn().mockResolvedValue({ ...found, failedCountedCard: "52.00" }),
     },
   );
-  const shown = await openPay(el);
+  const shown = await openCollectionPay(el);
   expect(shownLine(shown)).toBe(t("bill_pay.late_not_charged").replace("{amount}", money("52.00")));
 });
 
