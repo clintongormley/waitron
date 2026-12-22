@@ -13,6 +13,13 @@ const now = new Date("2026-11-13T12:00:00Z");
 it.each([
   {
     locale: "gl-ES",
+    venueLocale: "en-GB",
+    cloudLocale: "en-GB",
+    subject: expected.gl.addressSubject,
+    text: expected.gl.address,
+  },
+  {
+    locale: "gl-ES",
     venueLocale: "es-ES",
     subject: expected.gl.addressSubject,
     text: expected.gl.address,
@@ -26,6 +33,7 @@ it.each([
   {
     locale: "en-GB",
     venueLocale: "es-ES",
+    cloudLocale: "en-GB",
     subject: "Your sign-in email was changed",
     text: "Editor changed the email address you sign in with at Corner Bistro on 13 Nov 2026 13:00. Messages for your account now go to the new address.",
   },
@@ -43,7 +51,7 @@ it.each([
   },
 ])(
   "sends to the old address using person $locale before venue $venueLocale",
-  async ({ locale, venueLocale, subject, text }) => {
+  async ({ locale, venueLocale, subject, text, cloudLocale }) => {
     await seedVenue(suite.db, { name: "Corner Bistro" });
     const editor = locale === null ? "E".repeat(79) + "\u{1F37D}" : "Editor";
     const fullEditor = locale === null ? editor + "2 long name" : editor;
@@ -87,7 +95,7 @@ it.each([
     expect((await compose.mock.results[0]!.value).staffNotice).toEqual({
       class: "email_changed",
       displayName: "Corner Bistro",
-      locale: locale === "en-GB" ? "en-GB" : "es-ES",
+      locale: cloudLocale ?? "es-ES",
       timeZone: "Europe/Madrid",
       expiresAt: "2026-11-14T12:00:00.000Z",
       facts: { editorName: editor, at: "2026-11-13T12:00:00.000Z" },

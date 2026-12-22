@@ -89,9 +89,10 @@ their full text.
   the same regional names. The watcher confirmed on 11 December that this covers the kitchen notice
   display in stage 4.
 
+- On 1 December 2026 the watcher chose Spanish as the staff default in provinces 03, 07, 08, 12, 17, 25, 43 and 46.
 - On 30 November 2026 at 19:28, the owner chose “Suggest Spanish (Recommended)” for new venues in
   03, 12 and 46. The Spain pack offers Valencian and suggests Spanish there. It keeps saved
-  Spanish choices and Catalonia’s fixed Catalan default.
+  Spanish choices and Catalonia’s fixed Catalan receipt default.
 - In the same picker the owner chose “Catalan+Valencian first (Recommended)” for staff interfaces.
   Both answers are recorded in `20261130-1922-K-c125-rollout.md` and were relayed to Lane K at 19:28.
 - A Valencian receipt uses the venue’s main content language for recorded dish names, regardless
