@@ -12,50 +12,77 @@ The lane I queue assigns A1912. Its backlog gives no owner wording. The owner ch
 
 ## Remaining sites and files
 
-Under `apps/dashboard/src`, S means screens and W widgets. Modules use `packages/<name>/src/dashboard`. Omit `.ts`. Open PR 1 within three hours. PRs 2 and 3 need separate watcher clearance. At the cited lines, replace blank waits or loading text with FirstListRead, local read errors with dashboardReadNotice (modules use firstReadNotice), empty list text with emptyReadMessage and action errors with formMessage or list-refusal-actions according to placement.
+Under `apps/dashboard/src`, S means screens and W widgets. Modules use `packages/<name>/src/dashboard`. Omit `.ts`. Open PR 1 within three hours. PRs 2 through 4 need separate watcher clearance. At the cited lines, replace blank waits or loading text with FirstListRead, local read errors with dashboardReadNotice (modules use firstReadNotice), empty list text with emptyReadMessage and action errors with formMessage or list-refusal-actions according to placement.
 
-### PR 1 · Lists, people and catalogue
+### PR 1 · Lists and reports
 
-- **First reads** · S dashboard-overview-screen:160 (sales, overdue), dashboard-sales-screen:668 (printers), content-languages-screen:577 (gaps), menus-screen:730,2823 (publication status and heading). In menu-list-cells:150,187 and PR 2’s device-profiles-list:174,182,284 use one plain `wt-placeholder` per loading cell as in modules-screen:392–395. **Loading and failure** · W handover-report-warning:66 (Sales and VAT), person-edit:581,681 (languages, staff and access roles), fresh-sign-in:270 (profile). Replace the separate retry for attendance-export-dialog:377 options with the shared panel.
-- **Failures** · S Invoices, tax-office-screen:933 first page (`readError`, preserve filter validation), More (:955) and adjustments/adjustment-report-screen:1184 Show more (same filters and cursor). Keep Menus’ list panel. Group editor failures for selected status, included menus (reset alert at line 3337, retry `#watchListStatuses`) and periods. W product-browser:893 folder impact, product-editor:1582 and unit-form:580,599 usage, S modifiers-screen:903 / W extra-list-form:1041 lookups, S content-languages-screen:550. Keep the conflict refusal and Reload button in W menu-patch-dialog:915 and media/image-library:1178. Only a subsequent failed read (`reloadFailure`) gets the panel.
-- **Empty** · dashboard-app:3521 and dashboard-app.styles navigation search (keep live region), S dashboard-sales-screen:730 printers, W invoice-customer-dialog:335 results, menu-patch-dialog:1052 matches. **Refusals** · W content-suggestions-bar:156 run and menu-online-save:750 copy. Keep consent controls.
-
-Move refusal formatting from menu-patch-dialog to menu-patch-refusals, tally functions from adjustment-report-screen to adjustment-tallies and copy feedback from menu-online-save to menu-online-copy-status. Move inline styles for product-browser and modifiers-screen to their listed sibling style files where space is needed. Move PHOTO_REFUSALS and refusalField from image-library to image-library-refusals if needed. Keep all limits. Remove the invoice More entry from architecture. Include the watcher’s 23:09 A2223 instruction to raise the root Node minimum to 26 and remove the dependency entry, its bundle and the backlog index line. Leave published manifests alone.
+The watcher split the work on 22 December at 01:02. Cover Overview, Sales printers, Translations including suggestions, Menus list and editor publication checks, Sales and VAT handover checks and attendance export options. Keep invoice filter validation and retry Invoices More and Adjustments Show more with the same filters and cursor. Show one reset reason for grouped menu failures. Remove only the invoice More backlog sentence for A1799. Include A2223 per the watcher on 21 December at 23:09. Raise the root Node minimum to 26 and remove its backlog entry, bundle and index line. Leave published manifests alone.
 
 Design rule change: None. Apply the existing list, read and refusal patterns.
 
 ```
 Land-check:
-product: 420-650
-tests: 220-360
+product: 220-310
+tests: 240-340
+files:
+- apps/dashboard/src/i18n/strings.ts
+- apps/dashboard/src/i18n/strings/hours-gl.ts
+- apps/dashboard/src/i18n/strings/hours.ts
+- apps/dashboard/src/i18n/strings/invoices.ts
+- apps/dashboard/src/i18n/strings/menu-structure-gl.ts
+- apps/dashboard/src/i18n/strings/menu-structure.ts
+- apps/dashboard/src/i18n/strings/tax-gl.ts
+- apps/dashboard/src/screens/content-languages-screen.test.ts
+- apps/dashboard/src/screens/content-languages-screen.translate-all.test.ts
+- apps/dashboard/src/screens/content-languages-screen.ts
+- apps/dashboard/src/screens/dashboard-overview-screen.test.ts
+- apps/dashboard/src/screens/dashboard-overview-screen.ts
+- apps/dashboard/src/screens/dashboard-sales-screen.test.ts
+- apps/dashboard/src/screens/dashboard-sales-screen.ts
+- apps/dashboard/src/screens/menu-list-cells.ts
+- apps/dashboard/src/screens/menus-screen.heading.test.ts
+- apps/dashboard/src/screens/menus-screen.test.ts
+- apps/dashboard/src/screens/menus-screen.ts
+- apps/dashboard/src/screens/tax-office-screen.test.ts
+- apps/dashboard/src/screens/tax-office-screen.ts
+- apps/dashboard/src/widgets/attendance-export-dialog.test.ts
+- apps/dashboard/src/widgets/attendance-export-dialog.ts
+- apps/dashboard/src/widgets/content-suggestions-bar.test.ts
+- apps/dashboard/src/widgets/content-suggestions-bar.ts
+- apps/dashboard/src/widgets/handover-report-warning.test.ts
+- apps/dashboard/src/widgets/handover-report-warning.ts
+- docs/backlog.md
+- docs/backlog/architecture.md
+- docs/backlog/dependencies.md
+- docs/superpowers/plans/2026-12-21-i-a2225-dashboard-states.md
+- package.json
+- packages/adjustments/src/dashboard/adjustment-report-screen.test.ts
+- packages/adjustments/src/dashboard/adjustment-report-screen.ts
+- packages/adjustments/src/dashboard/strings.ts
+```
+
+### PR 2 · People, catalogue and search
+
+Use shared loading and retry for W person-edit:581,681 (languages, staff and access roles) and fresh-sign-in:270 (profile). Cover failed reads in W product-browser:893 folder impact, product-editor:1582 and unit-form:580,599 usage, S modifiers-screen:903 and W extra-list-form:1041 lookups. Keep the conflict refusal and Reload button in W menu-patch-dialog:915 and media/image-library:1178. Only a subsequent failed read gets the panel. Use shared empty messages for dashboard-app:3521 navigation search (keep live region), W invoice-customer-dialog:335 results and menu-patch-dialog:1052 matches. Use shared feedback for W menu-online-save:750 copy.
+
+Move menu patch refusal formatting and copy feedback to the listed siblings. Extract product browser and modifier styles and image library refusal helpers if needed to keep the size limits.
+
+Design rule change: None. Apply the existing list, read and refusal patterns.
+
+```
+Land-check:
+product: 170-400
+tests: 100-240
 files:
 - apps/dashboard/src/dashboard-app.ts
 - apps/dashboard/src/dashboard-app.test.ts
 - apps/dashboard/src/dashboard-app.styles.ts
-- apps/dashboard/src/screens/dashboard-overview-screen.ts
-- apps/dashboard/src/screens/dashboard-overview-screen.test.ts
-- apps/dashboard/src/screens/dashboard-sales-screen.ts
-- apps/dashboard/src/screens/dashboard-sales-screen.test.ts
-- apps/dashboard/src/screens/content-languages-screen.ts
-- apps/dashboard/src/screens/content-languages-screen.test.ts
-- apps/dashboard/src/screens/menus-screen.ts
-- apps/dashboard/src/screens/menus-screen.test.ts
-- apps/dashboard/src/screens/menu-list-cells.ts
-- apps/dashboard/src/screens/tax-office-screen.ts
-- apps/dashboard/src/screens/tax-office-screen.test.ts
 - apps/dashboard/src/screens/modifiers-screen.ts
 - apps/dashboard/src/screens/modifiers-screen.test.ts
-- apps/dashboard/src/widgets/handover-report-warning.ts
-- apps/dashboard/src/widgets/handover-report-warning.test.ts
 - apps/dashboard/src/widgets/person-edit.ts
 - apps/dashboard/src/widgets/person-edit.test.ts
 - apps/dashboard/src/widgets/fresh-sign-in.ts
 - apps/dashboard/src/widgets/fresh-sign-in.test.ts
-- apps/dashboard/src/widgets/attendance-export-dialog.ts
-- apps/dashboard/src/widgets/attendance-export-dialog.test.ts
-- apps/dashboard/src/i18n/strings.ts
-- apps/dashboard/src/i18n/strings/hours.ts
-- apps/dashboard/src/i18n/strings/hours-gl.ts
 - apps/dashboard/src/widgets/product-browser.ts
 - apps/dashboard/src/widgets/product-browser.test.ts
 - apps/dashboard/src/widgets/product-editor.ts
@@ -68,11 +95,7 @@ files:
 - apps/dashboard/src/widgets/menu-patch-dialog.test.ts
 - apps/dashboard/src/widgets/invoice-customer-dialog.ts
 - apps/dashboard/src/widgets/invoice-customer-dialog.test.ts
-- apps/dashboard/src/widgets/content-suggestions-bar.ts
-- apps/dashboard/src/widgets/content-suggestions-bar.test.ts
 - apps/dashboard/src/widgets/menu-online-save.ts
-- packages/adjustments/src/dashboard/adjustment-report-screen.ts
-- packages/adjustments/src/dashboard/adjustment-report-screen.test.ts
 - packages/media/src/dashboard/image-library.ts
 - packages/media/src/dashboard/image-library.test.ts
 - apps/dashboard/src/widgets/menu-patch-refusals.ts
@@ -80,20 +103,14 @@ files:
 - apps/dashboard/src/widgets/menu-online-copy-status.ts
 - apps/dashboard/src/screens/modifiers-screen-styles.ts
 - packages/media/src/dashboard/image-library-refusals.ts
-- packages/adjustments/src/dashboard/adjustment-tallies.ts
-- docs/backlog.md
-- docs/backlog/architecture.md
 - docs/backlog/dashboard.md
-- package.json
-- docs/backlog/dependencies.md
-- docs/superpowers/plans/2026-12-21-i-a2225-dashboard-states.md
 ```
 
-### PR 2 · Settings, equipment and module windows
+### PR 3 · Settings, equipment and module windows
 
 - **Loading and failure** · S cloud-services-screen:262,1074 (recovery, billing, emergency, people), diagnostics-screen:417 descriptions, servers-screen:857 handover profile, box-wifi-dialog:133 scan, floor-plan-editor:1468 opening and refresh, printers-screen:4711 / W printer-add-purpose:223 choices, daily-report-mail-form:187, theme-logo-print:172. **Loading** · S device-profiles-list:286 scope and usage, devices-screen:2269 printer choices, W equipment-qr-label:248 printers. **Failures** · S upgrade-settings-dialog:116, payments-screen:2167 discovery, venue-printers-box:180 reread, W equipment-profile-picker:141.
 - **venue-service** · opening-hours-screen:1741 with calendar-now:214 and calendar-selection:281 (current month and selected date), special-day-painter:1832 / painter-frame:335 item failure, department-settings:1152 transfer loading, prep-stations-screen:1342 Pass coverage failure and :1265 empty preview. Use wt-delete-dialog’s `readErrorKeepsImpact` as in period-delete-dialog:337 for season-delete-dialog:111 loading (retain `prep.delete_loading` for station-delete-copy:112) and failed impact, preserving Delete when effects are unknown.
-- **Empty** · Wi-Fi :236, W reader-used-by:56, print-job-reprint-dialog:137. **Refusals** · S device-profiles-screen:2581 unavailable target, floor-plan-editor:1464 missing zone, email-settings-panel:381 Cloud actions, W equipment-qr-label:205 copy, equipment-nfc-sticker:199 write/lock. Keep CSS in PR 1. In PR 2 remove together the unused Dashboard `.error` selectors and guard allowances (S menu-list-layout, email-settings-panel, recovery-pack-card, venue-defaults-panel, venue-privacy-panel and W hours-record).
+- **Empty** · Wi-Fi :236, W reader-used-by:56, print-job-reprint-dialog:137. **Refusals** · S device-profiles-screen:2581 unavailable target, floor-plan-editor:1464 missing zone, email-settings-panel:381 Cloud actions, W equipment-qr-label:205 copy, equipment-nfc-sticker:199 write/lock. Keep CSS in PR 1. In PR 3 remove together the unused Dashboard `.error` selectors and guard allowances (S menu-list-layout, email-settings-panel, recovery-pack-card, venue-defaults-panel, venue-privacy-panel and W hours-record).
 
 Move opening-hours-screen’s inline styles to opening-hours-screen-styles within the current cap.
 
@@ -171,7 +188,7 @@ files:
 - docs/backlog/dashboard.md
 ```
 
-### PR 3 · Fiscal Dashboard only
+### PR 4 · Fiscal Dashboard only
 
 Use the shared empty sentence for fiscal-filing-screen:426 warnings and shared action feedback for certificate-diagnosis:181 copy failure. Check both in their browser suites. Leave the invoice, filing and certificate guides alone unless their words become wrong, then name the affected guides here before editing.
 
