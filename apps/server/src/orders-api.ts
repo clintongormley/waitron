@@ -45,7 +45,7 @@ import type { TradingContext } from "./trading-context.js";
 import type { Logger } from "./logger.js";
 import { reprintOrderReceipt } from "./orders-reprint.js";
 import { saleOfOrder } from "./orders-sale.js";
-import { readInvoiceForDownload } from "./orders-invoice-pdf.js";
+import { readInvoiceForDownload, recordDownload } from "./orders-invoice-pdf.js";
 import { renderInvoicePdf } from "./invoice-pdf.js";
 import { assertDeviceCapability } from "./device-session.js";
 import { expireInvoiceDeliveryClaims } from "./invoice-delivery.js";
@@ -176,6 +176,14 @@ export function mountOrdersApi(app: Hono, deps: OrdersApiDeps, log: Logger): voi
       log("warn", "invoice_delivery.email_check_failed", { errorCode: codeOf(error) });
       return false;
     });
+
+  /** For a write: the check is over before the write lock is taken, and one that failed throws only
+   * where its answer is asked for, so a repeated request is still answered. */
+  const settledEmailTransport = async (): Promise<() => Promise<boolean>> => {
+    const check = deps.invoiceEmailAvailable();
+    await check.catch(() => {});
+    return () => check;
+  };
 
   /** The sale {@link saleOfOrder} finds for `id`, once the session's person holds `report.export`. */
   const exportableSale = async (
@@ -328,7 +336,7 @@ export function mountOrdersApi(app: Hono, deps: OrdersApiDeps, log: Logger): voi
         if (typeof body.recipient !== "string" || !isValidEmail(body.recipient))
           throw invalid("recipient");
         const recipient = body.recipient.trim();
-        const transport = await deps.invoiceEmailAvailable();
+        const transport = await settledEmailTransport();
         const attempt = await withTransaction(deps.db, async (tx) => {
           const {
             saleId: ownSaleId,
@@ -340,7 +348,7 @@ export function mountOrdersApi(app: Hono, deps: OrdersApiDeps, log: Logger): voi
               requestKey,
               personId,
               recipient,
-              transport: () => Promise.resolve(transport),
+              transport,
             });
           const { documents, owedEarlier } = await billDocumentsOf(
             tx,
@@ -398,13 +406,13 @@ export function mountOrdersApi(app: Hono, deps: OrdersApiDeps, log: Logger): voi
       if (!isUuid(id)) throw new AppError("working_order.not_found", { workingOrderId: id });
       const body = await readJsonBody<Record<string, unknown>>(c);
       const requestKey = requireBodyUuid(body.requestKey, "requestKey");
-      const transport = await deps.invoiceEmailAvailable();
+      const transport = await settledEmailTransport();
       const attempt = await withTransaction(deps.db, async (tx) => {
         const { saleId, personId } = await exportableSale(tx, sessionId, id);
         return retryEmailDelivery(tx, saleId, c.req.param("deliveryId"), {
           requestKey,
           personId,
-          transport: () => Promise.resolve(transport),
+          transport,
         });
       });
       return c.json(attempt);
@@ -416,14 +424,19 @@ export function mountOrdersApi(app: Hono, deps: OrdersApiDeps, log: Logger): voi
       const sessionId = requireManagementSession(c);
       const id = c.req.param("id").toLowerCase();
       if (!isUuid(id)) throw new AppError("working_order.not_found", { workingOrderId: id });
-      const { document, fileName } = await withTransaction(deps.db, async (tx) => {
-        const { authorizedBy } = await authorizeManager(tx, {
-          managementSessionId: sessionId,
-          permission: "report.export",
-        });
-        return readInvoiceForDownload(tx, deps, id, authorizedBy);
-      });
+      const { saleId, personId, document, fileName } = await withTransaction(
+        deps.db,
+        async (tx) => {
+          const { authorizedBy } = await authorizeManager(tx, {
+            managementSessionId: sessionId,
+            permission: "report.export",
+          });
+          return { personId: authorizedBy, ...(await readInvoiceForDownload(tx, deps, id)) };
+        },
+      );
       const bytes = await renderInvoicePdf(document);
+      // Its own transaction: drawing the PDF must not hold the write lock.
+      await withTransaction(deps.db, (tx) => recordDownload(tx, saleId, personId));
       return c.body(new Uint8Array(bytes), 200, {
         "content-type": "application/pdf",
         "content-disposition": `attachment; filename="${fileName}"`,

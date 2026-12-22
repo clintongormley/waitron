@@ -18,22 +18,21 @@ export function invoicePdfFileName(code: string, number: number): string {
   return `${code.replace(/[^A-Za-z0-9_.-]/g, "_")}-${number}.pdf`;
 }
 
-/** The full invoice of the sale {@link saleOfOrder} finds, as a duplicate, with the download recorded; writes no delivery row. */
+/** The full invoice of the sale {@link saleOfOrder} finds, as a duplicate; writes nothing. */
 export async function readInvoiceForDownload(
   tx: Transaction,
   deps: { backend: FiscalBackend; tradingContext: TradingContext },
   orderId: string,
-  personId: string,
-): Promise<{ document: ReceiptDocumentInput; fileName: string }> {
+): Promise<{ saleId: string; document: ReceiptDocumentInput; fileName: string }> {
   const { id: saleId } = await saleOfOrder(tx, orderId);
   const document = await readInvoiceDocument(deps.backend, tx, deps.tradingContext, saleId);
-  await recordDownload(tx, saleId, personId);
   const [sale] = await tx
     .select({ code: invoiceSeries.code, number: sales.invoiceNumber })
     .from(sales)
     .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
     .where(eq(sales.id, saleId));
   return {
+    saleId,
     document: { ...document, duplicate: true },
     fileName: invoicePdfFileName(sale!.code, sale!.number),
   };
@@ -63,18 +62,6 @@ export function rememberedReceiptPrinters(): ReceiptPrinterOf {
 export type SaleCopy = { code: string; number: number; workingOrderId: string | null } & (
   { kind: "invoice"; document: ReceiptDocumentInput } | { kind: "ticket"; drawing: TicketDrawing }
 );
-
-/** `copyOfSale` with the download recorded. */
-export async function readSaleCopy(
-  tx: Transaction,
-  deps: { backend: FiscalBackend; tradingContext: TradingContext },
-  saleId: string,
-  personId: string,
-): Promise<SaleCopy> {
-  const copy = await copyOfSale(tx, deps, saleId);
-  await recordDownload(tx, saleId, personId);
-  return copy;
-}
 
 /**
  * Any issued sale as a duplicate in its original format: a sale naming no customer (an F2 or R5)
@@ -128,6 +115,11 @@ export function renderSaleCopy(copy: SaleCopy): Promise<Buffer> {
   return copy.kind === "ticket" ? renderTicketPdf(copy.drawing) : renderInvoicePdf(copy.document);
 }
 
-async function recordDownload(tx: Transaction, saleId: string, personId: string): Promise<void> {
+/** Called once the PDF is drawn and before its bytes are answered. */
+export async function recordDownload(
+  tx: Transaction,
+  saleId: string,
+  personId: string,
+): Promise<void> {
   await tx.insert(invoicePdfDownloads).values({ saleId, personId });
 }

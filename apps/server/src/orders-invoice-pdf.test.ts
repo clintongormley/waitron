@@ -47,6 +47,12 @@ import type { TaxOfficeMonthBuilds } from "./tax-office-month-builds.js";
 import { sessionHolding } from "./testing/session-holding.js";
 import { readInvoiceDocument } from "./invoice-document.js";
 import { previewA4Invoice } from "./print-job-a4.js";
+import { renderInvoicePdf } from "./invoice-pdf.js";
+
+vi.mock("./invoice-pdf.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./invoice-pdf.js")>();
+  return { ...actual, renderInvoicePdf: vi.fn(actual.renderInvoicePdf) };
+});
 
 let venue: OrderVenue;
 let managerDashboard = "";
@@ -176,6 +182,19 @@ const downloadsOf = (saleId: string) =>
     tx.select().from(invoicePdfDownloads).where(eq(invoicePdfDownloads.saleId, saleId)),
   );
 
+/** Runs `act` while the database refuses to record a download. */
+async function withDownloadsRefused(act: () => Promise<void>) {
+  await inTx(venue, async (tx) =>
+    tx.execute(sql`create trigger refuse_downloads before insert on invoice_pdf_downloads
+      begin select raise(abort, 'no download recorded'); end`),
+  );
+  try {
+    await act();
+  } finally {
+    await inTx(venue, async (tx) => tx.execute(sql`drop trigger refuse_downloads`));
+  }
+}
+
 describe("dashboard invoice PDF download", () => {
   it("refuses a supervisor and a staff member, writing nothing", async () => {
     const { billId, saleId } = await fullInvoice();
@@ -229,6 +248,27 @@ describe("dashboard invoice PDF download", () => {
     expect(await downloadsOf(saleId)).toEqual([
       expect.objectContaining({ saleId, personId: manager!.id }),
     ]);
+  });
+
+  it("records no download when the PDF cannot be drawn", async () => {
+    const { billId, saleId } = await fullInvoice();
+    vi.mocked(renderInvoicePdf).mockRejectedValueOnce(new Error("no font"));
+    expect(await download(managerDashboard, billId)).toMatchObject({
+      status: 500,
+      code: "server.internal",
+    });
+    expect(await downloadsOf(saleId)).toEqual([]);
+  });
+
+  it("gives no PDF when its download cannot be recorded", async () => {
+    const { billId, saleId } = await fullInvoice();
+    await withDownloadsRefused(async () => {
+      expect(await download(managerDashboard, billId)).toMatchObject({
+        status: 500,
+        code: "server.internal",
+      });
+    });
+    expect(await downloadsOf(saleId)).toEqual([]);
   });
 
   it("gives an administrator the PDF too, one audit row per download", async () => {
@@ -403,6 +443,27 @@ describe("tax office invoice PDF", () => {
       ...before,
       invoice_pdf_downloads: before.invoice_pdf_downloads! + 1,
     });
+  });
+
+  it("records no download when the PDF cannot be drawn", async () => {
+    const { saleId } = await fullInvoice();
+    vi.mocked(renderInvoicePdf).mockRejectedValueOnce(new Error("no font"));
+    expect(await saleDownload(managerDashboard, saleId)).toMatchObject({
+      status: 500,
+      code: "server.internal",
+    });
+    expect(await downloadsOf(saleId)).toEqual([]);
+  });
+
+  it("gives no PDF when its download cannot be recorded", async () => {
+    const { saleId } = await fullInvoice();
+    await withDownloadsRefused(async () => {
+      expect(await saleDownload(managerDashboard, saleId)).toMatchObject({
+        status: 500,
+        code: "server.internal",
+      });
+    });
+    expect(await downloadsOf(saleId)).toEqual([]);
   });
 
   it("answers an unknown sale with invoice_delivery.not_found, writing nothing", async () => {

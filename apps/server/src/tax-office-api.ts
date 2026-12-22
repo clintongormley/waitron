@@ -28,7 +28,7 @@ import type { Logger } from "./logger.js";
 import {
   copyOfSale,
   invoicePdfFileName,
-  readSaleCopy,
+  recordDownload,
   renderSaleCopy,
   type SaleCopy,
 } from "./orders-invoice-pdf.js";
@@ -209,14 +209,16 @@ export function mountTaxOfficeApi(app: Hono, deps: TaxOfficeApiDeps, log: Logger
       const sessionId = requireManagementSession(c);
       const saleId = c.req.param("saleId").toLowerCase();
       if (!isUuid(saleId)) throw new AppError("invoice_delivery.not_found", {});
-      const copy = await withTransaction(deps.db, async (tx) => {
+      const { copy, personId } = await withTransaction(deps.db, async (tx) => {
         const { authorizedBy } = await authorizeManager(tx, {
           managementSessionId: sessionId,
           permission: "invoice.inspect",
         });
-        return readSaleCopy(tx, deps, saleId, authorizedBy);
+        return { copy: await copyOfSale(tx, deps, saleId), personId: authorizedBy };
       });
       const bytes = await renderSaleCopy(copy);
+      // Its own transaction: drawing the PDF must not hold the write lock.
+      await withTransaction(deps.db, (tx) => recordDownload(tx, saleId, personId));
       return c.body(new Uint8Array(bytes), 200, {
         "content-type": "application/pdf",
         "content-disposition": `attachment; filename="${invoicePdfFileName(copy.code, copy.number)}"`,

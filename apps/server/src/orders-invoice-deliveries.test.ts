@@ -860,6 +860,50 @@ describe("dashboard email", () => {
     expect(await deliveriesOf(saleId)).toHaveLength(2);
   });
 
+  it("answers a queued email request or retry sent again while the mail check fails", async () => {
+    email.transport = true;
+    const { billId, saleId } = await fullInvoice();
+    const key = randomUUID();
+    const queued = await emailIt(venue.adminDashboard, billId, { requestKey: key });
+    expect(queued.status).toBe(200);
+    const other = await fullInvoice();
+    const failed = await failedEmail(other.billId, other.saleId);
+    const retryKey = randomUUID();
+    const retried = await retry(venue.adminDashboard, other.billId, failed, retryKey);
+    expect(retried.status).toBe(200);
+
+    email.transport = new Error("credentials unreadable");
+    try {
+      expect(await emailIt(venue.adminDashboard, billId, { requestKey: key })).toEqual(queued);
+      expect(await retry(venue.adminDashboard, other.billId, failed, retryKey)).toEqual(retried);
+    } finally {
+      email.transport = true;
+    }
+    expect(await deliveriesOf(saleId)).toHaveLength(1);
+    expect(await deliveriesOf(other.saleId)).toHaveLength(2);
+  });
+
+  it("fails a new email request or retry while the mail check fails, writing nothing", async () => {
+    email.transport = true;
+    const { billId, saleId } = await fullInvoice();
+    const other = await fullInvoice();
+    const failed = await failedEmail(other.billId, other.saleId);
+    const before = await deliveryCount();
+
+    email.transport = new Error("credentials unreadable");
+    try {
+      for (const answer of [
+        await emailIt(venue.adminDashboard, billId),
+        await retry(venue.adminDashboard, other.billId, failed),
+      ])
+        expect(answer).toMatchObject({ status: 500, json: { code: "server.internal" } });
+    } finally {
+      email.transport = true;
+    }
+    expect(await deliveriesOf(saleId)).toEqual([]);
+    expect(await deliveryCount()).toBe(before);
+  });
+
   it("refuses a key used by an email request as a retry, and the reverse, changing nothing", async () => {
     email.transport = true;
     const { billId, saleId } = await fullInvoice();
