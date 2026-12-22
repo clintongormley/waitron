@@ -212,10 +212,12 @@ moves no money); a take-off is final, and a refund of it is refused `bill.refund
 the meal comes to less, a `sale.rectify` holder can keep the difference: the bill's invoice comes to
 €0.00 and the difference stays declared on the payment's own invoice. No-show and Cancel on a
 booking whose payment is still waiting, and Refund… on that payment, file the corrective that takes it to zero, recorded in
-`advance_outcomes` as kept or given back. Record a payment's receipt or full invoice, and the correction No-show, Cancel or Refund… files for a
-payment whose receipt or invoice was not emailed, print on the venue's receipt or invoice
+`advance_outcomes` as kept or given back. Staff choose to print or email Record a payment's receipt or full invoice
+(`apps/server/src/booking-payment-delivery.ts`); with no printer and no email the payment is recorded and its receipt
+is listed as not delivered. The correction No-show, Cancel or Refund… files for a
+payment whose receipt or invoice was not emailed prints on the venue's receipt or invoice
 printer chosen on the Printers page (`apps/server/src/venue-print.ts`); with none chosen nothing
-prints and they are recorded as not delivered (owner, 2026-12-20: "Main printer, automatic. but we should have a setting
+prints and it is recorded as not delivered (owner, 2026-12-20: "Main printer, automatic. but we should have a setting
 for a receipt printer and an invoice printer for the venue"). Piece 5 still owes giving the difference back
 (`correctAdvance`). Recording the VAT given back waits for the adviser's Q9 and the owner; D4's tip choice is
 held until the adviser answers Q8. Where the company can pay afterwards instead, the dinner can

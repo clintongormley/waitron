@@ -51,10 +51,9 @@ An administrator without a password cannot use that recovery action.
 ## Record a booking's payment {#booking-payment-record}
 
 When a company pays for its booking before the day, by bank transfer, record the payment against
-the booking. Waitron issues the company its receipt or full invoice straight away and prints it on
-the venue's receipt or invoice printer, when one is chosen
-([Venue printers](printers.md#venue-printers)). On the night staff take the payment off the table's
-bill instead of charging it again ([Take off a booking's payment](table-service.md#booking-payment)).
+the booking. Waitron issues the company its receipt or full invoice straight away and prints or
+emails it, as you choose. On the night staff take the payment off the table's bill instead of
+charging it again ([Take off a booking's payment](table-service.md#booking-payment)).
 You need **Manage bookings**, which managers have by default.
 
 In **Bookings**, find the booking and choose **Record a payment…** (in its row menu on a phone).
@@ -62,8 +61,17 @@ You can record a payment while the booking is **Booked**.
 Enter the **Amount** and, in **Received
 on**, the day the transfer arrived, which cannot be after today. Choose **Deposit** for money that
 holds the booking, or **Advance payment** for money paid towards the meal; neither is chosen until
-you pick one. Choose **Receipt**, or **Full invoice** and the company's name, tax number, address
-and country, then **Record payment**.
+you pick one.
+
+Choose **Print receipt** and a **Receipt printer**, or **Email receipt** and enter the address. The
+list starts on the venue's own printer when one is set
+([Venue printers](printers.md#venue-printers)). For a full invoice, choose **Full invoice instead**,
+enter the company's name, tax number, address and country, and choose **Print invoice** or **Email
+invoice**. Then choose **Record payment**.
+
+If the receipt cannot be printed or emailed, you can still record the payment, and the dashboard
+has an alert for its receipt ([Print from dashboard Orders](table-service.md#dashboard-documents)).
+**Full invoice instead** shows only when the invoice can be printed or emailed.
 
 The receipt or invoice is dated the day you record it and has one line naming the booking's date
 and number of guests, at the dine-in VAT rate of the day the money arrived. When the money arrived

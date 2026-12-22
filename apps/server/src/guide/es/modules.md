@@ -53,10 +53,9 @@ Un administrador sin contraseña no puede usar esa acción de recuperación.
 ## Registrar el pago de una reserva {#booking-payment-record}
 
 Cuando una empresa paga su reserva antes del día, por transferencia, registra el pago en la
-reserva. Waitron emite en ese momento el ticket o la factura completa a la empresa y lo imprime en la
-impresora de tickets o de facturas del local, si hay una elegida
-([Impresoras del local](printers.md#venue-printers)). La noche de la reserva el personal descuenta el
-pago de la cuenta de la mesa en lugar de volver a cobrarlo
+reserva. Waitron emite en ese momento el ticket o la factura completa a la empresa y lo imprime o lo
+envía por correo, según elijas. La noche de la reserva el personal descuenta el pago de la cuenta de
+la mesa en lugar de volver a cobrarlo
 ([Descontar el pago de una reserva](table-service.md#booking-payment)). Necesitas **Gestionar
 reservas**, que los encargados tienen por defecto.
 
@@ -64,8 +63,18 @@ En **Reservas**, busca la reserva y elige **Registrar un pago…** (en el menú 
 móvil). Puedes registrar un pago mientras la reserva tenga el estado **Reservada**. Introduce el **Importe** y, en **Recibido el**, el día
 en que llegó la transferencia, que no puede ser posterior a hoy. Elige **Señal** para el dinero
 que garantiza la reserva, o **Pago a cuenta** para el dinero que se paga a cuenta de la comida;
-ninguno está elegido hasta que eliges uno. Elige **Ticket**, o **Factura completa** con el nombre,
-el NIF, la dirección y el país de la empresa, y después **Registrar pago**.
+ninguno está elegido hasta que eliges uno.
+
+Elige **Imprimir ticket** y una **Impresora de tickets**, o **Enviar por correo** e introduce la
+dirección. La lista se abre con la impresora del propio local, si hay una elegida
+([Impresoras del local](printers.md#venue-printers)). Para una factura completa, elige **Factura
+completa en su lugar**, introduce el nombre, el NIF, la dirección y el país de la empresa, y elige
+**Imprimir factura** o **Enviar factura**. Después elige **Registrar pago**.
+
+Si el ticket no se puede imprimir ni enviar por correo, puedes registrar el pago igualmente, y el
+panel muestra un aviso para su ticket
+([Imprimir desde Pedidos del panel](table-service.md#dashboard-documents)). **Factura completa en su
+lugar** solo aparece cuando la factura se puede imprimir o enviar por correo.
 
 El ticket o la factura lleva la fecha del día en que lo registras y una sola línea con la fecha de
 la reserva y el número de comensales, al tipo de IVA de consumo en el local del día en que llegó el

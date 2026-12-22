@@ -125,11 +125,13 @@ Si no se carga la lista de impresoras, pulsa **Reintentar**. Puedes imprimir la 
 
 ## Impresoras del local {#venue-printers}
 
-Arriba en la pestaña **Impresoras**, **Impresoras del local** fija dónde imprime el panel el pago de
-una reserva y su corrección: un ticket en la **Impresora de tickets** y una factura completa en la
-**Impresora de facturas**. La impresora de facturas puede ser una impresora de tickets o una A4. Elige
-una impresora en cada una, o **Ninguna** para no imprimir nada en ella, y elige **Guardar**. Necesitas
-**Gestionar dispositivos e impresoras**. Al eliminar una impresora del local se quita esa elección.
+Arriba en la pestaña **Impresoras**, **Impresoras del local** fija dónde imprime el panel la
+corrección del pago de una reserva: un ticket en la **Impresora de tickets** y una factura completa en
+la **Impresora de facturas**. **Registrar un pago…** propone esas mismas impresoras, y el personal
+puede elegir otra allí ([Registrar el pago de una reserva](modules.md#booking-payment-record)). La
+impresora de facturas puede ser una impresora de tickets o una A4. Elige una impresora en cada una, o
+**Ninguna** para no imprimir correcciones en ella, y elige **Guardar**. Necesitas **Gestionar
+dispositivos e impresoras**. Al eliminar una impresora del local se quita esa elección.
 
 ## Cola de impresión {#print-queue}
 

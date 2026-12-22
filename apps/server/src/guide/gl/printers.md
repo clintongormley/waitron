@@ -135,9 +135,12 @@ a etiqueta desde este ordenador.
 ## Impresoras do local {#venue-printers}
 
 Na parte superior da lapela **Impresoras**, **Impresoras do local** determina onde imprime
-o panel o pagamento dunha reserva e a súa rectificación. Os tíckets van á **Impresora de tíckets**
-e as facturas completas á **Impresora de facturas**. Esta última pode ser de tíckets ou A4.
-Escolle unha impresora en cada campo ou **Ningunha** para non imprimir aí e preme **Garda**.
+o panel a rectificación do pagamento dunha reserva. Os tíckets van á **Impresora de tíckets**
+e as facturas completas á **Impresora de facturas**. **Rexistra un pagamento…** propón as mesmas
+impresoras, e o persoal pode escoller outra alí
+([Rexistra o pagamento dunha reserva](modules.md#booking-payment-record)). A de facturas pode ser
+de tíckets ou A4. Escolle unha impresora en cada campo ou **Ningunha** para non imprimir
+rectificacións aí e preme **Garda**.
 Precisas **Xestiona dispositivos e impresoras**. Se eliminas unha impresora do local, bórrase esa elección.
 
 ## Cola de impresión {#print-queue}
