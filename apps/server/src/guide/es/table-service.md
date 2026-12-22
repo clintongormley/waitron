@@ -432,11 +432,7 @@ un abono de un ticket no tiene botón: abre el documento en **Buscar cuenta o ti
 imprimirlo. Cada aviso desaparece cuando su documento se imprime o se envía por correo o, si esperaba a una impresora
 desactivada, cuando vuelves a activarla o lo envías a otra desde la Cola de impresión.
 
-Si un ticket o una factura completa espera en una impresora de tickets desactivada, actívala
-o mueve el trabajo en la Cola de impresión. Si eliminaste la impresora o se agotaron los intentos,
-busca en el aviso de entrega el número del ticket que debes reimprimir. Revisa también los tickets
-rectificativos. Si el correo ya no está configurado, vuelve a configurarlo para enviar los mensajes
-en cola. El aviso desaparece al reanudarse el envío.
+Si el correo ya no está configurado, vuelve a configurarlo para enviar los tickets y las facturas en cola.
 
 Si usas **Dar por pagado** y el ticket no se puede imprimir ni enviar por correo, también recibes un
 aviso de entrega. Si la impresora está desactivada, el ticket queda en cola. El aviso desaparece

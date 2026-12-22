@@ -404,11 +404,7 @@ rectificatiu per substitució, un tiquet d’anul·lació o un abonament d’un 
 un compte o tiquet** en una caixa per imprimir-lo. Cada avís desapareix quan el document s’imprimeix
 o s’envia per correu o, si esperava una impressora desactivada, quan la tornes a activar o l’envies a una altra des de la Cua d’impressió.
 
-Si un tiquet o una factura completa espera en una impressora de tiquets desactivada, activa-la
-o mou la feina a la Cua d’impressió. Si has eliminat la impressora o s’han esgotat els intents,
-busca a l’avís de lliurament el número del tiquet que has de tornar a imprimir. Revisa també els
-tiquets rectificatius. Si el correu ja no està configurat, torna a configurar-lo per enviar els
-missatges en cua. L’avís desapareix quan es reprèn l’enviament.
+Si el correu ja no està configurat, torna a configurar-lo per enviar els tiquets i les factures en cua.
 
 Si fas servir **Dona per pagat** i el tiquet no es pot imprimir ni enviar per correu, també reps un
 avís de lliurament. Si la impressora està desactivada, el tiquet queda a la cua. L’avís desapareix

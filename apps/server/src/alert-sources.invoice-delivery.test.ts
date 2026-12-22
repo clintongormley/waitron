@@ -23,7 +23,12 @@ import {
   seedVenue,
   seedWorkingOrder,
 } from "@waitron/db/testing/seed.js";
-import { createPrinter, enqueuePrintJob, MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
+import {
+  createPrinter,
+  endMovedPrintJob,
+  enqueuePrintJob,
+  MAX_DELIVERY_ATTEMPTS,
+} from "@waitron/printing";
 import { seedVoid } from "@waitron/reporting/test/fixtures.js";
 import { saleId as brandSaleId } from "@waitron/shared";
 import { claimInvoiceReceipt } from "./invoice-print.js";
@@ -728,6 +733,20 @@ describe("invoiceDeliveryAlertSource", () => {
         receiptCopy: true,
         status: "done",
         deliveredAt: REPORTED.toISOString(),
+      });
+      expect(await alerts()).toEqual([]);
+    });
+
+    it("waits for automatic retries at the new printer after a move", async () => {
+      const v = await venue();
+      const sale = await invoice(v, false);
+      const old = await receiptJob(sale.saleId);
+      await setPrinter(await printerOf(old), false);
+      expect(await withTransaction(suite.db, (tx) => endMovedPrintJob(tx, old))).toBe(true);
+      await receiptJob(sale.saleId, {
+        status: "failed",
+        attempts: MAX_DELIVERY_ATTEMPTS,
+        claimedAt: START.toISOString(),
       });
       expect(await alerts()).toEqual([]);
     });

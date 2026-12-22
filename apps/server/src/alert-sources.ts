@@ -34,6 +34,7 @@ import { centsToDecimal, businessDayAt, businessDayBounds, partyTablesName } fro
 import { listDevices } from "@waitron/layouts";
 import { isFencedStanding } from "@waitron/membership";
 import type { FiscalCertificateSeat } from "@waitron/fiscal";
+import { MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
 import type { AlertSource, OngoingAlert } from "@waitron/module";
 import {
   type CardProviderContribution,
@@ -711,7 +712,7 @@ async function undeliveredCandidates(tx: Transaction, now: Date, emailAvailable:
           deliversAsFullInvoiceSql(),
           and(
             or(
-              eq(printers.active, false),
+              and(eq(printers.active, false), lt(printJobs.attempts, MAX_DELIVERY_ATTEMPTS)),
               leftUnpaid(tx, sales.id),
               immediate,
               exhaustedReceipt(tx, now),
@@ -763,10 +764,7 @@ export async function readUndeliveredInvoices(
       current.status === "queued" &&
       switchedOff.some((printer) => printer.id === originalPrinterId);
     const blockedEmail =
-      !emailAvailable &&
-      current?.medium === "email" &&
-      current.designation === "original" &&
-      current.status === "queued";
+      !emailAvailable && current?.medium === "email" && current.status === "queued";
     const found =
       waitsOnSwitchedOff || blockedEmail
         ? ({ kind: "failed", since: current.requestedAt } as const)
