@@ -365,7 +365,8 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 
 - **A1523. Terrace prices (owner, 2026-12-22).** Let each zone choose a main menu for each
   period. Charge its full price even when staff pick the same dish from another menu. Keep the
-  price of dishes already ordered when guests move. Let staff raise all included prices together.
+  price of dishes already ordered when guests move. The watcher proposed the same price rule
+  at counters and raising all included prices together. Both await the owner’s review of the drawings.
   [Zone menu plan](superpowers/plans/2026-12-22-g-a1523-zone-menu.md)
 
 - **A1517. Accepted allergen changes before go-live (owner, 2026-11-11): go-live.** The owner accepted
