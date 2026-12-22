@@ -190,6 +190,23 @@ export class CloudServicesScreen extends LitElement {
     this.recoveryBusy = false;
     this.recoveryReadError = this.recoveryActionError = this.recoveryNotice = undefined;
   }
+  async #onRecoveryLoad() {
+    this.recoveryActionError = this.recoveryNotice = undefined;
+    await this.#loadRecovery();
+    await this.updateComplete;
+    if (
+      (document.activeElement === document.body ||
+        this.shadowRoot?.activeElement?.id === "recovery-load") &&
+      this.recoveryReadError
+    )
+      this.shadowRoot
+        ?.querySelector<HTMLElement>(
+          dashboardReadError(this.recoveryReadError.error).unreachable
+            ? "h1 + [data-first-read-failed] [data-first-read-retry]"
+            : "#recovery-load ~ [data-first-read-failed] [data-first-read-retry]",
+        )
+        ?.focus();
+  }
   async #loadRecovery() {
     const key = this.#recoveryBinding();
     if (!key || this.recoveryBusy) return;
@@ -298,23 +315,7 @@ export class CloudServicesScreen extends LitElement {
                 id="recovery-load"
                 variant="primary"
                 .disabled=${this.recoveryBusy}
-                @click=${async () => {
-                  this.recoveryActionError = this.recoveryNotice = undefined;
-                  await this.#loadRecovery();
-                  await this.updateComplete;
-                  if (
-                    (document.activeElement === document.body ||
-                      this.shadowRoot?.activeElement?.id === "recovery-load") &&
-                    this.recoveryReadError
-                  )
-                    this.shadowRoot
-                      ?.querySelector<HTMLElement>(
-                        dashboardReadError(this.recoveryReadError.error).unreachable
-                          ? "h1 + [data-first-read-failed] [data-first-read-retry]"
-                          : "#recovery-load ~ [data-first-read-failed] [data-first-read-retry]",
-                      )
-                      ?.focus();
-                }}
+                @click=${this.#onRecoveryLoad}
                 >${t("cloud.recovery_load")}</wt-button
               >
               ${this.recoveryNotice ? html`<p role="status">${t(this.recoveryNotice)}</p>` : nothing}

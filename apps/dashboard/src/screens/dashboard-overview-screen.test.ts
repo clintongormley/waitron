@@ -133,9 +133,9 @@ describe("dashboard-overview-screen", () => {
   });
 
   it.each([
-    ["ca-ES", "fins que s’emeti la factura", "Avui d’una ullada"],
-    ["ca-ES-valencia", "fins que s’emeta la factura", "Hui d’una ullada"],
-  ])("opens the department explanation only from Help in %s", async (locale, issued, title) => {
+    ["ca-ES", "ca", "fins que s’emeti la factura", "Avui d’una ullada"],
+    ["ca-ES-valencia", "ca-ES-valencia", "fins que s’emeta la factura", "Hui d’una ullada"],
+  ])("opens department Help in %s", async (locale, lang, issued, title) => {
     setHelpMode(false);
     onTestFinished(() => setHelpMode(false));
     setLocale(locale);
@@ -173,7 +173,7 @@ describe("dashboard-overview-screen", () => {
     expect(bubble.textContent).toContain(issued);
     await expect
       .element(page.getByRole("link", { name: "Més informació a la guia" }))
-      .toHaveAttribute("href", "/help/en/sales#takings-by-department");
+      .toHaveAttribute("href", `/help/${lang}/sales#takings-by-department`);
   });
 
   it.each(["en-GB", "es-ES"] as const)(
