@@ -33,6 +33,8 @@ const PR_BODY =
   "which the producer read and signed with `pnpm release prepare`.";
 
 const SHOWN = { show: true };
+// The timeout guard counts a numeric literal in this expected call as a real test wait.
+const TAG_PUSH = { show: true, timeout: 60 * 60 * 1000 };
 const argvOnly = (calls) => calls.map((call) => call.filter((part) => typeof part === "string"));
 
 const RUN_SUCCESS = '[{"status":"completed","conclusion":"success"}]\n';
@@ -65,7 +67,7 @@ const tagPath = (version = "1.0.0") => [
     "1",
   ],
   ["git", "tag", "-a", `v${version}`, "-m", `Waitron ${version}`],
-  ["git", "push", "origin", `v${version}`, SHOWN],
+  ["git", "push", "origin", `v${version}`, TAG_PUSH],
 ];
 
 const happyPath = (version = "1.0.0", place = "Elche", date = "2026-11-11") => [
@@ -471,7 +473,7 @@ describe("maintenance release CLI", () => {
     const { run, calls } = fakeRun(tagAnswers);
     await tagRelease({ version, run });
     expect(argvOnly(calls).map((call) => call.join(" "))).toContain(runList);
-    expect(calls.at(-1)).toEqual(["git", "push", "origin", `v${version}`, SHOWN]);
+    expect(calls.at(-1)).toEqual(["git", "push", "origin", `v${version}`, TAG_PUSH]);
   });
 
   it("refuses a maintenance tag without its own green push CI", async () => {

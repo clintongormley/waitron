@@ -216,12 +216,24 @@ prerelease flag to the GitHub Release and signed release file.
 `main`'s green run proves less than it sounds: an ordinary push to `main` runs no package tests.
 The tag's own CI run is the full one, and publishing the image waits for it.
 
-The push goes through the repository's pre-push hook, whose messages are printed as it runs.
-Nobody has pushed a tag through it yet: what it does with an annotated tag's id, which is the
-tag's own id rather than its commit's, was read (`.husky/pre-push:24-40`), not run. If the push
-stops, the command deletes the tag it made on your machine. Fix what the push's messages name and
-repeat your tag command with the same version. If that run says `0.1.0 is already released`, the tag reached
-GitHub before the push stopped: go on to step 7. Never push with `--no-verify`.
+Run the tag command when the machine is quiet. For a new tag at the tip of main, the
+pre-push hook has no changed paths and runs the full local checks. The command allows
+an hour for the tag push. You can see the hook's progress in the terminal.
+
+If the command stops during the push, let any remaining checks finish. Check both copies
+of the tag before you retry.
+
+```sh
+git ls-remote --tags origin refs/tags/v0.1.0
+git tag --list v0.1.0
+```
+
+If the first command fails, check again when you can reach GitHub. If it lists the tag,
+leave it in place and check the run in step 7. If it succeeds with no output, the tag
+is absent on GitHub. The release command tries to delete its local tag on a failed push.
+If GitHub does not have the tag but the second command lists it, remove the local tag
+with `git tag -d v0.1.0`. Once both checks are empty, fix what stopped the push
+and repeat `pnpm release tag 0.1.0`. Never push with `--no-verify`.
 
 ## Cut a release on an older line
 

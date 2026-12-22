@@ -13,7 +13,7 @@ import { checkMaintenanceRelease, isMaintenanceBranch } from "./release-source.m
 const TAG = /^refs\/tags\/v(.+)$/;
 const USAGE =
   "usage: pnpm release prepare <version> --place <place> [--base <branch>]\n       pnpm release tag <version>\n";
-// The push runs the pre-push hook, which typechecks; that can take minutes.
+// Preparing the declaration also pushes a branch through the pre-push type checks.
 const COMMAND_TIMEOUT_MS = 20 * 60_000;
 const SHOWN = { show: true };
 
@@ -165,7 +165,7 @@ export async function tagRelease({ version, run }) {
   const subject = isStableVersion(version) ? `Waitron ${version}` : `Waitron prerelease ${version}`;
   run("git", ["tag", "-a", tag, "-m", subject]);
   try {
-    run("git", ["push", "origin", tag], SHOWN);
+    run("git", ["push", "origin", tag], { show: true, timeout: 60 * 60_000 });
   } catch (error) {
     try {
       run("git", ["tag", "-d", tag]);
