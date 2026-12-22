@@ -651,7 +651,7 @@ pagados de la cuenta cuando los marcas todos.
 
 Si ya has devuelto parte o todo el importe de un plato, verás cuánto has devuelto en lugar de la
 casilla **Devolución**. Cierra la mesa y devuelve el importe restante desde el ticket.
-Si devuelves parte del total de la cuenta, cada plato muestra su parte.
+Si devuelves parte del total de la cuenta, cada plato pagado muestra su parte.
 
 Elige **Cancelar y devolver** con el total de los platos marcados, o **Cancelar** si no hay ninguno
 marcado. **Atrás** deja la mesa abierta. Para un plato marcado cuyo ticket es de este día de trabajo,

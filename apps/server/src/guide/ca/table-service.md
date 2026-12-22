@@ -617,7 +617,7 @@ tots.
 
 Si ja has retornat una part o tot l’import d’un plat, veuràs l’import retornat en lloc de la
 casella **Devolució**. Tanca la taula i retorna la resta des del tiquet.
-Si retornes una part del total del compte, cada plat mostra la seva part.
+Si retornes una part del total del compte, cada plat pagat mostra la seva part.
 
 Tria **Cancel·la i retorna** amb el total dels plats marcats o **Cancel·la** si no n’hi ha cap de marcat.
 **Enrere** deixa la taula oberta. Si el tiquet és de la jornada d’avui, per fer servir **Cancel·la i retorna**

@@ -774,7 +774,7 @@ describe("till-app: Back on a phone's order while a manager's PIN is being check
         ...till("pos"),
         capabilities: ["print-receipt", "take-cash"],
       }),
-      listRefundAuthorizers: vi.fn().mockResolvedValue(managers),
+      listApprovers: vi.fn().mockResolvedValue(managers),
       getTransactionReceipt: vi.fn().mockResolvedValue(saleResult),
     });
     const menuSheet = await openSheet(el, order);

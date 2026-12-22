@@ -632,7 +632,7 @@ retornen amb els plats pagats del compte quan els marques tots.
 
 Si ja has retornat una part o tot l’import d’un plat, voràs l’import retornat en lloc de la
 casella **Devolució**. Tanca la taula i retorna la resta des del tiquet.
-Si retornes una part del total del compte, cada plat mostra la seua part.
+Si retornes una part del total del compte, cada plat pagat mostra la seua part.
 
 Tria **Cancel·la i retorna** amb el total dels plats marcats, o **Cancel·la** quan no n’hi ha cap
 de marcat. **Arrere** deixa la taula oberta. Si el tiquet és de la jornada d’hui, per a usar **Cancel·la i retorna**
