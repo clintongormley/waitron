@@ -120,7 +120,7 @@ export async function refreshCollection(
   const checking =
     current?.busy &&
     current.id === invoicePayId &&
-    (current.refusal?.code === "declined" || current.refusal?.code === "payment_failed")
+    ["declined", "payment_failed", "card_network"].includes(current.refusal?.code ?? "")
       ? current
       : undefined;
   const stop = opening.startRead().signal;

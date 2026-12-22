@@ -579,7 +579,6 @@ export class BillPaymentResults {
     this.app.billPaying = { ...that, busy: false, asked: null, preview: null, refusal: null };
     await this.rereadBillPaying(that.id, billId);
   }
-
   async onBillPaid(
     open: BillPaying,
     result: BillPaymentResult & { paidOn?: string; sourceBalance?: BillBalance },
@@ -633,6 +632,7 @@ export class BillPaymentResults {
         busy: false,
       };
       if (own === undefined) await reread();
+      else if (open.found) await this.app.paymentChecks().refreshCheckedCard(open.id, own);
       return;
     }
     this.app
