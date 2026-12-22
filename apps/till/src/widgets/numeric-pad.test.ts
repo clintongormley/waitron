@@ -127,6 +127,7 @@ describe("till-numeric-pad", () => {
     const restingBorder = getComputedStyle(key).borderColor;
 
     await userEvent.hover(key);
+    await expect.poll(() => key.matches(":hover")).toBe(true);
 
     expect(getComputedStyle(key).borderColor).not.toBe(restingBorder);
   });

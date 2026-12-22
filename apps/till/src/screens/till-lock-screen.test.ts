@@ -34,6 +34,7 @@ import { TillApi } from "../api/client.js";
 import type { StaffMember, StaffNotice } from "../api/device-session-api.js";
 import { liveConnectionFixture } from "../../test/live-connection.js";
 import { loadedAs } from "../../test/page-load.js";
+import { clockState, deferred } from "../../test/clock-app.js";
 import { hoursView } from "../../test/hours-fixtures.js";
 import { attendanceInbox, attendancePrompt } from "../../test/attendance-fixtures.js";
 
@@ -378,6 +379,39 @@ describe("till-lock-screen", () => {
       );
       expect(line.nextElementSibling!.matches(next)).toBe(true);
       expect(line.nextElementSibling!.getBoundingClientRect().top - box.bottom).toBeCloseTo(12, 0);
+    },
+  );
+
+  it.each(["sent", "refused"])(
+    "a code %s after its person left recovery does not hold up the next person",
+    async (outcome) => {
+      const answer = deferred<void>();
+      const recoverPin = vi.fn().mockReturnValueOnce(answer.promise).mockResolvedValue(undefined);
+      const api = Object.assign(stubApi(), { recoverPin });
+      const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
+        api,
+        deviceId: "till",
+      });
+      await flush(el);
+      click(el, '[data-person="p1"]');
+      await el.updateComplete;
+      click(el, ".recovery-link");
+      await el.updateComplete;
+      query(el, ".recovery-back")!.dispatchEvent(new Event("wt-back"));
+      await el.updateComplete;
+      click(el, ".cancel");
+      await el.updateComplete;
+      if (outcome === "sent") answer.resolve();
+      else answer.reject({ code: "account_action.rate_limited", retryAfterSeconds: 30 });
+      await flush(el);
+      click(el, '[data-person="p2"]');
+      await el.updateComplete;
+      click(el, ".recovery-link");
+      await flush(el);
+      expect(recoverPin.mock.calls.map(([step, { personId }]) => [step, personId])).toEqual([
+        ["request", "p1"],
+        ["request", "p2"],
+      ]);
     },
   );
 
@@ -879,6 +913,59 @@ describe("till-lock-screen", () => {
     answerInbox();
     return { visitHost, visit, myHours, clockIn, releaseClockIn };
   }
+
+  async function visitWhileWorking(answers: Record<string, () => Response>) {
+    const locale = currentLocale();
+    setLocale("en-GB");
+    reloadVisitor();
+    onTestFinished(() => setLocale(locale));
+    const requests: [unknown, unknown][] = [];
+    const api = new TillApi("", async (url, init) => {
+      if (init?.method !== "GET") requests.push([url, JSON.parse(String(init?.body ?? "null"))]);
+      const answer = answers[String(url)];
+      if (answer) return answer();
+      if (url === "/api/staff?includeInvitations=true") return Response.json([ana]);
+      if (url === "/api/session")
+        return Response.json({ ...ben, permissions: [], locale: null, visit: true });
+      if (url === "/api/clock/state") return Response.json(clockState("working", "entry", "p2"));
+      if (url === "/api/attendance/inbox")
+        return Response.json({ ...attendanceInbox([]), personId: "p2" });
+      if (url === "/api/session/visit/activity") return new Response(null, { status: 204 });
+      return Response.json([]);
+    });
+    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api, deviceId: "till" });
+    await expect.element(page.getByRole("button", { name: "Start break" })).toBeVisible();
+    return { el, requests };
+  }
+  it("starts a break from the visit", async () => {
+    const { requests } = await visitWhileWorking({
+      "/api/clock/break-start": () => Response.json(clockState("on_break", "entry", "p2")),
+    });
+    await page.getByRole("button", { name: "Start break" }).click();
+    await expect.element(page.getByRole("button", { name: "End break" })).toBeVisible();
+    expect(requests).toContainEqual(["/api/clock/break-start", { expectedEntryId: "entry" }]);
+  });
+
+  it("saves the visitor's language and shows the visit in it, leaving the till's to the till", async () => {
+    const { el, requests } = await visitWhileWorking({
+      "/api/locales": () =>
+        Response.json({
+          locales: [
+            { code: "en-GB", label: "English" },
+            { code: "es-ES", label: "Spanish" },
+          ],
+          venueDefault: "en-GB",
+        }),
+      "/api/session/locale": () => new Response(null, { status: 204 }),
+    });
+    const tillLanguage = vi.fn();
+    el.addEventListener("wt-locale-selected", tillLanguage);
+    await page.getByRole("button", { name: /^Language/ }).click();
+    await page.getByText("Spanish").click();
+    await expect.element(page.getByRole("button", { name: "Cambiar PIN" })).toBeVisible();
+    expect(requests).toContainEqual(["/api/session/locale", { locale: "es-ES" }]);
+    expect(tillLanguage).not.toHaveBeenCalled();
+  });
 
   it("counts the visitor's open questions on the visit's My hours, as More does", async () => {
     const { myHours, visit } = await openVisitWithQuestions(2);
@@ -2280,6 +2367,7 @@ describe("till-lock-screen", () => {
       const resting = getComputedStyle(checkAgain);
       const before = [resting.borderTopColor, resting.backgroundColor, resting.color];
       await userEvent.hover(checkAgain);
+      await expect.poll(() => checkAgain.matches(":hover")).toBe(true);
       const hovered = getComputedStyle(checkAgain);
       expect(hovered.borderTopColor).not.toBe(before[0]);
       expect(hovered.borderTopColor).toBe(tokenColour(panel, "--wt-color-danger"));

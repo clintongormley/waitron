@@ -290,6 +290,7 @@ it("as a panel gives each of its buttons a hover cue that keeps the label's colo
     const resting = getComputedStyle(inner);
     const before = [resting.borderTopColor, resting.backgroundColor, resting.color];
     await userEvent.hover(inner);
+    await expect.poll(() => inner.matches(":hover")).toBe(true);
     const hovered = getComputedStyle(inner);
     expect(hovered.borderTopColor).not.toBe(before[0]);
     expect(hovered.borderTopColor).toBe(danger);

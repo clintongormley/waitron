@@ -40,6 +40,7 @@ import {
   text,
   till,
 } from "../test/bill-pay-app.js";
+import { holdNext } from "../test/clock-app.js";
 import type { CounterWaitingOrder } from "./api/orders-api.js";
 import type { PartyBill } from "./api/floor-api.js";
 import type { TillSaleResult } from "./api/payments-api.js";
@@ -1593,4 +1594,151 @@ it("keeps an unanswered Counter close's recovered closure off the screen after s
   expect(documents(el)).toBeNull();
   expect(api.getFiledTicket).not.toHaveBeenCalled();
   expect(api.closeDeferred).toHaveBeenCalledOnce();
+});
+
+it.each(["the bill read again after a lost answer", "the save of a removed dish"])(
+  "sends no close and shuts the window when the till moves to another bill before %s answers",
+  async (held) => {
+    const api = deferredApi({
+      getPartyBills: vi
+        .fn()
+        .mockResolvedValue([billOf(), billOf({ workingOrderId: "wo-9", billNumber: 2 })]),
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    await openClosing(el);
+    let read: ReturnType<typeof holdNext>;
+    let sent = 0;
+    if (held === "the save of a removed dish") {
+      addWater(el);
+      await vi.waitFor(() => expect(api.saveDraft).toHaveBeenCalledOnce());
+      read = holdNext(api.saveDraft);
+      tableOrder(el).draftStore!.removeLine(0);
+    } else {
+      vi.mocked(api.closeDeferred).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      await confirm(el);
+      sent = 1;
+      read = holdNext(api.getPartyBills);
+    }
+    await flush(el);
+    await confirm(el);
+    await read.asked;
+    expect(closing(el)!.busy).toBe(true);
+    moveTo(el, "wo-9");
+    read.release();
+    await flush(el, 8);
+    expect(api.closeDeferred).toHaveBeenCalledTimes(sent);
+    expect(closing(el)).toBeNull();
+  },
+);
+
+it("sends nothing and says the order changed when another device added a bill the till holds no edit of", async () => {
+  const api = deferredApi({
+    getPartyBills: vi
+      .fn()
+      .mockResolvedValue([billOf(), billOf({ workingOrderId: "wo-5", billNumber: 2 })]),
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  const drafts = vi.mocked(api.listDrafts);
+  const read = drafts.getMockImplementation()!;
+  drafts.mockImplementation(async (...args) => {
+    const answer = await read(...args);
+    return { ...answer, billEdits: answer.billEdits.filter((edit) => edit.billId === "wo-4") };
+  });
+  await openClosing(el);
+  await confirm(el);
+  expect(api.closeDeferred).not.toHaveBeenCalled();
+  expect(closing(el)!.busy).toBe(false);
+  expect(closing(el)!.refusal).toBe(codeMessage("draft.out_of_date"));
+});
+
+it("does not open Pay on another bill when Cancel follows a move to it", async () => {
+  const { el } = await mountWidget<TillApp>("till-app", { api: deferredApi() });
+  await openClosing(el);
+  moveTo(el, "wo-9");
+  await cancel(el);
+  expect(closing(el)).toBeNull();
+  expect(payDialog(el)).toBeNull();
+});
+
+it("opens nothing for the next person when the Counter balance answers after sign-out", async () => {
+  const { api, el } = await counterOrder();
+  const balance = holdNext(api.getBillBalance);
+  deferredButton(el)!.click();
+  await balance.asked;
+  emit(shell(el), "logout");
+  await flush(el);
+  emit(lock(el), "logged-in", { personId: "p2", displayName: "Sam", permissions: [] });
+  await flush(el);
+  balance.release();
+  await flush(el, 8);
+  expect(closing(el)).toBeNull();
+  expect(text(appRefusal(el))).toBe("");
+});
+
+it.each([
+  ["close", "closeDeferred"],
+  ["bill read after a lost answer", "getPartyBills"],
+  ["closure read after a lost answer", "getDeferredClosure"],
+] as const)(
+  "leaves the next person's window alone when the earlier person's %s answers after sign-out",
+  async (_, method) => {
+    const getDeferredClosure = vi.fn().mockResolvedValue({ closure: null });
+    const api = deferredApi({ getDeferredClosure });
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    await openClosing(el);
+    if (method !== "closeDeferred") {
+      vi.mocked(api.closeDeferred).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      await confirm(el);
+    }
+    if (method === "getDeferredClosure")
+      vi.mocked(api.getPartyBills).mockResolvedValueOnce([closedBill()]);
+    const held = holdNext(
+      api[method],
+      method === "getPartyBills" ? new TypeError("Failed to fetch") : undefined,
+    );
+    await confirm(el);
+    await held.asked;
+    expect(closing(el)!.busy).toBe(true);
+    emit(shell(el), "logout");
+    await flush(el);
+    const next = await openClosing(el);
+    held.release();
+    await flush(el, 8);
+    expect(closing(el)).toBe(next);
+    expect(next).toMatchObject({ busy: false, refusal: "", bill: { total: "120.00" } });
+    expect(documents(el)).toBeNull();
+  },
+);
+
+it("says payments are paused, opening no Counter close, when they start to wait for the time meanwhile", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  onTestFinished(() => void vi.useRealTimers());
+  const getDeviceEquipment = vi.fn().mockResolvedValue({ roles: [] });
+  const { api, el } = await counterOrder({ getDeviceEquipment });
+  const parking = holdNext(api.parkOrder);
+  deferredButton(el)!.click();
+  await parking.asked;
+  getDeviceEquipment.mockResolvedValue({ roles: [], notices: [CLOCK_WAITING] });
+  vi.advanceTimersByTime(15_000);
+  await flush(el, 8);
+  parking.release();
+  await flush(el, 8);
+  expect(closing(el)).toBeNull();
+  expect(el.shadowRoot!.querySelector("till-payments-paused-dialog")).not.toBeNull();
+});
+
+it("reads nothing for the left order when Cancel follows a new Counter sale", async () => {
+  const { api, el } = await counterOrder({
+    closeDeferred: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+  });
+  deferredButton(el)!.click();
+  await flush(el);
+  await confirm(el);
+  basket(el).clear();
+  await flush(el);
+  const reads = vi.mocked(api.retrieveWorkingOrder).mock.calls.length;
+  await cancel(el);
+  expect(closing(el)).toBeNull();
+  expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(reads);
+  expect(basket(el).lines).toEqual([]);
 });

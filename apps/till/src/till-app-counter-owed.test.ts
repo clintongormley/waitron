@@ -1012,6 +1012,29 @@ it("offers the Counter choice when the reader deadline passes without another ta
   }
 });
 
+it("asks about the reader deadline only while the till is looked at, and again after a failed read", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+  try {
+    const payment = cardPaymentOf({ state: "pending", applied: "60.52" });
+    const held = { ...partPaid(), reserved: "60.52", outstanding: "0.00", payments: [payment] };
+    const { el, tender } = await payAtCounter(held, boxClient(held, []), "reader");
+    const read = vi.mocked(el.api.getBillBalance);
+    read.mockClear();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(read).not.toHaveBeenCalled();
+    hidden.mockReturnValue(false);
+    read.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    read.mockResolvedValue({ ...held, payments: [{ ...payment, canChoose: true }] });
+    await vi.advanceTimersByTimeAsync(20_000);
+    await flush(el);
+    expect(tender.shadowRoot!.querySelector("[data-count-paid]")).not.toBeNull();
+  } finally {
+    hidden.mockRestore();
+    vi.useRealTimers();
+  }
+});
+
 it("keeps a Counter Check again answer across a reader deadline refresh", async () => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   try {

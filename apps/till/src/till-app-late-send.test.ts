@@ -1883,6 +1883,29 @@ describe("counter pay", () => {
     },
   );
 
+  it("opens no payment when the allergy answer given at Pay is not saved", async () => {
+    const el = await counterBasket(
+      {
+        parkOrder: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+        askSaleDeadEnds: numberedCheck(null),
+      },
+      { products: [] },
+    );
+    const dish = menuOfferToTillProduct(offer(BREAKFAST_MENU, "Omelette"), "v1");
+    counterScreen(el).store.addProduct({ ...dish, unitPrice: "0.00" }, "1");
+    await flush(el, 6);
+    const tender = counterScreen(el).shadowRoot!.querySelector("till-tender-pay")!.shadowRoot!;
+    tender.querySelector<HTMLElement>(".pay")!.click();
+    await flush(el, 6);
+    windowOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-allergy-none]")!.click();
+    await flush(el, 3);
+    windowOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-confirm]")!.click();
+    await flush(el, 6);
+    expect(appRefusal(el)?.textContent).toContain(t("held.park_error"));
+    expect(tender.querySelector(".confirm")).toBeNull();
+    expect(counterNames(el)).toEqual(["Omelette"]);
+  });
+
   it("keeps the assigned guest on both folded portions and the new dish after them", async () => {
     const el = await counterBasket({}, { products: ["Coffee"], held: true });
     const screen = counterScreen(el);

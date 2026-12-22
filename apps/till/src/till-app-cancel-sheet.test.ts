@@ -527,6 +527,60 @@ describe("a table's sent dish cancels in a step sheet", () => {
     expect(bar.bottom).toBeCloseTo(innerHeight, 0);
   });
 
+  it.each(["bill", "cancellation", "payments"] as const)(
+    "after a cancel the box no longer finds, asks and says nothing more once staff open table 7 before the %s read answers",
+    async (held) => {
+      const read = cancellationStubs().getCancellation;
+      let refused = false;
+      let release: (() => void) | undefined;
+      const answer = async <T>(name: typeof held, value: T): Promise<T> => {
+        if (refused && name === held && release === undefined)
+          await new Promise<void>((resolve) => (release = resolve));
+        return value;
+      };
+      const getCancellation = vi.fn(async (...args: [unknown, string]) => {
+        const one: CancellationRead = await read(...args);
+        if (!refused) return one;
+        const components = one.context.components.map((component) => ({
+          ...component,
+          cancelledQuantity: component.quantity,
+        }));
+        return answer("cancellation", {
+          ...one,
+          saleId: "sale-1",
+          context: { ...one.context, billStatus: "settled" as const, components },
+        });
+      });
+      const getRefundableTenders = vi.fn(() => answer("payments", []));
+      const el = await tableWithSentWine({
+        getCancellation,
+        getRefundableTenders,
+        getTabLines: vi.fn(() => answer("bill", { lines: [sentWine], revision: 1 })),
+        cancelItem: vi.fn(async () => {
+          refused = true;
+          throw { code: "tab.line_not_found" };
+        }),
+      });
+      await openCancelSheet(el);
+      await tapInSheet(el, '[data-answer="cancel.started_charge"]');
+      await tapInSheet(el, "[data-no-reason]");
+      await expect.poll(() => release).toBeTypeOf("function");
+      emit(shell(el), "screen-select", { screen: "floor" });
+      await flush(el);
+      emit(el.shadowRoot!.querySelector("till-floor-screen")!, "open-table", {
+        tableId: "t7",
+        seated: true,
+      });
+      await flush(el);
+      release!();
+      await flush(el, 8);
+      expect(getCancellation).toHaveBeenCalledTimes(held === "bill" ? 1 : 2);
+      expect(getRefundableTenders).toHaveBeenCalledTimes(held === "payments" ? 1 : 0);
+      expect(cancelSheet(el)).toBeNull();
+      expect(banner(el)).toBeNull();
+    },
+  );
+
   it("asks the box to print the receipt when a cancel answered after staff left the table closed the bill", async () => {
     let answer!: (value: unknown) => void;
     const cancelItem = vi.fn(() => new Promise((resolve) => (answer = resolve)));

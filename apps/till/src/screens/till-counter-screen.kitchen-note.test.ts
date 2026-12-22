@@ -52,6 +52,7 @@ it("offers the whole-order kitchen note in the bill menu of an empty Counter bas
     expect(note.disabled).toBe(true);
     const disabledColor = getComputedStyle(note).backgroundColor;
     await userEvent.hover(note);
+    await expect.poll(() => note.matches(":hover")).toBe(true);
     expect(getComputedStyle(note).backgroundColor).toBe(disabledColor);
     store.sending = false;
     await basket.updateComplete;

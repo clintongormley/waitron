@@ -213,6 +213,26 @@ describe("the counter's save, refused because it changes the price of a dish hol
     expect(sheet(el)).toBeNull();
   });
 
+  it("Send asks the same question, and Keep saves the dish and sends the order", async () => {
+    const updateWorkingOrder = vi
+      .fn()
+      .mockRejectedValueOnce(changed)
+      .mockResolvedValue({ revision: 5 });
+    const placeOrder = vi.fn().mockResolvedValue(undefined);
+    const el = await editedCounter({ updateWorkingOrder, placeOrder });
+    emit(counter(el), "place-order");
+    await flush(el, 6);
+    expect(shown(el)).toEqual({ heading: "Save blocked by a discount", sentences: [said] });
+    expect(placeOrder).not.toHaveBeenCalled();
+
+    await choose(el, "keep");
+
+    await vi.waitFor(() => expect(placeOrder).toHaveBeenCalledOnce());
+    expect(answersSent(updateWorkingOrder)[1]).toEqual([
+      { discountId: "d-burger", choice: "keep" },
+    ]);
+  });
+
   it("Change amount refuses 0 and more than the discount beside the field, then saves the new total", async () => {
     const updateWorkingOrder = vi
       .fn()

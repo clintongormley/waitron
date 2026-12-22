@@ -2,7 +2,7 @@ import { afterEach, expect, it, onTestFinished } from "vitest";
 import { html, render } from "lit";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { dishQuantityText } from "./dish-format.js";
-import { revealAddedRow, rowMore, rowTextStyles } from "./row-text.js";
+import { areaTop, revealAddedRow, revealOpenBox, rowMore, rowTextStyles } from "./row-text.js";
 
 afterEach(() => document.body.replaceChildren());
 
@@ -153,4 +153,27 @@ it("leaves a set menu's count of one blank and keeps any other count", () => {
     dishQuantityText("Soup", "1.000", { en: "kg" }),
     dishQuantityText("Soup", "0.500", { en: "kg" }),
   ]).toEqual(["Soup", "Soup\u00a0×\u00a02", "Soup\u00a01\u00a0kg", "Soup\u00a00.5\u00a0kg"]);
+});
+
+/* The area shows 200 px, of which a 20 px clearance at its foot leaves 180. */
+it.each([
+  ["a tall row's first line at the top", 300, "line", "top", 0, ["box", "line"]],
+  ["a short row's foot above the clearance", 60, "box", "bottom", 180, ["box"]],
+  ["the rows under a short row", 60, "below", "bottom", 180, ["box", "line", "below"]],
+  ["the whole of a short row opened at a part", 60, "box", "bottom", 180, ["part"]],
+  ["the opened part of a tall row", 300, "part", "bottom", 180, ["part"]],
+  ["a tall row's line before its opened part", 300, "line", "top", 0, ["part", "line"]],
+] as const)("opening a row near the foot shows %s", async (_, height, name, edge, at, parts) => {
+  const area = document.createElement("div");
+  area.style.cssText = "height: 200px; overflow-y: auto";
+  area.innerHTML = `<div class="box" style="height: ${height}px; margin-top: 400px; scroll-margin-block-end: 20px">
+      <div class="line" style="height: 20px"></div>
+      <div class="part" style="height: 20px; margin-top: ${height === 300 ? 220 : 0}px; scroll-margin-block-end: 20px"></div>
+    </div><div class="below" style="height: 40px"></div><div style="height: 400px"></div>`;
+  document.body.append(area);
+  const find = (part: string | undefined) => area.querySelector(`.${part}`) ?? undefined;
+  const end = ended(area);
+  revealOpenBox(find("box")!, area, find(parts[0]), find(parts[1]), find(parts[2]));
+  await end;
+  expect(find(name)!.getBoundingClientRect()[edge] - areaTop(area)).toBeCloseTo(at, 0);
 });
