@@ -639,8 +639,8 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
 - **One measuring pass over the till at 390 and 1024** (1 entry remains for the owner's floor-map redesign). [Detail](backlog/till.md#bundle-one-measuring-pass-over-the-till-at-390-and-1024)
 
 - **Loose ends left by service Task 5 (#750, kitchen, pass and table screen by group).**
-  - Each new group Ready command moves the party's revision, so a waiter's open table screen meets
-    `party.out_of_date` after it and reads again.
+  If the pass marks a group Ready, the box refuses a Serve request from the previous table view.
+  [Detail](backlog/kitchen.md#task-5-750-kitchen-pass-and-table-screen-by-group-printing-problems)
 
 - **Loose ends left by service Task 11 (#916, cancellations, comps and discounts; B11a–B11g).**
   The adjustment history records who approved, but not whether the bill's comp limit or the refund rule,

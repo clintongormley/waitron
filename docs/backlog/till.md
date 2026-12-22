@@ -108,11 +108,10 @@ Left open by A429 slice 3.
 Left open by A429 slice 4
 (#1526).
 
-- Back to saved place reports `table.not_on_today_plan` when a table still has today's row but
-  the last reset's copy removes it. The real `floor-today-changes.test.ts` case "refuses a
-  table whose master table was deleted, and one never on a plan" checks both the existing row and that refusal (A476
-  run-it review). Decide whether this needs its own saved-place code and wording; the owner's
-  A476 rename is retained for both paths.
+- If you choose Back to saved place from an old view after a reset removes the saved place,
+  the till can say “That table is not on today's plan” even when the table is still there.
+  Decide whether to name the missing saved place for a single table, as the till does for
+  a joined table when its partner has no saved place.
 - The new floor test files repeat their setup; shared helpers were left out to avoid churn.
 
 ## A turned floor plan table narrower than its unturned box stops short of the plan's left or top edge

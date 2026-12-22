@@ -16,17 +16,17 @@ does not exist.
 
 Left open:
 
-- A switched-off printer's printing problem keeps showing until the printer is switched on
-  and a Reprint prints there; there is no way to dismiss one.
-- Only dishes whose unit does not print on the ticket — sold in Each by the unit's identity
-  (`readLinesSoldInEach`), or with no unit recorded on the line — are added together or split;
-  a venue-made unit that counts pieces (a "portion"), even one spelled like Each, prints line
-  by line, because nothing records a unit's kind (a unit field would need a migration).
-- Each new group Ready command moves the party's revision, so a waiter's open table screen meets
-  `party.out_of_date` after it and reads again.
-- The pass's Ready records no `order_events` row, so who pressed them is
-  recorded nowhere readable; a new kind changes that append-only table's check, which is a
-  core migration.
+- Switching off a printer leaves its failed ticket visible on the table and at the station.
+  The warning cleared when we switched it back on and printed a Reprint, or when we detached
+  the printer from the station.
+- Two identical dishes sold in a unit you create print on separate lines on a combined ticket,
+  even if you give the unit the same abbreviation as Each.
+  The same ticket combines dishes sold in the built-in Each unit even after you rename it.
+- If the pass marks a group Ready while you have the table open, the box refuses a Serve
+  request sent with the previous version of the table.
+  The till reads the bills and dishes again when it gets this refusal on Move dishes or Join tables.
+- A signed-in person's Ready action counts towards their attendance activity.
+  The order history gets no entry showing who marked the group Ready.
 
 ## Task 6 (#761, HOLD tickets in advance)
 
