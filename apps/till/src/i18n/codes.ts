@@ -2406,7 +2406,9 @@ const DINING_FIXED: Record<string, { en: string; es: string } & RegionalStaffTex
 /** A `bill.below_advances` met seating a Counter order, whose set menus lower its total. */
 const SEATED_BELOW_ADVANCES = {
   "ca-ES":
-    "Amb els menús de la taula, la comanda costaria {excess} menys que els {advances} ja pagats amb el seu propi tiquet o factura.",
+    "Amb els menús de la taula, el total de la comanda quedaria {excess} per sota dels {advances} ja pagats amb el seu propi tiquet o factura.",
+  "ca-ES-valencia":
+    "Amb els menús de la taula, el total de la comanda quedaria {excess} per davall dels {advances} ja pagats amb el seu propi tiquet o factura.",
   en: "The set menus at the table would make this order cost {excess} less than the {advances} already paid with its own receipt or invoice.",
   es: "Los menús de la mesa dejarían el total de este pedido {excess} por debajo de los {advances} ya pagados con su propio ticket o factura.",
   "gl-ES":

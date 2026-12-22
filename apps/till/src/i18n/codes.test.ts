@@ -2197,9 +2197,12 @@ it.each([
   );
 });
 
-it("compares the lower order total with the advances in Catalan", () => {
+it.each([
+  ["ca-ES", "per sota dels"],
+  ["ca-ES-valencia", "per davall dels"],
+])("compares the lower order total with the advances in %s", (locale, below) => {
   const seating = { reason: "seating", advances: "20.00", excess: "6.00" };
-  expect(codeMessage("bill.below_advances", "ca-ES", seating)).toBe(
-    `Amb els menús de la taula, la comanda costaria ${formatMoney("6.00", "ca-ES")} menys que els ${formatMoney("20.00", "ca-ES")} ja pagats amb el seu propi tiquet o factura.`,
+  expect(codeMessage("bill.below_advances", locale, seating)).toBe(
+    `Amb els menús de la taula, el total de la comanda quedaria ${formatMoney("6.00", locale)} ${below} ${formatMoney("20.00", locale)} ja pagats amb el seu propi tiquet o factura.`,
   );
 });

@@ -21,11 +21,6 @@ import type { PagePrinterRow } from "../api/printing-api.js";
 import type { AllergenDeclaration } from "../api/orders-api.js";
 import { t } from "./t.js";
 
-const UNIT_NAMES: NameTable = {
-  each: { en: "Per unit", es: "Por unidad", "ca-ES": "Per unitat", "gl-ES": "Por unidade" },
-  weight: { en: "By weight", es: "Por peso", "ca-ES": "Per pes", "gl-ES": "Por peso" },
-};
-
 // These must read as three distinct strings: a screen reader and a colour-blind operator have to
 // tell them apart without relying on colour.
 const ALLERGEN_STATE_NAMES: NameTable = {
@@ -72,51 +67,6 @@ const ALLERGEN_KIND_NAMES: NameTable = {
   brazil_nuts: { en: "Brazil nuts", es: "Nueces de Brasil" },
   pistachios: { en: "Pistachios", es: "Pistachos" },
   macadamia: { en: "Macadamia or Queensland nuts", es: "Nueces macadamia o nueces de Australia" },
-};
-
-const BREACH_KIND_NAMES: NameTable = {
-  rest_too_short: {
-    en: "Too little rest between shifts",
-    es: "Descanso insuficiente entre turnos",
-    "ca-ES": "Descans insuficient entre torns",
-    "gl-ES": "Descanso insuficiente entre quendas",
-  },
-  exceeds_daily_max: {
-    en: "Over the daily maximum",
-    es: "Supera el máximo diario",
-    "ca-ES": "Supera el màxim diari",
-    "gl-ES": "Supera o máximo diario",
-  },
-  exceeds_weekly_max: {
-    en: "Over the weekly maximum",
-    es: "Supera el máximo semanal",
-    "ca-ES": "Supera el màxim setmanal",
-    "gl-ES": "Supera o máximo semanal",
-  },
-  overtime_cap_exceeded: {
-    en: "Over the overtime cap",
-    es: "Supera el límite de horas extra",
-    "ca-ES": "Supera el límit d’hores extres",
-    "gl-ES": "Supera o límite de horas extra",
-  },
-  weekly_rest_insufficient: {
-    en: "Insufficient weekly rest",
-    es: "Descanso semanal insuficiente",
-    "ca-ES": "Descans setmanal insuficient",
-    "gl-ES": "Descanso semanal insuficiente",
-  },
-  break_owed: {
-    en: "A break is owed",
-    es: "Se debe un descanso",
-    "ca-ES": "Falta un descans",
-    "gl-ES": "Falta un descanso",
-  },
-  night_work: {
-    en: "Night work",
-    es: "Trabajo nocturno",
-    "ca-ES": "Treball nocturn",
-    "gl-ES": "Traballo nocturno",
-  },
 };
 
 const ABSENCE_KIND_NAMES: NameTable = {
@@ -225,9 +175,7 @@ const PRINT_JOB_STATUS_NAMES: NameTable = {
 };
 
 export const DOMAIN_TABLES = {
-  UNIT_NAMES,
   ALLERGEN_STATE_NAMES,
-  BREACH_KIND_NAMES,
   ABSENCE_KIND_NAMES,
   ABSENCE_STATUS_NAMES,
   SWAP_STATUS_NAMES,
@@ -279,10 +227,6 @@ export function jobStatusName(value: string, locale: string = currentLocale()): 
   return resolveNameTable(PRINT_JOB_STATUS_NAMES, value, locale);
 }
 
-export function breachKindName(kind: string, locale: string = currentLocale()): string {
-  return resolveNameTable(BREACH_KIND_NAMES, kind, locale);
-}
-
 export function absenceKindName(kind: string, locale: string = currentLocale()): string {
   return resolveNameTable(ABSENCE_KIND_NAMES, kind, locale);
 }
@@ -311,10 +255,6 @@ export function vatRateNumber(rate: string, locale: string = currentLocale()): s
 /** A rate ("7.50") as a percentage: "7.5%", "7,5 %". */
 export function vatRateText(rate: string, locale: string = currentLocale()): string {
   return t("editor.rate_percent", locale).replace("{rate}", () => vatRateNumber(rate, locale));
-}
-
-export function unitName(value: string, locale: string = currentLocale()): string {
-  return resolveNameTable(UNIT_NAMES, value, locale);
 }
 
 export type AllergenState = "pending" | "none" | "declared";
