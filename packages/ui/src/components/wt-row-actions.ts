@@ -724,7 +724,6 @@ export class WtRowActions extends LitElement {
 
   private onKeydown(event: KeyboardEvent): void {
     if (event.defaultPrevented || !this.#isOpen) return;
-    // A held Space must finish on the link before focus moves to the next control.
     if (event.key === " " && event.composedPath()[0] instanceof HTMLAnchorElement) {
       event.preventDefault();
       return;

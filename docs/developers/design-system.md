@@ -489,7 +489,8 @@ The dashboard routes a plain click through its navigation guard. Put `data-own-c
 or on the `wt-button` that draws it when your screen handles a plain click itself. In that handler,
 use `leftToBrowser` to leave modified clicks to the browser. Where a link stands in
 for a button, pass `pressLinkOnSpace` to the `keydown` of the link, or of the `wt-button` that
-draws it, so Space opens it too.
+draws it, so Space opens it too. Inside `wt-row-actions`, leave this to the menu. It opens the link
+when you release Space.
 
 ### Invoice page images
 
