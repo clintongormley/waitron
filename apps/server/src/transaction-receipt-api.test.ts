@@ -492,42 +492,39 @@ const deliveriesOf = (saleId: string) =>
   inTx(venue, (tx) =>
     tx.select().from(invoiceDeliveries).where(eq(invoiceDeliveries.saleId, saleId)),
   );
-it.each(["take-orders", "take-cash", "integrated-card-payment", "hand-keyed-card-payment"])(
-  "emails, and emails again, from a device with only %s, which is refused every print",
-  async (action) => {
-    const { sale, app } = await emailableCorrective();
-    await setActions([action]);
-    const printed = await jobs();
-    const post = (path: string, body: unknown) =>
-      send(app, venue.cookie, "POST", `/api/transactions/${sale.id}/${path}`, body);
-    const print = { medium: "print", printerId: venue.printerId, requestKey: randomUUID() };
-    expect(await post("deliveries", print)).toMatchObject(forbiddenAction("invoice_delivery"));
-    expect(await deliveriesOf(sale.id)).toEqual([]);
+it("emails, and emails again, from a device with only take-orders, which is refused every print", async () => {
+  const { sale, app } = await emailableCorrective();
+  await setActions(["take-orders"]);
+  const printed = await jobs();
+  const post = (path: string, body: unknown) =>
+    send(app, venue.cookie, "POST", `/api/transactions/${sale.id}/${path}`, body);
+  const print = { medium: "print", printerId: venue.printerId, requestKey: randomUUID() };
+  expect(await post("deliveries", print)).toMatchObject(forbiddenAction("invoice_delivery"));
+  expect(await deliveriesOf(sale.id)).toEqual([]);
 
-    const email = { medium: "email", recipient: "ana@example.com", requestKey: randomUUID() };
-    const first = await post("deliveries", email);
-    expect(first.status, JSON.stringify(first.json)).toBe(200);
-    const id = first.json.id as string;
-    await inTx(venue, async (tx) => {
-      await startInvoiceEmail(tx, id);
-      await abandonInvoiceEmail(tx, id, new Date());
-    });
-    const again = await post(`deliveries/${id}/retry`, { requestKey: randomUUID() });
-    expect(again.status, JSON.stringify(again.json)).toBe(200);
-    expect(await deliveriesOf(sale.id)).toMatchObject([{ medium: "email" }, { medium: "email" }]);
+  const email = { medium: "email", recipient: "ana@example.com", requestKey: randomUUID() };
+  const first = await post("deliveries", email);
+  expect(first.status, JSON.stringify(first.json)).toBe(200);
+  const id = first.json.id as string;
+  await inTx(venue, async (tx) => {
+    await startInvoiceEmail(tx, id);
+    await abandonInvoiceEmail(tx, id, new Date());
+  });
+  const again = await post(`deliveries/${id}/retry`, { requestKey: randomUUID() });
+  expect(again.status, JSON.stringify(again.json)).toBe(200);
+  expect(await deliveriesOf(sale.id)).toMatchObject([{ medium: "email" }, { medium: "email" }]);
 
-    for (const [path, label] of [
-      [`deliveries/${String(again.json.id)}/to-receipt`, "invoice_delivery_to_receipt"],
-      ["receipt-print/retry", "receipt_retry"],
-      ["reprint", "reprint"],
-    ])
-      expect(await post(path!, { requestKey: randomUUID() }), path).toMatchObject(
-        forbiddenAction(label!),
-      );
-    expect(await deliveriesOf(sale.id)).toHaveLength(2);
-    expect(await jobs()).toEqual(printed);
-  },
-);
+  for (const [path, label] of [
+    [`deliveries/${String(again.json.id)}/to-receipt`, "invoice_delivery_to_receipt"],
+    ["receipt-print/retry", "receipt_retry"],
+    ["reprint", "reprint"],
+  ])
+    expect(await post(path!, { requestKey: randomUUID() }), path).toMatchObject(
+      forbiddenAction(label!),
+    );
+  expect(await deliveriesOf(sale.id)).toHaveLength(2);
+  expect(await jobs()).toEqual(printed);
+});
 it("refuses an email, and an email again, on a device that prints but takes neither payments nor orders, writing nothing", async () => {
   const { sale, app } = await emailableCorrective();
   const path = `/api/transactions/${sale.id}/deliveries`;

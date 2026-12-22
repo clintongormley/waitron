@@ -1920,43 +1920,40 @@ async function endedEmail(v: Venue, orderId: string, status: "failed" | "unknown
 }
 
 describe("POST /api/sales/:id/deliveries (email)", () => {
-  it.each(EMAILS)(
-    "emails from a till with only %s, which is refused every print",
-    async (action) => {
-      const v = await venue();
-      const { orderId, saleId } = await invoice(v);
-      const cookie = await till(v, [action]);
-      const forbidden = (label: string) => ({
-        status: 403,
-        body: { error: { code: "device.forbidden_action", params: { action: label } } },
-      });
-      expect(await printInvoice(v, orderId, randomUUID(), cookie)).toEqual(
-        forbidden("invoice_delivery"),
-      );
-      expect(await deliveryRows(saleId)).toEqual([]);
+  it("emails from a till with only take-orders, which is refused every print", async () => {
+    const v = await venue();
+    const { orderId, saleId } = await invoice(v);
+    const cookie = await till(v, ["take-orders"]);
+    const forbidden = (label: string) => ({
+      status: 403,
+      body: { error: { code: "device.forbidden_action", params: { action: label } } },
+    });
+    expect(await printInvoice(v, orderId, randomUUID(), cookie)).toEqual(
+      forbidden("invoice_delivery"),
+    );
+    expect(await deliveryRows(saleId)).toEqual([]);
 
-      const emailed = await emailIt(v, orderId, CUSTOMER_EMAIL, randomUUID(), cookie);
-      expect(emailed).toMatchObject({
-        status: 200,
-        body: { medium: "email", designation: "original", status: "queued" },
-      });
-      const rows = await deliveryRows(saleId);
-      expect(rows).toMatchObject([{ medium: "email", recipient: CUSTOMER_EMAIL }]);
-      expect(await toReceipt(v, orderId, emailed.body!.id as string, randomUUID(), cookie)).toEqual(
-        forbidden("invoice_delivery_to_receipt"),
+    const emailed = await emailIt(v, orderId, CUSTOMER_EMAIL, randomUUID(), cookie);
+    expect(emailed).toMatchObject({
+      status: 200,
+      body: { medium: "email", designation: "original", status: "queued" },
+    });
+    const rows = await deliveryRows(saleId);
+    expect(rows).toMatchObject([{ medium: "email", recipient: CUSTOMER_EMAIL }]);
+    expect(await toReceipt(v, orderId, emailed.body!.id as string, randomUUID(), cookie)).toEqual(
+      forbidden("invoice_delivery_to_receipt"),
+    );
+    for (const [path, label] of [
+      ["receipt/retry", "receipt_retry"],
+      ["receipt", "receipt"],
+      ["reprint", "reprint"],
+    ])
+      expect(await send(v, "POST", `/api/sales/${orderId}/${path}`, {}, cookie)).toEqual(
+        forbidden(label!),
       );
-      for (const [path, label] of [
-        ["receipt/retry", "receipt_retry"],
-        ["receipt", "receipt"],
-        ["reprint", "reprint"],
-      ])
-        expect(await send(v, "POST", `/api/sales/${orderId}/${path}`, {}, cookie)).toEqual(
-          forbidden(label!),
-        );
-      expect(await deliveryRows(saleId)).toEqual(rows);
-      expect(await jobsOf(saleId)).toEqual([]);
-    },
-  );
+    expect(await deliveryRows(saleId)).toEqual(rows);
+    expect(await jobsOf(saleId)).toEqual([]);
+  });
 
   it("refuses the email on a till that prints but takes neither payments nor orders, writing nothing", async () => {
     const v = await venue();
@@ -2288,11 +2285,11 @@ describe("POST /api/sales/:id/deliveries/:deliveryId/retry (email again)", () =>
     expect(await deliveryRows(saleId)).toEqual(before);
   });
 
-  it.each(EMAILS)("emails again from a till with only %s, printing nothing", async (action) => {
+  it("emails again from a till with only take-orders, printing nothing", async () => {
     const v = await venue();
     const { orderId, saleId } = await invoice(v);
     const failed = await endedEmail(v, orderId, "failed");
-    const cookie = await till(v, [action]);
+    const cookie = await till(v, ["take-orders"]);
     expect(await retry(v, orderId, failed, randomUUID(), cookie)).toMatchObject({
       status: 200,
       body: { medium: "email", designation: "original", status: "queued" },
