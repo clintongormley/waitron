@@ -399,6 +399,11 @@ export class MyHoursPanel extends LitElement {
     this.day = null;
     this.#release("day");
   }
+  #dropQuestionDay() {
+    if (this.dayDate) return;
+    this.day = null;
+    this.#release("day");
+  }
   async #readDay(date: string): Promise<boolean> {
     const person = this.personId;
     this.day = null;
@@ -454,6 +459,7 @@ export class MyHoursPanel extends LitElement {
       return;
     const prompt = this.inbox?.prompts.find((p) => p.id === promptId);
     if (!prompt) return;
+    if (action !== "edit") this.#dropQuestionDay();
     // The server refuses "I wasn't working" where the card would not offer it, as it does on the till.
     if (
       prompt.questionId &&
@@ -590,10 +596,7 @@ export class MyHoursPanel extends LitElement {
         event.stopPropagation();
         this.#commands.actionError = "";
         this.questionsOpen = false;
-        if (!this.dayDate) {
-          this.day = null;
-          this.#release("day");
-        }
+        this.#dropQuestionDay();
         if (!this.inbox?.prompts.length) this.renderRoot.querySelector("h1")?.focus();
       }}
     >

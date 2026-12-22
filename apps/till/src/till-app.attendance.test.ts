@@ -1255,6 +1255,9 @@ describe("till correction editors", () => {
             itemId: item.id,
             questionId: null,
             personId: "p1",
+            // The inbox's own shape for a proposal: no business day, no day.
+            businessDay: null,
+            day: null,
             history: item.history,
           }),
         ],
