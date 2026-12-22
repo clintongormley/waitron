@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { eq } from "drizzle-orm";
-import { sales, ticketItems, workingOrderLines } from "@waitron/db";
+import { sales } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readBillEditState } from "./bill-editing.js";
@@ -12,16 +12,23 @@ import { markServed } from "./working-order-serving.js";
 import { takeBillPayment } from "./testing/bill-payment-fixture.js";
 import { cancelRefundShare, toScale } from "@waitron/shared";
 import { REASONS } from "./testing/adjustment-venue.js";
-import { reasonIdOf, cancelReasonId, cancelItemHttp } from "./testing/cancel-line.js";
+import {
+  reasonIdOf,
+  cancelReasonId,
+  cancelItemHttp,
+  cancelItemsRequest,
+} from "./testing/cancel-line.js";
 import { commandFor, inTx, seatWithNoAllergies } from "./testing/party-venue.js";
 import { saveSetMenuDraft } from "./testing/set-menu-bill-fixture.js";
 import {
   addSpecDishesToFullMenu,
+  makeSpecRowOfTwo,
   sendSpecDraft,
   setupSetMenuSpecVenue,
   specDeps,
   specRows,
 } from "./testing/set-menu-spec-fixture.js";
+import { send } from "./testing/bill-venue.js";
 import { specTillApp } from "./testing/spec-till-app.js";
 
 const dbOf = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
@@ -44,24 +51,13 @@ async function paidDaily(
     table,
     ...[ordinary.Soup, ordinary.Sirloin, venue.item("Water")].map((menuItemId) => ({
       menuItemId,
-      quantity: "1",
+      quantity: waters === "group" && menuItemId === venue.item("Water") ? "2" : "1",
     })),
   );
   await sendSpecDraft(spec, partyId, draft.id, "fire");
   const rows = await specRows(spec, tabId);
   const water = rows.find((row) => row.productId === venue.productId("Water"))!;
-  // Sending two Waters splits them. Keep both on one line to exercise a partial cancellation.
-  if (waters === "2")
-    await inTx(venue, async (tx) => {
-      await tx
-        .update(workingOrderLines)
-        .set({ quantity: 2000, lineTotal: 400 })
-        .where(eq(workingOrderLines.id, water.id));
-      await tx
-        .update(ticketItems)
-        .set({ quantity: 2000 })
-        .where(eq(ticketItems.workingOrderLineId, water.id));
-    });
+  if (waters === "2") await makeSpecRowOfTwo(spec, water.id, 400);
   const headers = { "content-type": "application/json", cookie };
   const discount = async (lineId: string | null, value: string | number) => {
     const response = await app.request(`/api/working-orders/${tabId}/adjustments`, {
@@ -93,7 +89,9 @@ async function paidDaily(
       rows
         .filter(
           (row) =>
-            row.productId && (waters === "2" || row.id !== water.id) && row.parentLineId === null,
+            row.productId &&
+            (waters === "2" || row.productId !== water.productId) &&
+            row.parentLineId === null,
         )
         .map((row) => ({ lineId: row.id, quantity: "1" })),
       { ...command, submissionId: randomUUID() },
@@ -114,7 +112,7 @@ async function paidDaily(
     },
     venue.operator,
   );
-  return { venue, app, cookie, headers, water, partyId, tabId };
+  return { venue, app, cookie, headers, water, partyId, tabId, rows, spec };
 }
 
 it.each([
@@ -180,22 +178,22 @@ it.each([
   },
 );
 
-it("previews the same reduction it records when cancelling Water after reopening", async () => {
-  const { venue, app, cookie, headers, water, tabId } = await paidDaily(1000, 0, "19.10", 0, "1");
-  const post = async (suffix: string, body: object) => {
-    const r = await app.request(`/api/working-orders/${tabId}/${suffix}`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        ...body,
-        expectedRevision: await inTx(venue, (tx) => readOrderRevision(tx, tabId)),
-      }),
+async function reopenedDaily(daily: number, paid: string, waters = "1") {
+  const bill = await paidDaily(daily, 0, paid, 0, waters);
+  const { app, cookie, venue, tabId } = bill;
+  const post = async (suffix: string, body: object = {}) => {
+    const r = await send(app, cookie, "POST", `/api/working-orders/${tabId}/${suffix}`, {
+      ...body,
+      expectedRevision: await inTx(venue, (tx) => readOrderRevision(tx, tabId)),
     });
-    const result = await r.text();
-    expect(r.status, result).toBe(200);
-    return JSON.parse(result) as unknown;
+    expect(r.status, JSON.stringify(r.json)).toBe(200);
+    return r.json;
   };
-  await post("reopen", {});
+  await post("reopen");
+  return { ...bill, post };
+}
+it("previews the same reduction it records when cancelling Water after reopening", async () => {
+  const { venue, app, cookie, water, tabId, post } = await reopenedDaily(1000, "19.10");
   const reasonId = await inTx(venue, cancelReasonId);
   const preview = await post("adjustments/preview", {
     submissionId: randomUUID(),
@@ -213,4 +211,25 @@ it("previews the same reduction it records when cancelling Water after reopening
 
   expect(saved.status, JSON.stringify(saved.json)).toBe(200);
   expect(toScale(await inTx(venue, (tx) => storedOrderTotal(tx, tabId)), 2)).toBe("17.10");
+});
+
+it("keeps the paid Daily when cancelling two Waters together", async () => {
+  const { venue, app, cookie, water, tabId, rows } = await reopenedDaily(1000, "21.10", "group");
+  const ids = rows.filter((r) => r.productId === water.productId).map((r) => r.id);
+  expect(ids).toHaveLength(2);
+  const request = await cancelItemsRequest(venue.db, tabId, [ids]);
+  const saved = await send(app, cookie, "POST", request.path, request.body);
+  expect(saved.status, JSON.stringify(saved.json)).toBe(200);
+  expect(toScale(await inTx(venue, (tx) => storedOrderTotal(tx, tabId)), 2)).toBe("17.10");
+});
+
+it("regroups the paid Daily when its Sirloin is cancelled", async () => {
+  const { venue, app, cookie, tabId, rows, spec } = await reopenedDaily(0, "21.00");
+  const steak = rows.find((r) => r.productId === spec.productIds.Sirloin)!;
+  const saved = await cancelItemHttp(venue.db, app, cookie, tabId, steak.lineNo, undefined, {
+    reasonId: await inTx(venue, cancelReasonId),
+    preparationStarted: false,
+  });
+  expect(saved.status, JSON.stringify(saved.json)).toBe(200);
+  expect(toScale(await inTx(venue, (tx) => storedOrderTotal(tx, tabId)), 2)).toBe("8.00");
 });
