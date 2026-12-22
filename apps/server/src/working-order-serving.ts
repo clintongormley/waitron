@@ -6,6 +6,7 @@ import {
   orderGroups,
   workingOrders,
   parties,
+  serviceCommands,
   nowIso,
 } from "@waitron/db";
 import { assertQuantityPrecision, MAX_UNIT_PRECISION } from "@waitron/menu";
@@ -17,7 +18,7 @@ import { initiatedAt } from "./kitchen-phase.js";
 import { readLineCancellations, serviceQuantities } from "./line-service-state.js";
 import { onShownBill } from "./order-group-reads.js";
 import { type PartyCommandArgs, requireGroup } from "./order-group-records.js";
-import { partyFamily, runServiceCommand, checkAndBumpParty } from "./parties.js";
+import { partyRevision, partyFamily, runServiceCommand, checkAndBumpParty } from "./parties.js";
 import type { TradingContext } from "./trading-context.js";
 import type { OrderAttendance } from "./working-order-context.js";
 
@@ -347,6 +348,38 @@ export async function unmarkServed(
   return changeServed(tx, cfg, partyId, items, args, "line.unserved", attendance);
 }
 
+async function bumpForServe(tx: Transaction, partyId: string, expected: number): Promise<number> {
+  try {
+    return await checkAndBumpParty(tx, partyId, expected, "open");
+  } catch (error) {
+    if (!(error instanceof AppError) || error.code !== "party.out_of_date") throw error;
+    const current = await partyRevision(tx, partyId);
+    if (expected >= current) throw error;
+
+    // Every intervening revision must be a forward Ready. Undo shares its command kind
+    // but has no move, and a later Ready must never hide an earlier change to the dish.
+    const records = await tx
+      .select({ result: serviceCommands.result })
+      .from(serviceCommands)
+      .where(
+        and(
+          eq(serviceCommands.scopeKind, "party"),
+          eq(serviceCommands.scopeId, partyId),
+          eq(serviceCommands.kind, "group.ready"),
+        ),
+      );
+    const ready = new Set<number>();
+    for (const { result } of records) {
+      const value = result.value as { revision: number; move?: unknown };
+      if (value.move !== undefined) ready.add(value.revision);
+    }
+    for (let revision = current; revision > expected; revision--) {
+      if (!ready.has(revision)) throw error;
+    }
+    return checkAndBumpParty(tx, partyId, current, "open");
+  }
+}
+
 async function changeServed(
   tx: Transaction,
   cfg: TradingContext,
@@ -363,7 +396,10 @@ async function changeServed(
     kind,
     { partyId, items, operatorId: args.operatorId },
     async () => {
-      const revision = await checkAndBumpParty(tx, partyId, args.expectedPartyRevision, "open");
+      const revision =
+        kind === "line.served"
+          ? await bumpForServe(tx, partyId, args.expectedPartyRevision)
+          : await checkAndBumpParty(tx, partyId, args.expectedPartyRevision, "open");
       if (items.length === 0 || new Set(items.map((item) => item.lineId)).size !== items.length) {
         throw new AppError("management.request_invalid", { field: "items" });
       }
@@ -424,7 +460,7 @@ export async function markGroupServed(
     "group.served",
     { partyId, groupId, operatorId: args.operatorId },
     async () => {
-      const revision = await checkAndBumpParty(tx, partyId, args.expectedPartyRevision, "open");
+      const revision = await bumpForServe(tx, partyId, args.expectedPartyRevision);
       const state = await requireGroup(tx, partyId, groupId);
       const lines = await servableLines(tx, partyId, eq(workingOrderLines.groupId, groupId));
       // A held group left with no line is on its way to `removed`.

@@ -252,6 +252,45 @@ describe("kitchen service attendance", () => {
       [v.operatorId, "2026-01-05T16:40:00.000Z"],
     ]);
   });
+  it.each(["served", "group-served"] as const)(
+    "%s accepts a view behind only by Ready, but refuses another waiter serving it again",
+    async (action) => {
+      const order = await prepare("group-ready");
+      const app = api(recordAttendanceFact);
+      expect(await command(app, "group-ready", order)).toMatchObject({ status: 200 });
+      const serve = { ...order, submissionId: newId() };
+      const answer = await command(app, action, serve);
+      expect(answer).toMatchObject({ status: 200, json: { revision: order.revision + 2 } });
+      expect((await state()).lines.find((line) => line.id === order.lineId)?.servedQuantity).toBe(
+        1000,
+      );
+      expect(await command(app, action, serve)).toEqual(answer);
+      expect(await command(app, action, { ...order, submissionId: newId() })).toMatchObject({
+        status: 409,
+        json: { code: "party.out_of_date" },
+      });
+    },
+  );
+
+  it("a later Ready cannot hide an intervening Undo from Serve", async () => {
+    const order = await prepare("group-ready");
+    const app = api(recordAttendanceFact);
+    expect(await command(app, "group-ready", order)).toMatchObject({ status: 200 });
+    const url = `/api/parties/${order.partyId}/groups/${order.groupId}/ready`;
+    const undo = {
+      submissionId: newId(),
+      undoOf: order.submissionId,
+      expectedPartyRevision: order.revision + 1,
+    };
+    expect(await send(app, v.cookie, "POST", url, undo)).toMatchObject({ status: 200 });
+    const again = { ...order, revision: order.revision + 2, submissionId: newId() };
+    expect(await command(app, "group-ready", again)).toMatchObject({ status: 200 });
+    expect(await command(app, "served", { ...order, submissionId: newId() })).toMatchObject({
+      status: 409,
+      json: { code: "party.out_of_date" },
+    });
+  });
+
   it("counts a signed-in pass reversal once even when replayed", async () => {
     const order = await prepare("group-ready");
     const recorder = vi.fn(recordAttendanceFact);
