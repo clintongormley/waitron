@@ -148,7 +148,13 @@ describe("the master key's page", () => {
   it.each([
     ["ca-ES", "Inicia el local a Waitron Cloud"],
     ["ca-ES-valencia", "Inicia el local en Waitron Cloud"],
+    ["gl-ES", "Inicia o local en Waitron Cloud"],
   ] as const)("prints and reopens a recovery pack in %s", async (locale, cloud) => {
+    const title =
+      locale === "gl-ES"
+        ? "Paquete de recuperación de Waitron"
+        : "Paquet de recuperació de Waitron";
+    const key = locale === "gl-ES" ? "Chave mestra" : "Clau mestra";
     const bytes = await renderRecoveryPack(
       input({
         locale,
@@ -159,10 +165,10 @@ describe("the master key's page", () => {
     const pages = await rendered(bytes);
     expect(pages).toHaveLength(1);
     expect(pages[0]!.text).toBe(
-      `Paquet de recuperació de Waitron · Bar Nora Clau mestra · 2026-11-23 · QZJV 88DP 74BA YPVB RRM5 XFV2 WPQY B5M5 Clau mestra ${cloud} · rescue.venue.example`,
+      `${title} · Bar Nora ${key} · 2026-11-23 · QZJV 88DP 74BA YPVB RRM5 XFV2 WPQY B5M5 ${key} ${cloud} · rescue.venue.example`,
     );
     const pdf = await PDFDocument.load(bytes);
-    expect(pdf.getTitle()).toBe("Paquet de recuperació de Waitron");
+    expect(pdf.getTitle()).toBe(title);
     expect(pdf.catalog.lookupMaybe(PDFName.of("Lang"), PDFString)?.decodeText()).toBe(locale);
     expect(await readRecoveryPackPdf(bytes)).toEqual(file);
   });

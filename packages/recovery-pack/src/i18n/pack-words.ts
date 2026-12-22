@@ -1,7 +1,7 @@
 export type PackLocale = "en" | "es";
 export type PartKind = "bucket";
 
-const COVER_LOCALES = ["en", "es", "ca-ES", "ca-ES-valencia"] as const;
+const COVER_LOCALES = ["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"] as const;
 export type PackCoverLocale = (typeof COVER_LOCALES)[number];
 
 export function isPackCoverLocale(locale: unknown): locale is PackCoverLocale {
@@ -66,6 +66,14 @@ const packCa: Words = {
 export const PACK_WORDS = {
   ...shippedPackWords,
   "ca-ES": packCa,
+  "gl-ES": {
+    ...shippedPackWords.en,
+    title: "Paquete de recuperación de Waitron",
+    heading: (venue) => `Paquete de recuperación de Waitron · ${venue}`,
+    masterKeyLabel: (keyName) => `Chave mestra · ${keyName}`,
+    masterKeyQr: "Chave mestra",
+    cloudQr: (host) => `Inicia o local en Waitron Cloud · ${host}`,
+  },
   "ca-ES-valencia": {
     ...packCa,
     cloudQr: (host: string) => `Inicia el local en Waitron Cloud · ${host}`,

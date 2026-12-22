@@ -32,6 +32,8 @@ their full text.
   Before offering Galician, match the Users guide to the Galician hours PDF headings for
   day approval and adjustments from earlier months. Check the language of `README.txt`
   in staff and invoice customer downloads against the guide too.
+  Before offering Galician, decide which language to use for the signed emergency switch
+  declaration. The Galician preview sends it in English.
   The public recovery page still selects English or Spanish. Check regional language names
   and names outside the Spain pack’s Galician list in the release browsers.
   The shared table's default loading, expand, collapse and select words, and its search box's

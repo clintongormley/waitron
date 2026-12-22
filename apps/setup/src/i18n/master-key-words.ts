@@ -3,7 +3,8 @@ import { packCoverLocaleFor } from "@waitron/recovery-pack/src/i18n/pack-words.j
 import { currentLocale } from "./t.js";
 
 export function wordsLanguage(): "es" | "en" | "ca-ES" | "ca-ES-valencia" {
-  return packCoverLocaleFor(currentLocale());
+  const locale = packCoverLocaleFor(currentLocale());
+  return locale === "gl-ES" ? "en" : locale;
 }
 
 export function masterKeyFieldWords() {
