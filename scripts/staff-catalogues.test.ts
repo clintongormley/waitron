@@ -1,4 +1,3 @@
-import { DOMAIN_TABLES } from "../apps/dashboard/src/i18n/domain.js";
 import { SUPPORTED_LOCALE_CODES } from "../packages/shared/src/locales.js";
 import { galicianServers } from "../apps/dashboard/src/i18n/strings/servers-gl.js";
 import { searchWords } from "../packages/ui/src/i18n/search.js";
@@ -10,6 +9,7 @@ import {
   AEAT_CERTIFICATE_CODE_MESSAGES,
 } from "../packages/fiscal-verifactu/src/dashboard/strings.js";
 import { CONFLICT_RECOVERY_STRINGS } from "../packages/fiscal-verifactu/src/dashboard/conflict-recovery-strings.js";
+import { DOMAIN_TABLES } from "../apps/dashboard/src/i18n/domain.js";
 import { ALERT_MESSAGES, ALERT_WORDS } from "../apps/dashboard/src/i18n/alert-messages.js";
 import { expect, it } from "vitest";
 import {
