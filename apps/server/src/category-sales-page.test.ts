@@ -431,7 +431,7 @@ describe("formatCategorySalesPage", () => {
       ["58mm", 30],
       ["80mm", 42],
     ] as const) {
-      for (const locale of ["en-GB", "es-ES"] as const) {
+      for (const locale of ["en-GB", "es-ES", "gl-ES"] as const) {
         // Read command by command: the preview's text skips an image that does not read as text,
         // where here it is an undefined line.
         const lines = printedCommands(
@@ -447,13 +447,14 @@ describe("formatCategorySalesPage", () => {
           .filter((command) => command.name === "GS v 0")
           .map((command) => command.text!);
         expect(lines.length).toBeGreaterThan(40);
+        if (locale === "gl-ES") expect(lines.join(" ")).toMatch(/123[. ]456,78 €/);
         expect(lines).not.toContain(undefined);
         for (const line of lines) expect(line.length, line).toBeLessThanOrEqual(columns);
       }
     }
   });
 
-  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
     "prints %s's words and money, no line wider than the paper",
     (locale) => {
       const words = CATEGORY_SALES_WORDS[locale];

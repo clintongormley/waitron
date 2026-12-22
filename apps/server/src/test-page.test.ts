@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { TEXT_BAND_HEIGHT, readRasterText } from "@waitron/printing";
+import { CALIBRATION_PAGE_WORDS } from "./i18n/test-page.js";
+import { prepareText, TEXT_BAND_HEIGHT, readRasterText } from "@waitron/printing";
 import { RULER_WIDTHS, formatTestPage } from "./test-page.js";
 import { printedCommands, printedLines } from "./testing/decode-ticket.js";
 
@@ -92,8 +93,19 @@ describe("formatTestPage", () => {
     }
   });
 
+  it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
+    "prints both calibration questions in %s",
+    (locale) => {
+      const text = printedLines(formatTestPage({ locale })).join(" ").replace(/ +/g, " ");
+      const words = CALIBRATION_PAGE_WORDS[locale];
+      expect(text).toContain(prepareText(words.widthQuestion));
+      expect(text).toContain(prepareText(words.qrQuestion));
+      expect(text).toMatch(/40 mm .*45 mm/);
+    },
+  );
+
   it("wraps every caption to 30 columns on a 360-dot image, so it fits the narrowest paper", () => {
-    for (const locale of ["es-ES", "en-GB"] as const) {
+    for (const locale of ["es-ES", "en-GB", "ca-ES", "ca-ES-valencia", "gl-ES"] as const) {
       const bytes = formatTestPage({ locale });
       for (const line of printedLines(bytes)) expect(line.length, line).toBeLessThanOrEqual(30);
       const captions = printedCommands(bytes).filter((command) => command.text !== undefined);

@@ -59,6 +59,14 @@ describe("category sales wording", () => {
       "Gross total incomplete: 2 lines recorded before classification began",
     ],
     [
+      "gl-ES",
+      "Desde first ata last",
+      "Día first",
+      "Directamente en Drinks",
+      "Total bruto incompleto: 1 liña rexistrada antes de comezar a clasificación",
+      "Total bruto incompleto: 2 liñas rexistradas antes de comezar a clasificación",
+    ],
+    [
       "es-ES",
       "Desde first hasta last",
       "Día first",
@@ -97,4 +105,13 @@ describe("regional category sales wording", () => {
       expect(words.incomplete(2)).not.toBe(spanish.incomplete(2));
     },
   );
+});
+
+it("uses the Galician sales terms for expected cash and card payments before refunds", async () => {
+  const { DRAWER_CLOSE_TICKET_WORDS } = await import("./drawer-close-ticket.js");
+  const words = DRAWER_CLOSE_TICKET_WORDS["gl-ES"];
+  expect.soft(words.cashIn).toBe("Entradas de efectivo");
+  expect.soft(words.cashOut).toBe("Saídas de efectivo");
+  expect.soft(words.expected).toBe("Efectivo agardado");
+  expect.soft(words.cards).toBe("Cobramentos con tarxeta, antes das devolucións");
 });

@@ -16,6 +16,14 @@ their full text.
 
 - **Basque staff screens (A2236).** Preview sign-in and Tables locally. A guest requesting Basque sees the venue’s menu language when supported, otherwise English, including the allergy warning. Check the allergy and diet names with a Basque reader and finish the [remaining batches](../superpowers/plans/2026-12-22-k-a2236-basque.md) before offering Basque to staff.
 
+- **Printer checks before release (A2243).** In Catalan, Valencian and Galician, compare the
+  printed ruler and QR questions with the Dashboard. Check that the drawer close and category
+  sales totals fit both 58 mm and 80 mm rolls.
+  Before offering Galician, choose one thousands separator for screens and paper. In the
+  22 December A2243 print review, the Dashboard grouped thousands with a space. The box’s
+  Node 26 image (CLDR 48) printed a point. Check customer
+  receipts and invoices as well as staff reports before changing the shared formatter.
+
 - **Galician for Setup and Dashboard release checks (A2064).** Check first setup,
   Dashboard sign-in, a saved setting and language changes in the
   [release build](../superpowers/plans/2026-12-15-e-a2064-galician-dashboard.md).
