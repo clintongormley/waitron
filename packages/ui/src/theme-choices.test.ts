@@ -110,44 +110,47 @@ it("with reselect, hands the checked choice to onPick once on a click, on Enter 
   expect(radios().map((b) => b.getAttribute("aria-checked"))).toEqual(["false", "false", "true"]);
 });
 
-it.each([320, 390])(
-  "aligns the theme bar and language dropdown with muted labels and no divider at %i px",
-  async (width) => {
-    const { root, bar } = mountChoices("device");
-    (root.host as HTMLElement).style.width = width + "px";
-    const languageRow = document.createElement("div");
-    languageRow.className = "choice-group";
-    render(
-      html`<span class="choice-group-label">Language</span
-        ><wt-language-chooser active="es-ES"></wt-language-chooser>`,
-      languageRow,
-    );
-    root.append(languageRow);
-    const language = languageRow.querySelector("wt-language-chooser")!;
-    await language.updateComplete;
-    await bar.updateComplete;
-    const row = root.querySelector<HTMLElement>("[data-test=theme-row]")!;
-    const label = row.querySelector<HTMLElement>(".choice-group-label")!;
-    const themeLook = getComputedStyle(label);
-    expect(label.getAttribute("aria-hidden")).toBe("true");
-    expect(label.getBoundingClientRect().left).toBe(
-      languageRow.querySelector("span")!.getBoundingClientRect().left,
-    );
-    expect(bar.getBoundingClientRect().right).toBeCloseTo(
-      language.getBoundingClientRect().right,
-      0,
-    );
-    const tokens = document.createElement("span");
-    tokens.style.cssText = "font-size: var(--wt-font-size-sm); color: var(--wt-color-text-muted)";
-    root.append(tokens);
-    expect([themeLook.fontSize, themeLook.color]).toEqual([
-      getComputedStyle(tokens).fontSize,
-      getComputedStyle(tokens).color,
-    ]);
-    expect(row.textContent!.trim()).toBe("Theme");
-    expect(getComputedStyle(row).borderBlockEndWidth).toBe("0px");
-  },
-);
+it.each([320, 390])("aligns the sign-in Theme and Language rows at %i px", async (width) => {
+  const { root, bar } = mountChoices("device", undefined, undefined, "segmented");
+  (root.host as HTMLElement).style.width = width + "px";
+  const languageRow = document.createElement("wt-menu-row");
+  languageRow.label = "Language";
+  languageRow.divider = true;
+  const language = document.createElement("wt-language-chooser");
+  language.active = "en-GB";
+  languageRow.append(language);
+  root.append(languageRow);
+  await languageRow.updateComplete;
+  await language.updateComplete;
+  await bar.updateComplete;
+  const row = root.querySelector("wt-menu-row[data-test=theme-row]")!;
+  const label = (item: Element) => item.shadowRoot!.querySelector<HTMLElement>("[part=label]")!;
+  const look = (item: Element) => {
+    const field = label(item);
+    const style = getComputedStyle(field);
+    return [field.getBoundingClientRect().left, style.fontSize, style.color];
+  };
+  expect(look(row)).toEqual(look(languageRow));
+  expect(bar.getBoundingClientRect().right).toBeCloseTo(language.getBoundingClientRect().right, 0);
+});
+
+it("keeps the kitchen Theme group muted without a divider", async () => {
+  const { root, bar } = mountChoices("device");
+  await bar.updateComplete;
+  const row = root.querySelector<HTMLElement>("[data-test=theme-row]")!;
+  const label = row.querySelector<HTMLElement>(".choice-group-label")!;
+  const themeLook = getComputedStyle(label);
+  expect(label.getAttribute("aria-hidden")).toBe("true");
+  const tokens = document.createElement("span");
+  tokens.style.cssText = "font-size: var(--wt-font-size-sm); color: var(--wt-color-text-muted)";
+  root.append(tokens);
+  expect([themeLook.fontSize, themeLook.color]).toEqual([
+    getComputedStyle(tokens).fontSize,
+    getComputedStyle(tokens).color,
+  ]);
+  expect(row.textContent!.trim()).toBe("Theme");
+  expect(getComputedStyle(row).borderBlockEndWidth).toBe("0px");
+});
 
 /** The row, its label's box, the label's words and the bar's drawn box, in whole pixels. */
 async function groupBoxes(width: number) {

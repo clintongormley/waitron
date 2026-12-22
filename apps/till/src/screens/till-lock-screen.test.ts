@@ -1628,6 +1628,13 @@ describe("till-lock-screen", () => {
   });
 
   it("feeds its language chooser from the venue's locale list", async () => {
+    const previous = { width: innerWidth, height: innerHeight, locale: currentLocale() };
+    onTestFinished(async () => {
+      setLocale(previous.locale);
+      await page.viewport(previous.width, previous.height);
+    });
+    setLocale("en-GB");
+    await page.viewport(390, 844);
     const api = stubApi();
     const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api });
     await flush(el);
@@ -1636,11 +1643,8 @@ describe("till-lock-screen", () => {
       "label",
       t("shell.language"),
     );
-    await userEvent.click(
-      query(el, "wt-language-chooser")!.shadowRoot!.querySelector<HTMLElement>(
-        "[data-test=lang-trigger]",
-      )!,
-    );
+    const opener = page.getByRole("button", { name: "Language English", exact: true });
+    await opener.click();
     await expect.element(page.getByRole("menuitemradio", { name: "English" })).toBeVisible();
     expect(api.getLocales).toHaveBeenCalledTimes(1);
     page.getByRole("menuitemradio", { name: "English" }).element().focus();
@@ -1649,7 +1653,7 @@ describe("till-lock-screen", () => {
       .element(page.getByRole("menuitemradio", { name: "English" }))
       .not.toBeInTheDocument();
     expect(page.getByRole("radio", { checked: true }).element().matches(":focus")).toBe(true);
-    await expect.element(page.getByRole("radio", { name: "Dark" })).toBeVisible();
+    await expect.element(page.getByRole("radio", { name: t("theme.dark") })).toBeVisible();
     const menu = query(el, "wt-row-actions")!;
     await userEvent.click(
       menu

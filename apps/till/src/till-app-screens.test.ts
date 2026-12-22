@@ -3118,7 +3118,18 @@ describe("till-app", () => {
       await openMore(el, "you");
       await page.getByRole("button", { name: /^Idioma/ }).click();
       await page.getByRole("button", { name: spanishLocaleLabel, exact: true }).click();
-      await page.getByRole("menuitemradio", { name: /English/ }).click();
+      const english = page.getByRole("menuitemradio", { name: /English/ });
+      await expect.element(english).toBeVisible();
+      const trigger = page.getByRole("button", { name: spanishLocaleLabel, exact: true }).element();
+      const popup = english
+        .element()
+        .closest("wt-row-actions")!
+        .shadowRoot!.querySelector("[popover]")!;
+      expect(popup.getBoundingClientRect().left).toBeCloseTo(
+        trigger.getBoundingClientRect().left,
+        0,
+      );
+      await english.click();
       await flush(el);
       expect(putLocale).toHaveBeenCalledWith("en-GB");
       expect(currentLocale()).toBe("en-GB");

@@ -83,8 +83,9 @@ venue having to think about it.
 - **Three browser apps** share one set of components and tokens (`packages/ui`, `packages/ui-core`):
   the till (`apps/till`), the dashboard (`apps/dashboard`) and setup (`apps/setup`). The server
   (`apps/server`) also renders a few pages of its own, such as the recovery page and the guide.
-- **Languages:** Staff can choose English, Spanish, Catalan, Valencian or Galician. The screen follows the browser's language until a
-  person saves one. Receipts print in the venue's receipt language. Product text is English in code
+- **Languages:** Staff can choose English, Spanish, Catalan, Valencian or Galician.
+  The screen follows the browser's language until a person saves one.
+  Receipts print in the venue's receipt language. Product text is English in code
   and translated.
 - **Terminology:** the machine is the **box** in English and **servidor** in Spanish. The till says
   **Log in** / **Log out**. A product's options are **variants**, never sizes. Create buttons say

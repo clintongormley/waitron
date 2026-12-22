@@ -3,6 +3,8 @@ import { page, userEvent } from "vitest/browser";
 import { actionSheetPart, cleanup, frames, host, mount } from "../test-helpers.js";
 import { WtRowActions } from "./wt-row-actions.js";
 
+import "./wt-language-chooser.js";
+
 afterEach(cleanup);
 
 async function rowMenu(content: string, attributes = "") {
@@ -159,4 +161,18 @@ test("dismissing a dish sheet by its veil does not activate the order row around
   } finally {
     await page.viewport(width, height);
   }
+});
+
+test("Shift+Tab from a list at the start of a sheet returns to the sheet opener", async () => {
+  const { menu, trigger } = await rowMenu(
+    '<wt-language-chooser active="en-GB" data-keep-open></wt-language-chooser><button>Next</button>',
+    "bottom-sheet focus-sheet",
+  );
+  await userEvent.click(trigger);
+  await page.getByRole("button", { name: "English" }).click();
+  await expect.element(page.getByRole("menuitemradio", { name: "English" })).toBeVisible();
+  page.getByRole("menuitemradio", { name: "English" }).element().focus();
+  await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+  await expect.poll(() => trigger.getAttribute("aria-expanded")).toBe("false");
+  expect(menu.shadowRoot!.activeElement).toBe(trigger);
 });
