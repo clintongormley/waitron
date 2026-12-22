@@ -1510,7 +1510,9 @@ it("keeps the offer through activation until the signed-out page uses the curren
   const current = made.headers.get("x-waitron-master-key")!;
   const pack = await record();
   expect(pack).toMatchObject({ number: 1 });
-  expect((await used(old.secret)).status).toBe(403);
+  const refused = await used(old.secret);
+  expect(refused.status).toBe(403);
+  expect(await codeOf(refused)).toEqual({ code: "promotion.break_glass_invalid", params: {} });
   expect((await used(current, { tls: false })).status).toBe(403);
   expect((await used(current, { headers: { origin: "https://other.test" } })).status).toBe(403);
   expect(await (await pending()).json()).toEqual({ pending: true });
@@ -1850,4 +1852,14 @@ it("a sign-in offer cannot replace the key taken in another tab before make or c
   expect(await storedMasterKeys()).toHaveLength(1);
   const manual = await f.make(true);
   expect((await f.confirm(manual)).status).toBe(204);
+});
+
+it("limits signed-out reports separately from administrator printing", async () => {
+  const f = fixture();
+  const key = (await mintMasterKey(suite.db)).secret;
+  const report = () =>
+    f.post("/api/backup/recovery-pack/used", { masterKey: "wrong" }, { token: null });
+  for (let i = 0; i < 60; i++) await report();
+  expect((await report()).status).toBe(429);
+  expect((await f.make(key)).status).toBe(200);
 });

@@ -43,6 +43,7 @@ function pdf(): Blob {
 function stubApi() {
   return {
     checkBackup: vi.fn(),
+    reportSetupPackUse: vi.fn().mockResolvedValue(true),
     makeRecoveryPack: vi.fn<(body: unknown) => Promise<MadeRecoveryPack>>().mockResolvedValue({
       pdf: pdf(),
       number: 4,
@@ -416,10 +417,13 @@ describe("the new master key", () => {
   it("Copy puts the key on the clipboard exactly as printed and says Copied., but Continue waits for Download or Print", async () => {
     const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
-    const { el, dialog } = await shown();
+    const { el, dialog, api } = await shown();
+    api.reportSetupPackUse.mockResolvedValueOnce(false);
     inBox(el, "copy")!.click();
     await expect.poll(() => inBox(el, "copied")).not.toBeNull();
     expect(write).toHaveBeenCalledWith(KEY);
+    expect(api.reportSetupPackUse).toHaveBeenCalledTimes(2);
+    expect(api.reportSetupPackUse).toHaveBeenLastCalledWith(KEY);
     expect(words(inBox(el, "copied"))).toBe(t("master_key_shown.copied"));
     await el.updateComplete;
     expect(button(el, "key-continue")).toBeNull();
@@ -835,6 +839,7 @@ describe("a made pack", () => {
     expect(seen).toEqual([
       {
         pdf: expect.any(Blob),
+        reportUse: expect.any(Function),
         number: 4,
         madeAt: "2026-10-30T09:00:00.000Z",
       },

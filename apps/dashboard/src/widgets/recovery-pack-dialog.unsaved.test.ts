@@ -46,6 +46,7 @@ async function fixture(kind: RecoveryPackDialogKind = "master-key", confirmed = 
   const api = {
     checkBackup: vi.fn(),
     makeRecoveryPack,
+    reportSetupPackUse: vi.fn().mockResolvedValue(true),
     markRecoveryPackReceived: confirmed
       ? vi.fn().mockResolvedValue(undefined)
       : vi.fn().mockRejectedValue({ code: "connection.failed" }),

@@ -207,6 +207,7 @@ function stubApi(at: RecoveryPackStatus = status()) {
     checkBackup: vi.fn<(key: string, signal: AbortSignal) => Promise<{ archiveAt: string }>>(),
     getProfile: vi.fn().mockResolvedValue(profile()),
     freshSignInPasskeyOptions: vi.fn(),
+    reportSetupPackUse: vi.fn().mockResolvedValue(true),
     makeRecoveryPack: vi
       .fn<(body: unknown) => Promise<MadeRecoveryPack>>()
       .mockResolvedValue({ pdf: pdf(), number: 4, madeAt: MADE_AT }),
@@ -773,6 +774,15 @@ describe("making a pack", () => {
     expect(download.getAttribute("download")).toBe("waitron-recovery-pack-4.pdf");
     expect(download.textContent!.trim()).toBe(t("recovery_pack.download"));
     expect(print.href).toBe(download.href);
+    expect(api.reportSetupPackUse).not.toHaveBeenCalled();
+    for (const link of [download, print]) {
+      link.addEventListener("click", (event) => event.preventDefault(), { once: true });
+      link.click();
+      expect(api.reportSetupPackUse).toHaveBeenCalledWith(
+        encodeMasterKeyCode(new Uint8Array(16).fill(7)),
+      );
+      api.reportSetupPackUse.mockClear();
+    }
     expect(print.target).toBe("_blank");
     expect(print.textContent!.trim()).toBe(t("recovery_pack.print"));
     await expect.poll(() => api.getRecoveryPackStatus.mock.calls.length).toBeGreaterThan(1);

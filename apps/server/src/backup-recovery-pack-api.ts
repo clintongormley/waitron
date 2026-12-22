@@ -252,6 +252,7 @@ export function mountBackupRecoveryPackMakeApi(
 ): void {
   const nodeId = deps.node.nodeId;
   const typedKeyAdmission = createLiveOperationRateLimit();
+  const receiptAdmission = createLiveOperationRateLimit();
   const holder = deps.waitingMasterKey;
 
   app.post("/api/backup/recovery-pack/pending", (c) => {
@@ -276,10 +277,16 @@ export function mountBackupRecoveryPackMakeApi(
       requireSecurePackRequest(c);
       const typed = await packKey(c);
       // A receipt and a replacement must take turns even while confirmation writes the disk key.
-      await typedKeyAdmission.withAdmission(() =>
+      await receiptAdmission.withAdmission(() =>
         deps.turns(() =>
           withTransaction(deps.db, async (tx) => {
-            await checkTypedMasterKey(tx, typed);
+            try {
+              await checkTypedMasterKey(tx, typed);
+            } catch (error) {
+              if (isAppError(error) && error.code === "promotion.break_glass_invalid")
+                throw new AppError("promotion.break_glass_invalid", {});
+              throw error;
+            }
             const { doc, revision } = await readSettings(tx, RECOVERY_PACK_SETTINGS);
             if (!doc.pending) return;
             if (!("number" in doc)) return removePackRecord(tx);

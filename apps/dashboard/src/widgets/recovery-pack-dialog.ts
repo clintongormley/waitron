@@ -35,6 +35,7 @@ export interface RecoveryPackMade {
   pdf: Blob;
   number: number;
   madeAt: string;
+  reportUse: () => void;
 }
 
 /** A refusal envelope carries the status the box answered with; a lost answer has none. */
@@ -78,15 +79,19 @@ export class RecoveryPackDialog extends LitElement {
 
   @property({ attribute: false }) api!: Pick<
     DashboardApi,
-    "makeRecoveryPack" | "markRecoveryPackReceived" | "getRecoveryPackStatus" | "checkBackup"
+    | "reportSetupPackUse"
+    | "makeRecoveryPack"
+    | "markRecoveryPackReceived"
+    | "getRecoveryPackStatus"
+    | "checkBackup"
   >;
 
   @state() private opened = false;
   @state() private status: RecoveryPackStatus | null = null;
-  #setupOffer?: (key: string) => Promise<boolean>;
-  showSetupOffer(report: (key: string) => Promise<boolean>): void {
+  #setupOffer = false;
+  showSetupOffer(): void {
     if (this.opened) return;
-    this.#setupOffer = report;
+    this.#setupOffer = true;
     this.show(null, "master-key");
   }
 
@@ -194,7 +199,7 @@ export class RecoveryPackDialog extends LitElement {
     this.#scope = undefined;
     this.#leave = undefined;
     this.opened = false;
-    this.#setupOffer = undefined;
+    this.#setupOffer = false;
     this.busy = false;
     this.step = "form";
     this.refusal = "";
@@ -331,12 +336,23 @@ export class RecoveryPackDialog extends LitElement {
     this.#scope?.commit({ key: "", unkept: false });
   }
 
+  async #reportUse(key: string): Promise<void> {
+    const api = this.api;
+    if (!(await api.reportSetupPackUse(key))) await api.reportSetupPackUse(key);
+  }
+
   /** A change of API invalidates the result, even if Lit has yet to close the dialog. */
   #handOver(api: this["api"], made: MadeRecoveryPack): boolean {
     if (api !== this.api) return false;
+    const key = made.masterKey?.key ?? this.key;
     this.dispatchEvent(
       new CustomEvent<RecoveryPackMade>("recovery-pack-made", {
-        detail: { pdf: made.pdf, number: made.number, madeAt: made.madeAt },
+        detail: {
+          pdf: made.pdf,
+          number: made.number,
+          madeAt: made.madeAt,
+          reportUse: () => void this.#reportUse(key),
+        },
         bubbles: true,
         composed: true,
       }),
@@ -458,9 +474,8 @@ export class RecoveryPackDialog extends LitElement {
   }
 
   #keyUsed(event: CustomEvent<MasterKeyUsedDetail>): void {
-    if (this.#setupOffer && this.shown) {
-      void this.#setupOffer(this.shown.key);
-    } else if (event.detail.action === "copy") return;
+    if (this.shown) void this.#reportUse(this.shown.key);
+    if (!this.#setupOffer && event.detail.action === "copy") return;
     this.used = true;
     this.#scope?.changed();
   }

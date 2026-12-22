@@ -21,7 +21,7 @@ import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import { BackupReadReport } from "./backup-read-group.js";
 
 type Status = RecoveryPackStatus;
-type MadePack = { url: string; number: number; madeAt: string };
+type MadePack = { reportUse: () => void; url: string; number: number; madeAt: string };
 
 /** Fills `key`, with the master key's name in an element that does not wrap: staff match it against the printed pack. */
 function withKeyName(
@@ -269,7 +269,12 @@ export class RecoveryPackCard extends LitElement {
     if (!this.isConnected || !this.canManage) return;
     if (this.made === null || made.number >= this.made.number) {
       this.#dropMade();
-      this.made = { url: URL.createObjectURL(made.pdf), number: made.number, madeAt: made.madeAt };
+      this.made = {
+        reportUse: made.reportUse,
+        url: URL.createObjectURL(made.pdf),
+        number: made.number,
+        madeAt: made.madeAt,
+      };
     }
     if (!this.dialog?.isOpen) this.reload();
   }
@@ -504,11 +509,17 @@ export class RecoveryPackCard extends LitElement {
       <div class="actions">
         <a
           data-test="download-pack"
+          @click=${made.reportUse}
           href=${made.url}
           download="waitron-recovery-pack-${made.number}.pdf"
           >${t("recovery_pack.download")}</a
         >
-        <a data-test="print-pack" href=${made.url} target="_blank" rel="noopener noreferrer"
+        <a
+          data-test="print-pack"
+          @click=${made.reportUse}
+          href=${made.url}
+          target="_blank"
+          rel="noopener noreferrer"
           >${t("recovery_pack.print")}</a
         >
       </div>

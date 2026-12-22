@@ -1997,9 +1997,7 @@ export class DashboardApp extends LitElement {
     try {
       const { pending } = await this.api.getSetupPackPending();
       if (pending && this.isConnected && generation === this.sessionGeneration)
-        this.renderRoot
-          .querySelector("dashboard-recovery-pack-dialog")
-          ?.showSetupOffer((key) => this.api.reportSetupPackUse(key));
+        this.renderRoot.querySelector("dashboard-recovery-pack-dialog")?.showSetupOffer();
     } catch {
       // Sign-in still succeeds when the box cannot answer. The next sign-in asks again.
     }
