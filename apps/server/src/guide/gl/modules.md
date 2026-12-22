@@ -124,8 +124,8 @@ en vez da do orixinal. Os títulos das columnas dependen do idioma do local.
   **VAT the customer could ask back (EUR)**.
 - O que devolviches figura en **Devuelto al cliente (EUR)** ou **Refunded to the customer (EUR)**.
 
-Cando unha conta desconta o pagamento dunha reserva **Reservada** ou **Sentada** e non queda
-ningún outro pagamento pendente, a reserva pasa automaticamente a **Completada**.
+Cando unha conta desconta o pagamento dunha reserva **Reservada** ou **Sentada** e a reserva
+non ten ningún outro pagamento pendente, pasa automaticamente a **Completada**.
 
 ## Activa ou desactiva Pagamentos ou a normativa laboral española {#module-state}
 
