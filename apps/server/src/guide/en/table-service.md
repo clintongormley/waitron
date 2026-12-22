@@ -1237,7 +1237,7 @@ For tax reporting, use [VAT return (modelo 303)](invoices.md#vat-return). The da
 bill in a different period.
 
 If a payment is recorded as not taken, you can try it again. If its result is unconfirmed, choose
-**Check again** before taking another payment. For a card reader, this only checks the original
+**Check again** before taking another payment. For a card reader, this checks the original
 payment. It never charges the card.
 If a payment stays pending, or the card was charged but the payment was not recorded, open
 **Check card payments** under **Sales and tax** in the dashboard. Do not charge an already charged card again.
@@ -2009,8 +2009,11 @@ amount paid off the bill and any tip before confirming.
 
 **Wi-Fi dropped or no result arrived.** Do not start a fresh payment just because the phone lost
 its connection. Reconnect and look at the bill's payments. If **Payment not confirmed** remains,
-choose **Check again**. For a card reader, this only checks the original payment. If the box
-cannot find it, the result stays unconfirmed.
+choose **Check again**. If Pay says **Payment request failed**, the original request
+can no longer charge the card.
+After an emergency switch or restore, check the card provider’s payment history before trying again.
+Take the payment again only if the card wasn’t charged.
+If only **Check again** is available, the payment is still unconfirmed.
 
 If the payment is shown as not taken, or the till says the earlier card was not charged,
 you can take that payment again. If it stays pending, or the card was

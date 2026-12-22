@@ -412,7 +412,10 @@ export async function takePayment(
 ): Promise<BillPaymentResult & { paidOn?: string; sourceBalance?: BillBalance }> {
   const { items } = request;
   if (checking) {
-    const checked = await api.checkBillReaderPayment(billId, request.submissionId, options);
+    const checked = await api.checkBillReaderPayment(billId, request.submissionId, {
+      ...options,
+      closeIfMissing: true,
+    });
     if (!checked) throw { code: "not_checked" };
     if (checked.balance.status === "settled")
       checked.invoice = await api.getFiledTicket(checked.balance.workingOrderId);

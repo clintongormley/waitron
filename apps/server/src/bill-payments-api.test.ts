@@ -1,3 +1,5 @@
+import * as billReader from "./bill-reader-payment.js";
+import * as itemsReader from "./pay-for-items.js";
 import * as billSubmissions from "./bill-payments.js";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { fixturePinHash, fixturePasswordHash } from "./testing/known-secret-hashes.js";
@@ -5797,13 +5799,172 @@ describe("the ticket after a refund", () => {
 });
 
 describe("checking a card payment again", () => {
-  it("requires permission to take payments before checking a submission", async () => {
+  const checkMissing = (id: string, key: string) =>
+    request("POST", `/api/working-orders/${id}/payments/${key}/check`, { closeIfMissing: true });
+
+  const reader = {
+    method: "card",
+    entry: "reader",
+    applied: "18.00",
+    tip: "0.00",
+    simulationOutcome: "captured",
+  } as const;
+
+  it.each(["payments", "item-payments"])("Check beats delayed Charge on %s", async (route) => {
+    const id = await tabWith("Cake", "Paella");
+    const submissionId = randomUUID();
+    const [lineId] = await lineIdsOf(id, [1]);
+    const ask =
+      route === "payments"
+        ? { kind: "contribution", amount: "18.00" }
+        : {
+            picks: [{ lineId }],
+            expectedPartyRevision: await partyRevisionOf(id),
+            expectedEdits: [await inTx((tx) => readBillEditState(tx, id))],
+          };
+    const charge = (key: string) =>
+      request("POST", `/api/working-orders/${id}/${route}`, {
+        ...reader,
+        ...ask,
+        submissionId: key,
+      });
+    let pause!: () => void;
+    let resume!: () => void;
+    const paused = new Promise<void>((resolve) => (pause = resolve));
+    const release = new Promise<void>((resolve) => (resume = resolve));
+    const delay = async () => {
+      pause();
+      await release;
+    };
+    const collect = vi.spyOn(SimulatorPaymentProvider.prototype, "collect");
+    const take = billReader.takeReaderBillPayment;
+    const items = itemsReader.payForItems;
+    const start =
+      route === "payments"
+        ? vi.spyOn(billReader, "takeReaderBillPayment").mockImplementationOnce(async (...args) => {
+            await delay();
+            return take(...args);
+          })
+        : vi.spyOn(itemsReader, "payForItems").mockImplementationOnce(async (...args) => {
+            await delay();
+            return items(...args);
+          });
+    try {
+      const delayed = charge(submissionId);
+      expect(await Promise.race([paused, delayed])).toBeUndefined();
+      const checked = await checkMissing(id, submissionId);
+      resume();
+      const late = await delayed;
+      expect.soft(checked.json).toEqual({ outcome: "not_received" });
+      expect.soft(late.json).toMatchObject({ code: "submission.id_reused" });
+      expect.soft(collect).not.toHaveBeenCalled();
+      expect(await paymentRows(id)).toEqual([]);
+      expect(await lineIdsOf(id, [1])).toEqual([lineId]);
+      expect((await checkMissing(id, submissionId)).json).toEqual({ outcome: "not_received" });
+      expect((await charge(randomUUID())).status).toBe(200);
+    } finally {
+      resume();
+      start.mockRestore();
+      collect.mockRestore();
+    }
+  });
+
+  it("Charge wins on another bill even with the same key and holds the amount during Check", async () => {
+    const id = await bill120();
+    const submissionId = randomUUID();
+    expect((await checkMissing(await bill120(), submissionId)).json).toEqual({
+      outcome: "not_received",
+    });
+    const original = SimulatorPaymentProvider.prototype.collect;
+    const collect = vi
+      .spyOn(SimulatorPaymentProvider.prototype, "collect")
+      .mockImplementationOnce(async function (this: SimulatorPaymentProvider, params) {
+        expect((await checkMissing(id, submissionId)).json).toEqual({ outcome: "unknown" });
+        expect((await balance(id)).json).toMatchObject({ reserved: "18.00" });
+        return original.call(this, params);
+      });
+    try {
+      const paid = await request("POST", `/api/working-orders/${id}/payments`, {
+        ...reader,
+        submissionId,
+        kind: "contribution",
+        amount: "18.00",
+      });
+      expect(paid.json).toMatchObject({ outcome: "received" });
+      expect((await checkMissing(id, submissionId)).json).toMatchObject({ outcome: "received" });
+      expect(collect).toHaveBeenCalledTimes(1);
+      expect(await paymentRows(id)).toHaveLength(1);
+    } finally {
+      collect.mockRestore();
+    }
+  });
+
+  it("stays unknown for an absent bill or a marked bill ended on the old box", async () => {
+    expect((await checkMissing(randomUUID(), randomUUID())).json).toEqual({ outcome: "unknown" });
+    const id = await bill120();
+    await inTx((tx) =>
+      tx
+        .update(workingOrders)
+        .set({ beforeRestore: true, status: "abandoned" })
+        .where(eq(workingOrders.id, id)),
+    );
+    expect((await checkMissing(id, randomUUID())).json).toEqual({ outcome: "unknown" });
+  });
+
+  it("keeps a copied bill unknown until staff confirm service continues", async () => {
+    const id = await tabWith("Cake");
+    await inTx((tx) => fireAll(tx, venue.cfg, id));
+    await inTx((tx) => serveLine(tx, venue.cfg, id, 1));
+    const key = randomUUID();
+    const mark = (beforeRestore: boolean, bill = id) =>
+      inTx((tx) =>
+        tx.update(workingOrders).set({ beforeRestore }).where(eq(workingOrders.id, bill)),
+      );
+    await mark(true);
+    expect((await checkMissing(id, key)).json).toEqual({ outcome: "unknown" });
+    await mark(false);
+    expect((await checkMissing(id, key)).json).toEqual({ outcome: "not_received" });
+    await printOrderForTest(
+      { db: suite.db, backend, clock, admission: testTradingAdmission() },
+      { ...venue.cfg, origin: deviceOrigin(venue.deviceId) },
+      id,
+      venue.staffId,
+    );
+    const reopened = await request("POST", `/api/working-orders/${id}/split-after-print`, {});
+    expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+    await mark(true, reopened.json.billId as string);
+    expect((await checkMissing(id, randomUUID())).json).toEqual({ outcome: "unknown" });
+  });
+
+  it("checks after a profile change removes card access", async () => {
+    const id = await bill120();
+    const move = (deviceProfileId: string) =>
+      suite.db.update(devices).set({ deviceProfileId }).where(eq(devices.id, venue.deviceId));
+    await move(venue.handheldProfileId);
+    try {
+      expect((await checkMissing(id, randomUUID())).json).toEqual({ outcome: "not_received" });
+    } finally {
+      await move(venue.profileId);
+    }
+  });
+
+  it("checks after signing back in without payment permission, never signed out", async () => {
+    const url = `/api/working-orders/${await bill120()}/payments/${randomUUID()}/check`;
+    const device = venue.cookie.split("; ").find((part) => part.startsWith(`${DEVICE_COOKIE}=`));
+    const body = { closeIfMissing: true };
+    expect((await request("POST", url, body, device)).status).toBe(401);
+    const { token } = await signInWithoutPermissions();
+    const checked = await request("POST", url, body, `${SESSION_COOKIE}=${token}; ${device}`);
+    expect(checked.json).toEqual({ outcome: "not_received" });
+  });
+
+  it.each(["replace", "count-paid"])("requires payment.take for %s", async (choice) => {
     const billId = await bill120();
     const session = await signInWithoutPermissions();
     const device = venue.cookie.split("; ").find((part) => part.startsWith(`${DEVICE_COOKIE}=`));
     const refused = await request(
       "POST",
-      `/api/working-orders/${billId}/payments/${randomUUID()}/check`,
+      `/api/working-orders/${billId}/payments/${randomUUID()}/${choice}`,
       undefined,
       `${SESSION_COOKIE}=${session.token}; ${device}`,
     );

@@ -501,8 +501,10 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   On the floor, turning tables, the undo notice and the tinted layout banner remain open.
   Moving a delivery and its bill across zones remains open, as does starting the move from the bill.
   [A2092](superpowers/specs/2026-12-16-a2092-card-no-answer.md) checks a lost reader reply
-  for a matching whole bill, selected dishes or a part payment. You can check a pending card on Pay
-  and collect the rest of the bill. At the Counter, you can also check
+  for a matching whole bill, selected dishes or a part payment. If the box confirms it never
+  received the request and blocks a late charge, Pay offers all available ways to pay again.
+  Direct Counter and the older payment window keep a missing payment unconfirmed.
+  You can check a pending card on Pay and collect the rest of the bill. At the Counter, you can also check
   the waiting card and take the rest directly on a printed bill by reader, cash or manual card.
   The box can record a choice to count the card as paid or take another payment after the
   reader gives up. You can finish a table when received payments and cards counted as paid

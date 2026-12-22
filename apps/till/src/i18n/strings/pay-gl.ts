@@ -167,6 +167,7 @@ export const galicianPay = {
   "bill_pay.next_share": "Cobra o seguinte ({n} de {m})",
   "bill_pay.no_method": "O perfil deste dispositivo non permite cobrar.",
   "bill_pay.no_payment_taken": "Non se cobrou nada.",
+  "bill_pay.not_received": "Fallou a solicitude de pagamento.",
   "bill_pay.not_checked":
     "O servidor non puido comprobar este pagamento. Pode que o primeiro pagamento se completase.",
   "bill_pay.outstanding": "Por pagar",

@@ -1,3 +1,4 @@
+import { closeMissingCharge } from "./missing-reader-charge.js";
 import { mountRestoredCard } from "./bill-payments-restored.js";
 import { issueCountedBill } from "./meal-end.js";
 import { claimLive, perDatabase } from "./live-in-process.js";
@@ -701,21 +702,30 @@ export function mountBillPaymentsApi(
 
   const checkReader = (c: Context, choice?: "count-paid" | "replace") =>
     run(c, log, async () => {
-      const session = await requireSession(deps, c, { permission: "payment.take" });
+      const session = await requireSession(deps, c, choice ? { permission: "payment.take" } : {});
       await assertRequestDevice(deps, c, session);
-      assertTakesTender(session.device, "reader-card");
+      if (choice) assertTakesTender(session.device, "reader-card");
       const id = requireBillParam(c.req.param("id") ?? "");
       await gateZones(deps, session, [{ orderId: id }]);
       const submissionId = submissionIdOf({ submissionId: c.req.param("submissionId") });
-      const { payment, sourceId } = await withTransaction(deps.db, async (tx) => {
+      const close =
+        !choice &&
+        (await readRawJsonBody<{ closeIfMissing?: boolean }>(c))?.closeIfMissing === true;
+      const result = await withTransaction(deps.db, async (tx) => {
         const direct = await findSubmission(tx, id, submissionId);
         if (direct.payment !== undefined) return { payment: direct.payment, sourceId: undefined };
         const earlier = await earlierItemsBill(tx, id, submissionId);
+        if (close && !direct.refund && !earlier) {
+          deps.admission.require();
+          return { outcome: await closeMissingCharge(tx, id, submissionId) };
+        }
         return {
           payment: earlier && (await findSubmission(tx, earlier.billId, submissionId)).payment,
           sourceId: earlier?.sourceId,
         };
       });
+      if ("outcome" in result) return c.json(result);
+      const { payment, sourceId } = result;
       if (!payment || payment.method !== "card") return c.json({ outcome: "unknown" });
       const billId = payment.workingOrderId;
       if (billId !== id) await gateZones(deps, session, [{ orderId: billId }]);

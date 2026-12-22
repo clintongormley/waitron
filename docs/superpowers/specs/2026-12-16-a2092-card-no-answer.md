@@ -4,7 +4,7 @@
 records the owner’s “Yes, build it” on 17 December at 09:39 for A2093 frames
 10–14 and 20–23. This settles the earlier references to waiting for approval.
 
-## What the owner decided on 16 December
+## Card payments on 16 December and the watcher’s 22 December update
 
 **When the reader gives up, you choose whether to take another payment or count the card
 as paid.** The owner’s 18:17 correction (“even with the payment as pending”, Lane E queue,
@@ -18,8 +18,13 @@ cannot charge the held amount either. For a second card on the rest, the red lin
 above **Take another** (#6178 at 17:58, A2091 frames 1, 5–7).
 
 Every screen showing an unanswered card offers **Check again**, even without a reader.
-It only asks the provider through the box. It never charges, even if the payment is missing.
-A missing payment stays unknown. Check again creates nothing and never cancels.
+Checking never charges the card or cancels an existing payment. On 22 December the watcher
+revised the 16 December decision for shared Pay (A2263). If the box has no record of the
+request, it blocks that request from charging later before it offers all payment methods again.
+The answer stays unconfirmed if the box cannot find the bill or the bill still carries the
+copy mark, even after it has ended. Direct Counter and the older tender screen still treat
+a missing payment as unconfirmed. A signed-in person in the bill’s zone can check without
+permission to take payments. Replace and Count as paid still require that permission.
 The box checks every minute while connected and resumes after outages. Stripe’s separate
 background check can cancel a waiting payment. Manager resolution remains available.
 

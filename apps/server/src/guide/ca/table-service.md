@@ -1224,7 +1224,7 @@ Per a la declaració fiscal, fes servir la [declaració d’IVA (model 303)](inv
 compte en un altre període.
 
 Si un pagament consta com a no cobrat, el pots tornar a provar. Si el resultat no està confirmat, tria
-**Comprova-ho de nou** abans de fer un altre cobrament. Amb un lector de targetes, això només consulta el pagament
+**Comprova-ho de nou** abans de fer un altre cobrament. Amb un lector de targetes, això consulta el pagament
 original i no fa cap càrrec a la targeta.
 Si un pagament continua pendent o s’ha fet el càrrec a la targeta però el pagament no s’ha registrat, obre
 **Comprova els pagaments amb targeta**, a **Vendes i impostos** del tauler. No tornis a carregar un import que ja s’ha cobrat a la targeta.
@@ -1999,8 +1999,11 @@ l’import que es descompta del compte i la propina, si n’hi ha, abans de conf
 
 **Ha caigut la Wi-Fi o no ha arribat cap resultat.** No iniciïs un altre pagament només perquè el mòbil ha perdut
 la connexió. Torna a connectar-t’hi i mira els pagaments del compte. Si encara hi diu **Pagament sense confirmar**,
-tria **Comprova-ho de nou**. Amb un lector de targetes, això només consulta el pagament original. Si el servidor
-no el troba, el resultat continua sense confirmar.
+tria **Comprova-ho de nou**. Si Cobra indica **La sol·licitud de pagament ha fallat**,
+la sol·licitud original ja no pot fer el càrrec.
+Després d’un canvi d’emergència o d’una restauració, consulta l’historial de pagaments del proveïdor de la targeta.
+Torna a cobrar només si no s’ha fet el càrrec.
+Si només pots triar **Comprova-ho de nou**, el pagament continua sense confirmar.
 
 Si el pagament consta com a no cobrat o la caixa diu que no s’ha fet el càrrec a la targeta anterior,
 pots tornar a fer el cobrament. Si continua pendent o s’ha fet el càrrec a la targeta

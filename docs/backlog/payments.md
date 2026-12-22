@@ -351,7 +351,9 @@ Remaining Stripe qualification and maintenance.
 - **An uncertain bill payment keeps its original confirmation** (A1399, watcher answer,
   2026-11-06 23:12). A server error or code-less answer that does not prove the payment was refused
   keeps the payment on hold. For a whole bill, selected dishes or a part payment by reader,
-  **Check again** looks up the original payment by its submission id (A2092). Other ways of
+  **Check again** looks up the original payment by its submission id (A2092). In shared Pay, the box can
+  close an unused reader request so a delayed Charge cannot collect it. Only then can you pay
+  again on that answer (A2263, watcher, 22 December). Other ways of
   paying still repeat the complete request. An empty balance
   read never releases it. Repeated server errors keep the bill held until the box answers; there
   is no timeout. The watcher’s 2026-11-07 00:09 answer keeps known-charge advice while its row

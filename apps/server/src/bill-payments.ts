@@ -1,4 +1,5 @@
 import { paymentStaffId } from "./request-config.js";
+import { refuseClosedCharge } from "./missing-reader-charge.js";
 import { isUnansweredCopy } from "./copied-bill-mark.js";
 import { reopenedColumn } from "./reopened-party-guard.js";
 import { outsideCardDetails, resolveOtherCardMachine } from "./outside-card.js";
@@ -617,6 +618,7 @@ export async function beginBillPayment(
   if (earlier.refund !== undefined) {
     throw new AppError("submission.id_reused", { submissionId: req.submissionId });
   }
+  if (req.entry === "reader") await refuseClosedCharge(tx, workingOrderId, req.submissionId);
   if (req.invoiceEmailUnreadable !== undefined) throw req.invoiceEmailUnreadable.error;
   let counterStatus: typeof workingOrders.$inferSelect.status | undefined;
   if (basket !== undefined) {

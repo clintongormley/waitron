@@ -1359,7 +1359,7 @@ cobramentos**. Para declarar os impostos, usa a [declaración do IVE (modelo 303
 As datas das facturas poden situar a conta noutro período.
 
 Se o pagamento consta como non cobrado, podes tentalo de novo. Se falta confirmar o resultado,
-escolle **Comproba de novo** antes de volver cobrar. No lector de tarxetas só se comproba o
+escolle **Comproba de novo** antes de volver cobrar. No lector de tarxetas compróbase o
 pagamento orixinal. Non se fai ningún cargo na tarxeta.
 
 Se un pagamento segue pendente ou se fixo o cargo na tarxeta pero non se rexistrou o pagamento,
@@ -2209,8 +2209,11 @@ comproba tanto o importe que se paga da conta como a propina.
 
 **Perdeuse a conexión wifi ou non chegou o resultado.** Non inicies outro pagamento só porque
 o móbil perdeu a conexión. Volve conectarte e consulta os pagamentos da conta. Se segue aparecendo
-**Pagamento sen confirmar**, escolle **Comproba de novo**. Cun lector de tarxetas, isto só
-comproba o pagamento orixinal. Se o servidor non o atopa, o resultado segue sen confirmar.
+**Pagamento sen confirmar**, escolle **Comproba de novo**. Se Cobra indica **Fallou a solicitude de pagamento**,
+a solicitude orixinal xa non pode facer o cargo.
+Tras un cambio de emerxencia ou unha restauración, consulta o historial de pagamentos do provedor da tarxeta.
+Volve cobrar só se non se fixo o cargo.
+Se só podes escoller **Comproba de novo**, o pagamento segue sen confirmar.
 
 Se o pagamento figura como non cobrado ou o punto de venda indica que non se fixo o cargo na
 tarxeta anterior, podes volver cobrar ese pagamento. Se segue pendente ou se se fixo o cargo

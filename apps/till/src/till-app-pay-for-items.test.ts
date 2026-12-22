@@ -2117,6 +2117,35 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     expect(windowCredited(el)).toBe(creditedNotice("Bill 2"));
   });
 
+  it("a lost Charge releases Items for a fresh payment", async () => {
+    const payForItems = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValue(
+        paidOnWo9({ method: "card", entry: "reader", tendered: null, change: null }),
+      );
+    const { el } = await mountApp({
+      ...withReader("sumup_cloud"),
+      previewItemPayment: vi.fn().mockResolvedValue(itemsPreview({ change: null })),
+      payForItems,
+      checkBillReaderPayment: vi
+        .fn()
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValueOnce({ code: "not_received" }),
+    });
+    await chooseItems(el, [4, 5]);
+    await choosePayMethod(el, "card");
+    await takeBillPaymentFromDialog(el);
+    await expect.poll(() => formError(el)).toBe(t("bill_pay.unconfirmed"));
+    await press(el, "[data-pay-confirm]");
+    await expect.poll(() => formError(el)).toBe("Payment request failed.");
+    await takeBillPaymentFromDialog(el);
+    await expect.poll(() => payForItems.mock.calls.length).toBe(2);
+    expect(payForItems.mock.calls[1]![1].submissionId).not.toBe(
+      payForItems.mock.calls[0]![1].submissionId,
+    );
+  });
+
   it.each(["cash", "card"] as const)("Check again recovers %s Items", async (method) => {
     let party = 3;
     const payForItems = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));

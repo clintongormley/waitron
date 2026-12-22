@@ -1142,7 +1142,7 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
     answers[1]!(notHeld());
     await settled(el);
 
-    expect(bottom(el)).toBe(t("bill_pay.not_checked"));
+    expect(bottom(el)).toBe(t("bill_pay.unconfirmed"));
     expect(shownText(dialog(el)!.shadowRoot!)).not.toContain(t("bill_pay.reader_not_held"));
     expect(row(el) === null ? "" : (field(el, "cardReaderId")?.error ?? "")).toBe("");
     expect(getDeviceEquipment).toHaveBeenCalledTimes(readsBefore);
@@ -1361,12 +1361,22 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
     return { ...opened, takeBillPayment };
   }
 
-  /** Check again, refused `reader.not_held`: the send may have been recorded, so `not_checked`. */
   async function checkAgainRefused(el: TillApp): Promise<void> {
     await press(el, "[data-pay-confirm]");
     await settled(el);
     expectReaderChecks(api, 3);
-    expect(bottom(el)).toBe(t("bill_pay.not_checked"));
+    expect(bottom(el)).toBe(t("bill_pay.unconfirmed"));
+  }
+
+  async function closeMissingCharge(el: TillApp, checks: number) {
+    expect(dialog(el)!.confirmationLocked).toBe(true);
+    expect(text(inDialog(el, "[data-pay-confirm]"))).toBe(t("bill_pay.recheck"));
+    expect(shownText(dialog(el)!.shadowRoot!)).not.toContain(notCharged());
+    vi.mocked(api.checkBillReaderPayment).mockRejectedValueOnce({ code: "not_received" });
+    await press(el, "[data-pay-confirm]");
+    await settled(el);
+    expectReaderChecks(api, checks + 1);
+    expect(bottom(el)).toBe(t("bill_pay.not_received"));
   }
 
   it("on the presented path, Pay after a bill payment on that bill got no answer opens that payment locked on Check again, and charges nothing", async () => {
@@ -1390,40 +1400,33 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
     expect(pay).not.toHaveBeenCalled();
   });
 
-  it("on the presented path, a press refused reader.not_held after a bill payment on that bill got no answer, after its Check again was refused reader.not_held, never says nothing was charged", async () => {
+  it("a refused Check keeps presented Pay locked until the box closes the missing payment", async () => {
     const getPartyBills = vi.fn().mockResolvedValue([billOf()]);
     const pay = vi.fn().mockRejectedValue(notHeld());
-    const { el, order, getDeviceEquipment } = await billUnanswered({ getPartyBills, pay });
+    const { el, order } = await billUnanswered({ getPartyBills, pay });
     await checkAgainRefused(el);
-    getPartyBills.mockResolvedValue([billOf({ status: "placed" })]);
-    await closeBillPay(el);
-    order.dispatchEvent(
-      new CustomEvent("pay-presented", {
-        detail: { workingOrderId: billOf().workingOrderId },
-        bubbles: true,
-        composed: true,
-      }),
-    );
-    await settled(el);
-
-    await expectUnknownRefusal(el, getDeviceEquipment, () => pressTake(el));
-    expect(pay).toHaveBeenCalledOnce();
+    await presentAfterBill(el, order, getPartyBills);
+    expect(presented(el)).toBeNull();
+    expect(pay).not.toHaveBeenCalled();
+    await closeMissingCharge(el, 3);
+    await presentAfterBill(el, order, getPartyBills);
+    expect(presented(el)).not.toBeNull();
+    expect(pay).not.toHaveBeenCalled();
   });
 
-  it("on the bill path, a fresh Charge refused reader.not_held after an unanswered card on the bill never says nothing was charged", async () => {
-    const { el, getDeviceEquipment } = await billUnanswered();
+  it("a fresh Charge after a refused Check waits for closure and uses a new key", async () => {
+    const { el } = await billUnanswered();
     await checkAgainRefused(el);
+    await closeMissingCharge(el, 3);
     await readyBillCharge(el);
-
-    await expectUnknownRefusal(el, getDeviceEquipment, async () => {
-      await takeBillPaymentFromDialog(el);
-      return settled(el);
-    });
+    await takeBillPaymentFromDialog(el);
+    await settled(el);
     expect(sent()).toHaveLength(2);
     expect(sent()[1]!.submissionId).not.toBe(sent()[0]!.submissionId);
+    expect(field(el, "cardReaderId").error).toBe(t("bill_pay.reader_not_held"));
   });
 
-  it("on the bill path, a fresh Charge refused reader.not_held after an automatic retry answered not_checked never says nothing was charged", async () => {
+  it("a refused automatic Check leaves Charge locked until the box closes the missing payment", async () => {
     const takeBillPayment = vi
       .fn()
       .mockRejectedValueOnce(new TypeError("Failed to fetch"))
@@ -1440,14 +1443,14 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
     }
     await settled(el);
     expectReaderChecks(api, 1);
-    expect(bottom(el)).toBe(t("bill_pay.not_checked"));
+    expect(bottom(el)).toBe(t("bill_pay.unconfirmed"));
+    await closeMissingCharge(el, 1);
     await readyBillCharge(el);
-
-    await expectUnknownRefusal(el, getDeviceEquipment, async () => {
-      await takeBillPaymentFromDialog(el);
-      return settled(el);
-    });
+    getDeviceEquipment.mockResolvedValue(takenByMarc);
+    await takeBillPaymentFromDialog(el);
+    await settled(el);
     expect(sent()).toHaveLength(2);
+    expect(field(el, "cardReaderId").error).toBe(t("bill_pay.reader_not_held"));
   });
 
   it("on the bill path, a cash payment that got no answer does not stop a later card's refusal saying nothing was charged", async () => {
@@ -1524,14 +1527,14 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
     await settled(el);
   }
 
-  it("on the presented path, a press refused reader.not_held after a bill-path card whose first attempt got no answer and whose retry was refused reader.not_found never says nothing was charged", async () => {
+  it("on the presented path, reader.not_found on Check blocks Take until the box closes the missing payment", async () => {
     const getPartyBills = vi.fn().mockResolvedValue([billOf()]);
     const pay = vi.fn().mockRejectedValue(notHeld());
     const takeBillPayment = vi
       .fn()
       .mockRejectedValueOnce(new TypeError("Failed to fetch"))
       .mockRejectedValue({ code: "reader.not_found", params: { id: READER_ID }, status: 400 });
-    const { el, order, getDeviceEquipment, charge } = await billReadyToCharge({
+    const { el, order, charge } = await billReadyToCharge({
       getPartyBills,
       pay,
       ...readerReplies(takeBillPayment),
@@ -1547,8 +1550,12 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
     expectReaderChecks(api, 1);
     await presentAfterBill(el, order, getPartyBills);
 
-    await expectUnknownRefusal(el, getDeviceEquipment, () => pressTake(el));
-    expect(pay).toHaveBeenCalledOnce();
+    expect(presented(el)).toBeNull();
+    expect(pay).not.toHaveBeenCalled();
+    await closeMissingCharge(el, 1);
+    await presentAfterBill(el, order, getPartyBills);
+    expect(presented(el)).not.toBeNull();
+    expect(pay).not.toHaveBeenCalled();
   });
 
   it("on the presented path, a press refused reader.not_held after a bill-path card answered timeout never says nothing was charged", async () => {
@@ -1579,7 +1586,7 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
       code: "server.internal",
       status: 503,
       held: true,
-      refusal: "bill_pay.reader_not_held_unknown",
+      refusal: "bill_pay.reader_not_held",
     },
     {
       code: "reader.not_found",
@@ -1610,7 +1617,10 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
         expectReaderChecks(api, 1);
       } else await takeBillPaymentFromDialog(el);
       await settled(el);
-      expect(bottom(el)).toBe(t("bill_pay.not_checked"));
+      if (held) {
+        expect(bottom(el)).toBe(t("bill_pay.unconfirmed"));
+        await closeMissingCharge(el, 1);
+      } else expect(bottom(el)).toBe(t("bill_pay.not_checked"));
       await readyBillCharge(el);
       getDeviceEquipment.mockResolvedValue(takenByMarc);
 

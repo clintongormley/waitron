@@ -1,3 +1,4 @@
+import { refuseClosedCharge } from "./missing-reader-charge.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { withIssuanceTransaction } from "@waitron/core";
@@ -586,6 +587,7 @@ export async function payForItems(
   const billFor = async (tx: Transaction, holdSourceInvoice: boolean) => {
     const earlier = await earlierItemsBill(tx, fromBillId, req.submissionId);
     if (earlier !== undefined) return { ...earlier, request: payment(null), replay: true };
+    if (req.entry === "reader") await refuseClosedCharge(tx, fromBillId, req.submissionId);
     if (emailUnreadable !== undefined) throw emailUnreadable.error;
     await refuseChangedInvoice(tx, fromBillId, req.shownInvoice);
     const { sourceId, mealEndedBy, move } = await itemsMove(
