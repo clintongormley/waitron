@@ -181,15 +181,22 @@ export async function excessPayments(
     .reverse()
     .sort((a, b) => b.row.receivedAt!.localeCompare(a.row.receivedAt!));
   let left = decimalToCents(excess);
-  const moves: { row: PaymentRow; cents: number }[] = [];
-  for (const { row } of newestFirst) {
-    if (left === 0) break;
-    const available = refundableOf(
+  const available = newestFirst.map(({ row }) => {
+    const { applied } = refundableOf(
       row,
       refunds.filter((r) => r.paymentId === row.id),
       undefined,
     );
-    const cents = Math.min(left, decimalToCents(available.applied));
+    return { row, cents: decimalToCents(applied) };
+  });
+  // A single share can go back in one card refund.
+  const whole = available.find(({ cents }) => cents >= left);
+  if (whole) return [{ row: whole.row, cents: left }];
+
+  const moves: { row: PaymentRow; cents: number }[] = [];
+  for (const { row, cents: amount } of available.sort((a, b) => b.cents - a.cents)) {
+    if (left === 0) break;
+    const cents = Math.min(left, amount);
     if (cents <= 0) continue;
     moves.push({ row, cents });
     left -= cents;

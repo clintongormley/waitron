@@ -389,20 +389,63 @@ describe("A1515 a bill left owing less than it was paid", () => {
     },
   );
 
-  it("only offers each card its own share of the held money", async () => {
+  it.each(["keep", "hold"])(
+    "returns the full 5.00 to the 12.00 card after %s despite later cash",
+    async (decision) => {
+      const { tabId: billId, partyId } = await seatedWith(venue, "Croquettes", "Croquettes");
+      const card = await take(billId, "card", "12.00");
+      await take(billId, "cash", "3.00");
+      await payForCroquettes(partyId, billId);
+      if (decision === "keep") expect((await keepAsTip(billId, "5.00")).status).toBe(200);
+      else expect((await closeBillOnNextDay(venue, billId)).outcome.kind).toBe("issued");
+      const before = fiscalRecordCount(venue, billId);
+      const result =
+        decision === "keep"
+          ? await giveBack(billId, card, "0.00", randomUUID(), {
+              keptTip: true,
+              tip: "5.00",
+              asManager: true,
+            })
+          : await giveBack(billId, card, "5.00", randomUUID(), { overpaid: true, asManager: true });
+      expect(result.json).toMatchObject({ refund: { state: "completed" } });
+      expect(await balanceOf(billId)).toMatchObject({
+        received: "10.00",
+        outstanding: "0.00",
+        overpaid: "0.00",
+        tips: "0.00",
+      });
+      expect(await invoicesOf(billId)).toEqual(["10.00"]);
+      expect(fiscalRecordCount(venue, billId)).toBe(before);
+    },
+  );
+
+  it("uses the largest payments first when none can hold the excess alone", async () => {
+    const { billId, paymentIds } = await overpaidBill("card", false, ["8.00", "6.00", "5.00"]);
+    expect((await keepAsTip(billId, "9.00")).status).toBe(200);
+    expect(await Promise.all(paymentIds.map(paymentOf))).toEqual([
+      { applied: "0.00", tip: "8.00" },
+      { applied: "5.00", tip: "1.00" },
+      { applied: "5.00", tip: "0.00" },
+    ]);
+  });
+
+  it("holds all the excess on the card that can cover it", async () => {
     const { billId, paymentIds } = await overpaidBill("card", false, ["12.00", "3.00"]);
     expect((await closeBillOnNextDay(venue, billId)).outcome.kind).toBe("issued");
     expect(await balanceOf(billId)).toMatchObject({
       overpaid: "5.00",
       received: "10.00",
       payments: [
-        { id: paymentIds[0], held: "2.00", refundableWithoutOwing: "2.00" },
-        { id: paymentIds[1], held: "3.00", refundableWithoutOwing: "3.00" },
+        { id: paymentIds[0], held: "5.00", refundableWithoutOwing: "5.00" },
+        { id: paymentIds[1], refundableWithoutOwing: "0.00" },
       ],
+    });
+    expect(await balanceOf(billId)).toMatchObject({
+      payments: [expect.anything(), expect.not.objectContaining({ held: expect.anything() })],
     });
     expect(
       (
-        await giveBack(billId, paymentIds[1]!, "3.00", randomUUID(), {
+        await giveBack(billId, paymentIds[0]!, "3.00", randomUUID(), {
           overpaid: true,
           asManager: true,
         })
@@ -909,7 +952,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
     },
   );
 
-  it("keeps as a tip only what a payment's refunds have left of it, the newest first", async () => {
+  it("skips a newer payment that can no longer cover the tip after a refund", async () => {
     const { billId, paymentIds } = await overpaidBill("card", false, ["12.00", "3.00"]);
     const [older, newer] = paymentIds;
     expect((await giveBack(billId, newer!, "2.00")).status).toBe(200);
@@ -917,12 +960,12 @@ describe("A1515 a bill left owing less than it was paid", () => {
     const kept = await keepAsTip(billId, "3.00");
 
     expect(kept.status, JSON.stringify(kept.json)).toBe(200);
-    expect(await paymentOf(newer!)).toEqual({ applied: "2.00", tip: "1.00" });
-    expect(await paymentOf(older!)).toEqual({ applied: "10.00", tip: "2.00" });
+    expect(await paymentOf(newer!)).toEqual({ applied: "3.00", tip: "0.00" });
+    expect(await paymentOf(older!)).toEqual({ applied: "9.00", tip: "3.00" });
     expect(await invoicesOf(billId)).toEqual(["10.00"]);
   });
 
-  it("keeps the excess from payments that still hold money, leaving the oldest alone", async () => {
+  it("uses the newest payment with enough left for the whole tip", async () => {
     const { billId, paymentIds } = await overpaidBill("card", false, [
       "8.00",
       "4.00",
@@ -938,8 +981,8 @@ describe("A1515 a bill left owing less than it was paid", () => {
 
     expect(kept.status, JSON.stringify(kept.json)).toBe(200);
     expect(await paymentOf(oldest!)).toEqual({ applied: "8.00", tip: "0.00" });
-    expect(await paymentOf(middle!)).toEqual({ applied: "2.00", tip: "2.00" });
-    expect(await paymentOf(newer!)).toEqual({ applied: "0.00", tip: "1.00" });
+    expect(await paymentOf(middle!)).toEqual({ applied: "1.00", tip: "3.00" });
+    expect(await paymentOf(newer!)).toEqual({ applied: "1.00", tip: "0.00" });
     expect(await paymentOf(newest!)).toEqual({ applied: "2.00", tip: "0.00" });
     expect(await invoicesOf(billId)).toEqual(["10.00"]);
     const [entry] = await inTx(venue, (tx) =>
@@ -952,10 +995,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
     );
     expect(entry!.data).toEqual({
       amount: "3.00",
-      payments: [
-        { billPaymentId: newer, amount: "1.00" },
-        { billPaymentId: middle, amount: "2.00" },
-      ],
+      payments: [{ billPaymentId: middle, amount: "3.00" }],
     });
   });
 
@@ -996,7 +1036,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
     expect(await invoicesOf(billId)).toEqual(["10.00"]);
   });
 
-  it("keeps the whole excess across card and cash and closes once", async () => {
+  it("keeps the whole excess on cash despite a smaller later card payment and closes once", async () => {
     const party = await seatedWith(venue, "Croquettes", "Croquettes");
     const billId = party.tabId;
     const cash = await take(billId, "cash", "12.00");
@@ -1020,8 +1060,8 @@ describe("A1515 a bill left owing less than it was paid", () => {
     expect(listed.json).toContainEqual(
       expect.objectContaining({ workingOrderId: billId, keptTip: "5.00" }),
     );
-    expect(await paymentOf(card)).toEqual({ applied: "0.00", tip: "3.00" });
-    expect(await paymentOf(cash)).toEqual({ applied: "10.00", tip: "2.00" });
+    expect(await paymentOf(card)).toEqual({ applied: "3.00", tip: "0.00" });
+    expect(await paymentOf(cash)).toEqual({ applied: "7.00", tip: "5.00" });
     expect(await invoicesOf(billId)).toEqual(["10.00"]);
     const [entry] = await inTx(venue, (tx) =>
       tx
@@ -1033,10 +1073,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
     );
     expect(entry!.data).toEqual({
       amount: "5.00",
-      payments: [
-        { billPaymentId: card, amount: "3.00" },
-        { billPaymentId: cash, amount: "2.00" },
-      ],
+      payments: [{ billPaymentId: cash, amount: "5.00" }],
     });
   });
 
@@ -1987,8 +2024,8 @@ describe("a bill reopened in place and left owing less than it was paid", () => 
     const kept = await keepAsTip(billId, "6.00");
 
     expect(kept.json).toMatchObject({ status: "settled", outstanding: "0.00", overpaid: "0.00" });
-    expect(await paymentOf(newer)).toEqual({ applied: "4.00", tip: "1.00" });
-    expect(await paymentOf(older)).toEqual({ applied: "10.00", tip: "5.00" });
+    expect(await paymentOf(newer)).toEqual({ applied: "5.00", tip: "0.00" });
+    expect(await paymentOf(older)).toEqual({ applied: "9.00", tip: "6.00" });
   });
 
   it("gives the excess back to the card through its tender, and the bill closes, filing its correction", async () => {
