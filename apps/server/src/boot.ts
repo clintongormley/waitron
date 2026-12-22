@@ -4000,7 +4000,10 @@ async function bootServer(
     drawerCloseAlertSource(),
     overpaidBillAlertSource(),
     contentSuggestionsAlertSource(translationContext),
-    invoiceDeliveryAlertSource({ testPages }),
+    invoiceDeliveryAlertSource({
+      testPages,
+      invoiceEmailAvailable: paidMail.invoiceEmailAvailableIn,
+    }),
     stationOutputAlertSource({
       stationStates: (tx, at) => VENUE_SERVICE.stationStates(tx, at),
     }),

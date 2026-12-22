@@ -459,6 +459,12 @@ avisos de facturas non teñen botón, nin tampouco o dunha factura completa feit
 tícket ou emitida con **Emite a factura nova**. Se un indica que a factura non chegou ao cliente, ábrea
 en **Busca unha conta ou tícket** nun punto de venda para imprimila ou enviala por correo electrónico.
 
+Tamén recibes un aviso cando un tícket ou unha factura completa agarda nunha impresora de tíckets
+desactivada ou cando o servidor xa non pode enviar un correo en cola. O aviso do correo desaparece
+ao se retomar o envío. Se eliminas a impresora ou se esgotan os intentos de imprimir un tícket
+rectificativo do punto de venda, o aviso aparece decontado. Para un tícket normal do punto de venda,
+aparece cando o servidor deixa de tentalo, un día despois da emisión.
+
 Tamén recibes un aviso se fallou o envío dun tícket por correo ou pode que non chegase, se o
 dispositivo que pechou a conta non tiña como imprimilo, se a impresora non puido imprimir o
 tícket dunha conta que quedou sen pagar ou se ao rematar o día de traballo queda unha conta

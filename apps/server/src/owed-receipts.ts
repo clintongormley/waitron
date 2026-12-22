@@ -299,6 +299,72 @@ const LOOK_AGAIN_MS = 60 * 60_000;
 // could print a second original.
 const ENDED_NOT_FAILED = [PRINTER_DELETED, PRINT_JOB_MOVED];
 
+const originalSent = alias(invoiceDeliveries, "undelivered_original_sent");
+
+/** The `completed original` rule of `readInvoiceDeliveries` (and of `readOriginalReceiptPrint`,
+ * whose receipt jobs are read with their printer), as a filter on `sales`, where a printed copy can
+ * count too ({@link noCompletedPrint}). */
+export function noCompletedOriginal(tx: Transaction) {
+  return and(
+    notExists(
+      tx
+        .select({ one: sql`1` })
+        .from(originalSent)
+        .where(
+          and(
+            eq(originalSent.saleId, sales.id),
+            eq(originalSent.designation, "original"),
+            eq(originalSent.status, "sent"),
+          ),
+        ),
+    ),
+    noCompletedPrint(tx),
+  );
+}
+
+function newestOriginal(q: Transaction) {
+  // Newest by insert order, since `created_at` follows the clock, which can step back.
+  return notExists(
+    q
+      .select({ one: sql`1` })
+      .from(laterOriginal)
+      .where(
+        and(
+          eq(laterOriginal.saleId, printJobs.saleId),
+          eq(laterOriginal.kind, "document"),
+          eq(laterOriginal.receiptCopy, false),
+          sql`${laterOriginal}.rowid > ${printJobs}.rowid`,
+        ),
+      ),
+  );
+}
+
+function automaticRound(q: Transaction, now: Date) {
+  return and(
+    gte(sales.issuedAt, new Date(now.getTime() - OWED_FOR_MS).toISOString()),
+    stillOwed(q, printJobs.saleId),
+    or(isNull(printJobs.lastError), notInArray(printJobs.lastError, ENDED_NOT_FAILED)),
+    isNotNull(printJobs.claimedAt),
+    eq(printers.active, true),
+  )!;
+}
+
+export function exhaustedReceipt(q: Transaction, now: Date) {
+  return and(
+    eq(printJobs.status, "failed"),
+    gte(printJobs.attempts, MAX_DELIVERY_ATTEMPTS),
+    newestOriginal(q),
+    or(
+      eq(printJobs.lastError, PRINTER_DELETED),
+      and(
+        isNotNull(printJobs.claimedAt),
+        or(isNull(printJobs.lastError), not(eq(printJobs.lastError, PRINT_JOB_MOVED))),
+        not(automaticRound(q, now)),
+      ),
+    ),
+  );
+}
+
 /** The newest original of each owed sale issued in the last day, given up on an active printer. */
 export function givenUpOriginals(q: Transaction, nodeId: string, now: Date, jobId?: string) {
   return (
@@ -311,32 +377,14 @@ export function givenUpOriginals(q: Transaction, nodeId: string, now: Date, jobI
       .innerJoin(printers, and(isReceiptPrinter(), eq(printers.id, printJobs.printerId)))
       .where(
         and(
-          gte(sales.issuedAt, new Date(now.getTime() - OWED_FOR_MS).toISOString()),
           thisInstallation(nodeId),
-          stillOwed(q, printJobs.saleId),
           jobId === undefined ? undefined : eq(printJobs.id, jobId),
           eq(printJobs.kind, "document"),
           eq(printJobs.receiptCopy, false),
           eq(printJobs.status, "failed"),
           gte(printJobs.attempts, MAX_DELIVERY_ATTEMPTS),
-          or(isNull(printJobs.lastError), notInArray(printJobs.lastError, ENDED_NOT_FAILED)),
-          isNotNull(printJobs.claimedAt),
-          // `printers_deleted_ck` makes a deleted printer inactive too.
-          eq(printers.active, true),
-          // Newest by insert order, since `created_at` follows the clock, which can step back.
-          notExists(
-            q
-              .select({ one: sql`1` })
-              .from(laterOriginal)
-              .where(
-                and(
-                  eq(laterOriginal.saleId, printJobs.saleId),
-                  eq(laterOriginal.kind, "document"),
-                  eq(laterOriginal.receiptCopy, false),
-                  sql`${laterOriginal}.rowid > ${printJobs}.rowid`,
-                ),
-              ),
-          ),
+          newestOriginal(q),
+          automaticRound(q, now),
         ),
       )
   );

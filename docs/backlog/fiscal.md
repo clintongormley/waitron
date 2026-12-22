@@ -41,12 +41,9 @@ question for part 3g: watcher, 2026-12-20 22:53), and a receipt's replacement mu
 (`replacementPrinter`, `apps/server/src/replacement-delivery.ts`).
 Neither printed nor listed on a device that cannot print: a bill closed as a deferred payment
 (`apps/server/src/deferred-close.ts`) and a payment on account's own receipt
-(`apps/server/src/bill-advances.ts`). Nor is a paid or
-0.00 bill's receipt listed when its print gave up and it is more than a day old, or when its
-printer was deleted (`apps/server/src/owed-receipts.ts`); nor is a receipt's correction
-or cancellation receipt that a till files listed or printed again when its print gave up, while a
-receipt's credit is printed again for a day but never listed. A booking's correction is listed then,
-but the 10-minute retry does not print it again (`stillOwed`, `apps/server/src/owed-receipts.ts`).
+(`apps/server/src/bill-advances.ts`).
+A receipt correction or cancellation is listed after its print gives up. The 10-minute retry does
+not print it again (`stillOwed`, `apps/server/src/owed-receipts.ts`).
 Accepted (watcher, 2026-12-22 01:26): while a booking's full invoice waits at a switched-off receipt
 printer it is listed, but Orders and Find a bill refuse to print or email it. **Print on another
 printer** in Print queue moves it (`reprintJobOn`, `apps/server/src/print-job-reprint.ts`). The dashboard's corrective remedy (`corrective-invoice`) is

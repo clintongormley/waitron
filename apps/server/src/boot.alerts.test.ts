@@ -1,3 +1,4 @@
+import { reserveInvoiceDelivery } from "./invoice-delivery.js";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { FISCAL_SLOT } from "@waitron/fiscal-verifactu";
 import { describe, expect, it, vi } from "vitest";
@@ -84,6 +85,28 @@ async function alertsIn(base: string, venue: Venue, area: string): Promise<Alert
 }
 
 describe("the running server's undelivered invoice alert", () => {
+  it("lists an original email still queued without a sender at startup", async () => {
+    const venue = await setupVenue(suite.db);
+    const saleId = await fullInvoice(venue);
+    await withTransaction(suite.db, (tx) =>
+      reserveInvoiceDelivery(tx, saleId, {
+        requestKey: "email-one",
+        medium: "email",
+        recipient: "customer@example.test",
+        personId: "staff-one",
+      }),
+    );
+    await withServer(venue, async (base) => {
+      expect(await alertsIn(base, venue, "invoice_delivery")).toMatchObject([
+        {
+          key: `invoice_delivery.undelivered:${saleId}`,
+          code: "invoice_delivery.failed",
+          params: { invoice: "FB/1" },
+        },
+      ]);
+    });
+  });
+
   it("reports a full invoice whose original failed through the alerts API", async () => {
     const venue = await setupVenue(suite.db);
     const saleId = await fullInvoice(venue);

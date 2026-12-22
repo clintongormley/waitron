@@ -407,6 +407,12 @@ per substitució, un tiquet d’anul·lació o un abonament d’un tiquet no té
 un compte o tiquet** en una caixa per a imprimir-lo. Cada avís desapareix quan el seu document s’imprimix
 o s’envia per correu o, si esperava una impressora desactivada, quan la tornes a activar o l’envies a una altra des de la Cua d’impressió.
 
+També reps un avís quan un tiquet o una factura completa espera en una impressora de tiquets
+desactivada o quan el servidor ja no pot enviar un correu en cua. L’avís del correu desapareix quan
+es reprén l’enviament. Si elimines la impressora o s’esgoten els intents d’imprimir un tiquet
+rectificatiu de la caixa, l’avís apareix de seguida. Per a un tiquet normal de la caixa, apareix
+quan el servidor deixa de tornar-ho a provar, un dia després de l’emissió.
+
 Si uses **Dona per pagat** i el tiquet no es pot imprimir ni enviar per correu, també reps un avís
 d’entrega. Si la impressora està desactivada, el tiquet queda en cua. L’avís desapareix quan tornes
 a activar la impressora.
