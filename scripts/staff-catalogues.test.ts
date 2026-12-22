@@ -3844,6 +3844,7 @@ function publicWords(lang: "en" | "es" | "ca-ES" | "ca-ES-valencia") {
   expect(print, "print setup " + lang).toBeDefined();
   const result: Record<string, string> = {};
   function collect(key: string, value: unknown) {
+    expect(value, lang + " " + key).toBeDefined();
     if (typeof value === "string") result[key] = value;
     else
       for (const [name, child] of Object.entries(value as object)) collect(key + "." + name, child);
