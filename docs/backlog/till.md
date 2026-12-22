@@ -68,11 +68,6 @@ tile opens its information. The tile has no visible cue for that gesture.
 On the till, a sold-out tile and a blocked basket line both say **Sold out**. The dashboard's
 product row says **Unavailable**.
 
-## The table screen's redundant exit configuration was not audited
-
-- Found by #616 (`apps/till/src/widgets`). Read, not run: the table screen still needs its
-  redundant exit configuration audited.
-
 ## Cash handed back for a voided cash sale is recorded nowhere
 
 A void writes no payment or refund row, so if staff give a customer cash back, the void's day shows

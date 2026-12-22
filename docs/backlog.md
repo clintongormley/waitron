@@ -609,10 +609,6 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 
 _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
 
-- **Loose ends left by the comments sweep (#613–#623).** Found while pruning comments.
-  - The table screen's redundant exit configuration was not audited (#616).
-    [Detail](backlog/till.md#the-table-screens-redundant-exit-configuration-was-not-audited)
-
 - **Cash handed back for a voided cash sale is recorded nowhere** — OPEN (found 2026-09-24 by #605).
   A void writes no payment or refund row, so if staff give a customer cash back, the void's day
   shows a drawer shortfall at cash-up. **Owner decision 2026-09-25:** keep it here and decide it
