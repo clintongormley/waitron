@@ -29,7 +29,7 @@ their full text.
   cover all pages. Check the till link to [Table service](../../apps/server/src/guide/gl/table-service.md)
   at `#pay-window` after reload in the release build. Check Setup’s
   link to `email#test-results`. Match the Modules guide to the
-  recovery buttons when those have Galician wording.
+  recovery buttons.
   Check Dashboard links to Servers, Backups and Backup recovery and the Products course link.
   Check Dashboard links to Sales, Invoices, Box status and the AEAT certificate guide.
   Check both Setup links to the AEAT certificate guide.

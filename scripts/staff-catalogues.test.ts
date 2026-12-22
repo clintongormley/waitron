@@ -4145,8 +4145,8 @@ it.each([...new Set([...SUPPORTED_LOCALE_CODES, "ca-ES", "ca-ES-valencia", "gl-E
         check(name + "." + key, source, row?.[key]);
       }
     }
-    if (locale === "ca-ES" || locale === "ca-ES-valencia") {
-      const language = locale === "ca-ES" ? "ca" : "va";
+    if (locale === "ca-ES" || locale === "ca-ES-valencia" || locale === "gl-ES") {
+      const language = locale === "gl-ES" ? "gl" : locale === "ca-ES" ? "ca" : "va";
       for (const catalogue of [RESET_BOX, RECOVERY_RESET]) {
         const row: Strings | undefined = catalogue[language];
         for (const [key, source] of Object.entries(catalogue.en)) {

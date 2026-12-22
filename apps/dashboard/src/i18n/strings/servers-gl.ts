@@ -80,18 +80,7 @@ export const galicianServers = {
   "servers.self_reset_export": "Exporta primeiro a configuración desde",
   "servers.self_reset_sign_in":
     "Se se che pide, volve iniciar sesión para autorizar o restablecemento.",
-  "servers.self_reset_environment":
-    "Aquí só se poden restablecer servidores de Demostración ou Preparación.",
-  "servers.self_reset_local": "O servidor non se pode restablecer desde este enderezo.",
-  "servers.self_reset_joined": "Este servidor incorporouse a outro e non se pode restablecer aquí.",
-  "servers.self_reset_other_boxes":
-    "O servidor non se pode restablecer na súa función actual nin mentres estea ligado a outros servidores.",
   "servers.self_reset_pending": "Xa hai un restablecemento en curso.",
-  "servers.self_reset_wait":
-    "O servidor está a reiniciarse. A configuración inicial abrirase cando estea lista.",
-  "servers.self_reset_open": "Abre a configuración inicial",
-  "servers.self_reset_timeout":
-    "O servidor está a tardar máis do previsto. Abre a configuración inicial para comprobar se está lista.",
   "servers.reset_spare": "Borra e retira",
   "servers.reset_asked":
     "Solicitouse o borrado. A próxima vez que o servidor principal anterior estea acendido e poida contactar con este, borrará os seus datos e sairá do local. Logo poderás engadilo de novo como reserva. Se xa o borraches á man, escolle «Retira do local».",

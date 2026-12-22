@@ -845,18 +845,6 @@ describe("createSetupApp — the word for the venue's Waitron machine", () => {
 });
 
 import { setupPageWords } from "./i18n/setup-page.js";
-const preview = vi.hoisted(() => ({ enabled: false }));
-vi.mock("@waitron/shared", async (load) => {
-  const actual = await load<typeof import("@waitron/shared")>();
-  return {
-    ...actual,
-    get SUPPORTED_LOCALE_CODES() {
-      return preview.enabled
-        ? [...actual.SUPPORTED_LOCALE_CODES, "gl-ES"]
-        : actual.SUPPORTED_LOCALE_CODES;
-    },
-  };
-});
 it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
   "shows %s setup and refusal copy when offered",
   async (locale) => {
@@ -867,30 +855,25 @@ it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
       peer("127.0.0.1"),
     );
     const words = setupPageWords[locale];
-    expect(await response.text()).toContain(
-      locale === "gl-ES" ? setupPageWords.es.title : words.title,
-    );
+    expect(await response.text()).toContain(words.title);
     expect(words).toBeDefined();
     expect(words.addressFixed + words.addressReadOnly).not.toMatch(/contenidor/i);
     const headers = { "Accept-Language": locale + ", es;q=0.9" };
-    try {
-      preview.enabled = locale === "gl-ES";
-      const form = await (await app.request("/", { headers })).text();
-      expect(form).toContain(words.addressPrompt);
-      expect(form).toContain(words.save);
-      const refused = await app.request("/setup", {
-        headers,
-        method: "POST",
-        body: new URLSearchParams({ serverUrl: "invalid" }),
-      });
-      expect(refused.status).toBe(400);
-      const html = await refused.text();
-      expect(html).toContain(`<html lang="${locale}">`);
-      expect(html).toContain(words.invalidAddress);
-      expect(html).toContain(words.addressLabel);
-    } finally {
-      preview.enabled = false;
-    }
+
+    const form = await (await app.request("/", { headers })).text();
+    expect(form).toContain(words.addressPrompt);
+    expect(form).toContain(words.save);
+    const refused = await app.request("/setup", {
+      headers,
+      method: "POST",
+      body: new URLSearchParams({ serverUrl: "invalid" }),
+    });
+    expect(refused.status).toBe(400);
+    const html = await refused.text();
+    expect(html).toContain(`<html lang="${locale}">`);
+    expect(html).toContain(words.invalidAddress);
+    expect(html).toContain(words.addressLabel);
+
     expect(words.invalidAddress).toContain("https://");
     expect(words.resetting("1:23")).toContain("1:23");
   },

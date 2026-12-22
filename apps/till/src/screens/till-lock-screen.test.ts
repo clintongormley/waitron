@@ -1643,6 +1643,23 @@ describe("till-lock-screen", () => {
     );
     await expect.element(page.getByRole("menuitemradio", { name: "English" })).toBeVisible();
     expect(api.getLocales).toHaveBeenCalledTimes(1);
+    page.getByRole("menuitemradio", { name: "English" }).element().focus();
+    await userEvent.keyboard("{Tab}");
+    await expect
+      .element(page.getByRole("menuitemradio", { name: "English" }))
+      .not.toBeInTheDocument();
+    expect(page.getByRole("radio", { checked: true }).element().matches(":focus")).toBe(true);
+    await expect.element(page.getByRole("radio", { name: "Dark" })).toBeVisible();
+    const menu = query(el, "wt-row-actions")!;
+    await userEvent.click(
+      menu
+        .querySelector("wt-language-chooser")!
+        .shadowRoot!.querySelector<HTMLElement>("[data-test=lang-trigger]")!,
+    );
+    await page.getByRole("menuitemradio", { name: "English" }).click();
+    await vi.waitFor(() =>
+      expect(menu.shadowRoot!.querySelector("button")!.matches(":focus")).toBe(true),
+    );
   });
 
   it("offers no device choice when the chooser is unavailable", async () => {

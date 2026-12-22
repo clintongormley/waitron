@@ -2,7 +2,7 @@ import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { eq } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   CORE_MIGRATIONS,
   devices,
@@ -22,12 +22,7 @@ import type { Logger } from "./logger.js";
 import { mountReportApi } from "./report-api.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import "./errors.js";
-import { regionalLocales } from "./testing/regional-locales.js";
 import { DAILY_REPORT_EMAIL_WORDS } from "./i18n/daily-report-email.js";
-
-vi.mock("@waitron/shared", async (importOriginal) =>
-  (await import("./testing/regional-locales.js")).withRegionalLocales(await importOriginal()),
-);
 
 // The `/reports/daily-close` and `/reports/period` routes end to end: the date screens, the
 // `report.view` gate and the mapping onto the JSON. They take an explicit day or range, so the
@@ -309,33 +304,28 @@ describe("mountReportApi — /reports/daily-close", () => {
   it.each(["gl-ES", "ca-ES", "ca-ES-valencia"] as const)(
     "downloads %s daily totals once the venue language is supported",
     async (locale) => {
-      regionalLocales.supported = true;
-      try {
-        const app = new Hono();
-        mountReportApi(
-          app,
-          {
-            db: suite.db,
-            cfg: { nodeId },
-            venueLocale: locale as import("@waitron/shared").SupportedLocale,
-          },
-          noopLog,
-        );
-        const response = await get(
-          app,
-          `/management-api/reports/daily-close?businessDay=${DAY1}&download=true`,
-        );
-        const text = await response.text();
-        expect(text).toContain("21 %  100,00");
-        const words = DAILY_REPORT_EMAIL_WORDS[locale];
-        expect(text).toContain(words.title);
-        expect(text).toContain(words.vat);
-        expect(text).toContain(words.methods.cash + "  121,00");
-        expect(text).toContain(words.gross + "  121,00");
-        expect(text).toContain(words.topSellers);
-      } finally {
-        regionalLocales.supported = false;
-      }
+      const app = new Hono();
+      mountReportApi(
+        app,
+        {
+          db: suite.db,
+          cfg: { nodeId },
+          venueLocale: locale as import("@waitron/shared").SupportedLocale,
+        },
+        noopLog,
+      );
+      const response = await get(
+        app,
+        `/management-api/reports/daily-close?businessDay=${DAY1}&download=true`,
+      );
+      const text = await response.text();
+      expect(text).toContain("21 %  100,00");
+      const words = DAILY_REPORT_EMAIL_WORDS[locale];
+      expect(text).toContain(words.title);
+      expect(text).toContain(words.vat);
+      expect(text).toContain(words.methods.cash + "  121,00");
+      expect(text).toContain(words.gross + "  121,00");
+      expect(text).toContain(words.topSellers);
     },
   );
 

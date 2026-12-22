@@ -8,6 +8,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { venueGl } from "../apps/setup/src/i18n/strings/venue-gl.js";
 import { venueCa, venueEn, venueEs, venueValencia } from "../apps/setup/src/i18n/strings/venue.js";
 import {
   EXPORT_GUIDES,
@@ -90,6 +91,15 @@ describe("the dashboard's certificate export guides", () => {
 
   it("match setup's cert_help strings, with each step 3 pointing above instead of below", () => {
     expect(differences(venueEn, venueEs, copy)).toEqual([]);
+  });
+
+  it("matches Setup’s Galician instructions with the file field above", () => {
+    for (const [key, row] of Object.entries(EXPORT_GUIDE_STRINGS)) {
+      const text = venueGl[key as keyof typeof venueGl];
+      const want = STEP3.has(key) ? text.replace(" abaixo ", " arriba ") : text;
+      if (STEP3.has(key)) expect(want, key).not.toBe(text);
+      expect(row["gl-ES"], key).toBe(want);
+    }
   });
 
   it.each(["ca-ES", "ca-ES-valencia"] as const)("matches Setup's %s instructions", (locale) => {

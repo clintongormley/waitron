@@ -6,6 +6,7 @@ it.each([
   ["es-ES", "es"],
   ["ca-ES", "ca"],
   ["ca-ES-valencia", "va"],
+  ["gl-ES", "gl"],
 ] as const)("stops on Enter and submits the %s confirmation as reset", async (locale, lang) => {
   const host = document.createElement("setup-recovery-reset");
   host.lang = locale;

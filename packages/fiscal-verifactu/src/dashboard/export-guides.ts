@@ -32,27 +32,33 @@ export const EXPORT_GUIDES = [
 
 export const EXPORT_GUIDE_STRINGS = {
   "cert_help.aria_label": {
+    "gl-ES": "Exporta o teu certificado de sinatura",
     "ca-ES": "Exporta el certificat de signatura",
     en: "Export your signing certificate",
     es: "Exporta tu certificado de firma",
   },
   "cert_help.heading": {
+    "gl-ES": "Obtén o ficheiro do teu certificado",
     "ca-ES": "Obtén el fitxer del certificat",
     "ca-ES-valencia": "Obtín el fitxer del certificat",
     en: "Get your certificate file",
     es: "Consigue el archivo de tu certificado",
   },
   "cert_help.intro": {
+    "gl-ES": "Exporta o certificado de sinatura no ordenador onde está instalado.",
     "ca-ES": "Exporta el certificat de signatura a l’ordinador on està instal·lat.",
     en: "Export the signing certificate on the computer where it is installed.",
     es: "Exporta el certificado de firma en el ordenador donde está instalado.",
   },
   "cert_help.choose": {
+    "gl-ES": "Escolle abaixo as instrucións para ese ordenador ou navegador.",
     "ca-ES": "Tria les instruccions que corresponen a l’ordinador o al navegador.",
     en: "Choose the instructions for that computer or browser below.",
     es: "Elige abajo las instrucciones para ese ordenador o navegador.",
   },
   "cert_help.transfer": {
+    "gl-ES":
+      "Se o teu certificado está noutro ordenador, expórtao alí e pasa o ficheiro a este dispositivo.",
     "ca-ES":
       "Si tens el certificat en un altre ordinador, exporta’l allà i passa el fitxer al dispositiu que fas servir ara.",
     "ca-ES-valencia":
@@ -61,21 +67,26 @@ export const EXPORT_GUIDE_STRINGS = {
     es: "Si tu certificado está en otro ordenador, expórtalo allí y pasa el archivo a este dispositivo.",
   },
   "cert_help.other_guides": {
+    "gl-ES": "Exportas desde outro ordenador ou navegador?",
     "ca-ES": "L’exportes des d’un altre ordinador o navegador?",
     en: "Exporting from a different computer or browser?",
     es: "¿Lo exportas desde otro ordenador o navegador?",
   },
   "cert_help.fnmt_link": {
+    "gl-ES": "Instrucións de exportación da FNMT",
     "ca-ES": "Instruccions d’exportació de la FNMT",
     en: "FNMT export instructions",
     es: "Instrucciones de exportación de la FNMT",
   },
   "cert_help.windows.title": {
+    "gl-ES": "Windows (Chrome)",
     "ca-ES": "Windows (Chrome)",
     en: "Windows (Chrome)",
     es: "Windows (Chrome)",
   },
   "cert_help.windows.step1": {
+    "gl-ES":
+      "Na configuración de Chrome, abre Privacidade e seguridade, despois Seguridade, Xestionar certificados e Xestionar certificados importados de Windows.",
     "ca-ES":
       "A la configuració de Chrome, ves a «Privadesa i seguretat», «Seguretat» i «Gestiona els certificats». Obre «Gestiona els certificats importats de Windows».",
     "ca-ES-valencia":
@@ -84,12 +95,16 @@ export const EXPORT_GUIDE_STRINGS = {
     es: "En la configuración de Chrome, abre Privacidad y seguridad, después Seguridad, Gestionar certificados y Gestionar certificados importados de Windows.",
   },
   "cert_help.windows.step2": {
+    "gl-ES":
+      "Selecciona o teu certificado de sinatura e escolle Exportar. No asistente de Windows, escolle exportar a chave privada e deixa o formato de exportación predeterminado.",
     "ca-ES":
       "Selecciona el certificat de signatura i tria l’opció d’exportació. A l’assistent de Windows, tria exportar la clau privada i deixa el format d’exportació predeterminat.",
     en: "Select your signing certificate and choose Export. In the Windows wizard, choose to export the private key and keep the default export format.",
     es: "Selecciona tu certificado de firma y elige Exportar. En el asistente de Windows, elige exportar la clave privada y deja el formato de exportación predeterminado.",
   },
   "cert_help.windows.step3": {
+    "gl-ES":
+      "Escribe e confirma un contrasinal de exportación, escolle onde gardar o ficheiro e remata o asistente. Escolle arriba o ficheiro .pfx ou .p12 resultante e introduce ese contrasinal de exportación.",
     "ca-ES":
       "Escriu i confirma una contrasenya d’exportació, tria on desar el fitxer i acaba l’assistent. Tria més amunt el fitxer .pfx o .p12 que has desat i escriu la contrasenya d’exportació.",
     "ca-ES-valencia":
@@ -98,11 +113,14 @@ export const EXPORT_GUIDE_STRINGS = {
     es: "Escribe y confirma una contraseña de exportación, elige dónde guardar el archivo y termina el asistente. Elige arriba el archivo .pfx o .p12 resultante e introduce esa contraseña de exportación.",
   },
   "cert_help.mac.title": {
+    "gl-ES": "macOS (Keychain Access)",
     "ca-ES": "macOS (Accés a Clauers)",
     en: "macOS (Keychain Access)",
     es: "macOS (Acceso a Llaveros)",
   },
   "cert_help.mac.step1": {
+    "gl-ES":
+      "Abre Keychain Access en Applications → Utilities. En «My Certificates», selecciona o certificado de sinatura.",
     "ca-ES":
       "Obre l’app Accés a Clauers des d’Aplicacions, a Utilitats. Selecciona el certificat de signatura a l’apartat «Els meus certificats».",
     "ca-ES-valencia":
@@ -111,12 +129,15 @@ export const EXPORT_GUIDE_STRINGS = {
     es: "Abre Acceso a Llaveros desde Aplicaciones, Utilidades. En Mis certificados, selecciona tu certificado de firma.",
   },
   "cert_help.mac.step2": {
+    "gl-ES": "Escolle File → Export Items. Escolle un nome e un cartafol para o ficheiro .p12.",
     "ca-ES":
       "Al menú Arxiu, tria l’opció d’exportació. Tria un nom i una carpeta per al fitxer .p12.",
     en: "Choose File, Export Items. Choose a name and folder for the .p12 file.",
     es: "Elige Archivo, Exportar ítems. Elige un nombre y una carpeta para el archivo .p12.",
   },
   "cert_help.mac.step3": {
+    "gl-ES":
+      "Escribe e confirma un contrasinal de exportación. Escolle arriba o ficheiro .p12 gardado e introduce ese contrasinal.",
     "ca-ES":
       "Escriu i confirma una contrasenya d’exportació. Tria més amunt el fitxer .p12 que has desat i escriu la contrasenya.",
     "ca-ES-valencia":
@@ -125,11 +146,14 @@ export const EXPORT_GUIDE_STRINGS = {
     es: "Escribe y confirma una contraseña de exportación. Elige arriba el archivo .p12 guardado e introduce esa contraseña.",
   },
   "cert_help.firefox.title": {
+    "gl-ES": "Firefox",
     "ca-ES": "Firefox",
     en: "Firefox",
     es: "Firefox",
   },
   "cert_help.firefox.step1": {
+    "gl-ES":
+      "Abre os Axustes de Firefox e busca Certificados. Abre o administrador de certificados e a súa pestana Os seus certificados.",
     "ca-ES":
       "Obre els «Paràmetres» de Firefox i cerca «Certificats». Al gestor de certificats, obre la pestanya «Els vostres certificats».",
     "ca-ES-valencia":
@@ -138,6 +162,8 @@ export const EXPORT_GUIDE_STRINGS = {
     es: "Abre los Ajustes de Firefox y busca Certificados. Abre el administrador de certificados y su pestaña Sus certificados.",
   },
   "cert_help.firefox.step2": {
+    "gl-ES":
+      "Selecciona o teu certificado de sinatura e escolle Facer copia de seguridade. Escolle un cartafol e un nome de ficheiro que remate en .p12.",
     "ca-ES":
       "Selecciona el certificat de signatura i tria «Fes-ne còpia de seguretat…». Tria una carpeta i un nom de fitxer que acabi en .p12.",
     "ca-ES-valencia":
@@ -146,6 +172,8 @@ export const EXPORT_GUIDE_STRINGS = {
     es: "Selecciona tu certificado de firma y elige Hacer copia. Elige una carpeta y un nombre de archivo que termine en .p12.",
   },
   "cert_help.firefox.step3": {
+    "gl-ES":
+      "Introduce o contrasinal principal de Firefox se cho pide e, despois, escribe e confirma un contrasinal para a copia de seguridade exportada. Escolle arriba ese ficheiro .p12 e introduce o contrasinal de exportación.",
     "ca-ES":
       "Si Firefox et demana la contrasenya principal, escriu-la. Després, escriu i confirma una contrasenya per a la còpia exportada. Tria més amunt el fitxer .p12 i escriu la contrasenya d’exportació.",
     en: "Enter Firefox's primary password if requested, then set and confirm a password for the exported copy. Choose that .p12 file above and enter the export password.",

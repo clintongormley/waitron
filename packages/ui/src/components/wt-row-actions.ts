@@ -752,6 +752,8 @@ export class WtRowActions extends LitElement {
       return;
     }
     if (event.key === "Tab") {
+      // The enclosing sheet would treat the dismissed option as a Tab past its last control.
+      event.stopPropagation();
       this.hide();
       this.trigger.focus();
       return;
