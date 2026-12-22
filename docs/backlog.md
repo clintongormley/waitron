@@ -807,6 +807,8 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   The daily close download and local daily report email have staged Catalan, Valencian and Galician wording.
   The printer test page has staged Catalan, Valencian and Galician questions. The printed
   category sales page and drawer close ticket also have Galician wording for preview.
+  The Galician preview groups thousands with a space in amounts, the Orders, Staff and Handover intervals page ranges,
+  Adjustments, filing counts and alerts that group their numbers.
   Check Galician grouping on real printers with an amount of at least 1 000 €.
   The [Galician staff downloads and recovery pack cover](superpowers/plans/2026-12-22-g-a2064-exports.md)
   are staged for preview. The Hours download needs Galician enabled on the server.

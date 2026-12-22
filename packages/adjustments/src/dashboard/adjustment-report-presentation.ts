@@ -1,6 +1,6 @@
 import { html, type TemplateResult } from "lit";
 import { currentLocale } from "@waitron/dashboard-kit";
-import { formatMoney, formatPercent } from "@waitron/shared";
+import { formatMoney, numberFormat, formatPercent } from "@waitron/shared";
 import { isFullComp } from "../full-comp.js";
 import type {
   AdjustmentEntry,
@@ -11,7 +11,6 @@ import type {
   PersonRef,
 } from "./client.js";
 import { entryKey } from "./adjustment-report-address.js";
-import { perLocale } from "./per-locale.js";
 import { t, tf } from "./strings.js";
 
 const NO_TALLY: AdjustmentTally = { count: 0, reduction: "0.00", cancelledNominalValue: "0.00" };
@@ -48,8 +47,7 @@ export interface PersonRow {
   approvalsGiven: number | null;
 }
 
-const countFormat = perLocale((locale) => new Intl.NumberFormat(locale));
-export const count = (value: number): string => countFormat(currentLocale()).format(value);
+export const count = (value: number): string => numberFormat(currentLocale(), {}).format(value);
 export const money = (value: string): string => formatMoney(value, currentLocale());
 
 export function entryWords(entry: AdjustmentEntry, locale: string): string {

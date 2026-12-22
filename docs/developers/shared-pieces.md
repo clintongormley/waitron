@@ -320,7 +320,8 @@ Use the existing hint for the name of the guest who already has the dish.
   direction. Use `formatMoney` for euros, `formatPercent` for a percentage including its sign,
   `formatDecimalNumber` for the bare VAT or discount rate, and `formatDecimalInput` on quantity
   text after trimming trailing zeros. The shared date, duration and number formatters supply
-  Galician patterns when the browser lacks that locale’s data. For Galician money, decimal
+  Galician patterns when the browser lacks that locale’s data. Use `numberFormat(locale, {})`
+  for page ranges and report counts. For Galician counts, money, decimal
   numbers, percentages and file sizes, the shared formatters group thousands with a space
   from four digits even when the browser has Galician data.
   [Date and time](../../packages/shared/src/date-time.ts),

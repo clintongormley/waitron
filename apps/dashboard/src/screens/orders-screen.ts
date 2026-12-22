@@ -49,7 +49,7 @@ import {
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
 import { codeOf } from "../i18n/codes.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { currentLocale, fill, pageRangeLabel, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { dashboardPath } from "../navigation.js";
 import {
@@ -737,7 +737,7 @@ export class OrdersScreen extends LitElement {
         lastShownColumnLabel=${t("table.column_last_shown")}
         columnPositionLabel=${t("table.column_position")}
         .serverPaging=${{ page: this.page?.page ?? 0, pageSize: 50, total: this.page?.total ?? 0 }}
-        .pageRangeLabel=${(from: number, to: number, total: number) => fill("table.page_range", { from: from.toLocaleString(currentLocale()), to: to.toLocaleString(currentLocale()), total: total.toLocaleString(currentLocale()) })}
+        .pageRangeLabel=${pageRangeLabel}
         previousPageLabel=${t("table.previous_page")}
         nextPageLabel=${t("table.next_page")}
         @wt-query-change=${this.#tableQuery}
