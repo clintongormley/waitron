@@ -1040,7 +1040,7 @@ The dashboard shows the update bar. The till decides only while the box serves i
 or the join or device-picker screen shows, it neither reloads nor shows the bar, and decides once
 that ends. It then reloads by itself only when `#busyForReload()` in `till-app.ts` is false, and otherwise shows the
 same bar. It counts as busy when
-someone is signed in (`operatorName`), a sign-in is still loading (`#loginPending`), the basket or
+someone is signed in (`operatorName`), a sign-in is still loading (`loginPending`), the basket or
 the table-free draft holds a line (`#store`, `#partylessDraft`), any draft is unsaved
 (`leave.coordinator.isDirty()`), a department transfer's local copy waits to be dismissed
 (`transferLocalCopies`), a payment, a collection or a receipt-language save is being sent
@@ -1050,7 +1050,7 @@ reuse its id — after no answer, or after a refusal that keeps the id (`#unansw
 `#refunds.unanswered`), or a request is held by `holdingReload` in `till-box-connection.ts`: every request sent again until
 answered (`resend`, around `resendUnanswered`, and the station screen's dish move and Collect, which it
 announces with a `hold-reload` event), a whole bill payment or refund, a press of Refund in the receipt's Refund window, a step
-or Check again (announced with the same event), and a sign-out's save of the draft. A signed-in person counts because a reload brings them back signed in only once the box confirms them (`apps/till/src/page-sign-in-restore.ts`), and drops the Pay, collect and found-document steps (`restoreDestination` in `apps/till/src/till-navigation.ts`), any open dialog, and the sale context held only in the page (`#enterSignedIn` in `apps/till/src/till-app.ts`). The bar's Reload
+or Check again (announced with the same event), and a sign-out's save of the draft. A signed-in person counts because a reload brings them back signed in only once the box confirms them (`apps/till/src/page-sign-in-restore.ts`), and drops the Pay, collect and found-document steps (`restoreDestination` in `apps/till/src/till-navigation.ts`), any open dialog, and the sale context held only in the page (`enterSignedIn` in `apps/till/src/till-startup.ts`). The bar's Reload
 waits only for what the connection’s `requestsOut()` counts (`submitting`, `parking`, `placing`, a card
 attempt, or a held request), then reloads once, unless the operator touches or types on the till,
 or the box stops serving it, first; then the press is dropped and the bar stays to be pressed
@@ -2381,7 +2381,7 @@ A signed-in till keeps two things it has read, and asks `/api/menu-state` every 
 (`POLL_MS`, `apps/till/src/state/menu-state-poll.ts`), for the counter's zone and the zone of the table whose
 order is on screen once it has opened (`#menuPoll`'s `zones`), whether either moved. A held menu of any other zone is checked only when a
 table in it opens. The poll starts at
-sign-in (`#enterSignedIn`, `apps/till/src/till-app.ts`).
+sign-in (`enterSignedIn`, `apps/till/src/till-startup.ts`).
 
 **Each zone's menu.** `TillMenuOffers` (`apps/till/src/state/till-menu-offers.ts`) keeps the menu of
 every zone the till has read. A table in a zone already held shows that menu at once and sends one
@@ -2392,7 +2392,7 @@ published versions, the service state or `liveFields` moved; `unavailable` (sold
 options) is applied in place. `liveFields` digests the current course and reporting category
 of each dish, variant and extras item, plus deleted modifier-list identities
 (`liveFieldsDigest`, `packages/menu/src/menu-document.ts`); without it a dish moved to another
-course would not be noticed. The held menus are forgotten on every start (`#boot`, which a server
+course would not be noticed. The held menus are forgotten on every start (`boot`, which a server
 switch runs again) and when the till is given a new `api`. Two limits:
 
 - A held menu's sold-out marks are as of its last full read until the check sent at the open
@@ -2407,9 +2407,9 @@ the same live fields, and both move when a dish changes course"
 **The start read.** `GET /api/till` answers `completeTillSetup` (`apps/server/src/till-setup.ts`) plus
 `servers` and `membership`, and `setupRevision`, a hash of every field but those two (`setupRevisionOf`).
 `/api/menu-state` names the same revision. When a poll names one the till has not applied,
-`#noteSetupRevision` reads `/api/till` again and `#applyVenueSetup` applies the venue's values.
+`noteSetupRevision` reads `/api/till` again and `applyVenueSetup` applies the venue's values.
 A signed-in till whose menu check has no zone to ask about, and a kitchen screen in device mode,
-read `/api/till` itself every 15 seconds (`#followSetup`) and apply it the same way when its
+read `/api/till` itself every 15 seconds (`followSetup`) and apply it the same way when its
 revision moved.
 The venue's values are:
 receipt languages and invoice language, venue name and tax id, onboarding intent,
@@ -2419,7 +2419,7 @@ once a read sent after it has been applied, or has answered with the revision al
 included, after a refresh deletes that course. `themeHash`, the hash `/api/theme` answers for
 the theme in use, is in the answer and moves `setupRevision` when the theme in use changes, is
 saved with new choices, or one of its logo's images is reframed or replaced in the library.
-`#applyVenueSetup` hands `themeHash` to `followVenueTheme`
+`applyVenueSetup` hands `themeHash` to `followVenueTheme`
 (`packages/ui/src/venue-theme.ts`), which fetches `/api/theme` and replaces the venue's sheet when
 it differs from the one applied, and each poll asks again once, however many zones it reads, so
 a failed fetch is retried on the next poll; pinned by "A841 the till follows the theme in use" in
@@ -2444,7 +2444,7 @@ from the running server. The setup revision covers both. The simplified-invoice 
 the fiscal backend at boot (`apps/server/src/boot.ts`), and the onboarding intent comes from the
 server's configuration.
 
-Fixed until the till starts again (a reload, or a server switch, which runs `#boot` again):
+Fixed until the till starts again (a reload, or a server switch, which runs `boot` again):
 
 - `locale`: the venue's display language, read when the server starts (`readVenueLocale`,
   `apps/server/src/boot.ts`). The till falls back to it where nobody has chosen a language and the
@@ -2479,7 +2479,7 @@ revision"): courses reach an open table, the
 same revision reads nothing, a failed read is tried again, and an older read never undoes a newer
 one across a poll, a profile switch, a change of zones and a server switch.
 That suite checks the default reader beside a profile switch. The other values listed above ride on
-the same assignment in `#applyVenueSetup`.
+the same assignment in `applyVenueSetup`.
 The same suite checks live profile timing and counter payment controls.
 The Equipment poll also picks up a replaced profile reader for **Pay**. Run the
 "offers the changed profile default" case in `apps/till/src/till-app-device-management.test.ts`.
@@ -2488,7 +2488,7 @@ reads, stays while nothing changes, and moves when a course is added or renamed,
 reader changes, the theme in use is switched or saved with new choices, or its light logo is reframed.
 
 Nothing guards a new field: a new `/api/till` field moves the revision, but reaches an open till
-only once someone adds it to `#applyVenueSetup`.
+only once someone adds it to `applyVenueSetup`.
 
 **A name's language.** The `lang` on a till's product button names and bill line names is the venue's default content
 language, which is not part of the start read: the till reads the content languages at start and

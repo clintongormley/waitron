@@ -1295,11 +1295,7 @@ describe("till-app", () => {
     });
   });
 
-  // ---------------------------------------------------------------------------------------------
-  // Integrated card wiring: `cardProvider`/`tipsEnabled`, read once from `GET /api/till` (#boot), and
-  // `cardOutcome` all reach the REAL nested `till-tender-pay` through `till-counter-screen`.
-  // ---------------------------------------------------------------------------------------------
-
+  // Keep the real nested tender widget here so a missing binding in the counter screen is visible.
   describe("integrated card wiring: threaded from GET /api/till to the widget", () => {
     it("defaults cardProvider 'none'/tipsEnabled false, reproducing the #62 manual path unchanged", async () => {
       const { el } = await mountApp(); // the till fixture defaults cardProvider: "none"

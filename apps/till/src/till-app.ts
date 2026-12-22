@@ -21,7 +21,7 @@ import {
   type BillRefundAcknowledgment,
   type HistoricalReceipt,
 } from "./screens/till-document-delivery.js";
-import { PageSignInRestore, type SignInRead } from "./page-sign-in-restore.js";
+import { PageSignInRestore } from "./page-sign-in-restore.js";
 import {
   TableBillNavigation,
   type TableBillNavigationHost,
@@ -59,7 +59,7 @@ import {
 import { TableActionChecks } from "./state/table-action-checks.js";
 import { counterZoneSummaries } from "./state/counter-zone-summaries.js";
 import { rememberFloorPlan, rememberFloorZone } from "./state/floor-plan-memory.js";
-import { startFirstRead, type FirstReadView } from "./state/first-read.js";
+import { type FirstReadView } from "./state/first-read.js";
 import { FloorRead } from "./state/floor-read.js";
 import { TableWarningAnswers } from "./state/table-warning-answers.js";
 import type { DeviceZoneSelection } from "@waitron/venue-service";
@@ -70,7 +70,6 @@ import { serverConnectionNotice } from "./widgets/server-connection-notice.js";
 import { diskStopScreen } from "./widgets/disk-stop-screen.js";
 import "./widgets/cloud-emergency-dialog.js";
 import * as deviceZones from "./state/device-zones.js";
-import { emptyCounterOffers } from "./state/empty-counter-offers.js";
 import { draftPlacementContext } from "./state/table-draft-placement.js";
 import { activeReaderOf, type FixedReader } from "./state/pay-equipment.js";
 import { TillDeviceEquipment } from "./screens/till-device-equipment.js";
@@ -83,7 +82,7 @@ import { isTillDestination, type TillDestination } from "./navigation.js";
 import { TillNavigation, type TablePane } from "./till-navigation.js";
 import { pageAddress } from "./till-history-steps.js";
 import "./till-app-icons.js";
-import { LitElement, type PropertyValues, type TemplateResult, html, nothing } from "lit";
+import { type PropertyValues, type TemplateResult, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import { PHONE_WIDTH, UPRIGHT_PHONE } from "./widgets/chooser-styles.js";
@@ -96,7 +95,7 @@ import {
   setHelpMode,
   MediaQueryController,
 } from "@waitron/ui";
-import { DEFAULT_TIP_RATES, type Dining, type PendingDiscountView } from "@waitron/shared";
+import { type Dining, type PendingDiscountView } from "@waitron/shared";
 import { TillLanguages } from "./state/till-languages.js";
 import { currentLocale, t } from "./i18n/t.js";
 import { type SentItemRefusal } from "./i18n/sent-item-refusal.js";
@@ -132,9 +131,7 @@ import type {
   FinishingTable,
 } from "./state/bill-windows.js";
 import { seatingError, unknownAfterRefusalBeforeRoute } from "./state/sale-refusals.js";
-import { TillApi, isNetworkFailure, type SessionPerson } from "./api/client.js";
-import { type ServerRouter } from "./api/server-router.js";
-import { startBatteryReport, type BatteryLike } from "./api/battery-report.js";
+import { TillApi, isNetworkFailure } from "./api/client.js";
 import { eventElement } from "./event-element.js";
 import type { SaveKitchenNoteDetail } from "./widgets/order-kitchen-note.js";
 import { WorkingOrderStore, type BasketRefusal, type OrderLine } from "./state/working-order.js";
@@ -318,7 +315,6 @@ import type {
   TabLine,
 } from "./api/kitchen-api.js";
 import type {
-  ServiceZoneSummary,
   MenuStateAnswer,
   TillProduct,
   TillZoneMenu,
@@ -326,10 +322,9 @@ import type {
   ZoneDining,
 } from "./api/menu-api.js";
 
-import { kindOfFormFactor, presentationOf, isSmallScreen } from "./layout.js";
 import { TillKitchenScreens } from "./screens/till-kitchen-screens.js";
 import { builtInScreensFor, type BuiltInScreen } from "./built-in-screens.js";
-import type { FormFactor, CapabilityFlag, DeviceKind, NavigationScreen } from "./layout.js";
+import type { NavigationScreen } from "./layout.js";
 import { saveAtLock, type SignOutOptions } from "./screens/park-counter-basket.js";
 import { SessionActivity } from "./session-activity.js";
 import { MenuStatePoll } from "./state/menu-state-poll.js";
@@ -346,30 +341,22 @@ import {
 import type { ShellAffordance } from "./widgets/till-shell.js";
 import type { StoredLines } from "./widgets/basket.js";
 import { adjustableListing } from "./state/adjust-target.js";
-import type { LoggedInDetail } from "./screens/till-lock-screen.js";
 import type {
   StaffMember,
   TillActiveReader,
-  TillCourse,
   TillInfo,
   EquipmentRole,
-  DevDeviceList,
   DeviceEquipment,
   StaffNotice,
-  DeviceIdentity,
   EquipmentChange,
-  ProfileChoice,
-  ResolvedKitchenScreen,
 } from "./api/device-session-api.js";
-import { readDevDeviceId, clearDevDeviceId } from "./api/dev-device.js";
-import type { TicketIssuer } from "./screens/till-ticket-view.js";
+import { clearDevDeviceId } from "./api/dev-device.js";
 import { tenderAgreement, type CardOutcome, type CollectCardDetail } from "./widgets/tender-pay.js";
 import type {
   ActiveBillEditConflict,
   BillRefunding,
   CancelCrediting,
   ReopenedPaymentWay,
-  Drill,
   MealEndAnswer,
   BillQuestion,
   BillPaymentInFlight,
@@ -381,6 +368,7 @@ import type {
   SettlementDocument,
   WholePayment,
 } from "./state/till-app-types.js";
+import { TillStartup, type StartupHost } from "./till-startup.js";
 export { SUBMIT_RETRY_PAUSE_MS } from "./state/draft-sync.js";
 
 export const OWED_RECEIPT_WAIT_MS = 3_000;
@@ -389,10 +377,111 @@ export const SIGN_OUT_ANSWER_WAIT_MS = 3_000;
 /** After an await, a disconnected till must leave its replacement’s locale, stored menu and URL
  * alone. Reactive fields belong to this element. */
 @customElement("till-app")
-export class TillApp extends LitElement {
+export class TillApp extends TillStartup {
+  protected readonly startup = this.#startupHost(this);
+  #startupHost(app: TillApp): StartupHost {
+    return {
+      activeTab: (...args) => app.#activeTab(...args),
+      affordances: (...args) => app.#affordances(...args),
+      get basketOwner() {
+        return app.#basketOwner;
+      },
+      get box() {
+        return app.#box;
+      },
+      canOpenCounterFloor: (...args) => app.#canOpenCounterFloor(...args),
+      configureSessionActivity: (...args) => app.#configureSessionActivity(...args),
+      get counterHasItems() {
+        return app.#counterHasItems;
+      },
+      get counterListRefresh() {
+        return app.#counterListRefresh;
+      },
+      counterOrderInFlight: (...args) => app.#counterOrderInFlight(...args),
+      get counterPlacement() {
+        return app.#counterPlacement;
+      },
+      deviceNavigation: (...args) => app.#deviceNavigation(...args),
+      get deviceSettings() {
+        return app.#deviceSettings;
+      },
+      get documentDelivery() {
+        return app.#documentDelivery;
+      },
+      endOperatorSession: (...args) => app.#endOperatorSession(...args),
+      get equipmentFlow() {
+        return app.#equipmentFlow;
+      },
+      get floorRead() {
+        return app.#floorRead;
+      },
+      handheld: (...args) => app.#handheld(...args),
+      homeScreen: (...args) => app.#homeScreen(...args),
+      inShell: (...args) => app.#inShell(...args),
+      get kitchenEntryCounts() {
+        return app.#kitchenEntryCounts;
+      },
+      get languages() {
+        return app.#languages;
+      },
+      get makeNow() {
+        return app.#makeNow;
+      },
+      get menuOffers() {
+        return app.#menuOffers;
+      },
+      get menuPoll() {
+        return app.#menuPoll;
+      },
+      get navigation() {
+        return app.#navigation;
+      },
+      onLogout: (...args) => app.#onLogout(...args),
+      openStartingScreen: (...args) => app.#openStartingScreen(...args),
+      get opening() {
+        return app.#opening;
+      },
+      get operatorSession() {
+        return app.#operatorSession;
+      },
+      orderScreenShown: (...args) => app.#orderScreenShown(...args),
+      get orderVisit() {
+        return app.#orderVisit;
+      },
+      set orderVisit(value) {
+        app.#orderVisit = value;
+      },
+      get ownTime() {
+        return app.#ownTime;
+      },
+      get partylessDraft() {
+        return app.#partylessDraft;
+      },
+      refreshMakeNow: (...args) => app.#refreshMakeNow(...args),
+      get restore() {
+        return app.#restore;
+      },
+      selectFilters: (...args) => app.#selectFilters(...args),
+      setScreen: (...args) => app.#setScreen(...args),
+      get stationChoices() {
+        return app.#stationChoices;
+      },
+      get store() {
+        return app.#store;
+      },
+      get tableDraftFlow() {
+        return app.#tableDraftFlow;
+      },
+      get tableOpener() {
+        return app.#tableOpener;
+      },
+      get transfers() {
+        return app.#transfers;
+      },
+    };
+  }
   static override styles = tillAppSheets;
 
-  @property({ attribute: false }) api: TillApi = new TillApi();
   readonly #lookupInvoiceAddress: TillApi["addressLookup"] = (operation, signal) =>
     this.api.addressLookup(operation, signal);
   readonly #fullInvoice = new FullInvoiceReissueFlow({
@@ -460,8 +549,6 @@ export class TillApp extends LitElement {
   readonly #payItems = this.#payInvoices.items;
   readonly #payOwn = this.#payInvoices.own;
 
-  @property({ attribute: false }) router?: ServerRouter;
-
   @property({ attribute: false }) reload: () => void = () => location.reload();
   @state() private updateAvailable = false;
 
@@ -469,7 +556,7 @@ export class TillApp extends LitElement {
   #busyForReload(): boolean {
     return (
       this.operatorName !== "" ||
-      this.#loginPending ||
+      this.loginPending ||
       this.#store.lines.length > 0 ||
       this.#partylessDraft.lines.length > 0 ||
       this.leave.coordinator.isDirty() ||
@@ -490,8 +577,6 @@ export class TillApp extends LitElement {
   /** What a change this app sent answered about its rooms, which a handheld's floor may not be
    * mounted to be told. */
   @state() private floorCarried: ReadonlyMap<string, CarriedRevision> = new Map();
-  smallScreen: boolean | undefined;
-  #deviceKind: DeviceKind = "pos";
 
   #setupFailed(): boolean {
     return this.errorKey === "boot.error" && !this.#languages.venueLocaleReady;
@@ -499,7 +584,7 @@ export class TillApp extends LitElement {
 
   readonly #retryBoot = () => {
     this.errorKey = undefined;
-    return this.#boot();
+    return this.boot();
   };
 
   readonly #onSalesWait = (): void => {
@@ -518,9 +603,9 @@ export class TillApp extends LitElement {
   readonly #box = new TillBoxConnection(this, {
     resetSession: () => {
       this.operatorPersonId = "";
-      this.#tabPerson = null;
+      this.tabPerson = null;
       this.operatorName = "";
-      this.#loginPending = false;
+      this.loginPending = false;
       this.permissions = [];
       this.floorReturnZoneId = undefined;
       this.#endOperatorSession();
@@ -528,11 +613,11 @@ export class TillApp extends LitElement {
       this.#tableDraftFlow.dropLeaving();
       this.errorKey = "server.switched";
       this.#setScreen("lock");
-      void this.#boot();
+      void this.boot();
     },
     reconcile: () => {
       this.#deviceSettings.reconcileSavedDeviceZones();
-      this.#reconcileProfileSetup();
+      this.reconcileProfileSetup();
     },
     updateAvailable: () => this.updateAvailable,
     setUpdateAvailable: (value) => {
@@ -572,10 +657,6 @@ export class TillApp extends LitElement {
     refreshDelivery: (live) => this.#documentDelivery.refreshForLive(live),
   });
 
-  /** The device profile's idle logout in seconds; `null` disables it. */
-  #inactivityTimeoutSeconds: number | null = null;
-  #startingScreen: NavigationScreen | null = null;
-
   readonly #onInteraction = (): void => {
     this.#box.cancelReload();
     this.sessionActivity.noteInteraction();
@@ -600,22 +681,22 @@ export class TillApp extends LitElement {
   readonly #onIdle = (): void => void this.#onLogout({ parkBasket: true });
   readonly #restore = new PageSignInRestore({
     api: () => this.api,
-    moment: () => [this.api, this.#bootGeneration, this.#signIns, this.#operatorSession],
-    show: (view, read) => ((this.signInReadView = view), (this.#signInRead = read)),
+    moment: () => [this.api, this.bootGeneration, this.signIns, this.#operatorSession],
+    show: (view, read) => ((this.signInReadView = view), (this.signInRead = read)),
     refused: () => this.frontDoor !== undefined || this.deviceMode,
-    answered: () => this.#identityBoot === this.#bootGeneration && this.isConnected,
-    reboot: () => void this.#boot(),
-    signIn: (detail) => void this.#onLoggedIn(new CustomEvent("logged-in", { detail })),
+    answered: () => this.identityBoot === this.bootGeneration && this.isConnected,
+    reboot: () => void this.boot(),
+    signIn: (detail) => void this.onLoggedIn(new CustomEvent("logged-in", { detail })),
     idleBy: () => (this.operatorName === "" ? undefined : this.sessionActivity.idleDeadline()),
-    timeoutSeconds: () => this.#inactivityTimeoutSeconds,
+    timeoutSeconds: () => this.inactivityTimeoutSeconds,
   });
 
   #configureSessionActivity(): void {
     this.sessionActivity.configure({
       // `operatorPersonId` persists after logout; persons_display_name_ck keeps a signed-in name nonempty.
       loggedIn: this.operatorName !== "",
-      kind: this.#deviceKind,
-      timeoutSeconds: this.#inactivityTimeoutSeconds,
+      kind: this.deviceKind,
+      timeoutSeconds: this.inactivityTimeoutSeconds,
       onIdle: this.#onIdle,
       readerPaymentPending: this.#readerPayments.size > 0,
     });
@@ -692,12 +773,12 @@ export class TillApp extends LitElement {
     this.#basketScope = undefined;
     this.#stationChoices.releaseEditDeadEnds();
     this.#invoiceRecipient.disconnect();
-    this.#battery?.stop();
+    this.battery?.stop();
     this.#menuPoll.stop();
     this.#equipmentFlow.stopPoll();
     this.#equipmentFlow.stopPinScreenPoll();
     this.kitchenScreens.stop();
-    this.#stopSignInRead();
+    this.stopSignInRead();
     this.#tableOpener.stopOpeningMenuRead();
     this.#floorRead.reset();
     this.#tableSplit.endOffPage();
@@ -718,8 +799,6 @@ export class TillApp extends LitElement {
     void this.sessionActivity.stop();
     super.disconnectedCallback();
   }
-
-  #battery?: { stop(): void };
 
   /** The one basket the whole flow shares. A stable reference (widgets subscribe to it directly). */
   readonly #store = new WorkingOrderStore();
@@ -789,29 +868,6 @@ export class TillApp extends LitElement {
    * every render. */
   #affordanceList: ShellAffordance[] = [];
 
-  #bootGeneration = 0;
-  #identityBoot = 0;
-  #setupRevision?: string;
-  @state() private venueDisplayName = "";
-  #themeHash?: string;
-  #setupRead?: Promise<void>;
-  /** Each read of the setup is numbered when it is sent; an answer applies its venue values only
-   * when no read sent after it has applied its own. */
-  #setupAsked = 0;
-  #setupApplied = 0;
-  #profileSetupApplied = 0;
-  #pendingProfileSetup?: { till: TillInfo; asked: number };
-  #loginPending = false;
-  @state() private signInReadView?: FirstReadView;
-  #signInRead?: SignInRead;
-
-  #stopSignInRead(): void {
-    this.#signInRead?.cancel();
-    this.#signInRead = undefined;
-    this.signInReadView = undefined;
-  }
-
-  #tableToResume?: { personId: string; tableId: string; partyId: string };
   constructor() {
     super();
     this.addEventListener(THEME_SELECTED_EVENT, applyThemePick);
@@ -841,7 +897,7 @@ export class TillApp extends LitElement {
       )
         this.#navigation.closePayReceipt(null, true);
       this.#deviceSettings.reconcileSavedDeviceZones();
-      this.#reconcileProfileSetup();
+      this.reconcileProfileSetup();
     });
     this.#store.on("refused", (payload) => {
       const refusal = payload as BasketRefusal;
@@ -852,28 +908,13 @@ export class TillApp extends LitElement {
     endingRefusals(this.#store, this.#dishEdited);
   }
 
-  @state() private screen: Screen = "lock";
-  @state() private activeTabKey?: BuiltInScreen;
-  @state() private drill?: Drill;
   @state() private tableOpening = false;
   @state() private tableMenuFirstRead?: FirstReadView;
   @state() private openingTableId?: string;
   /** D12: the zone of the table a handheld last held; its Floor opens there while it shows it. */
   @state() private floorReturnZoneId?: string;
-  @state() private billsMode = false;
-  @state() private floorAllZones = false;
   /** The last floor read that answered: a failed {@link TillTableReads.reloadTables} empties `tables` while the offline floor keeps this copy. */
   @state() private barFloor: TableState[] = [];
-  /** An enrolled KDS display: no login, boots straight into its queue. Set only by {@link #boot}. */
-  @state() private deviceMode = false;
-  @state() private handheldMode = false;
-  @state() private frontDoor?: "chooser" | "enrol";
-  @state() private devDevices?: DevDeviceList;
-  /** This tab sends the chooser header instead of using the paired browser's device. */
-  @state() private devTab = false;
-  /** From the boot probe: the lock screen's heading, and the key for the remembered-operator default. */
-  @state() private deviceName?: string;
-  @state() private deviceId?: string;
   readonly #makeNow = new MakeNowController(this);
   readonly #billDiscounts = new BillDiscountsController(this, {
     removal: (counter) => (counter ? this.#counterRemoval() : this.#tableRemoval()),
@@ -968,31 +1009,27 @@ export class TillApp extends LitElement {
 
   async #refreshMakeNow(): Promise<void> {
     const device = this.deviceId;
-    const person = this.#tabPerson;
+    const person = this.tabPerson;
     if (device === undefined || person === null || this.screen === "lock") return;
     const api = this.api;
-    const boot = this.#bootGeneration;
-    const signIn = this.#signIns;
+    const boot = this.bootGeneration;
+    const signIn = this.signIns;
     await this.#makeNow.refreshCancellations(
       device,
       async (items) => api.getMakeNowCancellations(items),
       () =>
         this.isConnected &&
         api === this.api &&
-        person === this.#tabPerson &&
-        boot === this.#bootGeneration &&
-        signIn === this.#signIns &&
+        person === this.tabPerson &&
+        boot === this.bootGeneration &&
+        signIn === this.signIns &&
         this.screen !== "lock",
     );
   }
-  @state() private issuer?: TicketIssuer;
-  @state() cloudEmergency?: TillInfo["cloudEmergency"];
   /** Counter menus put the default first. Offers of the same product have distinct menu-item IDs. */
   @state() private products: TillProduct[] = [];
-  @state() private menus: TillZoneMenu[] = [];
   @state() private tableProducts: TillProduct[] = [];
   @state() private tableMenus: TillZoneMenu[] = [];
-  @state() private counterService: MenuStateAnswer["service"] | null = null;
   @state() private tableService: MenuStateAnswer["service"] | null = null;
   @state() private tableDepartmentName = "";
   #counterSetMenuBill?: CounterSetMenuBill;
@@ -1092,10 +1129,6 @@ export class TillApp extends LitElement {
     return this.#tableDraftFlow.ready;
   }
 
-  /** Moved on by each sign-in, so a sign-out still saving its draft, or an older sign-in still
-   * loading, leaves a later session alone. */
-  #signIns = 0;
-  #clockingAvailable = false;
   @state() private attendancePage = false;
   @state() private clockPage: SignInClockAction | false = false;
   readonly #dishEdited = () => this.#refusals.dishChanged(this.#printBill, this.errorKey);
@@ -1330,7 +1363,7 @@ export class TillApp extends LitElement {
     deviceZoneAllows: (zoneId) => this.#deviceSettings.deviceZoneAllows(zoneId),
     heldPlaceEditLocked: () => this.#counterPlacement.hasPlaceEditLock(),
     requestsOut: () => this.#box.requestsOut(),
-    noteSetupRevision: (revision) => this.#noteSetupRevision(revision),
+    noteSetupRevision: (revision) => this.noteSetupRevision(revision),
     refreshTableLines: () => this.#tableReads.refreshTableLines(),
     requestUpdate: () => this.requestUpdate(),
     menus: () => this.menus,
@@ -1362,7 +1395,7 @@ export class TillApp extends LitElement {
   readonly #menuPoll = new MenuStatePoll({
     live: () => this.#box.live,
     onTick: (signal) => {
-      if (this.#themeHash !== undefined) followVenueTheme(this.#themeHash);
+      if (this.themeHash !== undefined) followVenueTheme(this.themeHash);
       const tab = this.#activeTab();
       if (this.#inShell() && this.drill === undefined) {
         const counter = tab === "counter" && this.#handheld();
@@ -1372,11 +1405,11 @@ export class TillApp extends LitElement {
       if (this.#box.live === undefined && this.#handheld()) void this.#refreshMakeNow();
       const zones = Promise.all([
         this.#deviceSettings.readLiveDeviceZones(signal),
-        this.#readIdentity(signal),
+        this.readIdentity(signal),
       ]).then(() => undefined);
       if (this.#menuZones().length > 0) return zones;
       // A failed setup read must not end the tick, or change how the zones read's failure is judged.
-      return Promise.all([zones, this.#followSetup(signal).catch(() => undefined)]).then(
+      return Promise.all([zones, this.followSetup(signal).catch(() => undefined)]).then(
         () => undefined,
       );
     },
@@ -1394,9 +1427,7 @@ export class TillApp extends LitElement {
     ].filter((id) => id !== "");
   }
   @state() private pinClockNotice?: StaffNotice;
-  @state() private ownPinChangedFor?: string;
   @state() private pinNotices: StaffNotice[] = [];
-  @state() private pinHandover?: "manager_pin.saved" | "";
 
   @state() private tableSelectedMenuId = "";
   /** Bumped when the waiter goes back to the floor, starts opening a table, selects a tab that hides
@@ -1422,7 +1453,7 @@ export class TillApp extends LitElement {
   /** The person the server session now belongs to, and so the person any draft save goes in as. It
    * moves at the start of a sign-in; {@link operatorPersonId} moves only once that sign-in loads. */
   get #sessionPersonId(): string {
-    return this.#tabPerson?.personId ?? "";
+    return this.tabPerson?.personId ?? "";
   }
 
   /** The server's `opensDrawer` already includes the profile's `open-cash-drawer`. */
@@ -1461,18 +1492,12 @@ export class TillApp extends LitElement {
       };
   }
 
-  /** One identity per sign-in distinguishes old refusals, even for the same person. Sign-out
-   * keeps it so its own request names who is leaving. */
-  #tabPerson: SessionPerson | null = null;
-  /** Kept until boot. Another sign-in or server switch moves {@link #tabPerson} away from it. */
-  #refusedPerson: SessionPerson | undefined;
   get #lockedForRefusedPerson(): boolean {
-    return this.#refusedPerson !== undefined && this.#refusedPerson === this.#tabPerson;
+    return this.refusedPerson !== undefined && this.refusedPerson === this.tabPerson;
   }
   get #mayPrintReceipt(): boolean {
     return this.deviceId === undefined || this.capabilities.includes("print-receipt");
   }
-  @state() private deviceZoneSelection: DeviceZoneSelection | null = null;
   @state() private deviceSettingsOpen = false;
   readonly #deviceSettings = new DeviceSettings(this, {
     origin: () => this.#serverOrigin(),
@@ -1482,7 +1507,7 @@ export class TillApp extends LitElement {
     partylessLines: () => this.#partylessDraft.lines.length,
     tableZoneId: () => this.#tableZoneId,
     orderScreenShown: () => this.#orderScreenShown(),
-    nextSetupNumber: () => ++this.#setupAsked,
+    nextSetupNumber: () => ++this.setupAsked,
     zonesUnread: () => this.deviceZonesUnread,
     zoneNotice: () => this.deviceZonesNotice,
     handheld: () => this.#handheld(),
@@ -1494,10 +1519,10 @@ export class TillApp extends LitElement {
     noBoxSpeaks: () => this.#noBoxSpeaks(),
     refreshContext: () => this.#menuPoll.refreshContext(),
     openSettings: () => (this.deviceSettingsOpen = true),
-    queueProfileSetup: (till, asked) => this.#queueProfileSetup(till, asked),
+    queueProfileSetup: (till, asked) => this.queueProfileSetup(till, asked),
     applySelection: (selection, setup) => this.#applyZoneSelection(selection, setup),
     retrySignIn: () =>
-      this.#enterSignedIn({
+      this.enterSignedIn({
         personId: this.operatorPersonId,
         displayName: this.operatorName,
         permissions: this.permissions,
@@ -1511,33 +1536,21 @@ export class TillApp extends LitElement {
     zoneSelection: () => this.deviceZoneSelection,
     requestsOut: () => this.#box.requestsOut(),
     showZoneNotice: (message) => (this.deviceZonesNotice = message),
-    readIdentity: () => this.#readIdentity(),
+    readIdentity: () => this.readIdentity(),
     activeProfileId: () => this.activeProfileId,
     approvedProfiles: () => this.approvedProfiles,
     hasOpenOrder: () => this.#counterHasItems || this.#partylessDraft.lines.length > 0,
     leaveCoordinator: () => this.leave.coordinator,
     basketOwner: this.#basketOwner,
     draftSync: () => this.#draftSync,
-    recordProfileSwitch: (session) => this.#recordProfileSwitch(session),
-    enterSwitchedProfile: (session) => this.#enterSwitchedProfile(session),
+    recordProfileSwitch: (session) => this.recordProfileSwitch(session),
+    enterSwitchedProfile: (session) => this.enterSwitchedProfile(session),
   });
-  @state() private deviceZonesNotice = "";
-  /** Set where the sign-in read of the device's zones failed, so the no-zones section does not
-   * blame the profile. */
-  @state() private deviceZonesUnread = false;
-  @state() private profileServiceZones: ServiceZoneSummary[] = [];
-  @state() private counterServiceZoneId = "";
   #counterOfferRequest = 0;
   /** Counts accepted floor-zone choices, so a counter's menus that arrive after one open nothing. */
   #floorZoneChoice = 0;
   @state() private selectedMenuId = "";
   @state() private selectedFilters: MenuFilters = EMPTY_MENU_FILTERS;
-  @state() private operatorName = "";
-  @state() private dashboardEnrolled?: true;
-  /** The schedule screen leaves the operator out of the colleague picker. */
-  @state() private operatorPersonId = "";
-  @state() private staff: StaffMember[] = [];
-  @state() private showCounterFloor = false;
   @state() private heldOrders: HeldOrderSummary[] = [];
   @state() private counterWaiting: CounterWaitingOrder[] = [];
   @state() private findingBill = false;
@@ -1599,14 +1612,7 @@ export class TillApp extends LitElement {
   /** A waiting order keeps its own service mode across zones. */
   @state() private collectFlow?: OrderFlow;
   @state() private zones: FloorZone[] = [];
-  @state() private tables: TableState[] = [];
-  /**
-   * The operator's permissions from sign-in, never derived from a role here. Display only: the
-   * server checks each permission itself. Reset at logout.
-   */
-  @state() private permissions: string[] = [];
   @state() private activeTabId?: string;
-  @state() private activeTableId?: string;
   @state() private billGone: BillNotice | null = null;
   @state() private newBillsOut: ReadonlySet<string> = new Set();
   /** The tab's lines at their locked add-time prices; a tab does not re-price. */
@@ -1630,7 +1636,7 @@ export class TillApp extends LitElement {
   /** Every bill of the party at {@link activeTableId}, read when the table opens and after it changes. */
   @state() private partyBills: PartyBill[] = [];
   readonly #differentPeople = new DifferentPeopleAsk(this, {
-    limit: () => this.#simplifiedInvoiceLimit,
+    limit: () => this.simplifiedInvoiceLimit,
     shownBill: () => this.activeTabId,
     partyBills: () => this.partyBills,
     billBalance: (billId) => this.api.getBillBalance(billId),
@@ -1664,23 +1670,11 @@ export class TillApp extends LitElement {
   @state() private splitRowsUnread: SplitRefusal | null = null;
   /** Rows and their press revision. "failed" means there is no answer to keep. */
   @state() private splitRead: SplitSources | "failed" | null = null;
-  @state() private orderFlow: OrderFlow = "prepay";
-  @state() private onboardingIntent?: TillInfo["onboardingIntent"];
-  /** Defaults to `"none"`, so an unresolved boot never shows the integrated-card controls. */
-  @state() private cardProvider: TillInfo["cardProvider"] = "none";
-  @state() private tipsEnabled = false;
-  @state() private tipRates: readonly string[] = DEFAULT_TIP_RATES;
-  @state() private takeawayVatRates: string[] = [];
   #rates = new CustomItemRatesAsk(
     this,
     () => this.takeawayVatRates,
     () => this.#operatorSession,
   );
-  @state() private sumUpConnected = false;
-  @state() private otherCardMachines: NonNullable<TillInfo["otherCardMachines"]> = [];
-  @state() private activeReaders: TillActiveReader[] = [];
-  @state() private defaultReaderId?: string;
-  @state() private stage: "order" | "collect" = "order";
   /** The lines of the stored order last loaded into the basket, as the server lists them; null
    * before any load, or when they could not be read. */
   @state() private counterLines: StoredLines | null = null;
@@ -1713,7 +1707,6 @@ export class TillApp extends LitElement {
     refreshBillDraft: () => this.#tableDraftFlow.refresh(),
     refreshAfterWrite: (list, message) => this.#refreshAfterWrite(list, message),
   });
-  @state() private courses: TillCourse[] = [];
   /** The ticket's lines come from this filed result, never the client basket. */
   @state() private result?: TillSaleResult;
   #captureOwner?: SettlementDocument | BillPaying["id"] | undefined;
@@ -1745,14 +1738,9 @@ export class TillApp extends LitElement {
   });
   /** The working order that produced the ticket currently shown, a bill split off another included. */
   private ticketWorkingOrderId?: string;
-  /** The venue's receipt language, never the operator-UI `currentLocale()`. */
-  @state() private invoiceLocale = "es-ES";
-  @state() private receiptLanguages: string[] = [];
-  @state() private fullInvoices = false;
-  #simplifiedInvoiceLimit: string | null = null;
   readonly #overLimit = new parkInvoice.OverLimitChoice(this.#store, () => ({
     choice: this.invoiceChoice,
-    limit: this.#simplifiedInvoiceLimit,
+    limit: this.simplifiedInvoiceLimit,
     stored: this.#counterStoredInvoice,
   }));
   readonly #receiptLanguage = new TillReceiptLanguage(this, {
@@ -1786,14 +1774,12 @@ export class TillApp extends LitElement {
     focusPay: (target) => this.#focusPay(target),
   });
 
-  @state() private formFactor?: FormFactor;
-  @state() private capabilities: CapabilityFlag[] = [];
   /** The lock already explains the refused sign-in. A late error from that sign-in
    * must not replace the explanation. */
-  @state() private get errorKey(): CounterError | undefined {
+  @state() protected get errorKey(): CounterError | undefined {
     return this.#errorKey;
   }
-  private set errorKey(value: CounterError | undefined) {
+  protected set errorKey(value: CounterError | undefined) {
     if (value !== undefined && this.#lockedForRefusedPerson) return;
     this.#errorKey = value;
     this.#editRefusal.written();
@@ -1840,16 +1826,16 @@ export class TillApp extends LitElement {
     device: this.#deviceHost,
     opening: this.#openingHost,
     operatorName: () => this.operatorName,
-    loginPending: () => this.#loginPending,
+    loginPending: () => this.loginPending,
     devTab: () => this.devTab,
     locked: () => this.screen === "lock",
     clearPinHandover: () => (this.pinHandover = undefined),
     splitRefusal: () => this.splitRefusal,
     dropSplitRefusalForLanguage: (asked) => this.#tableSplit.dropSplitRefusalForLanguage(asked),
   });
-  private readonly kitchenScreens = new TillKitchenScreens({
+  protected readonly kitchenScreens = new TillKitchenScreens({
     app: this,
-    changed: () => void this.#boot(true),
+    changed: () => void this.boot(true),
     revoked: () => void this.#onDeviceUnauthorized(),
     ...this.#deviceHost,
     requestUpdate: () => this.requestUpdate(),
@@ -1864,21 +1850,21 @@ export class TillApp extends LitElement {
     deviceName: () => this.deviceName,
     capabilities: () => this.capabilities,
     serverOrigin: () => this.#serverOrigin(),
-    clockingAvailable: () => this.#clockingAvailable,
+    clockingAvailable: () => this.clockingAvailable,
     sayDone: (words) => {
       const toast = this.renderRoot.querySelector<WtToast>("[data-kitchen-pin-toast]")!;
       toast.message = words;
       toast.show();
     },
-    followSetup: (signal) => this.#followSetup(signal),
-    themeHash: () => this.#themeHash,
+    followSetup: (signal) => this.followSetup(signal),
+    themeHash: () => this.themeHash,
     canChooseKitchenDevice: () => this.#canChooseKitchenDevice(),
   });
   readonly #equipmentFlow = new TillDeviceEquipment({
     ...this.#deviceHost,
     operatorSession: () => this.#operatorSession,
     operatorName: () => this.operatorName,
-    loginPending: () => this.#loginPending,
+    loginPending: () => this.loginPending,
     isConnected: () => this.isConnected,
     paySheetKey: () => this.#paySheetKey(),
     fixedPayReader: () => this.#fixedPayReader(),
@@ -1917,10 +1903,6 @@ export class TillApp extends LitElement {
       if (this.billPaying !== null || this.presentedPaying !== null) this.requestUpdate();
     },
   });
-  /** The profiles the device may be switched to, the active one first, as the server last said. */
-  @state() private approvedProfiles: ProfileChoice[] = [];
-  @state() private activeProfileId = "";
-  @state() private profileKitchenScreen: ResolvedKitchenScreen | undefined;
   @state() private nfcNotice: PayNotice | null = null;
   @state() private nfcPermission: PermissionState | null = null;
   /** A choice or its follow-up read is still out, so Pay holds charging. */
@@ -2429,7 +2411,7 @@ export class TillApp extends LitElement {
   }
 
   #openStartingScreen(): void {
-    const screen = this.#startingScreen;
+    const screen = this.startingScreen;
     if (screen === null) return;
     const destinations = {
       "show-station": "station",
@@ -2441,13 +2423,13 @@ export class TillApp extends LitElement {
   }
 
   override firstUpdated(): void {
-    void this.#boot();
+    void this.boot();
   }
 
   readonly #ownTime = new TillOwnTime(this, {
     api: () => this.api,
     operatorSession: () => this.#operatorSession,
-    signIn: () => this.#signIns,
+    signIn: () => this.signIns,
     operatorPersonId: () => this.operatorPersonId,
     operatorName: () => this.operatorName,
     live: () => this.#box.live,
@@ -2463,7 +2445,7 @@ export class TillApp extends LitElement {
     popDrill: () => this.#navigation.popDrill(),
     closeDrill: () => this.#navigation.closeDrill(),
     requestLeave: (proceed) => this.#requestLeave(proceed),
-    loadFloorAfterClockPrompt: () => this.#loadFloorAfterClockPrompt(),
+    loadFloorAfterClockPrompt: () => this.loadFloorAfterClockPrompt(),
   });
 
   readonly #tableAllergy = new TableAllergy(this, {
@@ -2531,8 +2513,8 @@ export class TillApp extends LitElement {
     this.#tableAllergy.closeStaleDialog();
     this.#tableDraftFlow.syncCandidateProtection();
     this.#deviceSettings.reconcileSavedDeviceZones();
-    this.#reconcileProfileSetup();
-    if (this.operatorName !== "" && !this.#loginPending) {
+    this.reconcileProfileSetup();
+    if (this.operatorName !== "" && !this.loginPending) {
       if (this.#menuOffers.counterMenuPending) this.#menuOffers.followDefault();
       if (this.#menuOffers.tableMenuPending) this.#menuOffers.followTableMenu();
     }
@@ -2625,9 +2607,9 @@ export class TillApp extends LitElement {
       api.setReceiptCapability?.(() => this.#mayPrintReceipt);
       api.onMadeHere?.(this.#makeNow.receive, () => this.#makeNow.source);
       api.namePersonFrom?.(
-        () => this.#tabPerson,
+        () => this.tabPerson,
         (person) => {
-          if (api === this.api) this.#onPersonRefused(person);
+          if (api === this.api) this.onPersonRefused(person);
         },
       );
       this.#floorRead.reset();
@@ -2653,466 +2635,6 @@ export class TillApp extends LitElement {
       )
     )
       this.giveBackOffered = this.#opening.offersGiveBack();
-  }
-
-  @state() private booting = true;
-
-  async #boot(keepBoard = false, chooseDevice = false): Promise<void> {
-    keepBoard &&= this.deviceMode && this.kitchenScreens.hasBoard;
-    this.kitchenScreens.keepBoard(keepBoard);
-    this.booting = true;
-    // `#startBoot` advances `#bootGeneration` before its first await.
-    const started = this.#startBoot(keepBoard, chooseDevice);
-    const generation = this.#bootGeneration;
-    const restore = this.#restore.decide(this.operatorName === "" && !this.#loginPending);
-    try {
-      await started;
-    } finally {
-      if (generation === this.#bootGeneration) {
-        this.kitchenScreens.keepBoard(false);
-        this.booting = false;
-      }
-    }
-    if (restore) await this.#restore.finish(restore);
-  }
-
-  async #startBoot(keepBoard: boolean, chooseDevice: boolean): Promise<void> {
-    this.#menuOffers.forgetZoneOffers();
-    this.#ownTime.stopClocking();
-    this.#transfers.stop();
-    this.#battery?.stop();
-    this.#equipmentFlow.stopPinScreenPoll();
-    this.kitchenScreens.stop();
-    const bootGeneration = ++this.#bootGeneration;
-    this.#refusedPerson = undefined;
-    this.#setupRead = undefined;
-    this.#pendingProfileSetup = undefined;
-    // A stale boot could reset the global locale or start the battery reporter after disconnect.
-    const overtaken = () => !this.isConnected || bootGeneration !== this.#bootGeneration;
-    if (!keepBoard) this.#languages.readLocales(overtaken);
-    this.#counterListRefresh.abandonListRefreshes();
-    const contentGeneration = this.#languages.resetContent();
-    try {
-      const asked = ++this.#setupAsked;
-      const [till] = await Promise.all([
-        this.api.getTill(),
-        this.#languages.refreshContentLanguages(contentGeneration),
-      ]);
-      if (overtaken()) return;
-      this.router?.setServers(till.servers);
-      this.router?.offerChart(till.membership);
-      this.#languages.setVenue(till.locale);
-      this.orderFlow = "prepay";
-      this.#applyVenueSetup(till, asked);
-      this.#applyProfileSetup(till, asked);
-      // Validated and retained, but not written to the URL: the front-door surfaces are not `/app/tabs/*`
-      // destinations, so the tab is published only when the shell opens.
-      this.activeTabKey = this.#navigation.requestedTab();
-    } catch {
-      // Return before the device probe: a till that could not read its own setup is not a display to
-      // route into device mode.
-      if (!overtaken() && !(this.screen === "lock" && this.formFactor === "kds"))
-        this.errorKey = "boot.error";
-      return;
-    }
-    const previousDeviceId = this.deviceId;
-    if (!keepBoard) this.#leaveBoard();
-    this.frontDoor = undefined;
-    this.devDevices = undefined;
-    try {
-      this.devTab = readDevDeviceId() !== null;
-    } catch {
-      this.errorKey = "boot.error";
-      return;
-    }
-    // Staff can sell while the first identity read is still pending.
-    if (!chooseDevice && this.#makeNow.source === undefined) this.#makeNow.selectDevice(Symbol());
-    if (chooseDevice && (await this.#openDevChooser(overtaken))) return;
-    if (this.formFactor !== "kds") this.#restore.ask();
-    try {
-      const identity = await this.api.getDeviceIdentity();
-      if (overtaken()) return;
-      if (!this.devTab && (await this.#openDevChooser(overtaken, false))) return;
-      const kind = kindOfFormFactor(identity.formFactor);
-      if (keepBoard && kind !== "kds_station") this.#leaveBoard();
-      this.deviceName = identity.name;
-      this.deviceId = identity.deviceId;
-      const nav = navigator as Navigator & { getBattery?: () => Promise<BatteryLike> };
-      this.#battery = startBatteryReport(
-        (r, signal) => this.api.reportBattery(r, { signal }),
-        nav.getBattery === undefined ? undefined : () => nav.getBattery!(),
-      );
-      if (previousDeviceId !== identity.deviceId) this.#kitchenEntryCounts.close();
-      this.#holdIdentity(identity);
-      this.#makeNow.selectDevice(identity.deviceId);
-      void this.#refreshMakeNow();
-      this.#deviceKind = kind ?? "pos";
-      this.#languages.restoreDevice(kind);
-      this.#box.startLive(kind, previousDeviceId, identity.deviceId);
-      const presentation = presentationOf(identity.formFactor, this.smallScreen ?? false);
-      this.handheldMode = presentation === "phone-portrait";
-      if (kind === "kds_station") {
-        await this.kitchenScreens.readKitchenScreen(identity, overtaken);
-        if (overtaken()) return;
-        this.deviceMode = true;
-        if (this.#languages.preLoginChoice === undefined) this.#languages.showPreLogin();
-        this.#setScreen("station");
-        this.#navigation.onHistory();
-      }
-      this.#equipmentFlow.startPinScreenPoll();
-      this.#identityBoot = bootGeneration;
-    } catch (error) {
-      // A transient failure must leave a sellable till at sign-in.
-      if (overtaken()) return;
-      if (keepBoard) this.#leaveBoard();
-      if ((error as { code?: string }).code === "device.unauthorized") {
-        if (this.devTab) {
-          try {
-            clearDevDeviceId();
-          } catch {
-            this.errorKey = "boot.error";
-            return;
-          }
-          this.devTab = false;
-        }
-        this.#makeNow.selectDevice(undefined);
-        if (await this.#openDevChooser(overtaken)) return;
-        this.frontDoor = "enrol";
-      }
-    }
-    this.#configureSessionActivity();
-  }
-
-  #leaveBoard() {
-    this.handheldMode = this.deviceMode = false;
-    this.kitchenScreens.reset();
-    this.#deviceKind = "pos";
-    this.deviceName = this.deviceId = undefined;
-    this.#setScreen("lock");
-  }
-
-  async #openDevChooser(overtaken: () => boolean, show = true): Promise<boolean> {
-    try {
-      const devices = await this.api.getDevDevices();
-      if (overtaken()) return true;
-      this.devDevices = devices;
-      if (show) this.frontDoor = "chooser";
-      return show;
-    } catch (error) {
-      if (overtaken()) return true;
-      if (!show || (error as { status?: number })?.status === 404) return false;
-      this.errorKey = "boot.error";
-      return true;
-    }
-  }
-
-  #loadFloorAfterClockPrompt(): Promise<boolean> | undefined {
-    const tab = this.#activeTab();
-    if (this.#inShell() && !this.#floorRead.loaded && tab === "floor") {
-      const signIn = this.#signIns;
-      const session = this.#operatorSession;
-      const api = this.api;
-      return this.#floorRead.load(
-        () =>
-          !this.isConnected ||
-          signIn !== this.#signIns ||
-          session !== this.#operatorSession ||
-          api !== this.api,
-      );
-    }
-  }
-
-  async #onLoggedIn(event: Event): Promise<void> {
-    this.ownPinChangedFor = undefined;
-    const { locale, ...signedIn } = (event as CustomEvent<LoggedInDetail>).detail;
-    this.#tabPerson = { personId: signedIn.personId };
-    // A restart ends nobody's session, so that the same person can carry on.
-    if (this.operatorName !== "" && this.operatorPersonId !== signedIn.personId) {
-      void this.#documentDelivery.askForOwedReceipt();
-      this.#endOperatorSession();
-    }
-    this.#languages.signIn(locale);
-    this.dashboardEnrolled = signedIn.dashboardEnrolled;
-    this.#restore.save(signedIn);
-    await this.#enterSignedIn(signedIn);
-  }
-
-  /** The device's session belongs to someone else now, so this person has none to end. */
-  #onPersonRefused(person: SessionPerson): void {
-    if (person !== this.#tabPerson) return;
-    if (this.operatorName === "" && !this.#loginPending) return;
-    this.#refusedPerson = person;
-    void this.#onLogout({ endServerSession: false });
-  }
-
-  /** `switched`: a profile switch, which leaves the screen the old profile was on. */
-  async #enterSignedIn(
-    { personId, displayName, permissions, tillUseDeferred }: Omit<LoggedInDetail, "locale">,
-    switched = false,
-  ): Promise<void> {
-    this.pinHandover = undefined;
-    this.#stopSignInRead();
-    this.#opening.signIn(personId, this.deviceId);
-    this.#transfers.stop();
-    this.#ownTime.stopClocking();
-    this.#ownTime.clearClockAccessLost();
-    this.#ownTime.clearClockedOut();
-    this.#loginPending = true;
-    this.#tableDraftFlow.dropOthers(personId);
-    const signIn = ++this.#signIns;
-    const session = this.#operatorSession;
-    const api = this.api;
-    const tableToResume =
-      !switched && this.#tableToResume?.personId === personId ? this.#tableToResume : undefined;
-    this.#tableToResume = undefined;
-    const landingVisit = this.#orderVisit;
-    // While this loads, the lock screen can start a newer sign-in, and a logout (idle, or from the
-    // shell once it shows) or a server move can end this one.
-    const replaced = () =>
-      signIn !== this.#signIns ||
-      session !== this.#operatorSession ||
-      api !== this.api ||
-      !this.isConnected;
-    const clocking = this.#clockingAllowed() && !this.#ownTime.clockAccessLost;
-    if (clocking) {
-      this.operatorName = displayName;
-      this.operatorPersonId = personId;
-      this.permissions = permissions;
-      this.#configureSessionActivity();
-      this.#ownTime.startAttendance(personId, signIn, session);
-      this.#ownTime.startClocking(personId, signIn, session, !switched, tillUseDeferred);
-    } else if (tillUseDeferred === true) this.#ownTime.signInTillUse.record();
-    this.#menuOffers.resetPolledMenus();
-    // Refresh restores regular destinations only after login; sale context remains local.
-    this.drill = undefined;
-    this.#floorRead.beginOperator();
-    this.deviceZoneSelection = null;
-    this.deviceZonesUnread = false;
-    let offerLoadFailed: CounterError | false = false;
-    const handheld = this.#handheld();
-    let startingCounter: string | undefined;
-    const retainedZone = this.#counterHasItems ? this.counterServiceZoneId : undefined;
-    const opening = this.screen === "lock";
-    const readStartingOffers = async (signal: AbortSignal) => {
-      if (this.#deviceSettings.choosesZones()) {
-        const selection = await api.getDeviceZones({ signal }).catch((error: unknown) => {
-          if (!signal.aborted && !replaced()) this.deviceZonesUnread = true;
-          if (this.formFactor === "till") throw error;
-          return null;
-        });
-        if (signal.aborted || replaced()) return;
-        this.deviceZoneSelection = selection;
-        if (selection !== null) this.deviceZonesUnread = false;
-        if (this.formFactor === "till" && selection !== null)
-          this.profileServiceZones = [...selection.zones];
-        else this.deviceZonesNotice = selection === null ? t("device_zones.read_failed") : "";
-      }
-      const navigation = this.#deviceNavigation();
-      if (handheld) {
-        const restoringCounter = !switched && this.#navigation.read("till-tab") === "counter";
-        const start = restoringCounter
-          ? this.#navigation.read("till-zone")
-          : navigation?.startingZoneId;
-        startingCounter =
-          start != null && navigation?.counterZoneIds.includes(start) ? start : undefined;
-      }
-      const requestedZone = retainedZone ?? startingCounter;
-      if (
-        retainedZone === undefined &&
-        navigation !== null &&
-        navigation.counterZoneIds.length === 0
-      ) {
-        this.#menuOffers.loadCounterOffers(emptyCounterOffers(false));
-        if (handheld) this.profileServiceZones = [];
-        this.counterServiceZoneId = "";
-      } else {
-        const zoneOffers =
-          requestedZone === undefined
-            ? await this.#menuOffers.keepZoneRead(
-                api,
-                (sent) => sent.listDefaultZoneOffers({ signal }),
-                undefined,
-                signal,
-              )
-            : await this.#menuOffers.readZoneOffers(requestedZone, { signal }, api);
-        if (signal.aborted || replaced()) return;
-        const { zones, context } = zoneOffers;
-        this.#menuOffers.loadCounterOffers(zoneOffers);
-        if (this.formFactor !== "till") this.profileServiceZones = zones ?? [];
-        this.counterServiceZoneId = context.zoneId;
-        this.api.setServiceZone(context.zoneId);
-        if (context.serviceMode !== "table_tab") this.orderFlow = context.serviceMode;
-      }
-    };
-    const readWithRetry = (): Promise<void> => {
-      let retry = false;
-      const attempt = startFirstRead(readStartingOffers, (stage) => {
-        if (opening && !replaced()) this.signInReadView = stage;
-      });
-      this.#signInRead = {
-        cancel: attempt.cancel,
-        displayName,
-        retry: () => {
-          if (replaced() || this.signInReadView !== "unreachable") return;
-          retry = true;
-          attempt.cancel();
-        },
-      };
-      if (opening) this.signInReadView = "quiet";
-      return attempt.result.catch((error: unknown) => {
-        if (retry && !replaced()) return readWithRetry();
-        throw error;
-      });
-    };
-    try {
-      await readWithRetry();
-      if (replaced()) return;
-    } catch (error) {
-      if (replaced()) return;
-      offerLoadFailed = zoneLoadError(error);
-      if (
-        ["device_profile.no_service_zone", "service_zone.default_missing"].includes(
-          (error as { code?: string })?.code ?? "",
-        )
-      )
-        this.deviceZoneSelection = null;
-      this.#menuOffers.loadCounterOffers(emptyCounterOffers(true), false);
-      if (this.deviceZoneSelection === null) this.profileServiceZones = [];
-      this.counterServiceZoneId = retainedZone ?? "";
-    }
-    this.#signInRead = undefined;
-    this.signInReadView = undefined;
-    const menuId = this.#menuOffers.resolveZoneMenu(
-      this.counterServiceZoneId,
-      this.counterService?.periodOccurrenceKey ?? null,
-      this.menus,
-      this.#menuOffers.counterDefaultMenuId,
-    );
-    if (retainedZone === undefined) this.#menuOffers.selectMenu(menuId);
-    this.#selectFilters(EMPTY_MENU_FILTERS);
-    this.operatorName = displayName;
-    this.#loginPending = false;
-    this.operatorPersonId = personId;
-    this.#documentDelivery.retryOwedReceipts();
-    if (tableToResume === undefined) this.#tableDraftFlow.resume();
-    if (switched) this.#deviceSettings.endProfileSwitch();
-    this.permissions = permissions;
-    this.#transfers.sync();
-    this.errorKey =
-      offerLoadFailed === false || (this.formFactor === "till" && this.deviceZonesUnread)
-        ? !this.#counterPlacement.hasPlaceEditLock()
-          ? undefined
-          : "place.unconfirmed"
-        : offerLoadFailed;
-    if (!clocking) this.#configureSessionActivity();
-    if (!offerLoadFailed && !this.#store.editsHeld) this.#menuOffers.reconcileBasket();
-    this.#menuPoll.start();
-    void this.#readIdentity();
-    this.#equipmentFlow.stopPinScreenPoll();
-    this.kitchenScreens.stop();
-    this.#equipmentFlow.startPoll();
-    void this.#equipmentFlow.readEquipment().then(() => {
-      if (replaced()) return;
-      this.#equipmentFlow.pickUpPendingSticker();
-    });
-    const landsOnFloor = this.#homeScreen() === "floor";
-    const addressedTable = switched ? undefined : this.#navigation.tableAddress();
-    const invalidTable =
-      !switched && addressedTable === undefined && this.#navigation.hasTableAddress();
-    const requestedTab = handheld
-      ? startingCounter !== undefined &&
-        !offerLoadFailed &&
-        this.counterServiceZoneId === startingCounter
-        ? "counter"
-        : "floor"
-      : this.#navigation.requestedTab();
-    if (addressedTable !== undefined) this.activeTabKey = this.#navigation.requestedTab();
-    else if (invalidTable) this.#tableOpener.replaceInvalidTable();
-    else
-      this.#navigation.setActiveTab(
-        !handheld && switched ? this.#homeScreen() : requestedTab,
-        true,
-        !switched,
-      );
-    this.showCounterFloor =
-      this.activeTabKey === "counter" && !offerLoadFailed && this.#canOpenCounterFloor();
-    const counterFloorReadsLists =
-      this.showCounterFloor &&
-      this.stage === "order" &&
-      !this.#counterHasItems &&
-      !this.#store.persisted &&
-      !this.#counterOrderInFlight();
-    this.#setScreen(landsOnFloor ? "floor" : "counter");
-    void this.#refreshMakeNow();
-    if (!switched && addressedTable === undefined) this.#navigation.restoreDestination();
-    const initialTab = this.activeTabKey;
-    const initialDrill = this.drill;
-    if (tableToResume === undefined && addressedTable === undefined && this.drill === undefined) {
-      const menu = !offerLoadFailed && !invalidTable && !this.#startingScreen;
-      const { start, counter } = this.#deviceSettings.orderStart();
-      if (menu && start === "menu") this.startNewOrder(counter);
-      else this.#openStartingScreen();
-    }
-    const needsFloor = landsOnFloor || (this.#inShell() && this.#activeTab() === "floor");
-    const floorRead = needsFloor ? this.#floorRead.load(replaced) : undefined;
-    if (addressedTable !== undefined) {
-      await this.#tableOpener.restoreAddressedTable(addressedTable);
-      if (replaced()) return;
-    } else if (tableToResume !== undefined) {
-      const left = () =>
-        replaced() ||
-        this.#orderVisit !== landingVisit ||
-        this.activeTabKey !== initialTab ||
-        this.drill !== initialDrill;
-      if (!this.#floorRead.loaded) await (floorRead ?? this.#floorRead.load(replaced));
-      if (replaced()) return;
-      const table = this.tables.find((candidate) => candidate.id === tableToResume.tableId);
-      if (!left() && this.#floorRead.loaded && table?.party?.id === tableToResume.partyId) {
-        const visit = ++this.#orderVisit;
-        const offerRequest = this.#tableOpener.nextOfferRequest();
-        const shownEarly = this.#inShell();
-        if (shownEarly) this.#tableOpener.showOrderScreen();
-        await this.#tableOpener.openTable(
-          table.id,
-          undefined,
-          offerRequest,
-          undefined,
-          () => replaced() || this.#orderVisit !== visit,
-          undefined,
-          shownEarly,
-          undefined,
-          undefined,
-          null,
-        );
-        if (replaced()) return;
-      }
-      if (!left() && this.drill === undefined) this.#openStartingScreen();
-    }
-    const showsCounterLists = this.formFactor === "till";
-    const reads: Promise<void>[] = [];
-    if (showsCounterLists && !counterFloorReadsLists) {
-      reads.push(this.#counterListRefresh.refreshInitialOrders());
-    } else if (handheld && needsFloor) {
-      const counters = this.#deviceNavigation()?.counterZoneIds;
-      reads.push(this.#counterListRefresh.forFloor(counters)());
-    }
-    if (showsCounterLists || this.activeTabKey === "counter")
-      reads.push(this.#stationChoices.loadStations());
-    if (showsCounterLists || this.#affordances().includes("schedule")) {
-      reads.push(
-        (async () => {
-          try {
-            const staff = await this.api.listStaff({ everyone: true });
-            if (replaced()) return;
-            this.staff = staff;
-          } catch {
-            // A failed read keeps the roster it had.
-          }
-        })(),
-      );
-    }
-    await floorRead;
-    await Promise.all(reads);
   }
 
   #refreshAfterWrite(list: RefreshList, messageKey: StringKey): Promise<void> {
@@ -3443,7 +2965,7 @@ export class TillApp extends LitElement {
     handOver: this.#handOver,
     cardOutcomes: this.#cardOutcomes,
     counterStoredInvoice: () => this.#counterStoredInvoice,
-    simplifiedInvoiceLimit: () => this.#simplifiedInvoiceLimit,
+    simplifiedInvoiceLimit: () => this.simplifiedInvoiceLimit,
     permissions: () => this.permissions,
     renderRoot: () => this.renderRoot,
     setSubmitting: (value) => (this.submitting = value),
@@ -3679,7 +3201,7 @@ export class TillApp extends LitElement {
     payOpen: (id) => this.#wholePay.presentedNow(id) !== null,
     closePay: (id) => this.#wholePay.closePresented(id),
     showRefusal: (id, refusal) => this.#wholePay.showPresentedRefusal(id, refusal),
-    rereadSetup: () => this.#noteSetupRevision(undefined, true),
+    rereadSetup: () => this.noteSetupRevision(undefined, true),
     payRefused: (id, error) => this.#wholePay.showPresentedRefusal(id, this.#counterRefusal(error)),
     started: () => void this.#paymentsStarted++,
     payOnReader: (request, here, id, options) =>
@@ -3739,7 +3261,7 @@ export class TillApp extends LitElement {
    * event and does not reach here.
    */
   async #onEnrolled(): Promise<void> {
-    await this.#boot();
+    await this.boot();
   }
 
   async #onSwitchDevice(): Promise<void> {
@@ -3750,13 +3272,13 @@ export class TillApp extends LitElement {
       return;
     }
     this.#makeNow.selectDevice(undefined);
-    await this.#boot(false, true);
+    await this.boot(false, true);
   }
 
   async #onDeviceUnauthorized(): Promise<void> {
     this.shadowRoot?.querySelector<TillProblemReport>("till-problem-report")?.close();
     this.#box.clearLive();
-    await this.#boot(true);
+    await this.boot(true);
   }
 
   /** The stored order `orderId` is no longer the basket's (clearing the basket gives it a new id),
@@ -3770,7 +3292,7 @@ export class TillApp extends LitElement {
     setup: { till: TillInfo; asked: number } | undefined,
   ): void {
     if (setup) {
-      this.#applyVenueSetup(setup.till, setup.asked);
+      this.applyVenueSetup(setup.till, setup.asked);
       this.activeProfileId = selection.profileId;
     }
     this.deviceZoneSelection = selection;
@@ -3812,193 +3334,6 @@ export class TillApp extends LitElement {
     return this.#paysFromBoot()
       ? this.cardProvider
       : (activeReaderOf(this.deviceEquipment!)?.provider ?? "none");
-  }
-
-  #identityRequest = 0;
-
-  async #readIdentity(signal?: AbortSignal): Promise<void> {
-    const request = ++this.#identityRequest;
-    let identity: DeviceIdentity;
-    try {
-      identity =
-        signal === undefined
-          ? await this.api.getDeviceIdentity()
-          : await this.api.getDeviceIdentity({ signal });
-    } catch {
-      return;
-    }
-    if (!signal?.aborted && request === this.#identityRequest) this.#holdIdentity(identity);
-  }
-
-  #holdIdentity(identity: DeviceIdentity): void {
-    this.approvedProfiles = identity.approvedProfiles ?? [];
-    this.activeProfileId = identity.profileId ?? "";
-    this.profileKitchenScreen = identity.kitchenScreens?.[0];
-  }
-
-  #recordProfileSwitch(session: number): void {
-    if (session === this.#operatorSession) {
-      this.#ownTime.stopClocking();
-      this.#transfers.stop();
-    }
-    this.#equipmentFlow.invalidateReads();
-  }
-
-  #applyVenueSetup(till: TillInfo, asked: number): void {
-    if (asked < this.#setupApplied) return;
-    this.#setupApplied = asked;
-    // A separate field: the UI default drops UI-unsupported codes, which must never change the
-    // printed ticket's language.
-    this.invoiceLocale = till.invoiceLocale;
-    this.receiptLanguages = till.receiptLanguages ?? [];
-    this.onboardingIntent = till.onboardingIntent;
-    this.issuer = { venueName: till.venueName, nif: till.nif };
-    this.venueDisplayName = till.venueDisplayName;
-    this.courses = till.courses;
-    this.cloudEmergency = till.cloudEmergency;
-    this.cardProvider = till.cardProvider;
-    this.sumUpConnected = till.sumUpConnected === true;
-    this.otherCardMachines = till.otherCardMachines ?? [];
-    this.tipsEnabled = till.tipsEnabled;
-    this.tipRates = till.tipRates;
-    this.takeawayVatRates = till.takeawayVatRates ?? [];
-    this.#simplifiedInvoiceLimit = till.simplifiedInvoiceLimit ?? null;
-    this.fullInvoices = till.fullInvoices === true;
-    this.activeReaders = till.activeReaders ?? [];
-    this.defaultReaderId = till.defaultReaderId;
-    this.#setupRevision = till.setupRevision;
-    if (typeof till.themeHash === "string") {
-      this.#themeHash = till.themeHash;
-      followVenueTheme(till.themeHash);
-    }
-  }
-
-  #noteSetupRevision(revision: string | undefined, refresh = false): void {
-    if (
-      (!refresh && (revision === undefined || revision === this.#setupRevision)) ||
-      this.#setupRead
-    )
-      return;
-    const limit = limited(TABLE_REQUEST_LIMIT_MS);
-    const read = this.#followSetup(limit.signal, refresh)
-      .catch(() => undefined)
-      .finally(() => {
-        limit.done();
-        if (this.#setupRead === read) this.#setupRead = undefined;
-      });
-    this.#setupRead = read;
-  }
-
-  async #followSetup(signal: AbortSignal, refresh = false): Promise<void> {
-    const generation = this.#bootGeneration;
-    const asked = ++this.#setupAsked;
-    const till = await this.api.getTill({ signal });
-    if (signal.aborted || generation !== this.#bootGeneration || asked < this.#setupApplied) return;
-    if (!refresh && till.setupRevision === this.#setupRevision) this.#setupApplied = asked;
-    else {
-      this.#applyVenueSetup(till, asked);
-      if (!this.deviceMode) this.#queueProfileSetup(till, asked);
-    }
-  }
-
-  #queueProfileSetup(till: TillInfo, asked: number): void {
-    if (
-      !this.isConnected ||
-      this.deviceMode ||
-      asked < (this.#pendingProfileSetup?.asked ?? this.#profileSetupApplied)
-    )
-      return;
-    if (this.operatorName === "" && !this.#loginPending)
-      return this.#applyProfileSetup(till, asked);
-    this.#pendingProfileSetup = { till, asked };
-    this.#reconcileProfileSetup();
-  }
-
-  #clockingAllowed(): boolean {
-    return this.#clockingAvailable && this.capabilities.includes("clock-in");
-  }
-
-  #reconcileProfileSetup(): void {
-    const pending = this.#pendingProfileSetup;
-    if (
-      !this.isConnected ||
-      pending === undefined ||
-      this.operatorName === "" ||
-      this.#loginPending ||
-      this.#deviceSettings.profileBusy ||
-      this.#box.requestsOut() ||
-      this.#counterHasItems ||
-      this.#store.persisted ||
-      this.#partylessDraft.lines.length > 0 ||
-      (this.#orderScreenShown() && this.activeTableId !== undefined) ||
-      this.leave.coordinator.isDirty(undefined, [this.#basketOwner])
-    )
-      return;
-    const clocking = this.#clockingAllowed();
-    const timeout = this.#inactivityTimeoutSeconds;
-    const formFactor = this.formFactor;
-    this.#applyProfileSetup(pending.till, pending.asked);
-    if (formFactor !== this.formFactor) {
-      const tab =
-        formFactor === "till" && this.#handheld() && this.activeTabKey === "counter"
-          ? this.#homeScreen()
-          : this.activeTabKey;
-      this.#navigation.setActiveTab(tab, true, true);
-      if (this.activeTabKey === "floor" && !this.#floorRead.loaded) void this.#floorRead.load();
-    }
-    if (timeout !== this.#inactivityTimeoutSeconds) this.#configureSessionActivity();
-    if (clocking === this.#clockingAllowed()) return;
-    this.#ownTime.clearClockAccessLost();
-    if (this.#clockingAllowed()) {
-      this.#ownTime.startAttendance(this.operatorPersonId, this.#signIns, this.#operatorSession);
-      this.#ownTime.startClocking(
-        this.operatorPersonId,
-        this.#signIns,
-        this.#operatorSession,
-        false,
-      );
-    } else {
-      this.#ownTime.signInTillUse.release();
-      this.#ownTime.stopClocking();
-      if (this.drill?.kind === "hours") this.#navigation.popDrill();
-    }
-  }
-
-  #applyProfileSetup(till: TillInfo, asked: number): void {
-    this.#profileSetupApplied = asked;
-    if ((this.#pendingProfileSetup?.asked ?? 0) <= asked) this.#pendingProfileSetup = undefined;
-    this.#clockingAvailable = till.clockingAvailable === true;
-    this.smallScreen ??= isSmallScreen(screen);
-    this.formFactor = presentationOf(till.formFactor, this.smallScreen);
-    this.capabilities = till.capabilities;
-    this.#inactivityTimeoutSeconds = till.inactivityTimeoutSeconds ?? null;
-    this.#startingScreen = till.startingScreen ?? null;
-  }
-
-  async #enterSwitchedProfile(session: number): Promise<void> {
-    this.billsMode = false;
-    this.floorAllZones = false;
-    try {
-      const asked = ++this.#setupAsked;
-      const till = await this.api.getTill();
-      if (session !== this.#operatorSession) return;
-      this.#applyVenueSetup(till, asked);
-      this.#applyProfileSetup(till, asked);
-    } catch {
-      if (session === this.#operatorSession) this.errorKey = "boot.error";
-      return;
-    }
-    await this.#readIdentity();
-    await this.#equipmentFlow.readEquipment();
-    if (session !== this.#operatorSession) return;
-    await this.#enterSignedIn(
-      {
-        personId: this.operatorPersonId,
-        displayName: this.operatorName,
-        permissions: this.permissions,
-      },
-      true,
-    );
   }
 
   #renderCancelItem(): TemplateResult | typeof nothing {
@@ -4102,7 +3437,7 @@ export class TillApp extends LitElement {
       partyOpen: this.orderParty?.id !== undefined,
       counterOrderId: this.#store.id,
       equipment: this.deviceEquipment,
-      limit: this.#simplifiedInvoiceLimit,
+      limit: this.simplifiedInvoiceLimit,
       printsReceipts: this.#mayPrintReceipt,
     };
     const saved = payInvoice.paySavedInvoice(open, facts);
@@ -4336,7 +3671,7 @@ export class TillApp extends LitElement {
 
   async #onFloorRefresh({ poll, zones }: FloorRefreshDetail = {}): Promise<void> {
     if (this.signInReadView !== undefined) {
-      if (poll !== true) this.#signInRead?.retry();
+      if (poll !== true) this.signInRead?.retry();
       return;
     }
     if (!this.#inShell()) return;
@@ -4534,7 +3869,7 @@ export class TillApp extends LitElement {
     live: () => this.#box.live,
     operatorName: () => this.operatorName,
     mayWatch: () =>
-      !this.#loginPending && !this.deviceMode && this.permissions.includes("payment.take"),
+      !this.loginPending && !this.deviceMode && this.permissions.includes("payment.take"),
     operatorSession: () => this.#operatorSession,
     counterOrderShown: () => {
       if (this.#tableMenuActive() || this.drill !== undefined) return false;
@@ -5778,8 +5113,8 @@ export class TillApp extends LitElement {
   }
 
   #endOperatorSession(signingOut = false): void {
-    const pending = this.#pendingProfileSetup;
-    if (pending !== undefined) this.#applyProfileSetup(pending.till, pending.asked);
+    const pending = this.pendingProfileSetup;
+    if (pending !== undefined) this.applyProfileSetup(pending.till, pending.asked);
     this.dashboardEnrolled = undefined;
     this.pinHandover = undefined;
     this.#restore.clear();
@@ -5819,7 +5154,7 @@ export class TillApp extends LitElement {
     this.#paymentsWait = false;
     this.#menuPoll.stop();
     this.#equipmentFlow.stopPoll();
-    this.#stopSignInRead();
+    this.stopSignInRead();
     this.#floorRead.reset();
     this.#menuOffers.resetPolledMenus();
     this.#tableZoneId = undefined;
@@ -6084,7 +5419,7 @@ export class TillApp extends LitElement {
         : undefined,
     );
     // Lock locally before the server request, which can fail or hang.
-    this.#tableToResume =
+    this.tableToResume =
       this.#inShell() &&
       this.#tableMenuActive() &&
       this.activeTableId !== undefined &&
@@ -6096,7 +5431,7 @@ export class TillApp extends LitElement {
           }
         : undefined;
     this.operatorName = "";
-    this.#loginPending = false;
+    this.loginPending = false;
     this.#languages.clearChoice();
     this.permissions = [];
     this.#orderVisit++;
@@ -6115,13 +5450,13 @@ export class TillApp extends LitElement {
     this.#setScreen("lock");
     this.#equipmentFlow.startPinScreenPoll();
     this.#configureSessionActivity();
-    const signIns = this.#signIns;
+    const signIns = this.signIns;
     const session = this.#operatorSession;
     const api = this.api;
     const closingDraft = this.#tableDraftFlow.closeForSignOut();
     if (closingDraft !== undefined) await closingDraft;
     const stale = () =>
-      signIns !== this.#signIns || session !== this.#operatorSession || api !== this.api;
+      signIns !== this.signIns || session !== this.#operatorSession || api !== this.api;
     if (stale()) return;
     if (endServerSession) {
       let answered: Promise<void> = Promise.resolve();
@@ -6263,7 +5598,7 @@ export class TillApp extends LitElement {
       setFloorAllZones: () => this.#setFloorAllZones,
       sentBalance: this.#sentBalance,
       shownCounterBill: this.#shownCounterBill.bind(this),
-      signInRead: () => this.#signInRead,
+      signInRead: () => this.signInRead,
       tableAllergy: () => this.#tableAllergy,
       tableChecks: () => this.#tableChecks,
       tableDining: () => this.#tableDining,
@@ -6370,7 +5705,7 @@ export class TillApp extends LitElement {
       refunds: () => this.#refunds,
       requestLeave: this.#requestLeave.bind(this),
       settlement: () => this.#settlement,
-      simplifiedInvoiceLimit: () => this.#simplifiedInvoiceLimit,
+      simplifiedInvoiceLimit: () => this.simplifiedInvoiceLimit,
       slipPrinterAvailable: this.#slipPrinterAvailable.bind(this),
       tableReads: () => this.#tableReads,
       tableTip: () => this.#tableTip,
@@ -6448,7 +5783,7 @@ export class TillApp extends LitElement {
     );
   }
 
-  private readonly leave = new TillLeaveController(this);
+  protected readonly leave = new TillLeaveController(this);
 
   #renderDiskStop(coveringSignIn: boolean) {
     if (
@@ -6572,12 +5907,12 @@ export class TillApp extends LitElement {
         .modeBadge=${modeBadge(label)}
         .api=${this.api}
         .untilSignedOut=${this.#untilSignedOut}
-        .clockingAvailable=${this.#clockingAvailable}
+        .clockingAvailable=${this.clockingAvailable}
         .live=${this.#box.live}
         .deviceName=${this.deviceName}
         .kitchenLoading=${this.formFactor === "kds" && this.booting}
         .kitchenUnavailable=${this.formFactor === "kds" && !this.booting}
-        .retryKitchen=${() => this.kitchenScreens.retryFromLock(this, () => this.#boot())}
+        .retryKitchen=${() => this.kitchenScreens.retryFromLock(this, () => this.boot())}
         .legalName=${this.issuer?.venueName ?? ""}
         .deviceId=${this.deviceId}
         .canChooseDevice=${this.devTab || this.devDevices !== undefined}
@@ -6675,7 +6010,7 @@ export class TillApp extends LitElement {
           event.stopPropagation();
           this.kitchenScreens.initialDeviceStation = event.detail;
         }}
-        @logged-in=${(event: Event) => void this.#onLoggedIn(event)}
+        @logged-in=${(event: Event) => void this.onLoggedIn(event)}
         @hours-approval=${() => this.#requestLeave(() => this.#navigation.pushDrill({ kind: "hours-approval" }))}
         @my-hours=${(event: Event) => {
           event.stopPropagation();
@@ -6715,7 +6050,7 @@ export class TillApp extends LitElement {
         @move-waiting-order=${(event: Event) => void this.#stationChoices.openMoveWaitingOrder(event)}
         @show-station=${(event: Event) => this.#requestLeave(() => this.#onShowKitchen("station", event))}
         @enrolled=${() => void this.#onEnrolled()}
-        @kitchen-screen-changed=${() => void this.#boot(true)}
+        @kitchen-screen-changed=${() => void this.boot(true)}
         @switch-device=${() => void this.#onSwitchDevice()}
         @device-unauthorized=${() => void this.#onDeviceUnauthorized()}
         @show-expo=${(event: Event) => this.#requestLeave(() => this.#onShowKitchen("expo", event))}
@@ -7079,7 +6414,7 @@ export class TillApp extends LitElement {
                           .floorKitchenOpen=${this.drill?.fromFloorChooser ?? false}
                           .drillMenu=${!signingIn && this.drill !== undefined && this.drill.kind !== "table-order"}
                           .drillEdge=${drillReachesEdges({ signingIn, deviceMode: this.deviceMode, drill: this.drill, historicalReceipt: this.historicalReceipt })}
-                          .operatorName=${signingIn ? (this.#signInRead?.displayName ?? this.operatorName) : this.operatorName}
+                          .operatorName=${signingIn ? (this.signInRead?.displayName ?? this.operatorName) : this.operatorName}
                           .dashboardHref=${!signingIn && this.dashboardEnrolled ? new URL("/", this.#serverOrigin()).href : undefined}
                           .ownAccount=${signingIn || this.deviceMode ? undefined : { api: this.api, personId: this.operatorPersonId, session: this.#operatorSession, confirmPinChange: (open: () => void) => this.#requestLeave(open, "signout"), pinChanged: () => void this.#onLogout({ endServerSession: false, pinChanged: true }) }}
                           .managerPin=${

@@ -2892,8 +2892,7 @@ describe("till-app", () => {
     });
 
     it("after boot the UI is the venue default (getTill.locale), before any login", async () => {
-      // The venue default differs from the es-ES starting point so the switch is observable. #boot
-      // both `setLocale`s it and remembers it as the venue default for the login/logout lifecycle.
+      // The venue default must differ from the starting locale for a missed switch to show.
       const { el } = await mountApp({
         getTill: vi.fn().mockResolvedValue({ ...till, locale: "en-GB" }),
       });
@@ -2915,18 +2914,13 @@ describe("till-app", () => {
     });
 
     it("boot does NOT clobber an operator locale applied while getTill was still in flight (slow-link race)", async () => {
-      // Slow-link race: the operator's login (the lock screen's `getStaff` + a human PIN entry) completes
-      // while boot's `getTill` is STILL in flight. `#onLoggedIn` applies the operator's stored en-GB
-      // synchronously (before its first await) and sets `operatorPersonId`; when `getTill` finally
-      // resolves, the boot continuation must NOT re-apply the venue default (es-ES) over it. The guard is
-      // `#boot`'s `if (this.operatorPersonId === "")`.
+      // TillLanguages must keep the operator’s choice when the venue default arrives after sign-in.
       let resolveTill!: (v: typeof till) => void;
       const getTill = vi.fn(() => new Promise<typeof till>((r) => (resolveTill = r)));
       const { el } = await mountApp({ getTill }); // fixture venue default es-ES, DIFFERENT from en-GB
       await flush(el);
       expect(lock(el)).not.toBeNull(); // the lock screen paints (screen defaults to "lock") though boot is pending
 
-      // The operator logs in mid-flight carrying their stored en-GB preference; `#onLoggedIn` applies it.
       emit(lock(el)!, "logged-in", {
         personId: "p1",
         displayName: "Ana",
@@ -3156,10 +3150,7 @@ describe("till-app", () => {
     });
 
     it("does not revert the locale if the app disconnects mid-logout", async () => {
-      // #onLogout's `setLocale` runs AFTER `await api.logout()`, so a teardown during
-      // that round trip must not repaint a live sibling's module-global locale — the same guard #boot
-      // carries. Log in as an en-GB operator (UI → English), start logout with `logout()` in flight,
-      // detach, then resolve: the venue-default revert (es-ES) must be SKIPPED.
+      // During logout the element can disconnect while a live sibling still uses the shared locale.
       let resolveLogout!: () => void;
       const logout = vi.fn(() => new Promise<void>((r) => (resolveLogout = r)));
       const { el, host } = await mountApp({ logout });
