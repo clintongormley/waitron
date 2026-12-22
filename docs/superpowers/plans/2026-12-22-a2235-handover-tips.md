@@ -30,7 +30,7 @@ Test the reservation with emergency, controlled, local and failed refunds. Check
 
 Land-check:
 product: 80-180
-tests: 200-340
+tests: 200-540
 files:
 - apps/server/src/alert-sources.ts
 - apps/server/src/closed-bill-money.ts
@@ -68,6 +68,7 @@ files:
 - apps/server/src/bill-overpaid.test.ts
 - apps/server/src/return-records.real.test.ts
 - apps/server/src/invoice-correction-api.test.ts
+- apps/server/src/testing/order-venue.ts
 - apps/server/src/alert-sources.test.ts
 - apps/till/src/till-app-refund.test.ts
 - apps/till/src/widgets/bill-refund-dialog.test.ts
