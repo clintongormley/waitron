@@ -1410,7 +1410,7 @@ file alone is in `docs/superpowers/specs/`.
 
 ### Number entry
 
-- **Use:** money and percentages: `wt-price-input` (two decimals once left; left in a form, right in a column). Dashboard counts: `wt-number-stepper`. Till counts: `wt-stepper`; the − n + row that sets how many of a dish is labelled "How many" / «Cuántos» / «Quants» (`adjust.quantity`), as on Cancel, Change dish, Discount and Undo served; the stepper on a dish's options sheet takes the dish's name instead. Times: `wt-input type="time"`. Any amount typed on the till: `amountEntry` with the till keypad (`apps/till/src/widgets/till-amount-entry.ts`), 1 2 3 on top; the device keyboard never opens.
+- **Use:** money and percentages: `wt-price-input` (two decimals once left; left in a form, right in a column). Dashboard counts: `wt-number-stepper`. Till counts, and a guest's own order: `wt-stepper`; the − n + row that sets how many of a dish is labelled "How many" / «Cuántos» / «Quants» (`adjust.quantity`), as on Cancel, Change dish, Discount and Undo served; the stepper on a dish's options sheet takes the dish's name instead. Times: `wt-input type="time"`. Any amount typed on the till: `amountEntry` with the till keypad (`apps/till/src/widgets/till-amount-entry.ts`), 1 2 3 on top; the device keyboard never opens.
 - **Owner decision:** 2 Dec 2026, one-of-each spec, Round 8; bold keypad keys, 6 Dec 2026 (the till spec §14.2 Keypad line); "How many" everywhere, 13 Dec 2026 ("how many is fine", `desk/done/20261213-1222-p-quantity-or-how-many.md`).
 - **An amount typed alone on its screen (till):** the figure is large and centred in a teal-edged box
   (`amountEntry` with `centered`), its muted label above it, what belongs to it under it, then the
@@ -2811,6 +2811,17 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
 - **Customer menu (the guest's phone):** `shots/guest-menu-mock-18.png`; its plain list page
   `mockups/2026-12-02-built-twice/pB-recovery-*`. Spec: `2026-11-24-customer-menu-design.md`;
   one-of-each round 13. Approved 24 Nov; 2 Dec.
+  **Ordering:** `mockups/2026-12-22-online-ordering/` `b1` 1, `c1` 3–4, `s1` 2, `s2` 2. Spec:
+  `2026-12-22-online-ordering-design.md` §4. Approved 22 Dec. Built in #6840 for dishes with nothing
+  to choose, on a test page only; no guest can order yet. The place is an outlined card under the
+  venue's name, and again in **Your order** («Tu pedido»): an icon, the table in bold, its seating
+  area in grey. A counted dish with nothing to choose has a round plus, over the photo's lower
+  corner, or at the right of its row without a photo. One tap adds one and the plus becomes the
+  count; tapping the count opens − n + (`wt-stepper`) under the dish's words. The bar at the foot
+  (`wt-foot-button-bar`) shows "View order (4)" and the total, and opens **Your order**: each dish
+  on one line with its round count, name and amount, then Total. Tapping a count there opens − n +
+  in its place. A menu without ordering has no card, plus or bar. Not drawn, and not owner
+  decisions: the open − n + in either place, a row without a photo, and the wide layout (A2275).
 - **The box's plain pages (waiting, recovery, trust, connection, print agent setup):**
   `mockups/2026-12-02-built-twice/pB-recovery-1280.png`, `pB-recovery-390.png`. Spec: one-of-each
   round 13. Approved 2 Dec. The restore waiting page's clock check and first setup's comparison of
