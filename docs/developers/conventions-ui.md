@@ -322,7 +322,7 @@ machinery treat any path under `docs/` as documentation that nothing builds:
   ceremony, so a guide shipped in the image could be pushed straight to `main` with nothing run.
 
 Under `apps/server/src/` the guides are the server's own files. On pull requests, [focused guide checks](ci-and-gates.md#scoped-tests-and-full-verification)
-cover changes to guide Markdown. The October measurement above describes the default classifier
+cover guide Markdown unless other files already select the server suite. The October measurement above describes the default classifier
 without the pull request option. Prettier formats the guides (`.prettierignore` names `docs/`, not `apps/`), and they reach the
 image the way `src/assets/` does: `apps/server/scripts/copy-migrations.mjs:25` copies `src/guide` to
 `dist/guide`, `deploy/Dockerfile:196` copies that to `/app/guide/`, and `guideRoot()`
