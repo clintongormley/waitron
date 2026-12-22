@@ -3335,7 +3335,7 @@ A setting turned off (backups, a toggle) is not a record and keeps its own words
 `wt-delete-confirm` listener, reads again on `wt-delete-retry`, and closes the dialog itself after a
 delete succeeds. A failed preview goes in `readError`. Use `readUnreachable` with the shared
 connection wording when the box did not answer. The panel in the dialog body retries the
-preview. Put a refused delete in `actionError` in the footer. That message alone leaves Delete usable. When a known refusal prevents deletion, put the reason in the impact,
+preview. When the impact stays visible, the panel leaves 12 px above it. Put a refused delete in `actionError` in the footer. That message alone leaves Delete usable. When a known refusal prevents deletion, put the reason in the impact,
 or set `confirmDisabled` and use the body for the reason and links. The optional
 `copy.refused(impact)` is asked while the impact has refusals; when it returns `{ heading, lines }`,
 the dialog shows them instead of the refusal list, with Cancel and a `primary` `copy.retry` button

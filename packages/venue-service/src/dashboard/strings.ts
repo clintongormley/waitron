@@ -1137,7 +1137,7 @@ const es: Record<keyof typeof en, string> = {
   "venue.delete_ends": "Trabajo que finaliza",
   "venue.delete_removes": "Configuración que se elimina",
   "venue.delete_irreversible": "Esta acción no se puede deshacer.",
-  "venue.delete_retry": "Volver a intentar",
+  "venue.delete_retry": "Reintentar",
   "venue.delete_loading": "Comprobando qué cambia…",
   "venue.delete_load_error": "No se pudieron cargar las consecuencias.",
   "venue.delete_action_error": "No se pudo completar la solicitud. Inténtalo de nuevo.",

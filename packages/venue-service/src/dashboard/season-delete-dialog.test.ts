@@ -1,3 +1,4 @@
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { applyTokens } from "@waitron/ui";
@@ -32,6 +33,10 @@ const actions = () => dialog()!.shadowRoot!;
 const confirm = () =>
   actions().querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=delete-confirm]")!;
 
+it("Spanish delete uses the shared retry label", () => {
+  expect(VENUE_SERVICE_STRINGS.es["venue.delete_retry"]).toBe(readStateCopy("es").retry);
+});
+
 it("keeps Delete available after a failed impact read and shows any write refusal", async () => {
   const saveSeasons = vi.fn(async () => {
     throw { code: "network.unavailable" };
@@ -46,6 +51,9 @@ it("keeps Delete available after a failed impact read and shows any write refusa
   await expect
     .poll(() => actions().textContent)
     .toContain("Which departments lose hours could not be read.");
+  expect(getComputedStyle(actions().querySelector("[data-first-read-failed]")!).marginBottom).toBe(
+    "12px",
+  );
   const shared = dialog();
   expect(shared).not.toBeNull();
   expect(shared!.copy?.heading).toBe("Delete Spring?");

@@ -174,6 +174,7 @@ export class PrepStationsScreen extends LitElement {
       [data-test="routing-preview"] {
         --wt-modal-compact-width: calc(var(--wt-space-6) * 20);
       }
+      :host > [data-test="pass-coverage"],
       [slot] > [data-test="pass-coverage"],
       [slot] > [data-first-read-failed] {
         margin-bottom: var(--wt-space-3);

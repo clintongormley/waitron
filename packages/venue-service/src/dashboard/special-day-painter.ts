@@ -262,6 +262,9 @@ export class SpecialDayPainter extends LitElement {
     calendarTickStyles,
     specialDayDetailsStyles,
     css`
+      div[slot="hint"] {
+        margin-top: var(--wt-space-4);
+      }
       :host {
         display: contents;
       }

@@ -6511,6 +6511,21 @@ describe("A773 station policy: the pass coverage warning", () => {
     );
   });
 
+  it("separates the two first read failures", async () => {
+    const el = await mount(
+      api({
+        load: vi.fn().mockRejectedValue(new Error()),
+        readPassCoverage: vi.fn().mockRejectedValue(new Error()),
+      }),
+    );
+    await settle(el);
+    const panels = el.shadowRoot!.querySelectorAll("[data-first-read-failed]");
+    expect(panels).toHaveLength(2);
+    expect(
+      panels[1]!.getBoundingClientRect().top - panels[0]!.getBoundingClientRect().bottom,
+    ).toBeCloseTo(12, 0);
+  });
+
   it("keeps the loading shapes when coverage fails first", async () => {
     const el = await mount(
       api({

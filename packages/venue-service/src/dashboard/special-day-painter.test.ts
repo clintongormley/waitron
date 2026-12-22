@@ -236,6 +236,9 @@ describe("a stored special day", () => {
     expect(
       painter.shadowRoot!.querySelector('[slot="hint"] [data-first-read-failed]')?.textContent,
     ).toContain("This special day could not be loaded.");
+    expect(getComputedStyle(painter.shadowRoot!.querySelector('[slot="hint"]')!).marginTop).toBe(
+      "16px",
+    );
     expect(saveButton(painter).disabled).toBe(true);
   });
 
