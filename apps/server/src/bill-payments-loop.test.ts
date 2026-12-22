@@ -21,7 +21,12 @@ import {
   type Transaction,
 } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
-import { insertCapturedPayment, insertFailedPayment, payments } from "@waitron/payments";
+import {
+  insertCapturedPayment,
+  insertFailedPayment,
+  payments,
+  recordRefund,
+} from "@waitron/payments";
 import { createPrinter } from "@waitron/printing";
 import { decimal, quoteLiteral, workingOrderId as brandWorkingOrderId } from "@waitron/shared";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
@@ -1389,4 +1394,48 @@ it("keeps a short customer capture visible to managers with its receipt address 
   );
   expect(await alertsFor(paymentId)).toMatchObject([{ params: { amount: "20.00" } }]);
   expect(fiscalRecordCount(venue, id)).toBe(0);
+});
+
+it("leaves customer payment resolution to the box even after a partial refund", async () => {
+  const { paymentId } = await customerOrder(true);
+  const manager = await managementPayments(venue, venue.clock.now().instant.toISOString(), {
+    providerId: "sumup",
+    partialRefundRelease: true,
+  });
+  const base = "/management-api/payments";
+  const [charge] = await venue.db
+    .select()
+    .from(payments)
+    .where(eq(payments.billPaymentId, paymentId));
+  await inTx(venue, (tx) =>
+    recordRefund(tx, {
+      provider: charge!.provider,
+      paymentRef: charge!.paymentRef,
+      amount: decimal("1.00"),
+      providerRefundRef: randomUUID(),
+    }),
+  );
+  const waiting = await manager(base + "/bill-payments", undefined, "GET");
+  const row = (waiting.json as unknown as { billPaymentId: string }[]).find(
+    (entry) => entry.billPaymentId === paymentId,
+  );
+  expect(row).toMatchObject({ providerState: "partially_refunded" });
+  expect.soft(row).not.toHaveProperty("partialRefund");
+  const partial = base + "/partial-refunds/" + charge!.id;
+  expect
+    .soft(
+      (
+        await manager(partial + "/retain", {
+          remaining: "24.00",
+          applied: "24.00",
+          tip: "0.00",
+        })
+      ).json.code,
+    )
+    .toBe("payment.not_stuck");
+  expect.soft((await manager(partial + "/release", {})).json.code).toBe("payment.not_stuck");
+  expect((await manager(base + "/bill-payments/" + paymentId + "/resolve", {})).json.code).toBe(
+    "bill.payment_not_stuck",
+  );
+  expect(await stateOf(paymentId)).toBe("pending");
 });
