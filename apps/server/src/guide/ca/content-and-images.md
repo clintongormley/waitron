@@ -191,9 +191,9 @@ Una actualització de la biblioteca pot generar una còpia diferent que es desa 
 Si el fitxer original pertany a una foto que has substituït i cap foto actual no el fa servir,
 Waitron et demana que editis aquella entrada o que triïs un altre fitxer.
 
-A la biblioteca, fes clic amb el botó dret a la foto, a **Edita** o a **Enquadra la foto** i obre
-l’enllaç en una altra pestanya. Hi pots comprovar o canviar la foto sense perdre el lloc a
-la primera.
+A la biblioteca, fes clic amb el botó dret a la foto, o a **Edita** o **Enquadra la foto** del
+seu menú **⋮**, i obre l’enllaç en una altra pestanya. Hi pots comprovar o canviar la foto sense
+perdre el lloc a la primera.
 
 Obre el menú **⋮** de la foto i tria **Edita** per canviar un nom, inclosa una variant regional,
 enquadrar la imatge o substituir-la. També pots canviar noms regionals a **Traduccions** obrint

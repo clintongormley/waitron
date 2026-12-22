@@ -199,9 +199,9 @@ imágenes puede preparar una copia distinta, que se guarda como una foto nueva. 
 pertenece a una entrada cuya imagen sustituiste, y ninguna foto actual usa ese archivo, Waitron te
 pide que edites esa entrada o que elijas otro archivo.
 
-En la biblioteca de imágenes, haz clic con el botón derecho en una foto, en **Editar** o en
-**Ajustar encuadre** y abre el enlace en otra pestaña. Puedes ver o cambiar la foto sin perder
-tu sitio en la primera pestaña.
+En la biblioteca de imágenes, haz clic con el botón derecho en una foto, o en **Editar** o
+**Ajustar encuadre** en su menú **⋮**, y abre el enlace en otra pestaña. Puedes ver o cambiar la
+foto sin perder tu sitio en la primera pestaña.
 
 Abre el menú **⋮** de la fotografía y elige **Editar** para cambiar un nombre, incluida una
 variante regional, encuadrar la imagen o reemplazarla. También puedes cambiar nombres regionales
