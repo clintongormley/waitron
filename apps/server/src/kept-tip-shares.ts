@@ -20,8 +20,10 @@ export async function keptTipShares(tx: Transaction, billIds: string[] | string)
         : inArray(billPayments.workingOrderId, billIds),
     );
   const refunds = await refundsOfPayments(tx, [...new Set(shares.map((s) => s.paymentId))]);
+  const blocked = new Set(refunds.filter((r) => r.emergencySource).map((r) => r.paymentId));
   const result = shares.map((share) => ({
     ...share,
+    blocked: blocked.has(share.paymentId),
     remaining: share.amount,
     pending: 0,
     reversals: [] as { refund: PaymentRefund; amount: number }[],

@@ -52,6 +52,7 @@ declare module "@waitron/shared" {
     "sale.correction_not_admitted": {
       reason:
         | Extract<CorrectionAdmission, { eligible: false }>["reason"]
+        | "missing_lines"
         | "filed_figures_unreadable"
         | "filed_figures_changed"
         | "credit";

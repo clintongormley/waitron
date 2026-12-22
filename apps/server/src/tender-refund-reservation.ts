@@ -15,6 +15,7 @@ import {
   invoiceCorrectionRefunds,
   billAdvances,
   refunds,
+  saleLines,
   sales,
   tenders,
   type Transaction,
@@ -44,6 +45,7 @@ import {
 } from "./invoice-correction-legs.js";
 import { readCorrectableNow } from "./invoice-corrections.js";
 import { fingerprint } from "./parties.js";
+import { emergencyRefundTenders } from "./closed-bill-money.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
 import { matchTenderRefundCapture } from "./tender-refund-capture.js";
 import { canonicaliseUuid } from "./till-session.js";
@@ -410,6 +412,8 @@ export async function reserveTenderRefund(
     if ("authorize" in actor) await authorizeStoredTenderRefund(tx, earlier, actor.authorize);
     return { refund: earlier, replayed: true };
   }
+  if (emergencyRefundTenders(tx, [saleId]).has(tenderId))
+    throw new AppError("tender.refunded_on_another_box", { tenderId });
   // A correction's legs on its own invoice meet the refusal opening one would now; a leg on an
   // advance its invoice took off is checked by checkCorrectionLeg. No known route issues the table's
   // invoice while an advance's correction is open (`advance.correction_open`): a guard for one missed.
@@ -425,6 +429,16 @@ export async function reserveTenderRefund(
   const partPayment = returnsPayment && (await isPartPayment(tx, saleId));
   if (partPayment) await refusePlainRefundOfAdvance(tx, saleId, { tenderId });
   const plain = returnsPayment && !partPayment;
+  // A return omits the dishes. Zero correctable money then says nothing about what was owed.
+  if (plain && fiscal.backend.hasReturnedInvoices) {
+    const [line] = await tx
+      .select({ id: saleLines.id })
+      .from(saleLines)
+      .where(eq(saleLines.saleId, saleId))
+      .limit(1);
+    if (!line && (await fiscal.backend.hasReturnedInvoices(tx, brandSaleId(saleId))))
+      throw new AppError("sale.correction_not_admitted", { reason: "missing_lines" });
+  }
 
   const refundable = (await readRefundableTenders(tx, saleId)).find(
     (row) => row.tenderId === tenderId,

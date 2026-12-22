@@ -84,6 +84,7 @@ export interface BillRow {
 export interface KeptTipShare {
   paymentId: string;
   amount: string;
+  remaining: string;
   refundable: string;
   pending: string;
   keptAt: string;

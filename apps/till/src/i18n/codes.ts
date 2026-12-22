@@ -1508,6 +1508,16 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES":
       "Non se pode emitir o tícket mentres haxa unha devolución en curso do pagamento á conta{invoiceNumber}.",
   },
+  "tender.refunded_on_another_box": {
+    en: "Another box recorded a refund of this payment, so it cannot be refunded here.",
+    es: "Otro servidor registró una devolución de este pago, así que no se puede devolver aquí.",
+    "ca-ES":
+      "Un altre servidor va registrar una devolució d’aquest pagament i no es pot retornar aquí.",
+    "ca-ES-valencia":
+      "Un altre servidor va registrar una devolució d’este pagament i no es pot retornar ací.",
+    "gl-ES":
+      "Outro servidor rexistrou unha devolución deste pagamento e non se pode devolver aquí.",
+  },
   "tender.refund_unavailable": {
     en: "This payment cannot be refunded here.",
     es: "Este pago no se puede devolver aquí.",

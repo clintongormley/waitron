@@ -476,11 +476,12 @@ it("deactivation aborts reads and late responses cannot restore rows; a new visi
   await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(2));
 });
 it.each([
-  ["4.00", "0.00"],
-  ["3.00", "1.00"],
+  ["4.00", "0.00", false],
+  ["3.00", "1.00", false],
+  ["1.00", "3.00", true],
 ] as const)("opens a Tip with the original payment and a cash reversal of %s", checkTipReversal);
 
-async function checkTipReversal(returned: string, remaining: string) {
+async function checkTipReversal(returned: string, remaining: string, blocked: boolean) {
   const keptAt = "2026-12-01T21:41:00Z";
   const tip = transactionRow({
     type: "tip",
@@ -495,7 +496,8 @@ async function checkTipReversal(returned: string, remaining: string) {
       {
         paymentId: "card",
         amount: "4.00",
-        refundable: remaining,
+        remaining,
+        refundable: blocked ? "0.00" : remaining,
         pending: "0.00",
         keptAt,
         keptBy: "Ana",
@@ -554,7 +556,7 @@ async function checkTipReversal(returned: string, remaining: string) {
   ])
     expect(text).toContain(part);
   expect(text).not.toContain("Keep as tip");
-  if (remaining === "0.00") expect(text).not.toContain("Refund €");
+  if (blocked || remaining === "0.00") expect(text).not.toContain("Refund €");
   expect(words(sheet()?.querySelector("[data-last]"))).toContain("€" + remaining);
   expect(text).toContain("receipt A/1043");
   expect(text).toContain("Ana kept €4.00 as tip, 22:41");
@@ -3950,6 +3952,7 @@ it.each(tipActionCases)(
                 amount: "1.00",
                 refunds: [],
                 pending: waiting && paymentId === "first" ? "1.00" : "0.00",
+                remaining: waiting && paymentId === "first" ? "0.00" : "1.00",
                 refundable: waiting && paymentId === "first" ? "0.00" : "1.00",
               })),
             }),
@@ -4065,6 +4068,7 @@ it.each(tipRefundScenarios)(
     const share = (paymentId: string, refundable: string) => ({
       paymentId,
       amount: refundable,
+      remaining: refundable,
       refundable,
       pending: "0.00",
       keptAt,

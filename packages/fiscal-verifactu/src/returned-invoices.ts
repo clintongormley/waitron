@@ -29,11 +29,12 @@ export async function markReturnedInvoices(
     where id in (select value from json_each(${JSON.stringify(ids)}))`);
 }
 
-export async function hasReturnedInvoices(tx: Transaction): Promise<boolean> {
+export async function hasReturnedInvoices(tx: Transaction, saleId?: string): Promise<boolean> {
   return (
     tx.get(sql`select 1 from returned_invoice_records m
     join verifactu_records r on r.id = m.record_id
     join nodes n on n.id = r.node_id join verifactu_identities s on s.id = r.sif_id
+    ${saleId === undefined ? sql`` : sql`where r.sale_id = ${saleId}`}
     limit 1`) !== undefined
   );
 }

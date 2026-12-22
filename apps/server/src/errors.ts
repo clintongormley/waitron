@@ -1050,6 +1050,7 @@ declare module "@waitron/shared" {
      * its bill can be reopened (`reopenBill`). */
     "tender.refund_of_advance": { tenderId: string; saleId: string; invoiceNumber: string };
     "tender.refund_unavailable": { tenderId: string };
+    "tender.refunded_on_another_box": { tenderId: string };
     "tender.refund_in_progress": { tenderId: string };
     "tender.refund_not_found": { refundId: string };
     "tender.refund_not_stuck": { refundId: string };

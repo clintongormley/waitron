@@ -1,9 +1,10 @@
+import { overpaidBillAlertSource } from "./alert-sources.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { activityLog, billPayments, printJobs, refunds, sales, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
+import { seedNode, seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { createProduct } from "@waitron/menu";
 import { centsToDecimal } from "@waitron/shared";
@@ -1417,4 +1418,97 @@ it("returns the only tip on a reopened bill while the card still pays for coffee
     refund: { state: "completed" },
     balance: { tips: "0.00", outstanding: "0.00" },
   });
+});
+
+it("records the returned kept tip on the reopened bill's original card tender", async () => {
+  const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
+  const payment = await take(billId, "card", "20.00");
+  expect((await reopenInPlace(venue, billId)).status).toBe(200);
+  expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 2)).status).toBe(200);
+  expect((await keepAsTip(billId, "10.00")).status).toBe(200);
+  const result = await giveBack(billId, payment, "0.00", randomUUID(), {
+    keptTip: true,
+    tip: "10.00",
+    asManager: true,
+  });
+  expect(result.json).toMatchObject({ refund: { state: "completed" } });
+  expect(
+    venue.db.all(
+      sql`select t.tip_amount, r.kept_tip_amount from refunds r join tenders t on r.tender_id=t.id where t.bill_payment_id=${payment}`,
+    ),
+  ).toEqual([{ tip_amount: 0, kept_tip_amount: 1000 }]);
+});
+
+async function emergencyRefund(payment: string, kept: boolean) {
+  const source = await seedNode(venue.db);
+  await venue.db.execute(sql`insert into handover_activations
+    (operation_id, scenario, source_node_id, destination_node_id, evidence, person_id, activated_at)
+    values (${randomUUID()}, 'emergency', ${source}, ${venue.cfg.nodeId}, '{}', ${venue.adminId}, ${new Date().toISOString()})`);
+  await returnedRefund(payment, source, kept ? 0 : 100, kept ? 100 : 0);
+}
+
+async function returnedRefund(payment: string, source: string, applied: number, tip = 0) {
+  const at = new Date().toISOString();
+  await venue.db.execute(sql`insert into refunds
+    (id, sale_id, tender_id, submission_id, fingerprint, applied_amount, tip_amount, kept_tip_amount, reason,
+     authorized_by, requested_by, source, device_id, node_id, method, state, created_at, completed_at)
+    select ${randomUUID()}, sale_id, id, ${randomUUID()}, 'return', ${applied}, ${tip}, ${tip}, 'Return',
+      ${venue.adminId}, ${venue.adminId}, 'device', ${venue.deviceId}, ${source}, 'cash', 'completed', ${at}, ${at}
+    from tenders where bill_payment_id = ${payment}`);
+}
+
+it("can keep the excess after an emergency switch even when a payout is blocked", async () => {
+  const { tabId } = await seatedWith(venue, "Croquettes", "Croquettes");
+  const payment = await take(tabId, "cash", "20.00");
+  await emergencyRefund(payment, false);
+  expect((await reopenInPlace(venue, tabId)).status).toBe(200);
+  expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, tabId, 2)).status).toBe(200);
+  const kept = await keepAsTip(tabId, "9.00");
+  expect(kept.status, JSON.stringify(kept.json)).toBe(200);
+  expect(kept.json).toMatchObject({ status: "settled", overpaid: "0.00" });
+});
+
+it("shows no refundable money on a payment partly refunded by the emergency source", async () => {
+  const { tabId } = await seatedWith(venue, "Croquettes", "Croquettes");
+  const payment = await take(tabId, "card", "20.00");
+  expect((await reopenInPlace(venue, tabId)).status).toBe(200);
+  expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, tabId, 2)).status).toBe(200);
+  expect((await keepAsTip(tabId, "10.00")).status).toBe(200);
+  await emergencyRefund(payment, true);
+  const answer = await giveBack(tabId, payment, "1.00", randomUUID(), { asManager: true });
+  expect(answer).toMatchObject({ status: 409, json: { code: "tender.refunded_on_another_box" } });
+  expect(await balanceOf(tabId)).toMatchObject({
+    payments: [{ refundable: { applied: "0.00", tip: "0.00" } }],
+  });
+  const filter = parseTransactionsQuery(new URLSearchParams({ preset: "any", type: "overpaid" }));
+  const page = await inTx(venue, (tx) => readFindTransactions(tx, filter));
+  expect(page.rows.find((row) => row.workingOrderId === tabId)?.keptTips).toMatchObject([
+    { amount: "10.00", remaining: "9.00", refundable: "0.00", refunds: [{ amount: "1.00" }] },
+  ]);
+});
+
+it("alerts once for only the excess across refunds before and after settlement", async () => {
+  const { tabId } = await seatedWith(venue, "Red wine bottle");
+  const payment = await take(tabId, "cash", "20.00");
+  expect(await giveBack(tabId, payment, "5.00", randomUUID(), { asManager: true })).toMatchObject({
+    status: 200,
+  });
+  await take(tabId, "cash", "15.00");
+  const source = await seedNode(venue.db);
+  const alerts = () =>
+    inTx(venue, async (tx) =>
+      (await overpaidBillAlertSource().read({ tx, now: new Date() })).filter(
+        (a) => a.key === "bill.excess_refund:" + payment,
+      ),
+    );
+  await returnedRefund(payment, source, 1500);
+  expect(await alerts()).toEqual([]);
+  await returnedRefund(payment, source, 1000);
+  expect(await alerts()).toMatchObject([
+    {
+      code: "bill.excess_refund",
+      screen: "orders",
+      params: { orderId: tabId, receipt: true, invoice: expect.any(String), amount: "10.00" },
+    },
+  ]);
 });

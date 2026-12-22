@@ -1024,6 +1024,8 @@ Not in any track until the standalone primary is done.
 - **A1342: remaining returned-record facts and qualification.** Payment-clash acceptance is an
   internal API without a screen. Sale lines, reprints and real-box qualification remain open, and two
   boxes' corrections of one receipt can still be refused or misnamed when the earlier box's arrives last.
+  Returning sales omits the dishes, bill payments and tip history. Without the dishes the receiving
+  box cannot correct the receipt or give a plain meal refund.
   [Detail](backlog/replication-cloud.md#a1342-return-a-stopped-boxs-records-before-reset)
 
 - **A1660 piece 5: cancelling an old receipt after an emergency switch.** Not built: filing a

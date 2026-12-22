@@ -274,6 +274,7 @@ export const STATUS: Record<string, ContentfulStatusCode> = {
   "bill.original_discounts_choice_required": 409,
   "bill.payment_not_found": 404,
   "bill.refund_exceeds_payment": 422,
+  "tender.refunded_on_another_box": 409,
   "bill.refund_of_advance": 409,
   "bill.refund_unsupported": 422,
   "bill.refund_in_progress": 409,

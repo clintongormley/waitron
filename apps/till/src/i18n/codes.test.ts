@@ -95,10 +95,11 @@ it("explains an empty order in English and Spanish", () => {
 it.each([
   "tender.refund_exceeds_payment",
   "tender.refund_unavailable",
+  "tender.refunded_on_another_box",
   "tender.refund_in_progress",
   "tender.refund_not_found",
-])("explains settled-tender refusal %s in English and Spanish", (code) => {
-  for (const locale of ["en", "es"]) {
+])("explains settled-tender refusal %s in every language", (code) => {
+  for (const locale of ["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"]) {
     expect(codeMessage(code, locale)).not.toBe(codeMessage("unknown", locale));
     expect(codeMessage(code, locale)).not.toContain(code);
   }
@@ -2265,5 +2266,11 @@ it.each([
   const seating = { reason: "seating", advances: "20.00", excess: "6.00" };
   expect(codeMessage("bill.below_advances", locale, seating)).toBe(
     `Amb els menús de la taula, el total de la comanda quedaria ${formatMoney("6.00", locale)} ${below} ${formatMoney("20.00", locale)} ja pagats amb el seu propi tiquet o factura.`,
+  );
+});
+
+it("does not imply the other box's refund succeeded", () => {
+  expect(codeMessage("tender.refunded_on_another_box", "en")).toBe(
+    "Another box recorded a refund of this payment, so it cannot be refunded here.",
   );
 });

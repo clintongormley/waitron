@@ -309,7 +309,17 @@ export async function inspectReturnedPayments(
       !forSale(returned.captures).length &&
       !returned.orders.some((row) => row.id === sale.working_order_id) &&
       incoming.refunds.every((row) => row.state === "completed") &&
-      own.refunds.every((row) => row.state === "completed");
+      own.refunds.every(
+        (row) =>
+          row.state === "completed" ||
+          (row.state === "failed" &&
+            incoming.refunds.some(
+              (other) =>
+                other.id === row.id &&
+                other.tender_id === row.tender_id &&
+                other.node_id === row.node_id,
+            )),
+      );
     discrepancies.push({
       saleId: String(sale.id),
       eligible,
@@ -491,31 +501,6 @@ export async function receiveReturnedOriginals(
           .values({ saleId: String(sale.id), workingOrderId: String(billId) });
     }
     if (acceptedSales.has(String(sale.id))) continue;
-    const incomingRefunds = returned.refunds.filter((row) => row.sale_id === sale.id);
-    let refundClash = false;
-    for (const tenderId of new Set(incomingRefunds.map((row) => row.tender_id))) {
-      const tender =
-        held(tx, "tenders", tenderId) ?? returned.tenders.find((row) => row.id === tenderId)!;
-      const refunds = new Map(
-        [
-          ...tx.all<ReturnRow>(
-            sql`select * from refunds where tender_id = ${tenderId} and state <> 'failed'`,
-          ),
-          ...incomingRefunds.filter((row) => row.tender_id === tenderId),
-        ].map((row) => [row.id, row]),
-      );
-      const total = (key: "applied_amount" | "tip_amount") =>
-        [...refunds.values()].reduce((sum, row) => sum + BigInt(row[key]!), 0n);
-      if (
-        total("applied_amount") > BigInt(tender.amount!) - BigInt(tender.tip_amount!) ||
-        total("tip_amount") > BigInt(tender.tip_amount!)
-      )
-        refundClash = true;
-    }
-    if (refundClash) {
-      saleRowsDiffer = true;
-      continue;
-    }
     try {
       await inSavepoint(async (paymentTx) => {
         for (const tender of returned.tenders.filter((row) => row.sale_id === sale.id)) {

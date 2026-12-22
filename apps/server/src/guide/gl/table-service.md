@@ -605,6 +605,9 @@ tentar o cambio.
 Se o provedor da tarxeta aínda non pode devolver o pagamento, neste intento non se devolveu
 diñeiro. Podes pechar a xanela e iniciar outra devolución máis tarde.
 
+Tras un cambio de emerxencia, non podes devolver aquí un pagamento se o servidor anterior
+rexistrou unha devolución dese pagamento tras liquidar a conta, aínda que figure como fallida. Podes devolver outros pagamentos da conta.
+
 Unha vez feita a devolución, escolle **Mostra o xustificante** ao seu carón nos pagamentos da
 conta. Se abriches o xustificante desde **Cobra**, a parte dun comensal, a revisión de pratos,
 **Queres cobrar outro?**, unha confirmación de **Efectivo**, a pantalla **Pagado** dun comensal ou
@@ -755,6 +758,9 @@ Nun tícket anterior, escolle **Devolve**. En **Que se devolve?** tes tres opci�
   que escolliches, escolle **Un importe**.
 - **Un importe**. Introduce co teclado o importe en **Devolve**, ata o saldo indicado.
 - **A propina**. Devolve todo ou parte do que o cliente pagou por riba da conta.
+
+Tras un cambio de emerxencia, non podes devolver aquí un pagamento se o servidor anterior
+rexistrou unha devolución dese pagamento tras liquidar a conta, aínda que figure como fallida. Podes devolver outros pagamentos da conta.
 
 Se no tícket dunha mesa se descontaron pagamentos con tícket ou factura de seu, agás o dunha
 reserva, con **Devolve** tamén podes devolver o que quede neses pagamentos despois dos do propio

@@ -531,6 +531,9 @@ provar el canvi.
 Si el proveïdor de la targeta encara no pot retornar el pagament, en este intent no s’han retornat
 diners. Pots tancar la finestra i començar una devolució nova més avant.
 
+Després d’un canvi d’emergència, no pots retornar un pagament ací si el servidor anterior
+en va registrar una devolució després de liquidar el compte, encara que conste com a fallida. Pots retornar altres pagaments del compte.
+
 Quan s’haja completat la devolució, tria **Mostra el justificant** al costat d’esta en els pagaments
 del compte.
 Si has obert el justificant des de **Cobra**, la part d’un comensal, la revisió de plats,
@@ -681,6 +684,9 @@ En un tiquet anterior, tria **Devolució**. **Què es retorna?** oferix tres opc
 - **Un import**. Escriu l’import en **Import per retornar** amb el teclat numèric, fins al saldo que
   es mostra.
 - **Pagat de més**. Retorna una part o tots els diners que el client va pagar de més sobre el compte.
+
+Després d’un canvi d’emergència, no pots retornar un pagament ací si el servidor anterior
+en va registrar una devolució després de liquidar el compte, encara que conste com a fallida. Pots retornar altres pagaments del compte.
 
 En el tiquet d’una taula que va descomptar pagaments amb tiquet o factura propis, excepte el pagament
 d’una reserva, **Devolució** també pot retornar el que tenen eixos pagaments, després dels pagaments

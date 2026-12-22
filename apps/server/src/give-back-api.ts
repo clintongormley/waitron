@@ -68,6 +68,7 @@ export function mountGiveBackApi(
       "tender.refund_exceeds_cancelled": 409,
       "tender.refund_of_advance": 409,
       "tender.refund_unavailable": 409,
+      "tender.refunded_on_another_box": 409,
       "tender.refund_needs_correction": 409,
       "submission.id_reused": 409,
       "give_back.changed": 409,

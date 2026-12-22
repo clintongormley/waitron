@@ -1626,12 +1626,12 @@ it("selects a pending refund and preserves its completed outcome on return", asy
 });
 
 it.each([
-  { applied: 7345, tip: 145, complete: true },
-  { applied: 7346, tip: 145, complete: false },
-  { applied: 7345, tip: 146, complete: false },
+  { applied: 7345, tip: 145 },
+  { applied: 7346, tip: 145 },
+  { applied: 7345, tip: 146 },
 ])(
-  "accounts for the receiver's own refunds before confirming $applied plus $tip",
-  async ({ applied, tip, complete }) => {
+  "stores both boxes' refunds even at or above the payment ($applied plus $tip)",
+  async ({ applied, tip }) => {
     const sourceNode = await seedNode(suite.db, "Source");
     const currentNode = await seedNode(suite.db, "Receiver");
     await copyBase();
@@ -1715,24 +1715,11 @@ it.each([
       await withTransaction(receiver.db, (tx) =>
         receiveReturnedOriginals(tx, source.nodeId, returned, now),
       ),
-    ).toEqual({ complete });
-    expect(receiver.db.all<{ id: string }>(sql`select id from refunds order by id`)).toEqual(
-      complete ? [{ id: "receiver-refund" }, { id: "source-refund" }] : [{ id: "receiver-refund" }],
-    );
-    if (!complete) {
-      const [clash] = await inspectReturnedPayments(receiver.db, source.nodeId, returned);
-      expect(clash!.eligible).toBe(true);
-      expect(
-        await withTransaction(receiver.db, (tx) =>
-          receiveReturnedOriginals(tx, source.nodeId, returned, now, {
-            own: { accepted: [clash!.fingerprint] },
-          }),
-        ),
-      ).toEqual({ complete: true });
-      expect(receiver.db.all<{ id: string }>(sql`select id from refunds order by id`)).toEqual([
-        { id: "receiver-refund" },
-      ]);
-    }
+    ).toEqual({ complete: true });
+    expect(receiver.db.all(sql`select id from refunds order by id`)).toEqual([
+      { id: "receiver-refund" },
+      { id: "source-refund" },
+    ]);
   },
 );
 
@@ -2808,4 +2795,125 @@ describe("a sale handed on by a box that received it from an earlier box", () =>
       { saleId: receipt, workingOrderId: bill.id },
     ]);
   });
+});
+
+async function keptReturn(originalTip = 0) {
+  const source = await original("Source", 1, copyBase);
+  await seedRefundActors(suite.db);
+  const createdAt = "2026-07-20T17:21:02.000Z";
+  await suite.db.insert(tenders).values({
+    id: "payment",
+    saleId: source.saleId,
+    method: "card",
+    amount: 2000 + originalTip,
+    tipAmount: originalTip,
+    settledAt: createdAt,
+  });
+  const refund = {
+    id: "kept",
+    submissionId: "kept",
+    fingerprint: "kept",
+    saleId: source.saleId,
+    tenderId: "payment",
+    appliedAmount: 0,
+    tipAmount: 1000,
+    keptTipAmount: 1000,
+    reason: "Tip returned",
+    authorizedBy: "manager",
+    requestedBy: "operator",
+    source: "device",
+    deviceId: source.deviceId,
+    nodeId: source.nodeId,
+    method: "card",
+    provider: "recorded-provider",
+    providerPaymentRef: "charge",
+    state: "completed",
+    createdAt,
+    completedAt: createdAt,
+  } as const;
+  const read = () => withTransaction(suite.db, (tx) => readReturnedOriginals(tx, source.nodeId));
+  const send = async (batch: Awaited<ReturnType<typeof read>>) =>
+    withTransaction(receiver.db, (tx) =>
+      receiveReturnedOriginals(tx, source.nodeId, batch, new Date(createdAt)),
+    );
+  return { source, refund, read, send };
+}
+
+it.each([true, false])(
+  "stores a returned kept tip once with the payment already present: %s",
+  async (present) => {
+    const { refund, read, send } = await keptReturn();
+    if (present) expect(await send(await read())).toEqual({ complete: true });
+    await suite.db.insert(refunds).values(refund);
+    const batch = await read();
+    for (let pass = 0; pass < 2; pass++) {
+      expect(await send(batch)).toEqual({ complete: true });
+      expect(receiver.db.all(sql`select kept_tip_amount from refunds`)).toEqual([
+        { kept_tip_amount: 1000 },
+      ]);
+    }
+  },
+);
+
+it("uses the local failure when a pending refund is resent after a replacement", async () => {
+  const { refund, read, send } = await keptReturn();
+  await suite.db.insert(refunds).values([
+    { ...refund, tipAmount: 400, keptTipAmount: 400 },
+    {
+      ...refund,
+      id: "waiting",
+      submissionId: "waiting",
+      state: "pending",
+      completedAt: null,
+      tipAmount: 600,
+      keptTipAmount: 600,
+    },
+    {
+      ...refund,
+      id: "failed",
+      submissionId: "failed",
+      state: "failed",
+      completedAt: null,
+      failedAt: refund.createdAt,
+    },
+  ]);
+  const batch = await read();
+  expect(batch.refunds.map((row) => row.id).sort()).toEqual(["kept", "waiting"]);
+  expect(await send(batch)).toEqual({ complete: true });
+  await receiver.db
+    .update(refunds)
+    .set({ state: "failed", failedAt: refund.createdAt })
+    .where(eq(refunds.id, "waiting"));
+  await receiver.db.insert(refunds).values({
+    ...refund,
+    id: "replacement",
+    submissionId: "replacement",
+    tipAmount: 600,
+    keptTipAmount: 600,
+    appliedAmount: 1000,
+  });
+  expect(await send(batch)).toEqual({ complete: true });
+  expect(receiver.db.all(sql`select state from refunds where id='waiting'`)).toEqual([
+    { state: "failed" },
+  ]);
+});
+
+it("allows a manager to accept a failed copy completed on the sending box", async () => {
+  const { source, refund, read, send } = await keptReturn();
+  await suite.db.insert(refunds).values({ ...refund, state: "pending", completedAt: null });
+  expect(await send(await read())).toEqual({ complete: true });
+  await receiver.db.update(refunds).set({ state: "failed", failedAt: refund.createdAt });
+  await suite.db.update(refunds).set({ state: "completed", completedAt: refund.createdAt });
+  const batch = await read();
+  expect(await send(batch)).toEqual({ complete: false });
+  const [clash] = await inspectReturnedPayments(receiver.db, source.nodeId, batch);
+  expect(clash!.eligible).toBe(true);
+  expect(
+    await withTransaction(receiver.db, (tx) =>
+      receiveReturnedOriginals(tx, source.nodeId, batch, new Date(refund.createdAt), {
+        own: { accepted: [clash!.fingerprint] },
+      }),
+    ),
+  ).toEqual({ complete: true });
+  expect(receiver.db.all(sql`select state from refunds`)).toEqual([{ state: "failed" }]);
 });

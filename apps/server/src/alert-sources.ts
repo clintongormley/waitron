@@ -30,7 +30,7 @@ import {
   workingOrders,
   type Transaction,
 } from "@waitron/db";
-import { businessDayAt, businessDayBounds, partyTablesName } from "@waitron/shared";
+import { centsToDecimal, businessDayAt, businessDayBounds, partyTablesName } from "@waitron/shared";
 import { listDevices } from "@waitron/layouts";
 import { isFencedStanding } from "@waitron/membership";
 import type { FiscalCertificateSeat } from "@waitron/fiscal";
@@ -75,6 +75,7 @@ import {
 import { FIRST_START_PENDING, type HostStreamView } from "./stream-host.js";
 import type { SpareFollowFacts } from "./spare-follow.js";
 import { readDrawerCloseReminders } from "./drawer-close-reminders.js";
+import { excessRefunds } from "./closed-bill-money.js";
 import { readBillExcess } from "./bill-payment-rows.js";
 import { readPartyTables } from "./orders-list.js";
 import type { TtlCache } from "./ttl-cache.js";
@@ -1218,6 +1219,21 @@ export function overpaidBillAlertSource(): AlertSource {
             ? { ...alert, code: "bill.refund_due_open" }
             : { ...alert, code: "bill.refund_due_issued" },
         );
+      }
+      for (const row of excessRefunds(tx)) {
+        alerts.push({
+          key: `bill.excess_refund:${row.payment}`,
+          severity: "error",
+          code: "bill.excess_refund",
+          ...(row.orderId ? { screen: "orders" } : {}),
+          since: row.since,
+          params: {
+            ...(row.orderId ? { orderId: row.orderId } : {}),
+            ...(row.receipt ? { receipt: true } : {}),
+            invoice: formatInvoiceNumber(row.code, row.number),
+            amount: centsToDecimal(row.excess),
+          },
+        });
       }
       return alerts;
     },

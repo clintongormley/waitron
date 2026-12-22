@@ -554,6 +554,9 @@ la diferencia en esos documentos](table-service.md#give-money-back) antes de vol
 Si el proveedor de pagos aún no puede hacer la devolución, este intento no ha devuelto dinero.
 Puedes cerrar la ventana e iniciar una nueva devolución más tarde.
 
+Tras un traspaso de emergencia, no puedes devolver un pago aquí si el servidor anterior
+registró una devolución de ese pago después de quedar pagada la cuenta, aunque figure como fallida. Puedes devolver otros pagos de la cuenta.
+
 Cuando termine la devolución, elige **Ver justificante** junto a ella en los pagos de la cuenta.
 Si lo abriste desde **Cobrar**, la parte de un comensal, la revisión de platos, **¿Cobrar otro?**,
 una confirmación de **Efectivo**, la pantalla **Pagado** de un comensal o
@@ -701,6 +704,9 @@ En un ticket anterior, elige **Devolución**. **¿Qué se devuelve?** ofrece tre
 - **Un importe**. Escribe en **A devolver**, con el teclado numérico, el importe que elijas, hasta el
   saldo que aparece.
 - **Pagado de más**. Devuelve una parte o todo lo que el cliente pagó de más sobre la cuenta.
+
+Tras un traspaso de emergencia, no puedes devolver un pago aquí si el servidor anterior
+registró una devolución de ese pago después de quedar pagada la cuenta, aunque figure como fallida. Puedes devolver otros pagos de la cuenta.
 
 En el ticket de una mesa que descontó pagos con su propio ticket o factura, salvo el pago de una
 reserva, **Devolución** también puede devolver lo que tienen esos pagos, después de los pagos propios

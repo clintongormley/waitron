@@ -6,6 +6,7 @@ import {
   tenders,
   type Transaction,
 } from "@waitron/db";
+import { listedWithoutOrder } from "./orders-list.js";
 import type { RefundRow } from "./bill-payment-rows.js";
 
 /** A closed bill's money, in cents: the applied money its sale has kept, and what it owes
@@ -104,8 +105,23 @@ export async function closedBillMoney(
   return new Map(rows.map((row) => [row.bill, { kept: Number(row.kept), owed: Number(row.owed) }]));
 }
 
-/** A refund listed under the bill payment it gave money back from. */
-export type PaymentRefund = RefundRow & { paymentId: string };
+// A controlled handover copies the final balance. After an emergency switch even a
+// failed copy can have completed on the sending box.
+export function emergencyRefundTenders(tx: Transaction, saleIds: string[]) {
+  return new Set(
+    tx
+      .all<{ id: string }>(
+        sql`
+    select r.tender_id as id from refunds r
+    join handover_activations a on a.source_node_id = r.node_id
+    where a.scenario = 'emergency' and r.sale_id in (select value from json_each(${JSON.stringify(saleIds)})) and r.tender_id is not null
+  `,
+      )
+      .map(({ id }) => id),
+  );
+}
+
+export type PaymentRefund = RefundRow & { paymentId: string; emergencySource?: true };
 
 /** Every refund of these bill payments, oldest first: those given back from a payment before
  * its bill settled, and those given back from the tender it became. */
@@ -131,6 +147,12 @@ export async function refundsOfPayments(
           .select(columns)
           .from(refundRows)
           .where(inArray(refundRows.saleId, [...new Set(tendered.map((tender) => tender.saleId))]));
+  const blocked = viaTender.length
+    ? emergencyRefundTenders(
+        tx,
+        tendered.map((t) => t.saleId),
+      )
+    : undefined;
   const paymentOfTender = new Map(tendered.map((tender) => [tender.tenderId, tender.paymentId!]));
   // Two refunds can share a millisecond; a tie falls back to `rowid`, the order the rows were
   // written in.
@@ -142,7 +164,11 @@ export async function refundsOfPayments(
     }),
   ]
     .sort((a, b) => a.refund.createdAt.localeCompare(b.refund.createdAt) || a.rowid - b.rowid)
-    .map(({ refund, paymentId }) => ({ ...refund, paymentId }));
+    .map(({ refund, paymentId }) => ({
+      ...refund,
+      paymentId,
+      ...(refund.tenderId && blocked?.has(refund.tenderId) && { emergencySource: true as const }),
+    }));
 }
 
 /** Those of these bill payments a tender names: money a settled sale holds. */
@@ -172,4 +198,29 @@ export function paymentMove(payment: {
   if (payment.tendered) return { refusal: "bill.payment_settled" };
   if (payment.refunding) return { refusal: "bill.refund_in_progress" };
   return { allowed: true };
+}
+
+// The tender already excludes pre-settlement refunds. Only add them back
+// when comparing against the bill payment's original gross.
+export function excessRefunds(tx: Transaction) {
+  return tx.all<{
+    payment: string;
+    orderId: string | null;
+    receipt: number;
+    code: string;
+    number: number;
+    since: string;
+    excess: number;
+  }>(sql`
+    select coalesce(p.id,t.id) as payment, i.code, s.invoice_number as number,
+      case when ${listedWithoutOrder(sql`s`)} then s.id else s.working_order_id end as orderId,
+      s.counterparty_tax_id is null as receipt, max(r.completed_at) as since,
+      sum(r.applied_amount + r.tip_amount) - coalesce(p.applied + p.tip, t.amount)
+        + coalesce((select sum(b.applied_amount + b.tip_amount) from refunds b
+          where b.bill_payment_id = p.id and b.state = 'completed'), 0) as excess
+    from refunds r join tenders t on r.tender_id = t.id
+    join sales s on s.id = t.sale_id join invoice_series i on i.id = s.series_id
+    left join bill_payments p on p.id = t.bill_payment_id
+    where r.state = 'completed'
+    group by t.id having excess > 0`);
 }
