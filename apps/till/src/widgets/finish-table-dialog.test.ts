@@ -814,3 +814,9 @@ it.each([
     );
   },
 );
+
+it("shows loading shapes during a slow first reasons read", async () => {
+  const el = await mount({ reasons: null, reasonsLoading: true });
+  await expect.poll(() => root(el).querySelector("wt-placeholder")).not.toBeNull();
+  expect(root(el).querySelector("[data-first-read-retry]")).toBeNull();
+});

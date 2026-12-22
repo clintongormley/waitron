@@ -114,6 +114,7 @@ async function mount(
   refusal?: string,
   tables: TableState[] = [],
   refusalParams: Record<string, unknown> = { field: "zoneId" },
+  lines = detail.lines,
 ) {
   const writes: { url: string; body: unknown }[] = [];
   const api = new TillApi("", async (url, init) => {
@@ -135,7 +136,7 @@ async function mount(
         : json({ ...request, status: String(url).endsWith("accept") ? "accepted" : "declined" });
     }
     if (String(url).endsWith("/tables/state")) return json(tables);
-    return json(detail);
+    return json({ ...detail, lines });
   });
   const { el } = await mountWidget<TillDepartmentTransfers>("till-department-transfers", {
     api,
@@ -1344,3 +1345,21 @@ it.each(["allergy.invalid", "party.out_of_date", "offline"])(
     );
   },
 );
+
+it("shows the receiving zone after accepting a long transfer", async () => {
+  const lines = Array.from({ length: 25 }, (_, i) => ({
+    id: String(i),
+    name: "Soup",
+    variantName: null,
+    quantity: "1.000",
+    unitPriceGross: "2.80",
+    note: null,
+    parentLineId: null,
+  }));
+  const { el } = await mount(undefined, [], undefined, lines);
+  const root = el.shadowRoot!;
+  await userEvent.click(root.querySelector("[data-accept]")!);
+  await expect
+    .poll(() => root.querySelector("[name=zoneId]")?.getBoundingClientRect().bottom)
+    .toBeLessThanOrEqual(innerHeight);
+});

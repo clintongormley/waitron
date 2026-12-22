@@ -2835,24 +2835,39 @@ describe("A790 recorded document then printer", () => {
       },
     );
 
-  it("keeps Back in place while the receipt copy button arrives", async () => {
-    const { el } = await mountChoice(
-      { originalReceiptAvailable: false, originalReceiptPrint: done, receiptEquipment: undefined },
-      "F2",
-    );
-    await press(el, "document-print-toggle");
-    el.invoicePrinterLoading = true;
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector(".invoice-printer wt-placeholder")).not.toBeNull(),
-    );
-    const top = () => part(el, "document-back")!.getBoundingClientRect().top;
-    const before = top();
-    el.invoicePrinterLoading = false;
-    el.receiptEquipment = roleOf("receipt", bar, [bar]);
-    await el.updateComplete;
-    expect(part(el, "reprint")).not.toBeNull();
-    expect(top()).toBe(before);
-  });
+  it.each(["printed", "queued"])(
+    "keeps Back in place while the receipt copy button arrives (%s)",
+    async (state) => {
+      const { el } = await mountChoice(
+        {
+          originalReceiptAvailable: false,
+          originalReceiptPrint:
+            state === "printed" ? done : { status: "queued", jobId: "original", canRetry: false },
+          receiptEquipment: undefined,
+        },
+        "F2",
+      );
+      await press(el, "document-print-toggle");
+      el.invoicePrinterLoading = true;
+      await vi.waitFor(() =>
+        expect(el.shadowRoot!.querySelector(".invoice-printer wt-placeholder")).not.toBeNull(),
+      );
+      const top = () => part(el, "document-back")!.getBoundingClientRect().top;
+      const before = top();
+      el.invoicePrinterLoading = false;
+      el.invoicePrinterReadFailed = true;
+      await el.updateComplete;
+      expect.soft(top()).toBeGreaterThanOrEqual(before - 42);
+      el.invoicePrinterReadFailed = false;
+      el.receiptEquipment = roleOf("receipt", bar, [bar]);
+      await el.updateComplete;
+      expect.soft(top()).toBe(before);
+      el.originalReceiptPrint = done;
+      await el.updateComplete;
+      expect(part(el, "reprint")).not.toBeNull();
+      expect(top()).toBe(before);
+    },
+  );
 
   it("says nothing about a missing printer while the read is out, after it fails, or with a printer", async () => {
     const { el } = await mountChoice(

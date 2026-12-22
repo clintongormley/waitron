@@ -146,6 +146,11 @@ export class TillDepartmentTransfers extends LitElement {
       section > .first-read-notice {
         margin-block-start: var(--wt-space-4);
       }
+      .choices {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--wt-space-3);
+      }
       .fields {
         display: grid;
         gap: var(--wt-space-3);
@@ -739,7 +744,7 @@ export class TillDepartmentTransfers extends LitElement {
               ${detail.outstandingWork.length === 0 ? emptyReadMessage(t("department_transfer.no_work")) : nothing}
             `
       }
-      ${detail === undefined ? nothing : this.action ? this.#actionForm() : html`<wt-form-actions><wt-button data-accept @click=${() => this.#begin("accept")}>${t("department_transfer.accept")}</wt-button><wt-button data-decline variant="secondary" @click=${() => this.#begin("decline")}>${t("department_transfer.decline")}</wt-button></wt-form-actions>`}
+      ${detail === undefined ? nothing : this.action ? this.#actionForm() : html`<div class="choices"><wt-button data-accept @click=${() => this.#begin("accept")}>${t("department_transfer.accept")}</wt-button><wt-button data-decline variant="secondary" @click=${() => this.#begin("decline")}>${t("department_transfer.decline")}</wt-button></div>`}
       ${
         this.action || this.failure
           ? nothing

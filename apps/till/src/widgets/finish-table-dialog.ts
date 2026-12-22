@@ -1,3 +1,4 @@
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { reasonPicker, voidReasons } from "./reason-picker.js";
@@ -41,6 +42,8 @@ export class TillFinishTableDialog extends LitElement {
     baseStyles,
     tickStyles,
     firstReadNoticeStyles,
+    FirstListRead.styles,
+    FirstListRead.insideCardStyles,
     fieldFeedbackStyles,
     css`
       .body,
@@ -94,6 +97,9 @@ export class TillFinishTableDialog extends LitElement {
   @property({ type: Boolean }) refundAtTill = false;
   @property({ attribute: false }) reasons: AdjustmentReason[] | null = null;
   @property() defaultReasonId = "";
+  readonly #loadingReasons = () =>
+    this.reasonsLoading && this.reasons === null && !this.reasonsFailure;
+  readonly #reasonRead = new FirstListRead(this, this.#loadingReasons, { locale: currentLocale });
   @property({ attribute: false }) reasonsFailure?: FailedReadView;
   @property({ attribute: false }) retryReasons?: () => Promise<void>;
   @property({ type: Boolean }) reasonsLoading = false;
@@ -444,25 +450,36 @@ export class TillFinishTableDialog extends LitElement {
           </section>`;
         })}
         ${this.refundAtTill ? html`<p data-refund-at-till>${t("cancel_item.refund_at_till")}</p>` : nothing}
-        ${reasonPicker({
-          reasons: this.reasons,
-          reasonsLoading: this.reasonsLoading,
-          reasonsFailure: this.reasonsFailure,
-          reasonId: this.draft.reasonId,
-          note: this.draft.note,
-          disabled: this.#busy() || this.confirmationLocked,
-          reasonError:
-            serverField === "reason"
-              ? this.refusal
-              : invalidReason
-                ? t("adjust.reason_required")
-                : "",
-          noteError:
-            serverField === "note" ? this.refusal : invalidNote ? t("adjust.note_required") : "",
-          onReason: (reasonId) => this.#set({ reasonId, note: "" }),
-          onNote: (note) => this.#set({ note }),
-          onRetry: () => (this.isConnected && this.active ? this.retryReasons?.() : undefined),
-        })}
+        ${
+          this.#loadingReasons()
+            ? html`<div role="status" aria-label=${t("login.loading")}>
+                ${this.#reasonRead.render()}
+              </div>`
+            : reasonPicker({
+                reasons: this.reasons,
+                reasonsLoading: this.reasonsLoading,
+                reasonsFailure: this.reasonsFailure,
+                reasonId: this.draft.reasonId,
+                note: this.draft.note,
+                disabled: this.#busy() || this.confirmationLocked,
+                reasonError:
+                  serverField === "reason"
+                    ? this.refusal
+                    : invalidReason
+                      ? t("adjust.reason_required")
+                      : "",
+                noteError:
+                  serverField === "note"
+                    ? this.refusal
+                    : invalidNote
+                      ? t("adjust.note_required")
+                      : "",
+                onReason: (reasonId) => this.#set({ reasonId, note: "" }),
+                onNote: (note) => this.#set({ note }),
+                onRetry: () =>
+                  this.isConnected && this.active ? this.retryReasons?.() : undefined,
+              })
+        }
       </div>
       <div slot="footer" class="finish-footer">
         <wt-foot-button-bar>
