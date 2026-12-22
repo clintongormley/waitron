@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "65430074-562e-4e10-8f06-f9314439b7ed",
+  "id": "18b35fa4-664e-416c-910c-33a5316da432",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -13711,6 +13711,96 @@
         "handover_activations_scenario_ck": {
           "name": "handover_activations_scenario_ck",
           "value": "\"handover_activations\".\"scenario\" in ('controlled', 'emergency')"
+        }
+      }
+    },
+    "handover_payment_differences": {
+      "name": "handover_payment_differences",
+      "columns": {
+        "operation_id": {
+          "name": "operation_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sale_id": {
+          "name": "sale_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "difference_key": {
+          "name": "difference_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "old_box": {
+          "name": "old_box",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "new_box": {
+          "name": "new_box",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "handover_payment_differences_activation_fk": {
+          "name": "handover_payment_differences_activation_fk",
+          "tableFrom": "handover_payment_differences",
+          "tableTo": "handover_activations",
+          "columnsFrom": [
+            "operation_id"
+          ],
+          "columnsTo": [
+            "operation_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "handover_payment_differences_sale_fk": {
+          "name": "handover_payment_differences_sale_fk",
+          "tableFrom": "handover_payment_differences",
+          "tableTo": "sales",
+          "columnsFrom": [
+            "sale_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "handover_payment_differences_operation_id_sale_id_difference_key_pk": {
+          "columns": [
+            "operation_id",
+            "sale_id",
+            "difference_key"
+          ],
+          "name": "handover_payment_differences_operation_id_sale_id_difference_key_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "handover_payment_differences_old_box_ck": {
+          "name": "handover_payment_differences_old_box_ck",
+          "value": "json_valid(\"handover_payment_differences\".\"old_box\") and json_type(\"handover_payment_differences\".\"old_box\") = 'array'"
+        },
+        "handover_payment_differences_new_box_ck": {
+          "name": "handover_payment_differences_new_box_ck",
+          "value": "json_valid(\"handover_payment_differences\".\"new_box\") and json_type(\"handover_payment_differences\".\"new_box\") = 'array'"
         }
       }
     },

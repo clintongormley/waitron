@@ -28,6 +28,7 @@
       "order_events",
       "master_keys",
       "handover_activations",
+      "handover_payment_differences",
       "menu_versions",
       "menu_version_images",
       "adjustments",

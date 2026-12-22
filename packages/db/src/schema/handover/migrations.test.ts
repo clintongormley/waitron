@@ -5,6 +5,7 @@ import {
   CORE_CLASSIFICATION,
   CORE_MIGRATIONS,
   FOREIGN_KEY_VIOLATION,
+  UNIQUE_VIOLATION,
   captureError,
   checkFailed,
   isRefusal,
@@ -12,7 +13,7 @@ import {
   triggerRaised,
   handoverActivations,
 } from "../../index.js";
-import { seedNode, seedPerson, seedVenue } from "../../testing/seed.js";
+import { seedCashSale, seedNode, seedPerson, seedVenue } from "../../testing/seed.js";
 import { migratedTableNames, useVenueDb } from "../../testing/venue-db.js";
 import * as barrel from "./index.js";
 
@@ -119,6 +120,7 @@ describe("the handover_activations declaration", () => {
   it("exports the handover tables", () => {
     expect(Object.keys(barrel).sort()).toEqual([
       "handoverActivations",
+      "handoverPaymentDifferences",
       "handoverReturnBatches",
       "handoverScenario",
     ]);
@@ -244,4 +246,18 @@ describe("return batch facts in the venue", () => {
     );
     expect(isRefusal(error, FOREIGN_KEY_VIOLATION)).toBe(true);
   });
+});
+
+it("keeps separate differences on one receipt and refuses repeats or missing parents", async () => {
+  await insertRaw({ ...(await twoNodes()), scenario: "emergency" });
+  const { saleId } = await seedCashSale(suite.db);
+  const add = (key: string, operation = OPERATION, sale = saleId) =>
+    suite.db.execute(sql`insert into handover_payment_differences
+      (operation_id, sale_id, difference_key, old_box, new_box)
+      values (${operation}, ${sale}, ${key}, '[]', '[]')`);
+  await add("refund:1");
+  await add("refund:2");
+  expect(isRefusal(await captureError(() => add("refund:1")), UNIQUE_VIOLATION)).toBe(true);
+  for (const attempt of [() => add("a", "missing"), () => add("b", OPERATION, "missing")])
+    expect(isRefusal(await captureError(attempt), FOREIGN_KEY_VIOLATION)).toBe(true);
 });

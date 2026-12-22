@@ -3,11 +3,13 @@ import { beforeEach, expect, it } from "vitest";
 import {
   CORE_MIGRATIONS,
   nodes,
+  sales,
+  invoiceSeries,
   type Database,
   handoverActivations,
   handoverReturnBatches,
 } from "@waitron/db";
-import { seedPerson, seedVenue } from "@waitron/db/testing/seed.js";
+import { seedCashSale, seedPerson, seedVenue } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { validateBackupVerificationContribution } from "@waitron/module";
 import { openBackupQuery } from "@waitron/store";
@@ -92,12 +94,12 @@ async function run(
   }
 }
 
-it("declares its copied tables and only activation as immutable, without private inputs or restore effects", () => {
+it("declares its copied tables and both immutable histories, without private inputs or restore effects", () => {
   const owner = validateBackupVerificationContribution(api.HANDOVER_BACKUP_VERIFICATION);
   expect(owner.data).toEqual({
     kind: "custom",
-    tables: ["handover_activations", "handover_return_batches"],
-    immutableTables: ["handover_activations"],
+    tables: ["handover_activations", "handover_return_batches", "handover_payment_differences"],
+    immutableTables: ["handover_activations", "handover_payment_differences"],
     checks: ["data"],
   });
   expect([
@@ -165,6 +167,35 @@ it.each(["missing", "changed", "same"])(
       await restored.db
         .insert(handoverReturnBatches)
         .values({ ...row, batchDigest: kind === "changed" ? "c".repeat(64) : row.batchDigest });
+    expect(await run()).toEqual(kind === "same" ? passed : invalid);
+  },
+);
+
+it.each(["missing", "changed", "same"])(
+  "checks both drawer requests after restore (%s)",
+  async (kind) => {
+    await activate(restored.db);
+    const { saleId, nodeId } = await seedCashSale(original.db);
+    await restored.db.insert(nodes).values({ id: nodeId, name: "Sale" });
+    await restored.db.insert(invoiceSeries).values(await original.db.select().from(invoiceSeries));
+    await restored.db.insert(sales).values(await original.db.select().from(sales));
+    const add = (db: Database, minute: string) => {
+      const refund = (time: string) =>
+        JSON.stringify([
+          {
+            method: "cash",
+            amount: 500,
+            tip: 0,
+            outcome: "completed",
+            at: `2026-10-20T08:${time}:00.000Z`,
+          },
+        ]);
+      db.run(sql`insert into handover_payment_differences
+      (operation_id, sale_id, difference_key, old_box, new_box)
+      values ('cccccccc-cccc-4ccc-8ccc-cccccccccccc', ${saleId}, 'refund:1', ${refund("01")}, ${refund(minute)})`);
+    };
+    add(original.db, "02");
+    if (kind !== "missing") add(restored.db, kind === "changed" ? "03" : "02");
     expect(await run()).toEqual(kind === "same" ? passed : invalid);
   },
 );

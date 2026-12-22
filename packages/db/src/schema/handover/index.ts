@@ -3,3 +3,4 @@
 export { handoverActivations, handoverScenario } from "./activations.js";
 
 export { handoverReturnBatches } from "./return-batches.js";
+export { handoverPaymentDifferences } from "./payment-differences.js";

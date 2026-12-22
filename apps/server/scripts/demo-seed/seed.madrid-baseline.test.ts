@@ -473,6 +473,7 @@ const ADDED_TABLES = [
   "waiter_floats",
   "verifactu_series_conflicts",
   "handover_activations",
+  "handover_payment_differences",
   "handover_return_batches",
   "invoice_correction_refunds",
   "invoice_corrections",

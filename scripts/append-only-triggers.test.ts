@@ -46,6 +46,7 @@ const EXPECTED = [
   "document_page_reprints",
   "drawer_entries",
   "handover_activations",
+  "handover_payment_differences",
   "invoice_correction_refunds",
   "invoice_pdf_downloads",
   "master_keys",
