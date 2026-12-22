@@ -587,7 +587,7 @@ it("previews a saved declaration after restart and refuses changed activity", as
   );
 });
 
-it.each(["ca-ES", "ca-ES-valencia"])(
+it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
   "signs the confirmed language %s and keeps it on replay",
   async (locale) => {
     const s = service();
@@ -644,6 +644,7 @@ it.each([
   [{ statements: { ...request.statements, unrecognised: true } }, "handover.request_invalid"],
   [{ locale: "ca" }, "handover.request_invalid"],
   [{ locale: "es-ES" }, "handover.request_invalid"],
+  [{ locale: "gl" }, "handover.request_invalid"],
   [{ locale: "ca-ES-unknown" }, "handover.request_invalid"],
   [{ provider: "cloud" }, "handover.request_invalid"],
 ] as const)("refuses invalid input %j before any operation is recorded", async (change, code) => {

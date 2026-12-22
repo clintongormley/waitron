@@ -10,6 +10,45 @@ import {
 } from "./codes.js";
 import { formatMoney } from "@waitron/shared";
 
+it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"])(
+  "names known schedule and transfer failures in %s",
+  (locale) => {
+    const generic = codeMessage("unknown", locale);
+    for (const code of [
+      "swap.not_permitted",
+      "swap.return_shift_not_owned",
+      "swap.shift_unavailable",
+      "swap.not_acceptable",
+      "swap.not_found",
+      "shift.not_found",
+      "absence.overlaps",
+    ])
+      expect(codeMessage(code, locale), code).not.toBe(generic);
+
+    const translations = CODE_TABLES.CODE_MESSAGES as Record<string, Record<string, string>>;
+    const messages = [
+      "absence.invalid",
+      "department_transfer.not_allowed",
+      "department_transfer.reason_required",
+    ].map((code) => {
+      const message = codeMessage(code, locale);
+      expect(message, code).toBe(translations[code]?.[locale]);
+      return message;
+    });
+    expect(messages).not.toContain(generic);
+    expect(new Set(messages).size).toBe(3);
+  },
+);
+
+it("explains why a decline failed without implying the transfer stopped", () => {
+  expect(codeMessage("department_transfer.not_allowed", "en")).toBe(
+    "This device cannot handle this transfer.",
+  );
+  expect(codeMessage("department_transfer.reason_required", "en")).toBe(
+    "The reason for declining is missing.",
+  );
+});
+
 it("says that an allergy answer is missing in English and Spanish", () => {
   expect(codeMessage("allergy.unanswered", "en")).toBe("An allergy answer is missing.");
   expect(codeMessage("allergy.unanswered", "es")).toBe("Falta una respuesta sobre alergias.");

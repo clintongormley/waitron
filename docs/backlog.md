@@ -798,7 +798,8 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   The [Galician staff downloads and recovery pack cover](superpowers/plans/2026-12-22-g-a2064-exports.md)
   are staged for preview. The Hours download needs Galician enabled on the server.
   Complete the C125 release checks before offering Galician, including a reload with
-  Galician saved as the staff language.
+  Galician saved as the staff language. Check the [emergency switch and till refusals](superpowers/plans/2026-12-22-g-a2259-languages.md)
+  in the release build.
   [Detail](backlog/languages.md#bundle-regional-languages)
 
 

@@ -132,6 +132,20 @@ describe("installed country packs", () => {
     }
   });
 
+  it.each(["15", "27", "32", "36"])(
+    "Galicia suggests Spanish in %s unless staff chose otherwise",
+    (area) => {
+      const locales = ["gl-ES", "es-ES", "en-GB"] as const;
+      const venue = { country: "ES", area, fallback: "en-GB" } as const;
+      expect(resolveInstalledCountryLocale(locales, venue)).toBe("es-ES");
+      for (const override of ["es-ES", "gl-ES"])
+        expect(resolveInstalledCountryLocale(locales, { ...venue, override })).toBe(override);
+      const receipts = resolveInstalledReceiptLanguageRules(venue);
+      expect(receipts.defaultLocale).toBe("es-ES");
+      expect(receipts.choices).toContain("gl-ES");
+    },
+  );
+
   it("resolves venue locales through installed country and area preferences", () => {
     expect(
       resolveInstalledCountryLocale(["es-ES", "en-GB"], {

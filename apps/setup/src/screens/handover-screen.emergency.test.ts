@@ -5,6 +5,7 @@ import { encodeMasterKeyCode, formatDuration } from "@waitron/shared";
 import { MASTER_KEY_FIELD_WORDS } from "@waitron/recovery-pack/src/i18n/master-key-field.js";
 import { SetupApi, type DriveBackupFile } from "../api/client.js";
 import { invalidFieldsMessage, format, setLocale, t } from "../i18n/t.js";
+import { handoverGl } from "../i18n/strings/handover-gl.js";
 import { handoverEs } from "../i18n/strings/handover.js";
 import {
   DRIVE_BACKUP,
@@ -1468,7 +1469,7 @@ it.each([
   ["es-ES", "es"],
   ["ca-ES", "ca-ES"],
   ["ca-ES-valencia", "ca-ES-valencia"],
-  ["gl-ES", "en"],
+  ["gl-ES", "gl-ES"],
 ])(
   "requires all emergency declarations and explains the one-way choice in %s",
   async (locale, expectedLocale) => {
@@ -1479,6 +1480,10 @@ it.each([
     await proceed(el);
     const action = q<HTMLElement & { disabled: boolean }>(el, "[data-test=emergency-declare]");
     expect(action.disabled).toBe(true);
+    if (locale === "gl-ES") {
+      for (const key of ["sourceSwitchedOff", "noParallelRecovery", "missingTailAccepted"] as const)
+        expect(el.shadowRoot!.textContent).toContain(handoverGl[`handover.emergency.${key}`]);
+    }
     await edit(el, "emergency-reason", "x".repeat(501));
     expect(action.shadowRoot!.querySelector("button")!.disabled).toBe(true);
     await vi.waitFor(() => expect(actions(el)).toContain(invalidFieldsMessage(1)));

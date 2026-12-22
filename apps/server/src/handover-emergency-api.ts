@@ -105,7 +105,7 @@ import { venueTimeZoneIn } from "./venue-time-zone.js";
 export interface Declaration {
   binding: HandoverBinding;
   wordingVersion: "a1018-emergency-v3";
-  locale: "en" | "es" | "ca-ES" | "ca-ES-valencia";
+  locale: "en" | "es" | "ca-ES" | "ca-ES-valencia" | "gl-ES";
   statements: { sourceSwitchedOff: true; noParallelRecovery: true; missingTailAccepted: true };
   reason: string;
   lastCopy: EmergencyCopy;
@@ -213,7 +213,13 @@ function parse(raw: unknown) {
   if (!isRecord(statements) || Object.keys(statements).length !== 3) refuseRequest("statements");
   if (typeof reason !== "string" || reason.trim() === "" || reason.length > 500)
     refuseRequest("reason");
-  if (locale !== "en" && locale !== "es" && locale !== "ca-ES" && locale !== "ca-ES-valencia")
+  if (
+    locale !== "en" &&
+    locale !== "es" &&
+    locale !== "ca-ES" &&
+    locale !== "ca-ES-valencia" &&
+    locale !== "gl-ES"
+  )
     refuseRequest("locale");
   if (provider !== undefined && provider !== null) refuseRequest("provider");
   const expectedCopy = raw.expectedCopy;
