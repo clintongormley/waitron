@@ -14,6 +14,10 @@ describe("waiting page wording", () => {
     for (const line of imports) expect(line).toMatch(/^import type\b/);
   });
 
+  it("matches the Galician Servers guide heading before the address", () => {
+    expect(WAITING_PAGE_WORDS["gl-ES"].title).toEqual(["Este servidor está a agardar por ", ""]);
+  });
+
   it("gives every language the same parts", () => {
     for (const words of Object.values(WAITING_PAGE_WORDS)) {
       expect(words.title).toHaveLength(2);

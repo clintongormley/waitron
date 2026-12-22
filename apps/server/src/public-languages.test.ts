@@ -1,3 +1,4 @@
+import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
 import { waitingPageRoute } from "./waiting-page.js";
 import { escapeHtml } from "./html-page.js";
 import { renderRestrictedPage } from "./restricted-page.js";
@@ -154,7 +155,6 @@ it.each(["gl-ES", "eu-ES"])("renders the waiting page for %s", async (locale) =>
   expect(response.status).toBe(200);
   const html = await response.text();
   expect(html).toContain(locale === "gl-ES" ? '<html lang="gl-ES">' : '<html lang="en">');
-  expect(html).toContain(
-    locale === "gl-ES" ? "Este servidor está a agardar por North" : "This box is waiting for North",
-  );
+  const [before, after] = WAITING_PAGE_WORDS[locale === "gl-ES" ? locale : "en-GB"].title;
+  expect(html).toContain("<h1>" + escapeHtml(before + "North" + after) + "</h1>");
 });
