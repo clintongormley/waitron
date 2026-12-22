@@ -16,17 +16,17 @@
 | Refunds exceed €3.00 tip | €2.00 returned | Another €2.00 returned |
 | Same refund, opposite outcomes | €5.00 completed | €5.00 failed |
 
-**The last row is ineligible on main.** Both sides’ refunds must be complete. #6812 (Lane F, `c73fda1aaf`) allows that failure for matching refund, payment and source box IDs. It also stores distinct excess refunds automatically and alerts separately. Leave both changes to F.
+**The last row is ineligible on main.** Both sides’ refunds must be complete. #6812 (Lane F, `c73fda1aaf`) allows that failure for matching refund, payment and source box IDs. It also stores distinct excess refunds automatically and alerts separately. Leave both changes to F. **Proposed scope pending watcher clearance** — wait for #6812 before enabling acceptance. Its `bill.excess_refund` alert covers the two excess rows without acceptance. If it does not land, return to the watcher before building.
 
 Matching facts, compatible additions and ordinary progress on a pending refund need no decision. Never offer acceptance for pending refunds, forwarded records or different originals.
 
 ## One decision per sale per batch
 
-Keep the stopped box’s warning. On the main, **Manage boxes** (`node.manage`) gives you one ongoing alert, “The boxes disagree about a payment”, with **Go to Servers**. Reading and accepting require **Correct fiscal filing** (`fiscal.remedy`). Without it, show only administrator sign-in in place of details. Administrator has both permissions by default. Manager has neither.
+Keep the stopped box’s warning. On the main box, **Manage boxes** (`node.manage`) gives you one ongoing alert, “The boxes disagree about a payment”, with **Go to Servers**. Reading and accepting require **Correct fiscal filing** (`fiscal.remedy`). Without it, show only administrator sign-in in place of details. Administrator has both permissions by default. Manager has neither.
 
-In the stopped box’s row, replace the waiting and keep-on messages with **Review payment** and the receipt number for each difference. Open a compact comparison of both accounts for that receipt. Distinguish separate entries even with identical figures. Enter a **Reason** (nonblank, up to 500 characters), press **Accept difference** and confirm identity if asked.
+In the stopped box’s row, replace the waiting message and its instruction to leave the box on with **Review payment** and the receipt number for each difference. Open a compact comparison of both accounts for that receipt. Distinguish separate entries even with identical figures. Enter a **Reason** (nonblank, up to 500 characters), press **Accept difference** and confirm identity if asked.
 
-Waitron signs the decision with your account ID, time and reason, and logs the action. No money moves. Nothing filed changes. After the last acceptance show “Restart terraza.local to send its records again.” Use the stopped box’s address here, e.g. “terraza.local”. On retry the main keeps its figures and skips that sale’s incoming payments, settlement and refunds only if the batch and both accounts still match the decision. Later batches can stop again.
+Waitron signs the decision with your account ID, time and reason, and logs the action. Before accepting, show that the stopped box’s differing figures stay out of the main box’s totals. Check the drawer or provider first. Acceptance moves no money and changes nothing filed. Only when the accepted payments account for all outstanding rows in the batch, show “Restart terraza.local to send its records again.” Use the stopped box’s address. Otherwise identify what still differs without promising completion. On retry the main keeps its figures and skips that sale’s incoming payments, settlement and refunds only if the batch and both accounts still match the decision. Later batches can stop again.
 
 ## Current design
 
@@ -36,12 +36,12 @@ Waitron signs the decision with your account ID, time and reason, and logs the a
 ## Pieces used
 
 - `servers-table.ts` waiting line, `alert-row.ts` and `alert-format.ts`, `dashboard-read-notice.ts`, `order-detail-dialog.ts` payment words, `formatMoney` (`money-format.ts`) and `formatRecentMinute` (`date-time.ts`).
-- `wt-modal.ts`, `wt-textarea.ts`, `wt-form-actions.ts` and `wt-button.ts` for comparison, reason, refusal and action. `leave-controller.ts` for drafts, Dashboard Kit’s `contract.ts` and `fresh-sign-in-dialog.ts` for sign-in.
+- Keep the comparison local to Servers. Use `wt-modal.ts`, `wt-textarea.ts`, `wt-form-actions.ts` and `wt-button.ts` for comparison, reason, refusal and action. `leave-controller.ts` for drafts, Dashboard Kit’s `contract.ts` and Dashboard’s `widgets/fresh-sign-in-dialog.ts` for sign-in.
 
 ## One PR after approval
 
-- [ ] `return-records.real.test.ts` first. Two sales, alert until both accepted. Share the verified GET `/management-api/return-clashes` read between the alert and a compact Servers view using `readInvoiceNumbers`. Omit raw evidence. Only current, eligible, unaccepted groups with outstanding payment rows for that sale prompt or alert.
-- [ ] `servers-payment-clashes.test.ts` first. Check access, comparison, blank reason, stale refusal and restart. Retry POST `/management-api/return-clashes/:clashId/accept` with unchanged `actionKey` and reason. Refresh both views. Check drafts in `.unsaved.test.ts`. Rerun `return-records`, `handover-return`, `write-path.e2e`, `inmutabilidad` and `guide-content`. Update all five languages and both A1342 pointers.
+- [ ] `return-records.real.test.ts` first. Two sales, alert until both accepted. Share the verified GET `/management-api/return-clashes` read between the alert and a compact Servers view using `readInvoiceNumbers`. Omit raw evidence. Use one selection for both. Start from `openFacts` for the waiting source only. No prompt or alert after abandonment, completion or a late return without an open takeover. Limit verification to the latest recorded clash inventory for that source during this takeover, in event order, before checking signatures and matching current facts. If ambiguous, offer no acceptance. Only eligible, unaccepted differences with outstanding payment rows for that sale get buttons. For a current ineligible payment, name the receipt and say the difference cannot be accepted here. No historical scan of signed payloads on every bell poll.
+- [ ] `servers-payment-clashes.test.ts` first. Check access, comparison, blank reason, stale refusal and restart. Retry POST `/management-api/return-clashes/:clashId/accept` with unchanged `actionKey` and reason for the same person only. On a change of user reload before a new decision. Refresh both views. Check drafts in `.unsaved.test.ts`. Rerun `return-records`, `handover-return`, `write-path.e2e`, `inmutabilidad` and `guide-content`. Update all five languages and both A1342 pointers.
 
 Land-check:
 product: 350-530
@@ -50,6 +50,7 @@ files:
 - apps/server/src/return-clash-acceptance.ts
 - apps/server/src/return-records.real.test.ts
 - apps/server/src/boot.ts
+- apps/server/src/alert-sources*.ts
 - apps/server/src/guide/*/servers.md
 - apps/dashboard/src/dashboard-app.ts
 - apps/dashboard/src/api/servers-api.ts
