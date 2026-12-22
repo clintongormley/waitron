@@ -467,7 +467,7 @@ async function attachExtra(
     const list = await createExtraList(
       tx,
       {
-        name: "Pan",
+        name: "Bread",
         customerName: null,
         kitchenName: null,
         minPicks: 0,
