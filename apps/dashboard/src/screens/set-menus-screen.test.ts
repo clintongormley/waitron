@@ -468,6 +468,21 @@ describe("a dish's variants address", () => {
     await expect.element(dialog).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["the Customer menu tab", "tab", "Customer menu", `${list}/view/customer`],
+    ["the list link", "link", "Set menus", "/set-menus"],
+  ] as const)(
+    "clears the variants from the address with %s, while the set menu is loading",
+    async (_, role, name, left) => {
+      await openAt(address, () => new Promise(() => {}));
+      const control = page.getByRole(role, { name, exact: true });
+      await expect.element(control).toBeVisible();
+      expect(location.pathname).toBe(address);
+      await control.click();
+      await expect.poll(() => location.pathname).toBe(left);
+    },
+  );
+
   it("keeps the choices being edited when a refresh behind the window drops the dish", async () => {
     let reply!: (value: typeof wineDetails) => void;
     const read = vi
