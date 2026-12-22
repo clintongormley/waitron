@@ -56,7 +56,6 @@ export function renderInvoiceEmailDialog(
       address: t("invoice.email"),
       ...(note ? { note } : {}),
       invalid: t("invoice.email_invalid"),
-      fixFields: "",
       send: t("action.send"),
       cancel: t("action.cancel"),
     }}

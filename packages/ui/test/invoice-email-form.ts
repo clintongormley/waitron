@@ -12,7 +12,6 @@ export const emailLabels = {
   heading: "Send by email",
   address: "Customer email",
   invalid: "Enter a valid address.",
-  fixFields: "Correct the marked fields.",
   send: "Send",
   cancel: "Cancel",
 };

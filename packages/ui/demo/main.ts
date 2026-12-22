@@ -625,7 +625,6 @@ for (const el of app.querySelectorAll<HTMLElement>(".panel")) {
     heading: "Send by email",
     address: "Customer email",
     invalid: "Enter a valid email address.",
-    fixFields: "Correct the marked fields.",
     send: "Send",
     cancel: "Cancel",
   };

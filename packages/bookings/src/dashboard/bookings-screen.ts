@@ -967,7 +967,6 @@ export class BookingsScreen extends LitElement {
           heading: this.emailing === null ? "" : emailHeading(this.emailing.payment),
           address: t("payment.email_address"),
           invalid: t("payment.email_invalid"),
-          fixFields: "",
           send: t("payment.email_send"),
           cancel: t("action.cancel"),
         }}

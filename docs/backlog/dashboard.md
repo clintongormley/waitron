@@ -145,9 +145,13 @@ box at `https://waitron.local`. What is left needs an iPhone, a security key or 
 
 ## Bundle: Form implementation leftovers
 
-Remove the old form correction message after the remaining Till forms stop using it.
-[A1879 plan](../superpowers/plans/2026-12-05-a1879-refusal-copy.md)
-
+- **Report a problem repeats a marked field above its buttons** (found in A2227, 2026-12-21). When the
+  description is too long or holds an unsupported character, the window marks the box and also shows
+  a line above the buttons: "Check your description." on the Dashboard and in setup, "The description
+  was not accepted." on the till. A dialog shows no such line ([DESIGN.md](../../DESIGN.md), Error;
+  [Forms](../developers/design-system.md#forms)). The words under the box can stay: a field's own
+  message may say what to enter. All three use `packages/ui/src/components/wt-report-dialog.ts`, so
+  removing its `invalid` words fixes them together.
 - **Loose ends left by C47 (#838/#839/#840/#841).**
   [Detail](dashboard.md#loose-ends-left-by-c47-838839840841)
 
@@ -598,8 +602,8 @@ forms receive field messages from their parent screen.
     `packages/ui-core` and `packages/ui`, the `packages/ui` workbench demo
     (`packages/ui/demo/main.ts`) and the consumer test page `packages/ui-core/test/consumer/main.ts`,
     which `packages/ui-core/test/package-consumer.test.mjs` loads, still use it. Waitron Cloud's portal
-    also uses it (`waitron-cloud/apps/portal/src/screens.ts:14,68`, `app.ts:227`; watcher checked
-    2026-11-10, read, not run), pinned at ui-core 0.2.1. Keep its published export while that
+    also uses it (`waitron-cloud/apps/portal/src/screens.ts` and `app.ts`; checked 2026-12-21, read,
+    not run), pinned at ui-core 0.2.161. Keep its published export while that
     consumer remains.
 
 
