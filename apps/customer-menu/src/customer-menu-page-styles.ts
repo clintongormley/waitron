@@ -463,10 +463,6 @@ export const customerMenuPageStyles = [
       color: var(--wt-color-text-muted);
       font-size: var(--wt-font-size-sm);
     }
-    .report-link:focus-visible {
-      outline: var(--wt-focus-ring);
-      outline-offset: var(--wt-focus-offset);
-    }
     @container (min-width: 640px) {
       article[data-dish-lines] .dish {
         border-block-end: 1px solid var(--wt-menu-dish-line);

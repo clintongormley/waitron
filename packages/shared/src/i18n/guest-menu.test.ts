@@ -54,8 +54,8 @@ it("keeps the venue's allergy warning for guests requesting Basque", () => {
 it.each([
   ["en-GB", "Report illegal content", "en"],
   ["es-MX", "Denunciar contenido ilegal", "es"],
-  ["ca-ES", "Denunciar contingut il·legal", "es"],
-  ["ca-ES-valencia", "Denunciar contingut il·legal", "es"],
+  ["ca-ES", "Denuncia contingut il·legal", "es"],
+  ["ca-ES-valencia", "Denuncia contingut il·legal", "es"],
   ["gl", "Denunciar contido ilegal", "es"],
   ["de", "Report illegal content", "en"],
 ])(

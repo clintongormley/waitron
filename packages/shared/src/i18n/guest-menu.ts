@@ -37,7 +37,7 @@ selectedAllergen|Contains a selected allergen|Contiene un alérgeno seleccionado
 unreviewedAllergens|Allergens not reviewed|Alérgenos sin revisar|Al·lèrgens sense revisar|Alérxenos sen revisar
 variants|Variants|Variantes|Variants|Variantes
 perPerson|{price} per person|{price} por persona|{price} per persona|{price} por persoa
-reportContent|Report illegal content|Denunciar contenido ilegal|Denunciar contingut il·legal|Denunciar contido ilegal
+reportContent|Report illegal content|Denunciar contenido ilegal|Denuncia contingut il·legal|Denunciar contido ilegal
 `
   .trim()
   .split("\n")
