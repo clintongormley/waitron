@@ -3045,7 +3045,7 @@ describe("till-app: comping a stored counter order", () => {
 
     it.each([
       ["says why when the dish's cancellation cannot be read", "refused"],
-      ["stays closed when the dish is read on another bill", "moved"],
+      ["stays closed and says the dish changed when it is read on another bill", "moved"],
     ])("%s", async (_, answer) => {
       const el = await retrieved({
         getCancellation:
@@ -3057,8 +3057,9 @@ describe("till-app: comping a stored counter order", () => {
       await flush(el);
       expect(api.getCancellation).toHaveBeenCalledOnce();
       expect(cancelSheet(el)).toBeNull();
-      if (answer === "refused")
-        expect(banner(el)!.textContent!.trim()).toBe(codeMessage("bill.other_party"));
+      expect(banner(el)?.textContent?.trim()).toBe(
+        codeMessage(answer === "refused" ? "bill.other_party" : "tab.cancel_context_changed"),
+      );
     });
 
     it("closes on Escape, sending nothing", async () => {

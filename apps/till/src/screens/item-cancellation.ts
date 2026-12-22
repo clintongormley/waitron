@@ -701,10 +701,10 @@ export class ItemCancellation {
         { signal: opening.controller.signal, ...lineIds },
       );
       if (this.host.cancelItemRead !== opening || !this.cancellationCurrent(opening)) return;
-      if (consent.billId !== billId) return;
       if (
-        reopen !== undefined &&
-        !cancelLeft({ lineId: target.lineId, lineIds: target.lineIds, consent })
+        consent.billId !== billId ||
+        (reopen !== undefined &&
+          !cancelLeft({ lineId: target.lineId, lineIds: target.lineIds, consent }))
       ) {
         this.host.errorKey = { code: "tab.cancel_context_changed" };
         return;

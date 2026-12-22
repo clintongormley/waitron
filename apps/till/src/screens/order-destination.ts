@@ -274,13 +274,15 @@ export class OrderDestination extends LitElement {
     const o = this.options;
     this.refusal = "";
     const visit = o.store.loadGeneration;
+    const session = o.operatorSession();
+    const left = () => visit !== o.store.loadGeneration || session !== o.operatorSession();
     const api = o.api();
     if (o.placing() || o.refuseUnreadBasket(false) || o.refuseOverLimit(true)) return;
     o.setPlacing(true);
     try {
       const [tables, zones] = await Promise.all([api.getTablesState(), api.listZones()]);
       const bills = await openBills(api, tables, zones).catch(() => undefined);
-      if (visit === o.store.loadGeneration && this.isConnected && o.store.unplaced) {
+      if (!left() && this.isConnected && o.store.unplaced) {
         this.conflict = undefined;
         this.named = undefined;
         this.bills = bills?.filter(({ order, table }) => {
@@ -293,7 +295,7 @@ export class OrderDestination extends LitElement {
         this.floor = { tables, zones, visit };
       }
     } catch {
-      if (visit === o.store.loadGeneration) o.say("place.error");
+      if (!left()) o.say("place.error");
     } finally {
       o.setPlacing(false);
     }
@@ -321,15 +323,24 @@ export class OrderDestination extends LitElement {
     const { id } = bill.order;
     const placed = [...o.store.lines];
     const payload = o.basketPayload();
+    const session = o.operatorSession();
+    const left = () =>
+      this.floor !== floor ||
+      floor.visit !== o.store.loadGeneration ||
+      session !== o.operatorSession() ||
+      !this.isConnected;
     this.refusal = "";
     o.setPlacing(true);
     try {
       const order = await o.api().retrievePlacedOrder(id);
+      if (left()) return o.setPlacing(false);
       if (!order.zoneId || !order.canAddRound) throw { code: "working_order.not_placed" };
       const zoneId = order.zoneId;
       const preview = await this.#preview(zoneId, placed, true);
-      if (this.floor !== floor || floor.visit !== o.store.loadGeneration || !this.isConnected)
+      if (left()) {
+        this.refusal = "";
         return o.setPlacing(false);
+      }
       if (!preview || payload !== o.basketPayload()) throw { code: "place.error" };
       const send = () => {
         if (o.placing()) return;
@@ -348,7 +359,7 @@ export class OrderDestination extends LitElement {
         return;
       }
     } catch (error) {
-      if (this.floor === floor) {
+      if (!left()) {
         this.named = undefined;
         this.refusal ||=
           (error as { code?: string })?.code === "working_order.not_placed"
@@ -409,6 +420,11 @@ export class OrderDestination extends LitElement {
     const unlock = store.lockEdits();
     let preview;
     this.refusal = "";
+    let placing = true;
+    const release = () => {
+      if (placing) o.setPlacing(false);
+      placing = false;
+    };
     o.setPlacing(true);
     try {
       if (label && (!(await saveCollectionName(o, label, current)) || !current())) return;
@@ -495,7 +511,7 @@ export class OrderDestination extends LitElement {
         if (!moved || !current()) return;
         if (named) {
           this.floor = undefined;
-          o.setPlacing(false);
+          release();
           o.clearBasket();
           void o.refreshListsAfterWrite(session, [
             ["waiting", "refresh.waiting_after_place"],
@@ -536,7 +552,7 @@ export class OrderDestination extends LitElement {
             (await o.recoverSettlingEdit(named.bill.order.id, error, "counter", current))
           ) {
             this.floor = undefined;
-            o.setPlacing(false);
+            release();
             o.clearBasket();
             return;
           }
@@ -545,7 +561,7 @@ export class OrderDestination extends LitElement {
           if (!gone || !current()) throw error;
           if (named) {
             this.floor = undefined;
-            o.setPlacing(false);
+            release();
             o.clearBasket();
             void o.refreshListsAfterWrite(session, [
               ["waiting", "refresh.waiting_after_place"],
@@ -577,13 +593,13 @@ export class OrderDestination extends LitElement {
       const e = error as { code?: string; menuItemId?: string; reason?: string; extraId?: string };
       if (named && e?.code === "menu.version_changed") {
         unlock();
-        o.setPlacing(false);
+        release();
         await this.#choose(named.bill, true);
         return;
       }
       if (selected && e?.code === "party.out_of_date") {
         unlock();
-        o.setPlacing(false);
+        release();
         await this.open();
         if (!current()) return;
       }
@@ -614,7 +630,7 @@ export class OrderDestination extends LitElement {
       return;
     } finally {
       unlock();
-      if (current()) o.setPlacing(false);
+      release();
     }
     if (!current()) return;
     this.floor = undefined;

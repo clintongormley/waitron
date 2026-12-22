@@ -3262,6 +3262,7 @@ describe("a handheld's zones", () => {
     return { el, api, screen, sheet, pick };
   }
 
+  const destination = (el: TillApp) => el.shadowRoot!.querySelector("till-order-destination")!;
   const roundReads = [
     ["A name", "listZoneOffers", 0],
     ["Sam", "parkOrder", 0],
@@ -3302,6 +3303,92 @@ describe("a handheld's zones", () => {
       expect(sent()).toEqual(before);
       expect(appRefusals(el)).toHaveLength(0);
       expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).toBeNull();
+      expect(destination(el).options.placing()).toBe(false);
+    },
+  );
+
+  const setMenu = (store: TillCounterScreen["store"]) => (store.lines[0]!.setMenuId = "lunch");
+  it.each([
+    ["the order is read", "retrievePlacedOrder"],
+    ["the order's read fails", "retrievePlacedOrder", { code: "server.internal" }],
+    ["its zone's prices are read", "listZoneOffers"],
+    ["a refused dish's prices are read", "listZoneOffers", undefined, setMenu],
+  ] as const)(
+    "choosing a named order sends and says nothing when the next person signs in before %s",
+    async (_case, method, failure?, change?) => {
+      const { el, api, screen, sheet, pick } = await readyForOpenBill("Sam");
+      change?.(screen.store);
+      const calls = api as unknown as Record<string, Mock>;
+      const held = holdNext(calls[method], failure);
+      await pick();
+      await held.asked;
+      await signOut(el);
+      await signIn(el, "ben", "Ben");
+      const sent = () =>
+        ["retrievePlacedOrder", "listZoneOffers", "parkOrder", "moveBill"].map(
+          (each) => calls[each]!.mock.calls.length,
+        );
+      const before = sent();
+      const placing = () => destination(el).options.placing();
+      expect(placing()).toBe(true);
+      held.release();
+      await expect.poll(placing).toBe(false);
+      await el.updateComplete;
+      expect(sent()).toEqual(before);
+      expect(screen.store.lines).toHaveLength(1);
+      expect(appRefusals(el)).toHaveLength(0);
+      expect(sheet.element().shadowRoot!.querySelector(".form-message")).toBeNull();
+    },
+  );
+
+  it("a sent named order read late leaves the next person's own Send busy", async () => {
+    const { el, api, screen, pick } = await readyForOpenBill("Sam");
+    const calls = api as unknown as Record<string, Mock>;
+    const read = calls.retrievePlacedOrder!;
+    read.mockImplementationOnce(read.getMockImplementation()!);
+    const reread = holdNext(read);
+    await pick();
+    await reread.asked;
+    await signOut(el);
+    await signIn(el, "ben", "Ben");
+    el.startNewOrder();
+    await vi.waitFor(() => expect(screen.store.unplaced).toBe(true));
+    await vi.waitFor(() => expect(counter(el)?.products.length).toBeGreaterThan(0));
+    screen.store.addProduct(counter(el)!.products[0]!, "1");
+    const tables = holdNext(calls.listZones);
+    emitOrder(counter(el)!, "place-order");
+    await tables.asked;
+    reread.release();
+    await read.mock.results.at(-1)!.value;
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(destination(el).options.placing()).toBe(true);
+    tables.release();
+    await expect.poll(() => destination(el).options.placing()).toBe(false);
+  });
+
+  it.each([
+    ["answers", undefined],
+    ["fails", { code: "server.internal" }],
+  ])(
+    "asking where the basket goes shows the next person nothing when the tables' read %s late",
+    async (_case, failure) => {
+      const { el, api } = await mount(selection(["room", "shop"], "room"));
+      await navigate(el, "Menu");
+      await vi.waitFor(() => expect(counter(el)?.products.length).toBeGreaterThan(0));
+      const screen = counter(el)!;
+      screen.store.addProduct(screen.products[0]!, "1");
+      const held = holdNext(api.listZones, failure);
+      emitOrder(screen, "place-order");
+      await held.asked;
+      await signOut(el);
+      await signIn(el, "ben", "Ben");
+      const placing = () => destination(el).options.placing();
+      expect(placing()).toBe(true);
+      held.release();
+      await expect.poll(placing).toBe(false);
+      await el.updateComplete;
+      expect(destination(el).shadowRoot!.querySelector("wt-step-sheet")).toBeNull();
+      expect(appRefusals(el)).toHaveLength(0);
     },
   );
 
