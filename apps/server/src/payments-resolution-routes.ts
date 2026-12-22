@@ -1,7 +1,13 @@
 import type { BillPaymentDeps } from "./bill-payment-types.js";
 import type { TradingContext } from "./trading-context.js";
 import "./errors.js";
-import { type Transaction, workingOrders, billPayments, devices } from "@waitron/db";
+import {
+  type Transaction,
+  receivedBeforeTip,
+  workingOrders,
+  billPayments,
+  devices,
+} from "@waitron/db";
 import {
   type AbandonedAttemptOutcome,
   type CardProviderContribution,
@@ -277,9 +283,9 @@ export function mountPaymentsResolutionRoutes(
           bill.attestationNote === "Retained confirmed remaining money"
         ) {
           if (
-            compareDecimal(decimal(seen.applied), centsToDecimal(bill.applied)) !== 0 ||
+            compareDecimal(decimal(seen.applied), centsToDecimal(receivedBeforeTip(bill))) !== 0 ||
             compareDecimal(decimal(seen.tip), centsToDecimal(bill.tip)) !== 0 ||
-            decimalToCents(decimal(seen.remaining)) !== bill.applied + bill.tip
+            decimalToCents(decimal(seen.remaining)) !== receivedBeforeTip(bill) + bill.tip
           )
             throw new AppError("management.request_invalid", { field: "remaining" });
           return {

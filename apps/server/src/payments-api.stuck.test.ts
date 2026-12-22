@@ -1957,6 +1957,29 @@ describe("provider-confirmed partial-refund release", () => {
     expect((await billPaymentOf(bill!)).state).toBe("pending");
   });
 
+  it("replays the retained allocation when day close has set some of it aside", async () => {
+    const { v, bill, payment, evidence } = await partial({ bill: "pending" });
+    evidence.refunds.pop();
+    const retain = () => post(v, retainPath(payment.id), allocation);
+    const original = await retain();
+    expect(original.status).toBe(200);
+    await suite.db
+      .update(billPayments)
+      .set({ applied: 100, held: 10 })
+      .where(eq(billPayments.id, bill!));
+    const replay = await retain();
+    expect(replay.status).toBe(200);
+    expect(await replay.json()).toMatchObject({
+      applied: "1.10",
+      tip: "0.00",
+      outstanding: "0.40",
+    });
+    expect(
+      (await post(v, retainPath(payment.id), { ...allocation, applied: "1.00", remaining: "1.00" }))
+        .status,
+    ).toBe(400);
+  });
+
   it("retains net money and collects only the remainder", async () => {
     const { v, orderId, payment, evidence, lookup } = await partial({ bill: "pending" });
     evidence.refunds.pop();

@@ -396,6 +396,19 @@ describe("A1515 a bill left owing less than it was paid", () => {
         { id: paymentIds[1], held: "3.00", refundableWithoutOwing: "3.00" },
       ],
     });
+    expect(
+      (
+        await giveBack(billId, paymentIds[1]!, "3.00", randomUUID(), {
+          overpaid: true,
+          asManager: true,
+        })
+      ).status,
+    ).toBe(200);
+    expect(await balanceOf(billId)).toMatchObject({
+      received: "10.00",
+      outstanding: "0.00",
+      overpaid: "2.00",
+    });
   });
 
   it.each(["keep", "refund"])("finds the undecided balance until staff %s it", async (decision) => {
@@ -427,6 +440,11 @@ describe("A1515 a bill left owing less than it was paid", () => {
       expect(await rows()).toEqual([]);
     }
     expect(await reopen()).toMatchObject({ status: 200 });
+    expect(await balanceOf(billId)).toMatchObject({
+      received: "10.00",
+      outstanding: "0.00",
+      overpaid: "0.00",
+    });
   });
 
   it("shows cash held at day close as refundable without printing it as change", async () => {
@@ -799,6 +817,19 @@ describe("A1515 a bill left owing less than it was paid", () => {
     expect(await invoicesOf(billId)).toEqual(["10.00"]);
   });
 
+  it("keeps an unsent dish on the second bill when the first closes", async () => {
+    const { billId, partyId } = await overpaidBill();
+    const empty = await send(venue.app, venue.cookie, "POST", `/api/parties/${partyId}/bills`, {
+      expectedPartyRevision: await partyRevisionOf(venue, billId),
+    });
+    expect(empty.status).toBe(200);
+    const second = empty.json.billId as string;
+    const draft = await saveDish(partyId, second, coffee);
+    expect((await closeBillOnNextDay(venue, billId)).outcome.kind).toBe("issued");
+    expect(await statusOf(venue, second)).toBe("open");
+    expect((await submitDish(partyId, second, draft)).status).toBe(200);
+  });
+
   it("frees the table with an empty second bill at day close", async () => {
     const { billId, partyId } = await overpaidBill();
     const empty = await send(venue.app, venue.cookie, "POST", `/api/parties/${partyId}/bills`, {
@@ -807,19 +838,48 @@ describe("A1515 a bill left owing less than it was paid", () => {
     expect(empty.status).toBe(200);
     expect((await closeBillOnNextDay(venue, billId)).outcome.kind).toBe("issued");
     expect(await statusOf(venue, empty.json.billId as string)).toBe("abandoned");
+    expect(venue.db.all(sql`select state from parties where id = ${partyId}`)).toEqual([
+      { state: "closed" },
+    ]);
+    expect(
+      venue.db.all(sql`select table_id from party_tables where party_id = ${partyId}`),
+    ).toEqual([]);
   });
 
-  it.each(["cash", "card"] as const)(
-    "returns a tip kept before day close only once with extra %s held",
-    async (method) => {
-      const { billId, partyId, paymentId } = await overpaidBill(method, true);
+  it.each([
+    ["cash", "6.00"],
+    ["card", "6.00"],
+    ["cash", "13.00"],
+    ["card", "13.00"],
+  ] as const)(
+    "returns a tip kept before day close only once with extra %s held on a €%s meal",
+    async (method, meal) => {
+      async function cancelledDish() {
+        const { tabId: billId, partyId } = await seatedWith(
+          venue,
+          "Croquettes",
+          "Croquettes",
+          "Croquettes",
+        );
+        const paymentId = await take(billId, method, "25.00");
+        expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 3)).status).toBe(
+          200,
+        );
+        return { billId, partyId, paymentId };
+      }
+      const { billId, partyId, paymentId } =
+        meal === "13.00" ? await cancelledDish() : await overpaidBill(method, true);
       const draft = await saveDish(partyId, billId, coffee);
       expect((await keepAsTip(billId, "5.00")).status).toBe(200);
       expect((await submitDish(partyId, billId, draft)).status).toBe(200);
-      await payForCroquettes(partyId, billId, 2);
+      if (meal === "13.00")
+        expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 2)).status).toBe(
+          200,
+        );
+      else await payForCroquettes(partyId, billId, 2);
       expect((await closeBillOnNextDay(venue, billId)).outcome.kind).toBe("issued");
       expect(await balanceOf(billId)).toMatchObject({
-        received: "6.00",
+        received: meal,
         outstanding: "0.00",
         overpaid: "7.00",
       });
@@ -840,7 +900,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
         ).status,
       ).toBe(200);
       expect(
-        (await giveBack(billId, paymentId, "6.00", randomUUID(), { asManager: true })).status,
+        (await giveBack(billId, paymentId, meal, randomUUID(), { asManager: true })).status,
       ).toBe(200);
     },
   );

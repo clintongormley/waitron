@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { afterEach, expect, it, vi } from "vitest";
 import { withTransaction } from "@waitron/db";
@@ -111,7 +112,7 @@ it.each(["cash", "card"] as const)(
   },
 );
 
-it("counts the whole mixed payment on the meal day and just the tip the next day", async () => {
+it.each(["keep", "refund"])("counts the mixed payment before a later %s", async (choice) => {
   vi.setSystemTime(new Date("2026-11-22T12:00:00.000Z"));
   const venue = await provisionBillVenue(suite.db);
   const { tabId: id } = await seatedWith(
@@ -150,6 +151,44 @@ it("counts the whole mixed payment on the meal day and just the tip the next day
       ],
     },
   });
+  const paymentId = (paid.json.payment as { id: string }).id;
+  expect(
+    venue.db.all(
+      sql`select id, held from bill_payments where working_order_id = ${id} and held > 0`,
+    ),
+  ).toEqual([{ id: paymentId, held: 1000 }]);
+  if (choice === "refund") {
+    const refunded = await send(
+      venue.appAt(clockAtIso("2026-11-23T12:00:00.000Z")),
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${id}/payments/${paymentId}/refunds`,
+      {
+        submissionId: randomUUID(),
+        overpaid: true,
+        appliedAmount: "10.00",
+        tipAmount: "0.00",
+        reason: "Extra",
+        override: { personId: venue.adminId, pin: "1234" },
+      },
+    );
+    expect(refunded.status).toBe(200);
+    expect(await report("2026-11-22")).toEqual(opening);
+    expect(await report("2026-11-23")).toMatchObject({
+      heldToGiveBack: "0.00",
+      cash: {
+        tenderTotal: "-10.00",
+        tipTotal: "0.00",
+        byOrigin: [
+          {
+            cashTakings: "0.00",
+            byMethod: expect.arrayContaining([{ method: "card", amount: "-10.00", tip: "0.00" }]),
+          },
+        ],
+      },
+    });
+    return;
+  }
   const kept = await send(
     venue.appAt(clockAtIso("2026-11-23T12:00:00.000Z")),
     venue.cookie,
