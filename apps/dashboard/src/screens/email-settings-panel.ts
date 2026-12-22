@@ -8,7 +8,7 @@ import {
 import { LitElement, css, html, nothing, type TemplateResult, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
-import { baseStyles } from "@waitron/ui";
+import { formMessage, formMessageStyles, baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 import "../widgets/email-settings-form.js";
@@ -36,6 +36,7 @@ export class EmailSettingsPanel extends LitElement {
     FirstListRead.insideCardStyles,
     dashboardReadNoticeStyles,
     baseStyles,
+    formMessageStyles,
     css`
       :host {
         display: block;
@@ -64,9 +65,6 @@ export class EmailSettingsPanel extends LitElement {
         display: flex;
         flex-wrap: wrap;
         gap: var(--wt-space-2);
-      }
-      .error {
-        color: var(--wt-color-danger);
       }
       a {
         color: var(--wt-color-primary-text);
@@ -235,6 +233,12 @@ export class EmailSettingsPanel extends LitElement {
     const cloudStatus = needsAdmin
       ? "email.cloud.unsupported_admin"
       : (this.cloudMessage ?? (view?.cloudStaffEmail ? "email.cloud.last_on" : "email.cloud.off"));
+    const cloudRefused = [
+      "email.cloud.unsupported",
+      "email.cloud.unsupported_admin",
+      "email.cloud.failed",
+      "email.cloud.blocked",
+    ].includes(cloudStatus);
     return html`<section class="card" aria-labelledby="email-settings-heading">
       <h2 id="email-settings-heading">${t("email.settings.heading")}</h2>
       ${
@@ -313,9 +317,13 @@ export class EmailSettingsPanel extends LitElement {
       }
       ${
         view?.cloudStaffEmail !== undefined
-          ? html`<p role="status" data-test="cloud-status">
-                ${t(cloudStatus === "email.cloud.on" && view.mode === "smtp" ? "email.cloud.smtp" : cloudStatus)}
-              </p>
+          ? html`${
+                cloudRefused
+                  ? html`<div data-test="cloud-status">${formMessage(t(cloudStatus))}</div>`
+                  : html`<p role="status" data-test="cloud-status">
+                      ${t(cloudStatus === "email.cloud.on" && view.mode === "smtp" ? "email.cloud.smtp" : cloudStatus)}
+                    </p>`
+              }
               <div class="actions">
                 <wt-button
                   data-test="cloud-enable"

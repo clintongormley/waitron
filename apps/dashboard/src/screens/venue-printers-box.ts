@@ -12,6 +12,10 @@ import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
 import { pagePrinterChoices, printerChoiceDetail, type ChoicePrinter } from "../i18n/domain.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { settingsCard, settingsCardStyles } from "../widgets/settings-card.js";
 
 type Choice = ChoicePrinter & { id: string; name: string };
@@ -30,6 +34,7 @@ export class VenuePrintersBox extends LitElement {
   static override styles = [
     baseStyles,
     settingsCardStyles,
+    dashboardReadNoticeStyles,
     css`
       :host {
         display: block;
@@ -58,6 +63,7 @@ export class VenuePrintersBox extends LitElement {
   @property({ attribute: false }) printers: readonly Printer[] = [];
   @property({ attribute: false }) pagePrinters: readonly PagePrinterRow[] = [];
   @state() private draft?: Draft;
+  @state() private refreshFailure?: { error: unknown };
   @state() private error?: string;
   /** The picker a refused save named: the box offers only printers whose kind fits, so the
    * server's `management.request_invalid` about one means its printer was switched off. */
@@ -78,6 +84,7 @@ export class VenuePrintersBox extends LitElement {
     ++this.#generation;
     this.#scope?.dispose();
     this.#scope = undefined;
+    this.refreshFailure = undefined;
     this.draft = undefined;
     this.saving = false;
     super.disconnectedCallback();
@@ -137,6 +144,7 @@ export class VenuePrintersBox extends LitElement {
     this.saving = true;
     this.error = undefined;
     this.refused = undefined;
+    this.refreshFailure = undefined;
     try {
       const saved = await this.api.saveVenuePrinters({ ...draft, revision: this.#revision });
       if (generation !== this.#generation) return;
@@ -165,6 +173,7 @@ export class VenuePrintersBox extends LitElement {
     try {
       const fresh = await this.api.getVenuePrinters();
       if (generation !== this.#generation) return;
+      this.refreshFailure = undefined;
       const doc = this.#reset(this.#take(fresh));
       this.draft = {
         receiptPrinterId:
@@ -178,7 +187,18 @@ export class VenuePrintersBox extends LitElement {
       };
       this.#scope!.changed();
     } catch (error) {
-      if (generation === this.#generation) this.error = codeOf(error);
+      if (generation === this.#generation) this.refreshFailure = { error };
+    }
+  }
+
+  async #retry(): Promise<void> {
+    if (!this.draft || this.saving) return;
+    const generation = this.#generation;
+    this.saving = true;
+    try {
+      await this.#reread(this.draft, generation);
+    } finally {
+      if (generation === this.#generation) this.saving = false;
     }
   }
 
@@ -236,6 +256,16 @@ export class VenuePrintersBox extends LitElement {
         <div class="pickers">
           ${this.#picker("receipt", receipts)} ${this.#picker("invoice", invoices)}
         </div>
+        ${
+          this.refreshFailure
+            ? dashboardReadNotice(
+                this.refreshFailure.error,
+                () => this.#retry(),
+                t("printers.venue_heading"),
+                this.saving,
+              )
+            : nothing
+        }
         <wt-form-actions .error=${message}>
           <wt-button
             data-test="venue-printers-save"

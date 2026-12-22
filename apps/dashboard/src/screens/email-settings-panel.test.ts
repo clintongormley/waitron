@@ -608,7 +608,9 @@ it("says the browser blocked the Cloud approval tab and asks Cloud for nothing",
   try {
     q(el, "[data-test=cloud-enable]")!.click();
     await vi.waitFor(() =>
-      expect(q(el, "[data-test=cloud-status]")?.textContent).toContain(t("email.cloud.blocked")),
+      expect(q(el, "[data-test=cloud-status] .form-message[role=alert]")?.textContent).toContain(
+        t("email.cloud.blocked"),
+      ),
     );
     expect(client.startStaffEmailApproval).not.toHaveBeenCalled();
   } finally {

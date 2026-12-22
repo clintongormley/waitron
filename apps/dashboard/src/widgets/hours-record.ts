@@ -81,9 +81,6 @@ export class HoursRecord extends LitElement {
       time {
         font-variant-numeric: tabular-nums;
       }
-      .error {
-        color: var(--wt-color-danger);
-      }
       dl {
         display: grid;
         grid-template-columns: auto minmax(0, 1fr);

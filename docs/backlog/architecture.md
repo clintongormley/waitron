@@ -16,8 +16,7 @@ receipt is queued or printing. Either answer can add a row and move the buttons 
 Allow for wrapped printer names and messages of different heights when a printer is missing,
 switched off or could not be read.
 
-Move the remaining Dashboard read errors to the shared panel. The Menus status reset has a
-local style allowance in `scripts/shared-refusal-lines.test.ts` (`menu-list-layout.ts`).
+Move the remaining Dashboard calendar, special day and prep station read errors to the shared panel.
 A missing order keeps its own message.
 Shared tables and the Menus and Set menus lists show the loading shapes. Servers and the alerts
 popup offer Try again after a failed list read.

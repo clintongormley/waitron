@@ -1,6 +1,6 @@
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, type WtModal } from "@waitron/ui";
+import { formMessage, formMessageStyles, baseStyles, type WtModal } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -52,6 +52,7 @@ const permissionRefused = (error: unknown): boolean => (error as Error).name ===
 export class EquipmentNfcSticker extends LitElement {
   static override styles = [
     baseStyles,
+    formMessageStyles,
     css`
       .message {
         display: flex;
@@ -221,6 +222,7 @@ export class EquipmentNfcSticker extends LitElement {
   }
 
   override render(): TemplateResult {
+    const refused = ["failed", "blocked", "lock-failed", "lock-blocked"].includes(this.step);
     return html`<wt-modal
         size="compact"
         data-test="equipment-nfc-modal"
@@ -229,13 +231,17 @@ export class EquipmentNfcSticker extends LitElement {
         .opener=${this.opener}
         @wt-close=${() => this.#reset()}
       >
-        <p class="message" role="status" data-test="equipment-nfc-message">
-          ${
-            this.step === "written"
-              ? html`<wt-icon name="menu-check" size="lg"></wt-icon>`
-              : nothing
-          }<span>${this.#message()}</span>
-        </p>
+        ${
+          refused
+            ? html`<div data-test="equipment-nfc-message">${formMessage(this.#message())}</div>`
+            : html`<p class="message" role="status" data-test="equipment-nfc-message">
+                ${
+                  this.step === "written"
+                    ? html`<wt-icon name="menu-check" size="lg"></wt-icon>`
+                    : nothing
+                }<span>${this.#message()}</span>
+              </p>`
+        }
         ${
           this.step === "written"
             ? html`<p class="hint" data-test="equipment-nfc-lock-hint">

@@ -49,9 +49,6 @@ export class VenueDefaultsPanel extends LitElement {
       p {
         margin: var(--wt-space-3) 0 0;
       }
-      .error {
-        color: var(--wt-color-danger);
-      }
       form {
         display: grid;
         gap: var(--wt-space-3);
