@@ -1,3 +1,4 @@
+import { managementPayments } from "./testing/later-sale-date-fixture.js";
 import { billRefundFields } from "./testing/bill-payment-fixture.js";
 import { ordersWithUnfiledPayment } from "./till-sale.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -32,7 +33,7 @@ import { startClockState, type StartClockState } from "./start-clock-check.js";
 import { gateSeatOnStartClock, startClockGateHolds } from "./start-clock-gate.js";
 import { decodeTicket } from "./testing/decode-ticket.js";
 import { printSaleReceipt } from "./till-sale.js";
-import { insertTabRound, priceTabRound } from "./working-order-open.js";
+import { createOpenOrder, insertTabRound, priceTabRound } from "./working-order-open.js";
 import { printOrderForTest } from "./testing/issue-order.js";
 import type { Logger } from "./logger.js";
 
@@ -1237,4 +1238,155 @@ describe("a pass while the start's time is unconfirmed", () => {
     expect(await stateOf(id)).toBe("received");
     expect(await alertsFor(id)).toEqual([]);
   });
+});
+
+async function customerOrder(captured: boolean, amount = 2500) {
+  const id = randomUUID();
+  const origin = { source: "customer", deviceId: null } as const;
+  const recipient = "customer@example.org";
+  const paymentId = await inTx(venue, async (tx) => {
+    await createOpenOrder(
+      tx,
+      { ...venue.cfg, origin },
+      id,
+      [{ menuItemId: venue.offerFor("Steak"), quantity: "1" }],
+      null,
+    );
+    const [payment] = await tx
+      .insert(billPayments)
+      .values({
+        ...origin,
+        workingOrderId: id,
+        submissionId: randomUUID(),
+        fingerprint: "order",
+        kind: "contribution",
+        method: "card",
+        applied: 2500,
+        tip: 0,
+        state: "pending",
+        receiptEmail: recipient,
+      })
+      .returning();
+    await tx.insert(payments).values({
+      ...origin,
+      workingOrderId: id,
+      nodeId: venue.cfg.nodeId,
+      billPaymentId: payment!.id,
+      provider: "sumup",
+      paymentRef: randomUUID(),
+      checkoutId: randomUUID(),
+      externalRef: randomUUID(),
+      amount,
+      ...(captured
+        ? { state: "captured" as const, settledAt: venue.clock.now().instant.toISOString() }
+        : {
+            state: "failed" as const,
+            resolutionOutcome: "failed" as const,
+            resolutionCancelledAtProvider: true,
+            resolutionProviderStatus: "EXPIRED",
+            resolvedAt: venue.clock.now().instant.toISOString(),
+          }),
+    });
+    return payment!.id;
+  });
+  return { id, paymentId, recipient };
+}
+
+it("clears the customer address when a confirmed noncharge releases the payment", async () => {
+  const { id, paymentId } = await customerOrder(false);
+  expect(await settle()).toMatchObject({ failed: 1, errors: [] });
+  expect(
+    venue.db.all(sql`select state, receipt_email from bill_payments where id = ${paymentId}`),
+  ).toEqual([{ state: "failed", receipt_email: null }]);
+  expect(fiscalRecordCount(venue, id)).toBe(0);
+});
+
+it("recovers a captured customer payment once after refused issuance and queues the original email", async () => {
+  const { id, paymentId, recipient } = await customerOrder(true);
+  const delivery = () =>
+    venue.db.all(sql`
+    select s.source, d.medium, d.designation, d.recipient, b.receipt_email, m.recipient as mail_recipient
+    from sales s join payments p on p.sale_id = s.id
+    join bill_payments b on b.id = p.bill_payment_id
+    join invoice_deliveries d on d.sale_id = s.id
+    join outgoing_mail m on m.subject_id = d.id and m.kind = 'invoice' and m.status = 'pending'
+    where b.id = ${paymentId}`);
+  expect((await refusingSalesOf(id, settle)).errors).toEqual([
+    { billPaymentId: paymentId, error: expect.stringContaining("refused for the test") },
+  ]);
+  const manager = await managementPayments(venue, venue.clock.now().instant.toISOString());
+  const waiting = async () =>
+    (await manager("/management-api/payments/bill-payments", undefined, "GET")).json;
+  expect(await waiting()).toContainEqual(
+    expect.objectContaining({
+      billPaymentId: paymentId,
+      providerState: "captured",
+      source: "customer",
+      applied: "25.00",
+    }),
+  );
+  expect(await stateOf(paymentId)).toBe("pending");
+  expect(delivery()).toEqual([]);
+  expect(await settle()).toMatchObject({ received: 1, errors: [] });
+  expect(await settle()).toMatchObject({ received: 0, errors: [] });
+  expect(await waiting()).not.toContainEqual(expect.objectContaining({ billPaymentId: paymentId }));
+  expect(fiscalRecordCount(venue, id)).toBe(1);
+  expect(delivery()).toEqual([
+    {
+      source: "customer",
+      medium: "email",
+      designation: "original",
+      recipient,
+      receipt_email: null,
+      mail_recipient: null,
+    },
+  ]);
+  expect(
+    venue.db.all(
+      sql`select t.id from ticket_items t join working_order_lines l on t.working_order_line_id = l.id where l.working_order_id = ${id}`,
+    ),
+  ).toHaveLength(1);
+});
+
+it("prints a staff copy of the customer's emailed receipt", async () => {
+  const { id } = await customerOrder(true);
+  await settle();
+  const printer = await inTx(venue, (tx) => createPrinter(tx, receiptPrinter("Counter copies")));
+  const device = venue.cfg.origin.deviceId;
+  const [previous] = venue.db.all<{ receipt_printer_id: string | null }>(
+    sql`select receipt_printer_id from devices where id = ${device}`,
+  );
+  venue.db.run(sql`update devices set receipt_printer_id = ${printer.id} where id = ${device}`);
+  try {
+    await printSaleReceipt({ db: venue.db, backend: venue.backend }, venue.cfg, id, "duplicate", {
+      personId: venue.operatorId,
+    });
+    expect(
+      venue.db.all(sql`select j.receipt_copy from print_jobs j join sales s on s.id = j.sale_id
+      where s.working_order_id = ${id} and j.printer_id = ${printer.id}`),
+    ).toEqual([{ receipt_copy: 1 }]);
+  } finally {
+    venue.db.run(
+      sql`update devices set receipt_printer_id = ${previous!.receipt_printer_id} where id = ${device}`,
+    );
+  }
+});
+
+it("keeps a short customer capture visible to managers with its receipt address intact", async () => {
+  await venue.db
+    .update(incidents)
+    .set({ acknowledgedAt: venue.clock.now().instant.toISOString(), acknowledgedBy: venue.adminId })
+    .where(and(eq(incidents.code, "payment.bill_settle_failed"), isNull(incidents.acknowledgedAt)));
+  const { id, paymentId, recipient } = await customerOrder(true, 2000);
+  await settle();
+  expect(
+    venue.db.all(sql`select state, receipt_email from bill_payments where id = ${paymentId}`),
+  ).toEqual([{ state: "pending", receipt_email: recipient }]);
+  const manager = await managementPayments(venue, venue.clock.now().instant.toISOString());
+  const waiting = await manager("/management-api/payments/bill-payments", undefined, "GET");
+  expect(waiting.json).toContainEqual(
+    expect.objectContaining({ billPaymentId: paymentId, providerState: "captured" }),
+  );
+  expect(await alertsFor(paymentId)).toMatchObject([{ params: { amount: "20.00" } }]);
+  expect(fiscalRecordCount(venue, id)).toBe(0);
 });

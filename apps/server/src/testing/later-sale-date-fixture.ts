@@ -248,5 +248,6 @@ export async function managementPayments(
     () => {},
   );
   const cookie = `${MANAGEMENT_COOKIE}=${sid}`;
-  return (path: string, body?: unknown) => send(app, cookie, "POST", path, body);
+  return (path: string, body?: unknown, method: "POST" | "GET" = "POST") =>
+    send(app, cookie, method, path, body);
 }

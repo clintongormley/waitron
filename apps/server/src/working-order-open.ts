@@ -21,6 +21,7 @@ import {
 import type { GrossLines } from "@waitron/menu";
 import type { ServiceMode, ZoneOffers } from "@waitron/module";
 import {
+  type OrderOrigin,
   type ExtraSelection,
   type OptionSelection,
   type Dining,
@@ -121,7 +122,7 @@ export interface ParkOrderResult {
  */
 export async function createOpenOrder(
   tx: Transaction,
-  cfg: OriginConfig,
+  cfg: TradingContext & { origin: OrderOrigin },
   id: string,
   lines: ParkOrderRequest["lines"],
   label: string | null,

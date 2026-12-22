@@ -117,7 +117,7 @@ It grows the parked [A guest paying from their own phone](payments.md#a-guest-pa
 
 **A509 (owner, 2026-10-11; design approved 2026-12-22).** A customer orders from the venue's online menu for the same day, pays when
 ordering, and collects at the counter. Design: [online ordering](../superpowers/specs/2026-12-22-online-ordering-design.md),
-sections 4, 5 and 7. The SumUp client can open, look up and cancel a checkout. Pieces 1 to 5 still need the Cloud contract, order handling, payment recovery and collection. SumUp's payment page worked on a
+sections 4, 5 and 7. The SumUp client can open, look up and cancel a checkout. Once the box has recorded a captured payment against the customer’s order, it can retry issuing the receipt and queue the original email. Connecting checkout to orders, recovering the result from SumUp, cancellation, late refunds and collection remain open. SumUp's payment page worked on a
 test account ([trial](../research/2026-12-22-sumup-hosted-checkout-trial.md)); its notification is untried.
 
 **It needs the internet (owner, 2026-10-11)**, for the same reason as A508. While the box cannot be reached no online order can
