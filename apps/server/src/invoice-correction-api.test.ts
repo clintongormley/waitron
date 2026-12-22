@@ -41,7 +41,7 @@ import { personHolding } from "./testing/session-holding.js";
 import { parkOrder } from "./working-order-open.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
-import { credit } from "./testing/order-venue.js";
+import { billlessSale, credit } from "./testing/order-venue.js";
 import { inTx, provisionBillVenue, send, type BillVenue } from "./testing/bill-venue.js";
 import { takeOver } from "./testing/taken-over.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -904,6 +904,26 @@ describe("POST /api/invoice-corrections/:id/cash: who may give it (one refund ru
 });
 
 describe("POST /api/invoice-corrections/:id/cash", () => {
+  it("refunds and corrects a returned receipt with dishes but no bill", async () => {
+    const saleId = await billlessSale(venue, { lineGross: "12.10" });
+    await takeOver(venue);
+    await venue.db.execute(sql`insert into returned_invoice_records (record_id, received_at)
+      select id, ${new Date().toISOString()} from verifactu_records where sale_id = ${saleId}`);
+    const expectedSplit = [{ rate: "21.00", base: "4.13", tax: "0.87" }];
+    const id = await openedCorrection(venue, saleId, body({ expectedSplit }), venue.cookie);
+    const url = `/api/invoice-corrections/${id}/cash`;
+    const answer = await send(venue.appWith({}), venue.cookie, "POST", url, cashBody());
+    expect(answer).toMatchObject({
+      status: 200,
+      json: {
+        refunds: [{ state: "completed", appliedAmount: "5.00" }],
+        correction: { id, state: "filed", moneyBack: "5.00", left: "0.00" },
+      },
+    });
+    const { correction } = answer.json as { correction: { correctiveSaleId: string } };
+    expect(await correctedBy(correction.correctiveSaleId)).toBe(saleId);
+  });
+
   it("refuses staff without sale.rectify the filing its last cash makes, then gives the cash with a supervisor's PIN and files the corrective", async () => {
     const saleId = await sold(["10.00"]);
     const id = await opened(saleId);

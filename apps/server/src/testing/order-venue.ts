@@ -298,10 +298,11 @@ export async function contribute(venue: OrderVenue, billId: string, amount: stri
  * unless `origin` names another. The VAT on `quantity` times `unitPrice` must be whole cents.
  */
 export async function billlessSale(
-  venue: OrderVenue,
+  venue: BillVenue,
   {
     origin = venue.cfg.origin,
     lineCount = 1,
+    lineGross,
     unitPrice = "10.00",
     quantity = "1",
     unitName,
@@ -309,6 +310,7 @@ export async function billlessSale(
   }: {
     origin?: SaleOrigin;
     lineCount?: number;
+    lineGross?: string;
     unitPrice?: string;
     quantity?: string;
     unitName?: Record<string, string>;
@@ -337,6 +339,7 @@ export async function billlessSale(
         unitPrice,
         vatRate: "21.00",
         lineTotal,
+        ...(lineGross === undefined ? {} : { lineGross }),
       })),
       clock: venue.clock,
       settlement: {
