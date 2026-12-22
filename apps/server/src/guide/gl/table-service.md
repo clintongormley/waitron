@@ -448,13 +448,21 @@ dúbidas sobre se saíu a factura, comproba a impresora antes de volver enviala.
 ## Imprimir desde Pedidos no panel de control {#dashboard-documents}
 
 No aviso de entrega dunha factura completa, escolle **Vai a Pedidos** para abrila. Os demais
-avisos de facturas non teñen botón. Se un indica que a factura non chegou ao cliente, ábrea
+avisos de facturas non teñen botón, nin tampouco o dunha factura completa feita a partir dun
+tícket ou emitida con **Emite a factura nova**. Se un indica que a factura non chegou ao cliente, ábrea
 en **Busca unha conta ou tícket** nun punto de venda para imprimila ou enviala por correo electrónico.
 
 Tamén recibes un aviso se fallou o envío dun tícket por correo ou pode que non chegase, se o
 dispositivo que pechou a conta non tiña como imprimilo, se a impresora non puido imprimir o
 tícket dunha conta que quedou sen pagar ou se ao rematar o día de traballo queda unha conta
 aberta co tícket sen imprimir. **Vai a Pedidos** abre o pedido para que poidas imprimir o tícket.
+
+O tícket ou a factura completa do pagamento dunha reserva, e a corrección que se emite ao escoller
+**Non se presentou**, **Cancela** ou **Devolver…**, tamén teñen un aviso se non se puideron imprimir
+ou agardan por unha impresora desactivada. Se é o pagamento, **Vai a Pedidos** ábreo e alí podes
+imprimilo. Unha factura completa, ou a súa corrección, que agarda por unha impresora desactivada
+imprímese cando volves activala.
+
 Os avisos de corrección dun tícket, de corrección dun tícket substitutivo, de tícket de anulación
 ou de abono dun tícket non teñen botón. Abre o documento en **Busca unha conta ou tícket**
 nun punto de venda para imprimilo. Cada aviso desaparece cando se imprime o documento.
@@ -483,7 +491,8 @@ Se tes acceso a **Facturas**, preme un número de factura en **Amosa os detalles
 sobre a lista de facturas da súa data de emisión. Tamén podes abrir o número noutra lapela.
 
 Para obter un documento máis tarde, abre **Pedidos** no panel de control e escolle **Imprime…**
-na conta. Para unha factura completa, escolle **Tícket** para papel de tícket ou **Factura** para
+na conta. Para o pagamento dunha reserva, preme a súa fila e escolle **Imprime…** en **Amosa os detalles**.
+Para unha factura completa, escolle **Tícket** para papel de tícket ou **Factura** para
 ver a lista dos dous tipos de impresora. Ambas as opcións conservan a factura e o cliente
 rexistrados. Se é unha factura simplificada, ves directamente as impresoras de tíckets. Antes
 de escoller Tícket para unha factura completa, agarda a que remate a impresión en A4 ou o envío
