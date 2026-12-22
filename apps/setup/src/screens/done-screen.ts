@@ -18,7 +18,7 @@ import { helpLinkStyles, introStyles, statusStyles } from "../form-styles.js";
 import { modePill } from "../mode-pill.js";
 import type { JoinCopyStage, SetupApi } from "../api/client.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
-import { replacementPack } from "@waitron/dashboard-kit/src/replacement-pack.js";
+import { markPackUsed, replacementPack } from "@waitron/dashboard-kit/src/replacement-pack.js";
 import { initialOwnerWords } from "./initial-owner-strings.js";
 import { wordsLanguage } from "../i18n/master-key-words.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -216,6 +216,7 @@ export class SetupDoneScreen extends LitElement {
   @property({ attribute: false }) masterKeyName?: string;
 
   @state() private packUsed = false;
+  #packReceipt?: Promise<boolean>;
   @state() private packContinued = false;
 
   @property({ type: Boolean }) cloudStaffEmailUnavailable = false;
@@ -463,7 +464,13 @@ export class SetupDoneScreen extends LitElement {
       this.startFailed = false;
       this.waitingForClock = false;
       this.ready = health === "ready";
-      if (this.ready) this.nodeRecoveryKey = undefined;
+      if (this.ready) {
+        this.nodeRecoveryKey = undefined;
+        // The pack can be used before the live server accepts requests.
+        void this.#packReceipt?.then((received) => {
+          if (!received && this.isConnected && this.masterKey) void markPackUsed(this.masterKey);
+        });
+      }
       if (health === "needs-attention") return health;
     }
     return undefined;
@@ -745,6 +752,7 @@ export class SetupDoneScreen extends LitElement {
         }}
         @wt-master-key-used=${() => {
           this.packUsed = true;
+          if (this.onboardingIntent === "live") this.#packReceipt = markPackUsed(key);
         }}
       ></wt-master-key-box>
       ${

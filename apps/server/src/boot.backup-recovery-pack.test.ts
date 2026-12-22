@@ -12,6 +12,9 @@ import {
   invoiceSeries,
   nodes,
   readPackRecord,
+  savePackRecord,
+  readSettings,
+  RECOVERY_PACK_SETTINGS,
   setNodePublicKey,
   stampDeployment,
   withTransaction,
@@ -144,6 +147,7 @@ async function seedVenueWithBackupSettings(): Promise<void> {
 it("makes a pack over the real TLS listener, drawn with the production font, that the readers accept, and its status stays up to date across a key rotation", async () => {
   await seedVenueWithBackupSettings();
   const master = await mintMasterKey(suite.db);
+  await withTransaction(suite.db, (tx) => savePackRecord(tx, { pending: true }));
   const { token } = await openManagementSession(suite.db, "admin");
   await withTransaction(suite.db, (tx) => setFreshManagementSignIn(tx, token));
   const cookie = `waitron_management_session=${token}`;
@@ -177,6 +181,14 @@ it("makes a pack over the real TLS listener, drawn with the production font, tha
     const at = (path: string) => `https://127.0.0.1:${httpPort()}${path}`;
     const json = { cookie, "content-type": "application/json" };
     try {
+      const used = await fetch(at("/api/backup/recovery-pack/used"), {
+        ...via,
+        method: "POST",
+        headers: { "content-type": "application/json", origin: at("") },
+        body: JSON.stringify({ masterKey: master.secret }),
+      });
+      expect(used.status).toBe(204);
+      expect((await readSettings(suite.db, RECOVERY_PACK_SETTINGS)).doc.pending).toBeUndefined();
       const beforeMake = turnsUsed.handed.length;
       const made = await fetch(at("/api/backup/recovery-pack"), {
         ...via,

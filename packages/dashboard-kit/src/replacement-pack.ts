@@ -36,3 +36,24 @@ export async function replacementPack(
     throw error;
   }
 }
+
+export async function markPackUsed(
+  masterKey: string,
+  origin = location.origin,
+  fetchImpl: FetchLike = fetch,
+) {
+  if (new URL(origin).protocol !== "https:") return false;
+  try {
+    const response = await fetchImpl("/api/backup/recovery-pack/used", {
+      method: "POST",
+      mode: "same-origin",
+      redirect: "error",
+      keepalive: true,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ masterKey }),
+    });
+    return response.status === 204;
+  } catch {
+    return false;
+  }
+}

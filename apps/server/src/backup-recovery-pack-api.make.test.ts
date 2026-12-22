@@ -1495,6 +1495,46 @@ it("prints the Cloud QR code for a person without node.manage, since the address
   expect(await record()).toMatchObject({ cloudQr: true });
 });
 
+it("keeps the offer through activation until the signed-out page uses the current key", async () => {
+  const f = fixture();
+  const old = await mintMasterKey(suite.db);
+  await withTransaction(suite.db, (tx) => savePackRecord(tx, { pending: true }));
+  const pending = () => f.post("/api/backup/recovery-pack/pending", {});
+  const used = (masterKey: string, extra: PackPostOptions = {}) =>
+    f.post("/api/backup/recovery-pack/used", { masterKey }, { token: null, ...extra });
+  const offer = await pending();
+  expect(offer.status).toBe(200);
+  expect(await offer.json()).toEqual({ pending: true });
+  const made = await f.make(true);
+  expect((await f.confirm(made)).status).toBe(204);
+  const current = made.headers.get("x-waitron-master-key")!;
+  const pack = await record();
+  expect(pack).toMatchObject({ number: 1 });
+  expect((await used(old.secret)).status).toBe(403);
+  expect((await used(current, { tls: false })).status).toBe(403);
+  expect((await used(current, { headers: { origin: "https://other.test" } })).status).toBe(403);
+  expect(await (await pending()).json()).toEqual({ pending: true });
+  expect((await used(current)).status).toBe(204);
+  expect(await (await pending()).json()).toEqual({ pending: false });
+  expect(await record()).toEqual(pack);
+});
+
+it("offers the pack at administrator sign-in before the separate proof for replacement", async () => {
+  const f = fixture();
+  await withTransaction(suite.db, (tx) => savePackRecord(tx, { pending: true }));
+  const pending = (token: string | null) =>
+    f.post("/api/backup/recovery-pack/pending", {}, { token });
+  expect((await pending(null)).status).toBe(401);
+  expect((await pending((await openManagementSession(suite.db, "supervisor")).token)).status).toBe(
+    403,
+  );
+  const { token } = await openManagementSession(suite.db, "admin");
+  expect(await (await pending(token)).json()).toEqual({ pending: true });
+  expect((await codeOf(await f.make(true, { token }))).code).toBe(
+    "management_session.proof_required",
+  );
+});
+
 describe("the venue's pack record", () => {
   it("Print on a venue with a key and no record names its own pack as the master key's pack", async () => {
     expect(await readPackRecord(suite.db)).toBeNull();

@@ -9,6 +9,9 @@ import {
   readMasterKeyName,
   readPackRecord,
   readSettings,
+  RECOVERY_PACK_SETTINGS,
+  removePackRecord,
+  saveSettings,
   readVenue,
   recordActivity,
   savePackRecord,
@@ -114,6 +117,14 @@ function failure(error: unknown): string {
 
 function invalid(reason: "shape" | "unknown_pack"): never {
   throw new AppError("recovery.pack_invalid", { reason });
+}
+
+async function packKey(c: Context): Promise<string> {
+  const body = await readRawJsonBody<unknown>(c);
+  if (body === null || typeof body !== "object") invalid("shape");
+  const typed = (body as { masterKey?: unknown }).masterKey;
+  if (Object.keys(body).length !== 1 || typeof typed !== "string") invalid("shape");
+  return typed;
 }
 
 function requireSecurePackRequest(c: Context): void {
@@ -232,6 +243,46 @@ export function mountBackupRecoveryPackMakeApi(
   const nodeId = deps.node.nodeId;
   const typedKeyAdmission = createLiveOperationRateLimit();
   const holder = deps.waitingMasterKey;
+
+  app.post("/api/backup/recovery-pack/pending", (c) => {
+    c.header("Cache-Control", "no-store");
+    return makeRun(c, log, async () => {
+      requireSecurePackRequest(c);
+      const token = requireManagementSession(c);
+      await authorizeManager(deps.db, {
+        managementSessionId: token,
+        permission: "system.manage",
+        touch: false,
+      });
+      const { doc } = await readSettings(deps.db, RECOVERY_PACK_SETTINGS);
+      return c.json({ pending: doc.pending === true });
+    });
+  });
+
+  // Setup can be signed out by the time the person uses the pack.
+  app.post("/api/backup/recovery-pack/used", (c) => {
+    c.header("Cache-Control", "no-store");
+    return makeRun(c, log, async () => {
+      requireSecurePackRequest(c);
+      const typed = await packKey(c);
+      await typedKeyAdmission.withAdmission(() =>
+        withTransaction(deps.db, async (tx) => {
+          await checkTypedMasterKey(tx, typed);
+          const { doc, revision } = await readSettings(tx, RECOVERY_PACK_SETTINGS);
+          if (!doc.pending) return;
+          if (!("number" in doc)) return removePackRecord(tx);
+          const record = { ...doc };
+          delete record.pending;
+          await saveSettings(tx, RECOVERY_PACK_SETTINGS, {
+            doc: record,
+            expectedRevision: revision,
+            personId: null,
+          });
+        }),
+      );
+      return c.body(null, 204);
+    });
+  });
 
   app.post("/api/backup/recovery-pack", (c) => {
     c.header("Cache-Control", "no-store");
@@ -588,11 +639,8 @@ export function mountBackupRecoveryPackMakeApi(
         touch: false,
       });
       // Read outside the write lock, which a slow client would otherwise hold against every sale.
-      const body = await readRawJsonBody<unknown>(c);
+      const typed = await packKey(c);
       const number = Number(c.req.param("number"));
-      if (body === null || typeof body !== "object") invalid("shape");
-      const typed = (body as { masterKey?: unknown }).masterKey;
-      if (Object.keys(body).length !== 1 || typeof typed !== "string") invalid("shape");
       if (!Number.isSafeInteger(number)) invalid("unknown_pack");
       const changed = await deps.turns(() =>
         confirmNewMasterKey(token, number, typed, c.req.raw.signal),
