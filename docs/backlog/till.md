@@ -78,25 +78,6 @@ a drawer shortfall at cash-up. The till's **Close without paying** voids only a 
 a payment, so nothing can do this today. **Owner decision 2026-09-25:** keep it here and decide it when the till's void
 screen is designed.
 
-## The till's top bar is one row at every width (A395, #1435): left open
-
-- **Open, decided as built:** a change in the pending-transfer count alone never brings items
-  back onto the bar, so when the count shrinks or goes away, items can stay in More although they
-  would now fit, until the next resize or other change refits the bar.
-- The header implementation and suites now live in `widgets/till-shell.ts` and
-  `widgets/till-shell.test.ts`. The measurements and deletion controls below refer to their
-  earlier source; re-run each control against the extracted shell before relying on it.
-- **Open: the timing-variation header tests spend most of their time waiting for frames.** The "fits as a fresh bar does when
-  …" cases in `apps/till/src/widgets/tab-shell.test.ts` (added by #1435) took 7.9–15.7 s on the
-  owner's Mac on 2026-10-10 while other lanes ran, and the "name grows, then the transfer count
-  changes" case timed out at 15.4 s both before and after A425's order change. Find what makes
-  them slow rather than raising the limit. A737 Part 1 (2026-10-16) measured reset/final waits
-  of 70–267 ms in a local probe and splits the same 0–40 microtask cuts into smaller cases,
-  retaining the 15 s limit and every layout assertion. The frame-wait cost remains to investigate.
-- **Open:** three lines in `apps/till/src/widgets/tab-shell.ts` are pinned by no test (deleting
-  any one leaves every test passing): the phone-width early return in `#release`, the return
-  after re-adding a step in `#fit`, and the unobserve of a replaced language chooser.
-
 ## A470 — the till's floor map follow-ups
 
 Left open by A429 slice 3.
@@ -610,6 +591,8 @@ think: less is more". Approved drawings and every decision are in the spec
 - **Dish order (§8.3)** Keep mixed stations in order. Sending Burger then Water showed Water (fired) above Burger (waiting for the pass) on both be001928f2 and 5b8be18e3b.
 
 ## Decisions and deliberate limits
+
+- **Former till top bar (A395).** On 24 November 2026 the watcher kept its scrolling strip.
 
 - **Till panel headings (A1975, watcher, 17 December 2026 at 22:25).** Use one
   [16 px heading](../superpowers/plans/2026-12-18-a1975-panel-heading.md) across the till’s
