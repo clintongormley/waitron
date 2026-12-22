@@ -5132,6 +5132,15 @@ query suite. It uploads under the categories the default setup's analyses carry
 (`/language:<language>`, read with `gh api
 "repos/:owner/:repo/code-scanning/analyses?ref=refs/heads/main"`).
 
+The scan skips `**/*.test.ts` and `**/*.test.mjs`. On 22 December 2026 the JavaScript and
+TypeScript job took [45m 02s with tests](https://github.com/clintongormley/waitron/actions/runs/51001592328)
+and [8m 22s without those files](https://github.com/clintongormley/waitron/actions/runs/51001886060).
+The second run extracted every other file from the first, including helpers under `test/` and
+`testing/`. A finding in product code can disappear when its evidence runs through tests.
+All four paths for [alert 104](https://github.com/clintongormley/waitron/security/code-scanning/104)
+in `apps/server/src/recovery-source.ts` passed through tests in the first run. The second run
+omitted that finding and 60 in tests without fixing any of them.
+
 While the default setup is switched on, GitHub does not process its analyses and the analyze step
 fails: `github/codeql-action` at tag `v4`, 2026-10-11, treats the processing error "CodeQL analyses
 from advanced configurations cannot be processed when the default setup is enabled" as a
