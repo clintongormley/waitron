@@ -19,7 +19,7 @@ Se o servidor deixou de emitir facturas por un conflito de identidade, verás un
 na parte superior con cada factura afectada e os datos que ten a AEAT. Preme o número dunha
 factura que teña ligazón para abrir o seu caso de envío. En **Detalles técnicos** tes a resposta
 literal da AEAT, a súa pegada e o nome da instalación. Escolle **Abre a recuperación da identidade**
-e segue os pasos de [Resolve un conflito de identidade de facturas](box-status.md#invoice-conflict).
+e segue os pasos de [Resolve un conflito de identidade de facturación](box-status.md#invoice-conflict).
 Precisarás a chave mestra.
 
 ## Progreso dos envíos {#progress}

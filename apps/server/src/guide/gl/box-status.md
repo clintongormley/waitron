@@ -19,8 +19,8 @@ volverá tentar envialo. Se engades unha descrición, queda no servidor ata que 
 Se es administrador, podes enviar directamente a túa propia descrición.
 
 Para gardar o ficheiro, describe o que pasou, revisa a vista previa da descarga e escolle **Descarga o informe**.
-A descarga inclúe a descrición e a actividade recente deste navegador. Omite os contrasinais,
-os datos de pagamento e os datos persoais.
+A descarga inclúe a descrición e a actividade recente deste navegador. Non inclúas contrasinais,
+datos de pagamento nin información persoal na descrición.
 
 Abre **Sistema → Estado do servidor**, xusto enriba de **Diagnóstico**.
 Só ven esta opción as persoas que poden xestionar o sistema.
@@ -182,7 +182,7 @@ Unha factura que apareza nunha consulta pode faltar no historial deste servidor.
 
 Se se perde a resposta, a páxina consulta o resultado do mesmo intento. Non deas por feito o cambio
 se non se confirmou. Usa **Comproba o conflito** para comprobalo coa chave actual. Escolle
-**Inicia un novo intento** só cando apareza a opción. Introduce a chave de novo e repite a comparación.
+**Comeza outro intento** só cando apareza a opción. Introduce a chave de novo e repite a comparación.
 **Detén** borra a chave introducida e as confirmacións e detén as comprobacións da páxina.
 Non pode desfacer un cambio xa gardado no servidor. Se detés o envío en curso, volve abrir a páxina
 e comproba o resultado.
@@ -430,7 +430,7 @@ parte do espazo e segue quedando pouco, quen non recibiu o correo de disco cheo 
 espazo. Se reinicias mentres persiste o problema co disco, cunha copia ou co reloxo, podes recibir
 o mesmo correo outra vez.
 
-En Prepara, nun servidor de probas, activa o correo de Cloud para recibir avisos de pouco espazo,
+En **Preparación**, nun servidor de probas, activa o correo de Cloud para recibir avisos de pouco espazo,
 copias de seguridade, actualizacións desfeitas e correccións do reloxo se deixas en branco o servidor
 de correo. Para recibir avisos de disco cheo ou dun reloxo que impide vender, engade o teu servidor
 de correo en **Sistema → Correo electrónico**.
@@ -454,7 +454,7 @@ Nun servidor principal independente con Cloud desactivado, podes apagar o servid
 activadas e polo menos un destino gardado. Se tes unha chave de copia numerada e non gardaches axustes
 de copia, podes descargar a copia. Abre **Estado do servidor** e escolle **Apaga este servidor**.
 Introduce o contrasinal de administrador cando se che pida. Se precisas un contrasinal, establece
-un primeiro nos axustes da conta. Pídelles ás persoas da lista que fichen a saída antes de continuar.
+un primeiro en **Configuración da conta**. Pídelles ás persoas da lista que fichen a saída antes de continuar.
 Para imprimir outra copia do paquete de recuperación, que contén a chave mestra que precisarás para
 restaurar, escolle **Imprime o paquete de recuperación** e introduce a chave mestra.
 Precisas o permiso **Xestiona o sistema**.
