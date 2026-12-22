@@ -38,6 +38,8 @@ const trustCa = {
   qr: "Obre aquesta pàgina en un altre dispositiu",
 };
 export const NOT_SET_UP_WORDS = {
+  "gl-ES":
+    "Este servidor aínda non está configurado. Se o local xa ten un servidor Waitron, non instales este certificado. Cambia ao servidor de reserva.",
   "ca-ES":
     "Aquest servidor encara no està configurat. Si el local ja té un servidor Waitron, no instal·lis aquest certificat. Canvia al servidor de reserva.",
   "ca-ES-valencia":
@@ -47,6 +49,16 @@ export const NOT_SET_UP_WORDS = {
 } as const;
 
 export const CERTIFICATE_WORDS = {
+  "gl-ES": {
+    current: "Certificado actual (pegada dixital SHA-256)",
+    previous: "Certificado anterior (pegada dixital SHA-256)",
+    match: "Elimina o certificado anterior só se coinciden tanto o nome como a pegada dixital.",
+    shared:
+      "Se o servidor de reserva ou outro servidor aínda usa o certificado anterior, consérvao ata que ese servidor teña o novo. Se é o de reserva, agarda a que se restableza e se volva unir ao local. Despois, elimina o certificado anterior.",
+    unavailable:
+      "Deixa os certificados instalados como están. Descarga e instala o certificado que se mostra aquí.",
+    thumbprint: "En Windows, abre «Detalles» e compara a pegada dixital, «Huella digital» (SHA-1).",
+  },
   "ca-ES": certificateCa,
   "ca-ES-valencia": {
     ...certificateCa,
@@ -80,6 +92,35 @@ export const CERTIFICATE_WORDS = {
 } as const;
 
 export const TRUST_PAGE_WORDS = {
+  "gl-ES": {
+    title: "Waitron. Conéctate a este servidor",
+    heading: 'Conéctate <span class="accent">de forma segura</span> a este servidor Waitron',
+    spareLead: (link: string) =>
+      `Queres engadir un servidor de reserva? Non precisas o certificado deste servidor. Abre este enderezo (${link}) e acepta o aviso do navegador unha soa vez.`,
+    intro: (spare: boolean) =>
+      `${spare ? "Nos demais casos, instala" : "Instala"} o certificado de Waitron antes de introducir contrasinais ou datos confidenciais neste sitio web.`,
+    remove: "Elimina o certificado anterior deste servidor",
+    removeIntro:
+      "Se xa instalaches un certificado de Waitron neste dispositivo, compárao co certificado anterior que aparece abaixo. Se o nome ou a pegada dixital non coinciden, non o elimines.",
+    findDevice:
+      "Busca o teu dispositivo no paso 3. As instrucións comezan por explicar como eliminar o certificado anterior.",
+    reopen: "Despois, pecha o navegador por completo e volve abrir esta páxina.",
+    removeFirst: "Segue as instrucións do paso 1 para eliminar o certificado anterior.",
+    managed:
+      "Estes pasos usan os axustes do dispositivo, sen recorrer ao terminal. Os nomes dos menús varían segundo a versión. Se o dispositivo bloquea a instalación, usa un do local que a permita.",
+    install: "Instálao no teu dispositivo",
+    otherDevices: "Usas outro dispositivo?",
+    get: "Obtén o certificado",
+    download: "Descarga o certificado",
+    downloadHelp: (filename: string) =>
+      `Se o navegador che pide que confirmes a descarga, escolle <strong>Conservar</strong> ou <strong>Descargar</strong> para gardar o ficheiro. Se a descarga non comeza, elimina o ficheiro <code>${filename}</code> anterior das descargas e téntao de novo.`,
+    unavailable:
+      "Este servidor non ten ningún certificado para descargar. Un aviso de certificado indica que non se puido verificar a conexión. Esta páxina non pode substituír un certificado instalado por separado. Se descargaches o certificado antes de reinstalar o servidor, pode que xa non sexa válido.",
+    open: "Abre Waitron",
+    openHelp:
+      'Abre Waitron coa ligazón de abaixo e comproba a barra de enderezos. Se aínda aparece <span class="warning-words">Non seguro</span>, volve aquí e comeza de novo polo paso 1.',
+    qr: "Abre esta páxina noutro dispositivo",
+  },
   "ca-ES": trustCa,
   "ca-ES-valencia": {
     ...trustCa,

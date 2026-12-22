@@ -420,7 +420,7 @@ describe("a box that is not set up yet", () => {
 });
 
 import { CONNECTION_DEVICES } from "./i18n/connection-bootstrap-page.js";
-it.each(["ca-ES", "ca-ES-valencia"] as const)(
+it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
   "shows %s device steps and warns in Spanish second",
   (locale) => {
     const html = renderTrustPage({ ...base, locale, notSetUp: true });

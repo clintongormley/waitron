@@ -92,7 +92,7 @@ async function withPage(
   }
 }
 
-it.each(["ca-ES", "ca-ES-valencia"] as const)(
+it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
   "keeps the certificate filename on one line on a phone in %s",
   (locale) =>
     withPage(

@@ -7,6 +7,13 @@ const declarationCa = {
 };
 /** The words of the `/legal/*` pages (`../declaration-pages.ts`). The declaration itself is Spanish only. */
 export const DECLARATION_PAGE_WORDS = {
+  "gl-ES": {
+    noneTitle: "Esta compilación non ten declaración responsable",
+    none: "Só as versións publicadas de Waitron teñen unha e esta compilación non o é.",
+    damagedTitle: "Non se pode mostrar a declaración responsable deste servidor",
+    damaged: "Falta un dos ficheiros ou está danado.",
+    notFoundTitle: "Non se atopou a páxina",
+  },
   "ca-ES": declarationCa,
   "ca-ES-valencia": {
     ...declarationCa,
