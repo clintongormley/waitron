@@ -13,6 +13,7 @@ export interface PayMessageFacts {
   way: PayWay;
   amountStep: boolean;
   splitsOnScreen: boolean;
+  owed?: string;
   checkTime: boolean;
 }
 
@@ -90,6 +91,10 @@ export class PayMessages {
   #text(refusal: PayRefusal): string {
     if (refusal.code === "network" && refusal.checkedAgain && this.#facts().cardSent)
       return t("card.payment_unconfirmed");
-    return refusalText(refusal, { checkTime: this.#facts().checkTime, billPayment: true });
+    return refusalText(refusal, {
+      owed: this.#facts().owed,
+      checkTime: this.#facts().checkTime,
+      billPayment: true,
+    });
   }
 }

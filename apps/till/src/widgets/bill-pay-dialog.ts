@@ -233,6 +233,7 @@ export class TillBillPayDialog extends LitElement {
     way: this.chosenWay,
     amountStep: this.amountStep !== null,
     splitsOnScreen: this.#splitsOnScreen,
+    owed: this.balance?.outstanding,
     checkTime: this.checkTimeOffered,
   }));
   readonly #takeOff = new BookingTakeOff(this);

@@ -371,11 +371,12 @@ export class BillPaymentResults {
     if (await this.#onPendingEnded({ dialogId: id }, taken, payment, balance)) {
       if (watch?.pending.delete(payment.id) && !watch.pending.size && watch === this.#pendingReread)
         this.stopPendingReread();
+      if (open.found && payment.state !== "received")
+        await this.app.paymentChecks().refreshCheckedCard(id, balance);
     }
   }
 
   #checkRefusal?: PayRefusal;
-
   #checked(open: BillPaying, result: BillPaymentResult | PayRefusal): result is BillPaymentResult {
     const checked = "payment" in result;
     checkedWindowCard(this.app.unknownCardOutcome, open.billId, result);

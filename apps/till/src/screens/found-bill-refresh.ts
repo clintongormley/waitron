@@ -1,4 +1,5 @@
 import type { FoundBillOpening, FoundBillOpeningHost } from "./found-bill-opening.js";
+import { readRefundBalance } from "./till-bill-refund.js";
 import type { TillApi } from "../api/client.js";
 import { owedChangedWords } from "../state/counter-owed.js";
 import { isOrderGone } from "../state/counter-copies-read.js";
@@ -115,22 +116,38 @@ export async function refreshCollection(
       : invoicePayId === undefined
   )
     return;
+  const current = checks.billPaying;
+  const checking =
+    current?.busy &&
+    current.id === invoicePayId &&
+    (current.refusal?.code === "declined" || current.refusal?.code === "payment_failed")
+      ? current
+      : undefined;
   const stop = opening.startRead().signal;
   const row = await readFoundDebt(api, billId, stop);
+  const balance =
+    checking && row && !stop.aborted && checking.balance?.outstanding !== row.stillOwed
+      ? await readRefundBalance(api, billId)
+      : checking?.balance;
   const open = checks.billPaying;
   if (
     stop.aborted ||
     session !== h.operatorSession() ||
     api !== h.api() ||
     (back && open !== null) ||
-    open?.busy ||
+    (checking ? open !== checking : open?.busy) ||
     checks.billPaymentSending(billId) ||
     (before && (!h.findingBill() || before !== opening.observation)) ||
     (invoicePayId !== undefined && open?.id !== invoicePayId)
   )
     return;
+  if (checking && (row === undefined || (row && balance?.outstanding !== row.stillOwed))) return;
   if (row && invoicePayId !== undefined)
-    checks.refreshFoundInvoice(invoicePayId, { invoice: row, expectedEdit: foundBillEdit(row) });
+    checks.refreshFoundInvoice(
+      invoicePayId,
+      { invoice: row, expectedEdit: foundBillEdit(row) },
+      balance ? { balance, owedWas: before?.row.stillOwed } : undefined,
+    );
   const mark = h.unknownCardOutcome.get(billId);
   if (!row) {
     closeRefreshedBill(h, billId, row === undefined);

@@ -125,10 +125,33 @@ export class BillPaymentChecks {
   private set billPaying(open: BillPaying) {
     this.shared.showBillPaying(open);
   }
-  refreshFoundInvoice(id: number, found: NonNullable<PayingOrder["found"]>) {
+  async refreshCheckedCard(id: number, balance: BillBalance) {
     const open = this.actions.billPayingNow(id);
-    if (open?.found && open.refusal?.code === "invoice.choice_changed")
-      this.billPaying = { ...open, found: { ...open.found, ...found } };
+    if (!open?.found || open.balance !== balance || !open.refusal || open.busy) return;
+    this.billPaying = { ...open, busy: true };
+    await this.host.refreshCollection(open.billId, id);
+    const now = this.actions.billPayingNow(id);
+    if (now?.busy && now.refusal === open.refusal)
+      this.billPaying = { ...now, balance: null, busy: false };
+  }
+
+  refreshFoundInvoice(
+    id: number,
+    found: NonNullable<PayingOrder["found"]>,
+    checked?: { balance: BillBalance; owedWas?: string },
+  ) {
+    const open = this.actions.billPayingNow(id);
+    if (!open?.found || !open.refusal) return;
+    if (!checked && open.refusal.code !== "invoice.choice_changed") return;
+    this.billPaying = {
+      ...open,
+      found: { ...open.found, ...found },
+      ...(checked && {
+        balance: checked.balance,
+        busy: false,
+        refusal: { ...open.refusal, owedWas: checked.owedWas },
+      }),
+    };
   }
   /** True, after the dialog says why, when the bill on screen has an unsent dish: no new payment
    * starts from the dialog then, as none does from the screen's quiet Pay, however long the
