@@ -12,8 +12,12 @@ import type { DashboardApi } from "../api/client.js";
 import type { Printer } from "../api/printing-api.js";
 import { codeOf } from "../i18n/codes.js";
 import { refusal, bottomMessage } from "../i18n/form-message.js";
-import { fill, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
+import "@waitron/ui/src/components/wt-placeholder.js";
+import { FirstListRead } from "./first-list-read.js";
+import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
 
 @customElement("dashboard-equipment-qr-label")
@@ -22,6 +26,16 @@ export class EquipmentQrLabel extends LitElement {
     baseStyles,
     dashboardReadNoticeStyles,
     css`
+      .print-control {
+        position: relative;
+      }
+      .print-control.pending wt-button {
+        visibility: hidden;
+      }
+      .print-control wt-placeholder {
+        position: absolute;
+        inset: 0;
+      }
       figure {
         margin: 0;
         display: grid;
@@ -97,6 +111,7 @@ export class EquipmentQrLabel extends LitElement {
   @state() private queued = false;
   @state() private readError: unknown = null;
   @state() private printError: unknown = null;
+  readonly #printerRead = new FirstListRead(this, () => this.loading);
   #generation = 0;
   #printHadFocus = false;
 
@@ -232,7 +247,7 @@ export class EquipmentQrLabel extends LitElement {
                 >${t("equipment.copy_code")}</wt-button
               >
               ${
-                this.copyMessage === null
+                this.copyMessage !== "equipment.code_copied"
                   ? nothing
                   : html`<p class="message" role="status" data-test="equipment-code-message">
                       ${t(this.copyMessage)}
@@ -248,14 +263,17 @@ export class EquipmentQrLabel extends LitElement {
     const waiting = drawing || this.loading;
     const straight = this.printers.length === 0 && this.readError === null;
     if (waiting || this.sending || straight)
-      return html`<wt-button
-        variant=${waiting ? "secondary" : "primary"}
-        data-test="print-equipment-label"
-        ?disabled=${drawing}
-        .loading=${!drawing && (this.loading || this.sending)}
-        @click=${() => this.#printHere()}
-        >${t("equipment.print")}</wt-button
-      >`;
+      return html`<div class="print-control ${this.loading ? "pending" : ""}">
+        ${this.loading && this.#printerRead.view !== "quiet" ? html`<wt-placeholder></wt-placeholder>` : nothing}
+        <wt-button
+          variant=${waiting ? "secondary" : "primary"}
+          data-test="print-equipment-label"
+          ?disabled=${drawing}
+          .loading=${!drawing && (this.loading || this.sending)}
+          @click=${() => this.#printHere()}
+          >${t("equipment.print")}</wt-button
+        >
+      </div>`;
     return html`<wt-row-actions data-test="print-equipment-label" label=${t("equipment.print")}>
       <span slot="trigger">${t("equipment.print")} ▾</span>
       ${this.printers.map(
@@ -314,11 +332,12 @@ export class EquipmentQrLabel extends LitElement {
             </p>`
           : nothing
       }
+      ${this.loading ? firstReadNotice(this.#printerRead.view, readStateCopy(currentLocale()), undefined, true) : nothing}
       ${this.readError === null ? nothing : dashboardReadNotice(this.readError, () => this.#retryPrinters(), t("equipment.printers_load_failed"))}
       <wt-form-actions
         slot="footer"
         data-test="equipment-label-actions"
-        .error=${bottomMessage(refusal(this.printError === null ? null : codeOf(this.printError)))}
+        .error=${bottomMessage(refusal(this.printError === null ? null : codeOf(this.printError)), this.copyMessage === "equipment.copy_failed" ? t(this.copyMessage) : null)}
       >
         <wt-button slot="cancel" data-test="close-equipment-label" @click=${() => this.#close()}
           >${t("action.close")}</wt-button

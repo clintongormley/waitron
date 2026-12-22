@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { WtButton, WtRowActions } from "@waitron/ui";
+import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { WAITRON_DEFAULTS } from "@waitron/ui-core/theme/waitron";
 import { SERIF_BOLD_SHEET, TEXT_130_SHEET } from "@waitron/ui/test/venue-theme-fixture.js";
 import { DashboardApi } from "../api/client.js";
@@ -317,8 +318,11 @@ it("Print is quiet while the printers are read", async () => {
   expect(waiting.disabled).toBe(false);
   waiting.shadowRoot!.querySelector("button")!.click();
   expect(print).not.toHaveBeenCalled();
+  const shape = () => el.shadowRoot!.querySelector("wt-form-actions wt-placeholder");
+  await expect.poll(() => shape()?.checkVisibility()).toBe(true);
   complete(active);
   await listed(el);
+  expect(shape()).toBeNull();
 });
 it.each(["list", "refusal", "list after the new one"] as const)(
   "ignores a late %s after the label changes",
@@ -413,7 +417,13 @@ describe("Copy code", () => {
     expect(q(el, "equipment-label-code").textContent).toBe(`waitron-equipment:reader:${ID}`);
     copy.mockRejectedValue(new DOMException("refused", "NotAllowedError"));
     q<WtButton>(el, "copy-equipment-code").click();
-    await vi.waitFor(() => expect(message(el)).toBe("Could not copy the code."));
+    const actions = q<HTMLElementTagNameMap["wt-form-actions"]>(el, "equipment-label-actions");
+    await vi.waitFor(async () => {
+      const alert = await formMessageOf(actions);
+      expect(alert?.getAttribute("role")).toBe("alert");
+      expect(alert?.textContent?.trim()).toBe("Could not copy the code.");
+    });
+    expect(message(el)).toBeUndefined();
     expect(q<WtButton>(el, "copy-equipment-code").disabled).toBe(false);
   });
 
