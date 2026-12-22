@@ -1,26 +1,8 @@
 import type { restoreEn } from "./restore.js";
 
 export const restoreGl: Record<keyof typeof restoreEn, string> = {
-  "restore.allocation_heading": "Asignación de recuperación",
-  "restore.allocation_intro":
-    "Usa o rexistro externo actual de recuperación. Un paquete antigo non o substitúe.",
-  "restore.allocation_record": "Rexistro de recuperación",
-  "restore.allocation_placeholder": "Pega o rexistro de recuperación do teu custodio ou teléfono.",
   "restore.allocation_invalid": "O servidor non puido crear os números de factura novos.",
-  "restore.allocation_record_invalid":
-    "Non se aceptou o rexistro de recuperación da copia de seguridade seleccionada.",
   "restore.allocation_key_missing": "Introduce a chave mestra da copia elixida.",
-  "restore.allocation_isolated":
-    "O servidor anterior está desconectado e non hai outra recuperación en curso.",
-  "restore.allocation_isolation_missing": "Confirma que esta é a única recuperación.",
-  "restore.allocation_retained": "Gardei esta solicitude cos rexistros externos de recuperación.",
-  "restore.allocation_retention_missing":
-    "Garda a solicitude cos rexistros externos de recuperación antes de continuar.",
-  "restore.allocation_clear": "Borra os datos de recuperación",
-  "restore.allocation_review": "Garda esta solicitude de recuperación",
-  "restore.allocation_request_warning":
-    "Esta solicitude non confirma a activación. Garda tamén o rexistro externo do resultado.",
-  "restore.allocation_download": "Garda a solicitude",
   "restore.preview_action": "Revisa a copia",
   "restore.preview_business": "Empresa",
   "restore.preview_venue": "Local",
@@ -105,18 +87,8 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
     "O servidor non puido identificar a copia de seguridade sen o seu cartafol exacto.",
   "restore_bucket.check.bucket":
     "Os datos da localización das copias de seguridade están incompletos ou non son válidos.",
-  "restore_bucket.acknowledge":
-    "Confirmo que ningún outro servidor en funcionamento ten datos máis recentes do restaurante.",
-  "restore_bucket.acknowledge_missing":
-    "Confirma que ningún outro servidor en funcionamento ten datos máis recentes.",
-  "restore_bucket.venue_owner": "A copia da localización das copias de seguridade pertence a",
-  "restore_bucket.venue_details": "(NIF {taxId}), local {venue}.",
-  "restore_bucket.venue_confirm": "Este é o meu negocio. Restáurao neste servidor.",
-  "restore_bucket.venue_missing": "Confirma que este é o teu negocio.",
   "restore_bucket.check.old_box": "Non se aceptou a túa resposta sobre o servidor anterior.",
-  "restore_bucket.check.venue": "Non se aceptou a confirmación de que este é o teu negocio.",
   "restore_bucket.back": "Volve",
-  "restore_bucket.submit": "Restaura desde a miña localización das copias de seguridade",
   "cloud_restore.heading": "Restaura desde Waitron Cloud",
   "cloud_restore.intro": "Usa unha instantánea verificada do teu local.",
   "cloud_restore.start": "Inicia a recuperación desde Cloud",
