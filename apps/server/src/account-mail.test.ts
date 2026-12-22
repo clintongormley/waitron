@@ -1,6 +1,8 @@
 import { BUILT_IN_LABEL, PERSON_ROLE_NAMES, pickStaffText } from "@waitron/shared";
 import { mailLanguage, mailWords } from "./i18n/mail-words.js";
 import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
+import { seedVenue } from "@waitron/db/testing/seed.js";
+import { readVenueLocale } from "./venue-locale.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import { randomUUID, randomInt } from "node:crypto";
 import { sql } from "drizzle-orm";
@@ -83,6 +85,33 @@ describe("account mail owner", () => {
         now: time,
       }),
     );
+  it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
+    "requests Spanish Cloud resets for %s in Valencia",
+    async (locale) => {
+      await seedVenue(suite.db, { name: "Counter", province: "Valencia" });
+      await suite.db.run(sql`update persons set locale=${locale} where id=${personId}`);
+      const venueLocale = await readVenueLocale(suite.db);
+      await queue();
+      const sendCloudEmail = vi.fn(async () => ({ status: "sent" as const }));
+      await runMailPass({
+        ...deps,
+        owners: [accountActionMail({ ...mailSettings, venueLocale })],
+        resolveAccountRelay: async () => ({
+          id: randomUUID(),
+          revision: 1,
+          enabled: true,
+          expiresAt: new Date(time.getTime() + 3600000).toISOString(),
+        }),
+        sendCloudEmail,
+      });
+      expect(sendCloudEmail).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        expect.anything(),
+        expect.objectContaining({ class: "password_reset", locale: "es-ES" }),
+        deps.signal,
+      );
+    },
+  );
   it.each(["invitation", "password_reset", "pin_recovery"] as const)(
     "sends a usable %s through Cloud instead of capture",
     async (purpose) => {

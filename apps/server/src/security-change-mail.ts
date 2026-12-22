@@ -1,3 +1,4 @@
+import { mailPreference } from "./manager-email-recipients.js";
 import { mailLanguage, mailWords } from "./i18n/mail-words.js";
 import { persons, readVenue } from "@waitron/db";
 import { eq } from "drizzle-orm";
@@ -41,7 +42,7 @@ export function securityChangeMail(deps: {
     async compose(words, mail) {
       const timeZone = await deps.readTimeZone();
       const { change } = words.facts;
-      const locale = cloudEmailLocale(words.locale);
+      const locale = cloudEmailLocale(mailPreference(deps.venueLocale, words.locale).language);
       const notice = {
         class: "security_change" as const,
         displayName: words.venue,

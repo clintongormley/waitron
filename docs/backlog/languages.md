@@ -69,7 +69,8 @@ their full text.
   `/management-api/staff/page` sorts by displayed roles and statuses. Local invitations and role-change emails mark a built-in role when a custom role has the same name in the recipient’s language. Check the translated messages and exports.
   Check the staged Catalan and Valencian wording in Dashboard Staff roles, staffing needs, the rota, Hours, approvals and My schedule. Both previews also cover cancellation and discount reasons, the adjustment report and Bookings.
   On the Modules screen, both previews cover module names, filters, on/off controls, restart messages, Disconnect and the Stripe and SumUp connection forms.
-  Before release, check regional Cloud templates and delivery with the provider. For all three regional languages, Cloud account notices request English. Cloud certificate reminders request Spanish at Spanish-language venues and English elsewhere.
+  Before release, check regional Cloud templates and delivery with the provider. For Catalan, Valencian and Galician preferences, account emails, security and role notices and certificate reminders request Spanish from Cloud at Spanish-language venues and English elsewhere. A Galician venue default would request English for these preferences.
+  Regional role-change templates need to distinguish a built-in role from a venue role with the same name. The box sends Cloud only the built-in key for that role.
   For Galician recipients, local attendance, monthly hours, box alerts and daily report emails still use Spanish at Spanish-language venues and English elsewhere. Cloud uses that venue fallback for these four messages in all three regional languages.
   Full invoice emails in Galician still show the data protection notice in Spanish when included.
   Check the built-in role notice in Access roles and both administrator-role refusals.
@@ -88,9 +89,10 @@ their full text.
   the same regional names. The watcher confirmed on 11 December that this covers the kitchen notice
   display in stage 4.
 
+- On 1 December 2026 the watcher [chose Spanish as the starting staff interface language](../superpowers/plans/2026-12-01-c125-4a-regional-staff.md) for new venues in provinces 03, 07, 08, 12, 17, 25, 43 and 46.
 - On 30 November 2026 at 19:28, the owner chose “Suggest Spanish (Recommended)” for new venues in
   03, 12 and 46. The Spain pack offers Valencian and suggests Spanish there. It keeps saved
-  Spanish choices and Catalonia’s fixed Catalan default.
+  Spanish choices and Catalonia’s fixed Catalan receipt default.
 - In the same picker the owner chose “Catalan+Valencian first (Recommended)” for staff interfaces.
   Both answers are recorded in `20261130-1922-K-c125-rollout.md` and were relayed to Lane K at 19:28.
 - A Valencian receipt uses the venue’s main content language for recorded dish names, regardless

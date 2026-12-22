@@ -79,7 +79,7 @@ it.each(["ca-ES", "ca-ES-valencia"])(
     expect(composed?.text).toContain(
       locale === "ca-ES" ? expected.password : expected.passwordValencia,
     );
-    expect(composed?.staffNotice?.locale).toBe("en-GB");
+    expect(composed?.staffNotice?.locale).toBe("es-ES");
   },
 );
 
@@ -168,23 +168,29 @@ it("cancels a notice with no current address", async () => {
 });
 
 it.each([
-  ["gl-ES", expected.gl.pin, expected.gl.pinText],
-  ["ca-ES-valencia", expected.pin, expected.pinText],
+  ["gl-ES", "en-GB", "en-GB", expected.gl.pin, expected.gl.pinText],
+  ["gl-ES", "es-ES", "es-ES", expected.gl.pin, expected.gl.pinText],
+  ["ca-ES-valencia", "en-GB", "en-GB", expected.pin, expected.pinText],
+  ["ca-ES-valencia", "es-ES", "es-ES", expected.pin, expected.pinText],
   [
+    "en-GB",
+    "es-ES",
     "en-GB",
     "Your Waitron PIN was changed",
     "Alex has changed your PIN at Corner Bistro on 13 Nov 2026 13:00.",
   ],
   [
     "es-ES",
+    "en-GB",
+    "es-ES",
     SECURITY_CHANGE_EMAIL_WORDS.es.managerPin.subject,
     SECURITY_CHANGE_EMAIL_WORDS.es.managerPin.text("Alex", "Corner Bistro", "13 nov 2026 13:00"),
   ],
 ])(
-  "names the manager in %s over SMTP and in Cloud's signed notice",
-  async (locale, subject, text) => {
+  "names the manager in %s at %s over SMTP and in Cloud's signed notice",
+  async (locale, venueLocale, cloudLocale, subject, text) => {
     await queue("pin_changed_by_manager", locale, "Alex");
-    const { send, composed } = await deliver();
+    const { send, composed } = await deliver(venueLocale);
     expect(send).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
       to: "original@example.test",
       subject,
@@ -193,7 +199,7 @@ it.each([
     expect(composed?.staffNotice).toEqual({
       class: "security_change",
       displayName: "Corner Bistro",
-      locale: locale === "gl-ES" || locale === "ca-ES-valencia" ? "en-GB" : locale,
+      locale: cloudLocale,
       timeZone: "Europe/Madrid",
       expiresAt: "2026-11-14T12:00:00.000Z",
       facts: {

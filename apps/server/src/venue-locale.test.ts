@@ -21,8 +21,6 @@ const suite = useVenueDb({
   setup: async (db) => {
     // `seedVenue` writes the taxpayer row through `seedTaxpayer`: country 'ES' (and legal_name
     // 'Test SL', a generated tax_id).
-    // Barcelona prefers Catalan in the Spain pack. This server build ships no Catalan UI menu,
-    // so locale resolution falls through to the country default.
     await seedVenue(db, {
       name: "Counter",
       province: "Barcelona",
@@ -43,7 +41,6 @@ async function inMadrid(act: () => Promise<void>) {
 
 describe("readVenueLocale", () => {
   it("derives the country default", async () => {
-    // Barcelona → ca-ES unavailable in this build → country ES → es-ES.
     const got = await readVenueLocale(suite.db);
     expect(got).toBe("es-ES");
   });
