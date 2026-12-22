@@ -40,9 +40,8 @@ their full text.
   Time zone and Data protection against the final staff, privacy and account labels.
   Check [staff downloads](../superpowers/plans/2026-12-22-g-a2064-exports.md) with Galician
   selected in the release build. An older box that does not recognise `gl-ES` can refuse
-  the request for its workbook. Decide whether Galicia should default to Galician or Spanish.
-  Before offering Galician, decide which language to use for the signed emergency switch
-  declaration. The Galician preview sends it in English.
+  the request for its workbook.
+  Check that the signed emergency switch records Galician when you confirm the Galician statements.
   Check certificate menu names on real devices, including Windows in Galician and Edge on Linux. Recheck the language choice in the table service guide when Galician is offered.
   The public recovery page still selects English or Spanish. Check regional language names
   and names outside the Spain pack’s Galician list in the release browsers.
@@ -75,8 +74,7 @@ their full text.
   For Galician recipients, local attendance, monthly hours and box alert emails still use Spanish at Spanish-language venues and English elsewhere. Cloud uses that venue fallback for those messages and daily reports in all three regional languages.
   Full invoice emails in Galician still show the data protection notice in Spanish when included.
   Check the built-in role notice in Access roles and both administrator-role refusals.
-  Settle whether the Spain pack should offer Galician as the venue default
-  (`packages/country-es/src/spain.ts`). Offer Galician to staff after Catalan and Valencian ship
+  Offer Galician to staff after Catalan and Valencian ship
   together and Galician reaches parity across the staff screens, public pages, guides, mail and exports.
   Add the Basque Built in qualifier with the role names in `packages/shared/src/i18n/person-list-labels.ts`.
 
@@ -91,6 +89,9 @@ their full text.
   display in stage 4.
 
 - On 1 December 2026 the watcher [chose Spanish as the starting staff interface language](../superpowers/plans/2026-12-01-c125-4a-regional-staff.md) for new venues in provinces 03, 07, 08, 12, 17, 25, 43 and 46.
+- On 22 December 2026 the owner chose “Suggest Spanish (Recommended)” for new venues in
+  Galicia (15, 27, 32 and 36), relayed to Lane G at 09:35. Keep a saved language choice.
+  The menu still starts in Galician and receipts start in Spanish.
 - On 30 November 2026 at 19:28, the owner chose “Suggest Spanish (Recommended)” for new venues in
   03, 12 and 46. The Spain pack offers Valencian and suggests Spanish there. It keeps saved
   Spanish choices and Catalonia’s fixed Catalan receipt default.

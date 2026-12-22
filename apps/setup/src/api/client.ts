@@ -443,7 +443,7 @@ export interface EmergencyHandoverDeclaration {
   signIn: HandoverSignIn | undefined;
   statements: { sourceSwitchedOff: true; noParallelRecovery: true; missingTailAccepted: true };
   reason: string;
-  locale: "en" | "es" | "ca-ES" | "ca-ES-valencia";
+  locale: "en" | "es" | "ca-ES" | "ca-ES-valencia" | "gl-ES";
 }
 
 /** What the box's watch for another box answering the venue's name last found. */

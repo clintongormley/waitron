@@ -316,6 +316,20 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "La estación de un plato ya no admite pedidos.",
     "gl-ES": "A estación dun dos pratos xa non admite pedidos.",
   },
+  "department_transfer.not_allowed": {
+    en: "This transfer is not allowed.",
+    es: "Este traspaso no está permitido.",
+    "ca-ES": "Aquest traspàs no està permès.",
+    "ca-ES-valencia": "Este traspàs no està permés.",
+    "gl-ES": "Este traspaso non está permitido.",
+  },
+  "department_transfer.reason_required": {
+    en: "A reason for declining is required.",
+    es: "Falta el motivo del rechazo.",
+    "ca-ES": "Falta el motiu del rebuig.",
+    "ca-ES-valencia": "Falta el motiu del rebuig.",
+    "gl-ES": "Falta o motivo do rexeitamento.",
+  },
   "department_transfer.pending": {
     en: "A transfer is already pending for this bill.",
     es: "Ya hay un traspaso pendiente para esta cuenta.",
@@ -1864,6 +1878,13 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES": "No s’ha trobat aquest torn.",
     "ca-ES-valencia": "No s’ha trobat este torn.",
     "gl-ES": "Non se atopou esta quenda.",
+  },
+  "absence.invalid": {
+    en: "The time-off dates are invalid.",
+    es: "Las fechas de la ausencia no son válidas.",
+    "ca-ES": "Les dates de l’absència no són vàlides.",
+    "ca-ES-valencia": "Les dates de l’absència no són vàlides.",
+    "gl-ES": "As datas da ausencia non son válidas.",
   },
   "absence.overlaps": {
     en: "You already have time off that overlaps those dates",

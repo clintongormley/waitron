@@ -109,7 +109,6 @@ const BALEARIC_PROVINCES = new Set(["07"]);
 const NAVARRE_PROVINCES = new Set(["31"]);
 
 function localeFor(code: string): string | undefined {
-  if (GALICIAN.has(code)) return "gl-ES";
   if (BASQUE.has(code)) return "eu-ES";
   return undefined;
 }

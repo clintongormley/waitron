@@ -2,9 +2,8 @@ import { masterKeyFieldWords as fieldWords } from "@waitron/recovery-pack/src/i1
 import { packCoverLocaleFor } from "@waitron/recovery-pack/src/i18n/pack-words.js";
 import { currentLocale } from "./t.js";
 
-export function wordsLanguage(): "es" | "en" | "ca-ES" | "ca-ES-valencia" {
-  const locale = packCoverLocaleFor(currentLocale());
-  return locale === "gl-ES" ? "en" : locale;
+export function wordsLanguage() {
+  return packCoverLocaleFor(currentLocale());
 }
 
 export function masterKeyFieldWords() {

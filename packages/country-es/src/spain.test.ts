@@ -69,9 +69,9 @@ describe("Spanish postcodes and provinces", () => {
     expect(
       SPAIN.administrativeAreas.find((area) => area.code === "08")!.defaultLocale,
     ).toBeUndefined();
-    expect(SPAIN.administrativeAreas.find(({ code }) => code === "15")?.defaultLocale).toBe(
-      "gl-ES",
-    );
+    expect(
+      SPAIN.administrativeAreas.find(({ code }) => code === "15")?.defaultLocale,
+    ).toBeUndefined();
     expect(SPAIN.administrativeAreas.find(({ code }) => code === "48")?.defaultLocale).toBe(
       "eu-ES",
     );

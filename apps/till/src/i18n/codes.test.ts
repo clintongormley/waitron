@@ -10,6 +10,26 @@ import {
 } from "./codes.js";
 import { formatMoney } from "@waitron/shared";
 
+it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"])(
+  "names known schedule and transfer failures in %s",
+  (locale) => {
+    const generic = codeMessage("unknown", locale);
+    for (const code of [
+      "swap.not_permitted",
+      "swap.return_shift_not_owned",
+      "swap.shift_unavailable",
+      "swap.not_acceptable",
+      "swap.not_found",
+      "shift.not_found",
+      "absence.overlaps",
+      "absence.invalid",
+      "department_transfer.not_allowed",
+      "department_transfer.reason_required",
+    ])
+      expect.soft(codeMessage(code, locale), code).not.toBe(generic);
+  },
+);
+
 it("says that an allergy answer is missing in English and Spanish", () => {
   expect(codeMessage("allergy.unanswered", "en")).toBe("An allergy answer is missing.");
   expect(codeMessage("allergy.unanswered", "es")).toBe("Falta una respuesta sobre alergias.");
