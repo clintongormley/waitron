@@ -32,7 +32,7 @@ import {
 import { refundParentOf, type RefundParent } from "./refund-parent.js";
 import { asBillRefundRefusal } from "./settled-bill-payable.js";
 import { carryNewTenderRefund } from "./tender-refund-completion.js";
-import { captureFor, refuseUnlessProviderRefunds } from "./tender-refunds.js";
+import { canSendRefund, captureFor, refuseUnlessProviderRefunds } from "./tender-refunds.js";
 import { withCheck } from "./pin-check-ahead.js";
 import { withRefundPinCheck } from "./tender-refund-authorization.js";
 import { admitsOwnRepeat, refundNeedsOf, type RefundPermission } from "./refund-permission.js";
@@ -519,7 +519,16 @@ export async function refundPayment(
             ? await deps.refundProviderFor?.(provided.provider)
             : undefined;
         if (connected || cashInstead) {
-          if (provided === undefined || (connected && provider?.sendRefund === undefined))
+          if (
+            provided === undefined ||
+            (connected &&
+              !canSendRefund(
+                provider,
+                provided.provider,
+                decimalToCents(decimal(provided.amount)),
+                applied + tip,
+              ))
+          )
             throw new AppError("bill.refund_unsupported", { paymentId });
           await assertReversible(tx, {
             provider: provided.provider,

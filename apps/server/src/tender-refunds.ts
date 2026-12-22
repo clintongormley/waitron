@@ -99,6 +99,18 @@ export function sendsRefunds(
   return provider?.provider === captureProvider && provider.sendRefund !== undefined;
 }
 
+export function canSendRefund(
+  provider: PaymentProvider | undefined,
+  captureProvider: string,
+  captured: number,
+  amount: number,
+): boolean {
+  return (
+    sendsRefunds(provider, captureProvider) &&
+    (provider!.capabilities.partialRefund || amount === captured)
+  );
+}
+
 /** Refuses `tender.refund_unavailable` when `reserved` is a reader card's refund its capture's
  * provider cannot send, or a part refund it cannot take. */
 export async function refuseUnlessProviderRefunds(
@@ -111,9 +123,12 @@ export async function refuseUnlessProviderRefunds(
   const capture = destination ?? (await captureFor(tx, reserved))!;
   const provider = await deps.refundProviderFor?.(capture.provider);
   if (
-    !sendsRefunds(provider, capture.provider) ||
-    (!provider!.capabilities.partialRefund &&
-      reserved.appliedAmount + reserved.tipAmount !== capture.amount)
+    !canSendRefund(
+      provider,
+      capture.provider,
+      capture.amount,
+      reserved.appliedAmount + reserved.tipAmount,
+    )
   )
     throw new AppError("tender.refund_unavailable", { tenderId: reserved.tenderId! });
 }
