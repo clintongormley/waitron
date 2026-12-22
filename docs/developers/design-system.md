@@ -3616,6 +3616,10 @@ choosing another approver, clears both; so does the wait ending. A sheet that dr
 with a refusal shows four red dots, the shortest PIN. The line's words are announced as an alert; a wait's seconds are hidden from screen readers, so they are not read out each second. Any other
 refusal is the red line above **Cancel** and **Authorise** (`formMessage`) until a digit is typed.
 
+Finish table uses `reasonStep` from `apps/till/src/widgets/reason-steps.ts` to choose one reason
+for all dishes. For a reason that needs a note, it draws the same `noteField` as `fewWordsStep`.
+Pass the note, busy state, error, input callback and optional placeholder.
+
 A sheet draws the step with the helpers in `apps/till/src/widgets/approval-step.ts`:
 
 - `approvalStep({ approval, what, busy })` draws `what` as a muted line (none when it is empty),

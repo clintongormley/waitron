@@ -224,7 +224,7 @@ Use the existing hint for the name of the guest who already has the dish.
   PINs.**, the latter followed by the seconds left while the box makes that approver wait, in a red
   line just above the dots, which turn red and shake; the first digit typed clears them. Use `step` when a sheet needs an approval to finish what it is doing;
   [`approvalStep`](../../apps/till/src/widgets/approval-step.ts) draws it inside the dish Cancel,
-  Discount and extra's Cancel sheets. [Source](../../apps/till/src/widgets/supervisor-override-dialog.ts)
+  Discount, Finish table and extra's Cancel sheets. [Source](../../apps/till/src/widgets/supervisor-override-dialog.ts)
 - `wt-unsaved-changes` presents the leave or stay choice for an edited draft through `LeaveController`. [Source](../../packages/ui/src/leave-controller.ts)
 - `wt-stop-screen` covers the screen when a condition blocks work. Select **Show disk warning**.
 - Use `ProblemReportController` to open **Report a problem**. The app supplies the entry, report details, translated words and Cloud access where available. The controller handles the draft, preview and download through `wt-report-dialog`. The shared UI guard checks literal dialog tags and named imports of the report builders through `@waitron/diagnostics` and its subpaths. It can miss namespace or relative imports, re-exports, dynamic imports, computed names and constructed markup. The UI demo is outside the scan. [Source](../../packages/ui/src/problem-report.ts)

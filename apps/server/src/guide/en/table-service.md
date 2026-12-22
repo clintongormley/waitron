@@ -616,9 +616,10 @@ a way this device does not take, the sheet says **This device cannot refund this
 
 ## Finish a paid table with food still to come {#finish-paid-table}
 
-When you choose **Finish table** and a paid bill still has dishes nobody has served, a window
-headed, for example, **2 dishes not served** lists them, and you either cancel them all or, when one has a station ticket, send the food to the
-counter. You say what happened to each dish. The kitchen's cancellation slip follows the
+Choose **Finish table** to see all the unserved dishes on paid bills together, grouped by bill.
+To cancel them, answer the kitchen questions and tap **Reason** to change the reason for all of them.
+If any dish has a station ticket, you can send the food to the counter instead. Use the link below
+the cancel button without answering the questions. The kitchen's cancellation slip follows the
 [station's grouping setting](kitchen-service.md#identical-dishes).
 
 For each dish sent to the kitchen, choose **Not started yet**, **Started, still charge** or

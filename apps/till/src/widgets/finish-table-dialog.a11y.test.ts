@@ -1,11 +1,6 @@
 import { afterEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import {
-  panelBackButton,
-  cleanupWidgets,
-  expectNoA11yViolations,
-  mountWidget,
-} from "./test-helpers.js";
+import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import type { UnservedDish } from "../api/finish-table-types.js";
 import "./finish-table-dialog.js";
@@ -82,13 +77,13 @@ for (const locale of ["en-GB", "es-ES"]) {
           theme,
         );
         const root = el.shadowRoot!;
-        const dialog = root.querySelector("wt-dialog")!;
+        const dialog = root.querySelector("wt-step-sheet")!;
         await dialog.updateComplete;
-        expect(root.querySelector("wt-top-bar")!.subtitle).toBe(
+        expect(root.querySelector("wt-step-sheet")!.nameDetail).toBe(
           locale === "en-GB" ? "4 dishes not served" : "4 platos sin servir",
         );
         await expectNoA11yViolations(host);
-        const confirm = root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-confirm]")!;
+        let confirm = root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-confirm]")!;
         confirm.click();
         await el.updateComplete;
         expect(root.querySelector("wt-form-actions")!.error).toBe("");
@@ -103,14 +98,11 @@ for (const locale of ["en-GB", "es-ES"]) {
           expect(card.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
           await userEvent.click(page.elementLocator(card));
         }
-        root.querySelector("wt-combobox")!.dispatchEvent(
-          new CustomEvent("wt-change", {
-            detail: { value: "other" },
-            bubbles: true,
-            composed: true,
-          }),
-        );
+        root.querySelector<HTMLButtonElement>("[data-row-choice]")!.click();
         await el.updateComplete;
+        root.querySelector<HTMLElement>('[data-reason="other"]')!.click();
+        await el.updateComplete;
+        confirm = root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-confirm]")!;
         const note = root.querySelector("wt-input")!;
         await note.updateComplete;
         await userEvent.fill(
@@ -122,10 +114,10 @@ for (const locale of ["en-GB", "es-ES"]) {
         await expectNoA11yViolations(host);
         for (const selector of ["[data-close]", "[data-confirm]", "[data-collect]"]) {
           const button = root.querySelector<HTMLElementTagNameMap["wt-button"]>(selector)!;
-          await button.updateComplete;
+          if (button) await button.updateComplete;
           const bounds = (
             selector === "[data-close]"
-              ? panelBackButton(button)
+              ? dialog.shadowRoot!.querySelector<HTMLButtonElement>(".back")!
               : button.shadowRoot!.querySelector("button")!
           ).getBoundingClientRect();
           expect(bounds.width).toBeGreaterThan(40);
@@ -135,11 +127,16 @@ for (const locale of ["en-GB", "es-ES"]) {
           expect(bounds.top).toBeGreaterThanOrEqual(0);
           expect(bounds.bottom).toBeLessThanOrEqual(844);
         }
-        const nativeDialog = dialog.shadowRoot!.querySelector("dialog")!;
+        const nativeDialog = dialog
+          .shadowRoot!.querySelector("wt-dialog")!
+          .shadowRoot!.querySelector("dialog")!;
         expect(nativeDialog.scrollWidth).toBeLessThanOrEqual(nativeDialog.clientWidth + 1);
         await page.screenshot({
           path: `__screenshots__/a773-finish/finish-${locale}-${theme}-${width}.png`,
         });
+        dialog.shadowRoot!.querySelector<HTMLButtonElement>(".back")!.click();
+        await el.updateComplete;
+        confirm = root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-confirm]")!;
         el.busy = true;
         await el.updateComplete;
         await expectNoA11yViolations(host);

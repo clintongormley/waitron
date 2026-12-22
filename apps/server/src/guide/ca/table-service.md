@@ -606,9 +606,10 @@ amb un mitjà que aquest dispositiu no admet, la finestra diu **Aquest dispositi
 
 ## Tanca una taula pagada amb plats pendents {#finish-paid-table}
 
-Quan tries **Tanca la taula** i queden plats per servir en un compte pagat, una finestra
-amb una capçalera com ara **2 plats sense servir** els llista. Pots cancel·lar-los tots o, si almenys un té una comanda al punt de preparació, enviar-los al
-taulell. Indica què ha passat amb cada plat. El justificant de cancel·lació de la cuina segueix la
+Tria **Tanca la taula** per veure els plats sense servir dels comptes pagats, agrupats per compte.
+Per cancel·lar-los, respon les preguntes de cuina i toca **Motiu** si vols canviar el motiu de tots els plats.
+Si algun plat té una comanda al punt de preparació, pots enviar el menjar al taulell sense respondre
+les preguntes. Toca l’enllaç sota el botó de cancel·lació. El justificant de cancel·lació de la cuina segueix la
 [configuració d’agrupació del punt de preparació](kitchen-service.md#identical-dishes).
 
 Per a cada plat enviat a cuina, tria **Encara no s’ha començat**, **Ja començat, es cobra** o **Ja començat,

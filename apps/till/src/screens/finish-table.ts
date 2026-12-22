@@ -917,46 +917,38 @@ export class FinishTable {
       open === null
         ? nothing
         : html`<till-finish-table-dialog
-              .panelInset=${this.host.renderRoot.querySelector("till-table-order-screen")?.orderPaneInset ?? 0}
-              .dishes=${open.dishes}
-              .refunds=${open.refunds}
-              .freeItems=${open.freeItems}
-              .allowKeepCharge=${open.allowKeepCharge === true}
-              .bills=${this.host.partyBills}
-              .refundAtTill=${open.refundAtTill}
-              .reasons=${open.reasons}
-              .defaultReasonId=${open.reasons?.find((reason) => reason.startsFinishTable)?.id ?? ""}
-              .reasonsLoading=${open.reasonsLoading}
-              .busy=${open.busy || open.approval !== undefined}
-              .refusal=${open.refusal}
-              .confirmationLocked=${open.unconfirmed === true}
-              .collectPending=${open.unconfirmed === true && open.command !== undefined && "collect" in open.command}
-              .refusalField=${open.refusalField ?? null}
-              @finish-table-choice=${(event: CustomEvent<FinishTableChoice>) => void this.#confirmFinishTable(event)}
-              @finish-table-collect=${(event: Event) => void this.#collectFinishTable(event)}
-              .reasonsFailure=${open.reasonsFailure}
-              .retryReasons=${() => this.#loadFinishReasons()}
-              @finish-table-close=${() => this.closeFinishTable()}
-            ></till-finish-table-dialog>
-            ${
-              open.approval === undefined
-                ? nothing
-                : html`<till-supervisor-override-dialog
-                    data-finish-approval
-                    .authorizers=${open.approval.authorizers}
-                    .error=${open.approval.error}
-                    @override-confirm=${(event: CustomEvent<{ personId: string; pin: string }>) => void this.#approveFinishTable(event, open)}
-                    @override-cancel=${(event: Event) => {
-                      event.stopPropagation();
-                      if (this.host.finishingTable?.approval === open.approval)
-                        this.host.finishingTable = {
-                          ...open,
-                          approval: undefined,
-                          command: open.unconfirmed ? open.command : undefined,
-                        };
-                    }}
-                  ></till-supervisor-override-dialog>`
-            }`
+            .table=${this.host.tableTitle()}
+            .dishes=${open.dishes}
+            .refunds=${open.refunds}
+            .freeItems=${open.freeItems}
+            .allowKeepCharge=${open.allowKeepCharge === true}
+            .bills=${this.host.partyBills}
+            .refundAtTill=${open.refundAtTill}
+            .reasons=${open.reasons}
+            .defaultReasonId=${open.reasons?.find((reason) => reason.startsFinishTable)?.id ?? ""}
+            .reasonsLoading=${open.reasonsLoading}
+            .busy=${open.busy}
+            .refusal=${open.refusal}
+            .confirmationLocked=${open.unconfirmed === true}
+            .collectPending=${open.unconfirmed === true && open.command !== undefined && "collect" in open.command}
+            .refusalField=${open.refusalField ?? null}
+            @finish-table-choice=${(event: CustomEvent<FinishTableChoice>) => void this.#confirmFinishTable(event)}
+            @finish-table-collect=${(event: Event) => void this.#collectFinishTable(event)}
+            .reasonsFailure=${open.reasonsFailure}
+            .retryReasons=${() => this.#loadFinishReasons()}
+            @finish-table-close=${() => this.closeFinishTable()}
+            .approval=${open.approval}
+            @override-confirm=${(event: CustomEvent<{ personId: string; pin: string }>) => void this.#approveFinishTable(event, open)}
+            @override-cancel=${(event: Event) => {
+              event.stopPropagation();
+              if (this.host.finishingTable?.approval === open.approval)
+                this.host.finishingTable = {
+                  ...open,
+                  approval: undefined,
+                  command: open.unconfirmed ? open.command : undefined,
+                };
+            }}
+          ></till-finish-table-dialog>`
     }
     ${
       handoff === null || this.host.billRefundOpen()

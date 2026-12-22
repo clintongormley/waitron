@@ -4,9 +4,8 @@ import { switchToBill } from "./screens/till-table-order-screen.bill-switcher.te
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { endSlideOf } from "@waitron/ui/src/test-helpers.js";
-import type { WtCombobox } from "@waitron/ui";
+
 import {
-  panelBackButton,
   cancelReason,
   expectNoA11yViolations,
   expectSlidesAway,
@@ -657,7 +656,9 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
   const finishDialog = (el: TillApp) =>
     el.shadowRoot!.querySelector<FinishDialog>("till-finish-table-dialog");
   const approval = (el: TillApp) =>
-    el.shadowRoot!.querySelector<TillSupervisorOverrideDialog>("[data-finish-approval]");
+    finishDialog(el)?.shadowRoot!.querySelector<TillSupervisorOverrideDialog>(
+      "till-supervisor-override-dialog",
+    ) ?? null;
   async function mountFinish(overrides: Record<string, unknown> = {}, smallScreen = false) {
     return mountApp(
       {
@@ -756,9 +757,9 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     const dialog = finishDialog(el)!;
     expect(dialog).not.toBeNull();
     await dialog.updateComplete;
-    emit(dialog.shadowRoot!.querySelector('wt-combobox[name="reason"]')!, "wt-change", {
-      value: "r-cancel",
-    });
+    dialog.shadowRoot!.querySelector<HTMLButtonElement>("[data-row-choice]")!.click();
+    await dialog.updateComplete;
+    dialog.shadowRoot!.querySelector<HTMLElement>('[data-reason="r-cancel"]')!.click();
     await dialog.updateComplete;
     const key = refund ? "cancel.started_no_charge" : "cancel.started_charge";
     for (const card of dialog.shadowRoot!.querySelectorAll<HTMLElement>(`[data-answer="${key}"]`)) {
@@ -966,8 +967,8 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     await opened.updateComplete;
     const expected = marked ? "r-not-served" : "";
     expect(opened.defaultReasonId).toBe(expected);
-    expect(opened.shadowRoot!.querySelector<WtCombobox>('wt-combobox[name="reason"]')!.value).toBe(
-      expected,
+    expect(opened.shadowRoot!.querySelector("wt-menu-row")!.value).toBe(
+      marked ? notServed.name : "",
     );
   });
 
@@ -1039,7 +1040,10 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       signal: expect.any(AbortSignal),
     });
     expect(approval(el)?.authorizers).toEqual([{ personId: "m1", displayName: "Marta" }]);
-    expect(approval(el)?.shadowRoot!.querySelector("wt-dialog")!.heading).toBe("Approval needed");
+    expect(approval(el)?.step).toBe(true);
+    expect(finishDialog(el)!.shadowRoot!.querySelector("wt-step-sheet")!.heading).toBe(
+      "Approval needed",
+    );
     expect(api.getTransactionReceipt).not.toHaveBeenCalled();
     const first = finish.mock.calls[1]![3];
     expect(first.cancellations[0].refundHandoff).toBe(true);
@@ -1106,9 +1110,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     const dialog = finishDialog(el)!;
     expect(dialog.busy).toBe(false);
     expect(dialog.shadowRoot!.querySelector("[data-removal]")).not.toBeNull();
-    expect(dialog.shadowRoot!.querySelector<WtCombobox>('wt-combobox[name="reason"]')!.value).toBe(
-      "r-cancel",
-    );
+    expect(dialog.shadowRoot!.querySelector("wt-menu-row")!.value).toBe(cancelReason.name);
   });
 
   it("retries an approver read failure from the retained main action", async () => {
@@ -1152,9 +1154,9 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     await openFinish(el);
     const dialog = finishDialog(el)!;
     await dialog.updateComplete;
-    emit(dialog.shadowRoot!.querySelector('wt-combobox[name="reason"]')!, "wt-change", {
-      value: "r-cancel",
-    });
+    dialog.shadowRoot!.querySelector<HTMLButtonElement>("[data-row-choice]")!.click();
+    await dialog.updateComplete;
+    dialog.shadowRoot!.querySelector<HTMLElement>('[data-reason="r-cancel"]')!.click();
     await dialog.updateComplete;
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
@@ -1212,9 +1214,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(finish).toHaveBeenCalledTimes(2);
     expect(tableOrder(el)).not.toBeNull();
     expect(finishDialog(el)!.dishes).toEqual([changed]);
-    expect(
-      finishDialog(el)!.shadowRoot!.querySelector<WtCombobox>('wt-combobox[name="reason"]')!.value,
-    ).toBe("");
+    expect(finishDialog(el)!.shadowRoot!.querySelector("wt-menu-row")!.value).toBe("");
     expect(finishDialog(el)!.shadowRoot!.querySelector("wt-choice-tile")!.selected).toBe(false);
     await choose(el);
     expect(finish.mock.calls[2]![3].cancellations[0].quantity).toBe("0.500");
@@ -1471,7 +1471,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     );
     if (error.code !== "tab.free_item_with_dish") {
       const root = finishDialog(el)!.shadowRoot!;
-      expect(root.querySelector<WtCombobox>('wt-combobox[name="reason"]')!.value).toBe("r-cancel");
+      expect(root.querySelector("wt-menu-row")!.value).toBe(cancelReason.name);
       expect(root.querySelector("wt-choice-tile")!.selected).toBe(true);
     }
     if (error.code === "receipt.no_printer" || error.code === "device.forbidden_action")
@@ -1899,9 +1899,9 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       .toBe(t("adjust.unconfirmed"));
     const command = finish.mock.calls[1]![3];
     const dialog = finishDialog(el)!;
-    expect(
-      dialog.shadowRoot!.querySelector<WtCombobox>('wt-combobox[name="reason"]')!.disabled,
-    ).toBe(true);
+    expect(dialog.shadowRoot!.querySelector<HTMLButtonElement>("[data-row-choice]")!.disabled).toBe(
+      true,
+    );
     await userEvent.click(dialog.shadowRoot!.querySelector<HTMLElement>("[data-confirm]")!);
     await flush(el, 8);
     expect(finish.mock.calls[4]![3]).toEqual(command);
@@ -2120,12 +2120,17 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(note).not.toBeNull();
     expect(note!.required).toBe(true);
     expect(note!.error).toBe(codeMessage("adjustment.note_required"));
-    expect(dialog.shadowRoot!.querySelector("[data-removal]")).not.toBeNull();
     await vi.waitFor(() => expect(dialog.shadowRoot!.activeElement).toBe(note));
     expect(dialog.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
     emit(note!, "wt-change", { value: "Guests left" });
     await flush(el);
     expect(note!.error).toBe("");
+    dialog
+      .shadowRoot!.querySelector("wt-step-sheet")!
+      .shadowRoot!.querySelector<HTMLButtonElement>(".back")!
+      .click();
+    await flush(el);
+    expect(dialog.shadowRoot!.querySelector("[data-removal]")).not.toBeNull();
     await userEvent.click(dialog.shadowRoot!.querySelector<HTMLElement>("[data-confirm]")!);
     await flush(el, 8);
     expect(finish.mock.calls[2]![3].cancellations[0]).toMatchObject({
@@ -2164,13 +2169,17 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     await openFinish(el);
     await choose(el);
     const dialog = finishDialog(el)!;
-    const field = dialog.shadowRoot!.querySelector<WtCombobox>('wt-combobox[name="reason"]')!;
-    expect(field.error).toBe(codeMessage("adjustment_reason.not_found"));
+    const field = dialog.shadowRoot!.querySelector<HTMLButtonElement>("[data-row-choice]")!;
+    expect(dialog.shadowRoot!.querySelector("[data-reason-error]")!.textContent).toBe(
+      codeMessage("adjustment_reason.not_found"),
+    );
     await vi.waitFor(() => expect(dialog.shadowRoot!.activeElement).toBe(field));
     expect(dialog.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
-    emit(field, "wt-change", { value: "r-cancel" });
+    dialog.shadowRoot!.querySelector<HTMLButtonElement>("[data-row-choice]")!.click();
+    await dialog.updateComplete;
+    dialog.shadowRoot!.querySelector<HTMLElement>('[data-reason="r-cancel"]')!.click();
     await flush(el);
-    expect(field.error).toBe("");
+    expect(dialog.shadowRoot!.querySelector("[data-reason-error]")).toBeNull();
   });
 
   it("rereads a changed party after confirmation and requires a fresh Finish action", async () => {
@@ -3384,7 +3393,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
             emit(tableOrder(el)!, "finish-table");
             await flush(el, 8);
             const dialog = finishDialog(el)!;
-            expect(dialog.shadowRoot!.querySelector("wt-top-bar")!.subtitle).toBe(
+            expect(dialog.shadowRoot!.querySelector("wt-step-sheet")!.nameDetail).toBe(
               locale === "es" ? "2 platos sin servir" : "2 dishes not served",
             );
             expect(dialog.shadowRoot!.textContent).toContain(
@@ -3392,12 +3401,21 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
             );
             await expectNoA11yViolations(dialog);
             expect(innerWidth).toBe(width);
+            await expect
+              .poll(
+                () =>
+                  dialog.shadowRoot!.querySelector("[data-collect]")!.getBoundingClientRect()
+                    .bottom,
+              )
+              .toBeLessThanOrEqual(844);
             for (const selector of ["[data-confirm]", "[data-close]"]) {
               const button =
                 dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(selector)!;
               const bounds = (
                 selector === "[data-close]"
-                  ? panelBackButton(button)
+                  ? dialog
+                      .shadowRoot!.querySelector("wt-step-sheet")!
+                      .shadowRoot!.querySelector("wt-icon-button")!
                   : button.shadowRoot!.querySelector("button")!
               ).getBoundingClientRect();
               expect(bounds.left).toBeGreaterThanOrEqual(0);

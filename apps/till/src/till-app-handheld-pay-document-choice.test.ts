@@ -499,9 +499,9 @@ describe("the document choice on a handheld", () => {
     expect(
       confirm!.shadowRoot!.querySelector<HTMLElement>("[data-confirm]")!.checkVisibility(),
     ).toBe(true);
-    const reason = confirm!.shadowRoot!.querySelector('wt-combobox[name="reason"]')!;
-    const choices = (reason as unknown as { options: { value: string }[] }).options;
-    emit(reason, "wt-change", { value: choices[0]!.value });
+    confirm!.shadowRoot!.querySelector<HTMLButtonElement>("[data-row-choice]")!.click();
+    await confirm!.updateComplete;
+    confirm!.shadowRoot!.querySelector<HTMLElement>("[data-reason]")!.click();
     await confirm!.updateComplete;
     await userEvent.click(confirm!.shadowRoot!.querySelector<HTMLElement>("[data-confirm]")!);
     await flush(el, 8);

@@ -620,10 +620,10 @@ emplenada, com s’explica en [Retorna diners des d’un tiquet](table-service.m
 
 ## Tanca una taula pagada amb plats pendents {#finish-paid-table}
 
-Quan tries **Tanca la taula** i un compte pagat encara té plats que ningú ha servit, una finestra
-amb un títol com, per exemple, **2 plats sense servir** els mostra, i pots cancel·lar-los tots o,
-quan algun té tiquet d’estació, passar el menjar al
-taulell. Indiques què ha passat amb cada plat. El tiquet de cancel·lació de la cuina seguix
+Tria **Tanca la taula** per a vore els plats sense servir dels comptes pagats, agrupats per compte.
+Per a cancel·lar-los, respon les preguntes de cuina i toca **Motiu** si vols canviar el motiu de tots els plats.
+Si algun plat té tiquet d’estació, pots passar el menjar al taulell sense respondre les preguntes.
+Toca l’enllaç davall del botó de cancel·lació. El tiquet de cancel·lació de la cuina seguix
 l’[ajust d’agrupació de l’estació](kitchen-service.md#identical-dishes).
 
 Per a cada plat enviat a cuina, tria **Encara no s’ha començat**, **Ja començat, es cobra** o **Ja començat,

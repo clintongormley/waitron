@@ -653,7 +653,9 @@ describe("till-app: Back on a phone's order while a manager's PIN is being check
   };
   const managers = [{ personId: "m-1", displayName: "Marta" }];
   const pinWindow = (el: TillApp) =>
-    el.shadowRoot!.querySelector("till-supervisor-override-dialog");
+    el
+      .shadowRoot!.querySelector("till-finish-table-dialog")
+      ?.shadowRoot!.querySelector("till-supervisor-override-dialog") ?? null;
   const pinButton = (el: TillApp, selector: string) =>
     pinWindow(el)!.shadowRoot!.querySelector<HTMLElement>(selector);
 
@@ -781,9 +783,11 @@ describe("till-app: Back on a phone's order while a manager's PIN is being check
     await userEvent.click(menuSheet.querySelector<HTMLElement>("[data-finish-table]")!);
     const sheet = () => el.shadowRoot!.querySelector("till-finish-table-dialog");
     await expect.poll(sheet).not.toBeNull();
-    const reason = () => sheet()!.shadowRoot!.querySelector('wt-combobox[name="reason"]');
+    const reason = () => sheet()!.shadowRoot!.querySelector<HTMLButtonElement>("[data-row-choice]");
     await expect.poll(reason).not.toBeNull();
-    emit(reason()!, "wt-change", { value: cancelReason.id });
+    reason()!.click();
+    await sheet()!.updateComplete;
+    sheet()!.shadowRoot!.querySelector<HTMLElement>(`[data-reason="${cancelReason.id}"]`)!.click();
     await flush(el);
     const askAgain = () =>
       userEvent.click(sheet()!.shadowRoot!.querySelector<HTMLElement>("[data-confirm]")!);
@@ -832,24 +836,22 @@ describe("till-app: Back on a phone's order while a manager's PIN is being check
     await closed;
     await flush(el);
     expect(sheet()).not.toBeNull();
-    expect(pinWindow(el)?.shadowRoot!.querySelector("wt-dialog")!.open ?? false).toBe(false);
+    expect(pinWindow(el)).toBeNull();
     await expectOnWindowStep(order, 1);
   }
 
-  it("Finish table: the PIN window over the changed sheet takes its own step, and its Cancel asks nothing", async () => {
+  it("Finish table: approval stays in the same sheet and Cancel returns without asking", async () => {
     const asked = await finishTheTable();
     const { el, sheet } = asked;
     await expect.poll(() => pinWindow(el)).not.toBeNull();
-    await expect.poll(windowSteps).toBe(2);
+    await expect.poll(windowSteps).toBe(1);
     const top = guard().position.index;
     expect(unsavedQuestion(el).open).toBe(false);
 
     await userEvent.click(pinButton(el, ".cancel")!);
 
-    await expect
-      .poll(() => pinWindow(el)?.shadowRoot!.querySelector("wt-dialog")!.open ?? false)
-      .toBe(false);
-    await expectWindowSteps(1, top - 2);
+    await expect.poll(() => pinWindow(el)).toBeNull();
+    await expectWindowSteps(1, top - 1);
     expect(unsavedQuestion(el).open).toBe(false);
     expect(sheet()).not.toBeNull();
   });
