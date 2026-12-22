@@ -31,8 +31,6 @@ export const catalanDiagnostics = {
     "La descripció supera els 2.000 caràcters o conté caràcters no admesos.",
   "problem_report.download": "Descarrega l’informe",
   "problem_report.download_failed": "No s’ha pogut preparar la descàrrega.",
-  "problem_report.cloud_scope":
-    "Revisa l’annex abans d’enviar-lo a Waitron Cloud. La descàrrega desa l’activitat d’aquest navegador i la teva descripció en un fitxer.",
   "problem_report.description_review":
     "Després de desar, pots enviar aquest resum a Waitron Cloud. Un administrador revisa la teva descripció abans d’enviar-la.",
   "problem_report.local_scope": "«Informa d’un problema» desa aquest informe al servidor.",
@@ -88,8 +86,6 @@ export const valencianDiagnostics = {
     "Guarda només l’activitat d’este navegador en un fitxer que et quedes tu. No es guarda res en el servidor ni s’envia enlloc.",
   "problem_report.warning":
     "La descripció pot identificar algú. No hi inclogues contrasenyes, dades de pagament ni informació personal.",
-  "problem_report.cloud_scope":
-    "Revisa l’annex abans d’enviar-lo a Waitron Cloud. La descàrrega guarda l’activitat d’este navegador i la teua descripció en un fitxer.",
   "problem_report.description_review":
     "Després de guardar, pots enviar este resum a Waitron Cloud. Un administrador revisa la teua descripció abans d’enviar-la.",
   "problem_report.description_waiting":

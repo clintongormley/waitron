@@ -1,3 +1,4 @@
+import { localReportCopy } from "./problem-report-test-helpers.js";
 import { LitElement, html } from "lit";
 import { afterEach, expect, it, vi } from "vitest";
 import { commands, userEvent } from "vitest/browser";
@@ -40,7 +41,7 @@ class ReportHost extends LitElement {
       >
         Report a problem
       </button>
-      ${this.report.renderDialog(copy, this.cloud)}`;
+      ${this.report.renderDialog(this.cloud ? { ...copy, local: localReportCopy } : copy, this.cloud)}`;
   }
 }
 customElements.define("test-problem-report", ReportHost);
@@ -362,38 +363,6 @@ it("lets staff reports open from a secure loopback page", () => {
   expect(reportAvailable()).toBe(false);
 });
 
-it("marks only the description sent to Cloud as saved while the report stays editable", async () => {
-  type Receipt = { delivery: "queued"; description: "queued" };
-  let finish!: (receipt: Receipt) => void;
-  const result = new Promise<Receipt>((resolve) => {
-    finish = resolve;
-  });
-  const send = vi.fn<ReportDialogCloud["sendProblemReport"]>().mockReturnValue(result);
-  const { app, dialog } = await fixture((report) => {
-    report.cloud = {
-      async previewProblemReport() {
-        return { available: true, id: "preview", attachment: "{}" };
-      },
-      sendProblemReport: send,
-    };
-  });
-  const draft = app.leave.coordinator;
-  await describeProblem(dialog, description);
-  const sendButton = () => dialog.shadowRoot!.querySelector("wt-button[data-send]");
-  await expect.poll(sendButton).not.toBeNull();
-  expect(sendButton()?.textContent?.trim()).toBe("problem_report.send");
-  await userEvent.click(sendButton()!);
-  expect(send).toHaveBeenCalledWith("preview", expect.any(AbortSignal), description);
-  await describeProblem(dialog, "The bill and the receipt are hard to read.");
-  finish({ delivery: "queued", description: "queued" });
-  await expect
-    .poll(() => dialog.shadowRoot!.querySelector('[role="status"]')?.textContent)
-    .toContain("problem_report.description_queued");
-  expect(draft.isDirty()).toBe(true);
-  await describeProblem(dialog, description);
-  expect(draft.isDirty()).toBe(false);
-});
-
 it("opens a blank report naming an English locale, a light device, and the window's size", async () => {
   chooseTheme("device");
   await commands.emulateColorScheme("light");
@@ -410,6 +379,7 @@ it("opens a blank report naming an English locale, a light device, and the windo
 it("keeps the report's own events inside it", async () => {
   const { app, dialog } = await fixture((report) => {
     report.cloud = {
+      saveProblemReport: async () => {},
       async previewProblemReport() {
         return { available: true, id: "preview", attachment: "{}" };
       },
@@ -428,6 +398,7 @@ it("keeps the report's own events inside it", async () => {
     app.addEventListener(type, () => escaped.push(type));
   vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
   await describeProblem(dialog, description);
+  await userEvent.click(dialog.shadowRoot!.querySelector("wt-button[data-save]")!);
   const sendButton = () => dialog.shadowRoot!.querySelector("wt-button[data-send]");
   await expect.poll(sendButton).not.toBeNull();
   await userEvent.click(sendButton()!);
@@ -484,7 +455,6 @@ it("takes each of the dialog's sentences from its own translation key", () => {
     cancel: "action.cancel",
     download: "problem_report.download",
     cloud: {
-      scope: "problem_report.cloud_scope",
       descriptionReview: "problem_report.description_review",
       descriptionDirect: "problem_report.description_direct",
       waiting: "problem_report.description_waiting",

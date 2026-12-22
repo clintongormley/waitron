@@ -27,8 +27,6 @@ export const catalanRecovery = {
     "La descripció supera els 2.000 caràcters o conté caràcters no admesos.",
   "problem_report.download": "Descarrega l’informe",
   "problem_report.download_failed": "No s’ha pogut preparar la descàrrega.",
-  "problem_report.cloud_scope":
-    "Revisa l’annex abans d’enviar-lo a Waitron Cloud. La descàrrega desa l’activitat d’aquest navegador i la teva descripció en un fitxer.",
   "problem_report.description_review":
     "Després de desar, pots enviar aquest resum a Waitron Cloud. Un administrador revisa la teva descripció abans d’enviar-la.",
   "problem_report.description_direct":
@@ -184,8 +182,6 @@ export const valencianRecovery = {
     "Guarda només l’activitat d’este navegador en un fitxer que et quedes tu. No es guarda res en el servidor ni s’envia enlloc.",
   "problem_report.warning":
     "La descripció pot identificar algú. No hi inclogues contrasenyes, dades de pagament ni informació personal.",
-  "problem_report.cloud_scope":
-    "Revisa l’annex abans d’enviar-lo a Waitron Cloud. La descàrrega guarda l’activitat d’este navegador i la teua descripció en un fitxer.",
   "problem_report.description_review":
     "Després de guardar, pots enviar este resum a Waitron Cloud. Un administrador revisa la teua descripció abans d’enviar-la.",
   "problem_report.description_waiting":
@@ -250,8 +246,6 @@ export const valencianRecovery = {
 
 export const galicianRecovery = {
   "problem_report.cloud_preview": "Informe adxunto para Cloud",
-  "problem_report.cloud_scope":
-    "Revisa o informe adxunto antes de envialo a Cloud. A descarga garda a actividade deste navegador e a túa descrición nun ficheiro.",
   "problem_report.description": "Que pasou?",
   "problem_report.description_direct":
     "Despois de gardar, podes enviar este resumo e a túa descrición a Waitron Cloud.",

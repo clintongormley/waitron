@@ -191,7 +191,6 @@ type StaffReportKey =
       | "download"
       | "description_invalid"
       | "download_failed"
-      | "cloud_scope"
       | "description_review"
       | "description_direct"
       | "description_waiting"
@@ -215,7 +214,6 @@ export function staffProblemReportCopy(t: (key: StaffReportKey) => string): Prob
     cancel: t("action.cancel"),
     download: t("problem_report.download"),
     cloud: {
-      scope: t("problem_report.cloud_scope"),
       descriptionReview: t("problem_report.description_review"),
       descriptionDirect: t("problem_report.description_direct"),
       waiting: t("problem_report.description_waiting"),

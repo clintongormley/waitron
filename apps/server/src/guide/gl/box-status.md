@@ -12,13 +12,13 @@ na barra superior (**Informa dun problema**). Tamén podes facelo antes de inici
 Se non ves o botón, abre o panel por HTTPS.
 Coa sesión iniciada e con conexión, abre **Detalles técnicos** para revisar o ficheiro. Preme **Informa dun problema** para gardalo no servidor para os responsables e administradores. Antes de iniciar sesión, sen conexión ou con acceso só para inspeccionar facturas, só podes descargalo. O envío a Cloud é un paso á parte despois de gardalo.
 
-Durante a configuración, escolle **Informa dun problema** na cabeceira. Podes gardar un informe
-mesmo se o servidor non responde ou se a páxina que xa tes aberta perde a conexión.
-
 Antes de gardar, abre **Detalles técnicos** para revisar o anexo para Cloud se está dispoñible. Inclúe os códigos de erro,
 a versión de Waitron e datos básicos da instalación. O servidor indica se Cloud o recibiu ou se
 volverá tentar envialo. Se engades unha descrición, queda no servidor ata que a revise un administrador.
 Se es administrador, podes enviar directamente a túa propia descrición.
+
+Durante a configuración, escolle **Informa dun problema** na cabeceira. Podes gardar un informe
+mesmo se o servidor non responde ou se a páxina que xa tes aberta perde a conexión.
 
 Para gardar o ficheiro, describe o que pasou, revisa a vista previa da descarga e escolle **Descarga o informe**.
 A descarga inclúe a descrición e a actividade recente deste navegador. Non inclúas contrasinais,

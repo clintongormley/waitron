@@ -31,8 +31,6 @@ export const galicianDiagnostics = {
     "A descrición supera os 2000 caracteres ou contén caracteres non admitidos.",
   "problem_report.download": "Descarga o informe",
   "problem_report.download_failed": "Non se puido crear a descarga.",
-  "problem_report.cloud_scope":
-    "Revisa o informe adxunto antes de envialo a Cloud. A descarga garda a actividade deste navegador e a túa descrición nun ficheiro.",
   "problem_report.description_review":
     "Despois de gardar, podes enviar este resumo a Waitron Cloud. Unha persoa administradora revisa a túa descrición antes de enviala.",
   "problem_report.local_scope": "«Informa dun problema» garda este informe no servidor.",
