@@ -158,6 +158,7 @@ describe("the user guides", () => {
     ["email", "gl"],
     ["about", "gl"],
     ["aeat-certificate", "gl"],
+    ["box-status", "gl"],
     ["fiscal-filing", "gl"],
     ["invoices", "gl"],
     ["purchases", "gl"],
