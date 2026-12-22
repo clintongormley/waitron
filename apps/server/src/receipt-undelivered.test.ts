@@ -56,6 +56,7 @@ import { listInvoicePrinter } from "./testing/invoice-printer.js";
 import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import { BASIC_ACTIONS } from "./testing/session-device.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
+import { closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
 import { alertsOf } from "./testing/undelivered-alerts.js";
 import "./errors.js";
 
@@ -612,6 +613,24 @@ describe("a bill that closes", () => {
 });
 
 describe("a bill the day's close issued", () => {
+  it("clears the missing receipt after printing from Find a bill while the excess is undecided", async () => {
+    const { tabId } = await seatedWith(venue, "House salad", "House salad");
+    await payPart(venue, tabId, { cash: "15.00" });
+    expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, tabId, 2)).status).toBe(200);
+    await closeBillOnNextDay(venue, tabId);
+    const sale = (await saleOf(tabId))!;
+    expect(await alertsOf(venue, sale.id)).toEqual(["failed"]);
+
+    ok(await post(`/api/sales/${tabId}/receipt`, {}));
+    const jobs = await receiptsOf(sale.id);
+    expect(jobs).toMatchObject([{ printerId, copy: false }]);
+    await jobPrinted(jobs[0]!.id);
+    expect(await alertsOf(venue, sale.id)).toEqual([]);
+    expect(
+      venue.db.all(sql`select held from bill_payments where working_order_id = ${tabId}`),
+    ).toEqual([{ held: 300 }]);
+  });
+
   it("prints its receipt when it is paid, though a copy has printed", async () => {
     const { tabId } = await seatedWith(venue, "House salad");
     const clock = await inTx(venue, (tx) => readVenueClock(tx));

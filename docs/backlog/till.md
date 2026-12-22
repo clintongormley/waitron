@@ -19,12 +19,13 @@ the rest right before we embark on this change", so it waits for A2084 and the t
 
 ## Overpaid open bills (OVERPAID-BILLS, lane F)
 
+A2235. When you return sales alone to the other box, it gets the meal but cannot show the extra money set aside at day close, whether you kept it as a tip or refunded it.
+
 A cash refund of a card payment needs Give cash refunds. The till asks a
 holder's PIN only when the person lacks it. The till offers the cash choice for a card in both
 refund windows, including an open correction.
 Owner, 2 December 2026: rebuild the rest on the simpler design. A bill or Counter order may be
-overpaid. Offer Refund and Keep as tip when cancelling. Find a bill needs
-the next-morning review of bills closed with the overpayment still undecided. The server still needs to connect refunds to the
+overpaid. Offer Refund and Keep as tip when cancelling. Sales & takings still needs the list of undecided overpayments and one alert with their count. The server still needs to connect refunds to the
 [advance corrections](../superpowers/plans/2026-12-08-f-overpaid-advance-correction.md)
 and deliver both receipts. Finish still needs the two-payment refund. Find a bill
 keeps one results list with an Overpaid filter (owner, 7 December 2026).

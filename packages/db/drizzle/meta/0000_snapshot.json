@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "e0c56222-d0f3-4dbd-9f0f-c40f399a0a67",
+  "id": "b4b3caf5-9475-4f45-8a4e-7b6a19bdf275",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -2324,7 +2324,7 @@
         },
         "order_events_draft_ck": {
           "name": "order_events_draft_ck",
-          "value": "\"order_events\".\"kind\" not like 'draft.%' or\n        (\"order_events\".\"draft_id\" is not null and \"order_events\".\"actor_id\" is not null and \"order_events\".\"to_person\" is not null)"
+          "value": "\"order_events\".\"kind\" not like 'draft.%' or\n        (\"order_events\".\"draft_id\" is not null and \"order_events\".\"to_person\" is not null and (\n          \"order_events\".\"actor_id\" is not null or\n          (\"order_events\".\"kind\" = 'draft.discarded' and \"order_events\".\"actor_device_id\" is null and\n           json_extract(\"order_events\".\"detail\", '$.source') is 'business_day_close')\n        ))"
         }
       }
     },
@@ -9391,6 +9391,14 @@
           "autoincrement": false,
           "default": 0
         },
+        "held": {
+          "name": "held",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
         "tendered": {
           "name": "tendered",
           "type": "integer",
@@ -9576,6 +9584,14 @@
         }
       },
       "indexes": {
+        "bill_payments_held_idx": {
+          "name": "bill_payments_held_idx",
+          "columns": [
+            "working_order_id"
+          ],
+          "isUnique": false,
+          "where": "\"bill_payments\".\"held\" > 0"
+        },
         "bill_payments_submission_key": {
           "name": "bill_payments_submission_key",
           "columns": [
@@ -9698,11 +9714,11 @@
         },
         "bill_payments_amounts_ck": {
           "name": "bill_payments_amounts_ck",
-          "value": "\"bill_payments\".\"applied\" >= 0 and \"bill_payments\".\"tip\" >= 0 and \"bill_payments\".\"applied\" + \"bill_payments\".\"tip\" > 0"
+          "value": "\"bill_payments\".\"applied\" >= 0 and \"bill_payments\".\"tip\" >= 0 and typeof(\"bill_payments\".\"held\") = 'integer' and \"bill_payments\".\"held\" >= 0 and \"bill_payments\".\"applied\" + \"bill_payments\".\"tip\" + \"bill_payments\".\"held\" > 0"
         },
         "bill_payments_tendered_ck": {
           "name": "bill_payments_tendered_ck",
-          "value": "(\"bill_payments\".\"method\" = 'cash') = (\"bill_payments\".\"tendered\" is not null) and (\"bill_payments\".\"tendered\" is null or \"bill_payments\".\"tendered\" >= \"bill_payments\".\"applied\" + \"bill_payments\".\"tip\")"
+          "value": "(\"bill_payments\".\"method\" = 'cash') = (\"bill_payments\".\"tendered\" is not null) and (\"bill_payments\".\"tendered\" is null or \"bill_payments\".\"tendered\" >= \"bill_payments\".\"applied\" + \"bill_payments\".\"tip\" + \"bill_payments\".\"held\")"
         },
         "bill_payments_received_at_ck": {
           "name": "bill_payments_received_at_ck",

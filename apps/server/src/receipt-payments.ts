@@ -1,6 +1,7 @@
 import { and, eq, inArray, isNotNull, notExists, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
+  receivedBeforeTip,
   billPayments,
   invoiceCorrectionRefunds,
   refunds as refundRows,
@@ -15,7 +16,7 @@ import { completedRefundsOf, netOfRefunds, owedOf } from "./bill-payment-money.j
 import { cardOf, type StoredCard } from "./card-details.js";
 import { outsideCardDetails } from "./outside-card.js";
 import { readIssuedSales } from "./sale-due.js";
-import { closedBillMoney } from "./closed-bill-money.js";
+import { closedBillMoney, usedByPayment } from "./closed-bill-money.js";
 import { paidNoAdvance } from "./bill-advances.js";
 
 export type { BillTenderLine, BillTenderRefund } from "@waitron/orders-sales/receipt-sale-types.js";
@@ -24,8 +25,10 @@ const capturedCards = alias(payments, "captured_card");
 
 const BILL_TENDER_COLUMNS = {
   billPaymentId: billPayments.id,
+  workingOrderId: billPayments.workingOrderId,
   method: billPayments.method,
   applied: billPayments.applied,
+  held: billPayments.held,
   paymentTip: billPayments.tip,
   tendered: billPayments.tendered,
   reference: payments.externalRef,
@@ -52,6 +55,7 @@ interface BillTenderRow extends StoredCard {
   amount: number;
   tip: number;
   applied: number;
+  held: number;
   paymentTip: number;
   tendered: number | null;
   reference: string | null;
@@ -83,7 +87,7 @@ function billTenderLineOf(row: BillTenderRow, refunds: readonly GivenRefund[]): 
       amount,
       tip,
       tendered: centsToDecimal(row.tendered!),
-      change: cashChange(row.tendered!, row.applied, row.paymentTip),
+      change: cashChange(row.tendered!, receivedBeforeTip(row), row.paymentTip),
       refunds: given,
     };
   }
@@ -166,6 +170,7 @@ export async function readBillTenderLines(
     // Two payments can share a millisecond; here and below a tie falls back to `rowid`, the order
     // the rows were written in.
     .orderBy(tenders.settledAt, sql`${billPayments}.rowid`);
+  const used = usedByPayment(tx, rows);
   const refunds = await completedRefundsOf(
     tx,
     rows.map((row) => ({ id: row.billPaymentId })),
@@ -174,7 +179,10 @@ export async function readBillTenderLines(
     const later = givenBack.filter((refund) => refund.tenderId === row.tenderId);
     const sum = (pick: (refund: GivenRefund) => number) =>
       later.reduce((total, refund) => total + pick(refund), 0);
-    const amount = row.amount - sum((refund) => refund.appliedAmount + refund.tipAmount);
+    const amount =
+      row.amount +
+      (used.get(row.billPaymentId) ?? 0) -
+      sum((refund) => refund.appliedAmount + refund.tipAmount);
     return amount > 0
       ? [
           billTenderLineOf({ ...row, amount, tip: row.tip - sum((refund) => refund.tipAmount) }, [
@@ -216,6 +224,7 @@ async function readReceivedPayments(
       ),
     )
     .orderBy(billPayments.receivedAt, sql`${billPayments}.rowid`);
+  const used = usedByPayment(tx, rows);
   const refunds = await completedRefundsOf(
     tx,
     rows.map((row) => ({ id: row.billPaymentId })),
@@ -229,7 +238,7 @@ async function readReceivedPayments(
   }));
   return {
     lines: nets.flatMap(({ row, net }) => {
-      const amount = net.applied + net.tip;
+      const amount = (row.held > 0 ? (used.get(row.billPaymentId) ?? 0) : net.applied) + net.tip;
       return amount > 0 ? [billTenderLineOf({ ...row, amount, tip: net.tip }, net.own)] : [];
     }),
     keptApplied: nets.map(({ net }) => centsToDecimal(net.applied)),

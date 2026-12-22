@@ -1,3 +1,6 @@
+import { readOrderDetail } from "./orders-detail.js";
+import { readPaymentsSince } from "./old-box-data-since.js";
+import { actionsPersonalData } from "./personal-data-actions.js";
 import { billRefundFields } from "./testing/bill-payment-fixture.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
@@ -504,39 +507,191 @@ describe("issueBillAtClose", () => {
     expect(await statusOf(venue, party.tabId)).toBe("settled");
   });
 
-  it.each([3000, 0])(
-    "issues a bill of %i cents holding extra money once, without settling it",
-    async (total) => {
-      let billId: string;
-      if (total === 0) {
-        ({ billId } = await zeroBillHoldingMoney(venue));
-      } else {
-        billId = (await seatedWith(venue, "Red wine bottle")).tabId;
-        await insertPayment(billId, "received", 3500);
-      }
-      const jobs = countOf(printJobs);
-      const beforeRefunds = countOf(refunds);
+  it("settles a €50 meal once and leaves the extra €10 undecided", async () => {
+    const { tabId, partyId } = await seatedWith(
+      venue,
+      "Red wine bottle",
+      "Croquettes",
+      "Croquettes",
+    );
+    const [payment] = await insertPayment(tabId, "received", 6000);
+    await basket({ tabId, partyId });
+    const edit = () => inTx(venue, (tx) => readBillEditState(tx, tabId));
+    const before = await edit();
+    const interrupted = new Error("interrupted close");
+    await leftAlone({ tabId, partyId }, async () => {
+      await expect(
+        withTransaction(venue.db, async (tx) => {
+          const outcome = await issueBillAtClose(
+            tx,
+            deps(),
+            closeOfDayConfig(venue.cfg),
+            tabId,
+            rule,
+          );
+          expect(outcome.kind).toBe("issued");
+          throw interrupted;
+        }),
+      ).rejects.toBe(interrupted);
+    });
+    expect(await edit()).toEqual(before);
+    expect(
+      venue.db.all(sql`select applied, held from bill_payments where working_order_id = ${tabId}`),
+    ).toEqual([{ applied: 6000, held: 0 }]);
 
-      expect(await close(billId)).toMatchObject({ kind: "issued" });
-      expect(await close(billId)).toEqual({ kind: "not_due" });
+    const jobs = countOf(printJobs);
+    const beforeRefunds = countOf(refunds);
 
-      const issued = await salesOf(billId);
-      expect(issued).toMatchObject([{ total, source: "business_day_close" }]);
-      expect(fiscalRecordCount(venue, billId)).toBe(1);
-      expect(await statusOf(venue, billId)).toBe("placed");
-      expect(owedOn(billId)).toBe(total === 0 ? "-15.00" : "-5.00");
-      const saleId = issued[0]!.id;
-      expect(await venue.db.$count(saleSettlements, eq(saleSettlements.saleId, saleId))).toBe(0);
-      expect(countOf(printJobs)).toBe(jobs);
-      expect(countOf(refunds)).toBe(beforeRefunds);
-    },
-  );
+    expect(await close(tabId)).toMatchObject({ kind: "issued" });
+    expect(await close(tabId)).toEqual({ kind: "not_due" });
+
+    const issued = await salesOf(tabId);
+    expect(issued).toMatchObject([{ total: 5000, source: "business_day_close" }]);
+    expect(fiscalRecordCount(venue, tabId)).toBe(1);
+    const saleId = issued[0]!.id;
+    expect(await alertsOf(venue, saleId)).toEqual(["failed"]);
+    expect(countOf(printJobs)).toBe(jobs);
+    expect(countOf(refunds)).toBe(beforeRefunds);
+    expect(await venue.db.$count(saleSettlements, eq(saleSettlements.saleId, saleId))).toBe(1);
+    expect(await statusOf(venue, tabId)).toBe("settled");
+    expect(await partyStateOf(partyId)).toBe("closed");
+    const [order] = await venue.db
+      .select({ at: workingOrders.settledAt })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, tabId));
+    expect(businessDayAt(rule.venueClock, new Date(order!.at!))).toBe(
+      businessDayAt(rule.venueClock, new Date(rule.dayStartedAt.getTime() - 1)),
+    );
+    expect(
+      venue.db.all(sql`select applied, tip, held, tendered from bill_payments
+      where working_order_id = ${tabId}`),
+    ).toEqual([{ applied: 5000, tip: 0, held: 1000, tendered: 6000 }]);
+    const detail = await inTx(venue, (tx) => readOrderDetail(tx, tabId, "all", false));
+    expect.soft(detail.payments).toMatchObject([{ applied: "60.00", tip: "0.00" }]);
+    const history = await readPaymentsSince(venue.db, { kind: "all" });
+    expect.soft(history.find((row) => row.id === payment!.id)).toMatchObject({
+      amount: "60.00",
+      tip: "0.00",
+    });
+    const [actions] = actionsPersonalData(venue.db);
+    const build = await venue.db.withWriteLock(() =>
+      actions!.part.prepare(venue.db, {
+        personId: venue.operatorId,
+        language: "en",
+        at: new Date(),
+        timeZone: "UTC",
+      }),
+    );
+    const [file] = await build();
+    expect(JSON.parse(file!.content as string)).toMatchObject({
+      billPayments: expect.arrayContaining([
+        expect.objectContaining({ amount: "60.00", tip: "0.00" }),
+      ]),
+    });
+  });
+
+  it.each([3000, 0])("issues a bill of %i cents once and settles only its meal", async (total) => {
+    let billId: string;
+    if (total === 0) {
+      ({ billId } = await zeroBillHoldingMoney(venue));
+    } else {
+      billId = (await seatedWith(venue, "Red wine bottle")).tabId;
+      await insertPayment(billId, "received", 3500);
+    }
+    const jobs = countOf(printJobs);
+    const beforeRefunds = countOf(refunds);
+
+    expect(await close(billId)).toMatchObject({ kind: "issued" });
+    expect(await close(billId)).toEqual({ kind: "not_due" });
+
+    const issued = await salesOf(billId);
+    expect(issued).toMatchObject([{ total, source: "business_day_close" }]);
+    expect(fiscalRecordCount(venue, billId)).toBe(1);
+    expect(await statusOf(venue, billId)).toBe("settled");
+    expect(
+      venue.db.all(sql`select applied, held from bill_payments where working_order_id = ${billId}`),
+    ).toEqual([{ applied: total, held: total === 0 ? 1500 : 500 }]);
+    const saleId = issued[0]!.id;
+    expect(await venue.db.$count(saleSettlements, eq(saleSettlements.saleId, saleId))).toBe(1);
+    expect(countOf(printJobs)).toBe(jobs);
+    expect(countOf(refunds)).toBe(beforeRefunds);
+  });
+
+  async function basket(party: Pick<Party, "tabId" | "partyId">) {
+    await inTx(venue, (tx) =>
+      saveDraft(tx, party.partyId, venue.operatorId, {
+        billId: party.tabId,
+        draftId: null,
+        revision: 0,
+        lines: [
+          {
+            menuItemId: venue.offerFor("Tarta"),
+            quantity: "1",
+            options: [],
+            extras: [],
+            note: null,
+            courseId: null,
+            makeAt: null,
+          },
+        ],
+      }),
+    );
+  }
+
+  it("settles an exactly paid bill and attributes its discarded basket to day close", async () => {
+    const party = await seatedWith(venue, "Red wine bottle");
+    await insertPayment(party.tabId, "received", 3000);
+    await basket(party);
+
+    const kitchen = countOf(ticketItems);
+    expect(await close(party.tabId)).toMatchObject({ kind: "issued" });
+    expect(await statusOf(venue, party.tabId)).toBe("settled");
+    expect(countOf(ticketItems)).toBe(kitchen);
+    expect(await inTx(venue, (tx) => readBillEditState(tx, party.tabId))).toMatchObject({
+      editorId: null,
+      draftId: null,
+    });
+    expect(
+      venue.db.all(sql`select actor_id, actor_device_id, json_extract(detail, '$.source') as source
+        from order_events where kind = 'draft.discarded' and draft_id in
+        (select id from order_drafts where bill_id = ${party.tabId} and state = 'discarded')`),
+    ).toEqual([{ actor_id: null, actor_device_id: null, source: "business_day_close" }]);
+  });
+
+  it("applies the held discount when settling a paid bill with a basket", async () => {
+    const party = await seatedWith(venue, "Red wine bottle");
+    const complaint = await inTx(
+      venue,
+      async (tx) => (await createAdjustmentReason(tx, REASONS.complaint)).id,
+    );
+    const heldId = await inTx(venue, (tx) =>
+      holdDiscount(
+        tx,
+        {
+          reasonId: { complaint } as Record<keyof typeof REASONS, string>,
+          staffId: venue.operatorId,
+        },
+        { workingOrderId: party.tabId },
+      ),
+    );
+    await insertPayment(party.tabId, "received", 2700);
+    await basket(party);
+    expect(await close(party.tabId)).toMatchObject({ kind: "issued" });
+    expect(await statusOf(venue, party.tabId)).toBe("settled");
+    expect(await salesOf(party.tabId)).toMatchObject([{ total: 2700 }]);
+    expect(venue.db.all(sql`select id from bill_discounts where id = ${heldId}`)).toEqual([]);
+    expect(await venue.db.$count(adjustments, eq(adjustments.workingOrderId, party.tabId))).toBe(1);
+  });
 
   it("skips a bill whose payment is pending, and issues it once that payment is received", async () => {
     const party = await seatedWith(venue, "Red wine bottle");
+    await basket(party);
+    const edit = () => inTx(venue, (tx) => readBillEditState(tx, party.tabId));
+    const before = await edit();
     const [payment] = await insertPayment(party.tabId, "pending", 500);
 
     expect(await leftAlone(party, () => close(party.tabId))).toEqual({ kind: "money_moving" });
+    expect(await edit()).toEqual(before);
 
     await inTx(venue, (tx) =>
       tx
@@ -652,92 +807,6 @@ describe("issueBillAtClose", () => {
       expect(await leftAlone(party, () => close(party.tabId))).toEqual({
         kind: "not_due",
       });
-    });
-
-    it("a bill fully paid but held by an open draft", async () => {
-      const party = await seatedWith(venue, "Red wine bottle");
-      await insertPayment(party.tabId, "received", 3000);
-      await inTx(venue, (tx) =>
-        saveDraft(tx, party.partyId, venue.operatorId, {
-          billId: party.tabId,
-          draftId: null,
-          revision: 0,
-          lines: [
-            {
-              menuItemId: venue.offerFor("Tarta"),
-              quantity: "1",
-              options: [],
-              extras: [],
-              note: null,
-              courseId: null,
-              makeAt: null,
-            },
-          ],
-        }),
-      );
-
-      expect(await leftAlone(party, () => close(party.tabId))).toEqual({
-        kind: "left_open",
-        reason: "owes_nothing",
-      });
-    });
-
-    it("a bill paid its discounted total but held by an open draft, its discount still held", async () => {
-      const party = await seatedWith(venue, "Red wine bottle");
-      const complaint = await inTx(
-        venue,
-        async (tx) => (await createAdjustmentReason(tx, REASONS.complaint)).id,
-      );
-      const heldId = await inTx(venue, (tx) =>
-        holdDiscount(
-          tx,
-          {
-            reasonId: { complaint } as Record<keyof typeof REASONS, string>,
-            staffId: venue.operatorId,
-          },
-          { workingOrderId: party.tabId },
-        ),
-      );
-      await insertPayment(party.tabId, "received", 2700);
-      await inTx(venue, (tx) =>
-        saveDraft(tx, party.partyId, venue.operatorId, {
-          billId: party.tabId,
-          draftId: null,
-          revision: 0,
-          lines: [
-            {
-              menuItemId: venue.offerFor("Tarta"),
-              quantity: "1",
-              options: [],
-              extras: [],
-              note: null,
-              courseId: null,
-              makeAt: null,
-            },
-          ],
-        }),
-      );
-      const linesOf = () =>
-        venue.db.all<{ id: string; lineTotal: number }>(
-          sql`select id, line_total as lineTotal from working_order_lines
-              where working_order_id = ${party.tabId} order by line_no`,
-        );
-      const lines = linesOf();
-
-      expect(await leftAlone(party, () => close(party.tabId))).toEqual({
-        kind: "left_open",
-        reason: "owes_nothing",
-      });
-
-      expect(
-        venue.db.all(sql`select id from bill_discounts where working_order_id = ${party.tabId}`),
-      ).toEqual([{ id: heldId }]);
-      expect(
-        await inTx(venue, (tx) =>
-          tx.select().from(adjustments).where(eq(adjustments.workingOrderId, party.tabId)),
-        ),
-      ).toEqual([]);
-      expect(linesOf()).toEqual(lines);
     });
 
     it("a bill a restore left for staff", async () => {

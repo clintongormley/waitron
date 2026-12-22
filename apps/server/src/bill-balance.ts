@@ -1,4 +1,5 @@
 import {
+  receivedBeforeTip,
   type Transaction,
   billPayments,
   workingOrders,
@@ -16,6 +17,7 @@ import {
   type Decimal,
   type SaleId,
   centsToDecimal,
+  decimalToCents,
   AppError,
   earlierBusinessDayCheck,
   subtractDecimal,
@@ -27,7 +29,6 @@ import { and, eq } from "drizzle-orm";
 import { type TakenOffBy, advancesTakenOff } from "./advance-taken-off.js";
 import type { AdvanceTicket, AdvancePaymentMoney } from "./bill-advances.js";
 import { money, cashChange, ZERO } from "./bill-allocation.js";
-import { overpaidBy } from "./bill-payment-money.js";
 import { CANCELLED } from "./cancelled-bill.js";
 import {
   type PaymentRow,
@@ -49,6 +50,7 @@ import {
   paymentMove,
   refundsOfPayments,
   tenderedPayments,
+  undecidedPayments,
 } from "./closed-bill-money.js";
 import { refundNeedsOf, type RefundNeeds } from "./refund-permission.js";
 import { reopenedOwed } from "./reopened-bill-money.js";
@@ -105,6 +107,7 @@ export interface BillPaymentView extends OutsideCardDetails {
   /** A card's: keyed on a separate terminal (`manual`), or taken at a reader; `null` otherwise. */
   entry: "manual" | "reader" | null;
   applied: Decimal;
+  held?: Decimal;
   tip: Decimal;
   tendered: Decimal | null;
   /** Cash only: handed back when the payment was taken. */
@@ -118,8 +121,7 @@ export interface BillPaymentView extends OutsideCardDetails {
   refunds: BillRefundView[];
   /** What is left of it to refund: its applied money and its tip, less every refund not failed. */
   refundable: { applied: Decimal; tip: Decimal };
-  /** What it can give back without the bill owing: its tip left, and its applied money left up to
-   * what the bill is overpaid. */
+  /** Includes the remaining tip. After day close each payment can return only its own held share. */
   refundableWithoutOwing: Decimal;
   move: PaymentMove;
 }
@@ -149,8 +151,7 @@ export interface BillBalance {
   /** The total less received and reserved, negative when overpaid; zero once the bill is
    * abandoned. */
   outstanding: Decimal;
-  /** The positive excess of received and reserved money over the total; an abandoned bill has
-   * none. */
+  /** Money still undecided after day close, or the excess over the bill total. */
   overpaid: Decimal;
   /** The net tips of the received payments. */
   tips: Decimal;
@@ -242,10 +243,13 @@ function toView(
     method: payment.method,
     entry: payment.method !== "card" ? null : manual ? "manual" : "reader",
     applied: centsToDecimal(payment.applied),
+    ...(payment.held > 0 ? { held: centsToDecimal(payment.held) } : {}),
     tip: centsToDecimal(payment.tip),
     tendered: payment.tendered === null ? null : centsToDecimal(payment.tendered),
     change:
-      payment.tendered === null ? null : cashChange(payment.tendered, payment.applied, payment.tip),
+      payment.tendered === null
+        ? null
+        : cashChange(payment.tendered, receivedBeforeTip(payment), payment.tip),
     state: payment.state,
     createdAt: payment.createdAt,
     receivedAt: payment.receivedAt,
@@ -295,7 +299,7 @@ export function refundableOf(
       ),
     );
   return {
-    applied: less(payment.applied, (refund) => refund.appliedAmount),
+    applied: less(receivedBeforeTip(payment), (refund) => refund.appliedAmount),
     tip: less(payment.tip, (refund) => refund.tipAmount),
   };
 }
@@ -349,7 +353,18 @@ export async function readBillBalance(
   const received =
     owed === undefined ? funds.received : subtractDecimal(funds.total, centsToDecimal(owed));
   const outstanding = subtractDecimal(subtractDecimal(funds.total, received), funds.reserved);
-  const overpaid = order.status === "abandoned" ? ZERO : (overpaidBy(outstanding) ?? ZERO);
+  const liveExcess = Math.max(0, -decimalToCents(outstanding));
+  const undecided =
+    rows.some((row) => row.held > 0) && (order.status === "settled" || order.status === "open")
+      ? await undecidedPayments(
+          tx,
+          workingOrderId,
+          order.status === "open" ? liveExcess : undefined,
+        )
+      : [];
+  const heldTotal = undecided.reduce((sum, move) => sum + move.cents, 0);
+  const mealExtra = order.status === "settled" ? liveExcess : liveExcess - heldTotal;
+  const overpaid = order.status === "abandoned" ? ZERO : centsToDecimal(heldTotal + mealExtra);
   const tendered = await tenderedPayments(
     tx,
     rows.map((row) => row.id),
@@ -405,7 +420,8 @@ export async function readBillBalance(
     status: order.status,
     ...((order.status === "open" || order.status === "placed") &&
       order.cancelled && { cancelled: true as const }),
-    ...(order.status === "placed" && issued?.dayClosed && { dayClosed: true }),
+    ...((order.status === "placed" || undecided.length > 0) &&
+      issued?.dayClosed && { dayClosed: true }),
     total: money(funds.total),
     received: money(received),
     reserved: money(funds.reserved),
@@ -419,7 +435,15 @@ export async function readBillBalance(
         cards.get(payment.row.id),
         advanceOf(payment),
         earlierDay && payment.row.receivedAt !== null && earlierDay(payment.row.receivedAt),
-        { tendered: tendered.has(payment.row.id), overpaid, now },
+        {
+          tendered: tendered.has(payment.row.id),
+          overpaid: undecided.length
+            ? centsToDecimal(
+                mealExtra + (undecided.find(({ row }) => row.id === payment.row.id)?.cents ?? 0),
+              )
+            : overpaid,
+          now,
+        },
       ),
     ),
     ...(bookingPaymentsWaiting === undefined ? {} : { bookingPaymentsWaiting }),

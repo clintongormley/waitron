@@ -96,6 +96,10 @@ async function bill(lines: RoundLine[], release: "fire" | "hold" = "hold"): Prom
 async function pay(b: Bill, amount: string) {
   const paid = await cashPayment(venue, venue.cookie.staff, b.billId, amount);
   expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+  return paidTender(b);
+}
+
+async function paidTender(b: Bill) {
   const [sale] = await venue.db.select().from(sales).where(eq(sales.workingOrderId, b.billId));
   const [tender] = await venue.db.select().from(tenders).where(eq(tenders.saleId, sale!.id));
   return { saleId: sale!.id, tenderId: tender!.id };
@@ -109,14 +113,30 @@ async function cancel(
   refundHandoff: boolean,
   authority?: { requestedBy: string; approvedBy?: string },
 ) {
+  const answer = await cancelLine(b, row, quantity, refundHandoff, "keep_charge", authority);
+  const { lineId } = row;
+  const linked = answer.refundLinks?.[0]?.adjustmentId;
+  if (linked !== undefined) return linked;
+  const rows = await venue.db.select().from(adjustments).where(eq(adjustments.lineId, lineId));
+  return rows.filter((row) => row.action === "cancel").at(-1)!.id;
+}
+
+async function cancelLine(
+  b: Bill,
+  row: { lineId: string; lineIds?: string[] },
+  quantity: string,
+  refundHandoff: boolean,
+  outcome: CancelItemCommand["outcome"],
+  authority?: { requestedBy: string; approvedBy?: string },
+) {
   const { lineId, lineIds } = row;
-  const answer = await inTx(venue, async (tx) => {
+  return inTx(venue, async (tx) => {
     const [party] = await tx.select().from(parties).where(eq(parties.id, b.partyId));
     const [order] = await tx.select().from(workingOrders).where(eq(workingOrders.id, b.billId));
     const ask: Omit<CancelItemCommand, "admission"> = {
       quantity,
       expectedEdit: await readBillEditState(tx, b.billId),
-      outcome: "keep_charge",
+      outcome,
       reasonId: venue.reasonId.houseVoid,
       expectedPartyRevision: party!.revision,
       expectedBillRevision: order!.revision,
@@ -135,10 +155,6 @@ async function cancel(
       authority?.requestedBy ?? venue.managerId,
     );
   });
-  const linked = answer.refundLinks?.[0]?.adjustmentId;
-  if (linked !== undefined) return linked;
-  const rows = await venue.db.select().from(adjustments).where(eq(adjustments.lineId, lineId));
-  return rows.filter((row) => row.action === "cancel").at(-1)!.id;
 }
 
 function refundBody(
@@ -669,21 +685,40 @@ describe("server-held cancellation approval bounds a linked refund", () => {
    * Refund tick. With `tipped`, the table is the Burger alone and its cash tender carries a €1.00
    * tip; with `customer`, its invoice is a full invoice naming a customer. */
   async function oneCancel(tipped = false, customer = false) {
-    const b = await bill(tipped ? [{ name: "Burger" }] : [{ name: "Burger" }, { name: "Steak" }]);
+    const b = await bill([{ name: "Burger" }, { name: "Steak" }]);
     if (customer) await chooseCustomer(b);
-    const paid = await pay(b, tipped ? "12.00" : "37.00");
-    if (tipped)
-      await inTx(venue, async (tx) => {
-        const triggers = tx.all<{ name: string; sql: string }>(
-          sql`select name, sql from sqlite_master where type = 'trigger' and tbl_name = 'tenders'`,
-        );
-        for (const trigger of triggers) tx.run(sql.raw(`drop trigger ${trigger.name}`));
-        await tx
-          .update(tenders)
-          .set({ amount: 1300, tipAmount: 100, cashTendered: 1300 })
-          .where(eq(tenders.id, paid.tenderId));
-        for (const trigger of triggers) tx.run(sql.raw(trigger.sql));
-      });
+    if (tipped) {
+      const part = await send(
+        venue.app,
+        venue.cookie.staff,
+        "POST",
+        `/api/working-orders/${b.billId}/payments`,
+        {
+          submissionId: randomUUID(),
+          kind: "contribution",
+          method: "cash",
+          amount: "13.00",
+          tendered: "13.00",
+          applied: "13.00",
+          tip: "0.00",
+          expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, b.billId)),
+        },
+      );
+      expect(part.status, JSON.stringify(part.json)).toBe(200);
+      await cancelLine(b, await todayLine(venue, b.billId, 2), "1", false, "remove_charge");
+      const kept = await send(
+        venue.app,
+        venue.cookie.manager,
+        "POST",
+        `/api/working-orders/${b.billId}/overpaid/keep-as-tip`,
+        {
+          submissionId: randomUUID(),
+          overpaid: "1.00",
+        },
+      );
+      expect(kept.status, JSON.stringify(kept.json)).toBe(200);
+    }
+    const paid = tipped ? await paidTender(b) : await pay(b, "37.00");
     return { paid, burger: await cancel(b, await todayLine(venue, b.billId, 1), "1", true) };
   }
 

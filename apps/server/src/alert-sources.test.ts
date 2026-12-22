@@ -67,7 +67,7 @@ import {
 import type { BackupStatus } from "./backup-status.js";
 import {
   provisionBillVenue,
-  refundCashAsManager,
+  refundAsManager,
   seatedHeldWith,
   seatedWith,
   strandedPending,
@@ -91,7 +91,7 @@ const ctx = { tx: {} as never, now: NOW };
 describe("overpaid table bills after closing time", () => {
   const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 
-  it("shows issued and unissued bills, with the amount still held after refunds", async () => {
+  it.each([true, false])("tracks refunds (closed party moved: %s)", async (moved) => {
     const venue = await provisionBillVenue(suite.db);
     const served = await seatedWith(venue, "Croquettes", "Croquettes");
     const held = await seatedHeldWith(venue, "Croquettes");
@@ -102,7 +102,7 @@ describe("overpaid table bills after closing time", () => {
       createTable(tx, { label: "Terrace 5", zoneId: venue.zoneId }),
     );
     await suite.db.insert(partyTables).values({
-      partyId: served.partyId,
+      partyId: moved ? served.partyId : held.partyId,
       tableId: left.id,
       leftAt: new Date().toISOString(),
     });
@@ -154,7 +154,13 @@ describe("overpaid table bills after closing time", () => {
     const issued = (amount: string) => ({
       key: `bill.refund_due:${served.tabId}`,
       code: "bill.refund_due_issued",
-      params: { table: "Table 7", amount, billLabel: "numbered", billNumber: 1, billName: null },
+      params: {
+        table: moved ? "Table 7, Terrace 5" : "Table 7",
+        amount,
+        billLabel: "numbered",
+        billNumber: 1,
+        billName: null,
+      },
     });
     const unissued = [held, empty].map(({ tabId }, i) => ({
       key: `bill.refund_due:${tabId}`,
@@ -172,9 +178,13 @@ describe("overpaid table bills after closing time", () => {
     expect(initial).toHaveLength(3);
 
     const refundVenue = { ...venue, app: venue.appAt(clockAtIso(at.toISOString())) };
-    await refundCashAsManager(refundVenue, served.tabId, paymentId, "2.00");
+    await expect(
+      refundAsManager(refundVenue, served.tabId, paymentId, "2.00", { overpaid: true }),
+    ).resolves.toMatchObject({ status: 200 });
     expect(await read(at)).toContainEqual(issued("3.00"));
-    await refundCashAsManager(refundVenue, served.tabId, paymentId, "3.00");
+    await expect(
+      refundAsManager(refundVenue, served.tabId, paymentId, "3.00", { overpaid: true }),
+    ).resolves.toMatchObject({ status: 200 });
     const afterRefunds = await read(at);
     expect(afterRefunds).toEqual(expect.arrayContaining(unissued));
     expect(afterRefunds).toHaveLength(2);

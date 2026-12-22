@@ -1,6 +1,7 @@
-import { emergencyRefundTenders } from "./closed-bill-money.js";
-import { and, eq, inArray, or, sql } from "drizzle-orm";
+import { emergencyRefundTenders, usedByPayment } from "./closed-bill-money.js";
+import { and, eq, inArray, or } from "drizzle-orm";
 import {
+  receivedBeforeTip,
   refunds,
   billPayments,
   saleSettlements,
@@ -31,12 +32,15 @@ const maximum = (left: Decimal, right: Decimal) =>
 const minimum = (left: Decimal, right: Decimal) =>
   compareDecimal(left, right) <= 0 ? left : right;
 
-type BillAmount = Pick<typeof billPayments.$inferSelect, "applied" | "tip">;
+type BillAmount = Pick<typeof billPayments.$inferSelect, "applied" | "tip" | "held">;
 
 function providerReturnsAlreadyRetained(captured: Decimal, original?: BillAmount): Decimal {
   if (original === undefined) return ZERO;
   // Retention records the amount left after provider refunds.
-  return maximum(ZERO, subtractDecimal(captured, centsToDecimal(original.applied + original.tip)));
+  return maximum(
+    ZERO,
+    subtractDecimal(captured, centsToDecimal(receivedBeforeTip(original) + original.tip)),
+  );
 }
 
 function subtractUnmatchedProviderReturns(
@@ -67,9 +71,10 @@ export async function billCardRefundRemaining(
   const cardReturns = await tx
     .select({ appliedAmount: refunds.appliedAmount, tipAmount: refunds.tipAmount })
     .from(refunds)
+    .leftJoin(tenders, eq(tenders.id, refunds.tenderId))
     .where(
       and(
-        eq(refunds.billPaymentId, original.id),
+        or(eq(refunds.billPaymentId, original.id), eq(tenders.billPaymentId, original.id)),
         eq(refunds.state, "completed"),
         eq(refunds.method, "card"),
       ),
@@ -177,8 +182,9 @@ export async function readRefundableTenders(
           .select({
             id: billPayments.id,
             applied: billPayments.applied,
+            held: billPayments.held,
+            workingOrderId: billPayments.workingOrderId,
             tip: billPayments.tip,
-            kept: sql<number>`exists(select 1 from bill_kept_tips k where k.bill_payment_id = bill_payments.id)`,
           })
           .from(billPayments)
           .where(inArray(billPayments.id, billIds));
@@ -200,6 +206,7 @@ export async function readRefundableTenders(
             )
         ).map((row) => ({ ...row, amount: centsToDecimal(row.amount) }));
 
+  const used = usedByPayment(tx, originalBills);
   const blocked = emergencyRefundTenders(tx, [saleId]);
   const result: RefundableTender[] = [];
   for (const row of rows) {
@@ -209,23 +216,30 @@ export async function readRefundableTenders(
     );
     const pending = returns.find((refund) => refund.state === "pending");
     const original = originalBills.find((bill) => bill.id === row.billPaymentId);
-    // The tender excludes earlier refunds but freezes the split before any later Keep.
-    const tipAtRefund = original?.kept
-      ? subtractDecimal(
-          centsToDecimal(original.tip),
-          sumDecimals(
-            priorBill
-              .filter((refund) => refund.billPaymentId === row.billPaymentId)
-              .map((refund) => refund.tipAmount),
-          ),
-        )
-      : row.tipAmount;
+    // A reopened bill can move meal money into tips. A Keep from outside
+    // the tender cannot reduce the meal or add a tip to that tender.
+    const amount = addDecimal(row.amount, centsToDecimal(used.get(row.billPaymentId ?? "") ?? 0));
+    let meal = subtractDecimal(amount, row.tipAmount);
+    if (original) {
+      const returned = sumDecimals(
+        priorBill
+          .filter((refund) => refund.billPaymentId === row.billPaymentId)
+          .map((refund) => refund.appliedAmount),
+      );
+      meal = minimum(meal, subtractDecimal(centsToDecimal(receivedBeforeTip(original)), returned));
+    }
+    let tipAtRefund = subtractDecimal(amount, meal);
+    if (original) {
+      // One payment can have Keeps both before and after the close. A direct
+      // refund of both must also use up the tip that was on the sale.
+      const returned = sumDecimals(
+        priorBill.filter((r) => r.billPaymentId === row.billPaymentId).map((r) => r.tipAmount),
+      );
+      tipAtRefund = minimum(tipAtRefund, subtractDecimal(centsToDecimal(original.tip), returned));
+    }
     let applied = maximum(
       ZERO,
-      subtractDecimal(
-        subtractDecimal(row.amount, tipAtRefund),
-        sumDecimals(returns.map((refund) => refund.appliedAmount)),
-      ),
+      subtractDecimal(meal, sumDecimals(returns.map((refund) => refund.appliedAmount))),
     );
     let tip = maximum(
       ZERO,

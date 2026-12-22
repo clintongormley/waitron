@@ -217,7 +217,7 @@ Quan un client d’una taula necessiti una factura al seu nom, tria **Factura co
 introdueix el seu identificador, nom fiscal i adreça completa. Després tria **Fes servir la factura completa** abans d’imprimir el compte
 o de cobrar-ne el darrer pagament. Desar aquesta opció permet que el compte superi el límit de la factura simplificada. Quan cobres tot el compte de la taula
 o l’imprimeixes amb **Imprimeix el compte**, s’emet la factura. Si el registres com a impagat amb **Tanca sense
-cobrar**, també s’emet, amb l’import pendent. Si el compte continua obert al final de la jornada, la factura s’emet en aquell moment.
+cobrar**, també s’emet, amb l’import pendent. Si el compte continua obert, al final de la jornada Waitron espera que es resolguin els pagaments pendents i s’enviïn els plats en espera abans d’emetre la factura.
 
 En una taula, obre **Factura completa** des de **⋮**, a dalt de la comanda. També pots triar
 **Fes una factura completa** a **Cobra**. Quan deses un client, Cobra en mostra el nom amb **Canvia**.
@@ -324,11 +324,13 @@ sense pagar i les comandes de taulell que encara no has acabat. Toca-la i tria�
 pendents, incloses les de targeta que esperen la companyia de la targeta, tenen una franja pròpia a
 sobre, de més antigues a més recents, sigui quin sigui el dia en què es van fer. Toca-la i tria’n una per continuar.
 
-Per retornar un import pagat de més que es va deixar de propina, tria **Tipus** i després **Pagat de més**.
+Per trobar imports pagats de més, tria **Tipus** i després **Pagat de més**.
 La cerca inclou totes les dates. Obre la fila **Propina** per veure qui la va registrar i quan.
 Si la propina era de 3 € en efectiu i 2 € amb targeta, pots retornar 5 € en efectiu o 2 € a la targeta.
 Per retornar efectiu necessites **Fes devolucions en efectiu** o el PIN d’algú que tingui aquest permís,
 fins i tot el mateix dia. L’historial conserva tant la propina com la devolució.
+
+Obre una fila **Pagat de més** per retornar l’import sobrant o deixar-lo tot de propina. El compte es va tancar al final del dia sense que ningú decidís què fer amb aquests diners.
 
 Si la llista no es carrega, tria **Torna-ho a provar**. Es conserven la cerca i les dates triades.
 
@@ -1209,8 +1211,9 @@ es cobra com qualsevol altra.
 
 Un compte de taula que continua obert al final de la jornada rep un tiquet en aquell moment, sense imprimir-lo.
 Si no ha arribat al client, surt a **Avisos** al tauler. Imprimeix-lo des de **Comandes**. Cobra’l amb
-**Cobra** o registra’l com a impagat amb **Tanca sense cobrar**. Un compte amb plats en espera o pendents d’enviar continua
-obert. Un compte amb una devolució en curs d’un pagament que té tiquet o factura propis continua
+**Cobra** o registra’l com a impagat amb **Tanca sense cobrar**. Si hi ha plats en espera, el compte continua obert. Envia els plats que encara vulguis servir abans que acabi la jornada.
+Quan emet el tiquet o liquida el compte al tancament de la jornada, Waitron cancel·la els plats que queden a la cistella d’aquest compte.
+Un compte amb una devolució en curs d’un pagament que té tiquet o factura propis continua
 obert fins que s’acaba o es cancel·la la devolució. Un compte que aquest servidor ha trobat obert després d’un canvi d’emergència o d’una restauració
 continua obert fins que hi [responguis **La taula ja ha pagat?**](table-service.md#copied-bill). Després d’un
 canvi d’emergència, també es pot tancar tot sol quan torna l’antic servidor.

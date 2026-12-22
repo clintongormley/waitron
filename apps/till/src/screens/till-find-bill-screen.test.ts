@@ -29,6 +29,7 @@ import type { TillApi } from "../api/client.js";
 import type { BillRow, BillState, TransactionRow } from "../api/find-bill-types.js";
 const modules = import.meta.glob("./till-find-bill-screen.ts");
 type Screen = HTMLElement & {
+  permissions: string[];
   capabilities: string[];
   api: TillApi;
   active: boolean;
@@ -4142,7 +4143,7 @@ it.each(tipRefundScenarios)(
     await userEvent.click(row(el, "tip:order"));
     const sheet = () => el.shadowRoot!.querySelector("wt-step-sheet[data-tip]");
     await vi.waitFor(() => expect(sheet()?.querySelector("wt-menu-row")).toBeTruthy());
-    expect(words(sheet()).match(/Kept as tip at the table by Ana, 22:41\./g)).toHaveLength(1);
+    expect(words(sheet()).match(/Kept as tip by Ana, 22:41\./g)).toHaveLength(1);
     expect(words(sheet()?.querySelector("h2"))).toBe("T3");
     const logout = vi.fn();
     el.addEventListener("give-back-signed-out", logout);
@@ -4293,5 +4294,171 @@ it.each(tipRefundScenarios)(
       expect(payouts[0]).toMatchObject({ appliedAmount: "0.00", tipAmount: "3.00" });
       expect(payouts[1]).toHaveProperty("cashInstead", true);
     } else expect(payouts[0]).not.toHaveProperty("cashInstead");
+  },
+);
+
+const decisionCases = [
+  "Keep €5.00 as tip",
+  "Refund €2.00 to the card",
+  "refused",
+  "already refunded",
+  "lost",
+  "no permission",
+  "partial",
+];
+it.each(decisionCases)(
+  "decides a day-closed overpayment separately from an ordinary tip: %s",
+  async (label) => {
+    const partial = label === "partial";
+    let gone = false;
+    let kept = false;
+    let answer!: (response: Response) => void;
+    let loseAnswer!: (error: Error) => void;
+    const { el, fetcher } = await mount(
+      findBillApi(async ({ pathname }) => {
+        if (pathname.endsWith("options")) return json(billOptions);
+        if (pathname === "/api/bills") return json(listPage([]));
+        if (pathname.endsWith("/payments"))
+          return json({
+            status: "settled",
+            total: "10.00",
+            overpaid: partial ? "3.00" : "5.00",
+            tips: "1.00",
+            payments: ["cash", "card"].map((method) => ({
+              id: method,
+              method,
+              state: "received",
+              receivedAt: "2026-12-01T21:41:00Z",
+              applied: "5.00",
+              held: method === "cash" ? "3.00" : "2.00",
+              tip: method === "cash" ? "0.00" : "1.00",
+              entry: method === "card" ? "reader" : null,
+              refundable: { applied: "5.00", tip: method === "cash" ? "0.00" : "1.00" },
+              refunds:
+                partial && method === "card"
+                  ? [{ state: "completed", appliedAmount: "2.00", tipAmount: "0.00" }]
+                  : [],
+              refundableWithoutOwing: partial && method === "card" ? "1.00" : "3.00",
+            })),
+          });
+        if (pathname.endsWith("/keep-as-tip")) {
+          if (label === "lost" || label === "refused" || label === "already refunded")
+            return new Promise<Response>((resolve, reject) => {
+              answer = resolve;
+              loseAnswer = reject;
+            });
+          kept = true;
+          return json({});
+        }
+        if (pathname.endsWith("/refunds")) return json({ refund: { state: "completed" } });
+        if (gone) return json({ ...listPage([]), dates: resolvedDates });
+        const type = kept ? "tip" : "overpaid";
+        return json({
+          ...listPage([
+            transactionRow({
+              type,
+              transactionId: type + ":order",
+              issuedAt: "2026-12-01T02:59:59.999Z",
+              tableName: partial ? null : "T3",
+              businessDay: "2026-11-30",
+              invoiceNumber: "A/1022",
+              workingOrderId: "order",
+              amount: partial ? "3.00" : "5.00",
+            }),
+          ]),
+          dates: resolvedDates,
+        });
+      }),
+    );
+    el.permissions = label === "no permission" ? [] : ["payment.take"];
+    el.capabilities = ["take-cash", "integrated-card-payment"];
+    await ready(el);
+    const item = row(el, "overpaid:order");
+    expect(words(item.querySelector("[data-way]"))).toContain(
+      "Not decided, closed at the end of the day",
+    );
+    expect(words(item.querySelector('[data-tag][tone="danger"]'))).toBe("Overpaid");
+    await userEvent.click(item);
+    const sheet = () => el.shadowRoot!.querySelector("wt-step-sheet[data-tip]");
+    await vi.waitFor(() => expect(sheet()?.querySelector("dl")).toBeTruthy());
+    const totals = words(sheet()!.querySelector("dl"));
+    expect(totals).toContain("Tip €1.00");
+    if (partial) {
+      expect(totals).toContain("Paid €14.00");
+      expect(words(sheet())).not.toContain("at the table");
+      expect(words(sheet())).toContain("Not decided");
+      return;
+    }
+    expect(words(sheet())).toContain("Not decided at the table.");
+    expect(words(sheet())).toContain("€16.00");
+    expect(words(sheet())).toContain("receipt A/1022, issued when the day closed");
+    expect(words(item)).toContain("Mon 30 Nov");
+    expect(words(sheet())).toContain("Mon 30 Nov");
+    const keepButton = () =>
+      sheet()?.querySelector<HTMLElement & { loading: boolean }>("[data-keep-as-tip]");
+    if (label === "no permission") {
+      expect(keepButton()).toBeNull();
+      expect(words(sheet())).toContain("Refund €5.00 in cash");
+      return;
+    }
+    if (label === "refused" || label === "lost" || label === "already refunded") {
+      await userEvent.click(keepButton()!);
+      await vi.waitFor(() =>
+        expect(requests(fetcher, "/api/working-orders/order/overpaid/keep-as-tip")).toHaveLength(1),
+      );
+      expect(keepButton()?.loading).toBe(true);
+      if (label === "lost") {
+        loseAnswer(new TypeError("Failed to fetch"));
+        await vi.waitFor(() => expect(words(sheet())).toContain("Check again"));
+        expect(words(sheet())).toContain("The box did not answer.");
+        expect(keepButton()).toBeNull();
+      } else if (label === "already refunded") {
+        gone = true;
+        answer(json({ error: { code: "working_order.not_open" } }, 409));
+        await vi.waitFor(() =>
+          expect(sheet()?.querySelector('.form-message[role="alert"]')?.textContent).toContain(
+            "What this bill was paid over its total has changed.",
+          ),
+        );
+        expect(sheet()!.querySelector(".tip-actions wt-button")).toBeNull();
+        await userEvent.click(sheet()!.querySelector<HTMLElement>('[slot="cancel"]')!);
+        await vi.waitFor(() => expect(sheet()).toBeNull());
+      } else {
+        answer(json({ error: { code: "bill.overpaid_changed" } }, 409));
+        await vi.waitFor(() =>
+          expect(requests(fetcher, "/api/working-orders/order/payments")).toHaveLength(2),
+        );
+        await vi.waitFor(() => expect(words(sheet())).toContain("Refund €5.00 in cash"));
+        expect(words(sheet()!.querySelector('.form-message[role="alert"]'))).toContain(
+          "What this bill was paid over its total has changed.",
+        );
+        expect(keepButton()).toBeTruthy();
+      }
+      return;
+    }
+    const actions = [...sheet()!.querySelectorAll(".tip-actions wt-button")];
+    expect(getComputedStyle(sheet()!.querySelector(".tip-actions")!).rowGap).toBe("8px");
+    expect(actions.map((button) => button.getBoundingClientRect().width)).toEqual(
+      Array(3).fill(actions[0]!.getBoundingClientRect().width),
+    );
+    expect(words(sheet())).toContain("Refund €5.00 in cash");
+    await userEvent.click(
+      [...sheet()!.querySelectorAll("wt-button")].find((b) => words(b) === label)!,
+    );
+    const keep = label.startsWith("Keep");
+    const suffix = keep ? "/order/overpaid/keep-as-tip" : "/card/refunds";
+    const request = () => fetcher.mock.calls.find(([url]) => String(url).endsWith(suffix));
+    await vi.waitFor(() => expect(request()).toBeTruthy());
+    const body = JSON.parse(String(request()![1]?.body)) as Record<string, unknown>;
+    if (keep) {
+      expect(body.overpaid).toBe("5.00");
+      await vi.waitFor(() =>
+        expect(words(row(el, "tip:order").querySelector("[data-tag]"))).toBe("Tip"),
+      );
+      expect(sheet()).toBeNull();
+    } else {
+      expect(body).toMatchObject({ overpaid: true, appliedAmount: "2.00", tipAmount: "0.00" });
+      expect(body).not.toHaveProperty("keptTip");
+    }
   },
 );

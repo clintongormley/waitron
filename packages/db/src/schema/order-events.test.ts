@@ -82,6 +82,25 @@ describe("order events", () => {
     }
   });
 
+  it("allows a missing person only for a day-close discard", async () => {
+    const insert = (kind: string, detail: string) =>
+      suite.db.get(sql`
+        insert into order_events (id, kind, at, draft_id, to_person, detail)
+        values (${newId()}, ${kind}, ${AT}, ${draftId}, ${ACTOR}, ${detail})
+        returning actor_id
+      `);
+    const day = JSON.stringify({ source: "business_day_close" });
+    for (const [kind, detail] of [
+      ["draft.discarded", "{}"],
+      ["draft.created", day],
+    ] as const) {
+      expect(
+        checkFailed(await captureError(() => insert(kind, detail)), "order_events_draft_ck"),
+      ).toBe(true);
+    }
+    expect(insert("draft.discarded", day)).toEqual({ actor_id: null });
+  });
+
   it("refuses to credit a dish event to a person who does not exist", async () => {
     const insert = (actor: string) =>
       suite.db.get<{ actor_id: string }>(sql`

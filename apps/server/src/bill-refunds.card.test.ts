@@ -180,6 +180,7 @@ async function pay(
 }
 
 interface RefundAsk {
+  overpaid?: true;
   submissionId?: string;
   applied: string;
   tip?: string;
@@ -204,6 +205,7 @@ async function refund(billId: string, paymentId: string, ask: RefundAsk) {
     {
       submissionId,
       appliedAmount: ask.applied,
+      overpaid: ask.overpaid,
       tipAmount: ask.tip ?? "0.00",
       reason: REASON,
       ...(ask.withoutPin
@@ -834,7 +836,7 @@ it("pays the day-close excess in cash once, without affecting the card or issuin
   expect(await inTx(venue, (tx) => readBillBalance(tx, billId, { now: new Date() }))).toMatchObject(
     {
       dayClosed: true,
-      status: "placed",
+      status: "settled",
       overpaid: "5.00",
     },
   );
@@ -844,6 +846,7 @@ it("pays the day-close excess in cash once, without affecting the card or issuin
   const app = venue.appAt(clockAtIso(new Date(closedAt.getTime() + 60_000).toISOString()));
   const { answer, submissionId } = await refund(billId, card.id, {
     applied: "5.00",
+    overpaid: true,
     cashInstead: true,
     app,
   });
@@ -853,6 +856,7 @@ it("pays the day-close excess in cash once, without affecting the card or issuin
   });
   const replay = await refund(billId, card.id, {
     applied: "5.00",
+    overpaid: true,
     submissionId,
     cashInstead: true,
     withoutPin: true,
@@ -860,7 +864,8 @@ it("pays the day-close excess in cash once, without affecting the card or issuin
   });
   expect(replay.answer.json.refund).toEqual(answer.json.refund);
   expect(
-    (await refund(billId, card.id, { applied: "5.00", submissionId, app })).answer.json,
+    (await refund(billId, card.id, { applied: "5.00", overpaid: true, submissionId, app })).answer
+      .json,
   ).toMatchObject({ code: "submission.id_reused" });
   const row = await onlyRefundOf(card.id);
   expect(row).toMatchObject({ method: "cash", manual: false, authorizedBy: venue.adminId });
@@ -930,7 +935,7 @@ it.each([true, false])(
   },
 );
 
-it("settles an issued day-close bill only when recovery confirms its card refund", async () => {
+it("keeps the day-close settlement and shows the extra until the card refund completes", async () => {
   const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
   const card = await pay(billId, "card", "15.00");
   expect(card.answer.status).toBe(200);
@@ -946,13 +951,30 @@ it("settles an issued day-close bill only when recovery confirms its card refund
   const askedAt = new Date(closedAt.getTime() + 60_000).toISOString();
   const asked = await refund(billId, card.id, {
     applied: "5.00",
+    overpaid: true,
     app: venue.appAt(clockAtIso(askedAt)),
   });
   expect(asked.answer).toMatchObject({
     status: 200,
-    json: { refund: { state: "pending" }, balance: { status: "placed" } },
+    json: { refund: { state: "pending" }, balance: { status: "settled" } },
   });
-  expect(await tendersOfBill(venue, billId)).toEqual([]);
+  expect(await tendersOfBill(venue, billId)).toMatchObject([{ method: "card", amount: 1000 }]);
+  const settledAt = venue.db
+    .select({ at: workingOrders.settledAt })
+    .from(workingOrders)
+    .where(eq(workingOrders.id, billId))
+    .get()!.at;
+  expect(settledAt).not.toBeNull();
+  const outstanding = async () =>
+    (
+      await inTx(venue, (tx) =>
+        readFindTransactions(
+          tx,
+          parseTransactionsQuery(new URLSearchParams({ preset: "any", type: "overpaid" })),
+        ),
+      )
+    ).rows.filter((row) => row.workingOrderId === billId);
+  expect(await outstanding()).toMatchObject([{ amount: "5.00" }]);
   const recoveredAt = new Date(closedAt.getTime() + HOUR).toISOString();
   await runLoop(clockAtIso(recoveredAt));
 
@@ -966,7 +988,8 @@ it("settles an issued day-close bill only when recovery confirms its card refund
       .from(workingOrders)
       .where(eq(workingOrders.id, billId))
       .get(),
-  ).toEqual({ status: "settled", settledAt: recoveredAt });
+  ).toEqual({ status: "settled", settledAt });
+  expect(await outstanding()).toEqual([]);
   expect(await tendersOfBill(venue, billId)).toMatchObject([{ method: "card", amount: 1000 }]);
   expect(fiscalRecordCount(venue, billId)).toBe(1);
   expect(await drawers()).toBe(before);

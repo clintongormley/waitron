@@ -1344,7 +1344,7 @@ async function openDraftsOn(tx: Transaction, partyId: string, ownerId?: string, 
 }
 
 /** Mark the drafts discarded, each with its revision moved on. */
-async function discardDrafts(tx: Transaction, draftIds: readonly string[]): Promise<void> {
+export async function discardDrafts(tx: Transaction, draftIds: readonly string[]): Promise<void> {
   if (draftIds.length === 0) return;
   await tx
     .update(orderDrafts)

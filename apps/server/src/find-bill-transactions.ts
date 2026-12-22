@@ -1,7 +1,21 @@
+import { reopenedBillMoney } from "./reopened-bill-money.js";
+import { undecidedCentsSql } from "./closed-bill-money.js";
 import { keptTipShares } from "./kept-tip-shares.js";
 import { inArray, sql, type SQL } from "drizzle-orm";
-import { persons, correctivesOf, readVenueClock, type Transaction } from "@waitron/db";
-import { centsToDecimal, AppError, rawCentsToDecimal, stringToCents } from "@waitron/shared";
+import {
+  receivedBeforeTip,
+  persons,
+  correctivesOf,
+  readVenueClock,
+  type Transaction,
+} from "@waitron/db";
+import {
+  businessDayAt,
+  centsToDecimal,
+  AppError,
+  rawCentsToDecimal,
+  stringToCents,
+} from "@waitron/shared";
 import { resolveFindBillDates } from "./find-bill-dates.js";
 import { latestVersionIdSql } from "./latest-version-sql.js";
 import type {
@@ -107,13 +121,32 @@ const tableNames = sql`coalesce((select group_concat(j.value, ', ') from json_ea
         (select group_concat(d.label, ', ') from party_tables pt join dining_tables d on d.id = pt.table_id
           where pt.party_id = wo.party_id), dt.label, wo.delivery_table_label)`;
 
-export function keptTipRelation(inZones?: OrderZoneCondition): SQL {
+async function openExcess(tx: Transaction) {
+  const { rows } = await tx.execute<{ bill: string }>(sql`
+    select distinct bp.working_order_id as bill from bill_payments bp
+    join bill_reopenings br on br.working_order_id = bp.working_order_id
+    where bp.held > 0 and bp.state = 'received' and br.closed_at is null`);
+  const money = await reopenedBillMoney(
+    tx,
+    rows.map(({ bill }) => bill),
+  );
+  return JSON.stringify([...money].map(([id, { owed }]) => ({ id, cents: -owed })));
+}
+
+export function keptTipRelation(inZones?: OrderZoneCondition, open = "[]"): SQL {
   return sql`with shares as (
-    select bp.working_order_id, k.kept_by, k.kept_at,
+    select bp.working_order_id, k.kept_by, k.kept_at, 'tip' as type,
       row_number() over (partition by bp.working_order_id order by k.kept_at desc,k.rowid desc) as position,
       sum(k.amount) over (partition by bp.working_order_id) as amount_cents
-    -- Start with the Keeps so this read need not visit every payment.
     from bill_kept_tips k cross join bill_payments bp on bp.id = k.bill_payment_id
+    union all
+    select wo.id, null, coalesce(wo.settled_at, br.settled_at_before), 'overpaid', 1,
+      case when wo.status = 'settled' then ${undecidedCentsSql(sql`s.id`, sql`wo.id`)}
+        else (select value ->> 'cents' from json_each(${open}) where value ->> 'id' = wo.id) end
+    from (select distinct working_order_id from bill_payments where held > 0 and state = 'received') h
+    join working_orders wo on wo.id = h.working_order_id
+    left join sales s on s.working_order_id = wo.id
+    left join bill_reopenings br on br.working_order_id = wo.id and br.closed_at is null
   ), bill_methods as (
     select distinct bp.working_order_id, bp.method, pay.card_last4 as last4
     from bill_payments bp left join payments pay on bp.method = 'card'
@@ -121,7 +154,7 @@ export function keptTipRelation(inZones?: OrderZoneCondition): SQL {
     where bp.state = 'received' and bp.working_order_id in (select working_order_id from shares)
   ), transactions as (
     select wo.id, wo.id as working_order_id, null as sale_id, null as refund_id,
-      k.kept_at as issued_at, sr.code || '/' || s.invoice_number as invoice_number, 'tip' as type, null as customer_name,
+      k.kept_at as issued_at, sr.code || '/' || s.invoice_number as invoice_number, k.type, null as customer_name,
       k.kept_by as operator_id, person.display_name as staff_name, k.amount_cents,
       wo.order_number, wo.bill_number, z.name as zone_name, json_array(wo.id) as scope_order_ids,
       coalesce(nullif(wo.label,''),p.name,${tableNames}) as table_name,
@@ -130,13 +163,13 @@ export function keptTipRelation(inZones?: OrderZoneCondition): SQL {
       (select json_group_array(json_object('method',m.method,'last4',m.last4) order by m.method,m.last4)
         from bill_methods m where m.working_order_id = wo.id) as methods,
       (select group_concat(m.last4,' ') from bill_methods m where m.working_order_id = wo.id) as card_search
-    from shares k join working_orders wo on wo.id = k.working_order_id
+    from shares k cross join working_orders wo on wo.id = k.working_order_id
     left join sales s on s.working_order_id = wo.id
     left join invoice_series sr on sr.id = s.series_id
     left join persons person on person.id = k.kept_by
     left join parties p on p.id = wo.party_id left join dining_tables dt on dt.id = wo.delivery_table_id
     left join floor_zones z on z.id = ${VENUE_SERVICE.orderZoneIdSql(sql`wo.id`)}
-    where k.position = 1 and wo.status = 'settled' and ${inZones?.(sql`wo.id`) ?? sql`1`}
+    where k.position = 1 and k.amount_cents > 0 and (wo.status = 'settled' or k.type = 'overpaid') and ${inZones?.(sql`wo.id`) ?? sql`1`}
   )`;
 }
 
@@ -295,16 +328,17 @@ export async function readFindTransactions(
   query: TransactionsQuery,
   inZones?: OrderZoneCondition,
 ): Promise<TransactionsPage> {
-  const dates = resolveFindBillDates(await readVenueClock(tx), query.dates, new Date());
+  const clock = await readVenueClock(tx);
+  const dates = resolveFindBillDates(clock, query.dates, new Date());
   const amount = amountSearchCents(query.q);
   const amountMatch =
     amount === null
       ? sql`null`
       : sql`case when abs(r.amount_cents) = ${amount.cents} then 'amount'
-          ${query.type === "overpaid" ? sql`when r.amount_cents - coalesce((select amount from reversed where working_order_id=r.working_order_id),0) = ${amount.cents} then 'amount'` : sql``}
-          when r.type = 'tip' and exists(select 1 from bill_payments bp
+          ${query.type === "overpaid" ? sql`when r.type = 'tip' and r.amount_cents - coalesce((select amount from reversed where working_order_id=r.working_order_id),0) = ${amount.cents} then 'amount'` : sql``}
+          when r.type in ('tip','overpaid') and exists(select 1 from bill_payments bp
             where bp.working_order_id = r.working_order_id and bp.state = 'received'
-              and bp.applied + bp.tip = ${amount.cents}) then 'payment'
+              and ${receivedBeforeTip(sql`bp`)} + bp.tip = ${amount.cents}) then 'payment'
           when r.refund_id is null and exists(select 1 from tenders t
             where t.sale_id = r.sale_id and t.amount = ${amount.cents}) then 'payment' end`;
   const words =
@@ -319,7 +353,9 @@ export async function readFindTransactions(
         ? sql`case when m.amount_match is not null then -1 else m.word_rank end`
         : sql`coalesce(m.word_rank, case when m.amount_match is not null then 1e18 end)`;
   const relation =
-    query.type === "overpaid" ? keptTipRelation(inZones) : findTransactionsRelation(inZones);
+    query.type === "overpaid"
+      ? keptTipRelation(inZones, await openExcess(tx))
+      : findTransactionsRelation(inZones);
   const reversed =
     query.type === "overpaid" && amount !== null
       ? sql`, reversed as materialized (
@@ -349,10 +385,9 @@ export async function readFindTransactions(
   );
   return {
     rows: rows.map((row) => ({
-      ...(row.type === "tip"
-        ? { keptTips: history.get(row.id)!, billNumber: row.bill_number }
-        : {}),
-      transactionId: `${row.type === "tip" ? "tip" : row.refund_id === null ? "sale" : "refund"}:${row.id}`,
+      ...(query.type === "overpaid" ? { billNumber: row.bill_number } : {}),
+      ...(row.type === "tip" ? { keptTips: history.get(row.id)! } : {}),
+      transactionId: `${query.type === "overpaid" ? row.type : row.refund_id === null ? "sale" : "refund"}:${row.id}`,
       refundId: row.refund_id,
       saleId: row.sale_id,
       workingOrderId: row.working_order_id,
@@ -360,6 +395,9 @@ export async function readFindTransactions(
       zoneName: row.zone_name,
       scopeOrderIds: JSON.parse(row.scope_order_ids) as string[],
       issuedAt: row.issued_at,
+      ...(row.type === "overpaid"
+        ? { businessDay: businessDayAt(clock, new Date(row.issued_at)) }
+        : {}),
       invoiceNumber: row.invoice_number,
       type: row.type,
       tableName: row.table_name,

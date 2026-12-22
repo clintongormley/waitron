@@ -210,6 +210,7 @@ export type {
 } from "./schema/deferred-closures.js";
 export {
   billKeptTips,
+  receivedBeforeTip,
   billPaymentKind,
   billPaymentMethod,
   billPayments,

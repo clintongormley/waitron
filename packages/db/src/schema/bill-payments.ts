@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import { check, foreignKey, index, unique } from "drizzle-orm/sqlite-core";
 import {
   bigCount,
@@ -26,17 +26,8 @@ export const billPaymentMethod = enumType(["cash", "card", "booking_advance"]);
 export const billPaymentState = enumType(["pending", "received", "failed", "declined"]);
 
 /**
- * One payment taken against a bill before its invoice exists (bill payments design §2.1). A card is
- * charged `applied + tip`; cash change is `tendered − applied − tip`, never stored.
- *
- * Its state moves only pending → received, pending → failed, and received → declined while no
- * tender names it. Applied money and tip change only as a pending card payment becomes received,
- * or when a received payment on an open or placed bill, tendered only on that bill, moves money from
- * applied to tip, keeping their sum and leaving applied at least what its pending and completed
- * refunds give back of it. Its bill changes only when a received payment moves from an abandoned
- * bill to the bill reopened from it, while the only tender naming it, if any, is on the sale of the
- * advance it paid, a sale that names no bill. `bill_payments_guard_update` and `bill_payments_no_delete`
- * enforce these rules (`triggers/core.sql`).
+ * Held money belongs to the original payment but covers neither the meal nor a tip.
+ * Cash change excludes all three shares, including money awaiting a decision after close.
  */
 export const billPayments = table(
   "bill_payments",
@@ -50,6 +41,7 @@ export const billPayments = table(
     method: billPaymentMethod("method").notNull(),
     applied: money("applied").notNull(),
     tip: money("tip").notNull().default(0),
+    held: money("held").notNull().default(0),
     tendered: money("tendered"),
     remainingAfter: money("remaining_after"),
     state: billPaymentState("state").notNull(),
@@ -107,6 +99,9 @@ export const billPayments = table(
       foreignColumns: [persons.id],
       name: "bill_payments_attested_by_fk",
     }).onDelete("restrict"),
+    index("bill_payments_held_idx")
+      .on(t.workingOrderId)
+      .where(sql`${t.held} > 0`),
     unique("bill_payments_submission_key").on(t.workingOrderId, t.submissionId),
     check("bill_payments_kind_ck", enumCheck(t.kind)),
     ...originChecks("bill_payments", t.source, t.deviceId),
@@ -119,11 +114,11 @@ export const billPayments = table(
     ),
     check(
       "bill_payments_amounts_ck",
-      sql`${t.applied} >= 0 and ${t.tip} >= 0 and ${t.applied} + ${t.tip} > 0`,
+      sql`${t.applied} >= 0 and ${t.tip} >= 0 and typeof(${t.held}) = 'integer' and ${t.held} >= 0 and ${t.applied} + ${t.tip} + ${t.held} > 0`,
     ),
     check(
       "bill_payments_tendered_ck",
-      sql`(${t.method} = 'cash') = (${t.tendered} is not null) and (${t.tendered} is null or ${t.tendered} >= ${t.applied} + ${t.tip})`,
+      sql`(${t.method} = 'cash') = (${t.tendered} is not null) and (${t.tendered} is null or ${t.tendered} >= ${t.applied} + ${t.tip} + ${t.held})`,
     ),
     check(
       "bill_payments_received_at_ck",
@@ -163,3 +158,14 @@ export const billKeptTips = table(
     index("bill_kept_tips_at_idx").on(t.keptAt),
   ],
 );
+
+type PaymentParts = Pick<typeof billPayments.$inferSelect, "applied" | "held">;
+
+/** What the payment brought in before tips and refunds. Only applied paid for the meal. */
+export function receivedBeforeTip(payment: PaymentParts): number;
+export function receivedBeforeTip(payment: SQL): SQL<number>;
+export function receivedBeforeTip(payment: PaymentParts | SQL) {
+  return "applied" in payment
+    ? payment.applied + payment.held
+    : sql<number>`(${payment}.applied + ${payment}.held)`;
+}

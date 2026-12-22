@@ -3892,6 +3892,12 @@ for (const locale of ["en", "es"] as const) {
       }
       const billPayments = expected[phase].tables.bill_payments!;
       billPayments.columns.splice(
+        billPayments.columns.findIndex((column) => column.name === "tip") + 1,
+        0,
+        { name: "held", type: "INTEGER", notnull: 1, dflt_value: "0", pk: 0 },
+      );
+      for (const row of Object.values(billPayments.rows)) row.held = 0;
+      billPayments.columns.splice(
         billPayments.columns.findIndex((column) => column.name === "requested_by") + 1,
         0,
         { name: "waiter_float_id", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },

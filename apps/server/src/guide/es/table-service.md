@@ -228,8 +228,8 @@ Cuando un cliente de una mesa necesita una factura a su nombre, elige **Factura 
 la cuenta, introduce su identificador, su razón social y su dirección completa y elige **Usar
 factura completa** antes de imprimir la cuenta o de su último pago. La elección guardada permite superar el límite de factura simplificada. Al cobrar toda
 la cuenta o al imprimirla con **Imprimir la cuenta** se emite la factura; al registrarla sin pagar con
-**Cerrar sin cobrar** también se emite y queda pendiente de pago. Una cuenta que sigue abierta al terminar
-el día de trabajo se emite entonces.
+**Cerrar sin cobrar** también se emite y queda pendiente de pago. Si la cuenta sigue abierta,
+al terminar el día de trabajo, Waitron espera a que se resuelvan los pagos pendientes y se envíen los platos en espera antes de emitir la factura.
 
 En una mesa, abre **Factura completa** desde **⋮** en la parte superior del pedido. También puedes
 elegir **Factura completa en su lugar** en **Cobrar**. Tras guardar un cliente, Cobrar muestra
@@ -349,11 +349,13 @@ Un encargado selecciona su nombre e introduce su PIN. Si el pago se realizó y e
 sigue pendiente de entrega, abre las opciones del ticket para imprimirlo o enviarlo por
 correo electrónico. Si no se realizó, comprueba cuánto queda por cobrar antes de cobrar de nuevo.
 
-Para devolver un importe pagado de más que se dejó de propina, elige **Tipo** y luego **Pagado de más**.
+Para buscar importes pagados de más, elige **Tipo** y luego **Pagado de más**.
 La búsqueda abarca todas las fechas. Abre la fila **Propina** para ver quién la registró y cuándo.
 Si la propina fue de 3 € en efectivo y 2 € con tarjeta, puedes devolver 5 € en efectivo o 2 € a la tarjeta.
 Para devolver efectivo necesitas **Dar devoluciones en efectivo** o el PIN de alguien que tenga ese permiso,
 incluso el mismo día. El historial conserva tanto la propina como la devolución.
+
+Abre una fila **Pagado de más** para devolver el importe extra o dejarlo entero de propina. La cuenta se cerró al final del día sin que nadie decidiera qué hacer con ese dinero.
 
 Si la lista no se carga, pulsa **Reintentar**. Se mantienen la búsqueda y la fecha elegida.
 
@@ -1283,8 +1285,9 @@ como pedido de mostrador y se cobra allí como cualquier otro.
 
 Una cuenta de mesa que sigue abierta al terminar el día de trabajo recibe entonces su ticket, sin
 imprimirlo. Si no ha llegado al cliente, aparece en **Avisos** del panel: imprímelo allí desde
-**Pedidos**. Cóbrala con **Cobrar** o regístrala sin pagar con **Cerrar sin cobrar**. Una cuenta con platos en espera
-o sin enviar sigue abierta. Una cuenta con una devolución en curso de un pago que tiene su propio
+**Pedidos**. Cóbrala con **Cobrar** o regístrala sin pagar con **Cerrar sin cobrar**. Si hay platos en espera, la cuenta sigue abierta. Envía los platos que aún quieras servir antes de que termine el día.
+Al emitir el ticket o liquidar la cuenta al cierre del día, Waitron cancela los platos que quedan en la cesta de esa cuenta.
+Una cuenta con una devolución en curso de un pago que tiene su propio
 ticket o factura sigue abierta hasta que esa devolución se termine o se anule. Una cuenta que este servidor
 encontró abierta tras un traspaso de emergencia o una restauración sigue abierta hasta que
 [respondas **¿Ha pagado esta mesa?**](table-service.md#copied-bill) para ella. Tras un traspaso de

@@ -93,6 +93,7 @@ export interface KeptTipShare {
 }
 
 export interface TransactionRow {
+  businessDay?: string;
   keptTips?: KeptTipShare[];
   billNumber?: number | null;
   transactionId: string;
@@ -104,7 +105,7 @@ export interface TransactionRow {
   scopeOrderIds: string[];
   issuedAt: string;
   invoiceNumber: string | null;
-  type: TransactionType | "tip";
+  type: TransactionType | "tip" | "overpaid";
   tableName: string | null;
   customerName: string | null;
   methods: { method: TenderMethod; last4: string | null }[];

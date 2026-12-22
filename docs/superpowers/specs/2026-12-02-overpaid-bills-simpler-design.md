@@ -216,6 +216,11 @@ in place of today's box there (`till-counter-screen.ts` shows the same `overpaid
 
 ## 6. The day close and the Overpaid bills list
 
+**22 December 2026 amendment.** The owner said “no, dishes that were never sent get cancelled”.
+When the day close issues or settles a bill, it discards that bill’s basket, even when the guest
+paid exactly the amount due. Held dishes and unsent Counter lines already in the total still
+block the close. A separate bill’s basket stays with that bill.
+
 At the day close, a table bill or Counter order still overpaid is **closed like any other**:
 
 1. Its receipt is issued for what it comes to, dated the end of its business day, as today.
@@ -383,6 +388,10 @@ paid over its total").
 
 ## 11. For the builder
 
+**22 December 2026 amendment.** The owner said “no, it's fine to open it. it doesn't change what has been paid. maybe the waiter wants to remove an incorrect discount which will use the overpaid amount up”.
+Count the money set aside once when you reopen the bill. Only the excess over the revised total
+remains available to refund or keep. Wait for any payment or refund in progress.
+
 **This touches fiscal invariants, and it changes what landed in six pull requests on `main`**
 (#4845, #4855, #4914, #4922, #4952, #4982). It takes the full review, and the owner lands it. Nothing
 is live, so there is no data to carry forward (CLAUDE.md, "No backwards-compatibility … until Waitron
@@ -527,6 +536,10 @@ heading style, a table in the report's existing table style with columns Bill, D
 (amounts right-aligned) and a bold Total row, and its note under the table in small muted text.
 
 ## 13. Keep as tip on every bill (20 December 2026)
+
+**22 December 2026 amendment.** The owner’s decisions in [section 6](#6-the-day-close-and-the-overpaid-bills-list)
+and [section 11](#11-for-the-builder) apply here too. If the guest paid €50 for a €40 bill and
+the corrected total is €45, you can still keep or refund €5. At €50 there is nothing left to decide.
 
 The owner's reasoning, 20 December: a tip kept in Waitron is recorded and taxed, while a cash
 refund takes the money out of Waitron. A refund in cash is also how a waiter could take money, which

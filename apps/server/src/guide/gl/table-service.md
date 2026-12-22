@@ -251,7 +251,7 @@ gardada a elección, a conta pode superar o límite da factura simplificada.
 
 Emites a factura ao cobrar toda a conta da mesa ou ao imprimila con **Imprime a conta**.
 Se escolles **Pecha sen cobrar**, tamén se emite a factura e o importe queda pendente de pagamento.
-Se a conta segue aberta ao rematar a xornada, a factura emítese nese momento.
+Se a conta segue aberta, ao rematar a xornada Waitron agarda a que se resolvan os pagamentos pendentes e se envíen os pratos en espera antes de emitir a factura.
 
 Na mesa, abre **Factura completa** desde **⋮** na parte superior do pedido. Tamén podes escoller
 **Usa unha factura completa** en **Cobra**. Cando gardes os datos do cliente, verás o seu nome en
@@ -381,12 +381,13 @@ o pagamento e aínda falta entregar o tícket, abre as opcións do tícket en **
 imprimilo ou envialo por correo electrónico. Se non se cobrou, comproba canto lle queda por
 pagar ao cliente antes de cobrar.
 
-Para devolver un importe pago de máis que se deixou de propina, escolle **Calquera tipo** e
-logo **Pago de máis**. A busca abrangue todas as datas. Abre a fila **Propina** para ver quen
+Para atopar os importes pagados de máis, escolle **Tipo** e logo **Pago de máis**. A busca abrangue todas as datas. Abre a fila **Propina** para ver quen
 deixou a propina e cando. Se foron 3 € en efectivo e 2 € con tarxeta, podes devolver 5 € en
 efectivo ou 2 € á tarxeta. Para devolver cartos en efectivo cómpre o permiso **Fai devolucións
 en efectivo** ou o PIN de quen o teña, mesmo no día do pagamento. No historial quedan tanto
 a propina orixinal como a devolución.
+
+Abre unha fila **Pago de máis** para devolver o importe de máis ou deixalo todo de propina. A conta pechouse ao final do día sen que ninguén decidise que facer con eses cartos.
 
 Se a lista non carga, escolle **Téntao de novo**. Mantéñense a busca e as datas que escolliches.
 
@@ -1344,8 +1345,9 @@ e cóbrase coma calquera outro.
 
 Se ao rematar o día de actividade queda aberta unha conta de mesa, emítese o tícket sen imprimilo.
 Se non lle chegou ao cliente, veralo en **Avisos** do panel de control. Imprímeo desde **Pedidos**.
-Cobra con **Cobra** ou rexistra a conta como impagada con **Pecha sen cobrar**. Se hai pratos en
-espera ou sen enviar, a conta segue aberta. Se estás a devolver un pagamento con tícket ou factura
+Cobra con **Cobra** ou rexistra a conta como impagada con **Pecha sen cobrar**. Se hai pratos en espera, a conta segue aberta. Envía os pratos que aínda queiras servir antes de que remate a xornada.
+Ao emitir o tícket ou liquidar a conta ao peche da xornada, Waitron cancela os pratos que quedan na cesta desa conta.
+Se estás a devolver un pagamento con tícket ou factura
 de seu, a conta segue aberta ata que remates ou canceles a devolución. Se o servidor atopou a
 conta aberta tras un cambio de emerxencia ou unha restauración, seguirá aberta ata que
 [respondas a **Pagou esta mesa?**](table-service.md#copied-bill). Tras un cambio de emerxencia,

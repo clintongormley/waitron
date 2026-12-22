@@ -2563,11 +2563,11 @@ describe("closing it", () => {
       const waiter = await holding("sale.void", "sale.rectify");
       await leaveUnsent(bill, "Hake", waiter);
       await issuedByCloseOfDay(bill);
-      expect(await draftStates(bill)).toEqual(["open"]);
+      expect(await draftStates(bill)).toEqual(["discarded"]);
       const as = await signedIn(waiter);
       expect((await read(bill, as)).held).toMatchObject({
         total: "0.00",
-        dishes: [{ lineId: null, name: "Hake", amount: null }],
+        dishes: [],
       });
       const { body, filed } = await closed(bill, { as });
       expect(filed).toMatchObject([{ kind: "R5", total: "6.00" }]);

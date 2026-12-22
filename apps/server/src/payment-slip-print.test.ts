@@ -22,7 +22,8 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { issueOrderInvoice, printOrderForTest } from "./testing/issue-order.js";
 import { readBillEditState } from "./bill-editing.js";
-import { clockAtIso } from "./testing/later-sale-date-fixture.js";
+import { cancelItemHttp } from "./testing/cancel-line.js";
+import { closeBillOnNextDay, clockAtIso } from "./testing/later-sale-date-fixture.js";
 import { decimal } from "@waitron/shared";
 import type { DiskFullState } from "./disk-full-state.js";
 import { receiptLabelsFor } from "@waitron/country-packs";
@@ -104,6 +105,25 @@ async function printedPaymentSlip(orderId: string, paid: { json: unknown }) {
   );
   expect(printed.status, JSON.stringify(printed.json)).toBe(200);
 }
+
+it("prints the full card charge after day close sets the excess aside", async () => {
+  const { tabId: id } = await seatedWith(venue, "Croquettes", "Croquettes");
+  const paid = await send(venue.app, venue.cookie, "POST", `/api/working-orders/${id}/payments`, {
+    submissionId: randomUUID(),
+    ...readerContribution,
+    amount: "15.00",
+    applied: "15.00",
+  });
+  expect(paid.status).toBe(200);
+  expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, id, 1)).status).toBe(200);
+  expect((await closeBillOnNextDay(venue, id)).outcome.kind).toBe("issued");
+  await printedPaymentSlip(id, paid);
+  const slip = await venue.db
+    .select()
+    .from(printJobs)
+    .where(eq(printJobs.id, (paid.json.payment as { id: string }).id));
+  expect(slip[0]!.reprintDocument).toMatchObject({ input: { charged: "15.00", amount: "15.00" } });
+});
 
 it("a bill payment's slip shows no amount owed", async () => {
   const billId = await tabWith(venue, "Red wine bottle");

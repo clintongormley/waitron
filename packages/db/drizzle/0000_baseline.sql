@@ -347,7 +347,11 @@ CREATE TABLE `order_events` (
 	CONSTRAINT "order_events_group_ck" CHECK("order_events"."kind" not like 'group.%' or
         ("order_events"."party_id" is not null and (("order_events"."actor_id" is null) <> ("order_events"."actor_device_id" is null)))),
 	CONSTRAINT "order_events_draft_ck" CHECK("order_events"."kind" not like 'draft.%' or
-        ("order_events"."draft_id" is not null and "order_events"."actor_id" is not null and "order_events"."to_person" is not null))
+        ("order_events"."draft_id" is not null and "order_events"."to_person" is not null and (
+          "order_events"."actor_id" is not null or
+          ("order_events"."kind" = 'draft.discarded' and "order_events"."actor_device_id" is null and
+           json_extract("order_events"."detail", '$.source') is 'business_day_close')
+        )))
 );
 --> statement-breakpoint
 CREATE INDEX `order_events_party_idx` ON `order_events` (`party_id`);--> statement-breakpoint
@@ -1447,6 +1451,7 @@ CREATE TABLE `bill_payments` (
 	`method` text NOT NULL,
 	`applied` integer NOT NULL,
 	`tip` integer DEFAULT 0 NOT NULL,
+	`held` integer DEFAULT 0 NOT NULL,
 	`tendered` integer,
 	`remaining_after` integer,
 	`state` text NOT NULL,
@@ -1486,13 +1491,14 @@ CREATE TABLE `bill_payments` (
 	CONSTRAINT "bill_payments_waiter_float_ck" CHECK("bill_payments"."waiter_float_id" is null or "bill_payments"."method" = 'cash'),
 	CONSTRAINT "bill_payments_state_ck" CHECK("bill_payments"."state" in ('pending', 'received', 'failed', 'declined')),
 	CONSTRAINT "bill_payments_share_of_ck" CHECK(("bill_payments"."kind" = 'share') = ("bill_payments"."share_of" is not null) and ("bill_payments"."share_of" is null or "bill_payments"."share_of" >= 1)),
-	CONSTRAINT "bill_payments_amounts_ck" CHECK("bill_payments"."applied" >= 0 and "bill_payments"."tip" >= 0 and "bill_payments"."applied" + "bill_payments"."tip" > 0),
-	CONSTRAINT "bill_payments_tendered_ck" CHECK(("bill_payments"."method" = 'cash') = ("bill_payments"."tendered" is not null) and ("bill_payments"."tendered" is null or "bill_payments"."tendered" >= "bill_payments"."applied" + "bill_payments"."tip")),
+	CONSTRAINT "bill_payments_amounts_ck" CHECK("bill_payments"."applied" >= 0 and "bill_payments"."tip" >= 0 and typeof("bill_payments"."held") = 'integer' and "bill_payments"."held" >= 0 and "bill_payments"."applied" + "bill_payments"."tip" + "bill_payments"."held" > 0),
+	CONSTRAINT "bill_payments_tendered_ck" CHECK(("bill_payments"."method" = 'cash') = ("bill_payments"."tendered" is not null) and ("bill_payments"."tendered" is null or "bill_payments"."tendered" >= "bill_payments"."applied" + "bill_payments"."tip" + "bill_payments"."held")),
 	CONSTRAINT "bill_payments_received_at_ck" CHECK(("bill_payments"."state" in ('received', 'declined')) = ("bill_payments"."received_at" is not null)),
 	CONSTRAINT "bill_payments_failed_at_ck" CHECK(("bill_payments"."state" = 'failed') = ("bill_payments"."failed_at" is not null)),
 	CONSTRAINT "bill_payments_attestation_ck" CHECK(("bill_payments"."attested_by" is null) = ("bill_payments"."attestation_note" is null) and ("bill_payments"."attested_by" is null or ("bill_payments"."state" <> 'pending' and coalesce(length(trim("bill_payments"."attestation_note")), 0) > 0)))
 );
 --> statement-breakpoint
+CREATE INDEX `bill_payments_held_idx` ON `bill_payments` (`working_order_id`) WHERE "bill_payments"."held" > 0;--> statement-breakpoint
 CREATE UNIQUE INDEX `bill_payments_submission_key` ON `bill_payments` (`working_order_id`,`submission_id`);--> statement-breakpoint
 CREATE TABLE `bill_advances` (
 	`id` text PRIMARY KEY NOT NULL,
@@ -3267,12 +3273,24 @@ BEGIN
     AND new.kind IS old.kind
     AND new.share_of IS old.share_of
     AND new.method IS old.method
-    AND ((new.applied IS old.applied AND new.tip IS old.tip)
-      OR (old.state = 'pending' AND new.state = 'received' AND old.method = 'card')
+    AND ((new.applied IS old.applied AND new.tip IS old.tip AND new.held IS old.held)
+      OR (old.state = 'pending' AND new.state = 'received' AND old.method = 'card' AND new.held IS old.held)
       OR (old.state = 'received' AND new.state = 'received'
-        AND new.applied + new.tip = old.applied + old.tip
-        AND new.tip > old.tip
-        AND new.applied >= (SELECT coalesce(sum(applied_amount), 0) FROM refunds
+        AND new.applied = old.applied AND new.held < old.held
+        AND new.tip + new.held = old.tip + old.held
+        AND ((SELECT status FROM working_orders WHERE id = old.working_order_id) = 'settled'
+          OR exists (SELECT 1 FROM bill_reopenings
+            WHERE working_order_id = old.working_order_id AND closed_at IS NULL))
+        AND new.applied + new.held >=
+          (SELECT coalesce(sum(applied_amount), 0) FROM refunds
+            WHERE bill_payment_id = old.id AND state IN ('pending', 'completed'))
+          + (SELECT coalesce(sum(amount - tip_amount), 0) FROM tenders
+            WHERE bill_payment_id = old.id))
+      OR (old.state = 'received' AND new.state = 'received'
+        AND new.applied + new.tip + new.held = old.applied + old.tip + old.held
+        AND ((new.tip > old.tip AND new.held = old.held)
+          OR (new.held > old.held AND new.tip = old.tip))
+        AND new.applied + CASE WHEN new.held = old.held THEN new.held ELSE 0 END >= (SELECT coalesce(sum(applied_amount), 0) FROM refunds
           WHERE state IN ('pending', 'completed')
             AND (bill_payment_id = old.id OR tender_id IN
               (SELECT id FROM tenders WHERE bill_payment_id = old.id)))
