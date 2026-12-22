@@ -1,3 +1,4 @@
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { formMessage, formMessageStyles } from "@waitron/ui/src/components/wt-form-actions.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -122,6 +123,7 @@ export class TillClockInScreen extends LitElement {
   static override styles = [
     formMessageStyles,
     baseStyles,
+    FirstListRead.styles,
     firstReadNoticeStyles,
     todayShiftStyles,
     css`
@@ -151,8 +153,11 @@ export class TillClockInScreen extends LitElement {
         font-weight: var(--wt-font-weight-bold);
         text-wrap: balance;
       }
+      main > [role="status"],
       .details {
         inline-size: min(100%, calc(var(--wt-till-clock-in-width) * 0.8));
+      }
+      .details {
         border: var(--wt-field-line-width) solid var(--wt-color-border);
         border-radius: var(--wt-radius-lg);
         background: var(--wt-color-surface);
@@ -229,6 +234,10 @@ export class TillClockInScreen extends LitElement {
     return todayShiftBox(this.shifts, this.#clock.now);
   }
 
+  readonly #pendingRead = new FirstListRead(this, () => this.reading && !this.error, {
+    locale: currentLocale,
+  });
+
   override render() {
     const ready = !this.reading && this.canAct;
     const endingBreak = this.action === "break-end";
@@ -250,7 +259,9 @@ export class TillClockInScreen extends LitElement {
                 this.busy || this.reading,
               )
             : !this.error && this.reading
-              ? html`<p role="status">${t("clock.reading")}</p>`
+              ? html`<div role="status" aria-label=${t("clock.reading")}>
+                  ${this.#pendingRead.render()}
+                </div>`
               : nothing
         }
       </main>

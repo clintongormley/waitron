@@ -453,6 +453,13 @@ describe("till clocking integration", () => {
     const f = await clockApp();
     f.api.getClockState.mockReturnValueOnce(deferred<TillClockState>().promise);
     await signInWithoutLoginReply(f);
+    await vi.waitFor(() =>
+      expect(
+        clockPage(f.el)?.shadowRoot?.querySelector(
+          `[role="status"][aria-label="${t("clock.reading")}"] wt-placeholder`,
+        ),
+      ).toBeTruthy(),
+    );
     await pageButton(f.el, "[data-cancel]");
     await working(f.el);
     expect(f.api.noteTillUse).toHaveBeenCalledTimes(1);
@@ -1170,6 +1177,13 @@ describe("till clocking integration", () => {
     await shellAction(f.el, '[data-clock-action="out"]');
     const confirm = await clockOutButton(f.el, "[data-confirm-clock-out]");
     await vi.waitFor(() => expect(f.api.getAttendanceDay).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() =>
+      expect(
+        clockOutSheet(f.el)?.shadowRoot?.querySelector(
+          `[role="status"][aria-label="${t("clock.reading")}"] wt-placeholder`,
+        ),
+      ).toBeTruthy(),
+    );
     const old = f.api.getAttendanceDay.mock.calls[0]![1]!.signal!;
     f.setState({ ...f.state(), lastEntryId: "another-till" });
     stream.event("ready");

@@ -1,3 +1,4 @@
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { leavingSheet } from "./leaving-sheet.js";
@@ -11,7 +12,7 @@ import {
 import { shortAttendanceLabel } from "@waitron/workforce/hours-time";
 import type { AttendanceDayView } from "@waitron/workforce/attendance-contract";
 import type { AttendanceApi, TillClockState } from "../api/attendance-api.js";
-import { t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import { clockOutDate, clockOutPreview } from "../state/clock-out-preview.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { attendanceDateInWords, storedAttendanceTime } from "./attendance-history.js";
@@ -25,6 +26,7 @@ import "@waitron/ui/src/components/wt-full-screen-panel.js";
 export class TillClockOutSheet extends LitElement {
   static override styles = [
     baseStyles,
+    FirstListRead.styles,
     css`
       wt-dialog {
         --wt-dialog-surface: transparent;
@@ -141,6 +143,8 @@ export class TillClockOutSheet extends LitElement {
     }
   }
 
+  readonly #pendingRead = new FirstListRead(this, () => this.reading, { locale: currentLocale });
+
   override render() {
     const title = t("clock.out_title");
     const day = this.day;
@@ -167,9 +171,11 @@ export class TillClockOutSheet extends LitElement {
           <h2>${title}</h2>
           ${
             sessions === null
-              ? html`<p role="status">
-                  ${t(this.reading ? "clock.reading" : "clock.out_unavailable")}
-                </p>`
+              ? this.reading
+                ? html`<div role="status" aria-label=${t("clock.reading")}>
+                    ${this.#pendingRead.render()}
+                  </div>`
+                : html`<p role="status">${t("clock.out_unavailable")}</p>`
               : html`<p>${t("clock.out_summary")}</p>
                   <dl>
                     <div>
