@@ -1,14 +1,12 @@
 import { esc, labelAmountLines, prepareText, wrapText, type EscSetting } from "@waitron/printing";
-import type { SupportedLocale } from "@waitron/shared";
 import type { DrawerCloseForPrint } from "./drawer-close-report.js";
 import { DRAWER_CLOSE_TICKET_WORDS } from "./i18n/drawer-close-ticket.js";
-import type { RegionalOutputLanguage } from "./i18n/output-language.js";
 import { formatMoney } from "./receipt-money.js";
 
 export function formatDrawerCloseTicket(
   close: DrawerCloseForPrint,
   printer: EscSetting,
-  locale: SupportedLocale | RegionalOutputLanguage | "gl-ES",
+  locale: keyof typeof DRAWER_CLOSE_TICKET_WORDS,
   timeZone: string,
 ): Uint8Array {
   const words = DRAWER_CLOSE_TICKET_WORDS[locale];

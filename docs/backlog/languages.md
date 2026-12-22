@@ -18,7 +18,11 @@ their full text.
 
 - **Printer checks before release (A2243).** In Catalan, Valencian and Galician, compare the
   printed ruler and QR questions with the Dashboard. Check that the drawer close and category
-  sales totals fit both 58 mm and 80 mm rolls. Staff language choices stay unchanged.
+  sales totals fit both 58 mm and 80 mm rolls.
+  Before offering Galician, choose one thousands separator for screens and paper. In the
+  22 December A2243 print review, the Dashboard grouped thousands with a space. The box’s
+  Node 26 image (CLDR 48) printed a point. Check customer
+  receipts and invoices as well as staff reports before changing the shared formatter.
 
 - **Galician for Setup and Dashboard release checks (A2064).** Check first setup,
   Dashboard sign-in, a saved setting and language changes in the

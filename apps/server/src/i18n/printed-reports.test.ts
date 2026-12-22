@@ -106,3 +106,10 @@ describe("regional category sales wording", () => {
     },
   );
 });
+
+it("uses the Galician sales terms for expected cash and card payments before refunds", async () => {
+  const { DRAWER_CLOSE_TICKET_WORDS } = await import("./drawer-close-ticket.js");
+  const words = DRAWER_CLOSE_TICKET_WORDS["gl-ES"];
+  expect.soft(words.expected).toBe("Efectivo agardado");
+  expect.soft(words.cards).toBe("Cobramentos con tarxeta, antes das devolucións");
+});
