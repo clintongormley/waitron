@@ -991,9 +991,8 @@ Not in any track until the standalone primary is done.
   expects Slice 5 to reach these venues. Left open by A1018 Slice 5 (Ruling P9).
 
 - **A1342: remaining returned-record facts and qualification.** Payment-clash acceptance is an
-  internal API without a screen. A completed refund can now differ in completion and lookup times.
-  A repeated cash request with the same sale, submission and fingerprint counts once. Card refunds
-  with different IDs still need separate checks. Sale lines, reprints and real-box qualification remain open, and two
+  internal API without a screen. The same card request recorded under two refund IDs still
+  stops the return. Sale lines, reprints and real-box qualification remain open, and two
   boxes' corrections of one receipt can still be refused or misnamed when the earlier box's arrives last.
   Returning sales omits the dishes, bill payments and tip history. Without the dishes the receiving
   box cannot correct the receipt or give a plain meal refund.

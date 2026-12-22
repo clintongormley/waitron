@@ -2934,16 +2934,27 @@ it("keeps local completion and lookup times for the same completed refund", asyn
 });
 
 it("counts a completed cash request once across boxes only with the same fingerprint", async () => {
+  const current = await seedNode(suite.db, "Receiver");
   const { source, refund, read, send } = await keptReturn(1000, "cash");
   await suite.db.insert(refunds).values(refund);
   const batch = await read();
-  expect(await send(batch)).toEqual({ complete: true });
-  const retry = batch.refunds[0]!;
-  retry.id = "retry";
-  retry.fingerprint = "different";
-  expect(await send(batch)).toEqual({ complete: false });
-  retry.fingerprint = refund.fingerprint;
-  expect(await send(batch)).toEqual({ complete: true });
-  expect(await inspectReturnedPayments(receiver.db, source.nodeId, batch)).toEqual([]);
-  expect(receiver.db.all(sql`select id from refunds`)).toEqual([{ id: "kept" }]);
+  expect(await send({ ...batch, refunds: [] })).toEqual({ complete: true });
+  await seedRefundActors(receiver.db);
+  const later = "2026-07-20T17:25:02.000Z";
+  await receiver.db.insert(refunds).values({
+    ...refund,
+    id: "retry",
+    nodeId: current.nodeId,
+    deviceId: current.deviceId,
+    createdAt: later,
+    completedAt: later,
+  });
+  const changed = structuredClone(batch);
+  changed.refunds[0]!.fingerprint = "different";
+  expect(await send(changed)).toEqual({ complete: false });
+  for (let pass = 0; pass < 2; pass++) {
+    expect(await send(batch)).toEqual({ complete: true });
+    expect(await inspectReturnedPayments(receiver.db, source.nodeId, batch)).toEqual([]);
+    expect(receiver.db.all(sql`select id from refunds`)).toEqual([{ id: "retry" }]);
+  }
 });
