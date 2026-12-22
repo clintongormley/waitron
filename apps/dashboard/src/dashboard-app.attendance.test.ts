@@ -1614,6 +1614,64 @@ it("Forward to a question replaces an open Disagree and closes export", async ()
   expect(exporting.open).toBe(false);
 });
 
+async function leaveOwnWindow(host: Element, how: string) {
+  if (how === "Back") history.back();
+  else await press(host, how);
+}
+
+it.each([
+  ["Close", "its row", "2026-01-05"],
+  ["Back", "its row", "2026-01-05"],
+  ["Close", "the heading, having no row,", "2026-01-07"],
+])("%s on a My hours day returns focus to %s", async (how, target, date) => {
+  const own = await mountOwn();
+  await expect.poll(own.row).toBeTruthy();
+  await navigationGuardFor(window)!.write(new URL(`/my-hours/day/${date}`, location.origin));
+  await expect.poll(() => own.day()?.view?.date).toBe(date);
+  await leaveOwnWindow(own.day()!, how);
+  await expect.poll(own.day).toBeNull();
+  await expect
+    .poll(() =>
+      target === "its row"
+        ? own.hours().shadowRoot!.activeElement === own.row()
+        : own.root.activeElement?.localName === "h1",
+    )
+    .toBe(true);
+});
+
+it.each([
+  ["Cancel", "day"],
+  ["Back", "day"],
+  ["Back and Discard", "day"],
+  ["Cancel", "question"],
+  ["Back", "question"],
+])("%s on Fix my hours returns focus to its button on the %s", async (how, source) => {
+  const second = attendancePrompt({ id: "second", questionId: "second", personId: "boss" });
+  const own = await mountOwn("/my-hours", answerInbox(ownInbox([ownQuestion, second])));
+  if (source === "day") {
+    await openOwnDay(own);
+    await openOwnFix(own);
+  } else {
+    await expect.poll(own.row).toBeTruthy();
+    await navigationGuardFor(window)!.write(new URL("/my-hours/question/second", location.origin));
+  }
+  await expect.poll(() => own.editor().open).toBe(true);
+  if (how === "Back and Discard") {
+    await fillOwnCorrection(own);
+    history.back();
+    await answerLeaveQuestion(own.el, "discard");
+  } else await leaveOwnWindow(own.editor(), how);
+  await expect.poll(() => own.editor().open).toBe(false);
+  await expect
+    .poll(() =>
+      source === "day"
+        ? own.day()!.shadowRoot!.activeElement === own.fix()
+        : questionCards(own).activeElement ===
+          questionCards(own).querySelector('[data-prompt="second"] [data-edit]'),
+    )
+    .toBe(true);
+});
+
 it("starts again at a My hours day for another person, with their own day", async () => {
   let personId = "boss";
   const own = await mountOwn(ownDayAddress, (path) => {

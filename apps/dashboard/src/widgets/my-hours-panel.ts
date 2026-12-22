@@ -472,14 +472,25 @@ export class MyHoursPanel extends LitElement {
     const day = this.#dayAddress.id;
     const editing = this.#url.read("hoursEdit") === hoursTimesEditor;
     const question = day === null ? this.#url.read("question") : null;
-    if (day !== this.#followed.day || question !== this.#followed.question) {
-      if (this.dayDate || this.#followed.question !== null) this.#dropDay();
+    const { day: closedDay, question: closedQuestion } = this.#followed;
+    if (day !== closedDay || question !== closedQuestion) {
+      if (this.dayDate || closedQuestion !== null) this.#dropDay();
       this.#commands.actionError = "";
+      if (day === null && question === null) {
+        if (closedQuestion === null)
+          void this.#returnFocus("hours-view", `[data-day="${closedDay}"]`);
+        else
+          void this.#returnFocus(
+            "attendance-questions",
+            `[data-prompt="${CSS.escape(closedQuestion)}"] [data-edit]`,
+          );
+      }
       this.#followed = { ...nothingFollowed };
     } else if (!editing && this.#followed.editing) {
       this.#followed.editing = false;
       this.#commands.actionError = "";
       this.editorOpen = false;
+      void this.#returnFocus("hours-day-dialog", "[data-fix-entry]");
     }
     if (this.#retrying || this.reading || !this.inbox || !this.view) return;
     if (question !== null) {
@@ -487,6 +498,15 @@ export class MyHoursPanel extends LitElement {
     } else if (day === null ? editing : day !== this.#followed.day)
       this.#showDay(day, this.view.period);
     else if (day !== null && editing && !this.#followed.editing) this.#showEditor(day);
+  }
+  /** Waits for the closed window to leave the page and its opener to be enabled again. */
+  async #returnFocus(piece: string, opener: string): Promise<void> {
+    await this.updateComplete;
+    await new Promise(requestAnimationFrame);
+    const host = this.renderRoot.querySelector(`workforce-${piece}`);
+    const target = host?.shadowRoot?.querySelector<HTMLElement>(opener);
+    if (target) target.focus();
+    else if (piece === "hours-view") this.renderRoot.querySelector("h1")?.focus();
   }
   #showDay(date: string | null, period: PersonHours["period"]): void {
     if (this.#blocked) {
