@@ -97,7 +97,7 @@ Use the existing hint for the name of the guest who already has the dish.
 - `formMessage()` draws the same refusal for a screen that lays out its own buttons.
   Include `formMessageStyles` in the screen's styles and put the message before its controls.
   See **Print categories** on Sales. [Source](../../packages/ui-core/src/components/wt-form-actions.ts)
-- `painter-frame` draws a Calendar or staffing Save refusal under the top bar or above the phone footer buttons. Pass refresh notices separately. [Source](../../packages/venue-service/src/dashboard/painter-frame.ts)
+- `painter-frame` draws a Calendar or staffing Save refusal under the top bar or above the phone footer buttons. Pass refresh notices separately. Put the retry panel for a failed special day read in the header’s `hint` slot. [Source](../../packages/venue-service/src/dashboard/painter-frame.ts)
 - `wt-form-error-summary` draws a summary of a form’s validation errors. In **Team actions**, choose **Add team member** and select **Save** with the name blank. Use inline errors. Pass the count to `wt-form-actions` on a long form and show a factual request refusal there on either form. [Forms](design-system.md#forms)
 
 ## Layout and navigation
