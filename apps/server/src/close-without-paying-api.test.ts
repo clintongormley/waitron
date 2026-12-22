@@ -22,6 +22,7 @@ import {
   invoiceDeliveries,
   lineServiceCancellations,
   parties,
+  printers,
   printJobs,
   readLiveSeriesIdTx,
   refunds,
@@ -1132,6 +1133,14 @@ describe("closing it", () => {
           venue.db.run(sql`drop trigger refuse_document`);
         });
       },
+      "whose receipt printer is switched off": async () => {
+        const [{ receiptPrinterId }] = await venue.db.select().from(devices).where(till());
+        const printer = eq(printers.id, receiptPrinterId!);
+        await venue.db.update(printers).set({ active: false }).where(printer);
+        onTestFinished(async () => {
+          await venue.db.update(printers).set({ active: true }).where(printer);
+        });
+      },
     };
 
     it.each<[keyof typeof causes, string | null, object, string[]]>([
@@ -1140,6 +1149,13 @@ describe("closing it", () => {
       ["whose print the box cannot write", "guest@example.test", { medium: "email" }, []],
       [
         "whose print the box cannot write",
+        null,
+        { medium: "receipt", status: "failed" },
+        ["failed"],
+      ],
+      ["whose receipt printer is switched off", "guest@example.test", { medium: "email" }, []],
+      [
+        "whose receipt printer is switched off",
         null,
         { medium: "receipt", status: "failed" },
         ["failed"],
@@ -1163,10 +1179,13 @@ describe("closing it", () => {
 
         const answer = await post(bill, request);
         expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+        expect((answer.body as { receiptPrint?: unknown }).receiptPrint).toEqual(
+          recipient === null ? { status: "not_queued", thisDevice: true } : undefined,
+        );
         const [corrective, ...more] = (await filedSaleIds()).slice(filedBefore);
         expect(more).toEqual([]);
         const rows = bookRows();
-        expect(await post(bill, request)).toMatchObject({ status: 200 });
+        expect(await post(bill, request)).toEqual(answer);
         expect(bookRows()).toEqual(rows);
 
         expect((await jobs()).filter((job) => job.saleId === corrective)).toEqual([]);
@@ -1179,6 +1198,14 @@ describe("closing it", () => {
         expect(await alertsOf(venue, corrective!)).toEqual(alerts);
       },
     );
+
+    it("says nothing of a corrected receipt that was queued to print", async () => {
+      const bill = await soupServed();
+      await print(bill);
+      const answer = await post(bill, await requestFor(bill));
+      expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+      expect(answer.body).not.toHaveProperty("receiptPrint");
+    });
   });
 
   it("files nothing unless the same approver holds sale.rectify", async () => {

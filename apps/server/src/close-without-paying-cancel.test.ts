@@ -589,8 +589,12 @@ describe("cancelling it", () => {
       const request = await requestFor(bill);
       const recordsBefore = (await records()).length;
 
-      expect(await post(bill, request)).toMatchObject({ status: 200 });
-      expect(await post(bill, request)).toMatchObject({ status: 200 });
+      const answer = await post(bill, request);
+      expect(answer).toMatchObject({ status: 200 });
+      expect((answer.body as { receiptPrint?: unknown }).receiptPrint).toEqual(
+        recipient === null ? { status: "not_queued", thisDevice: true } : undefined,
+      );
+      expect(await post(bill, request)).toEqual(answer);
       await giveBack();
 
       const filed = await records(recordsBefore);
