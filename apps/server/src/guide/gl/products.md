@@ -167,7 +167,8 @@ elimínanse os produtos que marcaches ti expresamente.
 
 Preme no cadrado de cor da categoría, escolle unha cor polo nome ou **Herda** e preme en **Garda**.
 Ao engadir unha categoría ou cambiarlle o nome usa o cadrado a carón do nome. O de **Todos os produtos**
-define a cor predeterminada do local.
+define a cor predeterminada do local. Para escoller a cor dunha categoría noutra lapela,
+mantén premida a tecla Ctrl (Cmd nun Mac) e fai clic no seu cadrado.
 
 Indica onde se prepara o prato na grella da lapela **Rutas** de **Estacións de preparación**.
 Primeiro conta a fila do produto, despois a da súa categoría e as das categorías superiores

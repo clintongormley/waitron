@@ -387,7 +387,7 @@ Desde un tícket ou un xustificante de devolución, escolle **Busca unha conta**
 de retroceso do navegador para volver á busca.
 
 Aquí tamén aparece a corrección que presenta Waitron cando un responsable cancela unha reserva
-cun pagamento ou marca que o cliente non se presentou
+cun pagamento, marca que o cliente non se presentou ou devolve o pagamento
 ([Rexistrar o pagamento dunha reserva](modules.md#booking-payment-record)). Se unha corrección de
 factura non se enviou por correo, ábrea e escolle **Envía por correo electrónico**.
 
@@ -2190,6 +2190,9 @@ O desconto é definitivo. O pagamento queda nesta conta. Ningún punto de venda 
 descontalo, non se admite a súa devolución e, se reabres a conta impresa, o pagamento segue
 na conta reaberta. Como ese día non se move diñeiro por esta operación, non se inclúe no
 peche de caixa do día.
+
+Se non queda ningún outro pagamento pendente na reserva, pasa automaticamente ao estado
+**Completada** ([Rexistrar o pagamento dunha reserva](modules.md#booking-payment-record)).
 
 Non podes descontar o pagamento se a conta xa non está aberta, se aínda hai un pagamento con
 tarxeta en curso, se o pagamento xa non está pendente de descontar (por exemplo, porque o
