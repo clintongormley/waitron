@@ -779,13 +779,15 @@ it("a reader send with no answer from the box marks the bill: Pay and the window
     () => {
       throw new TypeError("Failed to fetch");
     },
+    refusal("server.internal", 500),
     () => receivedCard("reader"),
   ]);
-  let shown = await openPay(el);
-  emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
-  await vi.waitFor(() => expect(shown.refusal?.code).toBe("sale.unconfirmed"));
-  emit(shown, "presented-pay-close");
-  await vi.waitFor(() => expect(pay(el)).toBeNull());
+  await payWith(el, "card");
+  await vi.waitFor(() =>
+    expect(inDialog(el, "wt-form-actions")?.error).toBe(t("bill_pay.unconfirmed")),
+  );
+  await press(el, "[data-pay-back]");
+  await vi.waitFor(() => expect(dialog(el)).toBeNull());
   await flush(el);
   expect(windowOf(el)!.error).toBe("sale.unconfirmed");
   emit(windowOf(el)!, "find-bill-close");
@@ -794,27 +796,29 @@ it("a reader send with no answer from the box marks the bill: Pay and the window
   await reopen(el);
 
   expect(windowOf(el)!.error).toBe("sale.unconfirmed");
-  shown = await openPay(el);
-  emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
+  await openCollectionPay(el);
+  await press(el, "[data-pay-confirm]");
   await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
-  expect(posts).toHaveLength(2);
+  expect(posts).toHaveLength(3);
   expectCheck(posts);
+  expectCheck(posts, 2);
 });
 
-it("a reader send the box answers with a server error marks the bill: Pay says the payment is unconfirmed and takes only Check again, Cash and Other card machine greyed, and Check again looks up the same submission", async () => {
+it("a reader send the box answers with a server error marks the bill: Pay says the payment is unconfirmed and takes only Check again on the locked confirmation, and Check again looks up the same submission", async () => {
   const { el, posts } = await findBill([
     refusal("server.internal", 500),
     () => receivedCard("reader"),
   ]);
-  const shown = await openPay(el);
-  emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
-  await vi.waitFor(() => expect(shown.refusal?.code).toBe("sale.unconfirmed"));
+  const shown = await payWith(el, "card");
+  await vi.waitFor(() =>
+    expect(inDialog(el, "wt-form-actions")?.error).toBe(t("bill_pay.unconfirmed")),
+  );
   await flush(el);
-  expect(shown.refusal?.text).toBe(t("sale.unconfirmed"));
-  expect(offered(shown)).toEqual(["on", "greyed", "greyed"]);
-  expect(windowOf(el)!.error).toBe("sale.unconfirmed");
+  expect(inDialog(el, "[data-pay-confirm]")?.textContent?.trim()).toBe(t("bill_pay.recheck"));
+  expect(offered(shown)).toEqual(["none", "none", "none"]);
+  expect(redLine(windowOf(el)!)).toBe(t("deferred_close.payment_unconfirmed"));
 
-  emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
+  await press(el, "[data-pay-confirm]");
 
   await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
   expect(posts).toHaveLength(2);
@@ -1069,8 +1073,7 @@ it("a reader timeout answered once another bill's window is open marks S/101, an
     {},
     { getFindBill },
   );
-  const shown = await openPay(el);
-  emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
+  await payWith(el, "card");
   await vi.waitFor(() => expect(posts).toHaveLength(1));
   emit(windowOf(el)!, "find-bill-close");
   await vi.waitFor(() => expect(windowOf(el)).toBeNull());
@@ -1146,20 +1149,23 @@ it("Confirm payment refused before the box's payment route ran, after the first 
     () => {
       throw new TypeError("Failed to fetch");
     },
+    refusal("server.internal", 500),
     refusal("handover.stepping_down", 503),
   ]);
-  let shown = await openPay(el);
-  emit(shown, "presented-pay", { method: "cash", tendered: "60.00" });
-  await vi.waitFor(() => expect(shown.confirmation).toBeDefined());
-  emit(shown, "presented-pay-close");
-  await vi.waitFor(() => expect(pay(el)).toBeNull());
-  shown = await openPay(el);
+  const first = await payWith(el, "cash");
+  await expect.poll(() => first.confirmationLocked).toBe(true);
+  await press(el, "[data-pay-back]");
+  await expect.poll(() => dialog(el)).toBeNull();
+  const shown = await openCollectionPay(el);
 
-  emit(shown, "presented-pay-resend");
+  await press(el, "[data-pay-confirm]");
 
-  await vi.waitFor(() => expect(shown.refusal?.code).toBe("sale.unconfirmed"));
-  expect(posts).toHaveLength(2);
-  expect(shown.confirmation).toBeDefined();
+  await expect.poll(() => posts).toHaveLength(3);
+  await expect.poll(() => shown.busy).toBe(false);
+  expect(posts[1]).toEqual(posts[0]);
+  expect(posts[2]).toEqual(posts[0]);
+  expect(redLine(shown)).toBe(t("bill_pay.unconfirmed"));
+  expect(shown.confirmationLocked).toBe(true);
   expect(ticket(el)).toBeNull();
 });
 
