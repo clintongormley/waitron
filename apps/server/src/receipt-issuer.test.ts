@@ -52,7 +52,7 @@ beforeEach(async () => {
   v = await provisionBillVenue(suite.db);
 });
 
-const CUSTOMER = { taxId: "01234567L", legalName: "Cliente SL", countryCode: "ES" };
+const CUSTOMER = { taxId: "01234567L", legalName: "Buyer SL", countryCode: "ES" };
 const CUSTOMER_ADDRESS = "2 Main Street, 28013 Madrid, Madrid";
 
 async function issue(
@@ -64,7 +64,7 @@ async function issue(
     locale = "en-GB",
   }: { at?: string; operationDate?: string; locale?: string } = {},
 ) {
-  if (full) await v.db.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, 28013 Madrid" });
+  if (full) await v.db.update(taxpayer).set({ taxpayerDomicile: "8 Tax Street, 28013 Madrid" });
   const fullSeries = full
     ? (
         await v.db
@@ -538,8 +538,8 @@ describe("the version a correction filed through recordCorrection names", () => 
 });
 
 describe("the paper of a correction of the customer's details", () => {
-  const FIXED = { ...CUSTOMER, legalName: "Cliente Nuevo SL" };
-  const FIXED_ADDRESS = "4 Calle del Puerto, 28013 Madrid, Madrid";
+  const FIXED = { ...CUSTOMER, legalName: "Market Traders SL" };
+  const FIXED_ADDRESS = "4 Harbour Street, 28013 Madrid, Madrid";
 
   /** A Spanish full invoice for a Customer dish (12,10 €) and the correction of its customer. */
   async function fixedCustomer() {
@@ -572,7 +572,7 @@ describe("the paper of a correction of the customer's details", () => {
     });
     expect(text).toContain("Factura rectificativa");
     expect(text).toContain(FIXED.legalName);
-    expect(text).not.toContain("Cliente SL");
+    expect(text).not.toContain("Buyer SL");
     expect(text).toContain(invoiceNumber);
     expect(text).toContain("Customer dish");
     expect(text).toContain("12,10");
@@ -599,7 +599,7 @@ describe("the paper of a correction of the customer's details", () => {
       .join("\n");
     expect(text).toContain("Factura rectificativa");
     expect(text).toContain(FIXED.legalName);
-    expect(text).not.toContain("Cliente SL");
+    expect(text).not.toContain("Buyer SL");
     expect(text).toContain(invoiceNumber);
     expect(text).toContain("Customer dish");
     expect(text).toContain("12,10");

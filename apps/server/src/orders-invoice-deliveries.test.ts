@@ -49,7 +49,7 @@ import { readSettledTicket } from "./till-sale.js";
 import { departments } from "@waitron/venue-service";
 import { mountOrdersApi } from "./orders-api.js";
 
-const EMAIL = "cliente@example.test";
+const EMAIL = "customer@example.test";
 let venue: OrderVenue;
 let fullSeriesId = "";
 let officeId = "";
@@ -64,7 +64,7 @@ useVenueDb({
   setup: async (db) => {
     venue = await provisionOrderVenue(db);
     await inTx(venue, async (tx) => {
-      await tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" });
+      await tx.update(taxpayer).set({ taxpayerDomicile: "8 Tax Street, Madrid" });
       const [series] = await tx
         .select({ id: invoiceSeries.id })
         .from(invoiceSeries)
@@ -80,7 +80,7 @@ useVenueDb({
         resolutionDpi: 600,
         agentId: agent!.id,
       });
-      const receipt = { operationDescription: "Restaurante", email: "facturas@example.test" };
+      const receipt = { operationDescription: "Restaurant", email: "invoices@example.test" };
       for (const { id } of await tx.select({ id: departments.id }).from(departments)) {
         await seedDepartmentReceipt(tx, id, receipt);
       }
@@ -121,15 +121,15 @@ async function fullInvoice(placed = false): Promise<{ billId: string; saleId: st
     );
   const { saleId } = await inTx(venue, (tx) =>
     recordSale(tx, venue.backend, {
-      operationDescription: "Restaurante",
+      operationDescription: "Restaurant",
       origin: venue.cfg.origin,
       nodeId: venue.cfg.nodeId,
       seriesId: brandSeriesId(fullSeriesId),
       workingOrderId: brandWorkingOrderId(billId),
       locale: venue.cfg.locale,
       invoiceLocales: [venue.cfg.locale],
-      counterparty: { taxId: "12345678Z", legalName: "Cliente Mayorista SL", countryCode: "ES" },
-      recipientAddress: "Calle Cliente 9, Madrid",
+      counterparty: { taxId: "12345678Z", legalName: "Wholesale Buyer SL", countryCode: "ES" },
+      recipientAddress: "9 Market Street, Madrid",
       total: "3.00",
       lines: [
         {
@@ -672,7 +672,7 @@ describe("the order detail's delivery status", () => {
   });
 });
 
-const CUSTOMER_EMAIL = "cliente.privado@example.test";
+const CUSTOMER_EMAIL = "private.customer@example.test";
 
 const emailIt = (cookie: string, billId: string, body: Record<string, unknown> = {}) =>
   send(emailOrders, cookie, "POST", `/management-api/orders/${billId}/invoice-deliveries`, {
@@ -733,7 +733,7 @@ describe("dashboard email", () => {
       }),
     ]);
     expect(answer.json).toMatchObject({ medium: "email", personId: venue.adminId });
-    expect(JSON.stringify(answer.json)).not.toContain("cliente.privado");
+    expect(JSON.stringify(answer.json)).not.toContain("private.customer");
   });
 
   it("refuses a person without report.export, writing nothing", async () => {
@@ -756,7 +756,7 @@ describe("dashboard email", () => {
   it("refuses a missing or malformed address, and mail that cannot be sent, writing nothing", async () => {
     email.transport = true;
     const { billId, saleId } = await fullInvoice();
-    for (const recipient of [undefined, "", "cliente@", 7])
+    for (const recipient of [undefined, "", "customer@", 7])
       expect(await emailIt(venue.adminDashboard, billId, { recipient })).toMatchObject({
         status: 400,
         json: { code: "management.request_invalid", params: { field: "recipient" } },
@@ -945,7 +945,7 @@ describe("dashboard email", () => {
     expect(logs).toContain("invoice_delivery.email_check_failed");
     expect(JSON.stringify(await deliveriesOf(saleId))).toContain(CUSTOMER_EMAIL);
     for (const haystack of [responses, logs]) {
-      expect(haystack).not.toContain("cliente.privado");
+      expect(haystack).not.toContain("private.customer");
       expect(haystack).not.toContain("otra@");
     }
   });
@@ -1010,9 +1010,9 @@ describe("dashboard print on a receipt printer", () => {
       readSettledTicket(venue.backend, tx, venue.cfg, billId),
     );
     expect(printed).toContain(`FACTURA ${invoiceNumber}`);
-    expect(printed).toContain("Cliente Mayorista SL");
+    expect(printed).toContain("Wholesale Buyer SL");
     expect(printed).toContain("NIF: 12345678Z");
-    expect(printed).toContain("Calle Cliente 9, Madrid");
+    expect(printed).toContain("9 Market Street, Madrid");
     expect(opensDrawer(job!.payload)).toBe(false);
     expect(await reprintsOf(saleId)).toEqual([]);
   });

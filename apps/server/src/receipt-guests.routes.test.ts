@@ -97,7 +97,7 @@ async function venue(db: Database): Promise<Venue> {
         name: "Sala",
         fiscalTerritory: "ES-common",
         invoiceLocales: ["es-ES"],
-        addressLine1: "Calle 1",
+        addressLine1: "1 Main Street",
         addressLine2: null,
         postalCode: "28013",
         city: "Madrid",
@@ -135,16 +135,16 @@ async function venue(db: Database): Promise<Venue> {
     freeItemId,
     tableFreeItemId,
   } = await withTransaction(db, async (tx) => {
-    const category = await createCategory(tx, { name: "Tapas" });
+    const category = await createCategory(tx, { name: "Snacks" });
     const product = await createProduct(tx, {
       categoryId: category.id,
-      name: "Pan",
+      name: "Bread",
       pricingUnit: "each",
       unitPrice: "1.50",
     });
     const free = await createProduct(tx, {
       categoryId: category.id,
-      name: "Agua del grifo",
+      name: "Tap water",
       pricingUnit: "each",
       unitPrice: "0.00",
     });
@@ -159,13 +159,13 @@ async function venue(db: Database): Promise<Venue> {
       role: "staff",
     });
     const { id: printerId } = await createPrinter(tx, {
-      name: "Recibos",
+      name: "Receipts",
       transport: "cloud_poll",
       pollId: `poll-${randomUUID()}`,
       hasCashDrawer: true,
     });
     const [profile] = await seedDeviceProfiles(tx, {
-      name: "Barra",
+      name: "Counter",
       formFactor: "pos",
       capabilities: [
         ...BASIC_ACTIONS,
@@ -208,7 +208,7 @@ async function venue(db: Database): Promise<Venue> {
     },
     () => {},
   );
-  const device = await enrolDeviceForTest(db, cfg, { name: "Barra", profileId });
+  const device = await enrolDeviceForTest(db, cfg, { name: "Counter", profileId });
   const deviceCookie = `${DEVICE_COOKIE}=${device.deviceId}.${device.token}`;
   const login = await app.request("/api/session", {
     method: "POST",
@@ -388,7 +388,7 @@ async function partyBill(
 ): Promise<string> {
   return withTransaction(v.db, async (tx) => {
     const { id: tableId } = await createTable(tx, {
-      label: `Mesa ${randomUUID().slice(0, 8)}`,
+      label: `Table ${randomUUID().slice(0, 8)}`,
       zoneId: v.tablesZone,
     });
     const { tabId, partyId } = await seatTable(tx, v.cfg, {

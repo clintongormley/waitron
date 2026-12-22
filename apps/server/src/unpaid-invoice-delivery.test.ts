@@ -38,8 +38,8 @@ const suite = useVenueDb({
 beforeEach(async () => {
   venue = await provisionBillVenue(suite.db);
   await withTransaction(suite.db, async (tx) => {
-    await tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" });
-    const receipt = { operationDescription: "Restaurante", email: "dining@example.test" };
+    await tx.update(taxpayer).set({ taxpayerDomicile: "8 Tax Street, Madrid" });
+    const receipt = { operationDescription: "Restaurant", email: "dining@example.test" };
     const rows = await tx.select({ id: departments.id }).from(departments);
     for (const { id } of rows) {
       await seedDepartmentReceipt(tx, id, receipt);
@@ -70,7 +70,7 @@ async function bill(kind: "email" | "a4" | "disabled-a4" | "receipt" | "unset") 
       invoiceType: "F1",
       recipient: {
         taxId: "B12345674",
-        legalName: "Cliente SL",
+        legalName: "Buyer SL",
         address: "2 Main Street, 28013 Madrid, Madrid",
         countryCode: "ES",
       },

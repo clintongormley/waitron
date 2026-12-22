@@ -671,7 +671,7 @@ also qualifies the historical operation-description references in this section.
   list unit price and live conflict recovery. The [counted exceptions](../../packages/db/src/english-only-server-fm-keeps.ts) and
   [shared fiscal exceptions](../../packages/db/src/english-only-server-am-keeps.ts)
   keep fiscal fields, translated output, accent searches and byte-length inputs.
-  A2202 moves some of the server tests for node entry, order portions, bill moves, provisioning, the till API and working orders to
+  A2202 moves some of the server tests for node entry, order portions, bill moves, provisioning, the till API, working orders, invoice delivery, receipts and recovery to
   individual checks. The [server exceptions](../../packages/db/src/english-only-server-nz-keeps.ts)
   name the translated text, accented inputs and module fields they keep.
   Other helpers and screen expectations remain.

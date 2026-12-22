@@ -1317,7 +1317,7 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   [Detail](backlog/architecture.md#a974-review-assertion-gaps).
 
 - **A976. Finish the server's English test-venue defaults.**
-  Shared server venue samples and menu names used as test selectors (including the water and beer in the [till fixture](../apps/server/src/testing/till-api.test-support.ts)), the bill-editing dish names, receipt-document descriptions and private record bindings still need review. Low priority.
+  Review the remaining server files on the [English-only list](../scripts/english-only-still-to-clean.ts). Shared server venue samples and menu names used as test selectors (including the water and beer in the [till fixture](../apps/server/src/testing/till-api.test-support.ts)), the bill-editing dish names, receipt-document descriptions and private record bindings still need review. Low priority.
   [Detail](backlog/architecture.md#a976-finish-the-servers-english-test-venue-defaults).
 
 
