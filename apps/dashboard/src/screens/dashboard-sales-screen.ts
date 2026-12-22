@@ -1,11 +1,13 @@
 import { isUnreachableReadError } from "@waitron/dashboard-kit";
-import { keptRead } from "@waitron/ui/src/first-read-notice.js";
+import "@waitron/ui/src/components/wt-placeholder.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import { firstReadNotice, keptRead } from "@waitron/ui/src/first-read-notice.js";
 import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
-import "../widgets/handover-report-warning.js";
+import { handoverOutage } from "../widgets/handover-report-warning.js";
 import "../widgets/drawer-close-history.js";
 import { renderDepartmentTakings } from "../widgets/department-takings-table.js";
 import { renderOutsidePayments } from "../widgets/outside-payments-table.js";
@@ -182,6 +184,13 @@ export class SalesScreen extends LitElement {
       .print-action {
         margin-top: var(--wt-space-4);
       }
+      .print .first-content-read {
+        min-block-size: var(--wt-field-height);
+      }
+      .print wt-placeholder {
+        height: var(--wt-field-height);
+      }
+      .print .first-content-read,
       .print wt-combobox {
         flex: 0 1 auto;
         min-width: min(calc(var(--wt-space-6) * 7), 100%);
@@ -240,6 +249,7 @@ export class SalesScreen extends LitElement {
   @state() private printing = false;
   @state() private printSentTo: string | null = null;
   @state() private printErrorKey: string | null = null;
+  @state() private handoverRetry: (() => Promise<unknown>) | null = null;
   @state() private drawerRetry: (() => Promise<unknown>) | null = null;
   @state() private printersErrorKey: { error: unknown } | null = null;
   @state() private accountantExporting = false;
@@ -252,6 +262,7 @@ export class SalesScreen extends LitElement {
   @state() private businessDay?: string;
   @state() private resettingBusinessDay = false;
   readonly #reportRead = new FirstListRead(this, () => this.#reportPending());
+  readonly #printerRead = new FirstListRead(this, () => this.#printerPending());
   readonly #categoryRead = new FirstListRead(this, () => this.#categoryPending());
   #rangeChosen = false;
   /** Bumped on every new category question, so a print sent for an earlier one reports nothing. */
@@ -489,6 +500,10 @@ export class SalesScreen extends LitElement {
     );
   }
 
+  #printerPending(): boolean {
+    return this.printers === null && !this.printersErrorKey && !this.#rangeRunsBackwards();
+  }
+
   #categoryPending(): boolean {
     return this.categories === null && !this.categoryErrorKey && !this.#rangeRunsBackwards();
   }
@@ -505,6 +520,7 @@ export class SalesScreen extends LitElement {
   }
 
   get #sharedOutage() {
+    if (this.handoverRetry) return { error: { code: "connection.failed" } };
     const failures = [this.errorKey, this.categoryErrorKey, this.printersErrorKey].filter(
       (failure) => failure && isUnreachableReadError(failure.error),
     );
@@ -516,6 +532,7 @@ export class SalesScreen extends LitElement {
       isUnreachableReadError(this.errorKey?.error) && this.#retryReport(),
       isUnreachableReadError(this.categoryErrorKey?.error) && this.#loadCategories(),
       isUnreachableReadError(this.printersErrorKey?.error) && this.#loadPrinters(),
+      this.handoverRetry?.(),
       this.drawerRetry?.(),
     ]);
   }
@@ -525,7 +542,12 @@ export class SalesScreen extends LitElement {
     const sharedReport = outage && isUnreachableReadError(this.errorKey?.error);
     return html`
       <h1>${t("sales.title")}</h1>
-      <dashboard-handover-report-warning .api=${this.api}></dashboard-handover-report-warning>
+      <dashboard-handover-report-warning
+        .api=${this.api}
+        .onConnectionFailure=${(failed: boolean, retry: () => Promise<unknown>) => {
+          this.handoverRetry = failed ? retry : null;
+        }}
+      ></dashboard-handover-report-warning>
       <wt-date-range-filter
         class="pickers"
         heading=${t("reports.business_days")}
@@ -548,9 +570,9 @@ export class SalesScreen extends LitElement {
         >${!this.customDates && this.businessDay ? html`<span class="muted">${formatAbsoluteDate(this.businessDay, currentLocale())}</span>` : nothing}</wt-date-range-filter
       >
       ${(this.#exportsDailyReport() ? this.canViewReport : this.canExport) ? this.#renderExport() : nothing}
-      ${outage && !sharedReport ? dashboardReadNotice(outage.error, () => this.#retryOutage()) : nothing}
+      ${this.handoverRetry ? handoverOutage(() => this.#retryOutage()) : outage && !sharedReport ? dashboardReadNotice(outage.error, () => this.#retryOutage()) : nothing}
       ${keptRead(
-        this.errorKey
+        this.errorKey && !(this.handoverRetry && sharedReport)
           ? dashboardReadNotice(
               this.errorKey.error,
               () => (sharedReport ? this.#retryOutage() : this.#retryReport()),
@@ -579,7 +601,7 @@ export class SalesScreen extends LitElement {
                   this.drawerRetry = failed ? retry : null;
                 }}
                 .sharedOutage=${!!outage}
-                .showWaitingNotice=${!this.#reportPending() && !this.#categoryPending()}
+                .showWaitingNotice=${!this.#reportPending() && !this.#categoryPending() && !this.#printerPending()}
               ></dashboard-drawer-close-history>
               ${this.#renderCategories()}
             `
@@ -670,6 +692,14 @@ export class SalesScreen extends LitElement {
           : nothing
       }
       <div class="print">
+        ${
+          this.#printerPending() && this.#printerRead.view !== "quiet"
+            ? html`<div class="first-content-read" data-test="printers-loading">
+                <wt-placeholder></wt-placeholder>
+                ${this.#reportPending() || this.#categoryPending() ? nothing : firstReadNotice(this.#printerRead.view, readStateCopy(currentLocale()))}
+              </div>`
+            : nothing
+        }
         ${
           printers.length > 0
             ? html`<wt-combobox

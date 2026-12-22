@@ -512,11 +512,37 @@ describe("dashboard-sales-screen", () => {
     expect(api.getSalesPeriod).toHaveBeenLastCalledWith("2026-09-27", "2030-06-15");
   });
 
+  it("keeps drawer history in place when the printer field arrives", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    let ready!: () => void;
+    const printers = new Promise<void>((resolve) => {
+      ready = resolve;
+    });
+    const api = stubApi({
+      getReportPrinters: async () => {
+        await printers;
+        return [{ id: "p1", name: "Office" }];
+      },
+    });
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
+    await vi.advanceTimersByTimeAsync(500);
+    const root = el.shadowRoot!;
+    const top = () =>
+      root.querySelector("dashboard-drawer-close-history")!.getBoundingClientRect().top;
+    expect(root.querySelector("[data-test=printers-loading]")).toBeTruthy();
+    const before = top();
+    ready();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(root.querySelector("[data-test=print-printer]")).toBeTruthy();
+    expect(top()).toBeCloseTo(before);
+  });
+
   it("shows shapes for each pending report with one waiting notice", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const api = stubApi({
       getDailyClose: vi.fn().mockReturnValue(new Promise(() => {})),
       getCategorySales: vi.fn().mockReturnValue(new Promise(() => {})),
+      getReportPrinters: () => new Promise(() => {}),
       getDrawerCloses: vi.fn().mockReturnValue(new Promise(() => {})),
     });
     const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
@@ -526,9 +552,29 @@ describe("dashboard-sales-screen", () => {
     const drawer = root.querySelector("dashboard-drawer-close-history")?.shadowRoot;
     expect(root.querySelector("[data-test=sales-loading] wt-placeholder")).not.toBeNull();
     expect(root.querySelector("[data-test=categories] wt-placeholder")).not.toBeNull();
+    expect(
+      root.querySelectorAll(".print [data-test=printers-loading] wt-placeholder"),
+    ).toHaveLength(1);
     expect(drawer?.querySelector("wt-placeholder")).toBeTruthy();
     expect(root.querySelectorAll('[data-stage="waiting"]')).toHaveLength(1);
     expect(drawer?.querySelector('[data-stage="waiting"]')).toBeNull();
+  });
+
+  it("waits once when only printers and drawer history are slow", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const api = stubApi({
+      getReportPrinters: () => new Promise(() => {}),
+      getDrawerCloses: vi.fn().mockReturnValue(new Promise(() => {})),
+    });
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
+    await vi.advanceTimersByTimeAsync(5100);
+    const root = el.shadowRoot!;
+    expect(root.querySelectorAll('[data-stage="waiting"]')).toHaveLength(1);
+    expect(
+      root
+        .querySelector("dashboard-drawer-close-history")!
+        .shadowRoot!.querySelector('[data-stage="waiting"]'),
+    ).toBeNull();
   });
 
   it("defaults to a single-day close for today, calling getDailyClose(today)", async () => {
@@ -1014,12 +1060,17 @@ describe("dashboard-sales-screen after the server comes back", () => {
   });
 
   it("retries the business day, report, categories, printers and drawer history from one outage panel", async () => {
+    setLocale("en-GB");
     const api = Object.assign(stubApi(), { liveData: new LiveData() });
     const getDrawerCloses = vi
       .fn()
       .mockRejectedValueOnce(down)
       .mockResolvedValue({ closes: [], timeZone: "UTC" });
     api.getDrawerCloses = getDrawerCloses;
+    api.getHandoverWarning = vi
+      .fn()
+      .mockRejectedValueOnce(down)
+      .mockResolvedValue({ hasEmergencyHandover: false, hasReturnedInvoices: false });
     vi.mocked(api.getSalesOverview).mockRejectedValueOnce(down);
     vi.mocked(api.getDailyClose).mockRejectedValueOnce(down);
     vi.mocked(api.getCategorySales).mockRejectedValueOnce(down);
@@ -1029,6 +1080,11 @@ describe("dashboard-sales-screen after the server comes back", () => {
     const root = el.shadowRoot!;
     expect(root.querySelectorAll(failedRead)).toHaveLength(1);
     const drawer = root.querySelector("dashboard-drawer-close-history")!.shadowRoot!;
+    const warning = root.querySelector("dashboard-handover-report-warning")!.shadowRoot!;
+    expect(root.querySelector(failedRead)?.textContent).toContain(
+      "Takings from another box may be missing.",
+    );
+    expect(warning.querySelector(failedRead)).toBeNull();
     expect(drawer.querySelector(failedRead)).toBeNull();
     expect(drawer.textContent).not.toContain(t("sales.drawer_empty"));
     root.querySelector<WtButton>("[data-first-read-retry]")!.focus();
@@ -1036,6 +1092,7 @@ describe("dashboard-sales-screen after the server comes back", () => {
     await vi.waitFor(() => expect(root.activeElement).toBe(root.querySelector("h1")));
     expect(drawer.textContent).toContain(t("sales.drawer_empty"));
     expect(getDrawerCloses).toHaveBeenCalledTimes(2);
+    expect(api.getHandoverWarning).toHaveBeenCalledTimes(2);
     await vi.waitFor(() => expect(root.querySelector("[data-test=tender-table]")).not.toBeNull());
     expect(root.querySelector(failedRead)).toBeNull();
     expect(root.querySelector("[data-test=categories-empty]")).not.toBeNull();

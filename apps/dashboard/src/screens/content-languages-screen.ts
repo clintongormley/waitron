@@ -1,3 +1,6 @@
+import "@waitron/ui/src/components/wt-placeholder.js";
+import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { phoneRowJoined } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import {
@@ -84,6 +87,11 @@ export class ContentLanguagesScreen extends LitElement {
       }
       wt-data-table {
         margin-block: var(--wt-space-4);
+      }
+      wt-data-table::part(gaps-loading) {
+        display: inline-block;
+        block-size: var(--wt-font-size-sm);
+        inline-size: calc(2 * var(--wt-space-6));
       }
       wt-data-table::part(language-name) {
         color: var(--wt-color-text);
@@ -193,6 +201,7 @@ export class ContentLanguagesScreen extends LitElement {
     },
   );
   #loadStopped = false;
+  readonly #gapRead = new FirstListRead(this, () => !this.gaps && !this.gapsFailed);
   readonly #gapQueries = new DashboardQueries(
     this,
     () => this.api,
@@ -426,6 +435,11 @@ export class ContentLanguagesScreen extends LitElement {
             </div>`
           : nothing
       }
+      ${
+        this.#gapRead.view === "waiting"
+          ? firstReadNotice("waiting", readStateCopy(currentLocale()), undefined, true)
+          : nothing
+      }
       <p class="settings">
         ${t("content_languages.settings_hint")}
         ${
@@ -482,6 +496,10 @@ export class ContentLanguagesScreen extends LitElement {
   }
 
   #names(code: string, rules: TranslationLanguageRules) {
+    if (!this.gaps && !this.gapsFailed && !isRegionalContentLanguage(code))
+      return this.#gapRead.view === "quiet"
+        ? nothing
+        : html`<wt-placeholder part="gaps-loading"></wt-placeholder>`;
     return this.#count(code)
       ? this.#missing(code, rules)
       : html`<span part="language-meta">${this.#completeness(code)}</span>`;
@@ -545,17 +563,13 @@ export class ContentLanguagesScreen extends LitElement {
     const configUnreachable = isUnreachableReadError(this.loadFailed?.error);
     const gapsUnreachable = isUnreachableReadError(this.gapsFailed?.error);
     const suggestionsUnreachable = isUnreachableReadError(this.suggestionReadError?.error);
-    const suggestionWarning =
-      this.suggestionReadError && !suggestionsUnreachable
-        ? codeMessage(codeOf(this.suggestionReadError.error))
-        : "";
     return html`<dashboard-content-suggestions-bar
         page
         .service=${this.suggestions?.service ?? null}
         .run=${this.suggestions?.run ?? null}
         .busy=${this.startingRun}
         .nothing=${this.nothingMissing}
-        .error=${this.suggestionActionError || suggestionWarning}
+        .error=${this.suggestionActionError}
         .cloudOrigin=${this.suggestions?.cloudOrigin ?? null}
         .waitingFixes=${this.suggestions?.waitingFixes ?? 0}
         .reviewDisabled=${!this.config || !this.rules}
@@ -581,6 +595,15 @@ export class ContentLanguagesScreen extends LitElement {
                 gapsUnreachable && this.#loadGaps(true),
                 suggestionsUnreachable && this.#watchSuggestions(),
               ]),
+            )
+          : nothing
+      }
+      ${
+        this.suggestionReadError && !suggestionsUnreachable
+          ? dashboardReadNotice(
+              this.suggestionReadError.error,
+              () => this.#watchSuggestions(),
+              t("suggestions.load_error"),
             )
           : nothing
       }

@@ -12,8 +12,6 @@ import {
   QueryController,
   panelReadFailure,
   readFailure,
-  codeMessage,
-  codeOf,
   currentLocale,
   tableNoMatches,
 } from "@waitron/dashboard-kit";
@@ -152,9 +150,6 @@ export class AdjustmentReportScreen extends LitElement {
         margin-top: 0;
         color: var(--wt-color-text-muted);
       }
-      .alert {
-        color: var(--wt-color-danger);
-      }
       .pickers,
       #summary-heading + wt-card {
         margin-bottom: var(--wt-space-4);
@@ -240,6 +235,9 @@ export class AdjustmentReportScreen extends LitElement {
       .entries-head h2 {
         margin: 0;
       }
+      wt-data-table + [data-first-read-failed] {
+        margin-top: var(--wt-space-3);
+      }
       .more {
         margin-top: var(--wt-space-3);
       }
@@ -282,7 +280,7 @@ export class AdjustmentReportScreen extends LitElement {
   @state() private entriesError?: ReturnType<typeof readFailure>;
   @state() private entriesNext: string | null = null;
   @state() private loadingMore = false;
-  @state() private moreError?: string;
+  @state() private moreError?: ReturnType<typeof readFailure>;
   /** The reason the list is narrowed to, under the name it had when chosen: a later range may
    * hold no row for it. */
   @state() private reasonFilter?: { id: string; name: string };
@@ -396,6 +394,7 @@ export class AdjustmentReportScreen extends LitElement {
     if (!this.from || !this.to || this.#backwards()) this.entriesError = undefined;
     const range = this.#range();
     if (this.#rangeChosen && !range) {
+      this.#firstPage();
       this.#reports.release("report");
       this.#entryQueries.release("entries");
       return;
@@ -571,17 +570,15 @@ export class AdjustmentReportScreen extends LitElement {
     const button = this.renderRoot.querySelector<HTMLElement>('[data-test="show-more"]')!;
     const hadFocus = button.matches(":focus-within");
     this.loadingMore = true;
-    this.moreError = undefined;
     try {
       const page = await this.#ask(this.api, listed, { after: this.entriesNext! });
       if (generation !== this.#pagesGeneration) return;
+      this.moreError = undefined;
       this.entries = [...this.entries!, ...page.entries];
       this.entriesNext = page.next;
     } catch (error) {
       if (generation !== this.#pagesGeneration) return;
-      this.moreError = tf("adjustment_report.entries.more_error", {
-        reason: codeMessage(codeOf(error)),
-      });
+      this.moreError = readFailure(error, t("adjustment_report.entries.more_error"), "");
     }
     this.loadingMore = false;
     await this.updateComplete;
@@ -1110,7 +1107,7 @@ export class AdjustmentReportScreen extends LitElement {
     </div>`;
   }
 
-  #entriesSection(report: AdjustmentReport): TemplateResult | typeof nothing {
+  #entriesSection(report: AdjustmentReport, notice: unknown): TemplateResult | typeof nothing {
     const of = this.entriesOf;
     if (of === undefined) return nothing;
     const heading =
@@ -1167,6 +1164,7 @@ export class AdjustmentReportScreen extends LitElement {
               .noMatchesMessage=${tableNoMatches()}
             ></wt-data-table>`
       }
+      ${notice}
       ${
         this.entriesNext === null
           ? nothing
@@ -1179,16 +1177,25 @@ export class AdjustmentReportScreen extends LitElement {
               >${t("adjustment_report.entries.show_more")}</wt-button
             >`
       }
-      ${
-        this.moreError
-          ? html`<p class="alert" role="alert" data-test="more-error">${this.moreError}</p>`
-          : nothing
-      }
     </section>`;
   }
 
   override render(): TemplateResult {
-    const failure = panelReadFailure(this.loadError, this.entriesError);
+    const pagingOnly = this.moreError && !this.loadError && !this.entriesError;
+    const failure = panelReadFailure(this.loadError, this.entriesError, this.moreError);
+    const notice = failure
+      ? firstReadNotice(
+          failure.unreachable ? "unreachable" : { failed: failure.message },
+          readStateCopy(currentLocale()),
+          () =>
+            Promise.all([
+              this.loadError && this.#watchReport(this.#range()),
+              this.entriesError && this.#watchEntries(this.#listed!),
+              this.moreError && !this.loadingMore && this.#showMore(),
+            ]),
+          true,
+        )
+      : nothing;
     const backwards = this.#backwards();
     const report = this.report;
     const picker = (field: "from" | "to") => ({
@@ -1216,23 +1223,10 @@ export class AdjustmentReportScreen extends LitElement {
         >${!this.customDates && this.from ? html`<span class="intro">${formatAbsoluteDate(this.from, currentLocale())}</span>` : nothing}</wt-date-range-filter
       >
       ${this.entryNotice ? html`<wt-notice duration="0" data-test="entry-address-notice">${t(this.entryNotice)}</wt-notice>` : nothing}
-      ${
-        failure
-          ? firstReadNotice(
-              failure.unreachable ? "unreachable" : { failed: failure.message },
-              readStateCopy(currentLocale()),
-              () =>
-                Promise.all([
-                  this.loadError && this.#watchReport(this.#range()),
-                  this.entriesError && this.#watchEntries(this.#listed!),
-                ]),
-              true,
-            )
-          : nothing
-      }
+      ${pagingOnly ? nothing : notice}
       ${
         report
-          ? html`${this.#summary(report)}${this.#people(report)}${this.#entriesSection(report)}${this.#breakdowns(report)}`
+          ? html`${this.#summary(report)}${this.#people(report)}${this.#entriesSection(report, pagingOnly ? notice : nothing)}${this.#breakdowns(report)}`
           : this.firstRead === "quiet" || this.loadError
             ? nothing
             : html`<div class="first-content-read" data-test="loading">

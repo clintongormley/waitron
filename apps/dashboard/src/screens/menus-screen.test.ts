@@ -1,4 +1,4 @@
-import type { CalendarColour } from "@waitron/shared";
+import { DEFAULT_CUSTOMER_MENU_PRINT, type CalendarColour } from "@waitron/shared";
 import { chooseMenuColour } from "../widgets/test-helpers.js";
 import { useLocale } from "../testing/locale-setup.js";
 import { LitElement, html } from "lit";
@@ -778,16 +778,15 @@ function q<T extends Element = HTMLElement>(el: MenusScreen, selector: string): 
   const list = root.querySelector<HTMLElementTagNameMap["wt-data-table"]>(
     'wt-data-table[data-test="menus"]',
   );
-  const statusRefused = list?.readError?.message.startsWith(t("menus.statuses_error"));
-  const listReadControl = statusRefused
-    ? {
-        '[data-test="statuses-error"]': '[role="alert"]',
-        '[data-test="statuses-retry"]': "[data-first-read-retry]",
-      }[selector]
-    : {
-        '[data-test="load-error"]': '[role="alert"]',
-        '[data-test="retry"]': "[data-first-read-retry]",
-      }[selector];
+  const statusControl = {
+    '[data-test="statuses-error"]': '.list > [data-first-read-failed] [role="alert"]',
+    '[data-test="statuses-retry"]': ".list > [data-first-read-failed] [data-first-read-retry]",
+  }[selector];
+  const listReadControl = {
+    '[data-test="load-error"]': '[role="alert"]',
+    '[data-test="retry"]': "[data-first-read-retry]",
+  }[selector];
+  if (statusControl) return root.querySelector<T>(statusControl);
   return (
     root.querySelector<T>(selector) ??
     (editorRetry ? root.querySelector<T>(editorRetry) : null) ??
@@ -1900,11 +1899,15 @@ describe("the menus list's Status column and its changes link", () => {
       const loading = await mount(api({ getMenuStatuses: vi.fn().mockReturnValue(held.promise) }));
       await vi.waitFor(async () => {
         await table(loading).updateComplete;
-        expect(statusOf(loading, "menu-lunch")).toBe("Checking…");
+        expect(
+          statusColumnCell(loading, "menu-lunch")
+            .querySelector("wt-placeholder")
+            ?.getBoundingClientRect().height,
+        ).toBeGreaterThan(0);
       });
       expect(link(loading, "menu-lunch")).toBeNull();
       expect(mark(loading, "menu-lunch")).toBeNull();
-      expect(text(statusColumnCell(loading, "menu-lunch"))).toBe("Checking…");
+      expect(text(statusColumnCell(loading, "menu-lunch"))).toBe("");
       cleanupWidgets();
 
       const failed = await mount(
@@ -2024,7 +2027,7 @@ describe("the menus list's Status column and its changes link", () => {
     expect(opens()).toEqual([]);
   });
 
-  it("says inside the list why the states could not be read, and reads them again on Try again", async () => {
+  it("says above the list why the states could not be read, and reads them again on Try again", async () => {
     await at([1280, 900], "en-GB", async () => {
       const client = mixed({
         getMenuStatuses: vi
@@ -2807,7 +2810,7 @@ describe("the menus list's Status column and its changes link", () => {
       });
     });
 
-    it("says Checking… and then Could not be checked at the end of the name's line, muted", async () => {
+    it("shows a shape and then Could not be checked at the end of the name's line, muted", async () => {
       await at([390, 844], "en-GB", async () => {
         let fail!: (error: Error) => void;
         const el = await mount(
@@ -2820,14 +2823,19 @@ describe("the menus list's Status column and its changes link", () => {
           }),
         );
         const muted = computedColour(el.shadowRoot!, "var(--wt-color-text-muted)");
-        for (const words of ["Checking…", "Could not be checked"]) {
-          if (words !== "Checking…") fail(new Error("offline"));
-          await expect.poll(() => text(phoneRowPiece(el, "menu-lunch", "end"))).toBe(words);
-          const inner = phoneRowPiece(el, "menu-lunch", "end")!.querySelector('[part~="muted"]')!;
-          expect(text(inner)).toBe(words);
-          expect(getComputedStyle(inner).color).toBe(muted);
-          expect(phoneRowPiece(el, "menu-lunch", "detail")).toBeNull();
-        }
+        const end = () => phoneRowPiece(el, "menu-lunch", "end");
+        await expect
+          .poll(() => end()?.querySelector("wt-placeholder")?.getBoundingClientRect().width)
+          .toBeGreaterThan(0);
+        expect(text(end())).toBe("");
+        expect(phoneRowPiece(el, "menu-lunch", "detail")).toBeNull();
+        fail(new Error("offline"));
+        await expect.poll(() => text(end())).toBe("Could not be checked");
+        expect(end()!.querySelector("wt-placeholder")).toBeNull();
+        const inner = end()!.querySelector('[part~="muted"]')!;
+        expect(text(inner)).toBe("Could not be checked");
+        expect(getComputedStyle(inner).color).toBe(muted);
+        expect(phoneRowPiece(el, "menu-lunch", "detail")).toBeNull();
       });
     });
 
@@ -8124,6 +8132,61 @@ describe("publishing", () => {
     ).toEqual(["menu-brunch", "menu-lunch", "menu-dinner"]);
   });
 
+  it.each(["selected", "included", "both"])(
+    "retries editor status failures together: %s",
+    (failed) =>
+      at([1280, 900], "en-GB", async () => {
+        const client = api();
+        client.getMenuStructure.mockResolvedValue(
+          lunchWith(lunchNodes(), { includedBy: [{ id: "menu-dinner", name: "Dinner" }] }),
+        );
+        const dinner = { ...statuses()["menu-dinner"]!, clashes: 2 };
+        client.getMenuStatuses.mockResolvedValue({ "menu-dinner": dinner });
+        if (failed !== "included")
+          client.getMenuStatus.mockRejectedValueOnce({
+            code: failed === "both" ? "menu.reset_required" : "server.internal",
+          });
+        if (failed !== "selected")
+          client.getMenuStatuses.mockRejectedValueOnce({ code: "menu.reset_required" });
+        const el = await mount(client, LUNCH_PATH);
+        const retry = page.getByRole("button", { name: "Try again", exact: true });
+        await expect.poll(() => retry.elements()).toHaveLength(1);
+        if (failed === "both")
+          expect(text(q(el, '[role="alert"]'))).toContain(t("menus.publication_error"));
+        if (failed === "selected")
+          expect(text(q(el, '[role="alert"]'))).toBe(
+            "Could not check whether this menu is published.",
+          );
+        const changed = () => q(el, '[data-test="unpublished-changes"]') !== null;
+        const link = () => text(q(el, '[data-test="included-by"] a'));
+        expect(changed()).toBe(failed === "included");
+        expect(link().includes("2")).toBe(failed === "selected");
+        await retry.click();
+        await expect.poll(() => retry.elements()).toHaveLength(0);
+        expect(changed()).toBe(true);
+        expect(link()).toContain("2");
+        expect(client.getMenuStatuses).toHaveBeenCalledTimes(failed === "selected" ? 1 : 2);
+        if (failed === "included") expect(client.getMenuRead).toHaveBeenCalledOnce();
+        expect(writeCalls(client)).toEqual([]);
+      }),
+  );
+
+  it("keeps the unsupported format reason when the structure also fails", () =>
+    at([1280, 900], "en-GB", async () => {
+      const client = api();
+      client.getMenuStatus.mockRejectedValueOnce({ code: "menu.reset_required" });
+      client.getMenuStructure.mockRejectedValueOnce({ code: "server.internal" });
+      const el = await mount(client, LUNCH_PATH);
+      await expect
+        .poll(() => text(q(el, '[data-test="structure-error"]')))
+        .toContain("This venue has a menu in an unsupported format.");
+      const retry = page.getByRole("button", { name: "Try again", exact: true });
+      expect(retry.elements()).toHaveLength(1);
+      await retry.click();
+      await expect.poll(() => structure(el)).not.toBeNull();
+      expect(retry.elements()).toHaveLength(0);
+    }));
+
   it("says in the editor when the menu's state could not be checked", async () => {
     const el = await mount(
       api({ getMenuStatus: vi.fn().mockRejectedValue(new Error("offline")) }),
@@ -8350,15 +8413,63 @@ describe("publishing", () => {
     });
     const lunch = () =>
       text(table(el)?.shadowRoot.querySelector('tr[data-row-key="menu-lunch"]') ?? null);
-    await expect.poll(lunch).toContain("Checking periods…");
+    const shapes = () =>
+      table(el)?.shadowRoot.querySelectorAll(
+        'tr[data-row-key="menu-lunch"] [part~="period-status"] wt-placeholder',
+      );
+    await expect.poll(() => shapes()?.length).toBe(1);
+    expect(shapes()[0]!.getBoundingClientRect().height).toBeGreaterThan(0);
     expect(lunch()).not.toContain("Not used by any period");
     publish(null);
     await expect.poll(lunch).toContain("Could not check periods");
+    expect(shapes()).toHaveLength(0);
     expect(lunch()).not.toContain("Not used by any period");
     publish([]);
     await expect.poll(lunch).toContain("Not used by any period");
     expect(lunch()).not.toContain("Could not check periods");
   });
+
+  it.each([false, true])("retries failed periods with kept rows, status also failed: %s", (both) =>
+    at([1280, 900], "en-GB", async () => {
+      const client = api();
+      if (both) client.getMenuStatuses.mockRejectedValueOnce(new Error("offline"));
+      let publish!: Parameters<MenuPeriodUsageProvider["watch"]>[0];
+      const stop = vi.fn();
+      const { el } = await mountWidget<MenusScreen>("dashboard-menus-screen", {
+        api: client,
+        menuPeriodUsage: {
+          watch(accept) {
+            publish = accept;
+            return stop;
+          },
+        } satisfies MenuPeriodUsageProvider,
+      });
+      publish([{ periodId: "lunch", label: "Midday", menuId: "menu-lunch", staffMenuIds: [] }]);
+      const root = table(el).shadowRoot;
+      await expect.poll(() => text(root.querySelector("tbody"))).toContain("Midday");
+      const first = publish;
+      publish(null, both ? { code: "connection.failed" } : { status: 500 });
+      const retry = page.getByRole("button", { name: "Try again", exact: true });
+      await expect.poll(() => retry.elements()).toHaveLength(1);
+      const panel = el.shadowRoot!.querySelector("[data-first-read-failed]")!;
+      expect(text(panel)).toContain(both ? "Can't reach the box." : "Periods could not be loaded.");
+      expect(
+        table(el).getBoundingClientRect().top - panel.getBoundingClientRect().bottom,
+      ).toBeCloseTo(12);
+      expect(table(el).readError).toBeUndefined();
+      await retry.click();
+      await vi.waitFor(() => expect(stop).toHaveBeenCalledOnce());
+      expect(publish).not.toBe(first);
+      expect(text(root.querySelector("tbody"))).toContain("Midday");
+      publish([]);
+      await expect.poll(() => retry.elements()).toHaveLength(0);
+      await expect
+        .poll(() => text(root.querySelector("tbody")))
+        .toContain("Not used by any period");
+      expect(client.getMenuStatuses).toHaveBeenCalledTimes(both ? 2 : 1);
+      expect(client.listMenus).toHaveBeenCalledOnce();
+    }),
+  );
 
   it("keeps a list sorted by status in that order when it turns phone-width and back", async () => {
     const client = api({
@@ -10504,7 +10615,7 @@ it.each(["en", "es-ES"])(
         ? "This venue has a menu in an unsupported format."
         : "Este local tiene una carta en un formato no compatible.";
     await vi.waitFor(() =>
-      expect(text(table(el).shadowRoot.querySelector('[role="alert"]'))).toBe(
+      expect(text(q(el, '[data-test="statuses-error"]'))).toBe(
         `${t("menus.statuses_error")} ${expected}`,
       ),
     );
@@ -10517,7 +10628,12 @@ it.each(["en", "es-ES"])(
       }),
       LUNCH_PATH,
     );
-    await vi.waitFor(() => expect(text(q(selected, '[data-test="menu-status"]'))).toBe(expected));
+    await vi.waitFor(() =>
+      expect(text(q(selected, '[role="alert"]'))).toBe(
+        `${t("menus.publication_error")} ${expected}`,
+      ),
+    );
+    expect(text(q(selected, '[data-test="menu-status"]'))).toBe(t("menus.status_error"));
   },
 );
 
@@ -11544,15 +11660,18 @@ it("retries the publication check for a filtered Menus list", async () => {
       composed: true,
     }),
   );
-  const root = list.shadowRoot;
+  const root = el.shadowRoot!;
   await vi.waitFor(() => expect(list.loading).toBe(true));
+  const noMatches = list.noMatchesMessage;
   pending.reject(new Error("offline"));
   await vi.waitFor(() =>
     expect(text(root.querySelector('[role="alert"]'))).toBe(t("menus.statuses_error")),
   );
+  expect(list.shadowRoot.textContent).not.toContain(noMatches);
   root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
   await vi.waitFor(() => expect(getMenuStatuses).toHaveBeenCalledTimes(2));
-  await vi.waitFor(() => expect(list.readError).toBeUndefined());
+  await vi.waitFor(() => expect(root.querySelector("[data-first-read-failed]")).toBeNull());
+  expect(list.readError).toBeUndefined();
 });
 
 it("starts on All and offers only the current menu status filters", async () => {
@@ -11609,15 +11728,23 @@ it("retries the menu list and the open Structure read from one connection panel"
   setLocale("en-GB");
   const liveData = new LiveData();
   const client = api({ liveData });
+  client.getMenuStructure.mockResolvedValue(
+    lunchWith(lunchNodes(), { includedBy: [{ id: "menu-dinner", name: "Dinner" }] }),
+  );
   const el = await mount(client, LUNCH_PATH);
   await expect.poll(() => structure(el)).not.toBeNull();
   const timeout = { code: "connection.timed_out" };
+  client.getMenuStatuses.mockRejectedValue(timeout);
   client.listMenus.mockRejectedValue(timeout);
   client.getMenuRead.mockRejectedValue(timeout);
   liveData.refresh();
   const connection = page.getByText("Can't reach the box.", { exact: true });
   await expect.poll(() => connection.elements()).toHaveLength(1);
   expect(structure(el)).not.toBeNull();
+  await vi.waitFor(() => expect(client.getMenuStatuses).toHaveBeenCalledTimes(2));
+  client.getMenuStatuses.mockResolvedValue({
+    "menu-dinner": { ...statuses()["menu-dinner"]!, clashes: 2 },
+  });
   client.listMenus.mockResolvedValue(
     menus.map((menu) => (menu.id === "menu-lunch" ? { ...menu, name: "New lunch" } : menu)),
   );
@@ -11637,6 +11764,7 @@ it("retries the menu list and the open Structure read from one connection panel"
   expect(connection.elements()).toHaveLength(1);
   settled.resolve();
   await expect.poll(() => connection.elements()).toHaveLength(0);
+  expect(text(q(el, '[data-test="included-by"] a'))).toContain("2");
   expect(structure(el)).not.toBeNull();
 });
 
@@ -11810,4 +11938,74 @@ it("blocks Back only while Rename is writing and retains a refused draft", async
   await expect.poll(() => el.blocksNavigation()).toBeUndefined();
   expect(field.value).toBe("New lunch");
   expect(location.pathname).toBe("/menus/rename/menu-lunch");
+});
+
+it.each(["home", "preview", "customer-menu"])(
+  "retries %s and included menu publication status from one connection panel",
+  (view) =>
+    at([1280, 900], "en-GB", async () => {
+      const client = api();
+      client.getMenuStructure.mockResolvedValue(
+        lunchWith(lunchNodes(), { includedBy: [{ id: "menu-dinner", name: "Dinner" }] }),
+      );
+      const down = { code: "connection.failed" };
+      const settings = vi
+        .fn()
+        .mockRejectedValueOnce(down)
+        .mockResolvedValue({
+          styleId: null,
+          online: { enabled: false, address: "lunch", photos: "large" },
+          print: DEFAULT_CUSTOMER_MENU_PRINT,
+        });
+      Object.assign(client, {
+        getCustomerSettings: settings,
+        getCustomerPreview: () => new Promise(() => {}),
+      });
+      if (view === "home") client.getMenuHome.mockRejectedValueOnce(down);
+      if (view === "customer-menu") client.getMenuStatus.mockRejectedValueOnce(down);
+      else client.getMenuPreview.mockRejectedValueOnce(down);
+      const pending = deferred<Record<string, MenuStatus>>();
+      if (view === "customer-menu") {
+        client.getMenuStatuses.mockRejectedValueOnce(down).mockReturnValueOnce(pending.promise);
+      } else client.getMenuStatuses.mockRejectedValueOnce(down);
+      const screen = await mount(
+        client,
+        view === "home" ? HOME_PATH : `/menus/menu/menu-lunch/view/${view}`,
+      );
+      await vi.waitFor(() => expect(client.getMenuStatuses).toHaveBeenCalledOnce());
+      const retry = page.getByRole("button", { name: "Try again", exact: true });
+      expect(retry.elements()).toHaveLength(1);
+      await retry.click();
+      if (view === "customer-menu") {
+        await vi.waitFor(() => expect(settings).toHaveBeenCalledTimes(2));
+        expect(
+          screen.shadowRoot!.querySelector(".online-settings-status [data-first-read-failed]"),
+        ).toBeTruthy();
+        pending.resolve(statuses());
+      }
+      await expect.poll(() => retry.elements()).toHaveLength(0);
+      expect(client.getMenuStatuses).toHaveBeenCalledTimes(2);
+      if (view === "home") expect(client.getMenuHome).toHaveBeenCalledTimes(2);
+      if (view === "customer-menu") {
+        expect(settings).toHaveBeenCalledTimes(2);
+        expect(client.getMenuStatus).toHaveBeenCalledTimes(2);
+      } else expect(client.getMenuPreview).toHaveBeenCalledTimes(2);
+    }),
+);
+
+it.each(["list", "editor"])("announces a slow publication check once in the %s", async (view) => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const held = new Promise(() => {});
+  const client = api();
+  if (view === "list") client.getMenuStatuses.mockReturnValue(held);
+  else client.getMenuStatus.mockReturnValue(held);
+  const el = await mount(
+    client,
+    view === "list" ? "/menus" : "/menus/menu/menu-lunch/view/customer-menu",
+  );
+  await vi.advanceTimersByTimeAsync(5100);
+  expect(el.shadowRoot!.querySelectorAll('[data-stage="waiting"]')).toHaveLength(1);
 });

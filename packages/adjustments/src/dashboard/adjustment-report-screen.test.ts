@@ -1280,16 +1280,45 @@ describe("more of a long list", () => {
   });
 
   it("says why a further page could not be loaded, and keeps the rows already shown", async () => {
-    const el = await mount(fakeApi({ listEntries: twoPages(() => Promise.reject({ code: "x" })) }));
+    const api = fakeApi({ listEntries: twoPages() });
+    const el = await mount(api);
     await showAll(el);
+    api.listEntries.mockRejectedValueOnce({ code: "x" });
     await showMore(el);
-    const alert = part(el, "more-error")!;
-    expect(alert.getAttribute("role")).toBe("alert");
-    expect(text(alert)).toBe(
-      "More adjustments could not be loaded: Request unsuccessful, please try again.",
+    const root = el.shadowRoot!;
+    const panel = root.querySelector("[data-first-read-failed]")!;
+    expect(panel.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      part(el, "entries-heading")!.getBoundingClientRect().bottom,
+    );
+    expect(text(root.querySelector("[role=alert][data-first-read-status]"))).toBe(
+      "More adjustments could not be loaded.",
     );
     expect(keys(el)).toEqual(["e3", "e2", "e1"]);
     expect(part(el, "show-more")!.hasAttribute("loading")).toBe(false);
+    root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await settle(el);
+    expect(api.listEntries.mock.calls).toEqual([
+      [...EVERYONE],
+      [...EVERYONE, { after: "c1" }],
+      [...EVERYONE, { after: "c1" }],
+    ]);
+    expect(keys(el)).toEqual(["e3", "e2", "e1", "e4"]);
+    expect(root.querySelector("[data-first-read-failed]")).toBeNull();
+  });
+
+  it("discards a failed page when the date range becomes invalid", async () => {
+    const api = fakeApi({ listEntries: twoPages(() => Promise.reject({ code: "x" })) });
+    const el = await mount(api);
+    await showAll(el);
+    await showMore(el);
+    const panel = () => el.shadowRoot!.querySelector("[data-first-read-failed]");
+    expect(panel()).not.toBeNull();
+    await pick(el, "from", "2026-09-30");
+    expect(panel()).toBeNull();
+    expect(el).not.toMatchObject({ moreError: expect.anything() });
+    api.getReport.mockRejectedValueOnce({ code: "report.failed" });
+    await pick(el, "from", "2026-09-28");
+    await expect.poll(() => panel()?.textContent).toContain(t("adjustment_report.load_error"));
   });
 
   /** A fake that answers the next page after each cursor it is given, and none without one. */
@@ -1327,6 +1356,25 @@ describe("more of a long list", () => {
   }
 
   const EVERYONE = ["2026-09-29", "2026-09-29", "everyone"] as const;
+
+  it("keeps a failed refresh above the summary when Show more fails too", async () => {
+    const { el, liveData, refresh } = await watchedList(
+      twoPages(() => Promise.reject({ code: "x" })),
+      vi.fn().mockRejectedValue({ code: "connection.failed" }),
+    );
+    try {
+      await showMore(el);
+      refresh.getReport.mockRejectedValueOnce({ status: 500 });
+      await refreshed(el, liveData, refresh, 1);
+      const panels = el.shadowRoot!.querySelectorAll("[data-first-read-failed]");
+      expect(panels).toHaveLength(1);
+      expect(panels[0]!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        part(el, "summary")!.getBoundingClientRect().top,
+      );
+    } finally {
+      liveData.clear();
+    }
+  });
 
   it("keeps the cursor and paged rows when both refreshes fail and retries only outstanding reads", async () => {
     const { el, liveData, api, refresh } = await watchedList(
@@ -1588,7 +1636,7 @@ describe("more of a long list", () => {
     refuse({ code: "x" });
     await settle(el);
     expect(keys(el)).toEqual(["e4"]);
-    expect(part(el, "more-error")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[role=alert][data-first-read-status]")).toBeNull();
     expect(part(el, "show-more")).toBeNull();
   });
 
@@ -1636,8 +1684,9 @@ describe("more of a long list", () => {
       ADJUSTMENTS_STRINGS.es["adjustment_report.entries.show_more"],
     );
     await showMore(el);
-    const lead = tf("adjustment_report.entries.more_error", { reason: "" }, "es");
-    expect(text(part(el, "more-error")).slice(0, lead.length)).toBe(lead);
+    expect(text(el.shadowRoot!.querySelector("[role=alert][data-first-read-status]"))).toBe(
+      ADJUSTMENTS_STRINGS.es["adjustment_report.entries.more_error"],
+    );
   });
 });
 

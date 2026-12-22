@@ -109,7 +109,8 @@ export const catalanSales = {
     "S’ha registrat un traspàs d’emergència. Comprova les dates del traspàs abans de fer servir aquestes xifres.",
   "handover_warning.returned":
     "S’han registrat factures retornades des d’un altre servidor principal. Aquest avís és independent de les dates seleccionades. Els imports de la llista no s’han de sumar als totals de l’informe.",
-  "handover_warning.unavailable": "No s’ha pogut comprovar l’estat del traspàs.",
+  "handover_warning.unavailable":
+    "No s’ha pogut comprovar l’estat del traspàs. Poden faltar vendes d’un altre servidor.",
   "handover_warning.check": "Comprova els intervals del traspàs",
   "handover_warning.refresh": "Actualitza l’estat del traspàs",
 } satisfies Partial<Record<StringKey, string>>;

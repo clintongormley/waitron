@@ -23,6 +23,7 @@ import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
+import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
 import { AttendanceExportApi } from "../api/attendance-export.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { currentLocale, t } from "../i18n/t.js";
@@ -54,9 +55,13 @@ export class AttendanceExportDialog extends LitElement {
   }
   static override styles = [
     baseStyles,
+    dashboardReadNoticeStyles,
     css`
       :host {
         display: contents;
+      }
+      .fields > [data-first-read-failed] {
+        margin-bottom: var(--wt-space-1);
       }
       .fields {
         display: grid;
@@ -87,7 +92,7 @@ export class AttendanceExportDialog extends LitElement {
   @state() private options: AttendanceExportOptions | null = null;
   @state() private busy = false;
   readonly #feedback = new FormFeedback(this);
-  @state() private readError = "";
+  @state() private readError?: { error: unknown };
   @state() private actionError = "";
   @state() private refusals: Record<string, string> = {};
   #opened = false;
@@ -123,7 +128,7 @@ export class AttendanceExportDialog extends LitElement {
     this.draft = { from: "", before: "", personId: "", audience: "standard", format: "pdf" };
     this.refusals = {};
     this.actionError = "";
-    this.readError = "";
+    this.readError = undefined;
     this.#feedback.reset();
   }
   override disconnectedCallback(): void {
@@ -187,7 +192,7 @@ export class AttendanceExportDialog extends LitElement {
     if (!this.scopeKey || typeof this.request !== "function") return;
     const generation = ++this.#readGeneration,
       request = this.request;
-    this.readError = "";
+    this.readError = undefined;
     try {
       const options = await new AttendanceExportApi(request).options();
       if (
@@ -198,10 +203,10 @@ export class AttendanceExportDialog extends LitElement {
       )
         return;
       this.options = options;
-      this.readError = "";
+      this.readError = undefined;
     } catch (error) {
       if (this.isConnected && this.open && generation === this.#readGeneration)
-        this.readError = codeMessage(codeOf(error));
+        this.readError = { error };
     }
   }
   #errors(): Record<string, string> {
@@ -306,7 +311,6 @@ export class AttendanceExportDialog extends LitElement {
       (this.mode === "own" || this.options.canExportAll);
     const bottom = bottomMessage(
       this.actionError,
-      this.readError,
       this.options && !this.options.available ? t("attendance_export.unavailable") : "",
     );
     const dialog = () => this.shadowRoot!.querySelector<WtDialog>("wt-dialog");
@@ -325,6 +329,7 @@ export class AttendanceExportDialog extends LitElement {
               class="fields"
               @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-test=export-download]"))}
             >
+              ${this.readError ? dashboardReadNotice(this.readError.error, () => this.#loadOptions(), t("attendance_export.options_load_failed")) : nothing}
               <wt-input
                 name="exportFrom"
                 type="date"
@@ -374,7 +379,6 @@ export class AttendanceExportDialog extends LitElement {
                 ?disabled=${this.busy}
                 @wt-change=${(e: CustomEvent<{ value: string }>) => this.#change(e, "format")}
               ></wt-combobox>
-              ${this.readError ? html`<wt-button variant="secondary" @click=${() => void this.#loadOptions()}>${t("attendance_export.retry_options")}</wt-button>` : nothing}
             </div>`
           : nothing
       }

@@ -361,7 +361,7 @@ describe.each(["light", "dark"] as const)("menus screen (%s)", (theme) => {
 
   it("accessible menus list whose publish states could not be read", async () => {
     const { el, host } = await mount("statuses-failed", theme, "/menus");
-    const list = q(el, 'wt-data-table[data-test="menus"]').shadowRoot!;
+    const list = el.shadowRoot!;
     await vi.waitFor(() =>
       expect(list.querySelector('[role="alert"]')?.textContent?.trim()).toContain(
         t("menus.statuses_error"),

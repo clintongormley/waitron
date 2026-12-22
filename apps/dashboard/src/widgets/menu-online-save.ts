@@ -468,14 +468,17 @@ export class MenuOnlineSave implements ReactiveController {
     if (menuId !== null) void this.#load(menuId);
   }
 
-  async #load(menuId: string): Promise<void> {
+  async #load(menuId: string, relatedRead?: unknown): Promise<void> {
     const generation = this.#generation;
-    this.#loadError = null;
     this.host.requestUpdate();
     try {
       const api = this.api();
-      const { styleId, online, print } = await (api.background ?? api).getCustomerSettings(menuId);
+      const [{ styleId, online, print }] = await Promise.all([
+        (api.background ?? api).getCustomerSettings(menuId),
+        relatedRead,
+      ]);
       if (generation !== this.#generation) return;
+      this.#loadError = null;
       this.#saved = { ...online, styleId, print };
       this.#restore();
     } catch (error) {
@@ -835,7 +838,7 @@ export class MenuOnlineSave implements ReactiveController {
     cloud: CustomerMenuCloudStatus | null,
     cloudFailure: { error: unknown } | null,
     retryStatus: () => void,
-    retryPreviewConnection: () => void,
+    retryPreviewConnection: () => unknown,
   ) {
     const { draft } = this;
     const saving = this.pendingWrite !== undefined;
@@ -854,6 +857,11 @@ export class MenuOnlineSave implements ReactiveController {
       !unpublished &&
       this.settingsConnectionFailed &&
       isUnreachableReadError(cloudFailure?.error);
+    const retrySettings = () => {
+      const id = this.#menuId;
+      const related = id && this.settingsConnectionFailed && retryPreviewConnection();
+      return Promise.all([id && this.#load(id, related), shareConnection && retryStatus()]);
+    };
     const availability =
       this.mode === "online" && !shareConnection
         ? this.#availability(cloud, cloudFailure, retryStatus, unpublished, preview)
@@ -915,11 +923,7 @@ export class MenuOnlineSave implements ReactiveController {
                 this.#loadError
                   ? dashboardReadNotice(
                       this.#loadError.error,
-                      () => {
-                        if (this.settingsConnectionFailed) retryPreviewConnection();
-                        if (shareConnection) retryStatus();
-                        if (this.#menuId) return this.#load(this.#menuId);
-                      },
+                      retrySettings,
                       t("customer_menu.settings_load_error"),
                     )
                   : this.#firstRead.render()

@@ -391,7 +391,7 @@ describe("the menu editor's heading", () => {
       async (): Promise<MenuStatus> => ({ ...CHANGED, state: "current" }),
       LIVE_WORDS,
     ],
-    ["still being checked", never, "Checking…"],
+    ["still being checked", never, ""],
     [
       "not checkable",
       async (): Promise<MenuStatus> => Promise.reject(new Error("offline")),
@@ -401,6 +401,13 @@ describe("the menu editor's heading", () => {
     "offers no review or unpublished-change cue while the menu is %s",
     async (_state, status, words) => {
       const el = await mount(api(status), LUNCH_PATH, status !== never);
+      if (status === never) {
+        await vi.waitFor(() =>
+          expect(
+            q(el, '[data-test="menu-status"] wt-placeholder')?.getBoundingClientRect().height,
+          ).toBeGreaterThan(0),
+        );
+      }
       await vi.waitFor(() => expect(text(q(el, '[data-test="menu-status"]'))).toBe(words));
       expect(q(el, '[data-test="menu-status"] a')).toBeNull();
       expect(q(el, '[data-test="review-publish"]')).toBeNull();

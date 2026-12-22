@@ -329,23 +329,31 @@ describe("Translate all on the Translations page", () => {
     expect(bar(el).nothing).toBe(false);
   });
 
-  it("tells a failed suggestion read in the bar, keeps the translations usable, and clears it once a read answers", async () => {
-    const liveData = new LiveData();
-    const getContentSuggestions = vi
-      .fn()
-      .mockRejectedValueOnce({ code: "cloud.unavailable" })
-      .mockResolvedValue(read());
-    const { el } = await mount({ getContentSuggestions }, liveData);
-    await vi.waitFor(() => expect(bar(el).error).toBe(codeMessage("cloud.unavailable")));
-    await drawn(el);
-    expect(bar(el).service).toBeNull();
-    expect(button(el).disabled).toBe(true);
-    expect(el.shadowRoot!.querySelector("[data-first-read-failed]")).toBeNull();
-    expect(el.shadowRoot!.querySelector("wt-data-table")).not.toBeNull();
-    liveData.invalidate([{ type: "content_suggestions" }]);
-    await vi.waitFor(() => expect(bar(el).service).toBe("on"));
-    expect(bar(el).error).toBe("");
-  });
+  it.each(["retry", "refresh"])(
+    "keeps translations usable until suggestions recover by %s",
+    async (via) => {
+      const liveData = new LiveData();
+      const getContentSuggestions = vi
+        .fn()
+        .mockRejectedValueOnce({ code: "cloud.unavailable" })
+        .mockResolvedValue(read());
+      const { el } = await mount({ getContentSuggestions }, liveData);
+      const panel = () => el.shadowRoot!.querySelector("[data-first-read-failed]");
+      await vi.waitFor(() =>
+        expect(panel()?.textContent).toContain(codeMessage("cloud.unavailable")),
+      );
+      await drawn(el);
+      expect(panel()?.textContent).toContain(t("suggestions.load_error"));
+      expect(bar(el).service).toBeNull();
+      expect(button(el).disabled).toBe(true);
+      expect(el.shadowRoot!.querySelector("wt-data-table")).not.toBeNull();
+      if (via === "retry") panel()!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+      else liveData.invalidate([{ type: "content_suggestions" }]);
+      await vi.waitFor(() => expect(bar(el).service).toBe("on"));
+      expect(panel()).toBeNull();
+      expect(bar(el).error).toBe("");
+    },
+  );
 
   it("does not let a read that began before the press answered put back the run it replaced", async () => {
     const liveData = new LiveData();

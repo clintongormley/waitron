@@ -549,7 +549,7 @@ describe("menu period usage", () => {
     const publish = vi.fn();
     const stop = VENUE_SERVICE_DASHBOARD.menuPeriodUsage?.create({ request }, false).watch(publish);
     try {
-      await expect.poll(() => publish.mock.lastCall?.[0]).toBeNull();
+      await expect.poll(() => publish.mock.lastCall).toEqual([null, new Error("offline")]);
     } finally {
       stop?.();
     }

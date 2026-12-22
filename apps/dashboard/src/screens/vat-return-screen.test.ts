@@ -532,6 +532,16 @@ describe("dashboard-vat-return-screen", () => {
   });
 });
 
+it("leaves a gap between a failed handover check and the VAT explanation", async () => {
+  const api = stubApi();
+  vi.mocked(api.getHandoverWarning).mockRejectedValue({ code: "connection.failed" });
+  const root = (await mount(api)).shadowRoot!;
+  const warning = root.querySelector("dashboard-handover-report-warning")!;
+  const panel = warning.shadowRoot!.querySelector("[data-first-read-failed]")!;
+  const intro = root.querySelector(".intro")!.getBoundingClientRect();
+  expect(intro.top - panel.getBoundingClientRect().bottom).toBeCloseTo(16);
+});
+
 it("places the handover status beside VAT controls", async () => {
   const api = stubApi();
   const el = await mount(api);

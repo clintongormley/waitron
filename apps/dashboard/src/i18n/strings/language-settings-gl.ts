@@ -202,6 +202,7 @@ export const galicianLanguageSettings = {
   "suggestions.progress": "Traducindo… {progress} de {total}",
   "suggestions.waiting": "Hai {count} suxestións por revisar.",
   "suggestions.waiting_one": "Hai 1 suxestión por revisar.",
+  "suggestions.load_error": "Non se puideron cargar as suxestións de tradución.",
   "suggestions.partly": "Esta vez quedaron {failed} sen traducir. «Traduce todo» envía só eses.",
   "suggestions.nothing": "Todos os nomes pendentes xa teñen suxestión.",
   "suggestions.fits": "Este mes aínda caben {fits} nomes máis.",

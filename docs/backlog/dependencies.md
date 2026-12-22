@@ -72,13 +72,6 @@ keep all four lists. Dashboard, till and UI remain unmeasured.
 same 0.25.12. An install that re-resolves the lockfile still warns that the `@esbuild-kit`
 packages are deprecated. Left behind by the esbuild upgrade (#439, 2026-09-19).
 
-## Bundle: What package manifests declare: floors and the root engines line
-
-1 entry, size S.
-
-- **The root `package.json` says `"engines": { "node": ">=24" }` while `.nvmrc` says 26.**
-  [Detail](dependencies.md#the-supported-node-version)
-
 ## Decisions and deliberate limits
 
 ### fontkit stays on 2.0.4, 15 November 2026
@@ -207,9 +200,3 @@ hook, which is bespoke code on a fiscal path and a decision rather than a bump.
 
 - **One esbuild copy older than ours stays in the tree: `drizzle-kit`'s own range holds it.**
   [Detail](dependencies.md#one-esbuild-copy-older-than-ours-stays-in-the-tree-drizzle-kits-own-range-holds-it)
-
-## The supported Node version
-
-- **The root `package.json` says `"engines": { "node": ">=24" }` while `.nvmrc` says 26.** One
-  line either way; it needs an owner call on whether Node 24 is still supported.
-  Left behind by the Node types upgrade (#441, 2026-09-19).
