@@ -5,7 +5,7 @@ import { codeMessage, currentLocale, setLocale, LiveData } from "@waitron/dashbo
 import type { ImageApi, LibraryImage } from "./client.js";
 import type { ImageLibrary } from "./image-library.js";
 import "./image-library.js";
-import { MEDIA_STRINGS } from "./strings.js";
+import { MEDIA_STRINGS, t } from "./strings.js";
 
 const image: LibraryImage = {
   id: "photo",
@@ -430,8 +430,10 @@ it("a deleted photo replaces the conflict, prevents Save and retry, and keeps Ca
 });
 
 it("the unavailable photo message omits instructions in each language", () => {
-  for (const words of Object.values(MEDIA_STRINGS))
-    expect(words["image.unavailable"]).not.toContain(words["image.cancel"]);
+  for (const locale of Object.keys(MEDIA_STRINGS)) {
+    setLocale(locale);
+    expect(t("image.unavailable")).not.toContain(t("image.cancel"));
+  }
 });
 
 it("Save refused with image.not_found does not claim the photo was deleted", async () => {
