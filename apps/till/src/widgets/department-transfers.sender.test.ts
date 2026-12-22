@@ -233,6 +233,27 @@ it("a successful request stays pending locally while its durable queue refresh i
   expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
 });
 
+it("an earlier tab's late transfer leaves the next tab's request open", async () => {
+  const { el } = await mount();
+  let answer!: (row: DepartmentTransfer) => void;
+  vi.spyOn(el.api, "requestDepartmentTransfer").mockReturnValueOnce(
+    new Promise((resolve) => (answer = resolve)),
+  );
+  const changed = vi.fn();
+  el.addEventListener("transfer-changed", changed);
+  await begin(el);
+  await choose(el, "restaurant");
+  click(el, "[data-save-transfer]");
+  Object.assign(el, { currentTabId: "tab-two", currentTabLabel: "Tab 13" });
+  await el.updateComplete;
+  await begin(el);
+  answer(sent);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("[name=destinationDepartmentId]")).not.toBeNull();
+  expect(changed).not.toHaveBeenCalled();
+});
+
 it("a destination read can be cancelled and a late reply cannot repopulate a reopened request", async () => {
   let answer!: (response: Response) => void;
   let signal: AbortSignal | undefined;
