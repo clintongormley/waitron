@@ -603,7 +603,7 @@ function tipHistory(
 export const tipActionStyles = css`
   .tip-actions {
     display: grid;
-    gap: var(--wt-space-3);
+    gap: var(--wt-space-2);
   }
   .tip-actions .bill-money-actions {
     display: grid;

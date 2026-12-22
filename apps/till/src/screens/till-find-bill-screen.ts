@@ -233,7 +233,8 @@ export class TillFindBillScreen extends LitElement {
   #retryTip: { submission: RefundSubmission | null } = { submission: null };
   readonly #tipLoading = new FirstListRead(
     this,
-    () => !!this.tip && !this.tip.balance && !this.tip.error && !this.tip.ending,
+    () =>
+      !!this.tip && !this.tip.balance && !this.tip.error && !this.tip.ending && !this.tip.refusal,
     { locale: currentLocale },
   );
   #tipRead?: AbortController;
@@ -272,7 +273,7 @@ export class TillFindBillScreen extends LitElement {
             return;
           }
           if (!updated) {
-            if (ending) this.tip = { row, timeZone, ending, refusal };
+            if (ending || refusal) this.tip = { row, timeZone, ending, refusal };
             else this.#closeTip();
             return;
           }

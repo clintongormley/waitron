@@ -4301,6 +4301,7 @@ const decisionCases = [
   "Keep €5.00 as tip",
   "Refund €2.00 to the card",
   "refused",
+  "already refunded",
   "lost",
   "no permission",
   "partial",
@@ -4309,6 +4310,7 @@ it.each(decisionCases)(
   "decides a day-closed overpayment separately from an ordinary tip: %s",
   async (label) => {
     const partial = label === "partial";
+    let gone = false;
     let kept = false;
     let answer!: (response: Response) => void;
     let loseAnswer!: (error: Error) => void;
@@ -4340,7 +4342,7 @@ it.each(decisionCases)(
             })),
           });
         if (pathname.endsWith("/keep-as-tip")) {
-          if (label === "lost" || label === "refused")
+          if (label === "lost" || label === "refused" || label === "already refunded")
             return new Promise<Response>((resolve, reject) => {
               answer = resolve;
               loseAnswer = reject;
@@ -4349,6 +4351,7 @@ it.each(decisionCases)(
           return json({});
         }
         if (pathname.endsWith("/refunds")) return json({ refund: { state: "completed" } });
+        if (gone) return json({ ...listPage([]), dates: resolvedDates });
         const type = kept ? "tip" : "overpaid";
         return json({
           ...listPage([
@@ -4398,7 +4401,7 @@ it.each(decisionCases)(
       expect(words(sheet())).toContain("Refund €5.00 in cash");
       return;
     }
-    if (label === "refused" || label === "lost") {
+    if (label === "refused" || label === "lost" || label === "already refunded") {
       await userEvent.click(keepButton()!);
       await vi.waitFor(() =>
         expect(requests(fetcher, "/api/working-orders/order/overpaid/keep-as-tip")).toHaveLength(1),
@@ -4409,17 +4412,32 @@ it.each(decisionCases)(
         await vi.waitFor(() => expect(words(sheet())).toContain("Check again"));
         expect(words(sheet())).toContain("The box did not answer.");
         expect(keepButton()).toBeNull();
+      } else if (label === "already refunded") {
+        gone = true;
+        answer(json({ error: { code: "working_order.not_open" } }, 409));
+        await vi.waitFor(() =>
+          expect(sheet()?.querySelector('.form-message[role="alert"]')?.textContent).toContain(
+            "This bill is no longer open",
+          ),
+        );
+        expect(sheet()!.querySelector(".tip-actions wt-button")).toBeNull();
+        await userEvent.click(sheet()!.querySelector<HTMLElement>('[slot="cancel"]')!);
+        await vi.waitFor(() => expect(sheet()).toBeNull());
       } else {
         answer(json({ error: { code: "bill.overpaid_changed" } }, 409));
         await vi.waitFor(() =>
           expect(requests(fetcher, "/api/working-orders/order/payments")).toHaveLength(2),
         );
         await vi.waitFor(() => expect(words(sheet())).toContain("Refund €5.00 in cash"));
+        expect(words(sheet()!.querySelector('.form-message[role="alert"]'))).toContain(
+          "What this bill was paid over its total has changed.",
+        );
         expect(keepButton()).toBeTruthy();
       }
       return;
     }
     const actions = [...sheet()!.querySelectorAll(".tip-actions wt-button")];
+    expect(getComputedStyle(sheet()!.querySelector(".tip-actions")!).rowGap).toBe("8px");
     expect(actions.map((button) => button.getBoundingClientRect().width)).toEqual(
       Array(3).fill(actions[0]!.getBoundingClientRect().width),
     );
