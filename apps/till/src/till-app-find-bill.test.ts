@@ -660,7 +660,13 @@ describe("A737 Find a bill page", () => {
     vi.mocked(getBillBalance).mockRejectedValueOnce(new Error("offline"));
     emit(el.shadowRoot!.querySelector("till-give-back-dialog")!, "give-back-close");
     await vi.waitFor(() => expect(root.querySelector("[data-first-read-retry]")).not.toBeNull());
-    await userEvent.click(root.querySelector<HTMLElement>("[data-first-read-retry]")!);
+    const retry = root.querySelector<HTMLElement>("[data-first-read-retry]")!;
+    retry.focus();
+    expect(root.activeElement).toBe(retry);
+    ticket(el)!.requestUpdate();
+    await ticket(el)!.updateComplete;
+    expect(root.activeElement).toBe(retry);
+    await userEvent.click(retry);
     await vi.waitFor(() => expect(root.querySelectorAll("wt-menu-row")).toHaveLength(2));
     expect(vi.mocked(getBillBalance).mock.calls.map(([id]) => id)).toEqual([
       "wo-4",

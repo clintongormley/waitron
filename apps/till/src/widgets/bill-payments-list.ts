@@ -1,6 +1,5 @@
 import type { TillApi } from "../api/client.js";
 import { firstReadNotice } from "./first-read-notice.js";
-import { until } from "lit/directives/until.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import { formMessage } from "@waitron/ui";
 import { captureText } from "./page-toasts.js";
@@ -415,23 +414,26 @@ function paymentRow(
 
 export function closedBillHistory(api: TillApi, id: string | undefined) {
   if (!id) return;
-  const read = () => api.getBillBalance(id).catch(() => null);
-  let balance = read();
-  return (view: { requestUpdate(): void }) => {
-    const retry = () => {
-      balance = read();
-      view.requestUpdate();
-    };
-    return html`${until(
-      balance.then((bill) => {
-        if (!bill) return firstReadNotice({ failed: "bill_pay.balance_unavailable" }, retry, true);
-        if (!bill.payments.length) return nothing;
-        return html`<section class="payments closed-history">
-          ${billPayBalance(bill)} ${paymentHistory(bill, bill.timeZone)}
-        </section>`;
-      }),
-      nothing,
-    )}`;
+  let bill: BillBalance | null | undefined;
+  let retrying = false;
+  let view: { requestUpdate(): void } | undefined;
+  const read = async () => {
+    retrying = bill === null;
+    view?.requestUpdate();
+    bill = await api.getBillBalance(id).catch(() => null);
+    retrying = false;
+    view?.requestUpdate();
+  };
+  void read();
+  return (ticket: { requestUpdate(): void }) => {
+    view = ticket;
+    if (bill === null) {
+      return firstReadNotice({ failed: "bill_pay.balance_unavailable" }, read, true, retrying);
+    }
+    if (!bill?.payments.length) return html``;
+    return html`<section class="payments closed-history">
+      ${billPayBalance(bill)} ${paymentHistory(bill, bill.timeZone)}
+    </section>`;
   };
 }
 

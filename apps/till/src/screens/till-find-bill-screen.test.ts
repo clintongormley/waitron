@@ -4187,6 +4187,7 @@ it.each(tipRefundScenarios)(
     await userEvent.click(row(el, "tip:order"));
     const sheet = () => el.shadowRoot!.querySelector("wt-step-sheet[data-tip]");
     await vi.waitFor(() => expect(sheet()?.querySelector("wt-menu-row")).toBeTruthy());
+    await slidIn(slideOf(sheet()!).sheet);
     expect(
       [...sheet()!.querySelectorAll("wt-menu-row")]
         .filter((r) => r.label === "€5.00 kept as tip")
