@@ -2208,8 +2208,10 @@ comproba tanto o importe que se paga da conta como a propina.
 
 **Perdeuse a conexión wifi ou non chegou o resultado.** Non inicies outro pagamento só porque
 o móbil perdeu a conexión. Volve conectarte e consulta os pagamentos da conta. Se segue aparecendo
-**Pagamento sen confirmar**, escolle **Comproba de novo**. Se Cobrar indica que o servidor non recibiu o pagamento
+**Pagamento sen confirmar**, escolle **Comproba de novo**. Se Cobra indica que o servidor non recibiu o pagamento
 con tarxeta, a solicitude orixinal xa non pode facer o cargo. Podes volver cobrar.
+Tras un cambio de emerxencia ou unha restauración, comproba primeiro se o servidor anterior cobrou a tarxeta.
+Se só podes escoller **Comproba de novo**, o pagamento segue sen confirmar.
 
 Se o pagamento figura como non cobrado ou o punto de venda indica que non se fixo o cargo na
 tarxeta anterior, podes volver cobrar ese pagamento. Se segue pendente ou se se fixo o cargo

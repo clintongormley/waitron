@@ -5899,15 +5899,41 @@ describe("checking a card payment again", () => {
     }
   });
 
-  it("keeps a copied bill unknown until staff confirm service continues", async () => {
+  it("stays unknown for an absent bill or a marked bill ended on the old box", async () => {
+    expect((await checkMissing(randomUUID(), randomUUID())).json).toEqual({ outcome: "unknown" });
     const id = await bill120();
+    await inTx((tx) =>
+      tx
+        .update(workingOrders)
+        .set({ beforeRestore: true, status: "abandoned" })
+        .where(eq(workingOrders.id, id)),
+    );
+    expect((await checkMissing(id, randomUUID())).json).toEqual({ outcome: "unknown" });
+  });
+
+  it("keeps a copied bill unknown until staff confirm service continues", async () => {
+    const id = await tabWith("Cake");
+    await inTx((tx) => fireAll(tx, venue.cfg, id));
+    await inTx((tx) => serveLine(tx, venue.cfg, id, 1));
     const key = randomUUID();
-    const mark = (beforeRestore: boolean) =>
-      inTx((tx) => tx.update(workingOrders).set({ beforeRestore }).where(eq(workingOrders.id, id)));
+    const mark = (beforeRestore: boolean, bill = id) =>
+      inTx((tx) =>
+        tx.update(workingOrders).set({ beforeRestore }).where(eq(workingOrders.id, bill)),
+      );
     await mark(true);
     expect((await checkMissing(id, key)).json).toEqual({ outcome: "unknown" });
     await mark(false);
     expect((await checkMissing(id, key)).json).toEqual({ outcome: "not_received" });
+    await printOrderForTest(
+      { db: suite.db, backend, clock, admission: testTradingAdmission() },
+      { ...venue.cfg, origin: deviceOrigin(venue.deviceId) },
+      id,
+      venue.staffId,
+    );
+    const reopened = await request("POST", `/api/working-orders/${id}/split-after-print`, {});
+    expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+    await mark(true, reopened.json.billId as string);
+    expect((await checkMissing(id, randomUUID())).json).toEqual({ outcome: "unknown" });
   });
 
   it("requires permission to take payments before checking a submission", async () => {

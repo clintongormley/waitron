@@ -13,9 +13,8 @@ export function unansweredBillPayment(
       ? { ...submission, pendingRefusal: afterCheckAgain(submission.pendingRefusal) }
       : unansweredAfter(submission, error, noAnswer);
   const code = (error as { code?: unknown } | undefined)?.code;
-  const keepCheck = checking && (submission.request.items || code === "not_checked");
   const charged = submission.pendingRefusal?.code === "sale.charged_not_recorded";
-  if (error !== undefined && (keepCheck || charged))
+  if (error !== undefined && (checking || charged))
     unanswered = { ...submission, unconfirmed: true };
   if (
     unanswered !== null &&

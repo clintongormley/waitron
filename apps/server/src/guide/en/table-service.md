@@ -2009,6 +2009,8 @@ amount paid off the bill and any tip before confirming.
 its connection. Reconnect and look at the bill's payments. If **Payment not confirmed** remains,
 choose **Check again**. If Pay says the box didn’t receive the card payment, the original request
 can no longer charge the card. You can pay again.
+After an emergency switch or restore, first check whether the old box charged the card.
+If only **Check again** is available, the payment is still unconfirmed.
 
 If the payment is shown as not taken, or the till says the earlier card was not charged,
 you can take that payment again. If it stays pending, or the card was

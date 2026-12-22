@@ -88,13 +88,31 @@ export interface CardOutcomeMark {
   windowSubmissionId?: string;
 }
 
+export function missingCharge(checking: boolean, code: unknown, pending?: PayRefusal) {
+  return checking && code === "not_received" && pending?.code !== CHARGED_NOT_RECORDED;
+}
+
 export function clearMissing(
   marks: Map<string, CardOutcomeMark>,
   id: string,
   submissionId: string,
+  balance: BillBalance | null | undefined,
 ) {
   const mark = marks.get(id);
-  if (mark?.windowSubmissionId !== submissionId) return;
+  if (mark?.windowSubmissionId && mark.windowSubmissionId !== submissionId) return;
+  const earlier = balance?.payments.find(
+    (p) => p.state === "pending" && p.submissionId !== submissionId,
+  );
+  if (earlier) {
+    marks.set(id, {
+      ...mark,
+      fromWindow: true,
+      windowCause: "pending",
+      windowSubmissionId: earlier.submissionId,
+    });
+    return;
+  }
+  if (!mark?.windowSubmissionId) return;
   if (mark.submissionId) {
     delete mark.fromWindow;
     delete mark.windowSubmissionId;

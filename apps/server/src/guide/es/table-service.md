@@ -2126,6 +2126,8 @@ propina antes de confirmar.
 perdió la conexión. Reconecta y mira los pagos de la cuenta. Si sigue **Cobro sin confirmar**,
 elige **Comprobar de nuevo**. Si Cobrar indica que el servidor no recibió el pago con tarjeta,
 la solicitud original ya no puede cargar el importe en la tarjeta. Puedes volver a cobrar.
+Tras un cambio de emergencia o una restauración, comprueba primero si el servidor anterior cobró la tarjeta.
+Si solo puedes elegir **Comprobar de nuevo**, el cobro sigue sin confirmar.
 
 Si el pago figura como no cobrado o la caja indica que la tarjeta anterior no se ha cobrado,
 puedes cobrar ese pago de nuevo. Si sigue pendiente, o la tarjeta se
