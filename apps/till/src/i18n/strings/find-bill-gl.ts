@@ -58,6 +58,7 @@ export const galicianFindBill = {
   "find_page.tip_kept": "{name} deixou {amount} de propina",
   "find_page.tip_cash": "{name} devolveu {amount} en efectivo",
   "find_page.tip_card": "{name} devolveu {amount} á tarxeta",
+  "find_page.tip_changed": "Cambiou a propina que se pode devolver.",
   "find_page.tip_permission":
     "Para devolver cartos en efectivo cómpre o permiso Fai devolucións en efectivo ou o PIN de quen o teña.",
   "find_page.staff_chip": "{staff}, escolle a persoa",

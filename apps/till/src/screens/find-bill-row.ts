@@ -27,10 +27,8 @@ export function tipTitle(row: TransactionRow) {
 
 export function remainingTip(row: TransactionRow) {
   return (
-    row.keptTips?.reduce<string>(
-      (total, share) => moneyPlus(total, moneyPlus(share.refundable, share.pending)),
-      "0.00",
-    ) ?? row.amount
+    row.keptTips?.reduce<string>((total, share) => moneyPlus(total, share.refundable), "0.00") ??
+    row.amount
   );
 }
 

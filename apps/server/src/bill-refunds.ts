@@ -1,4 +1,4 @@
-import { keptTipShares } from "./kept-tip-shares.js";
+import { remainingKeptTip } from "./kept-tip-shares.js";
 import { assertStillSignedIn } from "./till-session.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import { and, eq } from "drizzle-orm";
@@ -389,7 +389,7 @@ export async function refundPayment(
         // A second till can still show the old Keep after a payout. The
         // payment's ordinary tip must never cover that second request.
         if (req.keptTip) {
-          const remaining = await remainingKeptTip(tx, workingOrderId, paymentId);
+          const remaining = await remainingKeptTip(tx, paymentId);
           if (applied !== 0 || tip !== remaining)
             throw new AppError("bill.refund_exceeds_payment", {
               paymentId,
@@ -450,7 +450,7 @@ export async function refundPayment(
           tip > 0 &&
           (req.keptTip
             ? tip <= tipLimit
-            : tip < tipLimit && tip === (await remainingKeptTip(tx, workingOrderId, paymentId)));
+            : tip < tipLimit && tip === (await remainingKeptTip(tx, paymentId)));
         if (!returnsKeptTip && !refundAmountsFit(applied, tip, appliedLimit, tipLimit)) {
           throw new AppError("bill.refund_exceeds_payment", {
             paymentId,
@@ -565,12 +565,6 @@ export async function refundPayment(
   } finally {
     release?.();
   }
-}
-
-async function remainingKeptTip(tx: Transaction, workingOrderId: string, paymentId: string) {
-  return (await keptTipShares(tx, [workingOrderId]))
-    .filter((share) => share.paymentId === paymentId)
-    .reduce((sum, share) => sum + share.remaining - share.pending, 0);
 }
 
 function overpaidOf(balance: BillBalance) {

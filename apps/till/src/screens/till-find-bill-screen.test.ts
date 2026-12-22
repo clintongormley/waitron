@@ -3893,6 +3893,7 @@ it.each(["waiting", "balance", "pending", "cash only", "reader only", "manual on
   async (mode) => {
     const keptAt = "2026-12-01T21:41:00Z";
     const ids = ["first", "second"];
+    let readFailed = false;
     let waiting = mode === "waiting";
     const sent: string[] = [];
     const { el, fetcher } = await mount(
@@ -3919,6 +3920,7 @@ it.each(["waiting", "balance", "pending", "cash only", "reader only", "manual on
               refunds: mode === "balance" && id === "first" ? [{ state: "pending" }] : [],
             })),
           });
+        if (readFailed) return json({}, 500);
         return json({
           ...listPage([
             transactionRow({
@@ -3955,15 +3957,25 @@ it.each(["waiting", "balance", "pending", "cash only", "reader only", "manual on
     const actions = () =>
       [...sheet()!.querySelectorAll("wt-button")].filter((b) => words(b).startsWith("Refund €"));
     await vi.waitFor(() => expect(sheet()?.querySelector("wt-menu-row")).toBeTruthy());
+    if (mode === "waiting") {
+      expect(words(sheet()?.querySelector("[data-last]"))).toContain("€1.00");
+      readFailed = true;
+      await userEvent.click(sheet()!.querySelector<HTMLElement>("[data-check-again]")!);
+      await vi.waitFor(() =>
+        expect(el.shadowRoot!.querySelector("[data-list-error]")).toBeTruthy(),
+      );
+      expect(sheet()?.querySelector("[data-check-again]")).toBeTruthy();
+    }
     if (mode === "pending") {
       await userEvent.click(actions().find((b) => words(b) === "Refund €2.00 to the card")!);
-      await vi.waitFor(() =>
-        expect(words(sheet())).toContain("Refund of €1.00 waiting for the card provider"),
-      );
+      await vi.waitFor(() => expect(words(sheet())).toContain("€1.00 still waiting"));
+      expect(words(sheet())).not.toContain("Nothing was refunded");
+      expect(words(sheet())).toContain("€1.00 is waiting for the card company's answer.");
       expect(sent).toEqual(["first"]);
       expect(actions()).toEqual([]);
       const check = sheet()!.querySelector<HTMLElement>("[data-check-again]");
-      expect(check).toBeTruthy();
+      expect(check?.closest("[slot=footer]")).toBeTruthy();
+      expect(check?.getAttribute("variant")).toBe("primary");
       await userEvent.click(check!);
       await vi.waitFor(() => expect(sent).toEqual(["first", "first"]));
       const bodies = fetcher.mock.calls
@@ -3981,15 +3993,33 @@ it.each(["waiting", "balance", "pending", "cash only", "reader only", "manual on
   },
 );
 
-it.each(["cash", "card", "manual", "approval", "retry", "lost", "ordinary", "refresh"])(
+const tipRefundScenarios = [
+  "cash",
+  "card",
+  "manual",
+  "approval",
+  "retry",
+  "lost",
+  "ordinary",
+  "refresh",
+  "refused-list",
+  "refused-balance",
+  "cancel-lost",
+  "expired",
+  "stale",
+];
+it.each(tipRefundScenarios)(
   "refunds only the remaining kept shares grouped by payment (%s)",
   async (mode) => {
+    if (mode === "lost") await pageAt(1024, 844);
+    if (mode === "cancel-lost") await pageAt(390, 844);
     const destination = mode === "manual" || mode === "card" ? "card" : "cash";
     let resume!: () => void;
     const sending = new Promise<void>((resolve) => {
       resume = resolve;
     });
-    const retrying = mode === "retry" || mode === "lost";
+    const retrying =
+      mode === "retry" || mode === "lost" || mode === "cancel-lost" || mode.startsWith("refused");
     let failed = false;
     const keptAt = "2026-12-01T21:41:00Z";
     const share = (paymentId: string, refundable: string) => ({
@@ -4014,6 +4044,12 @@ it.each(["cash", "card", "manual", "approval", "retry", "lost", "ordinary", "ref
         if (pathname === "/api/bills") return json(listPage([]));
         if (pathname.startsWith("/api/adjustment-approvers"))
           return json([{ personId: "manager", displayName: "Sam" }]);
+        if (
+          failed &&
+          (mode === "refused-list" ||
+            (mode === "refused-balance" && pathname.endsWith("/payments")))
+        )
+          return json({}, 500);
         if (pathname.endsWith("/payments"))
           return json({
             total: "10.00",
@@ -4033,11 +4069,15 @@ it.each(["cash", "card", "manual", "approval", "retry", "lost", "ordinary", "ref
               receivedAt: keptAt,
             })),
           });
+        if (pathname.endsWith("/refunds") && mode === "expired")
+          return json({ error: { code: "session.required" } }, 401);
+        if (pathname.endsWith("/refunds") && mode === "stale")
+          return json({ error: { code: "bill.refund_exceeds_payment" } }, 422);
         if (mode === "cash" && pathname.endsWith("/cash/refunds")) await sending;
         if (retrying && pathname.endsWith("/card/refunds") && !failed) {
           failed = true;
           tip.keptTips![0]!.refundable = "0.00";
-          if (mode === "lost") throw new TypeError("disconnected");
+          if (mode === "lost" || mode === "cancel-lost") throw new TypeError("disconnected");
           return json({ refund: { state: "failed" } });
         }
         if (pathname.endsWith("/refunds")) {
@@ -4056,6 +4096,8 @@ it.each(["cash", "card", "manual", "approval", "retry", "lost", "ordinary", "ref
     await vi.waitFor(() => expect(sheet()?.querySelector("wt-menu-row")).toBeTruthy());
     expect(words(sheet()).match(/Kept as tip at the table by Ana, 22:41\./g)).toHaveLength(1);
     expect(words(sheet()?.querySelector("h2"))).toBe("T3");
+    const logout = vi.fn();
+    el.addEventListener("give-back-signed-out", logout);
     if (mode === "ordinary")
       expect(words(sheet()?.querySelector(".bill-order-totals"))).toContain("€21.00");
     const label = destination === "cash" ? "Refund €5.00 in cash" : "Refund €2.00 to the card";
@@ -4100,6 +4142,28 @@ it.each(["cash", "card", "manual", "approval", "retry", "lost", "ordinary", "ref
         resume();
       }
     }
+    if (mode === "expired") {
+      await vi.waitFor(() => expect(logout).toHaveBeenCalledOnce());
+      return;
+    }
+    if (mode === "stale") {
+      await vi.waitFor(() => expect(words(sheet())).toContain("The refundable tip has changed."));
+      return;
+    }
+    if (mode.startsWith("refused")) {
+      await vi.waitFor(() =>
+        expect(words(sheet()?.querySelector(".form-message"))).toContain("The refund failed"),
+      );
+      expect(words(sheet())).toContain("Give the customer €3.00 in cash.");
+      return;
+    }
+    if (mode === "cancel-lost") {
+      await vi.waitFor(() => expect(sheet()?.querySelector("[data-lost]")).toBeTruthy());
+      expect(sheet()?.querySelector("wt-form-actions")?.hasAttribute("stacked")).toBe(true);
+      await userEvent.click(sheet()!.querySelector<HTMLElement>("[data-close]")!);
+      await vi.waitFor(() => expect(words(sheet())).toContain("Give the customer €3.00 in cash."));
+      return;
+    }
     if (mode === "lost") {
       await vi.waitFor(() => expect(sheet()?.querySelector("[data-lost]")).toBeTruthy());
       expect(words(sheet()?.querySelector("[data-lost]"))).toContain("€2.00");
@@ -4107,6 +4171,10 @@ it.each(["cash", "card", "manual", "approval", "retry", "lost", "ordinary", "ref
         "error",
         expect.stringContaining("The box did not answer"),
       );
+      expect(getComputedStyle(sheet()!.querySelector("[data-lost] .total")!).fontWeight).toBe(
+        "600",
+      );
+      expect(sheet()?.querySelector("wt-form-actions")?.hasAttribute("stacked")).toBe(false);
       expect(requests(fetcher)).toHaveLength(1);
       await userEvent.click(sheet()!.querySelector<HTMLElement>("[data-send-again]")!);
     } else if (retrying) {

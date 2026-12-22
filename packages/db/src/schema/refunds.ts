@@ -35,6 +35,7 @@ export const refunds = table(
     fingerprint: label("fingerprint").notNull(),
     appliedAmount: money("applied_amount").notNull(),
     tipAmount: money("tip_amount").notNull().default(0),
+    keptTipAmount: money("kept_tip_amount").notNull().default(0),
     reason: label("reason").notNull(),
     authorizedBy: id("authorized_by").notNull(),
     requestedBy: id("requested_by").notNull(),
@@ -125,7 +126,7 @@ export const refunds = table(
     check("refunds_method_ck", enumCheck(t.method)),
     check(
       "refunds_amounts_ck",
-      sql`typeof(${t.appliedAmount}) = 'integer' and typeof(${t.tipAmount}) = 'integer' and ${t.appliedAmount} >= 0 and ${t.tipAmount} >= 0 and ${t.appliedAmount} + ${t.tipAmount} between 1 and 99999999999999`,
+      sql`typeof(${t.appliedAmount}) = 'integer' and typeof(${t.tipAmount}) = 'integer' and ${t.appliedAmount} >= 0 and typeof(${t.keptTipAmount}) = 'integer' and ${t.keptTipAmount} between 0 and ${t.tipAmount} and ${t.appliedAmount} + ${t.tipAmount} between 1 and 99999999999999`,
     ),
     check("refunds_reason_ck", sql`length(trim(${t.reason})) > 0`),
     check(

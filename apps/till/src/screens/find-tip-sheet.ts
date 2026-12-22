@@ -1,3 +1,5 @@
+import { formMessage } from "@waitron/ui";
+import { UPRIGHT_PHONE } from "../widgets/chooser-styles.js";
 import { html, nothing } from "lit";
 import {
   calendarDateKey,
@@ -27,13 +29,20 @@ import type { StaffMember } from "../api/device-session-api.js";
 import {
   cashToHandOver,
   refundedHeading,
+  refundedLines,
   refundResult,
   resultTitle,
   sumOf,
   type GivenBack,
   type RefundEnding,
 } from "../widgets/give-back-result.js";
-import { holdingReload, lostStep, refusalWords, terminalStep } from "../widgets/give-back-steps.js";
+import {
+  signInEnded,
+  holdingReload,
+  lostStep,
+  refusalWords,
+  terminalStep,
+} from "../widgets/give-back-steps.js";
 import {
   refundSubmissionFor,
   refusalOf,
@@ -106,11 +115,16 @@ export class TipRefund {
     const cash = this.#given.filter((part) => part.way === "cash");
     return {
       ...title,
-      heading: refundedHeading(this.#given),
+      heading: waiting
+        ? fill(t("give_back.waiting_amount"), {
+            amount: formatMoney(this.#parts[0]!.amount, currentLocale()),
+          })
+        : refundedHeading(this.#given),
       now: cash.length ? [cashToHandOver(sumOf(cash.map((part) => part.amount)))] : [],
       details: waiting
         ? [
-            fill(t("bill_pay.refund_waiting"), {
+            ...refundedLines(this.#given),
+            fill(t("give_back.pending"), {
               amount: formatMoney(this.#parts[0]!.amount, currentLocale()),
             }),
           ]
@@ -124,7 +138,7 @@ export class TipRefund {
     private retry: { submission: RefundSubmission | null },
     private bill: string,
     private signal: AbortSignal,
-    private refresh: (refusal?: string, ending?: RefundEnding) => Promise<void>,
+    private refresh: (refusal?: string, ending?: RefundEnding, pending?: boolean) => Promise<void>,
     public refusal?: string,
     public ending?: RefundEnding,
   ) {}
@@ -162,7 +176,7 @@ export class TipRefund {
         this.busy,
         {
           close: () => {
-            if (!this.busy) void this.refresh();
+            if (!this.busy) void this.#leaveStep();
           },
           resend: () => this.#send(),
         },
@@ -180,7 +194,7 @@ export class TipRefund {
           step.confirmed = checked;
           this.host.requestUpdate();
         },
-        back: () => void this.refresh(),
+        back: () => void this.#leaveStep(),
         record: () => {
           step.attempted = true;
           this.host.requestUpdate();
@@ -189,9 +203,13 @@ export class TipRefund {
       },
     );
   }
+  #leaveStep() {
+    return this.#given.length ? this.#finish() : this.refresh();
+  }
   checkAgain(waiting: boolean | undefined) {
     if (!waiting && !this.#pending) return nothing;
     return html`<wt-button
+      variant="primary"
       data-check-again
       .loading=${this.busy}
       .disabled=${this.busy}
@@ -268,6 +286,7 @@ export class TipRefund {
           this.#pending = submission;
           this.approval = undefined;
           this.ending = this.#result(true);
+          await this.refresh(undefined, this.ending, true);
           return;
         }
         this.#pending = undefined;
@@ -286,6 +305,9 @@ export class TipRefund {
           return;
         }
         const refusal = refusalOf(error);
+        if (signInEnded(this.host, refusal.code)) return;
+        if (refusal.code === "bill.refund_exceeds_payment")
+          return this.#finish(t("find_page.tip_changed"));
         if (!override && refusal.code === "authorization.not_permitted")
           return this.#approve(refusedRight(error));
         if (override && this.approval && refusal.code.startsWith("pin.")) {
@@ -314,12 +336,14 @@ export function tipSheet(
     error,
     refund,
     ending = refund?.ending,
+    refusal = refund?.refusal,
   }: {
     row: TransactionRow;
     timeZone: string;
     balance?: BillBalance;
     refund?: TipRefund;
     ending?: RefundEnding;
+    refusal?: string;
     error?: FailedReadView;
   },
   capabilities: readonly string[],
@@ -405,21 +429,22 @@ export function tipSheet(
         step
           ? nothing
           : html`<div class="tip-actions">
-              ${refund?.checkAgain(waiting)} ${cash} ${action(false)}
+              ${cash} ${action(false)}
               ${cash === nothing ? nothing : html`<p class="tip-permission">${t("find_page.tip_permission")}</p>`}
             </div>`
       }
+      ${formMessage(refusal ?? "")}
       <wt-form-actions
         slot="footer"
-        .error=${refund?.refusal ?? step?.footer.error ?? ""}
-        ?stacked=${!!step}
+        .error=${step?.footer.error ?? ""}
+        ?stacked=${!!step && matchMedia(UPRIGHT_PHONE).matches}
       >
         ${
           step
-            ? html`${step.footer.others} ${step.footer.main}`
+            ? html`<span slot="cancel">${step.footer.others}</span> ${step.footer.main}`
             : html`<wt-button slot="cancel" variant="secondary" ?disabled=${busy} @click=${close}
-                >${t("bill_pay.close")}</wt-button
-              >`
+                  >${t("bill_pay.close")}</wt-button
+                >${refund?.checkAgain(waiting)}`
         }
       </wt-form-actions> </wt-step-sheet
     >${refund?.approvalView()}`;

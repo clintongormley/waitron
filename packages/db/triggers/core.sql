@@ -408,6 +408,7 @@ BEGIN
     AND new.fingerprint IS old.fingerprint
     AND new.applied_amount IS old.applied_amount
     AND new.tip_amount IS old.tip_amount
+    AND new.kept_tip_amount IS old.kept_tip_amount
     AND new.reason IS old.reason
     AND new.authorized_by IS old.authorized_by
     AND new.requested_by IS old.requested_by

@@ -1,11 +1,12 @@
 import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, visuallyHiddenStyles } from "@waitron/ui";
+import { formMessageStyles, baseStyles, visuallyHiddenStyles } from "@waitron/ui";
 import { formatDateRange } from "@waitron/shared";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import { choiceChip, choiceChipStyles } from "@waitron/ui/src/components/choice-chip.js";
 import type { RefundSubmission } from "../state/bill-payment.js";
-import { refundResultStyles, type RefundEnding } from "../widgets/give-back-result.js";
+import { giveBackStyles } from "../widgets/give-back-styles.js";
+import { type RefundEnding } from "../widgets/give-back-result.js";
 import { tipSheet, TipRefund } from "./find-tip-sheet.js";
 import { billMoneyNoticeStyles } from "./bill-money-notice.js";
 import type { BillBalance } from "../api/payments-api.js";
@@ -68,7 +69,7 @@ export class TillFindBillScreen extends LitElement {
     new LocaleChangeController(this);
   }
   static override styles = [
-    refundResultStyles,
+    formMessageStyles,
     baseStyles,
     actionChoiceStyles,
     choiceChipStyles,
@@ -155,6 +156,10 @@ export class TillFindBillScreen extends LitElement {
       .retained-transactions:has(> [data-list-error]) > [data-transactions] {
         opacity: var(--wt-opacity-disabled);
       }
+      [data-tip] {
+        ${giveBackStyles}
+        --wt-form-message-margin: var(--wt-space-4) 0 0;
+      }
       [data-tip] .bill-order-totals {
         border-block-start: none;
         margin-block-start: 0;
@@ -225,6 +230,7 @@ export class TillFindBillScreen extends LitElement {
     balance?: BillBalance;
     refund?: TipRefund;
     ending?: RefundEnding;
+    refusal?: string;
     error?: FailedReadView;
   };
   #retryTip: { submission: RefundSubmission | null } = { submission: null };
@@ -248,12 +254,16 @@ export class TillFindBillScreen extends LitElement {
         this.#retryTip,
         row.workingOrderId!,
         signal,
-        async (refusal, ending) => {
+        async (refusal, ending, pending) => {
           await this.#reread();
           if (signal.aborted) return;
           const updated = this.rows.find((r) => r.transactionId === row.transactionId);
+          if (pending || (!ending && this.listError)) {
+            if (updated && this.tip) this.tip = { ...this.tip, row: updated };
+            return;
+          }
           if (!updated) {
-            if (ending) this.tip = { row, timeZone, ending };
+            if (ending) this.tip = { row, timeZone, ending, refusal };
             else this.#closeTip();
             return;
           }
@@ -269,6 +279,7 @@ export class TillFindBillScreen extends LitElement {
           row,
           timeZone,
           ending,
+          refusal,
           error: failedTillRead(error, "bill_pay.balance_unavailable"),
         };
     }

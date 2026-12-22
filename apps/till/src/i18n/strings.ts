@@ -202,6 +202,7 @@ export const en = {
   "find_page.tip_kept": "{name} kept {amount} as tip",
   "find_page.tip_cash": "{name} refunded {amount} in cash",
   "find_page.tip_card": "{name} refunded {amount} to the card",
+  "find_page.tip_changed": "The refundable tip has changed.",
   "find_page.tip_permission":
     "A cash refund needs Give cash refunds, or a PIN from someone who has it.",
 
@@ -3367,6 +3368,7 @@ export const es: Record<StringKey, string> = {
   "find_page.tip_kept": "{name} dejó {amount} de propina",
   "find_page.tip_cash": "{name} devolvió {amount} en efectivo",
   "find_page.tip_card": "{name} devolvió {amount} a la tarjeta",
+  "find_page.tip_changed": "Ha cambiado la propina que se puede devolver.",
   "find_page.tip_permission":
     "Una devolución en efectivo requiere Dar devoluciones en efectivo, o el PIN de alguien que lo tenga.",
   "tender_refund.refresh_failed":

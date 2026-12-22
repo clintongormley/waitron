@@ -1,8 +1,8 @@
-import { desc, eq, inArray, sql } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { billKeptTips, billPayments, type Transaction } from "@waitron/db";
 import { refundsOfPayments, type PaymentRefund } from "./closed-bill-money.js";
 
-export async function keptTipShares(tx: Transaction, billIds: string[]) {
+export async function keptTipShares(tx: Transaction, billIds: string[] | string) {
   if (!billIds.length) return [];
   const shares = await tx
     .select({
@@ -14,8 +14,11 @@ export async function keptTipShares(tx: Transaction, billIds: string[]) {
     })
     .from(billPayments)
     .innerJoin(billKeptTips, eq(billPayments.id, billKeptTips.billPaymentId))
-    .where(inArray(billPayments.workingOrderId, billIds))
-    .orderBy(desc(billKeptTips.keptAt), desc(sql`${billKeptTips}.rowid`));
+    .where(
+      typeof billIds === "string"
+        ? eq(billPayments.id, billIds)
+        : inArray(billPayments.workingOrderId, billIds),
+    );
   const refunds = await refundsOfPayments(tx, [...new Set(shares.map((s) => s.paymentId))]);
   const result = shares.map((share) => ({
     ...share,
@@ -23,27 +26,24 @@ export async function keptTipShares(tx: Transaction, billIds: string[]) {
     pending: 0,
     reversals: [] as { refund: PaymentRefund; amount: number }[],
   }));
-  // Use the newest eligible Keep first. An ordinary tip refunded before a
-  // later Keep cannot reduce it. Finish still counts money awaiting payout.
+  // Refunds belong to the payment. Keep the individual entries for display.
   for (const refund of refunds) {
     if (refund.state === "failed") continue;
-    let left = refund.tipAmount;
+    let left = refund.keptTipAmount;
     for (const share of result) {
       if (!left) break;
-      if (
-        share.paymentId !== refund.paymentId ||
-        share.keptAt > (refund.completedAt ?? refund.createdAt)
-      )
-        continue;
-      const amount = Math.min(left, share.remaining - share.pending);
+      if (share.paymentId !== refund.paymentId) continue;
+      const amount = Math.min(left, share.remaining);
       if (!amount) continue;
       left -= amount;
+      share.remaining -= amount;
       if (refund.state === "pending") share.pending += amount;
-      else {
-        share.remaining -= amount;
-        share.reversals.push({ refund, amount });
-      }
+      else share.reversals.push({ refund, amount });
     }
   }
   return result;
+}
+
+export async function remainingKeptTip(tx: Transaction, paymentId: string) {
+  return (await keptTipShares(tx, paymentId)).reduce((sum, share) => sum + share.remaining, 0);
 }

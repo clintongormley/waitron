@@ -581,6 +581,7 @@ export class FoundBillOpening {
       .active=${this.host.drill?.kind === "find-bill"}
       @find-bill-open=${(event: CustomEvent<{ row: BillRow }>) =>
         void this.onFindBillOpen(event.detail.row.workingOrderId)}
+      @give-back-signed-out=${() => void this.host.onLogout()}
       @find-bill-back=${() => this.host.leaveFindBill()}
       @find-transaction-open=${(event: CustomEvent<TransactionOpen>) => void this.#onFindTransactionOpen(event)}
       @find-refund-open=${(event: CustomEvent<{ saleId: string }>) => void this.#onFindRefundOpen(event)}

@@ -1928,6 +1928,7 @@ CREATE TABLE `refunds` (
 	`fingerprint` text NOT NULL,
 	`applied_amount` integer NOT NULL,
 	`tip_amount` integer DEFAULT 0 NOT NULL,
+	`kept_tip_amount` integer DEFAULT 0 NOT NULL,
 	`reason` text NOT NULL,
 	`authorized_by` text NOT NULL,
 	`requested_by` text NOT NULL,
@@ -1966,7 +1967,7 @@ CREATE TABLE `refunds` (
         or ("refunds"."bill_payment_id" is null and "refunds"."sale_id" is not null and "refunds"."tender_id" is not null)),
 	CONSTRAINT "refunds_state_ck" CHECK("refunds"."state" in ('pending', 'completed', 'failed')),
 	CONSTRAINT "refunds_method_ck" CHECK("refunds"."method" in ('cash', 'card')),
-	CONSTRAINT "refunds_amounts_ck" CHECK(typeof("refunds"."applied_amount") = 'integer' and typeof("refunds"."tip_amount") = 'integer' and "refunds"."applied_amount" >= 0 and "refunds"."tip_amount" >= 0 and "refunds"."applied_amount" + "refunds"."tip_amount" between 1 and 99999999999999),
+	CONSTRAINT "refunds_amounts_ck" CHECK(typeof("refunds"."applied_amount") = 'integer' and typeof("refunds"."tip_amount") = 'integer' and "refunds"."applied_amount" >= 0 and typeof("refunds"."kept_tip_amount") = 'integer' and "refunds"."kept_tip_amount" between 0 and "refunds"."tip_amount" and "refunds"."applied_amount" + "refunds"."tip_amount" between 1 and 99999999999999),
 	CONSTRAINT "refunds_reason_ck" CHECK(length(trim("refunds"."reason")) > 0),
 	CONSTRAINT "refunds_completed_at_ck" CHECK(("refunds"."state" = 'completed') = ("refunds"."completed_at" is not null)),
 	CONSTRAINT "refunds_failed_at_ck" CHECK(("refunds"."state" = 'failed') = ("refunds"."failed_at" is not null)),
@@ -3602,6 +3603,7 @@ BEGIN
     AND new.fingerprint IS old.fingerprint
     AND new.applied_amount IS old.applied_amount
     AND new.tip_amount IS old.tip_amount
+    AND new.kept_tip_amount IS old.kept_tip_amount
     AND new.reason IS old.reason
     AND new.authorized_by IS old.authorized_by
     AND new.requested_by IS old.requested_by
