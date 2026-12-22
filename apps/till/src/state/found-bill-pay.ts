@@ -226,7 +226,7 @@ export class FoundBillPay {
   reconcileWindow(
     id: number,
     marks: Map<string, CardOutcomeMark>,
-    close: (settled: boolean, payment?: BillPaymentView) => void,
+    close: (settled: boolean, key?: string, payment?: BillPaymentView) => void,
   ): void {
     const pay = this.host.billPaying();
     const row = this.host.collectionBill();
@@ -243,7 +243,7 @@ export class FoundBillPay {
     marks.delete(billId);
     if (balance.status !== "settled" && balance.outstanding === row.stillOwed) return;
     const payment = balance.payments.find((p) => p.submissionId === mark.windowSubmissionId);
-    close(balance.status === "settled", payment);
+    close(balance.status === "settled", mark.windowSubmissionId, payment);
     this.host.paidLate(billId);
     if (balance.status !== "settled")
       void this.#reopenChanged(billId, row.stillOwed, this.host.session(), payment);

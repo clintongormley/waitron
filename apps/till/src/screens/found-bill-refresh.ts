@@ -147,8 +147,11 @@ export function openFoundPay(
   if (current?.billId === billId && current.session === h.operatorSession())
     void openBillPay(h, current.row, current.session, true).then((opened) => {
       if (opened && current === opening.observation && current.session === h.operatorSession())
-        h.foundBillPay().reconcileWindow(opened.id, h.unknownCardOutcome, (settled, payment) => {
-          if (settled && payment && payment.state !== "received") showDecline(h, payment);
+        h.foundBillPay().reconcileWindow(opened.id, h.unknownCardOutcome, (settled, key, card) => {
+          const checks = h.paymentChecks();
+          const answer = checks.answeredBy(billId, checks.billPaying?.balance ?? undefined, key);
+          if (settled && card && card.state !== "received") showDecline(h, card);
+          else if (settled && answer !== "recorded" && answer !== "waiting") h.setErrorKey(answer);
           h.closeBillPaying();
           if (settled) void h.documentDelivery().printOwedReceipt(billId);
         });

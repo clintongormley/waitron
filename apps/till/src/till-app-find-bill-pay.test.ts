@@ -1703,7 +1703,7 @@ const windowLine = (el: TillApp) =>
     ?.textContent.trim() ?? "";
 
 it.each(["failed", "received"] as const)(
-  "Check again reports the earlier card as %s in the changed bill window and opens Pay without a refusal",
+  "reopening Pay reports the earlier card as %s in the changed bill window and leaves Pay without a refusal",
   async (state) => {
     const { el, end, getFindBill } = await unsettledCard();
     end(state, { received: "20.00", outstanding: "32.00" });
@@ -1713,12 +1713,12 @@ it.each(["failed", "received"] as const)(
 
     await vi.waitFor(() => expect(windowOf(el)?.bill?.stillOwed).toBe("32.00"));
     if (state === "failed") {
-      expect(windowLine(el)).toContain(codeMessage("bill.allocation_changed"));
+      await expect.poll(() => windowLine(el)).toContain(codeMessage("bill.allocation_changed"));
       expect(windowLine(el)).toContain(earlierDecline());
     } else {
-      expect(windowOf(el)!.shadowRoot!.querySelector("[data-pay-notice]")?.textContent).toContain(
-        t("bill_pay.late_received").replace("{amount}", money("20.00")),
-      );
+      await expect
+        .poll(() => windowOf(el)!.shadowRoot!.querySelector("[data-pay-notice]")?.textContent)
+        .toContain(t("bill_pay.late_received").replace("{amount}", money("20.00")));
       expect(windowLine(el)).toBe("");
     }
     expect((await openCollectionPay(el)).refusal).toBeNull();
@@ -5046,3 +5046,31 @@ it.each(["pending", "received", "staff change during refresh"])(
     }
   },
 );
+
+it("reports a bill settled without the earlier card when Pay opens again", async () => {
+  const { el, end } = await unsettledCard();
+  Object.assign(end("received", settled), {
+    payments: [paymentOf({ applied: "52.00", tendered: "52.00" })],
+  });
+  emit(windowOf(el)!, "find-bill-open-pay", { workingOrderId: "wo-52", check: true });
+  await expect.poll(() => windowOf(el)).toBeNull();
+  await expect.poll(() => appText(el)).toContain(t("tender.owed_changed_manual_card"));
+});
+
+it("Check again answered after Back still requests the receipt after sign-out", async () => {
+  const reply = deferred<Response>();
+  const { el, api, posts } = await readerTimedOut(false, () => reply.promise);
+  api.printReceipt = vi.fn().mockResolvedValue(undefined);
+  inDialog(el, "[data-quiet-pay-card]")!.click();
+  await expect.poll(() => posts).toHaveLength(2);
+  await closeBillPay(el);
+  await signInAgain(el);
+  const payment = { ...timeoutFor(posts).payment, state: "received" as const };
+  reply.resolve(
+    json({ outcome: "received", payment, balance: { ...settled, payments: [payment] } }),
+  );
+  await expect
+    .poll(() => api.printReceipt)
+    .toHaveBeenCalledExactlyOnceWith("wo-52", { ifOwed: true });
+  expect(ticket(el)).toBeNull();
+});

@@ -524,7 +524,9 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   [receipt request](superpowers/plans/2026-12-22-a2229-guest-two.md).
   [A2229](superpowers/plans/2026-12-21-a2229-one-pay.md) still needs payment by item.
   Check the earlier card warning when a decline leaves the balance unchanged, and the balance
-  when you reopen Pay before the reader answers.
+  when you reopen Pay before the reader answers. Check which amount the list names if the
+  bill has both an unanswered send and a reader warning. Check how a decline reports a
+  change of balance after Back and on reopening.
   Selected dishes and guest shares remain in slice 4.
   Wide Counter weighing stays inline until there is a drawing for the
   [weighing sheet](superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md#45-other-pieces-on-the-order-screen).
