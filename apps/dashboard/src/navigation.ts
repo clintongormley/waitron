@@ -1,7 +1,14 @@
 import type { StringKey } from "./i18n/strings.js";
-import { encodePathSegment, type UrlPathConfig } from "@waitron/ui";
+import { encodePathSegment, leftToBrowser, type UrlPathConfig } from "@waitron/ui";
 
-export { leftToBrowser } from "@waitron/ui";
+export { leftToBrowser };
+
+/** A link's `click`: a plain click opens it with `open`, anything else is the browser's. */
+export const openHere = (open: () => void) => (event: MouseEvent) => {
+  if (leftToBrowser(event)) return;
+  event.preventDefault();
+  open();
+};
 
 export function menuClashesAddress(menuId: string): string {
   return `/menus/menu/${encodeURIComponent(menuId)}/view/structure/filter/clashes`;

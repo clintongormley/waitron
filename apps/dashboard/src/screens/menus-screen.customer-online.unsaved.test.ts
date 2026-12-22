@@ -213,7 +213,7 @@ const online = () => page.getByRole("switch", { name: "Online", exact: true });
 const address = () => page.getByRole("textbox", { name: "Address" });
 const saveButton = () => page.getByRole("button", { name: "Save", exact: true });
 const warning = () => page.getByText("Customers cannot open this page yet.");
-const styleButton = () => page.getByRole("button", { name: "Change…", exact: true });
+const styleButton = () => page.getByRole("link", { name: "Change…", exact: true });
 const styleDialog = () => page.getByRole("dialog", { name: "Customer menu style" });
 const pageColor = () => page.getByRole("textbox", { name: "Page colour", exact: true });
 function canvasColor(root: ShadowRoot) {

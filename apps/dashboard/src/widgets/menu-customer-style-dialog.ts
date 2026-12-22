@@ -21,6 +21,7 @@ import {
   draftScopeFor,
   FormFeedback,
   leaveCoordinatorFor,
+  pressLinkOnSpace,
   saveActionState,
   submitOnEnter,
   type DraftScope,
@@ -41,6 +42,7 @@ import type { MenuApi } from "../api/menu-api.js";
 import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
 import { conjunctionList } from "../i18n/list.js";
 import { fill, t } from "../i18n/t.js";
+import { customerStylePath, openHere, venueDefaultStyle as defaultChoice } from "../navigation.js";
 import { colourValueField, colourValueStyles } from "./color-field.js";
 import { fixLineStyles } from "./fix-line-styles.js";
 import { fontPicker, readFont } from "./font-picker.js";
@@ -49,7 +51,6 @@ import "./image-upload.js";
 import type { CustomerStyleChange } from "./menu-online-save.js";
 import "./menu-online-preview.js";
 
-const defaultChoice = "venue-default";
 const colors = ["pageColor", "textColor", "headingColor"] as const;
 const fonts = ["headingFont", "textFont"] as const;
 type Color = (typeof colors)[number];
@@ -230,6 +231,15 @@ export class MenuCustomerStyleDialog extends LitElement {
     this.#fontRequests.clear();
     this.#scope?.dispose();
     super.disconnectedCallback();
+  }
+
+  #href(styleId: string | null, rename = false): string {
+    return customerStylePath(
+      this.standaloneSet ? "set-menus" : "menus",
+      this.menuId,
+      styleId,
+      rename,
+    );
   }
 
   #styleFor(id: string | null): CustomerMenuStyle | undefined {
@@ -642,8 +652,11 @@ export class MenuCustomerStyleDialog extends LitElement {
           <div class="style-controls">
             <wt-button
               variant="secondary"
+              href=${this.#href(this.choice, true)}
+              data-own-click
               ?disabled=${this.busy}
-              @click=${() => void this.#startManaging("rename")}
+              @click=${openHere(() => void this.#startManaging("rename"))}
+              @keydown=${pressLinkOnSpace}
               >${t("customer_menu.style.rename_open")}</wt-button
             >
             <wt-button
@@ -735,12 +748,15 @@ export class MenuCustomerStyleDialog extends LitElement {
       </div>
       <wt-button
         variant="secondary"
+        href=${this.#href(this.styleId)}
+        data-own-click
         ?disabled=${this.disabled || this.styles === undefined}
-        @click=${() => {
+        @click=${openHere(() => {
           this.#reset(this.styleId);
           this.open = true;
           if (this.styles) void this.#load();
-        }}
+        })}
+        @keydown=${pressLinkOnSpace}
         >${t("customer_menu.style.change")}</wt-button
       >
     </div>`;

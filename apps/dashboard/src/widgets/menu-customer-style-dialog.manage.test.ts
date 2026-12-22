@@ -4,7 +4,7 @@ import type {
   CustomerMenuStyle,
   CustomerMenuStyleCommand,
 } from "@waitron/shared";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { MenuApi } from "../api/menu-api.js";
 import { DASHBOARD_ICONS } from "../icons.js";
@@ -79,9 +79,9 @@ async function mount(
   el.addEventListener("customer-style-default-changed", (event) =>
     defaultChanged((event as CustomEvent<CustomerMenuAppearance>).detail),
   );
-  const button = page.getByRole("button", { name: "Change…", exact: true });
-  await expect.element(button).toBeEnabled();
-  await button.click();
+  const change = page.getByRole("link", { name: "Change…", exact: true });
+  await expect.element(change).toHaveAttribute("href");
+  await change.click();
   await expect.element(dialog()).toBeVisible();
   return { el, manageCustomerStyle, saveCustomerStyle, changed, defaultChanged };
 }
@@ -97,6 +97,7 @@ const deleteCancel = (el: MenuCustomerStyleDialog) =>
       .shadowRoot!.querySelector("button")!,
   );
 const button = (name: string) => page.getByRole("button", { name, exact: true });
+const renameLink = () => page.getByRole("link", { name: "Rename…", exact: true });
 const styleChoice = (current: string) =>
   page.getByRole("combobox", { name: `Style ${current}`, exact: true });
 const nameField = () => page.getByRole("textbox", { name: "Style name", exact: true });
@@ -107,6 +108,28 @@ const focusedIn = (el: MenuCustomerStyleDialog) => {
   return field?.getAttribute("name") ?? field?.hasAttribute("data-style-cancel");
 };
 
+it("Rename… links to its address; Ctrl-click leaves it to the browser; a plain click opens it here", async () => {
+  const { el } = await mount();
+  const address = "/menus/menu/menu/view/customer-menu/style/terrace/edit/rename";
+  await expect.element(renameLink()).toHaveAttribute("href", address);
+  const left: boolean[] = [];
+  const watch = (event: Event) => {
+    left.push(!event.defaultPrevented);
+    event.preventDefault();
+  };
+  window.addEventListener("click", watch);
+  onTestFinished(() => window.removeEventListener("click", watch));
+  const click = { bubbles: true, composed: true, cancelable: true };
+  renameLink()
+    .element()
+    .dispatchEvent(new MouseEvent("click", { ...click, ctrlKey: true }));
+  await el.updateComplete;
+  expect(nameField().query()).toBeNull();
+  await renameLink().click();
+  await expect.element(nameField()).toBeVisible();
+  expect(left).toEqual([true, false]);
+});
+
 it("renames the chosen style once its name changes, and stays on it", async () => {
   const { el, manageCustomerStyle } = await mount({
     manage: async (_styleId, command) => [
@@ -114,7 +137,7 @@ it("renames the chosen style once its name changes, and stays on it", async () =
       { ...terrace, name: (command as { name: string }).name },
     ],
   });
-  await button("Rename…").click();
+  await renameLink().click();
   await expect.element(nameField()).toHaveValue("Terrace");
   expect(focusedIn(el)).toBe("name");
   await expect.element(button("Rename")).toBeDisabled();
@@ -136,7 +159,7 @@ it("shows a rename refusal about the name beside the name field and keeps the ty
       throw { code: "customer_menu.style_name_taken", params: { field: "name" } };
     },
   });
-  await button("Rename…").click();
+  await renameLink().click();
   await nameField().fill("Default");
   await button("Rename").click();
   await expect.element(nameField()).toHaveAttribute("aria-invalid", "true");
@@ -151,7 +174,7 @@ it("shows a rename refusal that names no field at the bottom", async () => {
       throw { code: "connection.failed" };
     },
   });
-  await button("Rename…").click();
+  await renameLink().click();
   await nameField().fill("Garden");
   await button("Rename").click();
   await vi.waitFor(async () => expect(await messageOf(el)).toBe(codeMessage("connection.failed")));
