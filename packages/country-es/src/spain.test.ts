@@ -691,7 +691,7 @@ it.each(["03", "12", "46"])("selects the Valencian demo only in province %s", (c
 it.each(["15", "27", "32", "36"])("selects the Galician demo only in province %s", (code) => {
   const area = SPAIN.administrativeAreas.find((area) => area.code === code)!;
   expect(area.demo).toStrictEqual({ dataSet: "casa-delgado-gl", venueName: "A Casa Delgado" });
-  expect(area.defaultLocale).toBe("gl-ES");
+  expect(area.defaultLocale).toBeUndefined();
   expect(area.defaultContentLocale).toBe("gl-ES");
   expect(area.fixedReceiptLocale).toBeUndefined();
 });

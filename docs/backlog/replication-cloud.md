@@ -1022,8 +1022,7 @@ picker requires one Spanish business with no tax number or venues. Adding a venu
 existing Cloud business still needs manual address entry and wider Cloud support.
 For the [staff language release](languages.md), the watcher accepted the venue’s fallback
 language for Cloud mail on 22 December 2026 at 09:31. Check account and security notices
-before release. They can request English even at a Spanish-language venue when the recipient
-chooses Catalan, Valencian or Galician (Lane K, C125).
+before release against the [venue language rules](languages.md).
 
 Cloud installs the private package with its workflow token. Remaining: the sign-in
 rules (with A1437 and Cloud's D608), then the message list and texts (with Cloud's D610 and the
