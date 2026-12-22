@@ -3,7 +3,7 @@ import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { invoiceFallbackNote } from "../widgets/invoice-fallback-note.js";
 import { inheritEquipmentOption } from "../widgets/equipment-labels.js";
 import { equipmentTakeover } from "../widgets/equipment-dialog.js";
-import { LitElement, html, nothing } from "lit";
+import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import {
@@ -88,8 +88,8 @@ export class TillTicketView extends LitElement {
   @property({ type: Boolean, reflect: true }) historical = false;
   @property({ type: Boolean }) historicalDelivery = false;
   @property({ attribute: false }) backKey: "find_bill.title" | "action.back" = "find_bill.title";
-  /** The Find a bill row's place, time and person, when the receipt was opened from one. */
   @property() found = "";
+  @property({ attribute: false }) history?: TemplateResult;
   /** What is left to give back on each way this receipt was paid; empty until read. */
   @property({ attribute: false }) refundableTenders: RefundableTender[] = [];
   @property({ type: Boolean, attribute: "auto-refresh-bill-delivery", reflect: true })
@@ -944,7 +944,7 @@ export class TillTicketView extends LitElement {
         this.dispatchEvent(new CustomEvent("back-to-find-bill", { bubbles: true, composed: true })),
       body: html`${fullInvoiceLineNote(this.fullInvoiceLine, this.fullInvoiceLineParts)}
       ${renderReceipt(r, r.locale ?? this.invoiceLocale)} ${this.#receiptNotes(choosesPrinter)}
-      ${takenOffByNote(r)}`,
+      ${takenOffByNote(r)} ${this.history}`,
       foot: ticketActions({
         result: r,
         printActions: this.#receiptPrintActions(

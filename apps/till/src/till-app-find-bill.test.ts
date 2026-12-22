@@ -1,6 +1,6 @@
 import { html } from "lit";
 import { bill as menuBill } from "../test/set-menu-widgets.js";
-import { balanceOf, openCollectionPay } from "../test/bill-pay-app.js";
+import { balanceOf, completedBillRefund, openCollectionPay } from "../test/bill-pay-app.js";
 import { appText } from "../test/order-refusal.js";
 import {
   equipmentItem,
@@ -645,6 +645,23 @@ describe("A737 Find a bill page", () => {
     await flush(el);
     expect(ticket(el)).toBeNull();
     expect(pageOf(el)).toBeNull();
+  });
+  it("keeps fully refunded payments outside the closed bill's receipt", async () => {
+    const { el, view } = await open({
+      getTransactionReceipt: vi.fn().mockResolvedValue({
+        ...saleResult,
+        receiptPreview: [{ kind: "text", text: "Filed bill", indent: 0 }],
+      }),
+      ...completedBillRefund({ status: "settled", total: "0.00", outstanding: "0.00" }),
+    });
+    emit(view, "find-transaction-open", { row: transactionRow({ workingOrderId: "wo-4" }) });
+    await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
+    const root = ticket(el)!.shadowRoot!;
+    const amount = formatMoney("1.00", currentLocale());
+    await expect
+      .poll(() => [...root.querySelectorAll("wt-menu-row")].map((row) => row.value))
+      .toEqual([amount, "−" + amount]);
+    expect(root.querySelector("article")!.querySelector("wt-menu-row")).toBeNull();
   });
   it("uses the historical sale ID for Reprint and a different offered language", async () => {
     const reprintTransaction = vi.fn().mockResolvedValue(undefined);

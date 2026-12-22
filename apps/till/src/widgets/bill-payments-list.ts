@@ -1,3 +1,5 @@
+import type { TillApi } from "../api/client.js";
+import { until } from "lit/directives/until.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import { formMessage } from "@waitron/ui";
 import { captureText } from "./page-toasts.js";
@@ -372,6 +374,20 @@ function paymentRow(
         : nothing
     }
   </li>`;
+}
+
+export function closedBillHistory(api: TillApi, id: string | null) {
+  return id ? html`${until(readHistory(api, id), nothing)}` : undefined;
+}
+
+async function readHistory(api: TillApi, id: string) {
+  try {
+    const balance = await api.getBillBalance(id);
+    if (!balance.payments.length) return nothing;
+    return html`${billPayBalance(balance)} ${paymentHistory(balance, balance.timeZone)}`;
+  } catch {
+    return html`<p role="alert">${t("bill_pay.read_failed")}</p>`;
+  }
 }
 
 export function paymentHistory(

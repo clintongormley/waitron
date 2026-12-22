@@ -1,4 +1,5 @@
 import * as collection from "./found-bill-refresh.js";
+import { closedBillHistory } from "../widgets/bill-payments-list.js";
 import { rememberFailedCard } from "../state/counter-owed.js";
 import { isOrderGone } from "../state/counter-copies-read.js";
 import { withinLimit } from "../state/write-answer.js";
@@ -155,10 +156,10 @@ export class FoundBillOpening {
   readonly #tenderRefundAttempts = new TenderRefundAttempts();
   #tenderRefundScope?: TenderRefundScope;
   #tenderRefundSession?: TenderRefundSession;
-  /** One per sign-in and server: a window opened again before a press's answer came shares the
-   * session that sent it, which remembers the answer. */
+  /** Reopening during a refund must share the session that will receive its answer. */
   #giveBackSession?: GiveBackSession;
   #tenderRefundRead = 0;
+  #history?: TemplateResult;
 
   constructor(private readonly host: FoundBillOpeningHost) {}
 
@@ -414,6 +415,7 @@ export class FoundBillOpening {
     const session = this.host.operatorSession();
     const api = this.host.api();
     const read = ++this.#tenderRefundRead;
+    this.#history = closedBillHistory(api, receipt.workingOrderId);
     const current = () =>
       this.host.isConnected() &&
       this.host.historicalReceipt === receipt &&
@@ -439,6 +441,7 @@ export class FoundBillOpening {
         /* Storage refusal cannot keep the device signed in. */
       }
     }
+    this.#history = undefined;
     this.#tenderRefundScope = undefined;
     this.#tenderRefundSession = undefined;
     this.#giveBackSession = undefined;
@@ -472,8 +475,7 @@ export class FoundBillOpening {
     }
   }
 
-  /** With `underWay`, opens on a receipt whose give-back is under way, which may have nothing left
-   * to start: the window reads it and opens on what is left to do. */
+  /** A refund in progress can have nothing left to start. */
   openGiveBack(underWay = false, fill?: GiveBackFill): void {
     const receipt = this.host.historicalReceipt;
     const scope = this.#tenderRefundScope;
@@ -939,6 +941,7 @@ export class FoundBillOpening {
         >${message}</till-refund-acknowledgment
       >`;
     return html`<till-ticket-view
+      .history=${h.historicalReceipt ? this.#history : undefined}
       .refundable=${h.giveBackOffered()}
       .refundableTenders=${h.refundableTenders()}
       .found=${h.historicalReceipt?.kind === "invoice" ? h.historicalReceipt.found : ""}
