@@ -437,6 +437,7 @@ it("starts from the till defaults, bounds picks and keeps distinct choices on th
   expect(page.getByRole("radiogroup", { name: "Variants" }).query()).toBeTruthy();
   const toppings = page.getByRole("group", { name: "Toppings" });
   expect(toppings.query()).toBeTruthy();
+  expect(page.getByRole("heading", { name: "Toppings Choose 1 to 3" }).query()).toBeTruthy();
   await expectNoA11yViolations(customer);
   const radio = (name: string) => page.getByRole("radio", { name });
   const tick = (name: string) => page.getByRole("checkbox", { name });

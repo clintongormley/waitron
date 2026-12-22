@@ -6,6 +6,7 @@ import {
   ALLERGEN_CODES,
   DIETARY_LABELS,
   MEDIA_FILENAME,
+  choiceRuleText,
   findGuestDish,
   formatMoney,
   guestMenuWords,
@@ -92,7 +93,7 @@ function namedAllergenLabels(
   }));
 }
 
-function subheading(tag: StaticValue, text: string, language?: string) {
+function subheading(tag: StaticValue, text: string | ReturnType<typeof html>, language?: string) {
   return staticHtml`<${tag} class="subheading" lang=${language ?? nothing}>${text}</${tag}>`;
 }
 
@@ -162,6 +163,17 @@ function detailContent(
   choices?: ReturnType<ReturnType<GuestBasket["view"]>["detail"]>,
 ) {
   const money = (value: string) => formatMoney(value, language);
+  const heading = (name: string, lang?: string, min?: number, max?: number | null) =>
+    subheading(
+      tag,
+      choices
+        ? html`${name}
+            <small lang=${words.language}
+              >${choiceRuleText((key) => words.text[key]!, min, max)}</small
+            >`
+        : name,
+      lang,
+    );
   if (member.kind === "set_menu") {
     const allergens = member.lines.flatMap(({ choices }) =>
       choices.flatMap((choice) => namedAllergenLabels(choice, words)),
@@ -202,7 +214,7 @@ function detailContent(
     ${member.description ? html`<p class="description">${member.description}</p>` : nothing}
     ${
       member.variants.length
-        ? html`${subheading(tag, words.text.variants!, words.language)}
+        ? html`${heading(words.text.variants!, words.language)}
             <ul
               class="choices"
               role=${choices ? "radiogroup" : "list"}
@@ -225,7 +237,7 @@ function detailContent(
     ${member.modifiers.map((group) => {
       if (group.kind === "options") {
         return group.labels.length
-          ? html`${subheading(tag, group.name)}
+          ? html`${heading(group.name)}
             ${
               choices
                 ? html`<ul
@@ -246,7 +258,7 @@ function detailContent(
           : nothing;
       }
       return group.items.length
-        ? html`${subheading(tag, group.name)}
+        ? html`${heading(group.name, undefined, group.minPicks, group.maxPicks)}
             <ul
               class="choices"
               role=${choices ? "group" : "list"}

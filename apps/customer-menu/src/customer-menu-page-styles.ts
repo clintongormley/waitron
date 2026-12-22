@@ -383,6 +383,11 @@ export const customerMenuPageStyles = [
     .detail .set-price {
       margin: 0;
     }
+    .detail .subheading small {
+      display: inline-block;
+      font-size: var(--wt-font-size-sm);
+      font-weight: normal;
+    }
     .detail .subheading {
       margin: var(--wt-space-4) 0 var(--wt-space-2);
       color: var(--wt-menu-heading-color);

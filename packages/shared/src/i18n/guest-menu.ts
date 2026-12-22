@@ -3,6 +3,13 @@ import { nutritionLanguages, nutritionWords } from "./nutrition-names.js";
 
 // Columns are the complete EN, ES, CA and GL bundles; content names resolve separately.
 const wording = `
+modifier.rule_one|Choose one|Elige uno|Tria’n un|Escolle unha opción
+modifier.rule_optional|Optional|Opcional|Opcional|Opcional
+modifier.rule_up_to|Choose up to {n}|Elige hasta {n}|Tria’n fins a {n}|Escolle ata {n}
+modifier.rule_up_to_one|Choose up to one|Elige hasta uno|Tria’n un com a màxim|Escolle unha como máximo
+modifier.rule_exactly|Choose {n}|Elige {n}|Tria’n {n}|Escolle {n}
+modifier.rule_at_least|Choose at least {n}|Elige al menos {n}|Tria’n almenys {n}|Escolle polo menos {n}
+modifier.rule_between|Choose {min} to {max}|Elige de {min} a {max}|Tria’n de {min} a {max}|Escolle entre {min} e {max}
 maximumDish|Maximum {count}|Máximo {count}|Màxim {count}|Máximo {count}
 chooseDish|Choose {dish}|Elige {dish}|Tria {dish}|Escolle {dish}
 add|Add|Añadir|Afegeix|Engadir
