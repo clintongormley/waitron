@@ -12,7 +12,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
-import { AppError } from "@waitron/shared";
+import { AppError, type SaleId } from "@waitron/shared";
 import {
   endA4PrintJobs,
   expireInvoiceDeliveryClaims,
@@ -40,6 +40,7 @@ import {
 import {
   emailOwedCredit,
   endWaitingCreditEmail,
+  printerOfJob,
   printOwedCredit,
 } from "./reissue-credit-delivery.js";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
@@ -236,8 +237,8 @@ export async function retryEmailDelivery(
  * Replaces an A4 or email original nothing has claimed with a receipt original, in the caller's one
  * transaction: the attempt ends `switched` before the receipt is reserved, because a reservation is
  * refused while another attempt is active. A receipt original a print request sent is resent only
- * to a printer `offer` still gives. A credit owed with the invoice prints on the device's receipt
- * printer; when an email is replaced, so does one whose own email nothing has claimed.
+ * to a printer `offer` still gives. A credit owed with the invoice prints on the same printer; when
+ * an email is replaced, so does one whose own email nothing has claimed.
  */
 export async function switchToReceipt(
   tx: Transaction,
@@ -297,9 +298,10 @@ export async function switchToReceipt(
     )
     .returning({ printJobId: invoiceDeliveries.printJobId });
   if (switched.length === 0) throw new AppError("invoice_delivery.active", {});
+  let credit: SaleId[] = [];
   if (attempt.medium === "email") {
     await cancelMail(tx, `invoice:${deliveryId}`);
-    await endWaitingCreditEmail(tx, sale.id);
+    credit = await endWaitingCreditEmail(tx, sale.id);
   } else await endA4PrintJobs(tx, switched, "switched");
   if (receipt.status === "not_queued") {
     const ticket =
@@ -323,7 +325,7 @@ export async function switchToReceipt(
   // `enqueueOriginalReceipt` queues nothing when the till resolves no receipt printer.
   const made = await replayed(tx, sale.id, request.requestKey, isReceipt);
   if (made === undefined) throw new AppError("invoice_delivery.receipt_unavailable", {});
-  const own = await resolveReceiptPrinter(tx, deps.cfg.origin);
-  await printOwedCredit(tx, deps, sale.id, request.personId, own);
+  const printer = await printerOfJob(tx, made.printJobId!);
+  await printOwedCredit(tx, deps, sale.id, request.personId, printer, credit);
   return rowAttempt(made);
 }

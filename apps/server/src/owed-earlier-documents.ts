@@ -56,11 +56,12 @@ export async function deliverOwedEarlier<D extends SaleId | { saleId: SaleId }>(
   for (const document of documents) {
     const saleId = typeof document === "string" ? document : document.saleId;
     const delivered = await optionalDocument(tx, "deliverOwedEarlier", saleId, async () => {
-      const stuck = await movablePrintsOf(tx, saleId);
-      await deliver(document);
+      // First, because an original still waiting to print refuses another delivery.
       const ended = [];
-      for (const jobId of stuck) if (await endMovedPrintJob(tx, jobId)) ended.push(jobId);
+      for (const jobId of await movablePrintsOf(tx, saleId))
+        if (await endMovedPrintJob(tx, jobId)) ended.push(jobId);
       await endInvoicePrintDeliveries(tx, ended);
+      await deliver(document);
       return true;
     });
     if (delivered !== true) await recordReceiptUndelivered(tx, saleId, personId);

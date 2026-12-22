@@ -1,14 +1,25 @@
-import { and, eq, isNotNull, type SQL } from "drizzle-orm";
-import { cancelMail, invoiceDeliveries, saleReissues, sales, type Transaction } from "@waitron/db";
+import { and, eq, isNotNull, ne, not, type SQL } from "drizzle-orm";
+import {
+  invoiceDeliveries,
+  isReceiptPrinter,
+  printers,
+  printJobs,
+  receiptRollColumns,
+  saleReissues,
+  sales,
+  type Transaction,
+} from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { enqueuePrintJob, type EscSetting } from "@waitron/printing";
 import { AppError, saleId as brandSaleId, type SaleId } from "@waitron/shared";
-import { reserveInvoiceDelivery } from "./invoice-delivery.js";
-import { readReceiptEmailDeliveries } from "./invoice-delivery-status.js";
+import { readInvoicePrinterChoices } from "./document-printer-offers.js";
+import { endQueuedEmails, reserveInvoiceDelivery } from "./invoice-delivery.js";
+import { readReceiptEmailDeliveries, type PrinterOffer } from "./invoice-delivery-status.js";
+import { optionalDocument } from "./optional-document.js";
 import { deliverOwedEarlier } from "./owed-earlier-documents.js";
-import { noCompletedPrint } from "./owed-receipts.js";
-import { requireReceiptBytes } from "./receipt-print.js";
-import type { TradingContext } from "./trading-context.js";
+import { noCompletedPrint, noOriginalDelivery, printMayStillCome } from "./owed-receipts.js";
+import { requireReceiptBytes, resolveInvoicePrinter } from "./receipt-print.js";
+import type { OriginConfig, TradingContext } from "./trading-context.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import "./errors.js";
 
@@ -42,59 +53,127 @@ export async function owesInvoiceMadeFromReceipt(
   return !status.originalCompleted;
 }
 
-/** {@link creditOf}, while its original has not gone out and none is on its way. */
-async function owedCreditOf(tx: Transaction, invoiceSaleId: string): Promise<SaleId[]> {
-  const credit = await creditOf(tx, invoiceSaleId, noCompletedPrint(tx));
-  if (credit === undefined) return [];
-  // `actions.email` is null while an attempt is active, which would refuse another.
-  const status = await readReceiptEmailDeliveries(tx, credit, { emailAvailable: true });
-  return status.originalCompleted || status.actions.email === null ? [] : [credit];
+/**
+ * The printer `cfg`'s device prints full invoices on; when it has none, its receipt printer for a
+ * full invoice made from a receipt, while that invoice's original has not gone out.
+ */
+export function invoicePrinterOffer(
+  tx: Transaction,
+  cfg: Pick<OriginConfig, "origin">,
+): PrinterOffer {
+  return async ({ id }) => {
+    const printer = await resolveInvoicePrinter(tx, cfg.origin);
+    if (printer !== undefined) return [printer];
+    if (!(await owesInvoiceMadeFromReceipt(tx, id))) return [];
+    return (await readInvoicePrinterChoices(tx, cfg.origin))
+      .filter(({ own }) => own === "receipt")
+      .map(({ id, name, kind }) => ({ id, name, kind }));
+  };
 }
 
-/** Ends, as `switched`, the email nothing has claimed of the credit filed beside `invoiceSaleId`. */
-export async function endWaitingCreditEmail(tx: Transaction, invoiceSaleId: string): Promise<void> {
-  const credit = await creditOf(tx, invoiceSaleId);
-  if (credit === undefined) return;
-  const [ended] = await tx
-    .update(invoiceDeliveries)
-    .set({ status: "failed", failureCode: "switched" })
+/**
+ * {@link creditOf}, while no receipt printer has printed it, no print of it may still come out
+ * ({@link printMayStillCome}) and no email of it waits, is going or was sent. Unlike
+ * `noDeliveryDoneOrUnderway`, one whose email may have arrived is owed while an email of the
+ * invoice may have too, so sending the invoice again knowingly repeats both.
+ */
+async function owedCreditOf(tx: Transaction, invoiceSaleId: string): Promise<SaleId[]> {
+  const [uncertain] = await tx
+    .select({ id: invoiceDeliveries.id })
+    .from(invoiceDeliveries)
     .where(
       and(
-        eq(invoiceDeliveries.saleId, credit),
+        eq(invoiceDeliveries.saleId, invoiceSaleId),
         eq(invoiceDeliveries.medium, "email"),
-        eq(invoiceDeliveries.status, "queued"),
+        eq(invoiceDeliveries.designation, "original"),
+        eq(invoiceDeliveries.status, "unknown"),
       ),
     )
-    .returning({ id: invoiceDeliveries.id });
-  if (ended !== undefined) await cancelMail(tx, `invoice:${ended.id}`);
+    .limit(1);
+  const credit = await creditOf(
+    tx,
+    invoiceSaleId,
+    and(
+      noCompletedPrint(tx),
+      not(printMayStillCome(tx, sales.id)),
+      noOriginalDelivery(tx, sales.id, [
+        "queued",
+        "sending",
+        "sent",
+        ...(uncertain === undefined ? (["unknown"] as const) : []),
+      ]),
+    ),
+  );
+  return credit === undefined ? [] : [credit];
 }
 
-/** Emails the credit owed with full invoice `invoiceSaleId` to the address that invoice goes to. One
- * that cannot be sent stays, or is recorded as, not delivered. */
+/**
+ * Ends the original email, waiting for any address but `keepTo`, of the credit filed beside
+ * `invoiceSaleId`, and answers that credit, which is then owed whatever {@link owedCreditOf} says.
+ */
+export async function endWaitingCreditEmail(
+  tx: Transaction,
+  invoiceSaleId: string,
+  keepTo?: string,
+): Promise<SaleId[]> {
+  const credit = await creditOf(tx, invoiceSaleId, noCompletedPrint(tx));
+  if (credit === undefined) return [];
+  const ended = await optionalDocument(tx, "deliverReissueCredit", credit, () =>
+    endQueuedEmails(
+      tx,
+      and(
+        eq(invoiceDeliveries.saleId, credit),
+        eq(invoiceDeliveries.designation, "original"),
+        keepTo === undefined ? undefined : ne(invoiceDeliveries.recipient, keepTo),
+      )!,
+    ),
+  );
+  return ended?.length ? [credit] : [];
+}
+
+/** Emails the credit owed with full invoice `invoiceSaleId` to the address that invoice goes to,
+ * instead of any other its email still waits for. One that cannot be sent stays, or is recorded as,
+ * not delivered. */
 export async function emailOwedCredit(
   tx: Transaction,
   invoiceSaleId: string,
   request: { requestKey: string; personId: string; recipient: string },
 ): Promise<void> {
-  const owed = await owedCreditOf(tx, invoiceSaleId);
+  const moved = await endWaitingCreditEmail(tx, invoiceSaleId, request.recipient);
+  const owed = moved.length > 0 ? moved : await owedCreditOf(tx, invoiceSaleId);
   await deliverOwedEarlier(tx, owed, request.personId, (creditId) =>
     reserveInvoiceDelivery(tx, creditId, { ...request, medium: "email" }),
   );
 }
 
-/** {@link emailOwedCredit}, printing its original on receipt printer `printer`. */
+/** {@link emailOwedCredit}, printing its original on receipt printer `printer`; `moved` is the
+ * credit {@link endWaitingCreditEmail} answered, if the caller ended one. */
 export async function printOwedCredit(
   tx: Transaction,
   deps: { backend: FiscalBackend; cfg: TradingContext },
   invoiceSaleId: string,
   personId: string,
   printer: ({ id: string } & EscSetting) | undefined,
+  moved: SaleId[] = [],
 ): Promise<void> {
-  const owed = await owedCreditOf(tx, invoiceSaleId);
+  const owed = moved.length > 0 ? moved : await owedCreditOf(tx, invoiceSaleId);
   await deliverOwedEarlier(tx, owed, personId, async (creditId) => {
     if (printer === undefined) throw new AppError("receipt.no_printer", {});
     const ticket = await readTransactionReceipt(deps.backend, tx, deps.cfg, creditId);
     const bytes = await requireReceiptBytes(tx, deps.cfg, ticket, creditId, false, printer, null);
     await enqueuePrintJob(tx, printer.id, bytes, null, { saleId: creditId, receiptCopy: false });
   });
+}
+
+/** The receipt printer of print job `jobId`. */
+export async function printerOfJob(
+  tx: Transaction,
+  jobId: string,
+): Promise<({ id: string } & EscSetting) | undefined> {
+  const [printer] = await tx
+    .select({ id: printers.id, ...receiptRollColumns })
+    .from(printJobs)
+    .innerJoin(printers, and(isReceiptPrinter(), eq(printers.id, printJobs.printerId)))
+    .where(eq(printJobs.id, jobId));
+  return printer;
 }

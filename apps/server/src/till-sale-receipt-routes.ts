@@ -12,7 +12,6 @@ import {
 } from "./invoice-delivery-actions.js";
 import {
   readInvoiceDeliveryState,
-  type OfferedPrinter,
   readReceiptEmailDeliveries,
   readInvoiceDeliveries,
 } from "./invoice-delivery-status.js";
@@ -25,8 +24,8 @@ import {
   saleReceiptLayout,
   type OriginalReceiptPrint,
   readOriginalReceiptPrint,
-  resolveInvoicePrinter,
 } from "./receipt-print.js";
+import { invoicePrinterOffer } from "./reissue-credit-delivery.js";
 import { requestCfg } from "./request-config.js";
 import { requireUuidId, requireRecipient } from "./till-request-fields.js";
 import { run, runBodyIds } from "./till-api-errors.js";
@@ -176,7 +175,7 @@ export function mountTillSaleReceiptRoutes(
     }
     const state = (await readInvoiceDeliveryState(tx, sale.id, {
       emailAvailable: false,
-      printers: () => tillInvoicePrinters(tx, session),
+      printers: invoicePrinterOffer(tx, requestCfg(deps.cfg, session)),
     }))!;
     return { receipt: state.receipt, withdrawn: state.receiptPrinterWithdrawn };
   }
@@ -206,14 +205,6 @@ export function mountTillSaleReceiptRoutes(
     return sale.id;
   }
 
-  async function tillInvoicePrinters(
-    tx: Transaction,
-    session: { deviceId: string },
-  ): Promise<OfferedPrinter[]> {
-    const printer = await resolveInvoicePrinter(tx, requestCfg(deps.cfg, session).origin);
-    return printer === undefined ? [] : [printer];
-  }
-
   app.get("/api/sales/:id/deliveries", (c) =>
     run(c, log, async () => {
       const session = await requireSession(deps, c);
@@ -232,7 +223,7 @@ export function mountTillSaleReceiptRoutes(
             canEmailInvoice(tx, { kind: "sale", saleId: sale.id }, transport),
           includeInvoiceRecipientEmail: canDeliverInvoice,
           offerA4Retry: canDeliverInvoice,
-          printers: () => tillInvoicePrinters(tx, session),
+          printers: invoicePrinterOffer(tx, requestCfg(deps.cfg, session)),
           testPages: deps.testPages,
         });
       };
@@ -280,7 +271,7 @@ export function mountTillSaleReceiptRoutes(
               tx,
               { backend: deps.backend, cfg },
               { id: saleId, readTicket },
-              () => tillInvoicePrinters(tx, session),
+              invoicePrinterOffer(tx, cfg),
               { ...request, printerId, offerA4Retry: true },
             );
           const [version, ...corrections] = await receiptCopiesOf(
@@ -338,12 +329,13 @@ export function mountTillSaleReceiptRoutes(
       const body = await readJsonBody<{ requestKey?: unknown }>(c);
       const requestKey = requireBodyUuid(body.requestKey, "requestKey");
       const attempt = await withTransaction(deps.db, async (tx) => {
-        const saleId = await zonedSale(tx, session, id);
+        const own = await zonedOwnSale(tx, session, id);
+        const saleId = await receiptVersionOf(tx, id, own);
         return switchToReceipt(
           tx,
           { backend: deps.backend, cfg },
-          { id: saleId, workingOrderId: id },
-          () => tillInvoicePrinters(tx, session),
+          { id: saleId, workingOrderId: saleId === own ? id : null },
+          invoicePrinterOffer(tx, cfg),
           deliveryId,
           { requestKey, personId: session.personId },
         );
