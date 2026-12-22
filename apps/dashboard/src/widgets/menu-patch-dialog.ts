@@ -131,10 +131,12 @@ export class MenuPatchDialog extends LitElement {
   @state() private wideEdit = false;
   #layout: Element | null = null;
   #resizeFrame = 0;
+  #addressedRowPending = false;
   readonly #resize = new ResizeObserver(([entry]) => {
     cancelAnimationFrame(this.#resizeFrame);
     this.#resizeFrame = requestAnimationFrame(() => {
       this.wideEdit = entry!.contentRect.width >= 768;
+      void this.#showAddressedRow();
     });
   });
 
@@ -825,8 +827,17 @@ export class MenuPatchDialog extends LitElement {
     const key = this.#itemAddress.read(this.menuId);
     if (key === null) return;
     const target = findNode(patchTree(document, ""), key)?.target;
+    this.#addressedRowPending = target !== undefined;
     if (target) void this.#pick(target);
     else this.itemGone = true;
+  }
+
+  /** Called once the layout is measured: only the wide one makes the list its own scrolling box. */
+  async #showAddressedRow(): Promise<void> {
+    if (!this.#addressedRowPending) return;
+    this.#addressedRowPending = false;
+    await this.updateComplete;
+    this.renderRoot.querySelector(".wide nav [aria-current]")?.scrollIntoView({ block: "nearest" });
   }
 
   /** Where the form is stacked under the tree, it is scrolled to. Focus stays on a pressed tree

@@ -773,6 +773,59 @@ describe("the item in the address", () => {
     expect(request).not.toHaveBeenCalled();
   });
 
+  /** The long menu on a wide screen, once the tree is its own scrolling box. */
+  const mountWide = async () => {
+    const before = { width: window.innerWidth, height: window.innerHeight };
+    await page.viewport(1280, 600);
+    onTestFinished(() => page.viewport(before.width, before.height));
+    const el = await mount(stubApi({ getLiveMenu: vi.fn(async () => live(3, longLunch())) }));
+    await vi.waitFor(() => expect(el.shadowRoot!.querySelector(".layout.wide")).not.toBeNull());
+    const tree = el.shadowRoot!.querySelector<HTMLElement>('[data-test="tree"]')!;
+    expect(tree.scrollHeight).toBeGreaterThan(tree.clientHeight);
+    return { el, tree };
+  };
+
+  it("an item address low in a long menu brings its row into view in the wide list", async () => {
+    const behind = document.createElement("div");
+    behind.style.height = "5000px";
+    document.body.append(behind);
+    onTestFinished(() => behind.remove());
+    visit(at("offer:mi-35"));
+    const { el, tree } = await mountWide();
+    expect(heading(el)).toBe("Dish 35");
+    await vi.waitFor(() => {
+      const shown = tree.getBoundingClientRect();
+      const row = node(el, "Dish 35").getBoundingClientRect();
+      expect(row.bottom).toBeLessThanOrEqual(shown.bottom);
+      expect(row.top).toBeGreaterThanOrEqual(shown.top);
+    });
+    // Just far enough: the row is the last one shown.
+    expect(node(el, "Dish 36").getBoundingClientRect().bottom).toBeGreaterThan(
+      tree.getBoundingClientRect().bottom,
+    );
+    expect(window.scrollY).toBe(0);
+  });
+
+  it("pressing an item leaves the wide list where it is, also when its row is partly hidden", async () => {
+    visit(address);
+    const { el, tree } = await mountWide();
+    const partly = node(el, "Dish 20");
+    tree.scrollTop +=
+      partly.getBoundingClientRect().top +
+      partly.offsetHeight / 2 -
+      tree.getBoundingClientRect().bottom;
+    const shown = tree.getBoundingClientRect();
+    expect(partly.getBoundingClientRect().top).toBeLessThan(shown.bottom);
+    expect(partly.getBoundingClientRect().bottom).toBeGreaterThan(shown.bottom);
+    const scrollTop = tree.scrollTop;
+    for (const label of ["Dish 20", "Dish 18"]) {
+      await pick(el, label);
+      await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+      expect(heading(el)).toBe(label);
+      expect(tree.scrollTop).toBe(scrollTop);
+    }
+  });
+
   it("an item that has gone shows one line and clears its word", async () => {
     visit(at("offer:gone"));
     const el = await mount();
