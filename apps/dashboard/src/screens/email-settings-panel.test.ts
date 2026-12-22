@@ -71,7 +71,7 @@ it("opens a blank tab on the Enable click and removes its opener before sending 
   }
 });
 
-it("closes the blank tab and points to mail server setup when Cloud lacks approval", async () => {
+it("closes the blank tab and keeps mail server settings available when Cloud lacks approval", async () => {
   const { el, client } = await mount({ ...stored, cloudStaffEmail: false });
   const tab = { opener: window, close: vi.fn() };
   const open = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
@@ -79,8 +79,11 @@ it("closes the blank tab and points to mail server setup when Cloud lacks approv
     vi.mocked(client.startStaffEmailApproval).mockResolvedValue({ url: null });
     q(el, "[data-test=cloud-enable]")!.click();
     await vi.waitFor(() =>
-      expect(q(el, "[data-test=cloud-status]")?.textContent).toContain("mail server"),
+      expect(q(el, "[data-test=cloud-status] [role=alert]")?.textContent?.trim()).toBe(
+        "Cloud does not offer staff email approval for this box.",
+      ),
     );
+    expect(q(el, "[data-test=change]")?.checkVisibility()).toBe(true);
     expect(tab.close).toHaveBeenCalledOnce();
   } finally {
     open.mockRestore();
@@ -102,11 +105,15 @@ it("offers an administrator sign-in when Cloud approval is unavailable and the m
     vi.mocked(client.startStaffEmailApproval).mockResolvedValue({ url: null });
     q(el, "[data-test=cloud-enable]")!.click();
     await vi.waitFor(() =>
-      expect(q(el, "[data-test=cloud-status]")?.textContent).toContain(
-        "Doing so signs you out first.",
+      expect(q(el, "[data-test=cloud-status] [role=alert]")?.textContent?.trim()).toBe(
+        "Cloud does not offer staff email approval for this box.",
       ),
     );
-    q(el, "[data-test=cloud-admin-sign-in]")!.click();
+    const button = q(el, "[data-test=cloud-admin-sign-in]")!;
+    expect(button.parentElement?.textContent).toContain(
+      "Signing in as an administrator signs you out.",
+    );
+    button.click();
     expect(signIn).toHaveBeenCalledOnce();
   } finally {
     open.mockRestore();

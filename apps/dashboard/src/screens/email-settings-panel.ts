@@ -230,12 +230,10 @@ export class EmailSettingsPanel extends LitElement {
               ? "email.settings.cloud_invoices"
               : "email.settings.unavailable";
     const needsAdmin = this.cloudMessage === "email.cloud.unsupported" && view?.editable === false;
-    const cloudStatus = needsAdmin
-      ? "email.cloud.unsupported_admin"
-      : (this.cloudMessage ?? (view?.cloudStaffEmail ? "email.cloud.last_on" : "email.cloud.off"));
+    const cloudStatus =
+      this.cloudMessage ?? (view?.cloudStaffEmail ? "email.cloud.last_on" : "email.cloud.off");
     const cloudRefused = [
       "email.cloud.unsupported",
-      "email.cloud.unsupported_admin",
       "email.cloud.failed",
       "email.cloud.blocked",
     ].includes(cloudStatus);
@@ -339,8 +337,15 @@ export class EmailSettingsPanel extends LitElement {
                   @click=${() => void this.#staffEmail("check")}
                   >${t("email.cloud.check")}</wt-button
                 >
-                ${needsAdmin ? emailAdminSignIn(this, "cloud-admin-sign-in") : nothing}
-              </div>`
+              </div>
+              ${
+                needsAdmin
+                  ? html`<div class="actions">
+                      <span>${t("email.cloud.admin_sign_out")}</span>
+                      ${emailAdminSignIn(this, "cloud-admin-sign-in")}
+                    </div>`
+                  : nothing
+              }`
           : nothing
       }
       ${

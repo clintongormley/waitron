@@ -63,8 +63,7 @@ export const galicianEmail = {
   "email.cloud.on": "O correo do persoal en Cloud está activo.",
   "email.cloud.last_on":
     "O correo do persoal en Cloud estaba activo na última confirmación. Comproba o estado actual.",
-  "email.cloud.unsupported_admin":
-    "Cloud non ofrece a aprobación do correo do persoal para este servidor. Para configurar un servidor de correo cómpre iniciar sesión como administrador. A sesión actual pecharase primeiro.",
+  "email.cloud.admin_sign_out": "Se inicias sesión como administrador, pecharase a sesión actual.",
   "email.cloud.smtp":
     "O correo do persoal en Cloud está activo. Está en uso o teu servidor de correo.",
   "email.cloud.off": "O correo do persoal en Cloud aínda está desactivado.",

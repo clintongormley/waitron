@@ -1826,13 +1826,11 @@ export const en = {
   "email.cloud.on": "Cloud staff email is on.",
   "email.cloud.last_on":
     "Cloud staff email was on at the last confirmation. Check its current status.",
-  "email.cloud.unsupported_admin":
-    "Cloud does not offer staff email approval for this box. Sign in as an administrator to set up a mail server. Doing so signs you out first.",
+  "email.cloud.admin_sign_out": "Signing in as an administrator signs you out.",
   "email.cloud.smtp": "Cloud staff email is on. Your mail server is in use.",
   "email.cloud.off": "Cloud staff email is not on yet. Choose Enable Cloud staff email.",
   "email.cloud.blocked": "The browser did not open the Waitron Cloud tab.",
-  "email.cloud.unsupported":
-    "Cloud does not offer staff email approval for this box. You can set up a mail server here.",
+  "email.cloud.unsupported": "Cloud does not offer staff email approval for this box.",
   "email.cloud.failed": "Could not reach Cloud or confirm staff email.",
   "email.daily_report.heading": "Daily Sales & takings email",
   "email.daily_report.hint":
@@ -7221,15 +7219,14 @@ export const es: Record<StringKey, string> = {
   "email.cloud.on": "El correo del personal en Cloud está activado.",
   "email.cloud.last_on":
     "El correo del personal en Cloud estaba activado en la última confirmación. Comprueba su estado actual.",
-  "email.cloud.unsupported_admin":
-    "Cloud no ofrece la aprobación del correo del personal para este servidor. Inicia sesión como administrador para configurar un servidor de correo. Esto cerrará tu sesión actual.",
+  "email.cloud.admin_sign_out": "Iniciar sesión como administrador cierra tu sesión actual.",
   "email.cloud.smtp":
     "El correo del personal en Cloud está activado. Se usa tu servidor de correo.",
   "email.cloud.off":
     "El correo del personal en Cloud aún no está activado. Pulsa Activar el correo del personal en Cloud.",
   "email.cloud.blocked": "El navegador no ha abierto la pestaña de Waitron Cloud.",
   "email.cloud.unsupported":
-    "Cloud no ofrece la aprobación del correo del personal para este servidor. Puedes configurar un servidor de correo aquí.",
+    "Cloud no ofrece la aprobación del correo del personal para este servidor.",
   "email.cloud.failed": "No se ha podido contactar con Cloud o confirmar el correo del personal.",
   "email.daily_report.heading": "Correo diario de Ventas y recaudación",
   "email.daily_report.hint":

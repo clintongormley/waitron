@@ -222,8 +222,8 @@ export const catalanCloudAndEmail = {
   "email.cloud.on": "El correu del personal a Cloud està activat.",
   "email.cloud.last_on":
     "El correu del personal a Cloud estava activat en l’última confirmació. Comprova’n l’estat actual.",
-  "email.cloud.unsupported_admin":
-    "Cloud no permet aprovar el correu del personal en aquest servidor. Per configurar un servidor de correu cal iniciar sessió com a administrador. Això tancarà primer la sessió actual.",
+  "email.cloud.admin_sign_out":
+    "Si inicies la sessió com a administrador, es tancarà la sessió actual.",
   "email.cloud.smtp":
     "El correu del personal a Cloud està activat. Es fa servir el teu servidor de correu.",
   "email.cloud.off": "El correu del personal a Cloud encara no està activat.",
@@ -360,8 +360,8 @@ export const valencianCloudAndEmail = {
     "Waitron Cloud pot desbloquejar una adreça una vegada cada 30 dies. El pròxim desbloqueig estarà disponible a partir de {date}.",
   "email.cloud.approve":
     "Aprova el correu del personal a Cloud, torna ací i tria «Comprova el correu del personal a Cloud».",
-  "email.cloud.unsupported_admin":
-    "Cloud no permet aprovar el correu del personal en este servidor. Per configurar un servidor de correu cal iniciar sessió com a administrador. Això tancarà primer la sessió actual.",
+  "email.cloud.admin_sign_out":
+    "Si inicies la sessió com a administrador, es tancarà la sessió actual.",
   "email.cloud.smtp":
     "El correu del personal a Cloud està activat. S’usa el teu servidor de correu.",
   "email.cloud.unsupported": "Cloud no permet aprovar el correu del personal en este servidor.",
