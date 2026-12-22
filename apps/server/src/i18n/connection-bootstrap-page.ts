@@ -48,22 +48,22 @@ const connectionCa = {
 };
 export const CONNECTION_TEXT = {
   "gl-ES": {
-    title: "Configurar a conexión segura",
+    title: "Configura a conexión segura",
     intro: "Volve conectarte á rede do local e usa o enderezo que coñeces do teu servidor.",
     publicOnly:
       "Non introduzas aquí contrasinais nin claves de recuperación. Antes de recuperar a configuración, volve abrir a páxina por HTTPS sen avisos.",
-    repair: "Configurar a conexión segura",
-    reconnect: "Volver conectar",
+    repair: "Configura a conexión segura",
+    reconnect: "Volve conectar",
     needed: "Cómpre reparar a conexión segura do servidor.",
     spaceLow: "Queda pouco espazo no disco do servidor.",
     spaceRetry:
-      "Cando haxa máis espazo libre, escolle «Comprobar de novo» e configura a conexión segura.",
-    spaceCheckAgain: "Cando haxa máis espazo libre, escolle «Comprobar de novo».",
+      "Cando haxa máis espazo libre, escolle «Comproba de novo» e configura a conexión segura.",
+    spaceCheckAgain: "Cando haxa máis espazo libre, escolle «Comproba de novo».",
     spaceAction:
       "Waitron non pode liberar máis espazo por si só. O resto do disco contén os datos do local, as copias de seguridade gardadas neste servidor e ficheiros alleos a Waitron. {retry} Se reinstalas Waitron, o servidor comeza de cero e perdes todo o que contén, incluídas as vendas, a menos que despois restaures unha copia de seguridade.",
     busy: "Configurando a conexión…",
     ready: "Certificado listo.",
-    certificateReady: "Certificado listo. Sigue as instrucións e volve conectarte.",
+    certificateReady: "Certificado listo. Segue as instrucións e volve conectarte.",
     open: "Abre Waitron máis abaixo.",
     failed:
       "Non se puido configurar a conexión. Esta páxina non pode resolver todos os problemas de certificados.",
@@ -72,22 +72,22 @@ export const CONNECTION_TEXT = {
     serverOnly:
       "Esta páxina non pode reparar a conexión segura dun servidor en espera. Apágao e volve acendelo. Ao arrancar, renova o certificado se xa non coincide co nome ou co enderezo do servidor.",
     javascript: "Activa JavaScript no navegador e volve cargar a páxina para usar estas opcións.",
-    check: "Comprobar de novo",
-    stop: "Deter",
+    check: "Comproba de novo",
+    stop: "Detén",
     stopped: "Detívose o intento. Podes pechar esta lapela ou comprobar de novo a conexión.",
-    choiceHelp: "«Comprobar de novo» revisa a conexión sen reparala. «Deter» remata este intento.",
+    choiceHelp: "«Comproba de novo» revisa a conexión sen reparala. «Detén» remata este intento.",
     retained: "Conserva o certificado actual deste servidor.",
     retainedHelp:
       "Se este dispositivo xa confía nel, continúa abaixo. Se non, descárgao e instálao no dispositivo.",
     newTrust: "Instala o novo certificado de Waitron en cada dispositivo.",
-    newTrustHelp: "Sigue as instrucións de cada dispositivo antes de volver conectarte.",
-    download: "Descargar o certificado público",
+    newTrustHelp: "Segue as instrucións de cada dispositivo antes de volver conectarte.",
+    download: "Descarga o certificado público",
     downloadHelp:
       "Se o navegador cho pide, escolle «Conservar» ou «Descargar». Se a descarga non comeza, elimina o ficheiro waitron-ca.crt anterior das descargas e téntao de novo.",
     install: "Axuda para a instalación",
     managed:
       "Se este dispositivo bloquea a instalación do certificado, usa un do local que a permita.",
-    continue: "Continuar a Waitron",
+    continue: "Continúa a Waitron",
     warning:
       "Comproba a páxina que se abre. Continúa só se HTTPS non mostra ningún aviso de certificado.",
     language: "Idioma",
@@ -448,7 +448,7 @@ const importGl =
   "Na sección de certificados personalizados, abre «Certificados de confianza» e importa o ficheiro. Se aparece «Autoridades», permite que o certificado identifique sitios web.";
 const devicesGl: Record<DeviceId, DeviceHelp> = {
   macos: {
-    heading: "Instalar neste Mac",
+    heading: "Instala o certificado neste Mac",
     summary: "macOS — Safari, Chrome, Edge e Firefox",
     removal: [
       "En «Acceso a Llaveros», abre o certificado que coincida e comproba a pegada dixital antes de eliminalo. Revisa os chaveiros de inicio de sesión e do sistema.",
@@ -463,7 +463,7 @@ const devicesGl: Record<DeviceId, DeviceHelp> = {
     ],
   },
   windows: {
-    heading: "Instalar neste PC con Windows",
+    heading: "Instala o certificado neste PC con Windows",
     summary: "Windows — Edge, Chrome e Firefox",
     removal: [
       "En Inicio, busca «certmgr.msc» para xestionar os certificados de usuario. Abre «Entidades de certificación raíz de confianza», «Certificados» e elimina o certificado que coincida.",
@@ -479,7 +479,7 @@ const devicesGl: Record<DeviceId, DeviceHelp> = {
     ],
   },
   linux: {
-    heading: "Instalar neste PC con Linux",
+    heading: "Instala o certificado neste PC con Linux",
     summary: "Linux — Chrome, Chromium e Edge",
     removal: [
       "En cada navegador no que o instalaches, elimina o certificado que coincida da sección de certificados personalizados ou de «Autoridades».",
@@ -487,16 +487,16 @@ const devicesGl: Record<DeviceId, DeviceHelp> = {
     install: [
       "Na configuración de Chrome ou Chromium, busca «Xestionar certificados» ou abre <code>chrome://certificate-manager</code>.",
       importGl,
-      "En Edge, abre <code>edge://certificate-manager</code> e importa o ficheiro como autoridade de confianza.",
+      "En Edge, busca «Administrar certificados» na configuración ou abre <code>edge://certificate-manager</code> e importa o ficheiro como autoridade de confianza.",
       closeGl,
     ],
     notes: [
-      "Instala o ficheiro en cada navegador que uses. Firefox en Linux ten a súa propia lista. Sigue as instrucións de Firefox.",
+      "Instala o ficheiro en cada navegador que uses. Firefox en Linux ten a súa propia lista. Segue as instrucións de Firefox.",
       blockedGl,
     ],
   },
   chromeos: {
-    heading: "Instalar neste Chromebook",
+    heading: "Instala o certificado neste Chromebook",
     summary: "ChromeOS — Chrome",
     removal: [
       "Elimina o certificado que coincida no mesmo xestor de certificados no que o importaches.",
@@ -505,13 +505,13 @@ const devicesGl: Record<DeviceId, DeviceHelp> = {
     notes: [blockedGl],
   },
   android: {
-    heading: "Instalar neste teléfono ou tableta Android",
+    heading: "Instala o certificado neste teléfono ou tableta Android",
     summary: "Android — Chrome, Edge, Firefox e Samsung Internet",
     removal: [
       "Nun Pixel, abre «Encriptación e credenciais», «Credenciais de confianza», «Usuario». Noutros teléfonos, como algúns OPPO, abre o almacenamento de credenciais, os certificados de confianza e despois «Usuario». Abre o certificado que coincida e comproba a pegada dixital antes de eliminalo.",
     ],
     install: [
-      "Non abras o ficheiro descargado. Busca «certificado» nos axustes de Android e escolle «Instalar un certificado» ou a opción de instalar desde o almacenamento. Nun Pixel, abre «Seguranza e privacidade», «Máis seguranza e privacidade», «Encriptación e credenciais».",
+      "Non abras o ficheiro descargado. Busca «certificado» en «Configuración» de Android e escolle «Instalar un certificado» ou a opción de instalar desde o almacenamento. Nun Pixel, abre «Seguranza e privacidade», «Máis seguranza e privacidade», «Encriptación e credenciais».",
       "Escolle «Certificado de CA». Cando Android avise de que os teus datos non serán privados, escolle «Instalar igualmente». Confirma a túa identidade se cho pide e selecciona o ficheiro descargado.",
       swipeGl,
     ],
@@ -520,7 +520,7 @@ const devicesGl: Record<DeviceId, DeviceHelp> = {
     ],
   },
   ios: {
-    heading: "Instalar neste iPhone ou iPad",
+    heading: "Instala o certificado neste iPhone ou iPad",
     summary: "iPhone e iPad (iOS e iPadOS) — Safari, Chrome, Edge e Firefox",
     removal: [
       "Abre «Ajustes», «General», «VPN y gestión de dispositivos». Abre o perfil e comproba o certificado. Se coincide, escolle «Eliminar perfil».",
@@ -533,7 +533,7 @@ const devicesGl: Record<DeviceId, DeviceHelp> = {
     ],
   },
   "firefox-linux": {
-    heading: "Instalar en Firefox para Linux",
+    heading: "Instala o certificado en Firefox para Linux",
     summary: "Firefox en Linux — o seu propio xestor de certificados",
     removal: [
       "Na mesma lista de «Entidades», selecciona o certificado que coincida e escolle «Eliminar ou deixar de confiar…».",

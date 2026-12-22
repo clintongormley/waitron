@@ -3899,6 +3899,12 @@ function connectionWords(lang: "en" | "es" | "ca-ES" | "ca-ES-valencia" | "gl-ES
 }
 
 it("covers Galician connection, device steps and declaration messages", () => {
+  expect(CONNECTION_TEXT["gl-ES"]).toMatchObject({
+    repair: "Configura a conexión segura",
+    check: "Comproba de novo",
+    stop: "Detén",
+    reconnect: "Volve conectar",
+  });
   const english = Object.fromEntries(textLeaves("public", connectionWords("en")));
   const words = Object.fromEntries(textLeaves("public", connectionWords("gl-ES")));
   expect(Object.keys(words).sort()).toEqual(Object.keys(english).sort());

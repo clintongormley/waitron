@@ -45,7 +45,7 @@ vi.mock("@waitron/shared", async (original) => {
   };
 });
 
-it.each([...previewLocales, "en", "gl-ES", "gl"] as const)(
+it.each([...previewLocales, "en", "gl-ES", "gl", "eu-ES"] as const)(
   "prefers the %s connection link and localizes low storage",
   async (locale) => {
     const app = new Hono();
@@ -60,7 +60,7 @@ it.each([...previewLocales, "en", "gl-ES", "gl"] as const)(
       log: vi.fn(),
       freeSpace: async () => 400_000,
     });
-    const useBrowser = locale === "en" || locale === "gl";
+    const useBrowser = locale === "en" || locale === "gl" || locale === "eu-ES";
     const response = await app.request(
       "http://waitron.local:8080/" + (useBrowser ? "" : "?lang=" + locale),
       {
@@ -69,7 +69,7 @@ it.each([...previewLocales, "en", "gl-ES", "gl"] as const)(
     );
     expect(response.status).toBe(200);
     const html = await response.text();
-    if (locale === "en") {
+    if (locale === "en" || locale === "eu-ES") {
       expect(html).toContain('<html lang="en">');
       expect(html).toContain('href="?lang=gl-ES" lang="gl-ES">Galego</a>');
       expect(html).toContain(CONNECTION_TEXT.en.title);
@@ -99,7 +99,7 @@ it.each([...previewLocales, "gl-ES", "eu-ES"] as const)(
     }
   },
 );
-it.each([...previewLocales, "gl-ES"] as const)(
+it.each([...previewLocales, "gl-ES", "eu-ES"] as const)(
   "renders a missing declaration for %s",
   async (locale) => {
     const headers = { "Accept-Language": locale };
@@ -107,8 +107,9 @@ it.each([...previewLocales, "gl-ES"] as const)(
     mountDeclarationPages(legal, { root: join(empty, "absent"), build: "preview" }, vi.fn());
     const response = await legal.request("/legal/declaration", { headers });
     const html = await response.text();
-    expect(html).toContain('<html lang="' + locale + '">');
-    expect(html).toContain(DECLARATION_PAGE_WORDS[locale].noneTitle);
+    const lang = locale === "eu-ES" ? "en" : locale;
+    expect(html).toContain('<html lang="' + lang + '">');
+    expect(html).toContain(DECLARATION_PAGE_WORDS[lang].noneTitle);
   },
 );
 

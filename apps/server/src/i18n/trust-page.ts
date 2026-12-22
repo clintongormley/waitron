@@ -57,7 +57,7 @@ export const CERTIFICATE_WORDS = {
       "Se o servidor de reserva ou outro servidor aínda usa o certificado anterior, consérvao ata que ese servidor teña o novo. Se é o de reserva, agarda a que se restableza e se volva unir ao local. Despois, elimina o certificado anterior.",
     unavailable:
       "Deixa os certificados instalados como están. Descarga e instala o certificado que se mostra aquí.",
-    thumbprint: "En Windows, abre «Detalles» e compara a pegada dixital (SHA-1).",
+    thumbprint: "En Windows, abre «Detalles» e compara a pegada dixital, «Huella digital» (SHA-1).",
   },
   "ca-ES": certificateCa,
   "ca-ES-valencia": {
