@@ -119,8 +119,7 @@ export interface BillPaymentView extends OutsideCardDetails {
   refunds: BillRefundView[];
   /** What is left of it to refund: its applied money and its tip, less every refund not failed. */
   refundable: { applied: Decimal; tip: Decimal };
-  /** What it can give back without the bill owing: its tip left, and its applied money left up to
-   * what the bill is overpaid. */
+  /** Includes the remaining tip. After day close each payment can return only its own held share. */
   refundableWithoutOwing: Decimal;
   move: PaymentMove;
 }
@@ -431,7 +430,13 @@ export async function readBillBalance(
         cards.get(payment.row.id),
         advanceOf(payment),
         earlierDay && payment.row.receivedAt !== null && earlierDay(payment.row.receivedAt),
-        { tendered: tendered.has(payment.row.id), overpaid, now },
+        {
+          tendered: tendered.has(payment.row.id),
+          overpaid: undecided.length
+            ? centsToDecimal(undecided.find(({ row }) => row.id === payment.row.id)?.cents ?? 0)
+            : overpaid,
+          now,
+        },
       ),
     ),
     ...(bookingPaymentsWaiting === undefined ? {} : { bookingPaymentsWaiting }),

@@ -13,15 +13,19 @@ import type { RefundRow } from "./bill-payment-rows.js";
 
 // Direct refunds can predate the close. The tender freezes the meal share,
 // even when a later refund returns some of that meal through the sale.
+export function undecidedCentsSql(payment: SQL) {
+  return sql<number>`${payment}.applied + ${payment}.held
+        - coalesce((select sum(r.applied_amount) from refunds r
+          where r.bill_payment_id = ${payment}.id and r.state != 'failed'), 0)
+        - coalesce((select t.amount - t.tip_amount from tenders t
+          where t.bill_payment_id = ${payment}.id), 0)`;
+}
+
 export async function undecidedPayments(tx: Transaction, billId: string) {
   const rows = await tx
     .select({
       row: billPayments,
-      cents: sql<number>`${billPayments.applied} + ${billPayments.held}
-        - coalesce((select sum(r.applied_amount) from refunds r
-          where r.bill_payment_id = ${billPayments.id} and r.state != 'failed'), 0)
-        - coalesce((select t.amount - t.tip_amount from tenders t
-          where t.bill_payment_id = ${billPayments.id}), 0)`,
+      cents: undecidedCentsSql(sql`${billPayments}`),
     })
     .from(billPayments)
     .innerJoin(workingOrders, eq(workingOrders.id, billPayments.workingOrderId))

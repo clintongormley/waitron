@@ -1,3 +1,4 @@
+import { undecidedCentsSql } from "./closed-bill-money.js";
 import { keptTipShares } from "./kept-tip-shares.js";
 import { inArray, sql, type SQL } from "drizzle-orm";
 import { persons, correctivesOf, readVenueClock, type Transaction } from "@waitron/db";
@@ -109,11 +110,16 @@ const tableNames = sql`coalesce((select group_concat(j.value, ', ') from json_ea
 
 export function keptTipRelation(inZones?: OrderZoneCondition): SQL {
   return sql`with shares as (
-    select bp.working_order_id, k.kept_by, k.kept_at,
+    select bp.working_order_id, k.kept_by, k.kept_at, 'tip' as type,
       row_number() over (partition by bp.working_order_id order by k.kept_at desc,k.rowid desc) as position,
       sum(k.amount) over (partition by bp.working_order_id) as amount_cents
-    -- Start with the Keeps so this read need not visit every payment.
     from bill_kept_tips k cross join bill_payments bp on bp.id = k.bill_payment_id
+    union all
+    select bp.working_order_id, null, wo.settled_at, 'overpaid', 1,
+      sum(${undecidedCentsSql(sql`bp`)}) as amount_cents
+    from bill_payments bp join working_orders wo on wo.id = bp.working_order_id
+    where bp.held > 0 and bp.state = 'received' and wo.status = 'settled'
+    group by bp.working_order_id having amount_cents > 0
   ), bill_methods as (
     select distinct bp.working_order_id, bp.method, pay.card_last4 as last4
     from bill_payments bp left join payments pay on bp.method = 'card'
@@ -121,7 +127,7 @@ export function keptTipRelation(inZones?: OrderZoneCondition): SQL {
     where bp.state = 'received' and bp.working_order_id in (select working_order_id from shares)
   ), transactions as (
     select wo.id, wo.id as working_order_id, null as sale_id, null as refund_id,
-      k.kept_at as issued_at, sr.code || '/' || s.invoice_number as invoice_number, 'tip' as type, null as customer_name,
+      k.kept_at as issued_at, sr.code || '/' || s.invoice_number as invoice_number, k.type, null as customer_name,
       k.kept_by as operator_id, person.display_name as staff_name, k.amount_cents,
       wo.order_number, wo.bill_number, z.name as zone_name, json_array(wo.id) as scope_order_ids,
       coalesce(nullif(wo.label,''),p.name,${tableNames}) as table_name,
@@ -301,10 +307,10 @@ export async function readFindTransactions(
     amount === null
       ? sql`null`
       : sql`case when abs(r.amount_cents) = ${amount.cents} then 'amount'
-          ${query.type === "overpaid" ? sql`when r.amount_cents - coalesce((select amount from reversed where working_order_id=r.working_order_id),0) = ${amount.cents} then 'amount'` : sql``}
-          when r.type = 'tip' and exists(select 1 from bill_payments bp
+          ${query.type === "overpaid" ? sql`when r.type = 'tip' and r.amount_cents - coalesce((select amount from reversed where working_order_id=r.working_order_id),0) = ${amount.cents} then 'amount'` : sql``}
+          when r.type in ('tip','overpaid') and exists(select 1 from bill_payments bp
             where bp.working_order_id = r.working_order_id and bp.state = 'received'
-              and bp.applied + bp.tip = ${amount.cents}) then 'payment'
+              and bp.applied + bp.held + bp.tip = ${amount.cents}) then 'payment'
           when r.refund_id is null and exists(select 1 from tenders t
             where t.sale_id = r.sale_id and t.amount = ${amount.cents}) then 'payment' end`;
   const words =
@@ -349,10 +355,9 @@ export async function readFindTransactions(
   );
   return {
     rows: rows.map((row) => ({
-      ...(row.type === "tip"
-        ? { keptTips: history.get(row.id)!, billNumber: row.bill_number }
-        : {}),
-      transactionId: `${row.type === "tip" ? "tip" : row.refund_id === null ? "sale" : "refund"}:${row.id}`,
+      ...(query.type === "overpaid" ? { billNumber: row.bill_number } : {}),
+      ...(row.type === "tip" ? { keptTips: history.get(row.id)! } : {}),
+      transactionId: `${query.type === "overpaid" ? row.type : row.refund_id === null ? "sale" : "refund"}:${row.id}`,
       refundId: row.refund_id,
       saleId: row.sale_id,
       workingOrderId: row.working_order_id,

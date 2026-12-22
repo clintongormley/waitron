@@ -25,6 +25,7 @@ import { setTipsForTest } from "./testing/payment-settings.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { zeroBillHoldingMoney } from "./testing/zero-bill-holding-money.js";
 import {
+  strandedPending,
   fiscalRecordCount,
   inTx,
   partyRevisionOf,
@@ -339,6 +340,80 @@ describe("A1515 a bill left owing less than it was paid", () => {
     });
     expect(await paymentOf(paymentId)).toEqual({ applied: "15.00", tip: "0.00" });
     expect(await invoicesOf(billId)).toEqual([]);
+  });
+
+  it.each(["charge", "refund"])(
+    "waits for a card %s before holding the confirmed excess",
+    async (kind) => {
+      const { billId, paymentId } = await overpaidBill("card");
+      const submission = randomUUID();
+      const refund = () => giveBack(billId, paymentId, "2.00", submission);
+      const pending = kind === "charge" ? await strandedPending(venue, billId, 200) : undefined;
+      if (!pending) {
+        venue.card.scriptNextRefund({ made: "completed", answer: LOST });
+        expect((await refund()).json).toMatchObject({ refund: { state: "pending" } });
+      }
+      const close = async () => (await closeBillOnNextDay(venue, billId)).outcome.kind;
+      const held = () =>
+        venue.db.all(
+          sql`select sum(held) as cents from bill_payments where working_order_id = ${billId}`,
+        );
+      expect(await close()).toBe("money_moving");
+      expect(await invoicesOf(billId)).toEqual([]);
+      expect(held()).toEqual([{ cents: 0 }]);
+      if (pending) {
+        await inTx(venue, (tx) =>
+          tx
+            .update(billPayments)
+            .set({ state: "received", receivedAt: new Date().toISOString() })
+            .where(eq(billPayments.id, pending)),
+        );
+      } else {
+        expect((await refund()).json).toMatchObject({ refund: { state: "completed" } });
+      }
+      expect(await close()).toBe("issued");
+      expect(await close()).toBe("not_due");
+      expect(await invoicesOf(billId)).toEqual(["10.00"]);
+      expect(held()).toEqual([{ cents: kind === "charge" ? 700 : 300 }]);
+    },
+  );
+
+  it("only offers each card its own share of the held money", async () => {
+    const { billId, paymentIds } = await overpaidBill("card", false, ["12.00", "3.00"]);
+    expect((await closeBillOnNextDay(venue, billId)).outcome.kind).toBe("issued");
+    expect(await balanceOf(billId)).toMatchObject({
+      overpaid: "5.00",
+      payments: [
+        { id: paymentIds[0], refundableWithoutOwing: "2.00" },
+        { id: paymentIds[1], refundableWithoutOwing: "3.00" },
+      ],
+    });
+  });
+
+  it.each(["keep", "refund"])("finds the undecided balance until staff %s it", async (decision) => {
+    const { billId, paymentId } = await overpaidBill("card");
+    const { closedAt, outcome } = await closeBillOnNextDay(venue, billId);
+    expect(outcome.kind).toBe("issued");
+    const at = new Date(closedAt.getTime() + 60_000).toISOString();
+    const filter = parseTransactionsQuery(new URLSearchParams({ preset: "any", type: "overpaid" }));
+    const rows = async (q = "") =>
+      (await inTx(venue, (tx) => readFindTransactions(tx, { ...filter, q }))).rows.filter(
+        (row) => row.workingOrderId === billId,
+      );
+    expect(await rows("€15.00")).toMatchObject([{ type: "overpaid", amount: "5.00", staff: null }]);
+    const refund = (amount: string) =>
+      giveBack(billId, paymentId, amount, randomUUID(), { at, overpaid: true });
+    expect((await refund("2.00")).status).toBe(200);
+    expect(await rows("€3.00")).toMatchObject([{ type: "overpaid", amount: "3.00" }]);
+    if (decision === "keep") {
+      expect(
+        (await keepAsTip(billId, "3.00", randomUUID(), venue.appAt(clockAtIso(at)))).status,
+      ).toBe(200);
+      expect(await rows()).toMatchObject([{ type: "tip", amount: "3.00" }]);
+    } else {
+      expect((await refund("3.00")).status).toBe(200);
+      expect(await rows()).toEqual([]);
+    }
   });
 
   it("shows cash held at day close as refundable without printing it as change", async () => {
@@ -782,7 +857,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
       const { billId, paymentId } = await overpaidBill(method);
       const { closedAt } = await closeBillOnNextDay(venue, billId);
       const at = new Date(closedAt.getTime() + 60_000).toISOString();
-      const options = { at, asManager: true };
+      const options = { at, asManager: true } as const;
       const partial = await giveBack(billId, paymentId, "2.00", randomUUID(), {
         ...options,
         overpaid: true,

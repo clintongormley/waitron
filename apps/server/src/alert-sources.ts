@@ -2,7 +2,20 @@
 // polls. The registry stamps each returned alert's `kind` and `area`; a source only supplies the
 // per-alert facts.
 
-import { and, eq, exists, inArray, isNotNull, isNull, lt, notExists, or, sql } from "drizzle-orm";
+import {
+  and,
+  eq,
+  exists,
+  gt,
+  ne,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  notExists,
+  or,
+  sql,
+} from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { deliversAsFullInvoiceSql } from "./invoice-selection.js";
 import {
@@ -75,7 +88,7 @@ import {
 import { FIRST_START_PENDING, type HostStreamView } from "./stream-host.js";
 import type { SpareFollowFacts } from "./spare-follow.js";
 import { readDrawerCloseReminders } from "./drawer-close-reminders.js";
-import { excessRefunds } from "./closed-bill-money.js";
+import { excessRefunds, undecidedPayments } from "./closed-bill-money.js";
 import { readBillExcess } from "./bill-payment-rows.js";
 import { readPartyTables } from "./orders-list.js";
 import type { TtlCache } from "./ttl-cache.js";
@@ -1167,6 +1180,8 @@ export function overpaidBillAlertSource(): AlertSource {
         .select({
           id: workingOrders.id,
           partyId: parties.id,
+          tableNames: parties.tableNames,
+          status: workingOrders.status,
           openedAt: workingOrders.trustedOpenedAt,
           billName: workingOrders.billName,
           billNumber: workingOrders.billNumber,
@@ -1177,8 +1192,10 @@ export function overpaidBillAlertSource(): AlertSource {
         .leftJoin(sales, eq(sales.workingOrderId, workingOrders.id))
         .where(
           and(
-            eq(parties.state, "open"),
-            inArray(workingOrders.status, ["open", "placed"]),
+            or(
+              and(eq(parties.state, "open"), inArray(workingOrders.status, ["open", "placed"])),
+              eq(workingOrders.status, "settled"),
+            ),
             eq(workingOrders.beforeRestore, false),
             lt(workingOrders.trustedOpenedAt, startAt),
             or(isNull(sales.id), eq(sales.source, "business_day_close")),
@@ -1190,6 +1207,7 @@ export function overpaidBillAlertSource(): AlertSource {
                   and(
                     eq(billPayments.workingOrderId, workingOrders.id),
                     eq(billPayments.state, "received"),
+                    or(ne(workingOrders.status, "settled"), gt(billPayments.held, 0)),
                   ),
                 ),
             ),
@@ -1202,10 +1220,15 @@ export function overpaidBillAlertSource(): AlertSource {
       );
       const alerts: OngoingAlert[] = [];
       for (const bill of bills) {
-        const table = partyTablesName(tables.get(bill.partyId) ?? []);
+        const table = partyTablesName(bill.tableNames ?? tables.get(bill.partyId) ?? []);
         if (table === "") continue;
-        const { excess } = await readBillExcess(tx, bill.id, { receivedOnly: true });
-        if (excess === undefined) continue;
+        const excess =
+          bill.status === "settled"
+            ? centsToDecimal(
+                (await undecidedPayments(tx, bill.id)).reduce((sum, move) => sum + move.cents, 0),
+              )
+            : (await readBillExcess(tx, bill.id, { receivedOnly: true })).excess;
+        if (excess === undefined || excess === "0.00") continue;
         const { billName, billNumber } = bill;
         const billLabel = billName !== null ? "named" : billNumber !== null ? "numbered" : "plain";
         const alert = {
