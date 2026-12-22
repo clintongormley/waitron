@@ -369,7 +369,55 @@ it.each([
     root.querySelector(id)!.getBoundingClientRect(),
   );
   expect(refresh!.top - remote!.bottom).toBeGreaterThanOrEqual(space - 0.5);
-  if (stop!.top > refresh!.top + 1)
-    expect(stop!.top - refresh!.bottom).toBeGreaterThanOrEqual(space - 0.5);
-  else expect(stop!.left - refresh!.right).toBeGreaterThanOrEqual(space - 0.5);
+  const gap =
+    stop!.top > refresh!.top + 1 ? stop!.top - refresh!.bottom : stop!.left - refresh!.right;
+  expect(Math.abs(gap - space)).toBeLessThanOrEqual(0.5);
 });
+
+it.each([
+  [true, 390],
+  [true, 1280],
+  [false, 390],
+  [false, 1280],
+] as const)(
+  "asks about stopping Cloud access on lines of its own (primary %s, %i px)",
+  async (isPrimary, width) => {
+    const previous = [window.innerWidth, window.innerHeight] as const;
+    const previousLocale = currentLocale();
+    onTestFinished(async () => {
+      setLocale(previousLocale);
+      await page.viewport(...previous);
+    });
+    setLocale("en");
+    await page.viewport(width, 800);
+    const api = new DashboardApi("", async (url) =>
+      String(url).endsWith("/status")
+        ? Response.json({
+            state: "complete",
+            code: "",
+            configured: true,
+            isPrimary,
+            demo: true,
+            remoteAccessEnabled: true,
+            installation: { state: "active", revision: 1, services: [] },
+          })
+        : Response.json({ error: { code: "cloud.unavailable", params: {} } }, { status: 503 }),
+    );
+    const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
+      api,
+    });
+    const root = el.shadowRoot!;
+    const box = (selector: string) => root.querySelector(selector)!.getBoundingClientRect();
+    await expect.poll(() => root.querySelector("#stop-access")).not.toBeNull();
+    const remote = box("[aria-labelledby=remote-access-heading]");
+    expect(root.querySelector("#refresh") !== null).toBe(isPrimary);
+    expect(box("#stop-access").top).toBeGreaterThan(remote.bottom);
+    if (!isPrimary) expect(box("#stop-access").left).toBeCloseTo(remote.left, 0);
+    root.querySelector<HTMLElement>("#stop-access")!.click();
+    await expect.poll(() => root.querySelector("#confirm-stop")).not.toBeNull();
+    const question = box("[role=group]");
+    expect(question.left).toBeCloseTo(remote.left, 0);
+    expect(question.width).toBeCloseTo(remote.width, 0);
+    if (isPrimary) expect(question.top).toBeGreaterThan(box("#refresh").bottom);
+  },
+);

@@ -192,7 +192,9 @@ describe("mountSetup — setup-mode routes for an unprovisioned box", () => {
         {},
         { incoming: { socket } },
       );
-      expect(await foreign.json()).not.toHaveProperty("cloudSignInAvailable");
+      const foreignStatus = await foreign.json();
+      expect(foreignStatus).not.toHaveProperty("cloudSignInAvailable");
+      expect(foreignStatus).toHaveProperty("cloudSignInAddress", "https://box.test");
       expect((await post("start", { tab }, { origin: "https://other.test" })).status).toBe(403);
       expect(startSignIn).not.toHaveBeenCalled();
       const origin = { origin: "https://box.test" };
@@ -250,6 +252,91 @@ describe("mountSetup — setup-mode routes for an unprovisioned box", () => {
     } finally {
       socket.destroy();
     }
+  });
+
+  describe("Cloud sign-in's own address in the status", () => {
+    const own = "https://box.test";
+    const elsewhere = "https://192.0.2.4";
+    const status = async (
+      url: string,
+      {
+        available = async () => true,
+        environment = "preproduction",
+        demo = false,
+        configured = true,
+        remoteStaff = false,
+      }: {
+        available?: () => Promise<boolean>;
+        environment?: "preproduction" | "production";
+        demo?: boolean;
+        configured?: boolean;
+        remoteStaff?: boolean;
+      } = {},
+    ) => {
+      const unused = async () => {
+        throw new Error("not called");
+      };
+      const app = new Hono();
+      mountSetup(
+        app,
+        {
+          environment,
+          ...(configured && {
+            cloudSignIn: {
+              origin: own,
+              demo,
+              connection: {
+                setupSignInAvailable: available,
+                setupAddressLookup: unused,
+                setupStaffEmailStatus: unused,
+                readSetupAdmin: unused,
+                clearSetupAdmin: unused,
+                startSignIn: unused,
+                returnSignIn: unused,
+                publishSetupSignIn: unused,
+              },
+            },
+          }),
+        },
+        noopLog,
+      );
+      const socket = url.startsWith("https:") ? new TLSSocket(new Socket()) : new Socket();
+      try {
+        const reply = await app.request(
+          url + "/setup-api/status",
+          { headers: { origin: url } },
+          { incoming: { socket }, ...(remoteStaff && { remoteStaff }) },
+        );
+        const body = asRec(await reply.json());
+        return [body.cloudSignInAvailable, body.demoCloudSignInAvailable, body.cloudSignInAddress];
+      } finally {
+        socket.destroy();
+      }
+    };
+
+    it.each([
+      ["another address", elsewhere, {}],
+      ["another address, with the Demo switch on", elsewhere, { demo: true }],
+      ["plain HTTP", "http://box.test", {}],
+    ])("is sent when Setup is opened at %s", async (_name, url, options) => {
+      expect(await status(url, options)).toEqual([undefined, undefined, own]);
+    });
+
+    it.each([
+      ["at that address", own, {}, true],
+      ["on a box with no Cloud address", elsewhere, { configured: false }, undefined],
+      ["in production", elsewhere, { environment: "production" as const }, undefined],
+      ["through the remote entrance", elsewhere, { remoteStaff: true }, undefined],
+      ["when the box cannot sign in", elsewhere, { available: async () => false }, undefined],
+      [
+        "when the box cannot tell",
+        elsewhere,
+        { available: () => Promise.reject(new Error("unreadable")) },
+        undefined,
+      ],
+    ])("is left out %s", async (_name, url, options, available) => {
+      expect(await status(url, options)).toEqual([available, undefined, undefined]);
+    });
   });
 
   it("reflects the deployment environment it was given", async () => {

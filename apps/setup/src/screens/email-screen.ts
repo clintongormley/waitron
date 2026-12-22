@@ -1,4 +1,5 @@
 import { guidePageHref } from "@waitron/ui/src/guide-page-href.js";
+import { linkAddress } from "@waitron/ui/src/passkey-sign-in.js";
 import { LitElement, html, css, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -23,7 +24,7 @@ import {
 import { dispatchSetupGoto, dispatchSetupPatch } from "../events.js";
 import { invalidFieldsMessage, passwordVisibility, t, format, currentLocale } from "../i18n/t.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
-import { fieldStyles, introStyles, pairStyles } from "../form-styles.js";
+import { fieldStyles, helpLinkStyles, introStyles, pairStyles } from "../form-styles.js";
 
 type Field = keyof EmailSettingsDraft;
 const fields = ["server", "port", "encryption", "user", "password", "from"] as const;
@@ -37,6 +38,7 @@ const cloudStaffEmailMessage = {
   "not-configured": "email.cloud_not_configured",
   "signed-out": "email.cloud_signed_out",
   unavailable: "email.cloud_unavailable",
+  "wrong-address": "email.cloud_wrong_address",
 } as const;
 export type CloudStaffEmailCheck = CloudStaffEmailStatus | keyof typeof cloudStaffEmailMessage;
 
@@ -47,6 +49,7 @@ export class SetupEmailScreen extends LitElement {
     pageTitleStyles,
     fieldStyles,
     introStyles,
+    helpLinkStyles,
     pairStyles,
     css`
       :host {
@@ -74,6 +77,7 @@ export class SetupEmailScreen extends LitElement {
   @property({ attribute: false }) email?: EmailSettingsDraft;
   @property() errorMessage?: string;
   @property({ attribute: false }) cloudStaffEmailCheck?: CloudStaffEmailCheck;
+  @property() cloudSignInAddress = "";
   @property({ attribute: false }) retryCloudStaffEmail?: () => void;
   @property({ type: Boolean }) cloudStaffEmail = false;
   @property() adminEmail = "";
@@ -301,6 +305,7 @@ export class SetupEmailScreen extends LitElement {
           : "";
     const error = [reason, invalidFieldsMessage(marked.size)].filter(Boolean).join(" ");
     const cloudCheck = this.cloudStaffEmailCheck;
+    const signIn = { address: this.cloudSignInAddress };
     return html`<h1>${t("email.heading")}</h1>
       <p class="intro">
         ${format(skipMailServer ? "email.intro_optional" : "email.intro", {
@@ -313,7 +318,7 @@ export class SetupEmailScreen extends LitElement {
         tabindex="-1"
         data-test="cloud-staff-email-status"
       >
-        ${cloudCheck && cloudCheck !== "available" ? html`<p class="cloud-detail">${t(cloudStaffEmailMessage[cloudCheck])}</p>` : nothing}
+        ${cloudCheck && cloudCheck !== "available" ? html`<p class="cloud-detail">${linkAddress(format(cloudStaffEmailMessage[cloudCheck], signIn), signIn)}</p>` : nothing}
       </div>
       ${
         cloudCheck === "failed"

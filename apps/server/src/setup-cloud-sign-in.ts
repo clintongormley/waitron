@@ -43,14 +43,24 @@ function sessionFrom(c: Context): string | undefined {
   return cookie && /^[\w-]{42}[AEIMQUYcgkosw048]$/.test(cookie) ? cookie : undefined;
 }
 
-export async function setupCloudSignInAvailable(c: Context, deps: SetupCloudSignIn, log: Logger) {
-  if (!onSetupOrigin(c, deps)) return false;
+export async function setupCloudSignInStatus(
+  c: Context,
+  deps: SetupCloudSignIn,
+  log: Logger,
+  allowDemo: boolean,
+) {
+  if (isRemoteStaffRequest(c)) return;
   try {
-    return await deps.connection.setupSignInAvailable();
+    if (!(await deps.connection.setupSignInAvailable())) return;
   } catch (error) {
     log("warn", "cloud.refresh_failed", { errorCode: codeOf(error) });
-    return false;
+    return;
   }
+  if (!onSetupOrigin(c, deps)) return { cloudSignInAddress: deps.origin };
+  return {
+    cloudSignInAvailable: true,
+    ...(deps.demo && allowDemo && { demoCloudSignInAvailable: true }),
+  };
 }
 
 export function mountSetupCloudSignIn(

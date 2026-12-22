@@ -32,6 +32,8 @@ export interface SetupStatus {
   developmentMode?: boolean;
   cloudSignInAvailable?: boolean;
   demoCloudSignInAvailable?: boolean;
+  /** Where this box can sign in to Cloud, sent only when Setup is open at another address. */
+  cloudSignInAddress?: string;
   errorReportExample?: string;
   needs: string[];
   operationBlocked?: boolean;

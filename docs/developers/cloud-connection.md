@@ -147,7 +147,8 @@ accepts only a `.local` name or a private IPv4 address as that origin, and refus
 any other. A test Cloud that lists one box's key accepts only the return address listed with it.
 
 Setup offers sign-in only when it is opened at that origin. From another of the box's addresses,
-Cloud services refuses to start sign-in and links to that origin. To offer it in Demo setup as well,
+Prepare's email step names that origin as a link, and Cloud services refuses to start sign-in and
+links to it. To offer it in Demo setup as well,
 set `WAITRON_DEMO_CLOUD_SIGN_IN=enabled`; a box installed from USB never offers it in Demo.
 
 The box creates its key after Setup accepts the administrator details and saves the key with the
