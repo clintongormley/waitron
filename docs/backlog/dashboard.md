@@ -141,13 +141,6 @@ box at `https://waitron.local`. What is left needs an iPhone, a security key or 
 
 ## Bundle: Form implementation leftovers
 
-- **Report a problem repeats a marked field above its buttons** (found in A2227, 2026-12-21). When the
-  description is too long or holds an unsupported character, the window marks the box and also shows
-  a line above the buttons: "Check your description." on the Dashboard and in setup, "The description
-  was not accepted." on the till. A dialog shows no such line ([DESIGN.md](../../DESIGN.md), Error;
-  [Forms](../developers/design-system.md#forms)). The words under the box can stay: a field's own
-  message may say what to enter. All three use `packages/ui/src/components/wt-report-dialog.ts`, so
-  removing its `invalid` words fixes them together.
 - **Loose ends left by C47 (#838/#839/#840/#841).**
   [Detail](dashboard.md#loose-ends-left-by-c47-838839840841)
 

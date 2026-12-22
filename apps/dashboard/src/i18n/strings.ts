@@ -299,7 +299,6 @@ export const en = {
   "problem_report.warning":
     "Your description may identify someone. Do not include passwords, payment details or personal information.",
   "problem_report.preview": "Report preview",
-  "problem_report.invalid": "Check your description.",
   "problem_report.description_invalid":
     "Use up to 2,000 characters and remove unsupported characters.",
   "problem_report.download": "Download report",
@@ -5665,7 +5664,6 @@ export const es: Record<StringKey, string> = {
   "problem_report.warning":
     "Tu descripción puede identificar a alguien. No incluyas contraseñas, datos de pago ni información personal.",
   "problem_report.preview": "Vista previa del informe",
-  "problem_report.invalid": "Revisa la descripción.",
   "problem_report.description_invalid":
     "Usa hasta 2000 caracteres y elimina los caracteres no admitidos.",
   "problem_report.download": "Descargar informe",

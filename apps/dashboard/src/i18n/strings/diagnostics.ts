@@ -27,7 +27,6 @@ export const catalanDiagnostics = {
   "problem_report.warning":
     "La descripció pot identificar algú. No hi incloguis contrasenyes, dades de pagament ni informació personal.",
   "problem_report.preview": "Previsualització de l’informe",
-  "problem_report.invalid": "La descripció no és vàlida.",
   "problem_report.description_invalid":
     "La descripció supera els 2.000 caràcters o conté caràcters no admesos.",
   "problem_report.download": "Descarrega l’informe",

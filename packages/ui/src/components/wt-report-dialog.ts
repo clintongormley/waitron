@@ -1,8 +1,7 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import type { LeaveReason } from "@waitron/ui-core/unsaved-changes";
-import { baseStyles } from "../base-styles.js";
-import { FormFeedback } from "../form-feedback.js";
+import { baseStyles, visuallyHiddenStyles } from "../base-styles.js";
 import type { WtModal } from "./wt-modal.js";
 import "./wt-modal.js";
 import "./wt-textarea.js";
@@ -27,7 +26,6 @@ export interface ReportDialogCopy {
   warning: string;
   description: string;
   preview: string;
-  invalid: string;
   cancel: string;
   download: string;
   cloud?: {
@@ -53,6 +51,9 @@ export class WtReportDialog extends LitElement {
       p {
         margin: 0 0 var(--wt-space-3);
       }
+      .description-notice {
+        ${visuallyHiddenStyles}
+      }
       .cloud-status {
         flex-basis: 100%;
       }
@@ -70,7 +71,6 @@ export class WtReportDialog extends LitElement {
   @state() private cloudPreview?: CloudAttachment;
   @state() private delivery?: "sending" | "sent" | "queued" | "refused";
   @state() private descriptionDelivery?: "waiting" | "queued";
-  private readonly feedback = new FormFeedback(this);
   @query("wt-modal") private modal!: WtModal;
   private cloudRequest?: AbortController;
   private descriptionBusy = false;
@@ -186,7 +186,6 @@ export class WtReportDialog extends LitElement {
           ? cloudCopy?.descriptionRefused
           : cloudCopy?.refused
         : this.downloadError;
-    const fields = new Set(invalid && this.delivery !== "refused" ? ["description"] : []);
     return html`<wt-modal
       size="standard"
       .open=${this.open}
@@ -208,6 +207,7 @@ export class WtReportDialog extends LitElement {
       }
       <p>${c.warning}</p>
       ${cloudCopy ? html`<p>${this.cloudPreview?.admin ? cloudCopy.descriptionDirect : cloudCopy.descriptionReview}</p>` : nothing}
+      <span class="description-notice" aria-live="polite">${this.validationError}</span>
       <wt-textarea
         name="problemDescription"
         .label=${c.description}
@@ -215,12 +215,13 @@ export class WtReportDialog extends LitElement {
         .error=${this.validationError}
         @wt-change=${this.edited}
       ></wt-textarea>
-      ${cloudCopy ? html`<p>${c.preview}</p>` : nothing}
-      <wt-text-preview .label=${c.preview} .text=${this.preview}></wt-text-preview>
-      <wt-form-actions
-        slot="footer"
-        .error=${this.feedback.message({ report: fields.size ? undefined : feedback }, fields, c.invalid)}
-      >
+      ${
+        this.preview
+          ? html`${cloudCopy ? html`<p>${c.preview}</p>` : nothing}
+              <wt-text-preview .label=${c.preview} .text=${this.preview}></wt-text-preview>`
+          : nothing
+      }
+      <wt-form-actions slot="footer" .error=${feedback ?? ""}>
         <wt-button slot="cancel" variant="secondary" @click=${this.cancel}>${c.cancel}</wt-button>
         ${
           cloudCopy
