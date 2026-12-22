@@ -1,3 +1,4 @@
+import { t } from "../i18n/t.js";
 import { afterEach, expect, it } from "vitest";
 import { codeMessage } from "../i18n/codes.js";
 import type {
@@ -45,10 +46,14 @@ it.each(cases)(
     await expect
       .poll(() =>
         state === "failed load"
-          ? root.querySelector("wt-form-actions")!.error
+          ? root.querySelector("[data-first-read-failed] [role=alert]")?.textContent?.trim()
           : root.querySelectorAll("input").length,
       )
-      .toBe(state === "failed load" ? codeMessage("management.request_invalid") : 2);
+      .toBe(
+        state === "failed load"
+          ? `${t("device_profiles.load_failed")} ${codeMessage("management.request_invalid")}`
+          : 2,
+      );
     const dialog = root.querySelector("wt-dialog")!;
     await dialog.updateComplete;
     expect(dialog.shadowRoot!.querySelector("dialog")!.open).toBe(true);

@@ -173,7 +173,7 @@ it("Add another reader with nothing ticked makes no request and asks nothing", a
   expect(events).toEqual(["equipment-profiles-add-another", "equipment-profiles-closed"]);
 });
 
-it("keeps Add another reader beside Try again when the profiles fail to load", async () => {
+it("keeps Add another reader available with Try again when the profiles fail to load", async () => {
   const save = vi.fn();
   const { el } = await mountWidget<EquipmentProfilePicker>("dashboard-equipment-profile-picker", {
     assignment: {
@@ -184,10 +184,18 @@ it("keeps Add another reader beside Try again when the profiles fail to load", a
     },
   });
   const actions = () => el.shadowRoot!.querySelector("wt-form-actions")!;
-  await expect.poll(() => actions().error).toBe(codeMessage("management.request_invalid"));
+  await expect
+    .poll(() =>
+      el.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")?.textContent?.trim(),
+    )
+    .toBe(`${t("device_profiles.load_failed")} ${codeMessage("management.request_invalid")}`);
+  expect(actions().error).toBe("");
   expect(
     [...actions().querySelectorAll("wt-button")].map((button) => button.textContent?.trim()),
-  ).toEqual([t("equipment_profiles.add_another_reader"), t("equipment_profiles.retry")]);
+  ).toEqual([t("equipment_profiles.add_another_reader")]);
+  expect(el.shadowRoot!.querySelector("[data-first-read-retry]")?.textContent?.trim()).toBe(
+    t("equipment_profiles.retry"),
+  );
   const addAnother = actions().querySelector<HTMLElement & { disabled: boolean }>(
     "[data-test=add-another-reader]",
   )!;

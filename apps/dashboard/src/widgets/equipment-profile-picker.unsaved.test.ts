@@ -42,10 +42,16 @@ it("retries a refused profile load and explains an empty choice list", async () 
     { assignment: { kind: "reader", name: "Restored card reader", load, save } },
   );
   const actions = () => el.shadowRoot!.querySelector("wt-form-actions")!;
-  await expect.poll(() => actions().error).toBe(codeMessage("management.request_invalid"));
-  const retry = actions().querySelector('wt-button[variant="primary"]')!;
+  await expect
+    .poll(() =>
+      el.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")?.textContent?.trim(),
+    )
+    .toBe(`${t("device_profiles.load_failed")} ${codeMessage("management.request_invalid")}`);
+  expect(actions().error).toBe("");
+  const retry = el.shadowRoot!.querySelector("[data-first-read-retry]")!;
   expect(retry.textContent?.trim()).toBe(t("equipment_profiles.retry"));
   await userEvent.click(retry);
+  expect(save).not.toHaveBeenCalled();
   await expect
     .poll(() => el.shadowRoot!.querySelector("wt-card .empty-read-message")?.textContent)
     .toContain(t("equipment_profiles.empty"));
