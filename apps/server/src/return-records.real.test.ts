@@ -55,6 +55,7 @@ import {
 } from "@waitron/fiscal-verifactu/test/sif-fixture.js";
 import {
   altaFor,
+  setFixtureTotals,
   seedNode,
   seedSale,
   type SeededNode,
@@ -1275,24 +1276,16 @@ it.each([1000, 900, 2001])(
           vatBreakdown: [{ rate: "10.00", base, tax }],
         });
         const pending = await originalFor(old.db, source, saleId);
-        Object.assign(pending.input.Desglose[0]!, {
-          BaseImponibleOimporteNoSujeto: base,
-          CuotaRepercutida: tax,
-          TipoImpositivo: "10.00",
-        });
-        pending.input.CuotaTotal = tax;
-        pending.input.ImporteTotal = tip ? "10.00" : "20.00";
+        setFixtureTotals(pending, { base, tax, rate: "10.00", total: tip ? "10.00" : "20.00" });
         await withTransaction(old.db, (tx) => appendToChain(tx, source.nodeId, pending));
-        await old.db
-          .insert(tenders)
-          .values({
-            id: tenderId,
-            saleId,
-            method: "cash",
-            amount: 2000,
-            tipAmount: tip,
-            settledAt,
-          });
+        await old.db.insert(tenders).values({
+          id: tenderId,
+          saleId,
+          method: "cash",
+          amount: 2000,
+          tipAmount: tip,
+          settledAt,
+        });
         await old.db.insert(saleSettlements).values({ saleId, settledAt });
         await seedPerson(old.db, { id: actor.requestedBy, displayName: "Cashier" });
         await seedPerson(old.db, { id: actor.authorizedBy, displayName: "Manager" });

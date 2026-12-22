@@ -280,3 +280,16 @@ export function anulacionFor(
     input,
   };
 }
+
+export function setFixtureTotals(
+  record: ReturnType<typeof altaFor>,
+  figures: { base: string; tax: string; rate: string; total: string },
+) {
+  Object.assign(record.input.Desglose[0]!, {
+    BaseImponibleOimporteNoSujeto: figures.base,
+    CuotaRepercutida: figures.tax,
+    TipoImpositivo: figures.rate,
+  });
+  record.input.CuotaTotal = figures.tax;
+  record.input.ImporteTotal = figures.total;
+}
