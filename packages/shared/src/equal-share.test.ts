@@ -35,10 +35,11 @@ describe("equalShare: the available amount divided by the people still to pay, r
     expect(equalShare(d("10.00"), 3)).toBe("3.34");
   });
 
-  it("matches D16's 'floor, then one extra cent to the first C mod n' for every amount to €30.00 and n to 12", () => {
-    const mismatches: string[] = [];
-    for (let cents = 0; cents <= 3000; cents += 1) {
-      for (let n = 1; n <= 12; n += 1) {
+  it.each(Array.from({ length: 12 }, (_, index) => index + 1))(
+    "matches D16's 'floor, then one extra cent to the first C mod n' for every amount to €30.00 and n = %i",
+    (n) => {
+      const mismatches: string[] = [];
+      for (let cents = 0; cents <= 3000; cents += 1) {
         const floor = Math.floor(cents / n);
         const extra = cents % n;
         let left = cents;
@@ -52,9 +53,9 @@ describe("equalShare: the available amount divided by the people still to pay, r
           left -= expected;
         }
       }
-    }
-    expect(mismatches).toEqual([]);
-  });
+      expect(mismatches).toEqual([]);
+    },
+  );
 
   it("refuses a share among fewer than one person", () => {
     const error = thrown(() => equalShare(d("10.00"), 0));
