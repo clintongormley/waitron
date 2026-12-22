@@ -43,7 +43,9 @@ it("keeps Delete available after a failed impact read and shows any write refusa
     },
     saveSeasons,
   });
-  await expect.poll(impact).toContain("Which departments lose hours could not be read.");
+  await expect
+    .poll(() => actions().textContent)
+    .toContain("Which departments lose hours could not be read.");
   const shared = dialog();
   expect(shared).not.toBeNull();
   expect(shared!.copy?.heading).toBe("Delete Spring?");
@@ -88,7 +90,9 @@ it("reads the new impact and asks for confirmation again after the business-day 
   });
   await expect.poll(impact).toContain("for Deli");
   await userEvent.click(confirm());
-  await expect.poll(impact).toContain("Checking what changes");
+  await expect
+    .poll(() => actions().querySelector("[role=status]")?.textContent)
+    .toContain("Checking what changes");
   expect(confirm().disabled).toBe(true);
   await expect
     .poll(() => actions().activeElement)
@@ -102,4 +106,32 @@ it("reads the new impact and asks for confirmation again after the business-day 
     [{ save: [], delete: ["spring"] }, 4],
     [{ save: [], delete: ["spring"] }, 5],
   ]);
+});
+
+it("retries the failed clock refresh without repeating Delete", async () => {
+  const saveSeasons = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "hours.clock_changed" })
+    .mockResolvedValue([]);
+  await mount({
+    readOpeningHours: vi
+      .fn()
+      .mockRejectedValueOnce(new Error())
+      .mockResolvedValue({ ...opening(), clockRevision: 7 }),
+    readSeasonDeleteImpact: vi
+      .fn()
+      .mockResolvedValueOnce({ departments: [] })
+      .mockResolvedValue({ departments: [{ id: "d", name: "Deli" }] }),
+    saveSeasons,
+  });
+  await expect.poll(impact).toContain("No department");
+  await userEvent.click(confirm());
+  const retry = () => actions().querySelector<HTMLElement>("[data-first-read-retry]");
+  await expect.poll(retry).not.toBeNull();
+  await userEvent.click(retry()!);
+  await expect.poll(impact).toContain("for Deli");
+  expect(retry()).toBeNull();
+  expect(saveSeasons).toHaveBeenCalledOnce();
+  await userEvent.click(confirm());
+  expect(saveSeasons).toHaveBeenLastCalledWith({ save: [], delete: ["spring"] }, 7);
 });
