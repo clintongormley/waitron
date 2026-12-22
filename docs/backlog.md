@@ -750,8 +750,8 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   Dashboard Returned invoices, and Find a bill’s cancellation and refund labels are staged for Catalan and Valencian.
   Dashboard Staff roles, staffing needs, the rota, Hours and approvals also have staged wording in both languages.
   Trust, secure connection setup, Cloud sign-in returns, declaration errors and print agent setup
-  are staged in Catalan and Valencian. At release, lane K must update both the print agent’s
-  language detector and its choice of wording in `apps/print-agent/src/setup-page.ts`.
+  are staged in Catalan and Valencian. Print agent setup also has Galician wording.
+  Check browser preferences against the staff language list at release.
   The Dashboard product list uses its translated loading message for screen readers. Add a device uses the waiting message beside the spinner.
   Both languages also cover Dashboard Cancellations and discounts, Adjustment report and Bookings in preview.
   On the Modules screen, both previews cover module names, filters, on/off controls, restart messages, Disconnect and the Stripe and SumUp connection forms.
@@ -784,7 +784,7 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   The Setup, Dashboard and till catalogues, Dashboard and till refusals, and till help are staged in Galician.
   The shared table controls now have Galician wording in preview. The Dashboard and till
   previews include Catalan and Valencian time zone notices. The till also has printer errors in both languages.
-  Local attendance, monthly hours and daily report emails have staged Catalan and Valencian wording.
+  Local attendance and monthly hours emails have staged Catalan and Valencian wording.
   Full invoices in either language use it for the privacy notice through the venue’s mail server.
   Local box alert emails have staged Catalan and Valencian wording.
   Local account, security, role and certificate reminder emails are staged in Catalan, Valencian and Galician.
@@ -792,6 +792,7 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   sales page and drawer close ticket, and the working-time record, personal-data and copied bills
   downloads have staged Catalan and Valencian wording; a downloaded problem report records either
   language.
+  The daily close download and local daily report email have staged Catalan, Valencian and Galician wording.
   The printer test page has staged Catalan, Valencian and Galician questions. The printed
   category sales page and drawer close ticket also have Galician wording for preview.
   The [Galician staff downloads and recovery pack cover](superpowers/plans/2026-12-22-g-a2064-exports.md)
