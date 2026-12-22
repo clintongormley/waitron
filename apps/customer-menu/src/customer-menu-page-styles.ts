@@ -465,6 +465,14 @@ export const customerMenuPageStyles = [
       display: contents;
       cursor: pointer;
     }
+    .choices label:has(input)::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+    }
+    .choices label:has(input) > * {
+      position: relative;
+    }
     .choices input {
       accent-color: var(--wt-color-primary);
       inline-size: var(--wt-space-5);

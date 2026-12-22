@@ -405,6 +405,7 @@ it("resolves parent and variant names independently and prices each variant", ()
     variants: [{ variantId: "size" }, { variantId: "small" }],
   });
   const item = project(dish).members[0]!;
+  expect(item).not.toHaveProperty("variants.0.variantId");
   expect(item).toMatchObject({
     name: "Soup ES",
     price: { min: "3.00", max: "6.00" },

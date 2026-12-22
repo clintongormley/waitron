@@ -203,7 +203,11 @@ function detailContent(
     ${
       member.variants.length
         ? html`${subheading(tag, words.text.variants!, words.language)}
-            <ul class="choices" role="list">
+            <ul
+              class="choices"
+              role=${choices ? "radiogroup" : "list"}
+              aria-label=${choices ? words.text.variants : nothing}
+            >
               ${member.variants.map((value) =>
                 choiceRow(
                   value.name,
@@ -224,7 +228,7 @@ function detailContent(
           ? html`${subheading(tag, group.name)}
             ${
               choices
-                ? html`<ul class="choices" role="list">
+                ? html`<ul class="choices" role="radiogroup" aria-label=${group.name}>
                     ${group.labels.map(
                       (label, i) =>
                         html`<li>
@@ -238,7 +242,11 @@ function detailContent(
       }
       return group.items.length
         ? html`${subheading(tag, group.name)}
-            <ul class="choices" role="list">
+            <ul
+              class="choices"
+              role=${choices ? "group" : "list"}
+              aria-label=${choices ? group.name : nothing}
+            >
               ${group.items.map((value) => {
                 const amount = Number(value.portion);
                 let size = "";
@@ -740,6 +748,7 @@ export class CustomerMenuPage extends LitElement {
       </div>`;
     const choices = basket?.detail(
       detail?.member.kind === "product" ? detail.member : undefined,
+      this.excluded,
       () => this.#returnToMenu(detail!),
     );
     const photo = detail?.member.kind === "product" ? detail.member.image : null;

@@ -3,6 +3,7 @@ import { nutritionLanguages, nutritionWords } from "./nutrition-names.js";
 
 // Columns are the complete EN, ES, CA and GL bundles; content names resolve separately.
 const wording = `
+maximumDish|Maximum {count}|Máximo {count}|Màxim {count}|Máximo {count}
 chooseDish|Choose {dish}|Elige {dish}|Tria {dish}|Escolle {dish}
 add|Add|Añadir|Afegeix|Engadir
 addDish|Add {dish}|Añadir {dish}|Afegeix {dish}|Engadir {dish}
