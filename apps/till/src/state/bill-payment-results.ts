@@ -89,7 +89,7 @@ export interface PaymentHost {
   activeTabId(): string | undefined;
   partyBills(): PartyBill[];
   billPaying: BillPaying | null;
-  billGone: BillNotice | null;
+  setBillGone(value: BillNotice | null): void;
   setBillBalance(value: BillBalance): void;
   setCaptureWarning(value: CaptureWarning | null): void;
   sayLateCard(payment: BillPaymentView, billId?: string): void;
@@ -698,10 +698,10 @@ export class BillPaymentResults {
   showCredited(to: string, id?: number): void {
     const reopen = this.#reopenedByItems;
     if (reopen?.to !== to || this.app.activeTabId() !== to) return;
-    this.app.billGone = creditedNotice(this.app.partyBills(), reopen);
+    const credited = creditedNotice(this.app.partyBills(), reopen);
+    this.app.setBillGone(credited);
     const now = id === undefined ? null : this.app.billPayingNow(id);
-    if (now?.billId === to && this.app.billGone !== null)
-      this.app.billPaying = { ...now, credited: this.app.billGone };
+    if (now?.billId === to && credited !== null) this.app.billPaying = { ...now, credited };
   }
 
   #paymentSends = new Map<string, number>();

@@ -2071,12 +2071,7 @@ export class TillApp extends LitElement {
       set billPaying(value) {
         app.billPaying = value;
       },
-      get billGone() {
-        return app.billGone;
-      },
-      set billGone(value) {
-        app.billGone = value;
-      },
+      setBillGone: (value) => (app.billGone = value),
       setBillBalance: (value) => (app.billBalance = value),
       setCaptureWarning: (value) => (app.captureWarning = value),
       sayLateCard: (payment, id) => {
