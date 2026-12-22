@@ -3993,6 +3993,7 @@ it.each(["cash", "card", "manual", "approval", "retry", "lost", "ordinary"])(
         payment: String(url).split("/").at(-2),
         ...(JSON.parse(String(init?.body)) as Record<string, unknown>),
       }));
+    for (const payout of payouts) expect(payout).toHaveProperty("keptTip", true);
     if (mode === "approval")
       for (const payout of payouts)
         expect(payout).toMatchObject({ override: { personId: "manager", pin: "1234" } });

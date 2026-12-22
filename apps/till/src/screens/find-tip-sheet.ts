@@ -171,6 +171,7 @@ export class TipRefund {
         {
           appliedAmount: "0.00",
           tipAmount: part.amount,
+          keptTip: true,
           reason: t("bill_pay.tip"),
           ...(part.cashInstead ? { cashInstead: true } : {}),
           ...(part.manual ? { manualConfirmed: true } : {}),

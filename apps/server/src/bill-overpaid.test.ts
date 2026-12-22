@@ -248,7 +248,14 @@ function giveBack(
   paymentId: string,
   applied: string,
   submissionId = randomUUID(),
-  more: { tip?: string; manualConfirmed?: true; asManager?: true; at?: string } = {},
+  more: {
+    keptTip?: true;
+    cashInstead?: true;
+    tip?: string;
+    manualConfirmed?: true;
+    asManager?: true;
+    at?: string;
+  } = {},
 ) {
   return send(
     more.at === undefined ? venue.app : venue.appAt(clockAtIso(more.at)),
@@ -259,6 +266,8 @@ function giveBack(
       submissionId,
       appliedAmount: applied,
       tipAmount: more.tip ?? "0.00",
+      keptTip: more.keptTip,
+      cashInstead: more.cashInstead,
       reason: "Paid more than the bill",
       ...(more.asManager ? { override: { personId: venue.adminId, pin: "1234" } } : {}),
       ...(more.manualConfirmed === undefined ? {} : { manualConfirmed: true }),
@@ -1308,4 +1317,48 @@ it("returns only the kept part of an empty bill's card tip", async () => {
   const result = await giveBack(tabId, id, "0.00", randomUUID(), { tip: "3.00" });
   expect(result.json).toMatchObject({ refund: { state: "completed" }, balance: { tips: "2.00" } });
   expect(fiscalRecordCount(venue, tabId)).toBe(0);
+});
+
+it.each([true, undefined] as const)(
+  "refuses a second kept refund without using the ordinary tip (cash instead %s)",
+  async (cashInstead) => {
+    const { billId, paymentId } = await overpaidBill("card", false, ["15.00"], "6.00");
+    expect((await keepAsTip(billId, "5.00")).status).toBe(200);
+    const ask = (submissionId = randomUUID()) =>
+      giveBack(billId, paymentId, "0.00", submissionId, {
+        keptTip: true,
+        cashInstead,
+        tip: "5.00",
+        asManager: true,
+      });
+    const first = randomUUID();
+    expect((await ask(first)).json).toMatchObject({ refund: { state: "completed" } });
+    expect((await ask(first)).status).toBe(200);
+    expect((await ask()).json).toMatchObject({
+      code: "bill.refund_exceeds_payment",
+      params: { tip: "0.00" },
+    });
+    expect(await balanceOf(billId)).toMatchObject({ tips: "6.00" });
+  },
+);
+
+it("returns the only tip on a reopened bill while the card still pays for coffee", async () => {
+  const { tabId: billId, partyId } = await seatedWith(venue, "Croquettes", "Croquettes");
+  await take(billId, "cash", "20.00");
+  expect((await reopenInPlace(venue, billId)).status).toBe(200);
+  for (const dish of [coffee, water])
+    expect((await sendDish(partyId, billId, dish)).status).toBe(200);
+  const card = await take(billId, "card", "5.00");
+  expect((await reopenInPlace(venue, billId)).status).toBe(200);
+  expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 4)).status).toBe(200);
+  expect((await keepAsTip(billId, "2.00")).status).toBe(200);
+  const result = await giveBack(billId, card, "0.00", randomUUID(), {
+    keptTip: true,
+    tip: "2.00",
+    asManager: true,
+  });
+  expect(result.json).toMatchObject({
+    refund: { state: "completed" },
+    balance: { tips: "0.00", outstanding: "0.00" },
+  });
 });

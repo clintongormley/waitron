@@ -326,6 +326,7 @@ function parseRefund(body: Record<string, unknown>): BillRefundRequest {
   }
   if (body.cashInstead !== undefined && typeof body.cashInstead !== "boolean")
     throw invalid("cashInstead");
+  if (body.keptTip !== undefined && body.keptTip !== true) throw invalid("keptTip");
   if (body.overpaid !== undefined && body.overpaid !== true) throw invalid("overpaid");
   return {
     submissionId,
@@ -335,6 +336,7 @@ function parseRefund(body: Record<string, unknown>): BillRefundRequest {
     ...(override === undefined ? {} : { override }),
     ...(body.manualConfirmed === undefined ? {} : { manualConfirmed: body.manualConfirmed }),
     ...(body.cashInstead === true ? { cashInstead: true } : {}),
+    ...(body.keptTip === true ? { keptTip: true } : {}),
     ...(body.overpaid === true ? { overpaid: true } : {}),
   };
 }
