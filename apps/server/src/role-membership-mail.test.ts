@@ -1,9 +1,12 @@
+import { BUILT_IN_LABEL, PERSON_ROLE_NAMES, pickStaffText } from "@waitron/shared";
+import { mailLanguage, mailWords } from "./i18n/mail-words.js";
 import { expected } from "./testing/i18n/account-mail-words.js";
 import {
   CORE_MIGRATIONS,
   enqueueMail,
   outgoingMail,
   persons,
+  roles,
   withTransaction,
   withFoldedPersonChanges,
 } from "@waitron/db";
@@ -13,7 +16,7 @@ import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { eq } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
 import { roleMembershipMail } from "./role-membership-mail.js";
-import { emailRoleName, ROLE_MEMBERSHIP_EMAIL_WORDS } from "./i18n/role-membership-email.js";
+import { ROLE_MEMBERSHIP_EMAIL_WORDS } from "./i18n/role-membership-email.js";
 import { runMailPass } from "./mail-sender.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
@@ -54,11 +57,11 @@ it.each([
     change: "removed",
     builtInKey: "admin",
     roleName: null,
-    subject: () => ROLE_MEMBERSHIP_EMAIL_WORDS.es.removed.subject(emailRoleName("admin", "es-ES")),
+    subject: () => ROLE_MEMBERSHIP_EMAIL_WORDS.es.removed.subject(PERSON_ROLE_NAMES.admin.es),
     text: () =>
       ROLE_MEMBERSHIP_EMAIL_WORDS.es.removed.text(
         "Editor",
-        emailRoleName("admin", "es-ES"),
+        PERSON_ROLE_NAMES.admin.es,
         "13 nov 2026 13:00",
       ),
   },
@@ -186,3 +189,62 @@ it("cancels delivery if the person no longer has an email", async () => {
   expect(send).not.toHaveBeenCalled();
   expect((await suite.db.select().from(outgoingMail))[0]!.status).toBe("cancelled");
 });
+it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
+  "distinguishes additions and removals by role in %s",
+  async (locale) => {
+    const name = pickStaffText(PERSON_ROLE_NAMES.manager, locale);
+    const qualified = name + " (" + pickStaffText(BUILT_IN_LABEL, locale).toLowerCase() + ")";
+    await suite.db.insert(roles).values({ id: "custom", name, nameFolded: name.toLowerCase() });
+    await seedVenue(suite.db, { name: "Corner Bistro" });
+    const [person] = await seedPersons(suite.db, {
+      displayName: "Waiter",
+      email: "staff@example.test",
+      locale,
+    });
+    const copy = mailWords(ROLE_MEMBERSHIP_EMAIL_WORDS, mailLanguage(locale));
+    for (const [change, builtInKey, label] of [
+      ["added", "manager", qualified],
+      ["removed", null, name],
+    ] as const) {
+      await withTransaction(suite.db, (tx) =>
+        enqueueMail(tx, {
+          kind: "role_membership_changed",
+          dedupeKey: change,
+          personId: person!.id,
+          params: {
+            change,
+            builtInKey,
+            roleName: builtInKey === null ? name : null,
+            editorName: "Editor",
+            at: now.toISOString(),
+          },
+          now,
+          notAfter: new Date(now.getTime() + 86400000),
+        }),
+      );
+      const send = vi.fn(async () => ({ status: "sent" as const }));
+      await runMailPass({
+        db: suite.db,
+        owners: [
+          roleMembershipMail({ venueLocale: "en-GB", readTimeZone: async () => "Europe/Madrid" }),
+        ],
+        now: () => now,
+        isPrimary: () => true,
+        signal: new AbortController().signal,
+        resolveDelivery: async () => ({
+          mode: "smtp",
+          smtp: { url: "smtp://mail.test", from: "from@example.test" },
+        }),
+        send,
+        log: () => {},
+      });
+      expect(send).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        expect.objectContaining({
+          subject: copy[change].subject(label),
+          text: expect.stringContaining(" " + label + " "),
+        }),
+      );
+    }
+  },
+);

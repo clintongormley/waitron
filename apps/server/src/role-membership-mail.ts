@@ -1,17 +1,18 @@
 import { mailLanguage, mailWords } from "./i18n/mail-words.js";
-import { formatAbsoluteTime } from "@waitron/shared";
+import { formatAbsoluteTime, shownRoleName } from "@waitron/shared";
 import { cloudEmailLocale, cloudNoticeLabel } from "./cloud-email.js";
 import type { MailKindOwner } from "./mail-sender.js";
 import { persons, readVenue } from "@waitron/db";
 import { eq } from "drizzle-orm";
-import type { BuiltInRoleKey } from "@waitron/identity";
-import { emailRoleName, ROLE_MEMBERSHIP_EMAIL_WORDS } from "./i18n/role-membership-email.js";
+import { readCustomRoleNames, type BuiltInRoleKey } from "@waitron/identity";
+import { ROLE_MEMBERSHIP_EMAIL_WORDS } from "./i18n/role-membership-email.js";
 
 interface RoleMembershipWords {
   locale: string;
   venue: string;
   change: "added" | "removed";
   builtInKey: BuiltInRoleKey | null;
+  customRoles: Awaited<ReturnType<typeof readCustomRoleNames>>;
   roleName: string | null;
   editorName: string;
   at: string;
@@ -39,6 +40,7 @@ export function roleMembershipMail(deps: {
           venue: (await readVenue(tx)).name,
           change: mail.params.change as RoleMembershipWords["change"],
           builtInKey: mail.params.builtInKey as BuiltInRoleKey | null,
+          customRoles: mail.params.builtInKey === null ? [] : await readCustomRoleNames(tx),
           roleName: mail.params.roleName as string | null,
           editorName: mail.params.editorName as string,
           at: mail.params.at as string,
@@ -48,8 +50,11 @@ export function roleMembershipMail(deps: {
     async compose(words, mail) {
       const timeZone = await deps.readTimeZone();
       const copy = mailWords(ROLE_MEMBERSHIP_EMAIL_WORDS, mailLanguage(words.locale));
-      const role =
-        words.builtInKey === null ? words.roleName! : emailRoleName(words.builtInKey, words.locale);
+      const role = shownRoleName(
+        { builtInKey: words.builtInKey, name: words.roleName },
+        words.customRoles,
+        words.locale,
+      ).label;
       const when = formatAbsoluteTime(words.at, words.locale, { timeZone });
       return {
         subject: copy[words.change].subject(role),

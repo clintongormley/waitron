@@ -47,7 +47,7 @@ import {
   authorityForRoles,
   type PersonAuthority,
 } from "./authority.js";
-import { BUILT_IN_ROLE_KEYS, setPersonAccessRoles } from "./roles.js";
+import { BUILT_IN_ROLE_KEYS, readCustomRoleNames, setPersonAccessRoles } from "./roles.js";
 import {
   PERSONS_EMAIL,
   PERSONS_LIVE_DISPLAY_NAME,
@@ -830,13 +830,7 @@ export async function listPersonsPage(
     managementSessionId: args.managementSessionId,
     permission: "person.manage",
   });
-  const customRoles =
-    args.sortKey === "role"
-      ? await tx
-          .select({ builtInKey: roles.builtInKey, name: roles.name })
-          .from(roles)
-          .where(isNull(roles.builtInKey))
-      : [];
+  const customRoles = args.sortKey === "role" ? await readCustomRoleNames(tx) : [];
   const roleText = sql<string>`coalesce((select group_concat(role_label, ', ') from (
     select case r.built_in_key ${sql.join(
       BUILT_IN_ROLE_KEYS.map((builtInKey) => {

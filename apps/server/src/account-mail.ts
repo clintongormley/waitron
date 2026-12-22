@@ -2,6 +2,7 @@ import type { KeyRing } from "@waitron/credentials";
 import {
   issueQueuedAccountAction,
   readPersonAccessRoles,
+  readCustomRoleNames,
   type AccountMailParams,
   type IssuedAccountAction,
 } from "@waitron/identity";
@@ -19,6 +20,7 @@ export function accountActionMail(deps: {
   issued: IssuedAccountAction;
   origin?: string;
   roles?: AccountEmail["roles"];
+  customRoles?: AccountEmail["roles"];
 }> {
   return {
     kind: "account_action",
@@ -37,9 +39,13 @@ export function accountActionMail(deps: {
         issued.purpose === "invitation"
           ? await readPersonAccessRoles(tx, mail.personId!, issued.locale ?? deps.venueLocale)
           : undefined;
-      return { recipient: issued.email, prepared: { issued, origin: params.origin, roles } };
+      const customRoles = roles ? await readCustomRoleNames(tx) : undefined;
+      return {
+        recipient: issued.email,
+        prepared: { issued, origin: params.origin, roles, customRoles },
+      };
     },
-    async compose({ issued, origin, roles }) {
+    async compose({ issued, origin, roles, customRoles }) {
       const actionUrl =
         issued.purpose === "invitation" || issued.purpose === "password_reset"
           ? (origin ?? deps.emailChangeUrl)
@@ -47,7 +53,7 @@ export function accountActionMail(deps: {
       const timeZone = await deps.readTimeZone();
       const privacyNoticeUrl = await deps.readPrivacyNoticeUrl();
       const composed = composeAccountEmail(
-        { ...issued, actionUrl, locale: issued.locale ?? deps.venueLocale, roles },
+        { ...issued, actionUrl, locale: issued.locale ?? deps.venueLocale, roles, customRoles },
         { timeZone, ...(privacyNoticeUrl === null ? {} : { privacyNoticeUrl }) },
       );
       return {

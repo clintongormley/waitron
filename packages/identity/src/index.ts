@@ -9,6 +9,7 @@ export {
   importAccessRoleMembership,
   ensureBuiltInRoles,
   listAccessRoles,
+  readCustomRoleNames,
   readPersonAccessRoles,
   setPersonAccessRoles,
 } from "./roles.js";
