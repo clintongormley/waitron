@@ -1,8 +1,7 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import type { LeaveReason } from "@waitron/ui-core/unsaved-changes";
-import { baseStyles } from "../base-styles.js";
-import { FormFeedback } from "../form-feedback.js";
+import { baseStyles, visuallyHiddenStyles } from "../base-styles.js";
 import type { WtModal } from "./wt-modal.js";
 import "./wt-modal.js";
 import "./wt-textarea.js";
@@ -52,6 +51,9 @@ export class WtReportDialog extends LitElement {
       p {
         margin: 0 0 var(--wt-space-3);
       }
+      .description-notice {
+        ${visuallyHiddenStyles}
+      }
       .cloud-status {
         flex-basis: 100%;
       }
@@ -69,7 +71,6 @@ export class WtReportDialog extends LitElement {
   @state() private cloudPreview?: CloudAttachment;
   @state() private delivery?: "sending" | "sent" | "queued" | "refused";
   @state() private descriptionDelivery?: "waiting" | "queued";
-  private readonly feedback = new FormFeedback(this);
   @query("wt-modal") private modal!: WtModal;
   private cloudRequest?: AbortController;
   private descriptionBusy = false;
@@ -84,16 +85,6 @@ export class WtReportDialog extends LitElement {
       this.cloudRequest = new AbortController();
       void this.loadCloudPreview(this.cloud, this.cloudRequest.signal);
     }
-  }
-
-  override updated(changed: PropertyValues): void {
-    if (
-      this.open &&
-      changed.has("validationError") &&
-      !changed.get("validationError") &&
-      this.validationError
-    )
-      void this.feedback.focus(this.renderRoot);
   }
 
   override disconnectedCallback(): void {
@@ -216,6 +207,7 @@ export class WtReportDialog extends LitElement {
       }
       <p>${c.warning}</p>
       ${cloudCopy ? html`<p>${this.cloudPreview?.admin ? cloudCopy.descriptionDirect : cloudCopy.descriptionReview}</p>` : nothing}
+      <span class="description-notice" aria-live="polite">${this.validationError}</span>
       <wt-textarea
         name="problemDescription"
         .label=${c.description}

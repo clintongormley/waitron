@@ -470,16 +470,6 @@ test("says Cloud is busy only for a busy refusal of a written description", asyn
   }
 });
 
-test("a newly invalid description receives focus", async () => {
-  const el = await opened();
-  await userEvent.click(download(el)!);
-  el.validationError = descriptionError;
-  const field = el.shadowRoot!.querySelector<WtTextarea>("wt-textarea")!;
-  await expect
-    .poll(() => field.shadowRoot!.activeElement)
-    .toBe(field.shadowRoot!.querySelector("textarea"));
-});
-
 test("only the Cloud attachment remains until the report preview has text again", async () => {
   const { el } = await cloudReady();
   const root = el.shadowRoot!;

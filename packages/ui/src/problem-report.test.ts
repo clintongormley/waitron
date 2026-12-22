@@ -271,6 +271,23 @@ it("keeps the open report and its description when a script clicks the entry beh
   expect(data(preview(dialog)).id).toBe(opened.id);
 });
 
+it("updates a polite announcement while the description keeps focus", async () => {
+  const { dialog } = await fixture();
+  const field = dialog.shadowRoot!.querySelector("wt-textarea")!;
+  const input = field.shadowRoot!.querySelector("textarea")!;
+  const notice = dialog.shadowRoot!.querySelector('[aria-live="polite"]');
+  input.focus();
+  const focused = vi.fn();
+  input.addEventListener("focus", focused);
+  await describeProblem(dialog, "Bell \u0007 rang");
+  expect(field.shadowRoot!.activeElement).toBe(input);
+  expect(focused).not.toHaveBeenCalled();
+  expect(dialog.validationError).not.toBe("");
+  expect(notice?.textContent).toBe(dialog.validationError);
+  await describeProblem(dialog, "Bell rang");
+  expect(notice?.textContent).toBe("");
+});
+
 it("downloads nothing for a scripted download request while the description is not valid, which the dialog never sends", async () => {
   const { dialog } = await fixture();
   await describeProblem(dialog, "Bell \u0007 rang");
