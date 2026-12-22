@@ -27,6 +27,9 @@ import { placeGrouped } from "./testing/adjustment-venue.js";
 import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
 import "./errors.js";
 import { withoutRefundNeeds } from "./testing/refund-advice.js";
+import { markDelivered, setReceiptContact } from "./testing/full-invoice-give-back.js";
+import { takeTheTillsPrinter } from "./testing/receipt-printing-till.js";
+import { alertsOf } from "./testing/undelivered-alerts.js";
 
 // Pay for items on a printed bill (A1515-1 PR4-D7): the bill is reopened, the chosen
 // dishes move to a bill of their own and the payment is taken there, in one step.
@@ -309,6 +312,52 @@ describe("Pay for items on a printed bill", () => {
     const reopened = await reopenedFrom(party.tabId);
     expect(reopened).toHaveLength(1);
     expect(await itemsBillsOf(reopened)).toEqual([first.json.billId]);
+  });
+
+  it.each([
+    [
+      "emails the printed bill's credit to where its receipt went",
+      "guest@example.test",
+      "email",
+      [],
+    ],
+    ["lists the credit of a printed bill never emailed", null, "receipt", ["failed"]],
+  ])("%s, once, on a till with no receipt printer", async (_, recipient, medium, alerts) => {
+    const party = await printed(await seated("soup", "hake"));
+    const original = await fixture.invoiceOf(venue, party.tabId);
+    venue.db.run(sql`update print_jobs set status = 'done' where sale_id = ${original.id}`);
+    await inTx(venue, (tx) => setReceiptContact(tx, "venue@example.test"));
+    onTestFinished(() => inTx(venue, (tx) => setReceiptContact(tx)));
+    if (recipient !== null) await markDelivered(venue, original.id, { medium: "email", recipient });
+    await takeTheTillsPrinter(venue);
+    const mailApp = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
+    const pick = [{ lineId: await lineOf(party.tabId, "hake") }];
+    const body = await itemsBody(party, pick, cashFor("15.00"));
+    const press = (path = "") =>
+      send(
+        mailApp,
+        venue.cookie,
+        "POST",
+        `/api/working-orders/${party.tabId}/item-payments${path}`,
+        body,
+      );
+    const deliveries = () =>
+      venue.db.all(
+        sql`select d.medium, d.recipient from invoice_deliveries d join sales s on s.id = d.sale_id
+            where s.corrects_sale_id = ${original.id}`,
+      );
+    expect((await press("/preview")).status).toBe(200);
+    expect(deliveries()).toEqual([]);
+
+    expect((await press()).status).toBe(200);
+    expect(deliveries()).toEqual([{ medium, recipient }]);
+    expect((await press()).status).toBe(200);
+
+    expect(deliveries()).toEqual([{ medium, recipient }]);
+    const [credit, ...more] = await fixture.creditsOf(venue, original.id);
+    expect(more).toEqual([]);
+    expect(venue.db.all(sql`select id from print_jobs where sale_id = ${credit!.id}`)).toEqual([]);
+    expect(await alertsOf(venue, credit!.id)).toEqual(alerts);
   });
 
   it("a replay on a printed bill carries the reopened bill", async () => {

@@ -38,6 +38,12 @@ export function errorText(
 ): string | TemplateResult {
   if (typeof error === "object" && "unsentBill" in error) return billUnsentText(billLabel);
   if (typeof error === "string") return t(error);
+  if ("unprintedReceipt" in error) {
+    const reason = error.unprintedReceipt;
+    if (!error.orderGone) return t(reason);
+    const failed = t("paid.receipt_failed") + ".";
+    return reason === "paid.receipt_failed" ? failed : failed + " " + t(reason);
+  }
   if ("replacedGroups" in error)
     return t("table.draft_replaced_groups").replace("{groups}", () => error.replacedGroups);
   if ("code" in error) {

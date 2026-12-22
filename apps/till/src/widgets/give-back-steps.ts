@@ -27,7 +27,7 @@ import {
 } from "../state/give-back.js";
 import { recoveryLink, recoveryRefusalText, type RecoveryRefusal } from "./recovery-refusal.js";
 import type { TillApi } from "../api/client.js";
-import type { RoleEquipment, StaffMember } from "../api/device-session-api.js";
+import type { DeviceEquipment, RoleEquipment, StaffMember } from "../api/device-session-api.js";
 import { filingReceiptNote } from "../screens/receipt-printer-note.js";
 import type { HoldReloadDetail } from "../screens/till-station-screen.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
@@ -424,6 +424,13 @@ export const NO_RECEIPT_PRINTER: RoleEquipment = {
   default: null,
   choices: [],
 };
+
+/** This device's receipt printer, or undefined while its equipment is unread. */
+export const receiptPrinterOf = (
+  mayPrint: boolean,
+  equipment: DeviceEquipment | null,
+): RoleEquipment | undefined =>
+  mayPrint ? equipment?.roles.find(({ role }) => role === "receipt") : NO_RECEIPT_PRINTER;
 
 /** What a press gave back and how, with what earlier sends of the same refund gave: a rest goes to
  * the payment its first part went to. */

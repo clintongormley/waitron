@@ -92,6 +92,8 @@ const SUPERVISOR_PIN = fixture.SUPERVISOR_PIN;
 const REASON = BILL_CANCELLED_REASON.names.es!;
 /** The answer for a bill at no table. */
 const CANCELLED = { status: 200, json: { state: "closed", departures: [] } };
+/** What a cancel also answers when this till, with no receipt printer, could not print its credit. */
+const CREDIT_NOT_PRINTED = { receiptPrint: { status: "not_queued", thisDevice: true } };
 
 useVenueDb({
   resetPerTest: false,
@@ -385,7 +387,10 @@ describe("cancelling a placed order whose invoice was issued", () => {
 
     const answer = await cancel(party.tabId);
 
-    expect(answer).toEqual({ status: 200, json: { state: "open", departures: [] } });
+    expect(answer).toEqual({
+      status: 200,
+      json: { state: "open", departures: [], ...CREDIT_NOT_PRINTED },
+    });
     expect(await creditsOf(original.id)).toEqual([expect.objectContaining({ total: -300 })]);
     expect(
       await inTx(venue, (tx) => tx.select().from(tenders).where(eq(tenders.saleId, original.id))),
@@ -791,7 +796,7 @@ describe("cancelling an invoiced order on a supervisor's PIN", () => {
 
     const answer = await cancelWith({ personId: supervisorId, pin: SUPERVISOR_PIN })(id);
 
-    expect(answer).toEqual(CANCELLED);
+    expect(answer).toEqual({ status: 200, json: { ...CANCELLED.json, ...CREDIT_NOT_PRINTED } });
     expect(await creditsOf(original.id)).toEqual([
       expect.objectContaining({ total: -300, authorizedBy: supervisorId }),
     ]);

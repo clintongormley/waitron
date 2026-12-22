@@ -29,12 +29,15 @@ import { replaceRefused } from "./testing/customer-fix.js";
 import {
   giveTheSecondTillAPrinter,
   letTheTillPrintReceipts,
+  refuseSalePrints,
+  takeTheTillsPrinter,
 } from "./testing/receipt-printing-till.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import type { TenderRefundDeps } from "./tender-refunds.js";
 import { startTenderRefundResolvers, stopTenderRefundResolvers } from "./tender-refund-sends.js";
 import { refundSettledTender } from "./tender-refunds.js";
 import { inTx, send } from "./testing/bill-venue.js";
+import { alertsOf } from "./testing/undelivered-alerts.js";
 import {
   adminTillCookie,
   markDelivered,
@@ -1079,6 +1082,115 @@ describe("automatic filing of a correction whose money is all back", () => {
       { medium: "email", recipient: "guest@example.test" },
     ]);
     expect(await receiptJobsOf(correctionId)).toEqual([]);
+  });
+
+  describe("where the correction a person's card leg files goes", () => {
+    const TILLS = {
+      "a till that can print": () => {},
+      "a till whose print the box cannot write": () => refuseSalePrints(v),
+      "a till with no receipt printer": () => takeTheTillsPrinter(v),
+      "a till whose receipt printer is switched off": (printerId: string) => {
+        v.db.run(sql`update printers set active = 0 where id = ${printerId}`);
+      },
+    };
+    const GUEST = "guest@example.test";
+    const emailedTo = (saleId: SaleId, outcome?: "failed") =>
+      markDelivered(v, saleId, { medium: "email", recipient: GUEST }, outcome);
+    const RECEIPTS = {
+      "emailed to a guest": { emailed: (saleId: SaleId) => emailedTo(saleId), boxEmails: true },
+      "never emailed": { emailed: () => Promise.resolve(), boxEmails: true },
+      "emailed to an address the mailer refused": {
+        emailed: async (saleId: SaleId) => {
+          await emailedTo(saleId, "failed");
+          refuseAddress(saleId);
+        },
+        boxEmails: true,
+      },
+      "emailed to a guest, by a box that cannot email now": {
+        emailed: (saleId: SaleId) => emailedTo(saleId),
+        boxEmails: false,
+      },
+    };
+    const PRINTED = { jobs: 1, deliveries: [], mails: [], alerts: [] };
+    const EMAILED = {
+      jobs: 0,
+      deliveries: [{ medium: "email", recipient: GUEST }],
+      mails: [{ kind: "invoice" }],
+      alerts: [],
+    };
+    const LISTED = {
+      jobs: 0,
+      deliveries: [{ medium: "receipt", recipient: null }],
+      mails: [],
+      alerts: ["failed"],
+    };
+
+    it.each<[keyof typeof TILLS, keyof typeof RECEIPTS, object]>([
+      ["a till that can print", "emailed to a guest", PRINTED],
+      ["a till that can print", "never emailed", PRINTED],
+      ["a till whose print the box cannot write", "emailed to a guest", EMAILED],
+      ["a till whose print the box cannot write", "never emailed", LISTED],
+      ["a till with no receipt printer", "emailed to a guest", EMAILED],
+      ["a till with no receipt printer", "never emailed", LISTED],
+      ["a till with no receipt printer", "emailed to an address the mailer refused", LISTED],
+      [
+        "a till with no receipt printer",
+        "emailed to a guest, by a box that cannot email now",
+        LISTED,
+      ],
+      ["a till whose receipt printer is switched off", "emailed to a guest", EMAILED],
+      ["a till whose receipt printer is switched off", "never emailed", LISTED],
+    ])("%s, a receipt %s", async (till, receipt, expected) => {
+      const printer = await letTheTillPrintReceipts(v);
+      const mailing = await letTheBoxEmail();
+      const { emailed, boxEmails } = RECEIPTS[receipt];
+      const box = boxEmails ? mailing : v.deps;
+      const t = await paidOnTheReader();
+      await emailed(t.saleId);
+      const correctionId = await open(t.saleId, "10.00");
+      await TILLS[till](printer.id);
+      const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      onTestFinished(() => warned.mockRestore());
+
+      await cardLeg(t, correctionId, "10.00", v.backend, undefined, box);
+
+      const { state, correctiveSaleId } = await correctionOf(correctionId);
+      expect(state).toBe("filed");
+      const went = async () => ({
+        jobs: (await receiptJobsOf(correctionId)).length,
+        deliveries: await deliveriesOf(correctionId),
+        mails: await mailOf(correctionId),
+        alerts: await alertsOf(v, correctiveSaleId!),
+      });
+      expect(await went()).toEqual(expected);
+
+      // Nothing stands in the way of a print or an email any more.
+      v.db.run(sql`drop trigger if exists refuse_document`);
+      v.db.run(sql`update printers set active = 1 where id = ${printer.id}`);
+      v.db.run(sql`update devices set receipt_printer_id = ${printer.id} where id = ${v.deviceId}`);
+      at(1);
+      await sweepInvoiceCorrections(mailing, mailing.clock.now().instant);
+      await recoverTenderRefunds(mailing);
+      expect(await went()).toEqual(expected);
+    });
+
+    it("lists a correction the background check files when it can be neither emailed nor printed", async () => {
+      await letTheTillPrintReceipts(v);
+      const mailing = await letTheBoxEmail();
+      const t = await paidOnTheReader();
+      const correctionId = await open(t.saleId, "10.00");
+      await cardLeg(t, correctionId, "10.00", standIn(true).backend);
+      await takeTheTillsPrinter(v);
+
+      at(1);
+      await sweepInvoiceCorrections(mailing, mailing.clock.now().instant);
+
+      const { state, correctiveSaleId } = await correctionOf(correctionId);
+      expect(state).toBe("filed");
+      expect(await receiptJobsOf(correctionId)).toEqual([]);
+      expect(await deliveriesOf(correctionId)).toEqual(LISTED.deliveries);
+      expect(await alertsOf(v, correctiveSaleId!)).toEqual(["failed"]);
+    });
   });
 
   it("files nothing while refunds are paused, and files on the first pass after", async () => {

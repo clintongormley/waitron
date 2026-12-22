@@ -151,7 +151,7 @@ export async function setReceiptContact(tx: Transaction, email?: string): Promis
 
 /** An earlier delivery of `saleId`'s invoice by `delivery.medium`, marked sent unless `failed`. */
 export async function markDelivered(
-  venue: BillVenue,
+  venue: Pick<BillVenue, "db" | "adminId">,
   saleId: string,
   delivery: { medium: "email"; recipient: string } | { medium: "a4"; pagePrinterId: string },
   outcome: "sent" | "failed" = "sent",

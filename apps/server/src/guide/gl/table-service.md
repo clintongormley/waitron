@@ -817,6 +817,10 @@ do tícket ou o tícket de anulación envíase ao enderezo ao que se enviou o t�
 imprimirse. Entrégalle ao cliente o que se imprima. Se unha corrección de tícket, unha corrección
 de factura, un tícket de anulación ou unha factura de anulación non se imprime automaticamente,
 podes imprimilo desde **Busca unha conta ou tícket**.
+Se o punto de venda non ten ningunha impresora de tíckets que poida usar, unha corrección de tícket ou un
+tícket de anulación envíase ao enderezo de correo ao que se enviou o tícket, se o servidor pode enviar correo. Se non pode saír de ningunha das
+dúas formas, aparece en **Avisos** do panel de control ata que se imprime desde **Busca unha conta ou
+tícket** nun punto de venda con impresora de tíckets.
 
 Se pechas a xanela antes de devolver todo o diñeiro, toca a franxa de devolucións na parte superior
 de **Busca unha conta ou tícket** e busca aí o tícket. Se non está, a devolución queda pendente

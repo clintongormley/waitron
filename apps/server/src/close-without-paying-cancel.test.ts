@@ -41,6 +41,9 @@ import {
 import { printedLines } from "./testing/decode-ticket.js";
 import { billRefundFields, takeBillPayment } from "./testing/bill-payment-fixture.js";
 import { deviceCookieForTest } from "./testing/enrol.js";
+import { markDelivered, setReceiptContact } from "./testing/full-invoice-give-back.js";
+import { takeTheTillsPrinter } from "./testing/receipt-printing-till.js";
+import { alertsOf } from "./testing/undelivered-alerts.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import {
   billRow,
@@ -562,6 +565,45 @@ describe("cancelling it", () => {
     expect(await statusOf(venue, bill.tabId)).toBe("abandoned");
     expect(await records(before.records)).toHaveLength(1);
   });
+
+  it.each([
+    ["is emailed to where the receipt went", "guest@example.test", "email", []],
+    ["is listed, the receipt never emailed", null, "receipt", ["failed"]],
+  ])(
+    "a receipt and 5.00 held, on a till with no receipt printer: its R5 %s, once",
+    async (_, recipient, medium, alerts) => {
+      await inTx(venue, (tx) => setReceiptContact(tx, "dining@example.test"));
+      onTestFinished(() => inTx(venue, (tx) => setReceiptContact(tx)));
+      const bill = await nothingServed();
+      const giveBack = await payFive(bill);
+      const receiptId = await print(bill);
+      venue.db.run(sql`update print_jobs set status = 'done' where sale_id = ${receiptId}`);
+      const from = { db: venue.db, adminId: venue.operator.personId };
+      if (recipient !== null) await markDelivered(from, receiptId, { medium: "email", recipient });
+      await takeTheTillsPrinter({ db: venue.db, deviceId: venue.cfg.origin.deviceId });
+      const request = await requestFor(bill);
+      const recordsBefore = (await records()).length;
+
+      const answer = await post(bill, request);
+      expect(answer).toMatchObject({ status: 200 });
+      expect((answer.body as { receiptPrint?: unknown }).receiptPrint).toEqual(
+        recipient === null ? { status: "not_queued", thisDevice: true } : undefined,
+      );
+      expect(await post(bill, request)).toEqual(answer);
+      await giveBack();
+
+      const filed = await records(recordsBefore);
+      expect(filed).toHaveLength(1);
+      const corrective = filed[0]!.saleId!;
+      expect((await jobs()).filter((job) => job.saleId === corrective)).toEqual([]);
+      expect(
+        venue.db.all(
+          sql`select medium, recipient from invoice_deliveries where sale_id = ${corrective}`,
+        ),
+      ).toEqual([{ medium, recipient }]);
+      expect(await alertsOf(venue, corrective)).toEqual(alerts);
+    },
+  );
 
   it("no receipt and 5.00 paid: cancels and waits, filing nothing, and the refund ends it with no sale", async () => {
     const bill = await nothingServed();

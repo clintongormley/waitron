@@ -722,6 +722,9 @@ invoice correction or cancellation invoice goes out by itself when it is filed. 
 to another printer or email address, choose **Change** before you refund the money. If the card company answers only later (when you
 choose **Check again**, or by itself), or you finish the refund from **Find a bill or receipt**, it still goes the way set when you refunded the money. If that printer or email is no longer available by then, nothing is sent and the dashboard shows the invoice as not delivered: open it in **Find a bill or receipt** to print it or send it by email. When the card company answers by itself, a receipt correction or cancellation receipt goes by email to the address the receipt was emailed to, when the box can send email, instead of printing. Give the customer what prints. A receipt correction, invoice correction, cancellation receipt or cancellation invoice that does not print by itself can be printed
 from **Find a bill or receipt**.
+If the till has no receipt printer it can use, a receipt correction or cancellation receipt goes by email to
+the address the receipt was emailed to, when the box can send email. If it can go neither way, **Alerts** on the dashboard lists it until it is
+printed from **Find a bill or receipt** on a till with a receipt printer.
 
 If you close the window before all the money is refunded, tap the refunds strip at the top of
 **Find a bill or receipt** and look for the receipt there. If it is not there, the refund is waiting on this device: open

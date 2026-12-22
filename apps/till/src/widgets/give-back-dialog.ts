@@ -122,7 +122,6 @@ type Refusal = ReturnType<typeof refusalOf>;
 export type GiveBackApi = GiveBackUnderWayApi &
   Pick<TillApi, "readGiveBack" | "previewGiveBack" | "listAdjustmentReasons" | "listApprovers">;
 export type { GiveBackAsk, GiveBackFill };
-export { NO_RECEIPT_PRINTER } from "./give-back-steps.js";
 export type GiveBackCloseDetail = { destination: "find-bill" };
 
 @customElement("till-give-back-dialog")

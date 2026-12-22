@@ -712,6 +712,9 @@ rectificativa o d’anul·lació s’envia automàticament quan es registra. La 
 a una altra impressora o adreça electrònica, tria **Canvia** abans de retornar els diners. Si la companyia de la targeta respon més tard (quan
 tries **Comprova-ho de nou** o automàticament), o si acabes la devolució des de **Cerca un compte o tiquet**, el document s’envia de la manera que havies triat en retornar els diners. Si aleshores ja no està disponible la impressora o el correu, no s’envia res i el tauler mostra la factura com a pendent de lliurament. Obre-la a **Cerca un compte o tiquet** per imprimir-la o enviar-la per correu. Si la companyia de la targeta respon automàticament, el tiquet rectificatiu o d’anul·lació s’envia a l’adreça electrònica a què es va enviar el tiquet, sempre que el servidor pugui enviar correu. En aquest cas no s’imprimeix. Dona al client el que s’imprimeixi. Si un tiquet o una factura rectificatius o d’anul·lació no s’imprimeixen automàticament, els pots imprimir
 des de **Cerca un compte o tiquet**.
+Si la caixa no té cap impressora de tiquets que pugui fer servir, un tiquet rectificatiu o d’anul·lació s’envia a
+l’adreça electrònica a què es va enviar el tiquet, sempre que el servidor pugui enviar correu. Si no pot sortir de cap de les dues maneres, surt a **Avisos** al
+tauler fins que s’imprimeix des de **Cerca un compte o tiquet** en una caixa amb impressora de tiquets.
 
 Si tanques la finestra abans de retornar tots els diners, toca la franja de devolucions a dalt de
 **Cerca un compte o tiquet** i cerca-hi el tiquet. Si no hi és, la devolució està pendent en aquest dispositiu. Torna a obrir

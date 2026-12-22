@@ -718,11 +718,16 @@ export class TillTenderPay extends LitElement {
     return html`${at === "top" ? message : nothing}${this.#renderView(at === "actions" ? message : nothing)}${this.#card.renderReaderPicker()}${this.#card.renderDemoReader()}${renderWeighedDishOptions(this.#weighing)}`;
   }
 
+  get #showCounterFoot(): boolean {
+    const idleOrder = this.view === "idle" && this.store.lineCount > 0;
+    return drawsCounterFoot(this.counterFoot, this.payOffered, idleOrder);
+  }
+
   /** Where {@link counterFoot}'s message goes: in the foot bar, above the idle screen's or the card
    * form's actions when there is no foot bar, or above whatever else is drawn. */
   get #messagePlace(): "foot" | "actions" | "top" {
     if (this.confirmation !== undefined || this.weighOnly) return "top";
-    const footBar = drawsCounterFoot(this.counterFoot, this.payOffered);
+    const footBar = this.#showCounterFoot;
     if (this.view === "card") return footBar ? "top" : "actions";
     if (this.view !== "idle" || this.readerStop !== undefined) return "top";
     if (footBar) return "foot";
@@ -798,7 +803,7 @@ export class TillTenderPay extends LitElement {
 
   #renderCounterFoot() {
     const foot = this.counterFoot;
-    if (foot === undefined || !drawsCounterFoot(foot, this.payOffered)) return nothing;
+    if (foot === undefined || !this.#showCounterFoot) return nothing;
     const empty = this.store.lineCount === 0;
     const pay = this.payOffered ? foot.amount : null;
     return renderOrderFoot({

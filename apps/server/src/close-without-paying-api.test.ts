@@ -22,6 +22,7 @@ import {
   invoiceDeliveries,
   lineServiceCancellations,
   parties,
+  printers,
   printJobs,
   readLiveSeriesIdTx,
   refunds,
@@ -58,6 +59,8 @@ import { discountRowsHeldOn, holdDiscount } from "./testing/bill-discounts.js";
 import { COMP_BILL_REASON, reasonIdOf } from "./testing/cancel-line.js";
 import { BAR_SOL, fullInvoice } from "./testing/bill-invoice-fixture.js";
 import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
+import { markDelivered, setReceiptContact } from "./testing/full-invoice-give-back.js";
+import { alertsOf } from "./testing/undelivered-alerts.js";
 import {
   attachKitchenPrinter,
   closeBillHelpers,
@@ -94,6 +97,7 @@ import {
   specSaleLines,
   type SpecVenue,
 } from "./testing/set-menu-spec-fixture.js";
+import { refuseSalePrints, takeTheTillsPrinter } from "./testing/receipt-printing-till.js";
 import { sendAsTill } from "./testing/signed-in-till.js";
 import { setStationPrinting } from "./testing/station-printing.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -141,6 +145,12 @@ beforeAll(async () => {
   deviceCookie = await deviceCookieForTest(venue.db, venue.cfg.origin.deviceId);
   cookie = await signedInHolding("sale.void", "sale.rectify");
 });
+
+const theTill = () => ({ db: venue.db, deviceId: venue.cfg.origin.deviceId });
+
+const tillPrinter = async () =>
+  (await venue.db.select().from(devices).where(eq(devices.id, theTill().deviceId)))[0]!
+    .receiptPrinterId!;
 
 const holding = (...permissions: string[]) =>
   personHolding(venue.db, permissions, { pinHash: fixturePinHash("5555") });
@@ -1104,13 +1114,77 @@ describe("closing it", () => {
   it("a till with no receipt printer: the corrective does not print", async () => {
     const bill = await soupServed();
     await print(bill);
-    const till = eq(devices.id, venue.cfg.origin.deviceId);
-    const [{ receiptPrinterId }] = await venue.db.select().from(devices).where(till);
-    await venue.db.update(devices).set({ receiptPrinterId: null }).where(till);
-    onTestFinished(async () => {
-      await venue.db.update(devices).set({ receiptPrinterId }).where(till);
-    });
+    await takeTheTillsPrinter(theTill());
     await filesUnprinted(bill);
+  });
+
+  describe("a corrected receipt that cannot print", () => {
+    const causes: Record<string, () => Promise<void> | void> = {
+      "with no receipt printer": () => takeTheTillsPrinter(theTill()),
+      "whose print the box cannot write": () => refuseSalePrints(venue),
+      "whose receipt printer is switched off": async () => {
+        const printer = eq(printers.id, await tillPrinter());
+        await venue.db.update(printers).set({ active: false }).where(printer);
+        onTestFinished(async () => {
+          await venue.db.update(printers).set({ active: true }).where(printer);
+        });
+      },
+    };
+
+    it.each(
+      Object.keys(causes).flatMap((cause) =>
+        ["guest@example.test", null].map((recipient) => [cause, recipient] as const),
+      ),
+    )(
+      "on a till %s, its receipt emailed to %s: emailed there once, or listed once with no address",
+      async (cause, recipient) => {
+        await inTx(venue, (tx) => setReceiptContact(tx, "dining@example.test"));
+        onTestFinished(() => inTx(venue, (tx) => setReceiptContact(tx)));
+        const bill = await soupServed();
+        const receiptId = await print(bill);
+        venue.db.run(sql`update print_jobs set status = 'done' where sale_id = ${receiptId}`);
+        if (recipient !== null)
+          await markDelivered({ db: venue.db, adminId: venue.operator.personId }, receiptId, {
+            medium: "email",
+            recipient,
+          });
+        await causes[cause]!();
+        const request = await requestFor(bill);
+        const filedBefore = (await filedSaleIds()).length;
+
+        const answer = await post(bill, request);
+        expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+        expect((answer.body as { receiptPrint?: unknown }).receiptPrint).toEqual(
+          recipient === null ? { status: "not_queued", thisDevice: true } : undefined,
+        );
+        const [corrective, ...more] = (await filedSaleIds()).slice(filedBefore);
+        expect(more).toEqual([]);
+        const rows = bookRows();
+        expect(await post(bill, request)).toEqual(answer);
+        expect(bookRows()).toEqual(rows);
+
+        expect((await jobs()).filter((job) => job.saleId === corrective)).toEqual([]);
+        expect(
+          await venue.db
+            .select()
+            .from(invoiceDeliveries)
+            .where(eq(invoiceDeliveries.saleId, corrective!)),
+        ).toMatchObject([
+          recipient === null
+            ? { recipient, medium: "receipt", status: "failed" }
+            : { recipient, medium: "email" },
+        ]);
+        expect(await alertsOf(venue, corrective!)).toEqual(recipient === null ? ["failed"] : []);
+      },
+    );
+
+    it("says nothing of a corrected receipt that was queued to print", async () => {
+      const bill = await soupServed();
+      await print(bill);
+      const answer = await post(bill, await requestFor(bill));
+      expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+      expect(answer.body).not.toHaveProperty("receiptPrint");
+    });
   });
 
   it("files nothing unless the same approver holds sale.rectify", async () => {
@@ -2502,19 +2576,6 @@ describe("closing it", () => {
     });
 
     describe("its receipt", () => {
-      const till = () => eq(devices.id, venue.cfg.origin.deviceId);
-
-      const tillPrinter = async () =>
-        (await venue.db.select().from(devices).where(till()))[0]!.receiptPrinterId!;
-
-      async function withoutTillPrinter() {
-        const receiptPrinterId = await tillPrinter();
-        await venue.db.update(devices).set({ receiptPrinterId: null }).where(till());
-        onTestFinished(async () => {
-          await venue.db.update(devices).set({ receiptPrinterId }).where(till());
-        });
-      }
-
       const bills: [string, () => Promise<CloseBill>, number][] = [
         ["left unpaid", () => soupServed(), 600],
         ["of 0.00", () => freeWaterServed(), 0],
@@ -2523,9 +2584,10 @@ describe("closing it", () => {
       /** Closes the bill, then sends the same request again; answers where its new receipt went. */
       async function delivered(bill: CloseBill, total: number) {
         const request = await requestFor(bill);
-        expect(await post(bill, request)).toMatchObject({ status: 200 });
+        const answer = await post(bill, request);
+        expect(answer).toMatchObject({ status: 200 });
         const rows = bookRows();
-        expect(await post(bill, request)).toMatchObject({ status: 200 });
+        expect(await post(bill, request)).toEqual(answer);
         expect(bookRows()).toEqual(rows);
         const [sale] = await venue.db
           .select()
@@ -2533,6 +2595,7 @@ describe("closing it", () => {
           .where(eq(sales.workingOrderId, bill.tabId));
         expect(sale!.total).toBe(total);
         return {
+          receiptPrint: (answer.body as { receiptPrint?: unknown }).receiptPrint,
           printed: (await jobs()).filter((job) => job.saleId === sale!.id),
           deliveries: await venue.db
             .select()
@@ -2542,7 +2605,8 @@ describe("closing it", () => {
       }
 
       it.each(bills)("%s: prints once on the till", async (_, served, total) => {
-        const { printed, deliveries } = await delivered(await served(), total);
+        const { receiptPrint, printed, deliveries } = await delivered(await served(), total);
+        expect(receiptPrint).toBeUndefined();
         expect(printed).toMatchObject([
           { printerId: await tillPrinter(), kind: "document", receiptCopy: false },
         ]);
@@ -2552,17 +2616,29 @@ describe("closing it", () => {
       it.each(bills)(
         "%s: listed once as not delivered, on a till with no receipt printer",
         async (_, served, total) => {
-          await withoutTillPrinter();
-          const { printed, deliveries } = await delivered(await served(), total);
+          await takeTheTillsPrinter(theTill());
+          const { receiptPrint, printed, deliveries } = await delivered(await served(), total);
+          expect(receiptPrint).toEqual({ status: "not_queued", thisDevice: true });
           expect(printed).toEqual([]);
           expect(deliveries).toMatchObject([{ medium: "receipt", status: "failed" }]);
         },
       );
 
+      it("whose print the box cannot write: answers so, and is listed", async () => {
+        const bill = await soupServed();
+        refuseSalePrints(venue);
+        const { receiptPrint, printed, deliveries } = await delivered(bill, 600);
+        expect(receiptPrint).toEqual({ status: "not_queued", thisDevice: true });
+        expect(printed).toEqual([]);
+        expect(deliveries).toMatchObject([{ medium: "receipt", status: "failed" }]);
+      });
+
       it("issued before by the close of day: stays listed, not printed", async () => {
         const bill = await soupServed();
         await issuedByCloseOfDay(bill);
-        const { printed, deliveries } = await delivered(bill, 1800);
+        const { receiptPrint, printed, deliveries } = await delivered(bill, 1800);
+        // The receipt this close filed is the corrective, which printed.
+        expect(receiptPrint).toBeUndefined();
         expect(printed).toEqual([]);
         expect(deliveries).toMatchObject([{ medium: "receipt", status: "failed" }]);
       });

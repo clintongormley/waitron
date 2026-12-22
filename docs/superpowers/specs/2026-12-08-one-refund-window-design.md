@@ -147,6 +147,8 @@ refused (watcher-cleared, 14 and 15 Dec). Then:
   _2026-12-20 (A2011): a settle close prints only where `correctiveReceiptPrints` says the till may
   print receipts and has a receipt printer; otherwise its correction is listed as not delivered
   (`closeSettledReopenedBill`)._
+  _2026-12-22 (A2011 part 3m): another correction of a receipt that a till cannot print is now emailed
+  to where the receipt was emailed, else listed as not delivered (`deliverPartialCorrective`)._
 - **Changing the customer** (Change customer, or Make it a full invoice for a receipt) on a reopened
   bill closes it at once, whatever its money, and issues the new invoice the way the person chose
   there. If dishes or discounts also changed in this reopening, Waitron first files their correction

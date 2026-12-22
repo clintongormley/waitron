@@ -11,6 +11,8 @@ export type ExcessCause = "move" | "line" | "send" | "merge";
  * screen, with a second message when something else failed since. */
 export type CounterError =
   | StringKey
+  /** Once the order is gone, name what failed before explaining why. */
+  | { unprintedReceipt: StringKey; orderGone: boolean }
   /** `tableId`: the table a refusal names, for wording that names it; `bill`: the label of the
    * bill it names when that is not the bill on screen. */
   | {
@@ -78,4 +80,14 @@ export type CounterError =
 interface BillChange {
   key: "adjust.changed_bill" | "adjust.changed_line" | "adjust.changed_line_gone";
   line: string;
+}
+
+export function keepReceiptWarning(
+  host: { errorKey: CounterError | undefined },
+  startSale: () => void,
+): void {
+  const warning = host.errorKey;
+  startSale();
+  if (typeof warning === "object" && "unprintedReceipt" in warning)
+    host.errorKey = { ...warning, orderGone: true };
 }

@@ -49,7 +49,8 @@ import type {
 } from "./till-document-delivery.js";
 import { deliversAsFullInvoice, standsAsFullInvoice } from "./ticket-delivery.js";
 import { InvoiceCorrectionSession } from "../state/invoice-correction.js";
-import { NO_RECEIPT_PRINTER } from "../widgets/give-back-dialog.js";
+import { receiptPrinterOf } from "../widgets/give-back-steps.js";
+import "../widgets/give-back-dialog.js";
 import type { GiveBackCloseDetail, GiveBackFill } from "../widgets/give-back-dialog.js";
 import { GiveBackSession } from "../state/give-back.js";
 import type { RefundableTender } from "../api/tender-refund-types.js";
@@ -507,7 +508,7 @@ export class FoundBillOpening {
       .invoiceNumber=${this.host.result()?.invoiceNumber ?? ""}
       .orderLabel=${this.host.result()?.orderLabel ?? ""}
       .fullInvoice=${standsAsFullInvoice(this.host.result())}
-      .receiptPrinter=${this.host.mayPrintReceipt() ? this.host.deviceEquipment()?.roles.find((role) => role.role === "receipt") : NO_RECEIPT_PRINTER}
+      .receiptPrinter=${receiptPrinterOf(this.host.mayPrintReceipt(), this.host.deviceEquipment())}
       .namesLocale=${this.host.result()?.namesLocale ?? this.host.result()?.locale ?? ""}
       .session=${open.session}
       .corrections=${open.corrections}
@@ -829,12 +830,6 @@ export class FoundBillOpening {
     return h.foundBillPay().windowError(h.findBillError(), h.unknownCardOutcome, h.paymentChecks());
   }
 
-  #foundSlipAction(): PaymentSlipAction | undefined {
-    const slip = this.host.foundSlip();
-    if (slip !== null && slip.billId === this.host.collectionBill()?.workingOrderId)
-      return this.host.paymentSlip(slip.billId, slip.paymentId);
-  }
-
   async openReceiptFromPay(open: BillPaying, saleId: string, giveBack?: false): Promise<void> {
     if (this.host.paymentChecks().billPaying?.id !== open.id) return;
     const origin = this.host.drill;
@@ -922,7 +917,7 @@ export class FoundBillOpening {
         .paymentSending=${sending}
         .cardUnanswered=${this.observation?.waiting || !!bill?.restoredCards || (bill !== null && h.unknownCardOutcome.has(bill.workingOrderId)) || (!sending && bill !== null && h.paymentChecks().billPaymentHeld(bill.workingOrderId))}
         .error=${this.foundWindowError()}
-        .paymentSlip=${this.#foundSlipAction()}
+        .paymentSlip=${collection.foundSlipAction(h)}
         .reopen=${h.foundReopen().view(h.opening.tables(), h.zones())}
       ></till-find-bill-dialog
       >${h.foundReopen().render()}`;

@@ -63,6 +63,7 @@ import {
 import { isCancelled } from "./cancelled-bill.js";
 import { correctionTargetLines } from "./cancelled-lines.js";
 import { cancelBill } from "./close-without-paying-cancel.js";
+import { fileDishesOff, unprintedReceipt } from "./close-without-paying-filing.js";
 import {
   dishesStaying,
   readCounterBill,
@@ -88,11 +89,7 @@ import {
   requireOpenParty,
   runServiceCommand,
 } from "./parties.js";
-import {
-  correctiveReceiptPrints,
-  deliverPartialCorrective,
-  filePartialCorrective,
-} from "./partial-corrective.js";
+import { correctiveReceiptPrints, type CorrectionReceiptPrint } from "./partial-corrective.js";
 import { owesBeforeSettlement } from "./party-close.js";
 import { readOriginalReceiptPrint } from "./receipt-print.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
@@ -286,7 +283,7 @@ export type PreparedClose = {
   rights: CloseRight[];
 } & (CloseOnReceipt | CloseWithNoReceipt);
 
-interface CloseOnReceipt {
+export interface CloseOnReceipt {
   saleId: SaleId;
   coming: ComingOffReceipt;
   cancelled: CancelledDish[];
@@ -782,6 +779,7 @@ export type CloseDeps = UnpaidDepartureDeps & Pick<InvoiceCorrectionDeps, "invoi
  * cancels the whole bill instead ({@link cancelBill}).
  * `fallbackLocale` names the reason for an operator with no language of their own. The answer's
  * `state` is the party's; a bill with no party answers `closed`, even one still waiting for a refund.
+ * Its `receiptPrint` is {@link unprintedReceipt}'s, of the receipt or corrective this filed.
  */
 export async function closeWithoutPaying(
   tx: Transaction,
@@ -791,7 +789,11 @@ export async function closeWithoutPaying(
   req: CloseWithoutPayingRequest,
   operator: { personId: string; sessionId: string; attempts: PinAttempts },
   fallbackLocale: string,
-): Promise<{ state: "open" | "closed"; departures: RecordedDeparture[] }> {
+): Promise<{
+  state: "open" | "closed";
+  departures: RecordedDeparture[];
+  receiptPrint?: CorrectionReceiptPrint;
+}> {
   const { personId: operatorId, sessionId, attempts } = operator;
   const { override, shown, ending } = req;
   return runServiceCommand(
@@ -837,10 +839,12 @@ export async function closeWithoutPaying(
       }
       if (partyId !== null) await bumpPartyRevision(tx, partyId);
       const at = { ...deps, clock: pinnedAt(deps.clock, reading) };
+      let filed: SaleId | null = null;
       if (prepared.saleId !== null && prepared.corrective !== null) {
         const { saleId, corrective } = prepared;
         approvedBy = (await approved("sale.rectify")) ?? approvedBy;
-        await fileDishesOff(tx, at, cfg, saleId, corrective, { sessionId, override }, operatorId);
+        const authz = { sessionId, override };
+        filed = await fileDishesOff(tx, at, cfg, saleId, corrective, authz, operatorId);
       }
       const [actor] = await tx
         .select({ locale: persons.locale })
@@ -853,8 +857,12 @@ export async function closeWithoutPaying(
       if (cancels) {
         await discardBillDraft(tx, billId, operatorId, deps.attendance);
         const authz = { sessionId, override };
-        await cancelBill(tx, at, cfg, prepared, authz, operatorId, reason);
-        return { state: partyId === null ? "closed" : "open", departures: [] };
+        const credit = await cancelBill(tx, at, cfg, prepared, authz, operatorId, reason);
+        return {
+          state: partyId === null ? "closed" : "open",
+          departures: [],
+          ...(await unprintedReceipt(tx, cfg, credit)),
+        };
       }
       const { saleId, amountDue: due } =
         prepared.saleId === null
@@ -869,7 +877,7 @@ export async function closeWithoutPaying(
             )
           : (await readIssuedSales(tx, [billId])).get(billId)!;
       const edit = await discardBillDraft(tx, billId, operatorId, deps.attendance);
-      return leaveUnpaid(tx, deps, cfg, {
+      const left = await leaveUnpaid(tx, deps, cfg, {
         bill,
         bills,
         saleId,
@@ -884,30 +892,10 @@ export async function closeWithoutPaying(
         activityKey: `close-without-paying:${billId}:${req.submissionId}`,
         stopEveryDish: true,
       });
+      // A bill with no receipt before files its first one, and no corrective.
+      const receipt = prepared.saleId === null ? saleId : filed;
+      return { ...left, ...(await unprintedReceipt(tx, cfg, receipt)) };
     },
-  );
-}
-
-/** Files and sends the corrective; refuses `invoice_correction.chain_unsound` while the chain has
- * issues. */
-async function fileDishesOff(
-  tx: Transaction,
-  deps: CloseDeps,
-  cfg: DeviceRequestConfig,
-  saleId: SaleId,
-  { preview, delivery }: NonNullable<CloseOnReceipt["corrective"]>,
-  authz: { sessionId: string; override?: Override },
-  operatorId: string,
-): Promise<void> {
-  if ((await deps.backend.checkIntegrity(tx, cfg.nodeId)).issues.length > 0)
-    throw new AppError("invoice_correction.chain_unsound", { saleId });
-  const corrective = await filePartialCorrective(tx, deps, cfg, saleId, preview, authz);
-  await deliverPartialCorrective(
-    tx,
-    deps,
-    cfg,
-    { saleId: corrective.saleId, fullInvoice: preview.fullInvoice === true },
-    { id: corrective.saleId, requestedBy: operatorId, delivery, personAsked: true },
   );
 }
 
