@@ -177,6 +177,14 @@ it.each([
   await userEvent.click(target());
   expect(calls).toHaveLength(1);
 });
+it("names the table, action and refund amount on the approval step", async () => {
+  const el = await mount({ table: "4", defaultReasonId: "house" });
+  el.approval = { authorizers: [], error: null };
+  await el.updateComplete;
+  expect(root(el).querySelector("[data-approval-what]")!.textContent).toBe(
+    "Finish 4 · Cancel and refund €5.50",
+  );
+});
 it("offers the counter collection under Close and the main action", async () => {
   for (const refundAtTill of [false, true]) {
     const el = await mount({ refundAtTill });

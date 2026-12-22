@@ -449,6 +449,7 @@ export class TillFinishTableDialog extends LitElement {
   }
   async #close(reason: WtStepSheetDismissReason): Promise<void> {
     if (this.approval) {
+      if (this.busy) return;
       leaveApproval(this.renderRoot, reason, () =>
         this.dispatchEvent(new CustomEvent("override-cancel", { bubbles: true, composed: true })),
       );
@@ -493,6 +494,18 @@ export class TillFinishTableDialog extends LitElement {
     const collecting = this.#collecting();
     const cancelling = this.#busy() && !collecting;
     const title = heading(this.dishes);
+    const finishTitle = this.table
+      ? fill(t("table.finish_title"), { table: this.table })
+      : t("table.finish");
+    const action =
+      this.draft.choices.some((choice) => choice.preparationStarted === null) &&
+      this.dishes.some((dish) => this.#canRefund(dish))
+        ? fill(t("cancel_item.refund"), { amount: "" }).trim()
+        : compareDecimal(decimal(total), decimal("0")) > 0
+          ? t("cancel_item.refund").replace("{amount}", () =>
+              formatMoney(decimal(total), currentLocale()),
+            )
+          : t("table.cancel_line");
     const message = serverField === null && !this.refusalCleared ? this.refusal : "";
     const locked = this.#busy() || this.confirmationLocked;
     const reasonError =
@@ -583,16 +596,7 @@ export class TillFinishTableDialog extends LitElement {
             .disabled=${disabled}
             .loading=${cancelling}
             @click=${() => void this.#confirm()}
-            >${
-              this.draft.choices.some((choice) => choice.preparationStarted === null) &&
-              this.dishes.some((dish) => this.#canRefund(dish))
-                ? fill(t("cancel_item.refund"), { amount: "" }).trim()
-                : compareDecimal(decimal(total), decimal("0")) > 0
-                  ? t("cancel_item.refund").replace("{amount}", () =>
-                      formatMoney(decimal(total), currentLocale()),
-                    )
-                  : t("table.cancel_line")
-            }</wt-button
+            >${action}</wt-button
           >
           ${
             this.#collectable()
@@ -615,15 +619,15 @@ export class TillFinishTableDialog extends LitElement {
       form-layout
       focus-sheet
       .open=${this.active}
-      .busy=${!this.approval && this.#busy()}
-      .heading=${this.approval ? t("override.title") : this.picking === "reason" ? reasonStepHeading("required") : this.table ? fill(t("table.finish_title"), { table: this.table }) : t("table.finish")}
+      .busy=${this.approval ? this.busy : this.#busy()}
+      .heading=${this.approval ? t("override.title") : this.picking === "reason" ? reasonStepHeading("required") : finishTitle}
       .nameDetail=${title}
       .backLabel=${this.picking ? t("action.back") : ""}
       .closeLabel=${this.approval || this.picking ? "" : t("bill_pay.close")}
       @wt-step-sheet-back=${() => void this.#close("navigation")}
       @wt-step-sheet-dismiss=${(event: CustomEvent<{ reason: WtStepSheetDismissReason }>) => void this.#close(event.detail.reason)}
     >
-      ${this.approval ? approvalStep({ approval: this.approval, what: this.table || title, busy: false }) : this.picking === "reason" ? list : content}
+      ${this.approval ? approvalStep({ approval: this.approval, what: `${finishTitle} · ${action}`, busy: this.busy }) : this.picking === "reason" ? list : content}
     </wt-step-sheet>`;
   }
 }
