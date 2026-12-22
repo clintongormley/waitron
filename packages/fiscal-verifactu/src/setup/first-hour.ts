@@ -46,15 +46,12 @@ function setupWords(locale: FiscalSetupLocale, rangeBlocked: string) {
   const start = emergencyClockWords[locale];
   return {
     ...words,
-    whyWait: start.whyWait,
     whySecondClock: internetCheckByLocale[locale],
-    minuteTaken: start.minuteTaken,
     rangeBlocked,
     blocked: recoveryHourStrings[locale].blocked,
     later: start.later,
     inUse: start.inUse,
     deviceLater: start.deviceLater,
-    laterAfterSet: start.laterAfterSet,
   };
 }
 

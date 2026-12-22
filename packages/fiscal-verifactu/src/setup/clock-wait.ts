@@ -77,7 +77,7 @@ export const clockWaitStrings = {
     continuesIn: "Continues in",
     whySecondClock:
       "So no invoice series is ever repeated, the box checks its time over the internet, or you confirm it against this device's time.",
-    onBox: "This screen is on the box itself, so it does not count.",
+    onBox: "This screen is on the box itself, so it cannot confirm the time.",
     whichCorrect:
       "It is very important that the box's time is set correctly. Which time is correct:",
     theServer: "The box",
@@ -110,7 +110,7 @@ export const clockWaitStrings = {
     continuesIn: "Sigue en",
     whySecondClock:
       "Para que ninguna serie de facturas se repita, el servidor comprueba su hora por internet, o tú la confirmas con la hora de este dispositivo.",
-    onBox: "Esta pantalla está en el propio servidor y no cuenta.",
+    onBox: "Esta pantalla está en el propio servidor y no sirve para confirmar la hora.",
     whichCorrect: "Es muy importante que la hora del servidor sea correcta. ¿Cuál es la correcta?",
     theServer: "El servidor",
     bothWrong: "Las dos horas están mal",

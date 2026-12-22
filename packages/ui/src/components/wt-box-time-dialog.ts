@@ -34,7 +34,8 @@ export class WtBoxTimeDialog extends LitElement {
   static override styles = [
     baseStyles,
     css`
-      :host([required]) wt-dialog::part(heading-row) {
+      :host([required]) wt-dialog::part(heading-row),
+      wt-dialog[waiting]::part(heading-row) {
         inline-size: 100%;
         justify-content: space-between;
         align-items: center;
@@ -189,6 +190,7 @@ export class WtBoxTimeDialog extends LitElement {
   override render(): TemplateResult {
     const ask = this.view.kind === "ask" ? this.view : undefined;
     return html`<wt-dialog
+      ?waiting=${this.view.kind === "waiting"}
       .open=${this.open}
       .heading=${this.#t("box_time.title")}
       ?form-width=${this.view.kind === "refused"}

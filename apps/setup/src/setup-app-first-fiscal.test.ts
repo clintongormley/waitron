@@ -2321,34 +2321,42 @@ it("protects the kept taxpayer from a different certificate before and after rel
   await mismatch((await mount({ claimed: true, intercept })).app);
 });
 
-it("closes the internet time wait without losing details and reopens it on Provision", async () => {
-  const { app, requests } = await mountLive({
-    intercept(path, body) {
-      if (path.endsWith("/certificate/inspect"))
-        return Response.json({ taxId: venue.taxId, legalName: venue.legalName });
-      if (path.endsWith("/preparation")) return clockResponse(body, initial, false, "same_machine");
-    },
-  });
-  const cert = await certificateFirst(app);
-  await selectCertificate(cert, "retained");
-  clickStep(cert, "next");
-  await screen(app, "venue");
-  emit(app, "setup-advance");
-  await screen(app, "email");
-  emit(app, "setup-patch", { patch: { email: testEmail } });
-  emit(app, "setup-goto", { screen: "review" });
-  const review = await screen(app, "review");
-  clickStep(review, "provision");
-  const close = page.getByRole("button", { name: "Close", exact: true });
-  await close.click({ timeout: 2500 });
-  await expect.poll(() => app.shadowRoot!.querySelector("setup-initial-setup-screen")).toBeNull();
-  expect(review).toMatchObject({
-    draft: {
-      email: testEmail,
-      aeatCert: { pfxBase64: btoa("retained"), passphrase: "test passphrase" },
-    },
-  });
-  clickStep(review, "provision");
-  await expect.element(close).toBeVisible();
-  expect(claims(requests)).toHaveLength(2);
-});
+it.each(["before", "after"])(
+  "closes the internet time wait %s the fiscal test without losing details and reopens it on Provision",
+  async (when) => {
+    let tested = false;
+    const { app, requests } = await mountLive({
+      intercept(path, body) {
+        if (path.endsWith("/certificate/inspect"))
+          return Response.json({ taxId: venue.taxId, legalName: venue.legalName });
+        if (path.endsWith("/fiscal-test")) tested = true;
+        if (path.endsWith("/preparation") && (when === "before" || tested))
+          return clockResponse(body, initial, false, "same_machine");
+      },
+    });
+    const cert = await certificateFirst(app);
+    await selectCertificate(cert, "retained");
+    clickStep(cert, "next");
+    await screen(app, "venue");
+    emit(app, "setup-advance");
+    await screen(app, "email");
+    emit(app, "setup-patch", { patch: { email: testEmail } });
+    emit(app, "setup-goto", { screen: "review" });
+    const review = await screen(app, "review");
+    clickStep(review, "provision");
+    const close = page.getByRole("button", { name: "Close", exact: true });
+    await close.click({ timeout: 2500 });
+    await expect.poll(() => app.shadowRoot!.querySelector("setup-initial-setup-screen")).toBeNull();
+    expect(tested).toBe(when === "after");
+    const returned = await screen(app, "review");
+    expect(returned).toMatchObject({
+      draft: {
+        email: testEmail,
+        aeatCert: { pfxBase64: btoa("retained"), passphrase: "test passphrase" },
+      },
+    });
+    clickStep(returned, "provision");
+    await expect.element(close).toBeVisible();
+    expect(claims(requests)).toHaveLength(2);
+  },
+);

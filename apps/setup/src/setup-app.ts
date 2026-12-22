@@ -1692,7 +1692,10 @@ export class SetupApp extends LitElement {
   async #selectFirstSetup(session: FirstSetupSession, current: () => boolean): Promise<boolean> {
     return new Promise<boolean>((resolve, selectionFailed) => {
       this.firstFlow = {
-        cancelSelection: () => resolve(false),
+        cancelSelection: () => {
+          if (current()) this.screen = "review";
+          resolve(false);
+        },
         beforeSelection: async () => {
           this.screen = "provisioning";
           await this.updateComplete;

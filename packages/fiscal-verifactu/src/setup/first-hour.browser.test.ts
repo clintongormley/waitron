@@ -171,7 +171,7 @@ const actionsOf = (calls: { action: string; value?: unknown }[]) =>
   calls.map((c) => (c.action === "prepare" ? (c.value as { action: string }).action : c.action));
 const WHY_SECOND =
   "It is very important that the time on this box is correct, but it cannot currently check its time over the internet.";
-const ON_BOX = "This screen is on the box itself, so it does not count.";
+const ON_BOX = "This screen is on the box itself, so it cannot confirm the time.";
 const SETUP_DO =
   "Let the box keep its time over the internet, or open this page on a phone or till on the venue's network and enter the setup password.";
 const DIFFER = "Which is correct:";
@@ -349,6 +349,10 @@ it.each(["same_machine", "challenge"])(
     await vi.waitFor(() => expect(text(el)).toContain(WHY_SECOND));
     expect(clockDialog(el)?.open).toBe(true);
     expect(clockDialog(el)?.querySelector("[data-test=clock-wait]")).toBeTruthy();
+    const row = clockDialog(el)!
+      .shadowRoot!.querySelector("wt-dialog")!
+      .shadowRoot!.querySelector('[part="heading-row"]')!;
+    expect(getComputedStyle(row).justifyContent).toBe("space-between");
     expect(text(el).includes(ON_BOX)).toBe(reason === "same_machine");
     expect(text(el)).not.toContain(SETUP_DO);
   },

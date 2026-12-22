@@ -19,8 +19,9 @@ Test your email settings. On **Review and provision**, check the business detail
 and the certificate. Choose **Provision this box** and keep the page open.
 
 If the box’s internet time service is out of sync, **Check the time** opens over Review.
-Check both times before choosing **Yes**. If either is wrong, choose **No**. Choose
-**This device** only if its time is right. That choice sets the box’s clock from your device.
+If the times agree, choose **Yes** if they’re right or **No** if they’re wrong.
+If the times differ, choose **This device** only if its time is right. That choice sets
+the box’s clock from your device.
 You don’t need to enter your password again. Keep the box running and its clock unchanged
 until setup finishes.
 
