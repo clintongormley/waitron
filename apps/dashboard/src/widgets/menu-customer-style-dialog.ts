@@ -174,7 +174,7 @@ export class MenuCustomerStyleDialog extends LitElement {
   @query("wt-modal") private modal!: HTMLElementTagNameMap["wt-modal"];
   @state() private styles?: CustomerMenuStyle[] | null;
   @state() private loadError: unknown;
-  @state() private choice: string | null = null;
+  @state() private choice!: string | null; // Unset until the window first opens.
   @state() private copyName: string | null = null;
   @state() private managing?: CustomerMenuStyleCommand["action"];
   @state() open = false;
@@ -280,7 +280,7 @@ export class MenuCustomerStyleDialog extends LitElement {
 
   /** A Rename address names the style itself, while the choice may still follow the venue default. */
   #chosen(target: CustomerStyleTarget): CustomerStyleTarget {
-    const following = this.open && this.choice === null && this.#selected?.id === target.styleId;
+    const following = this.choice === null && this.#selected?.id === target.styleId;
     return target.rename && following ? { styleId: null, rename: true } : target;
   }
 
@@ -951,7 +951,7 @@ export class MenuCustomerStyleDialog extends LitElement {
       ${
         confirming
           ? html`<p role="status">${this.#managementMessage()}</p>`
-          : naming && !paperNaming
+          : naming && !paperNaming && this.#selected
             ? nameField
             : this.#content(errors, logoFieldError, paperNaming)
       }

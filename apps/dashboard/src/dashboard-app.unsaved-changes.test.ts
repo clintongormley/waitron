@@ -2234,6 +2234,7 @@ describe.each([
     affectedMenus: [],
   });
   const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const change = page.getByRole("link", { name: "Change…", exact: true });
   const shows = (name: string) =>
     expect
       .element(page.getByRole("combobox", { name: `Style ${name}`, exact: true }))
@@ -2265,7 +2266,6 @@ describe.each([
         .shadowRoot!.querySelector(`dashboard-${list}-screen`)
         ?.shadowRoot?.querySelector<HTMLElement & { value: string }>(selector);
     const dialog = () => inTab("dashboard-menu-customer-style-dialog")!.shadowRoot!;
-    const change = page.getByRole("link", { name: "Change…", exact: true });
     const pick = (selector: string, value: string) =>
       inTab(selector)!.dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
     const orientation = '[name="customer-print-orientation"]';
@@ -2277,8 +2277,10 @@ describe.each([
         await shows("Use venue default");
         expect(location.pathname).toBe(`${tab}/style/venue-default`);
       },
-      choose: (id: string) =>
-        chooseOption(dialog().querySelector('[name="customer-menu-style"]')!, id),
+      choose: async (id: string) => {
+        await chooseOption(dialog().querySelector('[name="customer-menu-style"]')!, id);
+        await expect.poll(() => location.pathname).toBe(`${tab}/style/${id}`);
+      },
       rename: () => page.getByRole("link", { name: "Rename…", exact: true }).click(),
       cancel: () => page.elementLocator(dialog().querySelector("[data-style-cancel]")!).click(),
       gone: async () => {
@@ -2305,7 +2307,6 @@ describe.each([
     await m.editTab();
     await m.open();
     await m.choose("terrace");
-    await expect.poll(() => location.pathname).toBe(`${tab}/style/terrace`);
     await m.rename();
     await expect.poll(() => location.pathname).toBe(`${tab}/style/terrace/edit/rename`);
     await m.cancel();
@@ -2325,15 +2326,12 @@ describe.each([
     const m = await onTab();
     await m.open();
     await m.choose("terrace");
-    await expect.poll(() => location.pathname).toBe(`${tab}/style/terrace`);
     expect(unload()).toBe(false);
     await button("Use style").click();
     await m.gone();
     expect(m.question.open).toBe(false);
     expect(unload()).toBe(true);
-    await expect
-      .element(page.getByRole("link", { name: "Change…", exact: true }))
-      .toHaveAttribute("href", `${tab}/style/terrace`);
+    await expect.element(change).toHaveAttribute("href", `${tab}/style/terrace`);
   });
 
   it("Back with a changed style asks only about the style", async () => {
@@ -2362,7 +2360,6 @@ describe.each([
       const m = await onTab({ saveCustomerStyle: send, manageCustomerStyle: send });
       await m.open();
       await m.choose("terrace");
-      await expect.poll(() => location.pathname).toBe(`${tab}/style/terrace`);
       if (action === "Rename") {
         await m.rename();
         await page.getByRole("textbox", { name: "Style name", exact: true }).fill("Garden");

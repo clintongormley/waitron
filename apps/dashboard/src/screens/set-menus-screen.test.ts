@@ -477,9 +477,8 @@ describe("the addresses of a set menu's windows", () => {
       ],
     });
     await expect.element(page.getByRole(role)).toBeVisible();
-    await expect
-      .element(page.getByRole("link", { name: "Change…", exact: true }))
-      .not.toBeInTheDocument();
+    const change = page.getByRole("link", { name: "Change…", exact: true });
+    await expect.element(change).not.toBeInTheDocument();
     if (role === "dialog") return;
     await page.getByRole("button", { name: "Close", exact: true }).click();
     await expect.element(page.getByRole(role)).not.toBeInTheDocument();

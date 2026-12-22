@@ -119,28 +119,6 @@ const visit = (path: string) => {
   return push;
 };
 
-it("Rename… links to its address; Ctrl-click leaves it to the browser; a plain click opens it here", async () => {
-  const { el } = await mount();
-  const address = `${tab}/style/terrace/edit/rename`;
-  await expect.element(renameLink()).toHaveAttribute("href", address);
-  const left: boolean[] = [];
-  const watch = (event: Event) => {
-    left.push(!event.defaultPrevented);
-    event.preventDefault();
-  };
-  window.addEventListener("click", watch);
-  onTestFinished(() => window.removeEventListener("click", watch));
-  const click = { bubbles: true, composed: true, cancelable: true };
-  renameLink()
-    .element()
-    .dispatchEvent(new MouseEvent("click", { ...click, ctrlKey: true }));
-  await el.updateComplete;
-  expect(nameField().query()).toBeNull();
-  await renameLink().click();
-  await expect.element(nameField()).toBeVisible();
-  expect(left).toEqual([true, false]);
-});
-
 describe("its address", () => {
   const choose = async (from: string, to: string) => {
     await styleChoice(from).click();
@@ -168,6 +146,10 @@ describe("its address", () => {
           await expect.element(renameLink()).toHaveAttribute("href", `${tab}/style/${address}`);
           await renameLink().click();
           await at(address);
+          history.back();
+          await expect.element(dialog()).not.toBeInTheDocument();
+          history.forward();
+          await expect.element(nameField()).toBeVisible();
           el.parentElement!.append(el); // Reads the styles again.
           await nameField().fill("Garden");
           await button(end).click();
@@ -183,16 +165,29 @@ describe("its address", () => {
     },
   );
 
-  it("a fresh Rename address shows the name of its own style after another becomes the default", async () => {
+  it.each([true, false])("fresh Rename keeps its own style (default: %s)", async (isDefault) => {
     visit(`${tab}/style/default/edit/rename`);
-    const newDefault = { ...terrace, isDefault: true };
-    const styles = [{ ...venueDefault(), isDefault: false }, newDefault];
-    const { el } = await mount({ styleId: null, opened: true, styles });
+    const other = { ...terrace, isDefault: !isDefault };
+    const styles = [{ ...venueDefault(), isDefault }, other];
+    const { el } = await mount({ styleId: isDefault ? "default" : null, opened: true, styles });
     await expect.element(nameField()).toHaveValue("Default");
     await button("Cancel").click();
     await expect.element(styleChoice("Default")).toBeVisible();
     expect(location.pathname).toBe(`${tab}/style/default`);
     expect(el.shadowRoot!.querySelector("wt-banner")).toBeNull();
+  });
+
+  it("Forward to Rename shows Try again when the styles cannot be read, then the name", async () => {
+    visit(tab);
+    const { el } = await mount();
+    await renameLink().click();
+    await expect.element(nameField()).toBeVisible();
+    history.back();
+    await expect.element(dialog()).not.toBeInTheDocument();
+    vi.spyOn(el.readApi, "getCustomerStyles").mockRejectedValueOnce({ code: "connection.failed" });
+    history.forward();
+    await button("Try again").click();
+    await expect.element(nameField()).toHaveValue("Terrace");
   });
 });
 

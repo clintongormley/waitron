@@ -107,15 +107,14 @@ async function openEditor() {
 }
 
 it.each([
-  [false, "/menus/menu/menu/view/customer-menu/style/venue-default"],
-  [true, "/set-menus/menu/menu/view/customer/style/venue-default"],
+  [false, "/menus/menu/menu/view/customer-menu"],
+  [true, "/set-menus/menu/menu/view/customer"],
 ])(
-  "Change… links to its address (set menu: %s); Ctrl-click leaves it to the browser; a plain click, Space and Enter open it here",
-  async (standaloneSet, address) => {
+  "Change… and Rename… link to their addresses; Ctrl-click leaves them to the browser; a plain click opens them here (set menu: %s)",
+  async (standaloneSet, tab) => {
     const { el } = await mount();
     el.standaloneSet = standaloneSet;
-    await expect.element(changeLink()).toHaveAttribute("href", address);
-    const anchor = changeLink().element() as HTMLAnchorElement;
+    const renameLink = page.getByRole("link", { name: "Rename…", exact: true });
     const left: boolean[] = [];
     const watch = (event: Event) => {
       left.push(!event.defaultPrevented);
@@ -123,17 +122,27 @@ it.each([
     };
     window.addEventListener("click", watch);
     onTestFinished(() => window.removeEventListener("click", watch));
-    anchor.dispatchEvent(
-      new MouseEvent("click", { bubbles: true, composed: true, cancelable: true, ctrlKey: true }),
-    );
-    await el.updateComplete;
-    expect(dialog().query()).toBeNull();
-    await openEditor();
-    expect(left).toEqual([true, false]);
+    const click = { bubbles: true, composed: true, cancelable: true };
+    for (const [link, words, opened] of [
+      [changeLink(), "venue-default", dialog()],
+      [
+        renameLink,
+        `${defaultStyleId}/edit/rename`,
+        page.getByRole("textbox", { name: "Style name" }),
+      ],
+    ] as const) {
+      await expect.element(link).toHaveAttribute("href", `${tab}/style/${words}`);
+      link.element().dispatchEvent(new MouseEvent("click", { ...click, ctrlKey: true }));
+      await el.updateComplete;
+      expect(opened.query()).toBeNull();
+      await link.click();
+      await expect.element(opened).toBeVisible();
+    }
+    expect(left).toEqual([true, false, true, false]);
     for (const key of [" ", "{Enter}"]) {
-      await page.getByRole("button", { name: "Cancel", exact: true }).click();
+      await userEvent.keyboard("{Escape}");
       await expect.poll(() => modalOf(el)).toBeNull();
-      anchor.focus();
+      (changeLink().element() as HTMLElement).focus();
       await userEvent.keyboard(key);
       await expect.element(dialog()).toBeVisible();
     }
