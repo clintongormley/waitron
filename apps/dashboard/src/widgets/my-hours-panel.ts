@@ -681,7 +681,7 @@ export class MyHoursPanel extends LitElement {
     await this.#readDay(date);
     if (
       generation !== this.#generation ||
-      this.inbox !== inbox ||
+      this.inbox?.revision !== inbox?.revision ||
       !this.day ||
       this.day.date !== date
     )

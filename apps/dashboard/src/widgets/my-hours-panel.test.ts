@@ -1494,6 +1494,29 @@ it("moves by calendar weeks and months from the server's business date", async (
     ),
   );
 });
+it("opens a question's Fix my hours when a live update repeats the same inbox while its day loads", async () => {
+  const held = deferred<unknown>();
+  const { el, liveData, paths } = await mount({
+    live: true,
+    fetch: async (url) =>
+      url.endsWith("/inbox")
+        ? inbox()
+        : url.includes("/day?")
+          ? held.promise
+          : hoursView({ selection: { kind: "week" } }),
+  });
+  await ready(el);
+  await answerQuestion(el, "edit");
+  const inboxReads = () => paths.filter((url) => url.endsWith("/inbox")).length;
+  const before = inboxReads();
+  liveData!.invalidate([{ type: "attendance_questions" }]);
+  await expect.poll(inboxReads).toBe(before + 1);
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  held.resolve(day());
+  await expect
+    .poll(() => el.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!.open)
+    .toBe(true);
+});
 it("does not attach a refreshed inbox revision to a prompt removed while its day was loading", async () => {
   let current = inbox();
   const held = deferred<unknown>();
