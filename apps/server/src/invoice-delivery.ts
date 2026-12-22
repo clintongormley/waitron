@@ -47,7 +47,17 @@ export type ReceiptDeliveryRequest = {
 export async function reserveInvoiceDelivery(
   tx: Transaction,
   saleId: string,
-  input: EmailDeliveryRequest | ReceiptDeliveryRequest | A4DeliveryRequest,
+  input:
+    | EmailDeliveryRequest
+    | ReceiptDeliveryRequest
+    | A4DeliveryRequest
+    | {
+        medium: "email";
+        requestKey: string;
+        personId: null;
+        recipient: string;
+        madeByRetry?: never;
+      },
   options: { allowInactivePagePrinter?: boolean } = {},
 ): Promise<InvoiceDelivery> {
   const [sale] = await tx
