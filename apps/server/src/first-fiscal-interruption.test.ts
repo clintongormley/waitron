@@ -529,6 +529,10 @@ it("an ordinary retry from the publication step finishes without another activat
   expect(await readCurrentMasterKey(f.db)).toEqual(first);
   const backup = join(f.stateDir, BACKUP_ENV_FILE);
   const original = await readFile(backup, "utf8");
+  const staged = JSON.parse(await readFile(join(f.stateDir, "flows/setup/record.json"), "utf8"));
+  expect(staged).toMatchObject({
+    browserBackupIds: [parseEnvFile(original).WAITRON_BACKUP_MASTER_KEY_ID],
+  });
   vi.spyOn(keys, "saveNewMasterKey").mockRejectedValueOnce(new Error("save failed"));
   expect((await f.activate()).status).toBe(500);
   expect(await readFile(backup, "utf8")).not.toBe(original);

@@ -451,6 +451,14 @@ it.each([
       expect(candidates.status).toBe(200);
       expect(candidates.preparation).toBeUndefined();
       state = candidates.body.state;
+      if (staffLanguage === "en") {
+        expect(
+          await post("/setup-api/certificate/inspect", {
+            fiscalTerritory: venue.fiscalTerritory,
+            aeatCert: live.aeatCert,
+          }),
+        ).toMatchObject({ status: 409, body: { error: { code: "setup.attempt_conflict" } } });
+      }
       const exported = await fetch(url + "/setup-api/first-setup/request", {
         dispatcher: agent,
         headers: headers(),

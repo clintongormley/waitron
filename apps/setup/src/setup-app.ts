@@ -2039,9 +2039,10 @@ export class SetupApp extends LitElement {
   }
   async #reconnectFirstSetup(): Promise<void> {
     if (this.firstOwnerBusy) return;
+    const waiting = this.screen === "done";
+    if (waiting && this.#firstSession?.state?.status === "complete") return;
     this.firstReady = false;
-    this.screen = "first-owner";
-    this.firstOwnerError = undefined;
+    if (!waiting) this.firstOwnerError = undefined;
     this.firstOwnerBusy = true;
     const generation = ++this.#firstGeneration;
     try {
@@ -2069,6 +2070,8 @@ export class SetupApp extends LitElement {
       }
       if (!this.isConnected || generation !== this.#firstGeneration) return;
       if (this.#resumeCompletedSetup(session)) return;
+      this.screen = "first-owner";
+      this.replacementEmail = undefined;
       if (carriesOn(session))
         await this.#carryOnFirstSession(
           () => this.isConnected && generation === this.#firstGeneration,
@@ -2088,8 +2091,16 @@ export class SetupApp extends LitElement {
         this.#afterWipe = undefined;
       }
     } catch (error) {
-      if (this.isConnected && generation === this.#firstGeneration)
-        this.firstOwnerError = this.#describeRepairError(error, "statusUnreadable");
+      if (!this.isConnected || generation !== this.#firstGeneration) return;
+      const state = this.#firstSession?.state;
+      if ((error as ApiError)?.status === 404 && state && pastActivation(state)) {
+        this.replacementEmail = state.venue.admin.email;
+        this.screen = "done";
+        return;
+      }
+      if (waiting && (error instanceof TypeError || (error as ApiError)?.status === 404)) return;
+      this.screen = "first-owner";
+      this.firstOwnerError = this.#describeRepairError(error, "statusUnreadable");
     } finally {
       if (this.isConnected && generation === this.#firstGeneration) this.firstOwnerBusy = false;
     }
@@ -2225,8 +2236,14 @@ export class SetupApp extends LitElement {
           }
         }
         if (!this.isConnected || generation !== this.#rootGeneration) return;
-        if (email && (session.state?.status === "complete" || restarting)) {
+        if (
+          email &&
+          (session.state?.status === "complete" ||
+            restarting ||
+            (!(error as ApiError)?.status && pastActivation(session.state)))
+        ) {
           this.firstReady = false;
+          this.firstOwnerError = this.#describeFirstError(error, "activate");
           this.replacementEmail = email;
           this.screen = "done";
           return;
@@ -3032,7 +3049,7 @@ export class SetupApp extends LitElement {
     }[refused ?? "unavailable"];
     const terminal = pastActivation(state) || notCarriedOn(state) || state?.status === "complete";
     const heldError =
-      (!terminal || this.#firstSession?.recoveryRequired) &&
+      (!terminal || pastActivation(state) || this.#firstSession?.recoveryRequired) &&
       !missing &&
       !this.firstOwnerBusy &&
       !restarting &&

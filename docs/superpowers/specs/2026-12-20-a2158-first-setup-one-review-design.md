@@ -59,6 +59,8 @@ The red line (DESIGN.md, _The red line_), above Review's Back and Provision this
 - A refusal carries AEAT's code and description, as AEAT sends them, as a second line of the same
   red line ("4109: El NIF no está identificado en el censo de la AEAT."), as the fiscal test page
   does today.
+  **22 December 2026 correction.** The example above is 4107. Code 4109 describes the tax ID
+  format. See the [quoted replies](../../../packages/fiscal-verifactu/src/testing/aeat-replies.json).
 - An unreadable answer shows AEAT's reply exactly as it arrived, its first line the HTTP status and
   the time it arrived, in the `wt-text-preview` box Review already uses for the error-report
   example. It sits above the red line under the muted label "AEAT's reply" / "Respuesta de la AEAT",

@@ -389,8 +389,6 @@ export class SetupVenueScreen extends LitElement {
   /** A new value means a new refusal: it shows `errorMessage` again after the person pressed it away. A language change rewords `errorMessage` without changing this. */
   @property({ attribute: false }) refusal?: unknown;
 
-  /** A field path a refusal of the venue details names in its `params.field`, routed back by the
-   * shell. */
   @property() initialFocus?: "taxId" | "legalName";
   @property() invalidField?: string;
 

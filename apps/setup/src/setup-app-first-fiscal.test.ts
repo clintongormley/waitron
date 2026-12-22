@@ -805,6 +805,13 @@ it.each(["committed", "publication"])(
 
 const activationReplies = [
   {
+    name: "publication finishes during the restart wait after a lost response",
+    status: "publication",
+    finishes: true,
+    reply: () => Promise.reject(new TypeError("lost response")),
+    resultWords: "Recovery pack",
+  },
+  {
     name: "keeps recovery after a lost reply even when Reconnect sees publication",
     status: "publication",
     reply: () => Promise.reject(new TypeError("lost response")),
@@ -951,12 +958,21 @@ async function checkActivationReply(scenario: (typeof activationReplies)[number]
       ),
     ),
   ).toEqual([]);
-  if ("offline" in scenario) {
-    await screen(app, "done");
-    const interrupted = await screen(app, "first-owner");
-    await expect.poll(() => interrupted.textContent).toContain(resultWords);
-    expect(requests.filter((r) => r.path.endsWith("/provision"))).toHaveLength(1);
-    return;
+  if (status === "publication") {
+    const waiting = await screen(app, "done");
+    expect(waiting.shadowRoot!.textContent).not.toContain("Setup complete");
+    if ("finishes" in scenario) {
+      retained = { ...retained, status: "complete" };
+      await expect.poll(() => waiting.shadowRoot!.querySelector("wt-input")?.type).toBe("password");
+      expect(requests.filter((r) => r.path.endsWith("/provision"))).toHaveLength(1);
+      return;
+    }
+    if ("offline" in scenario) {
+      const interrupted = await screen(app, "first-owner");
+      await expect.poll(() => interrupted.textContent).toContain(resultWords);
+      expect(requests.filter((r) => r.path.endsWith("/provision"))).toHaveLength(1);
+      return;
+    }
   }
   if (status === "complete") {
     const done = await screen(app, "done");
@@ -2450,3 +2466,34 @@ it.each(["before", "after"])(
     expect(claims(requests)).toHaveLength(2);
   },
 );
+
+it("Reconnect after publication reaches the pack when setup routes have disappeared", async () => {
+  let restarted = false;
+  const { app, requests } = await reloadHoldingKey((...args) => {
+    if (!restarted) return ownerStatus({ status: "publication" })(...args);
+    if (args[0] === "/health")
+      return Response.json({ ok: true, startedAt: "2026-12-22T09:00:00Z" });
+    return new Response(null, { status: 404 });
+  });
+  const owner = await screen(app, "first-owner");
+  await expect.poll(() => enabled(owner, "reconnect-first")).toBe(true);
+  restarted = true;
+  owner.querySelector<HTMLElement>("[data-test=reconnect-first]")!.click();
+  const done = await screen(app, "done");
+  await expect.poll(() => done.shadowRoot!.querySelector("wt-input")?.type).toBe("password");
+  expect(done.shadowRoot!.textContent).toContain(initial.venue.admin.email);
+  expect(requests.some((r) => r.path.endsWith("/provision"))).toBe(false);
+});
+
+it("keeps the same waiting page while completed Setup still answers", async () => {
+  let checks = 0;
+  const { app } = await reloadHoldingKey((...args) => {
+    if (args[0] === "/setup-api/status") checks++;
+    return ownerStatus({ status: "complete" })(...args);
+  });
+  const done = await screen(app, "done");
+  const before = checks;
+  Object.assign(done, { pollIntervalMs: 30 });
+  await expect.poll(() => !done.isConnected || checks >= before + 2).toBe(true);
+  expect(done.isConnected).toBe(true);
+});

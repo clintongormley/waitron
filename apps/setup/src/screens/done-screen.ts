@@ -775,7 +775,9 @@ export class SetupDoneScreen extends LitElement {
       status === "done.slow_restart" ||
       status === "done.extended_restart";
     return html`
-      <h1>${t(HEADINGS[this.restored ?? "none"])}</h1>
+      <h1>
+        ${t(this.replacementEmail && !this.ready ? "provisioning.heading" : HEADINGS[this.restored ?? "none"])}
+      </h1>
       ${
         this.onboardingIntent === undefined
           ? nothing
