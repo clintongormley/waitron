@@ -10,7 +10,7 @@ import type { TableActionChecks } from "./table-action-checks.js";
 import type { BillPaymentChecks } from "./bill-payment-checks.js";
 import { listedMachineName } from "../widgets/outside-card.js";
 import { readyPayReader, type FixedReader } from "./pay-equipment.js";
-import { countedReceipt, settlementForPaidBill } from "./paid-settlement.js";
+import { countedReceipt, settlementForPaidBill, checkedFoundBill } from "./paid-settlement.js";
 import * as payInvoice from "./pay-invoice-choice.js";
 import * as tillStorage from "./local-storage.js";
 import { shownInvoiceOf } from "./held-invoice.js";
@@ -368,6 +368,8 @@ export class BillPaymentResults {
       this.app.billPayingNow(id)?.balance === balance
     )
       replaced?.(balance);
+    const found = checkedFoundBill(this.app.billPayingNow(id), balance, payment, taken);
+    if (found) return void (await this.#showSettledTicket(billId, found, payment));
     if (payment.state === "pending" || taken?.paymentId !== payment.id) return;
     if (await this.#onPendingEnded({ dialogId: id }, taken, payment, balance)) {
       if (watch?.pending.delete(payment.id) && !watch.pending.size && watch === this.#pendingReread)
@@ -720,7 +722,7 @@ export class BillPaymentResults {
     billId: string,
     open: BillPaying,
     payment: BillPaymentView,
-    entry: PendingBillPayment,
+    entry?: PendingBillPayment,
   ): Promise<boolean> {
     const api = this.app.api();
     const session = this.app.placement().operatorSession();
@@ -752,8 +754,8 @@ export class BillPaymentResults {
       const ticket = await api.getFiledTicket(billId);
       if (current())
         await this.showPaidTicket(open, ticket, payment, {
-          slipPaymentId: entry.readerMakesSlip ? undefined : payment.id,
-          reader: entry.readerName,
+          slipPaymentId: entry?.readerMakesSlip ? undefined : payment.id,
+          reader: entry?.readerName,
         });
     } catch {
       if (!current()) return true;

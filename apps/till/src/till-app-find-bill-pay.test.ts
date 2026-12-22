@@ -4,7 +4,8 @@ import {
   typeApproverPin,
 } from "./widgets/approval-step.test-helpers.js";
 import { stalledBox } from "../test/stalled-read.js";
-import { appText, expectRefusal } from "../test/order-refusal.js";
+import { coffee, toCounter } from "../test/till-app-fixture.js";
+import { appText, appRefusal, expectRefusal } from "../test/order-refusal.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
@@ -238,11 +239,13 @@ async function findBill(
   {
     smallScreen = false,
     listOnly = false,
+    basket = false,
     boxBalance,
     ...apiOver
   }: Record<string, unknown> & {
     smallScreen?: boolean;
     listOnly?: boolean;
+    basket?: boolean;
     boxBalance?: BillBalance;
   } = {},
 ) {
@@ -263,11 +266,12 @@ async function findBill(
     ...apiOver,
   });
   const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen });
-  await openTable(el);
+  const counter = basket ? await toCounter(el) : undefined;
+  if (!counter) await openTable(el);
   emit(shell(el), "find-bill");
   await flush(el);
   if (!listOnly) await reopen(el);
-  return { el, api, posts };
+  return { el, api, posts, counter };
 }
 
 /** Opens S/101 from Find a bill's list, waiting for its window. */
@@ -3355,6 +3359,105 @@ it.each(["unpaid", "part-paid"] as const)(
       ),
     );
     await flush(el);
+    expect(takeBillPayment).not.toHaveBeenCalled();
+    expect(posts).toEqual([]);
+  },
+);
+
+it.each(["paid", "ticket unread", "part paid", "declined"])(
+  "Check again after reload on a reader share (%s)",
+  async (result) => {
+    const declined = result === "declined";
+    const part = result === "part paid";
+    const payment = cardPaymentOf({ state: "pending", applied: part ? "12.00" : "32.00" });
+    const row = {
+      ...found,
+      collectionStatus: null,
+      ...(part ? {} : { pendingReader: true }),
+      state: "part-paid",
+      paid: "20.00",
+      stillOwed: "32.00",
+    };
+    const checked = { ...payment, state: declined ? "declined" : "received" };
+    const takeBillPayment = vi.fn();
+    const checkBillReaderPayment = vi.fn().mockResolvedValue({
+      outcome: checked.state,
+      payment: checked,
+      balance: {
+        ...(declined
+          ? { ...owing, received: row.paid, outstanding: row.stillOwed }
+          : part
+            ? { ...owing, received: "32.00", outstanding: "20.00" }
+            : settled),
+        payments: [checked],
+      },
+    });
+    const getFiledTicket = vi
+      .fn()
+      .mockResolvedValue({ ...invoiceOf(found.total), invoiceNumber: found.invoiceNumber });
+    if (result === "ticket unread")
+      getFiledTicket.mockRejectedValue(new TypeError("Failed to fetch"));
+    const printPaymentSlip = vi.fn().mockResolvedValue({ slip: "queued" });
+    const { el, posts, counter } = await findBill(
+      [],
+      {},
+      {
+        listOnly: true,
+        basket: true,
+        printPaymentSlip,
+        getDeviceEquipment: vi.fn().mockResolvedValue({
+          roles: [
+            ...equipmentWith(equipmentItem("r-1", "Reader 2", { provider: "sumup" })).roles,
+            roleOf("payment_slip", BAR_PRINTER, [BAR_PRINTER]),
+          ],
+        }),
+        getFindBill: vi.fn().mockResolvedValue(row),
+        boxBalance: {
+          ...owing,
+          received: row.paid,
+          outstanding: part ? "20.00" : "0.00",
+          reserved: payment.applied,
+          payments: [payment],
+        },
+        previewBillPayment: vi.fn().mockResolvedValue(cash("20.00", "0.00")),
+        checkBillReaderPayment,
+        takeBillPayment,
+        getFiledTicket,
+      },
+    );
+    const store = counter!.store;
+    store.addProduct(coffee, "2");
+    emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row });
+    const check = () => dialog(el)?.shadowRoot?.querySelector<HTMLElement>("[data-check-pending]");
+    await expect.poll(check).toBeTruthy();
+    check()!.click();
+    await expect
+      .poll(() => checkBillReaderPayment)
+      .toHaveBeenCalledWith(row.workingOrderId, payment.submissionId, expect.anything());
+    if (part || declined) {
+      await expect.poll(() => dialog(el)?.balance?.reserved).toBe("0.00");
+      expect(dialog(el)?.balance?.outstanding).toBe(declined ? "32.00" : "20.00");
+      expect(dialog(el)?.balance?.received).toBe(declined ? "20.00" : "32.00");
+      expect(getFiledTicket).not.toHaveBeenCalled();
+      expect(ticket(el)).toBeNull();
+    } else if (result === "ticket unread") {
+      await expect.poll(() => appRefusal(el)?.textContent).toContain(t("bill_pay.ticket_unread"));
+      expect(ticket(el)).toBeNull();
+      expect(dialog(el)).toBeNull();
+    } else {
+      await expect
+        .poll(() => ticket(el)?.shadowRoot?.querySelector("till-paid-screen"))
+        .toBeTruthy();
+      expect(getFiledTicket).toHaveBeenCalledOnce();
+      expect(getFiledTicket.mock.calls[0]![0]).toBe(row.workingOrderId);
+      expect(ticket(el)?.newSale).toBe(false);
+      expect(printPaymentSlip).not.toHaveBeenCalled();
+      await page.getByRole("button", { name: "Print payment slip" }).click({ timeout: 2000 });
+      await expect
+        .poll(() => printPaymentSlip)
+        .toHaveBeenCalledWith(row.workingOrderId, payment.id);
+    }
+    expect(store.lines[0]?.quantity).toBe("2");
     expect(takeBillPayment).not.toHaveBeenCalled();
     expect(posts).toEqual([]);
   },
