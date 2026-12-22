@@ -187,7 +187,7 @@ Cando un servidor pase a ser o principal, abre **Copias de seguridade** e compro
 
 ## Conecta con Waitron Cloud durante a configuración {#setup-cloud-sign-in}
 
-Abre a configuración en `https://waitron.local`, non no enderezo IP do servidor. Escolle **Prepara o teu restaurante** e introduce os datos de Administrador. Se aparece **Inicia sesión en Waitron Cloud**, escolle esa opción e inicia sesión ou crea unha conta. A configuración reanúdase no formulario do local na mesma pestana. O servidor conecta o local con Cloud despois de que o gardes e se reinicie. Comproba a conexión en **Sistema → Servizos na nube**.
+Abre a configuración no enderezo propio do servidor, normalmente `https://waitron.local`, non no seu enderezo IP. Escolle **Prepara o teu restaurante** e introduce os datos de Administrador. Se aparece **Inicia sesión en Waitron Cloud**, escolle esa opción e inicia sesión ou crea unha conta. A configuración reanúdase no formulario do local na mesma pestana. O servidor conecta o local con Cloud despois de que o gardes e se reinicie. Comproba a conexión en **Sistema → Servizos na nube**.
 
 Se na túa conta de probas de Cloud hai unha soa empresa española sen NIF nin locais, escribe o nome en **Nome do local** ou a rúa e o número en **Enderezo (liña 1)**. Escolle unha suxestión, comproba o enderezo e completa os campos que falten. Se o domicilio fiscal é distinto, desactiva **Usa o enderezo do local** e escribe tamén no seu campo **Enderezo (liña 1)**. Waitron pode enviar a Google Maps o que escribas neses campos de busca para obter suxestións. Tamén podes escribir os enderezos á man.
 
@@ -201,7 +201,7 @@ Nun servidor en modo Preparación, abre **Sistema → Servizos na nube** e escol
 
 Se Waitron che pide que comprobes os datos da conexión, abre **Axustes do local**. Revisa o nome e o enderezo gardados en **Local** e os datos fiscais en **Negocio**. Despois volve intentalo.
 
-Vincula o servidor de probas con Waitron Cloud e inicia a proba gratuíta do local en **Facturación** para abrir o enderezo que se lle asignou ao persoal. **Servizos na nube** avisa cando o acceso remoto precisa a proba. Despois de iniciala, escolle **Actualiza o estado** para volver comprobar a conexión.
+Inicia a proba gratuíta do local en **Facturación** para abrir o enderezo que se lle asignou ao persoal. **Servizos na nube** avisa cando o acceso remoto precisa a proba. Despois de iniciala, escolle **Actualiza o estado** para volver comprobar a conexión.
 
 Para activar o acceso remoto, pídeche a [confirmación de identidade compartida](staff.md#account-access). Podes desactivalo sen volver confirmar a identidade.
 

@@ -285,6 +285,14 @@ export function createCloudConnection(options: CloudConnectionOptions) {
       throw new AppError("cloud.state_invalid", {});
     }
   }
+  /** Read when a new key replaces the file: Connect again leaves the old one until then. */
+  async function remoteAccessWasOff() {
+    const old = await readPrivateCloudState(path).catch((error: unknown) => {
+      if (error instanceof Error && "code" in error && error.code === "ENOENT") return undefined;
+      throw error;
+    });
+    return record(old) && old.version === 2 && old.remoteAccessEnabled === false;
+  }
   async function read(): Promise<SavedCloudState | undefined> {
     const state = await readState();
     return state?.version === 2 ? state : undefined;
@@ -480,6 +488,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
     options,
     run,
     readState,
+    remoteAccessWasOff,
     writeState,
     save,
     requestPairing,
@@ -868,21 +877,22 @@ export function createCloudConnection(options: CloudConnectionOptions) {
         return project(state);
       });
     },
-    /** `reconnect` is Connect again: given, a revoked installation is forgotten and paired afresh. */
+    /** `reconnect` is Connect again: given, a revoked installation is forgotten. */
     async start(restart = false, reconnect?: () => Promise<void>) {
       return run(async () => {
         const saved = await readState();
         if (!saved && options.signIn?.demo) throw new AppError("cloud.not_configured", {});
-        if (saved?.version === 4) throw new AppError("cloud.binding_conflict", {});
+        if (saved?.version === 4) {
+          if (await signIn.signInDue()) return signInStatus(saved);
+          throw new AppError("cloud.binding_conflict", {});
+        }
         let state = saved;
-        let remoteAccessOff = false;
         if (reconnect && state) {
           if (isCloudDemo(state)) throw new AppError("cloud.binding_conflict", {});
           if (state.view?.state !== "complete" || !state.lifecycle?.revoked) return project(state);
           await reconnect();
-          remoteAccessOff = state.remoteAccessEnabled === false;
           // Forgotten before the new file is saved: read() takes a file naming a venue id the
-          // database no longer holds as not connected, so a crash between pairs afresh.
+          // database no longer holds as not connected.
           await options.forgetVenueId();
           state = undefined;
         } else if (state?.view?.state === "complete") return project(state);
@@ -899,8 +909,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
             if (!(error instanceof AppError) || error.code !== "cloud.request_unavailable")
               throw error;
           }
-          if (await signIn.signInDue())
-            return signIn.resetSignIn(state.remoteAccessEnabled === false);
+          if (await signIn.signInDue()) return signIn.resetSignIn();
           state = state.goLive
             ? await newPairing(options, false)
             : {
@@ -913,8 +922,8 @@ export function createCloudConnection(options: CloudConnectionOptions) {
           await save(state);
         }
         if (!state) {
-          if (await signIn.signInDue()) return signIn.resetSignIn(remoteAccessOff);
-          state = await newPairing(options, remoteAccessOff);
+          if (await signIn.signInDue()) return signIn.resetSignIn();
+          state = await newPairing(options, await remoteAccessWasOff());
           await save(state);
         }
         state.view = await exchange(state, "start");

@@ -204,6 +204,46 @@ it("uses fresh local confirmation for Cloud sign-in and keeps the tab across tha
   expect(calls).toEqual([{ tab }, { tab }]);
 });
 
+it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"])(
+  "links to the box's own address when Cloud sign-in is refused at this one (%s)",
+  async (locale) => {
+    const previous = currentLocale();
+    onTestFinished(() => setLocale(previous));
+    setLocale(locale);
+    const address = "https://waitron.local";
+    const api = new DashboardApi("", async (url) =>
+      String(url).endsWith("/sign-in/start")
+        ? Response.json(
+            { error: { code: "cloud.wrong_address", params: { address } } },
+            { status: 403 },
+          )
+        : Response.json({
+            state: "not_connected",
+            code: "",
+            configured: true,
+            isPrimary: true,
+            sameTabSignIn: true,
+          }),
+    );
+    const { el, host } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
+      api,
+    });
+    await flush(el);
+    click(el, "connect");
+    const link = () => cloudError(el)?.querySelector<HTMLAnchorElement>("a");
+    await expect.poll(() => link()?.getAttribute("href")).toBe(address);
+    expect(link()!.textContent).toBe(address);
+    const words = codeMessage("cloud.wrong_address", locale, { address });
+    expect(cloudError(el)!.textContent).toContain(words);
+    if (locale === "en")
+      expect(words).toBe(
+        "Cloud sign-in for the box at https://waitron.local cannot be used at this address.",
+      );
+    else expect(words).not.toContain("cannot be used");
+    await expectNoA11yViolations(host);
+  },
+);
+
 it("offers restored server reconnection and a synchronous busy guard", async () => {
   setLocale("en");
   let release!: (response: Response) => void;

@@ -413,7 +413,7 @@ After a box becomes the main box, open **Backups** and check that each backup fo
 
 ## Connect to Waitron Cloud during setup {#setup-cloud-sign-in}
 
-Open setup at `https://waitron.local`, not at the box's IP address. Choose **Prepare your restaurant**
+Open setup at the box's own address, usually `https://waitron.local`, not at its IP address. Choose **Prepare your restaurant**
 and enter the administrator’s details. If setup then offers **Sign in to Waitron Cloud**, choose it
 and sign in or create an account. Setup resumes at the venue form in the same tab. The box connects
 the venue to Cloud after you save it and the box restarts. Check **System → Cloud services** for the connection.
@@ -444,8 +444,7 @@ still active, wait for that request to expire before trying again.
 
 If Waitron asks you to check the connection details, open **Venue settings**. Review the saved name and address under **Venue**, and the tax details under **Business**, then try again.
 
-Pair your test box with Waitron Cloud and start the venue’s free trial in **Billing** to open your
-assigned staff address. **Cloud services** shows when remote access needs the trial. After
+Start the venue’s free trial in **Billing** to open your assigned staff address. **Cloud services** shows when remote access needs the trial. After
 starting it, choose **Refresh status** to check the connection again.
 
 Turning remote access on asks for the [shared sign-in confirmation](staff.md#account-access).

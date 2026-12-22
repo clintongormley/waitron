@@ -63,8 +63,9 @@ i **Imprimix les vendes per categoria** o, si pots exportar informes, tria **Des
 
 ## Tria el correu del personal durant la configuració de prova {#cloud-staff-email}
 
-En preparar un servidor de prova, inicia sessió a Waitron Cloud i marca **Envia el correu del personal a través de Waitron Cloud**
-al pas del correu. Deixa el servidor de correu en blanc i continua. Quan el servidor es reinicie i
+A **Prepara el teu restaurant**, inicia sessió a Waitron Cloud. Si el pas del correu oferix **Envia el
+correu del personal a través de Waitron Cloud**, marca esta opció, deixa el servidor de correu en
+blanc i continua. Quan el servidor es reinicie i
 es connecte, Cloud podrà enviar invitacions al personal, missatges per restablir la contrasenya i
 codis per a canviar l’adreça electrònica.
 

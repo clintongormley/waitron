@@ -109,6 +109,7 @@ async function installedSignInFixture(setup = false, provisional = false, freshK
       if (setup && !published) throw new AppError("venue.not_found", {});
       return f.options.readVenueId();
     },
+    forgetVenueId: () => f.options.forgetVenueId(),
     signIn: {
       callback,
       setup,
@@ -313,6 +314,106 @@ it("keeps a code-paired Prepare box connected, and signs in on Connect again wit
     await f.close();
   }
 });
+
+async function pairByCode(f: SignInFixture) {
+  const byCode = f.client(false);
+  const { requestId } = await byCode.start();
+  f.approve();
+  await byCode.check();
+  const { organisationId, legalBusinessId } = f;
+  await byCode.complete({ requestId: requestId!, organisationId, legalBusinessId }, f.authorize);
+  return byCode;
+}
+
+/** Connected by code, then stopped from Cloud: the state Connect again starts from. */
+async function stoppedCodePairing(f: SignInFixture, remoteAccessEnabled?: boolean) {
+  await pairByCode(f);
+  const path = join(f.stateDir, "cloud/connection.json");
+  const stopped = { ...JSON.parse(await readFile(path, "utf8")), remoteAccessEnabled };
+  stopped.lifecycle = { unavailable: false, revoked: true };
+  await writeFile(path, JSON.stringify(stopped));
+  f.forgetPairings();
+  return { path, publicKey: stopped.publicKey as string };
+}
+
+it.each(
+  (["sign-in", "Start, then sign-in", "code"] as const).flatMap((route) =>
+    [false, true, undefined].map((remoteAccess) => ({ route, remoteAccess })),
+  ),
+)(
+  "keeps remote access $remoteAccess when Connect again is interrupted and the box connects by $route",
+  async ({ route, remoteAccess }) => {
+    const f = await installedSignInFixture(true, true, true);
+    try {
+      const { path, publicKey } = await stoppedCodePairing(f, remoteAccess);
+      const saved = await readFile(path, "utf8");
+      const restart = () => (route === "code" ? f.client(false) : f.restartAsPublished("prepare"));
+      const { forgetVenueId } = f.options;
+      f.options.forgetVenueId = async () => {
+        await forgetVenueId();
+        throw new Error("the box stopped");
+      };
+      await expect(restart().start(false, f.authorize)).rejects.toThrow("the box stopped");
+      expect(await f.options.readVenueId()).toBeNull();
+      expect(await readFile(path, "utf8")).toBe(saved);
+
+      const restarted = restart();
+      expect(await restarted.status()).toMatchObject({ state: "not_connected" });
+      if (route === "code") await pairByCode(f);
+      else {
+        if (route !== "sign-in") expect(await restarted.start()).toEqual(signInOffer);
+        await signIn(f, restarted, f.binding);
+      }
+      expect(await restarted.status()).toMatchObject({
+        state: "complete",
+        remoteAccessEnabled: remoteAccess ?? true,
+      });
+      expect(f.requests.at(-1)?.[4]).not.toBe(publicKey);
+    } finally {
+      await f.close();
+    }
+  },
+);
+
+it("offers the same sign-in when Connect again or Start is repeated on a Prepare box", async () => {
+  const f = await installedSignInFixture(true, true, true);
+  try {
+    const { path } = await stoppedCodePairing(f, false);
+    const dashboard = f.restartAsPublished("prepare");
+    expect(await dashboard.start(false, f.authorize)).toEqual(signInOffer);
+    const saved = await readFile(path, "utf8");
+    const requests = f.requests.length;
+    expect(await dashboard.start(false, f.authorize)).toEqual(signInOffer);
+    expect(await dashboard.start()).toEqual(signInOffer);
+    expect(await readFile(path, "utf8")).toBe(saved);
+    expect(f.requests).toHaveLength(requests);
+  } finally {
+    await f.close();
+  }
+});
+
+it.each(["Demo", "development Live", "restored Prepare"])(
+  "refuses Start beside a sign-in key on a %s box",
+  async (box) => {
+    const f = await installedSignInFixture(true);
+    try {
+      const path = join(f.stateDir, "cloud/connection.json");
+      const saved = await readFile(path, "utf8");
+      if (box === "restored Prepare") await f.options.recordVenueId(f.venueId);
+      const dashboard = f.restartAsPublished(
+        box === "Demo" ? "demo" : box === "restored Prepare" ? "prepare" : undefined,
+      );
+      for (const reconnect of [undefined, f.authorize])
+        await expect(dashboard.start(false, reconnect)).rejects.toMatchObject({
+          code: "cloud.binding_conflict",
+        });
+      expect(await readFile(path, "utf8")).toBe(saved);
+      expect(f.requests).toEqual([]);
+    } finally {
+      await f.close();
+    }
+  },
+);
 
 it("leads a lapsed code request on a Prepare box to sign-in", async () => {
   const f = await installedSignInFixture(true, false, true);

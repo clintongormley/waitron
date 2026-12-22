@@ -33,6 +33,7 @@ export function createCloudClientSignIn({
   options,
   run,
   readState,
+  remoteAccessWasOff,
   writeState,
   save,
   requestPairing,
@@ -45,6 +46,7 @@ export function createCloudClientSignIn({
     key?: string | symbol,
   ) => Promise<T>;
   readState: () => Promise<SavedCloudState | CloudSignInState | undefined>;
+  remoteAccessWasOff: () => Promise<boolean>;
   writeState: (state: SavedCloudState | CloudSignInState | undefined) => Promise<void>;
   save: (state: SavedCloudState, optionalHints?: boolean) => Promise<void>;
   requestPairing: <T>(
@@ -122,9 +124,13 @@ export function createCloudClientSignIn({
           (attempt.profile || Date.parse(attempt.expiresAt) > Date.now())));
     return { ...status, ...(canSignIn ? { sameTabSignIn: true } : { configured: false }) };
   }
-  async function resetSignIn(remoteAccessOff: boolean) {
+  async function newInstalledState(): Promise<CloudSignInState> {
     const state = newCloudSignInState(options.origin);
-    if (remoteAccessOff) state.remoteAccessEnabled = false;
+    if (await remoteAccessWasOff()) state.remoteAccessEnabled = false;
+    return state;
+  }
+  async function resetSignIn() {
+    const state = await newInstalledState();
     await writeState(state);
     return signInStatus(state);
   }
@@ -443,7 +449,7 @@ export function createCloudClientSignIn({
           await authorize();
           if (!fresh) await writeState(state);
         }
-        state ??= newCloudSignInState(options.origin);
+        state ??= await newInstalledState();
         const resumeSetup =
           !setup &&
           (options.signIn!.prepare ||

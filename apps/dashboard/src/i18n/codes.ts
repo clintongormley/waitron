@@ -405,6 +405,16 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "Este servidor no és el servidor principal actiu del local.",
     "gl-ES": galicianCloudServices["cloud.not_primary"],
   },
+  "cloud.wrong_address": {
+    en: "Cloud sign-in for the box at {address} cannot be used at this address.",
+    es: "El inicio de sesión en Cloud del servidor en {address} no se puede usar en esta dirección.",
+    "ca-ES":
+      "L’inici de sessió a Cloud del servidor a {address} no es pot fer servir en aquesta adreça.",
+    "ca-ES-valencia":
+      "L’inici de sessió a Cloud del servidor en {address} no es pot usar en esta adreça.",
+    "gl-ES":
+      "O inicio de sesión en Cloud do servidor en {address} non se pode usar neste enderezo.",
+  },
   "cloud.not_configured": {
     en: "This box is not connected to Waitron Cloud",
     es: "Este servidor no está conectado a Waitron Cloud",
@@ -4114,7 +4124,10 @@ export function codeMessage(
     return registeredCodeMessage(code, locale)
       .replace("{primaryAt}", formatRecentMinute(params.primaryAt))
       .replace("{standbyAt}", formatRecentMinute(params.standbyAt));
-  if (code === "passkey.wrong_address" && typeof params?.address === "string")
+  if (
+    (code === "passkey.wrong_address" || code === "cloud.wrong_address") &&
+    typeof params?.address === "string"
+  )
     return registeredCodeMessage(code, locale).replace("{address}", () => params.address as string);
   if (code === "mirror.membership_full" && typeof params?.limit === "number")
     return registeredCodeMessage(code, locale).replace("{limit}", String(params.limit));

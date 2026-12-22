@@ -451,7 +451,8 @@ les carpetes de còpies siguin en aquest servidor.
 
 ## Connecta’t a Waitron Cloud durant la configuració {#setup-cloud-sign-in}
 
-Obre la configuració a `https://waitron.local`, no a l’adreça IP del servidor. Tria
+Obre la configuració a l’adreça pròpia del servidor, normalment `https://waitron.local`, no a la
+seva adreça IP. Tria
 **Prepara el teu restaurant** i introdueix les dades de l’administrador. Si apareix **Inicia sessió
 a Waitron Cloud**, tria aquesta opció i entra al compte o crea’n un. La configuració continua al
 formulari del local a la mateixa pestanya. El servidor connecta el local a Cloud després que el
@@ -484,8 +485,7 @@ que la sol·licitud anterior encara és activa, espera que caduqui abans de torn
 Si Waitron et demana revisar les dades de connexió, obre la configuració del local. Comprova el
 nom i l’adreça desats a **Local** i les dades fiscals a **Empresa**. Torna-ho a provar.
 
-Vincula el servidor de prova amb Waitron Cloud i inicia la prova gratuïta del local a
-**Facturació** per obrir l’adreça assignada al personal. **Serveis al núvol** indica quan cal
+Inicia la prova gratuïta del local a **Facturació** per obrir l’adreça assignada al personal. **Serveis al núvol** indica quan cal
 la prova per accedir-hi a distància. Un cop iniciada, actualitza l’estat per comprovar
 la connexió.
 

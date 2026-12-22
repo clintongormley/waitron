@@ -1,4 +1,5 @@
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, onTestFinished } from "vitest";
+import { page } from "vitest/browser";
 import { cleanupWidgets, mountWidget, expectNoA11yViolations } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -328,4 +329,46 @@ it("confirms remote off with Stop before disconnecting, while remote on stays di
   el.shadowRoot!.querySelector<HTMLElement>("#remote-access")!.click();
   await expect.poll(() => writes).toEqual([{ enabled: false }, { enabled: true }]);
   expect(dialog()!.open).toBe(false);
+});
+
+it.each([
+  ["en", 390],
+  ["es", 390],
+  ["en", 1280],
+] as const)("keeps the connected page's buttons apart (%s, %i px)", async (locale, width) => {
+  const previous = [window.innerWidth, window.innerHeight] as const;
+  const previousLocale = currentLocale();
+  onTestFinished(async () => {
+    setLocale(previousLocale);
+    await page.viewport(...previous);
+  });
+  setLocale(locale);
+  await page.viewport(width, 800);
+  const api = new DashboardApi("", async (url) =>
+    String(url).endsWith("/status")
+      ? Response.json({
+          state: "complete",
+          code: "",
+          configured: true,
+          isPrimary: true,
+          remoteAccessEnabled: true,
+          installation: { state: "active", revision: 1, services: [] },
+        })
+      : Response.json({ error: { code: "cloud.unavailable", params: {} } }, { status: 503 }),
+  );
+  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
+  const root = el.shadowRoot!;
+  await expect.poll(() => root.querySelector("#refresh")).not.toBeNull();
+  const probe = document.createElement("div");
+  probe.style.width = "var(--wt-space-3)";
+  root.querySelector("wt-card")!.append(probe);
+  const space = probe.getBoundingClientRect().width;
+  probe.remove();
+  expect(space).toBeGreaterThan(0);
+  const [remote, refresh, stop] = ["#remote-access", "#refresh", "#stop-access"].map((id) =>
+    root.querySelector(id)!.getBoundingClientRect(),
+  );
+  expect(refresh!.top - remote!.bottom).toBeGreaterThanOrEqual(space - 0.5);
+  if (stop!.top > refresh!.top + 1)
+    expect(stop!.top - refresh!.bottom).toBeGreaterThanOrEqual(space - 0.5);
 });

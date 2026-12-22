@@ -39,7 +39,7 @@ import { guideHref } from "../help-guide.js";
 import type { StringKey } from "../i18n/strings.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { enrolmentCode, enrolPasskey } from "../passkey-enrolment.js";
-import { linkedCodeMessage } from "../passkey-errors.js";
+import { linkedCodeMessage, passkeyParams } from "../passkey-errors.js";
 import { sendAcceptedPasskeys } from "../passkey-signals.js";
 import { beginAuthenticator } from "../authenticator-enrolment.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
@@ -575,7 +575,10 @@ export class ProfileScreen extends LitElement {
         this.#feedback.newRefusal(field);
         this.requestRefused = { [field]: message };
         this.#focusFirstInvalid();
-      } else this.error = emailCodeRefused ? message : linkedCodeMessage(code, error);
+      } else
+        this.error = emailCodeRefused
+          ? message
+          : linkedCodeMessage(code, passkeyParams(code, error));
     } finally {
       if (this.#operation === operation) this.busy = false;
     }
@@ -657,7 +660,7 @@ export class ProfileScreen extends LitElement {
   #startError(action: StartAction) {
     if (this.startError?.action !== action) return nothing;
     return html`<div data-test=${`start-error-${action}`}>
-      ${formMessage(linkedCodeMessage(this.startError.code, this.startError.error))}
+      ${formMessage(linkedCodeMessage(this.startError.code, passkeyParams(this.startError.code, this.startError.error)))}
     </div>`;
   }
   #modalHeading(): string {

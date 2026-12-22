@@ -66,8 +66,10 @@ export function passkeyParams(code: string, error: unknown): { address?: unknown
   return code === "passkey.wrong_address" ? paramsOf(error) : undefined;
 }
 
-/** `code`'s words, with the address a `passkey.wrong_address` refusal carries drawn as a link. */
-export function linkedCodeMessage(code: string, error: unknown): string | TemplateResult {
-  const params = passkeyParams(code, error);
+/** `code`'s words, with an address they name from `params` drawn as a link. */
+export function linkedCodeMessage(
+  code: string,
+  params: Parameters<typeof codeMessage>[2],
+): string | TemplateResult {
   return linkAddress(codeMessage(code, undefined, params), params);
 }

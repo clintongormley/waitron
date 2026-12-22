@@ -1023,7 +1023,7 @@ box builds pairing and machine requests through the database-free workspace pack
 which also supplies the access-lease format. The box still reads leases through its own saved-state adapter.
 The UI publisher now checks and uploads both packages, including `@waitron-io/contract`.
 The v4 signing format is published in `@waitron-io/contract@0.2.37`. The contract also provides
-a separate v5 encoder and verifier for early setup sign-in. The installed test-box
+a separate v5 encoder and verifier for setup and Prepare sign-in. The installed test-box
 [sign-in integration](../superpowers/plans/2026-11-20-setup-cloud-sign-in.md) passed a joint test
 on 20 November using Waitron [#3893](https://github.com/clintongormley/waitron/pull/3893)
 and Cloud [#1343](https://github.com/waitron-io/waitron-cloud/pull/1343).

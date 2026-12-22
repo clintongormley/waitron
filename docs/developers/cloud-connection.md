@@ -142,8 +142,10 @@ See the [action tuples](../../packages/contract/README.md) for what each message
 
 Outside production, a box with `WAITRON_CLOUD_ORIGIN` set and an HTTPS `WAITRON_MANAGEMENT_ORIGIN`
 offers Cloud sign-in in Prepare. Development Live setup offers it too when starting empty. Cloud
-returns to the management origin followed by `/cloud/pairing/callback`. Setup offers sign-in only
-when it is opened at that origin. To offer it in Demo setup as well, set
+returns to the management origin followed by `/cloud/pairing/callback`. Cloud accepts only a
+`.local` name or a private IPv4 address as that origin, and refuses the sign-in from any other. Setup offers sign-in only
+when it is opened at that origin. From another of the
+box's addresses, Cloud services refuses to start sign-in and links to that origin. To offer it in Demo setup as well, set
 `WAITRON_DEMO_CLOUD_SIGN_IN=enabled`; a box installed from USB never offers it in Demo.
 
 The box creates its key after Setup accepts the administrator details and saves the key with the
@@ -154,7 +156,8 @@ deletion fails, the box logs it and the save continues.
 
 An installed Prepare box with no Cloud connection makes a key when someone chooses **Sign in to
 Waitron Cloud**. If its database already names a Cloud venue but its connection file is gone, it
-pairs by code. A Prepare box already paired by code stays connected.
+pairs by code, unless it was restored from Waitron Cloud, when you
+[reconnect it](#reconnect-a-restored-box-to-its-cloud-venue). A Prepare box already paired by code stays connected.
 
 ## Run the integration proof
 

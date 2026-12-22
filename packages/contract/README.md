@@ -29,7 +29,8 @@ field rules on its own.
 The receiving app checks the configured callback and box key, accepts the
 one-use code and decides whether the account may register the venue.
 
-For setup-time Cloud sign-in, use `pairingV5Payload` and `verifyPairingV5Proof`.
+For Cloud sign-in in setup outside Demo, or from an installed Prepare box, use
+`pairingV5Payload` and `verifyPairingV5Proof`.
 Give them the same action tuples and claim fields as v4. The v5 encoder writes
 `waitron-cloud-pair-v5` as the first field of the signed array. Each verifier
 accepts only the marker for its own version.

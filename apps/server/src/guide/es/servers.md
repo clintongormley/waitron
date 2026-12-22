@@ -462,7 +462,8 @@ Cuando un servidor pase a ser el principal, abre **Copias de seguridad** y compr
 
 ## Conectar con Waitron Cloud durante la configuración {#setup-cloud-sign-in}
 
-Abre la configuración en `https://waitron.local`, no en la dirección IP del servidor. Elige
+Abre la configuración en la dirección propia del servidor, normalmente `https://waitron.local`, no en
+su dirección IP. Elige
 **Prepara tu restaurante** e introduce los datos del administrador. Si aparece **Iniciar sesión en
 Waitron Cloud**, elige esa opción e inicia sesión o crea una cuenta. La configuración se reanuda en
 el formulario del local, en la misma pestaña. El servidor conecta el local con Cloud después de que
@@ -496,8 +497,7 @@ la solicitud anterior sigue activa, espera a que caduque antes de volver a inten
 Si Waitron te pide que revises los datos de conexión, abre **Ajustes del local**.
 Revisa el nombre y la dirección en **Local** y los datos fiscales en **Negocio**. Después vuelve a intentarlo.
 
-Vincula tu servidor de pruebas con Waitron Cloud e inicia la prueba gratuita del local en
-**Facturación** para abrir la dirección del personal que se te asigna. **Servicios Cloud** te
+Inicia la prueba gratuita del local en **Facturación** para abrir la dirección del personal que se te asigna. **Servicios Cloud** te
 avisa si necesitas iniciar la prueba. Después de iniciarla, elige **Actualizar estado** para
 volver a comprobar la conexión.
 

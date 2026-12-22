@@ -427,7 +427,7 @@ it.each([
   {
     signedIn: false,
     signInAvailable: true,
-    message: /^Sign in to Waitron Cloud to use it/,
+    message: /^Sign in to see if Waitron Cloud can send staff email/,
   },
   {
     signedIn: true,

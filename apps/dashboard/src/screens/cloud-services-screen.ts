@@ -36,6 +36,7 @@ import type {
 import { dashboardQuery } from "../api/live-queries.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf, paramsOf, refusedPermission } from "../i18n/codes.js";
+import { linkedCodeMessage } from "../passkey-errors.js";
 import { lastIncludedDay } from "./cloud-billing-day.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import {
@@ -133,6 +134,10 @@ export class CloudServicesScreen extends LitElement {
         display: flex;
         flex-wrap: wrap;
         gap: var(--wt-space-3);
+      }
+      #refresh,
+      #stop-access {
+        margin-block-start: var(--wt-space-3);
       }
       a {
         color: var(--wt-color-primary-text);
@@ -1002,7 +1007,7 @@ export class CloudServicesScreen extends LitElement {
     const permission = this.actionFailure ? refusedPermission(this.actionFailure) : undefined;
     const continuation = this.permissionContinuation;
     return html`<div tabindex="-1" data-test="cloud-error">
-        ${formMessage(permission === "menu.manage" ? t("cloud.menu_permission") : codeMessage(code, currentLocale(), paramsOf(this.actionFailure)))}
+        ${formMessage(permission === "menu.manage" ? t("cloud.menu_permission") : linkedCodeMessage(code, paramsOf(this.actionFailure)))}
       </div>
       ${
         permission && continuation

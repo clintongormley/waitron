@@ -1106,7 +1106,8 @@ To offer sign-in in Demo setup too, also set `WAITRON_DEMO_CLOUD_SIGN_IN=enabled
 from USB does not offer it in Demo.
 
 Follow the box's certificate guide, then open Setup at the box's own HTTPS address,
-`https://waitron.local` unless you changed `WAITRON_MANAGEMENT_ORIGIN`. After you enter your
+`https://waitron.local` unless you changed `WAITRON_MANAGEMENT_ORIGIN`. Cloud accepts only a
+`.local` name or a private IPv4 address there, and refuses sign-in from any other. After you enter your
 administrator details, you can sign in to Cloud and return to Setup in the same browser tab. Choose
 **Skip** to carry on without Cloud.
 

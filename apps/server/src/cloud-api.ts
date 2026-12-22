@@ -23,6 +23,7 @@ import type { Logger } from "./logger.js";
 import type { CloudChoice, CloudConnection } from "./cloud-client.js";
 import { errorReportExampleField, type createCloudErrorReports } from "./cloud-error-reports.js";
 import { mountCloudSignInCallback } from "./cloud-sign-in-callback.js";
+import { sentFromThisOrigin } from "./own-page.js";
 import { cloudSignInId, readCloudSignInReturn } from "./cloud-sign-in.js";
 import type { CloudReplacement } from "./cloud-replacement.js";
 import "./errors.js";
@@ -54,6 +55,7 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
       "management_session.expired": 401,
       "person.suspended": 403,
       "authorization.not_permitted": 403,
+      "cloud.wrong_address": 403,
       "cloud.unavailable": 503,
       "cloud.owner_recovery_not_available": 409,
       "cloud.owner_recovery_admin_required": 403,
@@ -119,8 +121,21 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
           primary();
           await requireConfirmation(c);
         };
-        if (isRemoteStaffRequest(c) || c.req.header("origin") !== deps.managementOrigin)
+        const origin = c.req.header("origin");
+        if (isRemoteStaffRequest(c) || origin !== deps.managementOrigin) {
+          if (
+            !isRemoteStaffRequest(c) &&
+            origin !== undefined &&
+            sentFromThisOrigin(c) &&
+            deps.isPrimary() &&
+            (await authorize(c, true).then(
+              () => true,
+              () => false,
+            ))
+          )
+            throw new AppError("cloud.wrong_address", { address: deps.managementOrigin });
           return c.json({ error: { code: "authorization.not_permitted", params: {} } }, 403);
+        }
         await authorizeSignIn();
         const data = await readRawJsonBody<Record<string, unknown>>(c);
         if (!data || typeof data !== "object" || Array.isArray(data) || !cloudSignInId(data.tab))
