@@ -157,6 +157,8 @@ describe("the user guides", () => {
     ["modules", "gl"],
     ["email", "gl"],
     ["about", "gl"],
+    ["aeat-certificate", "gl"],
+    ["fiscal-filing", "gl"],
     ["invoices", "gl"],
     ["purchases", "gl"],
     ["sales", "gl"],

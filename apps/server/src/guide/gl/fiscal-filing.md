@@ -1,0 +1,113 @@
+# Envío á AEAT
+
+En **Envío á AEAT** ves como avanza o envío dos rexistros de facturación deste servidor á
+Axencia Tributaria, cales precisan unha decisión e cales levan unha advertencia. A páxina
+non envía nada por si soa. Un administrador pode enviar unha corrección desde un caso que
+ofreza esa opción.
+
+## Abre a páxina {#open}
+
+Abre **Vendas e impostos → Envío á AEAT**. Poden vela os responsables e os administradores.
+
+Ao abrir a páxina, o Panel le os datos do servidor. Para poñer as cifras ao día, preme **Actualiza**.
+Se a lectura falla, segues vendo as cifras anteriores. Antes de comparalas, mira o día e a hora
+en **Última lectura**. Por exemplo, **Hoxe 13:09**.
+
+## Conflito de identidade {#conflict}
+
+Se o servidor deixou de emitir facturas por un conflito de identidade, verás un recadro vermello
+na parte superior con cada factura afectada e os datos que ten a AEAT. Preme o número dunha
+factura que teña ligazón para abrir o seu caso de envío. En **Detalles técnicos** tes a resposta
+literal da AEAT, a súa pegada e o nome da instalación. Escolle **Abre a recuperación da identidade**
+e segue os pasos de [Resolve un conflito de identidade de facturas](box-status.md#invoice-conflict).
+Precisarás a chave mestra.
+
+## Progreso dos envíos {#progress}
+
+**Progreso dos envíos** conta os rexistros do servidor por estado. Poden estar pendentes, en envío,
+aceptados, aceptados con erros, rexeitados, retidos ou apartados. **O pendente máis antigo** e
+**Último aceptado** axúdanche a ver se seguen saíndo rexistros. Para repetir o envío dos pendentes
+sen esperar a que remate a pausa do servidor, preme **Téntao de novo agora** en
+[Estado do servidor](box-status.md#retry-now).
+
+Se a páxina indica que non se pode enviar nada ata que instales o certificado da AEAT,
+instálao en **Axustes do local → Negocio**.
+
+## Casos de envío {#cases}
+
+Cada fila corresponde a un rexistro que aínda precisa unha decisión. **Motivo** explica por que.
+**Retidos detrás** indica cantos rexistros esperan por el. Preme a fila ou a frecha do extremo
+para ver o rexistro, o seu estado, a resposta da AEAT en castelán e **Que ocorre agora**.
+Para abrir o caso noutra lapela, mantén premida a tecla Ctrl ou Cmd ao facer clic na fila.
+Tamén podes usar o menú da ligazón no navegador. En **Detalles técnicos** tes os códigos e
+as pegadas que che pode pedir a asesoría fiscal.
+
+Se unha mensaxe emerxente, a campá de avisos ou as lapelas **Abertos** e **Atendidos** de
+**Avisos** inclúen unha ligazón a un caso, preme **caso de envío** para abrilo aquí.
+En [Estado do servidor](box-status.md#rows) verás a mesma ligazón cando o resumo ou o motivo
+se refiran a un único caso aberto. Tamén podes abrilo noutra lapela con Ctrl ou Cmd e un clic,
+ou co menú da ligazón no navegador. Ao premer a mensaxe emerxente, ábrese a campá.
+Se a mensaxe ou o motivo abrangue varios rexistros, **Vai a Envío á AEAT** abre a lista
+desde a campá, Avisos e Estado do servidor.
+
+Se a AEAT rexeitou un rexistro pola descrición da operación, verás a súa mensaxe xunto á
+descrición. Corríxea aí e preme **Envía a corrección**. Se a AEAT rexeitou unha factura
+simplificada ou completa por levar unha data futura, indica o día real da venda e preme
+**Envía a substitución**. Waitron emite coa data de hoxe un tícket rectificativo por
+substitución ou, se era unha factura completa, unha factura rectificativa por substitución
+a nome do mesmo cliente.
+
+Só un administrador pode enviar estas correccións. Desde o propio caso podes iniciar sesión
+como administrador. O servidor envía o documento por correo electrónico ou imprímeo
+automaticamente. En **Avisos** verás se non se puido enviar a substitución, se fallou o correo
+ou a impresión ou se está á espera dunha impresora apagada. Para imprimila na caixa, ábrea
+en **Busca unha conta ou tícket**. Se é dunha factura completa, tamén podes enviala á
+impresora de oficina ou por correo electrónico.
+
+Se a factura simplificada rexeitada é o aboamento que se emitiu ao converter un tícket en
+factura completa, **Envío á AEAT** só ofrece substituílo cando a AEAT xa ten tanto o tícket
+como a factura completa. Se tamén rexeitou a factura completa, primeiro hai que corrixila.
+Se Waitron non pode corrixila, a asesoría fiscal decide que emitir.
+
+Se a AEAT rexeita un tícket xa anulado en Waitron, o caso segue aberto xunto a outro de
+**Anulación apartada**. Envío á AEAT non ofrece unha corrección para ningún dos dous.
+
+A táboa amosa os 200 casos máis recentes. Se hai máis, indica cantos. Expórtaos para velos todos.
+
+## Advertencias {#warnings}
+
+En **Advertencias** tes os avisos abertos sobre rexistros que convén revisar. Aquí non se
+modifica ningún rexistro.
+
+- **Respostas da AEAT que non coinciden co envío**. A AEAT respondeu a un grupo de rexistros
+  cun número distinto de liñas. Waitron descartou a resposta enteira e deixou os rexistros
+  pendentes de volver enviar, agás os que xa estaban retidos, que seguen retidos.
+  **Detalles técnicos** amosa cada rexistro enviado, o seu estado actual e as liñas da AEAT.
+- En **Facturas cunha advertencia da comprobación de Waitron** ves os problemas que pode sinalar
+  a AEAT e os totais que non cadran coas liñas de impostos. Se se coñece o estado do envío,
+  aparece baixo a advertencia. **Detalles técnicos** amosa os campos e os códigos de comprobación.
+  Se a advertencia se refire aos totais, revisa os prezos desa venda.
+
+A advertencia desaparece da lista cando marcas o aviso como atendido na campá ou en **Avisos**.
+A exportación inclúe todas as advertencias abertas, mesmo as que non ves na pantalla.
+
+## Exporta os casos {#export}
+
+**Exporta estes casos para a asesoría fiscal** volve ler o servidor e descarga un único ficheiro
+con todos os casos abertos, incluídos os que non caben nas 200 filas, e co resto da páxina.
+
+## Posibles lagoas no historial {#missing-history}
+
+En **Posibles lagoas no historial** ves en que casos a AEAT podería ter facturas que non ten
+este servidor. Ningunha das dúas listas confirma que falte unha factura.
+
+- **Facturas que ten a AEAT e que non emitiu este servidor**.
+- **Cambios de identidade sen traspaso**, por exemplo tras unha restauración. En cada cambio
+  ves a última factura que conserva o servidor coa identidade anterior, se conserva algunha.
+
+Se hai algunha fila en calquera das dúas listas, preme **Exporta estes casos para a asesoría fiscal**.
+O ficheiro inclúe as dúas listas.
+
+A comprobación coa AEAT comeza no mes máis antigo do que o servidor conserva facturas.
+Antes de dar por bos os meses anteriores, pídelle á asesoría fiscal que comprobe os rexistros
+deses meses na AEAT.
