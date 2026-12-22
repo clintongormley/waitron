@@ -512,6 +512,31 @@ describe("dashboard-sales-screen", () => {
     expect(api.getSalesPeriod).toHaveBeenLastCalledWith("2026-09-27", "2030-06-15");
   });
 
+  it("keeps drawer history in place when the printer field arrives", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    let ready!: () => void;
+    const printers = new Promise<void>((resolve) => {
+      ready = resolve;
+    });
+    const api = stubApi({
+      getReportPrinters: async () => {
+        await printers;
+        return [{ id: "p1", name: "Office" }];
+      },
+    });
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
+    await vi.advanceTimersByTimeAsync(500);
+    const root = el.shadowRoot!;
+    const top = () =>
+      root.querySelector("dashboard-drawer-close-history")!.getBoundingClientRect().top;
+    expect(root.querySelector("[data-test=printers-loading]")).toBeTruthy();
+    const before = top();
+    ready();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(root.querySelector("[data-test=print-printer]")).toBeTruthy();
+    expect(top()).toBeCloseTo(before);
+  });
+
   it("shows shapes for each pending report with one waiting notice", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const api = stubApi({

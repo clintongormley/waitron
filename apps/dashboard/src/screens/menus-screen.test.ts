@@ -1,4 +1,4 @@
-import type { CalendarColour } from "@waitron/shared";
+import { DEFAULT_CUSTOMER_MENU_PRINT, type CalendarColour } from "@waitron/shared";
 import { chooseMenuColour } from "../widgets/test-helpers.js";
 import { useLocale } from "../testing/locale-setup.js";
 import { LitElement, html } from "lit";
@@ -11662,10 +11662,12 @@ it("retries the publication check for a filtered Menus list", async () => {
   );
   const root = el.shadowRoot!;
   await vi.waitFor(() => expect(list.loading).toBe(true));
+  const noMatches = list.noMatchesMessage;
   pending.reject(new Error("offline"));
   await vi.waitFor(() =>
     expect(text(root.querySelector('[role="alert"]'))).toBe(t("menus.statuses_error")),
   );
+  expect(list.shadowRoot.textContent).not.toContain(noMatches);
   root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
   await vi.waitFor(() => expect(getMenuStatuses).toHaveBeenCalledTimes(2));
   await vi.waitFor(() => expect(root.querySelector("[data-first-read-failed]")).toBeNull());
@@ -11950,7 +11952,11 @@ it.each(["home", "preview", "customer-menu"])(
       const settings = vi
         .fn()
         .mockRejectedValueOnce(down)
-        .mockReturnValue(new Promise(() => {}));
+        .mockResolvedValue({
+          styleId: null,
+          online: { enabled: false, address: "lunch", photos: "large" },
+          print: DEFAULT_CUSTOMER_MENU_PRINT,
+        });
       Object.assign(client, {
         getCustomerSettings: settings,
         getCustomerPreview: () => new Promise(() => {}),
@@ -11958,12 +11964,25 @@ it.each(["home", "preview", "customer-menu"])(
       if (view === "home") client.getMenuHome.mockRejectedValueOnce(down);
       if (view === "customer-menu") client.getMenuStatus.mockRejectedValueOnce(down);
       else client.getMenuPreview.mockRejectedValueOnce(down);
-      client.getMenuStatuses.mockRejectedValueOnce(down);
-      await mount(client, view === "home" ? HOME_PATH : `/menus/menu/menu-lunch/view/${view}`);
+      const pending = deferred<Record<string, MenuStatus>>();
+      if (view === "customer-menu") {
+        client.getMenuStatuses.mockRejectedValueOnce(down).mockReturnValueOnce(pending.promise);
+      } else client.getMenuStatuses.mockRejectedValueOnce(down);
+      const screen = await mount(
+        client,
+        view === "home" ? HOME_PATH : `/menus/menu/menu-lunch/view/${view}`,
+      );
       await vi.waitFor(() => expect(client.getMenuStatuses).toHaveBeenCalledOnce());
       const retry = page.getByRole("button", { name: "Try again", exact: true });
       expect(retry.elements()).toHaveLength(1);
       await retry.click();
+      if (view === "customer-menu") {
+        await vi.waitFor(() => expect(settings).toHaveBeenCalledTimes(2));
+        expect(
+          screen.shadowRoot!.querySelector(".online-settings-status [data-first-read-failed]"),
+        ).toBeTruthy();
+        pending.resolve(statuses());
+      }
       await expect.poll(() => retry.elements()).toHaveLength(0);
       expect(client.getMenuStatuses).toHaveBeenCalledTimes(2);
       if (view === "home") expect(client.getMenuHome).toHaveBeenCalledTimes(2);

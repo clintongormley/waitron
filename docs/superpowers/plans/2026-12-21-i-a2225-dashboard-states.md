@@ -24,8 +24,8 @@ Design rule change: None. Apply the existing list, read and refusal patterns.
 
 ```
 Land-check:
-product: 220-310
-tests: 240-340
+product: 220-451
+tests: 240-555
 files:
 - apps/dashboard/src/i18n/strings.ts
 - apps/dashboard/src/i18n/strings/hours-gl.ts

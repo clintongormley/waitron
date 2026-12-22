@@ -2093,7 +2093,7 @@ export class MenusScreen extends LitElement {
       <div class="list">
         ${!readError && checks ? firstReadNotice(checks.unreachable ? "unreachable" : { failed: checks.message }, readStateCopy(currentLocale()), retry, true) : nothing}
         <wt-data-table
-          .noMatchesMessage=${tableNoMatches()}
+          .noMatchesMessage=${this.statusFiltered && this.statusesError ? "" : tableNoMatches()}
           searchable
           searchLabel=${t("menus.search")}
           data-test="menus"

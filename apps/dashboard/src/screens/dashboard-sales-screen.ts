@@ -184,6 +184,9 @@ export class SalesScreen extends LitElement {
       .print-action {
         margin-top: var(--wt-space-4);
       }
+      .print .first-content-read {
+        min-block-size: var(--wt-field-height);
+      }
       .print wt-placeholder {
         height: var(--wt-field-height);
       }

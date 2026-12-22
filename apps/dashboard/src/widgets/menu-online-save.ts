@@ -468,14 +468,17 @@ export class MenuOnlineSave implements ReactiveController {
     if (menuId !== null) void this.#load(menuId);
   }
 
-  async #load(menuId: string): Promise<void> {
+  async #load(menuId: string, relatedRead?: unknown): Promise<void> {
     const generation = this.#generation;
-    this.#loadError = null;
     this.host.requestUpdate();
     try {
       const api = this.api();
-      const { styleId, online, print } = await (api.background ?? api).getCustomerSettings(menuId);
+      const [{ styleId, online, print }] = await Promise.all([
+        (api.background ?? api).getCustomerSettings(menuId),
+        relatedRead,
+      ]);
       if (generation !== this.#generation) return;
+      this.#loadError = null;
       this.#saved = { ...online, styleId, print };
       this.#restore();
     } catch (error) {
@@ -917,9 +920,12 @@ export class MenuOnlineSave implements ReactiveController {
                       this.#loadError.error,
                       () => {
                         return Promise.all([
-                          this.settingsConnectionFailed && retryPreviewConnection(),
+                          this.#menuId &&
+                            this.#load(
+                              this.#menuId,
+                              this.settingsConnectionFailed && retryPreviewConnection(),
+                            ),
                           shareConnection && retryStatus(),
-                          this.#menuId && this.#load(this.#menuId),
                         ]);
                       },
                       t("customer_menu.settings_load_error"),
