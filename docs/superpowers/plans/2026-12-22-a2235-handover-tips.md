@@ -3,7 +3,7 @@
 ## Reuse search
 
 - `rg 'refundsOfPayments|reserveTenderRefund|overpaidBillAlertSource'` found both links, a shared reservation and keyed alerts. Extend these.
-- Follow `returned_sale_bills`. Invoice marks miss refunds on existing sales.
+- Follow `returned_sale_bills`. Invoice marks miss refunds on existing sales. Claude suggested checking `refunds.node_id` against `readHistoryNodes`. That history includes the sender (`return-records-api.ts:190–216`, `history-nodes.test.ts:51–68`, four passed). Comparing only the current ID also blocks refunds copied on a normal takeover.
 
 **Current design** · DESIGN.md
 
@@ -15,20 +15,22 @@
 
 ## Watcher · 22 Dec 10:28
 
-1. Remove `refundLimit`, its reporting and split workaround. Complete returns even above gross. Alongside each new refund, `handover-return.ts` stores its ID and original bill payment ID in `venue.db`’s `returned_refunds`. Rebuild core. Copies retain marks. For onward returns restore the existing tender link and mark new imports again.
-2. After replay checks block marked payments inside reservation. Show zero refundable on bill, receipt and kept tips using server figures. Show “Another box refunded this payment. This box cannot refund it again.” beside usable choices. Update all five languages and guides.
-3. Count completed refunds once per ID through both links against original applied plus tip. Without a bill payment compare only receipt refunds against the reduced tender. Alert once per payment with bill or receipt number and excess, including later completions.
+1. Remove `refundLimit`, its reporting and split workaround. Complete returns even above gross. Proposed for watcher review: mark the first import of each refund in an append-only `returned_refunds` ledger, with a foreign key to the tender and the original bill payment ID where known. Rebuild core. Copies retain marks. For onward returns restore the existing tender link and mark new imports again.
+2. After replay checks block marked payments inside reservation. Show zero refundable on bill, receipt and kept tips using server figures. Show “This box cannot refund this payment because another box has already returned money on it.” beside usable choices. Update all five languages and guides.
+3. Count completed refunds once per ID through both links against original applied plus tip. Without a bill payment compare only receipt refunds against the tender amount left after refunds before settlement. Alert once per payment with bill or receipt number and excess, including later completions.
 
-**Tests first** · Replay €10, hand over again, reopen and cancel. Both routes refuse, another payment works. Test mixed tips, pending, failure, €30 on €20 (one alert), €5 before settlement plus €15 after (none). Without lines on unmarked returns, `mayLeaveOwing` reserves nothing for meals. Allow tips. With lines complete correction and refund without bill link.
+**Tests first** · Replay €10, hand over again, reopen and cancel. Both routes refuse, another payment works. Test mixed tips, pending, failure, €30 on €20 (one alert), €5 before settlement plus €15 after (none). Without lines on returned sales without imported refunds, the bill route (`bill-refunds.ts:612`, `mayLeaveOwing`) reserves nothing for meals. Allow tips. Leave a local sale unaffected beside a returned sale. With lines complete correction and refund without bill link.
 
-A1342 · Missing dishes prevent meal refunds. Missing payments and tip history can distort tips. Keep `setFixtureTotals`. Recheck `english-only.test.ts` and restore and spare probes (`copy-probe.patch`). Preserve filing, series, hashes, golden huella and inmutabilidad. Two run-it reviews, fresh review of fixes, Lane P, owner landing.
+A1342 · Missing dishes prevent meal refunds. Staff may see an incorrect tip total and cannot see who kept a tip or when if the receiving box lacks the bill history. Keep fiscal field names in `setFixtureTotals` (English guard passed). Verify payment, Keep and refund in encrypted restore and controlled takeover with the lane’s temporary probe. Preserve filing, series, hashes, golden huella and inmutabilidad. Two run-it reviews, fresh review of fixes, Lane P, owner landing.
 
-**Blocker** · Unconditional import conflicts with one pending refund per charge (`handover-return.test.ts:1814–1818`) and immutable failures (`packages/db/triggers/core.sql:439`).
+**Watcher decision needed** · A second pending refund on a charge fails uniqueness (`handover-return.test.ts:1814–1818`). A local failure cannot be overwritten by a completed return (`packages/db/triggers/core.sql:439`). Proposed exception: keep the conflicting refund as evidence on the mark, block payment and count completed money once. Never schedule a second payout. Confirm whether evidence alone meets the return rule before building.
 
 Land-check:
 product: 180-360
 tests: 300-420
 files:
+- scripts/write-path-tables.json
+- packages/db/triggers/core.sql
 - apps/server/src/alert-sources.ts
 - apps/server/src/returned-refunds.ts
 - apps/server/src/closed-bill-money.ts
