@@ -14,7 +14,7 @@ A busca e a ordenación por columnas abranguen todas as persoas que cumpren os f
 
 Como responsable, selecciona a fila dunha persoa ou escolle **Edita…** no seu menú para cambiar os nomes e o teléfono. Para conservar a posición na lista, abre a fila ou a ligazón **Edita…** nunha lapela nova con Ctrl e un clic (Cmd e un clic nun Mac). A lapela abre **Usuarios** co editor desa persoa. Pecha a lapela para ver a lista. Se abriches o editor desde a lista na mesma lapela, péchao co botón de retroceso do navegador.
 
-O enderezo de correo serve para iniciar sesión. Para cambiar o doutra persoa necesitas un permiso adicional que, de partida, só ten o rol de administración.
+O enderezo de correo serve para iniciar sesión. Para cambiar o doutra persoa necesitas un permiso adicional que, de partida, só ten o rol de Administrador.
 
 Para un teléfono estranxeiro, comeza por `+` e o prefixo do país, por exemplo `+44 7700 900123`.
 
@@ -26,7 +26,7 @@ Mantén activa polo menos unha conta de administración que poida iniciar sesió
 
 Como responsable podes engadir unha persoa e enviarlle unha invitación, volver enviala, restablecer o PIN ou o acceso e desactivar ou reactivar a conta. Ao restablecer o PIN, bórrase e a persoa escolle outro. Ao restablecer o acceso, bórranse as credenciais e envíase outra invitación se o correo está configurado. Consulta en [Perdas habituais](data-protection.md#breach-losses) cando o impide Waitron.
 
-Ao desactivar a conta tamén se eliminan o PIN, o contrasinal, as chaves de acceso, a configuración do segundo factor, os códigos de recuperación e a ligazón con Google. Ao reactivala envíase outra invitación. Se a persoa non ten enderezo de correo, engádeo con **Edita…** antes de restablecer o acceso ou reactivar a conta. Só podes cambiar o acceso doutra persoa se tes todos os seus permisos.
+Ao desactivar a conta tamén se eliminan o PIN, o contrasinal, as chaves de acceso, a configuración do segundo factor, os códigos de recuperación e a ligazón con Google. Ao reactivala envíase outra invitación. Waitron non permite restablecer o acceso nin reactivar a conta dunha persoa sen enderezo de correo ata que o engadas con **Edita…**. Só podes cambiar o acceso doutra persoa se tes todos os seus permisos.
 
 Podes definir o primeiro PIN dun compañeiro no punto de venda mentres a conta estea pendente, tamén despois de **Restablece o acceso** ou de reactivala. A conta aparece activa en Usuarios e a persoa pode iniciar sesión nos puntos de venda que admita o seu rol. Máis adiante pode definir o primeiro contrasinal do panel con **Esquecín o contrasinal**. Waitron avísaa por correo do cambio de contrasinal e a persoa conserva o PIN.
 
@@ -50,7 +50,7 @@ Se esqueces o PIN do punto de venda, escolle o teu nome e preme **Esqueciches o 
 
 Waitron pídeche que volvas iniciar sesión antes de invitar unha persoa, reenviarlle a invitación, restablecerlle o acceso, desactivar ou reactivar a conta ou cambiar un correo, un rol ou o estado dunha conta en **Usuarios**. Isto inclúe cambiar o teu propio correo en **Usuarios**. Tamén tes que confirmar a túa identidade para crear, copiar, editar ou eliminar un rol de acceso. Podes cambiar nomes e teléfonos e restablecer o PIN sen esta confirmación.
 
-Tamén confirmas a túa identidade antes de cambiar as copias de seguridade ou a súa chave, descargar ficheiros de recuperación ou exportar a configuración ou os datos doutra persoa do equipo. A mesma xanela aparece ao conectar ou desconectar provedores de pagamento, cambiar o servidor de correo ou a conexión con Cloud, activar o acceso remoto, preparar un servidor de substitución, instalar un certificado fiscal, cambiar a razón social, o domicilio social ou a conta bancaria e retirar un servidor.
+Tamén confirmas a túa identidade antes de cambiar as copias de seguridade ou a súa chave, descargar ficheiros de recuperación ou exportar a configuración ou os datos doutra persoa do equipo. A mesma xanela aparece ao conectar ou desconectar provedores de pagamento, cambiar o servidor de correo ou a conexión con Cloud, activar o acceso remoto, preparar un servidor de substitución, instalar un certificado fiscal, cambiar a razón social, o domicilio fiscal ou a conta bancaria e retirar un servidor.
 
 Usa o contrasinal ou a chave de acceso e, se a túa conta o require, un código da aplicación de autenticación ou de recuperación. A confirmación vale para estas accións neste navegador durante 15 minutos ou ata que remate a sesión se remata antes. Escolle **Cancela** para deixar a acción sen facer. Se o disco está cheo, abre **Estado do servidor** e usa **Libera** para facer sitio antes de confirmar. Consulta [Libera espazo no servidor](box-status.md#free-space).
 
@@ -62,7 +62,7 @@ Abre **Roles de acceso** en **Equipo** para crear un rol, por exemplo o de conta
 
 Para comparar dous roles en paralelo, preme Ctrl e fai clic nun rol gardado ou na súa ligazón **Edita** para abrilo noutra lapela. Nun Mac, usa Cmd. Escolle **Atrás** no rol para volver á lista.
 
-Activa **Axuda** na cabeceira do panel e abre o globo dun permiso para ver que permite antes de marcalo. Podes cambiar os permisos dos roles predefinidos de persoal, supervisión e responsable. O de administración ten sempre todos os permisos, mesmo os que se engadan despois, e as súas marcas están bloqueadas. Os roles predefinidos conservan o nome e non se poden eliminar. Se dous roles teñen o mesmo nome no teu idioma, busca a etiqueta do rol predefinido ao escoller.
+Activa **Axuda** na cabeceira do panel e abre o globo dun permiso para ver que permite antes de marcalo. Podes cambiar os permisos dos roles predefinidos de Persoal, Supervisor e Responsable. O de Administrador ten sempre todos os permisos, mesmo os que se engadan despois, e as súas marcas están bloqueadas. Os roles predefinidos conservan o nome e non se poden eliminar. Se dous roles teñen o mesmo nome no teu idioma, busca a etiqueta do rol predefinido ao escoller.
 
 Asigna os roles en **Usuarios**, en **Roles de acceso — que pode facer**, e gárdaos alí. Ao crear un rol aínda non o ten ninguén. Mantén activa polo menos unha conta de administración con acceso ao panel.
 
@@ -78,7 +78,7 @@ Comeza os teléfonos estranxeiros por `+` e o prefixo do país.
 
 Para confirmar un enderezo de correo novo, introduce o código que recibas nel. Se o correo está sen configurar, usa a ligazón de configuración ou **Inicia sesión como administrador** no estado do correo. Volve á túa conta, escribe de novo o enderezo en **Os teus datos** e garda. Se o código tarda máis duns minutos, escribe de novo o enderezo e garda. Só vale o último código.
 
-En **Inicio de sesión**, escolle **Engade unha chave de acceso** a carón de **Chaves de acceso**. Segue as indicacións do xestor de contrasinais. Para quitar unha chave, escolle **Retira** ao seu carón. Na rede do local, engade e usa as chaves en `https://waitron.local`. Evita o enderezo IP do servidor.
+En **Inicio de sesión**, escolle **Engade unha chave de acceso** a carón de **Chaves de acceso**. Segue as indicacións do xestor de contrasinais. Para quitar unha chave, escolle **Retira** ao seu carón. Na rede do local, engade e usa as chaves en `https://waitron.local`, non no enderezo IP do servidor.
 
 Se o local ten un enderezo para acceder desde fóra como persoal, inicia sesión alí co correo e o contrasinal habituais. Para usar unha chave nese enderezo, abre alí **Configuración da conta** e engade unha, aínda que xa uses outra no enderezo da rede local. Se cambia o enderezo de acceso do persoal, entra no novo co contrasinal e engade alí outra chave.
 
@@ -106,13 +106,13 @@ O ficheiro `README.txt` explica o contido de cada ficheiro, quen máis recibe os
 
 ## Descarga os datos doutra persoa {#person-data}
 
-Como administrador podes descargar unha copia dos datos doutra persoa, por exemplo se cha pide alguén que xa deixou o traballo. En **Usuarios**, escolle **Calquera estado** en **Estado** se a conta está desactivada. Abre o menú da fila e escolle **Descarga os seus datos**. Recibirás os mesmos ficheiros que recibe a persoa en **Copia dos teus datos**, co `README.txt` no idioma que escolleu ou no do local se non escolleu ningún. Os responsables non ven esta acción. Waitron non garda unha lista destas solicitudes. Anota a solicitude e a resposta nos rexistros do local. Consulta o prazo dun mes para responder e as demais obrigas do local en [Protección de datos](data-protection.md#who-does-what).
+Como administrador podes descargar unha copia dos datos doutra persoa, por exemplo se cha pide alguén que xa deixou o traballo. En **Usuarios**, escolle **Calquera estado** en **Estado** se a conta está desactivada. Abre o menú da fila e escolle **Descarga os seus datos**. Recibirás os mesmos ficheiros que recibe a persoa en **Copia dos teus datos**. O `README.txt` sae en castelán ou en inglés. Se a persoa non escolleu ningún destes idiomas, Waitron usa o do local se é un dos dous. Noutro caso, usa o inglés. Os responsables non ven esta acción. Waitron non garda unha lista destas solicitudes. Anota a solicitude e a resposta nos rexistros do local. Consulta o prazo dun mes para responder e as demais obrigas do local en [Protección de datos](data-protection.md#who-does-what).
 
 ## Descarga os datos dun cliente dunha factura {#invoice-customer-data}
 
 Cando un cliente pregunta que datos ten o local sobre el, un administrador pode buscar as súas facturas completas polo documento de identidade e descargalas. En **Pedidos**, preme **Busca un cliente dunha factura**. Introduce o NIF, NIE ou CIF no primeiro campo, mantén **NIF español** e preme **Busca**. Nesta busca dá igual usar maiúsculas ou minúsculas, espazos, puntos, guións ou ES ao principio. Para outro documento, escolle o tipo e o país emisor e introduce no primeiro campo o número tal como se rexistrou, cos mesmos espazos, maiúsculas e minúsculas.
 
-A xanela amosa as facturas completas que coinciden coa busca. Se tes acceso a **Facturas**, abre un resultado noutra lapela para manter aberta a busca. Preme **Descarga os seus datos** para obter un ZIP cunha copia en PDF de cada factura, un ficheiro `invoices.json` e un `README.txt` no idioma do local. O ficheiro de datos recolle o nome, o número fiscal, o tipo de documento e o país emisor cando consten, o domicilio de cada factura e todos os enderezos de correo aos que o servidor a enviou ou tentou enviala.
+A xanela amosa as facturas completas que coinciden coa busca. Se tes acceso a **Facturas**, abre un resultado noutra lapela para manter aberta a busca. Preme **Descarga os seus datos** para obter un ZIP cunha copia en PDF de cada factura, un ficheiro `invoices.json` e un `README.txt`. Se o idioma do local é o castelán, o `README.txt` sae en castelán. Noutro caso, sae en inglés. O ficheiro de datos recolle o nome, o número fiscal, o tipo de documento e o país emisor cando consten, o domicilio de cada factura e todos os enderezos de correo aos que o servidor a enviou ou tentou enviala.
 
 Os responsables non ven esta acción. As reservas non gardan o número fiscal, polo que a busca non as atopa. Si atopa a factura completa dun pagamento rexistrado nunha reserva, igual que calquera outra factura completa. Waitron non garda unha lista destas solicitudes. Anota a solicitude e a resposta nos rexistros do local. Consulta o prazo dun mes para responder e as demais obrigas do local en [Protección de datos](data-protection.md#who-does-what).
 
@@ -134,7 +134,7 @@ Se na lista aparece un departamento ou unha estación de preparación que xa non
 
 ## Elimina un rol do persoal {#delete-staff-role}
 
-Na lista de roles do persoal, escolle **Elimina** no menú da fila. Antes de confirmar, comproba cantas persoas teñen o rol e en que perfís de dispositivo non hai outro rol visible seleccionado. Ao eliminalo, as persoas perden o rol e bórranse os seus bloques de persoal. As quendas existentes conservan o nome do rol. Para asignar quendas novas, escolle outro rol.
+Na lista de roles do persoal, escolle **Elimina…** no menú da fila. Antes de confirmar, comproba cantas persoas teñen o rol e en que perfís de dispositivo non hai outro rol visible seleccionado. Ao eliminalo, as persoas perden o rol e bórranse os seus bloques de persoal. As quendas existentes conservan o nome do rol. Para asignar quendas novas, escolle outro rol.
 
 ## Roles do persoal de cada persoa {#job-roles}
 
@@ -247,7 +247,7 @@ Para cambiar un día polo que ninguén preguntou, escolle a **Persoa traballador
 
 Revisa os totais traballados en **Xornadas rematadas** e escolle **Apróbaas todas**. Se a lista cambia durante a revisión, comproba as horas actualizadas antes de volver aprobar. Abre **Horas** para ver os cambios pendentes de resposta da persoa traballadora.
 
-Para comprobar o estado de cada día nunha exportación, busca **Day approval** no PDF ou as filas **day-approvals** en Excel. O total inclúe as horas rexistradas aínda que estean pendentes de aprobación ou haxa un desacordo aberto.
+Para comprobar o estado de cada día nunha exportación, busca **Day approval** no PDF ou as filas **day-approvals** en Excel. Co panel en galego, o PDF sae en inglés. O total inclúe as horas rexistradas aínda que estean pendentes de aprobación ou haxa un desacordo aberto.
 
 ## Pecha as horas do mes {#monthly-hours-close}
 
@@ -261,4 +261,4 @@ Se xestionas a configuración do sistema, usa − ou + para cambiar **Días labo
 
 Tras o peche, usa **Total ao pechar** para ese mes. Se corrixes horas despois, **Cambio posterior ao peche** amosa o total ao pechar, o actual e a diferenza.
 
-Para actualizar cifras que xa enviaches dun mes anterior, exporta enteiro o primeiro mes que peche tras o cambio. Busca **Adjustments from earlier months** no PDF ou as filas **adjustments** en Excel. Os minutos positivos aumentan o total anterior e os negativos redúceno.
+Para actualizar cifras que xa enviaches dun mes anterior, exporta enteiro o primeiro mes que peche tras o cambio. Co panel en galego, o PDF sae en inglés. Busca **Adjustments from earlier months** no PDF ou as filas **adjustments** en Excel. Os minutos positivos aumentan o total anterior e os negativos redúceno.

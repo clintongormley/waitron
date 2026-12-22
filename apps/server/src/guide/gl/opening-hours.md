@@ -50,9 +50,9 @@ Usa as frechas **Arriba** e **Abaixo** para pasar dun bloque a outro e **Esquerd
 
 En Mes ou Semana, escolle **Todas as estacións de preparación** en **Amosa** para comparar os horarios. Escolle unha estación para ver o seu horario ou **Amosa todo** para ver os departamentos seguidos das estacións. Cada estación ten unha fila coa súa cor. Preme en calquera punto da fila, mesmo nun tramo pechado, para abrir o cadro do día.
 
-Se supervisas o servizo, escolle unha estación en **Amosa** para ler a súa regra de **Cambios despois do envío** sobre o calendario.
+Se tes o rol de Supervisor, escolle unha estación en **Amosa** para ler a súa regra de **Cambios despois do envío** sobre o calendario.
 
-Se unha estación acepta pedidos despois de rematar un período, a fila amosa o horario ampliado. Para cambiar cando recibe pedidos, edita os períodos, os menús ou as horas de **Últimos pedidos** en **Períodos**, as rutas en **Estacións de preparación** ou as horas de peche das zonas que lle envían pedidos. Abre unha data para consultar o horario da estación e segue **Cambia os últimos pedidos en Períodos** para axustar cando deixa de aceptar pedidos.
+Se unha estación acepta pedidos despois de rematar un período, a fila amosa o horario ampliado. Para cambiar cando recibe pedidos, edita os períodos, as cartas ou as horas de **Últimos pedidos** en **Períodos**, as rutas en **Estacións de preparación** ou as horas de peche das zonas que lle envían pedidos. Abre unha data para consultar o horario da estación e segue **Cambia os últimos pedidos en Períodos** para axustar cando deixa de aceptar pedidos.
 
 En **Estacións de preparación**, edita unha estación e abre **Cor** para ver que outras estacións usan cada cor.
 
@@ -105,10 +105,10 @@ Consulta a carón ou debaixo do nome do período o horario da semana habitual da
 
 Na lista de períodos, preme **Téntao de novo** unha vez para volver cargar á vez os períodos, as temporadas, os días especiais e os planos.
 
-A confirmación de **Elimina** amosa as temporadas e os días especiais que usan o período. Para conservar eses horarios, escolle outro período. Aplicaranse os seus menús e as súas horas límite para os últimos pedidos. Para pechar nesas horas, escolle a opción co nome do departamento, por exemplo **Pecha Restaurante nesas horas**. Así pechará tamén nesas horas os días especiais. Se a confirmación indica que ao eliminar o período o departamento pechará todos os días do ano, engade antes outro período para mantelo aberto.
+A confirmación de **Elimina** amosa as temporadas e os días especiais que usan o período. Para conservar eses horarios, escolle outro período. Aplicaranse as súas cartas e as súas horas límite para os últimos pedidos. Para pechar nesas horas, escolle a opción co nome do departamento, por exemplo **Pecha Restaurante nesas horas**. Así pechará tamén nesas horas os días especiais. Se a confirmación indica que ao eliminar o período o departamento pechará todos os días do ano, engade antes outro período para mantelo aberto.
 
 Ao gardar un período novo, o calendario abre a semana da temporada actual co período seleccionado. Arrastra sobre a semana para asignarlle horas e preme **Garda**. Se saes da semana antes de asignarlle horas, preme **Define o horario** na fila do período para volver.
 
-Ao editar un período, desprega **Últimos pedidos**. Fixa unha hora límite en cada fila. Hai unha por cada estación de preparación á que os menús do período envían pratos. Por exemplo, escolle **15 minutos antes do final** para Cociña e **1 hora despois do final** para Barra. Abre **Estacións de preparación** para cambiar o destino dos pratos.
+Ao editar un período, desprega **Últimos pedidos**. Fixa unha hora límite en cada fila. Hai unha por cada estación de preparación á que as cartas do período envían pratos. Por exemplo, escolle **15 minutos antes do final** para Cociña e **1 hora despois do final** para Barra. Abre **Estacións de preparación** para cambiar o destino dos pratos.
 
-Cando remata un período, só podes engadir os seus pratos ás mesas e aos pedidos de Mostrador nos que xa se pediu algo durante ese período. No punto de venda seguen vendo o menú do período, por exemplo «Xantar, ata as 16:00», cos pratos das estacións que aínda aceptan pedidos. Tes máis información en [Tomar un pedido no móbil](table-service.md#phone-order).
+Cando remata un período, só podes engadir os seus pratos ás mesas e aos pedidos de Mostrador nos que xa se pediu algo durante ese período. No punto de venda seguen vendo a carta do período, por exemplo «Xantar, ata as 16:00», cos pratos das estacións que aínda aceptan pedidos. Tes máis información en [Tomar un pedido no móbil](table-service.md#phone-order).
