@@ -1273,7 +1273,8 @@ it("uses only a current proposal for acceptance or reasoned disagreement", async
     attendancePrompt({
       id: "current-proposal",
       personId: "p1",
-      businessDay: "2026-01-05",
+      businessDay: null,
+      day: null,
       kind: "proposal",
       questionId: null,
       itemId: item.id,

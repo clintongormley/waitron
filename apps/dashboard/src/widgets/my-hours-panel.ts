@@ -425,12 +425,14 @@ export class MyHoursPanel extends LitElement {
     tillUse?: TillUse,
     rotaShift?: AskedRotaShift,
   ) {
-    if (!this.day || this.#blocked || this.editorOpen || !this.active || !this.isConnected) return;
-    this.editorDay = this.day;
+    const day = item ? undefined : this.day;
+    if (day === null || this.#blocked || this.editorOpen || !this.active || !this.isConnected)
+      return;
+    this.editorDay = day;
     this.editorMissing = missing;
     this.editorTillUse = tillUse;
     this.editorRotaShift = rotaShift;
-    this.#editorRevision = question || item ? this.inbox!.revision : this.day.revision;
+    this.#editorRevision = question || !day ? this.inbox!.revision : day.revision;
     this.#editorQuestion = question;
     this.#editorItem = item;
     this.editorChanges = structuredClone(changes);
@@ -479,7 +481,11 @@ export class MyHoursPanel extends LitElement {
       });
       return;
     }
-    if (!prompt.businessDay || (action !== "edit" && action !== "disagree")) return;
+    if (action === "disagree" && pendingProposal) {
+      this.#edit([], null, item.id);
+      return;
+    }
+    if (!prompt.businessDay || action !== "edit") return;
     this.#retryQuestion = () => this.#prompt(promptId, action);
     const generation = this.#generation;
     const inbox = this.inbox;
@@ -492,19 +498,16 @@ export class MyHoursPanel extends LitElement {
       this.day.date !== date
     )
       return;
-    if (action === "disagree" && pendingProposal) this.#edit([], null, item.id);
-    else if (action === "edit") {
-      const opening = fixMyHoursOpening(prompt, this.day);
-      if (opening)
-        this.#edit(
-          opening.initialChanges,
-          prompt.questionId,
-          null,
-          opening.missingKinds,
-          opening.tillUse,
-          opening.rotaShift,
-        );
-    }
+    const opening = fixMyHoursOpening(prompt, this.day);
+    if (opening)
+      this.#edit(
+        opening.initialChanges,
+        prompt.questionId,
+        null,
+        opening.missingKinds,
+        opening.tillUse,
+        opening.rotaShift,
+      );
   }
   #save(event: CustomEvent<{ changes: AttendanceChange[]; reason: string }>) {
     event.stopPropagation();
@@ -512,7 +515,7 @@ export class MyHoursPanel extends LitElement {
       !this.editorOpen ||
       this.#blocked ||
       this.#stale ||
-      !this.day ||
+      (!this.day && !this.#editorItem) ||
       !this.active ||
       !this.isConnected
     )
