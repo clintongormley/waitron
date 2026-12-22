@@ -1288,6 +1288,13 @@ _Formerly entries spread across the old sections._
   [Detail and audit](backlog/data-protection.md#a664--archive-or-delete-a-venues-old-data-once-it-no-longer-has-to-be-kept)
 
 
+- **Send the lawyer's page for the Waitron Cloud pilot (the owner's own task; "i'll deal with the lawyer later", 2026-12-22).**
+  Santet is the first venue. Before its customers can order through Cloud, a lawyer has to settle the data agreement and the terms of
+  service, and answer 13 questions. The page is written and not sent; no lawyer is chosen. It is for one who works on data
+  protection and online services in Spain. Files, on the owner's Mac only:
+  `~/waitron-campaign-c/receipts/d748/` (`consulta-abogado.es.docx` to send, `lawyer-questions.en.docx` to read, `adjuntos/` to
+  attach). Holds back A508 and A509 going live, not building them.
+
 - **Third party licence notices** (bundle of 2, 2 important, size S, needs the adviser). [Detail](backlog/data-protection.md#bundle-third-party-licence-notices)
 
 - **A980 — data protection, Waitron's side.** Design revision 2 (2026-10-24) records the owner's
