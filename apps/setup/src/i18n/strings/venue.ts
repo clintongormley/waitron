@@ -77,7 +77,7 @@ export const venueEn = {
     "The venue's address was not accepted as the registered business address.",
   "venue.error.city_comma": "Write the city without a comma.",
   "venue.label.venue_name": "Venue name",
-  "venue.label.invoice_locales": "Receipt language",
+  "venue.label.invoice_locales": "Default receipt language",
   "venue.label.staff_language": "Working language",
   "venue.field.staff_language": "working language",
   "venue.staff_language.en": "English",
@@ -104,7 +104,8 @@ export const venueEn = {
   "venue.fiscal_territory": "Fiscal territory: {territory}",
   "venue.time_zone": "Time zone: {zone}",
   "venue.invoice_locales_help_label": "Help with the receipt language",
-  "venue.invoice_locales_help": "Choose the language receipts print in by default.",
+  "venue.invoice_locales_help":
+    "Choose the language receipts print in by default. Staff can choose another available language at the till.",
 
   // Each `venue.field.*` fills `{field}` in the three sentences after it. Spanish carries the
   // article in the field, so the sentences read correctly whatever the noun's gender.
@@ -170,7 +171,7 @@ export const venueEn = {
   "review.taxpayer_domicile": "Registered business address",
   "review.venue_name": "Venue",
   "review.address": "Address",
-  "review.invoice_locales": "Receipt language",
+  "review.invoice_locales": "Default receipt language",
   "review.day_cutover": "Business day cutover",
   "review.group.business": "Business",
   "review.group.venue": "Venue",
@@ -342,7 +343,7 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
     "La dirección del local no se aceptó como domicilio fiscal del negocio.",
   "venue.error.city_comma": "Escribe la ciudad sin comas.",
   "venue.label.venue_name": "Nombre del local",
-  "venue.label.invoice_locales": "Idioma del recibo",
+  "venue.label.invoice_locales": "Idioma predeterminado del recibo",
   "venue.label.staff_language": "Idioma de trabajo",
   "venue.field.staff_language": "el idioma de trabajo",
   "venue.staff_language.en": "Inglés",
@@ -369,7 +370,8 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "venue.fiscal_territory": "Territorio fiscal: {territory}",
   "venue.time_zone": "Zona horaria: {zone}",
   "venue.invoice_locales_help_label": "Ayuda sobre el idioma del recibo",
-  "venue.invoice_locales_help": "Elige el idioma en que se imprimen los recibos por defecto.",
+  "venue.invoice_locales_help":
+    "Elige el idioma en que se imprimen los recibos por defecto. El personal puede elegir otro idioma disponible en la caja.",
 
   "venue.field.country": "el país",
   "venue.field.tax_id": "el número de identificación fiscal",
@@ -435,7 +437,7 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "review.taxpayer_domicile": "Domicilio fiscal del negocio",
   "review.venue_name": "Local",
   "review.address": "Dirección",
-  "review.invoice_locales": "Idioma del recibo",
+  "review.invoice_locales": "Idioma predeterminado del recibo",
   "review.day_cutover": "Cambio de día comercial",
   "review.group.business": "Negocio",
   "review.group.venue": "Local",
@@ -612,7 +614,7 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
     "L’adreça del local no s’ha acceptat com a domicili fiscal del negoci.",
   "venue.error.city_comma": "Escriu el municipi sense comes.",
   "venue.label.venue_name": "Nom del local",
-  "venue.label.invoice_locales": "Llengua dels tiquets",
+  "venue.label.invoice_locales": "Llengua predeterminada dels tiquets",
   "venue.label.staff_language": "Llengua de treball",
   "venue.field.staff_language": "la llengua de treball",
   "venue.staff_language.en": "Anglès",
@@ -639,7 +641,8 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "venue.fiscal_territory": "Territori fiscal: {territory}",
   "venue.time_zone": "Fus horari: {zone}",
   "venue.invoice_locales_help_label": "Ajuda sobre la llengua dels tiquets",
-  "venue.invoice_locales_help": "Tria la llengua predeterminada per als tiquets impresos.",
+  "venue.invoice_locales_help":
+    "Tria la llengua predeterminada per als tiquets impresos. El personal pot triar una altra llengua disponible a la caixa.",
 
   "venue.field.country": "el país",
   "venue.field.tax_id": "el número d’identificació fiscal",
@@ -704,7 +707,7 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "review.taxpayer_domicile": "Domicili fiscal del negoci",
   "review.venue_name": "Local",
   "review.address": "Adreça",
-  "review.invoice_locales": "Llengua dels tiquets",
+  "review.invoice_locales": "Llengua predeterminada dels tiquets",
   "review.day_cutover": "Hora de canvi de dia comercial",
   "review.group.business": "Negoci",
   "review.group.venue": "Local",

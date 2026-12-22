@@ -7,6 +7,7 @@ import "@waitron/ui/src/components/wt-box-time-dialog.js";
 import "@waitron/ui/src/components/wt-language-chooser.js";
 import {
   ClockWait,
+  browserOnBox,
   clockProblem,
   clockRowStrings,
   clockWaitValencia,
@@ -46,6 +47,14 @@ function setupWords(locale: FiscalSetupLocale, rangeBlocked: string) {
   const start = emergencyClockWords[locale];
   return {
     ...words,
+    onBox: {
+      en: "To continue, keep this screen open and connect this box to the internet.",
+      es: "Para continuar, mantén esta pantalla abierta y conecta el servidor a internet.",
+      "ca-ES": "Per continuar, mantén aquesta pantalla oberta i connecta el servidor a internet.",
+      "ca-ES-valencia":
+        "Per a continuar, mantín esta pantalla oberta i connecta el servidor a internet.",
+      "gl-ES": "Para continuar, mantén esta pantalla aberta e conecta o servidor a internet.",
+    }[locale],
     whySecondClock: internetCheckByLocale[locale],
     rangeBlocked,
     blocked: recoveryHourStrings[locale].blocked,
@@ -276,13 +285,15 @@ export class FirstSetupHour extends LitElement {
     }
   }
   override render() {
+    const venue = this.context.venue,
+      clock = this.comparison?.clock;
     const t = {
       ...firstHourStrings[this.locale],
       secondClockDo: "",
-      secondClockEnds: promotionWords.emergency[this.locale].secondClockEnds,
+      secondClockEnds: browserOnBox(clock)
+        ? ""
+        : promotionWords.emergency[this.locale].secondClockEnds,
     };
-    const venue = this.context.venue,
-      clock = this.comparison?.clock;
     const result = this.#wait.result;
     if (this.testing || result?.status === "selected") return nothing;
     const problem = this.#wait.problem?.kind;

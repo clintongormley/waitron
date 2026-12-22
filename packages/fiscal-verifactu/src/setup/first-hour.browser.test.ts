@@ -171,6 +171,7 @@ const actionsOf = (calls: { action: string; value?: unknown }[]) =>
   calls.map((c) => (c.action === "prepare" ? (c.value as { action: string }).action : c.action));
 const WHY_SECOND =
   "It is very important that the time on this box is correct, but it cannot currently check its time over the internet.";
+const CONNECT_BOX = "To continue, keep this screen open and connect this box to the internet.";
 const ON_BOX = "This screen is on the box itself, so it cannot confirm the time.";
 const SETUP_DO =
   "Let the box keep its time over the internet, or open this page on a phone or till on the venue's network and enter the setup password.";
@@ -214,13 +215,18 @@ it("with no second clock it explains itself and carries on when the internet arr
     });
     await vi.waitFor(() => expect(text(el)).toContain(WHY_SECOND));
     expect(text(el)).not.toContain(SETUP_DO);
-    expect(text(el)).toContain(ON_BOX);
-    expect(text(el)).toContain("It carries on by itself");
+    expect(text(el)).toContain(CONNECT_BOX);
+    expect(text(el)).not.toContain("It carries on by itself");
     expect(el.shadowRoot!.querySelector("[data-test=remaining]")).toBeNull();
     expect(calls.some((c) => c.action === "candidates")).toBe(false);
     vi.advanceTimersByTime(15_000);
     await vi.waitFor(() => expect(checks).toBe(2));
     expect(selectionFailed).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(15_000);
+    await vi.waitFor(() => expect(checks).toBe(3));
+    expect(clockDialog(el)?.open).toBe(true);
+    expect(text(el)).toContain(CONNECT_BOX);
+    expect(calls.some((c) => c.action === "candidates")).toBe(false);
     decision = { ...clock };
     vi.advanceTimersByTime(15_000);
     await vi.waitFor(() => expect(calls.filter((c) => c.action === "candidates")).toHaveLength(1));
@@ -338,7 +344,7 @@ it("asks for confirmation of just the developer box reading before selecting", a
   });
 });
 it.each(["same_machine", "challenge"])(
-  "Provision identifies a browser on the box only for %s",
+  "Provision gives the connection instruction only on the box (%s)",
   async (reason) => {
     const decision = {
       ...boxOnly,
@@ -353,7 +359,8 @@ it.each(["same_machine", "challenge"])(
       .shadowRoot!.querySelector("wt-dialog")!
       .shadowRoot!.querySelector('[part="heading-row"]')!;
     expect(getComputedStyle(row).justifyContent).toBe("space-between");
-    expect(text(el).includes(ON_BOX)).toBe(reason === "same_machine");
+    expect(text(el)).not.toContain(ON_BOX);
+    expect(text(el).includes(CONNECT_BOX)).toBe(reason === "same_machine");
     expect(text(el)).not.toContain(SETUP_DO);
   },
 );

@@ -424,6 +424,11 @@ describe("setup-review-screen", () => {
     expect(
       [...groups].map((group) => group.querySelector(".group-header + p")?.textContent?.trim()),
     ).toEqual(groupHelp);
+    expect(
+      q(el, "[data-test=summary-invoiceLocales]")!
+        .closest("dd")
+        ?.previousElementSibling?.textContent?.trim(),
+    ).toBe("Default receipt language");
     const rowHelp = [
       ["summary-invoiceLocales", "Receipts use this language for their fixed words."],
       ["summary-dayCutover", "Sales after this time belong to the next business day."],

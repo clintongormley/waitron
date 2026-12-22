@@ -550,6 +550,10 @@ export class ClockWait<Selected extends { status: "selected" }> {
 
 const sentence = (words: string) => (words ? html`<p>${words}</p>` : nothing);
 
+export function browserOnBox(clock: HourClockDecision | undefined) {
+  return clock?.unavailable.some((r) => r.source === "browser" && r.reason === "same_machine");
+}
+
 export function renderClockProblem(
   problem: ClockProblem | undefined,
   words: ClockWords,
@@ -572,11 +576,7 @@ export function renderClockProblem(
           ${place.note ? html`<p data-test="zone-note">${place.note}</p>` : nothing}`
       : nothing;
   if (problem?.kind === "second-clock") {
-    const onBox = clock?.unavailable.some(
-      (r) => r.source === "browser" && r.reason === "same_machine",
-    )
-      ? html`<p>${words.onBox}</p>`
-      : nothing;
+    const onBox = browserOnBox(clock) ? html`<p>${words.onBox}</p>` : nothing;
     const choices = words.secondClockChoices;
     return choices
       ? html`<section data-test="clock-wait">
