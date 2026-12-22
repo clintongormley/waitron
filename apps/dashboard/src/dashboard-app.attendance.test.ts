@@ -3,7 +3,7 @@ import type { AttendanceExportDialog } from "./widgets/attendance-export-dialog.
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { navigationGuardFor } from "@waitron/ui";
-import { createRequest } from "@waitron/dashboard-kit";
+import { createRequest, LiveData } from "@waitron/dashboard-kit";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
 import type { DashboardApi } from "./api/client.js";
@@ -1067,9 +1067,7 @@ it("opens a new tab's My hours day over its week, reading hours once", async () 
   const own = await mountOwn("/my-hours/day/2025-11-19");
   await expect.poll(() => own.day()?.view?.date).toBe("2025-11-19");
   await expect.poll(own.fix).toBeTruthy();
-  expect(own.fix()!.getAttribute("href") ?? own.day()!.fixHref).toBe(
-    "/my-hours/day/2025-11-19/edit/times",
-  );
+  expect(own.day()!.fixHref).toBe("/my-hours/day/2025-11-19/edit/times");
   expect(own.hours().view!.period).toEqual({ start: "2025-11-17", end: "2025-11-24" });
   expect(own.row("2025-11-17")!.getAttribute("href")).toBe("/my-hours/day/2025-11-17");
   expect(own.requests.filter((path) => path.includes("/me/attendance/hours?"))).toEqual([
@@ -1401,6 +1399,116 @@ it("a question's address does not open a day that failed to load once a Disagree
   expect(own.questions().open).toBe(true);
   expect(own.el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
   expect(dayReads()).toBe(1);
+});
+
+async function updateInboxWhileDayLoads(prompts: AttendanceInbox["prompts"]) {
+  const held = deferred<void>();
+  let inbox = ownInbox([ownQuestion]);
+  const own = await mountOwn(ownQuestionAddress, (path) =>
+    path.includes("/day?") ? held.promise.then(() => ownDay(path)) : answerInbox(inbox)(path),
+  );
+  const dayReads = () => own.requests.filter((path) => path.includes("/day?")).length;
+  await expect.poll(dayReads).toBe(1);
+  const liveData = (own.panel.liveData = new LiveData());
+  await expect.poll(dayReads).toBe(2);
+  inbox = { ...ownInbox(prompts), revision: "next" };
+  liveData.invalidate([{ type: "attendance_questions" }]);
+  await expect.poll(() => own.cards()?.inbox?.revision ?? "next").toBe("next");
+  held.resolve();
+  return { ...own, dayReads };
+}
+const otherQuestion = attendancePrompt({ id: "other", questionId: "other", personId: "boss" });
+
+it("reads a question's day again and opens Fix my hours when another question arrives", async () => {
+  const own = await updateInboxWhileDayLoads([ownQuestion, otherQuestion]);
+  await expect.poll(() => own.editor().open).toBe(true);
+  // Two before the update, live data's own repeat, then the one the editor opens from.
+  expect(own.dayReads()).toBe(4);
+  expect(own.editor().blocked).toBe(false);
+});
+
+it.each([
+  ["another remains", [otherQuestion]],
+  ["none remains", []],
+])("says a question at its address was answered elsewhere when %s", async (_name, prompts) => {
+  const own = await updateInboxWhileDayLoads(prompts);
+  const alert = page.elementLocator(own.panel).getByRole("alert").filter({ hasText: noLongerOpen });
+  await expect.element(alert).toBeVisible();
+  await expect.poll(() => location.pathname).toBe("/my-hours");
+  expect(own.questions().open || own.editor().open).toBe(false);
+});
+
+it("Try again says a question at its address was answered while its reads were failing", async () => {
+  let offline = false;
+  let inbox = ownInbox([ownQuestion]);
+  const own = await mountOwn(ownQuestionAddress, (path) => {
+    if (path.includes("/day?")) return Promise.resolve(Response.json({}, { status: 500 }));
+    return offline && path.endsWith("/inbox")
+      ? Promise.reject(new Error("offline"))
+      : answerInbox(inbox)(path);
+  });
+  await expect.poll(() => readRetry(own.cards())).not.toBeNull();
+  const liveData = (own.panel.liveData = new LiveData());
+  await expect.poll(() => own.requests.filter((path) => path.includes("/day?")).length).toBe(2);
+  offline = true;
+  liveData.invalidate([{ type: "attendance_questions" }]);
+  await expect.poll(() => own.cards().readError?.unreachable).toBe(true);
+  offline = false;
+  inbox = { ...ownInbox([otherQuestion]), revision: "next" };
+  await userEvent.click(readRetry(own.cards())!);
+  const alert = page.elementLocator(own.panel).getByRole("alert").filter({ hasText: noLongerOpen });
+  await expect.element(alert).toBeVisible();
+  await expect.poll(() => location.pathname).toBe("/my-hours");
+  expect(own.questions().open || own.editor().open).toBe(false);
+});
+
+async function goLive(own: Own) {
+  await expect.poll(() => own.hours().view).toBeTruthy();
+  const liveData = (own.panel.liveData = new LiveData());
+  await expect.poll(() => own.requests.filter((path) => path.includes("/hours?")).length).toBe(2);
+  await expect.poll(() => own.hours().view).toBeTruthy();
+  const closed = new Promise((resolve) => own.questions().addEventListener("wt-close", resolve));
+  return { liveData, closed };
+}
+
+it("keeps a question's Fix my hours and address when a live update leaves no questions", async () => {
+  let inbox = ownInbox([ownQuestion]);
+  const own = await mountOwn(ownQuestionAddress, (path) => answerInbox(inbox)(path));
+  const { liveData, closed } = await goLive(own);
+  await expect.poll(() => own.editor().open).toBe(true);
+  inbox = { ...ownInbox(), revision: "next" };
+  liveData.invalidate([{ type: "attendance_questions" }]);
+  await closed;
+  await own.panel.updateComplete;
+  expect(own.editor().open).toBe(true);
+  expect(own.editor().error).toBe("The attendance record changed.");
+  expect(location.pathname).toBe(ownQuestionAddress);
+});
+
+it("saving the last question goes Back once, with no refusal, when Back is slow", async () => {
+  const held = deferred<void>();
+  const goBack = history.back.bind(history);
+  const back = vi.spyOn(history, "back").mockImplementation(() => void held.promise.then(goBack));
+  onTestFinished(() => back.mockRestore());
+  let inbox = ownInbox([ownQuestion]);
+  const own = await mountOwn("/my-hours", (path, method) => {
+    if (method === "POST") inbox = { ...ownInbox(), revision: "next" };
+    return answerInbox(inbox)(path);
+  });
+  const { liveData, closed } = await goLive(own);
+  await openQuestionFix(own);
+  await expect.poll(() => own.editor().open).toBe(true);
+  await fillOwnCorrection(own, "18:30");
+  await userEvent.click(own.editor().shadowRoot!.querySelector("[data-save]")!);
+  await closed;
+  await expect.poll(() => own.editor().busy).toBe(false);
+  liveData.invalidate([{ type: "attendance_questions" }]);
+  await liveData.settled(['["attendance","ownInbox",[]]']);
+  await own.panel.updateComplete;
+  expect(own.root.querySelector(".list-refusal")).toBeNull();
+  expect(back).toHaveBeenCalledOnce();
+  held.resolve();
+  await expect.poll(() => location.pathname).toBe("/my-hours");
 });
 
 it("Back before a question's day is read leaves Fix my hours closed", async () => {

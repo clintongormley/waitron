@@ -57,10 +57,11 @@ import {
 } from "../navigation.js";
 import "@waitron/ui/src/components/wt-button.js";
 const RECEIPT_TIME_LIMIT_MS = 25_000;
-const nothingFollowed: { day: string | null; question: string | null; editing: boolean } = {
-  day: null,
-  question: null,
+const nothingFollowed = {
+  day: null as string | null,
+  question: null as string | null,
   editing: false,
+  leaving: false,
 };
 
 /** Without live data, so My hours reads its inbox and hours again after every write. */
@@ -331,6 +332,7 @@ export class MyHoursPanel extends LitElement {
             throw new TypeError("Attendance inbox owner mismatch");
           this.inbox = value;
           if (!value.prompts.length && !this.#commands.pending) this.questionsOpen = false;
+          this.#refuseAnswered();
         });
       if (
         generation === this.#generation &&
@@ -343,6 +345,13 @@ export class MyHoursPanel extends LitElement {
     } finally {
       this.#endHoursRead(generation, read);
     }
+  }
+  #refuseAnswered(): void {
+    const { question, leaving } = this.#followed;
+    if (question === null || leaving || this.editorOpen || this.#blocked) return;
+    if (this.inbox?.prompts.some(({ questionId }) => questionId === question)) return;
+    this.addressRefusal = codeMessage("attendance.not_pending");
+    this.questionsOpen = false;
   }
   #endHoursRead(generation: number, read: number): void {
     if (generation !== this.#generation || read !== this.#hoursReadId) return;
@@ -499,7 +508,7 @@ export class MyHoursPanel extends LitElement {
       this.#showDay(day, this.view.period);
     else if (day !== null && editing && !this.#followed.editing) this.#showEditor(day);
   }
-  /** Waits for the closed window to leave the page and its opener to be enabled again. */
+  /** Waits for the closed window to leave the page. After a save its opener can still be disabled here. */
   async #returnFocus(piece: string, opener: string): Promise<void> {
     await this.updateComplete;
     await new Promise(requestAnimationFrame);
@@ -509,10 +518,7 @@ export class MyHoursPanel extends LitElement {
     else if (piece === "hours-view") this.renderRoot.querySelector("h1")?.focus();
   }
   #showDay(date: string | null, period: PersonHours["period"]): void {
-    if (this.#blocked) {
-      this.#rewriteAddress("/my-hours");
-      return;
-    }
+    if (this.#blocked) return this.#rewriteAddress("/my-hours");
     this.#refusals.clear();
     if (date === null || !isCalendarDate(date)) {
       this.addressRefusal = t("attendance.day_address_invalid");
@@ -530,16 +536,12 @@ export class MyHoursPanel extends LitElement {
     void this.#loadChosenDay();
   }
   #showQuestion(questionId: string): void {
-    if (this.#blocked) {
-      this.#rewriteAddress("/my-hours");
-      return;
-    }
+    if (this.#blocked) return this.#rewriteAddress("/my-hours");
     this.#refusals.clear();
     const prompt = this.inbox!.prompts.find((p) => p.questionId === questionId);
     if (!prompt) {
       this.addressRefusal = codeMessage("attendance.not_pending");
-      this.#rewriteAddress("/my-hours");
-      return;
+      return this.#rewriteAddress("/my-hours");
     }
     this.#dropDay();
     this.exportOpen = false;
@@ -567,6 +569,7 @@ export class MyHoursPanel extends LitElement {
   #closeEditor(): void {
     this.editorOpen = false;
     const { day, question, editing } = this.#followed;
+    this.#followed.leaving = question !== null;
     if (question !== null) this.#leave(this.#questionEntry, question, "/my-hours");
     else if (editing && day !== null)
       this.#leave(this.#editEntry, hoursTimesEditor, ownDayAddress(day));
@@ -629,7 +632,7 @@ export class MyHoursPanel extends LitElement {
   async #prompt(
     promptId: string,
     action: "confirm" | "not-working" | "edit" | "accept" | "disagree",
-  ) {
+  ): Promise<void> {
     if (
       this.#blocked ||
       !this.questionsOpen ||
@@ -679,13 +682,8 @@ export class MyHoursPanel extends LitElement {
     const inbox = this.inbox;
     const date = fixMyHoursDayToRead(prompt) ?? prompt.businessDay;
     await this.#readDay(date);
-    if (
-      generation !== this.#generation ||
-      this.inbox?.revision !== inbox?.revision ||
-      !this.day ||
-      this.day.date !== date
-    )
-      return;
+    if (generation !== this.#generation || !this.day || this.day.date !== date) return;
+    if (this.inbox?.revision !== inbox?.revision) return this.#prompt(promptId, action);
     const opening = fixMyHoursOpening(prompt, this.day);
     if (opening)
       this.#edit(
@@ -738,6 +736,7 @@ export class MyHoursPanel extends LitElement {
     if (generation === this.#generation) {
       this.#retrying = false;
       this.#followAddress();
+      this.#refuseAnswered();
     }
     if (generation === this.#generation && this.questionsOpen && this.#readErrors.has("day")) {
       this.dayReading = true;
@@ -783,8 +782,9 @@ export class MyHoursPanel extends LitElement {
         event.stopPropagation();
         this.#commands.actionError = "";
         this.questionsOpen = false;
-        const { question } = this.#followed;
-        if (question !== null) void this.#questionEntry.close(question);
+        const { question, leaving } = this.#followed;
+        if (question !== null && !leaving && !this.editorOpen)
+          void this.#questionEntry.close(question);
         this.#dropQuestionDay();
         if (!this.inbox?.prompts.length) this.renderRoot.querySelector("h1")?.focus();
       }}
