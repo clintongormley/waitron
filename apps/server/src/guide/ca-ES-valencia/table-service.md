@@ -407,7 +407,14 @@ per substitució, un tiquet d’anul·lació o un abonament d’un tiquet no té
 un compte o tiquet** en una caixa per a imprimir-lo. Cada avís desapareix quan el seu document s’imprimix
 o s’envia per correu o, si esperava una impressora desactivada, quan la tornes a activar o l’envies a una altra des de la Cua d’impressió.
 
-Si el correu ja no està configurat, torna a configurar-lo per a enviar els tiquets i les factures en cua.
+També reps un avís si un dia després d’emetre un tiquet encara no es pot imprimir o si la
+seua impressora està desactivada o s’ha eliminat.
+
+Si el correu ja no està configurat, reps un avís per cada tiquet o factura en cua per a
+enviar-se per correu. Els missatges esperen en cua fins a set dies. Torna a configurar el
+correu en [Sistema → Correu electrònic](email.md#set-up) abans que s’acabe eixe termini.
+Els avisos desapareixen quan tornes a configurar el correu, fins i tot abans que Waitron
+envie els missatges.
 
 Si uses **Dona per pagat** i el tiquet no es pot imprimir ni enviar per correu, també reps un avís
 d’entrega. Si la impressora està desactivada, el tiquet queda en cua. L’avís desapareix quan tornes
