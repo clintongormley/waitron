@@ -1,3 +1,4 @@
+import { finishRightLacking } from "./finish-right-lacking.js";
 import { failedTillRead } from "../state/first-read.js";
 import { paidTableFoot } from "./table-order-foot-options.js";
 import { html, nothing, type TemplateResult } from "lit";
@@ -113,19 +114,6 @@ interface OverpaidFinish {
   refunding: boolean;
   error: string;
   retry: boolean;
-}
-
-/** The right a refusal of Finish table says the operator or the approver lacks; an
- * `authorization.not_permitted` naming no right is taken as `sale.rectify`'s. */
-function finishRightLacking(error: unknown): FinishRight | undefined {
-  const { code, permission } = (error ?? {}) as { code?: unknown; permission?: unknown };
-  if (code === "adjustment.approval_required") return "adjustment.approve";
-  if (code !== "authorization.not_permitted") return undefined;
-  return permission === undefined || permission === "sale.rectify"
-    ? "sale.rectify"
-    : permission === "adjustment.approve"
-      ? permission
-      : undefined;
 }
 
 /** {@link stillToPay}, or a closed bill a refund left owing: Finish table refuses over either. */
