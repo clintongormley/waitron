@@ -1254,10 +1254,15 @@ it("adds no receiving-node sale, takings or tender totals for the returned settl
   });
 });
 
-it.each([0, 900, 1000, 2001])(
-  "returns a cash kept tip of %i cents without offering it twice",
-  async (amount) => {
-    const tip = amount === 900 ? 1000 : 0;
+it.each([
+  [0, 0],
+  [0, 1000],
+  [900, 1000],
+  [1000, 0],
+  [2001, 0],
+] as const)(
+  "returns a cash kept tip of %i cents (original tip %i) without offering it twice",
+  async (amount, tip) => {
     let saleId!: SaleId;
     const settledAt = now.toISOString();
     const tenderId = randomUUID();
@@ -1325,7 +1330,15 @@ it.each([0, 900, 1000, 2001])(
       environment: "preproduction",
       deploymentEnvironment: "preproduction",
     });
-    const reserve = (appliedAmount: string, tipAmount: string) =>
+    await seedPerson(current.db, { id: actor.requestedBy, displayName: "Operator" });
+    await seedPerson(current.db, { id: actor.authorizedBy, displayName: "Manager" });
+    const reserve = (
+      appliedAmount: string,
+      tipAmount: string,
+      mayLeaveOwing = false,
+      sale = saleId,
+      tender = tenderId,
+    ) =>
       withTransaction(current.db, (tx) =>
         reserveTenderRefund(
           tx,
@@ -1335,10 +1348,10 @@ it.each([0, 900, 1000, 2001])(
             locale: "es",
             simplifiedInvoiceLimit: null,
           },
-          saleId,
+          sale,
           {
             submissionId: randomUUID(),
-            tenderId,
+            tenderId: tender,
             appliedAmount,
             tipAmount,
             reason: "Meal",
@@ -1346,6 +1359,8 @@ it.each([0, 900, 1000, 2001])(
           actor,
           settledAt,
           { backend, reading: clock.now() },
+          undefined,
+          { mayLeaveOwing },
         ),
       );
     if (amount) {
@@ -1361,7 +1376,22 @@ it.each([0, 900, 1000, 2001])(
       code: "sale.correction_not_admitted",
       params: { reason: "missing_lines" },
     });
+    await expect(reserve("10.00", "0.00", true)).rejects.toMatchObject({
+      code: "sale.correction_not_admitted",
+      params: { reason: "missing_lines" },
+    });
     expect(await current.db.select().from(refunds)).toEqual([]);
+    if (tip) {
+      expect((await reserve("0.00", "1.00")).refund.tipAmount).toBe(100);
+      return;
+    }
+    const local = await seedSale(current.db, { ...source, nodeId: receiverId }, 2, { total: 2000 });
+    const cash = randomUUID();
+    await current.db
+      .insert(tenders)
+      .values({ id: cash, saleId: local, method: "cash", amount: 2000, tipAmount: 0, settledAt });
+    await current.db.insert(saleSettlements).values({ saleId: local, settledAt });
+    expect((await reserve("1.00", "0.00", true, local, cash)).refund.appliedAmount).toBe(100);
     await current.db.insert(saleLines).values({
       saleId,
       lineNo: 1,
