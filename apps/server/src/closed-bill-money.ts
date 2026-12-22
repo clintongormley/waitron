@@ -198,3 +198,25 @@ export function paymentMove(payment: {
   if (payment.refunding) return { refusal: "bill.refund_in_progress" };
   return { allowed: true };
 }
+
+// The tender already excludes pre-settlement refunds. Only add them back
+// when comparing against the bill payment's original gross.
+export function excessRefunds(tx: Transaction) {
+  return tx.all<{
+    payment: string;
+    code: string;
+    number: number;
+    since: string;
+    excess: number;
+  }>(sql`
+    select coalesce(p.id,t.id) as payment, i.code, s.invoice_number as number,
+      max(r.completed_at) as since,
+      sum(r.applied_amount + r.tip_amount) - coalesce(p.applied + p.tip, t.amount)
+        + coalesce((select sum(b.applied_amount + b.tip_amount) from refunds b
+          where b.bill_payment_id = p.id and b.state = 'completed'), 0) as excess
+    from refunds r join tenders t on r.tender_id = t.id
+    join sales s on s.id = t.sale_id join invoice_series i on i.id = s.series_id
+    left join bill_payments p on p.id = t.bill_payment_id
+    where r.state = 'completed'
+    group by t.id having excess > 0`);
+}

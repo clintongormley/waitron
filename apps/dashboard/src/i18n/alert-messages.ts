@@ -1158,6 +1158,13 @@ export const ALERT_MESSAGES: Readonly<
     "gl-ES":
       "Cobráronse {amount:money} de máis na {billLabel:bill_label} de {table}. O tícket emitiuse no peche da xornada.",
   },
+  "bill.excess_refund": {
+    en: "Refunds on a payment for invoice {invoice} exceeded the payment by {amount:money}.",
+    es: "Se devolvieron {amount:money} de más en un pago de la factura {invoice}.",
+    "gl-ES": "Devolvéronse {amount:money} de máis nun pagamento da factura {invoice}.",
+    "ca-ES": "S’han tornat {amount:money} de més en un pagament de la factura {invoice}.",
+    "ca-ES-valencia": "S’han tornat {amount:money} de més en un pagament de la factura {invoice}.",
+  },
   "bill.refund_due_open": {
     en: "{table}'s {billLabel:bill_label} was overpaid by {amount:money}.",
     es: "Se pagaron {amount:money} de más en la {billLabel:bill_label} de {table}.",
