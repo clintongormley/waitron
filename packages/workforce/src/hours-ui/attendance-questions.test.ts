@@ -11,6 +11,7 @@ import {
   attendanceRotaPrompt,
   attendanceTillUsePrompt,
 } from "../../test/attendance-questions.js";
+import { expectOpensAsLink } from "../../test/link-helpers.js";
 import type { AttendancePrompt } from "../attendance-contract.js";
 import type { AttendanceQuestions } from "./attendance-questions.js";
 import "./attendance-questions.js";
@@ -1271,48 +1272,18 @@ describe("a till use or a rota shift nobody clocked", () => {
   });
 });
 
-it("with an address, Fix my hours is a link that leaves Ctrl-click to the browser and opens once by click, Enter or Space", async () => {
+it("with an address a question's Fix my hours is a link that opens once by click, Enter or Space, and without one a button", async () => {
   const { el } = await mount({ editHref: (questionId) => `/my-hours/question/${questionId}` });
   const opened = watch(el, "attendance-edit");
-  const clicks: Event[] = [];
-  el.addEventListener("click", (event) => clicks.push(event), true);
-  const leftToBrowser: boolean[] = [];
-  el.addEventListener("click", (event) => {
-    leftToBrowser.push(!event.defaultPrevented);
-    event.preventDefault();
-  });
   const fix = button(el, "[data-edit]");
-  const control = () => fix.shadowRoot!.querySelector<HTMLElement>("a")!;
-  expect(control()).not.toBeNull();
-  expect(control().getAttribute("href")).toBe("/my-hours/question/question");
+  const link = () => fix.shadowRoot!.querySelector("a");
   expect(fix.hasAttribute("data-own-click")).toBe(true);
-  control().dispatchEvent(
-    new MouseEvent("click", { ctrlKey: true, bubbles: true, composed: true, cancelable: true }),
-  );
-  expect(leftToBrowser).toEqual([true]);
-  expect(opened).toHaveLength(0);
-
-  await userEvent.click(fix);
-  expect(opened).toHaveLength(1);
-  fix.focus();
-  await userEvent.keyboard("{Enter}");
-  expect(opened).toHaveLength(2);
-  await userEvent.keyboard(" ");
-  expect(opened).toHaveLength(3);
-  expect(clicks.slice(1).map((event) => event.defaultPrevented)).toEqual([true, true, true]);
+  await expectOpensAsLink(el, link, "/my-hours/question/question", opened, () => (el.busy = true));
+  expect(link()!.hasAttribute("href")).toBe(false);
   expect(opened[0]!.detail).toEqual({ prompt: el.inbox!.prompts[0] });
 
-  el.busy = true;
+  el.editHref = undefined;
   await el.updateComplete;
-  await vi.waitFor(() => expect(control().getAttribute("aria-disabled")).toBe("true"));
-  expect(control().hasAttribute("href")).toBe(false);
-  control().click();
-  expect(opened).toHaveLength(3);
-});
-
-it("without an address a question's Fix my hours stays a button", async () => {
-  const { el } = await mount();
-  const fix = button(el, "[data-edit]");
-  expect(fix.shadowRoot!.querySelector("button")).not.toBeNull();
-  expect(fix.shadowRoot!.querySelector("a")).toBeNull();
+  await vi.waitFor(() => expect(fix.shadowRoot!.querySelector("button")).not.toBeNull());
+  expect(link()).toBeNull();
 });

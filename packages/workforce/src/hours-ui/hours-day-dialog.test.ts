@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanup, mount as mountElement } from "@waitron/ui/src/test-helpers.js";
 import { dayRequest, hoursDay, hoursView } from "../../test/hours-view-fixtures.js";
+import { expectOpensAsLink } from "../../test/link-helpers.js";
 import { HoursDayDialog } from "./hours-day-dialog.js";
 import { hoursViewSpanish } from "./strings.js";
 
@@ -805,47 +806,23 @@ it("keeps day times at the menu size outside the till when body text grows", asy
   expect(rowLook(el).time).toBe("16px");
 });
 
-it("with an address, Fix my hours is a link that leaves Ctrl-click to the browser and opens once by click, Enter or Space", async () => {
+it("with an address Fix my hours is a link that opens once by click, Enter or Space, and without one a button", async () => {
   const { el } = await mount({ dashboard: true, fixHref: "/my-hours/day/2026-10-14/edit/times" });
   const opened = watch(el, "fix-entry");
-  const clicks: Event[] = [];
-  el.addEventListener("click", (event) => clicks.push(event), true);
-  const leftToBrowser: boolean[] = [];
-  el.addEventListener("click", (event) => {
-    leftToBrowser.push(!event.defaultPrevented);
-    event.preventDefault();
-  });
   const fix = button(el, "[data-fix-entry]");
-  const control = () => fix.shadowRoot!.querySelector<HTMLElement>("a")!;
-  expect(control()).not.toBeNull();
-  expect(control().getAttribute("href")).toBe("/my-hours/day/2026-10-14/edit/times");
+  const link = () => fix.shadowRoot!.querySelector("a");
   expect(fix.hasAttribute("data-own-click")).toBe(true);
-  control().dispatchEvent(
-    new MouseEvent("click", { ctrlKey: true, bubbles: true, composed: true, cancelable: true }),
+  await expectOpensAsLink(
+    el,
+    link,
+    "/my-hours/day/2026-10-14/edit/times",
+    opened,
+    () => (el.busy = true),
   );
-  expect(leftToBrowser).toEqual([true]);
-  expect(opened).toHaveLength(0);
+  expect(link()!.hasAttribute("href")).toBe(false);
 
-  await userEvent.click(fix);
-  expect(opened).toHaveLength(1);
-  fix.focus();
-  await userEvent.keyboard("{Enter}");
-  expect(opened).toHaveLength(2);
-  await userEvent.keyboard(" ");
-  expect(opened).toHaveLength(3);
-  expect(clicks.slice(1).map((event) => event.defaultPrevented)).toEqual([true, true, true]);
-
-  el.busy = true;
+  el.fixHref = undefined;
   await el.updateComplete;
-  await vi.waitFor(() => expect(control().getAttribute("aria-disabled")).toBe("true"));
-  expect(control().hasAttribute("href")).toBe(false);
-  control().click();
-  expect(opened).toHaveLength(3);
-});
-
-it("without an address Fix my hours stays a button", async () => {
-  const { el } = await mount({ dashboard: true });
-  const fix = button(el, "[data-fix-entry]");
-  expect(fix.shadowRoot!.querySelector("button")).not.toBeNull();
-  expect(fix.shadowRoot!.querySelector("a")).toBeNull();
+  await vi.waitFor(() => expect(fix.shadowRoot!.querySelector("button")).not.toBeNull());
+  expect(link()).toBeNull();
 });

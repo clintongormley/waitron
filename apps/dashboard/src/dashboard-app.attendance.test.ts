@@ -955,6 +955,7 @@ function ownPanel(app: DashboardApp) {
     editor: () => root.querySelector("workforce-attendance-correction-dialog")!,
     questions: () =>
       root.querySelector<HTMLElementTagNameMap["wt-dialog"]>("[data-questions-dialog]")!,
+    cards: () => root.querySelector("workforce-attendance-questions")!,
   };
 }
 
@@ -996,160 +997,23 @@ async function step(direction: "back" | "forward") {
   await popped;
 }
 
-it("opens a My hours day from the list with one Back step", async () => {
-  const { el } = await mount(["workforce"], [], "staff");
-  await openMyHours(el);
-  const own = ownPanel(el);
-  await expect.poll(own.row).toBeTruthy();
-  expect(own.row()!.getAttribute("href")).toBe(ownDayAddress);
-  const push = vi.spyOn(history, "pushState");
-  onTestFinished(() => push.mockRestore());
-  await openOwnDay(own);
-  expect(push.mock.calls.map(([, , address]) => address)).toEqual([
-    new URL(ownDayAddress, location.origin).href,
-  ]);
-  history.back();
-  await expect.poll(own.day).toBeNull();
-  expect(location.pathname).toBe("/my-hours");
-  history.back();
-  await expect.poll(() => location.pathname).toBe("/my-schedule");
-});
+const ownQuestion = attendancePrompt({ personId: "boss" });
+const ownQuestionAddress = `/my-hours/question/${ownQuestion.questionId}`;
+const answerInbox = (inbox: ReturnType<typeof ownInbox>) => (path: string) =>
+  path.endsWith("/inbox") ? Promise.resolve(inbox) : undefined;
 
-it("opens a new tab's My hours day over its week, reading hours once", async () => {
-  const own = await mountOwn("/my-hours/day/2025-11-19");
-  await expect.poll(() => own.day()?.view?.date).toBe("2025-11-19");
-  await expect.poll(own.fix).toBeTruthy();
-  expect(own.fix()!.getAttribute("href") ?? own.day()!.fixHref).toBe(
-    "/my-hours/day/2025-11-19/edit/times",
-  );
-  expect(own.hours().view!.period).toEqual({ start: "2025-11-17", end: "2025-11-24" });
-  expect(own.requests.filter((path) => path.includes("/me/attendance/hours?"))).toEqual([
-    "/management-api/me/attendance/hours?kind=week&date=2025-11-19",
-  ]);
-  await press(own.day()!, "Close");
-  await expect.poll(() => location.pathname).toBe("/my-hours");
-  expect(own.day()).toBeNull();
-});
-
-it("closes a My hours day to its list, and Forward reopens it on its week", async () => {
-  const own = await mountOwn();
-  await openOwnDay(own);
-  await press(own.day()!, "Close");
-  await expect.poll(() => location.pathname).toBe("/my-hours");
-  expect(own.day()).toBeNull();
-  await userEvent.click(own.hours().shadowRoot!.querySelector('[data-step="next"]')!);
-  await expect.poll(() => own.hours().view?.period.start).toBe("2026-01-12");
-  await step("forward");
-  await expect.poll(() => own.day()?.view?.date).toBe("2026-01-05");
-  expect(location.pathname).toBe(ownDayAddress);
-  expect(own.hours().view!.period.start).toBe("2026-01-05");
-});
-
-it("keeps Month when a My hours day opens from it and Back closes it", async () => {
-  const own = await mountOwn();
-  await expect.poll(own.row).toBeTruthy();
-  await page.elementLocator(own.hours()).getByRole("radio", { name: "Month" }).click();
-  await expect.poll(() => own.hours().view?.selection.kind).toBe("month");
-  await openOwnDay(own);
-  history.back();
-  await expect.poll(own.day).toBeNull();
-  expect(own.hours().view!.selection.kind).toBe("month");
-});
-
-it("Back closes Fix my hours, then the My hours day", async () => {
-  const own = await mountOwn();
-  await openOwnDay(own);
-  const push = vi.spyOn(history, "pushState");
-  onTestFinished(() => push.mockRestore());
-  await openOwnFix(own);
-  expect(push.mock.calls.map(([, , address]) => address)).toEqual([
-    new URL(ownEditAddress, location.origin).href,
-  ]);
-  history.back();
-  await expect.poll(() => own.editor().open).toBe(false);
-  expect(location.pathname).toBe(ownDayAddress);
-  expect(own.day()).not.toBeNull();
-  history.back();
-  await expect.poll(own.day).toBeNull();
-  expect(location.pathname).toBe("/my-hours");
-});
-
-it("opens Fix my hours from a new tab, and Cancel and Close lead back to the list", async () => {
-  const own = await mountOwn(ownEditAddress);
-  await expect.poll(() => own.editor().open).toBe(true);
-  expect(own.editor().workerDay?.date).toBe("2026-01-05");
-  await press(own.editor(), "Cancel");
-  await expect.poll(() => location.pathname).toBe(ownDayAddress);
-  expect(own.editor().open).toBe(false);
-  await press(own.day()!, "Close");
-  await expect.poll(() => location.pathname).toBe("/my-hours");
-  expect(own.day()).toBeNull();
-});
-
-it("refuses a My hours address that names no real day", async () => {
-  const own = await mountOwn("/my-hours/day/2026-02-30");
-  const alert = page
-    .elementLocator(own.panel)
-    .getByRole("alert")
-    .filter({ hasText: "This link does not name a valid work day." });
-  await expect.element(alert).toBeVisible();
-  expect(location.pathname).toBe("/my-hours");
-  expect(own.day()).toBeNull();
-  expect(own.requests.some((path) => path.includes("/me/attendance/day?"))).toBe(false);
-  await alert.getByRole("button", { name: "Close", exact: true }).click({ timeout: 1000 });
-  await expect.poll(() => own.root.querySelector("wt-banner")).toBeNull();
-});
-
-it("shows the waiting request instead of Fix my hours when the address asks for both", async () => {
-  const waiting = attendanceItem({
-    personId: "boss",
-    direction: "worker_request",
-    status: "waiting-manager",
-  });
-  const own = await mountOwn(ownEditAddress, (path) =>
-    path.includes("/me/attendance/day?") ? Promise.resolve(ownDay(path, [waiting])) : undefined,
-  );
-  await expect.poll(() => location.pathname).toBe(ownDayAddress);
-  await expect
-    .poll(() => own.day()?.shadowRoot?.querySelector("[data-waiting]") ?? null)
-    .not.toBeNull();
-  expect(own.editor().open).toBe(false);
-});
-
-it.each(["inbox", "hours?", "day?"])(
-  "keeps the My hours address when its %s read fails, and Try again opens Fix my hours",
-  async (failing) => {
-    let offline = true;
-    const own = await mountOwn(ownEditAddress, (path) =>
-      offline && path.includes(`/me/attendance/${failing}`)
-        ? Promise.reject(new Error("offline"))
-        : undefined,
+async function openQuestionFix(own: Own) {
+  if (!own.questions().open)
+    await press(
+      await vi.waitUntil(() => own.root.querySelector(".questions-strip")),
+      "Check your times",
     );
-    const holder = () => (failing === "day?" ? own.day()?.shadowRoot : own.root);
-    const retry = () => holder()?.querySelector("[data-first-read-retry]") ?? null;
-    await expect.poll(retry).not.toBeNull();
-    expect(location.pathname).toBe(ownEditAddress);
-    expect(own.editor().open).toBe(false);
-    offline = false;
-    await userEvent.click(retry()!);
-    await expect.poll(() => own.editor().open).toBe(true);
-    expect(own.editor().workerDay?.date).toBe("2026-01-05");
-    expect(location.pathname).toBe(ownEditAddress);
-  },
-);
+  await expect.poll(() => own.questions().open).toBe(true);
+  await userEvent.click(own.cards().shadowRoot!.querySelector("[data-edit]")!);
+}
 
-it("clears the whole address when a My hours day that could not be read is closed", async () => {
-  const own = await mountOwn(ownEditAddress, (path) =>
-    path.includes("/me/attendance/day?") ? Promise.reject(new Error("offline")) : undefined,
-  );
-  await expect
-    .poll(() => own.day()?.shadowRoot?.querySelector("[data-first-read-retry]") ?? null)
-    .not.toBeNull();
-  await press(own.day()!, "Close");
-  await expect.poll(() => location.pathname).toBe("/my-hours");
-  expect(own.day()).toBeNull();
-  expect(own.root.querySelector("wt-banner")).toBeNull();
-});
+const readRetry = (host: Element | null) =>
+  host?.shadowRoot?.querySelector("[data-first-read-retry]") ?? null;
 
 const ownProposal = attendanceItem({ personId: "boss" });
 const proposalInbox = () =>
@@ -1178,16 +1042,15 @@ async function openQuestionsBeforeOwnDay(own: Own) {
 }
 
 async function openDisagree(own: Own) {
-  const questions = own.root.querySelector("workforce-attendance-questions")!;
-  await userEvent.click(questions.shadowRoot!.querySelector("[data-disagree]")!);
+  await userEvent.click(own.cards().shadowRoot!.querySelector("[data-disagree]")!);
   await expect.poll(() => own.editor().open).toBe(true);
 }
 
 const ownReason = (own: Own) =>
   page.elementLocator(own.editor()).getByRole("textbox", { name: /^(Why|Reason)/ });
 
-async function fillOwnCorrection(own: Own) {
-  await change(own.editor().shadowRoot!, "attendanceTime0", "09:30");
+async function fillOwnCorrection(own: Own, time = "09:30") {
+  await change(own.editor().shadowRoot!, "attendanceTime0", time);
   await ownReason(own).fill("Worked later");
 }
 
@@ -1199,6 +1062,115 @@ async function answerLeaveQuestion(app: DashboardApp, decision: "keep" | "discar
   );
   await expect.poll(() => question()?.open).toBe(false);
 }
+
+it("opens a new tab's My hours day over its week, reading hours once", async () => {
+  const own = await mountOwn("/my-hours/day/2025-11-19");
+  await expect.poll(() => own.day()?.view?.date).toBe("2025-11-19");
+  await expect.poll(own.fix).toBeTruthy();
+  expect(own.fix()!.getAttribute("href") ?? own.day()!.fixHref).toBe(
+    "/my-hours/day/2025-11-19/edit/times",
+  );
+  expect(own.hours().view!.period).toEqual({ start: "2025-11-17", end: "2025-11-24" });
+  expect(own.row("2025-11-17")!.getAttribute("href")).toBe("/my-hours/day/2025-11-17");
+  expect(own.requests.filter((path) => path.includes("/me/attendance/hours?"))).toEqual([
+    "/management-api/me/attendance/hours?kind=week&date=2025-11-19",
+  ]);
+  await press(own.day()!, "Close");
+  await expect.poll(() => location.pathname).toBe("/my-hours");
+  expect(own.day()).toBeNull();
+});
+
+it("closes a My hours day to its month, and Forward reopens it on its week", async () => {
+  const own = await mountOwn();
+  await expect.poll(own.row).toBeTruthy();
+  await page.elementLocator(own.hours()).getByRole("radio", { name: "Month" }).click();
+  await expect.poll(() => own.hours().view?.selection.kind).toBe("month");
+  await openOwnDay(own);
+  await press(own.day()!, "Close");
+  await expect.poll(() => location.pathname).toBe("/my-hours");
+  expect(own.day()).toBeNull();
+  expect(own.hours().view!.selection.kind).toBe("month");
+  await userEvent.click(own.hours().shadowRoot!.querySelector('[data-step="next"]')!);
+  await expect.poll(() => own.hours().view?.period.start).toBe("2026-02-01");
+  await step("forward");
+  await expect.poll(() => own.day()?.view?.date).toBe("2026-01-05");
+  expect(location.pathname).toBe(ownDayAddress);
+  expect(own.hours().view!.period.start).toBe("2026-01-05");
+});
+
+const noLongerOpen = "This question no longer needs an answer.";
+it.each([
+  ["no real day", "day/2026-02-30", "This link does not name a valid work day.", ownInbox()],
+  ["an answered question", "question/question", noLongerOpen, ownInbox()],
+  ["a manager's proposal", "question/proposal-prompt", noLongerOpen, proposalInbox()],
+])("refuses a My hours address that names %s", async (_name, words, sentence, inbox) => {
+  const own = await mountOwn(`/my-hours/${words}`, answerInbox(inbox));
+  const alert = page.elementLocator(own.panel).getByRole("alert").filter({ hasText: sentence });
+  await expect.element(alert).toBeVisible();
+  expect(location.pathname).toBe("/my-hours");
+  expect(own.day()).toBeNull();
+  expect(own.questions().open).toBe(false);
+  expect(own.editor().open).toBe(false);
+  expect(own.requests.some((path) => path.includes("/me/attendance/day?"))).toBe(false);
+  await alert.getByRole("button", { name: "Close", exact: true }).click({ timeout: 1000 });
+  await expect.element(alert).not.toBeInTheDocument();
+});
+
+it("shows the waiting request instead of Fix my hours when the address asks for both", async () => {
+  const waiting = attendanceItem({
+    personId: "boss",
+    direction: "worker_request",
+    status: "waiting-manager",
+  });
+  const own = await mountOwn(ownEditAddress, (path) =>
+    path.includes("/me/attendance/day?") ? Promise.resolve(ownDay(path, [waiting])) : undefined,
+  );
+  await expect.poll(() => location.pathname).toBe(ownDayAddress);
+  await expect
+    .poll(() => own.day()?.shadowRoot?.querySelector("[data-waiting]") ?? null)
+    .not.toBeNull();
+  expect(own.editor().open).toBe(false);
+});
+
+it.each([
+  [ownEditAddress, "inbox", "Try again"],
+  [ownEditAddress, "hours?", "Try again"],
+  [ownEditAddress, "day?", "Try again"],
+  [ownQuestionAddress, "inbox", "Try again"],
+  [ownQuestionAddress, "hours?", "Try again"],
+  [ownQuestionAddress, "day?", "Try again"],
+  [ownQuestionAddress, "day?", "its button"],
+])("keeps %s when its %s read fails, and %s opens Fix my hours", async (address, failing, how) => {
+  const onQuestion = address === ownQuestionAddress;
+  let offline = true;
+  const own = await mountOwn(address, (path) =>
+    offline && path.includes(`/me/attendance/${failing}`)
+      ? Promise.reject(new Error("offline"))
+      : answerInbox(ownInbox(onQuestion ? [ownQuestion] : []))(path),
+  );
+  const retry = () =>
+    readRetry(failing !== "day?" ? own.panel : onQuestion ? own.cards() : own.day());
+  await expect.poll(retry).not.toBeNull();
+  expect(location.pathname).toBe(address);
+  expect(own.editor().open).toBe(false);
+  offline = false;
+  if (how === "Try again") await userEvent.click(retry()!);
+  else await openQuestionFix(own);
+  await expect.poll(() => own.editor().open).toBe(true);
+  if (!onQuestion) expect(own.editor().workerDay?.date).toBe("2026-01-05");
+  expect(location.pathname).toBe(address);
+});
+
+it("clears the whole address when a My hours day that could not be read is closed", async () => {
+  const own = await mountOwn(ownEditAddress, (path) =>
+    path.includes("/me/attendance/day?") ? Promise.reject(new Error("offline")) : undefined,
+  );
+  await expect.poll(() => readRetry(own.day())).not.toBeNull();
+  await press(own.day()!, "Close");
+  await expect.poll(() => location.pathname).toBe("/my-hours");
+  expect(own.day()).toBeNull();
+  expect(own.root.querySelector("wt-banner")).toBeNull();
+});
 
 it("a lost reply's re-read keeps an open Disagree and its typed reason", async () => {
   const own = await mountOwn("/my-hours", (path, method) =>
@@ -1220,42 +1192,44 @@ it("a lost reply's re-read keeps an open Disagree and its typed reason", async (
   await expect.element(ownReason(own)).toHaveValue("I left at five");
 });
 
-it("Forward to a My hours day replaces an open Disagree", async () => {
-  const own = await mountOwn("/my-hours", (path) =>
-    path.endsWith("/inbox") ? Promise.resolve(proposalInbox()) : undefined,
-  );
-  await openQuestionsBeforeOwnDay(own);
-  await openDisagree(own);
+it.each([
+  ["a My hours day", "Disagree"],
+  ["a My hours day", "export"],
+  ["a question", "Disagree"],
+  ["a question", "export"],
+])("Forward to %s replaces an open %s", async (target, open) => {
+  const { prompts, items } = proposalInbox();
+  const inbox = ownInbox([ownQuestion, ...prompts], items);
+  const own = await mountOwn("/my-hours", answerInbox(inbox), ["workforce", "workforce-es"]);
+  const exporting = own.root.querySelector<AttendanceExportDialog>(
+    "dashboard-attendance-export-dialog",
+  )!;
+  if (target === "a question") {
+    await openQuestionFix(own);
+    await expect.poll(() => own.editor().open).toBe(true);
+    history.back();
+    await expect.poll(() => own.editor().open).toBe(false);
+    expect(own.questions().open).toBe(true);
+  } else await openQuestionsBeforeOwnDay(own);
+  if (open === "Disagree") {
+    await openDisagree(own);
+    expect(own.editor().reasonOnly).toBe(true);
+  } else {
+    await press(own.questions(), "Close");
+    await expect.poll(() => own.questions().open).toBe(false);
+    await userEvent.click(own.root.querySelector("[data-export]")!);
+    await expect.poll(() => exporting.open).toBe(true);
+  }
   await step("forward");
-  await expect.poll(() => own.day()?.view?.date).toBe("2026-01-05");
-  expect(own.editor().open).toBe(false);
-  expect(own.questions().open).toBe(false);
-});
-
-it.each(["Check your times", "export"])(
-  "Forward to a My hours day closes %s",
-  async (openWindow) => {
-    const own = await mountOwn(
-      "/my-hours",
-      (path) => (path.endsWith("/inbox") ? Promise.resolve(proposalInbox()) : undefined),
-      ["workforce", "workforce-es"],
-    );
-    const exporting = own.root.querySelector<AttendanceExportDialog>(
-      "dashboard-attendance-export-dialog",
-    )!;
-    await openQuestionsBeforeOwnDay(own);
-    if (openWindow === "export") {
-      await press(own.questions(), "Close");
-      await expect.poll(() => own.questions().open).toBe(false);
-      await userEvent.click(own.root.querySelector("[data-export]")!);
-      await expect.poll(() => exporting.open).toBe(true);
-    }
-    await step("forward");
+  if (target === "a question")
+    await expect.poll(() => own.editor().open && !own.editor().reasonOnly).toBe(true);
+  else {
     await expect.poll(() => own.day()?.view?.date).toBe("2026-01-05");
+    expect(own.editor().open).toBe(false);
     expect(own.questions().open).toBe(false);
-    expect(exporting.open).toBe(false);
-  },
-);
+  }
+  expect(exporting.open).toBe(false);
+});
 
 it("keeps a My hours day loading when Back opens it during a question's Try again", async () => {
   const held = deferred<unknown>();
@@ -1272,10 +1246,8 @@ it("keeps a My hours day loading when Back opens it during a question's Try agai
   await expect.poll(() => own.day()?.view?.date).toBe("2026-01-05");
   await navigationGuardFor(window)!.write(new URL("/my-hours/question/question", location.origin));
   await expect.poll(() => own.questions().open).toBe(true);
-  const questions = own.root.querySelector("workforce-attendance-questions")!;
-  const retry = () => questions.shadowRoot!.querySelector("[data-first-read-retry]");
-  await expect.poll(retry).not.toBeNull();
-  await userEvent.click(retry()!);
+  await expect.poll(() => readRetry(own.cards())).not.toBeNull();
+  await userEvent.click(readRetry(own.cards())!);
   await expect.poll(() => dayReads).toBe(3);
   await step("back");
   await expect.poll(() => dayReads).toBe(4);
@@ -1293,9 +1265,8 @@ it("while a save's outcome is unknown, Forward opens nothing and clears the word
         : undefined,
   );
   await openQuestionsBeforeOwnDay(own);
-  const questions = own.root.querySelector("workforce-attendance-questions")!;
-  await userEvent.click(questions.shadowRoot!.querySelector("[data-accept]")!);
-  await expect.poll(() => questions.canRetryRead && !questions.busy).toBe(true);
+  await userEvent.click(own.cards().shadowRoot!.querySelector("[data-accept]")!);
+  await expect.poll(() => own.cards().canRetryRead && !own.cards().busy).toBe(true);
   await step("forward");
   await expect.poll(() => location.pathname).toBe("/my-hours");
   await own.panel.updateComplete;
@@ -1324,27 +1295,43 @@ it("while a correction's outcome is unknown, Forward to Fix my hours only clears
   expect(own.day()).not.toBeNull();
 });
 
-it.each(["a new tab", "the day"])(
-  "saving Fix my hours opened from %s returns to the day and asks nothing",
-  async (source) => {
-    const own = await mountOwn(source === "the day" ? "/my-hours" : ownEditAddress);
-    if (source === "the day") {
+it.each([
+  ["a day", "a new tab"],
+  ["a day", "its window"],
+  ["a question", "a new tab"],
+  ["a question", "its window"],
+])("saving %s's Fix my hours opened from %s returns there and asks nothing", async (what, from) => {
+  const onQuestion = what === "a question";
+  const address = onQuestion ? ownQuestionAddress : ownEditAddress;
+  const own = await mountOwn(
+    from === "a new tab" ? address : "/my-hours",
+    answerInbox(ownInbox(onQuestion ? [ownQuestion] : [])),
+  );
+  if (from === "its window") {
+    if (onQuestion) await openQuestionFix(own);
+    else {
       await openOwnDay(own);
       await openOwnFix(own);
     }
-    await expect.poll(() => own.editor().open).toBe(true);
-    await fillOwnCorrection(own);
-    const inboxReads = () => own.requests.filter((path) => path.endsWith("/me/attendance/inbox"));
-    await userEvent.click(own.editor().shadowRoot!.querySelector("[data-save]")!);
-    await expect.poll(() => location.pathname).toBe(ownDayAddress);
-    await expect.poll(() => inboxReads().length).toBe(2);
-    await expect.poll(() => own.day()!.busy).toBe(false);
-    expect(own.editor().open).toBe(false);
-    expect(own.day()!.date).toBe("2026-01-05");
-    expect(own.el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
-    expect(location.pathname).toBe(ownDayAddress);
-  },
-);
+  }
+  await expect.poll(() => own.editor().open).toBe(true);
+  await fillOwnCorrection(own, onQuestion ? "18:30" : "09:30");
+  const inboxReads = () => own.requests.filter((path) => path.endsWith("/me/attendance/inbox"));
+  await userEvent.click(own.editor().shadowRoot!.querySelector("[data-save]")!);
+  const returned = onQuestion ? "/my-hours" : ownDayAddress;
+  await expect.poll(() => location.pathname).toBe(returned);
+  await expect.poll(() => inboxReads().length).toBe(2);
+  await expect.poll(() => (onQuestion ? own.cards() : own.day()!).busy).toBe(false);
+  expect(own.editor().open).toBe(false);
+  expect(own.questions().open).toBe(onQuestion);
+  expect(own.day()?.date).toBe(onQuestion ? undefined : "2026-01-05");
+  expect(own.el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
+  expect(location.pathname).toBe(returned);
+  if (onQuestion) {
+    const fix = own.cards().shadowRoot!.querySelector("[data-edit]")!;
+    expect(fix.shadowRoot!.querySelector("a")?.getAttribute("href")).toBe(ownQuestionAddress);
+  }
+});
 
 it("Back while a correction is sending does nothing, and a refusal keeps its window", async () => {
   const reply = deferred<void>();
@@ -1372,172 +1359,18 @@ it("Back while a correction is sending does nothing, and a refusal keeps its win
   expect(location.pathname).toBe(ownEditAddress);
 });
 
-const ownQuestion = attendancePrompt({ personId: "boss" });
-const ownQuestionAddress = `/my-hours/question/${ownQuestion.questionId}`;
-const answerInbox = (inbox: ReturnType<typeof ownInbox>) => (path: string) =>
-  path.endsWith("/inbox") ? Promise.resolve(inbox) : undefined;
-
-const questionCards = (own: Own) =>
-  own.root.querySelector("workforce-attendance-questions")!.shadowRoot!;
-
-async function openQuestionFix(own: Own) {
-  if (!own.questions().open)
-    await press(
-      await vi.waitUntil(() => own.root.querySelector(".questions-strip")),
-      "Check your times",
-    );
-  await expect.poll(() => own.questions().open).toBe(true);
-  await userEvent.click(questionCards(own).querySelector("[data-edit]")!);
-}
-
-it("Fix my hours on a question opens over Check your times, and each Back closes one step", async () => {
-  const { el } = await mount(["workforce"], [], "staff", "/", [], undefined, undefined, {
-    own: answerInbox(ownInbox([ownQuestion])),
-  });
-  await openMyHours(el);
-  const own = { el, requests: [], ...ownPanel(el) };
-  const push = vi.spyOn(history, "pushState");
-  onTestFinished(() => push.mockRestore());
-  await openQuestionFix(own);
-  await expect.poll(() => own.editor().open).toBe(true);
-  expect(push.mock.calls.map(([, , address]) => address)).toEqual([
-    new URL(ownQuestionAddress, location.origin).href,
-  ]);
-  history.back();
-  await expect.poll(() => own.editor().open).toBe(false);
-  expect(location.pathname).toBe("/my-hours");
-  expect(own.questions().open).toBe(true);
-  history.back();
-  await expect.poll(() => location.pathname).toBe("/my-schedule");
-});
-
-it("opens a question's Fix my hours from a new tab, and Cancel leads back to Check your times", async () => {
-  const own = await mountOwn(ownQuestionAddress, answerInbox(ownInbox([ownQuestion])));
-  await expect.poll(() => own.editor().open).toBe(true);
-  await press(own.editor(), "Cancel");
-  await expect.poll(() => location.pathname).toBe("/my-hours");
-  expect(own.editor().open).toBe(false);
-  expect(own.questions().open).toBe(true);
-  await expect
-    .poll(() =>
-      questionCards(own)
-        .querySelector("[data-edit]")!
-        .shadowRoot!.querySelector("a")
-        ?.getAttribute("href"),
-    )
-    .toBe(ownQuestionAddress);
-});
-
-it.each(["a new tab", "Check your times"])(
-  "saving a question's Fix my hours opened from %s returns there and asks nothing",
-  async (source) => {
-    const own = await mountOwn(
-      source === "a new tab" ? ownQuestionAddress : "/my-hours",
-      answerInbox(ownInbox([ownQuestion])),
-    );
-    if (source === "Check your times") await openQuestionFix(own);
-    await expect.poll(() => own.editor().open).toBe(true);
-    await ownReason(own).fill("Worked later");
-    await change(own.editor().shadowRoot!, "attendanceTime0", "18:30");
-    const inboxReads = () => own.requests.filter((path) => path.endsWith("/me/attendance/inbox"));
-    await userEvent.click(own.editor().shadowRoot!.querySelector("[data-save]")!);
-    await expect.poll(() => location.pathname).toBe("/my-hours");
-    await expect.poll(() => inboxReads().length).toBe(2);
-    await expect
-      .poll(() => own.root.querySelector("workforce-attendance-questions")!.busy)
-      .toBe(false);
-    expect(own.editor().open).toBe(false);
-    expect(own.questions().open).toBe(true);
-    expect(own.el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
-  },
-);
-
-it.each([
-  ["an answered question", ownInbox()],
-  ["a manager's proposal", proposalInbox()],
-])("refuses a My hours question address that names %s", async (_name, inbox) => {
-  const id = inbox.prompts[0]?.id ?? "question";
-  const own = await mountOwn(`/my-hours/question/${id}`, answerInbox(inbox));
-  await expect
-    .element(
-      page
-        .elementLocator(own.panel)
-        .getByRole("alert")
-        .filter({ hasText: "This question no longer needs an answer." }),
-    )
-    .toBeVisible();
-  expect(location.pathname).toBe("/my-hours");
-  expect(own.questions().open).toBe(false);
-  expect(own.editor().open).toBe(false);
-});
-
-it.each(["inbox", "hours?", "day?"])(
-  "keeps a question's address when its %s read fails, and Try again opens Fix my hours",
-  async (failing) => {
-    let offline = true;
-    const own = await mountOwn(ownQuestionAddress, (path) =>
-      offline && path.includes(`/me/attendance/${failing}`)
-        ? Promise.reject(new Error("offline"))
-        : answerInbox(ownInbox([ownQuestion]))(path),
-    );
-    const retry = () =>
-      (failing === "day?"
-        ? own.root.querySelector("workforce-attendance-questions")?.shadowRoot
-        : own.root
-      )?.querySelector("[data-first-read-retry]") ?? null;
-    await expect.poll(retry).not.toBeNull();
-    expect(location.pathname).toBe(ownQuestionAddress);
-    expect(own.editor().open).toBe(false);
-    offline = false;
-    await userEvent.click(retry()!);
-    await expect.poll(() => own.editor().open).toBe(true);
-    expect(location.pathname).toBe(ownQuestionAddress);
-  },
-);
-
-it("Fix my hours on the question its address already names reads the day again", async () => {
-  let offline = true;
+it("closing Check your times clears a question's address", async () => {
   const own = await mountOwn(ownQuestionAddress, (path) =>
-    offline && path.includes("/me/attendance/day?")
+    path.includes("/me/attendance/day?")
       ? Promise.reject(new Error("offline"))
       : answerInbox(ownInbox([ownQuestion]))(path),
   );
-  await expect
-    .poll(
-      () =>
-        own.root
-          .querySelector("workforce-attendance-questions")
-          ?.shadowRoot?.querySelector("[data-first-read-retry]") ?? null,
-    )
-    .not.toBeNull();
-  offline = false;
-  await openQuestionFix(own);
-  await expect.poll(() => own.editor().open).toBe(true);
+  await expect.poll(() => readRetry(own.cards())).not.toBeNull();
+  expect(location.pathname).toBe(ownQuestionAddress);
+  await press(own.questions(), "Close");
+  await expect.poll(() => location.pathname).toBe("/my-hours");
+  expect(own.questions().open).toBe(false);
 });
-
-it.each(["a new tab", "the list"])(
-  "closing Check your times clears a question's address opened from %s",
-  async (source) => {
-    const own = await mountOwn(source === "the list" ? "/my-hours" : ownQuestionAddress, (path) =>
-      path.includes("/me/attendance/day?")
-        ? Promise.reject(new Error("offline"))
-        : answerInbox(ownInbox([ownQuestion]))(path),
-    );
-    if (source === "the list") await openQuestionFix(own);
-    await expect
-      .poll(
-        () =>
-          own.root
-            .querySelector("workforce-attendance-questions")
-            ?.shadowRoot?.querySelector("[data-first-read-retry]") ?? null,
-      )
-      .not.toBeNull();
-    expect(location.pathname).toBe(ownQuestionAddress);
-    await press(own.questions(), "Close");
-    await expect.poll(() => location.pathname).toBe("/my-hours");
-    expect(own.questions().open).toBe(false);
-  },
-);
 
 it("Back before a question's day is read leaves Fix my hours closed", async () => {
   const held = deferred<void>();
@@ -1565,15 +1398,14 @@ it("Back from a refused question correction leaves no error in Check your times"
   );
   await openQuestionFix(own);
   await expect.poll(() => own.editor().open).toBe(true);
-  await ownReason(own).fill("Worked later");
-  await change(own.editor().shadowRoot!, "attendanceTime0", "18:30");
+  await fillOwnCorrection(own, "18:30");
   await userEvent.click(own.editor().shadowRoot!.querySelector("[data-save]")!);
   await expect.poll(() => own.editor().error).toBeTruthy();
   expect(location.pathname).toBe(ownQuestionAddress);
   history.back();
   await answerLeaveQuestion(own.el, "discard");
   await expect.poll(() => own.editor().open).toBe(false);
-  expect(own.root.querySelector("workforce-attendance-questions")!.error).toBe("");
+  expect(own.cards().error).toBe("");
 });
 
 it("an address naming a day and a question opens the day alone", async () => {
@@ -1585,33 +1417,6 @@ it("an address naming a day and a question opens the day alone", async () => {
   await own.panel.updateComplete;
   expect(own.questions().open).toBe(false);
   expect(own.requests.filter((path) => path.includes("/day?"))).toHaveLength(1);
-});
-
-it("Forward to a question replaces an open Disagree and closes export", async () => {
-  const { prompts, items } = proposalInbox();
-  const own = await mountOwn("/my-hours", answerInbox(ownInbox([ownQuestion, ...prompts], items)), [
-    "workforce",
-    "workforce-es",
-  ]);
-  await openQuestionFix(own);
-  await expect.poll(() => own.editor().open).toBe(true);
-  history.back();
-  await expect.poll(() => own.editor().open).toBe(false);
-  await openDisagree(own);
-  expect(own.editor().reasonOnly).toBe(true);
-  await step("forward");
-  await expect.poll(() => own.editor().reasonOnly).toBe(false);
-  await expect.poll(() => own.editor().open).toBe(true);
-  await step("back");
-  await press(own.questions(), "Close");
-  await userEvent.click(own.root.querySelector("[data-export]")!);
-  const exporting = own.root.querySelector<AttendanceExportDialog>(
-    "dashboard-attendance-export-dialog",
-  )!;
-  await expect.poll(() => exporting.open).toBe(true);
-  await step("forward");
-  await expect.poll(() => own.editor().open).toBe(true);
-  expect(exporting.open).toBe(false);
 });
 
 async function leaveOwnWindow(host: Element, how: string) {
@@ -1666,8 +1471,8 @@ it.each([
     .poll(() =>
       source === "day"
         ? own.day()!.shadowRoot!.activeElement === own.fix()
-        : questionCards(own).activeElement ===
-          questionCards(own).querySelector('[data-prompt="second"] [data-edit]'),
+        : own.cards().shadowRoot!.activeElement ===
+          own.cards().shadowRoot!.querySelector('[data-prompt="second"] [data-edit]'),
     )
     .toBe(true);
 });

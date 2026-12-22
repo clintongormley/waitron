@@ -8,6 +8,7 @@ import {
   PHONE_FONT,
 } from "@waitron/ui/src/test-helpers.js";
 import { attendanceItem, hoursView } from "../../test/hours-view-fixtures.js";
+import { expectOpensAsLink } from "../../test/link-helpers.js";
 import { HoursView } from "./hours-view.js";
 import { hoursText } from "./strings.js";
 import type { PersonHours } from "../attendance-contract.js";
@@ -764,64 +765,23 @@ it("a keyboard Retry read given retryRead sends no refresh and hands focus to th
   expect(refreshed).not.toHaveBeenCalled();
 });
 
-it("with an address, a day is a link that leaves Ctrl-click to the browser and opens once by click, Enter or Space", async () => {
+it("with an address a day is a link that opens once by click, Enter or Space, and without one a button", async () => {
   const { el } = await mount({ dashboard: true, dayHref: (date) => `/my-hours/day/${date}` });
   const opened: unknown[] = [];
   el.addEventListener("hours-day", (event) => opened.push((event as CustomEvent).detail));
-  const leftToBrowser: boolean[] = [];
-  el.addEventListener("click", (event) => {
-    leftToBrowser.push(!event.defaultPrevented);
-    event.preventDefault();
-  });
-  const link = el.shadowRoot!.querySelector<HTMLElement>('a[data-day="2026-01-05"]')!;
-  expect(link).not.toBeNull();
-  expect(link.getAttribute("href")).toBe("/my-hours/day/2026-01-05");
-  expect(link.dataset.fix).toBe("2026-01-05");
-  expect(link.hasAttribute("data-own-click")).toBe(true);
-  expect(getComputedStyle(link).textDecorationLine).toBe("none");
-  link.dispatchEvent(
-    new MouseEvent("click", { ctrlKey: true, bubbles: true, composed: true, cancelable: true }),
-  );
-  expect(leftToBrowser).toEqual([true]);
-  expect(opened).toEqual([]);
-
+  const row = () => el.shadowRoot!.querySelector<HTMLElement>('[data-day="2026-01-05"]')!;
+  expect(row().dataset.fix).toBe("2026-01-05");
+  expect(row().hasAttribute("data-own-click")).toBe(true);
+  expect(getComputedStyle(row()).textDecorationLine).toBe("none");
+  await expectOpensAsLink(el, row, "/my-hours/day/2026-01-05", opened, () => (el.blocked = true));
   const day = { date: "2026-01-05" };
-  await userEvent.click(link);
-  expect(opened).toEqual([day]);
-  link.focus();
-  await userEvent.keyboard("{Enter}");
-  expect(opened).toEqual([day, day]);
-  await userEvent.keyboard(" ");
   expect(opened).toEqual([day, day, day]);
-  expect(leftToBrowser).toEqual([true, false, false, false]);
-});
+  expect(getComputedStyle(row()).cursor).toBe("default");
+  Object.assign(el, { blocked: false, reading: true });
+  await el.updateComplete;
+  expect(row().getAttribute("aria-disabled")).toBe("true");
 
-it.each(["reading", "blocked"] as const)(
-  "a day's link opens nothing while the page is %s",
-  async (state) => {
-    const { el } = await mount({ dayHref: (date) => `/my-hours/day/${date}`, [state]: true });
-    const opened = vi.fn();
-    el.addEventListener("hours-day", opened);
-    const leftToBrowser: boolean[] = [];
-    el.addEventListener("click", (event) => {
-      leftToBrowser.push(!event.defaultPrevented);
-      event.preventDefault();
-    });
-    const link = el.shadowRoot!.querySelector<HTMLElement>('a[data-day="2026-01-05"]')!;
-    expect(link).not.toBeNull();
-    expect(link.getAttribute("aria-disabled")).toBe("true");
-    expect(getComputedStyle(link).cursor).toBe("default");
-    link.click();
-    link.focus();
-    await userEvent.keyboard("{Enter}");
-    await userEvent.keyboard(" ");
-    expect(leftToBrowser).toEqual([false, false, false]);
-    expect(opened).not.toHaveBeenCalled();
-  },
-);
-
-it("without an address a day stays a button", async () => {
-  const { el } = await mount();
-  expect(el.shadowRoot!.querySelector('button[data-day="2026-01-05"]')).not.toBeNull();
-  expect(el.shadowRoot!.querySelector("a")).toBeNull();
+  el.dayHref = undefined;
+  await el.updateComplete;
+  expect(row().localName).toBe("button");
 });
