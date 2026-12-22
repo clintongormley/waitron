@@ -27,7 +27,7 @@ useVenueDb({
   setup: async (db) => {
     venue = await provisionOrderVenue(db);
     await inTx(venue, async (tx) => {
-      await tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" });
+      await tx.update(taxpayer).set({ taxpayerDomicile: "8 Tax Street, Madrid" });
       const [series] = await tx
         .select({ id: invoiceSeries.id })
         .from(invoiceSeries)
@@ -38,12 +38,12 @@ useVenueDb({
         .values({ name: "Back office agent", tokenHash: "x" })
         .returning({ id: printAgents.id });
       officeId = await insertA4Printer(tx, {
-        name: "Oficina",
+        name: "Office",
         host: "192.0.2.20",
         resolutionDpi: 600,
         agentId: agent!.id,
       });
-      const receipt = { operationDescription: "Restaurante", email: "facturas@example.test" };
+      const receipt = { operationDescription: "Restaurant", email: "invoices@example.test" };
       for (const { id } of await tx.select({ id: departments.id }).from(departments)) {
         await seedDepartmentReceipt(tx, id, receipt);
       }
@@ -68,15 +68,15 @@ async function fullInvoice(placed = false): Promise<{ billId: string; saleId: st
     );
   const { saleId } = await inTx(venue, (tx) =>
     recordSale(tx, venue.backend, {
-      operationDescription: "Restaurante",
+      operationDescription: "Restaurant",
       origin: venue.cfg.origin,
       nodeId: venue.cfg.nodeId,
       seriesId: brandSeriesId(fullSeriesId),
       workingOrderId: brandWorkingOrderId(billId),
       locale: venue.cfg.locale,
       invoiceLocales: [venue.cfg.locale],
-      counterparty: { taxId: "12345678Z", legalName: "Cliente Mayorista SL", countryCode: "ES" },
-      recipientAddress: "Calle Cliente 9, Madrid",
+      counterparty: { taxId: "12345678Z", legalName: "Wholesale Buyer SL", countryCode: "ES" },
+      recipientAddress: "9 Market Street, Madrid",
       total: "3.00",
       lines: [
         {

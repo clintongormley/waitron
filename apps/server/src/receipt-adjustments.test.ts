@@ -157,7 +157,7 @@ async function fullInvoiceOf(billId: string) {
     await inTx(venue, (tx) =>
       tx
         .update(taxpayer)
-        .set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" })
+        .set({ taxpayerDomicile: "8 Tax Street, Madrid" })
         .where(eq(taxpayer.id, 1)),
     );
     const [order] = await inTx(venue, (tx) =>
@@ -168,7 +168,7 @@ async function fullInvoiceOf(billId: string) {
       invoiceType: "F1",
       recipient: {
         taxId: "B12345674",
-        legalName: "Cliente SL",
+        legalName: "Buyer SL",
         address: "2 Main Street, 28013 Madrid, Madrid",
         countryCode: "ES",
       },
@@ -227,7 +227,7 @@ describe("receiptLines", () => {
       await inTx(venue, (tx) =>
         tx
           .update(taxpayer)
-          .set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" })
+          .set({ taxpayerDomicile: "8 Tax Street, Madrid" })
           .where(eq(taxpayer.id, 1)),
       );
       const [order] = await inTx(venue, (tx) =>
@@ -238,7 +238,7 @@ describe("receiptLines", () => {
         invoiceType: "F1",
         recipient: {
           taxId: "B12345674",
-          legalName: "Cliente SL",
+          legalName: "Buyer SL",
           address: "2 Main Street, 28013 Madrid, Madrid",
           countryCode: "ES",
         },
@@ -365,7 +365,7 @@ describe("receiptLines", () => {
       await inTx(venue, (tx) =>
         tx
           .update(taxpayer)
-          .set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" })
+          .set({ taxpayerDomicile: "8 Tax Street, Madrid" })
           .where(eq(taxpayer.id, 1)),
       );
       const [order] = await inTx(venue, (tx) =>
@@ -376,7 +376,7 @@ describe("receiptLines", () => {
         invoiceType: "F1",
         recipient: {
           taxId: "B12345674",
-          legalName: "Cliente SL",
+          legalName: "Buyer SL",
           address: "2 Main Street, 28013 Madrid, Madrid",
           countryCode: "ES",
         },
@@ -1268,7 +1268,7 @@ describe("a receipt rebuilt from a sale's rows", () => {
           {
             lineNo: 1,
             name: "Staff dish",
-            descriptions: { "es-ES": "Plato" },
+            descriptions: { "es-ES": "Dish" },
             quantity: "2",
             unitPrice: "10.00",
             vatRate: "21.00",

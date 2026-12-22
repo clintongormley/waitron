@@ -59,7 +59,7 @@ useVenueDb({
   setup: async (db) => {
     venue = await provisionOrderVenue(db);
     await inTx(venue, async (tx) => {
-      await tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" });
+      await tx.update(taxpayer).set({ taxpayerDomicile: "8 Tax Street, Madrid" });
       const [manager] = await seedPersons(tx, {
         displayName: "Martha",
         pinHash: hashPin("4444"),
@@ -102,15 +102,15 @@ async function fullInvoice(
   const billId = await parked(venue, "Small beer");
   const { saleId } = await inTx(venue, (tx) =>
     recordSale(tx, venue.backend, {
-      operationDescription: "Restaurante",
+      operationDescription: "Restaurant",
       origin: venue.cfg.origin,
       nodeId: venue.cfg.nodeId,
       seriesId: brandSeriesId(seriesId),
       workingOrderId: brandWorkingOrderId(billId),
       locale: venue.cfg.locale,
       invoiceLocales: [venue.cfg.locale],
-      counterparty: { taxId: "12345678Z", legalName: "Cliente Mayorista SL", countryCode: "ES" },
-      recipientAddress: "Calle Cliente 9, Madrid",
+      counterparty: { taxId: "12345678Z", legalName: "Wholesale Buyer SL", countryCode: "ES" },
+      recipientAddress: "9 Market Street, Madrid",
       total: `${3 * lineCount}.00`,
       lines: Array.from({ length: lineCount }, (_, at) => ({
         lineNo: at + 1,
@@ -220,7 +220,7 @@ describe("dashboard invoice PDF download", () => {
     const { text } = await readPdf(answer.bytes);
     expect(text).toContain("DUPLICADO");
     expect(text).toContain(`${series!.code}/${invoiceNumber}`);
-    expect(text).toContain("Cliente Mayorista SL");
+    expect(text).toContain("Wholesale Buyer SL");
     const after = await rowCounts();
     expect(after).toEqual({ ...before, invoice_pdf_downloads: before.invoice_pdf_downloads! + 1 });
     const [manager] = await inTx(venue, (tx) =>
@@ -309,7 +309,7 @@ describe("dashboard invoice PDF download", () => {
         requestKey: randomUUID(),
         personId: venue.operatorId,
         medium: "email",
-        recipient: "cliente@example.test",
+        recipient: "customer@example.test",
       }),
     );
     expect(queued).toMatchObject({ status: "queued", designation: "original" });

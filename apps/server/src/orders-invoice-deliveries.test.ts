@@ -49,7 +49,7 @@ import { readSettledTicket } from "./till-sale.js";
 import { departments } from "@waitron/venue-service";
 import { mountOrdersApi } from "./orders-api.js";
 
-const EMAIL = "cliente@example.test";
+const EMAIL = "customer@example.test";
 let venue: OrderVenue;
 let fullSeriesId = "";
 let officeId = "";
@@ -64,7 +64,7 @@ useVenueDb({
   setup: async (db) => {
     venue = await provisionOrderVenue(db);
     await inTx(venue, async (tx) => {
-      await tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" });
+      await tx.update(taxpayer).set({ taxpayerDomicile: "8 Tax Street, Madrid" });
       const [series] = await tx
         .select({ id: invoiceSeries.id })
         .from(invoiceSeries)
@@ -75,12 +75,12 @@ useVenueDb({
         .values({ name: "Back office agent", tokenHash: "x" })
         .returning({ id: printAgents.id });
       officeId = await insertA4Printer(tx, {
-        name: "Oficina",
+        name: "Office",
         host: "192.0.2.20",
         resolutionDpi: 600,
         agentId: agent!.id,
       });
-      const receipt = { operationDescription: "Restaurante", email: "facturas@example.test" };
+      const receipt = { operationDescription: "Restaurant", email: "invoices@example.test" };
       for (const { id } of await tx.select({ id: departments.id }).from(departments)) {
         await seedDepartmentReceipt(tx, id, receipt);
       }
@@ -121,15 +121,15 @@ async function fullInvoice(placed = false): Promise<{ billId: string; saleId: st
     );
   const { saleId } = await inTx(venue, (tx) =>
     recordSale(tx, venue.backend, {
-      operationDescription: "Restaurante",
+      operationDescription: "Restaurant",
       origin: venue.cfg.origin,
       nodeId: venue.cfg.nodeId,
       seriesId: brandSeriesId(fullSeriesId),
       workingOrderId: brandWorkingOrderId(billId),
       locale: venue.cfg.locale,
       invoiceLocales: [venue.cfg.locale],
-      counterparty: { taxId: "12345678Z", legalName: "Cliente Mayorista SL", countryCode: "ES" },
-      recipientAddress: "Calle Cliente 9, Madrid",
+      counterparty: { taxId: "12345678Z", legalName: "Wholesale Buyer SL", countryCode: "ES" },
+      recipientAddress: "9 Market Street, Madrid",
       total: "3.00",
       lines: [
         {
@@ -170,8 +170,8 @@ async function extraOffice(name: string) {
 /** Runs `act` with extra A4 printers that are switched off afterwards, for the suites after it. */
 async function withExtraOffices(act: (extra: { upstairs: string; off: string }) => Promise<void>) {
   const extra = {
-    upstairs: await extraOffice("Arriba"),
-    off: await extraOffice("Apagada"),
+    upstairs: await extraOffice("First floor"),
+    off: await extraOffice("Disabled"),
   };
   await inTx(venue, (tx) =>
     tx.update(printers).set({ active: false }).where(eq(printers.id, extra.off)),
@@ -539,7 +539,7 @@ describe("the order detail's delivery status", () => {
           print: {
             printers: [
               { id: venue.printerId, name: "Receipt printer", kind: "receipt" },
-              { id: officeId, name: "Oficina", kind: "a4" },
+              { id: officeId, name: "Office", kind: "a4" },
             ],
             designation: "original",
           },
@@ -575,8 +575,8 @@ describe("the order detail's delivery status", () => {
             print: {
               printers: [
                 { id: venue.printerId, name: "Receipt printer", kind: "receipt" },
-                { id: upstairs, name: "Arriba", kind: "a4" },
-                { id: officeId, name: "Oficina", kind: "a4" },
+                { id: upstairs, name: "First floor", kind: "a4" },
+                { id: officeId, name: "Office", kind: "a4" },
               ],
               designation: "original",
             },
@@ -672,7 +672,7 @@ describe("the order detail's delivery status", () => {
   });
 });
 
-const CUSTOMER_EMAIL = "cliente.privado@example.test";
+const CUSTOMER_EMAIL = "private.customer@example.test";
 
 const emailIt = (cookie: string, billId: string, body: Record<string, unknown> = {}) =>
   send(emailOrders, cookie, "POST", `/management-api/orders/${billId}/invoice-deliveries`, {
@@ -733,7 +733,7 @@ describe("dashboard email", () => {
       }),
     ]);
     expect(answer.json).toMatchObject({ medium: "email", personId: venue.adminId });
-    expect(JSON.stringify(answer.json)).not.toContain("cliente.privado");
+    expect(JSON.stringify(answer.json)).not.toContain("private.customer");
   });
 
   it("refuses a person without report.export, writing nothing", async () => {
@@ -756,7 +756,7 @@ describe("dashboard email", () => {
   it("refuses a missing or malformed address, and mail that cannot be sent, writing nothing", async () => {
     email.transport = true;
     const { billId, saleId } = await fullInvoice();
-    for (const recipient of [undefined, "", "cliente@", 7])
+    for (const recipient of [undefined, "", "customer@", 7])
       expect(await emailIt(venue.adminDashboard, billId, { recipient })).toMatchObject({
         status: 400,
         json: { code: "management.request_invalid", params: { field: "recipient" } },
@@ -913,7 +913,7 @@ describe("dashboard email", () => {
       await emailIt(venue.adminDashboard, billId, { requestKey: key }),
       await emailIt(venue.adminDashboard, billId, {
         requestKey: key,
-        recipient: "otra@example.test",
+        recipient: "other@example.test",
       }),
       await emailIt(venue.adminDashboard, billId),
     ];
@@ -945,8 +945,8 @@ describe("dashboard email", () => {
     expect(logs).toContain("invoice_delivery.email_check_failed");
     expect(JSON.stringify(await deliveriesOf(saleId))).toContain(CUSTOMER_EMAIL);
     for (const haystack of [responses, logs]) {
-      expect(haystack).not.toContain("cliente.privado");
-      expect(haystack).not.toContain("otra@");
+      expect(haystack).not.toContain("private.customer");
+      expect(haystack).not.toContain("other@");
     }
   });
 });
@@ -986,7 +986,7 @@ describe("dashboard print on a receipt printer", () => {
           print: {
             printers: [
               { id: venue.printerId, name: "Receipt printer", kind: "receipt" },
-              { id: officeId, name: "Oficina", kind: "a4" },
+              { id: officeId, name: "Office", kind: "a4" },
             ],
           },
         },
@@ -1010,9 +1010,9 @@ describe("dashboard print on a receipt printer", () => {
       readSettledTicket(venue.backend, tx, venue.cfg, billId),
     );
     expect(printed).toContain(`FACTURA ${invoiceNumber}`);
-    expect(printed).toContain("Cliente Mayorista SL");
+    expect(printed).toContain("Wholesale Buyer SL");
     expect(printed).toContain("NIF: 12345678Z");
-    expect(printed).toContain("Calle Cliente 9, Madrid");
+    expect(printed).toContain("9 Market Street, Madrid");
     expect(opensDrawer(job!.payload)).toBe(false);
     expect(await reprintsOf(saleId)).toEqual([]);
   });
@@ -1051,8 +1051,8 @@ describe("dashboard print on a receipt printer", () => {
       inTx(venue, (tx) =>
         createPrinter(tx, { name, transport: "cloud_poll", pollId: `poll-${randomUUID()}` }),
       );
-    const off = (await make("Apagada")).id;
-    const deleted = (await make("Borrada")).id;
+    const off = (await make("Disabled")).id;
+    const deleted = (await make("Deleted")).id;
     await inTx(venue, async (tx) => {
       await tx.update(printers).set({ active: false }).where(eq(printers.id, off));
       await tx

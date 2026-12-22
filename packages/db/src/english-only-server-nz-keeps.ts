@@ -100,4 +100,51 @@ export const SERVER_NZ_KEEPS = {
     reason: "Spanish tax QR caption on the sale and its replay",
     findings: 2,
   },
+  "apps/server/src/clock-behind-stop.open.test.ts": { reason: VERIFACTU_NAMES, findings: 8 },
+  "apps/server/src/deferred-close.test.ts": {
+    reason: "invoice type column and Spanish table label at issue",
+    findings: 9,
+  },
+  "apps/server/src/operation-authentication.fiscal.test.ts": { reason: IDENTITY, findings: 4 },
+  "apps/server/src/orders-invoice-deliveries.test.ts": {
+    reason: "Spanish invoice heading on printed deliveries",
+    findings: 1,
+  },
+  "apps/server/src/orders-invoice-pdf.test.ts": {
+    reason: "non-ASCII character in the unsafe PDF filename input",
+    findings: 1,
+  },
+  "apps/server/src/promote-endpoint-e2e.test.ts": {
+    reason: "Veri*Factu submission columns and pending state",
+    findings: 11,
+  },
+  "apps/server/src/receipt-device-evidence.test.ts": {
+    reason: "AEAT verification date query parameter",
+    findings: 1,
+  },
+  "apps/server/src/receipt-issuer.test.ts": {
+    reason: "AEAT verification date parameter and Spanish corrective invoice heading",
+    findings: 7,
+  },
+  "apps/server/src/receipt-preview-drafts.test.ts": {
+    reason: "Spanish and Catalan receipt header and footer translations",
+    findings: 5,
+  },
+  "apps/server/src/receipt-styles.test.ts": {
+    reason: "accented text wrapped on a double-width receipt line",
+    findings: 2,
+  },
+  "apps/server/src/recovery-module-operation.fiscal.test.ts": { reason: IDENTITY, findings: 4 },
+  "apps/server/src/recovery-operation.fiscal.test.ts": { reason: IDENTITY, findings: 2 },
+  "apps/server/src/recovery-paper-source.fiscal.test.ts": { reason: IDENTITY, findings: 2 },
+  "apps/server/src/retired-fiscal-operation-entry.test.ts": { reason: IDENTITY, findings: 4 },
+  "apps/server/src/setup-first-fiscal.route.test.ts": {
+    reason: "multibyte input at and above the setup field size limit",
+    findings: 3,
+  },
+  "apps/server/src/tender-refund-receipt-api.test.ts": {
+    reason: "Spanish refund slip title and original invoice wording",
+    findings: 3,
+  },
+  "apps/server/src/transactional-series.test.ts": { reason: VERIFACTU_NAMES, findings: 7 },
 };

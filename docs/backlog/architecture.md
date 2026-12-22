@@ -390,6 +390,8 @@ while retaining the dish-name, sale-count, record-count and open-status checks.
 also qualifies the historical operation-description references in this section.
 
 - **A976. Finish the server's English test-venue defaults.**
+  When you translate `addressLine1` in `apps/server/src/testing/venue-fixtures.ts`, update the matching
+  negative address check in `apps/server/src/receipt-preview-drafts.test.ts` in the same change.
   The issue-rate, line-transfer and move/merge filing suites use Administrator for their staff sample; their location and dish samples remain.
   Local invoice-correction and fiscal-sale route staff samples use Martha, Administrator, Cashier and Supervisor.
   Local workforce-export staff use Martha Canary, Colleague Green, Anna Admin and Lewis Manager;
@@ -671,7 +673,7 @@ also qualifies the historical operation-description references in this section.
   list unit price and live conflict recovery. The [counted exceptions](../../packages/db/src/english-only-server-fm-keeps.ts) and
   [shared fiscal exceptions](../../packages/db/src/english-only-server-am-keeps.ts)
   keep fiscal fields, translated output, accent searches and byte-length inputs.
-  A2202 moves some of the server tests for node entry, order portions, bill moves, provisioning, the till API and working orders to
+  A2202 moves some of the server tests for node entry, order portions, bill moves, provisioning, the till API, working orders, invoice delivery, receipts and recovery to
   individual checks. The [server exceptions](../../packages/db/src/english-only-server-nz-keeps.ts)
   name the translated text, accented inputs and module fields they keep.
   Other helpers and screen expectations remain.

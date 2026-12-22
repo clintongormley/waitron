@@ -23,7 +23,7 @@ afterEach(() => {
   injected.elements = undefined;
 });
 
-const PLAIN: ReceiptElement = { kind: "text", text: "Gracias", indent: 0 };
+const PLAIN: ReceiptElement = { kind: "text", text: "Cheers!", indent: 0 };
 const BOLD: ReceiptElement = { ...PLAIN, style: { bold: true } };
 
 describe("styled elements on the roll", () => {
@@ -46,17 +46,17 @@ describe("styled elements on the roll", () => {
       }, 0);
     const lines = drawn([
       BOLD,
-      { kind: "text", text: "Grande", indent: 0, style: { double: true } },
+      { kind: "text", text: "Large!", indent: 0, style: { double: true } },
       { kind: "amount", caption: "Base", amount: "1,00 €", indent: 0, style: { bold: true } },
       { kind: "amount", caption: "Base", amount: "1,00 €", indent: 0 },
       PLAIN,
     ]);
     expect(lines.map((line) => [line.text!.trimEnd(), line.heightDots])).toEqual([
-      ["Gracias", 30],
-      ["Grande", 60],
+      ["Cheers!", 30],
+      ["Large!", 60],
       [expect.stringMatching(/^Base +1,00 €$/u), 30],
       [expect.stringMatching(/^Base +1,00 €$/u), 30],
-      ["Gracias", 30],
+      ["Cheers!", 30],
     ]);
     expect(ink(lines[0]!)).toBeGreaterThan(ink(lines[4]!) * 1.1);
     expect(ink(lines[2]!)).toBeGreaterThan(ink(lines[3]!) * 1.1);
@@ -66,15 +66,15 @@ describe("styled elements on the roll", () => {
     const lines = drawn([
       {
         kind: "text",
-        text: "Gracias por su visita, hasta pronto",
+        text: "Thanks for the visit, return soon",
         indent: 0,
         style: { double: true },
       },
     ]);
     expect(lines.map((line) => line.text!.trimEnd())).toEqual([
-      "Gracias por su",
-      "visita, hasta",
-      "pronto",
+      "Thanks for the",
+      "visit, return",
+      "soon",
     ]);
     expect(lines.map((line) => line.heightDots)).toEqual([60, 60, 60]);
   });
@@ -83,16 +83,16 @@ describe("styled elements on the roll", () => {
     const lines = drawn([
       {
         kind: "text",
-        text: "12345678  Croquetas caseras de jamón",
+        text: "12345678  Vegetable soup with purée",
         indent: { after: "12345678  " },
         style: { double: true },
       },
     ]);
     expect(lines.map((line) => line.text!.trimEnd())).toEqual([
       "12345678",
-      "  Croquetas",
-      "  caseras de",
-      "  jamón",
+      "  Vegetable",
+      "  soup with",
+      "  purée",
     ]);
   });
 });
