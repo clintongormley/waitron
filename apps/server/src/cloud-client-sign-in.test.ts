@@ -421,10 +421,10 @@ it.each([undefined, "demo" as const])(
           throw new AppError("setup.request_invalid", { field: "admin.email" });
         }),
       ).rejects.toMatchObject({ code: "setup.request_invalid" });
+      await expect(readFile(path)).rejects.toMatchObject({ code: "ENOENT" });
       await expect(client.startSignIn(binding, f.authorize)).rejects.toMatchObject({
         code: "cloud.not_configured",
       });
-      await expect(readFile(path)).rejects.toMatchObject({ code: "ENOENT" });
       expect(f.requests).toEqual([]);
     } finally {
       await f.close();
