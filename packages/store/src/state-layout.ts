@@ -104,6 +104,7 @@ export const CLOUD_REPLACEMENT_SET_ASIDE_PREFIX = "cloud/replacement.json.set-as
 export const CLOUD_STAFF_KEY_FILE = "cloud/staff.key";
 export const CLOUD_STAFF_CERT_FILE = "cloud/staff.crt";
 export const CLOUD_SNAPSHOTS_DIR = "cloud/snapshots";
+export const PROBLEM_REPORTS_DIR = "problem-reports";
 export const LOGS_DIR = "logs";
 export const START_AGAIN_CHOICES_DIR = "records/choices";
 export const START_AGAIN_SET_ASIDE_DIR = "records/set-aside";
@@ -340,6 +341,13 @@ export const STATE_LAYOUT: readonly StateEntry[] = [
     kind: "folder",
     reset: "deleted",
     why: "Cloud connection, recovery, staff authority and snapshot state.",
+  },
+  {
+    name: PROBLEM_REPORTS_DIR,
+    backup: { exclude: "Staff reports stay on the box that received them." },
+    kind: "folder",
+    reset: "deleted",
+    why: "Local reports for manager review.",
   },
   {
     name: LOGS_DIR,

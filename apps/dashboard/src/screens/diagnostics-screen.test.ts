@@ -29,6 +29,7 @@ function stubApi(
   lines: DiagnosticsLine[] = SEED,
 ): DashboardApi {
   return {
+    getSavedReports: vi.fn().mockResolvedValue([]),
     getRecentLogs: vi.fn().mockResolvedValue({
       lines: lines.filter((line) => line.level !== "info"),
       timeZone: "Asia/Tokyo",
@@ -40,10 +41,10 @@ function stubApi(
   } as unknown as DashboardApi;
 }
 
-function deferredLog() {
-  let resolve!: (value: DiagnosticsLog) => void;
+function deferredRead<T = DiagnosticsLog>() {
+  let resolve!: (value: T) => void;
   let reject!: (error: unknown) => void;
-  const promise = new Promise<DiagnosticsLog>((finish, fail) => {
+  const promise = new Promise<T>((finish, fail) => {
     resolve = finish;
     reject = fail;
   });
@@ -194,8 +195,8 @@ describe("diagnostics-screen", () => {
   });
 
   it("keeps a late response for the old level out of the current log", async () => {
-    const warning = deferredLog();
-    const all = deferredLog();
+    const warning = deferredRead();
+    const all = deferredRead();
     const getRecentLogs = vi.fn().mockReturnValueOnce(warning.promise).mockReturnValue(all.promise);
     const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", {
       api: stubApi({ getRecentLogs }),
@@ -222,7 +223,7 @@ describe("diagnostics-screen", () => {
   });
 
   it("shows log loading shapes before an empty answer", async () => {
-    const read = deferredLog();
+    const read = deferredRead();
     const api = stubApi({ getRecentLogs: vi.fn().mockReturnValue(read.promise) });
     const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", { api });
     await expect.poll(() => q(el, "wt-placeholder")?.checkVisibility()).toBe(true);
@@ -361,7 +362,7 @@ describe("diagnostics-screen", () => {
     try {
       // The first getRecentLogs is DEFERRED (a promise we resolve by hand); later calls resolve at
       // once. So the connect refresh stays in flight until we release it.
-      const first = deferredLog();
+      const first = deferredRead();
       const empty = { lines: [], timeZone: "Europe/Madrid", oldestScannedAt: null };
       const getRecentLogs = vi.fn().mockReturnValueOnce(first.promise).mockResolvedValue(empty);
       const api = stubApi({ getRecentLogs });
@@ -479,7 +480,7 @@ describe("diagnostics-screen verbosity and polling details", () => {
 
 describe("diagnostics-screen messages across an outage", () => {
   it("takes away the first log shapes when the read fails behind a raise refusal", async () => {
-    const read = deferredLog();
+    const read = deferredRead();
     const api = stubApi({
       getRecentLogs: vi.fn().mockReturnValue(read.promise),
       setVerbosity: vi.fn().mockRejectedValue({ code: "authorization.not_permitted" }),
@@ -499,7 +500,7 @@ describe("diagnostics-screen messages across an outage", () => {
   });
 
   it("offers Try again when the first log read fails, and moves focus to the heading once it loads", async () => {
-    const retried = deferredLog();
+    const retried = deferredRead();
     const getRecentLogs = vi
       .fn()
       .mockRejectedValueOnce({ code: "server.internal" })
@@ -523,7 +524,7 @@ describe("diagnostics-screen messages across an outage", () => {
   });
 
   it("moves focus to the heading when Try again is pressed during a poll that then loads the log", async () => {
-    const held = deferredLog();
+    const held = deferredRead();
     const getRecentLogs = vi
       .fn()
       .mockRejectedValueOnce({ code: "server.internal" })
@@ -724,6 +725,11 @@ it("spaces the empty descriptions frame from the log filters below it", async ()
     );
   await expect.poll(() => sentence()).toBeDefined();
   await expect.poll(() => q(el, ".filters")).not.toBeNull();
+  const heading = q(el, "[data-description-heading]")!;
+  expect(
+    q(el, "[data-description-refresh]")!.getBoundingClientRect().top -
+      heading.getBoundingClientRect().bottom,
+  ).toBeGreaterThanOrEqual(12);
   const frame = sentence()!.closest<HTMLElement>(".log-frame")!;
   const probe = document.createElement("div");
   probe.style.height = "var(--wt-space-4)";
@@ -967,4 +973,155 @@ it("shows only the clock for today's lines and spells out non-text details", asy
   } finally {
     vi.useRealTimers();
   }
+});
+
+describe("saved till reports", () => {
+  const report = {
+    reportId: "r1",
+    description: "Printer jam",
+    deviceName: "Bar",
+    time: Date.UTC(2026, 11, 18, 11, 15),
+  };
+  function visit(url: string) {
+    const { state } = history;
+    const address = location.href;
+    history.replaceState(null, "", url);
+    onTestFinished(() => history.replaceState(state, "", address));
+  }
+  it("opens a linked row and downloads the unchanged file even with the technical details folded", async () => {
+    visit("/diagnostics");
+    const api = stubApi({
+      getSavedReports: async () => [report],
+      getSavedReport: async (id) => ({ text: "file for " + id }),
+    });
+    const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", { api });
+    await flush(el);
+    const table = q(el, "wt-data-table")?.shadowRoot;
+    expect(table?.textContent).toContain("Printer jam");
+    expect(table?.textContent).toContain("20:15");
+    await userEvent.click(table!.querySelector<HTMLElement>('a[href="/diagnostics/report/r1"]')!);
+    await expect.poll(() => location.pathname).toBe("/diagnostics/report/r1");
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("wt-text-preview")?.text)
+      .toBe("file for r1");
+    expect(el.shadowRoot!.querySelector("wt-disclosure")!.open).toBe(false);
+    expect(q(el, ".report-body")?.textContent).toBe(report.description);
+    const blob = vi.spyOn(URL, "createObjectURL");
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    onTestFinished(() => {
+      click.mockRestore();
+      blob.mockRestore();
+    });
+    await page.getByRole("button", { name: t("problem_report.download") }).click();
+    expect(await (blob.mock.calls[0]![0] as Blob).text()).toBe("file for r1");
+  });
+
+  it("names the single report when only its file fails", async () => {
+    visit("/diagnostics/report/r1");
+    const api = stubApi({
+      getSavedReports: async () => [report],
+      getSavedReport: vi.fn().mockRejectedValue({ code: "unknown" }),
+    });
+    const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", { api });
+    await flush(el);
+    expect(q(el, "wt-modal")?.textContent).toContain(t("problem_report.file_failed"));
+  });
+
+  it("explains a removed report and clears the notice on the next read", async () => {
+    visit("/diagnostics/report/r1");
+    const api = stubApi({
+      getSavedReports: vi.fn().mockResolvedValueOnce([report]).mockResolvedValue([]),
+      getSavedReport: vi.fn().mockRejectedValue({ code: "problem_report.not_found" }),
+    });
+    const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", { api });
+    await flush(el);
+    expect(
+      el.shadowRoot!.querySelector('[slot="row-refusal"]')?.querySelector("wt-banner")?.message,
+    ).toContain(t("problem_report.missing"));
+    expect(q(el, "wt-modal")).toBeNull();
+    await userEvent.click(q(el, "[data-refresh-reports]")!);
+    await flush(el);
+    expect(q(el, '[slot="row-refusal"]')).toBeNull();
+  });
+
+  it.each(["before", "after"])(
+    "keeps the confirmation and deletion when refresh finishes %s delete",
+    async (when) => {
+      visit("/diagnostics");
+      const late = deferredRead<(typeof report)[]>();
+      const api = stubApi({
+        getSavedReports: vi.fn().mockResolvedValueOnce([report]).mockReturnValue(late.promise),
+        getSavedReport: async () => ({ text: "saved" }),
+        deleteSavedReport: async () => {},
+      });
+      const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", { api });
+      await flush(el);
+      await userEvent.click(q(el, "[data-refresh-reports]")!);
+      await userEvent.click(
+        q(el, "wt-data-table")!.shadowRoot!.querySelector<HTMLElement>(
+          'a[href="/diagnostics/report/r1"]',
+        )!,
+      );
+      await page.getByRole("button", { name: t("action.delete_dialog"), exact: true }).click();
+      if (when === "before") {
+        late.resolve([{ ...report }]);
+        await flush(el);
+        expect(el.shadowRoot!.querySelector("wt-delete-dialog")?.open).toBe(true);
+        expect(el.shadowRoot!.querySelector("wt-text-preview")?.text).toBe("saved");
+      }
+      await page.getByRole("button", { name: t("action.delete"), exact: true }).click();
+      await expect.poll(() => location.pathname).toBe("/diagnostics");
+      if (when === "after") late.resolve([{ ...report }]);
+      await flush(el);
+      expect(q(el, "wt-data-table")!.shadowRoot!.textContent).not.toContain(report.description);
+    },
+  );
+
+  it("opens a fresh address, keeps the file on Cancel and removes only the confirmed report", async () => {
+    visit("/diagnostics/report/r1");
+    const remove = vi.fn().mockResolvedValue(undefined);
+    const api = stubApi({
+      getSavedReports: async () => [
+        report,
+        { ...report, reportId: "r2", description: "Missing order" },
+      ],
+      getSavedReport: async () => ({ text: "saved" }),
+      deleteSavedReport: remove,
+    });
+    const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", { api });
+    await flush(el);
+    expect(q(el, "wt-modal")?.textContent).toContain("Printer jam");
+    const press = (name: string) => page.getByRole("button", { name, exact: true }).click();
+    await press(t("action.delete_dialog"));
+    await press(t("action.cancel"));
+    await press(t("action.delete_dialog"));
+    expect(remove).not.toHaveBeenCalled();
+    await press(t("action.delete"));
+    await expect.poll(() => location.pathname).toBe("/diagnostics");
+    expect(remove).toHaveBeenCalledWith("r1");
+    const rows = q(el, "wt-data-table")!.shadowRoot!.textContent;
+    expect(rows).toContain("Missing order");
+    expect(rows).not.toContain("Printer jam");
+  });
+});
+
+it("retries saved reports with the log and administrator drafts after one outage", async () => {
+  const failure = { code: "connection.failed" };
+  const api = stubApi({
+    getSavedReports: vi.fn().mockRejectedValueOnce(failure).mockResolvedValue([]),
+    getProblemDescriptions: vi.fn().mockRejectedValueOnce(failure).mockResolvedValue([DRAFT]),
+  });
+  vi.mocked(api.getRecentLogs).mockRejectedValueOnce(failure);
+  const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", {
+    api,
+    canReviewDescriptions: true,
+  });
+  await flush(el);
+  const retry = "[data-first-read-retry]";
+  expect(el.shadowRoot!.querySelectorAll(retry)).toHaveLength(1);
+  await userEvent.click(q(el, retry)!);
+  await flush(el);
+  expect(q(el, "wt-data-table")?.shadowRoot?.textContent).toContain(t("problem_report.empty"));
+  expect(q(el, "[data-problem-description]")?.textContent).toContain(DRAFT.description);
+  expect(q(el, ".event")?.textContent).toBe("db.timeout");
 });

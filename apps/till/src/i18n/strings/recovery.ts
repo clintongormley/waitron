@@ -13,6 +13,11 @@ export const catalanRecovery = {
   "venue.time_zone_restart":
     "S’ha desat la zona horària. Torna a carregar la pàgina després del reinici.",
   "problem_report.description": "Què ha passat?",
+  "problem_report.local_scope": "«Informa d’un problema» desa aquest informe al servidor.",
+  "problem_report.readers": "Els responsables i administradors el poden llegir.",
+  "problem_report.saved": "Informe desat",
+  "problem_report.details": "Detalls tècnics",
+  "problem_report.close": "Tanca",
   "problem_report.scope":
     "Desa només l’activitat d’aquest navegador en un fitxer que et quedes tu. No es desa res al servidor ni s’envia enlloc.",
   "problem_report.warning":
@@ -25,11 +30,11 @@ export const catalanRecovery = {
   "problem_report.cloud_scope":
     "Revisa l’annex abans d’enviar-lo a Waitron Cloud. La descàrrega desa l’activitat d’aquest navegador i la teva descripció en un fitxer.",
   "problem_report.description_review":
-    "Un administrador pot revisar la teva descripció en aquest servidor i decidir si l’envia.",
+    "Després de desar, pots enviar aquest resum a Waitron Cloud. Un administrador revisa la teva descripció abans d’enviar-la.",
   "problem_report.description_direct":
-    "Quan envies l’informe, també envies la teva descripció a Waitron Cloud.",
+    "Després de desar, pots enviar aquest resum i la teva descripció a Waitron Cloud.",
   "problem_report.description_waiting":
-    "La teva descripció està pendent que un responsable l’enviï.",
+    "La teva descripció està pendent que un administrador l’enviï.",
   "problem_report.description_queued": "La teva descripció és a la cua d’enviament.",
   "problem_report.cloud_preview": "Annex per a Waitron Cloud",
   "problem_report.send": "Envia a Waitron Cloud",
@@ -170,6 +175,11 @@ export const valencianRecovery = {
     "Les vendes estan aturades fins que es confirme la zona horària del local.",
   "venue.time_zone_restart":
     "S’ha guardat la zona horària. Torna a carregar la pàgina després del reinici.",
+  "problem_report.local_scope": "«Informa d’un problema» guarda este informe en el servidor.",
+  "problem_report.readers": "Els responsables i administradors el poden llegir.",
+  "problem_report.saved": "Informe guardat",
+  "problem_report.details": "Detalls tècnics",
+  "problem_report.close": "Tanca",
   "problem_report.scope":
     "Guarda només l’activitat d’este navegador en un fitxer que et quedes tu. No es guarda res en el servidor ni s’envia enlloc.",
   "problem_report.warning":
@@ -177,13 +187,13 @@ export const valencianRecovery = {
   "problem_report.cloud_scope":
     "Revisa l’annex abans d’enviar-lo a Waitron Cloud. La descàrrega guarda l’activitat d’este navegador i la teua descripció en un fitxer.",
   "problem_report.description_review":
-    "Un administrador pot revisar la teua descripció en este servidor i decidir si l’envia.",
+    "Després de guardar, pots enviar este resum a Waitron Cloud. Un administrador revisa la teua descripció abans d’enviar-la.",
   "problem_report.description_waiting":
-    "La teua descripció està pendent que un responsable l’envie.",
+    "La teua descripció està pendent que un administrador l’envie.",
   "problem_report.description_queued": "La teua descripció està en la cua d’enviament.",
   "problem_report.queued": "L’informe s’ha guardat en este servidor. Es tornarà a intentar enviar.",
   "problem_report.description_direct":
-    "Quan envies l’informe, també envies la teua descripció a Waitron Cloud.",
+    "Després de guardar, pots enviar este resum i la teua descripció a Waitron Cloud.",
   ...valencianBoxTimeWords,
   ...offlineValencian,
   "pin_recovery.invitation_prompt": "Escriu els sis dígits de la teua invitació",
@@ -244,13 +254,13 @@ export const galicianRecovery = {
     "Revisa o informe adxunto antes de envialo a Cloud. A descarga garda a actividade deste navegador e a túa descrición nun ficheiro.",
   "problem_report.description": "Que pasou?",
   "problem_report.description_direct":
-    "Ao enviar este informe tamén envías a túa descrición a Waitron Cloud.",
+    "Despois de gardar, podes enviar este resumo e a túa descrición a Waitron Cloud.",
   "problem_report.description_invalid":
     "A descrición supera os 2000 caracteres ou contén caracteres non admitidos.",
   "problem_report.description_queued": "A túa descrición está en cola para o envío.",
   "problem_report.description_refused": "Non se puido enviar o informe coa descrición.",
   "problem_report.description_review":
-    "Unha persoa administradora pode revisar a túa descrición neste servidor e decidir se a envía.",
+    "Despois de gardar, podes enviar este resumo a Waitron Cloud. Unha persoa administradora revisa a túa descrición antes de enviala.",
   "problem_report.description_waiting":
     "A túa descrición está pendente de que a envíe unha persoa administradora.",
   "problem_report.download": "Descarga o informe",
@@ -258,6 +268,11 @@ export const galicianRecovery = {
   "problem_report.preview": "Vista previa do informe",
   "problem_report.queued": "Gardouse neste servidor. Volverá tentar envialo.",
   "problem_report.refused": "Non se puido enviar o informe.",
+  "problem_report.local_scope": "«Comunica un problema» garda este informe no servidor.",
+  "problem_report.readers": "Os responsables e administradores poden lelo.",
+  "problem_report.saved": "Informe gardado",
+  "problem_report.details": "Detalles técnicos",
+  "problem_report.close": "Pecha",
   "problem_report.scope":
     "Garda só a actividade deste navegador nun ficheiro. Non se garda nada no servidor nin se envía a ningures.",
   "problem_report.send": "Envía a Waitron Cloud",

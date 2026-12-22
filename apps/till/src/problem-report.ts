@@ -38,6 +38,20 @@ export class TillProblemReport extends LitElement {
     new LocaleChangeController(this);
   }
 
+  readonly #connectionChanged = () => this.requestUpdate();
+
+  override connectedCallback() {
+    super.connectedCallback();
+    window.addEventListener("online", this.#connectionChanged);
+    window.addEventListener("offline", this.#connectionChanged);
+  }
+
+  override disconnectedCallback() {
+    window.removeEventListener("online", this.#connectionChanged);
+    window.removeEventListener("offline", this.#connectionChanged);
+    super.disconnectedCallback();
+  }
+
   show(opener: HTMLElement): void {
     if (reportAvailable()) this.report.show(opener);
   }
@@ -48,6 +62,17 @@ export class TillProblemReport extends LitElement {
 
   override render() {
     if (!reportAvailable()) return nothing;
+    const copy = staffProblemReportCopy(t);
+    const online = navigator.onLine && this.api;
+    if (this.api)
+      copy.local = {
+        scope: t("problem_report.local_scope"),
+        readers: t("problem_report.readers"),
+        saved: t("problem_report.saved"),
+        details: t("problem_report.details"),
+        close: t("problem_report.close"),
+        failed: t("first_read.failed"),
+      };
     return html`${
       this.triggerVisible
         ? html`<wt-button
@@ -64,7 +89,7 @@ export class TillProblemReport extends LitElement {
           >`
         : nothing
     }
-    ${this.report.renderDialog(staffProblemReportCopy(t), this.api, trackDialog())}`;
+    ${this.report.renderDialog(copy, online || undefined, trackDialog())}`;
   }
 }
 declare global {

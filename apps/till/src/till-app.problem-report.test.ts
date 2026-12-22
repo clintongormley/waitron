@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { chooseTheme, leaveCoordinatorFor, type WtButton, type WtTextarea } from "@waitron/ui";
-import { clockApp, signIn, working } from "../test/clock-app.js";
+import { clockApp, deferred, signIn, working } from "../test/clock-app.js";
 import type { TillApi } from "./api/client.js";
 import { cleanupWidgets, openTillMore, pageAt, resetPage } from "./widgets/test-helpers.js";
 import { dialogOpenUnder } from "./widgets/track-dialog.js";
@@ -40,6 +40,7 @@ it.each([
   await el.updateComplete;
   if (_name === "lock") expect(reportOf(el).triggerVisible).toBe(false);
   const dialog = await openStrip(el);
+  expect(dialog.shadowRoot!.querySelector("[data-save]")).toBeNull();
   expect(data(preview(dialog)).app).toBe("till");
   expect(dialogOpenUnder(el)).toBe(true);
 });
@@ -71,6 +72,53 @@ it.each(["till", "phone-portrait"] as const)(
     await userEvent.click(dialog.shadowRoot!.querySelector<WtButton>('[slot="cancel"]')!);
     await didClose;
     expect(menu.shadowRoot!.activeElement).toBe(menu.shadowRoot!.querySelector("button"));
+  },
+);
+
+it.each([true, false])(
+  "offers local saving without Cloud only when online (%s)",
+  async (online) => {
+    await pageAt(390, 844);
+    const saveProblemReport = vi.fn().mockResolvedValue(undefined);
+    const { el } = await clockApp({
+      enabled: false,
+      api: { saveProblemReport, previewProblemReport: async () => ({ available: false }) },
+    });
+    await signIn(el);
+    await working(el);
+    const menu = await openTillMore(el.shadowRoot!.querySelector("till-shell")!, "phone");
+    const connection = vi.spyOn(navigator, "onLine", "get").mockReturnValue(online);
+    await userEvent.click(menu.querySelector<WtButton>("[data-report-problem]")!);
+    const dialog = dialogOf(el);
+    const root = dialog.shadowRoot!;
+    const save = root.querySelector<WtButton>("[data-save]");
+    expect(root.querySelector<WtButton>("[data-download]")?.disabled).toBe(false);
+    if (!online) {
+      expect(save).toBeNull();
+      expect(root.textContent).toContain(t("problem_report.scope"));
+      connection.mockReturnValue(true);
+      window.dispatchEvent(new Event("online"));
+      await expect.poll(() => root.querySelector("[data-save]")).not.toBeNull();
+      return;
+    }
+    expect(root.querySelector("wt-form-actions")?.stacked).toBe(true);
+    expect(save?.variant).toBe("primary");
+    expect(root.textContent).toContain(t("problem_report.readers"));
+    await userEvent.click(save!);
+    await expect
+      .poll(() => root.querySelector("wt-modal")?.heading)
+      .toBe(t("problem_report.saved"));
+    expect(root.querySelector("[data-save], [data-send]")).toBeNull();
+    expect(root.querySelector("wt-form-actions")?.stacked).toBe(false);
+    expect(saveProblemReport).toHaveBeenCalledOnce();
+    expect(root.activeElement).toBe(root.querySelector('[slot="cancel"]'));
+    expect(root.querySelector('[aria-live="polite"]')?.textContent).toBe(t("problem_report.saved"));
+    connection.mockReturnValue(false);
+    window.dispatchEvent(new Event("offline"));
+    reportOf(el).requestUpdate();
+    await reportOf(el).updateComplete;
+    await dialog.updateComplete;
+    expect(root.querySelector("wt-modal")?.heading).toBe(t("problem_report.saved"));
   },
 );
 
@@ -167,11 +215,15 @@ it.each([
   [
     "The menu froze.",
     { delivery: "queued", description: "waiting" },
-    "Saved on this box. It will try sending again. Your description is waiting for a manager to send it.",
+    "Saved on this box. It will try sending again. Your description is waiting for an administrator to send it.",
   ],
 ] as const)(
   "shows the Cloud report status for description %j",
   async (description, result, status) => {
+    const saveProblemReport = vi
+      .fn()
+      .mockRejectedValueOnce(new Error())
+      .mockResolvedValue(undefined);
     const sendProblemReport = vi.fn<TillApi["sendProblemReport"]>().mockResolvedValue(result);
     const { el } = await clockApp({
       enabled: false,
@@ -181,6 +233,7 @@ it.each([
           id: "preview",
           attachment: '{"version":"1.2.3"}',
         }),
+        saveProblemReport,
         sendProblemReport,
       },
     });
@@ -190,26 +243,109 @@ it.each([
     const menu = await openTillMore(shell, "phone");
     await userEvent.click(menu.querySelector<WtButton>("[data-report-problem]")!);
     const dialog = dialogOf(el);
-    await expect
-      .poll(
-        () =>
-          dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-text-preview"]>(
-            "[data-cloud-preview]",
-          )?.text,
-      )
-      .toBe('{"version":"1.2.3"}');
     if (description) await editReport(dialog, description);
     const leave = leaveCoordinatorFor(reportOf(el))!;
     expect(leave.isDirty()).toBe(Boolean(description));
+    const root = dialog.shadowRoot!;
+    const details = root.querySelector("wt-disclosure");
+    await expect
+      .poll(
+        () =>
+          details!.querySelector<HTMLElementTagNameMap["wt-text-preview"]>("[data-cloud-preview]")
+            ?.text,
+      )
+      .toBe('{"version":"1.2.3"}');
+    expect(root.textContent).toContain("After saving, you can send this summary");
+    expect(details?.heading).toBe("Technical details");
+    expect(details?.open).toBe(false);
+    await userEvent.click(details!.shadowRoot!.querySelector("button")!);
+    await expect.poll(() => details!.open).toBe(true);
+    expect
+      .soft(details!.querySelector("wt-text-preview"))
+      .toBe(details!.querySelector("[data-cloud-preview]"));
+    const text = preview(dialog);
+    expect(root.querySelector("[data-send]")).toBeNull();
+    const save = root.querySelector<WtButton>("[data-save]")!;
+    await userEvent.click(save);
+    await expect
+      .poll(() => root.querySelector("wt-form-actions")?.error)
+      .toBe(t("first_read.failed"));
+    expect(preview(dialog)).toBe(text);
+    expect(root.querySelector<WtButton>("[data-download]")!.disabled).toBe(false);
+    await userEvent.click(save);
+    await expect.poll(() => root.querySelector("wt-modal")?.heading).toBe("Report saved");
+    expect(saveProblemReport).toHaveBeenCalledTimes(2);
+    for (const [file] of saveProblemReport.mock.calls)
+      expect(file).toEqual({ reportId: data(text).id, text, description });
+    expect(leave.isDirty()).toBe(false);
+    expect(sendProblemReport).not.toHaveBeenCalled();
+    expect(root.querySelector("wt-textarea")).toBeNull();
+    expect(root.textContent).toContain(description);
+    expect(root.querySelector("wt-disclosure, wt-text-preview")).toBeNull();
+    expect(root.textContent).not.toContain(t("problem_report.description_review"));
     await userEvent.click(dialog.shadowRoot!.querySelector<WtButton>("[data-send]")!);
     await expect
       .poll(() => dialog.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim())
       .toBe(status);
+    expect(root.querySelector("[data-send]")).toBeNull();
+    expect.soft(root.activeElement).toBe(root.querySelector('[slot="cancel"]'));
+    expect.soft(getComputedStyle(root.querySelector('[role="status"]')!).marginBottom).toBe("12px");
+    expect(root.querySelector('[role="status"]')?.closest("wt-form-actions")).toBeNull();
     expect(sendProblemReport).toHaveBeenCalledExactlyOnceWith(
       "preview",
       expect.any(AbortSignal),
       ...(description ? [description] : []),
     );
     expect(leave.isDirty()).toBe(false);
+  },
+);
+
+it.each(["refused", "offline"])(
+  "saves edited words as a new report after a lost reply (%s)",
+  async (reason) => {
+    const connection = vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
+    const pending = deferred<void>();
+    const saveProblemReport = vi.fn().mockResolvedValue(undefined);
+    if (reason === "offline") saveProblemReport.mockReturnValueOnce(pending.promise);
+    else saveProblemReport.mockRejectedValueOnce(new Error());
+    const { el } = await clockApp({
+      enabled: false,
+      api: { saveProblemReport, previewProblemReport: async () => ({ available: false }) },
+    });
+    await signIn(el);
+    await working(el);
+    const menu = await openTillMore(el.shadowRoot!.querySelector("till-shell")!, "phone");
+    await userEvent.click(menu.querySelector<WtButton>("[data-report-problem]")!);
+    const dialog = dialogOf(el);
+    const root = dialog.shadowRoot!;
+    const save = root.querySelector<WtButton>("[data-save]")!;
+    const first = data(preview(dialog));
+    await userEvent.click(save);
+    if (reason === "offline") {
+      connection.mockReturnValue(false);
+      window.dispatchEvent(new Event("offline"));
+      await expect.poll(() => root.querySelector("[data-save]")).toBeNull();
+      expect(root.querySelector("wt-form-actions")?.error).toBe(t("first_read.failed"));
+      pending.resolve();
+      connection.mockReturnValue(true);
+      window.dispatchEvent(new Event("online"));
+      await expect.poll(() => root.querySelector("[data-save]")).not.toBeNull();
+    } else
+      await expect
+        .poll(() => root.querySelector("wt-form-actions")?.error)
+        .toBe(t("first_read.failed"));
+    await editReport(dialog, "Printer jam");
+    const edited = preview(dialog);
+    expect(data(edited).id).not.toBe(first.id);
+    expect(data(edited)).toEqual({ ...first, id: data(edited).id, description: "Printer jam" });
+    await userEvent.click(root.querySelector<WtButton>("[data-save]")!);
+    await expect
+      .poll(() => root.querySelector("wt-modal")?.heading)
+      .toBe(t("problem_report.saved"));
+    expect(saveProblemReport.mock.calls[1]![0]).toEqual({
+      reportId: data(edited).id,
+      description: "Printer jam",
+      text: edited,
+    });
   },
 );

@@ -306,6 +306,12 @@ export class DeviceSessionApi extends MenuApi {
     super(request);
     this.#request = request;
   }
+  saveProblemReport(
+    file: { reportId: string; text: string; description: string },
+    signal: AbortSignal,
+  ): Promise<void> {
+    return this.#request("/api/problem-reports", "POST", file, signal);
+  }
   previewProblemReport(signal: AbortSignal): ReturnType<ReportDialogCloud["previewProblemReport"]> {
     return this.#request("/api/problem-reports/preview", "GET", undefined, signal);
   }

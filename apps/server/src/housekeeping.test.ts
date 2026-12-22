@@ -593,3 +593,11 @@ describe("print payload housekeeping", () => {
     expect(duty.applies()).toBe(false);
   });
 });
+
+it("expires reports during housekeeping only with confirmed time", async () => {
+  const expireReports = vi.fn<(at: Date) => Promise<void>>().mockResolvedValue(undefined);
+  await pass(tidy({ expireReports, clockUnconfirmed: () => true }));
+  expect(expireReports).not.toHaveBeenCalled();
+  await pass(tidy({ expireReports }));
+  expect(expireReports).toHaveBeenCalledExactlyOnceWith(now);
+});

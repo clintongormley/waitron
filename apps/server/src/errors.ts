@@ -141,6 +141,9 @@ declare module "@waitron/shared" {
     "cloud.busy": Record<string, never>;
     "cloud.not_primary": Record<string, never>;
     "cloud.not_configured": Record<string, never>;
+    "problem_report.conflict": Record<string, never>;
+    "problem_report.invalid": Record<string, never>;
+    "problem_report.not_found": Record<string, never>;
     "cloud.request_invalid": Record<string, never>;
     "cloud.request_not_found": Record<string, never>;
     "cloud.replacement_not_restored": Record<string, never>;

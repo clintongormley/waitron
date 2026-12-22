@@ -2,6 +2,15 @@ import type { DashboardRequest } from "@waitron/dashboard-kit";
 import type { ReportDialogCloud } from "@waitron/ui/src/components/wt-report-dialog.js";
 import { OrdersApi } from "./orders-api.js";
 
+const savedReports = "/management-api/problem-reports/saved";
+
+export interface SavedReport {
+  reportId: string;
+  description: string;
+  time: number;
+  deviceName: string;
+}
+
 interface CloudInstallation {
   revision: number;
   lastContactAt: string | null;
@@ -172,6 +181,18 @@ export class CloudApi extends OrdersApi {
       description === undefined ? undefined : { description },
       { signal },
     );
+  }
+  getSavedReports(signal?: AbortSignal): Promise<SavedReport[]> {
+    return this.#request(savedReports, "GET", undefined, { passive: true, signal });
+  }
+  getSavedReport(id: string, signal?: AbortSignal): Promise<{ text: string }> {
+    return this.#request(`${savedReports}/${encodeURIComponent(id)}`, "GET", undefined, {
+      passive: true,
+      signal,
+    });
+  }
+  deleteSavedReport(id: string): Promise<void> {
+    return this.#request(`${savedReports}/${encodeURIComponent(id)}/delete`, "POST");
   }
   getProblemDescriptions(
     signal?: AbortSignal,

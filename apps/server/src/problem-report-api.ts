@@ -1,7 +1,9 @@
+import type { createProblemReportStore } from "./problem-report-store.js";
+import { checkedDescription } from "./problem-report-description.js";
 import type { Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { withTransaction, type Database } from "@waitron/db";
-import { readPersonAuthority, resolveManagementSession } from "@waitron/identity";
+import { authorizeManager, readPersonAuthority, resolveManagementSession } from "@waitron/identity";
 import {
   createErrorBoundary,
   readRawJsonBody,
@@ -36,7 +38,12 @@ export interface ProblemReports {
 
 export function mountProblemReportApi(
   app: Hono,
-  deps: DeviceAuthDeps & { db: Database; reports?: ProblemReports; allowOrigin?: OriginAllowlist },
+  deps: DeviceAuthDeps & {
+    db: Database;
+    reports?: ProblemReports;
+    saved?: ReturnType<typeof createProblemReportStore>;
+    allowOrigin?: OriginAllowlist;
+  },
   log: Logger,
 ): void {
   const run = createErrorBoundary(
@@ -50,6 +57,9 @@ export function mountProblemReportApi(
       "cloud.not_primary": 409,
       "cloud.not_configured": 409,
       "cloud.state_invalid": 409,
+      "problem_report.invalid": 400,
+      "problem_report.conflict": 409,
+      "problem_report.not_found": 404,
       "cloud.busy": 409,
       "cloud.request_invalid": 400,
     },
@@ -72,6 +82,72 @@ export function mountProblemReportApi(
       !(await managementSession(c, passive)).authority.admin
     )
       throw new AppError("authorization.not_permitted", { permission: "admin" });
+  }
+  const saved = deps.saved;
+  if (saved) {
+    app.post(
+      "/api/problem-reports",
+      bodyLimit({
+        maxSize: 256 * 1024,
+        onError: (c) => c.json({ error: { code: "problem_report.invalid", params: {} } }, 413),
+      }),
+      (c) =>
+        run(c, log, async () => {
+          const who = await requireSession(deps, c);
+          await assertRequestDevice(deps, c, who);
+          const body = await readRawJsonBody<Record<string, unknown>>(c);
+          if (
+            !body ||
+            typeof body.reportId !== "string" ||
+            !isUuid(body.reportId) ||
+            typeof body.text !== "string" ||
+            !body.text ||
+            typeof body.description !== "string"
+          )
+            throw new AppError("problem_report.invalid", {});
+          return c.json(
+            await saved.save(who.deviceId, {
+              reportId: body.reportId,
+              deviceName: who.device.label,
+              text: body.text,
+              description: checkedDescription(body.description, true),
+            }),
+          );
+        }),
+    );
+    const base = "/management-api/problem-reports/saved";
+    const manage = async (c: Context, touch = false) => {
+      c.header("Cache-Control", "no-store");
+      if (!(await sentFromOwnPage(c, deps.allowOrigin ?? (async () => false))))
+        throw new AppError("authorization.not_permitted", { permission: "system.manage" });
+      const managementSessionId = requireManagementSession(c);
+      await withTransaction(deps.db, (tx) =>
+        authorizeManager(tx, { managementSessionId, permission: "system.manage", touch }),
+      );
+    };
+    app.get(base, (c) =>
+      run(c, log, async () => {
+        await manage(c);
+        return c.json(await saved.list());
+      }),
+    );
+    app.get(`${base}/:id`, (c) =>
+      run(c, log, async () => {
+        await manage(c);
+        const text = await saved.read(c.req.param("id"));
+        if (text === undefined) throw new AppError("problem_report.not_found", {});
+        return c.json({ text });
+      }),
+    );
+    app.post(`${base}/:id/delete`, (c) =>
+      run(c, log, async () => {
+        await manage(c, true);
+        const id = c.req.param("id");
+        if (!isUuid(id)) throw new AppError("problem_report.invalid", {});
+        await saved.remove(id);
+        return c.body(null, 204);
+      }),
+    );
   }
   const review = "/management-api/problem-reports/descriptions";
   app.get(review, (c) =>

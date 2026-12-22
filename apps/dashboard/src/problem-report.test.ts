@@ -293,7 +293,7 @@ it.each([
     "Private staff note",
     "waiting",
     undefined,
-    "Sent to Waitron Cloud. Your description is waiting for a manager to send it.",
+    "Sent to Waitron Cloud. Your description is waiting for an administrator to send it.",
   ],
   ["Printer jammed", "queued", true, "Sent to Waitron Cloud. Your description is queued to send."],
 ] as const)(

@@ -19,6 +19,7 @@ const SEED: DiagnosticsLine[] = [
 
 function stubApi(lines: DiagnosticsLine[], overrides: Partial<DashboardApi> = {}): DashboardApi {
   return {
+    getSavedReports: vi.fn().mockResolvedValue([]),
     getRecentLogs: vi.fn(async (_limit, level) => ({
       lines:
         level === "all" ? lines : lines.filter(({ level }) => ["warn", "error"].includes(level)),

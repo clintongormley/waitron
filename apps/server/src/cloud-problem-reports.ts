@@ -1,3 +1,4 @@
+import { draftLifetime, checkedDescription } from "./problem-report-description.js";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -36,25 +37,6 @@ type Preview = Pending & { binding: Binding; expiresAt: number };
 type Attempt = { state: Queue; pending: Pending };
 
 const maxPending = 16;
-const draftLifetime = 30 * 24 * 60 * 60_000;
-
-function makeDescription(reportId: string, text: string, time: number): ProblemDescription {
-  const description = text.replaceAll("\r\n", "\n");
-  const bytes = Buffer.from(description, "utf8");
-  if (
-    !description.trim() ||
-    [...description].length > 2000 ||
-    bytes.length > 8192 ||
-    bytes.toString("utf8") !== description ||
-    [...description].some((character) => {
-      const code = character.charCodeAt(0);
-      return (code < 32 && code !== 9 && code !== 10) || (code >= 127 && code <= 159);
-    })
-  )
-    throw new AppError("cloud.request_invalid", {});
-  return { reportId, description, time };
-}
-
 function approve(draft: ProblemDescription): Pending {
   return { id: randomUUID(), reportId: draft.reportId, body: JSON.stringify(draft) };
 }
@@ -287,7 +269,11 @@ export function createCloudProblemReports({
       });
     },
     async send(device, sessionId, id, description) {
-      const draft = description && makeDescription(id, description.text, now().getTime());
+      const draft = description && {
+        reportId: id,
+        description: checkedDescription(description.text),
+        time: now().getTime(),
+      };
       const attempt = await turn(async () => {
         const key = device + sessionId;
         const preview = previews.get(key);

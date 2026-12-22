@@ -199,6 +199,20 @@ describe("TillApi", () => {
       signal: controller.signal,
     });
   });
+  it("posts the displayed file to the box separately from Cloud delivery", async () => {
+    const signal = new AbortController().signal;
+    const file = { reportId: "report", text: "# Problem report", description: "" };
+    const fetchStub = vi.fn().mockResolvedValue(jsonResponse({ reportId: "report", time: 12 }));
+    await new TillApi("", fetchStub).saveProblemReport(file, signal);
+    expect(fetchStub).toHaveBeenCalledExactlyOnceWith("/api/problem-reports", {
+      method: "POST",
+      credentials: "include",
+      signal,
+      body: JSON.stringify(file),
+      headers: { "content-type": "application/json" },
+    });
+  });
+
   it("returns the problem report preview and passes through its cancellation signal", async () => {
     const signal = new AbortController().signal;
     const preview = {

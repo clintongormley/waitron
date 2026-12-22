@@ -21,6 +21,12 @@ need separate plans. The [2026-10-22 plan](../superpowers/plans/2026-10-22-a982-
 notes below retain their original context. Cloud forwarding and automatic crash/freeze intake remain
 separate follow-ups.
 
+**2026-12-22 update:** The watcher cleared the [local report plan](../superpowers/plans/2026-12-22-k-a982-s2-reports.md)
+for Slice 2. Keep the preview in a file on the box for manager review, outside backups. The plan
+replaces the proposed table and server log collection below. The owner approved the revised drawings on 22 December 2026.
+The till can now save its preview and managers can open, download and delete it in Diagnostics.
+Dashboard still needs its own save action. Setup stays download-only.
+
 - **Slice 2 — one-touch bug report.** A `bug_reports` table (`local`, grants in its
   module's set), a capture endpoint that FREEZES a self-contained bundle (the projected client
   trail + `LogReader.byRequestIds()` + environment), a `wt-report-dialog`

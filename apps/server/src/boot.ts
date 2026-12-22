@@ -1,3 +1,4 @@
+import { createProblemReportStore } from "./problem-report-store.js";
 import type { MiddlewareHandler } from "hono";
 import { attachRequestReceiveLimits } from "./request-receive-limits.js";
 import { receiveRestoreArchive, type DriveHost } from "./drive-backup-files.js";
@@ -4248,6 +4249,7 @@ async function bootServer(
         connection: cloudConnection,
       })
     : undefined;
+  const saved = createProblemReportStore(config.stateDir, problemReportsWritable, now);
   mountProblemReportApi(
     app,
     {
@@ -4255,6 +4257,7 @@ async function bootServer(
       devMode: config.devMode,
       deviceChooserEnabled,
       reports: problemReports,
+      saved,
       allowOrigin: isOwnPageOrigin,
     },
     log,
@@ -4966,6 +4969,7 @@ async function bootServer(
     });
   jobRunner.add(
     housekeepingJob({
+      expireReports: saved.expire,
       db,
       isPrimary: () => holders.singletonRole.current === "primary",
       clockUnconfirmed: startClockHolds,

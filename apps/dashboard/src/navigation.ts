@@ -178,6 +178,7 @@ export const dashboardPath: UrlPathConfig = {
   primary: "dashboard",
   children: {
     "*": { view: "view" },
+    diagnostics: { report: "report" },
     email: { message: "message" },
     products: {
       product: "product",

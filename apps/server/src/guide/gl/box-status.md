@@ -39,6 +39,8 @@ identificador da solicitude. Podes omitir os acentos ou escribir parte do identi
 Para reproducir un problema, escolle **Activa o rexistro detallado**. Xusto despois de reproducilo,
 escolle **Todos os niveis (últimos 5 minutos)**.
 
+En **Informes de problemas**, preme **Actualiza os informes** para ver os novos informes das caixas. Abre un informe para ler a descrición, despregar **Detalles técnicos** ou premer **Descarga o informe**. Cando confirmas **Elimina…**, o informe bórrase do servidor.
+
 Se es administrador, le o que escribiu o persoal en **Descricións de problemas pendentes de revisión**.
 Escolle **Envía a descrición** para compartila con Waitron Cloud ou **Descarta a descrición**
 para eliminala do servidor. Con **Actualiza as descricións** podes ver se chegou algunha máis.

@@ -1,3 +1,5 @@
+import { createProblemReportStore } from "./problem-report-store.js";
+import { useSetupStateDir } from "./testing/setup-state-dir.js";
 import { createServer } from "node:http";
 import { getRequestListener } from "@hono/node-server";
 import { randomUUID } from "node:crypto";
@@ -225,4 +227,94 @@ it("refuses malformed dashboard sends and decisions, and answers when reporting 
     409,
     "cloud.not_configured",
   ]);
+});
+
+const folder = useSetupStateDir();
+it("saves a till preview without Cloud and reserves local review and deletion for system managers", async () => {
+  const db = suite.db;
+  await seedVenueSettings(db);
+  const [staff] = await seedPersons(db, {
+    displayName: "Cashier",
+    pinHash: hashPin("1234"),
+    role: "staff",
+  });
+  const { deviceId } = await seedDevice(db, { label: "Till 2" });
+  const proof = await deviceCookieForTest(db, deviceId);
+  const session = await withTransaction(db, (tx) =>
+    loginWithPin(tx, { deviceId, personId: staff!.id, pin: "1234" }),
+  );
+  const cookie = SESSION_COOKIE + "=" + session.token;
+  const till = { cookie: cookie + "; " + proof, [PERSON_HEADER]: staff!.id };
+  const app = new Hono();
+  let writable = true;
+  mountProblemReportApi(
+    app,
+    {
+      db,
+      saved: createProblemReportStore(
+        folder,
+        () => writable,
+        () => new Date(12345),
+      ),
+    },
+    () => {},
+  );
+  const reportId = randomUUID();
+  const report = { reportId, description: "Printer jam", text: "# Problem report\r\n\n☕\n" };
+  const save = (headers: HeadersInit, body: unknown = report) =>
+    app.request("/api/problem-reports", { method: "POST", headers, body: JSON.stringify(body) });
+  expect((await save({})).status).toBe(401);
+  expect((await save({ ...till, [PERSON_HEADER]: randomUUID() })).status).toBe(409);
+  expect((await save({ ...till, cookie })).status).toBe(401);
+  for (const body of [
+    null,
+    { ...report, reportId: "../file" },
+    { ...report, description: "bad\0" },
+    { ...report, text: 7 },
+  ])
+    expect((await save(till, body)).status).toBe(400);
+  expect((await save(till, { ...report, text: "☕".repeat(90000) })).status).toBe(413);
+  writable = false;
+  expect((await save(till)).status).toBe(409);
+  writable = true;
+  expect(await (await save(till, { ...report, deviceName: "Wrong till" })).json()).toEqual({
+    reportId,
+    time: 12345,
+  });
+  const login = async (role: "manager" | "supervisor") => {
+    const [person] = await seedPersons(db, { displayName: role, role });
+    const { token } = await withTransaction(db, (tx) =>
+      startManagementSession(tx, { personId: person!.id, method: "password" }),
+    );
+    return { cookie: MANAGEMENT_COOKIE + "=" + token };
+  };
+  const manager = await login("manager");
+  const supervisor = await login("supervisor");
+  const base = "/management-api/problem-reports/saved";
+  const request = (headers: HeadersInit, suffix = "") =>
+    app.request(base + suffix, { headers, method: suffix.endsWith("/delete") ? "POST" : "GET" });
+  const item = "/" + reportId;
+  for (const suffix of ["", item, item + "/delete"]) {
+    expect((await request(supervisor, suffix)).status).toBe(403);
+    expect((await request({ ...manager, origin: "https://other.test" }, suffix)).status).toBe(403);
+  }
+  const list = await request(manager);
+  expect(list.headers.get("cache-control")).toBe("no-store");
+  expect(await list.json()).toEqual([
+    { reportId, time: 12345, deviceName: "Till 2", description: "Printer jam" },
+  ]);
+  const read = await request(manager, item);
+  expect(read.headers.get("cache-control")).toBe("no-store");
+  expect(await read.json()).toEqual({ text: report.text });
+  writable = false;
+  expect((await request(manager, item + "/delete")).status).toBe(409);
+  expect((await request(manager, item)).status).toBe(200);
+  writable = true;
+  expect((await request(manager, item + "/delete")).status).toBe(204);
+  expect((await request(manager, item)).status).toBe(404);
+  expect(await (await request(manager)).json()).toEqual([]);
+  expect((await save(till, { ...report, reportId: randomUUID(), description: " \n" })).status).toBe(
+    200,
+  );
+  expect(await (await request(manager)).json()).toMatchObject([{ description: "" }]);
 });

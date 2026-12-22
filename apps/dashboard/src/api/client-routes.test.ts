@@ -37,6 +37,31 @@ function callsOf(fetchImpl: ReturnType<typeof vi.fn>): Call[] {
 }
 
 describe("DashboardApi routes", () => {
+  it("reads saved reports passively and deletes the selected report on the box", async () => {
+    const reportId = "11111111-1111-4111-8111-111111111111";
+    const reports = [{ reportId, deviceName: "Bar", description: "", time: 42 }];
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(reports))
+      .mockResolvedValueOnce(jsonResponse({ text: "original preview" }))
+      .mockResolvedValueOnce(emptyResponse());
+    const api = new DashboardApi("", fetchImpl);
+    await expect(api.getSavedReports()).resolves.toEqual(reports);
+    await expect(api.getSavedReport(reportId)).resolves.toEqual({ text: "original preview" });
+    await api.deleteSavedReport(reportId);
+    const base = "/management-api/problem-reports/saved";
+    expect(callsOf(fetchImpl)).toEqual([
+      [base, "GET", undefined],
+      [`${base}/${reportId}`, "GET", undefined],
+      [`${base}/${reportId}/delete`, "POST", undefined],
+    ]);
+    expect(
+      fetchImpl.mock.calls.map(([, init]) =>
+        new Headers((init as RequestInit).headers).get("x-waitron-live"),
+      ),
+    ).toEqual(["1", "1", null]);
+  });
+
   it("reads diagnostic drafts passively and applies the selected decision", async () => {
     const printerReport = "11111111-1111-4111-8111-111111111111";
     const menuReport = "22222222-2222-4222-8222-222222222222";

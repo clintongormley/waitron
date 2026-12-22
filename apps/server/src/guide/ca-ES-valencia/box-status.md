@@ -37,6 +37,8 @@ del local. La data davant de l’hora et permet distingir els dies anteriors. Bu
 esdeveniment, detall o identificador de sol·licitud. Pots ometre els accents o escriure només
 una part de l’identificador.
 
+En **Informes de problemes**, prem **Actualitza els informes** per a vore els informes nous de les caixes. Obri un informe per a llegir la descripció, desplegar **Detalls tècnics** o prémer **Descarrega l’informe**. Quan confirmes **Elimina…**, s’esborra l’informe del servidor.
+
 Per a reproduir un problema, tria **Activa el registre detallat**. Just després de reproduir-lo,
 tria **Tots els nivells (últims 5 minuts)**.
 

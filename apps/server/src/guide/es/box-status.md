@@ -43,6 +43,8 @@ anteriores. Busca por evento, detalle o identificador de solicitud. Puedes omiti
 escribir parte del identificador. Para reproducir un problema, elige **Activar el registro
 detallado**. Justo después de reproducirlo, elige **Todos los niveles (últimos 5 minutos)**.
 
+En **Informes de problemas**, pulsa **Actualizar informes** para ver los nuevos informes de las cajas. Abre un informe para leer la descripción, desplegar **Detalles técnicos** o pulsar **Descargar informe**. **Eliminar…** borra el informe del servidor cuando confirmas.
+
 Si eres administrador, lee las descripciones del personal en **Descripciones de problemas
 pendientes de revisión**. Elige **Enviar descripción** para compartirla con Waitron Cloud o
 **Descartar descripción** para borrarla del servidor. Pulsa **Actualizar descripciones** para
