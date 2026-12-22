@@ -783,23 +783,20 @@ it("explains the blocked zone change in English, Spanish, Catalan and Valencian"
   );
 });
 
-it.each(["gl-ES", "eu-ES"])(
-  "covers the %s till shell help with translated labels and valid text",
-  (locale) => {
-    const keys = [
-      "help.label",
-      "help.badge_label",
-      "help.guide_link",
-      "help.guide_title",
-      "help.guide_close",
-    ] as const;
-    const translated = Object.fromEntries(keys.map((key) => [key, tillHelpText(key, locale)]));
-    for (const key of keys) {
-      expect(translated[key], key).not.toBe(tillHelpEnglish[key]);
-    }
-    checkWords(tillHelpEnglish, translated);
-  },
-);
+it.each(["gl-ES", "eu-ES"])("translates %s till shell help", (locale) => {
+  const keys = [
+    "help.label",
+    "help.badge_label",
+    "help.guide_link",
+    "help.guide_title",
+    "help.guide_close",
+  ] as const;
+  const translated = Object.fromEntries(keys.map((key) => [key, tillHelpText(key, locale)]));
+  for (const key of keys) {
+    expect(translated[key], key).not.toBe(tillHelpEnglish[key]);
+  }
+  checkWords(tillHelpEnglish, translated);
+});
 
 it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
   "translates order-entry and kitchen help in %s",

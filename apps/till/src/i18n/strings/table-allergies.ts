@@ -175,7 +175,7 @@ export const basqueTableAllergies = {
   "allergy.none_title": "Ezabatu alergiak?",
   "allergy.note": "Partidarako oharra",
   "allergy.note_invalid": "Partidarako oharrak 2000 karaktere izan ditzake gehienez.",
-  "allergy.question": "Inork badu alergiarik mahai honetan?",
+  "allergy.question": "Mahai honetan inork ba al du alergiarik?",
   "allergy.save": "Gorde",
   "allergy.send": "Bidali",
   "allergy.sent": "Bidalia: {time}",

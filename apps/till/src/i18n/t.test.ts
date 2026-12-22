@@ -469,3 +469,12 @@ it("reads Basque pairing instructions and the PIN refusal", () => {
     "Ezin izan da gailu hau egiaztatu ekintza honetarako.",
   );
 });
+
+it("keeps the manager instruction on a full disk in Basque", () => {
+  expect(codeMessage("storage.disk_full", "eu-ES")).toContain("Abisatu arduradun bati.");
+});
+
+it("names the other counter sections on All zones in Basque", () => {
+  expect(t("counter.floor_preparing", "eu-ES")).toBe("Prestatzen");
+  expect(t("counter.floor_parked_heading", "eu-ES")).toBe("Aparkatuta");
+});

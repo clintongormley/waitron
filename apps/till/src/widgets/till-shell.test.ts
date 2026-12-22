@@ -517,6 +517,7 @@ it.each([
   ["ca-ES", "Tauler", NEW_TAB_LINK_LABELS.ca],
   ["ca-ES-valencia", "Tauler", NEW_TAB_LINK_LABELS.valencia],
   ["gl-ES", "Panel", NEW_TAB_LINK_LABELS.gl],
+  ["eu-ES", "Kontrol-panela", NEW_TAB_LINK_LABELS.eu],
 ])("offers one new-tab link to Dashboard in %s", async (locale, label, announcement) => {
   const before = currentLocale();
   setLocale(locale);

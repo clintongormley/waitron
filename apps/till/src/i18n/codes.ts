@@ -135,7 +135,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Non se puido completar a acción. A pantalla actualizouse.",
   },
   "device_zones.invalid": {
-    "eu-ES": "Gailuak erakutsiko dituen eremuak edo horien arteko hasierako eremua falta dira.",
+    "eu-ES": "Gailu honetarako eremuen hautapena edo hasierako eremua ez da baliozkoa.",
     en: "Choose the zones this device shows and a starting zone from that list.",
     es: "Elige las zonas que muestra este dispositivo y una zona inicial de esa lista.",
     "ca-ES": "La selecció de zones o la zona que s’obre primer no és vàlida.",
@@ -1951,7 +1951,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Outro dispositivo está a cobrar con tarxeta nese lector.",
   },
   "device_profile.not_approved": {
-    "eu-ES": "Gailu honek ezin du dagoeneko profil horretara aldatu.",
+    "eu-ES": "Gailu honek jada ezin du profil horretara aldatu.",
     en: "This device can no longer switch to that profile.",
     es: "Este dispositivo ya no puede cambiar a ese perfil.",
     "ca-ES": "Aquest dispositiu ja no pot canviar a aquest perfil.",
@@ -2031,7 +2031,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   // Its "Tell a manager" is the owner's stated exception to never sending the person elsewhere: a
   // waiter at a stopped till has no step of their own (2026-11-06, A1384).
   "storage.disk_full": {
-    "eu-ES": "Ez da gorde. Waitron zerbitzariak ez du lekurik diskoan.",
+    "eu-ES": "Ez da gorde. Waitron zerbitzariak ez du lekurik diskoan. Abisatu arduradun bati.",
     en: "Not saved: the box is out of disk space. Tell a manager.",
     es: "No se ha guardado: el servidor no tiene espacio en disco. Avisa al encargado.",
     "ca-ES": "No s’ha desat perquè el servidor no té espai al disc. Avisa un responsable.",
@@ -2101,7 +2101,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": galicianRecovery["server.waiting_sales"],
   },
   "server.internal": {
-    "eu-ES": "Eskaerak huts egin du, saiatu berriro.",
+    "eu-ES": "Eragiketak huts egin du, saiatu berriro.",
     en: "Request unsuccessful, please try again.",
     es: "No se pudo completar la solicitud. Inténtalo de nuevo.",
     "ca-ES": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
