@@ -4,8 +4,7 @@ import type { TillApp } from "../src/till-app.js";
 import type { BillRow } from "../src/api/find-bill-types.js";
 import { billOptions, billRow, listPage } from "./find-bill-fixtures.js";
 import type { TillFindBillDialog } from "../src/widgets/find-bill-dialog.js";
-import type { TillPresentedPayDialog } from "../src/widgets/presented-pay-dialog.js";
-import type { Tender } from "../src/api/payments-api.js";
+
 import { t } from "../src/i18n/t.js";
 
 /** Takes cash in the open Pay window: `tendered` is what the guest hands over. */
@@ -99,16 +98,6 @@ export async function backFromCash(host: LitElement): Promise<void> {
   await settle(host);
 }
 
-/** Expects the presented payment window, for a reader-only bill or an unanswered whole payment. */
-export async function openFoundPay(form: TillFindBillDialog): Promise<TillPresentedPayDialog> {
-  root(form).querySelector<HTMLElement>("[data-pay]")!.click();
-  const app = form.getRootNode() as ShadowRoot;
-  await vi.waitFor(() => expect(app.querySelector("till-presented-pay-dialog")).not.toBeNull());
-  const pay = app.querySelector("till-presented-pay-dialog")!;
-  await settle(pay);
-  return pay;
-}
-
 export async function openSharedFoundPay(form: TillFindBillDialog) {
   root(form).querySelector<HTMLElement>("[data-pay]")!.click();
   const app = form.getRootNode() as ShadowRoot;
@@ -137,24 +126,6 @@ export async function collectFindBillCashExact(form: TillFindBillDialog): Promis
 export async function submitFoundCash(pay: LitElement) {
   await vi.waitFor(() => expect(cashFoot(pay).disabled).toBe(false));
   await pressCashFoot(pay);
-}
-
-/** Sends a tender through the presented payment window. */
-export async function payFound(
-  form: TillFindBillDialog,
-  tender: Tender,
-): Promise<TillPresentedPayDialog> {
-  const app = form.getRootNode() as ShadowRoot;
-  const pay = app.querySelector("till-presented-pay-dialog") ?? (await openFoundPay(form));
-  const { method, amount, ...card } = tender;
-  pay.dispatchEvent(
-    new CustomEvent("presented-pay", {
-      detail: method === "cash" ? { method, tendered: amount } : { method: "manual", ...card },
-      bubbles: true,
-      composed: true,
-    }),
-  );
-  return pay;
 }
 
 async function findTableBill(el: TillApp, api: object, bill: Partial<BillRow> = {}) {
@@ -205,14 +176,13 @@ export async function openHeldPayment(el: TillApp, api: object) {
 /**
  * Opens Find a bill (unless it is open) and its window on the table's bill, wo-4, owing €120.00
  * unless `bill` changes the found row, and pays what it owes in cash from the Pay its Pay button
- * opens; returns that Pay. `api` is the app's API, given the reads Find a bill makes.
+ * opens. `api` is the app's API, given the reads Find a bill makes.
  */
 export async function payFoundTableBill(el: TillApp, api: object, bill: Partial<BillRow> = {}) {
   const { flush } = await import("./bill-pay-app.js");
   const form = await findTableBill(el, api, bill);
-  const pay = await payFound(form, { method: "cash", amount: bill.stillOwed ?? "120.00" });
+  await collectFindBillCashExact(form);
   await flush(el);
-  return pay;
 }
 
 /** Types `reference` as Other card machine's operation number, on the Pay that shows it. */

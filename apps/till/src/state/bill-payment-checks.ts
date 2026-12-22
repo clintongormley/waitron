@@ -255,7 +255,7 @@ export class BillPaymentChecks {
     this.billPaying = { ...open, refusal: null, taken: null, refunded: null, busy: true };
     try {
       // A dialog reopened on a held payment was opened without saving the New order.
-      if (open.surface === "table" && !(await this.shared.flushDraft())) {
+      if ((open.surface === "table" || open.found) && !(await this.shared.flushDraft())) {
         const now = this.actions.billPayingNow(open.id);
         if (now !== null)
           this.billPaying = { ...now, busy: false, refusal: this.host.saidInDialog() };

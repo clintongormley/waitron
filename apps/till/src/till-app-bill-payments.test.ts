@@ -95,7 +95,7 @@ import {
   expectReaderChecks,
   readerReplies,
 } from "../test/bill-pay-app.js";
-import { payFound, openHeldPayment, takeCash } from "../test/cash-pay.js";
+import { openSharedFoundPay, openHeldPayment, takeCash } from "../test/cash-pay.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
@@ -2543,10 +2543,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
   it.each([false, true])(
     "A773 table Pay replays Find collection after partial=%s refresh",
     async (partial) => {
-      const send = vi
-        .fn()
-        .mockRejectedValueOnce(new TypeError("Failed to fetch"))
-        .mockResolvedValueOnce(invoiceOf("120.00"));
+      const send = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
       const selected = {
         ...billRow({
           workingOrderId: "wo-4",
@@ -2570,7 +2567,8 @@ describe("till-app: a bill payment's refusals and retries", () => {
         .mockResolvedValue([billOf({ status: "placed", receiptAvailable: true })]);
       const { el } = await mountApp({
         getPartyBills: bills,
-        collectOrder: send,
+        takeBillPayment: send,
+        previewBillPayment: vi.fn().mockResolvedValue(keyedCard("120.00")),
         findBillOptions: vi.fn().mockResolvedValue(billOptions),
         listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
         listBills: vi.fn().mockResolvedValue(listPage([selected])),
@@ -2594,16 +2592,24 @@ describe("till-app: a bill payment's refusals and retries", () => {
       });
       await flush(el);
       const recovery = el.shadowRoot!.querySelector<TillFindBillDialog>("till-find-bill-dialog")!;
-      await payFound(recovery, { method: "card", amount: "120.00", externalRef: "original" });
-      await flush(el);
-      const original = structuredClone(send.mock.calls[0]);
-      expect(original).toEqual([
-        "wo-4",
-        { method: "card", amount: "120.00", externalRef: "original", owed: "120.00" },
-        undefined,
-        { billId: "wo-4", editorVersion: 7, draftId: null, draftRevision: null },
-        null,
-      ]);
+      const pay = await openSharedFoundPay(recovery);
+      await type(el, "externalRef", "original");
+      await expect.poll(() => inDialog(el, "[data-pay-continue]")?.disabled).toBe(false);
+      await takeBillPaymentFromDialog(el);
+      await expect.poll(() => pay.confirmationLocked, { timeout: 10000 }).toBe(true);
+      const original = structuredClone(sent()[0]);
+      expect(original).toMatchObject({
+        method: "card",
+        entry: "manual",
+        applied: "120.00",
+        tip: "0.00",
+        externalRef: "original",
+        submissionId: expect.any(String),
+        expectedEdit: { billId: "wo-4", editorVersion: 7, draftId: null, draftRevision: null },
+        shownInvoice: null,
+      });
+      await press(el, "[data-pay-back]");
+      await expect.poll(() => dialog(el)).toBeNull();
       bills.mockResolvedValue([
         billOf({ status: "open", hasPayments: partial, outstanding: "30.00" }),
       ]);
@@ -2613,7 +2619,21 @@ describe("till-app: a bill payment's refusals and retries", () => {
       await flush(el);
       emit(tableOrder(el), "pay-tab", { method: "cash", amount: "40.00" });
       await flush(el);
-      expect(send.mock.calls).toEqual([original, original]);
+      expect(send).toHaveBeenCalledTimes(3);
+      send.mockResolvedValue(
+        takenOf(
+          { method: "card", entry: "manual", applied: "120.00", tendered: null, change: null },
+          { status: "settled", outstanding: "0.00", received: "120.00" },
+          invoiceOf("120.00"),
+        ),
+      );
+      await openDialog(el, "rest");
+      expect(dialog(el)!.confirmationLocked).toBe(true);
+      await press(el, "[data-pay-confirm]");
+      expect(send.mock.calls.map((call) => call.slice(0, 2))).toEqual(
+        Array(4).fill(["wo-4", original]),
+      );
+      expect(api.collectOrder).not.toHaveBeenCalled();
       expect(api.recordSale).not.toHaveBeenCalled();
       expect(
         el.shadowRoot!.querySelector<HTMLElementTagNameMap["till-ticket-view"]>(

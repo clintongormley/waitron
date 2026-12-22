@@ -595,13 +595,24 @@ describe("the document choice on a handheld", () => {
 
   it("collecting a bill through Find a bill on a handheld opens the document choice", async () => {
     const { el } = await mountApp(
-      onPhone({ collectOrder: vi.fn().mockResolvedValue(simplified()) }),
+      onPhone({
+        previewBillPayment: vi.fn().mockResolvedValue(cash("120.00", "0.00")),
+        takeBillPayment: vi
+          .fn()
+          .mockResolvedValue(
+            takenOf(
+              { applied: "120.00", tendered: "120.00", change: "0.00" },
+              { status: "settled", received: "120.00", outstanding: "0.00" },
+              simplified(),
+            ),
+          ),
+      }),
     );
     await openPhoneTable(el);
 
     await payFoundTableBill(el, api, { invoiceNumber: null });
 
-    expect(vi.mocked(api.collectOrder)).toHaveBeenCalledOnce();
+    expect(vi.mocked(api.takeBillPayment)).toHaveBeenCalledOnce();
     await vi.waitFor(() => expect(documentChoice(el)).not.toBeNull());
     expect(ticketView(el)).toBeNull();
   });

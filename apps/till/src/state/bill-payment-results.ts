@@ -833,6 +833,7 @@ export class BillPaymentResults {
             readerMakesSlip,
             dishes: paidDishes(asked, open.lines),
             shown: structuredClone({
+              ...(open.found && open.printed ? { printed: true as const } : {}),
               asked: {
                 ...asked,
                 machineName: listedMachineName(asked.card, this.app.otherCardMachines()),

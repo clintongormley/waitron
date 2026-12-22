@@ -1,6 +1,6 @@
 import { pastEarlyPress } from "./widgets/early-press.test-helpers.js";
 import { spanishKilogram } from "../test/i18n/till-app-text.js";
-import { balanceOf, invoiceOf, type as typePay } from "../test/bill-pay-app.js";
+import { balanceOf, cash, invoiceOf, type as typePay } from "../test/bill-pay-app.js";
 import { payFoundTableBill } from "../test/cash-pay.js";
 import {
   current,
@@ -349,7 +349,9 @@ describe("A773 Pay saves the bill's New order before payment", () => {
         ...till(),
         capabilities: ["print-receipt", "take-cash"] as CapabilityFlag[],
       }),
-      collectOrder: vi.fn().mockRejectedValue(unsent),
+      getBillBalance: vi.fn().mockResolvedValue(balanceOf({ total: "3.00", outstanding: "3.00" })),
+      previewBillPayment: vi.fn().mockResolvedValue(cash("3.00", "0.00")),
+      takeBillPayment: vi.fn().mockRejectedValue(unsent),
       saveDraft: vi.fn(async (...args: Parameters<typeof save>) => {
         await pending.promise;
         return save(...args);
@@ -360,13 +362,13 @@ describe("A773 Pay saves the bill's New order before payment", () => {
     await payFoundTableBill(el, api, { invoiceNumber: null, total: "3.00", stillOwed: "3.00" });
     try {
       expect(api.saveDraft).toHaveBeenCalledOnce();
-      expect(api.collectOrder).not.toHaveBeenCalled();
+      expect(api.takeBillPayment).not.toHaveBeenCalled();
     } finally {
       pending.resolve();
     }
     await flush(el, 8);
     expect(savedLines()).toEqual(["offer-beer ×1"]);
-    expect(api.collectOrder).toHaveBeenCalledOnce();
+    expect(api.takeBillPayment).toHaveBeenCalledOnce();
     expect(api.submitDraft).not.toHaveBeenCalled();
   });
 
