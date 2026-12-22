@@ -2902,6 +2902,21 @@ describe("a link entry", () => {
     expect(el.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false);
   });
 
+  it("opens a wt-button link once on Space and closes the menu", async () => {
+    const el = (await mount(
+      '<wt-row-actions label="Account"><wt-button href="#hours">My hours</wt-button></wt-row-actions>',
+    )) as WtRowActions;
+    const button = el.querySelector("wt-button")!;
+    await button.updateComplete;
+    const clicked = vi.fn((event: Event) => event.preventDefault());
+    button.addEventListener("click", clicked);
+    el.show();
+    button.focus();
+    await userEvent.keyboard(" ");
+    expect(clicked).toHaveBeenCalledTimes(1);
+    expect(el.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false);
+  });
+
   it("opens its page on Enter when not disabled", async () => {
     const { el, link } = await mountLinkAndButton();
     const popup = el.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
