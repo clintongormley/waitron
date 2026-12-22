@@ -1,3 +1,4 @@
+import { usedByPayment } from "./closed-bill-money.js";
 import { remainingKeptTip } from "./kept-tip-shares.js";
 import { assertStillSignedIn } from "./till-session.js";
 import { requireEconomicWrite } from "./trading-admission.js";
@@ -446,7 +447,12 @@ export async function refundPayment(
         }
 
         const held = await readOnePaymentMoney(tx, payment);
-        const available = heldLimit === undefined ? held.netApplied : centsToDecimal(heldLimit);
+        const available =
+          heldLimit !== undefined
+            ? centsToDecimal(heldLimit)
+            : payment.held > 0 && !req.keptTip
+              ? centsToDecimal(usedByPayment(tx, [payment]).get(payment.id) ?? 0)
+              : held.netApplied;
         const [refundable, refundableTip] =
           payment.state !== "received"
             ? [ZERO, ZERO]

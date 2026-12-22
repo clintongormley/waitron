@@ -5,8 +5,7 @@ import { and, eq, exists, inArray, isNull, lt, or, sql, type SQL } from "drizzle
 import { billPayments, parties, readVenueClock, sales, workingOrders } from "@waitron/db";
 import type { AlertSource, OngoingAlert } from "@waitron/module";
 import { businessDayAt, businessDayBounds, centsToDecimal, partyTablesName } from "@waitron/shared";
-import { excessRefunds } from "./closed-bill-money.js";
-import { readBillBalance } from "./bill-balance.js";
+import { excessRefunds, undecidedCentsSql } from "./closed-bill-money.js";
 import { readBillExcess } from "./bill-payment-rows.js";
 import { refusalOrderName } from "./current-order-label.js";
 import { readPartyTables } from "./orders-list.js";
@@ -32,6 +31,7 @@ export function overpaidBillAlertSource(): AlertSource {
             billName: workingOrders.billName,
             billNumber: workingOrders.billNumber,
             source: sales.source,
+            undecided: sql<number>`case when working_orders.status = 'settled' then ${undecidedCentsSql(sql`sales.id`, sql`working_orders.id`)} else 0 end`,
           })
           .from(workingOrders)
           .leftJoin(parties, eq(parties.id, workingOrders.partyId))
@@ -89,7 +89,7 @@ export function overpaidBillAlertSource(): AlertSource {
         if (table === "") continue;
         const excess =
           bill.status === "settled"
-            ? (await readBillBalance(tx, bill.id, { now: null })).overpaid
+            ? centsToDecimal(bill.undecided)
             : bill.reopened
               ? await reopenedOverpaid(tx, bill.id)
               : (await readBillExcess(tx, bill.id, { receivedOnly: true })).excess;

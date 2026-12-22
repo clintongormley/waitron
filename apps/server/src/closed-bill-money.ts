@@ -28,12 +28,40 @@ export function heldCentsSql(bill: SQL) {
     and hp.state = 'received' and hp.held > 0)`;
 }
 
-// A separate return of the meal must not consume the hold. Only an increase
-// on a corrected receipt can use it, and only up to the amount still due.
-function usedCentsSql(sale: SQL, bill: SQL) {
-  return sql`min(${heldCentsSql(bill)}, max(0, ${beforeHeldSql(sale, bill)}),
-    max(0, (select coalesce(sum(rc.total + ${deductedBySql(sql`rc.id`)}), 0)
-      from sales rc where ${correctivesOf(sql`rc`, sale)} and not ${givenBackSql(sql`rc`)})))`;
+// Before the first reopening, refunding the meal leaves the hold separate.
+// Reopening puts all the money towards the bill, even if its price is unchanged.
+export function usedCentsSql(sale: SQL, bill: SQL) {
+  return sql`case when exists (select 1 from bill_reopenings ru where ru.working_order_id = ${bill})
+    then min(${heldCentsSql(bill)}, max(0, ${beforeHeldSql(sale, bill)})) else 0 end`;
+}
+
+// Use the oldest money first, leaving the newest available to return.
+export function usedByPayment(
+  tx: Transaction,
+  payments: readonly { held: number; workingOrderId: string }[],
+) {
+  const result = new Map<string, number>();
+  for (const id of new Set(
+    payments.filter((row) => row.held > 0).map((row) => row.workingOrderId),
+  )) {
+    let left =
+      tx.get<{ used: number }>(
+        sql`select ${usedCentsSql(sql`s.id`, sql`s.working_order_id`)} as used from sales s where s.working_order_id = ${id}`,
+      )?.used ?? 0;
+    if (left <= 0) continue;
+    const rows = tx.all<{
+      id: string;
+      cents: number;
+    }>(sql`select hp.id, ${heldShareSql(sql`hp`)} as cents from bill_payments hp
+      where hp.working_order_id=${id} and hp.state='received' and hp.held>0 order by hp.received_at,hp.rowid`);
+    for (const row of rows) {
+      const share = Math.min(left, row.cents);
+      if (share <= 0) continue;
+      result.set(row.id, share);
+      left -= share;
+    }
+  }
+  return result;
 }
 
 export function undecidedCentsSql(sale: SQL, bill: SQL) {
