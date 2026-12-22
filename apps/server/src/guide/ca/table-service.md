@@ -64,7 +64,7 @@ sobre el tiquet. Tria **Cobra** per activar el lector connectat o **Efectiu** pe
 donat el client. Abans del cobrament següent, comprova **Pagat** i **Queda per pagar** a sota de la comanda.
 El total inclou tot el que hi afegeixis. Si has cobrat de més per una comanda, **Cobra** torna a aparèixer quan hi ha
 un import pendent. Per retornar un excés de cobrament o quedar-te’l com a propina després d’editar la comanda,
-toca la icona de casa o prem **Enrere** per desar els canvis i torna a obrir la comanda.
+fes servir el botó de tornar enrere del navegador per desar els canvis i torna a obrir la comanda.
 
 Per acabar un menú de 0,00 € al Taulell, tria **Cobra** i després **Confirma el cobrament**.
 
@@ -638,7 +638,7 @@ En un tiquet anterior, tria **Retorna**. **Què es retorna?** ofereix tres opcio
   servides, retorna primer les cancel·lades. Torna a obrir Retorna per descomptar de les servides.
   Tria **Un import** per retornar més del que valen els plats que has triat.
 - **Un import**. Introdueix l’import a **Retorna** amb el teclat numèric, fins al saldo indicat.
-- **La propina**. Retorna una part o tots els diners que el client ha pagat de més al compte.
+- **Pagat de més**. Retorna una part o tots els diners que el client ha pagat de més al compte.
 
 En un tiquet de taula del qual ja s’han descomptat pagaments amb tiquet o factura propis, llevat del pagament d’una
 reserva, **Retorna** també pot retornar l’import d’aquests pagaments després de retornar els del mateix tiquet. Aleshores, els tiquets o factures d’aquells pagaments
@@ -724,7 +724,7 @@ deixes plats en espera per a més tard.
 
 En un mòbil, toca **Comanda** al peu de **Carta** per tornar al mateix compte. També pots fer servir
 el botó o el gest de tornar enrere del navegador. **Taules**, a la comanda, sempre et torna a les taules,
-sigui com sigui que hagis obert el compte. **Taulell** et torna a la pantalla des d’on l’has obert.
+sigui com sigui que hagis obert el compte.
 
 En un mòbil o una caixa, si hi ha una finestra oberta damunt de la comanda, Enrere tanca la finestra i et deixa a la
 comanda.
@@ -863,8 +863,8 @@ En una comanda de taulell ja enviada, tria **⋮** → **Tanca sense cobrar**. R
 queden al compte. Si algun consta com a servit, pots registrar l’import impagat.
 Si cap no consta com a servit, pots anul·lar la comanda.
 
-Si has enviat la comanda abans de cobrar, hi pots afegir més plats. El botó d’inici i el de
-tornar enrere del navegador els desen sense enviar-los a la cuina. Cerca **sense enviar** a
+Si has enviat la comanda abans de cobrar, hi pots afegir més plats. El botó de
+tornar enrere del navegador els desa sense enviar-los a la cuina. Cerca **sense enviar** a
 **En preparació**. Envia o treu els plats afegits abans de cobrar. Fes servir
 **Envia** per enviar la nova tanda a la cuina. Si abans has registrat les al·lèrgies d’un comensal,
 selecciona’n els plats nous quan se’t demani.
@@ -1050,8 +1050,7 @@ Pots donar un nom a un compte pagat i imprimir-ne una còpia si té tiquet. Tamb
 Amb el teclat, prem Retorn per obrir el selector, fes servir les fletxes amunt i avall per arribar al compte i prem
 Retorn per mostrar-lo. Inici i Fi et porten a la primera i a l’última opció. Esc tanca la llista.
 
-Si la carta és oberta en un dispositiu de mà, toca primer **Comanda**. Toca la icona de casa a dalt de la comanda per
-tornar a Taules o al Taulell si hi has obert la comanda.
+Toca **Taules** a la barra de baix per tornar a les taules.
 
 Toca **⋮** i després el nom de la taula a la primera fila per obrir el menú de la taula. La capçalera mostra la taula
 i l’hora en què s’hi han assegut els clients. **Comensals** en mostra el nombre i **Posa un nom al grup** en mostra el nom desat.
@@ -1130,7 +1129,8 @@ en aquesta taula.** damunt del peu. **Cobra** mostra un compte
 impagat a la pantalla perquè el puguis cobrar. **Imprimeix el compte**, quan apareix, posa el compte a la
 pantalla i l’imprimeix, o llista els plats encara pendents de servir.
 
-Si has cobrat de més en un compte, tria **Retorna** o **Conserva com a propina** a **Tanca la taula**.
+Si has cobrat de més en un compte obert, tria **Retorna** o **Conserva com a propina** a **Tanca la taula**.
+Si el compte ja està tancat i l’excés es pot retornar, tria **Retorna**.
 Quan conserves tot el que has cobrat de més com a propina, es registren el teu nom i l’hora.
 Quan hagis liquidat tots els comptes, torna a triar **Tanca la taula**.
 
@@ -1665,7 +1665,7 @@ Si el client vol un altre plat, comença una **Comanda nova**. **Lliurada** apar
 Per reprendre una comanda d’algú de l’equip, cerca-la a **Aparcades** aquí o a **Totes les zones**.
 Comprova qui la va aparcar i quan,
 i toca la comanda per reprendre-la.
-**Comanda nova**, al peu, obre una cistella. Toca la icona de casa o prem **Enrere** per tornar a la llista.
+**Comanda nova**, al peu, obre una cistella. Fes servir el botó de tornar enrere del navegador per tornar a la llista.
 Si a la cistella hi ha plats que no has cobrat ni enviat, Waitron aparca la comanda automàticament.
 Si tanques la sessió o es bloqueja la caixa mentre prens una comanda del Taulell, Waitron també intenta aparcar-la.
 Si la caixa no pot desar amb la comanda l’opció de factura o la llengua del tiquet, conserva la cistella

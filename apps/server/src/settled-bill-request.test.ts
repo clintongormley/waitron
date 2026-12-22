@@ -14,7 +14,7 @@ import {
 } from "./testing/bill-venue.js";
 import { splitPartyBill } from "./testing/serve-line.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
-import { revisionOf } from "./testing/split-after-print-fixture.js";
+import { reopenInPlace, revisionOf } from "./testing/split-after-print-fixture.js";
 import "./errors.js";
 
 // A party's "bill requested" mark, and its settled stamp, wait for a settled bill that a refund
@@ -27,10 +27,13 @@ useVenueDb({
   timeoutMs: 60_000,
   setup: async (db) => {
     venue = await provisionBillVenue(db);
+    db.run(sql`update device_profiles set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
+      where name = 'Counter till'`);
   },
 });
 
-const { pay, refund, leaveUnpaid } = settledBillSteps(() => venue);
+const { pay, refund, leaveUnpaid, discountDish, closeReopenedByPrint, expectHeldOverpaid } =
+  settledBillSteps(() => venue);
 
 const requestOf = (partyId: string) =>
   venue.db.all<{ requested: string | null; settled: string | null }>(
@@ -96,6 +99,23 @@ describe("a party's bill request with a settled bill a refund left owing", () =>
 
     expect(requestOf(partyId).requested).toBeNull();
   });
+});
+
+it("clears once the other bill is paid, though bill A closed again paid over by €5", async () => {
+  const { partyId, tabId: billA } = await seatedWith(venue, "Octopus", "Croquettes");
+  const { billId: billB } = await inTx(venue, (tx) =>
+    splitPartyBill(tx, venue.cfg, billA, [{ lineNo: 2 }]),
+  );
+  await pay(billA, "card", "20.00");
+  expect((await reopenInPlace(venue, billA)).status).toBe(200);
+  expect((await discountDish(billA, "Octopus", "5.00")).status).toBe(200);
+  await closeReopenedByPrint(billA);
+  await requestTheBill(partyId);
+
+  await pay(billB, "cash", "10.00");
+
+  expect(requestOf(partyId)).toEqual({ requested: null, settled: expect.any(String) });
+  await expectHeldOverpaid(billA, "5.00");
 });
 
 it("a bill paid in full, its bill asked for, reads no closed bill's money as it settles", async () => {

@@ -14,7 +14,7 @@ import {
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { trackDialog } from "./track-dialog.js";
 import { SidewaysFoot } from "./sideways-foot.js";
-import { money, type EarlierPress, type RefundFoot } from "./give-back-result.js";
+import { money, refusalLines, type EarlierPress, type RefundFoot } from "./give-back-result.js";
 import { giveBackDialogStyles, typedAmountEntryStyles } from "./give-back-styles.js";
 import { fill, t } from "../i18n/t.js";
 import type { TillApi } from "../api/client.js";
@@ -34,6 +34,7 @@ import type {
 } from "../api/give-back-types.js";
 import { choiceRow, focusFirstControl } from "./give-back-lines.js";
 import { refundReadNotice } from "./give-back-read.js";
+import { extraPayout } from "./refund-payout.js";
 import {
   refundChoices,
   detailErrors,
@@ -275,9 +276,6 @@ export class TillGiveBackDialog extends LitElement {
         way.way === this.draft.way &&
         (this.draft.cashInstead ? way.cashInstead?.available : usable(way)),
     );
-  }
-  #extraPaid(): string {
-    return sumDecimals(this.view!.ways.map((way) => decimal(way.extraLeft)));
   }
   #limit(details = false) {
     return refundLimit(this.purpose, this.view!, this.#way(), this.draft, details);
@@ -685,19 +683,18 @@ export class TillGiveBackDialog extends LitElement {
   #choiceRow(purpose: GiveBackPurpose) {
     const hint =
       purpose === "extra"
-        ? t("give_back.extra_hint").replace("{amount}", () => money(this.#extraPaid()))
+        ? t("give_back.extra_hint").replace("{amount}", () => money(this.view!.extraPaid))
         : t(`give_back.${purpose}_hint`);
-    return choiceRow(
-      purpose,
-      hint,
-      this.view!.choices[purpose],
-      () => this.#choose(purpose),
-      this.#waitText,
-    );
+    return choiceRow(purpose, hint, this.view!.choices[purpose], () => this.#choose(purpose));
   }
   #choices(view: GiveBackView) {
-    const shown = PURPOSES.filter((purpose) => purpose !== "extra" || positive(this.#extraPaid()));
-    const error = this.sendRefusal === null ? "" : this.#sendRefusalText(this.sendRefusal);
+    const shown = PURPOSES.filter(
+      (purpose) => purpose !== "extra" || positive(this.view!.extraPaid),
+    );
+    const error = refusalLines(
+      this.sendRefusal === null ? "" : this.#sendRefusalText(this.sendRefusal),
+      shown.map((purpose) => view.choices[purpose].reason).map((r) => (r ? this.#waitText(r) : "")),
+    );
     const recovery = recoveryLinkOf(
       this.sendRefusal ??
         shown.map((purpose) => view.choices[purpose].reason).find((r) => recoveryText(r ?? null)) ??
@@ -789,8 +786,6 @@ export class TillGiveBackDialog extends LitElement {
           takesCash: this.capabilities.includes("take-cash"),
         },
         this.draft.cashInstead,
-        total,
-        answer?.leftUnderWay,
         (cashInstead) => this.#set({ cashInstead }),
         this.confirming || this.sending,
         answer?.needs.includes("sale.refund") === true,
@@ -805,18 +800,17 @@ export class TillGiveBackDialog extends LitElement {
           this.#set({ corrective: chosenDelivery(answer?.corrective, delivery) ?? null }),
       )}`,
       footer: refundMethodActions(
-        [
+        refusalLines(
           ownAmountError ?? message,
           invalidAmount || amountRefusal(sent) ? t("give_back.change_amount") : "",
-        ]
-          .filter(Boolean)
-          .join(" "),
+        ),
         recoveryLinkOf(sent ?? refusal),
         total === null ? null : money(total),
         answer !== null,
         this.confirming || this.sending,
         !this.#chosen() || invalidAmount,
         () => void this.#confirm(),
+        extraPayout(purpose, this.#way(), this.draft.cashInstead, total),
       ),
     };
   }

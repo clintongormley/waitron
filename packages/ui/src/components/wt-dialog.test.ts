@@ -1065,10 +1065,45 @@ test("keeps a link its footer actions' message carries, beside another row's wor
   await second!.updateComplete;
   await el.updateComplete;
 
-  const message = el.shadowRoot!.querySelector(".footer [data-error]")!;
-  expect(message.textContent!.replace(/\s+/g, " ")).toBe("Open https://box.example. Then save.");
-  expect(message.querySelector("a")?.getAttribute("href")).toBe("https://box.example");
+  const lines = [...el.shadowRoot!.querySelectorAll(".footer [data-error]")];
+  expect(lines.map((line) => line.textContent!.replace(/\s+/g, " "))).toEqual([
+    "Open https://box.example.",
+    "Then save.",
+  ]);
+  expect(lines[0]!.querySelector("a")?.getAttribute("href")).toBe("https://box.example");
 });
+
+test.each([
+  ["one footer row's list", ["The records need checking.", "", "The printer is off."], ""],
+  ["two footer rows", "The records need checking.", "The printer is off."],
+])(
+  "draws each thing %s refuses as its own line and sign above the buttons, 12 px apart",
+  async (_, first, second) => {
+    const el = (await mount(`<wt-dialog heading="Refund">
+      <wt-form-actions slot="footer"><button>Check</button></wt-form-actions>
+      <wt-form-actions slot="footer"><button>Close</button></wt-form-actions>
+    </wt-dialog>`)) as Openable;
+    el.open = true;
+    await el.updateComplete;
+    const rows = [...el.querySelectorAll("wt-form-actions")];
+    rows[0]!.error = first;
+    rows[1]!.error = second;
+    await Promise.all(rows.map((row) => row.updateComplete));
+    await el.updateComplete;
+
+    const lines = [...el.shadowRoot!.querySelectorAll<HTMLElement>(".footer > [data-error]")];
+    expect(lines.map((line) => line.textContent)).toEqual([
+      "The records need checking.",
+      "The printer is off.",
+    ]);
+    for (const line of lines)
+      expect(line.querySelector(":scope > [data-danger-icon]")).not.toBeNull();
+    const [one, two] = lines.map((line) => line.getBoundingClientRect());
+    expect(two!.top - one!.bottom).toBe(12);
+    const button = el.querySelector("button")!.getBoundingClientRect();
+    expect(button.top - two!.bottom).toBe(12);
+  },
+);
 
 /** The distinct lines `element`'s text sits on. */
 function linesOf(element: Element): number {
@@ -2722,6 +2757,26 @@ test("scrolls a body row's new message into view when the row lies above the vis
   expect(body.scrollTop).toBeLessThan(scrolled);
 });
 
+test("scrolls every line of a body row's new list of messages into view when the row lies below the visible body", async () => {
+  const { el, body } = await openAtPhoneSize(
+    '<input name="note" /><div style="height: 1800px">Lines</div><wt-form-actions style="position: static"><button>Check</button></wt-form-actions><div style="height: 1800px">More lines</div>',
+  );
+  const row = el.querySelector("wt-form-actions")!;
+  expect(row.getBoundingClientRect().top).toBeGreaterThan(body.getBoundingClientRect().bottom);
+  row.error = ["Check the name.", "Check the price."];
+  await row.updateComplete;
+  const lines = [...row.shadowRoot!.querySelectorAll("[data-error]")];
+  expect(lines).toHaveLength(2);
+  await vi.waitFor(() => {
+    const frameBox = body.getBoundingClientRect();
+    for (const line of lines) {
+      const box = line.getBoundingClientRect();
+      expect(box.top).toBeGreaterThanOrEqual(frameBox.top);
+      expect(box.bottom).toBeLessThanOrEqual(frameBox.bottom);
+    }
+  });
+});
+
 test("leaves a field being typed in where it is when the message of a body row above the view changes", async () => {
   const { row, field } = await openScrolledPastRow();
   const at = field.getBoundingClientRect().top;
@@ -3839,6 +3894,18 @@ test.each([false, true])(
     expect(footLine(el)!.textContent).toBe("The card was declined.");
   },
 );
+
+test("makes a long second footer line a tab stop, as it does a long first one", async () => {
+  const words = Array.from({ length: 30 }, () => "The card was declined and nothing was taken.");
+  const el = await footed("<p>Choose how this is paid</p>", "");
+  const actions = el.querySelector("wt-form-actions")!;
+  actions.error = ["The printer is off.", words.join(" ")];
+  await actions.updateComplete;
+  await el.updateComplete;
+  const [, long] = el.shadowRoot!.querySelectorAll<HTMLElement>(".footer > .form-message");
+  await vi.waitFor(() => expect(long!.tabIndex).toBe(0));
+  expect(long!.scrollHeight).toBeGreaterThan(long!.clientHeight);
+});
 
 test("a window leaves the line of a row in a window nested in it to that window", async () => {
   const words = Array.from({ length: 30 }, () => "The card was declined and nothing was taken.");

@@ -87,7 +87,8 @@ const sheet = (el: TillGiveBackDialog) =>
   choiceRoot(el)?.querySelector("till-corrective-sheet") ?? null;
 const inSheet = <T extends Element = HTMLElement>(el: TillGiveBackDialog, selector: string) =>
   sheet(el)!.shadowRoot!.querySelector<T>(selector);
-const bottom = (el: TillGiveBackDialog) => root(el).querySelector("wt-form-actions")!.error;
+const bottom = (el: TillGiveBackDialog) =>
+  [root(el).querySelector("wt-form-actions")!.error].flat().join("\n");
 const asked = (api: ReturnType<typeof fakeGiveBackApi>) =>
   api.giveBack.mock.calls.map(([, body]) => body.request);
 /** What a press sends when staff keep {@link A4}'s way. */

@@ -1,15 +1,12 @@
 import { css, html, nothing } from "lit";
-import { formatMoney } from "@waitron/shared";
+import { compareDecimal, decimal, formatMoney, type Decimal } from "@waitron/shared";
+import type { GiveBackPurpose, GiveBackWay } from "../api/give-back-types.js";
+import type { BillPaymentView } from "../api/payments-api.js";
+import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
+import { refundableOf } from "../state/bill-payment.js";
 
 export const cashPayoutStyles = css`
-  [data-cash-payout-note] {
-    background: var(--wt-color-notice-info-tint);
-    color: var(--wt-color-notice-text);
-    padding: var(--wt-space-3);
-    border-radius: var(--wt-radius-md);
-  }
-
   .payout-hint {
     display: block;
     color: var(--wt-color-text-muted);
@@ -53,15 +50,44 @@ export function cashPayoutAmountText(amount: string) {
   return fill(t("refund_payout.amount"), { amount: formatMoney(amount, currentLocale()) });
 }
 
-export function cashPayoutNote(amount: string | null, forCard = true) {
-  return amount === null
-    ? nothing
-    : html`<p data-cash-payout-note>
-        <strong>${cashPayoutAmountText(amount)}</strong>
-        ${t(forCard ? "refund_payout.drawer" : "refund_payout.cash_drawer")}
-      </p>`;
-}
-
 export function cashPayoutRefusal(code: string): string | undefined {
   return code === "drawer.no_printer" ? t("refund_payout.no_drawer") : undefined;
+}
+
+export type RefundPayout = "card" | "cash";
+
+/** Where a refund of `amount` goes, named only when the one payment it takes from holds all of
+ * it: a refund takes no more than its one payment holds. */
+function wholePayout(card: boolean, held: string, amount: Decimal): RefundPayout | undefined {
+  if (compareDecimal(decimal(held), amount) < 0) return undefined;
+  return card ? "card" : "cash";
+}
+
+export function overpaidPayout(
+  payment: BillPaymentView | undefined,
+  excess: string,
+): RefundPayout | undefined {
+  if (payment === undefined || payment.method === "booking_advance") return undefined;
+  return wholePayout(payment.method === "card", refundableOf(payment).applied, decimal(excess));
+}
+
+export function extraPayout(
+  purpose: GiveBackPurpose | null,
+  way: GiveBackWay | undefined,
+  cashInstead: boolean,
+  amount: Decimal | null,
+): RefundPayout | undefined {
+  if (purpose !== "extra" || way === undefined || amount === null) return undefined;
+  return wholePayout(way.way !== "cash" && !cashInstead, way.extraLeft, amount);
+}
+
+/** `plain` when where the money goes is not known. */
+export function refundText(amount: string, payout: RefundPayout | undefined, plain: StringKey) {
+  const key =
+    payout === undefined
+      ? plain
+      : payout === "card"
+        ? "give_back.uw_card_any"
+        : "give_back.uw_cash";
+  return fill(t(key), { amount });
 }

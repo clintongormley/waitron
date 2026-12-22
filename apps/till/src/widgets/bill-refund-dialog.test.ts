@@ -253,14 +253,14 @@ it("asks for an ordinary reason and approval above the excess", async () => {
   ]);
 });
 
-it("shows the drawer notice when one cash payment can refund the excess", async () => {
+it("shows no cash summary when one cash payment can refund the excess", async () => {
   const el = await mount({ suggested: "10.00" });
-  expect(text(root(el).querySelector("[data-cash-payout-note]"))).toBe(
-    "€10.00 will be refunded in cash. The cash drawer opens.",
-  );
+  expect(root(el).querySelector("[data-refund-continue]")).not.toBeNull();
+  expect(root(el).textContent).not.toContain("will be refunded in cash");
+  expect(root(el).textContent).not.toContain("The cash drawer opens.");
 });
 
-it("shows the amount going back in cash and asks for a refund PIN even within the excess", async () => {
+it("shows no cash summary for a card refunded in cash, and asks for a refund PIN even within the excess", async () => {
   const el = await mount({
     payment: { ...cardWithTip, entry: "manual" },
     takesCash: true,
@@ -270,11 +270,8 @@ it("shows the amount going back in cash and asks for a refund PIN even within th
   expect(cash, "a cash-capable till offers cash on a card payment").not.toBeNull();
   cash!.click();
   await el.updateComplete;
-  const note = root(el).querySelector("[data-cash-payout-note]")!;
-  expect(text(note)).toContain(
-    "€10.00 will be refunded in cash. The cash drawer opens. The day's totals count it as a cash refund for a card payment.",
-  );
-  expect(getComputedStyle(note).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+  expect(root(el).textContent).not.toContain("will be refunded in cash");
+  expect(root(el).textContent).not.toContain("The cash drawer opens.");
   expect(text(root(el).querySelector("[data-refund-next]"))).toBe(
     "Enter a PIN with Give cash refunds permission",
   );
@@ -284,6 +281,39 @@ it("shows the amount going back in cash and asks for a refund PIN even within th
   expect(asks).toEqual([
     { appliedAmount: "10.00", tipAmount: "0.00", reason: "Charged twice", cashInstead: true },
   ]);
+});
+
+describe("the overpaid refund's main button names only the amount", () => {
+  const card = paymentOf({
+    id: "card",
+    method: "card",
+    applied: "30.00",
+    tendered: null,
+    change: null,
+  });
+  const continueText = (el: TillBillRefundDialog) =>
+    text(root(el).querySelector("[data-refund-continue]"));
+  const overpaid = (payment: BillPaymentView) =>
+    mount({
+      payment,
+      takesCash: true,
+      suggested: "9.50",
+      overpaid: { excess: "9.50", bill: "Bill 1", payments: [payment] },
+    });
+
+  it("keeps the amount alone for a card, with In cash instead on or off", async () => {
+    const el = await overpaid(card);
+    expect(continueText(el)).toBe("Refund €9.50");
+    root(el).querySelector<HTMLInputElement>('input[name="refundPayout"][value="cash"]')!.click();
+    await el.updateComplete;
+    expect(continueText(el)).toBe("Refund €9.50");
+  });
+
+  it("keeps the amount alone for a cash payment", async () => {
+    expect(continueText(await overpaid(paymentOf({ applied: "30.00", tendered: "30.00" })))).toBe(
+      "Refund €9.50",
+    );
+  });
 });
 
 describe.each(["en", "es"] as const)("A803 refund wording (%s)", (locale) => {

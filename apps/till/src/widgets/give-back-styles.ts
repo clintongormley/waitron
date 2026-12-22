@@ -3,7 +3,6 @@ import { fieldFeedbackStyles } from "@waitron/ui";
 import { emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { compactPadWidth } from "./numeric-pad.js";
-import { cashPayoutStyles } from "./refund-payout.js";
 import { choiceStackStyles } from "./choice-styles.js";
 import { helpAnchorStyles } from "./help-badge.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
@@ -70,7 +69,6 @@ export const giveBackStyles = css`
 
 export const giveBackDialogStyles = css`
   ${giveBackStyles}
-  ${cashPayoutStyles}
 
   /* Why, its box, the amount, its keypad and the limit: one column as wide as the compact keypad. */
   .amount-column {

@@ -147,6 +147,7 @@ export function refundPrint(fields: {
   cashInstead?: true;
   cancellationIds?: readonly string[];
   invoiceCorrectionId?: string;
+  extraOf?: number;
 }): string {
   return fingerprint({
     saleId: fields.saleId,
@@ -162,6 +163,7 @@ export function refundPrint(fields: {
     ...(fields.invoiceCorrectionId === undefined
       ? {}
       : { invoiceCorrectionId: fields.invoiceCorrectionId }),
+    ...(fields.extraOf === undefined ? {} : { extraOf: centsToDecimal(fields.extraOf) }),
   });
 }
 
@@ -382,6 +384,7 @@ export async function reserveTenderRefund(
     ...(request.cashInstead ? { cashInstead: true } : {}),
     ...(cancellationIds === undefined ? {} : { cancellationIds }),
     ...(correctionLink === undefined ? {} : { invoiceCorrectionId: correctionLink.id }),
+    ...(request.extraOf === undefined ? {} : { extraOf: moneyCents(request.extraOf, "extraOf") }),
   });
   await resolveTransactionScope(tx, saleId);
   const [earlier] = await tx

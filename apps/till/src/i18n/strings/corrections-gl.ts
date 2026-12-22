@@ -258,7 +258,7 @@ export const galicianCorrections = {
   "give_back.done": "Feito",
   "give_back.done_card": "Devolvéronse {amount} á tarxeta {card}.",
   "give_back.done_card_any": "Devolvéronse {amount} á tarxeta.",
-  "give_back.extra": "A propina",
+  "give_back.extra": "Pago de máis",
   "give_back.extra_amount": "Importe pagado de máis que se devolve",
   "give_back.extra_hint": "Unha parte ou todo o importe de {amount} que se pagou de máis.",
   "give_back.extra_too": "Devolve tamén o importe pagado de máis ({amount})",
@@ -496,7 +496,6 @@ export const galicianCorrections = {
   "refund_payout.amount": "Devolveranse {amount} en efectivo.",
   "refund_payout.card": "Á tarxeta",
   "refund_payout.cash": "En efectivo",
-  "refund_payout.cash_drawer": "Ábrese o caixón.",
   "refund_payout.drawer":
     "Ábrese o caixón. Nos totais do día consta como unha devolución en efectivo dun pagamento con tarxeta.",
   "refund_payout.for_card": "Para esta tarxeta",

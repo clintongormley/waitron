@@ -313,6 +313,34 @@ describe("a wrapping heading in the phone font", () => {
     );
   });
 
+  test.each([
+    [false, "cuts it"],
+    [true, "with keep-back, wraps the short title instead, still centred, and leaves it whole"],
+  ])(
+    "beside a short title, a one-word Back label wider than its usual room: %s %s",
+    async (keep) => {
+      const element = await mountThemed(
+        `<wt-top-bar wrap-heading ${keep ? "keep-back" : ""} heading="Extra paid on top" subtitle="Refund · A/1042" back-label="Adjustments"></wt-top-bar>`,
+        "light",
+      );
+      element.style.setProperty("--wt-font-family", PHONE_FONT);
+      host.style.inlineSize = "390px";
+      await (element as WtTopBar).updateComplete;
+      const back = element.shadowRoot!.querySelector<HTMLElement>(".back-label")!;
+      const title = element.shadowRoot!.querySelector<HTMLElement>(".title")!;
+      expect(back.scrollWidth > back.clientWidth).toBe(!keep);
+      const range = document.createRange();
+      range.selectNodeContents(title);
+      const lines = new Set([...range.getClientRects()].map((line) => Math.round(line.top)));
+      expect(lines.size).toBe(keep ? 2 : 1);
+      const bar = element.getBoundingClientRect();
+      const box = title.getBoundingClientRect();
+      expect(Math.abs(box.left - bar.left - (bar.right - box.right))).toBeLessThan(1);
+      expect(back.getBoundingClientRect().right).toBeLessThanOrEqual(box.left);
+      expect(element.shadowRoot!.querySelectorAll("wt-button:not([inert] *)")).toHaveLength(1);
+    },
+  );
+
   test("keeps a one-line title over its subtitle in a 56 px bar", async () => {
     const element = await mountThemed(
       `<wt-top-bar wrap-heading heading="Cancel the bill" subtitle="Table 4" back-label="Bill 1"></wt-top-bar>`,

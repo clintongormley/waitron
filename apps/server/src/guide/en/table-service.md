@@ -64,7 +64,7 @@ questions. Choose **Charge** to start the connected reader or **Cash** to enter 
 handed over. Check **Paid** and **Still to pay** below the order before taking the next payment.
 The total includes anything you add. If the order was overpaid, **Pay** returns when there is
 money still to pay. To refund or keep an overpayment as a tip after editing the order,
-tap the house or press **Back** to save your changes, then reopen the order.
+use your browser’s Back button to save your changes, then reopen the order.
 
 To finish a €0.00 Counter set menu, choose **Pay**, then **Confirm payment**.
 
@@ -646,7 +646,7 @@ On a past receipt, choose **Refund**. **What is the refund for?** offers three c
   served portions, refund the cancelled portions first. Open Refund again to discount the served ones.
   Choose **An amount** to refund more than the dishes you picked are worth.
 - **An amount**. Type the amount in **Refund** on the keypad, up to the balance shown.
-- **The tip**. Refund some or all of the money the guest paid on top of the bill.
+- **Overpaid**. Refund some or all of the money the guest paid on top of the bill.
 
 On a table's receipt that took off payments with their own receipt or invoice, other than a booking's
 payment, **Refund** can also refund what those payments hold, after the receipt's own payments. Their receipts or invoices are
@@ -732,7 +732,7 @@ you hold dishes for later.
 
 On a phone, tap **Order** at the bottom of **Menu** to return to the same bill. You can also use
 your browser’s Back button or gesture. **Tables** on the order always takes you to the tables,
-however you opened the bill. **Counter** returns to the screen that opened it.
+however you opened the bill.
 
 On a phone or a till, with a window open over the order, Back closes the window and keeps you on the
 order.
@@ -871,8 +871,8 @@ On a sent Counter order, choose **⋮** → **Close without paying**. Check whic
 stay on the bill. If any count as served, you can record the unpaid amount. If none count
 as served, you can cancel the order.
 
-If you sent the order before payment, you can add more dishes. The home button and
-browser Back save them without sending them to the kitchen. Look for **not sent** in
+If you sent the order before payment, you can add more dishes. Browser Back
+saves them without sending them to the kitchen. Look for **not sent** in
 **Preparing**. Send or remove the additions before you take payment. Use
 **Send** to send the new round to the kitchen. If you recorded a guest’s allergies earlier,
 select their new dishes when prompted.
@@ -1061,8 +1061,7 @@ You can name a paid bill. If it has a receipt, you can print a copy or open it w
 With a keyboard, press Enter to open the switcher, use Up and Down to reach a bill, then press
 Enter to show it. Home and End reach the first and last choices. Escape closes the list.
 
-If the menu is open on a handheld, tap **Order** first. Tap the home icon at the top of the order to
-return to Tables, or to Counter if you opened the order there.
+Tap **Tables** in the bar at the bottom to return to your tables.
 
 Tap **⋮**, then the table name in the first row to open the table menu. The heading shows the table
 and seating time. **Guests** shows the guest count and **Name the party** shows the saved name.
@@ -1141,7 +1140,8 @@ is still unpaid.** above the foot. **Take payment** puts an
 unpaid bill on screen so you can take its payment. **Print the bill**, when offered, puts that bill on
 screen and prints it, or lists dishes not yet served.
 
-If a bill is overpaid, choose **Refund** or **Keep as tip** in **Finish table**.
+If an open bill is overpaid, choose **Refund** or **Keep as tip** in **Finish table**.
+If the bill is already closed and can be refunded, choose **Refund**.
 **Keep as tip** records the whole overpayment, who kept it and when.
 When each bill is settled, choose **Finish table** again.
 
@@ -1672,7 +1672,7 @@ If the guest wants another dish, start a **New order**. **Handed over** appears 
 To pick up a colleague’s order, look under **Parked** here or in **All zones**.
 Check who parked it and how long ago,
 then tap the order to resume it.
-**New order** at the bottom starts a basket. Tap the house or press **Back** to return to the list.
+**New order** at the bottom starts a basket. Use your browser’s Back button to return to the list.
 If the basket has unpaid dishes you haven’t sent, Waitron parks the order automatically.
 If you sign out or the till locks while you’re taking a Counter order, Waitron tries to park it too.
 If the till can’t save your invoice choice or receipt language with the order, it keeps the basket

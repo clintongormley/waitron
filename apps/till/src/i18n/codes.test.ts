@@ -1517,6 +1517,28 @@ it("says how much the bill's own payments still hold before a payment on account
   );
 });
 
+it("says a closed bill's overpayment comes back first, in every language the till's refusals have", () => {
+  const params = { money: "9.50" };
+  expect(codeMessage("give_back.overpaid_first", "en", params)).toBe(
+    "This bill was paid €9.50 over its total; that overpayment comes back first.",
+  );
+  expect(codeMessage("give_back.overpaid_first", "es", params)).toBe(
+    `Esta cuenta se pagó con ${formatMoney("9.50", "es")} de más; ese pago de más se devuelve primero.`,
+  );
+  expect(codeMessage("give_back.overpaid_first", "ca-ES", params)).toBe(
+    `Aquest compte es va pagar amb ${formatMoney("9.50", "ca-ES")} de més; aquest excés es retorna primer.`,
+  );
+  expect(codeMessage("give_back.overpaid_first", "ca-ES-valencia", params)).toBe(
+    `Este compte es va pagar amb ${formatMoney("9.50", "ca-ES-valencia")} de més; este excés es retorna primer.`,
+  );
+  expect(codeMessage("give_back.overpaid_first", "gl-ES", params)).toBe(
+    `Esta conta pagouse con ${formatMoney("9.50", "gl-ES")} de máis; ese exceso devólvese primeiro.`,
+  );
+  expect(codeMessage("give_back.overpaid_first", "en", {})).toBe(
+    codeMessage("server.internal", "en"),
+  );
+});
+
 it("says what can still go back from a payment on account's own ticket, naming it, and sends a bill refund to that ticket", () => {
   const ticket = { invoiceNumber: "A/12" };
   expect(codeMessage("tender.refund_of_advance", "en", ticket)).toBe(

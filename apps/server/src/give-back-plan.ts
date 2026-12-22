@@ -27,6 +27,7 @@ import {
 import { wouldCancel } from "./corrective-to-zero.js";
 import { assertTakesTender, type DeviceBinding } from "./device-session.js";
 import {
+  overpaidFirstReason,
   readFacts,
   tenderKind,
   waitsForEarlierPayments,
@@ -45,6 +46,7 @@ import {
   moneyCents,
 } from "./tender-refund-reservation.js";
 import { refundPermission, type RefundOf, type RefundPermission } from "./refund-permission.js";
+import type { RefundableTender } from "./tender-refund-types.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import { anyReceivedOnEarlierDay } from "./trading-day.js";
 import "./errors.js";
@@ -306,21 +308,68 @@ export function fillFrom<T extends { tenderId: string }>(
   return { legs, short: rest };
 }
 
+/** A refund a give-back's refund or extra part writes on one payment, in cents. */
+export interface PartRefund {
+  kind: "refund" | "extra";
+  tenderId: string;
+  applied: number;
+  tip: number;
+  /** On an extra's tip refund, when the extra also takes payment money: the whole extra. */
+  extraOf?: number;
+}
+
+/** The refunds `parts`' refund and extra write on `payments`, in the parts' order, each part taking
+ * from what the ones before it left: a refund takes payment money; an extra takes every payment's
+ * tip first, then payment money as refunds of its own, since a refund carries a tip with payment
+ * money only when that is all the money left. Refused when the payments hold less. */
+export function partRefunds(
+  parts: readonly { kind: string; amount: number }[],
+  payments: readonly Pick<RefundableTender, "tenderId" | "appliedRemaining" | "tipRemaining">[],
+): PartRefund[] {
+  const applied = new Map(payments.map((row) => [row.tenderId, cents(row.appliedRemaining)]));
+  const rows: PartRefund[] = [];
+  for (const { kind, amount } of parts) {
+    if (kind !== "refund" && kind !== "extra") continue;
+    const tips = fillFrom(kind === "extra" ? amount : 0, payments, (row) =>
+      cents(row.tipRemaining),
+    );
+    const meal = fillFrom(kind === "extra" ? tips.short : amount, payments, (row) =>
+      applied.get(row.tenderId)!,
+    );
+    if (meal.short > 0) throw invalid("amount");
+    for (const { tenderId, cents: tip } of tips.legs)
+      rows.push({
+        kind,
+        tenderId,
+        applied: 0,
+        tip,
+        ...(meal.legs.length > 0 && { extraOf: amount }),
+      });
+    for (const { tenderId, cents: share } of meal.legs) {
+      applied.set(tenderId, applied.get(tenderId)! - share);
+      rows.push({ kind, tenderId, applied: share, tip: 0 });
+    }
+  }
+  return rows;
+}
+
 /** The cash payments a give-back on the cash way takes its money from, in the order the write takes
- * it: the plain refund's and the extra's from the receipt's own cash, then the correction's leg
- * from every paying sale's cash, its own first, after the plain refund. */
+ * it: the refund and extra's {@link partRefunds} from the receipt's own cash, then the correction's
+ * leg from every paying sale's cash, its own first, from what those left. */
 function cashDrawnFrom(
   saleId: string,
   cash: readonly PaymentTender[],
-  { refund, extra, leg }: { refund: number; extra: number; leg: number },
+  parts: readonly { kind: string; amount: number }[],
+  leg: number,
 ): string[] {
-  const own = cash.filter((row) => row.saleId === saleId);
-  const refunded = fillFrom(refund, own, (row) => cents(row.appliedRemaining)).legs;
+  const written = partRefunds(
+    parts,
+    cash.filter((row) => row.saleId === saleId),
+  );
   const taken = (tenderId: string) =>
-    refunded.find((share) => share.tenderId === tenderId)?.cents ?? 0;
+    written.reduce((sum, row) => sum + (row.tenderId === tenderId ? row.applied : 0), 0);
   return [
-    ...refunded,
-    ...fillFrom(extra, own, (row) => cents(row.tipRemaining)).legs,
+    ...written,
     ...fillFrom(leg, cash, (row) => cents(row.appliedRemaining) - taken(row.tenderId)).legs,
   ].map((share) => share.tenderId);
 }
@@ -392,6 +441,12 @@ export async function planWithRights(
   const amount = cents(request.amount);
   const extra = request.purpose === "extra" ? amount : cents(request.extra);
   const wayMoney = cents(way.moneyLeft);
+  // The part of an extra past the way's tips is the closed bill's overpayment, given back as payment
+  // money with no correction.
+  const tipsLeft = cents(way.extraLeft) - (facts.overpaidOn.get(way.way) ?? 0);
+  const extraApplied = Math.max(0, extra - tipsLeft);
+  if (request.purpose === "goodwill" && extraApplied < facts.overpaid)
+    throw refusal(overpaidFirstReason(facts.overpaid));
   // On a full invoice a cancel's money goes with the rest: on the corrective when there is one, else
   // back plainly.
   const owedHere = (line: GiveBackLine) => (facts.fullInvoice ? 0 : owedOf(line));
@@ -447,13 +502,14 @@ export async function planWithRights(
   if (picked !== undefined && amount > picked.reduce((sum, line) => sum + line.value, 0))
     throw invalid("amount");
   let refund = request.purpose === "extra" ? 0 : Math.min(amount, owed);
+  const cancelsPaid = refund;
   let rest = request.purpose === "extra" ? 0 : amount - refund;
   if (picked !== undefined && rest === 0) throw invalid("amount");
   if (extra > cents(way.extraLeft))
     throw new AppError("tender.refund_exceeds_payment", {
       tenderId: tenders[0]!.tenderId,
       applied: way.moneyLeft,
-      tip: way.extraLeft,
+      tip: centsToDecimal(tipsLeft),
     });
 
   let correction: GiveBackPart | undefined;
@@ -469,7 +525,8 @@ export async function planWithRights(
       const usable = view.ways.filter(
         (row) => row.reason === null || waitsForEarlierPayments(row.reason),
       );
-      if (rest > sumCents(usable.map((row) => row.moneyLeft)) - refund) throw invalid("amount");
+      if (rest > sumCents(usable.map((row) => row.moneyLeft)) - refund - extraApplied)
+        throw invalid("amount");
       const named = cancellationOnly
         ? owing
         : ticked.filter((line) => cents(line.left) - owedHere(line) > 0);
@@ -512,7 +569,7 @@ export async function planWithRights(
         ...(allocation === undefined ? {} : { allocation }),
       };
       const wayNow = way.way === "cash" ? facts.cashNow : wayMoney;
-      leftUnderWay = Math.max(0, rest - (wayNow - refund));
+      leftUnderWay = Math.max(0, rest - (wayNow - refund - extraApplied));
     }
   }
   if (
@@ -522,10 +579,26 @@ export async function planWithRights(
       JSON.stringify(orderedEntries(correction.allocation)) !== JSON.stringify(request.allocation))
   )
     throw new AppError("give_back.changed", { saleId });
-  if (refund > wayMoney || (request.cashInstead && refund + extra + rest === leftUnderWay))
+  if (
+    refund + extraApplied > wayMoney ||
+    (request.cashInstead && refund + extra + rest === leftUnderWay)
+  )
     throw invalid("amount");
+  // A plain refund in the same press gives back money the overpayment would otherwise come from.
+  // While a simplified invoice's records need checking, Correct invoice takes nothing, so the rest
+  // goes back plainly too and only a cancel's money counts against the room.
+  if (extraApplied > 0) {
+    const skipsCheck =
+      !facts.fullInvoice && facts.correctable > 0 && (await facts.recordsUnchecked());
+    if (extraApplied > facts.plainRoom - (skipsCheck ? cancelsPaid : refund))
+      throw invalid("amount");
+  }
   if (refund > 0 && (await isPartPayment(tx, saleId)))
     await refusePlainRefundOfAdvance(tx, saleId, { tenderId: tenders[0]!.tenderId });
+
+  // Dishes that would be corrected wait for the overpayment; a cancel's money still owed goes back.
+  if (request.purpose === "dishes" && correction !== undefined && facts.overpaid > 0)
+    throw refusal(overpaidFirstReason(facts.overpaid));
 
   const parts: GiveBackPart[] = [];
   if (refund > 0)
@@ -548,13 +621,17 @@ export async function planWithRights(
     tx,
     request,
     way.manual,
-    extra > 0,
+    extra > extraApplied,
     way.way === "cash"
-      ? cashDrawnFrom(saleId, tenders, {
-          refund,
-          extra,
-          leg: correction === undefined ? 0 : rest - leftUnderWay,
-        })
+      ? cashDrawnFrom(
+          saleId,
+          tenders,
+          [
+            { kind: "refund", amount: refund },
+            { kind: "extra", amount: extra },
+          ],
+          correction === undefined ? 0 : rest - leftUnderWay,
+        )
       : [],
     reading.instant,
   );

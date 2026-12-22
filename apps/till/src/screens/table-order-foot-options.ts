@@ -1,4 +1,5 @@
 import type { TemplateResult } from "lit";
+import { compareDecimal, decimal } from "@waitron/shared";
 import type { PartyBill } from "../api/floor-api.js";
 import type { CurrentOrders } from "../api/kitchen-api.js";
 import { emptyOpenBill } from "../state/bill-state.js";
@@ -50,7 +51,11 @@ export function paidTableFoot(screen: TillTableOrderScreen, draft: WorkingOrderS
     screen.retainedDraft !== null
   )
     return undefined;
-  const paid = (bill: PartyBill) => bill.status === "settled" && !bill.leftUnpaid;
+  // A closed overpaid bill counts: Finish opens the overpaid sheet for it.
+  const paid = (bill: PartyBill) =>
+    bill.status === "settled" &&
+    !bill.leftUnpaid &&
+    compareDecimal(decimal(bill.outstanding), decimal("0")) <= 0;
   if (!screen.bills.some(paid)) return undefined;
   const empty = screen.bills.filter((bill) => {
     const id = bill.workingOrderId;

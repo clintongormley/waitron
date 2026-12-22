@@ -121,6 +121,7 @@ export const CARD: GiveBackWay = {
 export const VIEW: GiveBackView = {
   lines: LINES,
   ways: [CASH, CARD],
+  extraPaid: "3.00",
   underWay: null,
   choices: {
     dishes: { available: true, reason: null },

@@ -81,6 +81,27 @@ export class WtTopBar extends LitElement {
         padding-block: var(--wt-space-1);
       }
 
+      /* Each side is at least as wide as the Back link, up to about a third of the bar, the title
+         wrapping to give that room. The far side's room is a hidden copy of the link, so the
+         title stays centred; a wide trailing action can still pull it off centre. */
+      :host([wrap-heading][keep-back]) header {
+        grid-template-columns: minmax(min-content, 1fr) minmax(0, max-content) minmax(
+            min-content,
+            1fr
+          );
+      }
+
+      :host([wrap-heading][keep-back]) .action,
+      .back-room {
+        grid-area: 1 / 3;
+      }
+
+      .back-room {
+        block-size: 0;
+        overflow: hidden;
+        visibility: hidden;
+      }
+
       :host([wrap-heading]) h2 {
         max-inline-size: calc(
           100cqi - 2 *
@@ -150,6 +171,9 @@ export class WtTopBar extends LitElement {
   @property({ type: Boolean, attribute: "back-disabled" }) backDisabled = false;
   @property({ type: Boolean, attribute: "wrap-heading", reflect: true }) wrapHeading = false;
   @property({ type: Boolean, attribute: "single-line", reflect: true }) singleLine = false;
+  /** With `wrap-heading`, the title wraps to keep the Back label whole, up to about a third of the
+   * bar's width; it stays centred only on a bar with no wide trailing action. */
+  @property({ type: Boolean, attribute: "keep-back", reflect: true }) keepBack = false;
 
   focusHeading(): void {
     const heading = this.renderRoot.querySelector<HTMLElement>("h2");
@@ -165,35 +189,38 @@ export class WtTopBar extends LitElement {
     const closeLabel = this.closeLabel?.trim() ?? "";
     const backLabel = this.backLabel ?? "";
     const subtitle = this.subtitle ?? "";
+    const back =
+      closeLabel !== ""
+        ? html`<wt-button
+            class="close"
+            variant="ghost"
+            aria-label=${closeLabel}
+            .disabled=${this.backDisabled}
+            @click=${this.back}
+            ><wt-icon name="close"></wt-icon
+          ></wt-button>`
+        : backLabel === ""
+          ? nothing
+          : html`<wt-button
+              variant="ghost"
+              aria-label=${this.backAccessibleLabel ?? (this.backIcon ? backLabel : nothing)}
+              .disabled=${this.backDisabled}
+              @click=${this.back}
+              ><wt-icon name=${this.backIcon || "chevron-left"}></wt-icon
+              >${this.backIcon ? nothing : html`<span class="back-label" part="back-label">${backLabel}</span>`}</wt-button
+            >`;
     return html`<header part="bar">
-      <div class="back" part="back">
-        ${
-          closeLabel !== ""
-            ? html`<wt-button
-                class="close"
-                variant="ghost"
-                aria-label=${closeLabel}
-                .disabled=${this.backDisabled}
-                @click=${this.back}
-                ><wt-icon name="close"></wt-icon
-              ></wt-button>`
-            : backLabel === ""
-              ? nothing
-              : html`<wt-button
-                  variant="ghost"
-                  aria-label=${this.backAccessibleLabel ?? (this.backIcon ? backLabel : nothing)}
-                  .disabled=${this.backDisabled}
-                  @click=${this.back}
-                  ><wt-icon name=${this.backIcon || "chevron-left"}></wt-icon
-                  >${this.backIcon ? nothing : html`<span class="back-label" part="back-label">${backLabel}</span>`}</wt-button
-                >`
-        }
-      </div>
+      <div class="back" part="back">${back}</div>
       <h2 part="heading">
         <span class="title"><slot name="title">${this.heading}</slot></span>
         ${subtitle === "" ? nothing : html`<span class="subtitle" part="subtitle">${subtitle}</span>`}
       </h2>
       <div class="action"><slot name="action"></slot></div>
+      ${
+        this.keepBack && this.wrapHeading && back !== nothing
+          ? html`<div class="back back-room" aria-hidden="true" inert>${back}</div>`
+          : nothing
+      }
     </header>`;
   }
 }

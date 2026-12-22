@@ -32,6 +32,7 @@ Follow drawings 2 (one payment), 3 (several payments) and 6 (cash for a card) in
 `~/waitron-campaign-shared/desk/overpaid-bill/` for the open-bill window and the matching Give money back choice.
 Use picture 6’s note with the actual amount. “€10.00 goes back in cash. The cash drawer opens. The day's report
 names it as cash given back for a card payment.” The daily-close response already carries that amount. 4c displays it in Sales.
+_(2026-12-21, owner, A2118 #6488: this note is removed; see Frame 4 of `docs/superpowers/specs/2026-12-08-one-refund-window-design.md`.)_
 Use “Enter a PIN with Refund payments permission” / “Introduce un PIN con permiso para devolver pagos”.
 In `apps/till/src/widgets/bill-refund-dialog.ts`, `apps/till/src/api/payments-api.ts`, `apps/till/src/state/bill-payment.ts`,
 `apps/till/src/till-app.ts` and `apps/till/src/widgets/bill-payments-list.ts`, use `#takesCash()` and send `cashInstead: true`

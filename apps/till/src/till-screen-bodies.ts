@@ -1,4 +1,5 @@
 import { finishOverpaidSheet } from "./widgets/finish-overpaid-sheet.js";
+import { overpaidPayout } from "./widgets/refund-payout.js";
 import { formatMoney } from "@waitron/shared";
 import { orderLabelFor } from "./state/counter-paid-settlement.js";
 import { liveRefundPayments, shownRefundOutcome } from "./screens/till-bill-refund.js";
@@ -31,10 +32,11 @@ export class TillScreenBodies {
     const balance = this.options.placement.counterBillBalance.balanceFor(row);
     if (!balance) return nothing;
     const excess = overpaidOf(balance);
+    const [first] = liveRefundPayments(balance, false);
     if (
       !excess ||
       balance.payments.some((p) => p.refunds.some((r) => r.state === "pending")) ||
-      !liveRefundPayments(balance, false).length
+      first === undefined
     )
       return nothing;
     const busy = this.options.overpaidBusy();
@@ -59,6 +61,7 @@ export class TillScreenBodies {
           busy,
           waiting: false,
           status: "",
+          payout: overpaidPayout(first, excess),
           refund: () => {
             close();
             this.options.refundCounter(excess);

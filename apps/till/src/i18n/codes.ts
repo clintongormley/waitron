@@ -1082,6 +1082,13 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES": "El plat es va pagar a compte ({invoiceNumber}).",
     "gl-ES": "Este prato pagouse co pagamento á conta {invoiceNumber}.",
   },
+  "give_back.overpaid_first": {
+    en: "This bill was paid {money} over its total; that overpayment comes back first.",
+    es: "Esta cuenta se pagó con {money} de más; ese pago de más se devuelve primero.",
+    "ca-ES": "Aquest compte es va pagar amb {money} de més; aquest excés es retorna primer.",
+    "ca-ES-valencia": "Este compte es va pagar amb {money} de més; este excés es retorna primer.",
+    "gl-ES": "Esta conta pagouse con {money} de máis; ese exceso devólvese primeiro.",
+  },
   "give_back.failed": {
     en: "Request unsuccessful, please try again.",
     es: "No se pudo completar la solicitud. Inténtalo de nuevo.",
@@ -2567,7 +2574,7 @@ export function codeMessage(
     return pickLocale(TRANSFER_DESTINATION[params.field], locale);
   if (code === "venue.time_zone_not_ready") return zoneAdmissionMessage(params?.reason, locale);
   if (code === "advance.taken_off_final_invoice") return takenOffMessage(locale, params);
-  if (code === "invoice_correction.own_money_left")
+  if (code === "invoice_correction.own_money_left" || code === "give_back.overpaid_first")
     return isMoney(params?.money)
       ? pickLocale(CODE_MESSAGES[code]!, locale).replace("{money}", () =>
           formatMoney(params.money as string, locale),

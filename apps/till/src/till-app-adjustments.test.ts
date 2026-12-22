@@ -34,7 +34,7 @@ import {
   closeTableMenu,
   openTableMenu,
 } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
-import { formatMoney } from "@waitron/shared";
+import { decimal, formatMoney, sumDecimals } from "@waitron/shared";
 import {
   UNDER_WAY,
   VIEW,
@@ -3464,6 +3464,7 @@ describe("till-app: service cancellation consent", () => {
         },
       ],
       ways,
+      extraPaid: sumDecimals(ways.map((way) => decimal(way.extraLeft))),
       underWay: null,
       choices: {
         dishes: { available: true, reason: null },

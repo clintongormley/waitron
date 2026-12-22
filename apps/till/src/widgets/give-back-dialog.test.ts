@@ -8,13 +8,14 @@ import { setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { en, es } from "../i18n/strings.js";
 import { guideHref } from "../help-guide.js";
-import { formatMoney } from "@waitron/shared";
+import { decimal, formatMoney, sumDecimals } from "@waitron/shared";
 import type {
   GiveBackOutcome,
   GiveBackPreview,
   GiveBackRequest,
   GiveBackRight,
   GiveBackView,
+  GiveBackWay,
   GiveBackWrite,
   CorrectionReceiptPrint,
   SentCorrective,
@@ -86,7 +87,14 @@ const asksOf = (el: TillGiveBackDialog) =>
     note: body.note,
     expected: body.expected,
   }));
-const withView = (over: Partial<GiveBackView>) => fakeGiveBackApi({ ...VIEW, ...over });
+/** The window `VIEW` with `over`, its `extraPaid` the ways' extra unless `over` sets it. */
+const withView = (over: Partial<GiveBackView>) =>
+  fakeGiveBackApi({
+    ...VIEW,
+    ...over,
+    extraPaid:
+      over.extraPaid ?? sumDecimals((over.ways ?? VIEW.ways).map((way) => decimal(way.extraLeft))),
+  });
 
 const root = (el: TillGiveBackDialog) => el.shadowRoot!;
 const underWay = (el: TillGiveBackDialog) => root(el).querySelector("till-give-back-under-way");
@@ -135,7 +143,9 @@ async function backToDetails(el: TillGiveBackDialog) {
   if (root(el).querySelector("[data-how]")) refundBackButton(el).click();
   await el.updateComplete;
 }
-const bottom = (el: TillGiveBackDialog) => root(el).querySelector("wt-form-actions")?.error ?? "";
+/** What the first form row says, one refused thing a line. */
+const bottom = (el: TillGiveBackDialog): string =>
+  [root(el).querySelector("wt-form-actions")?.error ?? ""].flat().join("\n");
 const foot = (el: TillGiveBackDialog, selector: string) =>
   root(el).querySelector<HTMLElement>(`wt-foot-button-bar ${selector}`);
 const way = (el: TillGiveBackDialog, id: string) =>
@@ -146,7 +156,7 @@ const wayText = (el: TillGiveBackDialog, id: string) => {
 };
 
 describe("the choice", () => {
-  it("offers Dishes, An amount and The tip, with the tip amount", async () => {
+  it("offers Dishes, An amount and the extra paid on top, with its amount", async () => {
     const { el, api } = await mount();
     expect(api.readGiveBack).toHaveBeenCalledWith("sale-1", expect.anything());
     expect(text(root(el).querySelector("[data-what-for]"))).toBe("What is the refund for?");
@@ -158,17 +168,58 @@ describe("the choice", () => {
     expect(rows.map((row) => [row.dataset.choice, row.label, text(row)])).toEqual([
       ["dishes", "Dishes", "Something never came, or was not right."],
       ["goodwill", "An amount", "For example, for a complaint."],
-      ["extra", "The tip", "Some or all of the €3.00 paid on top of the bill."],
+      ["extra", "Overpaid", "Some or all of the €3.00 paid on top of the bill."],
     ]);
   });
 
+  it("tells a closed bill's €9.50 overpayment once, though the cash and the card can each give some of it back", async () => {
+    const { el } = await mount(
+      withView({
+        ways: [
+          { ...CASH, extraLeft: "9.50" },
+          { ...CARD, extraLeft: "5.00" },
+        ],
+        extraPaid: "9.50",
+      }),
+    );
+    expect(text(choice(el, "extra"))).toBe("Some or all of the €9.50 paid on top of the bill.");
+  });
+
+  it("says once, on the red line under the choices, why Dishes and An amount both wait for an overpayment", async () => {
+    const first = { code: "give_back.overpaid_first", params: { money: "9.50" } };
+    const { el } = await mount(
+      withView({
+        ways: [CASH, { ...CARD, extraLeft: "0.00" }],
+        extraPaid: "0.00",
+        choices: {
+          dishes: { available: false, reason: first },
+          goodwill: { available: false, reason: first },
+          extra: { available: false, reason: null },
+        },
+      }),
+    );
+    expect(choice(el, "dishes")!.disabled).toBe(true);
+    expect(choice(el, "goodwill")!.disabled).toBe(true);
+    expect(text(choice(el, "dishes"))).toBe("Something never came, or was not right.");
+    expect(text(choice(el, "goodwill"))).toBe("For example, for a complaint.");
+    expect(bottom(el)).toBe(
+      "This bill was paid €9.50 over its total; that overpayment comes back first.",
+    );
+    const line = root(el).querySelector("wt-form-actions")!;
+    expect(choice(el, "goodwill")!.compareDocumentPosition(line)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
   it("leaves the extra out when nothing was paid on top", async () => {
-    const { el } = await mount(withView({ ways: [CASH, { ...CARD, extraLeft: "0.00" }] }));
+    const { el } = await mount(
+      withView({ ways: [CASH, { ...CARD, extraLeft: "0.00" }], extraPaid: "0.00" }),
+    );
     expect(choice(el, "extra")).toBeNull();
     expect(choice(el, "dishes")).not.toBeNull();
   });
 
-  it("shows a choice that must wait unavailable with its one line, and the others work at once", async () => {
+  it("shows a choice that must wait unavailable, its reason on the red line under the choices, and the others work at once", async () => {
     const refused = { code: "sale.correction_not_admitted", params: { reason: "missing" } };
     const { el } = await mount(
       withView({
@@ -177,13 +228,12 @@ describe("the choice", () => {
     );
     const goodwill = choice(el, "goodwill")!;
     expect(goodwill.disabled).toBe(true);
-    expect(text(root(el).querySelector("[data-choice-reason=goodwill]"))).toBe(
-      "This invoice has no filing record, so it cannot be corrected.",
-    );
+    expect(bottom(el)).toBe("This invoice has no filing record, so it cannot be corrected.");
+    expect(text(goodwill)).toBe("For example, for a complaint.");
     await choose(el, "goodwill");
     expect(root(el).querySelector("wt-price-input[name=amount]")).toBeNull();
     await choose(el, "extra");
-    expect(heading(el)).toBe("The tip");
+    expect(heading(el)).toBe("Overpaid");
   });
 
   it("on a full invoice, hands that on to Money back under way", async () => {
@@ -202,6 +252,7 @@ describe("the choice", () => {
     const receiptWords = codeMessage("invoice_correction.chain_unsound", "en");
     const noExtra: Partial<GiveBackView> = {
       ways: VIEW.ways.map((way) => ({ ...way, extraLeft: "0.00" })),
+      extraPaid: "0.00",
       choices: { ...VIEW.choices, extra: { available: false, reason: null } },
     };
     const extraWaits: Partial<GiveBackView> = {
@@ -214,13 +265,21 @@ describe("the choice", () => {
       },
     };
 
-    const cases: [string, boolean, string, Partial<GiveBackView>][] = [
-      ["a full invoice", true, fullInvoiceWords, {}],
-      ["a full invoice with no extra paid", true, noExtraWords, noExtra],
-      ["a full invoice whose extra paid must wait", true, noExtraWords, extraWaits],
-      ["a receipt", false, receiptWords, {}],
+    const extraWait = "A card refund of this bill is still waiting for the card company's answer.";
+    // The red line under the choices says why each choice waits, each sentence once.
+    const cases: [string, boolean, string, Partial<GiveBackView>, string][] = [
+      ["a full invoice", true, fullInvoiceWords, {}, fullInvoiceWords],
+      ["a full invoice with no extra paid", true, noExtraWords, noExtra, noExtraWords],
+      [
+        "a full invoice whose extra paid must wait",
+        true,
+        noExtraWords,
+        extraWaits,
+        `${noExtraWords}\n${extraWait}`,
+      ],
+      ["a receipt", false, receiptWords, {}, receiptWords],
     ];
-    for (const [kind, fullInvoice, words, change] of cases) {
+    for (const [kind, fullInvoice, words, change, line] of cases) {
       it(`on ${kind}, words the read's wait for it`, async () => {
         const { el } = await mount(
           withView({
@@ -234,7 +293,12 @@ describe("the choice", () => {
         );
         el.fullInvoice = fullInvoice;
         await el.updateComplete;
-        expect(text(root(el).querySelector("[data-choice-reason=goodwill]"))).toBe(words);
+        expect(bottom(el)).toBe(line);
+        const row = root(el).querySelector("wt-form-actions")!;
+        await row.updateComplete;
+        const drawn = [...row.shadowRoot!.querySelectorAll("[data-error]")];
+        expect(drawn.map((each) => text(each))).toEqual(line.split("\n"));
+        for (const each of drawn) expect(each.querySelector("[data-danger-icon]")).not.toBeNull();
       });
 
       it(`on ${kind}, words a preview refused for it`, async () => {
@@ -306,7 +370,8 @@ describe("the choice", () => {
       withView({ choices: { ...VIEW.choices, dishes: { available: false, reason: null } } }),
     );
     expect(choice(el, "dishes")!.disabled).toBe(true);
-    expect(root(el).querySelector("[data-choice-reason]")).toBeNull();
+    expect(text(choice(el, "dishes"))).toBe("Something never came, or was not right.");
+    expect(bottom(el)).toBe("");
   });
 
   it("says why the receipt could not be read and offers to read it again", async () => {
@@ -1172,7 +1237,7 @@ describe("Refund method", () => {
     {
       purpose: "extra",
       amount: "5",
-      label: "Refund €5.00",
+      label: "Refund €5.00 to the card",
       first: { ...CARD, way: "card-2", last4: "1928", extraLeft: "2.00" },
     },
   ])(
@@ -1196,7 +1261,9 @@ describe("Refund method", () => {
       await userEvent.click(page.elementLocator(next!));
       expect(submit(el)).not.toBeNull();
       expect(submit(el).disabled).toBe(true);
-      expect(bottom(el)).toContain("This amount cannot be refunded this way.");
+      const lines = bottom(el).split("\n");
+      expect(lines, "each thing refused on its own line").toHaveLength(2);
+      expect(lines[1]).toBe("This amount cannot be refunded this way.");
       await userEvent.click(
         page.elementLocator(root(el).querySelector<HTMLElement>('[data-way="card-1"]')!),
       );
@@ -1350,7 +1417,28 @@ describe("Refund method", () => {
     expect(back.scrollWidth).toBeLessThanOrEqual(back.clientWidth);
   });
 
-  it("shows only the cash that goes back now when the correction leaves money to return", async () => {
+  it.each(["extra", "goodwill", "dishes"] as const)(
+    "keeps the Spanish Back label whole beside the %s step's title at phone width",
+    async (purpose) => {
+      const viewport = { width: innerWidth, height: innerHeight };
+      onTestFinished(() => page.viewport(viewport.width, viewport.height));
+      await page.viewport(390, 844);
+      setLocale("es");
+      const { el } = await mount();
+      await choose(el, purpose);
+      const bar = root(el).querySelector("wt-top-bar")!;
+      await bar.updateComplete;
+      await document.fonts.ready;
+      const back = bar.shadowRoot!.querySelector<HTMLElement>(".back-label")!;
+      expect(back.textContent).toBe(es["give_back.title"]);
+      expect(back.scrollWidth).toBeLessThanOrEqual(back.clientWidth);
+      const title = bar.shadowRoot!.querySelector(".title")!.getBoundingClientRect();
+      const barBox = bar.getBoundingClientRect();
+      expect(Math.abs(title.left - barBox.left - (barBox.right - title.right))).toBeLessThan(1);
+    },
+  );
+
+  it("shows no cash summary when the correction leaves money to return", async () => {
     const card = { ...CARD, cashInstead: { available: true, reason: null } };
     const api = withView({ ways: [card, CASH] });
     api.previewGiveBack.mockImplementation(async (_saleId, request) => ({
@@ -1373,8 +1461,9 @@ describe("Refund method", () => {
     await el.updateComplete;
     expect(choice.checked).toBe(true);
     await expect
-      .poll(() => text(root(el).querySelector("[data-cash-payout-note]")))
-      .toContain("€17.00 will be refunded in cash.");
+      .poll(() => text(root(el).querySelector("p.muted")))
+      .toBe("Enter a PIN with Give cash refunds permission");
+    expect(root(el).textContent).not.toContain("will be refunded in cash");
   });
 
   it("offers each payment up to what it holds, and shows a held one unavailable with its line", async () => {
@@ -1447,6 +1536,61 @@ describe("the extra paid on top", () => {
       }),
     );
   });
+
+  async function extraWay(ways: GiveBackWay[], chosen: string) {
+    const api = withView({ ways, extraPaid: "9.50" });
+    const { el } = await mount(api);
+    await choose(el, "extra");
+    await reason(el, "complaint");
+    await openRefundMethod(el);
+    way(el, chosen)!.click();
+    await el.updateComplete;
+    await vi.waitFor(() => expect(submit(el).disabled).toBe(false));
+    return el;
+  }
+
+  it("names the card on Refund, then cash once In cash instead is on", async () => {
+    const card = { ...CARD, extraLeft: "9.50", cashInstead: { available: true, reason: null } };
+    const el = await extraWay([card], "card-1");
+    expect(text(submit(el))).toBe("Refund €9.50 to the card");
+    root(el).querySelector<HTMLInputElement>('input[name="refundPayout"][value="cash"]')!.click();
+    await el.updateComplete;
+    await vi.waitFor(() => expect(text(submit(el))).toBe("Refund €9.50 in cash"));
+  });
+
+  it("names cash on Refund for the cash payments", async () => {
+    const el = await extraWay([{ ...CASH, extraLeft: "9.50" }], "cash");
+    expect(text(submit(el))).toBe("Refund €9.50 in cash");
+  });
+
+  const cashHoldsLess = [
+    { ...CARD, moneyLeft: "40.00", extraLeft: "9.50" },
+    { ...CASH, moneyLeft: "5.00", extraLeft: "5.00" },
+  ];
+  const cardHoldsLess = [
+    { ...CARD, moneyLeft: "4.50", extraLeft: "4.50" },
+    { ...CASH, moneyLeft: "20.00", extraLeft: "9.50" },
+  ];
+  it.each([
+    { chosen: "cash", locale: "en", label: "Refund €9.50", ways: cashHoldsLess },
+    { chosen: "card-1", locale: "en", label: "Refund €9.50", ways: cardHoldsLess },
+    { chosen: "cash", locale: "es", label: "Devolver 9,50 €", ways: cashHoldsLess },
+  ])(
+    "names no way on Refund when the $chosen payment holds less than the amount ($locale)",
+    async ({ chosen, locale, label, ways }) => {
+      setLocale(locale);
+      const api = withView({ ways, extraPaid: "9.50" });
+      const { el } = await mount(api);
+      await choose(el, "extra");
+      await reason(el, "complaint");
+      await type(el, "9.50");
+      await openRefundMethod(el);
+      way(el, chosen)!.click();
+      await el.updateComplete;
+      await vi.waitFor(() => expect(text(submit(el))).toBe(label));
+      expect(submit(el).disabled).toBe(true);
+    },
+  );
 });
 
 describe("the refund preview", () => {
@@ -1983,9 +2127,7 @@ describe("a fiscal conflict", () => {
     const { el } = await mount(
       withView({ choices: { dishes: closed, goodwill: closed, extra: closed } }),
     );
-    expect(text(root(el).querySelector("[data-choice-reason=dishes]"))).toBe(
-      t("recovery.issuance_stopped"),
-    );
+    expect(bottom(el)).toBe(t("recovery.issuance_stopped"));
     expect(link(el)!.getAttribute("href")).toBe("/recovery/fiscal-conflict");
   });
 
@@ -2339,6 +2481,30 @@ describe("sending", () => {
       await vi.waitFor(() => expect(root(el).querySelector("[data-check-again]")).toBeNull());
       expect(api.getTenderRefund).toHaveBeenCalledOnce();
       expect(printerSaid(el)).toBe(NOT_ASSIGNED);
+    });
+
+    it("says a refused card refund and the missing receipt printer each on its own line", async () => {
+      const api = fakeGiveBackApi();
+      answering(api, {
+        parts: [{ kind: "correction", amount: "5.00", way: "card-1", lineIds: [] }],
+      });
+      api.giveBack.mockImplementationOnce(async (_saleId: string, body: GiveBackWrite) => ({
+        ...completedFor(body),
+        parts: [
+          { kind: "correction", amount: "3.00", state: "completed", receiptPrint: NOT_QUEUED_HERE },
+          { kind: "refund", amount: "2.00", state: "failed", refundId: "refund-1" },
+        ],
+        refusal: { code: "give_back.refund_failed", params: {} },
+      }));
+      const el = await ready(api, "card-1");
+      await reread(el, roleOf("receipt", null, [BAR]));
+      submit(el).click();
+      await vi.waitFor(() => expect(outcomeText(el)).toContain("refunded"));
+      await el.updateComplete;
+      expect(bottom(el).split("\n")).toEqual([
+        codeMessage("give_back.refund_failed", "en"),
+        NOT_ASSIGNED,
+      ]);
     });
 
     it.each(["card-1", "cash"])(

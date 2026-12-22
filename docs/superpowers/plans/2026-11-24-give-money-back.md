@@ -139,7 +139,9 @@ change or new table.
   paid on top of the bill (words: O2). Each leads to one short form: the amount, a **Reason**, **How
   it goes back** ("Cash · up to €X", or a card "up to €Y"), a summary box, and **Give back €X**. The
   amount may go up to all the money left on the receipt, as screen d shows ("Up to €47.00 can go
-  back"). A dish and goodwill have the switch for the extra.
+  back"). A dish and goodwill have the switch for the extra. _(2026-12-21, owner, A2118 #6488: the
+  summary box is removed, here and in the tasks below; see Frame 4 of
+  `docs/superpowers/specs/2026-12-08-one-refund-window-design.md`.)_
 - **A supervisor's PIN** is asked once, only when the person lacks a right the route needs; the list
   shows only people who hold every right needed.
 - **A separate terminal**: the "refund it on the terminal, then confirm" step appears only once

@@ -977,8 +977,6 @@ describe("the Finish table and Cancel sheet lines on a dish given free", () => {
 });
 
 describe("Give money back's words", () => {
-  // O2 (owner, 2026-11-24): the stored tip is called the extra paid on top, never a tip, apart
-  // from naming what the receipt prints. D11: only what Waitron knows about a dish.
   it("keeps the approved words for the extra and the dishes, in both languages", () => {
     const keys = [
       "give_back.what_for",
@@ -991,10 +989,10 @@ describe("Give money back's words", () => {
     ] as const;
     expect(keys.map((key) => [en[key], es[key]])).toEqual([
       ["What is the refund for?", "¿Qué se devuelve?"],
-      ["The tip", "La propina"],
+      ["Overpaid", "Pagado de más"],
       [
         "Some or all of the {amount} paid on top of the bill.",
-        "Una parte o todos los {amount} pagados de más sobre la cuenta.",
+        "Parte o todos los {amount} pagados de más sobre la cuenta.",
       ],
       [
         "Refund the extra paid on top too ({amount})",
@@ -1006,14 +1004,44 @@ describe("Give money back's words", () => {
     ]);
   });
 
-  it("calls the extra a tip only on the choice", () => {
-    const tipWords = Object.entries(en)
-      .filter(([key]) => key.startsWith("give_back."))
-      .filter(([key, text]) => key !== "give_back.extra" && /\btip\b/i.test(text));
-    const propina = Object.entries(es)
-      .filter(([key]) => key.startsWith("give_back."))
-      .filter(([key, text]) => key !== "give_back.extra" && /propina/i.test(text));
-    expect([...tipWords, ...propina]).toEqual([]);
+  it("titles the extra paid on top Overpaid in Catalan and Galician, as the till's own word", () => {
+    expect(["ca-ES", "ca-ES-valencia", "gl-ES"].map((l) => t("give_back.extra", l))).toEqual([
+      "Pagat de més",
+      "Pagat de més",
+      "Pago de máis",
+    ]);
+  });
+
+  // Owner, 24 Nov: "we shouldn't assume the excess is tip". A payment's own tip is refunded
+  // separately, so other refund strings may rightly say "tip".
+  const PAID_ON_TOP = [
+    "give_back.extra",
+    "give_back.extra_amount",
+    "give_back.extra_hint",
+    "give_back.extra_too",
+  ];
+  const callingPaidOnTopATip = (all: Record<string, Partial<Record<string, string>>>) =>
+    Object.entries(all).flatMap(([locale, catalogue]) =>
+      PAID_ON_TOP.filter((key) => /\btip\b|propina|gorxeta/i.test(catalogue[key] ?? "")).map(
+        (key) => `${locale} ${key}`,
+      ),
+    );
+
+  it("lists every refund string named for the money paid on top", () => {
+    const named = Object.keys(en).filter((key) => /^give_back\..*(extra|overpaid)/.test(key));
+    expect(named.sort()).toEqual([...PAID_ON_TOP].sort());
+  });
+
+  it("never calls the money paid on top a tip, in any language", () => {
+    expect(callingPaidOnTopATip(catalogues)).toEqual([]);
+  });
+
+  it("lets another refund string speak of a payment's own tip", () => {
+    const told = { ...en, "give_back.uw_stop_hint": "Also refunds the tip left on the card." };
+    expect(callingPaidOnTopATip({ en: told })).toEqual([]);
+    expect(callingPaidOnTopATip({ en: { ...told, "give_back.extra": "The tip" } })).toEqual([
+      "en give_back.extra",
+    ]);
   });
 });
 

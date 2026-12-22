@@ -1365,9 +1365,9 @@ describe("a refund still waiting", () => {
     });
     find(el, "[data-check-again]")!.click();
     await vi.waitFor(() =>
-      expect(foot(el)!.querySelector("wt-form-actions")?.error).toBe(
+      expect(foot(el)!.querySelector("wt-form-actions")?.error).toEqual([
         t("recovery.issuance_stopped"),
-      ),
+      ]),
     );
     expect(foot(el)!.querySelector("[data-recovery]")!.getAttribute("href")).toBe(
       "/recovery/fiscal-conflict",
@@ -1406,9 +1406,9 @@ describe("the result's look", () => {
   it("draws the foot's message on the foot's own colour, painting nothing behind it", async () => {
     const el = await pressed("card-1", answer([refund("5.00", "failed")], { refusal: DECLINED }));
     await vi.waitFor(() =>
-      expect(foot(el)?.querySelector("wt-form-actions")?.error).toBe(
+      expect(foot(el)?.querySelector("wt-form-actions")?.error).toEqual([
         codeMessage("give_back.refund_failed", "en"),
-      ),
+      ]),
     );
     const line = foot(el)!.querySelector("wt-form-actions")!;
     expect(getComputedStyle(line).backgroundColor).toBe("rgba(0, 0, 0, 0)");

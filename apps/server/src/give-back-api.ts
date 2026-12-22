@@ -71,6 +71,7 @@ export function mountGiveBackApi(
       "tender.refund_needs_correction": 409,
       "submission.id_reused": 409,
       "give_back.changed": 409,
+      "give_back.overpaid_first": 409,
       "sale.correction_scope_invalid": 400,
       "sale.correction_history_unusable": 409,
       "invoice_correction.not_settled": 409,

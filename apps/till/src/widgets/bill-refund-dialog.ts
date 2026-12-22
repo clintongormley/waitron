@@ -37,12 +37,7 @@ import { pressIfEnabled } from "../state/pad-keys.js";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { AdjustmentReason, BillPaymentView } from "../api/payments-api.js";
-import {
-  cashPayoutNote,
-  cashPayoutRefusal,
-  cashPayoutStyles,
-  refundPayout,
-} from "./refund-payout.js";
+import { cashPayoutRefusal, cashPayoutStyles, refundPayout } from "./refund-payout.js";
 import { reasonPicker, voidReasons } from "./reason-picker.js";
 import {
   REASON_MAX,
@@ -737,13 +732,6 @@ export class TillBillRefundDialog extends LitElement {
             },
           )
         : nothing
-    }
-    ${
-      this.#cashPayout()
-        ? cashPayoutNote(giving)
-        : this.payment.method === "cash" && this.suggested !== null
-          ? cashPayoutNote(giving, false)
-          : nothing
     }
     ${fixedReason ? html`<p data-refund-reason><span class="muted">${t("adjust.reason")}:</span> ${t("bill_pay.overpaid")}</p>` : nothing}
     ${this.#nextStep()} ${this.overpaid ? nothing : amount?.field}${amount?.pad}`;

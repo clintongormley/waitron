@@ -181,6 +181,20 @@ describe("A1981 Finish table in the order foot", () => {
     },
   );
 
+  it("keeps Finish out while a closed bill still owes, and offers it on a closed overpaid bill", async () => {
+    const { el } = await inWindow(390, 844, [], {
+      party: footerParty,
+      orderId: paid.workingOrderId,
+      bills: [{ ...paid, outstanding: "3.00" }, empty],
+      currentOrders: noOrders,
+    });
+    expect(foot(el, "finish")).toBeNull();
+
+    el.bills = [{ ...paid, overpaid: "2.00" }, empty];
+    await el.updateComplete;
+    expect(foot(el, "finish")?.checkVisibility()).toBe(true);
+  });
+
   it("keeps Finish out until there is a paid bill and the sibling bill is known to be empty", async () => {
     const { el } = await inWindow(390, 844, [], {
       party: footerParty,

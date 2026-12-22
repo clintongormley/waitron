@@ -62,6 +62,7 @@ import { addTabRound } from "./testing/order-writer-fixture.js";
 import { reissue } from "./testing/reissued-receipt.js";
 import { BASIC_ACTIONS } from "./testing/session-device.js";
 import { SESSION_COOKIE } from "./till-session.js";
+import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 
 let venue: BillVenue;
@@ -170,6 +171,8 @@ const request = (delivery?: unknown, recipient: unknown = CUSTOMER) => ({
   recipient,
   ...(delivery === undefined ? {} : { delivery }),
 });
+
+const settled = settledBillSteps(() => venue);
 
 /** A receipt paid in cash for one Small beer (3.00, line 1) and two more on one line (6.00, line
  * 2); its sale and bill. */
@@ -1230,5 +1233,18 @@ describe("Make it a full invoice on a receipt whose bill was reopened for anothe
       { name: "Small beer", gross: -411 },
       { name: "Croquettes", gross: -684 },
     ]);
+  });
+});
+
+describe("Make it a full invoice on a receipt whose reopened bill is now paid over", () => {
+  it("closes the bill listed €1 overpaid, and Finish table refuses while the table holds it", async () => {
+    const { saleId, billId } = await receipt();
+    expect((await reopenInPlace(venue, billId)).status).toBe(200);
+    expect((await settled.discountDish(billId, "Small beer", "1.00")).status).toBe(200);
+
+    const answer = await write(saleId, request({ medium: "receipt" }));
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    await settled.expectHeldOverpaid(billId, "1.00");
   });
 });

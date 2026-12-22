@@ -349,6 +349,10 @@ with Overpaid) for the owner's approval before PR 3-i-a builds them.
 - Keep as tip shows only where the 2 December design and #5501 show it today (card money that can
   hold a tip).
 
+_(2026-12-22: Keep as tip takes cash too, and the "Either one" line is gone from frames 2 and 3 and
+from the wording table in §5 (#6723). A reopened bill offers Refund and Keep as tip; a closed bill
+shows Refund alone for now (A2118 #6488).)_
+
 ### Frame 4: the refund window (`4-refund`)
 
 The 2 December refund sheet (frame `2-refund`), with these changes only:
@@ -363,6 +367,9 @@ The 2 December refund sheet (frame `2-refund`), with these changes only:
   the person lacks the cash permission and chooses cash, Refund asks for a holder's PIN through
   today's approval step (`give_back.approval_prompt`'s step), only then (O7).
 - Cash paid in cash shows only **In cash** (no pick-one bar).
+  (2026-12-21, owner, A2118 #6488: "Delete the sentence "5€ Will be refunded in cash. The cash drawer
+  will open"". The refund window has no sentence saying the money goes back in cash or the drawer
+  opens.)
 - **Opened from a payment's ⋮** (frames `4b-refund-tip`, `4c-refund-amount`): above How
   to refund, a legend **What to refund** and a full-width pick-one bar of two options:
   - **the amount that can go back without leaving the bill owing**, shown as the figure alone

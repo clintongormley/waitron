@@ -216,7 +216,8 @@ describe("Every way to give back on a receipt files what the rule picks", () => 
       });
     });
 
-    await gave(saleId, ask("goodwill", "2.00"));
+    // The seeded corrective gave nothing back: its €3.00 goes back on top in the same press.
+    await gave(saleId, ask("goodwill", "2.00", { extra: "3.00" }));
 
     const [seeded, pressed] = await correctivesOf(saleId);
     expect(seeded!.filed).toMatchObject({ correctionKind: "I", total: "-3.00" });

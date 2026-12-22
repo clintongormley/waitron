@@ -26,7 +26,24 @@ export function formMessage(message: string | TemplateResult, slot?: string) {
     : html`<p class="form-message" role="alert" data-error slot=${slot ?? nothing}>${dangerIcon("warning")}<span>${message}</span></p>`;
 }
 
-export type FormErrorEvent = CustomEvent<{ message: string | TemplateResult }>;
+/** A form's message about a failed submission: one line, or several things refused, each its own
+ * line and sign. An empty one draws nothing. */
+export type FormError = string | TemplateResult | readonly (string | TemplateResult)[];
+
+/** Each line of `error` with something to say. */
+export const errorLines = (error: FormError): (string | TemplateResult)[] =>
+  (Array.isArray(error) ? error : [error]).filter((line) => line !== "");
+
+/** Whether `error` draws other lines than `previous`, comparing each line with `===`; with no
+ * `previous`, always. */
+export function formErrorChanged(error: FormError, previous: FormError | undefined): boolean {
+  if (previous === undefined) return true;
+  const now = errorLines(error);
+  const before = errorLines(previous);
+  return now.length !== before.length || now.some((line, at) => line !== before[at]);
+}
+
+export type FormErrorEvent = CustomEvent<{ message: FormError }>;
 
 /** `node`'s parent in the tree the browser lays out: a slotted element's slot, a shadow root's host. */
 function flatParent(node: Node): Node | null {
@@ -102,6 +119,15 @@ export class WtFormActions extends LitElement {
           --wt-form-message-margin,
           max(0px, var(--wt-space-4) - var(--space-above, 0px)) 0 var(--wt-space-3)
         );
+      }
+
+      /* Whatever --wt-form-message-margin says, lines in a list stand 12 px apart. */
+      .bar > .form-message:has(+ .form-message) {
+        margin-block-end: 0;
+      }
+
+      .bar > .form-message + .form-message {
+        margin-block-start: var(--wt-space-3);
       }
 
       .bar:has(> .form-message)::before {
@@ -253,8 +279,8 @@ export class WtFormActions extends LitElement {
     `,
   ];
 
-  /** The form's one message about a failed submission, shown above the actions. */
-  @property() error: string | TemplateResult = "";
+  /** The form's message about a failed submission, shown above the actions. */
+  @property({ hasChanged: formErrorChanged }) error: FormError = "";
 
   /** One action a row, each the row's full width, in the order they sit side by side: for a narrow
    * screen where a pair would wrap their words. */
@@ -402,7 +428,7 @@ export class WtFormActions extends LitElement {
   /** With no slotted element and no red line, the row takes no room and covers nothing. */
   private syncEmpty(): void {
     const filled =
-      (this.showError && this.error !== "") ||
+      (this.showError && errorLines(this.error).length > 0) ||
       [...this.renderRoot.querySelectorAll("slot")].some(
         (slot) => slot.assignedElements({ flatten: true }).length > 0,
       );
@@ -443,7 +469,7 @@ export class WtFormActions extends LitElement {
     return html`
       <div class="bar" data-bar>
         <slot name="above" @slotchange=${this.syncEmpty}></slot>
-        ${this.showError ? formMessage(this.error) : nothing}
+        ${this.showError ? errorLines(this.error).map((line) => formMessage(line)) : nothing}
         <div class="actions" data-actions>
           <div class="cancel">
             <slot name="start" @slotchange=${this.syncEmpty}></slot>

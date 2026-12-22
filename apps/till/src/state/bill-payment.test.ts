@@ -995,7 +995,7 @@ describe("a payment's refunds", () => {
     expect(refundOffered(payment(), "abandoned")).toBe(false);
   });
 
-  it("offers a refund only of a received payment on a bill not yet paid with money left on it and no refund waiting", () => {
+  it("offers a refund only of a received payment on an open bill with money left on it and no refund waiting, and none on a settled bill", () => {
     expect(refundOffered(payment(), "open")).toBe(true);
     expect(refundOffered(payment({ state: "pending" }), "open")).toBe(false);
     expect(refundOffered(payment({ state: "declined" }), "open")).toBe(false);
@@ -1006,6 +1006,18 @@ describe("a payment's refunds", () => {
     expect(refundOffered(payment({ refunds: [refund("10.00", "0.00", "pending")] }), "open")).toBe(
       false,
     );
+  });
+
+  it("offers a refund of a received payment on a settled bill when asked for a closed one, and still none on an abandoned bill", () => {
+    expect(refundOffered(payment(), "settled", { closed: true })).toBe(true);
+    expect(refundOffered(payment(), "open", { closed: true })).toBe(true);
+    expect(refundOffered(payment(), "abandoned", { closed: true })).toBe(false);
+    expect(refundOffered(payment({ state: "pending" }), "settled", { closed: true })).toBe(false);
+    expect(
+      refundOffered(payment({ refunds: [refund("10.00", "0.00", "pending")] }), "settled", {
+        closed: true,
+      }),
+    ).toBe(false);
   });
 
   it("sends a refund that got no answer again under its submission id, and a new one under a fresh id", () => {

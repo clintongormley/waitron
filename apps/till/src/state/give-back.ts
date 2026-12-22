@@ -38,6 +38,8 @@ export interface GiveBackRest {
   waitFor?: string;
   /** What waits for the card company, and the payment it goes back to. */
   amount: string;
+  /** What the press never sent beside what waits, when anything: it does not go back. */
+  left?: string;
   way: string;
   /** What this refund had already given back, to the same payment; absent when nothing. */
   given?: string;
@@ -289,6 +291,9 @@ export class GiveBackSession {
               note: sent.note,
               ...(waitFor === undefined ? {} : { waitFor }),
               amount: sumDecimals(waiting.map((part) => decimal(part.amount))),
+              ...(waiting.some((part) => part.left !== undefined) && {
+                left: sumDecimals(waiting.map((part) => decimal(part.left ?? "0.00"))),
+              }),
               way: sent.request.way,
               ...(compareDecimal(given, decimal("0")) > 0 && { given }),
             },

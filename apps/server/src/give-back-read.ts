@@ -1,5 +1,6 @@
 import { readCorrectableLines, refuseCreditCorrection, type CorrectableLine } from "@waitron/core";
-import type { Transaction } from "@waitron/db";
+import { eq } from "drizzle-orm";
+import { sales, workingOrders, type Transaction } from "@waitron/db";
 import type { FiscalBackend, TrustedReading } from "@waitron/fiscal";
 import {
   AppError,
@@ -15,9 +16,9 @@ import {
   saleId as brandSaleId,
 } from "@waitron/shared";
 import { refusePlainRefundOfAdvance } from "./advance-taken-off.js";
-import { money } from "./bill-allocation.js";
 import type { RefundProviderFor } from "./bill-refunds.js";
 import { cancelsAndFreeByLine, correctionTargetLines } from "./cancelled-lines.js";
+import { closedBillMoney } from "./closed-bill-money.js";
 import { assertTakesTender, type DeviceBinding } from "./device-session.js";
 import { earlierPaymentHolding, type PaymentSale } from "./correction-payments.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
@@ -95,6 +96,9 @@ export interface GiveBackWay {
 export interface GiveBackView {
   lines: GiveBackLine[];
   ways: GiveBackWay[];
+  /** Every way's `extraLeft` together, a closed bill's overpayment counted once though several
+   * ways can each give it back. */
+  extraPaid: string;
   underWay: InvoiceCorrectionView | null;
   choices: Record<GiveBackPurpose, Availability>;
 }
@@ -325,8 +329,9 @@ export function waitsForEarlierPayments(reason: WaitReason | null): boolean {
 
 /** Each way, and the reason it cannot be used on this device: its own `reason`, else the device's
  * refusal, as the preview checks them in that order. `held` holds a way back by the first of its
- * payments still holding money, which `refundable` lists in the order they are taken.
- * Only the receipt's own tenders can fund its tip refund. */
+ * payments still holding money, which `refundable` lists in the order they are taken. A way's
+ * extra is what its payments on `ownSaleId`, the sale an extra's refund is written on, hold in tips
+ * and can give back of `overpaid`. */
 function waysOf(
   refundable: readonly PaymentTender[],
   ownSaleId: string | undefined,
@@ -334,7 +339,8 @@ function waysOf(
   cannotRefund: ReadonlySet<string>,
   cashRefusal: WaitReason | null,
   held: ReadonlyMap<string, WaitReason>,
-): { way: GiveBackWay; here: WaitReason | null }[] {
+  overpaid: number,
+): { way: GiveBackWay; here: WaitReason | null; overpaidHere: number }[] {
   const cash = refundable.filter((tender) => tender.method === "cash");
   const groups = [
     ...(cash.length === 0 ? [] : [{ way: "cash", group: cash }]),
@@ -360,15 +366,19 @@ function waysOf(
         ? { code: "tender.refund_unavailable", params: { tenderId: first.tenderId } }
         : heldReason);
     const cashReason = pendingReason ?? heldReason ?? cashRefusal;
+    const own = group.filter((tender) => tender.saleId === ownSaleId);
+    const overpaidHere = Math.min(
+      overpaid,
+      decimalToCents(sumDecimals(own.map((tender) => decimal(tender.appliedRemaining)))),
+    );
     const view = {
       way,
       last4: first.last4,
       manual: first.manual,
       moneyLeft: sumDecimals(group.map((tender) => decimal(tender.appliedRemaining))),
-      extraLeft: money(
-        sumDecimals(
-          group.filter((row) => row.saleId === ownSaleId).map((row) => decimal(row.tipRemaining)),
-        ),
+      extraLeft: centsToDecimal(
+        decimalToCents(sumDecimals(own.map((tender) => decimal(tender.tipRemaining)))) +
+          overpaidHere,
       ),
       pending: pending !== undefined,
       allowedHere: refused === null,
@@ -377,8 +387,45 @@ function waysOf(
         ? { cashInstead: { available: cashReason === null, reason: cashReason } }
         : {}),
     };
-    return { way: view, here: reason ?? refused };
+    return { way: view, here: reason ?? refused, overpaidHere };
   });
+}
+
+/** The refusal for Dishes that would be corrected while the receipt's closed bill is `overpaid`
+ * cents over what it owes. The window shows it on Dishes unless a line's cancel still owes money, which
+ * goes back with no correction, and on goodwill when no way holds all of it or when goodwill's
+ * payment of a cancel still owed has no room beside it. */
+export function overpaidFirstReason(overpaid: number): WaitReason {
+  return { code: "give_back.overpaid_first", params: { money: centsToDecimal(overpaid) } };
+}
+
+function overpaidFirst(
+  choices: Record<GiveBackPurpose, Availability>,
+  overpaid: number,
+  { owes, offered, goodwillBeside }: { owes: boolean; offered: number; goodwillBeside: boolean },
+): Record<GiveBackPurpose, Availability> {
+  if (overpaid === 0) return choices;
+  const refused = { available: false, reason: overpaidFirstReason(overpaid) };
+  return {
+    ...choices,
+    dishes: choices.dishes.available && !owes ? refused : choices.dishes,
+    goodwill:
+      choices.goodwill.available && (offered < overpaid || !goodwillBeside)
+        ? refused
+        : choices.goodwill,
+  };
+}
+
+/** What the receipt `saleId`'s bill, closed, was paid over what it owes, in cents, read by
+ * {@link closedBillMoney} as Finish table reads it; 0 for a bill not settled or not overpaid. */
+async function closedOverpaidCents(tx: Transaction, saleId: SaleId): Promise<number> {
+  const [bill] = await tx
+    .select({ id: workingOrders.id, status: workingOrders.status })
+    .from(sales)
+    .innerJoin(workingOrders, eq(workingOrders.id, sales.workingOrderId))
+    .where(eq(sales.id, saleId));
+  if (bill?.status !== "settled") return 0;
+  return Math.max(0, -((await closedBillMoney(tx, [bill.id])).get(bill.id)?.owed ?? 0));
 }
 
 /**
@@ -463,6 +510,14 @@ interface GiveBackFacts {
   correctable: number;
   /** What a press on the cash way gives now, in cents ({@link cashGivenNow}). */
   cashNow: number;
+  /** What the receipt's closed bill was paid over what it owes, in cents ({@link closedOverpaidCents}). */
+  overpaid: number;
+  /** The receipt's payment money less what Correct invoice could give back now, in cents, before
+   * the records are checked. */
+  plainRoom: number;
+  /** The part of each way's `extraLeft`, in cents, that is the closed bill's overpayment: given
+   * back as payment money, with no correction. */
+  overpaidOn: ReadonlyMap<string, number>;
   /** Whether the corrective is a full invoice's, which takes the cancels' money too. */
   fullInvoice: boolean;
   /** The cancels on each line whose money is not all given back yet. */
@@ -515,6 +570,9 @@ export async function readFacts(
     (await resolveDrawerAssignment(printerLookup(tx, cfg.origin))) === undefined
   )
     cashRefusal = { code: "drawer.no_printer", params: { deviceId: cfg.origin.deviceId } };
+  const overpaid = await closedOverpaidCents(tx, saleId);
+  const plainRoom = correctable.amounts.refundable - correctable.amounts.correctable;
+  const overpaidOffered = Math.min(overpaid, Math.max(0, plainRoom));
   const waysHere = waysOf(
     correctable.tenders,
     correctable.paying[0]?.saleId,
@@ -522,6 +580,7 @@ export async function readFacts(
     await readersThatCannotRefund(tx, deps, correctable.tenders),
     cashRefusal,
     await heldAdvanceSales(tx, correctable.paying, correctable.tenders),
+    overpaidOffered,
   );
   const ways = waysHere.map(({ way }) =>
     cashInstead && way.cashInstead !== undefined
@@ -611,20 +670,42 @@ export async function readFacts(
         : {}),
     };
   });
+  const owes = lines.some((line) => positive(decimal(line.cancelled?.owed ?? "0.00")));
+  // Goodwill on a simplified invoice first pays a cancel still owed, plainly: beside the whole
+  // overpayment, that is more than the payments hold over what Correct invoice can take (the plan's
+  // check on the extra).
+  const goodwillBeside = overpaid === 0 || !owes || correctable.fullInvoice || plainRoom > overpaid;
   return {
     view: {
       lines,
       ways,
+      extraPaid: centsToDecimal(
+        waysHere.reduce(
+          (sum, { way, overpaidHere }) =>
+            sum + decimalToCents(decimal(way.extraLeft)) - overpaidHere,
+          Math.min(
+            overpaidOffered,
+            waysHere.reduce((sum, row) => sum + row.overpaidHere, 0),
+          ),
+        ),
+      ),
       underWay:
         openCorrectionId === undefined
           ? null
           : await readInvoiceCorrection(tx, deps.backend, cfg, openCorrectionId),
-      choices: choiceAvailability(lines, usableHere, waits),
+      choices: overpaidFirst(choiceAvailability(lines, usableHere, waits), overpaid, {
+        owes,
+        offered: Math.max(0, ...waysHere.map((row) => row.overpaidHere)),
+        goodwillBeside,
+      }),
     },
     waits,
     tenders: correctable.tenders,
     correctable: correctable.amounts.correctable,
     cashNow: cashGivenNow(correctable.tenders),
+    overpaid,
+    plainRoom,
+    overpaidOn: new Map(waysHere.map(({ way, overpaidHere }) => [way.way, overpaidHere])),
     fullInvoice: correctable.fullInvoice,
     cancelIds,
     namedFor: (lineId) => familyOf(lineId).filter((id) => leftOf(id) > 0),

@@ -48,6 +48,8 @@ import {
   reasonIdOf,
 } from "./testing/cancel-line.js";
 import { printedLines, withoutRules } from "./testing/decode-ticket.js";
+import { serveLine, splitPartyBill } from "./testing/serve-line.js";
+import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { saveDraftForTest as saveDraft } from "./testing/draft-command-fixture.js";
 import {
   collect,
@@ -87,6 +89,8 @@ useVenueDb({
 });
 
 type Party = { partyId: string; tabId: string };
+
+const settled = settledBillSteps(() => venue);
 
 const ok = (answer: Answer) => expect(answer.status, JSON.stringify(answer.json)).toBe(200);
 const refusal = ({ status, json }: Answer) => ({ status, code: json.code, params: json.params });
@@ -1384,5 +1388,46 @@ describe("Print the bill on a reopened bill", () => {
     });
 
     expect({ filed: filed(), jobs: (await jobs()).length }).toEqual(was);
+  });
+});
+
+describe("A reopened bill closed with more paid than its new total", () => {
+  it("is listed €9.50 overpaid, and Finish table refuses until the €9.50 goes back", async () => {
+    const { partyId, tabId } = await settled.settledCardBill();
+    for (const lineNo of [1, 2]) await inTx(venue, (tx) => serveLine(tx, venue.cfg, tabId, lineNo));
+    await settled.reopenedWithDiscount(tabId);
+
+    ok(await close(tabId, "print"));
+
+    await settled.expectHeldOverpaid(tabId, "9.50");
+    const [payment] = await paymentRows(venue, tabId);
+
+    ok(await refundAsManager(venue, tabId, payment!.id, "9.50", { overpaid: true }));
+
+    const listed = await send(venue.app, venue.cookie, "GET", `/api/parties/${partyId}/bills`);
+    const row = (listed.json as unknown as Record<string, unknown>[]).find(
+      (bill) => bill.workingOrderId === tabId,
+    );
+    expect(row).toMatchObject({ status: "settled", outstanding: "0.00" });
+    expect(row).not.toHaveProperty("overpaid");
+    await finishTable(venue, { partyId });
+  });
+
+  it("keeps the table open when its other bill is left unpaid", async () => {
+    const { partyId, tabId } = await seatedWith(venue, "Octopus", "Croquettes");
+    const { billId: other } = await inTx(venue, (tx) =>
+      splitPartyBill(tx, venue.cfg, tabId, [{ lineNo: 2 }]),
+    );
+    await inTx(venue, (tx) => serveLine(tx, venue.cfg, tabId, 1));
+    await settled.pay(tabId, "card", "20.00");
+    await reopen(tabId);
+    ok(await settled.discountDish(tabId, "Octopus", "5.00"));
+    ok(await close(tabId, "print"));
+
+    const left = await settled.leaveUnpaid(partyId, other);
+
+    ok(left);
+    expect(left.json).toMatchObject({ state: "open" });
+    await settled.expectHeldOverpaid(tabId, "5.00");
   });
 });
