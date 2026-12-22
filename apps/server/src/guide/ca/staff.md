@@ -388,6 +388,7 @@ Al tauler, obre **Les meves hores** des del menú del compte. Obre **Comprova le
 Fes servir les fletxes al costat del període per veure dates anteriors o posteriors, i **Avui** per tornar a aquesta
 setmana o a aquest mes.
 Selecciona un dia per revisar-lo i després tria **Tanca** per tornar al període.
+Fes Ctrl+clic a un dia o a **Corregeix les meves hores** (Ordre+clic en un Mac) per obrir-lo en una pestanya nova.
 Si **Exporta el registre de jornada** està disponible, pots començar una exportació amb el període que estàs veient.
 Si les teves hores o preguntes no es carreguen, selecciona **Torna-ho a provar** a la finestra oberta o a la pàgina.
 
