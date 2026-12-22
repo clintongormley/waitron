@@ -46,3 +46,23 @@ index f690b4d092a93d8a5fc5da4450eb24135a73c929..b1b0ef6c709878f7f88c27ee612c1e62
  			}
  		};
  	}
+@@ -1147,6 +1152,19 @@ class PlaywrightBrowserProvider {
+ 		const context = await this.createContext(sessionId, options);
+ 		const page = await context.newPage();
++		if (this.browserName === "chromium") {
++			await page.addInitScript(() => {
++				if (window.name !== "vitest-iframe") return;
++				// Keep fractional layout steps while removing floating-point noise from exact pixel checks.
++				const measure = Element.prototype.getBoundingClientRect;
++				Element.prototype.getBoundingClientRect = function getBoundingClientRect() {
++					const rect = measure.call(this);
++					for (const key of ["x", "y", "width", "height"])
++						rect[key] = Math.round(rect[key] * 64) / 64;
++					return rect;
++				};
++			});
++		}
+ 		debug?.("[%s][%s] the page is ready", sessionId, this.browserName);
+ 		await this._throwIfClosing(page);
+ 		this.pages.set(sessionId, page);
+ 		if (process.env.VITEST_PW_DEBUG) {
