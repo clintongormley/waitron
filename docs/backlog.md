@@ -585,9 +585,6 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   the dashboard. On hold until the device screens are reviewed (owner, 2026-11-24).
   [Detail](backlog/till.md#a1569-dish-information-and-sold-out-wording-on-the-till)
 
-- **The till's top bar: loose ends (A395, #1435; A425).** Its scrolling strip is kept by the watcher 2026-11-24, not asked. [Detail](backlog/till.md#the-tills-top-bar-is-one-row-at-every-width-a395-1435-left-open)
-
-
 - **A803. Bills and tables: one portion per order line, one bill switcher, one picker (owner,
   2026-10-18).** Owner-approved design; A773-1 has landed. Slice 4c, Split a table through the same
   picker, has landed. Remaining: pre-bills through A446, not scheduled for
