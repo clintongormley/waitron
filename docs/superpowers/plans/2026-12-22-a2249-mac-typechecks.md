@@ -61,6 +61,7 @@ Land-check:
 product: 4-30
 tests: 25-70
 files:
+- docs/superpowers/plans/2026-11-28-a1645-mac-typecheck-limit.md
 - scripts/typecheck.mjs
 - scripts/typecheck.test.mjs
 - docs/developers/ci-and-gates.md

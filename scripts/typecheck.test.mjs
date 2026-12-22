@@ -196,10 +196,11 @@ test.each([
   ["darwin", "EAGAIN", "Waiting for the Waitron typecheck slot", undefined, "8GiB"],
   ["darwin", "EPERM", "Running without the lock", "6GiB", "6GiB"],
   ["darwin", "EACCES", "Running without the lock", undefined, "8GiB"],
+  ["darwin", "EACCES", "Running without the lock", undefined, "8GiB", "@waitron/ui"],
   ["darwin", "EROFS", null, undefined, "8GiB"],
 ])(
-  "returns the compiler status on %s when opening the slot gives %s",
-  async (platform, refusal, message, override, memoryTarget) => {
+  "returns the compiler status on %s when opening the slot gives %s (case %#)",
+  async (platform, refusal, message, override, memoryTarget, name = "@waitron/server") => {
     const cwd = mkdtempSync(join(tmpdir(), "wt-typecheck-cli-"));
     const lockFile = join(cwd, "slot");
     const warning = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -209,12 +210,18 @@ test.each([
         cwd,
         `#!/bin/sh\n[ "$GOMEMLIMIT" = "${memoryTarget}" ] || exit 24\nexit 23\n`,
       );
-      writeFileSync(join(cwd, "package.json"), JSON.stringify({ name: "@waitron/server" }));
+      writeFileSync(join(cwd, "package.json"), JSON.stringify({ name }));
       if (refusal)
         vi.mocked(open).mockRejectedValueOnce(Object.assign(new Error(refusal), { code: refusal }));
       const check = runTypecheck(["--noEmit"], { cwd, platform, lockFile });
       if (refusal === "EROFS") await expect(check).rejects.toMatchObject({ code: "EROFS" });
       else expect(await check).toBe(23);
+      if (refusal) {
+        const expected = name === "@waitron/ui" ? `${lockFile}.other` : lockFile;
+        expect(vi.mocked(open).mock.calls[0][0]).toBe(expected);
+        if (refusal === "EACCES")
+          expect(warning).toHaveBeenCalledWith(expect.stringContaining(`at ${expected}. Running`));
+      }
       if (message)
         expect(warning).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(message));
       else expect(warning).not.toHaveBeenCalled();

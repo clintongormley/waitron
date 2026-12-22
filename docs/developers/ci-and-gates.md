@@ -3188,7 +3188,8 @@ on the branch's current head before you land it.
 ### Typecheck memory targets
 
 On macOS, package typechecks and the pre-push hook share two compiler slots per account
-across Waitron checkouts. The current folder's package name chooses the slot.
+across updated Waitron checkouts. Run each package's typecheck from its package folder.
+The launcher reads that folder's package.json, even when you pass a different project with `-p`.
 
 - `@waitron/server` keeps `~/Library/Caches/waitron-typecheck.lock`. Older checkouts with
   the single-slot launcher still use this file for every package.
@@ -3196,7 +3197,9 @@ across Waitron checkouts. The current folder's package name chooses the slot.
   alongside Server.
 
 Keep both files in place. The compiler holds its slot until it exits. A waiting check prints
-the file's location. Only checks with access to the lock exclude a second Server check.
+the file's location. Update older checkouts to get both slots. Checkouts that predate the
+locking launcher take no lock. Server checks exclude one another when started from the
+Server package folder through the launcher with access to the lock.
 If a sandbox denies access, the launcher warns and runs the compiler without the lock.
 
 The Mac compiler uses an 8 GiB Go memory target unless you set `GOMEMLIMIT` for the check. In the

@@ -1,5 +1,7 @@
 # A1645. Share one Waitron typecheck slot on the Mac
 
+On 22 December 2026, [A2249](2026-12-22-a2249-mac-typechecks.md) revised this plan to give packages other than Server a second slot.
+
 A developer or pre-push hook can start a typecheck in any updated Waitron checkout. When a compiler is already running under the same macOS account, the next one waits and then runs the package's usual check. The 14:09 crash report counted eight compilers at a combined 66.3 GiB. Server alone peaked at 11.7 GiB on commit `373c1e09c4`, compared with 3.6 GiB for the next-largest app. Allow one slot because two Server invocations at the observed crash peak could take 43 GiB before the editor, Docker and other jobs. The 53 app and library checks summed to about 2½–4½ minutes of compiler time, substituting the lighter and busier Server runs. Eight full-workspace runs queued together would need about 20–36 minutes, an estimate assuming the same workload. Scoped pushes check the packages selected by the hook.
 
 **Files and approach**
