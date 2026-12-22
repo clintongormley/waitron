@@ -25,6 +25,7 @@ import {
   setReceiptContact,
 } from "./testing/full-invoice-give-back.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
+import { alertsOf } from "./testing/undelivered-alerts.js";
 
 // The A1885 Route A plan's other filing cases (§2.2, §3 and §2.1's second row): a deposit or the
 // table's ticket made a full invoice, a deposit's card refund failing before File now, and a second
@@ -412,8 +413,59 @@ describe("the deposit's card refund failing, then File now", () => {
       expect(deliveriesOf(change!.id)).toEqual([
         { medium: "email", recipient: "table@example.test" },
       ]);
+      for (const { id } of [credits[0]!, change!]) expect(await alertsOf(venue(), id)).toEqual([]);
       expect(printJobCount()).toBe(printedBefore);
     });
+
+    it.each([true, false])(
+      "on a till with no receipt printer, emails the ticket's correction and, its receipt emailed too (%s), the deposit's credit, else lists it, the press again adding nothing",
+      async (depositEmailed) => {
+        const { saleId, advanceId, card } = await filedForOwnMoney();
+        venue().db.run(sql`update print_jobs set status = 'done' where status = 'queued'`);
+        await letTheTillPrintReceipts(venue());
+        venue().db.run(
+          sql`update devices set receipt_printer_id = null where id = ${venue().deviceId}`,
+        );
+        await markDelivered(venue(), saleId, { medium: "email", recipient: "table@example.test" });
+        const deposit = { medium: "email", recipient: "deposit@example.test" } as const;
+        if (depositEmailed) await markDelivered(venue(), advanceId, deposit);
+        const body = { ...(await pressBody(saleId, "5.50", card)), manualConfirmed: true };
+        const printedBefore = printJobCount();
+        const pressIt = () =>
+          send(mailApp, venue().cookie, "POST", `/api/transactions/${saleId}/give-back`, body);
+
+        const given = await pressIt();
+        expect(given.status, JSON.stringify(given.json)).toBe(200);
+        const part = (given.json.parts as Record<string, unknown>[]).find(
+          ({ kind }) => kind === "correction",
+        );
+        expect(part!.receiptPrint).toEqual(
+          depositEmailed ? undefined : { status: "not_queued", thisDevice: true },
+        );
+        const went = async () => {
+          const credits = await correctivesAgainst(advanceId);
+          const [, change] = await correctivesAgainst(saleId);
+          expect(credits).toHaveLength(1);
+          return {
+            change: deliveriesOf(change!.id),
+            changeAlerts: await alertsOf(venue(), change!.id),
+            credit: deliveriesOf(credits[0]!.id),
+            creditAlerts: await alertsOf(venue(), credits[0]!.id),
+          };
+        };
+        const expected = {
+          change: [{ medium: "email", recipient: "table@example.test" }],
+          changeAlerts: [],
+          credit: depositEmailed ? [deposit] : [{ medium: "receipt", recipient: null }],
+          creditAlerts: depositEmailed ? [] : ["failed"],
+        };
+        expect(await went()).toEqual(expected);
+        expect((await pressIt()).status).toBe(200);
+        await paymentCheck();
+        expect(await went()).toEqual(expected);
+        expect(printJobCount()).toBe(printedBefore);
+      },
+    );
 
     it("prints the deposit's credit on the till whose Check again files it, not the till that opened the correction, emailing nothing", async () => {
       const { saleId, advanceId, printer } = await emailedThenPressed(leaveRefundUncertain);

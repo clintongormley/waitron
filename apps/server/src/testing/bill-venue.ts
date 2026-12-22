@@ -559,7 +559,10 @@ export function refundAsManager(
   );
 }
 
-export function inTx<T>(venue: BillVenue, fn: (tx: Transaction) => Promise<T>): Promise<T> {
+export function inTx<T>(
+  venue: Pick<BillVenue, "db">,
+  fn: (tx: Transaction) => Promise<T>,
+): Promise<T> {
   return withTransaction(venue.db, fn);
 }
 

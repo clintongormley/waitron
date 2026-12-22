@@ -23,10 +23,17 @@ their full text.
 
 ## A2011: every receipt or invoice Waitron issues is printed or emailed
 
-The owner lands this fiscal change. Not yet true on every path. One gap: a receipt's correction, cancellation receipt or credit filed for a till that may not
-print receipts, or has no receipt printer, is neither printed nor emailed, unless a background pass emails it
-(`apps/server/src/invoice-correction-api.test.ts`, "prints nothing on a till that cannot print
-receipts"). The end-of-day close, and an unpaid departure or a Close without paying recorded on a
+The owner lands this fiscal change. Not yet true on every path. A receipt's correction, cancellation
+receipt or credit that a till cannot print (it may not print receipts, has no receipt printer, or the
+print could not be queued) is emailed to the address its receipt was emailed to, else listed as not delivered
+(`deliverPartialCorrective`, `apps/server/src/partial-corrective.ts`; "where the correction a person's card leg
+files goes", `apps/server/src/invoice-correction-alerts.test.ts`). In a venue where no till has a receipt printer that
+alert never clears: a reprint refuses `receipt.no_printer`, an email `invoice_delivery.full_invoice_required`, and the
+alert has no "handled" button. Assigning any receipt printer ends it, as would part 3g's printer if 3g also prints what is
+already listed. Left for part 3e: choosing print or email, and seeing the address, on the refund sheet and
+Close without paying; refusing before money moves when neither can go; an email choice for a receipt
+(`apps/server/src/give-back-plan.ts` refuses it); and emailing a listed corrected receipt from Find a bill. The
+reprint that clears the alert is marked as a copy although no original printed. The end-of-day close, and an unpaid departure or a Close without paying recorded on a
 device that cannot print, list their bill as not delivered instead of printing it on the department's
 receipt printer, a setting that does not exist yet (`apps/server/src/receipt-undelivered.ts`). Part 3g
 adds it (whether the venue's receipt printer, chosen on the Printers page, serves instead is an open
@@ -48,16 +55,16 @@ A reopened bill that closes by itself when it can neither email nor print lists 
 delivered, but still records `closed_how = 'printed'` (`apps/server/src/bill-reopen-close.ts`).
 Close without paying (`apps/server/src/close-without-paying-cancel.ts`, `close-without-paying.ts`), Reopen to split
 (`apps/server/src/split-after-print.ts`) and Pay for items (`apps/server/src/pay-for-items.ts`, through
-`split-after-print.ts`) queue a corrected receipt or credit through `deliverPartialCorrective`, whose print write drops a
-failure (`optionalDocument`, `apps/server/src/partial-corrective.ts`), and unlike a refund no screen says when it did not
-print; Close without paying's "A corrected receipt prints." can promise a print the box then drops.
+`split-after-print.ts`) deliver a corrected receipt or credit through `deliverPartialCorrective`, and unlike a refund no
+screen says when it did not print; Close without paying's "A corrected receipt prints." can promise a print the box then
+could not queue, and emails or lists instead.
 When another till's Check again finishes a card refund and files its correction, the box files the corrective
 under the till that opened the correction (`fileCorrectionAutomatically`, `apps/server/src/invoice-correction-alerts.ts`)
 but prints it at the till that asked. When nothing was queued there, that till shows "Receipt could not print"
 rather than what is wrong with its own printer, and the opening till, if it reads the correction, names its own
 receipt printer's fault, when it has one, for a print never sent to it. The box does not record which till a
 filing's receipt was for.
-Trace every issuing path and close each gap. Left open by A2011 parts 1, 2, 3a, 3b, 3f and 3l.
+Trace every issuing path and close each gap. Left open by A2011 parts 1, 2, 3a, 3b, 3f, 3l and 3m.
 
 ## Structured B2B invoices before the applicable 2027 or 2028 date
 
@@ -1577,6 +1584,9 @@ till that opened the correction, when that till may print receipts and its recei
 (the owner's answer to Q3, relayed by the watcher in lane L's `questions.md`, 2026-12-11
 21:25: "print or email, if there was an email address recorded then use that, otherwise print it").
 Never both; once it is filed, a replayed request sends nothing more._
+_2026-12-22 (A2011 part 3m; watcher, 2026-12-22 03:58): one a person waits for that could not be queued to print is
+emailed to that same address when the box can send email, with no choice shown; one that goes neither way,
+a background one included, is listed as not delivered._
 _2026-11-15 (A1407): a replacement corrective's first till reprint is its original; later ones are
 copies._
 _2026-12-16 (A2011 part 3l): when **Send the replacement** has already printed it, every till print

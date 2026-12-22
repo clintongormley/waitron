@@ -52,6 +52,8 @@ import {
   previewedSplit,
 } from "./testing/invoice-correction.js";
 import { offerProducts } from "./testing/zone-offers.js";
+import { markDelivered, setReceiptContact } from "./testing/full-invoice-give-back.js";
+import { alertsOf } from "./testing/undelivered-alerts.js";
 import { filedDescriptions } from "./testing/department-description.js";
 import {
   watchDerivationsAndLock,
@@ -1549,6 +1551,7 @@ describe("the corrective invoice's paper", () => {
     expect(
       (first.json as { correction: { receiptPrint: unknown } }).correction.receiptPrint,
     ).toEqual({ status: "not_queued", thisDevice: true });
+    expect(await alertsOf(venue, correctiveSaleId)).toEqual(["failed"]);
   });
 
   it("File now files the corrective but prints nothing on a till that cannot print receipts", async () => {
@@ -1562,6 +1565,58 @@ describe("the corrective invoice's paper", () => {
       status: "not_queued",
       thisDevice: true,
     });
+    expect(
+      await alertsOf(venue, (filed.json as { correctiveSaleId: string }).correctiveSaleId),
+    ).toEqual(["failed"]);
+  });
+
+  it("a listed corrective leaves the list once a till that can print has reprinted it", async () => {
+    const id = await threeBack();
+    const filed = await fileNow(id, fileBody());
+    const { correctiveSaleId } = filed.json as { correctiveSaleId: string };
+    expect(await alertsOf(venue, correctiveSaleId)).toEqual(["failed"]);
+    await printingReceipts(async () => {
+      const reprint = `/api/transactions/${correctiveSaleId}/reprint`;
+      const reprinted = await send(venue.app, venue.cookie, "POST", reprint, {});
+      expect(reprinted.status, JSON.stringify(reprinted.json)).toBe(200);
+    });
+    expect(await alertsOf(venue, correctiveSaleId)).toEqual(["failed"]);
+    venue.db.run(sql`update print_jobs set status = 'done' where sale_id = ${correctiveSaleId}`);
+    expect(await alertsOf(venue, correctiveSaleId)).toEqual([]);
+  });
+
+  it("File now emails the corrective of an emailed receipt on a till that cannot print receipts, and lists it if that email fails", async () => {
+    await inTx(venue, (tx) => setReceiptContact(tx, "venue@example.test"));
+    onTestFinished(() => inTx(venue, (tx) => setReceiptContact(tx)));
+    const mailApp = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
+    const saleId = await sold(["10.00"]);
+    await markDelivered(venue, saleId, { medium: "email", recipient: "guest@example.test" });
+    const id = await opened(saleId);
+    expect((await giveCash(id, cashBody({ amount: "3.00" }))).status).toBe(200);
+
+    const filed = await send(
+      mailApp,
+      venue.cookie,
+      "POST",
+      `/api/invoice-corrections/${id}/file`,
+      fileBody(),
+    );
+
+    expect(filed).toMatchObject({ status: 200, json: { state: "filed" } });
+    expect(filed.json).not.toHaveProperty("receiptPrint");
+    const { correctiveSaleId } = filed.json as { correctiveSaleId: string };
+    expect(papers(correctiveSaleId)).toEqual([]);
+    expect(
+      venue.db.all(
+        sql`select medium, recipient from invoice_deliveries where sale_id = ${correctiveSaleId}`,
+      ),
+    ).toEqual([{ medium: "email", recipient: "guest@example.test" }]);
+    expect(await alertsOf(venue, correctiveSaleId)).toEqual([]);
+
+    venue.db.run(sql`update invoice_deliveries
+      set status = 'failed', failure_code = 'transport_failed' where sale_id = ${correctiveSaleId}`);
+    expect(await alertsOf(venue, correctiveSaleId)).toEqual(["failed"]);
+    expect((await read(id)).json).toMatchObject({ receiptPrint: { status: "not_queued" } });
   });
 
   /** Gives the €5.00 of the correction `id` on `saleId` back on its hand-keyed card through
@@ -1611,6 +1666,7 @@ describe("the corrective invoice's paper", () => {
       refunds: before.refunds + 1,
     });
     expect(papers(correction.correctiveSaleId)).toEqual([]);
+    expect(await alertsOf(venue, correction.correctiveSaleId)).toEqual(["failed"]);
   });
 
   it("reprints the corrective as a copy that opens no drawer", () =>

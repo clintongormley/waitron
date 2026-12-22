@@ -45,6 +45,7 @@ import {
   type SaleOriginConfig,
 } from "./trading-context.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
+import { recordReceiptUndelivered } from "./receipt-undelivered.js";
 import { printOnVenueReceiptPrinter } from "./venue-print.js";
 import type { VenuePrinterSet } from "./venue-printers.js";
 
@@ -196,12 +197,13 @@ export async function readCorrectionReceiptPrint(
 
 /**
  * Sends a filed full invoice's corrective the way `request` holds ({@link sendFiledCorrective}).
- * A receipt's corrective filed with no person asking (`personAsked` false) has an email queued
- * where {@link emailCorrectiveReceipt} finds one can go, or, with no device, recorded as an unsent
- * email when it cannot go now; otherwise, when `cfg`'s device may print receipts, its original is
- * queued on that device's receipt printer when one resolves. With no device, it is printed only
- * when `venue` is given, on its receipt printer, and recorded as not delivered when that is none.
- * Never both.
+ * A receipt's corrective goes one way, never two. With a person asking (`personAsked`), its
+ * original is queued on the receipt printer of `cfg`'s device when its profile may print receipts
+ * and one resolves; when nothing was queued, it is emailed where {@link emailCorrectiveReceipt}
+ * finds an email can go. With no person asking, the email comes first and the print second. Either
+ * way it is recorded as not delivered when neither was queued. With no device, an email that cannot
+ * go now is recorded as unsent, and with no address the corrective is printed only when `venue` is
+ * given, on its receipt printer, and recorded as not delivered when that is none.
  */
 export async function deliverPartialCorrective(
   tx: Transaction,
@@ -228,8 +230,7 @@ export async function deliverPartialCorrective(
       request.delivery ?? undefined,
     );
   else {
-    if (
-      !request.personAsked &&
+    const email = async () =>
       (await optionalDocument(tx, "emailCorrectiveReceipt", saleId, () =>
         emailCorrectiveReceipt(
           tx,
@@ -238,9 +239,8 @@ export async function deliverPartialCorrective(
           { requestKey: correctiveRequestKey(request.id), personId: request.requestedBy },
           { recordUnsent: cfg.origin.deviceId === null },
         ),
-      )) === true
-    )
-      return;
+      )) === true;
+    if (!request.personAsked && (await email())) return;
     if (!isDeviceConfig(cfg)) {
       if (request.venue !== undefined)
         await printOnVenueReceiptPrinter(
@@ -253,15 +253,18 @@ export async function deliverPartialCorrective(
         );
       return;
     }
-    await optionalDocument(tx, "enqueueCorrectiveReceipt", saleId, async () => {
-      if (!(await deviceMayPrintReceipts(tx, cfg.origin.deviceId))) return;
-      await enqueueOriginalReceipt(
+    const print = await optionalDocument(tx, "enqueueCorrectiveReceipt", saleId, async () => {
+      if (!(await deviceMayPrintReceipts(tx, cfg.origin.deviceId))) return "not_queued";
+      return enqueueOriginalReceipt(
         tx,
         cfg,
         await readTransactionReceipt(deps.backend, tx, cfg, saleId),
         saleId,
       );
     });
+    if (print !== undefined && print !== "not_queued") return;
+    if (request.personAsked && (await email())) return;
+    await recordReceiptUndelivered(tx, saleId, request.requestedBy);
   }
 }
 

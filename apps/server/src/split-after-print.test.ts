@@ -97,6 +97,7 @@ import {
 import * as fixture from "./testing/split-after-print-fixture.js";
 import { markDelivered, setReceiptContact } from "./testing/full-invoice-give-back.js";
 import { letTheTillPrintReceipts } from "./testing/receipt-printing-till.js";
+import { alertsOf } from "./testing/undelivered-alerts.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import "./errors.js";
 
@@ -791,7 +792,36 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
     const credits = await creditsOf(saleId);
     expect(credits.map((credit) => credit.total)).toEqual([-1800]);
     expect(jobsOf(credits[0]!.id)).toEqual([]);
+    expect(await alertsOf(venue, credits[0]!.id)).toEqual(["failed"]);
     expect(drawerJobs()).toBe(drawersBefore);
+  });
+
+  it.each([
+    ["emails the credit to where the receipt went", "guest@example.test", "email", []],
+    ["lists the credit of a receipt never emailed", null, "receipt", ["failed"]],
+  ])("%s, once, on a till with no receipt printer", async (_, recipient, medium, alerts) => {
+    const party = await printed("Tarta");
+    const saleId = (await invoiceOf(party.tabId)).id;
+    await letTheTillPrintReceipts(venue);
+    venue.db.run(sql`update devices set receipt_printer_id = null where id = ${venue.deviceId}`);
+    await inTx(venue, (tx) => setReceiptContact(tx, "venue@example.test"));
+    onTestFinished(() => inTx(venue, (tx) => setReceiptContact(tx)));
+    const mailApp = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
+    venue.db.run(sql`update print_jobs set status = 'done' where sale_id = ${saleId}`);
+    if (recipient !== null) await markDelivered(venue, saleId, { medium: "email", recipient });
+
+    expect((await split(party.tabId, venue.supervisorTill, mailApp)).status).toBe(200);
+    expect((await split(party.tabId, venue.supervisorTill, mailApp)).status).toBe(409);
+
+    const credits = await creditsOf(saleId);
+    expect(credits).toHaveLength(1);
+    expect(jobsOf(credits[0]!.id)).toEqual([]);
+    expect(
+      venue.db.all(
+        sql`select medium, recipient from invoice_deliveries where sale_id = ${credits[0]!.id}`,
+      ),
+    ).toEqual([{ medium, recipient }]);
+    expect(await alertsOf(venue, credits[0]!.id)).toEqual(alerts);
   });
 
   it("refuses a second request, filing one corrective", async () => {

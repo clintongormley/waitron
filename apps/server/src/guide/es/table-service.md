@@ -754,6 +754,10 @@ dirección de correo, elige **Cambiar** antes de devolver el dinero. Si la compa
 elegir **Comprobar de nuevo**, o por sí sola), o terminas la devolución desde **Buscar cuenta o ticket**, sale igualmente como quedó fijado al devolver el dinero. Si para entonces esa impresora o el correo ya no están disponibles, no se envía nada y el panel muestra la factura como no entregada: ábrela en **Buscar cuenta o ticket** para imprimirla o enviarla por correo. Cuando la compañía de la tarjeta responde por sí sola, una corrección de ticket o un ticket de anulación se envía por correo a la dirección a la que se envió el ticket, si el servidor puede enviar correo, en lugar de imprimirse. Entrega al cliente lo que se
 imprima. Una corrección de ticket, corrección de factura, ticket de anulación o factura de
 anulación que no se imprime sola se puede imprimir desde **Buscar cuenta o ticket**.
+Si una corrección de ticket o un ticket de anulación no se puede imprimir, se envía por correo a la
+dirección a la que se envió el ticket, si el servidor puede enviar correo. Si no puede salir de ninguna de las dos
+formas, aparece en **Avisos** del panel hasta que se imprime desde **Buscar cuenta o ticket** en una
+caja con impresora de tickets.
 
 Si cierras la ventana antes de que se devuelva todo el dinero, toca la franja de devoluciones de arriba
 en **Buscar cuenta o ticket** y busca allí el ticket. Si no está, la devolución espera en este dispositivo: vuelve a abrir

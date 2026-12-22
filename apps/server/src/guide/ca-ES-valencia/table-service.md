@@ -740,6 +740,10 @@ de tiquet o un tiquet d’anul·lació s’envia per correu electrònic a l’ad
 tiquet, si el servidor pot enviar correus, en lloc d’imprimir-se. Dona al client el que s’imprimisca.
 Una correcció de tiquet, una correcció de factura, un tiquet d’anul·lació o una factura d’anul·lació
 que no s’imprimix sola es pot imprimir des de **Busca un compte o tiquet**.
+Si una correcció de tiquet o un tiquet d’anul·lació no es pot imprimir, s’envia per correu electrònic a
+l’adreça a la qual es va enviar el tiquet, si el servidor pot enviar correus. Si no pot eixir de cap de les dues
+maneres, apareix en **Avisos** del tauler fins que s’imprimix des de **Busca un compte o tiquet** en una
+caixa amb impressora de tiquets.
 
 Si tanques la finestra abans que s’hagen retornat tots els diners, toca la franja de devolucions de
 dalt de **Busca un compte o tiquet** i busca-hi el tiquet. Si no hi és, la devolució espera en este

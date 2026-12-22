@@ -58,6 +58,8 @@ import { discountRowsHeldOn, holdDiscount } from "./testing/bill-discounts.js";
 import { COMP_BILL_REASON, reasonIdOf } from "./testing/cancel-line.js";
 import { BAR_SOL, fullInvoice } from "./testing/bill-invoice-fixture.js";
 import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
+import { markDelivered, setReceiptContact } from "./testing/full-invoice-give-back.js";
+import { alertsOf } from "./testing/undelivered-alerts.js";
 import {
   attachKitchenPrinter,
   closeBillHelpers,
@@ -1111,6 +1113,72 @@ describe("closing it", () => {
       await venue.db.update(devices).set({ receiptPrinterId }).where(till);
     });
     await filesUnprinted(bill);
+  });
+
+  describe("a corrected receipt that cannot print", () => {
+    const till = () => eq(devices.id, venue.cfg.origin.deviceId);
+    const causes = {
+      "with no receipt printer": async () => {
+        const [{ receiptPrinterId }] = await venue.db.select().from(devices).where(till());
+        await venue.db.update(devices).set({ receiptPrinterId: null }).where(till());
+        onTestFinished(async () => {
+          await venue.db.update(devices).set({ receiptPrinterId }).where(till());
+        });
+      },
+      "whose print the box cannot write": async () => {
+        venue.db.run(sql`create trigger refuse_document before insert on print_jobs
+          when new.sale_id is not null begin select raise(abort, 'refused'); end`);
+        onTestFinished(() => {
+          venue.db.run(sql`drop trigger refuse_document`);
+        });
+      },
+    };
+
+    it.each<[keyof typeof causes, string | null, object, string[]]>([
+      ["with no receipt printer", "guest@example.test", { medium: "email" }, []],
+      ["with no receipt printer", null, { medium: "receipt", status: "failed" }, ["failed"]],
+      ["whose print the box cannot write", "guest@example.test", { medium: "email" }, []],
+      [
+        "whose print the box cannot write",
+        null,
+        { medium: "receipt", status: "failed" },
+        ["failed"],
+      ],
+    ])(
+      "on a till %s, its receipt emailed to %s: goes once as %o",
+      async (cause, recipient, delivery, alerts) => {
+        await inTx(venue, (tx) => setReceiptContact(tx, "dining@example.test"));
+        onTestFinished(() => inTx(venue, (tx) => setReceiptContact(tx)));
+        const bill = await soupServed();
+        const receiptId = await print(bill);
+        venue.db.run(sql`update print_jobs set status = 'done' where sale_id = ${receiptId}`);
+        if (recipient !== null)
+          await markDelivered({ db: venue.db, adminId: venue.operator.personId }, receiptId, {
+            medium: "email",
+            recipient,
+          });
+        await causes[cause]();
+        const request = await requestFor(bill);
+        const filedBefore = (await filedSaleIds()).length;
+
+        const answer = await post(bill, request);
+        expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+        const [corrective, ...more] = (await filedSaleIds()).slice(filedBefore);
+        expect(more).toEqual([]);
+        const rows = bookRows();
+        expect(await post(bill, request)).toMatchObject({ status: 200 });
+        expect(bookRows()).toEqual(rows);
+
+        expect((await jobs()).filter((job) => job.saleId === corrective)).toEqual([]);
+        expect(
+          await venue.db
+            .select()
+            .from(invoiceDeliveries)
+            .where(eq(invoiceDeliveries.saleId, corrective!)),
+        ).toMatchObject([{ recipient, ...delivery }]);
+        expect(await alertsOf(venue, corrective!)).toEqual(alerts);
+      },
+    );
   });
 
   it("files nothing unless the same approver holds sale.rectify", async () => {
