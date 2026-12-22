@@ -356,7 +356,7 @@ export interface InboundSettlement {
 }
 
 /**
- * The hosted-payment contract, separate from `PaymentProvider` so synchronous adapters need no
+ * The signed-event hosted-payment contract, separate from `PaymentProvider` so synchronous adapters need no
  * `initiate`; an adapter may implement either or both. No method takes a caller transaction:
  * `initiate` does its own short-transaction bookkeeping around its network call, and
  * `verifyAndParse` is a pure verify+decode.
@@ -378,19 +378,32 @@ export interface CheckoutRequest {
   currency: string;
 }
 
+export class CheckoutAmountMismatch extends Error {
+  constructor(
+    readonly checkoutId: string,
+    readonly externalRef: string,
+    readonly amount: Decimal,
+    readonly currency: string,
+  ) {
+    super("checkout amount mismatch");
+    this.name = "CheckoutAmountMismatch";
+  }
+}
+
 export type CheckoutResult = { checkoutId: string } & (
-  { state: "pending"; url: string } | { state: "expired" } | { state: "paid"; externalRef: string }
+  | { state: "pending"; url?: string; declined: boolean }
+  | { state: "expired" }
+  | { state: "paid"; externalRef: string }
 );
 
 /** The caller saves the reference before initiating. A lost reply can then be
- * recovered without a checkout ID or a signed event. */
+ * recovered without a checkout ID or a signed event. Keep the hold on errors
+ * and unresolved cancellations. Release only on cancelled or expired. */
 export interface PolledPaymentProvider {
   readonly provider: string;
   initiate(
-    request: CheckoutRequest & { redirectUrl: string; returnUrl: string },
+    request: CheckoutRequest & { redirectUrl: string; returnUrl?: string },
   ): Promise<CheckoutResult>;
   lookup(request: CheckoutRequest & { checkoutId?: string }): Promise<CheckoutResult | null>;
   cancel(checkoutId: string): Promise<"cancelled" | "unresolved">;
 }
-
-export type HostedPaymentProvider = AsyncPaymentProvider | PolledPaymentProvider;

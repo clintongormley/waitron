@@ -1,6 +1,7 @@
+import { CheckoutAmountMismatch } from "@waitron/payments";
 import type { CheckoutRequest, CheckoutResult, PolledPaymentProvider } from "@waitron/payments";
 import { compareDecimal, toScale } from "@waitron/shared";
-import { SUMUP_PROVIDER, toMinorUnits } from "./client.js";
+import { SUMUP_PROVIDER, fromMajorUnits, toMinorUnits } from "./client.js";
 
 const endpoint = "/v0.1/checkouts";
 type Saved = CheckoutRequest & { checkoutId?: string };
@@ -32,12 +33,19 @@ function record(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
-function readCheckout(raw: unknown, saved: Saved, merchant: string): CheckoutResult {
+function readCheckout(
+  raw: unknown,
+  saved: Saved,
+  merchant: string,
+  creating = false,
+): CheckoutResult {
   const page = record(raw);
   const checkoutId = page.id;
   const amount = majorUnits(saved);
   const matches = (item: Record<string, unknown>) =>
-    item.merchant_code === merchant && item.currency === saved.currency && item.amount === amount;
+    item.merchant_code === merchant &&
+    item.currency === saved.currency &&
+    item.amount === page.amount;
   if (
     typeof checkoutId !== "string" ||
     (saved.checkoutId !== undefined && saved.checkoutId !== checkoutId) ||
@@ -59,15 +67,37 @@ function readCheckout(raw: unknown, saved: Saved, merchant: string): CheckoutRes
       transaction.id !== page.transaction_id
     )
       invalid();
+    if (page.amount !== amount) {
+      const actual = page.amount;
+      if (
+        typeof actual !== "number" ||
+        actual <= 0 ||
+        !Number.isSafeInteger(Math.round(actual * 100)) ||
+        Math.round(actual * 100) / 100 !== actual
+      )
+        invalid();
+      throw new CheckoutAmountMismatch(
+        checkoutId,
+        transaction.id,
+        fromMajorUnits(actual),
+        saved.currency,
+      );
+    }
     return { checkoutId, state: "paid", externalRef: transaction.id };
   }
-  if (successful.length) invalid();
+  if (successful.length || page.amount !== amount) invalid();
   if (page.status === "EXPIRED") return { checkoutId, state: "expired" };
   // A declined card can be retried on the same hosted page.
   if (page.status !== "FAILED" && page.status !== "PENDING") invalid();
   const url = page.hosted_checkout_url;
-  if (url !== "https://checkout.sumup.com/pay/c-" + checkoutId) invalid();
-  return { checkoutId, state: "pending", url };
+  const declined = page.status === "FAILED";
+  if (
+    typeof url === "string" &&
+    url.split("?")[0] === "https://checkout.sumup.com/pay/c-" + checkoutId
+  )
+    return { checkoutId, state: "pending", declined, url };
+  if (creating) invalid();
+  return { checkoutId, state: "pending", declined };
 }
 
 export function hostedProvider(
@@ -107,7 +137,7 @@ export function hostedProvider(
       });
       if (status === 409) return (await lookup(request)) ?? invalid();
       if (status !== 201) throw new Error("sumup checkout create: HTTP " + status);
-      return readCheckout(json, request, merchant);
+      return readCheckout(json, request, merchant, true);
     },
     async cancel(checkoutId) {
       const result = await callForStatus("DELETE", checkoutPath(checkoutId));

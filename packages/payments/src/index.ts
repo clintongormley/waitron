@@ -5,7 +5,6 @@ export type {
   CheckoutRequest,
   CheckoutResult,
   PolledPaymentProvider,
-  HostedPaymentProvider,
   CardDetails,
   CardDetailFollowUp,
   CollectParams,
@@ -111,7 +110,7 @@ export type {
 } from "./device-readers.js";
 export { MANUAL_PROVIDER, recordManualCardPayment, recordManualRefund } from "./manual.js";
 export { SimulatorPaymentProvider } from "./simulator.js";
-export { IN_PROGRESS_PAYMENT_STATES, refundLookupOf } from "./provider.js";
+export { CheckoutAmountMismatch, IN_PROGRESS_PAYMENT_STATES, refundLookupOf } from "./provider.js";
 export { ChargeNotSavedError, saveCharge } from "./charge-not-saved.js";
 export type { ManualCardPaymentParams, ManualCardPaymentResult } from "./manual.js";
 export { PAYMENTS_ALERTS } from "./alerts.js";
