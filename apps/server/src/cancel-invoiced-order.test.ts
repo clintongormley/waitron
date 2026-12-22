@@ -482,7 +482,7 @@ describe("cancelling a placed order whose invoice was issued", () => {
       {
         billId: party.tabId,
         expectedPartyRevision: party.revision,
-        reason: "Se marcharon sin pagar",
+        reason: "Left without paying",
       },
     );
     expect(departed.status).toBe(200);
@@ -1327,7 +1327,7 @@ describe("a party's bills name the invoice and its correctives (GET /api/parties
       {
         billId: party.tabId,
         expectedPartyRevision: party.revision,
-        reason: "Se marcharon sin pagar",
+        reason: "Left without paying",
       },
     );
     expect(departed.status).toBe(200);

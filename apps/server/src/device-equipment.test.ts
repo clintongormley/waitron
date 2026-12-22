@@ -588,8 +588,8 @@ describe("readDeviceEquipment", () => {
     const venue = await setupVenue(suite.db);
     const profile = await seedProfile();
     const here = await seedPrinter("Here", { hasCashDrawer: true });
-    const counter = await seedPrinter("Mostrador");
-    const off = await seedPrinter("Apagada");
+    const counter = await seedPrinter("Main counter");
+    const off = await seedPrinter("Switched off");
     await printerLists(profile, {
       receiptPrinterIds: [counter, off, here],
       cashDrawerPrinterIds: [here],
@@ -613,7 +613,7 @@ describe("readDeviceEquipment", () => {
   it("names each card reader's provider, on what the role pays on and on what it may choose", async () => {
     const venue = await setupVenue(suite.db);
     const profile = await seedProfile();
-    const sumup = await seedReader("Lector");
+    const sumup = await seedReader("Reader");
     const [stripe] = await suite.db
       .insert(cardReaders)
       .values({ provider: "stripe", providerRef: `tmr_${randomUUID()}`, name: "Terminal" })
@@ -628,7 +628,7 @@ describe("readDeviceEquipment", () => {
 
     expect(terminal.resolved).toEqual({
       id: sumup,
-      name: "Lector",
+      name: "Reader",
       available: true,
       provider: "sumup",
       printsOwnSlipAutomatically: false,
@@ -715,7 +715,7 @@ describe("readDeviceEquipment", () => {
     async (shape) => {
       const venue = await setupVenue(suite.db);
       const profile = await seedProfile();
-      const reader = await seedReader("Lector");
+      const reader = await seedReader("Reader");
       await readerList(profile, [reader], null);
       const a = await enrol(venue, "Till A", profile);
       await inTx((tx) =>
@@ -733,7 +733,7 @@ describe("readDeviceEquipment", () => {
         role: "card_terminal",
         selection: "item",
         chosenId: reader,
-        resolved: { id: reader, name: "Lector", available: false, provider: "sumup" },
+        resolved: { id: reader, name: "Reader", available: false, provider: "sumup" },
         chosen: { id: reader, available: false },
         choices: [],
       });
@@ -745,7 +745,7 @@ describe("readDeviceEquipment", () => {
     const profile = await seedProfile();
     const handheld = await seedPrinter("Handheld", { portable: true });
     const drawer = await seedPrinter("Drawer", { hasCashDrawer: true });
-    const reader = await seedReader("Lector");
+    const reader = await seedReader("Reader");
     await printerLists(profile, {
       receiptPrinterIds: [handheld],
       receiptPrinterDefaultId: handheld,
@@ -784,7 +784,7 @@ describe("readDeviceEquipment", () => {
     const handheld = await seedPrinter("Handheld", { portable: true });
     const bar = await seedPrinter("Bar");
     const drawer = await seedPrinter("Drawer", { hasCashDrawer: true });
-    const reader = await seedReader("Lector");
+    const reader = await seedReader("Reader");
     await printerLists(profile, {
       receiptPrinterIds: [handheld, bar],
       receiptPrinterDefaultId: handheld,
@@ -852,7 +852,7 @@ describe("readDeviceEquipment", () => {
       role: "card_terminal",
       selection: "default",
       resolved: null,
-      default: { id: reader, name: "Lector", portable: true, heldBy: holderB },
+      default: { id: reader, name: "Reader", portable: true, heldBy: holderB },
     });
 
     await signIn(b, "Lucy");
@@ -881,7 +881,7 @@ describe("readDeviceEquipment", () => {
       default: { id: handheld, heldBy: null },
     });
     expect(own.roles[4]).toMatchObject({
-      resolved: { id: reader, name: "Lector", available: true },
+      resolved: { id: reader, name: "Reader", available: true },
       default: { id: reader, heldBy: null, busy: false },
     });
   });

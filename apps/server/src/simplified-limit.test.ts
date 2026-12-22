@@ -305,7 +305,7 @@ describe("a counter sale", () => {
     "refuses zero-total F1 at %s with stored choice %s without filing or charging",
     async (path, stored) => {
       venue.db.run(
-        sql`update taxpayer set taxpayer_domicile = 'Calle Mayor 1, 28013 Madrid, Madrid, España'`,
+        sql`update taxpayer set taxpayer_domicile = 'Main Street 1, 28013 Madrid, Madrid, Spain'`,
       );
       const id = stored ? await parked(venue.app, counter, { Free: 1 }) : randomUUID();
       const recipient = {
@@ -683,7 +683,7 @@ describe("an unpaid departure", () => {
         billId: tabId,
         expectedEdits: await closingEditsForTest(venue.db, partyId),
         expectedPartyRevision: partyRevision(partyId),
-        reason: "Se marcharon",
+        reason: "They left",
         override: { personId: venue.adminId, pin: "1234" },
       },
     );
@@ -1011,7 +1011,7 @@ describe("parking a basket over the limit with a full-invoice customer", () => {
     expect(first.status, JSON.stringify(first.json)).toBe(200);
     const again = await park(id, {
       invoiceType: "F1",
-      recipient: { ...customer, taxId: "A58818501", legalName: "Otro SA" },
+      recipient: { ...customer, taxId: "A58818501", legalName: "Other SA" },
     });
     expect(first.json).not.toHaveProperty("replayed");
     expect(again).toEqual({ status: 200, json: { ...first.json, replayed: true } });

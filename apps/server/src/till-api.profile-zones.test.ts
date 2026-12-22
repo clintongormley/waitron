@@ -1988,7 +1988,7 @@ describe("a Restaurant profile on another department's zone", () => {
       billId: tabId,
       expectedPartyRevision: await revisionOf(v, partyId),
       expectedEdits: [await withTransaction(suite.db, (tx) => readBillEditState(tx, tabId))],
-      reason: "Se marcharon sin pagar",
+      reason: "Left without paying",
     });
     expect(left.status, JSON.stringify(left.body)).toBe(200);
     const reopen = (tableId: string) =>

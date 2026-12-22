@@ -95,7 +95,7 @@ let supervisorCookie: string;
 let staffSessionCookie: string;
 
 const SUPERVISOR_PIN = "7777";
-const REASON = "Se marcharon sin pagar";
+const REASON = "Left without paying";
 
 useVenueDb({
   resetPerTest: false,
@@ -536,7 +536,7 @@ describe("who may record it", () => {
       }),
     );
     const handheld = await enrolDeviceForTest(venue.db, venue.cfg, {
-      name: "Comandera",
+      name: "Handheld",
       profileId: profile!.id,
     });
     const party = await seatedWith(venue, "Red wine bottle");
@@ -577,7 +577,7 @@ describe("who may record it", () => {
       }),
     );
     const handheld = await enrolDeviceForTest(venue.db, venue.cfg, {
-      name: "Comandera origin",
+      name: "Handheld origin",
       profileId: profile!.id,
     });
     const party = await seatedWith(venue, "Red wine bottle");

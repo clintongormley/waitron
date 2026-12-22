@@ -103,7 +103,7 @@ async function setupVenue(opts: { takeaway?: boolean } = {}): Promise<Seeded> {
         country: "ES",
         taxId: nextNif(),
         legalName: "Deli Split SL",
-        name: "Sala principal",
+        name: "Main room",
         fiscalTerritory: "ES-common",
         invoiceLocales: [LOCALE],
         addressLine1: "Calle Mayor 1",
@@ -130,8 +130,8 @@ async function setupVenue(opts: { takeaway?: boolean } = {}): Promise<Seeded> {
   const cfg = await deviceRequestCfg(suite.db, tillConfigFromVenue(venue));
   const seeded = await withTransaction(suite.db, async (tx) => {
     const cat = await createMenu(tx, { name: "Delicatessen" });
-    const food = await createCategory(tx, { name: "Comida" });
-    const drinks = await createCategory(tx, { name: "Bebidas" });
+    const food = await createCategory(tx, { name: "Food" });
+    const drinks = await createCategory(tx, { name: "Drinks" });
     const ham = await createProduct(tx, {
       categoryId: food.id,
       name: "Sliced ham",

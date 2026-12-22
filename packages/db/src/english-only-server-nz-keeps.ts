@@ -161,12 +161,8 @@ export const SERVER_NZ_KEEPS = {
   },
   "apps/server/src/cancel-invoiced-order.test.ts": { reason: VERIFACTU_NAMES, findings: 8 },
   "apps/server/src/receipt-preview-api.test.ts": {
-    reason: "Spanish, Galician and Catalan receipt previews and wrapped Spanish header",
-    findings: 11,
-  },
-  "apps/server/src/receipt-preview-marks.test.ts": {
-    reason: "Spanish receipt footer and verification caption",
-    findings: 2,
+    reason: "Spanish, Galician and Catalan receipt previews",
+    findings: 9,
   },
   "apps/server/src/receipt-print.test.ts": {
     reason: "Spanish receipt labels and Veri*Factu record columns",
@@ -185,22 +181,21 @@ export const SERVER_NZ_KEEPS = {
     reason: "Veri*Factu identity, sequence and hash terms",
     findings: 56,
   },
-  "apps/server/src/simplified-limit.test.ts": { reason: "Spanish taxpayer domicile", findings: 1 },
   "apps/server/src/split-table.fiscal.test.ts": { reason: VERIFACTU_NAMES, findings: 18 },
   "apps/server/src/taxpayer-rename.filing.test.ts": {
     reason: "Veri*Factu filing fields and record types",
     findings: 42,
   },
   "apps/server/src/till-api.profile-actions.test.ts": {
-    reason: "Shared till beer name used to select the menu item",
+    reason: "Until A976, shared till beer name used to select the menu item",
     findings: 17,
   },
   "apps/server/src/till-api.profile-zones.test.ts": {
-    reason: "Shared till beer name used to select the menu item",
+    reason: "Until A976, shared till beer name used to select the menu item",
     findings: 1,
   },
   "apps/server/src/transaction-receipt-api.test.ts": {
-    reason: "Shared bill and order descriptions and Spanish receipt labels",
+    reason: "Spanish receipt labels and, until A976, shared bill and order descriptions",
     findings: 9,
   },
   "apps/server/src/unpaid-departure.test.ts": { reason: VERIFACTU_NAMES, findings: 8 },

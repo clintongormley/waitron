@@ -102,7 +102,7 @@ async function setupVenue(): Promise<{
         country: "ES",
         taxId: nextNif(),
         legalName: "Deli Test SL",
-        name: "Sala principal",
+        name: "Main room",
         fiscalTerritory: "ES-common",
         invoiceLocales: [LOCALE],
         addressLine1: "Calle Mayor 1",
@@ -133,7 +133,7 @@ async function setupVenue(): Promise<{
   });
   const { product, operatorId } = await withTransaction(suite.db, async (tx) => {
     const cat = await createMenu(tx, { name: "Delicatessen" });
-    const drinks = await createCategory(tx, { name: "Bebidas" });
+    const drinks = await createCategory(tx, { name: "Drinks" });
     const created = await createProduct(tx, {
       categoryId: drinks.id,
       name: "Mineral water",

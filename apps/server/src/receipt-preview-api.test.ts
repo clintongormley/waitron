@@ -265,7 +265,7 @@ describe("POST /management-api/receipt-preview", () => {
   it("draws the sample sale with the venue's legal name and tax ID, and the unsaved trim where a receipt prints it", async () => {
     const result = await rendered({
       headerSubtitle: "Calle Mayor 1, Madrid",
-      footerMessage: "Gracias por su visita",
+      footerMessage: "Thank you for visiting",
     });
     const lines = printedLines(result);
     const name = lines.indexOf(LEGAL);
@@ -274,7 +274,7 @@ describe("POST /management-api/receipt-preview", () => {
     expect(lines.slice(name + 1, name + 5)).toEqual([nif(), "Calle Mayor 1", "28013 Madrid", RULE]);
     expect(lines.some((line) => line.startsWith("Café y tostada"))).toBe(true);
     const change = lines.findIndex((line) => line.startsWith("Cambio"));
-    expect(lines.slice(change + 1).filter(Boolean)).toEqual([RULE, "Gracias por su visita"]);
+    expect(lines.slice(change + 1).filter(Boolean)).toEqual([RULE, "Thank you for visiting"]);
     expect(result.preview.text).toContain("5,50 €");
   });
 
@@ -338,28 +338,28 @@ describe("POST /management-api/receipt-preview", () => {
           (await suite.db.execute<{ n: number }>(sql`select count(*) as n from print_jobs`))
             .rows[0]!.n;
         const jobs = await countJobs();
-        await rendered({ headerSubtitle: "Sin guardar", footerMessage: "Tampoco" });
+        await rendered({ headerSubtitle: "Unsaved", footerMessage: "Also unsaved" });
         expect(await countJobs()).toBe(jobs);
       },
     );
   });
 
   it("marks exactly the lines each trim field adds, a wrapped one included", async () => {
-    const header = "Una dirección bastante larga que no cabe en una sola línea del papel";
-    const result = await rendered({ headerSubtitle: header, footerMessage: "Hasta pronto" });
+    const header = "A long address that does not fit on a single line of receipt paper";
+    const result = await rendered({ headerSubtitle: header, footerMessage: "See you soon" });
     const { headerSubtitle, footerMessage } = result.marks;
     expect(headerSubtitle).not.toBeNull();
     expect(headerSubtitle!.end - headerSubtitle!.start).toBe(2);
     expect(linesOf(result, headerSubtitle!.start, headerSubtitle!.end).join(" ")).toBe(header);
     expect(linesOf(result, headerSubtitle!.end, headerSubtitle!.end + 2)).toEqual([LEGAL, nif()]);
-    expect(linesOf(result, footerMessage!.start, footerMessage!.end)).toEqual(["Hasta pronto"]);
+    expect(linesOf(result, footerMessage!.start, footerMessage!.end)).toEqual(["See you soon"]);
     expect(linesOf(result, footerMessage!.start - 1, footerMessage!.start)).toEqual([RULE]);
   });
 
   it("marks only the footer's own line on a practice receipt, not the rule drawn below it", async () => {
-    const result = await rendered({ footerMessage: "Hasta pronto" }, { practiceMode: true });
+    const result = await rendered({ footerMessage: "See you soon" }, { practiceMode: true });
     const { footerMessage } = result.marks;
-    expect(linesOf(result, footerMessage!.start, footerMessage!.end)).toEqual(["Hasta pronto"]);
+    expect(linesOf(result, footerMessage!.start, footerMessage!.end)).toEqual(["See you soon"]);
     expect(linesOf(result, footerMessage!.end, footerMessage!.end + 2)).toEqual([
       RULE,
       "DOCUMENTO DE PRUEBA",
@@ -882,20 +882,20 @@ describe("the receipt preview's top block", () => {
 
   it("draws the enabled venue address and authored contact under the subtitle, and marks each", async () => {
     const result = await rendered({
-      headerSubtitle: "Desde 1990",
+      headerSubtitle: "Since 1990",
       phone: "910 000 000",
-      email: "hola@deli.test",
+      email: "hello@deli.test",
     });
     const lines = printedLines(result);
     const name = lines.indexOf(LEGAL);
     expect(lines.slice(name - 1, name + 7)).toEqual([
-      "Desde 1990",
+      "Since 1990",
       LEGAL,
       nif(),
       "Calle Mayor 1",
       "28013 Madrid",
       "Tel. 910 000 000",
-      "hola@deli.test",
+      "hello@deli.test",
       RULE,
     ]);
     const { address, phone, email, logo } = result.marks;
@@ -904,7 +904,7 @@ describe("the receipt preview's top block", () => {
       "28013 Madrid",
     ]);
     expect(linesOf(result, phone!.start, phone!.end)).toEqual(["Tel. 910 000 000"]);
-    expect(linesOf(result, email!.start, email!.end)).toEqual(["hola@deli.test"]);
+    expect(linesOf(result, email!.start, email!.end)).toEqual(["hello@deli.test"]);
     expect(logo).toBeNull();
   });
 

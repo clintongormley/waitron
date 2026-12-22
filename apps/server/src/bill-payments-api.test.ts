@@ -246,7 +246,7 @@ async function provision(db: typeof suite.db): Promise<Venue> {
       {
         country: "ES",
         taxId: "61000001E",
-        legalName: "Cuentas SL",
+        legalName: "Accounts SL",
         taxpayerDomicile: "Calle Fiscal 8, 28013 Madrid",
         name: "Dining room",
         fiscalTerritory: "ES-common",
@@ -2507,7 +2507,7 @@ describe("the invoice at full payment (design §8 test 8)", () => {
       const paper = jobs.map((job) => printedLines(job.payload).join("\n"));
       for (const copy of paper) {
         expect(copy).toContain("Blue terrace");
-        expect(copy).toContain("Cuentas SL");
+        expect(copy).toContain("Accounts SL");
         expect(copy).not.toContain("New name");
       }
       expect(paper.some((copy) => copy.includes("DUPLICADO"))).toBe(true);

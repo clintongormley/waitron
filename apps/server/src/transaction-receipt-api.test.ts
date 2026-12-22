@@ -1185,7 +1185,7 @@ it("preserves frozen extras, option answers, unit quantities and F1 list prices"
       lineNo: 2,
       parentLineId: own.lineId,
       name: "Staff extra",
-      descriptions: { "es-ES": "Extra congelado" },
+      descriptions: { "es-ES": "Saved extra" },
       quantity: 250,
       priceQuantity: 1000,
       unitName: { es: "kg" },
@@ -1209,7 +1209,7 @@ it("preserves frozen extras, option answers, unit quantities and F1 list prices"
       net: { unitPrice: "10.00", base: "10.00", rate: "21.00", tax: "2.10" },
     },
     {
-      descriptions: { "es-ES": "Extra congelado" },
+      descriptions: { "es-ES": "Saved extra" },
       parentLineNo: 1,
       quantity: "0.250",
       gross: "2.42",

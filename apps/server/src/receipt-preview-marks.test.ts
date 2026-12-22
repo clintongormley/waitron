@@ -75,10 +75,10 @@ const PRINTERS: EscSetting[] = [
 ];
 const ADDRESS = ["Calle Mayor 1", "28013 Madrid"];
 const ALL = {
-  headerSubtitle: "Desde 1990",
-  footerMessage: "Gracias por su visita",
+  headerSubtitle: "Since 1990",
+  footerMessage: "Thank you for visiting",
   phone: "910 000 000",
-  email: "hola@deli.test",
+  email: "hello@deli.test",
 };
 const TRIMS: [string, FormatReceiptInput["receipt"]][] = [
   ["every part", ALL],
@@ -91,8 +91,8 @@ const TRIMS: [string, FormatReceiptInput["receipt"]][] = [
     "a subtitle and footer that wrap",
     {
       ...ALL,
-      headerSubtitle: "Cocina de mercado desde mil novecientos noventa en el barrio de siempre",
-      footerMessage: "Gracias por su visita, vuelva pronto y pregunte por el menú del día",
+      headerSubtitle: "Serving fresh market food in the same neighbourhood since nineteen ninety",
+      footerMessage: "Thank you for visiting, come back soon and ask about our daily menu",
     },
   ],
   ["dashes", { ...ALL, headerSubtitle: "---", footerMessage: "-----" }],
@@ -107,7 +107,7 @@ const LOGOS: [string, MonoRaster | null][] = [
   ["a wide logo", raster(384, 40)],
 ];
 
-const QR_TEXT = { caption: "Factura verificable", legend: "VERI*FACTU" };
+const QR_TEXT = { caption: "Verifiable invoice", legend: "VERI*FACTU" };
 
 function receiptInput(options: {
   printer?: EscSetting;
