@@ -260,7 +260,7 @@ it("projects set-menu choices from their published courses, supplements and decl
   const placed = (menuItemId: string) => ({
     kind: "product" as const,
     menuItemId,
-    productId: menuItemId,
+    productId: "product-" + menuItemId,
   });
   const choice = { ...offer, countsAsCourseId: "main", variants: [] };
   doc.root.members = [{ kind: "set_menu", menuId: "fixed", name: "Staff placement" }];
@@ -327,6 +327,34 @@ it("projects set-menu choices from their published courses, supplements and decl
     },
   };
 
+  const ordering = { edition: "lunch", maxQuantity: 4 };
+  expect(prepareGuestMenu(doc, config, "es", eachUnitId, ordering).members).toMatchObject([
+    {
+      setMenuId: "fixed",
+      lines: [
+        {
+          count: 2,
+          courseIds: ["soup", "main"],
+          choices: [
+            {
+              menuItemId: "bread",
+              productId: "product-bread",
+              variantId: null,
+              countsAsCourseId: "main",
+            },
+            {
+              menuItemId: "soup",
+              productId: "product-soup",
+              variantId: "cup",
+              countsAsCourseId: "soup",
+              price: "2.50",
+            },
+          ],
+        },
+        { courseIds: ["dessert"], choices: [{ variantId: "sweet", countsAsCourseId: "dessert" }] },
+      ],
+    },
+  ]);
   expect(publicGuestMenu(doc, config, "es").members).toEqual([
     {
       kind: "set_menu",
