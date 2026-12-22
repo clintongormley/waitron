@@ -17,6 +17,7 @@ import {
   pathScreen,
   removeOldInvitationDetails,
   translationsNav,
+  variantsEditor,
 } from "./navigation.js";
 import { openProfileDevices } from "./device-profile-used-by.js";
 import { mayOpenRule, type AccessRule } from "./access-rule.js";
@@ -2718,7 +2719,7 @@ export class DashboardApp extends LitElement {
           );
         case "set-menus":
           return this.#url.write(
-            { dashboard: destination, setMenu: null, view: null },
+            { dashboard: destination, setMenu: null, view: null, [variantsEditor]: null },
             false,
             removeQuery,
           );
@@ -2848,6 +2849,7 @@ export class DashboardApp extends LitElement {
       this.renderRoot.querySelector("dashboard-access-roles-screen")?.blocksNavigation() ??
       this.renderRoot.querySelector("dashboard-printers-screen")?.blocksNavigation() ??
       this.renderRoot.querySelector("dashboard-products-screen")?.blocksNavigation() ??
+      this.renderRoot.querySelector("dashboard-set-menus-screen")?.blocksNavigation() ??
       this.#activeScreens.get(this.screen)?.handle.blocksNavigation?.()
     );
   }
@@ -2882,7 +2884,11 @@ export class DashboardApp extends LitElement {
                   ? this.renderRoot
                       .querySelector("dashboard-modifiers-screen")
                       ?.navigationScopes(next)
-                  : this.#activeScreens.get(this.screen)?.handle.navigationScopes?.(next)
+                  : this.screen === "set-menus"
+                    ? this.renderRoot
+                        .querySelector("dashboard-set-menus-screen")
+                        ?.navigationScopes(next)
+                    : this.#activeScreens.get(this.screen)?.handle.navigationScopes?.(next)
             : undefined;
         const scopes =
           moduleScopes ??

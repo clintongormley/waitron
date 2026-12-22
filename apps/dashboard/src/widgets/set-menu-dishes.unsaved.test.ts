@@ -42,7 +42,7 @@ customElements.define("set-menu-variants-leave-test", SetMenuVariantsLeaveHost);
 
 it("keeps variant choices on request and discards them without saving", async () => {
   const { el } = await mountWidget<SetMenuVariantsLeaveHost>("set-menu-variants-leave-test", {});
-  const open = () => page.getByRole("button", { name: "Edit variants for Wine" }).click();
+  const open = () => page.getByRole("link", { name: "Edit variants for Wine" }).click();
   const dialog = page.getByRole("dialog", { name: "Variants for Wine" });
   const confirmation = page.getByRole("dialog", { name: "Unsaved changes" });
   const bottle = page.getByRole("switch", { name: "Include Bottle" });

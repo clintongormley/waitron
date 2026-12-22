@@ -21,7 +21,6 @@ The [A2221 inventory](../superpowers/plans/2026-12-21-a2221-links.md) lists the 
 
 - **My hours** day rows in Week and Month, and **Fix my hours** from a day or question.
 - **Themes** → **Rename**.
-- Dish variants in a set menu, from the row menu and inclusion warning.
 - **Adjust framing** in the photo menu and upload warnings.
 - Live menu changes from the menu, tree and variant, and **Change** and **Rename** for saved customer styles.
 - Prep station routing cells, including the default.

@@ -40,9 +40,9 @@ async function openAdd() {
 
 async function openVariants() {
   await vi.waitFor(() =>
-    expect(page.getByRole("button", { name: "Edit variants for Wine" }).element()).toBeVisible(),
+    expect(page.getByRole("link", { name: "Edit variants for Wine" }).element()).toBeVisible(),
   );
-  await page.getByRole("button", { name: "Edit variants for Wine" }).click();
+  await page.getByRole("link", { name: "Edit variants for Wine" }).click();
   await expect.element(variantsDialog()).toBeVisible();
 }
 

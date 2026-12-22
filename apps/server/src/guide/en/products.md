@@ -442,6 +442,7 @@ In **Dishes**, choose **Add products** to pick dishes or **Copy dishes from anot
 to start from another menu’s list. Select a dish row to open its product and
 [set its course](products.md#course). Keep dishes sold by weight on the full menu, where staff
 can sell them separately. Open a dish’s ⋮ menu and choose **Variants…** to pick which versions to include.
+Ctrl-click **Variants…** (Cmd-click on a Mac) to open them in a new tab.
 Enter a surcharge beside each dish that costs extra, then choose **Save** under **Dishes**.
 Leave the amount blank for a dish that is included in the set-menu price. In **Variants**,
 leave the surcharge blank to follow the dish's surcharge shown beside the arrow. Enter an

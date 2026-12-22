@@ -44,7 +44,7 @@ it.each(["light", "dark"] as const)(
     await cancelChoices();
     await expect.element(add).not.toBeInTheDocument();
 
-    await page.getByRole("button", { name: "Edit variants for Wine" }).click();
+    await page.getByRole("link", { name: "Edit variants for Wine" }).click();
     const variants = page.getByRole("dialog", { name: "Variants for Wine" });
     await expect.element(page.getByRole("switch", { name: "Include Glass" })).toBeVisible();
     await expectNoA11yViolations(host);
@@ -71,7 +71,7 @@ it("shows a Spanish decimal mark for the inherited variant surcharge", async () 
   setLocale("es-ES");
   await mountDishes(wineDetails);
   await page
-    .getByRole("button", { name: fill("menus.set_menu_edit_variants", { name: "Wine" }) })
+    .getByRole("link", { name: fill("menus.set_menu_edit_variants", { name: "Wine" }) })
     .click();
   await expect
     .element(

@@ -8,7 +8,7 @@ import { LiveData } from "@waitron/dashboard-kit";
 import { render } from "lit";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { leaveCoordinatorFor, navigationGuardFor, type WtInput } from "@waitron/ui";
-import type { DashboardApi, MenuPreview, Product } from "./api/client.js";
+import type { DashboardApi, MenuPreview, Product, SetMenuDetails } from "./api/client.js";
 import type { OwnProfile } from "./api/account-api.js";
 import type { CategorySummary } from "./api/catalog-api.js";
 import { codeMessage } from "./i18n/codes.js";
@@ -25,6 +25,7 @@ import "./widgets/menu-structure-table.js";
 import { MenuPublicationsPanel } from "./widgets/menu-publications.js";
 import { page, userEvent } from "vitest/browser";
 import type { ProductEditor } from "./widgets/product-editor.js";
+import { wineDetails } from "./widgets/set-menu-dishes.test-fixture.js";
 import { productMedia } from "./widgets/product-media.js";
 import {
   cleanupWidgets,
@@ -2036,6 +2037,174 @@ describe("Options browser history", () => {
     expect(m.child.open).toBe(false);
     expect(m.question.open).toBe(false);
     expect(m.parentName.value).toBe("Edited list");
+  });
+});
+
+describe("Set menu variants browser history", () => {
+  const base = "/set-menus/menu/daily";
+  const address = `${base}/variants/wine-item`;
+
+  async function onSetMenu(path: string, saveSetMenuVariantChoices = vi.fn()) {
+    const m = await mount({
+      getMe: async () => ({
+        personId: "p1",
+        displayName: "Ada",
+        email: "ada@example.com",
+        roleIds: ["manager"],
+        locale: "en-GB",
+        venueLocale: "en-GB",
+        sessionDefault: "en-GB",
+        venueName: "Venue",
+        permissions: ["menu.manage", "venue.view"],
+        modules: [],
+      }),
+      listMenus: async () => [
+        {
+          id: "daily",
+          name: "Daily menu",
+          kind: "set_menu",
+          active: true,
+          setPrice: "14.00",
+          heldBy: [],
+        },
+      ],
+      readSetMenu: async () => wineDetails,
+      saveSetMenuVariantChoices,
+    });
+    await navigationGuardFor(window)!.write(path);
+    const dialog = page.getByRole("dialog", { name: "Variants for Wine" });
+    const bottle = page.getByRole("switch", { name: "Include Bottle" });
+    const choices = () =>
+      page.elementLocator(
+        m.app
+          .shadowRoot!.querySelector("dashboard-set-menus-screen")!
+          .shadowRoot!.querySelector("dashboard-set-menu-editor")!
+          .shadowRoot!.querySelector("dashboard-set-menu-dishes")!
+          .shadowRoot!.querySelector("dashboard-set-menu-dish-choices")!,
+      );
+    return {
+      ...m,
+      dialog,
+      bottle,
+      choices,
+      open: () => page.getByRole("link", { name: "Edit variants for Wine" }).click(),
+      change: async () => {
+        await expect.element(dialog).toBeVisible();
+        expect(location.pathname).toBe(address);
+        (bottle.element() as HTMLElement).focus();
+        await userEvent.keyboard(" ");
+        await expect.element(bottle).not.toBeChecked();
+      },
+      save: () => choices().getByRole("button", { name: "Save", exact: true }).click(),
+    };
+  }
+
+  it("keeps unsaved terms while variants open and close, asking only about the variants", async () => {
+    const m = await onSetMenu(base);
+    const name = page.getByRole("textbox", { name: "Name", exact: true });
+    await name.fill("Edited menu");
+    await m.open();
+    await expect.element(m.dialog).toBeVisible();
+    expect(m.question.open).toBe(false);
+    history.back();
+    await expect.poll(() => location.pathname).toBe(base);
+    await expect.element(m.dialog).not.toBeInTheDocument();
+    expect(m.question.open).toBe(false);
+
+    await m.open();
+    await m.change();
+    history.back();
+    await expect.poll(() => m.question.open).toBe(true);
+    await choose(m, "keep");
+    expect(location.pathname).toBe(address);
+    await expect.element(m.bottle).not.toBeChecked();
+    history.back();
+    await expect.poll(() => m.question.open).toBe(true);
+    await choose(m, "discard");
+    await expect.poll(() => location.pathname).toBe(base);
+    await expect.element(m.dialog).not.toBeInTheDocument();
+    await expect.element(name).toHaveValue("Edited menu");
+
+    await page.getByRole("link", { name: "Set menus", exact: true }).last().click();
+    await expect.poll(() => m.question.open).toBe(true);
+    await choose(m, "keep");
+    expect(location.pathname).toBe(base);
+    await expect.element(name).toHaveValue("Edited menu");
+  });
+
+  it.each(["saved", "refused"])(
+    "holds Back during Save until the write finishes, and asks nothing: %s",
+    async (outcome) => {
+      const write = deferred<SetMenuDetails>();
+      const m = await onSetMenu(base, vi.fn().mockReturnValue(write.promise));
+      await m.open();
+      await m.change();
+      await m.save();
+      const popped = new Promise<void>((resolve) =>
+        window.addEventListener("popstate", () => resolve(), { once: true }),
+      );
+      history.back();
+      await popped;
+      await expect.poll(() => navigationGuardFor(window)!.hasPendingNavigation).toBe(false);
+      expect(location.pathname).toBe(address);
+      expect(m.question.open).toBe(false);
+      await expect.element(m.dialog).toBeVisible();
+      if (outcome === "saved") {
+        write.resolve(wineDetails);
+        await expect.poll(() => location.pathname).toBe(base);
+        await expect.element(m.dialog).not.toBeInTheDocument();
+      } else {
+        write.reject({ code: "set_menu.not_found" });
+        await expect
+          .element(m.choices().getByRole("alert"))
+          .toHaveTextContent("That set menu could not be found.");
+        expect(location.pathname).toBe(address);
+      }
+      expect(m.question.open).toBe(false);
+    },
+  );
+
+  it("goes back one step when the save finishes while Back is being held", async () => {
+    const write = deferred<SetMenuDetails>();
+    const m = await onSetMenu(base, vi.fn().mockReturnValue(write.promise));
+    await m.open();
+    await m.change();
+    const opened = navigationGuardFor(window)!.position;
+    await m.save();
+    const back = vi.spyOn(history, "back");
+    const go = history.go.bind(history);
+    // The window closes before the guard has put its address back.
+    vi.spyOn(history, "go").mockImplementationOnce((delta) => {
+      write.resolve(wineDetails);
+      void expect
+        .element(m.dialog)
+        .not.toBeInTheDocument()
+        .then(() => go(delta));
+    });
+    history.back();
+    await expect.element(m.dialog).not.toBeInTheDocument();
+    await expect.poll(() => navigationGuardFor(window)!.hasPendingNavigation).toBe(false);
+    // Time for any second step back to land.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(back).toHaveBeenCalledOnce();
+    expect(navigationGuardFor(window)!.position).toEqual({ ...opened, index: opened.index - 1 });
+    expect(location.pathname).toBe(base);
+  });
+
+  it("clears a fresh variants address after Save, asking nothing", async () => {
+    const m = await onSetMenu(address, vi.fn().mockResolvedValue(wineDetails));
+    await m.change();
+    await m.save();
+    await expect.poll(() => location.pathname).toBe(base);
+    await expect.element(m.dialog).not.toBeInTheDocument();
+    expect(m.question.open).toBe(false);
+  });
+
+  it("clears the variants address when selecting Set menus again", async () => {
+    const m = await onSetMenu(address);
+    await expect.element(m.dialog).toBeVisible();
+    m.app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-set-menus]")!.click();
+    await expect.poll(() => location.pathname).toBe("/set-menus");
   });
 });
 

@@ -39,12 +39,13 @@ import type { MenuSummary } from "../api/menu-api.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { guideHref } from "../help-guide.js";
 import { currentLocale, t } from "../i18n/t.js";
-import { dashboardPath, leftToBrowser, setMenuAddress } from "../navigation.js";
+import { dashboardPath, leftToBrowser, setMenuAddress, variantsEditor } from "../navigation.js";
 import { renderCustomerOnlineEditor } from "../widgets/menu-customer-online-editor.js";
 import { MenuOnlineSave, menuOnlineStyles } from "../widgets/menu-online-save.js";
 import "../widgets/menu-copy-dialog.js";
 import "../widgets/menu-delete-dialog.js";
 import "../widgets/set-menu-editor.js";
+import { ChildEditorAddress, childNavigationScopes } from "./child-editor-address.js";
 import {
   menuEditorHeading,
   menuEditorHeadingStyles,
@@ -94,6 +95,7 @@ export class SetMenusScreen extends LitElement {
   @state() private rows: DashboardMenuSummary[] = [];
   @state() private menuId: string | null = null;
   @state() private customer = false;
+  @state() private variantsId: string | null = null;
   @state() private loading = true;
   readonly #listRead = new FirstListRead(this, () => this.loading);
   @state() private loadError: { error: unknown } | null = null;
@@ -113,6 +115,9 @@ export class SetMenusScreen extends LitElement {
     true,
   );
   readonly #url = new UrlStateController(this, () => this.#restore(), dashboardPath);
+  readonly #variantsAddress = new ChildEditorAddress(this.#url, "setMenu", variantsEditor, () =>
+    this.#restore(),
+  );
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
@@ -128,6 +133,21 @@ export class SetMenusScreen extends LitElement {
   constructor() {
     super();
     new ContentLanguageController(this);
+  }
+
+  navigationScopes(destination: URL): readonly object[] | undefined {
+    return childNavigationScopes(destination, variantsEditor, () => this.#variantsForm);
+  }
+
+  blocksNavigation(): true | undefined {
+    return this.#variantsForm?.savingVariants || undefined;
+  }
+
+  get #variantsForm() {
+    return this.shadowRoot
+      ?.querySelector("dashboard-set-menu-editor")
+      ?.shadowRoot?.querySelector("dashboard-set-menu-dishes")
+      ?.shadowRoot?.querySelector("dashboard-set-menu-dish-choices");
   }
 
   override connectedCallback(): void {
@@ -165,6 +185,7 @@ export class SetMenusScreen extends LitElement {
     if (this.#url.read("dashboard") !== "set-menus") return;
     this.menuId = this.#url.read("setMenu");
     this.customer = this.menuId !== null && this.#url.read("view") === "customer";
+    this.variantsId = this.#variantsAddress.read(this.menuId);
     this.#print.show(this.customer ? this.menuId : null);
     if (this.menuId !== null) {
       this.creating = false;
@@ -191,12 +212,17 @@ export class SetMenusScreen extends LitElement {
         const address = new URL(guard.href);
         address.pathname = "/set-menus";
         guard.rewrite(address);
-      } else this.#url.write({ setMenu: null, view: null }, true);
+      } else this.#url.write({ setMenu: null, view: null, [variantsEditor]: null }, true);
     }
   }
 
   #open(id: string | null): void {
-    void this.#url.write({ dashboard: "set-menus", setMenu: id, view: null });
+    void this.#url.write({
+      dashboard: "set-menus",
+      setMenu: id,
+      view: null,
+      [variantsEditor]: null,
+    });
     if (!navigationGuardFor(window)) this.#restore();
   }
 
@@ -462,7 +488,10 @@ export class SetMenusScreen extends LitElement {
               if (event.target !== event.currentTarget) return;
               const tabs = event.currentTarget as HTMLElementTagNameMap["wt-tabs"];
               tabs.value = this.customer ? "customer" : "set-menu";
-              void this.#url.write({ view: event.detail.value === "customer" ? "customer" : null });
+              void this.#url.write({
+                view: event.detail.value === "customer" ? "customer" : null,
+                [variantsEditor]: null,
+              });
               if (!navigationGuardFor(window)) this.#restore();
             }}
           >
@@ -474,6 +503,8 @@ export class SetMenusScreen extends LitElement {
                   : html`<dashboard-set-menu-editor
                       .api=${this.api}
                       .menuId=${id}
+                      .variantsAddress=${this.#variantsAddress}
+                      .variantsId=${this.variantsId}
                       @set-menu-terms-saved=${() => void this.#watchMenus()}
                     ></dashboard-set-menu-editor>`,
               )}

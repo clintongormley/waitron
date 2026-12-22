@@ -5,7 +5,7 @@ import { LitElement } from "lit";
 import { UrlStateController } from "@waitron/ui";
 import { registerIcons } from "@waitron/ui";
 import { DASHBOARD_ICONS } from "./icons.js";
-import { dashboardPath, productsPath } from "./navigation.js";
+import { dashboardPath, productsPath, setMenuVariantsPath, variantsEditor } from "./navigation.js";
 
 class NavigationHost extends LitElement {}
 customElements.define("test-dashboard-navigation-host", NavigationHost);
@@ -208,6 +208,20 @@ it("reads a set-menu address without carrying an editor ID between the two pages
   await url.write({ menu: "dinner" }, true);
   await url.write({ dashboard: "set-menus" }, true);
   expect(location.pathname).toBe("/set-menus");
+});
+
+it("a set menu's variants address survives a round trip", () => {
+  const address = setMenuVariantsPath("lunch special", "wine/item");
+  expect(address).toBe("/set-menus/menu/lunch%20special/variants/wine%2Fitem");
+  history.replaceState(null, "", address);
+  const host = document.createElement("test-dashboard-navigation-host") as NavigationHost;
+  hosts.push(host);
+  const url = new UrlStateController(host, () => {}, dashboardPath);
+  document.body.append(host);
+  expect(url.read("setMenu")).toBe("lunch special");
+  expect(url.read(variantsEditor)).toBe("wine/item");
+  url.write({ dashboard: "set-menus" }, true);
+  expect(location.pathname).toBe(address);
 });
 
 it("preserves Opening hours zone and All departments URLs", async () => {

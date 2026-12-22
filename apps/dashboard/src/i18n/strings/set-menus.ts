@@ -5,6 +5,7 @@ export const catalanSetMenus = {
   "set_menus.empty": "Encara no hi ha menús tancats.",
   "set_menus.unavailable": "Aquest menú tancat no està disponible en aquesta llista.",
   "set_menus.link_unavailable": "Aquest menú tancat ja no està disponible.",
+  "set_menus.variants_unavailable": "Aquestes variants ja no estan disponibles.",
   "set_menus.offered_on": "S’ofereix a",
   "set_menus.no_holder": "No s’ofereix en cap carta",
   "menus.set_menu_help_label": "Ajuda amb els menús tancats",
@@ -71,6 +72,7 @@ export const valencianSetMenus = {
   "set_menus.search": "Busca menús tancats",
   "set_menus.unavailable": "Este menú tancat no està disponible en esta llista.",
   "set_menus.link_unavailable": "Este menú tancat ja no està disponible.",
+  "set_menus.variants_unavailable": "Estes variants ja no estan disponibles.",
   "menus.set_menu_help":
     "El preu fix cobrix els plats i les quantitats que hi inclogues. Pots posar un suplement a un plat o a una variant. Els canvis arriben a les caixes quan publiques una carta que inclou el menú tancat.",
   "menus.set_menu_published_by":

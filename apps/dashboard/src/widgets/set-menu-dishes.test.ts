@@ -83,7 +83,15 @@ it("links dish names inside publishing problems, including variants", async () =
     await expect
       .element(problem.getByRole("link", { name, exact: true }))
       .toHaveAttribute("href", `/products/product/${id}`);
-    expect(problem.getByRole("link").elements()).toHaveLength(1);
+    expect(
+      problem
+        .getByRole("link")
+        .elements()
+        .map((link) => link.getAttribute("href")),
+    ).toEqual([
+      `/products/product/${id}`,
+      ...(id === "wine" ? ["/set-menus/menu/daily/variants/wine-item"] : []),
+    ]);
   }
 });
 
@@ -374,19 +382,44 @@ it("opens the variants for a dish from its row actions", async () => {
   await mountDishes(wineDetails);
   await page.getByRole("button", { name: "Actions for Wine" }).click();
   await vi.waitFor(() =>
-    expect(page.getByRole("button", { name: "Variants…" }).element()).toBeVisible(),
+    expect(page.getByRole("link", { name: "Variants…" }).element()).toBeVisible(),
   );
-  await page.getByRole("button", { name: "Variants…" }).click();
+  await page.getByRole("link", { name: "Variants…" }).click();
   await expect.element(page.getByRole("dialog", { name: "Variants for Wine" })).toBeVisible();
+});
+
+it("links both ways to a dish's variants to one address, and leaves Ctrl-click to the browser", async () => {
+  await mountDishes(wineDetails);
+  await page.getByRole("button", { name: "Actions for Wine" }).click();
+  for (const name of ["Variants…", "Edit variants for Wine"]) {
+    const link = page.getByRole("link", { name });
+    await expect.element(link).toHaveAttribute("href", "/set-menus/menu/daily/variants/wine-item");
+    const left: boolean[] = [];
+    const click = (event: MouseEvent) => {
+      left.push(!event.defaultPrevented);
+      event.preventDefault();
+    };
+    window.addEventListener("click", click, { once: true });
+    onTestFinished(() => window.removeEventListener("click", click));
+    link
+      .element()
+      .dispatchEvent(
+        new MouseEvent("click", { ctrlKey: true, bubbles: true, composed: true, cancelable: true }),
+      );
+    expect(left, name).toEqual([true]);
+  }
+  await expect
+    .element(page.getByRole("dialog", { name: "Variants for Wine" }))
+    .not.toBeInTheDocument();
 });
 
 it("opens variants from a publication problem and saves exclusions with variant surcharges", async () => {
   const { el, api } = await mountDishes(wineDetails);
   api.saveSetMenuVariantChoices.mockResolvedValue({ ...wineDetails, problems: [] });
   await vi.waitFor(() =>
-    expect(page.getByRole("button", { name: "Edit variants for Wine" }).element()).toBeVisible(),
+    expect(page.getByRole("link", { name: "Edit variants for Wine" }).element()).toBeVisible(),
   );
-  await page.getByRole("button", { name: "Edit variants for Wine" }).click();
+  await page.getByRole("link", { name: "Edit variants for Wine" }).click();
   await expect.element(page.getByRole("dialog", { name: "Variants for Wine" })).toBeVisible();
   const choices = page.elementLocator(
     el
@@ -409,7 +442,7 @@ it("opens variants from a publication problem and saves exclusions with variant 
     { variantId: "bottle", included: false, surcharge: null },
   ]);
   await expect
-    .element(page.getByRole("button", { name: "Edit variants for Wine" }))
+    .element(page.getByRole("link", { name: "Edit variants for Wine" }))
     .not.toBeInTheDocument();
 });
 

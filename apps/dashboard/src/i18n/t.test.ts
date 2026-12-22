@@ -660,6 +660,9 @@ it("says menú in Spanish only for an on-screen menu or a set menu, never a rest
 
 it("names the missing set menu in Spanish", () => {
   expect(t("set_menus.link_unavailable", "es-ES")).toBe("Este menú cerrado ya no está disponible.");
+  expect(t("set_menus.variants_unavailable", "es-ES")).toBe(
+    "Estas variantes ya no están disponibles.",
+  );
 });
 
 it.each([

@@ -11,6 +11,7 @@ import {
   belongsToComposition,
   draftScopeFor,
   FormFeedback,
+  itemEditLink,
   navigationGuardFor,
   saveActionState,
   submitOnEnter,
@@ -23,7 +24,8 @@ import "./set-menu-copy-dishes.js";
 import type { DashboardApi, SetMenuDetails, SetMenuLine } from "../api/client.js";
 import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { productAddress } from "../navigation.js";
+import { productAddress, setMenuVariantsPath } from "../navigation.js";
+import type { ChildEditorAddress } from "../screens/child-editor-address.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { ListWriteQueue } from "./section-writes.js";
 import { structureProductEditLink } from "./menu-structure-edit-link.js";
@@ -77,6 +79,8 @@ export class SetMenuDishes extends LitElement {
 
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) details!: SetMenuDetails;
+  @property({ attribute: false }) variantsAddress?: ChildEditorAddress;
+  @property({ attribute: false }) variantsId: string | null = null;
   @state() private prices = new Map<string, string>();
   @state() private refusals = new Map<string, PriceRefusal>();
   @state() private savingPrices = false;
@@ -88,7 +92,22 @@ export class SetMenuDishes extends LitElement {
   @state() private dialog: "add" | "copy" | Dish | null = null;
 
   showVariants(dish: Dish): void {
-    if (dish.variants.length) this.dialog = dish;
+    if (this.variantsAddress) this.variantsAddress.open(dish.menuItemId);
+    else this.dialog = dish;
+  }
+
+  // Runs only as the address changes: a refresh must not replace or close a window being edited.
+  #restoreVariants(): void {
+    const id = this.variantsId;
+    if (id === null) return;
+    const dish = this.details.dishes.find(({ menuItemId }) => menuItemId === id);
+    if (dish?.variants.length) {
+      this.dialog = dish;
+      return;
+    }
+    this.#refusedId = null;
+    this.actionError = t("set_menus.variants_unavailable");
+    this.variantsAddress?.reject(id);
   }
 
   readonly #writes = new ListWriteQueue();
@@ -117,6 +136,7 @@ export class SetMenuDishes extends LitElement {
   }
 
   protected override willUpdate(changed: PropertyValues): void {
+    if (changed.has("variantsId")) this.#restoreVariants();
     if (!changed.has("details")) return;
     const ids = new Set(this.details.dishes.map(rowKey));
     this.prices = new Map([...this.prices].filter(([id]) => ids.has(id)));
@@ -267,7 +287,8 @@ export class SetMenuDishes extends LitElement {
     );
   }
 
-  #removedId?: string;
+  /** The dish whose table shows the refusal; null for the first table. */
+  #refusedId: string | null = null;
   #remove(dish: Dish): void {
     this.#writes.run(this.details.id, async () => {
       this.actionError = "";
@@ -281,7 +302,7 @@ export class SetMenuDishes extends LitElement {
         );
         if (member) await this.api.removeSectionMember(rootSectionId, member.id);
       } catch (error) {
-        this.#removedId = dish.menuItemId;
+        this.#refusedId = dish.menuItemId;
         this.actionError = codeMessage(codeOf(error));
         return;
       }
@@ -358,12 +379,14 @@ export class SetMenuDishes extends LitElement {
             })}
             ${
               dish.variants.length
-                ? html`<wt-button
-                    icon="menu-variants"
-                    variant="secondary"
-                    @click=${() => this.showVariants(dish)}
-                    >${t("menus.set_menu_variants")}</wt-button
-                  >`
+                ? itemEditLink({
+                    test: `variants-${dish.menuItemId}`,
+                    href: setMenuVariantsPath(this.details.id, dish.menuItemId),
+                    disabled: false,
+                    icon: "menu-variants",
+                    content: t("menus.set_menu_variants"),
+                    open: () => this.showVariants(dish),
+                  })
                 : nothing
             }
             ${rowActionTail(true, [
@@ -379,7 +402,15 @@ export class SetMenuDishes extends LitElement {
     ];
   }
 
-  #dishTable(name: string, viewKey: string, rows: Dish[], columns: DataTableColumn<Dish>[]) {
+  #dishTable(
+    name: string,
+    viewKey: string,
+    rows: Dish[],
+    columns: DataTableColumn<Dish>[],
+    first: boolean,
+  ) {
+    const refused =
+      this.#refusedId === null ? first : rows.some((dish) => dish.menuItemId === this.#refusedId);
     return html`<wt-data-table
       wrap-to-fit
       aria-label=${name}
@@ -392,14 +423,18 @@ export class SetMenuDishes extends LitElement {
       .rowHref=${(dish: Dish) => productAddress(dish.productId)}
       .rowClick=${(dish: Dish) => this.#openProduct(dish)}
       .rowClickLabel=${(dish: Dish) => dish.name}
-      >${rows.some((dish) => dish.menuItemId === this.#removedId) ? this.#refusals.render(this.actionError, t("action.close"), "row-refusal") : nothing}</wt-data-table
+      >${refused ? this.#refusals.render(this.actionError, t("action.close"), "row-refusal") : nothing}</wt-data-table
     >`;
   }
 
   #dialog() {
     if (!this.dialog) return nothing;
     const close = () => {
+      const dish = this.dialog;
       this.dialog = null;
+      // A Back the guard is holding leaves this address itself; closing it asks for a second Back.
+      if (typeof dish === "object" && dish && !navigationGuardFor(window)?.hasPendingNavigation)
+        this.variantsAddress?.close(dish.menuItemId);
     };
     const saved = (event: CustomEvent<SetMenuDishesSaved>) => {
       event.stopPropagation();
@@ -416,6 +451,7 @@ export class SetMenuDishes extends LitElement {
           .api=${this.api}
           .details=${this.details}
           .dish=${this.dialog === "add" ? null : this.dialog}
+          .open=${this.dialog === "add" || !this.variantsAddress || this.variantsId !== null}
           .openCopy=${() => {
             this.dialog = "copy";
           }}
@@ -457,19 +493,21 @@ export class SetMenuDishes extends LitElement {
               "waitron.menus.set-menu.dishes",
               [],
               columns,
+              true,
             )
           : nothing
       }
       ${repeat(
         courses.filter(({ id }) => groups.has(id)),
         ({ id }) => id,
-        ({ id, name }) => html`
+        ({ id, name }, index) => html`
           <h3>${name}</h3>
           ${this.#dishTable(
             name,
             `waitron.menus.set-menu.dishes.${id ?? "no-course"}`,
             groups.get(id)!,
             columns,
+            index === 0,
           )}
         `,
       )}
