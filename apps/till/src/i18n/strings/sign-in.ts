@@ -2,6 +2,31 @@ import { DASHBOARD_NAMES, NEW_TAB_LINK_LABELS } from "@waitron/shared";
 import type { StringKey } from "../strings.js";
 
 export const catalanSignInAndShell = {
+  "visit.change_pin": "Canvia el PIN",
+  "visit.details_failed": "No s’han pogut carregar les teves dades.",
+  "visit.pin_step": "Pas {step} de 3",
+  "visit.phone": "Telèfon",
+  "visit.phone_invalid": "El número de telèfon no és vàlid.",
+  "manager_pin.open": "Configura el PIN d’algú",
+  "manager_pin.unset": "Encara no té PIN",
+  "manager_pin.set": "Té PIN",
+  "manager_pin.hand_over": "Passa el dispositiu a la persona perquè introdueixi el seu PIN.",
+  "manager_pin.unavailable": "Aquest compte ja no està actiu.",
+  "manager_pin.refused": "No pots configurar el PIN d’aquesta persona.",
+  "device.paired_title": "S’ha vinculat {name}",
+  "device.paired_venue": "Ara forma part de {venue}.",
+  "device.paired_staff": "El personal ja pot iniciar la sessió.",
+  "device.paired_open_login": "S’està obrint la pantalla d’inici de sessió…",
+  "device.paired_open_kitchen": "S’està obrint la pantalla de cuina…",
+  "device.paired_open": "S’està obrint…",
+  "profile.title": "Perfil d’aquest dispositiu",
+  "profile.label": "Perfil del dispositiu",
+  "profile.switch": "Canvia",
+  "profile.order_open": "No es pot canviar el perfil mentre hi ha una comanda oberta.",
+  "profile.draft_unsaved": "No s’ha pogut desar l’últim canvi de la comanda.",
+  "profile.draft_replaced":
+    "S’ha rebutjat l’últim canvi de la comanda. Es mostra la comanda desada.",
+  "locale.save_failed": "No s’ha pogut desar el teu idioma.",
   "visit.pin_mismatch": "Els PIN no coincideixen.",
   "manager_pin.choose": "{name}, tria el teu PIN",
   "manager_pin.editor": "Configurat per {name}",
@@ -120,6 +145,15 @@ export const catalanSignInAndShell = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianSignInAndShell = {
+  "visit.details_failed": "No s’han pogut carregar les teues dades.",
+  "manager_pin.hand_over": "Passa el dispositiu a la persona perquè introduïsca el seu PIN.",
+  "manager_pin.unavailable": "Este compte ja no està actiu.",
+  "manager_pin.refused": "No pots configurar el PIN d’esta persona.",
+  "profile.title": "Perfil d’este dispositiu",
+  "profile.draft_unsaved": "No s’ha pogut guardar l’últim canvi de la comanda.",
+  "profile.draft_replaced":
+    "S’ha rebutjat l’últim canvi de la comanda. Es mostra la comanda guardada.",
+  "locale.save_failed": "No s’ha pogut guardar el teu idioma.",
   "manager_pin.saved": "PIN guardat",
   "shell.dashboard_new_tab": NEW_TAB_LINK_LABELS.valencia,
   "visit.pin_changed": "PIN canviat",

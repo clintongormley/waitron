@@ -29,6 +29,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Houbo demasiados intentos. Os novos intentos están bloqueados temporalmente.",
   },
   "module.disabled": {
+    "ca-ES": "Els pagaments amb targeta connectats estan desactivats.",
     en: "Connected card payments are off.",
     es: "Los pagos con tarjeta conectada están desactivados.",
     "gl-ES": "Os pagamentos con lector de tarxetas conectado están desactivados.",
@@ -246,6 +247,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   },
 
   "extras.unsupported_product": {
+    "ca-ES": "Només es poden afegir extres als plats que es venen en racions senceres.",
     en: "Extras can only be added to a dish sold in whole portions.",
     es: "Solo se pueden añadir extras a un plato que se vende en porciones enteras.",
     "gl-ES": "Só se poden engadir extras a pratos que se venden en porcións enteiras.",
@@ -277,22 +279,28 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "A estación predeterminada sempre está aberta.",
   },
   "time_zone.unreadable": {
+    "ca-ES": "No es pot llegir el rellotge del local i ara no es pot fer el canvi.",
     en: "The venue's clock cannot be read, so this cannot be changed now.",
     es: "No se puede leer la hora del local, así que ahora no se puede cambiar.",
     "gl-ES": "Agora non se pode facer este cambio porque non se puido ler a hora do local.",
   },
 
   "menu_period.not_running": {
+    "ca-ES": "Aquesta carta no està disponible en el període actual.",
+    "ca-ES-valencia": "Esta carta no està disponible en el període actual.",
     en: "That menu is not available in the current period.",
     es: "Esa carta no está disponible en el periodo actual.",
     "gl-ES": "Esa carta non está dispoñible no período actual.",
   },
   "menu_period.last_orders": {
+    "ca-ES": "L’estació que prepara aquest plat ja no accepta comandes.",
+    "ca-ES-valencia": "L’estació que prepara este plat ja no accepta comandes.",
     en: "The station that makes this dish has stopped taking orders.",
     es: "La estación que prepara este plato ya no admite pedidos.",
     "gl-ES": "A estación que prepara este prato xa non admite pedidos.",
   },
   "menu_period.ended": {
+    "ca-ES": "L’estació d’un dels plats ja no accepta comandes.",
     en: "A dish's station has stopped taking orders.",
     es: "La estación de un plato ya no admite pedidos.",
     "gl-ES": "A estación dun dos pratos xa non admite pedidos.",
@@ -1743,6 +1751,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Un prato do pedido só se pode engadir como extra doutro prato.",
   },
   "menu.reset_required": {
+    "ca-ES": "Aquest local té una carta en un format no admès.",
+    "ca-ES-valencia": "Este local té una carta en un format no admés.",
     en: "This venue has a menu in an unsupported format.",
     es: "Este local tiene una carta en un formato no compatible.",
     "gl-ES": "O local ten unha carta nun formato non admitido.",
@@ -1874,6 +1884,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Esa impresora xa non existe.",
   },
   "printer.deleted": {
+    "ca-ES": "S’ha eliminat la impressora. El treball d’impressió no es tornarà a enviar.",
     en: "The printer was deleted, so this job will not be retried.",
     es: "La impresora se eliminó, así que este trabajo no se volverá a intentar.",
     "gl-ES": "Eliminouse a impresora e non se volverá tentar imprimir este traballo.",
@@ -1930,12 +1941,20 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   // header naming a department; a zone without a live department is refused as
   // `service_zone.not_found` instead.
   "sale.department_missing": {
+    "ca-ES":
+      "No s’ha trobat cap departament per a aquesta venda. És un error de Waitron que no depèn de la configuració.",
+    "ca-ES-valencia":
+      "No s’ha trobat cap departament per a esta venda. És un error de Waitron que no depén de la configuració.",
     en: "No department was found for this sale. This is a fault in Waitron; no setting changes it.",
     es: "No se ha encontrado un departamento para esta venta. Es un fallo de Waitron; ningún ajuste lo cambia.",
     "gl-ES":
       "Non se atopou un departamento para esta venda. É un fallo de Waitron que non se pode resolver cos axustes.",
   },
   "department.operation_description_required": {
+    "ca-ES":
+      "Aquest departament no pot vendre fins que tingui una descripció de l’operació per a la factura.",
+    "ca-ES-valencia":
+      "Este departament no pot vendre fins que tinga una descripció de l’operació per a la factura.",
     en: "This department cannot sell until it has an invoice operation description.",
     es: "Este departamento no puede vender hasta que tenga una descripción de la operación.",
     "gl-ES":
@@ -1968,6 +1987,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Non se puido aceptar o formulario.",
   },
   "shared.invalid_id": {
+    "ca-ES": "La sol·licitud no és vàlida.",
     en: "That request isn't valid",
     es: "Esa solicitud no es válida",
     "gl-ES": "Esa solicitude non é válida",

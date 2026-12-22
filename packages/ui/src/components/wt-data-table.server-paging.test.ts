@@ -439,6 +439,7 @@ test.each([
   ["es-ES", /^Borrar /],
   ["ca-ES", "Esborra la cerca"],
   ["ca-ES-valencia", "Esborra la busca"],
+  ["gl-ES", "Borra a busca"],
 ] as const)(
   "clearing a server search in %s issues one query without leaking a field event",
   async (locale, label) => {

@@ -20,9 +20,20 @@ const tableCatalan = {
   selectAll: "Selecciona-ho tot",
 };
 
+export const tableWords: Readonly<Record<string, typeof tableEnglish>> = {
+  en: tableEnglish,
+  es: tableSpanish,
+  ca: tableCatalan,
+  gl: {
+    loading: "Cargando",
+    expand: "Expande",
+    collapse: "Contrae",
+    selectRow: "Selecciona a fila",
+    selectAll: "Selecciona todo",
+  },
+};
+
 export function tableDefaultWords(locale: string) {
-  const language = locale.toLowerCase().split("-")[0];
-  if (language === "es") return tableSpanish;
-  if (language === "ca") return tableCatalan;
-  return tableEnglish;
+  const language = locale.toLowerCase().split("-")[0]!;
+  return Object.hasOwn(tableWords, language) ? tableWords[language]! : tableEnglish;
 }

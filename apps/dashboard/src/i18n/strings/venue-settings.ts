@@ -1,6 +1,11 @@
 import type { StringKey } from "../strings.js";
 
 export const catalanVenueSettings = {
+  "venue.time_zone_wait": "S’estan iniciant les vendes.",
+  "venue.time_zone_confirm":
+    "Les vendes estan aturades fins que es confirmi la zona horària del local.",
+  "venue.time_zone_restart":
+    "S’ha desat la zona horària. Torna a carregar la pàgina després del reinici.",
   "business_day.title": "Inici de la jornada",
   "business_day.starts_at": "Comença a les",
   "business_day.starts_at_help":
@@ -147,6 +152,10 @@ export const catalanVenueSettings = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianVenueSettings = {
+  "venue.time_zone_confirm":
+    "Les vendes estan aturades fins que es confirme la zona horària del local.",
+  "venue.time_zone_restart":
+    "S’ha guardat la zona horària. Torna a carregar la pàgina després del reinici.",
   "business_day.starts_at_help":
     "Tria una hora en què el local estiga tancat. Els comptes de taula que encara estiguen oberts en aquell moment tindran un rebut, que no s’imprimirà.",
   "business_day.today_runs": "La jornada de hui ({day}) va de {start} a {end} i dura {duration}.",

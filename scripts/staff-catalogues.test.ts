@@ -1,6 +1,8 @@
 import { SUPPORTED_LOCALE_CODES } from "../packages/shared/src/locales.js";
 import { galicianServers } from "../apps/dashboard/src/i18n/strings/servers-gl.js";
-import { pickStaffText } from "../packages/shared/src/staff-catalogue.js";
+import { searchWords } from "../packages/ui/src/i18n/search.js";
+import { tableWords } from "../packages/ui/src/i18n/table-strings.js";
+import { pickStaffText, staffCatalogueText } from "../packages/shared/src/staff-catalogue.js";
 import { custodyStrings } from "../packages/fiscal-verifactu/src/custodian/strings.js";
 import {
   AEAT_CERTIFICATE_STRINGS,
@@ -3266,7 +3268,7 @@ function dashboardSignInCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl
 
 function dashboardSignInAndShell(strings: Strings): Strings {
   const sections =
-    /^(account|login|nav|about|theme|unsaved|update|demo_bar|mode|permission_sign_in|fresh_sign_in)\./;
+    /^(account|login|nav|about|theme|unsaved|update|demo_bar|mode|permission_sign_in|fresh_sign_in|zone_repair)\./;
   const sharedKeys = new Set([
     "action.account_settings",
     "action.account_settings_dialog",
@@ -3318,8 +3320,10 @@ function dashboardSignInAndShell(strings: Strings): Strings {
     "tax_office.notice_ready",
     "tax_office.notice_restarted",
     "tax_office.save_file",
-    "zone_repair.sign_in",
-    "zone_repair.sign_in_explanation",
+    "action.enable",
+    "action.move_down",
+    "action.move_up",
+    "delete.deleted",
   ]);
   return Object.fromEntries(
     Object.entries(strings).filter(([key]) => sections.test(key) || sharedKeys.has(key)),
@@ -3969,3 +3973,78 @@ it("uses the certificate page wording when replacement is refused in Valencian",
     pickStaffText(AEAT_CERTIFICATE_CODE_MESSAGES["fiscal.certificate_too_large"], "ca-ES-valencia"),
   ).toBe(page["aeat_certificate.refused.too_large"]);
 });
+
+it.each([...new Set([...SUPPORTED_LOCALE_CODES, "ca-ES", "ca-ES-valencia", "gl-ES"])])(
+  "covers staff screens before English fallback in %s",
+  (locale) => {
+    const gaps: string[] = [];
+    function check(name: string, source: string, text?: string) {
+      // Time articles and table labels in running text have locale-specific slots.
+      const expected = new Set(placeholders(source));
+      if (locale === "es-ES" && /^till\.table\.(merge|move)_invoice/.test(name)) {
+        for (const slot of ["from", "into"]) {
+          if (expected.delete("{" + slot + "}")) expected.add("{" + slot + "InText}");
+        }
+      }
+      if (
+        name.startsWith("till.") &&
+        tillSpanish[name.slice(5) as keyof typeof tillSpanish]?.includes("{plural}")
+      ) {
+        if (locale === "es-ES" || (locale === "gl-ES" && name !== "till.floor.menu_seated_at"))
+          expected.add("{plural}");
+        if (locale.startsWith("ca-") && name !== "till.floor.menu_seated_at")
+          expected.add("{hourArticle}");
+      }
+      const actual = new Set(placeholders(text ?? ""));
+      if (
+        !text?.trim() ||
+        actual.size !== expected.size ||
+        [...expected].some((slot) => !actual.has(slot))
+      ) {
+        gaps.push(name);
+      }
+    }
+    const catalogues: Record<string, Record<string, Partial<Strings>>> = {
+      dashboard: dashboardCatalogues,
+      till: tillCatalogues,
+      setup: setupCatalogues,
+    };
+    for (const [app, catalogue] of Object.entries(catalogues)) {
+      for (const [key, source] of Object.entries(catalogue["en-GB"]!)) {
+        check(
+          app + "." + key,
+          source!,
+          staffCatalogueText(
+            locale,
+            (tag) =>
+              catalogue[tag]?.[key] ??
+              (app === "dashboard"
+                ? (TABLE_CUSTOMISATION_STRINGS as Record<string, Strings>)[tag]?.[key]
+                : undefined),
+          ),
+        );
+      }
+    }
+    const primary = locale.split("-")[0]!;
+    for (const [app, errors] of Object.entries({
+      dashboard: dashboardCodes,
+      till: tillCodeTables.CODE_MESSAGES,
+    })) {
+      for (const [key, entry] of Object.entries(errors)) {
+        const words: Strings = entry;
+        check(
+          app + "." + key,
+          words.en!,
+          staffCatalogueText(locale, (tag) => words[tag]) ?? words[primary],
+        );
+      }
+    }
+    for (const [name, words] of Object.entries({ table: tableWords, search: searchWords })) {
+      const row: Strings | undefined = words[locale.toLowerCase()] ?? words[primary];
+      for (const [key, source] of Object.entries(words.en!)) {
+        check(name + "." + key, source, row?.[key]);
+      }
+    }
+    expect(gaps).toEqual([]);
+  },
+);

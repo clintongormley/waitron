@@ -2181,3 +2181,9 @@ it("explains why a named order cannot take a parked allergy", () => {
     "Este pedido ya tiene una respuesta sobre alergias.",
   );
 });
+
+it.each(["ca-ES", "ca-ES-valencia"])("explains why printing stopped in %s", (locale) => {
+  expect(codeMessage("printer.deleted", locale)).toBe(
+    "S’ha eliminat la impressora. El treball d’impressió no es tornarà a enviar.",
+  );
+});

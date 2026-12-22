@@ -2,6 +2,25 @@ import { DASHBOARD_NAMES } from "@waitron/shared";
 import type { StringKey } from "../strings.js";
 
 export const catalanSignInAndShell = {
+  "zone_repair.ready": "Ja es pot vendre. Torna a carregar el tauler.",
+  "zone_repair.conversion_failed": "No s’ha pogut calcular l’hora local d’aquesta zona horària.",
+  "zone_repair.invalid_zone": "Aquesta zona horària no és vàlida per a aquest local.",
+  "zone_repair.not_needed": "El local ja té una zona horària vàlida.",
+  "zone_repair.heading": "Confirma la zona horària del local",
+  "zone_repair.explanation":
+    "Falta la zona horària del local o no és vàlida. Les vendes estan aturades fins que es confirmi la zona horària del local.",
+  "zone_repair.zone": "Zona horària",
+  "zone_repair.confirm": "Confirma la zona horària",
+  "zone_repair.local_time": "Data i hora locals",
+  "zone_repair.reload": "Torna a carregar",
+  "zone_repair.load_failed": "No s’ha pogut carregar l’estat actual.",
+  "zone_repair.check_status": "Comprova l’estat",
+  "zone_repair.preview_load_failed": "No s’han pogut carregar la data i l’hora locals.",
+  "zone_repair.guide": "Guia de la zona horària",
+  "delete.deleted": "eliminat",
+  "action.enable": "Activa",
+  "action.move_up": "Mou amunt",
+  "action.move_down": "Mou avall",
   "account.privacy_notice": "Avís de privadesa",
   "account.offer_passkey": "Vols configurar una clau d’accés?",
   "account.passkey_optional":
@@ -226,6 +245,10 @@ export const catalanSignInAndShell = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianSignInAndShell = {
+  "zone_repair.conversion_failed": "No s’ha pogut calcular l’hora local d’esta zona horària.",
+  "zone_repair.invalid_zone": "Esta zona horària no és vàlida per a este local.",
+  "zone_repair.explanation":
+    "Falta la zona horària del local o no és vàlida. Les vendes estan aturades fins que es confirme la zona horària del local.",
   "profile.data_copy_download": "Descarrega una còpia de les teues dades",
   "about.declaration_note":
     "Declaració de Waitron sobre el compliment de la normativa espanyola de programes de facturació, en castellà tal com exigix la llei.",

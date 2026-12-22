@@ -2,6 +2,14 @@ import { NEW_TAB_LINK_LABELS } from "@waitron/shared";
 import type { StringKey } from "../strings.js";
 
 export const catalanMenuStructure = {
+  "kitchen.stations_title": "Estacions",
+  "kitchen.station_name": "Nom",
+  "kitchen.station_order": "Ordre",
+  "kitchen.new_station": "Estació nova",
+  "kitchen.add_station": "Afegeix una estació",
+  "kitchen.no_stations": "Encara no hi ha cap estació",
+  "kitchen.make_default": "Fes-la predeterminada",
+  "kitchen.default_badge": "Predeterminada",
   "action.delete_changes": "Què canvia",
   "action.moved_into": "{item} s’ha mogut a {section}",
   "action.moved_out": "{item} s’ha tret de la secció i ara és a {list}",
@@ -215,6 +223,7 @@ export const catalanMenuStructure = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianMenuStructure = {
+  "kitchen.add_station": "Afig una estació",
   "action.moved_out": "{item} s’ha tret de la secció i ara està en {list}",
   "members.remove_from": "Trau de {list}",
   "add_products.search": "Busca productes",

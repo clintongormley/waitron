@@ -1,6 +1,8 @@
 import type { StringKey } from "../strings.js";
 
 export const catalanFindBill = {
+  "reprint_language.title": "Torna a imprimir el tiquet",
+  "reprint_language.legend": "Idioma del tiquet",
   "find_bill.kind": "Cerca",
   "find_bill.unpaid": "Comptes sense pagar",
   "find_bill.invoices": "Factures completes",

@@ -21,12 +21,22 @@ it.each(["es", "es-ES"])("uses Spanish table words for %s", (locale) => {
   });
 });
 
-it.each(["en-GB", "gl-ES", ""])("uses English table words for %j", (locale) => {
+it.each(["en-GB", "fr-FR", ""])("uses English table words for %j", (locale) => {
   expect(tableDefaultWords(locale)).toEqual({
     loading: "Loading",
     expand: "Expand",
     collapse: "Collapse",
     selectRow: "Select row",
     selectAll: "Select all",
+  });
+});
+
+it("uses Galician table words for gl-ES", () => {
+  expect(tableDefaultWords("gl-ES")).toEqual({
+    loading: "Cargando",
+    expand: "Expande",
+    collapse: "Contrae",
+    selectRow: "Selecciona a fila",
+    selectAll: "Selecciona todo",
   });
 });
