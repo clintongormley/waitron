@@ -40,23 +40,32 @@ Watcher, 22 December at 14:20 and 14:29. Only after `tab.free_item_with_dish` wi
 Watcher, 22 December at 15:19. Also offer the same retry when this device may not print receipts, has no receipt printer or the operator lacks Take payments. Keep the refusal visible. Drop the two printer exceptions when lane N brings print or email to Finish. A held dish with a kitchen paper ticket says only “Take it off the bill” with its amount.
 
 Land-check:
-product: 125-190
-tests: 140-210
+product: 125-237
+tests: 140-314
 files:
 - apps/server/src/finish-party-service.test.ts
-- apps/server/src/testing/full-invoice-give-back.ts
-- apps/till/src/screens/finish-table.ts
-- apps/till/src/state/cancel-answers*.ts
-- apps/till/src/widgets/cancel-sheet*.ts
-- docs/developers/shared-pieces.md
-- docs/developers/design-system.md
-- apps/till/src/widgets/finish-table-dialog*.ts
-- apps/till/src/till-app-parties-closing.test.ts
-- apps/till/src/i18n/codes*.ts
-- apps/till/src/i18n/strings.ts
-- apps/till/src/i18n/strings.test.ts
-- apps/till/src/i18n/strings/corrections*.ts
+- apps/server/src/finish-party-service.ts
 - apps/server/src/guide/*/table-service.md
+- apps/server/src/guide/ca-ES-valencia/modifiers.md
+- apps/server/src/guide/ca/modifiers.md
+- apps/server/src/testing/full-invoice-give-back.ts
+- apps/server/src/till-table-routes.ts
+- apps/till/src/api/finish-table-types.ts
+- apps/till/src/i18n/codes*.ts
+- apps/till/src/i18n/strings.test.ts
+- apps/till/src/i18n/strings.ts
+- apps/till/src/i18n/strings/corrections*.ts
+- apps/till/src/i18n/strings/order.ts
+- apps/till/src/screens/finish-table.ts
+- apps/till/src/state/bill-windows.ts
+- apps/till/src/state/cancel-answers*.ts
+- apps/till/src/till-app-parties-closing.test.ts
+- apps/till/src/widgets/cancel-sheet*.ts
+- apps/till/src/widgets/finish-table-dialog*.ts
+- apps/till/src/widgets/sent-change-step.ts
+- docs/developers/conventions-ui.md
+- docs/developers/design-system.md
+- docs/developers/shared-pieces.md
 - docs/superpowers/plans/2026-12-15-h-a2060-finish-unserved.md
 
 ## PR 2 · One sheet, Reason and approval
