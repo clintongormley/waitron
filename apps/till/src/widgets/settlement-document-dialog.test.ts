@@ -2593,9 +2593,9 @@ describe("an earlier card with no answer", () => {
 
   it("is not read again during a check, whose late answer leaves the next receipt alone", async () => {
     const late = deferred<unknown>();
-    const { el, cards, earlierCards, getBillBalance } = await paidWithCard(
-      vi.fn(() => late.promise),
-    );
+    const check = vi.fn(() => late.promise);
+    const { el, cards, earlierCards, getBillBalance } = await paidWithCard(check);
+    expect(check).toHaveBeenCalledOnce();
     await vi.advanceTimersByTimeAsync(5_000);
     expect(getBillBalance).not.toHaveBeenCalled();
     el.earlierCards = cards("two");

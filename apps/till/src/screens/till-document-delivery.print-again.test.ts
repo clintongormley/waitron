@@ -110,11 +110,10 @@ it("prints a corrective invoice's original, and words the refusal as the origina
 
 it("a failed print status read arriving late marks nothing on the next ticket", async () => {
   const answer = deferred<never>();
-  const { delivery } = await openTicket(
-    { invoiceType: "F2" },
-    { getReceiptPrintStatus: () => answer.promise },
-  );
+  const getReceiptPrintStatus = vi.fn(() => answer.promise);
+  const { delivery } = await openTicket({ invoiceType: "F2" }, { getReceiptPrintStatus });
   const read = delivery.refreshReceiptPrint();
+  expect(getReceiptPrintStatus).toHaveBeenCalledOnce();
   delivery.showTicket(false);
   answer.reject(refused);
   await read;
@@ -123,12 +122,11 @@ it("a failed print status read arriving late marks nothing on the next ticket", 
 
 it("a retried receipt answered late leaves the next ticket's print status alone", async () => {
   const answer = deferred<void>();
-  const { delivery } = await openTicket(
-    { invoiceType: "F2" },
-    { retryReceipt: () => answer.promise },
-  );
+  const retryReceipt = vi.fn(() => answer.promise);
+  const { delivery } = await openTicket({ invoiceType: "F2" }, { retryReceipt });
   await delivery.refreshReceiptPrint();
   const retry = delivery.onPrintReceipt(true);
+  expect(retryReceipt).toHaveBeenCalledOnce();
   delivery.showTicket(true);
   await delivery.refreshReceiptPrint();
   answer.resolve();
@@ -139,11 +137,13 @@ it("a retried receipt answered late leaves the next ticket's print status alone"
 
 it("a refund receipt printed late does not bring its closed window back", async () => {
   const answer = deferred<void>();
+  const reprintTenderRefund = vi.fn(() => answer.promise);
   const { delivery, refund, saved } = await openTicket(
     { invoiceType: "F2" },
-    { reprintTenderRefund: () => answer.promise },
+    { reprintTenderRefund },
   );
   const print = delivery.sendRefundReprint("refund-1");
+  expect(reprintTenderRefund).toHaveBeenCalledOnce();
   refund.shown = null;
   answer.resolve();
   await print;

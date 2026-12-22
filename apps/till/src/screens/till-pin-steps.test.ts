@@ -201,7 +201,7 @@ it("keeps a refused phone number's line 16 px under the field and 12 px over Sav
 });
 
 it("shows a phone number the box refuses beside the field", async () => {
-  await mountWidget<TillOwnAccountEditor>("till-own-account-editor", {
+  const { el } = await mountWidget<TillOwnAccountEditor>("till-own-account-editor", {
     view: "phone",
     api: {
       putTelephone: vi.fn().mockRejectedValue({ code: "person.telephone_invalid" }),
@@ -210,4 +210,6 @@ it("shows a phone number the box refuses beside the field", async () => {
   await userEvent.type(page.getByRole("textbox"), "600123123");
   await page.getByRole("button", { name: t("visit.save"), exact: true }).click();
   await expect.element(page.getByText(t("visit.phone_invalid"))).toBeVisible();
+  expect(el.shadowRoot!.querySelector("wt-input")!.error).toBe(t("visit.phone_invalid"));
+  expect(el.shadowRoot!.querySelector(".form-message")).toBeNull();
 });

@@ -2196,6 +2196,7 @@ it("shows the next person no invoice when a Send's sender signs out as its quest
   await flush(el);
   await signIn(el, "p2", "Sam");
   slidAway();
+  await closed.mock.results[0]!.value;
   await flush(el, 8);
   expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).toBeNull();
 });

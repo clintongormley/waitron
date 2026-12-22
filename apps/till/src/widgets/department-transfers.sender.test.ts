@@ -236,14 +236,15 @@ it("a successful request stays pending locally while its durable queue refresh i
 it("an earlier tab's late transfer leaves the next tab's request open", async () => {
   const { el } = await mount();
   let answer!: (row: DepartmentTransfer) => void;
-  vi.spyOn(el.api, "requestDepartmentTransfer").mockReturnValueOnce(
-    new Promise((resolve) => (answer = resolve)),
-  );
+  const request = vi
+    .spyOn(el.api, "requestDepartmentTransfer")
+    .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
   const changed = vi.fn();
   el.addEventListener("transfer-changed", changed);
   await begin(el);
   await choose(el, "restaurant");
   click(el, "[data-save-transfer]");
+  expect(request).toHaveBeenCalledOnce();
   Object.assign(el, { currentTabId: "tab-two", currentTabLabel: "Tab 13" });
   await el.updateComplete;
   await begin(el);

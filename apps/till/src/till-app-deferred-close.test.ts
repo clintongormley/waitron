@@ -40,6 +40,7 @@ import {
   text,
   till,
 } from "../test/bill-pay-app.js";
+import { holdNext } from "../test/clock-app.js";
 import type { CounterWaitingOrder } from "./api/orders-api.js";
 import type { PartyBill } from "./api/floor-api.js";
 import type { TillSaleResult } from "./api/payments-api.js";
@@ -1595,24 +1596,6 @@ it("keeps an unanswered Counter close's recovered closure off the screen after s
   expect(api.closeDeferred).toHaveBeenCalledOnce();
 });
 
-/** Holds the next call of `api[method]`, once made, until the returned function is called. */
-function holdNext(
-  api: ReturnType<typeof deferredApi>,
-  method: keyof typeof api,
-  failure?: unknown,
-) {
-  const mock = vi.mocked(api[method] as (...args: unknown[]) => Promise<unknown>);
-  const answer = mock.getMockImplementation()!;
-  let release!: () => void;
-  const held = new Promise<void>((resolve) => (release = resolve));
-  mock.mockImplementationOnce(async (...args) => {
-    await held;
-    if (failure !== undefined) throw failure;
-    return answer(...args);
-  });
-  return release;
-}
-
 it.each(["the bill read again after a lost answer", "the save of a removed dish"])(
   "sends no close and shuts the window when the till moves to another bill before %s answers",
   async (held) => {
@@ -1623,24 +1606,25 @@ it.each(["the bill read again after a lost answer", "the save of a removed dish"
     });
     const { el } = await mountWidget<TillApp>("till-app", { api });
     await openClosing(el);
-    let release: () => void;
+    let read: ReturnType<typeof holdNext>;
     let sent = 0;
     if (held === "the save of a removed dish") {
       addWater(el);
       await vi.waitFor(() => expect(api.saveDraft).toHaveBeenCalledOnce());
-      release = holdNext(api, "saveDraft");
+      read = holdNext(api.saveDraft);
       tableOrder(el).draftStore!.removeLine(0);
     } else {
       vi.mocked(api.closeDeferred).mockRejectedValueOnce(new TypeError("Failed to fetch"));
       await confirm(el);
       sent = 1;
-      release = holdNext(api, "getPartyBills");
+      read = holdNext(api.getPartyBills);
     }
     await flush(el);
     await confirm(el);
+    await read.asked;
     expect(closing(el)!.busy).toBe(true);
     moveTo(el, "wo-9");
-    release();
+    read.release();
     await flush(el, 8);
     expect(api.closeDeferred).toHaveBeenCalledTimes(sent);
     expect(closing(el)).toBeNull();
@@ -1678,14 +1662,14 @@ it("does not open Pay on another bill when Cancel follows a move to it", async (
 
 it("opens nothing for the next person when the Counter balance answers after sign-out", async () => {
   const { api, el } = await counterOrder();
-  const release = holdNext(api, "getBillBalance");
+  const balance = holdNext(api.getBillBalance);
   deferredButton(el)!.click();
-  await flush(el);
+  await balance.asked;
   emit(shell(el), "logout");
   await flush(el);
   emit(lock(el), "logged-in", { personId: "p2", displayName: "Sam", permissions: [] });
   await flush(el);
-  release();
+  balance.release();
   await flush(el, 8);
   expect(closing(el)).toBeNull();
   expect(text(appRefusal(el))).toBe("");
@@ -1708,17 +1692,17 @@ it.each([
     }
     if (method === "getDeferredClosure")
       vi.mocked(api.getPartyBills).mockResolvedValueOnce([closedBill()]);
-    const release = holdNext(
-      api,
-      method,
+    const held = holdNext(
+      api[method],
       method === "getPartyBills" ? new TypeError("Failed to fetch") : undefined,
     );
     await confirm(el);
+    await held.asked;
     expect(closing(el)!.busy).toBe(true);
     emit(shell(el), "logout");
     await flush(el);
     const next = await openClosing(el);
-    release();
+    held.release();
     await flush(el, 8);
     expect(closing(el)).toBe(next);
     expect(next).toMatchObject({ busy: false, refusal: "", bill: { total: "120.00" } });
@@ -1731,13 +1715,13 @@ it("says payments are paused, opening no Counter close, when they start to wait 
   onTestFinished(() => void vi.useRealTimers());
   const getDeviceEquipment = vi.fn().mockResolvedValue({ roles: [] });
   const { api, el } = await counterOrder({ getDeviceEquipment });
-  const release = holdNext(api, "parkOrder");
+  const parking = holdNext(api.parkOrder);
   deferredButton(el)!.click();
-  await flush(el);
+  await parking.asked;
   getDeviceEquipment.mockResolvedValue({ roles: [], notices: [CLOCK_WAITING] });
   vi.advanceTimersByTime(15_000);
   await flush(el, 8);
-  release();
+  parking.release();
   await flush(el, 8);
   expect(closing(el)).toBeNull();
   expect(el.shadowRoot!.querySelector("till-payments-paused-dialog")).not.toBeNull();

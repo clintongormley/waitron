@@ -34,7 +34,7 @@ import { TillApi } from "../api/client.js";
 import type { StaffMember, StaffNotice } from "../api/device-session-api.js";
 import { liveConnectionFixture } from "../../test/live-connection.js";
 import { loadedAs } from "../../test/page-load.js";
-import { deferred } from "../../test/clock-app.js";
+import { clockState, deferred } from "../../test/clock-app.js";
 import { hoursView } from "../../test/hours-fixtures.js";
 import { attendanceInbox, attendancePrompt } from "../../test/attendance-fixtures.js";
 
@@ -927,7 +927,7 @@ describe("till-lock-screen", () => {
       if (url === "/api/staff?includeInvitations=true") return Response.json([ana]);
       if (url === "/api/session")
         return Response.json({ ...ben, permissions: [], locale: null, visit: true });
-      if (url === "/api/clock/state") return Response.json(clockState("working"));
+      if (url === "/api/clock/state") return Response.json(clockState("working", "entry", "p2"));
       if (url === "/api/attendance/inbox")
         return Response.json({ ...attendanceInbox([]), personId: "p2" });
       if (url === "/api/session/visit/activity") return new Response(null, { status: 204 });
@@ -937,19 +937,9 @@ describe("till-lock-screen", () => {
     await expect.element(page.getByRole("button", { name: "Start break" })).toBeVisible();
     return { el, requests };
   }
-  const clockState = (state: string) => ({
-    personId: "p2",
-    businessDay: "2026-10-12",
-    state,
-    lastEntryId: "entry",
-    firstClockIn: false,
-    shiftStart: null,
-    breakStart: null,
-  });
-
   it("starts a break from the visit", async () => {
     const { requests } = await visitWhileWorking({
-      "/api/clock/break-start": () => Response.json(clockState("on_break")),
+      "/api/clock/break-start": () => Response.json(clockState("on_break", "entry", "p2")),
     });
     await page.getByRole("button", { name: "Start break" }).click();
     await expect.element(page.getByRole("button", { name: "End break" })).toBeVisible();

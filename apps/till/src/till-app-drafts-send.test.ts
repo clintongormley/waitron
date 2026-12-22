@@ -51,6 +51,7 @@ import {
   submitRecordingWho,
 } from "../test/draft-app-fixture.js";
 import { saleResult } from "../test/till-app-fixture.js";
+import { holdNext } from "../test/clock-app.js";
 
 describe("till-app: sending the draft", () => {
   describe("per-group draft destinations", () => {
@@ -904,7 +905,7 @@ describe("till-app: sending the draft", () => {
         intent,
       });
       const paper = () => el.shadowRoot!.querySelector("till-settlement-document-dialog");
-      await expect.poll(paper).not.toBeNull();
+      await expect.poll(() => paper()?.result.invoiceNumber).toBe(saleResult.invoiceNumber);
       await flush(el, 8);
       expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).toBeNull();
       expect(paper()).not.toBeNull();
@@ -1741,17 +1742,6 @@ describe("till-app: a Send the session outlives", () => {
     expect(api.submitDraft).toHaveBeenCalledOnce();
   });
 
-  /** Holds the next call of `mock` until the returned function is called; it then answers as before. */
-  function holdNext(mock: typeof api.saveDraft) {
-    const answer = mock.getMockImplementation() as (...args: unknown[]) => unknown;
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => (release = resolve));
-    mock.mockImplementationOnce(async (...args) => {
-      await held;
-      return answer(...args);
-    });
-    return release;
-  }
   const refuseSend = (code: string) => api.submitDraft.mockRejectedValue({ code, status: 409 });
 
   it.each([
@@ -1781,13 +1771,19 @@ describe("till-app: a Send the session outlives", () => {
   ])("says nothing to the next person when %s answers after sign-out", async (_, hold) => {
     const { el } = await mountApp();
     await openTable(el);
-    const release = hold();
-    await tap(el, "Beer");
-    await act(el, "fire-all");
+    const read = hold();
+    press(el, "Beer");
+    const store = draft(el);
+    emit(tableOrder(el)!, "submit-draft", {
+      groups: [{ release: "fire", lineIndexes: [0] }],
+      store,
+      sent: [...store.lines],
+    });
+    await read.asked;
     emit(tableOrder(el)!, "logout");
     await flush(el);
     await signIn(el, "p2", "Sam");
-    release();
+    read.release();
     await flush(el, 8);
     expect(banner(el)).toBeNull();
   });
@@ -1810,8 +1806,7 @@ describe("till-app: a Send the session outlives", () => {
       });
       await openTable(el);
       await tap(el, "Beer");
-      const release = holdNext(api.getTablesState);
-      const reads = api.getTablesState.mock.calls.length;
+      const read = holdNext(api.getTablesState);
       const store = draft(el);
       emit(tableOrder(el)!, "submit-draft", {
         groups: [{ release: "fire", lineIndexes: [0] }],
@@ -1819,9 +1814,7 @@ describe("till-app: a Send the session outlives", () => {
         store,
         sent: [...store.lines],
       });
-      await vi.waitFor(() => expect(api.getTablesState.mock.calls.length).toBeGreaterThan(reads), {
-        timeout: 4000,
-      });
+      await read.asked;
       const next = leaves === "signs out" ? "t4" : "t7";
       if (leaves === "signs out") {
         emit(tableOrder(el)!, "logout");
@@ -1834,7 +1827,7 @@ describe("till-app: a Send the session outlives", () => {
       await flush(el);
       const shown = next === "t4" ? "wo-4" : "wo-7";
       expect(tableOrder(el)!.orderId).toBe(shown);
-      release();
+      read.release();
       await flush(el, 8);
       expect(tableOrder(el)!.orderId).toBe(shown);
       expect(api.getTabLines).not.toHaveBeenCalledWith("wo-new");

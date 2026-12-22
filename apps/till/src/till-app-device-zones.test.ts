@@ -1,5 +1,6 @@
 import { asPage } from "../test/page-layout.js";
 import { TableDraftSend } from "./screens/table-draft-send.js";
+import { TillCounterPlacement } from "./screens/till-counter-placement.js";
 import { decimal } from "@waitron/shared";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { allZones, chooseRoom, navigate } from "../test/floor-navigation.js";
@@ -7,7 +8,7 @@ import { appRefusal, appRefusals } from "../test/order-refusal.js";
 import { actionSheetPart, slideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { waitForTableExit } from "../test/open-test-table.js";
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi, type Mock } from "vitest";
 import type { DeviceZoneSelection } from "@waitron/venue-service";
 import { applyTokens, navigationGuardFor } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
@@ -31,7 +32,7 @@ import {
 import { saleResult, emit as emitOrder } from "../test/till-app-fixture.js";
 import { invoiceOf, line } from "../test/bill-pay-app.js";
 import { liveReadFixture } from "../test/live-connection.js";
-import { deferred } from "../test/clock-app.js";
+import { deferred, holdNext } from "../test/clock-app.js";
 import { billOptions, listPage } from "../test/find-bill-fixtures.js";
 import { NFC_EQUIPMENT } from "../test/equipment-nfc.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
@@ -3190,7 +3191,6 @@ describe("a handheld's zones", () => {
   );
 
   type RoundTarget = "Sam" | "T1 · Bill 2" | "A name";
-  /** Menu with one coffee and the open bills listed, ready to add the coffee to `name`. */
   async function readyForOpenBill(name: RoundTarget, over: Record<string, unknown> = {}) {
     const table = tableIn("T1", "room");
     const target = name === "Sam" ? "sam" : "second";
@@ -3249,7 +3249,7 @@ describe("a handheld's zones", () => {
     await vi.waitFor(() => expect(counter(el)?.products.length).toBeGreaterThan(0));
     const screen = counter(el)!;
     screen.store.addProduct(screen.products[0]!, "1");
-    await sendNewOrder(screen);
+    emitOrder(screen, "place-order");
     const sheet = page.elementLocator(el.shadowRoot!.querySelector("till-order-destination")!);
     if (name !== "A name") await sheet.getByText("An open bill", { exact: true }).click();
     const pick = async () => {
@@ -3260,11 +3260,6 @@ describe("a handheld's zones", () => {
       await ask.getByRole("button", { name: "Send 1", exact: true }).click();
     };
     return { el, api, screen, sheet, pick };
-  }
-
-  async function settled(el: TillApp) {
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    await el.updateComplete;
   }
 
   const roundReads = [
@@ -3279,38 +3274,31 @@ describe("a handheld's zones", () => {
     ["A name", "moveBill", 0],
   ] as const;
   it.each(roundReads)(
-    "adding a round to %s stops when the next person signs in before %s (%i earlier) answers",
+    "sending the basket to %s stops when the next person signs in before %s (%i earlier) answers",
     async (name, method, earlier) => {
       const lost = method === "getBillBalance" || name === "A name";
-      const { el, api, pick } = await readyForOpenBill(name, {
+      const { el, api, screen, pick } = await readyForOpenBill(name, {
         moveBill: lost
           ? vi.fn().mockRejectedValue(new TypeError("Failed to fetch"))
           : vi.fn().mockResolvedValue({ billId: "sam", invoice: invoiceOf("2.00") }),
       });
       const calls = api as unknown as Record<string, ReturnType<typeof vi.fn>>;
-      const answer = calls[method]!.getMockImplementation() as () => Promise<unknown>;
-      const held = deferred<void>();
-      const asked = vi.fn();
-      let seen = 0;
-      calls[method]!.mockImplementation(async (...args: []) => {
-        if (seen++ === earlier) {
-          asked();
-          await held.promise;
-        }
-        return answer(...args);
-      });
+      const read = calls[method]!;
+      if (earlier) read.mockImplementationOnce(read.getMockImplementation()!);
+      const held = holdNext(read);
       await pick();
-      await vi.waitFor(() => expect(asked).toHaveBeenCalledOnce());
+      await held.asked;
       await signOut(el);
       await signIn(el, "ben", "Ben");
-      await settled(el);
       const sent = () =>
         ["listZoneOffers", "parkOrder", "getFindBill", "moveBill", "retrieveWorkingOrder"].map(
           (each) => calls[each]!.mock.calls.length,
         );
       const before = sent();
-      held.resolve();
-      await settled(el);
+      expect(screen.store.editLockHeld).toBe(true);
+      held.release();
+      await expect.poll(() => screen.store.editLockHeld).toBe(false);
+      await el.updateComplete;
       expect(sent()).toEqual(before);
       expect(appRefusals(el)).toHaveLength(0);
       expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).toBeNull();
@@ -3364,17 +3352,20 @@ describe("a handheld's zones", () => {
   it.each([
     ["A name", offline()],
     ["Sam", vi.fn().mockResolvedValue({})],
-  ] as const)("a lost move to %s that did not happen says so", async (name, check) => {
-    const { screen, pick } = await readyForOpenBill(name, {
-      moveBill: offline(),
-      retrieveWorkingOrder: check,
-    });
-    await pick();
-    const said = page.getByText("Request unsuccessful, please try again.").first();
-    await expect.element(said).toBeInTheDocument();
-    expect(screen.store.unplaced).toBe(true);
-    expect(screen.store.lines).toHaveLength(1);
-  });
+  ] as const)(
+    "a move to %s whose answer is lost and is not confirmed says so and keeps the basket",
+    async (name, check) => {
+      const { screen, pick } = await readyForOpenBill(name, {
+        moveBill: offline(),
+        retrieveWorkingOrder: check,
+      });
+      await pick();
+      const said = page.getByText("Request unsuccessful, please try again.").first();
+      await expect.element(said).toBeInTheDocument();
+      expect(screen.store.unplaced).toBe(true);
+      expect(screen.store.lines).toHaveLength(1);
+    },
+  );
 
   it("says a named order could not be read again once its round is sent", async () => {
     const { el, api, screen, pick } = await readyForOpenBill("Sam", {
@@ -3393,51 +3384,62 @@ describe("a handheld's zones", () => {
   });
 
   it("closing the open bills while a named order is read sends it nothing", async () => {
-    const placed = deferred<unknown>();
-    const { el, api, screen, sheet, pick } = await readyForOpenBill("Sam", {
-      retrievePlacedOrder: vi.fn(() => placed.promise),
-    });
+    const { api, screen, sheet, pick } = await readyForOpenBill("Sam");
+    const placed = holdNext((api as unknown as Record<string, unknown>).retrievePlacedOrder);
     await pick();
+    await placed.asked;
+    expect(screen.placing).toBe(true);
     await userEvent.keyboard("{Escape}");
     await expect.element(sheet.getByRole("searchbox")).not.toBeInTheDocument();
-    placed.resolve({ id: "sam", zoneId: "shop", revision: 7, canAddRound: true });
-    await settled(el);
+    placed.release();
+    await expect.poll(() => screen.placing).toBe(false);
     expect(api).toHaveProperty("parkOrder.mock.calls", []);
     expect(screen.store.lines).toHaveLength(1);
   });
 
-  it.each(["sent", "changed elsewhere", "unread"])(
-    "a second round for a named order (%s) keeps its dishes for whoever is signed in",
+  /** Sends a second round of one coffee for Sam, once the first is in; `sent` waits for it to end. */
+  async function secondRound(sendCounterRound: Mock, retrievePlacedOrder: Mock) {
+    const { el, api, screen, pick } = await readyForOpenBill("Sam", {
+      getTabLines: vi.fn().mockResolvedValue({ revision: 7, lines: [] }),
+    });
+    await pick();
+    await vi.waitFor(() => expect(screen.store.id).toBe("sam"));
+    screen.store.addProduct(screen.products[0]!, "1");
+    Object.assign(api, { sendCounterRound, retrievePlacedOrder });
+    Object.assign(api, { askSaleDeadEnds: async () => ({ deadEnds: [] }) });
+    const place = vi.spyOn(TillCounterPlacement.prototype, "place");
+    onTestFinished(() => place.mockRestore());
+    emitOrder(screen, "place-order");
+    return { el, screen, sent: () => place.mock.results[0]!.value as Promise<void> };
+  }
+  const changed = { code: "working_order.out_of_date" };
+
+  it.each(["sent", "changed elsewhere"])(
+    "a second round for a named order (%s) shows the next person no receipt or refusal",
     async (kind) => {
-      const { el, api, screen, pick } = await readyForOpenBill("Sam", {
-        getTabLines: vi.fn().mockResolvedValue({ revision: 7, lines: [] }),
-      });
-      await pick();
-      await vi.waitFor(() => expect(screen.store.id).toBe("sam"));
-      screen.store.addProduct(screen.products[0]!, "1");
       const reply = deferred<unknown>();
-      const changed = { code: "working_order.out_of_date" };
-      const send = vi.fn(() => (kind === "sent" ? reply.promise : Promise.reject(changed)));
-      const read = vi.fn(() => (kind === "unread" ? Promise.reject(changed) : reply.promise));
-      Object.assign(api, { sendCounterRound: send, retrievePlacedOrder: read });
-      Object.assign(api, { askSaleDeadEnds: async () => ({ deadEnds: [] }) });
-      emitOrder(screen, "place-order");
-      await vi.waitFor(() => expect(kind === "sent" ? send : read).toHaveBeenCalledOnce());
-      if (kind === "unread") {
-        await vi.waitFor(() =>
-          expect(appRefusal(el)?.textContent).toContain("Someone else changed this order."),
-        );
-        expect(screen.store.lines).toHaveLength(1);
-        return;
-      }
+      const read = vi.fn(() => reply.promise);
+      const send = kind === "sent" ? read : vi.fn().mockRejectedValue(changed);
+      const { el, sent } = await secondRound(send, read);
+      await vi.waitFor(() => expect(read).toHaveBeenCalledOnce());
       await signOut(el);
       await signIn(el, "ben", "Ben");
       reply.resolve({ revision: 8, invoice: invoiceOf("4.00") });
-      await settled(el);
+      await sent();
+      await el.updateComplete;
       expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).toBeNull();
       expect(appRefusals(el)).toHaveLength(0);
     },
   );
+
+  it("a refused second round keeps its dishes when the changed order cannot be read", async () => {
+    const refused = vi.fn().mockRejectedValue(changed);
+    const { el, screen, sent } = await secondRound(refused, refused);
+    await sent();
+    await el.updateComplete;
+    expect(appRefusal(el)?.textContent).toContain("Someone else changed this order.");
+    expect(screen.store.lines).toHaveLength(1);
+  });
 
   async function saveStart(start: "menu" | "floor") {
     cleanUpOrderStart();

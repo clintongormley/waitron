@@ -35,6 +35,21 @@ export function deferred<T>() {
   });
   return { promise, resolve, reject };
 }
+/** Holds the next call of the mock `call` until `release`; it then answers as before, or fails with
+ * `failure`. `asked` resolves once that call is made. */
+export function holdNext(call: unknown, failure?: unknown) {
+  const mock = call as Mock<(...args: unknown[]) => unknown>;
+  const answer = mock.getMockImplementation()!;
+  const asked = deferred<void>();
+  const held = deferred<void>();
+  mock.mockImplementationOnce(async (...args) => {
+    asked.resolve();
+    await held.promise;
+    if (failure !== undefined) throw failure;
+    return answer(...args);
+  });
+  return { asked: asked.promise, release: () => held.resolve() };
+}
 type ClockTestApi = {
   [
     K in
