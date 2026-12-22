@@ -13,11 +13,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-text-preview.js";
-import {
-  QueryController,
-  signInInPlace,
-  type DashboardPermissionContinuation,
-} from "@waitron/dashboard-kit";
+import { QueryController, type DashboardPermissionContinuation } from "@waitron/dashboard-kit";
 import {
   subscribeLocalDay,
   centsToDecimal,
@@ -38,6 +34,7 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf, paramsOf, refusedPermission } from "../i18n/codes.js";
 import { linkedCodeMessage } from "../passkey-errors.js";
 import { lastIncludedDay } from "./cloud-billing-day.js";
+import { cloudRefusalAction } from "./configuration-export.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import {
   dashboardReadError,
@@ -94,6 +91,12 @@ export class CloudServicesScreen extends LitElement {
       [data-test="cloud-error"]:focus-visible {
         outline: none;
       }
+      /* The line leaves 12px below itself; its own button stands 8px below. */
+      .refusal-action {
+        display: flex;
+        margin-block: calc(-1 * var(--wt-space-1)) var(--wt-space-3);
+      }
+      .refusal-action + wt-form-actions,
       [data-test="cloud-error"] + wt-form-actions {
         /* The line already leaves the full gap. Offset the sticky bar's padding and border. */
         margin-block-start: calc(-1 * var(--wt-space-2) - 1px);
@@ -154,6 +157,7 @@ export class CloudServicesScreen extends LitElement {
   ];
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) canManageEmergency = false;
+  @property({ attribute: false }) canManageMenus = false;
   @state() private emergencyPeople: CloudEmergencyPerson[] | undefined;
   @state() private peopleError: string | undefined;
   readonly #peopleQueries = new QueryController(
@@ -1012,20 +1016,10 @@ export class CloudServicesScreen extends LitElement {
   #errorLine(code: string | null | undefined) {
     if (!code) return nothing;
     const permission = this.actionFailure ? refusedPermission(this.actionFailure) : undefined;
-    const continuation = this.permissionContinuation;
     return html`<div tabindex="-1" data-test="cloud-error">
         ${formMessage(permission === "menu.manage" ? t("cloud.menu_permission") : linkedCodeMessage(code, paramsOf(this.actionFailure)))}
       </div>
-      ${
-        permission && continuation
-          ? html`<wt-button
-              id="permission-sign-in"
-              variant="secondary"
-              @click=${() => void signInInPlace(continuation, permission)}
-              >${t("permission_sign_in.heading")}</wt-button
-            >`
-          : nothing
-      }`;
+      ${cloudRefusalAction(this.actionFailure, this.canManageMenus, this.permissionContinuation)}`;
   }
   override render() {
     // One heading for both views, so a successful Try again can still move focus to it.

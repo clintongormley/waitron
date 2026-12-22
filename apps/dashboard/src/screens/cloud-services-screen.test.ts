@@ -771,8 +771,8 @@ for (const locale of ["en", "es"] as const)
     await flush(el);
     expect(el.shadowRoot!.querySelector("wt-notice")?.textContent).toContain(
       locale === "en"
-        ? "Lunch changed after import and was left offline at the switch."
-        : "La carta Lunch cambió tras la importación y no se publicó al pasar a ventas reales.",
+        ? "Lunch changed after import, so the switch to live sales did not put it online."
+        : "La carta Lunch cambió después de la importación, así que el paso a ventas reales no la puso en línea.",
     );
     expect(el.shadowRoot!.textContent).toContain(locale === "en" ? "Working" : "Funcionando");
     expect(el.shadowRoot!.textContent).toContain(
@@ -1659,7 +1659,67 @@ it("names an edited imported menu before the Cloud switch", async () => {
   await expect.poll(() => el.shadowRoot!.querySelector("#connect")).not.toBeNull();
   click(el, "connect");
   await expect.poll(() => cloudError(el)).not.toBeNull();
-  expect(cloudError(el)!.textContent).toContain("Lunch has changed since import.");
+  expect(cloudError(el)!.textContent).toContain("Lunch has unpublished changes.");
+});
+
+const menuRefused = {
+  connect: { state: "not_connected" },
+  confirm: { state: "awaiting_local", organisationId, legalBusinessId },
+};
+async function refusedMenu(id: keyof typeof menuRefused, given: Partial<CloudServicesScreen>) {
+  setLocale("en");
+  const api = new DashboardApi("", async (url) =>
+    String(url).endsWith("/status")
+      ? Response.json({ ...awaitingCloud, ...menuRefused[id] })
+      : Response.json(
+          { error: { code: "cloud.menu_changed", params: { menuId: "lunch", menu: "Lunch" } } },
+          { status: 409 },
+        ),
+  );
+  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
+    api,
+    ...given,
+  });
+  await expect.poll(() => el.shadowRoot!.querySelector(`#${id}`)).not.toBeNull();
+  click(el, id);
+  await expect.poll(() => cloudError(el)).not.toBeNull();
+  return el;
+}
+
+it.each(["connect", "confirm"] as const)(
+  "links a changed menu to Review and publish (%s)",
+  async (id) => {
+    const el = await refusedMenu(id, { canManageMenus: true });
+    const root = el.shadowRoot!;
+    expect(cloudError(el)!.textContent).toContain("Lunch has unpublished changes.");
+    const review = root.querySelector<HTMLElementTagNameMap["wt-button"]>("wt-button[href]")!;
+    await review.updateComplete;
+    expect(review.textContent).toBe("Review and publish");
+    expect(review.shadowRoot!.querySelector("a")!.getAttribute("href")).toBe(
+      "/menus/menu/lunch/view/preview",
+    );
+    expect(root.querySelector("#permission-sign-in")).toBeNull();
+    const { top, bottom } = review.getBoundingClientRect();
+    expect(top - cloudError(el)!.getBoundingClientRect().bottom).toBeCloseTo(8);
+    const next = root.querySelector(id === "connect" ? "wt-card > p" : "#check")!;
+    expect(next.getBoundingClientRect().top - bottom).toBeCloseTo(id === "connect" ? 16 : 12);
+  },
+);
+
+it("offers sign-in to someone without Manage menus", async () => {
+  let requested: string | undefined;
+  const el = await refusedMenu("connect", {
+    permissionContinuation: {
+      async signIn({ permission }: { permission: string }) {
+        requested = permission;
+        return "stopped";
+      },
+    } as CloudServicesScreen["permissionContinuation"],
+  });
+  expect(cloudError(el)!.textContent).toContain("Lunch has unpublished changes.");
+  expect(el.shadowRoot!.querySelector("wt-button[href]")).toBeNull();
+  click(el, "permission-sign-in");
+  expect(requested).toBe("menu.manage");
 });
 
 it("shows slow Cloud details and retries a shared outage without rereading successful sections", async () => {

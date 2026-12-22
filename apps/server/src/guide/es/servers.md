@@ -504,10 +504,13 @@ volver a comprobar la conexión.
 Activar el acceso remoto pide la [confirmación de identidad compartida](staff.md#account-access).
 Desactivarlo no pide una nueva confirmación de identidad.
 
-Si cambias una carta importada o su dirección web antes de que Cloud acepte el paso a ventas reales,
-el servidor rechaza el cambio. Si Cloud ya lo ha aceptado pero se pierde la respuesta, elige
-**Comprobar conexión**. **Servicios Cloud** indica qué cartas modificadas quedaron sin publicar.
-Las demás cartas publicadas conservan sus direcciones impresas.
+Si una carta importada tiene cambios sin publicar al conectar con Cloud, abre **Revisar y publicar**
+y elige **Publicar ahora**. Si hay una versión programada, cancélala antes en
+**Versiones programadas**. La dirección impresa de la carta abre la versión que has publicado. Si
+has eliminado una carta importada o has cambiado su dirección, **Servicios Cloud** la nombra después
+del paso a ventas reales. Para volver a usar su dirección impresa, escríbela en
+**Carta para clientes** de una carta publicada. Si se pierde la respuesta al paso, elige
+**Comprobar conexión**.
 
 Si restauras una copia hecha antes de conectarlo con Cloud, abre **Servicios Cloud** en **Sistema** y elige **Conectar con Cloud** o **Iniciar sesión en Waitron Cloud**, la opción que aparezca.
 
