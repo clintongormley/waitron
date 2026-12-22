@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { asc, eq, inArray, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished } from "vitest";
-import { incidents, invoiceCorrections, refunds, saleLines, sales } from "@waitron/db";
+import { devices, incidents, invoiceCorrections, refunds, saleLines, sales } from "@waitron/db";
 import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -124,6 +124,24 @@ describe("Give money back on the table's ticket that took a deposit off", () => 
         needs: ["sale.rectify"],
         manual: false,
       },
+    });
+  });
+
+  it("does not need a drawer for the receipt's cash when only the deposit used a card", async () => {
+    const { saleId } = await exampleTable("card", "cash");
+    const device = eq(devices.id, venue().deviceId);
+    const [row] = await venue().db.select().from(devices).where(device);
+    await venue().db.update(devices).set({ cashDrawerPrinterId: null }).where(device);
+    onTestFinished(async () => {
+      await venue()
+        .db.update(devices)
+        .set({ cashDrawerPrinterId: row!.cashDrawerPrinterId })
+        .where(device);
+    });
+    expect((await viewOf(saleId)).refundDestinations.goodwill[0]).toMatchObject({
+      way: "cash",
+      available: true,
+      maximum: "49.50",
     });
   });
 
@@ -396,7 +414,12 @@ describe("Give money back in cash when the cash deposit was taken on an earlier 
 
   /** Gives `amount` of a correction of `gross` opened on `saleId` in cash through Correct invoice,
    * as the venue's person who takes payments, with no PIN. */
-  async function correctionCash(saleId: string, gross: string, amount: string) {
+  async function correctionCash(
+    saleId: string,
+    gross: string,
+    amount: string,
+    cashInstead = false,
+  ) {
     const [reason] = await inTx(venue(), (tx) => listAdjustmentReasons(tx));
     const correctionId = await openedCorrection(
       venue(),
@@ -416,9 +439,18 @@ describe("Give money back in cash when the cash deposit was taken on an earlier 
       venue().cookie,
       "POST",
       `/api/invoice-corrections/${correctionId}/cash`,
-      { submissionId: randomUUID(), amount },
+      { submissionId: randomUUID(), amount, ...(cashInstead && { cashInstead }) },
     );
   }
+
+  it("refuses to take even one cent of the cash deposit on a resumed combined payout", async () => {
+    const { saleId, advanceId } = await exampleTable("cash");
+    expect((await correctionCash(saleId, "55.00", "49.51", true)).json).toMatchObject({
+      code: "invoice_correction.cash_short",
+      params: { cashLeft: "49.50" },
+    });
+    expect(await refundsOf(advanceId)).toEqual([]);
+  });
 
   it("gives a correction's €5.00 from tonight's cash to a person who takes payments, with no PIN", async () => {
     const saleId = await depositThreeDaysEarlier();

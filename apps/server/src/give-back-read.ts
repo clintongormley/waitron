@@ -365,7 +365,7 @@ function waysOf(
         (cashRefusal?.code === "drawer.no_printer" || row.pendingRefundId !== null),
     );
     if (blocked > 0) cash = cash.slice(0, blocked);
-    if (cashRefusal?.code === "drawer.no_printer" && blocked > 0) cashRefusal = null;
+    if (cashRefusal?.code === "drawer.no_printer" && blocked !== 0) cashRefusal = null;
   }
   const groups = [
     ...(cash.length === 0 ? [] : [{ way: "cash", group: cash }]),
@@ -703,7 +703,11 @@ export async function readFacts(
         : {}),
     };
   });
-  const owes = lines.some((line) => positive(decimal(line.cancelled?.owed ?? "0.00")));
+  const owed = lines.reduce(
+    (sum, line) => sum + decimalToCents(decimal(line.cancelled?.owed ?? "0.00")),
+    0,
+  );
+  const owes = owed > 0;
   // Goodwill on a simplified invoice first pays a cancel still owed, plainly: beside the whole
   // overpayment, that is more than the payments hold over what Correct invoice can take (the plan's
   // check on the extra).
@@ -717,16 +721,20 @@ export async function readFacts(
       if (!positive(decimal(room))) return [];
       const money = [{ ...way, reason: here }];
       const choices = choiceAvailability(lines, money, waits);
-      if (!moneyAvailability(money).available) choices.dishes = moneyAvailability(money);
+      if (here !== null && waits.all === null) choices.dishes = { available: false, reason: here };
       const state = overpaidFirst(choices, overpaid, {
         owes,
         offered: overpaidHere,
         goodwillBeside,
       })[purpose];
-      const maximum =
-        purpose === "goodwill"
-          ? centsToDecimal(Math.max(0, decimalToCents(decimal(room)) - overpaid))
-          : room;
+      let maximum = room;
+      if (purpose === "goodwill" && overpaid > 0) {
+        const left = decimalToCents(decimal(room)) - overpaid;
+        if (left <= 0 && state.available) return [];
+        maximum = centsToDecimal(Math.max(0, left));
+      }
+      if (purpose === "dishes" && overpaid > 0)
+        maximum = centsToDecimal(Math.min(owed, decimalToCents(decimal(room))));
       return [{ way: way.way, maximum, ...state }];
     });
   }

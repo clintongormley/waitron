@@ -681,6 +681,32 @@ describe("Goodwill on a bill closed €9.50 overpaid, paid €25.00 in cash and 
   });
 });
 
+it("limits dishes to the unpaid cancellation and never offers zero goodwill", async () => {
+  const { tabId, saleId } = await closedOverpaid({
+    method: "cash",
+    second: { amount: "9.50" },
+    served: [1],
+  });
+  const before = await windowOf(saleId);
+  await cancelCroquettes(tabId);
+  const view = await windowOf(saleId);
+  expect(view.refundDestinations.dishes.map((row) => row.maximum)).toEqual(["10.00", "9.50"]);
+  expect(
+    before.refundDestinations.goodwill.filter((row) => row.available).map((row) => row.maximum),
+  ).toEqual(["20.50"]);
+  const lineIds = [view.lines.find((line) => line.cancelled !== null)!.id];
+  ok(
+    await preview(saleId, {
+      purpose: "dishes",
+      amount: "10.00",
+      extra: "0.00",
+      way: "cash",
+      cashInstead: true,
+      lineIds,
+    }),
+  );
+});
+
 describe("Dishes on a bill closed €9.50 overpaid", () => {
   it("is refused while the overpayment is still to come back, saying so, and files nothing", async () => {
     const { saleId } = await closedOverpaid();
