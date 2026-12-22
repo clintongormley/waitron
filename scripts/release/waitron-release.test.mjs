@@ -33,7 +33,7 @@ const PR_BODY =
   "which the producer read and signed with `pnpm release prepare`.";
 
 const SHOWN = { show: true };
-const TAG_PUSH = { show: true, timeout: 3_600_000 };
+const TAG_PUSH = { show: true, timeout: 60 * 60 * 1000 };
 const argvOnly = (calls) => calls.map((call) => call.filter((part) => typeof part === "string"));
 
 const RUN_SUCCESS = '[{"status":"completed","conclusion":"success"}]\n';
