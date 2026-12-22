@@ -373,6 +373,14 @@ tes as devolucións sen rematar e as devolucións con tarxeta que aínda agardan
 compañía da tarxeta. Aparecen primeiro as máis antigas, sexa cal sexa a data que escolleras.
 Toca a franxa e escolle unha para continuar.
 
+Tras unha restauración, consulta co provedor de pagamentos con tarxeta antes de volver cobrar
+un pagamento pendente. Se na ficha aparece **Rexistra o resultado confirmado**, escolle esa
+opción e selecciona **Recibiuse o pagamento** ou **Non se cobrou o pagamento**. Escribe o que
+confirmou o provedor. Un responsable escolle o seu nome e introduce o seu PIN. Se se cobrou
+o pagamento e aínda falta entregar o tícket, abre as opcións do tícket en **Pagado** para
+imprimilo ou envialo por correo electrónico. Se non se cobrou, comproba canto lle queda por
+pagar ao cliente antes de cobrar.
+
 Se a lista non carga, escolle **Téntao de novo**. Mantéñense a busca e as datas que escolliches.
 
 Desde un tícket ou un xustificante de devolución, escolle **Busca unha conta** ou preme o botón
@@ -1233,7 +1241,7 @@ desprazarte polo pedido.
 Abre **Cobra** para escoller o idioma do tícket ou unha factura completa. Para introducir os
 datos de facturación antes de cobrar, escolle **Factura completa** en **⋮** na conta. Se xa
 cobraches algo, consulta **Pagado** e **Por pagar** baixo o pedido. O total inclúe os pratos de
-**Novo pedido**. Envíaos ou quítaos antes de escoller **Devolve** ou **Deixa 5,00 € de propina**
+**Novo pedido**. Envíaos ou quítaos antes de escoller **Devolve 5,00 €** ou **Deixa 5,00 € de propina**
 se, por exemplo, cobraches 5,00 € de máis. Se queda algo por pagar, reaparece **Cobra**. Nun dispositivo de
 man, se unha conta está pagada cunha factura simplificada e outras non, **Volve á mesa** abre a
 primeira sen pagar.
@@ -1253,10 +1261,9 @@ Se escolles **Pecha a mesa** cando aínda queda unha conta por pagar, verás por
 Escolle **Cobra esta conta** para ver unha conta pendente e cobrala. Se aparece **Imprime
 a conta**, ao escollela verás esa conta e imprimirase ou verás os pratos que faltan por servir.
 
-Se pagaron de máis, axusta a diferenza na xanela de **Pecha a mesa**. Escolle **Devolve** ou,
-se aparece, **Deixa 5,00 € de propina** para un exceso de 5,00 €. O botón indica canto admiten
-os pagamentos con tarxeta como propina. Devolve o que sobre. Cando todas as contas estean
-saldadas, escolle de novo **Pecha a mesa**.
+Se pagaron, por exemplo, 5,00 € de máis, escolle **Devolve 5,00 €** ou **Deixa 5,00 € de propina**
+en **Pecha a mesa**. A segunda opción garda todo o que pagaron de máis como propina e rexistra
+quen escolleu esa opción e cando. Cando todas as contas estean saldadas, escolle de novo **Pecha a mesa**.
 
 Se un comensal marcha sen pagar ou o grupo marcha antes de que sirvas nada, escolle a súa conta,
 abre **⋮** e escolle **Pecha sen cobrar**. Verás os pratos en tres grupos cos seus totais. O grupo
@@ -1276,7 +1283,7 @@ tocar **Desfai**.
 Os pratos das outras contas quedan onde estaban. Así podes servir a sobremesa de quen xa pagou.
 Se rexistras pratos servidos como impagados nunha conta que aínda non tiña tícket, o tícket
 imprímese neste dispositivo. Se é unha factura completa, envíase polo medio escollido. Se non se
-pode imprimir ou enviar, verala en **Avisos** do panel. Imprímea desde **Pedidos**.
+pode imprimir ou enviar, verala en **Avisos** do panel de control. Imprímea desde **Pedidos**.
 Cando volvan pagar, abre a conta na franxa de contas da parte superior de **Busca unha conta ou
 tícket** e cobra alí o resto. A mesa segue aberta mentres quede outra conta por pechar ou comida
 pagada por servir. Serve o que falte e escolle **Pecha a mesa** cando rematen todos.
@@ -1288,7 +1295,7 @@ ou unha mesa libre ou ocupada. A conta reábrese alí. No Mostrador ábrese como
 e cóbrase coma calquera outro.
 
 Se ao rematar o día de actividade queda aberta unha conta de mesa, emítese o tícket sen imprimilo.
-Se non lle chegou ao cliente, veralo en **Avisos** do panel. Imprímeo desde **Pedidos**.
+Se non lle chegou ao cliente, veralo en **Avisos** do panel de control. Imprímeo desde **Pedidos**.
 Cobra con **Cobra** ou rexistra a conta como impagada con **Pecha sen cobrar**. Se hai pratos en
 espera ou sen enviar, a conta segue aberta. Se estás a devolver un pagamento con tícket ou factura
 de seu, a conta segue aberta ata que remates ou canceles a devolución. Se o servidor atopou a
@@ -1812,7 +1819,9 @@ traballando como de costume.
 
 En **Todas as zonas**, escolle un mostrador polo nome en **Mostradores**. Tamén podes gardalo
 como a zona que **Ábrese primeiro**. En **Listos para entregar**, toca **Entregado** cando o
-cliente recolla un pedido pagado. Para cobrar e entregar un pedido nun só paso, toca **Cobra**
+cliente recolla un pedido pagado. Se a conta segue aberta e o cliente pagou, por exemplo,
+5,00 € de máis, escolle **Devolve 5,00 €** ou **Deixa 5,00 € de propina**.
+Para cobrar e entregar un pedido nun só paso, toca **Cobra**
 e cobra o importe enteiro. Toca un pedido en **En preparación** para ver todos os pratos e as
 accións dispoñibles ou para cobralo antes de que estea listo. Despois de cobrar aínda podes
 abrilo e usar **⋮** para engadir unha **Nota de cociña**. Se o cliente quere outro prato,
@@ -2009,9 +2018,9 @@ Se ao rexeitarse un cambio na conta se abre **Devolve** sobre **Cobra**, volve a
 **Cancela** ou Esc para volver a **Cobra**. Volve atrás outra vez para ir á conta.
 Mentres en Cobra apareza **Comproba de novo**, pecha a devolución con **Cancela** ou Esc.
 
-Se o local acepta propinas, **Deixa 5,00 € de propina** conserva o exceso como propina nos
-pagamentos con tarxeta da conta. Só ofrece o importe que admiten eses pagamentos e non aparece
-se toda a conta se pagou en efectivo. Devolve o resto.
+Se os comensais pagaron 5,00 € de máis e queren deixalos de propina, escolle **Deixa 5,00 € de propina**.
+Quedan de propina os 5,00 € enteiros, tanto se pagaron en efectivo como con tarxeta ou das dúas
+formas. Podes facelo mesmo se o local desactivou as propinas no momento de cobrar.
 
 Cando vexas a confirmación da devolución nunha conta que suma 0,00 €, escolle **Efectivo** ou
 **Tarxeta** e **Confirma o pagamento** de 0,00 € para pechala.
