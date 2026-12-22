@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { createAdjustmentReason } from "@waitron/adjustments";
+import { previewCorrectionAmounts, recordCorrection } from "@waitron/core";
 import {
   billAdvances,
   billPayments,
@@ -13,6 +14,7 @@ import {
   outgoingMail,
   printers,
   printJobs,
+  readLiveSeriesIdTx,
   readVenueClock,
   sales,
   taxpayer,
@@ -21,9 +23,18 @@ import {
 } from "@waitron/db";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { enqueuePrintJob, MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
-import { businessDayAt, businessDayBounds, deviceOrigin } from "@waitron/shared";
+import {
+  businessDayAt,
+  businessDayBounds,
+  decimal,
+  deviceOrigin,
+  negateDecimal,
+  saleId as brandSaleId,
+  seriesId as brandSeriesId,
+} from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
 import { completeBillPayment, issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
@@ -32,6 +43,7 @@ import { settleInvoiceEmail, startInvoiceEmail } from "./invoice-delivery.js";
 import type { CloseDeferredRequest } from "./deferred-close-types.js";
 import { departureOwesReceipt, printOwedTickets } from "./owed-receipts.js";
 import * as receiptPrint from "./receipt-print.js";
+import { recordRestoredAdvance } from "./receipt-undelivered.js";
 import { lineIdOf, REASONS } from "./testing/adjustment-venue.js";
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
 import {
@@ -868,6 +880,102 @@ describe("a payer's own receipt", () => {
     ok(await reprint());
     expect((await receiptsOf(saleId)).map(({ copy }) => copy)).toEqual([false, true]);
     expect((await email(saleId)).json.code).toBe("invoice_delivery.full_invoice_required");
+  });
+
+  /** Gives `gross` of the receipt back through core, as Give back files it. */
+  const givenBack = (saleId: string, gross: string) =>
+    inTx(venue, async (tx) => {
+      const { id: sessionId } = await loginWithPin(tx, {
+        deviceId: venue.deviceId,
+        personId: venue.adminId,
+        pin: "1234",
+      });
+      const correctsSaleId = brandSaleId(saleId);
+      const { nodeId, origin } = venue.cfg;
+      const back = await previewCorrectionAmounts(tx, venue.backend, correctsSaleId, nodeId, {
+        gross: decimal(gross),
+      });
+      await recordCorrection(tx, venue.backend, {
+        operationDescription: "Restaurante",
+        origin,
+        nodeId,
+        seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, nodeId, "corrective")),
+        correctsSaleId,
+        total: negateDecimal(back.gross),
+        lines: back.lines,
+        partialVatBreakdown: back.vatBreakdown.map(({ rate, base, tax }) => ({
+          rate,
+          base: negateDecimal(base),
+          tax: negateDecimal(tax),
+        })),
+        authz: { sessionId },
+        clock: venue.clock,
+      });
+    });
+
+  /** Lists the receipt `saleId`, already listed once, as a restored card's confirmed payment does. */
+  const listedAsRestored = (saleId: string) =>
+    inTx(venue, async (tx) => {
+      await tx.delete(invoiceDeliveries).where(eq(invoiceDeliveries.saleId, saleId));
+      const [advance] = await tx
+        .select()
+        .from(billAdvances)
+        .where(eq(billAdvances.advanceSaleId, saleId));
+      expect(await recordRestoredAdvance(tx, advance!.billPaymentId, venue.operatorId)).toBe(
+        saleId,
+      );
+    });
+
+  const LISTINGS: [kind: string, list: (saleId: string) => Promise<unknown>][] = [
+    ["a payer's own receipt", () => Promise.resolve()],
+    ["a restored card's receipt", listedAsRestored],
+  ];
+
+  it.each(LISTINGS)(
+    "%s, listed and then made a full invoice, is refused an email and prints as a copy",
+    async (_, list) => {
+      await withPrinter(false);
+      const { saleId } = await ownReceipt();
+      await list(saleId);
+      expect(await alertsOf(venue, saleId)).toEqual(["failed"]);
+      const cookie = await inTx(venue, (tx) => adminTillCookie(tx, venue));
+      await makeFullInvoice(venue.app, cookie, saleId);
+      await withPrinter(true);
+      const before = await deliveriesOf(saleId);
+
+      expect(await email(saleId)).toMatchObject({
+        status: 409,
+        json: { code: "invoice_delivery.full_invoice_required" },
+      });
+      expect(await deliveriesOf(saleId)).toEqual(before);
+      const path = `/api/transactions/${saleId}`;
+      const offered = await send(venue.app, venue.cookie, "GET", `${path}/deliveries`);
+      expect(offered.json).toMatchObject({ actions: { email: null } });
+
+      ok(await post(`${path}/reprint`, {}));
+      const [printed, ...others] = await receiptsOf(saleId);
+      expect(others).toEqual([]);
+      expect(printed).toMatchObject({ printerId, copy: true });
+      expect(decodeTicket(printed!.payload!)).toContain("DUPLICADO");
+    },
+  );
+
+  it.each(
+    LISTINGS.flatMap(([kind, list]) =>
+      [null, "5.00", "12.00"].map((gross) => [kind, gross, list] as const),
+    ),
+  )("%s, listed and with %s of it given back, is still emailed", async (_, gross, list) => {
+    await withPrinter(false);
+    const { saleId } = await ownReceipt();
+    await list(saleId);
+    if (gross !== null) await givenBack(saleId, gross);
+
+    expect(ok(await email(saleId)).json).toMatchObject({
+      medium: "email",
+      designation: "original",
+      status: "queued",
+    });
+    expect(await mailsTo(saleId)).toBe(1);
   });
 
   it("listed, leaves the rest of its bill to print and be listed on its own", async () => {

@@ -1,10 +1,10 @@
 import { and, eq, inArray } from "drizzle-orm";
-import { billAdvances, invoiceDeliveries, type Transaction } from "@waitron/db";
+import { billAdvances, invoiceDeliveries, sales, type Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { recordUnsentInvoiceDelivery } from "./invoice-delivery.js";
 import { readReceiptEmailDeliveries } from "./invoice-delivery-status.js";
 import { optionalDocument } from "./optional-document.js";
-import { UNDELIVERED_KEY } from "./owed-receipts.js";
+import { neitherVoidedNorReissued, UNDELIVERED_KEY } from "./owed-receipts.js";
 import { deviceMayPrintReceipts, printerLookup, type PrinterLookup } from "./receipt-print.js";
 import { queueOriginal, saleReceiptLookup } from "./staged-invoice-printer.js";
 import { readSettledTicket } from "./till-sale.js";
@@ -126,9 +126,15 @@ export async function isUndeliveredAdvance(tx: Transaction, id: string): Promise
   return !!marked;
 }
 
-/** {@link isUndeliveredAdvance}, while its original has not gone out. */
+/** {@link isUndeliveredAdvance}, while its original has not gone out and
+ * {@link neitherVoidedNorReissued} keeps it. */
 export async function owesUndeliveredAdvance(tx: Transaction, id: string): Promise<boolean> {
   if (!(await isUndeliveredAdvance(tx, id))) return false;
+  const [stands] = await tx
+    .select({ id: sales.id })
+    .from(sales)
+    .where(and(eq(sales.id, id), neitherVoidedNorReissued(tx, sales.id)));
+  if (stands === undefined) return false;
   const delivery = await readReceiptEmailDeliveries(tx, id, { emailAvailable: false });
   return !delivery.originalCompleted;
 }
