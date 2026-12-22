@@ -160,6 +160,14 @@ export class TipRefund {
     return this.#parts.find((p) => p.right && !this.permissions.includes(p.right))?.right;
   }
   #lost = false;
+  refreshFailed = false;
+  readFailed(message: string) {
+    this.#lost = false;
+    this.terminal = undefined;
+    this.refreshFailed = true;
+    this.refusal = message;
+    this.host.requestUpdate();
+  }
   stepView() {
     if (this.#lost) {
       const part = this.#parts[0]!;
@@ -181,6 +189,7 @@ export class TipRefund {
           },
           resend: () => this.#send(),
         },
+        "cancel",
       );
     }
     const step = this.terminal;
@@ -202,13 +211,14 @@ export class TipRefund {
           if (step.confirmed) this.#send();
         },
       },
+      "cancel",
     );
   }
   #leaveStep() {
     return this.#given.length ? this.#finish() : this.refresh();
   }
   checkAgain(waiting: boolean | undefined) {
-    if (!waiting && !this.#pending) return nothing;
+    if (!waiting && !this.#pending && !this.refreshFailed) return nothing;
     return html`<wt-button
       variant="primary"
       data-check-again
@@ -375,6 +385,7 @@ export function tipSheet(
   const action = (cash: boolean) => {
     if (
       !balance ||
+      refund?.refreshFailed ||
       waiting ||
       refund?.ending?.mark ||
       refund?.ending?.title === "give_back.result_waiting"
@@ -448,7 +459,7 @@ export function tipSheet(
       >
         ${
           step
-            ? html`<span slot="cancel">${step.footer.others}</span> ${step.footer.main}`
+            ? html`${step.footer.others} ${step.footer.main}`
             : html`<wt-button slot="cancel" variant="secondary" ?disabled=${busy} @click=${close}
                   >${t("bill_pay.close")}</wt-button
                 >${refund?.checkAgain(waiting)}`

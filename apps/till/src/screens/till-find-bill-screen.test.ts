@@ -4005,6 +4005,8 @@ const tipRefundScenarios = [
   "refused-list",
   "refused-balance",
   "cancel-lost",
+  "offline-back",
+  "offline-cancel",
   "server-lost",
   "gateway-lost",
   "expired",
@@ -4016,7 +4018,9 @@ it.each(tipRefundScenarios)(
     const lostAnswer = mode === "lost" || mode === "server-lost" || mode === "gateway-lost";
     if (lostAnswer) await pageAt(1024, 844);
     if (mode === "cancel-lost") await pageAt(390, 844);
-    const destination = mode === "manual" || mode === "card" ? "card" : "cash";
+    const offline = mode.startsWith("offline");
+    const manual = mode === "manual" || mode === "offline-back";
+    const destination = manual || offline || mode === "card" ? "card" : "cash";
     let resume!: () => void;
     const sending = new Promise<void>((resolve) => {
       resume = resolve;
@@ -4061,7 +4065,7 @@ it.each(tipRefundScenarios)(
             payments: ["cash", "card"].map((id) => ({
               id,
               method: id === "cash" ? "cash" : "card",
-              entry: id === "cash" ? null : mode === "manual" ? "manual" : "reader",
+              entry: id === "cash" ? null : manual ? "manual" : "reader",
               state: "received",
               refundNeeds:
                 mode === "approval"
@@ -4072,6 +4076,8 @@ it.each(tipRefundScenarios)(
               receivedAt: keptAt,
             })),
           });
+        if (offline && (failed || pathname.endsWith("/refunds")))
+          throw new TypeError("disconnected");
         if (pathname.endsWith("/refunds") && mode === "expired")
           return json({ error: { code: "session.required" } }, 401);
         if (pathname.endsWith("/refunds") && mode === "stale")
@@ -4117,6 +4123,28 @@ it.each(tipRefundScenarios)(
     await userEvent.click(
       [...sheet()!.querySelectorAll("wt-button")].find((b) => words(b) === label)!,
     );
+    if (offline) {
+      const leave = () =>
+        sheet()!.querySelector<HTMLElement>(manual ? "[data-terminal-back]" : "[data-close]");
+      await vi.waitFor(() => expect(leave()).toBeTruthy());
+      expect.soft(leave()!.getBoundingClientRect().height).toBe(52);
+      failed = true;
+      await userEvent.click(leave()!);
+      await vi.waitFor(() =>
+        expect(sheet()?.querySelector(".form-message")?.textContent).toContain(
+          "The box did not answer.",
+        ),
+      );
+      expect(leave()).toBeNull();
+      expect(sheet()!.querySelector(".tip-actions wt-button")).toBeNull();
+      failed = false;
+      await userEvent.click(sheet()!.querySelector<HTMLElement>("[data-check-again]")!);
+      await vi.waitFor(() => expect(words(sheet())).toContain(label));
+      expect(fetcher.mock.calls.filter(([url]) => String(url).endsWith("/refunds"))).toHaveLength(
+        manual ? 0 : 1,
+      );
+      return;
+    }
     if (mode === "manual") {
       await vi.waitFor(() => expect(sheet()?.querySelector("[data-terminal]")).toBeTruthy());
       const record = () => sheet()!.querySelector<HTMLElement>("[data-record]")!;
@@ -4153,6 +4181,7 @@ it.each(tipRefundScenarios)(
     }
     if (mode === "stale") {
       await vi.waitFor(() => expect(words(sheet())).toContain("The refundable tip has changed."));
+      expect(getComputedStyle(sheet()!.querySelector(".form-message")!).marginTop).toBe("16px");
       return;
     }
     if (mode.startsWith("refused")) {

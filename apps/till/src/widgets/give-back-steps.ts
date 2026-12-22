@@ -217,6 +217,7 @@ export function terminalStep(
     needs: readonly GiveBackRight[];
   },
   on: { confirm: (checked: boolean) => void; back: () => void; record: () => void },
+  cancelSlot?: "cancel",
 ): { body: TemplateResult; footer: RefundFoot } {
   const total = money(sentNow(ask));
   const missing = state.attempted && !state.confirmed;
@@ -260,6 +261,7 @@ export function terminalStep(
       others: [
         html`<wt-button
           variant="secondary"
+          slot=${cancelSlot ?? nothing}
           data-terminal-back
           .disabled=${state.sending}
           @click=${on.back}
@@ -575,6 +577,7 @@ export function lostStep(
   way: GiveBackWay | undefined,
   sending: boolean,
   on: { close: () => void; resend: () => void },
+  cancelSlot?: "cancel",
 ): { body: TemplateResult; footer: RefundFoot } {
   const said =
     step.said ??
@@ -596,7 +599,11 @@ export function lostStep(
       recovery: recoveryLinkOf(step.refusal),
       main: sendAgain(sending, on.resend),
       others: [
-        html`<wt-button variant="secondary" data-close @click=${on.close}
+        html`<wt-button
+          variant="secondary"
+          slot=${cancelSlot ?? nothing}
+          data-close
+          @click=${on.close}
           >${t("action.cancel")}</wt-button
         >`,
       ],

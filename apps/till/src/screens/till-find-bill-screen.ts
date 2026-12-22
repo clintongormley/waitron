@@ -158,7 +158,9 @@ export class TillFindBillScreen extends LitElement {
       }
       [data-tip] {
         ${giveBackStyles}
-        --wt-form-message-margin: var(--wt-space-4) 0 0;
+        .form-message {
+          margin: var(--wt-space-4) 0 0;
+        }
       }
       [data-tip] .bill-order-totals {
         border-block-start: none;
@@ -258,7 +260,14 @@ export class TillFindBillScreen extends LitElement {
           await this.#reread();
           if (signal.aborted) return;
           const updated = this.rows.find((r) => r.transactionId === row.transactionId);
-          if (pending || (!ending && this.listError)) {
+          if (!ending && this.listError) {
+            const { view } = this.listError;
+            this.tip?.refund?.readFailed(
+              t(view === "box-unreachable" ? "deferred_close.unanswered" : view.failed),
+            );
+            return;
+          }
+          if (pending) {
             if (updated && this.tip) this.tip = { ...this.tip, row: updated };
             return;
           }
