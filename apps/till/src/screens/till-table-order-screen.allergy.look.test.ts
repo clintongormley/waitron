@@ -79,14 +79,17 @@ for (const width of [390, 1280])
           undefined,
           theme,
         );
-        const screen = await openTable(el);
+        await openTable(el);
         setLocale(language);
-        screen.requestUpdate();
+        await el.updateComplete;
+        const screen = tableOrder(el)!;
         await screen.updateComplete;
+        expect(screen.isConnected).toBe(true);
         await vi.waitFor(() => expect(screen.allergyView).toEqual(view));
         if (width === 390) {
-          await expect.poll(() => shownView(tableOrder(el)!)).toBe("menu");
-          await showView(tableOrder(el)!, "order");
+          await expect.poll(() => shownView(screen)).toBe("menu");
+          await showView(screen, "order", { scripted: true });
+          await expect.poll(() => shownView(tableOrder(el)!)).toBe("order");
         }
         await userEvent.click(page.getByRole("button", { name: t("allergy.change"), exact: true }));
         await vi.waitFor(() => expect(dialog(el)?.mode).toBe("edit"));
