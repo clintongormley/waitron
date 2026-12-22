@@ -61,7 +61,12 @@ export function guestMenuWords(
 }
 
 /** Cloud's report page has only English and Spanish. Everything after `#` stays out of server logs. */
-export function reportContentUrl(cloudOrigin: string, address: string, language: string): string {
+export function reportContentUrl(
+  cloudOrigin: string,
+  address: string | undefined,
+  language: string,
+): string {
   const lang = matchLanguage([language], ["es", "ca", "gl"]) ? "es" : "en";
-  return `${cloudOrigin}/report#menu=${encodeURIComponent(address)}&lang=${lang}`;
+  const menu = address === undefined ? "" : `menu=${encodeURIComponent(address)}&`;
+  return `${cloudOrigin}/report#${menu}lang=${lang}`;
 }

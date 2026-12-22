@@ -60,9 +60,9 @@ function previewTags(
     .join("");
 }
 
-function reportLink(cloudOrigin: string, address: string, requested: string) {
+function reportLink(cloudOrigin: string, address: string | undefined, requested: string) {
   const { language, text } = guestMenuWords(requested, "en");
-  const href = escapeHtml(reportContentUrl(cloudOrigin, address, requested));
+  const href = escapeHtml(reportContentUrl(cloudOrigin, address, language));
   return `<a class="report-link" lang="${language}" href="${href}" target="_top">${escapeHtml(text.reportContent!)}</a>`;
 }
 
@@ -177,9 +177,12 @@ export function createCustomerMenuApp(
               `<li><a href="/${s.address}/${s.defaultLanguage}">${escapeHtml(s.menu.name)}</a></li>`,
           )
           .join("");
-        const report = cloudOrigin
-          ? reportLink(cloudOrigin, new URL(url).origin + pathname, first.defaultLanguage)
-          : "";
+        let report = "";
+        if (cloudOrigin) {
+          // Never the request's own host: Cloud calls the box by its private staff name.
+          const origin = await publicOrigin?.().catch(() => undefined);
+          report = reportLink(cloudOrigin, origin && `${origin}/`, first.defaultLanguage);
+        }
         return reply(
           renderBoxPage(
             first.defaultLanguage,

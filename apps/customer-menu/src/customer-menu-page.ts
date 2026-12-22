@@ -492,12 +492,12 @@ export class CustomerMenuPage extends LitElement {
 
   #reportLink({ language, text }: Words, member?: MenuEntry) {
     const path = this.#dishPath(member) ?? this.publicMenuPath;
-    if (!this.cloudOrigin || !path || !this.menu) return nothing;
+    if (!this.cloudOrigin || !path) return nothing;
     // `_top`: Cloud refuses to be framed, and a venue can embed this menu in its own website.
     return html`<a
       class="report-link"
       lang=${language}
-      href=${reportContentUrl(this.cloudOrigin, location.origin + path, this.menu.language)}
+      href=${reportContentUrl(this.cloudOrigin, location.origin + path, language)}
       target="_top"
       >${text.reportContent}</a
     >`;

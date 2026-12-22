@@ -78,3 +78,9 @@ it("keeps an address with its own marks whole in the report link", () => {
     ["lang", "en"],
   ]);
 });
+
+it("leaves an unknown menu address out of the report link", () => {
+  expect(reportContentUrl("https://cloud.example", undefined, "gl")).toBe(
+    "https://cloud.example/report#lang=es",
+  );
+});

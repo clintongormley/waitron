@@ -47,14 +47,18 @@ function openMenu(
   published = menu,
   appearance?: unknown,
   logoUrl?: string,
-  { address = "lunch", cloudOrigin }: { address?: string; cloudOrigin?: string } = {},
+  {
+    address = "lunch",
+    cloudOrigin,
+    defaultLanguage = "en",
+  }: { address?: string; cloudOrigin?: string; defaultLanguage?: string } = {},
 ) {
   const data = document.createElement("script");
   data.type = "application/json";
   data.id = "customer-menu-data";
   data.textContent = JSON.stringify({
     address,
-    defaultLanguage: "en",
+    defaultLanguage,
     photos,
     menu: published,
     photoUrls,
@@ -467,6 +471,17 @@ it.each([
     await page.getByRole("button", { name: back }).click();
     await expect.element(page.getByRole("link", { name: "Roast pepper" })).toBeVisible();
   }
+});
+
+it("opens the report form in the language of the link's words", async () => {
+  atPath("/lunch/eu");
+  openMenu("none", {}, reportMenu("eu"), undefined, undefined, {
+    cloudOrigin,
+    defaultLanguage: "es",
+  });
+  await expect
+    .element(page.getByRole("link", { name: "Denunciar contenido ilegal", exact: true }))
+    .toHaveAttribute("href", reportPage("/lunch/eu", "es"));
 });
 
 it("keeps a menu address that needs encoding whole in the report link", async () => {
