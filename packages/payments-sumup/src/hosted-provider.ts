@@ -43,9 +43,7 @@ function readCheckout(
   const checkoutId = page.id;
   const amount = majorUnits(saved);
   const matches = (item: Record<string, unknown>) =>
-    item.merchant_code === merchant &&
-    item.currency === saved.currency &&
-    item.amount === page.amount;
+    item.merchant_code === merchant && item.currency === saved.currency;
   if (
     typeof checkoutId !== "string" ||
     (saved.checkoutId !== undefined && saved.checkoutId !== checkoutId) ||
@@ -62,6 +60,7 @@ function readCheckout(
       successful.length !== 1 ||
       !transaction ||
       !matches(transaction) ||
+      transaction.amount !== page.amount ||
       typeof transaction.id !== "string" ||
       !transaction.id.trim() ||
       transaction.id !== page.transaction_id
@@ -89,6 +88,7 @@ function readCheckout(
   if (page.status === "EXPIRED") return { checkoutId, state: "expired" };
   // A declined card can be retried on the same hosted page.
   if (page.status !== "FAILED" && page.status !== "PENDING") invalid();
+  // Allow query parameters only after matching the complete checkout path.
   const url = page.hosted_checkout_url;
   const declined = page.status === "FAILED";
   if (

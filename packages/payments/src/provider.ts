@@ -378,6 +378,8 @@ export interface CheckoutRequest {
   currency: string;
 }
 
+/** A charge succeeded, including on recovery of a duplicate. Keep the hold and
+ * save externalRef for reconciliation or refund. Never start a new payment. */
 export class CheckoutAmountMismatch extends Error {
   constructor(
     readonly checkoutId: string,
@@ -397,7 +399,7 @@ export type CheckoutResult = { checkoutId: string } & (
 );
 
 /** The caller saves the reference before initiating. A lost reply can then be
- * recovered without a checkout ID or a signed event. Keep the hold on errors
+ * recovered without a checkout ID or a signed event. A decline is still pending. Keep the hold on errors
  * and unresolved cancellations. Release only on cancelled or expired. */
 export interface PolledPaymentProvider {
   readonly provider: string;

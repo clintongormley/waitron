@@ -1414,6 +1414,27 @@ describe("SumUp hosted checkout", () => {
     });
   });
 
+  it.each([12.301, 0, -1, "13", 1e15])(
+    "rejects a malformed charge even when both amounts are %j",
+    async (amount) => {
+      const { hosted } = setup(
+        Response.json({ ...paid, amount, transactions: [{ ...success, amount }] }),
+      );
+      await expect(hosted.lookup(known)).rejects.toThrow("inconsistent response");
+    },
+  );
+
+  it("preserves a wrong-amount charge when recovering a duplicate", async () => {
+    const wrong = { ...paid, amount: 13, transactions: [{ ...success, amount: 13 }] };
+    const { hosted } = setup(Response.json({}, { status: 409 }), Response.json([wrong]));
+    await expect(hosted.initiate(start)).rejects.toMatchObject({
+      name: "CheckoutAmountMismatch",
+      checkoutId,
+      externalRef: "txn",
+      amount: decimal("13.00"),
+    });
+  });
+
   it("distinguishes a matching charge for the wrong amount from an unrelated payment", async () => {
     const wrong = { ...paid, amount: 13, transactions: [{ ...success, amount: 13 }] };
     const { hosted } = setup(
