@@ -152,8 +152,16 @@ export class TipRefund {
     public refusal?: string,
     public ending?: RefundEnding,
   ) {}
+  get canKeep() {
+    return this.permissions.includes("payment.take");
+  }
+  get keeping() {
+    return this.busy && !this.#parts.length;
+  }
   async keep(overpaid: string) {
-    if (this.busy || this.signal.aborted) return;
+    if (this.busy || this.signal.aborted || !this.canKeep) return;
+    this.#parts = [];
+    this.refusal = undefined;
     this.busy = true;
     this.host.requestUpdate();
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
@@ -168,8 +176,10 @@ export class TipRefund {
       );
     } catch (error) {
       const refusal = refusalOf(error);
-      if (!this.signal.aborted && !signInEnded(this.host, refusal.code))
-        this.readFailed(refusalWords(refusal, false, null));
+      if (this.signal.aborted || signInEnded(this.host, refusal.code)) return;
+      if (refusal.code === "network" || refusal.code === "server.internal")
+        this.readFailed(t("deferred_close.unanswered"));
+      else await this.refresh(refusalWords(refusal, false, null));
       return;
     } finally {
       limit.done();
@@ -426,7 +436,19 @@ export function tipSheet(
   const undecided = row.type === "overpaid";
   const original = (p: BillBalance["payments"][number]) =>
     moneyPlus(moneyPlus(p.applied, p.tip), p.held ?? "0.00");
-  const paid = payments.reduce<string>((sum, p) => moneyPlus(sum, original(p)), "0.00");
+  const gross = sumOf(payments.map(original));
+  const paid = undecided
+    ? subtractDecimal(
+        gross,
+        sumOf(
+          payments.flatMap((p) =>
+            (p.refunds ?? [])
+              .filter((r) => r.state === "completed")
+              .map((r) => moneyPlus(r.appliedAmount, r.tipAmount)),
+          ),
+        ),
+      )
+    : gross;
   const busy = refund?.busy;
   const step = refund?.stepView();
   const title = tipTitle(row);
@@ -477,7 +499,7 @@ export function tipSheet(
           : (step?.body ??
             html`<div class="bill-order-totals">
               <p>
-                ${[day(row.issuedAt), row.invoiceNumber && fill(t(undecided ? "find_page.closed_receipt" : "find_page.tip_receipt"), { number: row.invoiceNumber })].filter(Boolean).join(" · ")}
+                ${[row.businessDay ? formatBusinessDate(row.businessDay, currentLocale()) : day(row.issuedAt), row.invoiceNumber && fill(t(undecided ? "find_page.closed_receipt" : "find_page.tip_receipt"), { number: row.invoiceNumber })].filter(Boolean).join(" · ")}
               </p>
               ${
                 error
@@ -486,12 +508,17 @@ export function tipSheet(
                     ? loading
                     : html` <dl>
                           <div>${billTotalPair(t("bill_pay.total"), balance.total)}</div>
+                          ${
+                            undecided && balance.tips && !isZeroDecimal(decimal(balance.tips))
+                              ? html`<div>${billTotalPair(t("bill_pay.tip"), balance.tips)}</div>`
+                              : nothing
+                          }
                           <div>${billTotalPair(t("bill_pay.paid"), paid)}</div>
                           <div data-last>
                             ${undecided ? billTotalPair(t("bill_pay.overpaid"), balance.overpaid!) : billTotalPair(t("bill_pay.tip"), remainingTip(row))}
                           </div>
                         </dl>
-                        ${undecided ? html`<p>${t("find_page.undecided_detail")}</p>` : tipHistory(row, time, day, money)}
+                        ${undecided ? html`<p>${t(row.tableName ? "find_page.undecided_detail" : "find_page.undecided_counter")}</p>` : tipHistory(row, time, day, money)}
                         ${payments.map((p) => html`<wt-menu-row .label=${p.cardLast4 ? fill(t("bill_refund.card_digits"), { last4: p.cardLast4 }) : t(PAYMENT_METHODS[p.method])} .description=${time(p.receivedAt ?? p.createdAt)} .value=${money(original(p))}><wt-icon slot="leading" name=${p.method === "card" ? "card" : "cash"} size="lg"></wt-icon></wt-menu-row>`)}`
               }
             </div>`)
@@ -503,11 +530,13 @@ export function tipSheet(
               ${cash} ${action(false)}
               ${
                 undecided &&
+                refund?.canKeep &&
                 !blocked &&
                 balance?.overpaid &&
                 !isZeroDecimal(decimal(balance.overpaid))
                   ? overpaidActions(balance.overpaid, {
                       busy: !!busy,
+                      keeping: refund.keeping,
                       onKeepAsTip: (amount) => void refund?.keep(amount),
                     })
                   : nothing
@@ -556,7 +585,7 @@ function tipHistory(
     .sort((a, b) => a.at.localeCompare(b.at))
     .map(({ at, by, amount, method }) => {
       if (events.size === 1) {
-        const [before, after] = t("find_page.kept_at_table").split("{name}");
+        const [before, after] = t("find_page.kept_by").split("{name}");
         return html`<p>${before}<strong>${by}</strong>${after}, ${time(at)}.</p>`;
       }
       const message =

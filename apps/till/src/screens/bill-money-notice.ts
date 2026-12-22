@@ -11,7 +11,7 @@ import {
 import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { cancelledRefundAmount } from "../state/bill-payment.js";
+import { cancelledRefundAmount, moneyPlus } from "../state/bill-payment.js";
 import { billNumberLabel, overpaidOf } from "../state/bill-state.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { firstReadNotice } from "../widgets/first-read-notice.js";
@@ -111,7 +111,12 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
   if (balance === null) return outcome;
   const pending = !isZeroDecimal(decimal(balance.reserved));
   const full = cancelledRefundAmount(balance);
-  const paid = !isZeroDecimal(decimal(full ?? balance.received));
+  const held =
+    balance.status === "settled" && balance.payments.some((payment) => payment.held !== undefined)
+      ? overpaidOf(balance)
+      : null;
+  const received = full ?? (held ? moneyPlus(balance.received, held) : balance.received);
+  const paid = !isZeroDecimal(decimal(received));
   const hasRefund = notice.balance?.payments.some(({ refunds }) =>
     refunds.some(({ state }) => state === "completed"),
   );
@@ -156,7 +161,7 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
   return html`<div class="bill-order-totals" ?data-overpaid=${shownExcess !== null}>
     <dl data-bill-totals>
       ${total === null ? nothing : html`<div>${billTotalPair(t("bill_pay.total"), total)}</div>`}
-      ${paid ? html`<div data-bill-received>${billTotalPair(t("paid.title"), full ?? balance.received)}</div>` : nothing}
+      ${paid ? html`<div data-bill-received>${billTotalPair(t("paid.title"), received)}</div>` : nothing}
       ${pending ? html`<div>${billTotalPair(t(countedPaid(balance) ? "bill_pay.counted_pending" : "bill_pay.reserved"), balance.reserved)}</div>` : nothing}
       ${
         shownExcess !== null
@@ -168,7 +173,7 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
     </dl>
     ${outcome}
     ${
-      notice.balance && excess !== null && draftTotal === undefined
+      notice.balance && !held && excess !== null && draftTotal === undefined
         ? html`${
             first === undefined
               ? nothing
@@ -197,6 +202,7 @@ export function overpaidActions(
   excess: string,
   actions: {
     busy: boolean;
+    keeping?: boolean;
     displayAmount?: string;
     onGiveBack?: (excess: string) => void;
     onKeepAsTip?: (excess: string) => void;
@@ -224,6 +230,7 @@ export function overpaidActions(
             variant="secondary"
             size="md"
             data-keep-as-tip
+            .loading=${actions.keeping ?? false}
             ?disabled=${actions.busy}
             @click=${() => onKeepAsTip(excess)}
             >${fill(t("table.keep_as_tip"), { amount: formatMoney(decimal(excess), currentLocale()) })}</wt-button

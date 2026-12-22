@@ -170,6 +170,7 @@ export async function provisionBillVenue(
     identity?: SoftwareIdentity;
     fullSeriesCode?: string;
     printReceipts?: boolean;
+    dayCutover?: string;
   } = {},
 ): Promise<BillVenue> {
   registerModulePermissions(ADJUSTMENTS_PERMISSIONS);
@@ -197,7 +198,7 @@ export async function provisionBillVenue(
         city: "Madrid",
         province: "Madrid",
         timeZone: "Europe/Madrid",
-        dayCutover: "05:00",
+        dayCutover: options.dayCutover ?? "05:00",
         seriesCode: "A",
         ...(options.fullSeriesCode !== undefined && { fullSeriesCode: options.fullSeriesCode }),
         correctiveSeriesCode: "R",

@@ -48,7 +48,7 @@ useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   timeoutMs: 60_000,
   setup: async (db) => {
-    venue = await provisionBillVenue(db);
+    venue = await provisionBillVenue(db, { dayCutover: "04:00" });
     ({ coffee, water } = await inTx(venue, async (tx) => {
       const [{ categoryId }] = await tx.all<{ categoryId: string }>(
         sql`select category_id as categoryId from products where name = 'Croquettes'`,
@@ -425,6 +425,8 @@ describe("A1515 a bill left owing less than it was paid", () => {
       reopenInPlace(venue, billId, { approver: { personId: venue.adminId, pin: "1234" } });
     expect(await reopen()).toMatchObject({ status: 409, json: { code: "bill.overpaid" } });
     expect(await rows("€15.00")).toMatchObject([{ type: "overpaid", amount: "5.00", staff: null }]);
+    const previousDay = new Date(closedAt.getTime() - 86400000).toISOString().slice(0, 10);
+    expect(await rows()).toMatchObject([{ businessDay: previousDay }]);
     const refund = (amount: string) =>
       giveBack(billId, paymentId, amount, randomUUID(), { at, overpaid: true });
     expect((await refund("2.00")).status).toBe(200);

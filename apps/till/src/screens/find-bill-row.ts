@@ -125,7 +125,7 @@ export function findBillRow(
   const undecided = row.type === "overpaid";
   if (row.type === "tip" || undecided) {
     const day = formatBusinessDate(
-      calendarDateKey(new Date(row.issuedAt), options.timeZone),
+      row.businessDay ?? calendarDateKey(new Date(row.issuedAt), options.timeZone),
       currentLocale(),
     );
     return html`<button

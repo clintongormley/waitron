@@ -339,7 +339,7 @@ If the tip was €3 in cash and €2 by card, you can refund €5 in cash or €
 A cash refund needs **Give cash refunds** or the PIN of someone who has it, even on the same day.
 The original tip and the refund both stay in the history.
 
-Open an **Overpaid** row to refund the extra or keep it all as a tip. The bill closed at the end of the day without anyone deciding what to do with the extra. You can reopen the bill once you’ve kept or refunded all the extra.
+Open an **Overpaid** row to refund the extra or keep it all as a tip. The bill closed at the end of the day without anyone deciding what to do with the extra.
 
 If the list fails to load, choose **Try again**. Your search and date choice stay in place.
 
@@ -1213,7 +1213,7 @@ and is paid there like any other.
 At day end, Waitron normally issues a receipt for each open table bill without printing it.
 If it has not reached the customer, **Alerts** on the dashboard lists it: print it from **Orders** there. Take its
 payment with **Pay**, or record it unpaid with **Close without paying**. A bill with dishes held or not yet sent stays
-open. If the guest overpaid and a dish is still in the basket, the floor marks the table **Unsent** and the receipt waits until the bill closes.
+open. If the guest overpaid and a dish is still in the basket, the floor marks the table **Unsent**.
 A bill with a refund under way on a payment that has its own receipt or invoice stays
 open until that refund is finished or cancelled. A bill this box found open after an emergency switch or a restore
 stays open until you [answer **Has this table paid?**](table-service.md#copied-bill) for it. After an

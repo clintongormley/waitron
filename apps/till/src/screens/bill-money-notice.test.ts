@@ -196,6 +196,22 @@ describe("bill money notices", () => {
     expect(host.querySelector("[data-keep-as-tip]")).not.toBeNull();
   });
 
+  it("includes the held extra on a closed bill at a still open table without denying a refund", () => {
+    overpaid({
+      balance: balance({
+        status: "settled",
+        total: "50.00",
+        received: "50.00",
+        outstanding: "0.00",
+        overpaid: "10.00",
+        payments: [{ ...card("50.00"), held: "10.00" }],
+      }),
+    });
+    expect.soft(text(host.querySelector("[data-bill-received]"))).toContain(money("60.00"));
+    expect(text(host.querySelector("[data-last]"))).toContain(money("10.00"));
+    expect(host.querySelector("[role=status]")).toBeNull();
+  });
+
   it("offers Refund and hides Keep on a settled bill with an overpayment", () => {
     overpaid({ balance: balance({ status: "settled" }) });
     expect(text(host.querySelector("[data-give-back]"))).toBe(

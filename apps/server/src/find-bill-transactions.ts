@@ -8,7 +8,13 @@ import {
   readVenueClock,
   type Transaction,
 } from "@waitron/db";
-import { centsToDecimal, AppError, rawCentsToDecimal, stringToCents } from "@waitron/shared";
+import {
+  businessDayAt,
+  centsToDecimal,
+  AppError,
+  rawCentsToDecimal,
+  stringToCents,
+} from "@waitron/shared";
 import { resolveFindBillDates } from "./find-bill-dates.js";
 import { latestVersionIdSql } from "./latest-version-sql.js";
 import type {
@@ -307,7 +313,8 @@ export async function readFindTransactions(
   query: TransactionsQuery,
   inZones?: OrderZoneCondition,
 ): Promise<TransactionsPage> {
-  const dates = resolveFindBillDates(await readVenueClock(tx), query.dates, new Date());
+  const clock = await readVenueClock(tx);
+  const dates = resolveFindBillDates(clock, query.dates, new Date());
   const amount = amountSearchCents(query.q);
   const amountMatch =
     amount === null
@@ -371,6 +378,9 @@ export async function readFindTransactions(
       zoneName: row.zone_name,
       scopeOrderIds: JSON.parse(row.scope_order_ids) as string[],
       issuedAt: row.issued_at,
+      ...(row.type === "overpaid"
+        ? { businessDay: businessDayAt(clock, new Date(row.issued_at)) }
+        : {}),
       invoiceNumber: row.invoice_number,
       type: row.type,
       tableName: row.table_name,
