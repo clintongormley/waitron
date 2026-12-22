@@ -414,8 +414,8 @@ printer prints once you switch that printer back on. You can also choose **Print
 [Print queue](printers.md#print-queue).
 An alert for a receipt correction, a replacement
 receipt correction, a cancellation receipt or a credit of a receipt has no button: open it in **Find
-a bill or receipt** on a till to print it. If the credit was issued with a full invoice, sending that
-full invoice from there sends the credit too. Each alert goes once its document
+a bill or receipt** on a till to print it. If the full invoice it was issued with has not
+reached its customer either, sending that invoice from there sends the credit too. Each alert goes once its document
 is printed or emailed or, if it was waiting for a switched-off printer, once you switch that printer back on or move the
 print in Print queue.
 

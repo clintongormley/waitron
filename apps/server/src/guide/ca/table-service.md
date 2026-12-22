@@ -405,8 +405,8 @@ rectificació, que espera una impressora de tiquets desactivada s’imprimeix qu
 pots triar **Imprimeix en una altra impressora** a la [Cua d’impressió](printers.md#print-queue).
 Si l’avís és d’un tiquet rectificatiu, un tiquet
 rectificatiu per substitució, un tiquet d’anul·lació o un abonament d’un tiquet, no hi ha cap botó. Obre el document a **Cerca
-un compte o tiquet** en una caixa per imprimir-lo. Si l’abonament es va emetre amb una factura completa, quan
-envies aquesta factura des d’allà també s’envia l’abonament. Cada avís desapareix quan el document s’imprimeix
+un compte o tiquet** en una caixa per imprimir-lo. Si la factura completa emesa amb l’abonament tampoc no ha
+arribat al client, quan envies aquesta factura des d’allà també s’envia l’abonament. Cada avís desapareix quan el document s’imprimeix
 o s’envia per correu o, si esperava una impressora desactivada, quan la tornes a activar o l’envies a una altra des de la Cua d’impressió.
 
 També reps un avís si un dia després d’emetre un tiquet encara no es pot imprimir o si la

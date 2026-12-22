@@ -433,8 +433,8 @@ espera a una impresora de tickets desactivada se imprime cuando vuelves a activa
 **Imprimir en otra impresora** en la [Cola de impresión](printers.md#print-queue).
 El aviso de una corrección de ticket, una corrección de ticket por sustitución, un ticket de anulación o
 un abono de un ticket no tiene botón: abre el documento en **Buscar cuenta o ticket** en una caja para
-imprimirlo. Si el abono se emitió junto con una factura completa, al enviar esa factura desde ahí también
-se envía el abono. Cada aviso desaparece cuando su documento se imprime o se envía por correo o, si esperaba a una impresora
+imprimirlo. Si la factura completa que se emitió con el abono tampoco ha llegado a su cliente, al enviar esa
+factura desde ahí también se envía el abono. Cada aviso desaparece cuando su documento se imprime o se envía por correo o, si esperaba a una impresora
 desactivada, cuando vuelves a activarla o lo envías a otra desde la Cola de impresión.
 
 También recibes un aviso si un ticket sigue sin poder imprimirse un día después de su emisión
