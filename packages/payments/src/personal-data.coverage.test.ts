@@ -51,6 +51,8 @@ describe("payments personal-data classification", () => {
       "provider",
       "payment_ref",
       "external_ref",
+      "checkout_id",
+      "cancel_requested_at",
       "external_provider",
       "external_machine",
       "card_scheme",
