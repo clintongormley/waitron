@@ -466,6 +466,8 @@ describe("the Wrong VAT rates sheet", () => {
         [words.wrongQuarter, ...words.wrongColumns, words.wrongShort, words.wrongNote].map(xmlText),
       );
       if (language === "gl-ES") {
+        expect(rows[1]![0]).toContain("15 set. 2026");
+        expect(rows[1]![0]).toMatch(/\d+ \w+\.$/u);
         expect(rows[4]!.slice(6, 9)).toEqual(["10 %", "1.45", "21 %"]);
         expect(words.wrongPercent("5.5")).toBe("5,5 %");
       } else {

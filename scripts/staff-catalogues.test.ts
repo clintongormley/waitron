@@ -1147,6 +1147,14 @@ const topics: {
     name: "Galician staff downloads",
     english: galicianDownloadSource("en"),
     base: galicianDownloadSource("gl-ES"),
+    sameAsEnglish: [
+      "accountant.invoiceColumns.total",
+      "accountant.purchaseColumns.12",
+      "copiedBills.columns.4",
+      "deferred.total",
+      "oldBox.hoursColumns.7",
+      "oldBox.paymentColumns.14",
+    ],
   },
   {
     name: "Catalan recovery pack",

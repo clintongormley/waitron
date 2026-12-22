@@ -229,10 +229,10 @@ export const CORRECTIONS_REPORT_WORDS = {
     nothing: "Sen correccións",
     directions: { reduction: "Redución", addition: "Aumento" },
     kinds: {
-      correction: "Rectificativo",
+      correction: "Rectificativa",
       void: "Anulación",
-      date_moved_out: "Data trasladada (saída)",
-      date_moved_in: "Data trasladada (entrada)",
+      date_moved_out: "Cambio de data (saída)",
+      date_moved_in: "Cambio de data (entrada)",
       issued_late: "Emitida despois do período da venda",
     },
     summaryColumns: [
@@ -275,18 +275,18 @@ export const CORRECTIONS_REPORT_WORDS = {
     wrongNothing: "Non hai tipos de IVE erróneos rexistrados neste período",
     wrongTitle: (product: string) => `Tipo de IVE para levar erróneo — ${product}`,
     wrongMonths: [
-      "xan",
-      "feb",
-      "mar",
-      "abr",
+      "xan.",
+      "feb.",
+      "mar.",
+      "abr.",
       "maio",
-      "xuñ",
-      "xul",
-      "ago",
-      "set",
-      "out",
-      "nov",
-      "dec",
+      "xuño",
+      "xul.",
+      "ago.",
+      "set.",
+      "out.",
+      "nov.",
+      "dec.",
     ],
     wrongPercent: (rate: string) => `${rate.replace(".", ",")} %`,
     wrongRates: (rates: readonly string[]) =>
@@ -295,11 +295,11 @@ export const CORRECTIONS_REPORT_WORDS = {
         " e ",
       ),
     wrongStory: (story: WrongVatStory) =>
-      `${story.charged === null ? "Debía" : `Cobrouse ${story.charged}; debía`} ser o ${story.right} desde o ${story.startsOn}. Rexistrado o ${story.recordedOn} por ${story.recordedBy}. O tipo do produto pasou a ser o ${story.right} desde o ${story.rateFrom}.`,
+      `${story.charged === null ? "Debía" : `Cobrouse ${story.charged}; debía`} ser o ${story.right} desde o ${story.startsOn}. Rexistrado o ${story.recordedOn} por ${story.recordedBy}. O tipo do produto pasou a ser o ${story.right} desde o ${story.rateFrom}${story.rateFrom.endsWith(".") ? "" : "."}`,
     wrongDirection: {
       short: "Tipo demasiado baixo: débese o IVE que falta.",
       overpaid:
-        "Tipo demasiado alto: se o IVE pagado de máis se declarou nunha autoliquidación xa presentada, a xestoría decide se pide que se rectifique.",
+        "Tipo demasiado alto: se o IVE pagado de máis se declarou nunha autoliquidación xa presentada, a asesoría decide se pide que se rectifique.",
     },
     wrongBasis:
       "Os tíckets dos clientes quedan como estaban e non se enviou nada á AEAT. Cada liña calcúlase tomando o prezo cobrado como se incluíse o tipo correcto.",

@@ -438,8 +438,8 @@ export const OLD_BOX_DATA_WORDS = {
     entryKinds: {
       in: "Entrada",
       out: "Saída",
-      break_start: "Inicio da pausa",
-      break_end: "Fin da pausa",
+      break_start: "Inicio do descanso",
+      break_end: "Fin do descanso",
       correction: "Corrección",
       confirmation: "Confirmación",
       day_approval: "Aprobación do día",

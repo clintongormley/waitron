@@ -1,3 +1,4 @@
+import { ATTENDANCE_PDF_WORDS } from "./i18n/attendance-export-pdf.js";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { describe, expect, it } from "vitest";
 import {
@@ -169,10 +170,11 @@ describe("working-time PDF", () => {
       const output = await rendered(input);
       const text = output.text.replace(/\s+/gu, " ");
       if (locale === "gl-ES") {
-        expect(text).toContain("Páxina 1 / 1");
-        expect(text).toContain("Desde 2020-01-01 / Antes de (excluído) 2026-02-01");
-        expect(text).toContain("Os caracteres que faltan na fonte amósanse como [U+XXXX].");
-        expect(output.metadata.info).toMatchObject({ Title: "Rexistro da xornada" });
+        const words = ATTENDANCE_PDF_WORDS[locale];
+        expect(text).toContain(words.page(1, 1));
+        expect(text).toContain(words.period("2020-01-01", "2026-02-01").replace(/ +/gu, " "));
+        expect(text).toContain(words.unavailableCharacters);
+        expect(output.metadata.info).toMatchObject({ Title: words.title });
         return;
       }
       expect(text).toContain("Pàgina 1 / 1");
@@ -209,10 +211,14 @@ describe("working-time PDF", () => {
         .join(" ")
         .replace(/\s+/gu, " ");
       expect(second).toContain(
-        locale === "gl-ES" ? "Xornadas rematadas (continuación)" : "Torns completats (continuació)",
+        locale === "gl-ES"
+          ? ATTENDANCE_PDF_WORDS[locale].continued("Xornadas rematadas")
+          : "Torns completats (continuació)",
       );
       expect(second).toContain(
-        `${locale === "gl-ES" ? "Páxina" : "Pàgina"} 2 / ${output.pages.length}`,
+        locale === "gl-ES"
+          ? ATTENDANCE_PDF_WORDS[locale].page(2, output.pages.length)
+          : `Pàgina 2 / ${output.pages.length}`,
       );
       expect(second).not.toContain("(continued)");
     },

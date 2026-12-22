@@ -247,7 +247,7 @@ export const ACCOUNTANT_EXPORT_WORDS = {
     outsideSheet: "Outros datáfonos",
     outsideSources: {
       connected_account: "Esta conta de SumUp",
-      other: "Cobrado fóra de Waitron",
+      other: "Pagado fóra de Waitron",
     },
     paymentStates: {
       attempting: "En curso",
@@ -255,7 +255,7 @@ export const ACCOUNTANT_EXPORT_WORDS = {
       captured: "Cobrado",
       voided: "Anulado",
       refunded: "Devolto",
-      partially_refunded: "Devolto parcialmente",
+      partially_refunded: "Devolto en parte",
       failed: "Fallou",
     },
     outsideColumns: [
@@ -267,14 +267,14 @@ export const ACCOUNTANT_EXPORT_WORDS = {
       "Pagado o (UTC)",
       "Importe (EUR)",
       "Orixe",
-      "Terminal",
+      "Datáfono",
       "Número de operación",
       "Estado actual",
       "Devolucións completadas (EUR)",
     ],
     refundSheet: "Devolucións sen rectificativo",
     refundNote:
-      "Nota: non se emitiu tícket rectificativo nin factura rectificativa por estas devolucións, polo que o IVE indicado segue declarado ata que actúe a xestoría",
+      "Nota: non se emitiu tícket rectificativo nin factura rectificativa por estas devolucións, polo que o IVE indicado segue declarado ata que actúe a asesoría",
     refundColumns: [
       "Id. de devolución",
       "Devolto o (UTC)",
@@ -288,7 +288,7 @@ export const ACCOUNTANT_EXPORT_WORDS = {
       "Número da factura obxecto da devolución",
       "Cliente",
       "NIF do cliente",
-      "Descontado en (pagamento á conta)",
+      "Descontado en (pagamento a conta)",
       "Tipo de IVE (%)",
       "Base impoñible (EUR)",
       "IVE (EUR)",
@@ -317,7 +317,7 @@ export const ACCOUNTANT_EXPORT_WORDS = {
     negative: "Total negativo",
     unreconciled: "O total non coincide coas liñas de IVE",
     saleDateColumn: "Data da operación, se é anterior á de expedición",
-    paymentOnAccountColumn: "Pagamento á conta",
+    paymentOnAccountColumn: "Pagamento a conta",
     bookingPaymentColumns: [
       "Retido como indemnización (EUR)",
       "Devolto ao cliente (EUR)",
@@ -354,7 +354,7 @@ export const ACCOUNTANT_EXPORT_WORDS = {
       "Id. de compra",
       "Provedor",
       "NIF do provedor",
-      "Data de expedición",
+      "Data de emisión",
       "Data de recepción",
       "Réxime",
       "Deducible (%)",
