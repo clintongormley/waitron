@@ -542,7 +542,7 @@ export const imageLibraryStyles = css`
   .page-tools nav {
     margin-inline-start: auto;
   }
-  a {
+  a:not(:where(wt-row-actions > a)) {
     color: var(--wt-color-primary-text);
     overflow-wrap: anywhere;
   }

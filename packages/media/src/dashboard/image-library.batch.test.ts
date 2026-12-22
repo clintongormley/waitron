@@ -661,17 +661,15 @@ it.each([
     expect(button?.getAttribute("aria-label")).toBe(`${result.action} Bread`);
     return button!;
   });
-  if (!result.framing) {
-    expect(action.shadowRoot?.querySelector("a")?.getAttribute("href")).toBe(
-      "/images/photo/bread/view/edit",
-    );
-    expect(action.dispatchEvent(new MouseEvent("click", { ctrlKey: true, cancelable: true }))).toBe(
-      true,
-    );
-    await el.updateComplete;
-    expect(el.shadowRoot!.querySelector(".photo-editor")).toBeNull();
-    expect(location.pathname).toBe("/images");
-  }
+  expect(action.shadowRoot?.querySelector("a")?.getAttribute("href")).toBe(
+    `/images/photo/bread/view/${result.framing ? "framing" : "edit"}`,
+  );
+  expect(action.dispatchEvent(new MouseEvent("click", { ctrlKey: true, cancelable: true }))).toBe(
+    true,
+  );
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector(".photo-editor")).toBeNull();
+  expect(location.pathname).toBe("/images");
   await userEvent.click(action);
   await el.updateComplete;
   const editor = el.shadowRoot!.querySelector(".photo-editor");

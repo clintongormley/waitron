@@ -1,4 +1,6 @@
 import {
+  framingHref,
+  leaveFramingAddress,
   photoHref,
   imagePath,
   followPhoto,
@@ -301,32 +303,24 @@ export class ImageLibrary extends LitElement {
           this.batchDismissed = true;
         },
         retry: (item) => this.#retryUpload(item),
-        edit: (image) => this.#openPhoto(image, true),
-        frame: (image) => this.#frameImage(image),
+        edit: (image) => this.#openPhoto(image, "edit"),
+        frame: (image) => this.#openPhoto(image, "framing"),
         editDisabled: this.picker && this.batchRunning,
         canFrame: !this.picker,
       },
     );
   }
-  #openPhoto(image: LibraryImage, edit = false): void {
+  #openPhoto(image: LibraryImage, view: "edit" | "framing" | null = null): void {
     this.photoRefusal = null;
     this.photoError = null;
     const preview = this.viewing;
-    if (edit) {
+    if (view) {
       this.#viewGeneration++;
       this.viewing = null;
-      this.#edit(image, preview?.uses);
+      this.#edit(image, preview?.uses, view === "framing");
     } else void this.#view(image);
     if (!this.picker && this.#address.read("screen") === "images")
-      void this.#history.writeStep(
-        image.id,
-        { view: edit ? "edit" : null },
-        { start: true, replace: !!preview },
-      );
-  }
-  #frameImage(image: LibraryImage): void {
-    this.#openPhoto(image, true);
-    if (this.editor?.image.id === image.id) this.framingOpen = true;
+      void this.#history.writeStep(image.id, { view }, { start: true, replace: !!preview });
   }
   @state() private firstRead: FirstReadView = "quiet";
   #stopFirstRead?: () => void;
@@ -517,7 +511,8 @@ export class ImageLibrary extends LitElement {
     this.photoError = null;
     const id = this.#address.read("photo");
     if (id) this.photoRefusal = null;
-    const edit = this.#address.read("view") === "edit";
+    const view = this.#address.read("view");
+    const edit = view === "edit" || view === "framing";
     if (id && (edit ? this.editor?.image.id : this.viewing?.image.id) === id) return;
     const generation = ++this.#viewGeneration;
     this.viewing = null;
@@ -526,7 +521,7 @@ export class ImageLibrary extends LitElement {
     try {
       const { image, uses } = await this.api.getImage(id);
       if (generation !== this.#viewGeneration) return;
-      if (edit) this.#edit(image, uses);
+      if (edit) this.#edit(image, uses, view === "framing");
       else this.viewing = { image, uses, failure: null };
     } catch (error) {
       if (generation !== this.#viewGeneration) return;
@@ -634,11 +629,11 @@ export class ImageLibrary extends LitElement {
       ),
     };
   }
-  #edit(image: LibraryImage, uses: ImageUsage[] | null = null): void {
+  #edit(image: LibraryImage, uses: ImageUsage[] | null = null, framing = false): void {
     if (this.picker && this.batchRunning) return;
     this.#editorGeneration++;
     this.#scope?.dispose();
-    this.framingOpen = false;
+    this.framingOpen = framing;
     this.#releaseReplacement();
 
     this.editor = {
@@ -744,6 +739,7 @@ export class ImageLibrary extends LitElement {
       this.#scope?.changed();
     }
     this.framingOpen = false;
+    if (!this.picker && this.editor) leaveFramingAddress(this.editor.image.id);
     await this.updateComplete;
     this.shadowRoot!.querySelector<HTMLElement>("[data-test=adjust-framing]")?.focus();
   }
@@ -962,7 +958,7 @@ export class ImageLibrary extends LitElement {
                 variant="secondary"
                 data-own-click
                 .href=${photoHref(viewing.image.id, true)}
-                @click=${(event: MouseEvent) => followPhoto(event, () => this.#openPhoto(viewing.image, true))}
+                @click=${(event: MouseEvent) => followPhoto(event, () => this.#openPhoto(viewing.image, "edit"))}
                 >${t("action.edit")}</wt-button
               >`
         }</wt-form-actions
@@ -1442,16 +1438,18 @@ export class ImageLibrary extends LitElement {
                 ${isLowResolution(image) ? html`<p class="photo-warning"><wt-icon name="warning"></wt-icon>${t("image.show_low_resolution")}</p>` : nothing}
               </div>
               <wt-row-actions label=${`${t("image.actions")}: ${name}`}>
-                ${itemEditLink({ test: `edit-${image.id}`, href: photoHref(image.id, true), disabled: this.picker && this.batchRunning, label: `${t("action.edit")}: ${name}`, content: t("action.edit"), open: () => this.#openPhoto(image, true) })}
+                ${itemEditLink({ test: `edit-${image.id}`, href: photoHref(image.id, true), disabled: this.picker && this.batchRunning, label: `${t("action.edit")}: ${name}`, content: t("action.edit"), open: () => this.#openPhoto(image, "edit") })}
                 ${
                   this.picker
                     ? nothing
-                    : html`<wt-button
-                        icon="image"
-                        data-test=${`frame-${image.id}`}
-                        @click=${() => this.#frameImage(image)}
-                        >${t("image.adjust_framing")}</wt-button
-                      >`
+                    : itemEditLink({
+                        test: `frame-${image.id}`,
+                        href: framingHref(image.id),
+                        disabled: false,
+                        content: t("image.adjust_framing"),
+                        icon: "image",
+                        open: () => this.#openPhoto(image, "framing"),
+                      })
                 }
                 ${rowActionTail(true, [
                   html`<wt-button

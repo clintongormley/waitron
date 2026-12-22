@@ -86,6 +86,20 @@ export function photoHref(id: string, edit = false) {
   return "/images/photo/" + encodePathSegment(id) + (edit ? "/view/edit" : "");
 }
 
+export function framingHref(id: string) {
+  return photoHref(id) + "/view/framing";
+}
+
+/** Moves this photo's framing address to Edit photo in place. A write would ask about the open draft. */
+export function leaveFramingAddress(id: string) {
+  const guard = navigationGuardFor(window);
+  const url = new URL(guard?.href ?? location.href);
+  if (url.pathname !== framingHref(id)) return;
+  url.pathname = photoHref(id, true);
+  if (guard) guard.rewrite(url);
+  else history.replaceState(history.state, "", url);
+}
+
 export function followPhoto(event: MouseEvent, open: () => void) {
   if (event.defaultPrevented || leftToBrowser(event)) return;
   event.preventDefault();
