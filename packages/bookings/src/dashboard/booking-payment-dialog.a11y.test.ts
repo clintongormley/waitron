@@ -5,6 +5,7 @@ import { currentLocale, setLocale } from "@waitron/dashboard-kit";
 import type { Booking, BookingApi } from "./client.js";
 import type { BookingPaymentDialog } from "./booking-payment-dialog.js";
 import type { BookingsScreen } from "./bookings-screen.js";
+import { paymentWays } from "./test-helpers.js";
 import "./booking-payment-dialog.js";
 import "./bookings-screen.js";
 
@@ -57,10 +58,20 @@ describe.each(["light", "dark"] as const)("Record a payment accessibility (%s)",
       "<dashboard-booking-payment-dialog></dashboard-booking-payment-dialog>",
       theme,
     )) as BookingPaymentDialog;
+    el.api = {
+      readPaymentDelivery: async () =>
+        paymentWays({
+          receipt: { ...paymentWays().receipt, startsOn: null },
+          invoice: { ...paymentWays().invoice, startsOn: null },
+        }),
+    } as unknown as BookingApi;
     el.booking = ACME;
     el.open = true;
     await el.updateComplete;
     await el.shadowRoot!.querySelector("wt-modal")!.updateComplete;
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("wt-invoice-recipient-fields"))
+      .not.toBeNull();
     await expectNoA11yViolations(host);
 
     const amount = el
@@ -79,17 +90,39 @@ describe.each(["light", "dark"] as const)("Record a payment accessibility (%s)",
     await expectNoA11yViolations(host);
 
     await chooseOption(purpose, "deposit");
-    await chooseOption(
-      el.shadowRoot!.querySelector("wt-segmented-control[name=invoice-kind]")!,
-      "full",
+    expect(el.shadowRoot!.querySelector("wt-combobox[name=printer]")!).toHaveProperty(
+      "error",
+      "No printer is selected.",
     );
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=swap-invoice-kind]")!.click();
     await el.updateComplete;
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=record-payment]")!.click();
     await el.updateComplete;
     el.refusal = { code: "server.internal" };
     await el.updateComplete;
     await el.shadowRoot!.querySelector("wt-modal")!.updateComplete;
-    expect(el.shadowRoot!.querySelector("wt-invoice-recipient-fields")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("wt-input[name=taxId]")).not.toBeNull();
+    await expectNoA11yViolations(host);
+  });
+
+  it("keeps the receipt accessible with neither way, and while its printers cannot be read", async () => {
+    const el = (await mountThemed(
+      "<dashboard-booking-payment-dialog></dashboard-booking-payment-dialog>",
+      theme,
+    )) as BookingPaymentDialog;
+    const none = { printers: [], startsOn: null };
+    const readPaymentDelivery = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "server.internal" })
+      .mockResolvedValue({ receipt: none, invoice: none, emailAvailable: false });
+    el.api = { readPaymentDelivery } as unknown as BookingApi;
+    el.booking = ACME;
+    el.open = true;
+    const retry = () => el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
+    await expect.poll(retry).not.toBeNull();
+    await expectNoA11yViolations(host);
+    retry()!.click();
+    await expect.poll(() => el.shadowRoot!.querySelector("[data-test=no-way]")).not.toBeNull();
     await expectNoA11yViolations(host);
   });
 

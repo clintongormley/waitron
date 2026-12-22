@@ -5,6 +5,7 @@ import { LeaveController, applyTokens } from "@waitron/ui";
 import { setLocale } from "@waitron/dashboard-kit";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { BookingApi, type Booking } from "./client.js";
+import { paymentWays } from "./test-helpers.js";
 import "./bookings-screen.js";
 
 const acme: Booking = {
@@ -44,6 +45,7 @@ async function openDialog() {
       writes.push(path);
       return { saleId: "sale-1" } as T;
     }
+    if (path.endsWith("/payment-delivery")) return paymentWays() as T;
     return (path.includes("bookings") ? [acme] : []) as T;
   });
   setLocale("en");
@@ -60,6 +62,9 @@ async function openDialog() {
   await screen.updateComplete;
   const dialog = screen.shadowRoot!.querySelector("dashboard-booking-payment-dialog")!;
   await dialog.updateComplete;
+  await expect
+    .poll(() => dialog.shadowRoot!.querySelector("wt-invoice-recipient-fields"))
+    .not.toBeNull();
   return { dialog, writes };
 }
 
@@ -97,6 +102,39 @@ it("asks before Escape discards a chosen kind of payment", async () => {
   await expect.poll(() => q.open).toBe(false);
   expect(dialog.open).toBe(true);
   expect(writes).toEqual([]);
+});
+
+it.each([
+  ["a chosen way to send the receipt", "delivery", "email"],
+  ["a typed address", "email", "ana@example.com"],
+])("asks before Escape discards %s", async (_, name, value) => {
+  const { dialog, writes } = await openDialog();
+  const fields = dialog.shadowRoot!.querySelector("wt-invoice-recipient-fields")!;
+  const change = async (field: string, to: string) => {
+    fields
+      .querySelector(`[name=${field}]`)!
+      .dispatchEvent(new CustomEvent("wt-change", { detail: { value: to }, bubbles: true }));
+    await fields.updateComplete;
+  };
+  if (name === "email") await change("delivery", "email");
+  await change(name, value);
+  await userEvent.keyboard("{Escape}");
+  const q = await question();
+  await expect.poll(() => q.open).toBe(true);
+  expect(dialog.open).toBe(true);
+  q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
+  await expect.poll(() => dialog.open).toBe(false);
+  expect(writes).toEqual([]);
+});
+
+it("asks before Escape discards a full invoice that is only opened", async () => {
+  const { dialog } = await openDialog();
+  dialog.shadowRoot!.querySelector<HTMLElement>("[data-test=swap-invoice-kind]")!.click();
+  await dialog.updateComplete;
+  await userEvent.keyboard("{Escape}");
+  const q = await question();
+  await expect.poll(() => q.open).toBe(true);
+  expect(dialog.open).toBe(true);
 });
 
 it("asks before Escape discards an amount, keeps it on Keep editing, and Cancel discards it", async () => {
@@ -139,10 +177,7 @@ it("forgets the draft once the payment is recorded", async () => {
 
 it("asks before Escape discards a full invoice's company details, and Discard empties them again and closes", async () => {
   const { dialog, writes } = await openDialog();
-  await chooseOption(
-    dialog.shadowRoot!.querySelector("wt-segmented-control[name=invoice-kind]")!,
-    "full",
-  );
+  dialog.shadowRoot!.querySelector<HTMLElement>("[data-test=swap-invoice-kind]")!.click();
   await dialog.updateComplete;
   const fields = dialog.shadowRoot!.querySelector("wt-invoice-recipient-fields")!;
   const legalName = fields.querySelector<HTMLElement & { value: string }>(

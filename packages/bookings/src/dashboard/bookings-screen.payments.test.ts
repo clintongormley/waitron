@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { codeMessage, currentLocale, setLocale } from "@waitron/dashboard-kit";
 import { BOOKINGS_STRINGS } from "./strings.js";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, paymentWays } from "./test-helpers.js";
 import type { Booking, BookingApi } from "./client.js";
 import type { BookingsScreen } from "./bookings-screen.js";
 import "./bookings-screen.js";
@@ -72,6 +72,7 @@ function stubApi(bookings: Booking[], overrides: Partial<BookingApi> = {}): Book
   return {
     listTables: vi.fn().mockResolvedValue([]),
     listBookings: vi.fn().mockResolvedValue(bookings),
+    readPaymentDelivery: vi.fn().mockResolvedValue(paymentWays()),
     recordBookingPayment: vi.fn().mockResolvedValue({ saleId: "sale-new" }),
     emailBookingPayment: vi.fn().mockResolvedValue({ id: "delivery-1", status: "pending" }),
     ...overrides,
@@ -348,6 +349,7 @@ describe("a booking's payments", () => {
       amount: "1000.00",
       receivedOn: "2026-12-05",
       invoice: { kind: "ticket" },
+      delivery: { medium: "print", printerId: "bar" },
       submissionId: "11111111-1111-4111-8111-111111111111",
     };
     dialog.dispatchEvent(
@@ -433,10 +435,7 @@ describe("a booking's payments", () => {
       dialog.shadowRoot!.querySelector("wt-segmented-control[name=purpose]")!,
       "deposit",
     );
-    await chooseOption(
-      dialog.shadowRoot!.querySelector("wt-segmented-control[name=invoice-kind]")!,
-      "ticket",
-    );
+    expect(dialog.shadowRoot!.querySelector("wt-input[name=taxId]")).toBeNull();
     dialog.shadowRoot!.querySelector<HTMLElement>("[data-test=record-payment]")!.click();
     await flush(el);
     await dialog.updateComplete;

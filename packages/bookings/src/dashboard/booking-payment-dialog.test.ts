@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { currentLocale, setLocale } from "@waitron/dashboard-kit";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import type { Booking } from "./client.js";
+import { cleanupWidgets, mountWidget, paymentWays } from "./test-helpers.js";
+import type { Booking, BookingApi } from "./client.js";
 import type { BookingPaymentDialog, RecordBookingPaymentDetail } from "./booking-payment-dialog.js";
 import "./booking-payment-dialog.js";
 import { BOOKINGS_CODE_MESSAGES, BOOKINGS_STRINGS } from "./strings.js";
@@ -41,6 +41,7 @@ async function open(
   purpose: "deposit" | "advance" | null = "deposit",
 ): Promise<{ el: BookingPaymentDialog; sent: RecordBookingPaymentDetail[] }> {
   const { el } = await mountWidget<BookingPaymentDialog>("dashboard-booking-payment-dialog", {
+    api: { readPaymentDelivery: async () => paymentWays() } as unknown as BookingApi,
     booking: ACME,
     open: true,
   });
@@ -48,6 +49,7 @@ async function open(
   el.addEventListener("record-booking-payment", (e) =>
     sent.push((e as CustomEvent<RecordBookingPaymentDetail>).detail),
   );
+  await expect.poll(() => q(el, "wt-invoice-recipient-fields")).not.toBeNull();
   await settle(el);
   if (purpose !== null) await choosePurpose(el, purpose);
   return { el, sent };
@@ -74,9 +76,20 @@ async function typeAmount(el: BookingPaymentDialog, text: string): Promise<void>
   await settle(el);
 }
 
+const swapLink = (el: BookingPaymentDialog) => q(el, "[data-test=swap-invoice-kind]")!;
+const taxId = (el: BookingPaymentDialog) =>
+  q<HTMLElementTagNameMap["wt-input"]>(el, "wt-input[name=taxId]");
+
+/** Presses the link that names `kind`. */
 async function choose(el: BookingPaymentDialog, kind: "ticket" | "full"): Promise<void> {
-  await chooseOption(q(el, "wt-segmented-control[name=invoice-kind]")!, kind);
+  const words = BOOKINGS_STRINGS[currentLocale() === "es" ? "es" : "en"];
+  expect(swapLink(el).textContent!.trim()).toBe(
+    words[kind === "full" ? "payment.full_instead" : "payment.receipt_instead"],
+  );
+  swapLink(el).click();
   await settle(el);
+  await q<HTMLElementTagNameMap["wt-invoice-recipient-fields"]>(el, "wt-invoice-recipient-fields")!
+    .updateComplete;
 }
 
 async function confirm(el: BookingPaymentDialog): Promise<void> {
@@ -99,12 +112,15 @@ describe("Record a payment", () => {
     const received = q<HTMLElementTagNameMap["wt-input"]>(el, "wt-input[name=received-on]")!;
     expect(received.type).toBe("date");
     expect(received.value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(q(el, "wt-segmented-control[name=invoice-kind]")).toBeNull();
+    expect(swapLink(el).textContent!.trim()).toBe("Full invoice instead");
+    expect(taxId(el)).toBeNull();
     expect(
       q<HTMLElementTagNameMap["wt-segmented-control"]>(
         el,
-        "wt-segmented-control[name=invoice-kind]",
-      )!.value,
-    ).toBe("ticket");
+        "wt-segmented-control[name=delivery]",
+      )!.options.map(({ label }) => label),
+    ).toEqual(["Print receipt", "Email receipt"]);
     const purpose = q<HTMLElementTagNameMap["wt-segmented-control"]>(
       el,
       "wt-segmented-control[name=purpose]",
@@ -136,20 +152,16 @@ describe("Record a payment", () => {
     const dialog = () =>
       q(el, "wt-modal")!.shadowRoot!.querySelector<HTMLElement>("[part=dialog]")!;
     const actions = q(el, "wt-form-actions")!;
-    const segmented = q(el, "wt-segmented-control[name=invoice-kind]")!;
-    // Receipt: the foot follows the segmented control, with no empty band between them.
-    const gap = actions.getBoundingClientRect().top - segmented.getBoundingClientRect().bottom;
+    // Receipt: the foot follows the link, with no empty band between them.
+    const gap = actions.getBoundingClientRect().top - swapLink(el).getBoundingClientRect().bottom;
     expect(gap).toBeLessThan(120);
-    expect(dialog().getBoundingClientRect().height).toBeLessThan(500);
+    const receiptHeight = dialog().getBoundingClientRect().height;
+    expect(receiptHeight).toBeLessThan(620);
 
     await choose(el, "full");
-    await q<HTMLElementTagNameMap["wt-invoice-recipient-fields"]>(
-      el,
-      "wt-invoice-recipient-fields",
-    )!.updateComplete;
     const box = dialog().getBoundingClientRect();
     expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
-    expect(box.height).toBeGreaterThan(500);
+    expect(box.height).toBeGreaterThan(receiptHeight);
     const body = q(el, "wt-modal")!.shadowRoot!.querySelector<HTMLElement>("[part=body]")!;
     expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
   });
@@ -214,18 +226,17 @@ describe("Record a payment", () => {
   it("shows the company fields only for a full invoice, and requires them there", async () => {
     const { el, sent } = await open();
     await typeAmount(el, "1000.00");
-    expect(q(el, "wt-invoice-recipient-fields")).toBeNull();
+    expect(taxId(el)).toBeNull();
 
     await choose(el, "full");
-    expect(q(el, "wt-invoice-recipient-fields")).not.toBeNull();
+    expect(taxId(el)).not.toBeNull();
     await confirm(el);
     expect(sent).toEqual([]);
-    const taxId = q<HTMLElementTagNameMap["wt-input"]>(el, "wt-input[name=taxId]")!;
-    expect(taxId.error).not.toBe("");
+    expect(taxId(el)!.error).not.toBe("");
     expect(await bottomMessage(el)).toMatch(/fields are not valid\.$/);
 
     await choose(el, "ticket");
-    expect(q(el, "wt-invoice-recipient-fields")).toBeNull();
+    expect(taxId(el)).toBeNull();
     await confirm(el);
     expect(sent).toHaveLength(1);
     expect(sent[0]!.body.invoice).toEqual({ kind: "ticket" });

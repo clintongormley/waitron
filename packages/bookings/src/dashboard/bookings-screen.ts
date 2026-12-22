@@ -928,6 +928,7 @@ export class BookingsScreen extends LitElement {
       ></dashboard-booking-form>
 
       <dashboard-booking-payment-dialog
+        .api=${this.api}
         .open=${this.paymentOpen}
         .booking=${this.paymentBooking}
         .busy=${this.busy}
