@@ -935,9 +935,8 @@ it.each([
   const app = new Hono();
   mountReplacementPage(app, vi.fn());
   mountGuidePages(app, {}, vi.fn());
-  using _choice = vi
-    .spyOn(login, "resolveLoginLocale")
-    .mockReturnValue(locale as ReturnType<typeof login.resolveLoginLocale>);
+  using choice = vi.spyOn(login, "resolveLoginLocale");
+  choice.mockReturnValue(locale as ReturnType<typeof login.resolveLoginLocale>);
   const html = await (await app.request("/")).text();
   const url = `/help/${lang}/backup-recovery`;
   expect(html).toContain(`href="${url}#replaced-box"`);
