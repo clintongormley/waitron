@@ -3076,3 +3076,58 @@ it("reports a repeated cash refund only when both boxes requested a drawer openi
     }
   }
 });
+
+it.each(["failed", "completed"] as const)(
+  "reports only the disputed refund alongside a separate return and keeps the %s copy",
+  async (state) => {
+    const { source, refund, read, send } = await keptReturn(1000);
+    await suite.db.insert(refunds).values([
+      { ...refund, tipAmount: 400, keptTipAmount: 400 },
+      { ...refund, id: "other", submissionId: "other", tipAmount: 600, keptTipAmount: 600 },
+    ]);
+    const batch = await read();
+    expect(await send({ ...batch, refunds: [] })).toEqual({ complete: true });
+    await seedRefundActors(receiver.db);
+    const later = "2026-07-20T17:25:02.000Z";
+    const failed = state === "failed";
+    await receiver.db.insert(refunds).values({
+      ...refund,
+      id: failed ? "kept" : "another-card-request",
+      state,
+      completedAt: failed ? null : later,
+      failedAt: failed ? later : null,
+      tipAmount: 400,
+      keptTipAmount: 400,
+    });
+    const figure = { method: "card", amount: 0, tip: 400 };
+    for (let pass = 0; pass < 2; pass++) {
+      const differences: unknown[] = [];
+      expect(
+        await withTransaction(receiver.db, (tx) =>
+          receiveReturnedOriginals(tx, source.nodeId, batch, new Date(later), {
+            own: {
+              accepted: [],
+              recordDifference: async (row) => {
+                differences.push(row);
+              },
+            },
+          }),
+        ),
+      ).toEqual({ complete: true });
+      expect(differences).toEqual([
+        {
+          saleId: source.saleId,
+          differenceKey: "refund:kept",
+          oldBox: [{ ...figure, outcome: "completed", at: refund.createdAt }],
+          newBox: [{ ...figure, outcome: state, at: later }],
+        },
+      ]);
+      expect(
+        receiver.db.all(sql`select submission_id, state from refunds order by submission_id`),
+      ).toEqual([
+        { submission_id: "kept", state },
+        { submission_id: "other", state: "completed" },
+      ]);
+    }
+  },
+);

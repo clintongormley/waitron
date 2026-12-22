@@ -500,6 +500,7 @@ export async function receiveReturnedOriginals(
     });
   }
   const inSavepoint = (write: (part: Transaction) => Promise<void>) => tx.transaction(write);
+  const resolvedRefunds = new Set<ReturnRow>();
   const acceptedSales = new Set(
     (accepted.length ? await inspectReturnedPayments(tx, sourceNodeId, returned) : [])
       .filter((clash) => clash.eligible && accepted.includes(clash.fingerprint))
@@ -589,7 +590,7 @@ export async function receiveReturnedOriginals(
     const recordDifference = owner.own?.recordDifference;
     if (recordDifference) await storeRecords();
     const comparison = recordDifference && paymentComparison(tx, sourceNodeId, returned, sale);
-    const drawers: [ReturnRow, ReturnRow][] = [];
+    const disputedRefunds: [ReturnRow, ReturnRow][] = [];
     try {
       await inSavepoint(async (paymentTx) => {
         for (const tender of returned.tenders.filter((row) => row.sale_id === sale.id)) {
@@ -642,16 +643,19 @@ export async function receiveReturnedOriginals(
             });
         }
         for (const refund of returned.refunds.filter((row) => row.sale_id === sale.id)) {
-          if (held(paymentTx, "refunds", refund.id)) continue;
-          const local = repeatedCash(paymentTx, refund);
-          if (local) {
-            if (
+          const existing = held(paymentTx, "refunds", refund.id);
+          const conflict =
+            existing ??
+            comparison?.own.refunds.find((row) => row.submission_id === refund.submission_id);
+          if (comparison?.eligible && conflict && conflict.sale_id === sale.id) {
+            const bothDrawers =
+              !existing &&
               refund.drawer_opened_at &&
-              local.drawer_opened_at &&
-              local.node_id !== refund.node_id
-            )
-              drawers.push([refund, local]);
-          } else {
+              conflict.drawer_opened_at &&
+              conflict.node_id !== refund.node_id;
+            if (bothDrawers || !matchesReturn(paymentTx, "refunds", refund))
+              disputedRefunds.push([refund, conflict]);
+          } else if (!existing && !repeatedCash(paymentTx, refund)) {
             for (const id of refundStaffIds(refund))
               await restoreStaff(paymentTx, returned.staff, id, now.toISOString());
             await insertRow(paymentTx, "refunds", refund);
@@ -689,13 +693,15 @@ export async function receiveReturnedOriginals(
       continue;
     }
     if (recordDifference && comparison?.eligible)
-      for (const [refund, local] of drawers)
+      for (const [refund, local] of disputedRefunds) {
+        resolvedRefunds.add(refund);
         await recordDifference({
           saleId: String(sale.id),
           differenceKey: `refund:${refund.id}`,
           oldBox: [refundFigure(refund)],
           newBox: [refundFigure(local)],
         });
+      }
   }
   await storeRecords(true);
   for (const row of returned.voids) {
@@ -774,6 +780,7 @@ export async function receiveReturnedOriginals(
         acceptedSales.has(String(row.sale_id))
       )
         continue;
+      if (table === "refunds" && resolvedRefunds.has(row)) continue;
       if (!matchesReturn(tx, table, row)) missing = true;
     }
   }
