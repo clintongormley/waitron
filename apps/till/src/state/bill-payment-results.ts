@@ -946,11 +946,11 @@ export class BillPaymentResults {
     });
   }
 
-  /** A Counter order's `visit` supplies the operator session for this refresh. */
-  #rereadWaitingFor(open: PayingOrder): void {
+  // Counter's visit is the operator session. A found bill can settle before it appears on the list.
+  #rereadWaitingFor(open: PayingOrder, settled = false): void {
     if (
       open.surface === "counter" &&
-      this.app.counterWaiting().some((row) => row.id === open.billId)
+      ((settled && open.found) || this.app.counterWaiting().some((row) => row.id === open.billId))
     )
       void this.app
         .placement()
@@ -995,6 +995,6 @@ export class BillPaymentResults {
     if (split) await this.app.rereadPayingOrder(open);
     if (open.surface === "counter")
       await this.app.refreshAfterWrite("held", "refresh.held_after_sale");
-    this.#rereadWaitingFor(open);
+    this.#rereadWaitingFor(open, true);
   }
 }

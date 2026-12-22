@@ -1,4 +1,5 @@
-import { payFound } from "../test/cash-pay.js";
+import { cashCollection } from "../test/bill-pay-app.js";
+import { collectFindBillCashExact } from "../test/cash-pay.js";
 import { page } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mountWidget, startCounterBasket } from "./widgets/test-helpers.js";
@@ -745,11 +746,11 @@ describe("a failed list refresh after a successful write", () => {
 
     it("a Find a bill payment shows its ticket and the next sale can be paid", async () => {
       const listCounterWaiting = unansweredAfterLogin<unknown[]>([]);
-      const { el } = await mountApp({ listCounterWaiting });
+      const { el } = await mountApp({ ...cashCollection("30.00"), listCounterWaiting });
       await toCounterFake(el);
       emit(shell(el)!, "find-bill");
       await el.updateComplete;
-      await payFound(await selectDebt(el), { method: "cash", amount: "30.00" });
+      await collectFindBillCashExact(await selectDebt(el));
       await settle(el);
 
       expect(ticket(el)).not.toBeNull();

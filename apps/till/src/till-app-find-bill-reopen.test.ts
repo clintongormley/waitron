@@ -1,4 +1,4 @@
-import { cashField, openFoundCash, openFoundPay, pressCashKeys } from "../test/cash-pay.js";
+import { cashField, openFoundCash, pressCashKeys } from "../test/cash-pay.js";
 import { openDialogs, pressBack, pageEntry, settledAt } from "../test/window-back.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -12,6 +12,7 @@ import {
   lock,
   offers,
   openTable,
+  openCollectionPay,
   resetBillPayDrafts,
   shell,
   stubApi,
@@ -74,7 +75,6 @@ const free = (id: string, label: string): TableState => ({
 const root = (el: TillApp) => el.shadowRoot!;
 const collection = (el: TillApp) =>
   root(el).querySelector("till-find-bill-dialog")?.shadowRoot ?? null;
-const presentedPay = (el: TillApp) => root(el).querySelector("till-presented-pay-dialog");
 const question = (el: TillApp) => root(el).querySelector("till-cancel-credit-dialog");
 const questionRoot = (el: TillApp) => question(el)!.shadowRoot!;
 
@@ -85,6 +85,14 @@ async function openLeftBill(over: Record<string, unknown> = {}, shown = "[data-r
   const api = stubApi({
     getTill: vi.fn().mockResolvedValue({ ...till, capabilities: takesOrders }),
     getFindBill: vi.fn().mockResolvedValue(left),
+    getBillBalance: vi.fn().mockResolvedValue(
+      balanceOf({
+        workingOrderId: left.workingOrderId,
+        status: "placed",
+        total: left.total,
+        outstanding: left.stillOwed,
+      }),
+    ),
     findBillOptions: vi.fn().mockResolvedValue(billOptions),
     listBills: vi.fn().mockResolvedValue(listPage([left])),
     splitAfterPrint: vi.fn().mockResolvedValue({ billId: "wo-10", correctiveNumber: "R/5" }),
@@ -337,10 +345,10 @@ describe("Reopen bill from Find a bill", () => {
     await expect.poll(() => cashField(pay)).toBeNull();
     await settledAt(parent.index + 1, parent.pathname + "/window/1");
     expect(root(el).querySelector("wt-unsaved-changes")!.open).toBe(false);
-    expect(presentedPay(el)?.shadowRoot!.querySelector("[data-quiet-pay-cash]")).toBeTruthy();
+    expect(dialog(el)?.shadowRoot!.querySelector("[data-quiet-pay-cash]")).toBeTruthy();
     await pressBack(el);
     await settledAt(parent.index, parent.pathname);
-    await expect.poll(() => presentedPay(el)).toBeNull();
+    await expect.poll(() => dialog(el)).toBeNull();
     expect(collection(el)?.querySelector("[data-reopen-bill]")).toBeTruthy();
     await pressBack(el);
     await settledAt(parent.index - 1, parent.pathname.split("/payment/")[0]!);
@@ -350,11 +358,11 @@ describe("Reopen bill from Find a bill", () => {
   it("Back closes Find a bill's Pay and keeps the bill's window, and the next Back shows Find a bill", async () => {
     const { el } = await openLeftBill();
     const parent = await pageEntry(/\/payment\/pay$/);
-    await openFoundPay(root(el).querySelector("till-find-bill-dialog")!);
+    await openCollectionPay(el);
     await settledAt(parent.index + 1, parent.pathname + "/window/1");
     await pressBack(el);
     await settledAt(parent.index, parent.pathname);
-    await expect.poll(() => presentedPay(el)).toBeNull();
+    await expect.poll(() => dialog(el)).toBeNull();
     expect(collection(el)?.querySelector("[data-reopen-bill]")).toBeTruthy();
     await pressBack(el);
     await settledAt(parent.index - 1, parent.pathname.split("/payment/")[0]!);

@@ -1,3 +1,4 @@
+import type { BillEditExpected } from "./api/order-types.js";
 import { refusalText } from "./widgets/pay-refusal.js";
 import {
   coffeeName,
@@ -7,7 +8,7 @@ import {
 } from "../test/i18n/till-app-text.js";
 import { appText } from "../test/order-refusal.js";
 import { deferred } from "../test/clock-app.js";
-import { pollDiskNotice } from "../test/bill-pay-app.js";
+import { cashCollection, receivedCash, pollDiskNotice } from "../test/bill-pay-app.js";
 import { equipmentItem, receiptPrinterEquipment, roleOf } from "../test/pay-equipment-fixtures.js";
 import type { TillFindBillScreen } from "./screens/till-find-bill-screen.js";
 import { billRow, transactionRow } from "../test/find-bill-fixtures.js";
@@ -18,11 +19,11 @@ import {
   openFoundCash,
   openFoundPay,
   payFound,
-  pressCashFoot,
+  submitFoundCash,
   pressCashKeys,
   typeCash,
 } from "../test/cash-pay.js";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { formatMoney } from "@waitron/shared";
 import { mountWidget } from "./widgets/test-helpers.js";
@@ -1961,18 +1962,42 @@ describe("till-app", () => {
       await el.updateComplete;
       return selectDebt(el);
     }
+    async function expectCashCollection(
+      applied: string,
+      tendered: string,
+      expectedEdit: BillEditExpected | null,
+    ) {
+      await expect.poll(() => vi.mocked(currentApi.takeBillPayment).mock.calls.length).toBe(1);
+      const [id, request] = vi.mocked(currentApi.takeBillPayment).mock.calls[0]!;
+      expect(id).toBe("wo-debt");
+      expect(request).toStrictEqual({
+        kind: "share",
+        shareOf: 1,
+        method: "cash",
+        tendered,
+        applied,
+        tip: "0.00",
+        expectedEdit,
+        shownInvoice: null,
+        submissionId: expect.any(String),
+      });
+      expect(currentApi.collectOrder).not.toHaveBeenCalled();
+    }
+
     it("A773 Find a bill carries the selected bill's released edit version into collection", async () => {
-      const { el } = await mountApp({ getFindBill: vi.fn().mockResolvedValue(debtSelection()) });
+      const { el } = await mountApp({
+        ...cashCollection("30.00"),
+        getFindBill: vi.fn().mockResolvedValue(debtSelection()),
+      });
       const form = await openCollection(el);
       await collectFindBillCashExact(form);
       await flush(el);
-      expect(currentApi.collectOrder).toHaveBeenCalledExactlyOnceWith(
-        "wo-debt",
-        { method: "cash", amount: "30.00", owed: "30.00" },
-        undefined,
-        { billId: "wo-debt", editorVersion: 7, draftId: null, draftRevision: null },
-        null,
-      );
+      await expectCashCollection("30.00", "30.00", {
+        billId: "wo-debt",
+        editorVersion: 7,
+        draftId: null,
+        draftRevision: null,
+      });
     });
     const clockWaiting = {
       owner: "box-clock",
@@ -2047,22 +2072,18 @@ describe("till-app", () => {
     });
     it("A773 Find a bill refuses missing table edit metadata before collection", async () => {
       const { el } = await mountApp({
-        getFindBill: vi.fn().mockResolvedValue(debtSelection(undefined)),
+        ...cashCollection("30.00"),
+        getFindBill: vi.fn().mockResolvedValue({ ...debtSelection(), edit: undefined }),
       });
-      // Explicitly remove the property rather than using the fixture's default argument.
-      vi.mocked(currentApi.getFindBill).mockResolvedValue({
-        ...debtSelection(),
-        edit: undefined,
-      } as never);
-      const form = await openCollection(el);
-      const pay = await payFound(form, { method: "cash", amount: "30.00" });
+      const pay = await openFoundCash(await openCollection(el));
+      await chooseCash(pay, t("bill_pay.cash_exact"));
+      await submitFoundCash(pay);
       await flush(el);
+      await expect.poll(() => pay.refusal?.code).toBe("draft.out_of_date");
+      await expect.element(page.getByText(codeMessage("draft.out_of_date"))).toBeVisible();
+      expect(currentApi.takeBillPayment).not.toHaveBeenCalled();
       expect(currentApi.collectOrder).not.toHaveBeenCalled();
       expect(ticket(el)).toBeNull();
-      expect(pay.refusal).toEqual({
-        code: "draft.out_of_date",
-        text: codeMessage("draft.out_of_date"),
-      });
     });
     it("A773 Find a bill retains the original collection tender and edit after a lost answer", async () => {
       const collect = vi
@@ -2112,15 +2133,17 @@ describe("till-app", () => {
       const { el } = await mountApp({
         getFindBill: vi.fn().mockResolvedValue(debtSelection()),
         getDeviceEquipment: vi.fn().mockResolvedValue(slipPrinter),
-        collectOrder: vi.fn().mockResolvedValue({ ...saleResult, slipPaymentId: "collection-1" }),
+        ...cashCollection("30.00"),
         printPaymentSlip,
       });
       const form = await openCollection(el);
       await collectFindBillCashExact(form);
       await flush(el);
+      await expect.poll(() => ticket(el)).not.toBeNull();
       expect(printPaymentSlip).not.toHaveBeenCalled();
       const documents = el.shadowRoot!.querySelector("till-settlement-document-dialog")!;
-      documents.shadowRoot!.querySelector<HTMLElement>("[data-print-payment-slip]")!.click();
+      const paid = documents.shadowRoot!.querySelector("till-paid-screen")!;
+      paid.shadowRoot!.querySelector<HTMLElement>("[data-print-payment-slip]")!.click();
       await flush(el);
       expect(printPaymentSlip).toHaveBeenCalledExactlyOnceWith("wo-debt", "collection-1");
     });
@@ -2387,28 +2410,18 @@ describe("till-app", () => {
     });
     it("Find a bill collects an existing debt and offers a duplicate receipt", async () => {
       const waiting = vi.fn().mockResolvedValue([]);
-      const { el } = await mountApp({ listCounterWaiting: waiting });
+      const { el } = await mountApp({ ...cashCollection("30.00"), listCounterWaiting: waiting });
       await toCounter(el);
       await openFindBillFromMore(el);
       await el.updateComplete;
       const dialog = await selectDebt(el);
       expect(dialog).not.toBeNull();
       const reads = waiting.mock.calls.length;
-      await payFound(dialog, { method: "cash", amount: "30.00" });
+      await collectFindBillCashExact(dialog);
       await flush(el);
-      expect(currentApi.collectOrder).toHaveBeenCalledWith(
-        "wo-debt",
-        {
-          method: "cash",
-          amount: "30.00",
-          owed: "30.00",
-        },
-        undefined,
-        null,
-        null,
-      );
-      expect(ticket(el)!.originalReceiptAvailable).toBe(false);
-      expect(waiting.mock.calls.length).toBeGreaterThan(reads);
+      await expectCashCollection("30.00", "30.00", null);
+      await expect.poll(() => ticket(el)?.originalReceiptAvailable).toBe(false);
+      await expect.poll(() => waiting.mock.calls.length).toBeGreaterThan(reads);
     });
 
     it.each([true, false])(
@@ -2428,6 +2441,7 @@ describe("till-app", () => {
           }),
         );
         const { el } = await mountApp({
+          ...cashCollection("30.00"),
           getFindBill: lookup,
           zonePolicy: {},
           getTill: vi.fn().mockResolvedValue({ ...till }),
@@ -2439,18 +2453,8 @@ describe("till-app", () => {
         expect(lookup).toHaveBeenCalledWith("wo-debt", { signal: expect.any(AbortSignal) });
         await collectFindBillCashExact(dialog);
         await flush(el);
-        expect(currentApi.collectOrder).toHaveBeenCalledWith(
-          "wo-debt",
-          {
-            method: "cash",
-            amount: "30.00",
-            owed: "30.00",
-          },
-          undefined,
-          null,
-          null,
-        );
-        expect(ticket(el)!.originalReceiptAvailable).toBe(!invoiced);
+        await expectCashCollection("30.00", "30.00", null);
+        await expect.poll(() => ticket(el)?.originalReceiptAvailable).toBe(!invoiced);
       },
     );
 
@@ -2459,11 +2463,16 @@ describe("till-app", () => {
       ["typing 9 and 0", "90"],
     ])("Find a bill's Cash sends %s for €80.52 owed as the cash handed over", async (how, sent) => {
       const { el } = await mountApp({
+        ...cashCollection("80.52", "90.00", "9.48"),
         getFindBill: vi.fn().mockResolvedValue(
           billRow({
             workingOrderId: "wo-debt",
             invoiceNumber: "A/12",
             collectionStatus: "waiting_for_payment",
+            total: "80.52",
+            paid: "0.00",
+            state: "unpaid",
+            orderStatus: "placed",
             stillOwed: "80.52",
           }),
         ),
@@ -2477,16 +2486,15 @@ describe("till-app", () => {
       const pay = await openFoundCash(dialog);
       if (how === "the €90 tile") await chooseCash(pay, "90");
       else await pressCashKeys(pay, ["9", "0"]);
-      await pressCashFoot(pay);
+      await submitFoundCash(pay);
       await flush(el);
-      expect(vi.mocked(currentApi.collectOrder).mock.calls).toStrictEqual([
-        ["wo-debt", { method: "cash", amount: sent, owed: "80.52" }, undefined, null, null],
-      ]);
+      await expectCashCollection("80.52", sent, null);
     });
 
     it("commits collection before a failed following refresh while retaining the exact tender", async () => {
-      let answer!: (result: TillSaleResult) => void;
+      let answer!: (result: ReturnType<typeof receivedCash>) => void;
       const { el } = await mountApp({
+        ...cashCollection("30.00", "40.00", "10.00"),
         getFindBill: vi.fn().mockResolvedValue(
           billRow({
             workingOrderId: "wo-debt",
@@ -2500,9 +2508,9 @@ describe("till-app", () => {
             stillOwed: "30.00",
           }),
         ),
-        collectOrder: vi.fn(
+        takeBillPayment: vi.fn(
           () =>
-            new Promise<TillSaleResult>((resolve) => {
+            new Promise<ReturnType<typeof receivedCash>>((resolve) => {
               answer = resolve;
             }),
         ),
@@ -2520,32 +2528,22 @@ describe("till-app", () => {
         return event.defaultPrevented;
       };
       expect(unload()).toBe(true);
-      await pressCashFoot(pay);
+      await submitFoundCash(pay);
       await el.updateComplete;
-      expect(currentApi.collectOrder).toHaveBeenCalledWith(
-        "wo-debt",
-        {
-          method: "cash",
-          amount: "40.00",
-          owed: "30.00",
-        },
-        undefined,
-        null,
-        null,
-      );
+      await expectCashCollection("30.00", "40.00", null);
       const protectionAtRefresh: boolean[] = [];
       vi.mocked(currentApi.listCounterWaiting).mockImplementationOnce(async () => {
         protectionAtRefresh.push(unload());
         throw new Error("refresh refused");
       });
-      answer(saleResult);
+      answer(receivedCash("30.00", "40.00", "10.00"));
       await flush(el);
-      expect(protectionAtRefresh).toEqual([false]);
+      await expect.poll(() => protectionAtRefresh).toEqual([false]);
       expect(el.shadowRoot!.querySelector("till-find-bill-dialog")).toBeNull();
-      expect(ticket(el)!.originalReceiptAvailable).toBe(false);
+      await expect.poll(() => ticket(el)?.originalReceiptAvailable).toBe(false);
       expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
       expect(unload()).toBe(false);
-      expect(currentApi.collectOrder).toHaveBeenCalledOnce();
+      expect(currentApi.takeBillPayment).toHaveBeenCalledOnce();
     });
 
     async function findBillPayRefused(refusal: unknown) {

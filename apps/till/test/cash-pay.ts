@@ -99,7 +99,7 @@ export async function backFromCash(host: LitElement): Promise<void> {
   await settle(host);
 }
 
-/** Presses Find a bill's Pay: returns the Pay it opens. */
+/** Expects the presented payment window, for a reader-only bill or an unanswered whole payment. */
 export async function openFoundPay(form: TillFindBillDialog): Promise<TillPresentedPayDialog> {
   root(form).querySelector<HTMLElement>("[data-pay]")!.click();
   const app = form.getRootNode() as ShadowRoot;
@@ -110,8 +110,14 @@ export async function openFoundPay(form: TillFindBillDialog): Promise<TillPresen
 }
 
 /** Presses Find a bill's Pay, then Cash on the Pay it opens: returns that Pay, on its Cash screen. */
-export async function openFoundCash(form: TillFindBillDialog): Promise<TillPresentedPayDialog> {
-  const pay = await openFoundPay(form);
+export async function openFoundCash(form: TillFindBillDialog) {
+  root(form).querySelector<HTMLElement>("[data-pay]")!.click();
+  const app = form.getRootNode() as ShadowRoot;
+  const pay = await vi.waitFor(() => {
+    const shown = app.querySelector("till-bill-pay-dialog");
+    expect(shown?.busy).toBe(false);
+    return shown!;
+  });
   root(pay).querySelector<HTMLElement>("[data-quiet-pay-cash]")!.click();
   await settle(pay);
   return pay;
@@ -121,14 +127,15 @@ export async function openFoundCash(form: TillFindBillDialog): Promise<TillPrese
 export async function collectFindBillCashExact(form: TillFindBillDialog): Promise<void> {
   const pay = await openFoundCash(form);
   await chooseCash(pay, t("bill_pay.cash_exact"));
+  await submitFoundCash(pay);
+}
+
+export async function submitFoundCash(pay: LitElement) {
+  await vi.waitFor(() => expect(cashFoot(pay).disabled).toBe(false));
   await pressCashFoot(pay);
 }
 
-/**
- * Sends a whole payment of `tender` from the Pay that Find a bill's Pay opens, opening it first
- * unless it is already open: cash as handed over, a card as Pay's Other card machine sends it.
- * Returns that Pay.
- */
+/** Sends a tender through the presented payment window. */
 export async function payFound(
   form: TillFindBillDialog,
   tender: Tender,
