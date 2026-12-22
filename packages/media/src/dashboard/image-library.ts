@@ -752,7 +752,6 @@ export class ImageLibrary extends LitElement {
     if (!editor || this.busy || this.reloading) return;
     const generation = this.#editorGeneration;
     this.reloading = true;
-    this.reloadFailure = null;
     try {
       const { image, uses } = await this.api.getImage(editor.image.id);
       if (generation !== this.#editorGeneration || this.editor !== editor) return;
@@ -1058,8 +1057,11 @@ export class ImageLibrary extends LitElement {
     const fileError = errors.get("file") ?? "";
     const failure = this.reloadFailure;
     const deleted = failure && codeOf(failure.error) === "image.not_found";
-    const bottom =
-      refusal && !refusedField ? `${t("image.save_error")} ${codeMessage(refusal.code)}` : "";
+    const bottom = deleted
+      ? t("image.unavailable")
+      : refusal && !refusedField
+        ? `${t("image.save_error")} ${codeMessage(refusal.code)}`
+        : "";
     const image = editor.image;
     const preview = liveMediaImage(image.filename, "square");
     const sourceName = editor.file?.name ?? image.originalFilename;
@@ -1164,7 +1166,7 @@ export class ImageLibrary extends LitElement {
         </div>
       </div>
       ${
-        refusal?.code === "image.changed"
+        !deleted && refusal?.code === "image.changed"
           ? html`<wt-button
               data-test="reload-photo"
               variant="secondary"
@@ -1175,14 +1177,8 @@ export class ImageLibrary extends LitElement {
           : nothing
       }
       ${
-        failure
-          ? imageReadFailure(
-              deleted ? null : failure.error,
-              deleted
-                ? `${t("image.reload_error")} ${t("image.reload_deleted")}`
-                : t("image.reload_error"),
-              () => this.#reloadPhoto(),
-            )
+        failure && !deleted
+          ? imageReadFailure(failure.error, t("image.reload_error"), () => this.#reloadPhoto())
           : nothing
       }
       <wt-form-actions slot="footer" .error=${bottom}
@@ -1199,7 +1195,7 @@ export class ImageLibrary extends LitElement {
         ><wt-button
           data-test="save"
           variant=${saveActionState(this.#scope).variant}
-          ?disabled=${saveActionState(this.#scope).unchanged || this.busy || this.framingOpen || invalid}
+          ?disabled=${saveActionState(this.#scope).unchanged || this.busy || this.framingOpen || !!deleted || invalid}
           @click=${() => void this.#save()}
           >${t("image.save")}</wt-button
         ></wt-form-actions

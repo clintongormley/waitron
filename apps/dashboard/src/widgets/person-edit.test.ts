@@ -47,6 +47,7 @@ it("retries all three failed reads together for one outage", async () => {
   });
   const root = el.shadowRoot!;
   await expect.poll(() => root.querySelectorAll("[data-first-read-retry]").length).toBe(1);
+  expect(root.querySelector('[name="accessRoles"]')!.getAttribute("placeholder")).toBe("");
   root.querySelector<HTMLElement>("[data-stage=unreachable] [data-first-read-retry]")!.click();
   await expect.poll(() => root.querySelector("[data-first-read-failed]")).toBeNull();
   for (const read of [languages, jobs, access]) expect(read).toHaveBeenCalledTimes(2);

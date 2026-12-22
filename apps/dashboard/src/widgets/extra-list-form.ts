@@ -123,13 +123,9 @@ export class ExtraListForm extends LitElement {
         margin: var(--wt-space-1) 0;
       }
       .item-actions {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: end;
-        gap: var(--wt-space-2);
-      }
-      .picker {
-        flex: 1 1 var(--wt-cell-name-max-width);
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--wt-space-3);
       }
       .picker::part(action-option) {
         border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);

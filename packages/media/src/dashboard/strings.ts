@@ -13,8 +13,6 @@ const en = {
   "image.photo_load_error": "The photo could not be loaded.",
   "image.reload_photo": "Discard changes and reload photo",
   "image.reload_error": "The photo could not be reloaded.",
-  "image.reload_deleted":
-    "This photo has been deleted in the meantime. Cancel to close this editor.",
 
   "nav.images": "Image library",
   "image.upload_many": "Upload photos",
@@ -156,8 +154,6 @@ const es: Record<keyof typeof en, string> = {
   "image.photo_load_error": "No se pudo cargar la foto.",
   "image.reload_photo": "Descartar cambios y volver a cargar la foto",
   "image.reload_error": "No se pudo volver a cargar la foto.",
-  "image.reload_deleted":
-    "Mientras tanto, esta foto se ha eliminado. Pulsa Cancelar para cerrar este editor.",
 
   "nav.images": "Biblioteca de imágenes",
   "image.upload_many": "Subir fotos",
@@ -299,7 +295,6 @@ const catalanMedia = {
   "image.photo_load_error": "No s’ha pogut carregar la foto.",
   "image.reload_photo": "Descarta els canvis i torna a carregar la foto",
   "image.reload_error": "No s’ha pogut tornar a carregar la foto.",
-  "image.reload_deleted": "La foto s’ha eliminat mentrestant.",
   "nav.images": "Biblioteca d’imatges",
   "image.upload_many": "Puja fotos",
   "image.library_subtitle": "Fotos per als teus productes, cartes i tiquets.",
@@ -482,7 +477,6 @@ const galicianMedia = {
   "image.photo_load_error": "Non se puido cargar a foto.",
   "image.reload_photo": "Descarta os cambios e volve cargar a foto",
   "image.reload_error": "Non se puido volver cargar a foto.",
-  "image.reload_deleted": "Eliminouse esta foto.",
   "nav.images": "Biblioteca de imaxes",
   "image.upload_many": "Sobe fotos",
   "image.library_subtitle": "Fotos para os produtos, as cartas e os tíckets.",
@@ -657,15 +651,15 @@ export const MEDIA_CODE_MESSAGES = {
     "gl-ES": "O encadramento da foto non é válido.",
   },
   "image.busy": {
-    en: "The photo service is busy. Try again shortly.",
-    es: "El servicio de fotos está ocupado. Vuelve a intentarlo en breve.",
+    en: "The photo service is busy.",
+    es: "El servicio de fotos está ocupado.",
     "ca-ES": "El servei de fotos està ocupat.",
     "ca-ES-valencia": "El servici de fotos està ocupat.",
     "gl-ES": "O servizo de fotos está ocupado.",
   },
   "image.changed": {
-    en: "This photo has changed. Reload it before saving again.",
-    es: "Esta foto ha cambiado. Vuelve a cargarla antes de guardar de nuevo.",
+    en: "This photo has changed.",
+    es: "Esta foto ha cambiado.",
     "ca-ES": "Aquesta foto ha canviat.",
     "ca-ES-valencia": "Esta foto ha canviat.",
     "gl-ES": "Esta foto cambiou.",

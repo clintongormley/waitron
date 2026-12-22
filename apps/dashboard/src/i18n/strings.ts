@@ -750,8 +750,6 @@ export const en = {
     "Station routing unavailable: categories with no station are not marked.",
   "folders.preview_error": "The routing preview could not be loaded.",
   "folders.summary_loading": "Checking what this affects…",
-  "folders.summary_error":
-    "What these categories hold could not be read, so they cannot be deleted yet.",
   "folders.summary_changed": "These categories changed while this window was open.",
   "folders.changed_unshown":
     "What these categories hold changed just as they were being deleted, so nothing was deleted. The counts shown here are up to date.",
@@ -1034,7 +1032,7 @@ export const en = {
   "extras.remove_item": "Remove product",
   "extras.choose_product": "Add a product",
   "extras.new_product": "New product…",
-  "extras.new_product_load": "The product editor couldn't be loaded.",
+  "extras.new_product_load": "The product editor could not be loaded.",
   "extras.new_product_reload": "The product was saved, but it could not be loaded.",
   "extras.new_product_variant": "Choose a variant of the new product.",
   "extras.search_product": "Search products",
@@ -2212,8 +2210,9 @@ export const en = {
     "{count} dishes in this unit have extras lists. Once it is a measure, the till will not offer them after you publish.",
   "units.measure_usage_warning_one":
     "{count} dish in this unit has extras lists. Once it is a measure, the till will not offer them after you publish.",
-  "units.measure_usage_unavailable":
-    "Could not count dishes with extras lists. Once this unit is a measure, the till will not offer their extras after you publish.",
+  "units.measure_usage_unavailable": "Could not count dishes with extras lists.",
+  "units.measure_consequence":
+    "Once this unit is a measure, the till will not offer their extras after you publish.",
   "units.measure": "Sold by weight or volume",
   "units.measure_hint":
     "The till asks for the amount, such as 250 {abbr}, and the product takes no extras.",
@@ -3219,9 +3218,8 @@ export const en = {
   "invoice_customer.tax_id_invalid": "Enter a valid Spanish tax ID.",
   "invoice_customer.find": "Find",
   "invoice_customer.none_document":
-    "No full invoices name this document type, issuing country and exact number. Check all three, including spaces and letter case.",
-  "invoice_customer.none":
-    "No full invoice names this tax number. Letter case, spaces, dots, hyphens and an ES at the start make no difference, so check the letters and digits.",
+    "No full invoices name this document type, issuing country and exact number.",
+  "invoice_customer.none": "No full invoice names this tax number.",
   "invoice_customer.count": "{count} full invoices name this identifier.",
   "invoice_customer.count_one": "1 full invoice names this identifier.",
   "invoice_customer.col.invoice": "Invoice",
@@ -6137,8 +6135,6 @@ export const es: Record<StringKey, string> = {
     "Envío a la estación no disponible: las categorías sin estación no se marcan.",
   "folders.preview_error": "No se ha podido cargar la vista previa de los destinos.",
   "folders.summary_loading": "Comprobando a qué afecta…",
-  "folders.summary_error":
-    "No se pudo leer lo que contienen estas categorías, así que aún no se pueden eliminar.",
   "folders.summary_changed": "Estas categorías cambiaron mientras la ventana estaba abierta.",
   "folders.changed_unshown":
     "Lo que contienen estas categorías ha cambiado justo mientras se eliminaban, así que no se ha eliminado nada. Las cifras que se muestran aquí están actualizadas.",
@@ -6429,7 +6425,7 @@ export const es: Record<StringKey, string> = {
   "extras.remove_item": "Quitar producto",
   "extras.choose_product": "Añadir un producto",
   "extras.new_product": "Nuevo producto…",
-  "extras.new_product_load": "No se pudo cargar el editor.",
+  "extras.new_product_load": "No se pudo cargar el editor de productos.",
   "extras.new_product_reload": "El producto se ha guardado, pero no se ha podido cargar.",
   "extras.new_product_variant": "Elige una variante del nuevo producto.",
   "extras.search_product": "Buscar productos",
@@ -7635,8 +7631,9 @@ export const es: Record<StringKey, string> = {
     "{count} platos con esta unidad tienen listas de extras. Al convertirla en medida, el TPV dejará de ofrecer sus extras después de publicar.",
   "units.measure_usage_warning_one":
     "{count} plato con esta unidad tiene listas de extras. Al convertirla en medida, el TPV dejará de ofrecer sus extras después de publicar.",
-  "units.measure_usage_unavailable":
-    "No se han podido contar los platos con listas de extras. Al convertir esta unidad en medida, el TPV dejará de ofrecer sus extras después de publicar.",
+  "units.measure_usage_unavailable": "No se han podido contar los platos con listas de extras.",
+  "units.measure_consequence":
+    "Al convertir esta unidad en medida, el TPV dejará de ofrecer sus extras después de publicar.",
   "units.measure": "Se vende por peso o volumen",
   "units.measure_hint":
     "El TPV pide la cantidad, por ejemplo 250 {abbr}, y el producto no admite extras.",
@@ -8680,9 +8677,8 @@ export const es: Record<StringKey, string> = {
   "invoice_customer.tax_id_invalid": "Introduce un identificador fiscal español válido.",
   "invoice_customer.find": "Buscar",
   "invoice_customer.none_document":
-    "Ninguna factura completa lleva este tipo de documento, país emisor y número exacto. Revisa los tres, incluidos los espacios y las mayúsculas.",
-  "invoice_customer.none":
-    "Ninguna factura completa lleva este NIF. Las mayúsculas, los espacios, los puntos, los guiones y un ES al principio no cambian nada, así que revisa las letras y los números.",
+    "Ninguna factura completa lleva este tipo de documento, país emisor y número exacto.",
+  "invoice_customer.none": "Ninguna factura completa lleva este NIF.",
   "invoice_customer.count": "{count} facturas completas llevan este identificador.",
   "invoice_customer.count_one": "1 factura completa lleva este identificador.",
   "invoice_customer.col.invoice": "Factura",

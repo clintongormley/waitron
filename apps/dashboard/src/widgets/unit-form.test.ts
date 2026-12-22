@@ -996,6 +996,9 @@ describe("unit-form measure switch", () => {
     await switchMeasure(el);
     const root = el.shadowRoot!;
     expect(root.querySelectorAll("[data-first-read-retry]")).toHaveLength(1);
+    expect(root.querySelector("[data-stage=unreachable]")!.textContent).toContain(
+      t("units.measure_consequence"),
+    );
     root.querySelector<HTMLElement>("[data-stage=unreachable] [data-first-read-retry]")!.click();
     await expect.poll(() => root.querySelector("[data-test=measure-usage-warning]")).not.toBeNull();
     expect(api.getUnitExtraUsage).toHaveBeenCalledTimes(2);

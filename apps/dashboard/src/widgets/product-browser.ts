@@ -681,7 +681,7 @@ export class ProductBrowser extends LitElement {
     const list: FolderSummary[] = Array.isArray(read) ? read : [];
     const fresh = ids.map((id) => list.find((summary) => summary.id === id));
     if (fresh.some((summary) => summary === undefined)) {
-      this.operationError = t("folders.summary_error");
+      this.operationError = t("action.delete_preview_error");
       return null;
     }
     return fresh as FolderSummary[];
@@ -889,7 +889,7 @@ export class ProductBrowser extends LitElement {
       }}
       .loading=${this.summaryLoading}
       .dismissible=${!this.summaryLoading}
-      .readError=${this.summaryFailed === "unreachable" ? copy.unreachable : this.summaryFailed ? t("folders.summary_error") : ""}
+      .readError=${this.summaryFailed === "unreachable" ? copy.unreachable : this.summaryFailed ? t("action.delete_preview_error") : ""}
       .readUnreachable=${this.summaryFailed === "unreachable"}
       @wt-delete-retry=${() => void this.#openDelete(selection)}
       .confirmDisabled=${!!this.summaryFailed || this.liveMenuBlockedChoice !== null}

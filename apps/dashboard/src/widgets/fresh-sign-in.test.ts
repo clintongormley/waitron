@@ -389,6 +389,7 @@ describe("the ways in", () => {
     });
     const root = el.shadowRoot!;
     await expect.poll(() => root.querySelector("wt-placeholder")).not.toBeNull();
+    expect(root.querySelectorAll("wt-placeholder")).toHaveLength(1);
     fail({ code: "server.internal" });
     await vi.waitFor(() => expect(root.querySelector("[data-first-read-failed]")).not.toBeNull());
     expect(root.querySelector("[data-first-read-failed]")!.textContent).toContain(

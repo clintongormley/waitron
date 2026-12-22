@@ -30,7 +30,7 @@ export const galicianCataloguePages = {
   "extras.help_label": "Sobre os extras",
   "extras.load_error": "Non se puideron cargar os extras.",
   "extras.loading": "Cargando os extras…",
-  "extras.new_product_load": "Non se puido cargar o editor.",
+  "extras.new_product_load": "Non se puido cargar o editor de produtos.",
   "extras.new_product_reload": "Gardouse o produto, pero non se puido cargar.",
   "extras.new_product_variant": "Escolle unha variante do novo produto.",
   "extras.search": "Busca listas de extras",

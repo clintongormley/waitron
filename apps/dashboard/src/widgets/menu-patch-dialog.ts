@@ -846,7 +846,7 @@ export class MenuPatchDialog extends LitElement {
         this.#close();
       }}
       >${this.#renderBody()}
-      ${this.reloadFailure ? dashboardReadNotice(this.reloadFailure.error, () => this.#reload()) : nothing}
+      ${this.reloadFailure ? dashboardReadNotice(this.reloadFailure.error, () => this.#reload(), t("menus.structure_error")) : nothing}
       ${this.#renderFooter()}</wt-modal
     >`;
   }

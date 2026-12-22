@@ -87,6 +87,10 @@ export class UnitForm extends LitElement {
     baseStyles,
     switchHintStyles,
     css`
+      fieldset > [data-first-read-failed],
+      [data-test="measure-usage-unavailable"] {
+        margin-block-start: var(--wt-space-3);
+      }
       fieldset {
         min-inline-size: 0;
         margin: 0 0 var(--wt-space-5);
@@ -616,8 +620,13 @@ export class UnitForm extends LitElement {
                   ${firstReadNotice(
                     this.measureUsageUnavailable === "unreachable"
                       ? "unreachable"
-                      : { failed: t("units.measure_usage_unavailable") },
-                    readStateCopy(currentLocale()),
+                      : {
+                          failed: `${t("units.measure_usage_unavailable")} ${t("units.measure_consequence")}`,
+                        },
+                    {
+                      ...readStateCopy(currentLocale()),
+                      connectionDetail: t("units.measure_consequence"),
+                    },
                     () =>
                       Promise.all([
                         this.measureUsageUnavailable === "unreachable" &&

@@ -1586,6 +1586,12 @@ it("keeps the extras draft open and reports a lookup failure at the picker", asy
   expect(screen.shadowRoot!.querySelector<ProductEditor>("dashboard-product-editor")?.open).toBe(
     false,
   );
+  const errorPanel = form.shadowRoot!.querySelector("[data-first-read-failed]")!;
+  expect(errorPanel.textContent).toContain(t("extras.new_product_load"));
+  expect(
+    errorPanel.getBoundingClientRect().top -
+      form.shadowRoot!.querySelector("[data-test=add-product]")!.getBoundingClientRect().bottom,
+  ).toBeCloseTo(12, 0);
   expect(form.open).toBe(true);
   form.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
   await vi.waitFor(() =>

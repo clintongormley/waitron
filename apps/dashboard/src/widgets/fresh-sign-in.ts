@@ -10,7 +10,9 @@ import { DashboardQueries } from "../api/query-controller.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
 import { FirstListRead } from "./first-list-read.js";
-import { passwordVisibility, t } from "../i18n/t.js";
+import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import { currentLocale, passwordVisibility, t } from "../i18n/t.js";
 import {
   authenticateWithPasskey,
   classifyPasskeySignInError,
@@ -45,6 +47,9 @@ export class FreshSignIn extends LitElement {
         display: flex;
         flex-direction: column;
         gap: var(--wt-space-3);
+      }
+      wt-placeholder {
+        height: var(--wt-field-height);
       }
       p {
         margin: 0;
@@ -276,7 +281,13 @@ export class FreshSignIn extends LitElement {
   override render() {
     const ways = this.ways;
     if (ways === null) {
-      if (!this.profileFailure) return this.#initial.render();
+      if (!this.profileFailure) {
+        const stage = this.#initial.view;
+        return stage === "quiet"
+          ? nothing
+          : html`<wt-placeholder></wt-placeholder>
+              ${firstReadNotice(stage, readStateCopy(currentLocale()), undefined, true)}`;
+      }
       return dashboardReadNotice(
         this.profileFailure.error,
         () => {

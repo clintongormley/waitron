@@ -95,8 +95,9 @@ export const catalanProductDialogs = {
   "units.measure": "Es ven per pes o volum",
   "units.measure_hint":
     "El punt de venda demana la quantitat, com ara 250\u00a0{abbr}. El producte no admet extres.",
-  "units.measure_usage_unavailable":
-    "No s’han pogut comptar els plats amb llistes d’extres. Quan la unitat sigui de pes o volum, el punt de venda deixarà d’oferir-ne els extres després de publicar la carta.",
+  "units.measure_usage_unavailable": "No s’han pogut comptar els plats amb llistes d’extres.",
+  "units.measure_consequence":
+    "Quan la unitat sigui de pes o volum, el punt de venda deixarà d’oferir-ne els extres després de publicar la carta.",
   "units.measure_usage_warning":
     "{count} plats amb aquesta unitat tenen llistes d’extres. Quan la unitat sigui de pes o volum, el punt de venda deixarà d’oferir-ne els extres després de publicar la carta.",
   "units.measure_usage_warning_one":
@@ -147,8 +148,9 @@ export const valencianProductDialogs = {
   "units.for_guests": "En els tiquets i en la carta dels clients",
   "units.for_guests_hint": "Si un idioma queda buit, s’usa el nom per al personal.",
   "units.for_staff_hint": "Es mostra en el punt de venda i en el tauler.",
-  "units.measure_usage_unavailable":
-    "No s’han pogut comptar els plats amb llistes d’extres. Quan la unitat siga de pes o volum, el punt de venda deixarà d’oferir-ne els extres després de publicar la carta.",
+  "units.measure_usage_unavailable": "No s’han pogut comptar els plats amb llistes d’extres.",
+  "units.measure_consequence":
+    "Quan la unitat siga de pes o volum, el punt de venda deixarà d’oferir-ne els extres després de publicar la carta.",
   "units.measure_usage_warning":
     "{count} plats amb esta unitat tenen llistes d’extres. Quan la unitat siga de pes o volum, el punt de venda deixarà d’oferir-ne els extres després de publicar la carta.",
   "units.measure_usage_warning_one":

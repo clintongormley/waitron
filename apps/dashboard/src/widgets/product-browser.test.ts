@@ -3483,6 +3483,7 @@ it("still asks what happens to the contents when a category holding only routing
   expect(el.shadowRoot!.querySelector("input[value=move_up]")).not.toBeNull();
   expect(el.shadowRoot!.querySelector("input[value=delete]")).not.toBeNull();
 });
+const deletePreviewError = en["action.delete_preview_error"];
 it.each(["network", "offline", "missing", "partial"])(
   "keeps deletion disabled and quiet on %s summary",
   async (state) => {
@@ -3502,7 +3503,7 @@ it.each(["network", "offline", "missing", "partial"])(
     const retry = () => deleteRoot(el)?.querySelector<HTMLElement>("[data-first-read-retry]");
     await expect.poll(() => retry()?.textContent?.trim()).toBe("Try again");
     expect(deleteRoot(el)?.querySelector("[role=alert]")?.textContent).toContain(
-      state === "offline" ? "Can't reach the box." : en["folders.summary_error"],
+      state === "offline" ? "Can't reach the box." : deletePreviewError,
     );
     const confirm = operationConfirm(el)!;
     expect(confirm.getAttribute("disabled")).not.toBeNull();
@@ -4105,7 +4106,7 @@ it("deletes nothing when the second read leaves a category out", async () => {
   await press(el, "delete");
   await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
   await press(el, "confirm");
-  await vi.waitFor(() => expect(operationAlert(el)?.textContent).toBe(en["folders.summary_error"]));
+  await vi.waitFor(() => expect(operationAlert(el)?.textContent).toBe(deletePreviewError));
   expect(dialog(el)).not.toBeNull();
   expect(el.api.deleteProductItems).not.toHaveBeenCalled();
 });
@@ -4120,7 +4121,7 @@ it("deletes nothing when the second read fails without a code, and says the cont
   await press(el, "delete");
   await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
   await press(el, "confirm");
-  await vi.waitFor(() => expect(operationAlert(el)?.textContent).toBe(en["folders.summary_error"]));
+  await vi.waitFor(() => expect(operationAlert(el)?.textContent).toBe(deletePreviewError));
   expect(dialog(el)).not.toBeNull();
   expect(el.api.deleteProductItems).not.toHaveBeenCalled();
 });
@@ -4135,7 +4136,7 @@ it("deletes nothing when the second read's reply is not a list, and says the con
   await press(el, "delete");
   await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
   await press(el, "confirm");
-  await vi.waitFor(() => expect(operationAlert(el)?.textContent).toBe(en["folders.summary_error"]));
+  await vi.waitFor(() => expect(operationAlert(el)?.textContent).toBe(deletePreviewError));
   expect(dialog(el)).not.toBeNull();
   expect(el.api.deleteProductItems).not.toHaveBeenCalled();
 });
@@ -4150,7 +4151,7 @@ it("after a failed second read keeps Delete enabled, and pressing it again reads
   await press(el, "delete");
   await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
   await press(el, "confirm");
-  await vi.waitFor(() => expect(operationAlert(el)?.textContent).toBe(en["folders.summary_error"]));
+  await vi.waitFor(() => expect(operationAlert(el)?.textContent).toBe(deletePreviewError));
   await vi.waitFor(() => expect(operationConfirm(el)!.getAttribute("disabled")).toBeNull());
   await press(el, "confirm");
   await vi.waitFor(() => expect(el.api.deleteProductItems).toHaveBeenCalledOnce());
@@ -4783,7 +4784,7 @@ it("can move after cancelling a failed delete summary", async () => {
   await press(el, "delete");
   await expect
     .poll(() => deleteRoot(el)?.querySelector("[data-first-read-failed] [role=alert]")?.textContent)
-    .toContain(en["folders.summary_error"]);
+    .toContain(deletePreviewError);
   dialog(el)!.dispatchEvent(new CustomEvent("wt-close"));
   await el.updateComplete;
   await press(el, "move");

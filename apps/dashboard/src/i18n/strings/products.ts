@@ -96,8 +96,6 @@ export const catalanProducts = {
     "No s’ha pogut comprovar l’assignació a les estacions de preparació. Les categories sense estació es mostren sense marca.",
   "folders.preview_error": "No s’ha pogut carregar la vista prèvia de l’assignació.",
   "folders.summary_loading": "S’està comprovant quins elements es veuen afectats…",
-  "folders.summary_error":
-    "No es poden eliminar les categories perquè no s’ha pogut comprovar què contenen.",
   "folders.summary_changed": "El contingut de les categories ha canviat. No s’ha eliminat res.",
   "folders.changed_unshown":
     "El contingut de les categories ha canviat mentre s’eliminaven. No s’ha eliminat res. Les quantitats que es mostren són les actuals.",

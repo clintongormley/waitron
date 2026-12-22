@@ -156,12 +156,17 @@ it("ignores an earlier editor's locale metadata after reopening for another pers
   await expect
     .poll(() => el.shadowRoot!.querySelector("wt-placeholder")?.getBoundingClientRect().height)
     .toBeGreaterThan(0);
+  const position = () =>
+    el.shadowRoot!.querySelector('[name="status"]')!.getBoundingClientRect().top -
+    picker(el).getBoundingClientRect().top;
+  const waiting = position();
   el.open = false;
   await el.updateComplete;
   el.person = { ...person, personId: "p2", displayName: "Grace" };
   el.open = true;
   await ready(el);
   expect(picker(el).value).toBe("es-ES");
+  expect(position()).toBe(waiting);
   finish(metadata);
   await old;
   await new Promise((resolve) => setTimeout(resolve, 0));

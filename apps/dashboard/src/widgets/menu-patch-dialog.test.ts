@@ -1692,7 +1692,7 @@ it("explains a reload that fails and offers it again", async () => {
     `Version 4 went live while you were patching. Changes that still fit can be kept.`,
   );
   expect(footerButton(el, "reload")).not.toBeNull();
-  expect(reloadMessage(el)).toBe(codeMessage("server.internal"));
+  expect(reloadMessage(el)).toBe(t("menus.structure_error"));
   el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
   await flush(el);
   expect(reloadMessage(el)).toBeUndefined();
@@ -1945,7 +1945,7 @@ it("drops a failed reload's message once a version newer than the refusal named 
   await press(el, "review");
   await press(el, "put-live");
   await press(el, "reload");
-  expect(reloadMessage(el)).toBe(codeMessage("server.internal"));
+  expect(reloadMessage(el)).toBe(t("menus.structure_error"));
   data.invalidate([{ type: "menu_versions", id: "v-5" }]);
   await vi.waitFor(() => expect(bottomMessage(el)).toBe(newerNotice(5)));
   expect(reloadMessage(el)).toBeUndefined();
@@ -2559,7 +2559,7 @@ it("keeps a failed Reload's message when the version it offered is delivered aga
   data.invalidate([{ type: "menu_versions", id: "v-4" }]);
   await vi.waitFor(() => expect(bottomMessage(el)).toBe(newerNotice(4)));
   await press(el, "reload");
-  expect(reloadMessage(el)).toBe(codeMessage("server.internal"));
+  expect(reloadMessage(el)).toBe(t("menus.structure_error"));
   const panel = el.shadowRoot!.querySelector("[data-first-read-failed]")!;
   await expect
     .poll(() => panel.getBoundingClientRect().bottom)
@@ -2568,7 +2568,7 @@ it("keeps a failed Reload's message when the version it offered is delivered aga
   await vi.waitFor(() => expect(getLiveMenu).toHaveBeenCalledTimes(4));
   await flush(el);
   expect(modal(el).heading).toBe("Patch version 3 of Lunch Menu");
-  expect(reloadMessage(el)).toBe(codeMessage("server.internal"));
+  expect(reloadMessage(el)).toBe(t("menus.structure_error"));
 });
 
 /** Pressing Reload, then Put live before the read returns; the read answers version 4 during the
@@ -2707,13 +2707,13 @@ it("keeps a failed Reload's message when the version a refused send named is del
   await press(el, "review");
   await press(el, "put-live");
   await press(el, "reload");
-  expect(reloadMessage(el)).toBe(codeMessage("server.internal"));
+  expect(reloadMessage(el)).toBe(t("menus.structure_error"));
   data.invalidate([{ type: "menu_versions", id: "v-4" }]);
   await vi.waitFor(() => expect(getLiveMenu).toHaveBeenCalledTimes(3));
   await flush(el);
   expect(modal(el).heading).toBe("Patch version 3 of Lunch Menu");
   expect(bottomMessage(el)).toBe(newerNotice(4));
-  expect(reloadMessage(el)).toBe(codeMessage("server.internal"));
+  expect(reloadMessage(el)).toBe(t("menus.structure_error"));
 });
 
 it("shows a newer version's folder name in its locked language in a field still showing an error", async () => {
@@ -2773,7 +2773,7 @@ it("drops a failed Reload's message once the version it offered is delivered to 
   await press(el, "review");
   await press(el, "put-live");
   await press(el, "reload");
-  expect(reloadMessage(el)).toBe(codeMessage("server.internal"));
+  expect(reloadMessage(el)).toBe(t("menus.structure_error"));
   await press(el, "keep-editing");
   await type(el, "wt-price-input", "price", "3");
   expect(el.changes).toEqual([]);
@@ -3264,7 +3264,7 @@ it("Reload takes menu and languages together, applying neither after a language 
   expect(modal(el).heading).toBe("Patch version 3 of Lunch Menu");
   expect(currentContentLanguages().languages).toEqual(["en", "es"]);
   expect(el.changes).toHaveLength(2);
-  expect(reloadMessage(el)).toBe(codeMessage("server.internal"));
+  expect(reloadMessage(el)).toBe(t("menus.structure_error"));
   await press(el, "reload");
   expect(modal(el).heading).toBe("Patch version 4 of Lunch Menu");
   expect(currentContentLanguages().languages).toEqual(["es"]);

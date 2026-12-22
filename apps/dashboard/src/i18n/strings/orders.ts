@@ -185,9 +185,8 @@ export const catalanOrders = {
   "invoice_customer.tax_id_invalid": "Introdueix un identificador fiscal espanyol vàlid.",
   "invoice_customer.find": "Cerca",
   "invoice_customer.none_document":
-    "Cap factura completa no coincideix amb el tipus de document, el país emissor i el número exactes. Els espais, les majúscules i les minúscules compten.",
-  "invoice_customer.none":
-    "Cap factura completa no porta aquest NIF. La cerca només té en compte les lletres i les xifres. Les majúscules, les minúscules i el prefix ES no canvien el resultat.",
+    "Cap factura completa no coincideix amb el tipus de document, el país emissor i el número exactes.",
+  "invoice_customer.none": "Cap factura completa no porta aquest NIF.",
   "invoice_customer.count": "{count} factures completes inclouen aquest identificador.",
   "invoice_customer.count_one": "1 factura completa inclou aquest identificador.",
   "invoice_customer.col.invoice": "Factura",
@@ -240,9 +239,8 @@ export const valencianOrders = {
   "invoice_customer.tax_id_invalid": "Introduïx un identificador fiscal espanyol vàlid.",
   "invoice_customer.find": "Busca",
   "invoice_customer.none_document":
-    "Cap factura completa coincidix amb el tipus de document, el país emissor i el número exactes. Els espais, les majúscules i les minúscules compten.",
-  "invoice_customer.none":
-    "Cap factura completa porta este NIF. La busca només té en compte les lletres i les xifres. Les majúscules, les minúscules i el prefix ES no canvien el resultat.",
+    "Cap factura completa coincidix amb el tipus de document, el país emissor i el número exactes.",
+  "invoice_customer.none": "Cap factura completa porta este NIF.",
   "invoice_customer.count": "{count} factures completes inclouen este identificador.",
   "invoice_customer.count_one": "1 factura completa inclou este identificador.",
   "invoice_customer.col.name": "Nom en la factura",
