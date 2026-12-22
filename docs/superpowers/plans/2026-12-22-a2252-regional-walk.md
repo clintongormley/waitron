@@ -27,11 +27,32 @@
 
 The estimate covers known fixes. Add affected paths and revise estimates for reproduced leaks or reload faults, taking material growth back to the watcher.
 
+## Walk and guide corrections
+
+22 December, watcher 13:46. Split out counts while #6799 awaits the owner. The first
+connection message appeared in English before the box answered. Reuse the browser
+match in the till’s certificate instructions and check the language before any reply.
+
 Land-check:
-product: 15-55
-tests: 5-65
+product: 15-30
+tests: 3-10
 files:
+- apps/till/src/main.ts
+- apps/till/src/main.popover.test.ts
+- apps/till/src/trust-instructions.ts
 - docs/superpowers/plans/2026-12-22-a2252-regional-walk.md
+- docs/backlog.md
+- docs/backlog/languages.md
+- apps/server/src/guide/gl/backup-recovery.md
+- apps/server/src/guide/gl/backups.md
+- apps/server/src/guide/gl/servers.md
+
+## Counts after the shared formatter
+
+Land-check:
+product: 6-30
+tests: 5-55
+files:
 - docs/backlog.md
 - docs/backlog/languages.md
 - docs/developers/shared-pieces.md
@@ -43,6 +64,3 @@ files:
 - packages/fiscal-verifactu/src/dashboard/filing-progress.ts
 - packages/dashboard-kit/src/alert-messages.ts
 - packages/dashboard-kit/src/alert-messages.test.ts
-- apps/server/src/guide/gl/backups.md
-- apps/server/src/guide/gl/servers.md
-- apps/server/src/guide/gl/backup-recovery.md

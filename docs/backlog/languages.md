@@ -52,6 +52,12 @@ their full text.
   Choose Galician from the public menu and check that it stays selected after sign-in and reload.
   The till’s catalogue check requires Galician for new wording.
 
+- **Regional [preview](../superpowers/plans/2026-12-22-a2252-regional-walk.md) before release.**
+  Repeat pairing with Dashboard approval on a box. The development box accepted the three
+  devices automatically. The local Catalan, Valencian and Galician tills took cash and returned
+  it. Check the venue’s own menu names and refund reasons separately. The demo showed
+  “Bottled beer” and “Complaint” alongside translated controls.
+
 - **Help (A2132).** Devices, Card readers, Modules, Email, Appearance, Content and images, and Modifiers are staged in Catalan and Valencian for local preview.
   AEAT certificate, Fiscal filing, Invoices, Sales, Purchases and About Waitron are staged in both languages. Before release, check the certificate and filing controls against Setup and Dashboard and the Departments and zones name in Invoices, after A2136's PR 11 (lane J).
   Data protection is staged in Catalan and Valencian (A2150). Before release check Departments and zones and the Receipts tab against the final Dashboard labels.

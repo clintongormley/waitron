@@ -21,7 +21,8 @@ import { installPressBuzz } from "./press-buzz.js";
 import { watchKeyboardInsets } from "./state/keyboard-inset.js";
 import { registerOfflineWorker } from "./register-offline-worker.js";
 import { isTrustBroken } from "./trust-check.js";
-import { trustInstructions } from "./trust-instructions.js";
+import { setLocale } from "./i18n/t.js";
+import { browserLocale, trustInstructions } from "./trust-instructions.js";
 import "./till-app.js";
 
 const watchedFetch = watchBuild(fetch, {
@@ -65,6 +66,7 @@ async function bootTill(): Promise<void> {
     withDevDeviceHeader(withServerTarget(watchedFetch, router)),
     diag,
   );
+  setLocale(browserLocale());
   router.start();
   void registerOfflineWorker();
 
