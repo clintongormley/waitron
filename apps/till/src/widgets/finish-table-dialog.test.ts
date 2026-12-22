@@ -315,16 +315,15 @@ it("shows what is missing on the Reason row, including after leaving Other blank
   expect(row().description).toBe(t("adjust.note_required"));
   expect(button(el).disabled).toBe(true);
 });
-it("closes Finish from the note step with the close button", async () => {
+it("focuses the note and closes Finish with its Close button", async () => {
   const el = await mount();
-  await reason(el, "other");
+  await click(el, "[data-row-choice]");
+  await click(el, '[data-reason="other"]');
+  await expect.poll(() => root(el).activeElement).toBe(root(el).querySelector("wt-input")!);
   let closed = false;
   el.addEventListener("finish-table-close", () => (closed = true));
-  root(el)
-    .querySelector("wt-step-sheet")!
-    .dispatchEvent(new CustomEvent("wt-step-sheet-dismiss", { detail: { reason: "close" } }));
-  await el.updateComplete;
-  expect(closed).toBe(true);
+  await click(el, "[data-close]");
+  await expect.poll(() => closed).toBe(true);
 });
 it("keeps the chosen reason in view below a long order", async () => {
   const el = await mount({ dishes: Array.from({ length: 20 }, (_, i) => dish(String(i))) });

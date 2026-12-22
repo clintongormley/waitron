@@ -2040,7 +2040,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       }
   });
 
-  it("keeps an unanswered Finish locked when its next PIN, its window closed meanwhile, is refused", async () => {
+  it("keeps an unanswered Finish locked after a synthetic Cancel during a refused PIN check", async () => {
     const second = held();
     let approved = 0;
     const finish = vi.fn(async (...args: unknown[]) => {
