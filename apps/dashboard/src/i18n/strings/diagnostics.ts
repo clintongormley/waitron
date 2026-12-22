@@ -72,6 +72,7 @@ export const catalanDiagnostics = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianDiagnostics = {
+  "problem_report.file_failed": "No s’ha pogut carregar este informe.",
   "problem_report.description_direct":
     "Quan envies l’informe, també envies la teua descripció a Waitron Cloud.",
   "diagnostics.action.resume": "Reprén",

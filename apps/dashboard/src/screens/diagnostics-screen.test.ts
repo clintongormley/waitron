@@ -725,6 +725,11 @@ it("spaces the empty descriptions frame from the log filters below it", async ()
     );
   await expect.poll(() => sentence()).toBeDefined();
   await expect.poll(() => q(el, ".filters")).not.toBeNull();
+  const heading = q(el, "[data-description-heading]")!;
+  expect(
+    q(el, "[data-description-refresh]")!.getBoundingClientRect().top -
+      heading.getBoundingClientRect().bottom,
+  ).toBeGreaterThanOrEqual(12);
   const frame = sentence()!.closest<HTMLElement>(".log-frame")!;
   const probe = document.createElement("div");
   probe.style.height = "var(--wt-space-4)";

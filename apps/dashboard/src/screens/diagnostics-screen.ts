@@ -117,6 +117,9 @@ export class DiagnosticsScreen extends LitElement {
         margin: 0;
         font-size: var(--wt-font-size-lg);
       }
+      [data-description-heading] {
+        margin-bottom: var(--wt-space-3);
+      }
       wt-data-table::part(report-description) {
         max-width: 65ch;
         display: -webkit-box;

@@ -63,6 +63,7 @@ export class WtReportDialog extends LitElement {
     baseStyles,
     css`
       p,
+      .delivery,
       .words {
         margin: 0 0 var(--wt-space-3);
       }
@@ -168,9 +169,7 @@ export class WtReportDialog extends LitElement {
       );
       if (signal.aborted) return;
       this.localState = "saved";
-      void this.updateComplete.then(() =>
-        this.renderRoot.querySelector<HTMLElement>('[slot="cancel"]')?.focus(),
-      );
+      this.focusClose();
       this.dispatchEvent(
         new CustomEvent("wt-description-saved", {
           detail: { value: description },
@@ -181,6 +180,12 @@ export class WtReportDialog extends LitElement {
     } catch {
       if (!signal.aborted) this.localState = "failed";
     }
+  }
+
+  private focusClose(): void {
+    void this.updateComplete.then(() =>
+      this.renderRoot.querySelector<HTMLElement>('[slot="cancel"]')?.focus(),
+    );
   }
 
   private async send(event: Event): Promise<void> {
@@ -200,6 +205,7 @@ export class WtReportDialog extends LitElement {
       if (signal.aborted) return;
       this.delivery =
         result.delivery === "sent" || result.delivery === "queued" ? result.delivery : "refused";
+      if (this.localState === "saved" && this.delivery !== "refused") this.focusClose();
       this.descriptionDelivery = result.description;
       if (text !== undefined && this.delivery !== "refused" && result.description) {
         this.dispatchEvent(
@@ -339,11 +345,11 @@ export class WtReportDialog extends LitElement {
           ? nothing
           : local
             ? html`<wt-disclosure .heading=${local.details}>
-                ${cloudCopy ? html`<p>${c.preview}</p>` : nothing}${preview}${cloudAttachment}
+                ${cloudAttachment}${cloudCopy ? html`<p>${c.preview}</p>` : nothing}${preview}
               </wt-disclosure>`
             : html`${cloudCopy && this.preview ? html`<p>${c.preview}</p>` : nothing}${preview}`
       }
-      ${saved && cloudCopy ? html`<div role="status">${deliveryMessage}</div>` : nothing}
+      ${saved && cloudCopy ? html`<div class=${delivered ? "delivery" : nothing} role="status">${deliveryMessage}</div>` : nothing}
       <wt-form-actions
         slot="footer"
         ?stacked=${threeButtons && this.#phone.matches}

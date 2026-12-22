@@ -260,6 +260,9 @@ it.each([
     expect(details?.open).toBe(false);
     await userEvent.click(details!.shadowRoot!.querySelector("button")!);
     await expect.poll(() => details!.open).toBe(true);
+    expect
+      .soft(details!.querySelector("wt-text-preview"))
+      .toBe(details!.querySelector("[data-cloud-preview]"));
     const text = preview(dialog);
     expect(root.querySelector("[data-send]")).toBeNull();
     const save = root.querySelector<WtButton>("[data-save]")!;
@@ -285,6 +288,8 @@ it.each([
       .poll(() => dialog.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim())
       .toBe(status);
     expect(root.querySelector("[data-send]")).toBeNull();
+    expect.soft(root.activeElement).toBe(root.querySelector('[slot="cancel"]'));
+    expect.soft(getComputedStyle(root.querySelector('[role="status"]')!).marginBottom).toBe("12px");
     expect(root.querySelector('[role="status"]')?.closest("wt-form-actions")).toBeNull();
     expect(sendProblemReport).toHaveBeenCalledExactlyOnceWith(
       "preview",
