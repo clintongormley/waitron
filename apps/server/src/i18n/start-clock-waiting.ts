@@ -87,7 +87,7 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
     keyLabel: "Chave mestra",
     keyRefused: "A chave mestra é incorrecta.",
     wrongKey: "A chave mestra é incorrecta. A chave esperada é a do {keyName}.",
-    keyContinue: "Continuar",
+    keyContinue: "Continúa",
     onBox: "Esta pantalla está no propio servidor, polo que a súa hora non conta.",
     setRefused: "Non se puido completar a solicitude. Téntao de novo.",
     setReasons: {

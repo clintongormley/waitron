@@ -38,8 +38,8 @@ export const ENVIRONMENT_RECOVERY_WORDS: Readonly<
   },
   "gl-ES": {
     unavailable: "Non se poden apartar estes ficheiros neste servidor. Non se cambiou nada.",
-    move: "Comezar de novo",
-    stop: "Parar",
+    move: "Comeza de novo",
+    stop: "Detén",
     stopped: "Non se cambiou nada.",
     detail:
       "Aparta os ficheiros deste local sen modificalos. O servidor inicia a configuración inicial, na que podes comezar de cero ou escoller outra copia de seguridade.",
@@ -95,8 +95,8 @@ export const RESTORE_DISCARD_WORDS = {
     stopped: "Nothing changed. This restore is still waiting.",
   },
   "gl-ES": {
-    move: "Descartar esta restauración",
-    stop: "Parar",
+    move: "Descarta esta restauración",
+    stop: "Detén",
     before:
       "Esta restauración aínda non comezou a copiar. Se a descartas, consérvase a base de datos que xa está neste servidor.",
     after:
@@ -167,8 +167,8 @@ export const BOOKINGS_RECOVERY_WORDS = {
       "Podes desactivar Reservas e tentar iniciar Waitron de novo. As reservas gardadas consérvanse neste servidor.",
     secureDetail:
       "Cómpre o contrasinal dun administrador activo. Un administrador sen contrasinal non pode usar esta acción.",
-    move: "Desactivar Reservas e volver iniciar",
-    stop: "Parar",
+    move: "Desactiva Reservas e volve iniciar",
+    stop: "Detén",
     wrong: "O contrasinal non pertence a ningún administrador activo.",
     unavailable: "Esta acción de recuperación non está dispoñible. Waitron non se reiniciou.",
     notFinished: "A recuperación de Reservas non rematou. Waitron non se reiniciou.",

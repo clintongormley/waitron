@@ -8,6 +8,19 @@ import {
 
 describe("stepped-down page wording", () => {
   it.each([
+    ["ca-ES", "Mantén aquest servidor encès", "accepti la diferència", "només"],
+    ["ca-ES-valencia", "Mantín este servidor encés", "accepte la diferència", "només"],
+    ["gl-ES", "Mantén este servidor acendido", "acepte a diferenza", "só está nel"],
+  ] as const)(
+    "keeps the conditions for returning records in %s",
+    (locale, power, payments, record) => {
+      const text = RESTRICTED_RETURN_WORDS[locale];
+      expect(text["needs-attention"]).toContain(power);
+      expect(text.clash).toContain(payments);
+      expect(text["record-clash"]).toContain(record);
+    },
+  );
+  it.each([
     [
       "en-GB",
       "This box no longer runs the venue",

@@ -36,6 +36,7 @@ export const RESTRICTED_PAGE_WORDS: Readonly<
   "ca-ES": catalanPage,
   "ca-ES-valencia": {
     ...catalanPage,
+    openDashboard: "Obri el tauler en el nou servidor principal.",
     title: "Este servidor ja no porta el local",
     failed: "No s’ha pogut mostrar esta pàgina.",
   },
@@ -101,19 +102,19 @@ export const RESTRICTED_RESET_WORDS: Readonly<
     ordered:
       "El servidor principal ha demanat que s’esborri aquest servidor. Aviat es reiniciarà com a servidor nou.",
     setAsideRefused:
-      "Aquest servidor no ha pogut desar els registres a part abans d’esborrar-se. No ha canviat res. El local funciona amb el nou servidor principal.",
+      "S’ha demanat que s’esborri aquest servidor, però no ha pogut apartar els registres i no s’ha canviat res. El local funciona amb el nou servidor principal.",
   },
   "ca-ES-valencia": {
     ordered:
       "El servidor principal ha demanat que s’esborre este servidor. Prompte es reiniciarà com a servidor nou.",
     setAsideRefused:
-      "Este servidor no ha pogut guardar els registres a banda abans d’esborrar-se. No ha canviat res. El local funciona amb el nou servidor principal.",
+      "S’ha demanat que s’esborre este servidor, però no ha pogut apartar els registres i no s’ha canviat res. El local funciona amb el nou servidor principal.",
   },
   "gl-ES": {
     ordered:
       "O servidor principal pediu que se borre este servidor. En breve reiniciarase como un servidor novo.",
     setAsideRefused:
-      "Este servidor non puido gardar os rexistros á parte antes de borrarse. Non se cambiou nada. O local funciona co novo servidor principal.",
+      "Pediuse que se borrase este servidor, pero non puido apartar os seus rexistros, polo que non se cambiou nada. O local funciona co novo servidor principal.",
   },
 };
 
@@ -136,13 +137,13 @@ const catalanReturn = {
   waiting: catalanSending,
   sending: catalanSending,
   "needs-attention":
-    "Aquest servidor encara no pot confirmar que el principal tingui tots els seus registres de facturació i hores treballades. Ho torna a provar automàticament.",
+    "Aquest servidor encara no pot confirmar que el principal tingui tots els seus registres de facturació i hores treballades. Mantén aquest servidor encès. Ho torna a provar automàticament.",
   clock:
-    "El rellotge del servidor principal va endarrerit respecte d’alguns registres de facturació d’aquest servidor. L’enviament es torna a provar automàticament.",
+    "El rellotge del servidor principal va endarrerit respecte d’alguns registres de facturació d’aquest servidor. El retorn es torna a provar automàticament.",
   clash:
-    "L’enviament s’ha aturat perquè alguns pagaments d’aquest servidor no coincideixen amb els del principal.",
+    "El retorn s’ha aturat perquè alguns pagaments d’aquest servidor no coincideixen amb els del principal. El retorn continua quan el servidor principal accepti la diferència i aquest servidor s’apagui i es torni a encendre.",
   "record-clash":
-    "L’enviament s’ha aturat perquè un registre de facturació d’aquest servidor entra en conflicte amb un del principal.",
+    "El retorn s’ha aturat perquè un registre de facturació d’aquest servidor entra en conflicte amb un del principal. El registre d’aquest servidor només es troba aquí.",
   "hours-refused":
     "El servidor principal ha rebut els registres de facturació d’aquest servidor, però no ha pogut desar algunes de les hores treballades.",
 };
@@ -188,13 +189,13 @@ export const RESTRICTED_RETURN_WORDS: Readonly<
     waiting: valencianSending,
     sending: valencianSending,
     "needs-attention":
-      "Este servidor encara no pot confirmar que el principal tinga tots els seus registres de facturació i hores treballades. Ho torna a provar automàticament.",
+      "Este servidor encara no pot confirmar que el principal tinga tots els seus registres de facturació i hores treballades. Mantín este servidor encés. Ho torna a provar automàticament.",
     clock:
-      "El rellotge del servidor principal va endarrerit respecte d’alguns registres de facturació d’este servidor. L’enviament es torna a provar automàticament.",
+      "El rellotge del servidor principal va endarrerit respecte d’alguns registres de facturació d’este servidor. El retorn es torna a provar automàticament.",
     clash:
-      "L’enviament s’ha aturat perquè alguns pagaments d’este servidor no coincidixen amb els del principal.",
+      "El retorn s’ha aturat perquè alguns pagaments d’este servidor no coincidixen amb els del principal. El retorn continua quan el servidor principal accepte la diferència i este servidor s’apague i es torne a encendre.",
     "record-clash":
-      "L’enviament s’ha aturat perquè un registre de facturació d’este servidor entra en conflicte amb un del principal.",
+      "El retorn s’ha aturat perquè un registre de facturació d’este servidor entra en conflicte amb un del principal. El registre d’este servidor només es troba ací.",
     "hours-refused":
       "El servidor principal ha rebut els registres de facturació d’este servidor, però no ha pogut guardar algunes de les hores treballades.",
   },
@@ -202,13 +203,13 @@ export const RESTRICTED_RETURN_WORDS: Readonly<
     waiting: galicianSending,
     sending: galicianSending,
     "needs-attention":
-      "Este servidor aínda non pode confirmar que o principal teña todos os seus rexistros de facturación e horas traballadas. Vólveo intentar automaticamente.",
+      "Este servidor aínda non pode confirmar que o principal teña todos os seus rexistros de facturación e horas traballadas. Mantén este servidor acendido. Vólveo intentar automaticamente.",
     clock:
-      "O reloxo do servidor principal vai atrasado respecto dalgúns rexistros de facturación deste servidor. O envío volverase intentar automaticamente.",
+      "O reloxo do servidor principal vai atrasado respecto dalgúns rexistros de facturación deste servidor. A devolución volverase intentar automaticamente.",
     clash:
-      "O envío detívose porque algúns pagamentos deste servidor non coinciden cos do principal.",
+      "A devolución detívose porque algúns pagamentos deste servidor non coinciden cos do principal. A devolución continúa cando o servidor principal acepte a diferenza e este servidor se apague e se acenda de novo.",
     "record-clash":
-      "O envío detívose porque un rexistro de facturación deste servidor entra en conflito cun do principal.",
+      "A devolución detívose porque un rexistro de facturación deste servidor entra en conflito cun do principal. O rexistro deste servidor só está nel.",
     "hours-refused":
       "O servidor principal recibiu os rexistros de facturación deste servidor, pero non puido gardar algunhas das horas traballadas.",
   },
@@ -364,7 +365,7 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
         "Descarga os rexistros de facturación deste servidor que o novo servidor principal non ten.",
       waiting:
         "Se outro servidor se fixo cargo do local mentres este estaba apagado ou sen conexión, pode que este teña datos que o outro non ten. Para conservalos, descárgaos aquí antes de borrar este servidor.",
-      action: "Descargar",
+      action: "Descarga",
       insecure: "Non se poden descargar os datos deste servidor por HTTP.",
       wipeUnderWay: "Estanse a borrar os datos deste servidor e xa non se poden descargar.",
       otherPage: "A solicitude de descarga procede doutra páxina. Non se cambiou nada.",

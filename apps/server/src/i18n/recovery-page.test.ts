@@ -14,7 +14,7 @@ describe("recovery page wording", () => {
     /whoever installed|quien instaló|support|soporte|suport|(?:qui|persona que) (?:l[’'])?(?:va|ha) instal·l/i;
   const locales = ["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"] as const;
   it.each([
-    ["gl-ES", "Waitron non se iniciou", "Tentar de novo o inicio normal"],
+    ["gl-ES", "Waitron non se iniciou", "Volve tentar un arranque normal"],
     ["en-GB", "Waitron did not start", "Retry a normal boot"],
     ["es-ES", "Waitron no ha arrancado", "Reintentar un arranque normal"],
     ["ca-ES", "Waitron no s’ha iniciat", "Torna a provar l’inici normal"],

@@ -400,11 +400,12 @@ const answerFor = lang => document.getElementById("answer-" + lang).content;
 const nav = document.querySelector(".box-languages");
 const languages = nav.querySelectorAll("button");
 for (const button of languages) button.addEventListener("click", () => {
-  if (button.lang === document.documentElement.lang) return;
+  const previous = nav.querySelector('button[aria-pressed="true"]');
+  if (button === previous) return;
   const shown = document.querySelector("#box-answer");
   shown.replaceWith(answerFor(button.lang).firstElementChild);
-  answerFor(document.documentElement.lang).append(shown);
-  document.documentElement.lang = button.lang;
+  answerFor(previous.lang).append(shown);
+  document.documentElement.lang = button.dataset.answerLang ?? button.lang;
   nav.setAttribute("aria-label", button.dataset.navLabel);
   document.title = document.querySelector("#box-answer h1").textContent;
   for (const choice of languages) choice.setAttribute("aria-pressed", String(choice === button));
@@ -429,8 +430,11 @@ export function renderBoxMessage(
   const links = choice instanceof URLSearchParams;
   const languages = BOX_LANGUAGES.map(({ code: lang, label }) => {
     const active = lang === locale;
-    if (!links)
-      return `<button type="button" lang="${lang}" data-nav-label="${languageLabel(lang)}" aria-pressed="${active}">${label}</button>`;
+    if (!links) {
+      const language = messageLocale(lang);
+      const fallback = language === lang ? "" : ' data-answer-lang="' + language + '"';
+      return `<button type="button" lang="${lang}" data-nav-label="${languageLabel(language)}"${fallback} aria-pressed="${active}">${label}</button>`;
+    }
     if (active) return `<span lang="${lang}">${label}</span>`;
     const params = new URLSearchParams(choice);
     params.set(BOX_LANGUAGE, lang);

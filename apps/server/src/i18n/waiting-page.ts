@@ -14,7 +14,7 @@ export const BUCKET_WAIT_WORDS = {
   },
   "gl-ES": {
     title: "Agardando pola localización das copias de seguridade",
-    body: "Este servidor está a comprobar a copia de seguridade antes de aceptar vendas ou enviar rexistros a Facenda. A comprobación pode tardar ata un minuto.",
+    body: "Este servidor está a comprobar a copia de seguridade antes de aceptar vendas ou enviar rexistros á Axencia Tributaria. A comprobación pode tardar ata un minuto.",
   },
   "es-ES": {
     title: "Esperando a la ubicación de la copia de seguridad",
@@ -46,8 +46,8 @@ export const SHUTDOWN_WAIT_WORDS = {
   "gl-ES": {
     title: "Este servidor está detido",
     body: "Un administrador apagou este servidor. Inicia sesión para seguir vendendo aquí ou mantelo detido. Se outro servidor tomou o relevo, mantén este detido para conservar xuntas as vendas e os rexistros fiscais.",
-    carry: "Seguir vendendo neste servidor",
-    keep: "Mantelo detido",
+    carry: "Segue vendendo neste servidor",
+    keep: "Manteno detido",
     kept: "Este servidor seguirá detido.",
   },
   "es-ES": {
@@ -235,7 +235,7 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
   "gl-ES": {
     title: ["Este servidor agarda por ", ""],
     body: [
-      "Non aceptará vendas nin enviará nada a Facenda ata saber se ",
+      "Non aceptará vendas nin enviará nada á Axencia Tributaria ata saber se ",
       " tomou o relevo. Vólveo comprobar cada 15 segundos.",
     ],
     otherBox: "o outro servidor",
@@ -243,7 +243,7 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
       heading: "Continúa como servidor principal",
       bucketMain:
         "Outro servidor publicou unha copia de seguridade asinada máis recente para este local. Este servidor non pode continuar como servidor principal.",
-      openMain: "Abrir o outro servidor",
+      openMain: "Abre o outro servidor",
       intro: [
         "Só se ",
         " está apagado. Este servidor volve aceptar vendas, pero detense se a copia de seguridade confirma que outro servidor tomou o relevo. A próxima vez que se reinicie volverá preguntarlle ao outro servidor.",
@@ -273,11 +273,11 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
       unavailable: "Non se puido amosar o formulario para continuar como servidor principal.",
       failed: "Non se puido completar a solicitude. Téntao de novo.",
       knownHandover: [
-        "Este servidor xa lle cedeu o control a ",
+        "Este servidor xa lle traspasou o local a ",
         ". Non pode continuar como servidor principal.",
       ],
-      back: "Volver ao estado deste servidor",
-      knownTitle: "Este servidor xa cedeu o control",
+      back: "Volve ao estado deste servidor",
+      knownTitle: "Este servidor xa traspasou o local",
       restartingTitle: "Este servidor estase a reiniciar",
       restarting:
         "Outro servidor tomou o relevo ou este servidor estase a apagar, polo que non continuou. Non se rexistrou nada.",

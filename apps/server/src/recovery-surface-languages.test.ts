@@ -110,7 +110,7 @@ it("switches the Move refusal and the recorded folder without replaying either s
       const button = page.locator('button[lang="' + tag + '"]');
       if (!initial) await button.click();
       initial = false;
-      expect(await page.locator("html").getAttribute("lang")).toBe(tag);
+      expect(await page.locator("html").getAttribute("lang")).toBe(tag === "eu-ES" ? "en-GB" : tag);
       expect(await button.getAttribute("aria-pressed")).toBe("true");
       const language = tag === "eu-ES" ? "en-GB" : tag;
       const heading = RECOVERY_PAGE_WORDS[language].heading;

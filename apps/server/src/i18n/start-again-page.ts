@@ -130,15 +130,15 @@ export const START_AGAIN_PAGE_WORDS: Readonly<Record<WaitingUiLocale, StartAgain
     more: (n) => "e " + n + " máis",
     password: "Contrasinal de administrador",
     choiceLegend: "Que debe facer o servidor?",
-    keepTitle: "Conservar todo e parar.",
+    keepTitle: "Consérvao todo e detén.",
     keepDetail:
       "Non se move nada. Esta páxina seguirá aquí ata que se reinstale Waitron neste servidor.",
-    moveTitle: "Apartar estes ficheiros e rematar «Comezar de novo».",
+    moveTitle: "Aparta estes ficheiros e remata «Comeza de novo».",
     moveDetail:
       "Os ficheiros móvense sen cambios a un cartafol novo do servidor e elimínase o resto da configuración interrompida. Despois, o servidor inicia unha nova configuración inicial, na que podes recuperar unha copia de seguridade ou configurar o servidor de novo.",
     moveUnsent:
       "Se estes ficheiros pertencen a un local que fixo vendas, os rexistros de facturación que aínda non enviara á AEAT seguirán sen enviarse. O servidor non envía nada dos ficheiros apartados.",
-    continue: "Continuar",
+    continue: "Continúa",
     insecureForm: "Non se pode escoller esta opción por HTTP.",
     choiceMissing: "Non se escolleu ningunha opción.",
     wrongPassword:
@@ -158,11 +158,11 @@ export const START_AGAIN_PAGE_WORDS: Readonly<Record<WaitingUiLocale, StartAgain
     diskFull:
       "O disco do servidor está cheo e non se puido gardar a elección. Non se moveu nada. Se reinstalas Waitron, o servidor comeza de cero e pérdese todo, incluídos estes ficheiros, salvo que despois restaures unha copia de seguridade.",
     moveUnavailable:
-      "Non se poden apartar estes ficheiros neste servidor. O sistema trata o cartafol no que están e o dos ficheiros apartados como discos distintos e «Comezar de novo» nunca copia estes ficheiros. Non se cambiou nada.",
+      "Non se poden apartar estes ficheiros neste servidor. O sistema trata o cartafol no que están e o dos ficheiros apartados como discos distintos e «Comeza de novo» nunca copia estes ficheiros. Non se cambiou nada.",
     notSaved: "O servidor non puido gardar a elección. Non se moveu nada.",
-    notFinished: "«Comezar de novo» non puido rematar. Os ficheiros atopados seguen intactos.",
+    notFinished: "«Comeza de novo» non puido rematar. Os ficheiros atopados seguen intactos.",
     moved: (folder) =>
-      "«Comezar de novo» rematou. Os ficheiros están en " +
+      "«Comeza de novo» rematou. Os ficheiros están en " +
       folder +
       ". Waitron estase a reiniciar para unha nova configuración inicial. Volve cargar esta páxina dentro dun minuto.",
   },

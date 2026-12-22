@@ -130,7 +130,7 @@ export const RECOVERY_PAGE_WORDS: Readonly<Record<WaitingUiLocale, RecoveryPageW
   "gl-ES": {
     heading: "Waitron non se iniciou",
     stoppedHeading: "Waitron detívose",
-    retry: "Tentar de novo o inicio normal",
+    retry: "Volve tentar un arranque normal",
     details: "Detalles",
     logTail: "Final do rexistro",
     lastFailure: (at) => "Por que fallou o último inicio (" + at + ")",
@@ -148,7 +148,7 @@ export const RECOVERY_PAGE_WORDS: Readonly<Record<WaitingUiLocale, RecoveryPageW
     unknownSpace: "descoñecido",
     missingTriggers: (names) => ["Disparadores que faltan", names],
     changedTriggers: (names) => ["Disparadores modificados", names],
-    lastError: (code, at) => ["Último erro", code + " ás " + at],
+    lastError: (code, at) => ["Último erro", code + ", data: " + at],
     noCode: "ningún",
     noTime: "nunca",
     noLog: "(aínda non hai rexistro)",
@@ -425,7 +425,7 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   },
   "setup.environment_move_unfinished": {
     ...regional(
-      "«Comezar de novo» aínda non rematou.",
+      "«Comeza de novo» aínda non rematou.",
       "Pode que xa se apartasen algúns ficheiros. Cada vez que se inicia, o servidor tenta rematar o traslado rexistrado antes da configuración inicial.",
       "«Torna a començar» no ha acabat.",
       "Potser ja hi ha fitxers apartats. Cada cop que s’inicia, el servidor intenta acabar el trasllat registrat abans de la configuració inicial.",
@@ -520,7 +520,7 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   "node.membership_missing": {
     ...regional(
       "Este servidor perdeu a lista de servidores",
-      "A falta da lista indica un fallo de Waitron ou do almacenamento deste servidor. Mentres falte, o servidor non vende nin envía rexistros a Facenda.",
+      "A falta da lista indica un fallo de Waitron ou do almacenamento deste servidor. Mentres falte, o servidor non vende nin envía rexistros á Axencia Tributaria.",
       "El servidor ha perdut la llista de servidors",
       "La pèrdua de la llista indica un error de Waitron o de l’emmagatzematge del servidor. Sense la llista, el servidor no ven ni envia registres a l’AEAT.",
     ),
@@ -538,7 +538,7 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   "node.state_missing": {
     ...regional(
       "Este servidor perdeu o rexistro que o identifica",
-      "O servidor conserva os datos do local pero perdeu a súa función. Non pode vender nin enviar rexistros a Facenda.",
+      "O servidor conserva os datos do local pero perdeu a súa función. Non pode vender nin enviar rexistros á Axencia Tributaria.",
       "El servidor ha perdut el registre que l’identifica",
       "El servidor té les dades del local però ha perdut la funció assignada. No pot vendre ni enviar registres a l’AEAT.",
     ),
@@ -556,7 +556,7 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   "node.emergency_copy_unactivated": {
     ...regional(
       "Este servidor contén unha copia de emerxencia do local que non pode usar neste inicio",
-      "A copia aínda non se activou ou este inicio non usa a identidade propia da copia. O servidor non vende nin envía nada a Facenda. «Tentar de novo o inicio normal» volve iniciar o servidor, que se detén aquí ata que a copia se active e se inicie coa súa propia identidade.",
+      "A copia aínda non se activou ou este inicio non usa a identidade propia da copia. O servidor non vende nin envía nada á Axencia Tributaria. «Volve tentar un arranque normal» volve iniciar o servidor, que se detén aquí ata que a copia se active e se inicie coa súa propia identidade.",
       "El servidor té una còpia d’emergència del local que no pot fer servir en iniciar-se",
       "La còpia encara no s’ha activat o l’inici no fa servir la identitat de la còpia. El servidor no ven ni envia res a l’AEAT. «Torna a provar l’inici normal» reinicia el servidor, però es torna a aturar aquí fins que s’activi la còpia i s’iniciï amb la seva identitat.",
       {
@@ -666,8 +666,8 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   // These four name no next step beyond the retry: Waitron's own steps should not produce them.
   "handover.accepted_copy_missing": {
     ...regional(
-      "A copia do local que aceptou este servidor xa non está no disco.",
-      "Hai un fallo en Waitron ou no disco deste servidor. Sen a copia, o servidor non pode tomar o relevo. O servidor anterior deixou de enviar rexistros a Facenda e segue detido.",
+      "A copia do local que este servidor aceptou xa non está no disco.",
+      "Hai un fallo en Waitron ou no disco deste servidor. Sen a copia, o servidor non pode tomar o relevo. O servidor anterior renunciou a enviar rexistros á Axencia Tributaria e segue detido.",
       "La còpia del local que el servidor va acceptar ja no és al disc.",
       "Hi ha un error de Waitron o del disc del servidor. El servidor no pot agafar el relleu sense la còpia. El servidor anterior ha renunciat a enviar registres a l’AEAT i continua fora de servei.",
     ),
@@ -684,8 +684,8 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   },
   "handover.copy_mismatch": {
     ...regional(
-      "A copia do local que aceptou este servidor cambiou no disco.",
-      "Hai un fallo en Waitron ou no disco deste servidor. O servidor non colocou a copia no seu sitio e a súa base de datos segue intacta. O servidor anterior deixou de enviar rexistros a Facenda e segue detido.",
+      "A copia do local que este servidor aceptou cambiou no disco.",
+      "Hai un fallo en Waitron ou no disco deste servidor. O servidor non colocou a copia no seu sitio e a súa base de datos segue intacta. O servidor anterior renunciou a enviar rexistros á Axencia Tributaria e segue detido.",
       "La còpia del local que el servidor va acceptar ha canviat al disc.",
       "Hi ha un error de Waitron o del disc del servidor. El servidor no ha col·locat la còpia i la base de dades pròpia no ha canviat. El servidor anterior ha renunciat a enviar registres a l’AEAT i continua fora de servei.",
     ),
@@ -703,7 +703,7 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   "handover.preparation_state_unusable": {
     ...regional(
       "Este servidor non pode rexistrar as seleccións do servidor anterior, polo que non tomou o relevo.",
-      "Hai un fallo en Waitron ou no disco deste servidor. O ficheiro de preparación de módulos non se pode ler ou está demasiado cheo. Sen esas seleccións, o servidor podería reutilizar un nome que xa usou o anterior. O servidor anterior deixou de enviar rexistros a Facenda e segue detido.",
+      "Hai un fallo en Waitron ou no disco deste servidor. O ficheiro de preparación de módulos non se pode ler ou está demasiado cheo. Sen esas seleccións, o servidor podería reutilizar un nome que xa usou o anterior. O servidor anterior renunciou a enviar rexistros á Axencia Tributaria e segue detido.",
       "El servidor no pot registrar les opcions del servidor anterior i no ha agafat el relleu.",
       "Hi ha un error de Waitron o del disc del servidor. El fitxer de preparació dels mòduls no es pot llegir o és massa ple. Sense les opcions, el servidor podria tornar a fer servir un nom que el servidor anterior ja havia utilitzat. El servidor anterior ha renunciat a enviar registres a l’AEAT i continua fora de servei.",
     ),
@@ -722,7 +722,7 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   "handover.placement_failed": {
     ...regional(
       "Este servidor non puido colocar no seu sitio a copia do local que aceptou.",
-      "Hai un fallo en Waitron ou no disco deste servidor. Consérvase a copia. O servidor anterior deixou de enviar rexistros a Facenda e segue detido.",
+      "Hai un fallo en Waitron ou no disco deste servidor. Consérvase a copia. O servidor anterior renunciou a enviar rexistros á Axencia Tributaria e segue detido.",
       "El servidor no ha pogut col·locar la còpia del local que va acceptar.",
       "Hi ha un error de Waitron o del disc del servidor. Es conserva la còpia. El servidor anterior ha renunciat a enviar registres a l’AEAT i continua fora de servei.",
     ),
@@ -740,7 +740,7 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   "handover.placement_no_room": {
     ...regional(
       "Non hai espazo no disco deste servidor para a copia do local que aceptou.",
-      "Cómpre espazo para outra copia completa do local. Os detalles de abaixo indican cantos bytes fan falta. Waitron non pode liberar máis espazo por si só. Consérvase a copia. O servidor anterior deixou de enviar rexistros a Facenda e segue detido.",
+      "Cómpre espazo para outra copia completa do local. Os detalles de abaixo indican cantos bytes fan falta. Waitron non pode liberar máis espazo por si só. Consérvase a copia. O servidor anterior renunciou a enviar rexistros á Axencia Tributaria e segue detido.",
       "Al disc del servidor no hi ha espai per a la còpia del local que va acceptar.",
       "Cal espai per a una altra còpia completa del local. Els detalls indiquen quants bytes calen. Waitron no pot alliberar més espai per si sol. Es conserva la còpia. El servidor anterior ha renunciat a enviar registres a l’AEAT i continua fora de servei.",
     ),
@@ -894,7 +894,7 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   },
   "setup.start_again_incomplete": {
     ...regional(
-      "«Comezar de novo» non rematou. O servidor atopou ficheiros inesperados ou non puido ler ou borrar algún deles.",
+      "«Comeza de novo» non rematou. O servidor atopou ficheiros inesperados ou non puido ler ou borrar algún deles.",
       "O servidor non modificou os ficheiros inesperados porque poden corresponder a un local restaurado desde unha copia de seguridade. Se reinstalas Waitron, o servidor comeza de cero e pérdese todo.",
       "«Torna a començar» no ha acabat. El servidor ha trobat fitxers inesperats o no ha pogut llegir o eliminar un fitxer.",
       "El servidor no ha modificat els fitxers inesperats perquè podrien correspondre a un local restaurat des d’una còpia de seguretat. Si tornes a instal·lar Waitron, el servidor comença de zero i es perd tot.",
@@ -914,8 +914,8 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   },
   "setup.start_again_files_found": {
     ...regional(
-      "«Comezar de novo» non rematou e o servidor atopou ficheiros inesperados.",
-      "Interrompeuse un intento anterior de «Comezar de novo». Desde entón apareceron ficheiros que non creou «Comezar de novo». Poden corresponder a un local restaurado desde unha copia de seguridade. O servidor non os modificou.",
+      "«Comeza de novo» non rematou e o servidor atopou ficheiros inesperados.",
+      "Interrompeuse un intento anterior de «Comeza de novo». Desde entón apareceron ficheiros que non creou «Comeza de novo». Poden corresponder a un local restaurado desde unha copia de seguridade. O servidor non os modificou.",
       "«Torna a començar» no ha acabat i el servidor ha trobat fitxers inesperats.",
       "Una operació anterior de «Torna a començar» es va interrompre. Des d’aleshores han aparegut fitxers que no ha creat l’operació. Podrien correspondre a un local restaurat des d’una còpia de seguretat. El servidor no els ha modificat.",
     ),
@@ -932,7 +932,7 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   },
   "setup.start_again_kept": {
     ...regional(
-      "«Comezar de novo» non rematou e conservouse todo o contido do servidor.",
+      "«Comeza de novo» non rematou e conservouse todo o contido do servidor.",
       "Non se moveu nada. Esta páxina seguirá aquí ata que se reinstale Waitron neste servidor. Ao reinstalar Waitron pérdese todo o contido do servidor, incluídos os ficheiros conservados.",
       "«Torna a començar» no ha acabat i s’ha conservat tot el contingut del servidor.",
       "No s’ha mogut res. La pàgina es manté fins a la reinstal·lació de Waitron al servidor. Si es torna a instal·lar, es perd tot el contingut del servidor, inclosos els fitxers conservats.",
@@ -950,8 +950,8 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   },
   "setup.start_again_move_unfinished": {
     ...regional(
-      "«Comezar de novo» non rematou de apartar os ficheiros.",
-      "Pode que algúns ficheiros xa estean no cartafol de ficheiros apartados. Non se borrou ningún. «Tentar de novo o inicio normal» remata de mover os ficheiros e inicia unha nova configuración inicial. Ao reinstalar Waitron pérdese todo o contido do servidor, incluídos os ficheiros apartados.",
+      "«Comeza de novo» non rematou de apartar os ficheiros.",
+      "Pode que algúns ficheiros xa estean no cartafol de ficheiros apartados. Non se borrou ningún. «Volve tentar un arranque normal» remata de mover os ficheiros e inicia unha nova configuración inicial. Ao reinstalar Waitron pérdese todo o contido do servidor, incluídos os ficheiros apartados.",
       "«Torna a començar» no ha acabat d’apartar els fitxers.",
       "Potser ja hi ha fitxers a la carpeta de fitxers apartats. Tots continuen al servidor. «Torna a provar l’inici normal» acaba de moure els fitxers i inicia una nova configuració inicial. Si tornes a instal·lar Waitron, es perd tot el contingut del servidor, inclosos els fitxers apartats.",
     ),

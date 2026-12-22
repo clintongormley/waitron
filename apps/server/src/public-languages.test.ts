@@ -69,6 +69,7 @@ it.each([...previewLocales, "en", "gl-ES"] as const)(
     expect(response.status).toBe(200);
     const html = await response.text();
     if (preview) {
+      expect(html).toContain('<html lang="en">');
       expect(html).toContain('href="?lang=gl-ES" lang="gl-ES">Galego</a>');
       expect(html).toContain(CONNECTION_TEXT.en.title);
       return;
@@ -103,9 +104,10 @@ it.each([...previewLocales, "gl-ES"] as const)(
     const legal = new Hono();
     mountDeclarationPages(legal, { root: join(empty, "absent"), build: "preview" }, vi.fn());
     const response = await legal.request("/legal/declaration", { headers });
-    expect(await response.text()).toContain(
-      DECLARATION_PAGE_WORDS[locale === "gl-ES" ? "en" : locale].noneTitle,
-    );
+    const html = await response.text();
+    const lang = locale === "gl-ES" ? "en" : locale;
+    expect(html).toContain('<html lang="' + lang + '">');
+    expect(html).toContain(DECLARATION_PAGE_WORDS[lang].noneTitle);
   },
 );
 
