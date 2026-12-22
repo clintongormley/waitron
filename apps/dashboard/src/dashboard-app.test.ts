@@ -11121,9 +11121,12 @@ describe("the nav search", () => {
     const status = emptyStatus(el)!;
     expect(status.getAttribute("role")).toBe("status");
     expect(status.textContent!.trim()).toBe("No pages match.");
+    expect(getComputedStyle(status).textAlign).toBe("center");
 
     await search(el, "print");
     expect(emptyStatus(el)?.textContent?.trim() ?? "").toBe("");
+    expect(emptyStatus(el)).toBe(status);
+    expect(status.offsetHeight).toBe(0);
   });
 
   it("opens the first match on Enter, closes the drawer and clears the term", async () => {

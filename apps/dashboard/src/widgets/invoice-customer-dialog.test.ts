@@ -294,9 +294,12 @@ describe.each([
     await press(el);
     await expect
       .poll(() =>
-        el.shadowRoot!.querySelector("[role=status][data-test=none]")?.textContent?.trim(),
+        el.shadowRoot!.querySelector("[data-test=none] [role=status]")?.textContent?.trim(),
       )
       .toBe(words["invoice_customer.none"]);
+    expect(
+      getComputedStyle(el.shadowRoot!.querySelector("[data-test=none] [role=status]")!).textAlign,
+    ).toBe("center");
     expect(el.shadowRoot!.querySelector("[data-test=download]")).toBeNull();
     expect(el.shadowRoot!.querySelector("wt-data-table")).toBeNull();
   });

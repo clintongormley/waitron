@@ -1,3 +1,4 @@
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
@@ -65,6 +66,7 @@ export class InvoiceCustomerDialog extends LitElement {
   }
   static override styles = [
     baseStyles,
+    emptyReadMessageStyles,
     formMessageStyles,
     css`
       :host {
@@ -332,9 +334,9 @@ export class InvoiceCustomerDialog extends LitElement {
     const found = this.found;
     if (found === null) return nothing;
     if (found.invoices.length === 0)
-      return html`<p role="status" data-test="none">
-        ${t(this.identifierType === "tax-number" ? "invoice_customer.none" : "invoice_customer.none_document")}
-      </p>`;
+      return html`<div data-test="none">
+        ${emptyReadMessage(t(this.identifierType === "tax-number" ? "invoice_customer.none" : "invoice_customer.none_document"))}
+      </div>`;
     return html`<p role="status" data-test="count">
         ${countOf("invoice_customer.count", found.invoices.length)}
       </p>

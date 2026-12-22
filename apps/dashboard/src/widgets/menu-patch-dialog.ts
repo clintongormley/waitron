@@ -1049,7 +1049,7 @@ export class MenuPatchDialog extends LitElement {
         ></wt-input>
         ${
           shown.length === 0
-            ? html`<p class="message" data-test="no-matches">${t("menu_patch.no_matches")}</p>`
+            ? emptyReadMessage(t("menu_patch.no_matches"))
             : html`<nav aria-label=${t("menu_patch.tree")} data-test="tree">
                 ${renderPatchTree(shown, { picked: this.picked, marked, changed: (target) => this.#draft!.changed(target), pick: (target) => this.#pick(target) })}
               </nav>`

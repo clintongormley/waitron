@@ -288,8 +288,11 @@ it("narrows the tree to the items whose name matches the search, keeping their p
   expect(treeLabels(el)).toEqual(["Extras and options", "Toppings", "Bread"]);
   await type(el, "wt-input", "menu-patch-search", "nothing like it");
   expect(treeLabels(el)).toEqual([]);
-  expect(el.shadowRoot!.querySelector('[data-test="no-matches"]')!.textContent!.trim()).toBe(
-    "No items match the search.",
+  expect(
+    el.shadowRoot!.querySelector(".empty-read-message[role=status]")!.textContent!.trim(),
+  ).toBe("No items match the search.");
+  expect(getComputedStyle(el.shadowRoot!.querySelector(".empty-read-message")!).textAlign).toBe(
+    "center",
   );
 });
 
