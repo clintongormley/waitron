@@ -1258,3 +1258,280 @@ describe("SumUp history transport", () => {
     await expect(client.historyPage("limit=100")).rejects.toThrow();
   });
 });
+
+describe("SumUp hosted checkout", () => {
+  const checkoutId = "5350a285-d50c-4500-8976-013b0069ba99";
+  const url = "https://checkout.sumup.com/pay/c-" + checkoutId;
+  const saved = { paymentRef: "order+1", amount: decimal("12.30"), currency: "EUR" };
+  const known = { ...saved, checkoutId };
+  const start = {
+    ...saved,
+    redirectUrl: "https://venue.example/back",
+    returnUrl: "https://venue.example/event",
+  };
+  const money = { merchant_code: "MC", amount: 12.3, currency: "EUR" };
+  const page = {
+    ...money,
+    id: checkoutId,
+    checkout_reference: saved.paymentRef,
+    hosted_checkout_url: url,
+    transactions: [],
+    status: "PENDING",
+  };
+  const success = { ...money, id: "txn", status: "SUCCESSFUL" };
+  const declined = { ...money, id: "first", status: "FAILED" };
+  const paid = {
+    ...page,
+    status: "PAID",
+    transaction_id: "txn",
+    transactions: [success, declined],
+  };
+  const capture = { checkoutId, state: "paid", externalRef: "txn" };
+
+  function setup(...responses: Response[]) {
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => {
+      const response = responses.shift();
+      if (!response) throw new Error("unexpected request");
+      return response;
+    });
+    const { hosted } = sumupClient({ apiKey: "test", merchantCode: "MC", fetch });
+    expect(hosted).toBeDefined();
+    return { hosted, fetch };
+  }
+
+  it("opens SumUp's page with the saved reference and major units", async () => {
+    const { hosted, fetch } = setup(Response.json(page, { status: 201 }));
+    expect(await hosted.initiate(start)).toEqual({
+      checkoutId,
+      state: "pending",
+      declined: false,
+      url,
+    });
+    expect(fetch).toHaveBeenCalledWith(
+      "https://api.sumup.com/v0.1/checkouts",
+      expect.objectContaining({ method: "POST", redirect: "manual" }),
+    );
+    expect(JSON.parse(String(fetch.mock.calls[0]![1]!.body))).toEqual({
+      ...money,
+      checkout_reference: saved.paymentRef,
+      hosted_checkout: { enabled: true },
+      redirect_url: start.redirectUrl,
+      return_url: start.returnUrl,
+    });
+  });
+
+  it("opens a page with a language query without a notification address", async () => {
+    const localized = url + "?lang=es";
+    const { hosted, fetch } = setup(
+      Response.json({ ...page, hosted_checkout_url: localized }, { status: 201 }),
+    );
+    expect(await hosted.initiate({ ...saved, redirectUrl: start.redirectUrl })).toEqual({
+      checkoutId,
+      state: "pending",
+      declined: false,
+      url: localized,
+    });
+    expect(JSON.parse(String(fetch.mock.calls[0]![1]!.body))).not.toHaveProperty("return_url");
+  });
+
+  it.each([{ paymentRef: " " }, { amount: decimal("0.00") }])(
+    "rejects invalid payment %j before sending",
+    async (change) => {
+      const { hosted, fetch } = setup(Response.json(page, { status: 201 }));
+      await expect(hosted.initiate({ ...start, ...change })).rejects.toThrow(/invalid request/);
+      expect(fetch).not.toHaveBeenCalled();
+    },
+  );
+
+  it("recovers a duplicate by reference even after the page was paid", async () => {
+    const { hosted, fetch } = setup(Response.json({}, { status: 409 }), Response.json([paid]));
+    expect(await hosted.initiate(start)).toEqual(capture);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenLastCalledWith(
+      "https://api.sumup.com/v0.1/checkouts?checkout_reference=order%2B1",
+      expect.objectContaining({ method: "GET" }),
+    );
+  });
+
+  it("keeps the same page after a decline and uses the successful transaction for refunds", async () => {
+    const { hosted, fetch } = setup(
+      Response.json({ ...page, status: "FAILED", transactions: [declined] }),
+      Response.json(paid),
+    );
+    expect(await hosted.lookup(known)).toEqual({
+      checkoutId,
+      state: "pending",
+      declined: true,
+      url,
+    });
+    expect(await hosted.lookup(known)).toEqual(capture);
+    expect(fetch).toHaveBeenCalledWith(
+      "https://api.sumup.com/v0.1/checkouts/" + checkoutId,
+      expect.objectContaining({ method: "GET" }),
+    );
+  });
+
+  it.each([
+    { merchant_code: "other" },
+    { currency: "USD" },
+    { amount: 12.301 },
+    { id: "other" },
+    { checkout_reference: "another" },
+    { transaction_id: "another" },
+    { transactions: [] },
+    { transactions: [success, success] },
+    ...[{ id: "" }, { merchant_code: "other" }, { currency: "USD" }, { amount: 12.31 }].map(
+      (change) => ({ transactions: [{ ...success, ...change }] }),
+    ),
+    { status: "EXPIRED" },
+    { status: "UNKNOWN", transactions: [] },
+    { status: "EXPIRED", transactions: null },
+  ])("rejects inconsistent payment evidence %j", async (change) => {
+    const { hosted } = setup(Response.json({ ...paid, ...change }));
+    await expect(hosted.lookup(known)).rejects.toThrow(/checkout/);
+  });
+
+  it.each([
+    "https://elsewhere.example/pay/c-" + checkoutId,
+    "http://checkout.sumup.com/pay/c-" + checkoutId,
+    "https://checkout.sumup.com/pay/c-other",
+    "",
+  ])("does not return an unrelated page %s", async (hosted_checkout_url) => {
+    const { hosted } = setup(Response.json({ ...page, hosted_checkout_url }, { status: 201 }));
+    await expect(hosted.initiate(start)).rejects.toThrow(/checkout/);
+  });
+
+  it("keeps a bank check visible after a lost reply even without a usable link", async () => {
+    const { hosted } = setup(
+      Response.json([
+        { ...page, hosted_checkout_url: null, transactions: [{ status: "PENDING" }] },
+      ]),
+    );
+    await expect(hosted.lookup(saved)).resolves.toEqual({
+      checkoutId,
+      state: "pending",
+      declined: false,
+    });
+  });
+
+  it.each([12.301, 0, -1, "13", 1e15])(
+    "rejects a malformed charge even when both amounts are %j",
+    async (amount) => {
+      const { hosted } = setup(
+        Response.json({ ...paid, amount, transactions: [{ ...success, amount }] }),
+      );
+      await expect(hosted.lookup(known)).rejects.toThrow("inconsistent response");
+    },
+  );
+
+  it("preserves a wrong-amount charge when recovering a duplicate", async () => {
+    const wrong = { ...paid, amount: 13, transactions: [{ ...success, amount: 13 }] };
+    const { hosted } = setup(Response.json({}, { status: 409 }), Response.json([wrong]));
+    await expect(hosted.initiate(start)).rejects.toMatchObject({
+      name: "CheckoutAmountMismatch",
+      checkoutId,
+      externalRef: "txn",
+      amount: decimal("13.00"),
+    });
+  });
+
+  it("distinguishes a matching charge for the wrong amount from an unrelated payment", async () => {
+    const wrong = { ...paid, amount: 13, transactions: [{ ...success, amount: 13 }] };
+    const { hosted } = setup(
+      Response.json(wrong),
+      Response.json({ ...wrong, merchant_code: "another" }),
+    );
+    await expect(hosted.lookup(known)).rejects.toMatchObject({
+      name: "CheckoutAmountMismatch",
+      checkoutId,
+      externalRef: "txn",
+      amount: decimal("13.00"),
+      currency: "EUR",
+    });
+    await expect(hosted.lookup(known)).rejects.toThrow("inconsistent response");
+  });
+
+  it.each([
+    null,
+    { ...page, id: "..", status: "EXPIRED" },
+    { ...paid, transaction_id: " ", transactions: [{ ...success, id: " " }] },
+  ])("refuses malformed checkout identities %j", async (reply) => {
+    const { hosted } = setup(Response.json([reply]));
+    await expect(hosted.lookup(saved)).rejects.toThrow(/checkout/);
+  });
+
+  it("refuses redirects for all checkout calls", async () => {
+    const { hosted } = setup(
+      ...Array.from({ length: 3 }, () => Response.redirect("https://elsewhere.example")),
+    );
+    await expect(hosted.initiate(start)).rejects.toThrow(/302/);
+    await expect(hosted.lookup(saved)).rejects.toThrow(/302/);
+    await expect(hosted.cancel(checkoutId)).rejects.toThrow(/302/);
+  });
+
+  it("distinguishes no match from ambiguous or invalid results", async () => {
+    const { hosted } = setup(
+      Response.json([]),
+      Response.json([page, page]),
+      Response.json(page),
+      Response.json([], { status: 401 }),
+    );
+    expect(await hosted.lookup(saved)).toBeNull();
+    for (let i = 0; i < 3; i++) await expect(hosted.lookup(saved)).rejects.toThrow(/checkout/);
+  });
+
+  it("leaves a duplicate unresolved until the checkout can be found", async () => {
+    const { hosted } = setup(Response.json({}, { status: 409 }), Response.json([]));
+    await expect(hosted.initiate(start)).rejects.toThrow(/checkout/);
+  });
+
+  it("does not reopen an expired page", async () => {
+    const { hosted } = setup(
+      Response.json({ ...page, status: "EXPIRED", hosted_checkout_url: null }),
+    );
+    expect(await hosted.lookup(known)).toEqual({ checkoutId, state: "expired" });
+  });
+
+  it("only accepts DELETE 200 and keeps a bank check open after 409", async () => {
+    const { hosted, fetch } = setup(
+      new Response(null, { status: 409 }),
+      Response.json(paid),
+      new Response(null, { status: 200 }),
+      new Response(null, { status: 403 }),
+    );
+    expect(await hosted.cancel(checkoutId)).toBe("unresolved");
+    expect(fetch).toHaveBeenCalledWith(
+      "https://api.sumup.com/v0.1/checkouts/" + checkoutId,
+      expect.objectContaining({ method: "DELETE" }),
+    );
+    expect(await hosted.lookup(known)).toEqual(capture);
+    expect(await hosted.cancel(checkoutId)).toBe("cancelled");
+    await expect(hosted.cancel(checkoutId)).rejects.toThrow(/checkout/);
+  });
+
+  it("refuses a failed create and a missing saved ID", async () => {
+    const { hosted } = setup(
+      Response.json(page, { status: 400 }),
+      Response.json(page, { status: 404 }),
+    );
+    await expect(hosted.initiate(start)).rejects.toThrow(/checkout/);
+    await expect(hosted.lookup(known)).rejects.toThrow(/checkout/);
+  });
+});
+
+it("rejects fractional cents and invalid checkout IDs before sending", async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>();
+  const { hosted } = sumupClient({ apiKey: "test", merchantCode: "MC", fetch });
+  expect(hosted).toBeDefined();
+  await expect(
+    hosted.initiate({
+      paymentRef: "ref",
+      amount: decimal("1.234"),
+      currency: "EUR",
+      redirectUrl: "https://venue.example/back",
+      returnUrl: "https://venue.example/event",
+    }),
+  ).rejects.toThrow(/checkout/);
+  await expect(hosted.cancel("..")).rejects.toThrow(/checkout/);
+  expect(fetch).not.toHaveBeenCalled();
+});

@@ -1,3 +1,5 @@
+import { hostedProvider } from "./hosted-provider.js";
+import type { PolledPaymentProvider } from "@waitron/payments";
 import { WAITRON_SUMUP_AFFILIATE } from "./affiliate.js";
 import type { SumUpReader } from "./client.js";
 import { AppError } from "@waitron/shared";
@@ -173,7 +175,9 @@ async function refundRefusalReason(
  * docs/research/2026-09-10-sumup-solo-experiments.md, Provenance). Every request is
  * bearer-keyed. Error bodies are never included in a thrown message: they can echo request fields.
  */
-export function sumupClient(opts: SumUpClientOptions): SumUpClient {
+export function sumupClient(
+  opts: SumUpClientOptions,
+): SumUpClient & { hosted: PolledPaymentProvider } {
   const base = (opts.baseUrl ?? "https://api.sumup.com").replace(/\/$/, "");
   const doFetch = opts.fetch ?? fetch;
   const timeoutMs = opts.timeoutMs ?? 20_000;
@@ -240,6 +244,7 @@ export function sumupClient(opts: SumUpClientOptions): SumUpClient {
       : "refused";
 
   return {
+    hosted: hostedProvider(opts.merchantCode, call, callForStatus),
     async historyPage(query): Promise<SumUpHistoryPage> {
       const r = await call("GET", `/v2.1/merchants/${mc}/transactions/history?${query}`);
       if (r.status !== 200) throw new Error(`sumup history: HTTP ${r.status}`);
