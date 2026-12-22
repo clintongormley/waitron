@@ -76,12 +76,12 @@ Engadir ou quitar un extra ou corrixir os alérxenos dun prato con **Corrixe a c
 tamén pode cambiar o aviso de coincidencia. Se cambia mentres a estación aínda ten traballo
 pendente, recibes unha corrección e o prato conserva as indicacións orixinais.
 
-Se cambia un nome que aparece no aviso, tamén recibes unha corrección. O tícket **Movido** amosa
+Se cambia un nome que aparece no aviso, tamén recibes unha corrección. O tícket **TRASLADADO** amosa
 o aviso actual. Se unha conta pasa ao mostrador sen resposta sobre as alerxias, a cociña conserva
 o último aviso compartido sen a cabeceira da mesa. A primeira resposta no mostrador tamén se aplica
 aos pratos pendentes de roldas anteriores.
 
-Antes de confirmar a corrección, le a corrección xunto co prato orixinal. Por exemplo, se a nota de Álex cambia
+Antes de confirmar, le a corrección xunto co prato orixinal. Por exemplo, se a nota de Álex cambia
 a Utensilios limpos, na ficha orixinal segue poñendo Tixola á parte e no aviso aparece Utensilios
 limpos. Ao confirmar, desaparece o aviso e a ficha queda como estaba. Se non confirmas un aviso
 de alerxia, poderás consultalo aínda que se reinicie o servidor ou comece outra xornada.
@@ -152,7 +152,7 @@ cobradas seguen no pase ata que remate o grupo que queda.
 
 Na mesa, a ficha do prato segue indicando **Listo** ata que o marques como servido. Nos pratos
 enviados da parte superior do pedido verás canto tempo leva listo cada un e que falta por servir.
-**Serve todos** na cabeceira dun grupo enviado marca como servidos os pratos debaixo dela.
+**Sirve todo** na cabeceira dun grupo enviado marca como servidos os pratos debaixo dela.
 
 En **Mesas**, mira o indicador de pratos listos de cada estación para escoller que recoller.
 Unha ración ao peso ou por medida conta como **1** e tres racións enteiras como **3**.
@@ -307,7 +307,7 @@ Nunha pantalla de cociña, abre **☰ → Estacións** para escoller o traballo 
 Escolle **Controlar** nas estacións onde preparas pratos, **Seguir** para ver os pratos relacionados
 en **Tamén neste pedido** ou **Ocultar** para agochar unha estación aquí. Por exemplo, controla
 Cociña e segue Preparación de friames para ver como vai a súa parte do mesmo pedido. Se só segues
-estacións, verás os pedidos na pantalla de Pase de **Só consulta**. As opcións gárdanse neste
+estacións, verás os pedidos na pantalla de Pase de **Só lectura**. As opcións gárdanse neste
 dispositivo. Sen **Marca pratos como listos** podes seguir estacións pero non controlalas. Para
 **Ocultar** a última estación visible, escolle antes **Seguir** ou **Controlar** noutra.
 
@@ -396,7 +396,7 @@ a marca de Listo dunha quenda.
 
 No punto de venda, unha ficha que non está en espera tamén ofrece **Volve imprimir** para cada conta.
 
-Unha **Pantalla do pase** dedicada indica **Só consulta** e abre con **Por enviar**, **En preparación**
+Unha **Pantalla do pase** dedicada indica **Só lectura** e abre con **Por enviar**, **En preparación**
 e **Listo**. Toca unha cabeceira para pregar a columna durante esta visita. Ao volver abrir o
 taboleiro, o traballo segue á vista. No perfil do dispositivo, escolle **Pase** ou **Pantalla do pase**.
 Nunha pantalla estreita de Mesas, abre **Todas as zonas** e escolle **Pase** ou **Pantalla do pase**
@@ -449,7 +449,7 @@ na pantalla da estación e no pase. Usa o botón desa fila na estación para com
 as dúas racións. Os pratos con extras, notas ou estados distintos aparecen en filas separadas.
 
 En **Pratos iguais no tícket dunha estación**, escolle se imprimir unha liña de 2 ou dúas de 1.
-Tamén se aplica aos avisos de cancelación de **Remata a mesa**. Na lista **Tamén neste pedido**
+Tamén se aplica aos avisos de cancelación de **Pecha a mesa**. Na lista **Tamén neste pedido**
 e en correccións como **ESPERA MODIFICADA**, os pratos iguais imprímense xuntos. Os pratos ao
 peso sempre se imprimen dun en un.
 
@@ -493,7 +493,7 @@ tamén se pide confirmación, mesmo se a estación xa aceptara o prato.
 Se engades un extra a un prato enviado cando a estación xa non admite pedidos, ábrese a mesma
 xanela. **Cociña acepta — enviar** engade o extra e **Non os engadas** deixa o prato como estaba.
 
-Se o punto de venda indica **A estación dun prato deixou de admitir pedidos.** sen enumeralos,
+Se o punto de venda indica **A estación dun dos pratos xa non admite pedidos.** sen enumeralos,
 revisa o pedido e retira eses pratos antes de volver envialo.
 
 Se o prato tamén se vende no período actual, envíase sen marca como de costume. Se se engadiu
@@ -511,7 +511,7 @@ Unha nova cabeceira de grupo ou estación tamén remata a serie.
 
 Cada departamento decide se fai falta unha persoa responsable ou o seu PIN para enviar estes
 pratos. No panel de control, abre a lapela **Servizo** do departamento e busca **PIN de responsable
-para enviar despois dos últimos pedidos** en **Quendas e estacións**. Se está desactivado,
+para enviar despois dos últimos pedidos** en **Orde dos pratos e estacións**. Se está desactivado,
 calquera persoa que poida enviar confirma coa estación. Se está activado e quen envía non é
 responsable, o punto de venda pide o PIN dunha persoa responsable tras premer o botón de aceptación.
 
@@ -539,7 +539,7 @@ abren o editor de alerxias da mesa. Na estación, confirma as correccións.
 
 Cando chega a hora dunha quenda en espera, **Mesas** amosa o nome, por exemplo **Envía agora:
 Principais**. Abre o pedido da mesa e toca **Envía agora** para enviar o grupo á cociña ou
-**Adía 5 min** para volver a el máis tarde. Axusta a demora do aviso en **Quendas** no panel de
+**Adía 5 min** para volver a el máis tarde. Axusta a demora do aviso en **Orde dos pratos** no panel de
 control. Escolle **En espera · avisa en canto se sirva a quenda anterior** para recibir un
 recordatorio inmediato ou **En espera · sen aviso** para desactivalo.
 
@@ -586,7 +586,7 @@ dispositivos ou os perfís.
 ## Eliminar unha estación de preparación {#delete-prep-station}
 
 Escolle **Elimina…** no menú da fila da estación. Antes de confirmar, comproba onde irán os
-pratos e que axustes se borrarán. Segue as ligazóns de **Antes de poder eliminala** para cambiar
+pratos e que axustes se borrarán. Segue as ligazóns de **Antes de eliminala** para cambiar
 a ruta ou o perfil do dispositivo. Remata os pratos que sigan na cola ou en preparación e volve tentalo.
 
 ## Escoller o idioma dos impresos da estación {#paper-language}

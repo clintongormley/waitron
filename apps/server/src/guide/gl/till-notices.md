@@ -12,17 +12,17 @@ No plano da sala e na lista do **Mostrador**, toca **×** para quitar unha mensa
 
 ## Se o punto de venda non conecta co servidor {#cannot-open}
 
-Se **Non se pode conectar co servidor**, **Ningún servidor acepta vendas** ou **O servidor está
+Se **Non se puido conectar ao servidor**, **Ningún servidor acepta vendas** ou **O servidor está
 a iniciarse** tapa o inicio de sesión, deixa a páxina aberta. O punto de venda volve comprobalo ao
 rematar a conta atrás. Para comprobalo agora, toca a frecha circular. En canto un servidor acepte
 vendas, volverás ver o inicio de sesión.
 
-Se ves **Non se pode conectar co servidor**, comproba que o dispositivo estea na rede wifi do local
+Se ves **Non se puido conectar ao servidor**, comproba que o dispositivo estea na rede wifi do local
 e que o servidor estea acendido. Se é así, pode que teñas que
 [volver instalar o certificado](table-service.md#certificate-trust).
 
 Deixa aberto o punto de venda mentres o volve comprobar ou preme **Téntao de novo**. En
-**Revisa as túas horas**, se fallou a lectura, preme **Volve tentar a lectura**.
+**Comproba as túas horas**, se fallou a lectura, preme **Téntao de novo**.
 
 ## Como ler a liña de avisos {#notice-line}
 
@@ -97,8 +97,8 @@ a do propio punto de venda.
   do punto de venda está ben. O servidor adoptará esa hora. Preme **O servidor** se a súa hora é
   a correcta. Se a liña vermella do reloxo indica que os cobramentos están en pausa e non aparece
   **Non se poden rexistrar vendas**, o servidor conserva a hora. Nos demais casos, a xanela
-  pídeche que corrixas a hora do punto de venda, igual que se premes **As dúas horas son incorrectas**.
-  Preme **As dúas horas son incorrectas** se ningunha está ben.
+  pídeche que corrixas a hora do punto de venda, igual que se premes **Ningunha das dúas horas é correcta**.
+  Preme **Ningunha das dúas horas é correcta** se ningunha está ben.
 - Se coinciden, pregunta se a hora é correcta. Preme **Si** se está ben ou **Non** se está mal.
 
 Se che pide que corrixas a hora do punto de venda, faino nos axustes do propio dispositivo e volve
@@ -106,7 +106,7 @@ abrir **Comproba a hora**. Cada vez que se abre a xanela, le de novo a hora do p
 
 Cando se axusta o reloxo do servidor desde un punto de venda, avísase a quen administra o sistema.
 Se o servidor rexeita o cambio, verás o motivo por riba dos botóns e, cando poida servir de algo,
-a opción **Comproba de novo**. Se remata o [arranque](box-status.md#clock-at-start) coa xanela
+a opción **Volve comprobar a hora**. Se remata o [arranque](box-status.md#clock-at-start) coa xanela
 aberta e xa se confirmou a hora por internet, o persoal xa non pode axustar o reloxo desde o
 punto de venda. Na xanela aparece **Inicia sesión como administrador**. Escolle alguén co permiso
 **Xestiona servidores** e pídelle que introduza o PIN para axustar o reloxo desde ese punto de venda.
@@ -119,8 +119,8 @@ en [Estado do servidor](box-status.md#free-space) antes de que se esgote.
 
 **12 vendas pendentes de enviar á Axencia Tributaria · Téntase de novo automaticamente** aparece
 en azul. Fallou o envío e o servidor segue a tentalo. As vendas están rexistradas no servidor e
-podes seguir vendendo. Para consultar os rexistros retidos, abre [Presentación fiscal](fiscal-filing.md)
-no panel de control e revisa **Retidos**.
+podes seguir vendendo. Para consultar os rexistros apartados, abre [Envío á AEAT](fiscal-filing.md)
+no panel de control e revisa **Apartados**.
 
 **A impresora «Cociña» non imprime · desde as 21:16** aparece en ámbar. Un tícket enviado ás 21:16
 leva polo menos dous minutos sen imprimirse ou o servidor deixou de tentar envialo. Se é unha
