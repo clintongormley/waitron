@@ -34,7 +34,7 @@ import {
   readShareHolders,
 } from "./cancellation-refund-value.js";
 import { cancelItem, type CancelItemCommand } from "./line-cancel.js";
-import { reopenBill, type ReopenOperator } from "./bill-reopen.js";
+import { reopenBill } from "./bill-reopen.js";
 import { closeReopenedBillFirst } from "./bill-reopen-close.js";
 import { closedBillMoney } from "./closed-bill-money.js";
 import type { TillSaleDeps } from "./working-order-context.js";
@@ -83,7 +83,7 @@ export type FinishPartyArgs = Parameters<typeof finishTable>[1] & {
   collect?: CounterCollection;
   approver?: CancelItemCommand["approver"];
   /** What reopening a closed bill for its dishes ticked Refund needs (spec O17). */
-  reopen?: { deps: TillSaleDeps; sessionId: string; sameDay?: ReopenOperator["sameDay"] };
+  reopen?: { deps: TillSaleDeps; sessionId: string; sameDay: "payment.take" };
 };
 
 /** `refunds` names each bill reopened for its dishes ticked Refund and what it is now overpaid. */

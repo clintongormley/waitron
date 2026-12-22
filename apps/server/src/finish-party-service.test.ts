@@ -862,11 +862,7 @@ describe("A773 requested lifecycle", () => {
       p,
       {
         ...body,
-        // The Steak keeps its charge, so the reopened bill does not close empty.
-        cancellations: body.cancellations.map((item, index) => ({
-          ...item,
-          refundHandoff: index !== 2,
-        })),
+        cancellations: body.cancellations.map((item) => ({ ...item, refundHandoff: true })),
       },
       receipts,
     );
@@ -947,11 +943,7 @@ describe("A773 requested lifecycle", () => {
         {
           ...body,
           approver: { personId: venue.managerId, pin: PINS.manager },
-          // The Water keeps its charge, so the reopened bill does not close empty.
-          cancellations: body.cancellations.map((item, index) => ({
-            ...item,
-            refundHandoff: refundHandoff && index === 0,
-          })),
+          cancellations: body.cancellations.map((item) => ({ ...item, refundHandoff })),
         },
         receipts,
       );
@@ -1651,27 +1643,31 @@ describe("Cancel and refund at Finish reopens the paid bill (O17)", () => {
     ).toEqual([{ code: "fiscal.fingerprint_mismatch" }]);
   });
 
-  it("closes a bill whose every dish is taken off by one correction to zero, never abandoning it", async () => {
-    // Portions, as the till sends them: each dish the receipt filed stays on the bill at nothing.
-    const p = await fixture(true, "hold", false, false, "portions");
-    await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId });
-    const before = await snapshot(p);
-    const [receipt] = before.sales.filter((sale) => sale.workingOrderId === p.billId);
+  it.each(["grouped", "portions"] as const)(
+    "closes a %s bill whose every dish is taken off by one correction to zero, never abandoning it",
+    async (shape) => {
+      const p = await fixture(true, "hold", false, false, shape);
+      await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId });
+      const before = await snapshot(p);
+      const [receipt] = before.sales.filter((sale) => sale.workingOrderId === p.billId);
 
-    const answer = await post(p, await refunded(p));
+      const answer = await post(p, await refunded(p));
 
-    expect(answer).toEqual({
-      status: 200,
-      body: { state: "closed", refunds: [{ billId: p.billId, overpaid: "26.00" }] },
-    });
-    const after = await snapshot(p);
-    const filed = after.sales.filter((sale) => !before.sales.some((old) => old.id === sale.id));
-    expect(filed).toHaveLength(1);
-    expect(filed[0]).toMatchObject({ correctsSaleId: receipt!.id });
-    expect(receipt!.total + filed[0]!.total).toBe(0);
-    expect(after.bill[0]).toMatchObject({ status: "settled" });
-    expect(after.party[0]?.state).toBe("closed");
-  });
+      expect(answer).toEqual({
+        status: 200,
+        body: { state: "closed", refunds: [{ billId: p.billId, overpaid: "26.00" }] },
+      });
+      const after = await snapshot(p);
+      const filed = after.sales.filter((sale) => !before.sales.some((old) => old.id === sale.id));
+      expect(filed).toHaveLength(1);
+      expect(filed[0]).toMatchObject({ correctsSaleId: receipt!.id });
+      expect(receipt!.total + filed[0]!.total).toBe(0);
+      if (shape === "grouped") expect(after.lines).toHaveLength(0);
+      else expect(after.lines.map((line) => line.lineTotal)).toEqual([0, 0, 0]);
+      expect(after.bill[0]).toMatchObject({ status: "settled" });
+      expect(after.party[0]?.state).toBe("closed");
+    },
+  );
 
   it("lets Finish through a bill the same press closed paid over, and names its overpaid amount", async () => {
     const p = await fixture(true, "hold", false, false, "portions");
