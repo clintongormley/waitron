@@ -96,7 +96,7 @@ function lineFor(dish: Dish, picks: Picks, count: number) {
         (error.code !== "options.label_required" && error.code !== "extras.limit_exceeded")
       )
         throw error;
-      missing ??= group.name;
+      missing ??= group;
     }
   }
   const id =
@@ -229,14 +229,16 @@ export class GuestBasket {
       const current = this.#counts.get(line.id)?.count ?? 0;
       const remaining = menu.ordering!.maxQuantity - current;
       const blocked =
-        !!line.missing || draft.count > remaining || (dish.variants.length > 0 && !picks.variant);
+        line.excess !== undefined ||
+        (!line.missing && draft.count > remaining) ||
+        (dish.variants.length > 0 && !picks.variant);
       const prompt =
         line.excess !== undefined
           ? text.maximumDish!.replace("{count}", String(line.excess))
           : line.missing
-            ? line.missing.trimEnd().endsWith("?")
-              ? line.missing
-              : text.chooseDish!.replace("{dish}", line.missing)
+            ? line.missing.name.trimEnd().endsWith("?")
+              ? line.missing.name
+              : text.chooseDish!.replace("{dish}", line.missing.name)
             : draft.count > remaining
               ? text.maximumDish!.replace("{count}", String(menu.ordering!.maxQuantity))
               : undefined;
@@ -248,17 +250,18 @@ export class GuestBasket {
         disabled = false,
       ) =>
         html`<input
-          type="radio"
-          ?disabled=${disabled}
-          name=${name}
-          aria-label=${label}
-          .checked=${checked}
-          @change=${() => {
-            select();
-            this.refresh();
-          }}
-        />`;
+            type="radio"
+            ?disabled=${disabled}
+            name=${name}
+            aria-label=${label || nothing}
+            .checked=${checked}
+            @change=${() => {
+              select();
+              this.refresh();
+            }}
+          /><span class="choice-control-mark" aria-hidden="true"></span>`;
       return {
+        missing: line.missing,
         variant: (item: Dish["variants"][number]) =>
           radio(
             "variant",
@@ -299,15 +302,16 @@ export class GuestBasket {
             this.refresh();
           };
           if (group.maxPicks === 1 && group.minPicks === 1)
-            return radio(group.listId!, item.name, !!n, () => update(1), cautioned);
+            return radio(group.listId!, "", !!n, () => update(1), cautioned);
           return group.maxPicks === 1 || item.maxQuantity === 1
             ? html`<input
-                type="checkbox"
-                aria-label=${item.name}
-                .checked=${!!n}
-                ?disabled=${!n && (cautioned || (group.maxPicks !== 1 && max <= 0))}
-                @change=${() => update(n ? 0 : 1)}
-              />`
+                  type="checkbox"
+                  .checked=${!!n}
+                  ?disabled=${!n && (cautioned || (group.maxPicks !== 1 && max <= 0))}
+                  @change=${() => update(n ? 0 : 1)}
+                /><span class="choice-control-mark" aria-hidden="true"
+                  ><wt-icon name="choice-check"></wt-icon
+                ></span>`
             : stepper(key, item.name, n, update, 0, cautioned ? 0 : max);
         },
         foot: html`<wt-foot-button-bar class="order-bar" layout="row" lang=${language}>
@@ -325,8 +329,16 @@ export class GuestBasket {
           <wt-button
             variant="primary"
             ?disabled=${blocked}
-            @click=${() => {
+            @click=${(event: MouseEvent) => {
               if (blocked) return;
+              if (line.missing) {
+                const group = (event.currentTarget as HTMLElement)
+                  .closest(".detail")!
+                  .querySelector<HTMLElement>(".choices[tabindex]")!;
+                group.focus({ preventScroll: true });
+                group.scrollIntoView({ block: "center" });
+                return;
+              }
               this.#set(line.id, current + draft.count, dish.menuItemId, picks);
               this.#draft = undefined;
               close();

@@ -140,9 +140,9 @@ function choiceRow(
         : nothing
     }
   </span>`;
+  const cost = price ? html`<span class="choice-price">${price}</span>` : nothing;
   return html`<li role=${control ? "none" : nothing}>
-    ${control ? html`<label>${control}${caption}</label>` : caption}
-    ${price ? html`<span class="choice-price">${price}</span>` : nothing}
+    ${control ? html`<label>${control}${caption}${cost}</label>` : html`${caption}${cost}`}
     ${
       labels.length
         ? html`<span class="description" lang=${words.language}>${labels.join(", ")}</span>`
@@ -228,7 +228,12 @@ function detailContent(
           ? html`${subheading(tag, group.name)}
             ${
               choices
-                ? html`<ul class="choices" role="radiogroup" aria-label=${group.name}>
+                ? html`<ul
+                    class="choices"
+                    role="radiogroup"
+                    tabindex=${choices.missing === group ? -1 : nothing}
+                    aria-label=${group.name}
+                  >
                     ${group.labels.map(
                       (label, i) =>
                         html`<li role="none">
@@ -245,6 +250,7 @@ function detailContent(
             <ul
               class="choices"
               role=${choices ? "group" : "list"}
+              tabindex=${choices?.missing === group ? -1 : nothing}
               aria-label=${choices ? group.name : nothing}
             >
               ${group.items.map((value) => {

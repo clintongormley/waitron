@@ -435,20 +435,22 @@ async function showDish(dish: PublicGuestMenu["members"][number]) {
 it("starts from the till defaults, bounds picks and keeps distinct choices on the order", async () => {
   await showDish(choices);
   expect(page.getByRole("radiogroup", { name: "Variants" }).query()).toBeTruthy();
-  expect(page.getByRole("group", { name: "Toppings" }).query()).toBeTruthy();
+  const toppings = page.getByRole("group", { name: "Toppings" });
+  expect(toppings.query()).toBeTruthy();
   await expectNoA11yViolations(customer);
   const radio = (name: string) => page.getByRole("radio", { name });
   const tick = (name: string) => page.getByRole("checkbox", { name });
   expect(page.getByRole("radiogroup", { name: "Heat" }).query()).toBeTruthy();
   await expect.element(radio("Small")).toBeChecked();
   await expect.element(radio("Hot")).toBeChecked();
-  await expect.element(tick("Herbs")).toBeChecked();
+  await expect.element(tick("Herbs €0.50")).toBeChecked();
   await button("Add €4.50").click();
   await button("Add Soup").click();
   await radio("Large").click();
   await radio("Cold").click();
   await tick("Herbs").click();
-  await expect.element(button("Choose Toppings")).toBeDisabled();
+  await button("Choose Toppings").click();
+  expect(customer.shadowRoot!.activeElement).toBe(toppings.element());
   await button("Increase Bread").click();
   await button("Increase Bread").click();
   await expect.element(button("Increase Bread")).toBeDisabled();
@@ -486,9 +488,9 @@ it("requires an unanswered option and rounds each extra before adding", async ()
       },
     ],
   });
-  await expect.element(button("Choose Heat")).toBeDisabled();
-  customer.shadowRoot!.querySelector<HTMLElement>(".detail .order-bar wt-button")!.click();
-  await customer.updateComplete;
+  const question = page.getByRole("radiogroup", { name: "Heat" });
+  await button("Choose Heat").click();
+  expect(customer.shadowRoot!.activeElement).toBe(question.element());
   expect(button("Choose Heat").query()).toBeTruthy();
   await page.getByRole("radio", { name: "Hot" }).click();
   await button("Add €4.17").click();
