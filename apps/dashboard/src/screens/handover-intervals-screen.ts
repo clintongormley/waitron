@@ -19,7 +19,7 @@ import "@waitron/ui/src/components/wt-data-table.js";
 import "../widgets/copied-bills-list.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { formatVenueZone, isUnreachableReadError, tableNoMatches } from "@waitron/dashboard-kit";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { currentLocale, fill, pageRangeLabel, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import {
   dashboardReadError,
@@ -396,7 +396,7 @@ export class HandoverIntervalsScreen extends LitElement {
                 searchLabel=${t("returned_invoices.search")}
                 .searchTerm=${this.invoiceSearch}
                 .serverPaging=${this.invoicePaging}
-                .pageRangeLabel=${(from: number, to: number, total: number) => fill("table.page_range", { from: from.toLocaleString(currentLocale()), to: to.toLocaleString(currentLocale()), total: total.toLocaleString(currentLocale()) })}
+                .pageRangeLabel=${pageRangeLabel}
                 previousPageLabel=${t("table.previous_page")}
                 nextPageLabel=${t("table.next_page")}
                 noMatchesMessage=${tableNoMatches()}
