@@ -1,3 +1,4 @@
+import replies from "../../../../packages/fiscal-verifactu/src/testing/aeat-replies.json";
 import { afterEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { VENUE_SETUP_COUNTRY_PACKS } from "@waitron/country-packs";
@@ -47,11 +48,31 @@ function fullDraft(): DeepPartial<ProvisionBody> {
 
 afterEach(cleanupWidgets);
 
+it.each([
+  [4107, "AEAT does not recognise the tax ID B12345678.", "venue"],
+  [4109, "The tax ID B12345678 has the wrong format.", "venue"],
+  [4112, "This certificate cannot submit records for tax ID B12345678.", "cert"],
+] as const)("explains AEAT %i and opens the correction", async (code, reason, screen) => {
+  const { el, host } = await mountWidget<SetupReviewScreen>("setup-review-screen", {
+    draft: fullDraft(),
+    fiscalResult: { status: "rejected", rejections: [replies[code]] },
+  });
+  const refusal = actionRefusal(el)!;
+  expect(refusal.textContent).toContain(reason);
+  expect(refusal.querySelector("small")?.textContent).toBe(`${code}: ${replies[code].message}`);
+  let destination;
+  host.addEventListener("setup-goto", (event) => {
+    destination = (event as CustomEvent).detail.screen;
+  });
+  refusal.querySelector<HTMLElement>("wt-button")!.click();
+  expect(destination).toBe(screen);
+});
+
 it.each<[FiscalReadinessResult, string, string]>([
   [
-    { status: "rejected", rejections: [{ code: "4109", message: "Invalid ID" }] },
+    { status: "rejected", rejections: [replies[4102]] },
     "AEAT refused the test.",
-    "4109: Invalid ID",
+    `4102: ${replies[4102].message}`,
   ],
   [
     {

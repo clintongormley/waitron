@@ -1,0 +1,19 @@
+{
+  "source": "https://prewww2.aeat.es/static_files/common/internet/dep/aplicaciones/es/aeat/tikeV1.0/cont/ws/errores.properties",
+  "4102": {
+    "code": "4102",
+    "message": "El XML no cumple el esquema. Falta informar campo obligatorio."
+  },
+  "4107": {
+    "code": "4107",
+    "message": "El NIF no está identificado en el censo de la AEAT."
+  },
+  "4109": {
+    "code": "4109",
+    "message": "El formato del NIF es incorrecto."
+  },
+  "4112": {
+    "code": "4112",
+    "message": "El titular del certificado debe ser Obligado Emisión, Colaborador Social, Apoderado o Sucesor."
+  }
+}

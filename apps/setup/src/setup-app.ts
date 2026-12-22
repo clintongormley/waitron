@@ -1101,6 +1101,7 @@ export class SetupApp extends LitElement {
   @state() private reviewError?: Message;
   @state() private fiscalResult?: FiscalReadinessResult;
 
+  #venueFocus?: "taxId";
   @state() private venueError?: Message;
 
   /**
@@ -1421,13 +1422,13 @@ export class SetupApp extends LitElement {
       });
   }
 
-  #onGoto(event: CustomEvent<{ screen: Screen }>): void {
+  #onGoto(event: CustomEvent<{ screen: Screen; focus?: "taxId" }>): void {
     event.stopPropagation();
-    this.#navigateTo(event.detail.screen);
+    this.#navigateTo(event.detail.screen, event.detail.focus);
   }
 
   /** Goes to `destination` once the screen being left has settled any unsaved changes. */
-  #navigateTo(destination: Screen): void {
+  #navigateTo(destination: Screen, focus?: "taxId"): void {
     if (destination === this.screen) return;
     const origin = this.screen;
     const owner = this.shadowRoot?.querySelector<HTMLElement>(`[data-test=screen-${origin}]`);
@@ -1438,7 +1439,7 @@ export class SetupApp extends LitElement {
         reason: "navigation",
         proceed: () => {
           if (!this.isConnected || this.screen !== origin || (owner && !owner.isConnected)) return;
-          this.#goto(destination);
+          this.#goto(destination, focus);
         },
       });
       if (owner && !this.#pendingGoto) {
@@ -1462,7 +1463,7 @@ export class SetupApp extends LitElement {
     this.adminRefusal = say("admin.cloud_expired");
   }
 
-  #goto(destination: Screen): void {
+  #goto(destination: Screen, focus?: "taxId"): void {
     ++this.#firstGeneration;
     this.firstOwnerBusy = false;
     const frozen = this.#firstSession?.state;
@@ -1551,6 +1552,7 @@ export class SetupApp extends LitElement {
       (this.screen === "admin" ||
         ((this.screen === "venue" || this.screen === "review") &&
           this.#certificateIdentity !== undefined));
+    this.#venueFocus = focus;
     this.screen = destination;
   }
 
@@ -2929,7 +2931,7 @@ export class SetupApp extends LitElement {
       <main
         @wt-locale-selected=${(e: CustomEvent<{ code: string }>) => this.#onLocaleSelected(e)}
         @setup-patch=${(e: CustomEvent<{ patch: DeepPartial<ProvisionBody> }>) => this.#onPatch(e)}
-        @setup-goto=${(e: CustomEvent<{ screen: Screen }>) => this.#onGoto(e)}
+        @setup-goto=${(e: CustomEvent<{ screen: Screen; focus?: "taxId" }>) => this.#onGoto(e)}
         @setup-advance=${(e: CustomEvent) => this.#onAdvance(e)}
         @provision-requested=${(e: CustomEvent) => void this.#onProvisionRequested(e)}
         @join-handle=${(e: CustomEvent<{ handle?: string }>) => this.#onJoinHandle(e)}
@@ -3333,6 +3335,7 @@ export class SetupApp extends LitElement {
           .draft=${this.draft}
           .errorMessage=${this.venueError?.()}
           .refusal=${this.venueError}
+          .initialFocus=${this.#venueFocus}
           .invalidField=${this.venueInvalidField}
           .certificateBeforeVenue=${this.#certificateIdentity !== undefined}
           .certificateTaxId=${Boolean(this.#certificateIdentity?.taxId)}
@@ -3358,6 +3361,7 @@ export class SetupApp extends LitElement {
                 data-test="screen-review"
                 .backScreen=${(this.draft.mode === "live" || this.draft.mode === "prepare") && !this.developmentMode ? "email" : "venue"}
                 .draft=${this.draft}
+                .certificateTaxId=${Boolean(this.#certificateIdentity?.taxId)}
                 .fiscalResult=${this.fiscalResult}
                 .errorMessage=${this.reviewError?.()}
                 .errorReportExample=${this.errorReportExample}

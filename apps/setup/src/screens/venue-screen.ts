@@ -391,6 +391,7 @@ export class SetupVenueScreen extends LitElement {
 
   /** A field path a refusal of the venue details names in its `params.field`, routed back by the
    * shell. */
+  @property() initialFocus?: "taxId";
   @property() invalidField?: string;
 
   @state() private values: Record<TextField, string> = {
@@ -556,12 +557,14 @@ export class SetupVenueScreen extends LitElement {
    */
   override updated(changed: PropertyValues<this>): void {
     this.#registerScope();
-    if (!changed.has("invalidField") || this.serverInvalid === undefined) return;
+    const key = changed.has("invalidField") ? this.serverInvalid?.key : undefined;
+    const target = key ?? (changed.has("initialFocus") ? this.initialFocus : undefined);
+    if (!target) return;
     // By its `name`, not its `data-test` hook, which is for tests.
     const field = this.shadowRoot!.querySelector<
       HTMLElement & { updateComplete?: Promise<unknown> }
     >(
-      `:is(wt-input,wt-combobox,wt-address-lookup)[name=${this.serverInvalid.key === "taxpayerDomicile" ? "registeredStreet" : this.serverInvalid.key}]`,
+      `:is(wt-input,wt-combobox,wt-address-lookup)[name=${target === "taxpayerDomicile" ? "registeredStreet" : target}]`,
     );
     if (field === null) return;
     // Wait for the field's own render: until then the native input its focus is delegated to

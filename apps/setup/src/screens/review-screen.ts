@@ -13,12 +13,22 @@ import "@waitron/ui/src/components/wt-text-preview.js";
 import { modePill } from "../mode-pill.js";
 import { dispatchProvisionRequested, dispatchSetupGoto, dispatchSetupPatch } from "../events.js";
 import type { DeepPartial, Screen } from "../setup-app.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { currentLocale, format, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { RECEIPT_LANGUAGES } from "../receipt-languages.js";
 import { formatAbsoluteTime } from "@waitron/shared";
 import type { FiscalReadinessResult, ProvisionBody } from "../api/client.js";
+
+const aeatReasons: Record<string, StringKey> = {
+  "4104": "review.aeat_unknown_id",
+  "4107": "review.aeat_unknown_id",
+  "1109": "review.aeat_unknown_id",
+  "4109": "review.aeat_id_format",
+  "4116": "review.aeat_id_format",
+  "4115": "review.aeat_incorrect_id",
+  "4112": "review.aeat_certificate",
+};
 
 /** Never renders a secret: no PIN, password, certificate passphrase or PFX bytes — the certificate
  * appears only as attached or not. */
@@ -130,6 +140,7 @@ export class SetupReviewScreen extends LitElement {
 
   @property() backScreen: "venue" | "email" = "venue";
   @property({ attribute: false }) fiscalResult?: FiscalReadinessResult;
+  @property({ type: Boolean }) certificateTaxId = false;
   @property() errorMessage?: string;
   @property() errorReportExample?: string;
 
@@ -173,10 +184,22 @@ export class SetupReviewScreen extends LitElement {
     if (result?.status !== "rejected") return this.errorMessage ?? "";
     const reasons = result.rejections ?? [];
     const certificate = "fiscal.certificate_not_accepted";
+    const taxId = this.draft.venue?.taxId;
+    const code = reasons[0]?.code;
+    const explanation = code && Object.hasOwn(aeatReasons, code) ? aeatReasons[code] : undefined;
+    const edit = code === "4112" || this.certificateTaxId ? "cert" : "venue";
     const reason = reasons.some(({ code }) => code === certificate)
       ? t("fiscal_test.certificate_not_accepted")
-      : t("review.aeat_refused");
-    return html`${reason}${reasons.filter(({ code, message }) => code !== certificate && (code || message)).map(({ code, message }) => html`<br />${code}${code && message ? ": " : ""}${message}`)}`;
+      : explanation && taxId
+        ? html`${format(explanation, { taxId })}
+            <wt-button
+              variant="ghost"
+              aria-label=${t("review.edit") + " " + t(edit === "cert" ? "review.cert" : "review.tax_id")}
+              @click=${() => dispatchSetupGoto(this, edit, edit === "venue" ? "taxId" : undefined)}
+              >${t("review.edit")}</wt-button
+            >`
+        : t("review.aeat_refused");
+    return html`${reason}${reasons.filter(({ code, message }) => code !== certificate && (code || message)).map(({ code, message }) => html`<br /><small>${code}${code && message ? ": " : ""}${message}</small>`)}`;
   }
 
   override render(): TemplateResult {

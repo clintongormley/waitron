@@ -1,3 +1,4 @@
+import replies from "../../../packages/fiscal-verifactu/src/testing/aeat-replies.json";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { applyTokens } from "@waitron/ui";
@@ -1667,7 +1668,7 @@ it("claims only on Provision and retests corrected details on the same attempt a
       if (path.endsWith("/fiscal-test") && ++tests === 1)
         return Response.json({
           status: "rejected",
-          rejections: [{ code: "4109", message: "Invalid ID" }],
+          rejections: [replies[4107]],
         });
       if (path.endsWith("/claim") && headers.has("X-Waitron-Setup-Owner"))
         return Response.json({ state: { ...initial, revision: 2 } });
@@ -1713,12 +1714,14 @@ it("claims only on Provision and retests corrected details on the same attempt a
       const current = app.shadowRoot!.querySelector<HTMLElement>("setup-review-screen");
       return current && actionRefusal(current)?.textContent;
     })
-    .toContain("4109: Invalid ID");
+    .toContain(`4107: ${replies[4107].message}`);
   expect(claims(requests)).toHaveLength(1);
   expect(claims(requests)[0]!.body).toMatchObject({
     venue: { legalName: "Corrected Company", taxId: "B12345674" },
   });
-  clickStep(await screen(app, "review"), "edit-cert");
+  actionRefusal(await screen(app, "review"))!
+    .querySelector<HTMLElement>("wt-button")!
+    .click();
   const replacement = await screen(app, "cert");
   await selectCertificate(replacement, "replacement");
   clickStep(replacement, "next");
@@ -2247,6 +2250,33 @@ it.each(["reload", "reconnect", "start empty", "unchanged email", "offline recip
   },
 );
 
+it("focuses the editable tax ID from the AEAT refusal", async () => {
+  const { app } = await mountLive({
+    intercept(path) {
+      if (path.endsWith("/certificate/inspect"))
+        return Response.json({ taxId: null, legalName: null });
+      if (path.endsWith("/fiscal-test"))
+        return Response.json({ status: "rejected", rejections: [replies[4109]] });
+    },
+  });
+  const cert = await certificateFirst(app);
+  await selectCertificate(cert, "personal");
+  clickStep(cert, "next");
+  await screen(app, "venue");
+  emit(app, "setup-patch", {
+    patch: { venue: { taxId: venue.taxId, legalName: venue.legalName } },
+  });
+  emit(app, "setup-advance");
+  await screen(app, "email");
+  emit(app, "setup-goto", { screen: "review" });
+  clickStep(await screen(app, "review"), "provision");
+  const edit = page.getByRole("alert").getByRole("button");
+  await edit.click({ timeout: 3000 });
+  const input = nativeInput(await screen(app, "venue"), "taxId");
+  expect(input.readOnly).toBe(false);
+  await expect.poll(() => input.matches(":focus")).toBe(true);
+});
+
 it("retries an imported shop on the same attempt with its taxpayer choice after refusal", async () => {
   let revision = 0;
   let tests = 0;
@@ -2264,7 +2294,7 @@ it("retries an imported shop on the same attempt with its taxpayer choice after 
       if (path.endsWith("/fiscal-test") && ++tests === 1)
         return Response.json({
           status: "rejected",
-          rejections: [{ code: "4109", message: "Invalid ID" }],
+          rejections: [replies[4107]],
         });
     },
   });
