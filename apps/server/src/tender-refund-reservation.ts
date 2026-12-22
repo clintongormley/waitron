@@ -15,6 +15,7 @@ import {
   invoiceCorrectionRefunds,
   billAdvances,
   refunds,
+  saleLines,
   sales,
   tenders,
   type Transaction,
@@ -425,6 +426,16 @@ export async function reserveTenderRefund(
   const partPayment = returnsPayment && (await isPartPayment(tx, saleId));
   if (partPayment) await refusePlainRefundOfAdvance(tx, saleId, { tenderId });
   const plain = returnsPayment && !partPayment;
+  // A return omits the dishes. Zero correctable money then says nothing about what was owed.
+  if (plain && fiscal.backend.hasReturnedInvoices) {
+    const [line] = await tx
+      .select({ id: saleLines.id })
+      .from(saleLines)
+      .where(eq(saleLines.saleId, saleId))
+      .limit(1);
+    if (!line && (await fiscal.backend.hasReturnedInvoices(tx, brandSaleId(saleId))))
+      throw new AppError("sale.correction_not_admitted", { reason: "missing_lines" });
+  }
 
   const refundable = (await readRefundableTenders(tx, saleId)).find(
     (row) => row.tenderId === tenderId,

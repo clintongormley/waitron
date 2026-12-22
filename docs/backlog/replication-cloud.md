@@ -324,6 +324,11 @@ stream, which spare takes over, and how alerts and the update order (A950) work 
 
 ## A1342: return a stopped box's records before reset
 
+Returning sales does not copy the dishes, bill payments or tip history. If the receiving box
+lacked those payments, staff cannot see them, including money held back from the meal, or who
+kept a tip and when. Without the dishes the box cannot correct the receipt and refuses a plain
+meal refund. A tip alone needs no correction.
+
 **Automatic duplicate identification:** agree which returned invoices count as duplicates before
 planning it; no matching rule has been agreed. This is the remaining replication entry requested
 by the watcher on 14 November at 00:48. Acknowledgement, responsibility and resolution stay

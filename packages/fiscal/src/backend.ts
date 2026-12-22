@@ -404,7 +404,7 @@ export interface ReturnedInvoicesPage {
  * outside the sale path, through `FiscalContribution`.
  */
 export interface FiscalBackend {
-  hasReturnedInvoices?(tx: Transaction): Promise<boolean>;
+  hasReturnedInvoices?(tx: Transaction, saleId?: SaleId): Promise<boolean>;
   returnedInvoices?(tx: Transaction, query: ReturnedInvoicesQuery): Promise<ReturnedInvoicesPage>;
   /**
    * What `sales.fiscal_backend` records, and the `backend` field of every

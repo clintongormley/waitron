@@ -526,8 +526,8 @@ export class VerifactuBackend implements FiscalBackend {
     return recordCredit(tx, sale, credit, (t, s, filing) => this.recordSale(t, s, filing));
   }
 
-  hasReturnedInvoices(tx: Transaction) {
-    return hasReturnedInvoices(tx);
+  hasReturnedInvoices(tx: Transaction, saleId?: SaleId) {
+    return hasReturnedInvoices(tx, saleId);
   }
 
   returnedInvoices(tx: Transaction, page: Parameters<typeof returnedInvoices>[1]) {

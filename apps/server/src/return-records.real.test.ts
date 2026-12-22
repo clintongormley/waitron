@@ -1,3 +1,8 @@
+import { randomUUID } from "node:crypto";
+import { deviceOrigin } from "@waitron/shared";
+import { VerifactuBackend } from "@waitron/fiscal-verifactu";
+import { reserveTenderRefund } from "./tender-refund-reservation.js";
+import { systemClock } from "./till-backend.js";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { returnedInvoices } from "@waitron/fiscal-verifactu/src/returned-invoices.js";
@@ -22,6 +27,7 @@ import {
   refunds,
   sales,
   saleSettlements,
+  saleLines,
   invoiceSeries,
   stampDeployment,
   withTransaction,
@@ -404,6 +410,7 @@ it("returns a real fiscal tail between isolated boxes and files it through the r
  * `seedOldBox` runs after the base copy and before `old` holds the chart.
  */
 async function activatedTakeover(options: {
+  log?: Parameters<typeof mountReturnRecordsApi>[2];
   operationId: string;
   modules: WaitronModule[];
   seedOldBox?: (source: SeededNode) => Promise<void>;
@@ -485,7 +492,7 @@ async function activatedTakeover(options: {
       now: () => now,
       tradingContext: { nodeId: receiverId, locale: "es", simplifiedInvoiceLimit: null },
     },
-    () => {},
+    options.log ?? (() => {}),
   );
   return { source, receiverId, app };
 }
@@ -1246,3 +1253,144 @@ it("adds no receiving-node sale, takings or tender totals for the returned settl
     cash: { tenderTotal: "1.00", tipTotal: "1.00" },
   });
 });
+
+it.each([1000, 900, 2001])(
+  "returns a cash kept tip of %i cents without offering it twice",
+  async (amount) => {
+    const tip = amount === 900 ? 1000 : 0;
+    const log = vi.fn();
+    let saleId!: SaleId;
+    const settledAt = now.toISOString();
+    const tenderId = randomUUID();
+    const actor = { requestedBy: "operator", authorizedBy: "manager" };
+    const { source, receiverId, app } = await activatedTakeover({
+      operationId: "cash-return",
+      modules,
+      log,
+      seedOldBox: async (source) => {
+        const base = tip ? "9.09" : "18.18";
+        const tax = tip ? "0.91" : "1.82";
+        saleId = await seedSale(old.db, source, 1, {
+          total: 2000 - tip,
+          vatBreakdown: [{ rate: "10.00", base, tax }],
+        });
+        const pending = await originalFor(old.db, source, saleId);
+        Object.assign(pending.input.Desglose[0]!, {
+          BaseImponibleOimporteNoSujeto: base,
+          CuotaRepercutida: tax,
+          TipoImpositivo: "10.00",
+        });
+        pending.input.CuotaTotal = tax;
+        pending.input.ImporteTotal = tip ? "10.00" : "20.00";
+        await withTransaction(old.db, (tx) => appendToChain(tx, source.nodeId, pending));
+        await old.db
+          .insert(tenders)
+          .values({
+            id: tenderId,
+            saleId,
+            method: "cash",
+            amount: 2000,
+            tipAmount: tip,
+            settledAt,
+          });
+        await old.db.insert(saleSettlements).values({ saleId, settledAt });
+        await seedPerson(old.db, { id: actor.requestedBy, displayName: "Cashier" });
+        await seedPerson(old.db, { id: actor.authorizedBy, displayName: "Manager" });
+        await old.db.insert(refunds).values({
+          ...actor,
+          saleId,
+          tenderId,
+          submissionId: randomUUID(),
+          fingerprint: "tip",
+          appliedAmount: 0,
+          tipAmount: amount,
+          keptTipAmount: amount,
+          reason: "Tip returned",
+          source: "device",
+          deviceId: source.deviceId,
+          nodeId: source.nodeId,
+          method: "cash",
+          state: "completed",
+          createdAt: settledAt,
+          completedAt: settledAt,
+        });
+      },
+    });
+    const result = await runReturnRecordsPass({
+      db: old.db,
+      node: old.node,
+      ring,
+      nodeId: source.nodeId,
+      modules,
+      stopped: () => false,
+      fetch: async (url, init) => app.request(String(url), init),
+    });
+    if (amount > 2000) {
+      expect(result).toBe("clash");
+      expect(log).toHaveBeenCalledWith("warn", "return-records.refund_limit", {
+        saleId,
+        limit: "gross",
+      });
+      return;
+    }
+    expect(result).toBe("confirmed");
+    expect(
+      await withTransaction(current.db, (tx) => readRefundableTenders(tx, saleId)),
+    ).toMatchObject([{ appliedRemaining: "10.00", tipRemaining: tip ? "1.00" : "0.00" }]);
+    const clock = systemClock();
+    const backend = new VerifactuBackend({
+      db: current.db,
+      clock,
+      environment: "preproduction",
+      deploymentEnvironment: "preproduction",
+    });
+    const reserve = (appliedAmount: string, tipAmount: string) =>
+      withTransaction(current.db, (tx) =>
+        reserveTenderRefund(
+          tx,
+          {
+            nodeId: receiverId,
+            origin: deviceOrigin(source.deviceId),
+            locale: "es",
+            simplifiedInvoiceLimit: null,
+          },
+          saleId,
+          {
+            submissionId: randomUUID(),
+            tenderId,
+            appliedAmount,
+            tipAmount,
+            reason: "Meal",
+          },
+          actor,
+          settledAt,
+          { backend, reading: clock.now() },
+        ),
+      );
+    await expect(reserve("10.00", "0.00")).rejects.toMatchObject({
+      code: "sale.correction_not_admitted",
+      params: { reason: "missing_lines" },
+    });
+    expect(await current.db.select().from(refunds)).toMatchObject([{ state: "completed" }]);
+    if (tip) {
+      await expect(reserve("0.00", "1.00")).resolves.toMatchObject({
+        refund: { state: "pending", tipAmount: 100 },
+      });
+      return;
+    }
+    await current.db.insert(saleLines).values({
+      saleId,
+      lineNo: 1,
+      name: "Meal",
+      descriptions: { es: "Meal" },
+      quantity: 1000,
+      unitPrice: 1818,
+      vatRate: 1000,
+      lineTotal: 1818,
+      lineGross: 2000,
+    });
+    await expect(reserve("10.00", "0.00")).rejects.toMatchObject({
+      code: "tender.refund_needs_correction",
+    });
+  },
+);
