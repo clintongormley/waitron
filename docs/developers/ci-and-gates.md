@@ -3187,15 +3187,24 @@ on the branch's current head before you land it.
 
 ### Typecheck memory targets
 
-On macOS, package typechecks and the pre-push hook share one compiler slot per account across
-Waitron checkouts. The slot is held on `~/Library/Caches/waitron-typecheck.lock` until the compiler
-exits. Keep the file in place even when the slot is free. A check prints the file's location if it
-has to wait. A sandbox that blocks access to the file prints a warning and still runs the compiler.
-Update older worktrees to get the same limit in their package scripts.
+On macOS, package typechecks and the pre-push hook share two compiler slots per account
+across Waitron checkouts. The current folder's package name chooses the slot.
+
+- `@waitron/server` keeps `~/Library/Caches/waitron-typecheck.lock`. Older checkouts with
+  the single-slot launcher still use this file for every package.
+- All other packages share `~/Library/Caches/waitron-typecheck.lock.other`. One can run
+  alongside Server.
+
+Keep both files in place. The compiler holds its slot until it exits. A waiting check prints
+the file's location. Only checks with access to the lock exclude a second Server check.
+If a sandbox denies access, the launcher warns and runs the compiler without the lock.
 
 The Mac compiler uses an 8 GiB Go memory target unless you set `GOMEMLIMIT` for the check. In the
 A1645 Server measurements with TypeScript 7.0.2, peak resident memory went from 11.70–11.74 GiB at
 the compiler default to 7.78–7.79 GiB with that target. The target is soft.
+On 22 December the largest [A2249 samples](../superpowers/plans/2026-12-22-a2249-mac-typechecks.md)
+for Server and Till were 8,616 and 5,367 MiB. Adding those separate readings gives about
+13.7 GiB on the 64 GiB Mac. Sampling can miss peaks.
 
 CI checks `@waitron/server` in `typecheck (Server)` on GitHub-hosted Ubuntu. `typecheck` checks the
 other workspace packages and keeps its existing disposable-runner routing. The required `ci`

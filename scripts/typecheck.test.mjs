@@ -45,7 +45,7 @@ function compilerFixture(cwd, nativeProgram = pausedCompiler) {
   writeFileSync(join(native, "lib", "tsc"), nativeProgram, { mode: 0o755 });
 }
 
-function startCompiler(cwd, lockFile, exitCode, watch = false) {
+function startCompiler(cwd, lockFile, exitCode, watch = false, name = "@waitron/server") {
   if (watch) {
     mkdirSync(join(cwd, "node_modules"), { recursive: true });
     symlinkSync(
@@ -60,6 +60,7 @@ function startCompiler(cwd, lockFile, exitCode, watch = false) {
   } else {
     compilerFixture(cwd);
   }
+  writeFileSync(join(cwd, "package.json"), JSON.stringify({ name }));
   const child = spawn(
     process.execPath,
     [
@@ -155,6 +156,41 @@ test.runIf(process.platform === "darwin").each([false, true])(
   20_000, // Three 5-second waits, a 1-second hold, and time to start and stop the compilers.
 );
 
+test.runIf(process.platform === "darwin")(
+  "UI starts alongside Server while Shared waits for UI",
+  async () => {
+    const dir = mkdtempSync(join(tmpdir(), "wt-typecheck-"));
+    const lockFile = join(dir, "slot");
+    const server = startCompiler(join(dir, "a"), lockFile, 1);
+    const wait = { timeout: 5000 };
+    let ui;
+    let shared;
+    try {
+      await vi.waitFor(() => expect(server.stdout()).toContain("compiler:"), wait);
+      ui = startCompiler(join(dir, "b"), lockFile, 2, false, "@waitron/ui");
+      await vi.waitFor(() => expect(ui.stdout() + ui.stderr()).toMatch(/compiler:|Waiting/), wait);
+      expect(ui.stdout()).toContain("compiler:");
+      shared = startCompiler(join(dir, "c"), lockFile, 3, false, "@waitron/shared");
+      await vi.waitFor(() => expect(shared.stderr()).toContain("Waiting for"), wait);
+      ui.child.stdin.end();
+      expect(await ui.closed).toEqual([2, null]);
+      await vi.waitFor(() => expect(shared.stdout()).toContain("compiler:"), wait);
+      shared.child.stdin.end();
+      expect(await shared.closed).toEqual([3, null]);
+      server.child.stdin.end();
+      expect(await server.closed).toEqual([1, null]);
+      expect(readFileSync(join(dir, "compiler-events"), "utf8")).toBe(
+        "start 1\nstart 2\nend 2\nstart 3\nend 3\nend 1\n",
+      );
+    } finally {
+      for (const run of [server, ui, shared]) run?.child.stdin.end();
+      await Promise.allSettled([server.closed, ui?.closed, shared?.closed]);
+      rmSync(dir, { recursive: true });
+    }
+  },
+  25_000,
+);
+
 test.each([
   ["linux", null, null, undefined, undefined],
   ["darwin", "EAGAIN", "Waiting for the Waitron typecheck slot", undefined, "8GiB"],
@@ -173,6 +209,7 @@ test.each([
         cwd,
         `#!/bin/sh\n[ "$GOMEMLIMIT" = "${memoryTarget}" ] || exit 24\nexit 23\n`,
       );
+      writeFileSync(join(cwd, "package.json"), JSON.stringify({ name: "@waitron/server" }));
       if (refusal)
         vi.mocked(open).mockRejectedValueOnce(Object.assign(new Error(refusal), { code: refusal }));
       const check = runTypecheck(["--noEmit"], { cwd, platform, lockFile });
@@ -192,6 +229,7 @@ test.each([
 
 test("all workspace member typechecks take the same route", () => {
   const members = workspaceMembers().filter(({ dir }) => typecheckScript(dir));
+  expect(members.find(({ dir }) => dir === "apps/server")?.name).toBe("@waitron/server");
   expect(members.length).toBeGreaterThan(1);
   for (const { dir } of members) {
     for (const command of typecheckScript(dir).split(" && ")) {

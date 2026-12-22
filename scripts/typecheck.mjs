@@ -51,13 +51,16 @@ export async function runTypecheck(
   );
   const compiler = join(dirname(native), "lib", "tsc");
   const env = { ...process.env, GOMEMLIMIT: process.env.GOMEMLIMIT || "8GiB" };
+  // Server must share its lock with older checkouts that still use one slot.
+  const slot =
+    fromPackage("./package.json").name === "@waitron/server" ? lockFile : `${lockFile}.other`;
   let lock;
   try {
-    lock = await acquireSlot(lockFile);
+    lock = await acquireSlot(slot);
   } catch (error) {
     if (error.code !== "EACCES" && error.code !== "EPERM") throw error;
     console.error(
-      `Waitron typecheck could not open the slot at ${lockFile}. Running without the lock.`,
+      `Waitron typecheck could not open the slot at ${slot}. Running without the lock.`,
     );
     return run(compiler, args, { cwd, env, stdio: "inherit" });
   }
