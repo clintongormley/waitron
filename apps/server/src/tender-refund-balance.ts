@@ -228,7 +228,15 @@ export async function readRefundableTenders(
         subtractDecimal(centsToDecimal(original.applied + original.held), returned),
       );
     }
-    const tipAtRefund = subtractDecimal(row.amount, meal);
+    let tipAtRefund = subtractDecimal(row.amount, meal);
+    if (original?.kept) {
+      // One payment can have Keeps both before and after the close. A direct
+      // refund of both must also use up the tip that was on the sale.
+      const returned = sumDecimals(
+        priorBill.filter((r) => r.billPaymentId === row.billPaymentId).map((r) => r.tipAmount),
+      );
+      tipAtRefund = minimum(tipAtRefund, subtractDecimal(centsToDecimal(original.tip), returned));
+    }
     let applied = maximum(
       ZERO,
       subtractDecimal(meal, sumDecimals(returns.map((refund) => refund.appliedAmount))),

@@ -74,7 +74,7 @@ it.each(["cash", "card"] as const)(
       heldToGiveBack: "5.00",
       vat: { grossTotal: "30.00" },
       cash: { tenderTotal: "35.00" },
-      closureSummary: { billsClosed: { count: 0, total: "0.00" } },
+      closureSummary: { billsClosed: { count: 1, total: "30.00" } },
     });
 
     const refund = async (amount: string, at: string) => {
@@ -85,6 +85,7 @@ it.each(["cash", "card"] as const)(
         `/api/working-orders/${billId}/payments/${paymentId}/refunds`,
         {
           submissionId: randomUUID(),
+          overpaid: true,
           appliedAmount: amount,
           tipAmount: "0.00",
           reason: "Extra",
@@ -105,7 +106,7 @@ it.each(["cash", "card"] as const)(
         tenderTotal: "-5.00",
         ...(method === "card" ? { cashGivenBackForCardPayments: "5.00" } : {}),
       },
-      closureSummary: { billsClosed: { count: 1, total: "30.00" } },
+      closureSummary: { billsClosed: { count: 0, total: "0.00" } },
     });
   },
 );
@@ -124,5 +125,14 @@ it("leaves advances and underpaid bills out of the extra held at cutover", async
   expect((await closeBillOnNextDay(venue, unpaid.tabId)).outcome).toMatchObject({ kind: "issued" });
 
   const report = await dailyReport(venue);
+  expect(await report("2026-11-22")).toMatchObject({ heldToGiveBack: "6.00" });
+  const kept = await send(
+    venue.appAt(clockAtIso("2026-11-23T12:00:00.000Z")),
+    venue.cookie,
+    "POST",
+    `/api/working-orders/${billId}/overpaid/keep-as-tip`,
+    { submissionId: randomUUID(), overpaid: "6.00" },
+  );
+  expect(kept.status, JSON.stringify(kept.json)).toBe(200);
   expect(await report("2026-11-22")).toMatchObject({ heldToGiveBack: "6.00" });
 });

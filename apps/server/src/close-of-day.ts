@@ -29,7 +29,8 @@ import { billHasUnsent } from "./bill-unsent.js";
 import { readBillEditState } from "./bill-editing.js";
 import { excessPayments } from "./bill-overpaid.js";
 import { partPaymentTenders, settleEmptyBill } from "./bill-payment-settlement.js";
-import { readBillFigures, readHeld, stillOwedOf } from "./bill-payment-rows.js";
+import { isReopenedIn } from "./reopened-party-guard.js";
+import { billsHoldingMoney, readBillFigures, readHeld, stillOwedOf } from "./bill-payment-rows.js";
 import { CANCELLED } from "./cancelled-bill.js";
 import { issuedBillStanding, overpaidBy } from "./bill-payment-money.js";
 import { queueDailyReportMail } from "./daily-report-mail.js";
@@ -196,10 +197,18 @@ async function finishOverpaid(
   }
   const family = await partyFamily(tx, bill.partyId);
   const { bills, owes } = await readFamilyOwing(tx, family, billId);
-  if (!owes && bills.every((b) => b.status === "settled" || b.status === "abandoned")) {
+  const empty = bills.filter((b) => b.status === "open" && b.lines === 0).map((b) => b.id);
+  let ready =
+    !owes &&
+    !bills.some((b) => b.status === "placed") &&
+    !(await billsHoldingMoney(tx, empty)).size;
+  for (const id of empty) {
+    if ((await billHasUnsent(tx, id)) || (await isReopenedIn(tx, null, id))) ready = false;
+  }
+  if (ready) {
     const edits = [];
     for (const b of bills) edits.push(await readBillEditState(tx, b.id));
-    await closeParty(tx, bill.partyId, [], bill.openedBy, undefined, edits);
+    await closeParty(tx, bill.partyId, empty, bill.openedBy, undefined, edits);
     await handOverFinishedBills(tx, bill.partyId);
   }
   await bumpPartyRevision(tx, bill.partyId);

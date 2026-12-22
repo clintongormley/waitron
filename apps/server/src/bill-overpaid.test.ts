@@ -295,7 +295,14 @@ async function saveDish(partyId: string, billId: string, menuItemId: string) {
 }
 
 async function sendDish(partyId: string, billId: string, menuItemId: string) {
-  const draft = await saveDish(partyId, billId, menuItemId);
+  return submitDish(partyId, billId, await saveDish(partyId, billId, menuItemId));
+}
+
+async function submitDish(
+  partyId: string,
+  billId: string,
+  draft: Awaited<ReturnType<typeof saveDish>>,
+) {
   return send(
     venue.app,
     venue.cookie,
@@ -785,6 +792,47 @@ describe("A1515 a bill left owing less than it was paid", () => {
     expect(again.json).toEqual(given.json);
     expect(await invoicesOf(billId)).toEqual(["10.00"]);
   });
+
+  it("frees the table with an empty second bill at day close", async () => {
+    const { billId, partyId } = await overpaidBill();
+    const empty = await send(venue.app, venue.cookie, "POST", `/api/parties/${partyId}/bills`, {
+      expectedPartyRevision: await partyRevisionOf(venue, billId),
+    });
+    expect(empty.status).toBe(200);
+    expect((await closeBillOnNextDay(venue, billId)).outcome.kind).toBe("issued");
+    expect(await statusOf(venue, empty.json.billId as string)).toBe("abandoned");
+  });
+
+  it.each(["cash", "card"] as const)(
+    "returns a tip kept before day close only once with extra %s held",
+    async (method) => {
+      const { billId, partyId, paymentId } = await overpaidBill(method, true);
+      const draft = await saveDish(partyId, billId, coffee);
+      expect((await keepAsTip(billId, "5.00")).status).toBe(200);
+      expect((await submitDish(partyId, billId, draft)).status).toBe(200);
+      await payForCroquettes(partyId, billId, 2);
+      expect((await closeBillOnNextDay(venue, billId)).outcome.kind).toBe("issued");
+      const tip = { tip: "5.00", asManager: true } as const;
+      expect(
+        (await giveBack(billId, paymentId, "0.00", randomUUID(), { ...tip, keptTip: true })).status,
+      ).toBe(200);
+      expect(await giveBack(billId, paymentId, "0.00", randomUUID(), tip)).toMatchObject({
+        status: 422,
+        json: { code: "bill.refund_exceeds_payment", params: { tip: "0.00" } },
+      });
+      expect(
+        (
+          await giveBack(billId, paymentId, "7.00", randomUUID(), {
+            overpaid: true,
+            asManager: true,
+          })
+        ).status,
+      ).toBe(200);
+      expect(
+        (await giveBack(billId, paymentId, "6.00", randomUUID(), { asManager: true })).status,
+      ).toBe(200);
+    },
+  );
 
   it("leaves the morning basket available to its waiter after day close", async () => {
     const { partyId, billId, paymentId } = await overpaidBill();
