@@ -1413,6 +1413,27 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
         expect(jobsFor(documents.invoice, documents.credit)).toEqual([]);
       });
 
+      it("emails, and emails again, both from a till that may not print, never printing the credit", async () => {
+        const app = mailingApp();
+        const { till, ...documents } = await unsent(app);
+        tillPrintsOn(till);
+        await mayPrintReceipts(false);
+        onTestFinished(() => mayPrintReceipts(true));
+        const first = ok(await email(app, deliveries(documents.invoice)));
+        emailedOnce(documents, "queued");
+        await mailEnds("failed", documents.invoice, documents.credit);
+        const path = `${deliveries(documents.invoice)}/${String(first.id)}/retry`;
+        ok(await post(path, { requestKey: randomUUID() }, app));
+
+        for (const saleId of [documents.invoice, documents.credit])
+          expect(attempts(saleId)).toEqual([
+            EMAILED[0],
+            { ...EMAILED[1], status: "failed" },
+            EMAILED[1],
+          ]);
+        expect(jobsFor(documents.invoice, documents.credit)).toEqual([]);
+      });
+
       it("lists both again when their email fails for good, and a retry sends both once", async () => {
         const app = mailingApp();
         const documents = await unsent(app);

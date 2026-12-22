@@ -3,7 +3,7 @@ import { readJsonBody, requireBodyUuid } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
-import { assertDeviceCapability } from "./device-session.js";
+import { assertDeviceCapability, assertMayEmailDocument } from "./device-session.js";
 import {
   requestPrintDelivery,
   requestEmailDelivery,
@@ -256,15 +256,17 @@ export function mountTillSaleReceiptRoutes(
   app.post("/api/sales/:id/deliveries", (c) =>
     run(c, log, async () => {
       const session = await requireSession(deps, c);
-      await assertDeviceCapability(deps, c, "print-receipt", "invoice_delivery", session.device);
-      await assertRequestDevice(deps, c, session);
-      const id = requireUuidId(c.req.param("id"), "working_order.not_found");
       const body = await readJsonBody<{
         medium?: unknown;
         requestKey?: unknown;
         printerId?: unknown;
         recipient?: unknown;
       }>(c);
+      if (body.medium === "email") assertMayEmailDocument(session.device, "invoice_delivery");
+      else
+        await assertDeviceCapability(deps, c, "print-receipt", "invoice_delivery", session.device);
+      await assertRequestDevice(deps, c, session);
+      const id = requireUuidId(c.req.param("id"), "working_order.not_found");
       if (body.medium !== "print" && body.medium !== "email")
         throw new AppError("management.request_invalid", { field: "medium" });
       const requestKey = requireBodyUuid(body.requestKey, "requestKey");
@@ -353,13 +355,7 @@ export function mountTillSaleReceiptRoutes(
   app.post("/api/sales/:id/deliveries/:deliveryId/retry", (c) =>
     run(c, log, async () => {
       const session = await requireSession(deps, c);
-      await assertDeviceCapability(
-        deps,
-        c,
-        "print-receipt",
-        "invoice_delivery_retry",
-        session.device,
-      );
+      assertMayEmailDocument(session.device, "invoice_delivery_retry");
       await assertRequestDevice(deps, c, session);
       const id = requireUuidId(c.req.param("id"), "working_order.not_found");
       const deliveryId = c.req.param("deliveryId");

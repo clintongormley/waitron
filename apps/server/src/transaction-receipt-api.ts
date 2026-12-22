@@ -16,7 +16,11 @@ import { enqueuePrintJob } from "@waitron/printing";
 import { readJsonBody, requireBodyUuid } from "@waitron/server-kit";
 import { AppError, isUuid, saleId as brandSaleId } from "@waitron/shared";
 import { advancesTakenOff } from "./advance-taken-off.js";
-import { assertDeviceCapability, type DeviceBinding } from "./device-session.js";
+import {
+  assertDeviceCapability,
+  assertMayEmailDocument,
+  type DeviceBinding,
+} from "./device-session.js";
 import { readOfferedPrinters } from "./document-printer-offers.js";
 import { resolveTransactionScope } from "./find-bill-transactions.js";
 import type { Logger } from "./logger.js";
@@ -345,15 +349,17 @@ export function mountTransactionReceiptApi(
   app.post("/api/transactions/:saleId/deliveries", (c) =>
     run(c, log, async () => {
       const session = await requireSession(deps, c);
-      await assertDeviceCapability(deps, c, "print-receipt", "invoice_delivery", session.device);
-      await assertRequestDevice(deps, c, session);
-      const id = parsedId(c.req.param("saleId"));
       const body = await readJsonBody<{
         medium?: unknown;
         requestKey?: unknown;
         printerId?: unknown;
         recipient?: unknown;
       }>(c);
+      if (body.medium === "email") assertMayEmailDocument(session.device, "invoice_delivery");
+      else
+        await assertDeviceCapability(deps, c, "print-receipt", "invoice_delivery", session.device);
+      await assertRequestDevice(deps, c, session);
+      const id = parsedId(c.req.param("saleId"));
       if (body.medium !== "print" && body.medium !== "email")
         throw new AppError("management.request_invalid", { field: "medium" });
       const requestKey = requireBodyUuid(body.requestKey, "requestKey");
@@ -396,13 +402,7 @@ export function mountTransactionReceiptApi(
   app.post("/api/transactions/:saleId/deliveries/:deliveryId/retry", (c) =>
     run(c, log, async () => {
       const session = await requireSession(deps, c);
-      await assertDeviceCapability(
-        deps,
-        c,
-        "print-receipt",
-        "invoice_delivery_retry",
-        session.device,
-      );
+      assertMayEmailDocument(session.device, "invoice_delivery_retry");
       await assertRequestDevice(deps, c, session);
       const id = parsedId(c.req.param("saleId"));
       const body = await readJsonBody<{ requestKey?: unknown }>(c);

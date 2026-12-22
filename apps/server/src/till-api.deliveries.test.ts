@@ -134,6 +134,14 @@ interface Venue {
 
 let nifCounter = 0;
 const NO_DRAWER = CAPABILITY_FLAGS.filter((flag) => flag !== "open-cash-drawer");
+/** Any one of these lets a till email a sale's document. */
+const EMAILS = [
+  "take-orders",
+  "take-cash",
+  "integrated-card-payment",
+  "hand-keyed-card-payment",
+] as const;
+const NO_EMAIL = NO_DRAWER.filter((flag) => !EMAILS.some((action) => action === flag));
 
 async function venue(): Promise<Venue> {
   nifCounter += 1;
@@ -1912,6 +1920,56 @@ async function endedEmail(v: Venue, orderId: string, status: "failed" | "unknown
 }
 
 describe("POST /api/sales/:id/deliveries (email)", () => {
+  it.each(EMAILS)(
+    "emails from a till with only %s, which is refused every print",
+    async (action) => {
+      const v = await venue();
+      const { orderId, saleId } = await invoice(v);
+      const cookie = await till(v, [action]);
+      const forbidden = (label: string) => ({
+        status: 403,
+        body: { error: { code: "device.forbidden_action", params: { action: label } } },
+      });
+      expect(await printInvoice(v, orderId, randomUUID(), cookie)).toEqual(
+        forbidden("invoice_delivery"),
+      );
+      expect(await deliveryRows(saleId)).toEqual([]);
+
+      const emailed = await emailIt(v, orderId, CUSTOMER_EMAIL, randomUUID(), cookie);
+      expect(emailed).toMatchObject({
+        status: 200,
+        body: { medium: "email", designation: "original", status: "queued" },
+      });
+      const rows = await deliveryRows(saleId);
+      expect(rows).toMatchObject([{ medium: "email", recipient: CUSTOMER_EMAIL }]);
+      expect(await toReceipt(v, orderId, emailed.body!.id as string, randomUUID(), cookie)).toEqual(
+        forbidden("invoice_delivery_to_receipt"),
+      );
+      for (const [path, label] of [
+        ["receipt/retry", "receipt_retry"],
+        ["receipt", "receipt"],
+        ["reprint", "reprint"],
+      ])
+        expect(await send(v, "POST", `/api/sales/${orderId}/${path}`, {}, cookie)).toEqual(
+          forbidden(label!),
+        );
+      expect(await deliveryRows(saleId)).toEqual(rows);
+      expect(await jobsOf(saleId)).toEqual([]);
+    },
+  );
+
+  it("refuses the email on a till that prints but takes neither payments nor orders, writing nothing", async () => {
+    const v = await venue();
+    const { orderId, saleId } = await invoice(v);
+    const cookie = await till(v, NO_EMAIL);
+    expect(await emailIt(v, orderId, CUSTOMER_EMAIL, randomUUID(), cookie)).toEqual({
+      status: 403,
+      body: { error: { code: "device.forbidden_action", params: { action: "invoice_delivery" } } },
+    });
+    expect(await deliveryRows(saleId)).toEqual([]);
+    expect((await printInvoice(v, orderId, randomUUID(), cookie)).status).toBe(200);
+  });
+
   it("queues an email original to the address for the signed-in staff member, answering no address", async () => {
     const v = await venue();
     const { orderId, saleId } = await invoice(v);
@@ -2205,7 +2263,7 @@ describe("a receipt original that failed before an email original was sent", () 
 });
 
 describe("POST /api/sales/:id/deliveries/:deliveryId/retry (email again)", () => {
-  it("requires a session and the device's print-receipt action, writing nothing", async () => {
+  it("requires a session and a device that takes payments or orders, writing nothing", async () => {
     const v = await venue();
     const { orderId, saleId } = await invoice(v);
     const failed = await endedEmail(v, orderId, "failed");
@@ -2216,10 +2274,7 @@ describe("POST /api/sales/:id/deliveries/:deliveryId/retry (email again)", () =>
       body: JSON.stringify({ requestKey: randomUUID() }),
     });
     expect(denied.status).toBe(401);
-    const restricted = await till(
-      v,
-      NO_DRAWER.filter((flag) => flag !== "print-receipt"),
-    );
+    const restricted = await till(v, NO_EMAIL);
     expect(await retry(v, orderId, failed, randomUUID(), restricted)).toEqual({
       status: 403,
       body: {
@@ -2231,6 +2286,19 @@ describe("POST /api/sales/:id/deliveries/:deliveryId/retry (email again)", () =>
       body: { error: { code: "management.request_invalid", params: { field: "requestKey" } } },
     });
     expect(await deliveryRows(saleId)).toEqual(before);
+  });
+
+  it.each(EMAILS)("emails again from a till with only %s, printing nothing", async (action) => {
+    const v = await venue();
+    const { orderId, saleId } = await invoice(v);
+    const failed = await endedEmail(v, orderId, "failed");
+    const cookie = await till(v, [action]);
+    expect(await retry(v, orderId, failed, randomUUID(), cookie)).toMatchObject({
+      status: 200,
+      body: { medium: "email", designation: "original", status: "queued" },
+    });
+    expect(await deliveryRows(saleId)).toHaveLength(2);
+    expect(await jobsOf(saleId)).toEqual([]);
   });
 
   it.each(["failed", "unknown"] as const)(

@@ -388,13 +388,6 @@ const ROUTES: readonly Row[] = [
     forbidden("invoice_delivery_to_receipt"),
     {},
   ],
-  [
-    "POST",
-    `/api/transactions/${id}/deliveries/${id}/retry`,
-    "print-receipt",
-    forbidden("invoice_delivery_retry"),
-    {},
-  ],
   ordering("POST", `/api/transactions/${id}/full-invoice/preview`),
   ordering("POST", `/api/transactions/${id}/full-invoice`),
   [
@@ -409,13 +402,6 @@ const ROUTES: readonly Row[] = [
     `/api/sales/${id}/deliveries/${id}/to-receipt`,
     "print-receipt",
     forbidden("invoice_delivery_to_receipt"),
-    {},
-  ],
-  [
-    "POST",
-    `/api/sales/${id}/deliveries/${id}/retry`,
-    "print-receipt",
-    forbidden("invoice_delivery_retry"),
     {},
   ],
   ["POST", `/api/sales/${id}/receipt`, "print-receipt", forbidden("receipt"), {}],
@@ -704,6 +690,16 @@ const EXTERNAL_ACTION_ROUTES: readonly RouteGroup[] = [
       "POST /api/department-transfers/:id/accept",
       "POST /api/department-transfers/:id/decline",
       "POST /api/department-transfers/:id/withdraw",
+    ],
+  },
+  {
+    proof: "matching request (source)",
+    actions: ["take-orders", "take-cash", "hand-keyed-card-payment", "integrated-card-payment"],
+    basis:
+      'Take-orders or any payment action, and never print-receipt. This file: "refuses %s, an email, on a till that prints but takes neither payments nor orders" and "passes %s, an email, on a till with only %s, to the route\'s own checks"; the POST deliveries routes ask the same for an email and print-receipt for a print',
+    routes: [
+      "POST /api/sales/:id/deliveries/:deliveryId/retry",
+      "POST /api/transactions/:saleId/deliveries/:deliveryId/retry",
     ],
   },
   {
@@ -1214,6 +1210,55 @@ describe("each till route checks the profile action it needs", () => {
       expect({ status: answer.status, error: answer.body.error }).toEqual(expected);
     });
   }
+});
+
+describe("emailing a document needs a till that takes payments or orders, not one that prints", () => {
+  const emailing = [
+    "take-orders",
+    "take-cash",
+    "integrated-card-payment",
+    "hand-keyed-card-payment",
+  ] as const;
+  const email = { medium: "email", recipient: "ana@example.com", requestKey: randomUUID() };
+  const again = { requestKey: randomUUID() };
+  const EMAIL_ROUTES = [
+    [`/api/sales/${id}/deliveries`, email, "invoice_delivery", "working_order.not_found"],
+    [
+      `/api/sales/${id}/deliveries/${id}/retry`,
+      again,
+      "invoice_delivery_retry",
+      "working_order.not_found",
+    ],
+    [`/api/transactions/${id}/deliveries`, email, "invoice_delivery", "sale.not_found"],
+    [
+      `/api/transactions/${id}/deliveries/${id}/retry`,
+      again,
+      "invoice_delivery_retry",
+      "sale.not_found",
+    ],
+  ] as const;
+
+  it.each(EMAIL_ROUTES)(
+    "refuses %s, an email, on a till that prints but takes neither payments nor orders",
+    async (path, body, action) => {
+      const others = CAPABILITY_FLAGS.filter((flag) => !emailing.some((one) => one === flag));
+      expect(others).toContain("print-receipt");
+      const answer = await send((await signIn(others)).cookie, "POST", path, body);
+      expect({ status: answer.status, error: answer.body.error }).toEqual(forbidden(action));
+    },
+  );
+
+  it.each(
+    EMAIL_ROUTES.flatMap(([path, body, , missing]) =>
+      emailing.map((action) => [path, action, body, missing] as const),
+    ),
+  )(
+    "passes %s, an email, on a till with only %s, to the route's own checks",
+    async (path, action, body, missing) => {
+      const answer = await send((await signIn([action])).cookie, "POST", path, body);
+      expect(answer.body.error?.code).toBe(missing);
+    },
+  );
 });
 
 it.each([
