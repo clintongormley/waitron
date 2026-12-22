@@ -2722,10 +2722,18 @@ describe("A790 recorded document then printer", () => {
               el.shadowRoot!.querySelector<HTMLElement>(".new-sale")!,
             ].map((button) => {
               const rect = button.getBoundingClientRect();
+              expect(rect.height).toBe(52);
               expect.soft(rect.bottom).toBeLessThanOrEqual(height);
               expect.soft(rect.top).toBeGreaterThanOrEqual(0);
               return [rect.left, rect.top];
             });
+          const footer = el.shadowRoot!.querySelector("wt-foot-button-bar")!;
+          expect(footer.getBoundingClientRect().bottom).toBe(height);
+          if (height === 390) {
+            const back = part(el, "document-back")!.getBoundingClientRect();
+            const next = el.shadowRoot!.querySelector(".new-sale")!.getBoundingClientRect();
+            expect(width - next.right).toBeCloseTo(back.left);
+          }
           const before = positions();
           const long = {
             ...bar,

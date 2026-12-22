@@ -34,7 +34,7 @@ import {
   printStatusShown,
   receiptScreenStyles,
   renderReceiptScreen,
-  paidTicketFoot,
+  renderPaidTicket,
   takenOffByNote,
   type EndLineParts,
   NO_END_PARTS,
@@ -113,7 +113,7 @@ export class TillTicketView extends LitElement {
   @property({ attribute: false }) originalReceiptPrint?: OriginalReceiptPrint;
   @property({ type: Boolean }) originalReceiptBusy = false;
   @property({ type: Boolean }) originalReceiptReadFailed = false;
-  @property({ type: Boolean }) canPrintReceipt = true;
+  @property({ type: Boolean, reflect: true }) canPrintReceipt = true;
   @property({ type: Boolean }) canOpenDrawer = true;
   @property({ attribute: false }) deliveries?: InvoiceDeliveryStatus | null;
   @property({ type: Boolean }) deliveriesReadFailed = false;
@@ -121,7 +121,7 @@ export class TillTicketView extends LitElement {
   @property({ attribute: false }) deliveryRefusal?: { code?: string };
   @property({ type: Boolean }) emailOpen = false;
   @property({ attribute: false }) emailRefusal?: InvoiceEmailRefusal;
-  @property({ type: Boolean }) invoicePrintersEnabled = false;
+  @property({ type: Boolean, reflect: true }) invoicePrintersEnabled = false;
   @property({ attribute: false }) invoiceEquipment?: RoleEquipment;
   @property({ attribute: false }) invoicePrinterValue?: string;
   @property({ type: Boolean }) invoicePrinterLoading = false;
@@ -139,6 +139,7 @@ export class TillTicketView extends LitElement {
   @property({ attribute: false }) deviceReceiptRole?: RoleEquipment;
   @property({ attribute: false }) copyLanguages: string[] = [];
   @property({ attribute: false }) printAgain?: FoundReceiptPrint;
+  readonly #sideways = new SidewaysFoot(this, "data-new-sale");
   readonly #printAgainSheet = new PrintAgainSheet(this);
   @state() private documentPrinterOpen = false;
   @state() private printAgainOn?: string;
@@ -952,14 +953,11 @@ export class TillTicketView extends LitElement {
     });
   }
 
-  readonly #sideways = new SidewaysFoot(this, "data-new-sale");
-
   override render() {
     if (this.historical) return this.#renderFound();
     const r = this.result;
     const documentPrinter = this.#renderDocumentPrinter();
-    return html`<wt-full-screen-panel class="paid-ticket" .bodyLabel=${r.invoiceNumber}>
-      ${fullInvoiceLineNote(this.fullInvoiceLine, this.fullInvoiceLineParts)}
+    const body = html` ${fullInvoiceLineNote(this.fullInvoiceLine, this.fullInvoiceLineParts)}
       ${renderReceipt(r, r.locale ?? this.invoiceLocale)}
       ${this.#receiptNotes(documentPrinter !== nothing)} ${documentPrinter} ${takenOffByNote(r)}
       <div class="receipt-actions" ?data-beside-print=${documentPrinter !== nothing}>
@@ -975,20 +973,22 @@ export class TillTicketView extends LitElement {
             ${t("action.reprint")}
           </wt-button>`,
         )}
-      </div>
-      ${paidTicketFoot(
-        this.#sideways.matches,
-        () => this.#newSale(),
-        this.renderDrawer(),
-        documentPrinter === nothing || !this.documentPrinterOpen
-          ? undefined
-          : () => {
-              if (this.printDocument === null || !deliversAsFullInvoice(this.result))
-                this.documentPrinterOpen = false;
-              this.#leaveDocumentChoice();
-            },
-      )}
-    </wt-full-screen-panel>`;
+        ${documentPrinter === nothing ? this.renderDrawer() : nothing}
+      </div>`;
+    return renderPaidTicket(
+      body,
+      documentPrinter === nothing ? undefined : r.invoiceNumber,
+      this.#sideways.matches,
+      () => this.#newSale(),
+      this.renderDrawer("md"),
+      this.documentPrinterOpen
+        ? () => {
+            if (this.printDocument === null || !deliversAsFullInvoice(this.result))
+              this.documentPrinterOpen = false;
+            this.#leaveDocumentChoice();
+          }
+        : undefined,
+    );
   }
 }
 

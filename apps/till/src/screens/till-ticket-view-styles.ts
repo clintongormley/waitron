@@ -229,24 +229,26 @@ export const tillTicketViewStyles = css`
     height: var(--wt-till-receipt-qr-size);
   }
 
-  :host(till-ticket-view:not([historical])) {
-    block-size: 100%;
+  :host > .new-sale {
+    display: block;
+    max-width: var(--wt-till-ticket-column-width);
+    margin: 0 auto;
   }
 
-  .paid-ticket::part(body) {
-    grid-row: 2;
+  .paid-ticket {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .paid-ticket > section.invoice-printer {
     padding: var(--wt-space-2);
   }
 
   .paid-ticket > wt-foot-button-bar {
-    --receipt-edge: 0px;
-    --receipt-rows-width: min(100%, var(--wt-modal-compact-width));
     --wt-foot-action-font-size: var(--wt-font-size-till-action);
   }
 
   .paid-ticket > wt-foot-button-bar[layout="row"] wt-button {
     flex: 1;
-    inline-size: auto;
   }
 
   .receipt-actions {

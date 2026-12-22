@@ -53,26 +53,39 @@ export function deliveryRefusalLine(refusal?: { code?: string }) {
   return formMessage(html`<span data-test="delivery-refused">${words}</span>`);
 }
 
-export function paidTicketFoot(
+export function renderPaidTicket(
+  body: TemplateResult,
+  number: string | undefined,
   sideways: boolean,
   newSale: () => void,
   drawer: TemplateResult | typeof nothing,
   back?: () => void,
 ) {
-  return html`<wt-foot-button-bar slot="footer" layout=${sideways ? "row" : nothing}>
-    ${mainLast(
-      sideways,
-      html`<wt-button class="new-sale" data-new-sale variant="primary" size="lg" @click=${newSale}>
-        ${t("action.new_sale")}
-      </wt-button>`,
-      back
-        ? html`<wt-button data-test="document-back" variant="secondary" @click=${back}
-            >${t("action.back")}</wt-button
-          >`
-        : nothing,
-      drawer,
-    )}
-  </wt-foot-button-bar>`;
+  const next = html`<wt-button
+    class="new-sale"
+    data-new-sale
+    variant="primary"
+    size=${number === undefined ? "lg" : "md"}
+    @click=${newSale}
+  >
+    ${t("action.new_sale")}
+  </wt-button>`;
+  if (number === undefined) return html`${body}${next}`;
+  return html`<wt-full-screen-panel class="paid-ticket" .bodyLabel=${number}>
+    ${body}
+    <wt-foot-button-bar slot="footer" layout=${sideways ? "row" : nothing}>
+      ${mainLast(
+        sideways,
+        next,
+        back
+          ? html`<wt-button data-test="document-back" variant="secondary" @click=${back}
+              >${t("action.back")}</wt-button
+            >`
+          : nothing,
+        drawer,
+      )}
+    </wt-foot-button-bar>
+  </wt-full-screen-panel>`;
 }
 
 export function renderReceiptScreen(parts: {
@@ -224,7 +237,8 @@ export function fullInvoiceLineNote(line: string, parts: EndLineParts = NO_END_P
 }
 
 export const receiptScreenStyles = css`
-  :host([historical]) {
+  :host([historical]),
+  :host(till-ticket-view[invoiceprintersenabled][canprintreceipt]) {
     block-size: 100%;
   }
 
@@ -300,13 +314,13 @@ export const receiptScreenStyles = css`
 
   /* The foot's white and top line run to the drill's sides; its rows keep --receipt-edge more
      inside it. */
-  wt-foot-button-bar {
+  .receipt-screen > wt-foot-button-bar {
     --wt-foot-action-height: var(--wt-tap-min);
     --wt-foot-padding-inline: calc(var(--wt-space-3) + var(--receipt-edge));
     --wt-foot-padding-bottom: calc(var(--wt-space-5) + env(safe-area-inset-bottom));
   }
 
-  wt-foot-button-bar > * {
+  .receipt-screen > wt-foot-button-bar > * {
     inline-size: var(--receipt-rows-width);
     margin-inline: auto;
   }
@@ -340,7 +354,7 @@ export const receiptScreenStyles = css`
       background: var(--wt-color-surface);
     }
 
-    wt-foot-button-bar::part(footer) {
+    .receipt-screen > wt-foot-button-bar::part(footer) {
       border-block-start: 0;
       padding-inline-start: var(--wt-space-3);
     }
