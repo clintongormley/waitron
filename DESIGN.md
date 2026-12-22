@@ -2011,16 +2011,30 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   `c11`); a manager's approval as a step (`c5`, `c5b`). Approved 8 Dec;
   `c5`, 11 and 12 Dec. Patterns, "PIN and approval steps", wins over `c5` for Cancel in place of Back
   and for the dots. Set aside: `c8`, `c10`, `c12`, `c13`.
-  Until A2060 builds `c7`, Finish table keeps its earlier sheet. There, a paid dish with money
-  already refunded shows "€5.00 already refunded" («Ya se han devuelto 5,00 €») in place of its
-  Refund tick, in the same text as "Preparation started: No", and the button's total leaves it out
-  (the watcher, 22 Dec 2026 12:07, #6496; not an owner decision). A dish given free shows only its
-  "Given free" line, never that amount (the watcher, 22 Dec 2026 13:12, #6496; not an owner
-  decision). "Cancel and refund €5.50" corrects the receipt in one press (owner, 8 Dec 2026,
-  one-refund-window spec, O17), then the refund window (`4-refund`, Refunds entry) opens over the
-  floor. When several bills are overpaid, a window titled Refund first lists them by name
-  ("4 · Bill 1"), one button each, with Back at the left (as built in #6496, no frame; not an owner
-  decision).
+  Finish table asks what happened to each unserved dish with `c7`'s cards
+  (`wt-choice-tile size="row"`), each with its effect on the bill and its amount, under "3 dishes not served on Bill
+  1" (built in #6826). Nothing is chosen beforehand. The button is grey until every dish has its
+  answer: "Cancel and refund" with no amount, as `c7` draws, or "Cancel" where no dish can give
+  money back; this is an exception to Required. It then gives the total, or reads "Cancel" when
+  nothing comes back. An unsent dish is a plain line, "Not sent to the kitchen · take it off the
+  bill"; a held dish with a kitchen ticket says only "Take it off the bill" (the watcher, 22 Dec
+  2026 15:19; not an owner decision). Where the charge must stay, the dish reads "Cancel, still
+  charge" as text; if it was sent and its start is unknown, "Has the kitchen started it?" comes
+  first, with the required star, for a free or already refunded dish too (the watcher, 22 Dec 2026
+  14:13; not an owner decision). A dish with money already refunded shows "€5.00 already refunded"
+  («Ya se han devuelto 5,00 €») in place of the choices, and the total leaves it out (the watcher,
+  22 Dec 2026 12:07, #6496; not an owner decision). A dish given free shows its "Given free" line,
+  never "already refunded" (the watcher, 22 Dec 2026 13:12, #6496; not an owner decision), with its own
+  share of the refund when it comes back with the paid dishes. "Cancel, still charge" is also a card
+  for a dish not started, but only after the box refuses because a free dish was served (the
+  watcher, 22 Dec 2026 14:20), the corrected receipt cannot be printed, or the person may not take
+  payments (the watcher, 22 Dec 2026 15:19); the red line stays and says why. On a sent dish that
+  card also says "Not started yet". Not owner decisions. Until A2060's second part, the window, the
+  Reason field, the counter button and the approval window keep their earlier look. "Cancel and
+  refund €5.50" corrects the receipt in one press (owner, 8 Dec 2026, one-refund-window spec, O17),
+  then the refund window (`4-refund`, Refunds entry) opens over the floor. When several bills are
+  overpaid, a window titled Refund first lists them by name ("4 · Bill 1"), one button each, with
+  Back at the left (as built in #6496, no frame; not an owner decision).
 - **Close without paying (the ⋮ menu's last row):**
   `mockups/2026-12-09-close-without-paying/` `b1`–`b4`, in place of Record unpaid departure and Nothing
   was served. The bill decides the ending: with a dish served, "Record €24.50 unpaid"; with none,
