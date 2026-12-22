@@ -13,7 +13,7 @@ Part of [A1844](../specs/2026-12-04-items-open-as-links-design.md) (owner, 4 Dec
 
 ## Current design
 
-Image library `f1`–`f11`, [spec](../specs/2026-11-28-image-library-design.md), approved 28 November 2026. One word changes colour: Edit in a photo's ⋮ menu was teal, because the page's link colour overrode the menu's, and is now the menu's normal text colour, as Adjust framing stays.
+Image library `f1`–`f11`, [spec](../specs/2026-11-28-image-library-design.md), approved 28 November 2026. Two words change colour. Edit in a photo's ⋮ menu was teal, because the page's link colour overrode the menu's, and is now the menu's normal text colour, as Adjust framing stays. Rename in a floor plan set's ⋮ menu had the same defect and gets the same fix (found in review).
 
 ## Pieces used
 
@@ -47,6 +47,8 @@ files:
 - packages/media/src/dashboard/image-upload-results.ts
 - packages/media/src/dashboard/image-library*.test.ts
 - apps/server/src/guide/*/content-and-images.md
+- packages/venue-service/src/dashboard/floor-plans-screen.ts
+- packages/venue-service/src/dashboard/floor-plans-screen.test.ts
 - docs/backlog.md
 - docs/backlog/dashboard.md
 - docs/superpowers/plans/2026-12-22-a2221-framing-links.md
