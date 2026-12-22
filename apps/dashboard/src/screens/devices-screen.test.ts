@@ -1984,8 +1984,20 @@ describe("the Edit dialog", () => {
       expect(field(el, id).disabled).toBe(true);
       expect(shown(id).textContent!.trim()).toBe(t("device_profiles.printers_loading"));
     }
+    const shapes = () =>
+      el.shadowRoot!.querySelectorAll('[data-edit-section="equipment"] wt-placeholder');
+    for (const id of ["edit-receipt-printer", "edit-slip-printer"]) {
+      await expect
+        .poll(() =>
+          q(el, `[data-test=${id}]`)!
+            .parentElement!.querySelector("wt-placeholder")
+            ?.checkVisibility(),
+        )
+        .toBe(true);
+    }
     answer(editPrinters);
     await flush(el);
+    expect(shapes()).toHaveLength(0);
     expect(field(el, "edit-receipt-printer").value).toBe("pr3");
     expect(field(el, "edit-receipt-printer").disabled).toBe(false);
     expect(shown("edit-receipt-printer").textContent!.trim()).toBe("Back bar");
