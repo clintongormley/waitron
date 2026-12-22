@@ -199,8 +199,11 @@ export const customerMenuPageStyles = [
     .dish > div:has(.add-dish) {
       position: relative;
     }
+    .dish:not(:has(> .dish-photo)) > div:has(.adjust),
     .dish > div:has(.add-dish) {
       grid-column: 1 / -1;
+    }
+    .dish > div:has(.add-dish) {
       min-block-size: var(--wt-tap-min);
       padding-inline-end: calc(var(--wt-tap-min) + var(--wt-space-2));
     }

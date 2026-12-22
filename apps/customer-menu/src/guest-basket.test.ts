@@ -193,6 +193,10 @@ it("keeps the name and price clear of both controls under a large photo", async 
     await button("Back to menu").click();
     await page.viewport(390, 800);
     expect(bounds(".dish + .dish .add-dish").right).toBe(bounds(".dish + .dish").right);
+    await button("Add Bread").click();
+    const countEdge = bounds(".dish + .dish .add-dish").right;
+    await button("Bread (1)").click();
+    expect(bounds(".dish + .dish wt-stepper").right).toBe(countEdge);
   } finally {
     await page.viewport(...size);
   }
