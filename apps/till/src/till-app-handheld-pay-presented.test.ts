@@ -30,6 +30,7 @@ import { deviceZonesFixture } from "../test/device-zones.js";
 import type { BillRow } from "./api/find-bill-types.js";
 import {
   balanceOf,
+  cash as cashPreview,
   BAR_PRINTER,
   billOf,
   dialog,
@@ -68,7 +69,6 @@ import {
   cashFoot,
   cashScreen,
   chooseCash,
-  collectFindBillCashExact,
   openHeldPayment,
   pressCashFoot,
 } from "../test/cash-pay.js";
@@ -2567,6 +2567,15 @@ describe("collecting a presented counter bill directly from Find a bill", () => 
     }),
   };
 
+  async function collectExact(el: TillApp) {
+    inFind(el, "[data-pay]")!.click();
+    await expect.poll(() => dialog(el)?.busy).toBe(false);
+    await press(el, "[data-quiet-pay-cash]");
+    await chooseCash(dialog(el)!, t("bill_pay.cash_exact"));
+    await expect.poll(() => cashFoot(dialog(el)!).disabled).toBe(false);
+    await takeBillPaymentFromDialog(el);
+  }
+
   async function openRow(
     row: BillRow,
     device: Record<string, unknown>,
@@ -2582,7 +2591,28 @@ describe("collecting a presented counter bill directly from Find a bill", () => 
       retrievePlacedOrder: vi.fn().mockRejectedValue({ code: "working_order.not_found" }),
       retrieveWorkingOrder: vi.fn().mockRejectedValue({ code: "working_order.not_found" }),
       getTabLines: vi.fn().mockRejectedValue({ code: "tab.not_open" }),
-      collectOrder: vi.fn().mockResolvedValue(saleOf("9.90")),
+      getBillBalance: vi.fn().mockResolvedValue(
+        balanceOf({
+          workingOrderId: row.workingOrderId,
+          status: "placed",
+          total: row.total,
+          outstanding: row.stillOwed,
+        }),
+      ),
+      previewBillPayment: vi.fn().mockResolvedValue(cashPreview("9.90", "0.00")),
+      takeBillPayment: vi.fn().mockResolvedValue(
+        takenOf(
+          { kind: "share", shareOf: 1, applied: "9.90", tendered: "9.90" },
+          {
+            workingOrderId: row.workingOrderId,
+            total: "9.90",
+            received: "9.90",
+            outstanding: "0.00",
+            status: "settled",
+          },
+          saleOf("9.90"),
+        ),
+      ),
       getReceiptPrintStatus: vi
         .fn()
         .mockResolvedValue({ status: "done", jobId: "job-1", canRetry: false }),
@@ -2634,13 +2664,20 @@ describe("collecting a presented counter bill directly from Find a bill", () => 
       expect(api.getTabLines).not.toHaveBeenCalled();
       expect(stage(el)).toBe("order");
 
-      await collectFindBillCashExact(findDialog(el)!);
+      await collectExact(el);
       await vi.waitFor(() => expect(documentChoice(el)).not.toBeNull());
-      expect(api.collectOrder).toHaveBeenCalledTimes(1);
-      expect(vi.mocked(api.collectOrder).mock.calls[0]!.slice(0, 2)).toEqual([
+      expect(api.takeBillPayment).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(api.takeBillPayment).mock.calls[0]!.slice(0, 2)).toEqual([
         "wo-presented",
-        { method: "cash", amount: "9.90", owed: "9.90" },
+        expect.objectContaining({
+          method: "cash",
+          kind: "share",
+          shareOf: 1,
+          applied: "9.90",
+          tendered: "9.90",
+        }),
       ]);
+      expect(api.collectOrder).not.toHaveBeenCalled();
       expect(api.recordSale).not.toHaveBeenCalled();
       expect(api.retrievePlacedOrder).not.toHaveBeenCalled();
       expect(api.getTabLines).not.toHaveBeenCalled();
@@ -2776,6 +2813,7 @@ describe("collecting a presented counter bill directly from Find a bill", () => 
     await flush(el);
     expect(findDialog(el)).toBeNull();
     expect(api.collectOrder).not.toHaveBeenCalled();
+    expect(api.takeBillPayment).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -2788,13 +2826,13 @@ describe("collecting a presented counter bill directly from Find a bill", () => 
     async (code, locale) => {
       setLocale(locale);
       const el = await openRow(presentedCounter, onPhone(), {
-        collectOrder: vi.fn().mockRejectedValue({ code, action: "hand-keyed-card-payment" }),
+        takeBillPayment: vi.fn().mockRejectedValue({ code, action: "hand-keyed-card-payment" }),
       });
       await vi.waitFor(() => expect(inFind(el, "[data-pay]")).not.toBeNull());
-      await collectFindBillCashExact(findDialog(el)!);
-      await vi.waitFor(() => expect(api.collectOrder).toHaveBeenCalledTimes(1));
+      await collectExact(el);
+      await vi.waitFor(() => expect(api.takeBillPayment).toHaveBeenCalledTimes(1));
       await flush(el);
-      const pay = el.shadowRoot!.querySelector("till-presented-pay-dialog")!;
+      const pay = dialog(el)!;
       await vi.waitFor(() => expect(pay.refusal).not.toBeNull());
       const shown = refusalText(pay.refusal!);
       expect(shown).toBe(codeMessage(code));

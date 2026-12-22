@@ -102,6 +102,7 @@ interface SettlementActions {
   clearDocument(): void;
   clearTicket(): void;
   newSale(): void;
+  leaveFindBill(): void;
   payCounter(id: string, way: "items" | "whole"): Promise<unknown>;
   replaceBasket(proceed: () => void): void;
 }
@@ -270,6 +271,8 @@ export function settlementFlow(host: LitElement, actions: SettlementActions) {
         else {
           actions.clearDocument();
           if (next === null && !document.keepsBasket) actions.newSale();
+          else if (next === null && document.found && !document.earlierCards?.counted)
+            actions.leaveFindBill();
         }
         actions.clearTicket();
         if (typeof next === "string") void payNext(next);

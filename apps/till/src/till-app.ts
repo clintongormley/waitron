@@ -1542,7 +1542,6 @@ export class TillApp extends LitElement {
   @state() private counterWaiting: CounterWaitingOrder[] = [];
   @state() private findingBill = false;
   @state() private collectionBill: BillLookupRow | null = null;
-  /** The payment slip Find a bill's window offers, for a reader payment on its bill for less. */
   @state() private foundSlip: { billId: string; paymentId: string } | null = null;
   readonly #unansweredWholePayments = new Map<string, WholePayment>();
   readonly #unknownCardOutcome = new Map<string, CardOutcomeMark>();
@@ -2038,6 +2037,7 @@ export class TillApp extends LitElement {
       this.#documentDelivery.clearTicket();
     },
     newSale: () => this.#onNewSale(),
+    leaveFindBill: () => this.drill?.kind === "find-bill" && this.#onBackToCounter(),
     payCounter: (id, way) =>
       this.#paymentChecks.openBillPaying(way, this.#paymentChecks.counterPayLines(), undefined, {
         surface: "counter",

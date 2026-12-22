@@ -3,6 +3,7 @@ import {
   chooseApprover,
   typeApproverPin,
 } from "./widgets/approval-step.test-helpers.js";
+import { closeDocuments } from "../test/handheld-pay-app.js";
 import { stalledBox } from "../test/stalled-read.js";
 import { coffee, toCounter } from "../test/till-app-fixture.js";
 import { appText, appRefusal, expectRefusal } from "../test/order-refusal.js";
@@ -3559,6 +3560,8 @@ it.each(["paid", "ticket unread", "part paid", "declined", "timed out"])(
       await expect
         .poll(() => printPaymentSlip)
         .toHaveBeenCalledWith(row.workingOrderId, payment.id);
+      await closeDocuments(el);
+      await expect.poll(() => ticket(el)).toBeNull();
     }
     expect(store.lines[0]?.quantity).toBe("2");
     expect(takeBillPayment).not.toHaveBeenCalled();

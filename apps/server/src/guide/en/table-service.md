@@ -1901,9 +1901,12 @@ review, **Pay** or the same guest's share, wherever you chose the method, and ta
 **Other card machine**, if you edited the payment details, choose **Discard changes** to go back and
 keep the choices you made before choosing the method. On a bill already presented, **Cash** opens
 the same screen for the whole bill, and its one press takes the payment. **Back**, your browser's
-Back or Escape returns to **Pay** at once and takes nothing. In **Find a bill or receipt**, **Pay** on a bill
-still owed opens **Pay** for what it still owes, with the same ways to pay as a bill already
-presented. **Back** there, or your browser's Back, goes back one screen at a time to the bill and takes nothing.
+Back or Escape returns to **Pay** at once and takes nothing.
+
+In **Find a bill or receipt**, open the unpaid bill and choose **Pay**.
+To share the balance, choose **Split equally** and enter how many guests still have to pay,
+including this guest. For a different amount, choose **An amount**.
+**Back** there, or your browser's Back, goes back one screen at a time to the bill and takes nothing.
 If a bill opened either of these ways was paid on another device meanwhile, **Cash** takes nothing:
 **Pay** closes and says the payment was not recorded. At the **Counter**, collecting an order whose receipt was already issued, **Cash**
 opens the same screen for what the order still owes. **Back**, your browser's Back or Escape
