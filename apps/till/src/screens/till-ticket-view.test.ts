@@ -2778,7 +2778,11 @@ describe("A790 recorded document then printer", () => {
           await userEvent.tab();
           expect(el.shadowRoot!.activeElement).toBe(copy);
           const control = copy.shadowRoot!.querySelector("button")!;
-          expect(getComputedStyle(control).outlineStyle).not.toBe("none");
+          const style = getComputedStyle(control);
+          expect(style.outlineStyle).not.toBe("none");
+          const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+          const box = control.getBoundingClientRect();
+          expect(Math.min(box.left, width - box.right)).toBeGreaterThanOrEqual(ring);
           const folded = positions();
           el.originalReceiptPrint = { status: "printing", jobId: "original", canRetry: false };
           await el.updateComplete;
