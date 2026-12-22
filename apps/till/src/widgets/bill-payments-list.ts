@@ -112,17 +112,27 @@ export function payCaptureWarning(
     : payLine(html`<span data-capture-warning> ${captureText(warning)} </span>`, slot);
 }
 
+export function hasTipHistory(balance: BillBalance) {
+  return Boolean(
+    balance.keeps?.length ||
+    (balance.tips && balance.tips !== "0.00") ||
+    balance.payments.some(
+      (p) => p.state === "received" && compareDecimal(decimal(p.tip), decimal("0")) > 0,
+    ),
+  );
+}
+
 export function billPayBalance(balance: BillBalance | null): TemplateResult {
   if (balance === null) return html`<p class="muted" data-pay-balance>${t("bill_pay.reading")}</p>`;
   const over = overpaidOf(balance);
   return html`<dl class="balance" data-pay-balance aria-label=${t("bill_pay.balance")}>
     <div data-pay-total>${billTotalPair(t("bill_pay.total"), balance.total)}</div>
-    <div data-pay-received>${billTotalPair(t("bill_pay.paid"), paidOnBill(balance))}</div>
     ${
-      balance.keeps?.length || (balance.tips && balance.tips !== "0.00")
+      hasTipHistory(balance)
         ? html`<div data-pay-tip-total>${billTotalPair(t("bill_pay.tip"), balance.tips)}</div>`
         : nothing
     }
+    <div data-pay-received>${billTotalPair(t("bill_pay.paid"), paidOnBill(balance))}</div>
     ${
       reservedOf(balance) === null
         ? nothing
@@ -465,10 +475,11 @@ export function paymentHistory(
         refund.appliedAmount === "0.00"
           ? t(cash ? "find_page.tip_cash" : "find_page.tip_card")
           : t(cash ? "find_page.history_cash" : "find_page.history_card");
+      const destination = !cash && payment.cardLast4 ? label + " " + payment.cardLast4 : label;
       const completed = refund.state === "completed";
       const waiting = refund.state === "pending";
       const summary = completed
-        ? entry(at, refund.by, "undo", label, "−" + amount)
+        ? entry(at, refund.by, "undo", destination, "−" + amount)
         : entry(
             at,
             refund.by,

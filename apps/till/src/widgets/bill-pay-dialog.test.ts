@@ -2634,6 +2634,31 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
     expect(text(root(el).querySelector("[data-pay-received]"))).toContain(money("81.00"));
   });
 
+  it("keeps Tip at zero after a full tip refund and identifies only the card destination", async () => {
+    const el = await mount({
+      balance: balanceOf({
+        tips: "0.00",
+        payments: [
+          {
+            ...cardPaid,
+            cardLast4: "3721",
+            refunds: [
+              { ...refundOf("0.00", "completed"), tipAmount: "5.00" },
+              { ...refundOf("2.00", "completed"), id: "cash-return", method: "cash" },
+            ],
+          },
+        ],
+      }),
+    });
+    const returns = root(el).querySelectorAll<HTMLElementTagNameMap["wt-menu-row"]>(
+      "[data-payment-refunded] wt-menu-row",
+    );
+    expect.soft(returns[0]!.label).toBe(t("find_page.tip_card") + " 3721");
+    expect(returns[1]!.label).toBe(t("find_page.history_cash"));
+    expect(text(root(el).querySelector("[data-pay-tip-total]"))).toContain(money("0.00"));
+    expect(text(root(el).querySelector("[data-pay-received]"))).toContain(money("28.00"));
+  });
+
   it("adds received money including held money and tips, less completed refunds only", async () => {
     const el = await mount({
       balance: balanceOf({
@@ -2656,6 +2681,7 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
       }),
     });
     expect(text(root(el).querySelector("[data-pay-received]"))).toContain(money("83.00"));
+    expect(text(root(el).querySelector("[data-pay-balance]"))).toMatch(/Total.*Tip.*Paid/s);
     expect(text(root(el).querySelector("[data-pay-tip-total]"))).toContain(money("5.00"));
   });
 

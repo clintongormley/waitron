@@ -17,7 +17,7 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import { refundMethodAllowed } from "../state/tender-refund.js";
 import { moneyPlus, paidOnBill } from "../state/bill-payment.js";
 import type { FailedReadView } from "../state/first-read.js";
-import { paymentHistory } from "../widgets/bill-payments-list.js";
+import { hasTipHistory, paymentHistory } from "../widgets/bill-payments-list.js";
 import { billTotalPair } from "../widgets/bill-total-pair.js";
 import { firstReadNotice } from "../widgets/first-read-notice.js";
 import { trackDialog } from "../widgets/track-dialog.js";
@@ -498,7 +498,7 @@ export function tipSheet(
                     : html` <dl>
                           <div>${billTotalPair(t("bill_pay.total"), balance.total)}</div>
                           ${
-                            !undecided || (balance.tips && !isZeroDecimal(decimal(balance.tips)))
+                            !undecided || hasTipHistory(balance)
                               ? html`<div data-tip-total>
                                   ${billTotalPair(t("bill_pay.tip"), balance.tips)}
                                 </div>`
