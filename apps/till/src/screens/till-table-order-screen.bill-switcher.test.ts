@@ -582,7 +582,6 @@ describe.each(["light", "dark"] as const)(
   "A803 switcher: the bill on screen in the %s theme",
   (theme) => {
     it("marks the current bill with a check and gives its row the same fill as other bills", async () => {
-      await commands.parkPointer();
       const { el } = await mountWidget<TillTableOrderScreen>(
         "till-table-order-screen",
         { products: [], lines: [], orderId: "wo-2", party: switcherParty, bills: three },
@@ -600,6 +599,8 @@ describe.each(["light", "dark"] as const)(
       const checked = host.querySelector<HTMLElement>('[data-switch-bill="wo-2"]')!;
       const other = '[data-switch-bill="wo-1"]';
       await slidIn(actionSheetPart(host.shadowRoot!));
+      await commands.parkPointer();
+      await expect.poll(() => host.querySelector("[data-switch-bill]:hover")).toBeNull();
       const resting = background(other);
       expect(getComputedStyle(checked).backgroundColor).toBe(background(other));
       const hoverFilled = async (row: HTMLElement) => {
