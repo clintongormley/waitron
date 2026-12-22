@@ -1,4 +1,9 @@
-import { localRefusals, localRefusalStyles, refusalBox } from "../widgets/refusal-box.js";
+import {
+  localRefusals,
+  localRefusalStyles,
+  RefusalFoot,
+  refusalBox,
+} from "../widgets/refusal-box.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -70,6 +75,7 @@ export class TillFindBillScreen extends LitElement {
     super();
     new LocaleChangeController(this);
   }
+  readonly #app = new RefusalFoot(this, "wt-full-screen-panel", { inStack: true });
   @state() cardDecline = "";
   static override styles = [
     localRefusalStyles,
@@ -84,11 +90,16 @@ export class TillFindBillScreen extends LitElement {
     FirstListRead.styles,
     css`
       :host {
+        position: relative;
         display: block;
         block-size: 100%;
         min-width: 0;
         color: var(--wt-color-text);
         --find-bill-edge: var(--wt-screen-edge, 0px);
+      }
+      [data-local-refusals] {
+        position: absolute;
+        bottom: var(--wt-space-2);
       }
       /* The search band's and the rows' white runs to the drill's sides; their words keep
          --find-bill-edge more inside it. Frame be puts a phone's words nearer the window. */
@@ -106,28 +117,6 @@ export class TillFindBillScreen extends LitElement {
       }
       .search {
         --wt-search-hint-font-size: var(--wt-font-size-md);
-      }
-      .sections {
-        display: grid;
-        gap: var(--wt-space-2);
-        padding: calc(var(--wt-space-2) + var(--wt-space-1) / 2)
-          calc(var(--wt-space-3) + var(--find-bill-edge)) 0;
-      }
-      .strip-group {
-        position: relative;
-        display: grid;
-        gap: var(--wt-space-2);
-      }
-      .strip-error {
-        display: grid;
-        gap: var(--wt-space-2);
-      }
-      .strip-error h2 {
-        margin: 0;
-        font-size: var(--wt-font-size-md);
-      }
-      .sheet-more {
-        padding: var(--wt-space-2) var(--wt-menu-row-padding-start) 0;
       }
       .order {
         margin: 0;
@@ -815,6 +804,7 @@ export class TillFindBillScreen extends LitElement {
     this.#schedule();
   }
   #emit(name: string, detail: unknown = {}): void {
+    this.cardDecline = "";
     this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
   }
   get #searching(): boolean {
@@ -977,7 +967,15 @@ export class TillFindBillScreen extends LitElement {
     return html`<wt-full-screen-panel .bodyLabel=${t("find_bill.open")}>
         ${this.#header()} ${this.#body()}
       </wt-full-screen-panel>
-      ${this.cardDecline ? localRefusals(refusalBox({ said: this.cardDecline, close: () => (this.cardDecline = "") }, { resting: () => this })) : nothing}
+      ${localRefusals(
+        ...this.#app.boxes,
+        this.cardDecline
+          ? refusalBox(
+              { said: this.cardDecline, close: () => (this.cardDecline = "") },
+              { resting: () => this },
+            )
+          : nothing,
+      )}
       ${
         this.tip
           ? tipSheet(

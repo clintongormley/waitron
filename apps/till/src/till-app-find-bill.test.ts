@@ -108,13 +108,50 @@ describe("A737 Find a bill page", () => {
     );
     return { el, counter, view: pageOf(el)! };
   }
+  async function chooseBill(view: TillFindBillScreen) {
+    const strip = view.shadowRoot!.querySelector('[data-sheet="owed-strip"]')!;
+    await userEvent.click(strip.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!);
+    await userEvent.click(strip.querySelector<HTMLElement>("[data-bill]")!);
+  }
+
+  it.each([390, 1280])("floats a refused bill above the bar at %i px", async (width) => {
+    await pageAt(width, 844);
+    try {
+      const { el } = await open(
+        {
+          getFindBill: vi.fn().mockRejectedValue({ code: "working_order.not_found" }),
+          listBills: vi.fn().mockResolvedValue(listPage([billRow()])),
+        },
+        false,
+      );
+      el.parentElement!.style.blockSize = "100%";
+      const view = pageOf(el)!;
+      await expect.poll(() => view.shadowRoot!.querySelector("[data-bill]")).not.toBeNull();
+      const top = view.getBoundingClientRect().top;
+      await chooseBill(view);
+      const box = () => view.shadowRoot!.querySelector("[data-local-refusals] > wt-banner");
+      await expect.poll(() => box()?.textContent).toContain(t("held.stale"));
+      expect(pageOf(el)!.getBoundingClientRect().top).toBe(top);
+      const bar = shell(el)!.shadowRoot!.querySelector("[data-drill-controls]")!;
+      await expect
+        .poll(() => bar.getBoundingClientRect().top - box()!.getBoundingClientRect().bottom)
+        .toBeCloseTo(8, 0);
+    } finally {
+      await resetPage();
+    }
+  });
+
   it("Back closes Find a bill’s collection window and keeps the search and basket", async () => {
     const { el, counter, view } = await open({
+      listBills: vi.fn().mockResolvedValue(listPage([billRow()])),
       getFindBill: vi.fn().mockResolvedValue(billRow({ collectionStatus: "waiting_for_payment" })),
     });
+    view.cardDecline = "Previous decline";
+    await view.updateComplete;
+    expect(view.shadowRoot!.textContent).toContain("Previous decline");
     const findPath = location.pathname;
     counter.store.addProduct(coffee, "2");
-    emit(view, "find-bill-open", { row: billRow() });
+    await chooseBill(view);
     const collector = () => el.shadowRoot!.querySelector("till-find-bill-dialog");
     await expect.poll(collector).not.toBeNull();
     expect(location.pathname).toBe(`${findPath}/payment/pay`);
@@ -122,6 +159,7 @@ describe("A737 Find a bill page", () => {
     history.back();
     await expect.poll(collector).toBeNull();
     expect(location.pathname).toBe(findPath);
+    expect(view.shadowRoot!.textContent).not.toContain("Previous decline");
     expect(pageOf(el)).toBe(view);
     expect(counter.store.lines[0]!.quantity).toBe("2");
     expect(currentApi.pay).not.toHaveBeenCalled();

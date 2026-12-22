@@ -46,6 +46,7 @@ export function appRefusals(app: Element): HTMLElement[] {
   return [
     ...lines.filter((_, index) => said.indexOf(said[index]!) === index),
     ...app.shadowRoot!.querySelectorAll<HTMLElement>(".error"),
+    ...findBillBoxes(app),
     ...drawn(app.shadowRoot!, "[data-floor-refusal] > wt-banner"),
   ];
 }
@@ -77,9 +78,15 @@ export async function pressOrder(within: Element): Promise<void> {
   await (order as Lit).updateComplete;
 }
 
-/** All the words `app` shows in its own page, then those of the lines in its order screen's foot. */
+const findBillBoxes = (app: Element) =>
+  app
+    .shadowRoot!.querySelector("till-find-bill-screen:not([hidden])")
+    ?.shadowRoot?.querySelectorAll<HTMLElement>("[data-local-refusals] > wt-banner") ?? [];
+
 export const appText = (app: Element): string =>
-  [app.shadowRoot!, ...orderFootLines(app.shadowRoot!)].map((node) => node.textContent).join(" ");
+  [app.shadowRoot!, ...orderFootLines(app.shadowRoot!), ...findBillBoxes(app)]
+    .map((node) => node.textContent)
+    .join(" ");
 
 export function receiptLine(app: Element): HTMLElement | null {
   const receipt = app.shadowRoot!.querySelector("till-settlement-document-dialog");
