@@ -8,7 +8,7 @@ import type {
   ModulePromotionEntry,
 } from "@waitron/module/src/setup-contract.js";
 import { FISCAL_SETUP } from "./first-fiscal-screen.js";
-import { recoveryHourStrings } from "./recovery-hour-words.js";
+import { recoveryHourStrings, emergencyClockWords } from "./recovery-hour-words.js";
 import {
   MASTER_KEY,
   binding,
@@ -58,7 +58,16 @@ const action = (el: LitElement) =>
   el.shadowRoot!.querySelector("[data-test=compare]")?.textContent?.trim();
 async function proceed(el: LitElement) {
   await vi.waitFor(() => {
-    expect(["Proceed", "Continuar"]).toContain(action(el));
+    const locale = (el as Entry).locale;
+    const label =
+      locale === "gl-ES"
+        ? "Continúa"
+        : locale?.startsWith("ca")
+          ? "Continua"
+          : locale?.startsWith("es")
+            ? "Continuar"
+            : "Proceed";
+    expect(action(el)).toBe(label);
     expect(button(el, "compare").disabled).toBe(false);
   });
   await userEvent.click(button(el, "compare"));
@@ -214,7 +223,8 @@ it("during handover, while Proceed's request is sent, Proceed stays on screen in
   await el.updateComplete;
   expect(promotionActions(prepare)).toEqual(["clock-challenge", "compare-clocks", "select"]);
   release();
-  await vi.waitFor(() => expect(seriesRows(el)).toHaveLength(4));
+  await vi.waitFor(() => expect(button(el, "continue")).toBeTruthy());
+  noSeries(el);
   expect(promotionActions(prepare)).toEqual(["clock-challenge", "compare-clocks", "select"]);
   expect(el.shadowRoot!.querySelector("[data-test=compare]")).toBeNull();
 });
@@ -602,7 +612,7 @@ it("a later minute in use is explained and does not count down", async () => {
   try {
     await vi.waitFor(() =>
       expect(text(el)).toContain(
-        "The invoice series cannot be created yet: this box's clock is earlier than a time it has already used for invoice series.",
+        "The venue cannot start yet: this box's time is earlier than a time this venue has already used.",
       ),
     );
     expect(el.shadowRoot!.querySelector("[data-test=remaining]")).toBeNull();
@@ -924,33 +934,27 @@ it("counts down in Spanish when the series code already exists", async () => {
   }
 });
 it.each([
-  [
-    "en",
-    "The invoice series cannot be created. This is a fault in Waitron. A new restore creates new invoice series.",
-  ],
-  [
-    "es",
-    "No se pueden crear las series de facturas. Es un fallo de Waitron. Una restauración nueva crea series de facturas nuevas.",
-  ],
-] as const)(
-  "a stored pick found taken names the fault and the effect of a new restore (%s)",
-  async (locale, words) => {
-    const { prepare } = scripted([
-      { code: "sif.allocation_invalid", params: { reason: "minute_in_use" } },
-    ]);
-    const { el } = await mountRestore(prepare);
-    el.locale = locale;
-    await el.updateComplete;
-    await vi.waitFor(() =>
-      expect(
-        el
-          .shadowRoot!.querySelector("[data-test=minute-in-use]")
-          ?.textContent?.replace(/\s+/g, " ")
-          .trim(),
-      ).toBe(words),
-    );
-  },
-);
+  ["ca-ES", "Waitron no ha pogut restaurar aquest servidor. És un error de Waitron."],
+  ["ca-ES-valencia", "Waitron no ha pogut restaurar este servidor. És un error de Waitron."],
+  ["gl-ES", "Waitron non puido restaurar este servidor. É un erro de Waitron."],
+  ["en", "Waitron could not restore this box. This is a fault in Waitron."],
+  ["es", "Waitron no ha podido restaurar este servidor. Es un fallo de Waitron."],
+] as const)("a stored pick found taken reports the failed restore (%s)", async (locale, words) => {
+  const { prepare } = scripted([
+    { code: "sif.allocation_invalid", params: { reason: "minute_in_use" } },
+  ]);
+  const { el } = await mountRestore(prepare);
+  el.locale = locale;
+  await el.updateComplete;
+  await vi.waitFor(() =>
+    expect(
+      el
+        .shadowRoot!.querySelector("[data-test=minute-in-use]")
+        ?.textContent?.replace(/\s+/g, " ")
+        .trim(),
+    ).toBe(words),
+  );
+});
 it.each([
   ["en", "The venue cannot be started. This is a fault in Waitron."],
   ["es", "No se puede iniciar el local. Es un fallo de Waitron."],
@@ -985,7 +989,7 @@ it.each([
     );
   },
 );
-it("says in Spanish that the series cannot be made yet", async () => {
+it("says in Spanish that the venue cannot start yet", async () => {
   const { prepare } = scripted([
     {
       code: "sif.allocation_invalid",
@@ -997,7 +1001,7 @@ it("says in Spanish that the series cannot be made yet", async () => {
   await el.updateComplete;
   await vi.waitFor(() =>
     expect(text(el)).toContain(
-      "Todavía no se pueden crear las series de facturas: la hora de este servidor es anterior a una hora que ya usó para series de facturas.",
+      "El local todavía no puede iniciarse: la hora de este servidor es anterior a una hora que este local ya ha usado.",
     ),
   );
 });
@@ -1169,11 +1173,10 @@ it("an emergency switch with no second clock explains the wait, then carries on 
   }
 });
 
-const seriesRows = (el: LitElement) =>
-  [...el.shadowRoot!.querySelectorAll("[data-test=selected-hour] li")].map((li) =>
-    li.textContent!.replace(/\s+/g, " ").trim(),
-  );
-/** Presses Continue under a handover's new series, which hands the operation to the page. */
+function noSeries(el: LitElement) {
+  expect(text(el)).not.toMatch(/0CSQW|s[eèé]rie/i);
+}
+
 async function continueOn(el: LitElement) {
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("[data-test=continue]")).not.toBeNull(),
@@ -1181,7 +1184,7 @@ async function continueOn(el: LitElement) {
   await userEvent.click(button(el, "continue"));
   await el.updateComplete;
 }
-it("a handover start lists each new series with what it is for, and hands over nothing until Continue", async () => {
+it("a handover start omits series, and hands over nothing until Continue", async () => {
   const prepare = vi.fn(async (proposal: unknown) => {
     const action = (proposal as { action: string }).action;
     if (action === "clock-challenge") return { id: "challenge" };
@@ -1196,27 +1199,21 @@ it("a handover start lists each new series with what it is for, and hands over n
   check(el, "recovery-details-confirmed");
   await el.updateComplete;
   await proceed(el);
-  await vi.waitFor(() =>
-    expect(seriesRows(el)).toEqual([
-      "A-0CSQW — Simplified invoices (tickets)",
-      "FF-0CSQW — Full invoices",
-      "R-0CSQW — Corrective receipts",
-      "RF-0CSQW — Corrective invoices",
-    ]),
-  );
+  await vi.waitFor(() => expect(button(el, "continue")).toBeTruthy());
+  noSeries(el);
+
   const next = button(el, "continue") as HTMLElement & { variant: string; disabled: boolean };
   expect(next.textContent!.trim()).toBe("Continue");
   expect(next.variant).toBe("primary");
   expect(next.disabled).toBe(false);
   expect(el.readOperation()).toBeNull();
   expect(ready).not.toContain(true);
-  expect(el.shadowRoot!.activeElement).toBe(
-    el.shadowRoot!.querySelector("[data-test=selected-hour] h4"),
-  );
-  const result = el.shadowRoot!.querySelector("[data-test=selected-hour]")!;
-  expect(result.getAttribute("role")).toBe("status");
-  expect(result.querySelector("h4")!.tabIndex).toBe(-1);
-  expect(result.textContent!.replace(/[A-Z]+-0CSQW/g, "")).not.toContain("0CSQW");
+  await userEvent.keyboard("{Enter}");
+  expect(el.readOperation()).toBeNull();
+  const heading = el.shadowRoot!.querySelector("[role=status] h3");
+  expect(heading?.textContent).toBe("Start the venue on this box");
+  expect(el.shadowRoot!.activeElement).toBe(heading);
+
   await continueOn(el);
   expect(el.readOperation()).toEqual({ binding: promotionBinding, input: selected.input });
   expect(ready.at(-1)).toBe(true);
@@ -1280,7 +1277,7 @@ it("a handover's Continue stays on screen, busy and focused, while the page star
   expect(el.shadowRoot!.querySelector("[data-test=continue]")).toBeNull();
   expect(el.readOperation()).not.toBeNull();
 });
-it("a Spanish handover start names each new series' use and offers Continuar", async () => {
+it("a Spanish handover start omits series and offers Continuar", async () => {
   const prepare = vi.fn(async (proposal: unknown) => {
     const action = (proposal as { action: string }).action;
     if (action === "clock-challenge") return { id: "challenge" };
@@ -1296,30 +1293,19 @@ it("a Spanish handover start names each new series' use and offers Continuar", a
   expect(action(el)).toBe("Continuar");
   expect(text(el)).not.toContain("series de facturas nuevas para este servidor");
   await proceed(el);
-  await vi.waitFor(() =>
-    expect(seriesRows(el)).toEqual([
-      "A-0CSQW — Facturas simplificadas (tickets)",
-      "FF-0CSQW — Facturas completas",
-      "R-0CSQW — Tickets rectificativos",
-      "RF-0CSQW — Facturas rectificativas",
-    ]),
-  );
+  await vi.waitFor(() => expect(button(el, "continue")).toBeTruthy());
+  noSeries(el);
+
   expect(button(el, "continue").textContent!.trim()).toBe("Continuar");
-  for (const locale of ["ca-ES", "ca-ES-valencia"]) {
-    el.locale = locale;
-    await el.updateComplete;
-    expect(seriesRows(el)).toEqual([
-      "A-0CSQW — Factures simplificades (tiquets)",
-      "FF-0CSQW — Factures completes",
-      "R-0CSQW — Tiquets rectificatius",
-      "RF-0CSQW — Factures rectificatives",
-    ]);
-  }
 });
 it("a selected restore returns its credentials without a series screen or Continue", async () => {
   const { el } = await startRestore();
   await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
-  await el.updateComplete;
+  for (const locale of ["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"]) {
+    el.locale = locale;
+    await el.updateComplete;
+    noSeries(el);
+  }
   expect(el.shadowRoot!.querySelector("[data-test=selected-hour]")).toBeNull();
   expect(el.shadowRoot!.querySelector("[data-test=continue]")).toBeNull();
   expect(el.shadowRoot!.querySelector("[data-test=edit-details]")).toBeNull();
@@ -1727,26 +1713,29 @@ it("Compare the clocks again carries on to the series once the clocks agree", as
   await vi.waitFor(() => expect(selects(prepare)).toHaveLength(1));
   await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
 });
+it("keeps series out of recovery and emergency clock messages in every language", () => {
+  for (const catalogue of [recoveryHourStrings, emergencyClockWords]) {
+    for (const words of Object.values(catalogue)) {
+      for (const [key, value] of Object.entries(words)) {
+        expect(typeof value === "function" ? value("example") : value, key).not.toMatch(
+          /s[eèé]rie/i,
+        );
+      }
+    }
+  }
+});
+
 it.each([
-  [
-    "en",
-    "Waitron cannot create invoice series for this date: it is outside the range the series codes cover.",
-  ],
-  [
-    "es",
-    "Waitron no puede crear series de facturas para esta fecha: está fuera del rango que cubren los códigos de serie.",
-  ],
-] as const)(
-  "%s: a date out of range says no invoice series can be created",
-  async (locale, words) => {
-    const { state, prepare } = scripted();
-    state.decision = { ...clock, rangeBlocked: true };
-    const { el } = await mountRestore(prepare);
-    el.locale = locale;
-    await el.updateComplete;
-    await vi.waitFor(() => expect(text(el)).toContain(words));
-  },
-);
+  ["en", "This date is outside the range Waitron supports."],
+  ["es", "Esta fecha está fuera del intervalo que admite Waitron."],
+] as const)("%s: a date out of range says the date is unsupported", async (locale, words) => {
+  const { state, prepare } = scripted();
+  state.decision = { ...clock, rangeBlocked: true };
+  const { el } = await mountRestore(prepare);
+  el.locale = locale;
+  await el.updateComplete;
+  await vi.waitFor(() => expect(text(el)).toContain(words));
+});
 const detailRows = (el: LitElement, list: string) =>
   [...el.shadowRoot!.querySelectorAll(`[data-test=${list}] > div`)].map((row) => [
     row.querySelector("dt")?.textContent?.trim(),
@@ -1903,7 +1892,7 @@ it("a restore on clocks that differ sets the box's clock from This device and ma
 it.each([
   [
     "later",
-    "The box's time was not changed: this device's time is earlier than a time already used for this venue's invoice series, so it is probably wrong.",
+    "The box's time was not changed: this device's time is earlier than a time this venue has already used, so it is probably wrong.",
   ],
   ["unverified", "The box could not set its clock from this device."],
 ])("a restore clock refusal for %s keeps its cause and choices", async (reason, line) => {
@@ -1928,7 +1917,7 @@ it("a restore's later minute after the set says this device's time is probably w
   await userEvent.click(button(el, "device-correct"));
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("[data-test=minute-not-later]")?.textContent?.trim()).toBe(
-      "The invoice series cannot be created: the box's time is now earlier than a time already used for this venue's invoice series, so this device's time is probably wrong.",
+      "The venue cannot start: the box's time is now earlier than a time this venue has already used, so this device's time is probably wrong.",
     ),
   );
   expect(deviceLine(el)).toBe("The box's time is now set from this device.");
@@ -2552,11 +2541,11 @@ it("explains a planned handover’s refused series without restore instructions"
   await userEvent.click(button(el, "compare"));
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("[data-test=minute-in-use]")?.textContent?.trim()).toBe(
-      "No es poden crear les sèries de factures per un error de Waitron.",
+      "No es pot obrir el local per un error de Waitron.",
     ),
   );
 });
-it("a planned handover keeps the details tick, Proceed and the series with Continue", async () => {
+it("a planned handover keeps the details tick, Proceed and Continue", async () => {
   const prepare = vi.fn(async (proposal: unknown) => {
     const action = (proposal as { action: string }).action;
     if (action === "clock-challenge") return { id: "challenge" };
@@ -2649,7 +2638,7 @@ const minuteInUse = {
   },
 };
 it.each(["en", "es"] as const)(
-  "an emergency switch's waits never mention invoice series, while a planned handover's keep their words (%s)",
+  "an emergency switch's waits never mention invoice series, nor do a planned handover’s (%s)",
   async (locale) => {
     const words = emergencyWait[locale];
     const series = locale === "en" ? /invoice series/ : /series? de facturas/;
@@ -2675,9 +2664,7 @@ it.each(["en", "es"] as const)(
     await planned.updateComplete;
     await proceed(planned);
     await vi.waitFor(() => expect(text(planned)).toContain(shared.whySecondClock));
-    expect(shared.whySecondClock).toMatch(series);
-    expect(shared.whyWait).toMatch(series);
-    expect(shared.minuteTaken).toMatch(series);
+    expect(text(planned)).not.toMatch(series);
   },
 );
 it("on an emergency switch the step draws no title of its own, and Check the time is a level-2 heading", async () => {
