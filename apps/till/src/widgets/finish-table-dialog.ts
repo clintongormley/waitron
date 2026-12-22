@@ -1,8 +1,9 @@
 import type { FinishingTable } from "../state/bill-windows.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
-import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
+import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { reasonPicker, voidReasons } from "./reason-picker.js";
+import { approvalStep, approvalStepStyles, leaveApproval } from "./approval-step.js";
+import { voidReasons } from "./reason-picker.js";
 import { fieldLoading, firstReadNoticeStyles } from "./first-read-notice.js";
 import type { FailedReadView } from "../state/first-read.js";
 import { addDecimal, compareDecimal, decimal, formatMoney } from "@waitron/shared";
@@ -15,13 +16,15 @@ import {
   type DraftScope,
   type LeaveCoordinator,
   type LeaveReason,
-  type WtDialog,
+  type WtStepSheetDismissReason,
 } from "@waitron/ui";
-import "@waitron/ui/src/components/wt-combobox.js";
+import { billRefundSheetTitleStyles } from "./bill-refund-dialog.js";
+import { menuSheetHeadingStyles } from "@waitron/ui/src/components/menu-sheet-styles.js";
+import { ignoreEarlyPress, noteField, reasonStep, reasonStepHeading } from "./reason-steps.js";
+import "@waitron/ui/src/components/wt-menu-row.js";
+import "@waitron/ui/src/components/wt-step-sheet.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
-import "@waitron/ui/src/components/wt-full-screen-panel.js";
-import "@waitron/ui/src/components/wt-top-bar.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import type { AdjustmentReason } from "../api/payments-api.js";
 import type { FinishCancellation, UnservedDish } from "../api/finish-table-types.js";
@@ -48,18 +51,59 @@ export interface FinishTableChoice {
 export class TillFinishTableDialog extends LitElement {
   static override styles = [
     baseStyles,
+    approvalStepStyles,
+    billRefundSheetTitleStyles,
     firstReadNoticeStyles,
     FirstListRead.styles,
     fieldFeedbackStyles,
     css`
+      wt-step-sheet::part(heading) {
+        margin-inline-start: calc(var(--wt-menu-row-padding-start) - var(--wt-space-5));
+        padding-inline-start: 0;
+      }
+      wt-step-sheet::part(rows) {
+        padding: 0;
+      }
+      wt-step-sheet::part(back) {
+        padding-inline-start: var(--wt-menu-row-padding-start);
+      }
+      .body {
+        padding-inline: var(--wt-space-5);
+      }
+      .body:not(:has(> [data-row-choice]:last-child)) {
+        padding-block-end: var(--wt-space-4);
+      }
+      .note-heading {
+        ${menuSheetHeadingStyles}
+        padding-inline: 0;
+      }
+      wt-menu-row::part(label) {
+        font-weight: var(--wt-font-weight-bold);
+      }
+      [data-row-choice] {
+        margin-top: calc(-1 * var(--wt-space-3));
+        --wt-menu-row-label-size: var(--wt-menu-row-default-label-size);
+        background: transparent;
+        color: inherit;
+        border: 0;
+        padding: 0;
+        font: inherit;
+        text-align: start;
+        --wt-menu-row-padding-start: 0;
+        --wt-menu-row-padding-end: 0;
+      }
       .body,
       .dish {
         display: flex;
         flex-direction: column;
         gap: var(--wt-space-3);
       }
-      .body {
-        padding: var(--wt-space-4);
+      .finish-footer {
+        width: 100%;
+      }
+      wt-foot-button-bar::part(footer) {
+        padding: 0;
+        border: 0;
       }
       .dish {
         border-bottom: 1px solid var(--wt-color-border);
@@ -69,6 +113,7 @@ export class TillFinishTableDialog extends LitElement {
         margin: 0;
         overflow-wrap: anywhere;
       }
+      .fact,
       .bill,
       [data-preparation],
       [data-removal] {
@@ -104,7 +149,9 @@ export class TillFinishTableDialog extends LitElement {
       }
     `,
   ];
-  @property({ attribute: false }) panelInset = 0;
+  @property({ attribute: false }) approval: FinishingTable["approval"];
+  @property() table = "";
+  @state() private picking: "reason" | "note" | null = null;
   @property({ attribute: false }) dishes: FinishingTable["dishes"] = [];
   @property({ attribute: false }) refunds: Record<string, string> = {};
   /** Each free item holding a share of the price paid, by line id, with the paid dishes of its bill
@@ -205,11 +252,16 @@ export class TillFinishTableDialog extends LitElement {
     );
   }
   override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("refusal") || changed.has("refusalField")) this.refusalCleared = false;
+    if (changed.has("refusal") || changed.has("refusalField")) {
+      this.refusalCleared = false;
+      if (this.refusalField === "note") this.picking = "note";
+      if (this.refusalField === "reason") this.picking = null;
+    }
     if ((changed.has("busy") && !this.busy) || changed.has("refusal")) this.sending = false;
     const key = this.#currentKey();
     if (key !== this.#key) {
       this.#key = key;
+      this.picking = null;
       this.draft = {
         choices: this.dishes.map((dish) => {
           const knownStarted = dish.context.stage === "started";
@@ -235,6 +287,7 @@ export class TillFinishTableDialog extends LitElement {
       this.#scope?.commit(this.#baseline);
     }
     if (changed.has("reasons") && this.draft.reasonId !== "" && this.#reason() === undefined) {
+      this.picking = null;
       const untouched = this.draft.reasonId === this.#baseline?.reasonId;
       this.draft = { ...this.draft, reasonId: "", note: "" };
       if (untouched) {
@@ -267,14 +320,20 @@ export class TillFinishTableDialog extends LitElement {
       scope.commit(this.#baseline!);
     }
   }
-  override updated(changed: PropertyValues<this>): void {
+  override updated(changed: PropertyValues): void {
+    if (changed.get("picking") && !this.picking && !changed.has("dishes"))
+      requestAnimationFrame(() =>
+        this.renderRoot.querySelector("[data-row-choice]")?.scrollIntoView({ block: "nearest" }),
+      );
     if (
       this.active &&
       !this.#busy() &&
       (changed.has("refusal") || changed.has("refusalField")) &&
       this.refusalField !== null
     )
-      void focusFirstInvalid(this.renderRoot);
+      if (this.refusalField === "reason")
+        this.renderRoot.querySelector<HTMLButtonElement>("[data-row-choice]")?.focus();
+      else void focusFirstInvalid(this.renderRoot);
   }
 
   #set(change: Partial<Draft>): void {
@@ -420,9 +479,26 @@ export class TillFinishTableDialog extends LitElement {
       new CustomEvent("finish-table-collect", { detail: {}, bubbles: true, composed: true }),
     );
   }
-  #close(event: Event): void {
-    event.stopPropagation();
-    if (event.target !== event.currentTarget || !this.isConnected || !this.active) return;
+  async #close(reason: WtStepSheetDismissReason): Promise<void> {
+    if (this.approval) {
+      if (this.busy) return;
+      leaveApproval(this.renderRoot, reason, () =>
+        this.dispatchEvent(new CustomEvent("override-cancel", { bubbles: true, composed: true })),
+      );
+      return;
+    }
+    if (this.picking && reason !== "close") {
+      this.picking = null;
+      return;
+    }
+    if (
+      !this.isConnected ||
+      !this.active ||
+      !(await this.#beforeClose(
+        reason === "swipe" ? "backdrop" : reason === "close" ? "navigation" : reason,
+      ))
+    )
+      return;
     this.active = false;
     this.#scope?.dispose();
     this.#scope = undefined;
@@ -450,60 +526,102 @@ export class TillFinishTableDialog extends LitElement {
     const collecting = this.#collecting();
     const cancelling = this.#busy() && !collecting;
     const title = heading(this.dishes);
+    const finishTitle = this.table
+      ? fill(t("table.finish_title"), { table: this.table })
+      : t("table.finish");
+    const action =
+      this.draft.choices.some((choice) => choice.preparationStarted === null) &&
+      this.dishes.some((dish) => this.#canRefund(dish))
+        ? fill(t("cancel_item.refund"), { amount: "" }).trim()
+        : compareDecimal(decimal(total), decimal("0")) > 0
+          ? t("cancel_item.refund").replace("{amount}", () =>
+              formatMoney(decimal(total), currentLocale()),
+            )
+          : t("table.cancel_line");
     const message = serverField === null && !this.refusalCleared ? this.refusal : "";
-    const content = html`<wt-full-screen-panel body-label=${title}>
-      <section slot="header">
-        <wt-top-bar
-          data-close
-          .heading=${t("table.finish")}
-          .subtitle=${title}
-          .backLabel=${t("action.back")}
-          .backDisabled=${this.#busy()}
-          @wt-back=${() => void this.renderRoot.querySelector<WtDialog>("wt-dialog")!.requestClose("navigation")}
-        ></wt-top-bar>
-      </section>
+    const locked = this.#busy() || this.confirmationLocked;
+    const reasonError =
+      serverField === "reason" ? this.refusal : invalidReason ? t("adjust.reason_required") : "";
+    const list = reasonStep({
+      reasons: this.reasons === null ? null : this.#reasons(),
+      loading: this.reasonsLoading,
+      failure: this.reasonsFailure,
+      need: "required",
+      currentId: this.draft.reasonId,
+      sending: null,
+      pick: (reason) => {
+        if (!reason) return;
+        this.#set({
+          reasonId: reason.id,
+          note: reason.id === this.draft.reasonId ? this.draft.note : "",
+        });
+        this.picking = reason.noteRequired ? "note" : null;
+      },
+      retry: () => {
+        if (this.isConnected && this.active && !locked && !this.reasonsLoading)
+          void this.retryReasons?.();
+      },
+    });
+    const content = html`
       <div
         class="body"
+        tabindex=${locked ? "0" : nothing}
         @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.renderRoot.querySelector<HTMLElement>("[data-confirm]"))}
       >
-        ${Array.from(new Set(this.dishes.map((dish) => dish.billId)), (id) => {
-          const bill = this.bills.find((row) => row.workingOrderId === id);
-          const rows = this.dishes.filter((dish) => dish.billId === id);
-          const label = bill && billLabel(bill);
-          return html`${label ? html`<p class="bill">${fill(t("finish_table.on_bill"), { dishes: heading(rows), billInText: ["es", "ca", "gl"].includes(currentLocale().split("-")[0]!) ? billLabelInText(label) : label })}</p>` : nothing}
-          ${rows.map((dish) => this.#dish(dish, this.draft.choices[this.dishes.indexOf(dish)]!))}`;
-        })}
-        ${this.refundAtTill ? html`<p data-refund-at-till>${t("cancel_item.refund_at_till")}</p>` : nothing}
         ${
-          this.#loadingReasons()
-            ? fieldLoading(this.#reasonRead.view)
-            : reasonPicker({
-                reasons: this.reasons,
-                reasonsLoading: this.reasonsLoading,
-                reasonsFailure: this.reasonsFailure,
-                reasonId: this.draft.reasonId,
-                note: this.draft.note,
-                disabled: this.#busy() || this.confirmationLocked,
-                reasonError:
-                  serverField === "reason"
-                    ? this.refusal
-                    : invalidReason
-                      ? t("adjust.reason_required")
-                      : "",
-                noteError:
-                  serverField === "note"
-                    ? this.refusal
-                    : invalidNote
-                      ? t("adjust.note_required")
-                      : "",
-                onReason: (reasonId) => this.#set({ reasonId, note: "" }),
-                onNote: (note) => this.#set({ note }),
-                onRetry: () =>
-                  this.isConnected && this.active ? this.retryReasons?.() : undefined,
-              })
+          this.picking === "note"
+            ? html`<p class="note-heading">${t("cancel.few_words")}</p>
+                ${noteField({
+                  note: this.draft.note,
+                  busy: locked,
+                  placeholder: t("adjust.note_placeholder"),
+                  error:
+                    serverField === "note"
+                      ? this.refusal
+                      : invalidNote
+                        ? t("adjust.note_required")
+                        : "",
+                  input: (note) => this.#set({ note }),
+                })}`
+            : html`
+                ${Array.from(new Set(this.dishes.map((dish) => dish.billId)), (id) => {
+                  const bill = this.bills.find((row) => row.workingOrderId === id);
+                  const rows = this.dishes.filter((dish) => dish.billId === id);
+                  const label = bill && billLabel(bill);
+                  return html`${label ? html`<p class="bill">${fill(t("finish_table.on_bill"), { dishes: heading(rows), billInText: ["es", "ca", "gl"].includes(currentLocale().split("-")[0]!) ? billLabelInText(label) : label })}</p>` : nothing}
+                  ${rows.map((dish) => this.#dish(dish, this.draft.choices[this.dishes.indexOf(dish)]!))}`;
+                })}
+                ${this.refundAtTill ? html`<p data-refund-at-till>${t("cancel_item.refund_at_till")}</p>` : nothing}
+                ${
+                  this.#loadingReasons()
+                    ? fieldLoading(this.#reasonRead.view)
+                    : this.reasons === null || !this.#reasons().length
+                      ? list
+                      : html`
+                          <button
+                            type="button"
+                            data-row-choice
+                            .disabled=${locked || this.reasonsLoading}
+                            aria-invalid=${reasonError !== ""}
+                            @click=${() => {
+                              this.picking = "reason";
+                            }}
+                          >
+                            <wt-menu-row
+                              chevron
+                              required
+                              .label=${t("adjust.reason")}
+                              .value=${this.#reason()?.name ?? ""}
+                              .description=${reasonError ? "" : !this.#reason() ? t("adjust.reason_required") : this.#noteInvalid() ? t("adjust.note_required") : ""}
+                            ></wt-menu-row>
+                          </button>
+                          ${reasonError ? html`<p role="alert" class="error" data-reason-error>${reasonError}</p>` : nothing}
+                        `
+                }
+              `
         }
       </div>
-      <div slot="footer" class="finish-footer">
+      <div slot="footer" class="finish-footer" ${ignoreEarlyPress()}>
         <wt-foot-button-bar>
           ${footLine(message)}
           <wt-button
@@ -512,22 +630,13 @@ export class TillFinishTableDialog extends LitElement {
             .disabled=${disabled}
             .loading=${cancelling}
             @click=${() => void this.#confirm()}
-            >${
-              this.draft.choices.some((choice) => choice.preparationStarted === null) &&
-              this.dishes.some((dish) => this.#canRefund(dish))
-                ? fill(t("cancel_item.refund"), { amount: "" }).trim()
-                : compareDecimal(decimal(total), decimal("0")) > 0
-                  ? t("cancel_item.refund").replace("{amount}", () =>
-                      formatMoney(decimal(total), currentLocale()),
-                    )
-                  : t("table.cancel_line")
-            }</wt-button
+            >${action}</wt-button
           >
           ${
             this.#collectable()
               ? html`<wt-button
                   data-collect
-                  variant="secondary"
+                  variant="link"
                   .disabled=${this.#busy() || (this.confirmationLocked && !this.collectPending)}
                   .loading=${collecting}
                   @click=${() => this.#collect()}
@@ -537,22 +646,27 @@ export class TillFinishTableDialog extends LitElement {
           }
         </wt-foot-button-bar>
       </div>
-    </wt-full-screen-panel>`;
-    return this.#panel(title, content);
-  }
-
-  #panel(title: string, content: TemplateResult): TemplateResult {
-    return html`<wt-dialog
+    `;
+    const showTitle = !this.approval && this.picking !== "reason";
+    const what = `${finishTitle} · ${action}`;
+    return html`<wt-step-sheet
       ${trackDialog()}
-      full-screen
+      modal
+      form-layout
+      .focusSheet=${this.picking !== "note"}
       .open=${this.active}
-      .ariaLabel=${title}
-      .panelInset=${this.panelInset}
-      .beforeClose=${this.#beforeClose}
-      @wt-close=${(event: Event) => this.#close(event)}
+      .busy=${this.approval ? this.busy : this.#busy()}
+      .heading=${this.approval ? t("override.title") : this.picking === "reason" ? reasonStepHeading("required") : ""}
+      .ariaLabel=${showTitle ? `${finishTitle} ${title}` : null}
+      .nameDetail=${this.approval ? what : title}
+      .backLabel=${this.picking === "note" ? `${t("adjust.reason")} · ${this.#reason()?.name}` : this.picking ? t("action.back") : ""}
+      .closeLabel=${this.approval || this.picking === "reason" ? "" : t("bill_pay.close")}
+      @wt-step-sheet-back=${() => void this.#close("navigation")}
+      @wt-step-sheet-dismiss=${(event: CustomEvent<{ reason: WtStepSheetDismissReason }>) => void this.#close(event.detail.reason)}
     >
-      ${content}
-    </wt-dialog>`;
+      ${showTitle ? html`<h2 class="sheet-title" slot="heading">${finishTitle}</h2>` : nothing}
+      ${this.approval ? approvalStep({ approval: this.approval, what, busy: this.busy }) : this.picking === "reason" ? list : content}
+    </wt-step-sheet>`;
   }
 }
 declare global {

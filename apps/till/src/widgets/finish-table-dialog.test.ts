@@ -6,10 +6,11 @@ import type { UnservedDish } from "../api/finish-table-types.js";
 import type { FinishingTable } from "../state/bill-windows.js";
 import { es } from "../i18n/strings.js";
 import { setLocale, t } from "../i18n/t.js";
-import { panelBackButton, cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import type { WtFormActions } from "@waitron/ui";
 import "./finish-table-dialog.js";
+import { holdPressClock, pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
 import { dialogOpenUnder } from "./track-dialog.js";
 
 const house: AdjustmentReason = {
@@ -50,7 +51,8 @@ function dish(lineId: string, stage: "held" | "fired" | "started" = "held"): Uns
   };
 }
 type Dialog = LitElement & {
-  panelInset: number;
+  approval: FinishingTable["approval"];
+  table: string;
   dishes: FinishingTable["dishes"];
   refunds: Record<string, string>;
   freeItems: Record<string, string[]>;
@@ -64,7 +66,9 @@ type Dialog = LitElement & {
   confirmationLocked: boolean;
   collectPending: boolean;
   refusal: string;
+  refusalField: "reason" | "note" | null;
 };
+usePressClock();
 beforeEach(() => setLocale("en"));
 afterEach(() => {
   cleanupWidgets();
@@ -82,22 +86,23 @@ async function mount(props: Partial<Dialog> = {}) {
 const root = (el: Dialog) => el.shadowRoot!;
 const button = (el: Dialog) =>
   root(el).querySelector<HTMLElementTagNameMap["wt-button"]>("wt-button[data-confirm]")!;
+const backButton = (el: Dialog) =>
+  root(el).querySelector("wt-step-sheet")!.shadowRoot!.querySelector<HTMLButtonElement>(".back")!;
 async function click(el: Dialog, selector: string) {
+  pastEarlyPress();
   await userEvent.click(
-    page.elementLocator(panelBackButton(root(el).querySelector<HTMLElement>(selector)!)),
+    page.elementLocator(
+      selector === "[data-close]"
+        ? root(el).querySelector("wt-step-sheet")!.shadowRoot!.querySelector("wt-icon-button")!
+        : root(el).querySelector<HTMLElement>(selector)!,
+    ),
   );
   await el.updateComplete;
 }
 async function reason(el: Dialog, id = "house") {
-  root(el)
-    .querySelector("wt-combobox")!
-    .dispatchEvent(
-      new CustomEvent("wt-change", {
-        detail: { value: id },
-        bubbles: true,
-        composed: true,
-      }),
-    );
+  root(el).querySelector<HTMLButtonElement>("[data-row-choice]")!.click();
+  await el.updateComplete;
+  root(el).querySelector<HTMLElement>(`[data-reason="${id}"]`)!.click();
   await el.updateComplete;
 }
 const collectButton = (el: Dialog) =>
@@ -120,7 +125,7 @@ function collect(el: Dialog) {
 it("lists the entire unserved set with known preparation and waits for a reason", async () => {
   const el = await mount({ dishes: [unsentDessert(), dish("croquetas", "started")] });
   expect(el.shadowRoot?.textContent ?? "").toContain("Flan");
-  expect(root(el).querySelector("wt-top-bar")!.subtitle).toBe("3 dishes not served");
+  expect(root(el).querySelector("wt-step-sheet")!.nameDetail).toBe("3 dishes not served");
   expect(root(el).textContent).toContain("Croquetas");
   const rows = root(el).querySelectorAll("[data-dish]");
   expect(rows).toHaveLength(2);
@@ -149,11 +154,43 @@ it("states a known preparation as a statement, not the question with a colon", a
     expect(t("finish_table.unsent")).toContain(t("cancel.off_bill").toLowerCase());
   }
 });
-it("offers the counter collection under Back and the main action", async () => {
+it.each([
+  ["confirm", "Reason"],
+  ["collect", "Reason"],
+  ["collect", "approval"],
+])("ignores a second tap landing on %s after %s", async (action, step) => {
+  holdPressClock();
+  const el = await mount();
+  const calls = action === "confirm" ? collect(el) : collections(el);
+  const target = () => page.elementLocator(action === "confirm" ? button(el) : collectButton(el)!);
+  pastEarlyPress();
+  await reason(el);
+  if (step === "approval") {
+    el.approval = { authorizers: [], error: null };
+    await el.updateComplete;
+    pastEarlyPress();
+    el.approval = undefined;
+    await el.updateComplete;
+  }
+  await userEvent.click(target());
+  expect(calls).toEqual([]);
+  pastEarlyPress();
+  await userEvent.click(target());
+  expect(calls).toHaveLength(1);
+});
+it("names the table, action and refund amount on the approval step", async () => {
+  const el = await mount({ table: "4", defaultReasonId: "house" });
+  el.approval = { authorizers: [], error: null };
+  await el.updateComplete;
+  expect(root(el).querySelector("[data-approval-what]")!.textContent).toBe(
+    "Finish 4 · Cancel and refund €5.50",
+  );
+});
+it("offers the counter collection under Close and the main action", async () => {
   for (const refundAtTill of [false, true]) {
     const el = await mount({ refundAtTill });
     await reason(el);
-    expect(root(el).querySelector("wt-top-bar")!.backLabel).toBe("Back");
+    expect(root(el).querySelector("wt-step-sheet")!.closeLabel).toBe(t("bill_pay.close"));
     expect(
       [...root(el).querySelectorAll("wt-foot-button-bar wt-button")].map((row) =>
         row.hasAttribute("data-confirm") ? "main" : "collect",
@@ -268,28 +305,74 @@ it("hides unavailable refund choices and says this device cannot refund, without
     },
   ]);
 });
+it("shows what is missing on the Reason row, including after leaving Other blank", async () => {
+  const el = await mount({ defaultReasonId: "other" });
+  const row = () => root(el).querySelector("wt-menu-row")!;
+  expect(row().description).toBe(t("adjust.note_required"));
+  await reason(el, "other");
+  backButton(el).click();
+  await el.updateComplete;
+  expect(row().description).toBe(t("adjust.note_required"));
+  expect(button(el).disabled).toBe(true);
+});
+it("focuses the note and closes Finish with its Close button", async () => {
+  const el = await mount();
+  await click(el, "[data-row-choice]");
+  await click(el, '[data-reason="other"]');
+  await expect.poll(() => root(el).activeElement).toBe(root(el).querySelector("wt-input")!);
+  let closed = false;
+  el.addEventListener("finish-table-close", () => (closed = true));
+  await click(el, "[data-close]");
+  await expect.poll(() => closed).toBe(true);
+});
+it("keeps the chosen reason in view below a long order", async () => {
+  const el = await mount({ dishes: Array.from({ length: 20 }, (_, i) => dish(String(i))) });
+  await click(el, "[data-row-choice]");
+  await click(el, '[data-reason="house"]');
+  const row = root(el).querySelector("wt-menu-row")!;
+  expect(row.value).toBe("House");
+  await new Promise(requestAnimationFrame);
+  expect(row.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    root(el).querySelector(".finish-footer")!.getBoundingClientRect().top,
+  );
+});
+it("returns from the note to new dishes or a refused reason", async () => {
+  const el = await mount();
+  await reason(el, "other");
+  el.dishes = [dish("flan", "fired")];
+  await el.updateComplete;
+  expect(root(el).querySelector("wt-choice-tile")!.selected).toBe(false);
+  await reason(el, "other");
+  el.refusal = "Reason unavailable";
+  el.refusalField = "reason";
+  await el.updateComplete;
+  expect(root(el).querySelector("[data-reason-error]")?.textContent).toBe(el.refusal);
+});
 it("uses only an explicitly identified offered default reason", async () => {
   const el = await mount({ defaultReasonId: "house" });
-  expect(root(el).querySelector("wt-combobox")!.value).toBe("house");
+  expect(root(el).querySelector("wt-menu-row")!.value).toBe("House");
   expect(button(el).disabled).toBe(false);
   el.defaultReasonId = "not-found";
   el.dishes = [dish("flan")];
   await el.updateComplete;
-  expect(root(el).querySelector("wt-combobox")!.value).toBe("");
+  expect(root(el).querySelector("wt-menu-row")!.description).toBe(t("adjust.reason_required"));
+  expect(root(el).querySelector("wt-menu-row")!.value).toBe("");
   expect(button(el).disabled).toBe(true);
 });
 it("takes the start reason once reasons arrive after it opened, and keeps a reason chosen since", async () => {
   const el = await mount({ reasons: null });
-  expect(root(el).querySelector("wt-combobox")!.value).toBe("");
+  expect(root(el).querySelector("wt-menu-row")).toBeNull();
   el.reasons = [house, other];
   el.defaultReasonId = "house";
   await el.updateComplete;
-  expect(root(el).querySelector("wt-combobox")!.value).toBe("house");
+  expect(root(el).querySelector("wt-menu-row")!.value).toBe("House");
   expect(button(el).disabled).toBe(false);
   await reason(el, "other");
   el.reasons = [house, other];
   await el.updateComplete;
-  expect(root(el).querySelector("wt-combobox")!.value).toBe("other");
+  backButton(el).click();
+  await el.updateComplete;
+  expect(root(el).querySelector("wt-menu-row")!.value).toBe("Other");
 });
 it("keeps a reason chosen before the start reason arrives", async () => {
   const el = await mount();
@@ -297,7 +380,9 @@ it("keeps a reason chosen before the start reason arrives", async () => {
   el.reasons = [house, other];
   el.defaultReasonId = "house";
   await el.updateComplete;
-  expect(root(el).querySelector("wt-combobox")!.value).toBe("other");
+  backButton(el).click();
+  await el.updateComplete;
+  expect(root(el).querySelector("wt-menu-row")!.value).toBe("Other");
 });
 it("requires Other's note, marks a synthetic invalid submission, and sends the trimmed note", async () => {
   const el = await mount();
@@ -346,11 +431,11 @@ it("requires Other's note, marks a synthetic invalid submission, and sends the t
 });
 it("does not accept a reason that only allows comps", async () => {
   const el = await mount({ reasons: [{ ...house, actions: ["discount_percent"] }] });
-  await reason(el);
+  expect(root(el).querySelector("[data-row-choice]")).toBeNull();
   button(el).click();
   await el.updateComplete;
   expect(button(el).disabled).toBe(true);
-  expect(root(el).querySelector("wt-combobox")!.options).toEqual([]);
+  expect(root(el).querySelector("[data-no-reasons]")).not.toBeNull();
 });
 it("keeps an unchanged choice usable after a server refusal", async () => {
   const el = await mount();
@@ -373,7 +458,7 @@ it("refreshing consent discards the old choice and refuses a click before the re
   await el.updateComplete;
   expect(calls).toEqual([]);
   expect(button(el).disabled).toBe(true);
-  expect(root(el).querySelector("wt-combobox")!.value).toBe("");
+  expect(root(el).querySelector("wt-menu-row")!.value).toBe("");
 });
 it("blocks empty and busy confirmations, including direct host activation", async () => {
   const el = await mount({ dishes: [], defaultReasonId: "house" });
@@ -389,7 +474,7 @@ it("blocks empty and busy confirmations, including direct host activation", asyn
   await button(el).updateComplete;
   expect(button(el).shadowRoot!.querySelector("button")!.getAttribute("aria-busy")).toBe("true");
 });
-it("Back closes without emitting a cancellation and leaves no registered dialog", async () => {
+it("Close leaves without emitting a cancellation and leaves no registered dialog", async () => {
   const el = await mount();
   const calls = collect(el);
   let closes = 0;
@@ -422,7 +507,7 @@ it("retries a failed reason read only while the live dialog can ask", async () =
   );
   await click(el, "[data-close]");
   await closed;
-  await expect.poll(() => root(el).querySelector("wt-dialog")!.open).toBe(false);
+  await expect.poll(() => root(el).querySelector("wt-step-sheet")!.open).toBe(false);
   root(el).querySelector<HTMLElement>("[data-first-read-retry]")!.click();
   expect(reads).toBe(1);
 });
@@ -437,7 +522,7 @@ it("drops a deleted reason and its note after the configured list changes", asyn
   );
   el.reasons = [house];
   await el.updateComplete;
-  expect(root(el).querySelector("wt-combobox")!.value).toBe("");
+  expect(root(el).querySelector("wt-menu-row")!.value).toBe("");
   expect(root(el).querySelector("wt-input")).toBeNull();
   expect(button(el).disabled).toBe(true);
 });
@@ -454,7 +539,7 @@ it("cannot dispatch a choice from a detached or closed dialog", async () => {
   );
   await click(el, "[data-close]");
   await closed;
-  await expect.poll(() => root(el).querySelector("wt-dialog")!.open).toBe(false);
+  await expect.poll(() => root(el).querySelector("wt-step-sheet")!.open).toBe(false);
   button(el).click();
   expect(calls).toEqual([]);
   el.remove();
@@ -464,11 +549,11 @@ it("ignores bubbled close events from a nested control", async () => {
   let closes = 0;
   el.addEventListener("finish-table-close", () => closes++);
   root(el)
-    .querySelector("wt-combobox")!
+    .querySelector("wt-menu-row")!
     .dispatchEvent(new CustomEvent("wt-close", { bubbles: true, composed: true }));
   await el.updateComplete;
   expect(closes).toBe(0);
-  expect(root(el).querySelector("wt-dialog")!.open).toBe(true);
+  expect(root(el).querySelector("wt-step-sheet")!.open).toBe(true);
 });
 it("keeps the confirmation busy until the parent clears its own in-flight state", async () => {
   const el = await mount({ defaultReasonId: "house" });
@@ -478,8 +563,8 @@ it("keeps the confirmation busy until the parent clears its own in-flight state"
   await el.updateComplete;
   await button(el).updateComplete;
   expect(button(el).shadowRoot!.querySelector("button")!.getAttribute("aria-busy")).toBe("true");
-  await reason(el, "other");
-  expect(root(el).querySelector("wt-combobox")!.value).toBe("house");
+  expect(root(el).querySelector<HTMLButtonElement>("[data-row-choice]")!.disabled).toBe(true);
+  expect(root(el).querySelector("wt-menu-row")!.value).toBe("House");
   el.busy = false;
   await el.updateComplete;
   expect(button(el).disabled).toBe(false);
@@ -495,10 +580,7 @@ it("locks the unanswered fields while keeping the same confirmation available fo
   locked.confirmationLocked = true;
   el.requestUpdate();
   await el.updateComplete;
-  expect(
-    root(el).querySelector<HTMLElementTagNameMap["wt-combobox"]>('wt-combobox[name="reason"]')!
-      .disabled,
-  ).toBe(true);
+  expect(root(el).querySelector<HTMLButtonElement>("[data-row-choice]")!.disabled).toBe(true);
   expect(root(el).querySelector("wt-choice-tile")!.disabled).toBe(true);
   expect(button(el).disabled).toBe(false);
   const calls = collect(el);
@@ -512,7 +594,7 @@ it("locks the unanswered fields while keeping the same confirmation available fo
 it("emits a collection with no reason chosen and no answer given", async () => {
   const el = await mount({ dishes: [dish("flan", "fired")], reasons: [house] });
   expect(root(el).querySelector("wt-choice-tile")!.selected).toBe(false);
-  expect(root(el).querySelector("wt-combobox")!.value).toBe("");
+  expect(root(el).querySelector("wt-menu-row")!.value).toBe("");
   const choices = collect(el);
   const collected = collections(el);
   let composed = false;
@@ -555,7 +637,7 @@ it("keeps the collection single while sending, and blocks it from a closed or de
   );
   await click(el, "[data-close]");
   await closed;
-  await expect.poll(() => root(el).querySelector("wt-dialog")!.open).toBe(false);
+  await expect.poll(() => root(el).querySelector("wt-step-sheet")!.open).toBe(false);
   collectButton(el)!.click();
   expect(collected).toHaveLength(1);
   el.remove();
@@ -613,17 +695,18 @@ it("offers no collection when no dish has a kitchen ticket", async () => {
   await el.updateComplete;
   expect(collectButton(el)).not.toBeNull();
 });
-it("keeps Back at the top and the collection below the main action and message", async () => {
-  const el = await mount({ defaultReasonId: "house", panelInset: 100 });
-  const dialog = root(el).querySelector("wt-dialog")!;
+it("keeps Close at the top and the collection below the main action and message", async () => {
+  const el = await mount({ defaultReasonId: "house", table: "Terrace 4" });
+  const dialog = root(el).querySelector("wt-step-sheet")!;
   await dialog.updateComplete;
-  const panel = dialog.shadowRoot!.querySelector("dialog")!.getBoundingClientRect();
-  expect(panel.top).toBeCloseTo(0, 0);
-  expect(panel.left).toBeCloseTo(100, 0);
-  expect(panel.right).toBeCloseTo(innerWidth, 0);
-  const top = root(el).querySelector("wt-top-bar")!;
-  expect(top.heading).toBe("Finish table");
-  expect(top.subtitle).toBe("3 dishes not served");
+  const panel = dialog.shadowRoot!.querySelector(".sheet")!.getBoundingClientRect();
+  expect(dialog.modal).toBe(true);
+  expect(panel.left).toBeGreaterThanOrEqual(0);
+  expect(panel.right).toBeLessThanOrEqual(innerWidth);
+  const top = root(el).querySelector("wt-step-sheet")!;
+  expect(top.querySelector("[slot=heading]")?.textContent).toBe("Finish Terrace 4");
+  expect(top.ariaLabel).toBe("Finish Terrace 4 3 dishes not served");
+  expect(top.nameDetail).toBe("3 dishes not served");
   el.refusal = "Try again";
   await el.updateComplete;
   const actions = root(el).querySelector("wt-form-actions")!;
@@ -631,7 +714,8 @@ it("keeps Back at the top and the collection below the main action and message",
   const box = (selector: string) =>
     root(el).querySelector<HTMLElement>(selector)!.getBoundingClientRect();
   const main = box("[data-confirm]");
-  const back = box("[data-close]");
+  expect(main.left).toBeCloseTo(box("[data-dish]").left, 0);
+  const back = top.shadowRoot!.querySelector("wt-icon-button")!.getBoundingClientRect();
   const collectBox = box("[data-collect]");
   expect(collectBox.top).toBeGreaterThanOrEqual(main.bottom);
   expect(Math.round(collectBox.width)).toBe(Math.round(main.width));
@@ -659,7 +743,7 @@ it("shows the collection as the request in flight, not the main action", async (
   });
   expect(state(collectButton(el)!)).toEqual({
     loading: true,
-    variant: "secondary",
+    variant: "link",
     disabled: true,
   });
   expect(state(button(el))).toEqual({ loading: false, variant: "secondary", disabled: true });
@@ -680,7 +764,7 @@ it("shows the main action as the request in flight after a cancel", async () => 
   expect(button(el).loading).toBe(true);
   expect(button(el).variant).toBe("danger");
   expect(collectButton(el)!.loading).toBe(false);
-  expect(collectButton(el)!.variant).toBe("secondary");
+  expect(collectButton(el)!.variant).toBe("link");
   expect(collectButton(el)!.disabled).toBe(true);
 });
 
@@ -692,7 +776,7 @@ it("keeps the unit on one litre of unserved water", async () => {
 it("localises the unserved total and dish quantity in Spanish", async () => {
   setLocale("es-ES");
   const el = await mount({ dishes: [{ ...dish("flan"), quantity: "0.500" }] });
-  expect(root(el).querySelector("wt-top-bar")!.subtitle).toContain("0,5");
+  expect(root(el).querySelector("wt-step-sheet")!.nameDetail).toContain("0,5");
   expect(root(el).querySelector(".name")!.textContent).toContain("Flan\u00a0×\u00a00,5");
 });
 
@@ -835,6 +919,9 @@ it.each([
     const retry = root(el).querySelector("[data-first-read-retry]")!;
     retry.scrollIntoView({ block: "nearest" });
     const buttons = [...root(el).querySelectorAll(".finish-footer wt-button")];
+    await expect
+      .poll(() => buttons.at(-1)!.getBoundingClientRect().bottom)
+      .toBeLessThanOrEqual(height);
     const tops = buttons.map((button) => button.getBoundingClientRect().top);
     await expect
       .poll(() => retry.getBoundingClientRect().bottom)
@@ -922,7 +1009,7 @@ it("still asks the kitchen question for a free or previously refunded dish witho
 
 it("names a single unserved dish in the singular", async () => {
   const el = await mount({ dishes: [dish("flan")] });
-  expect(root(el).querySelector("wt-top-bar")!.subtitle).toBe("1 dish not served");
+  expect(root(el).querySelector("wt-step-sheet")!.nameDetail).toBe("1 dish not served");
 });
 
 it.each([true, false])("does not describe a held ticket as unsent (paper %s)", async (paper) => {
@@ -933,4 +1020,40 @@ it.each([true, false])("does not describe a held ticket as unsent (paper %s)", a
   expect(line).toContain("Take it off the bill");
   expect(line).toContain("−\u2060€5.50");
   expect(line).not.toContain("Not sent");
+});
+
+it("shows the venue default on Reason and keeps it when staff go back without choosing", async () => {
+  const el = await mount({ defaultReasonId: "house" });
+  const row = () => root(el).querySelector("wt-menu-row");
+  expect(row()?.value).toContain("House");
+  expect(row()?.shadowRoot?.querySelector("[data-required]")?.textContent).toBe("*");
+  await click(el, "button[data-row-choice]");
+  expect(root(el).querySelector("wt-answer-row")!.current).toBe(true);
+  expect(Array.from(root(el).querySelectorAll("wt-answer-row"), (item) => item.label)).toEqual([
+    "House",
+    "Other",
+  ]);
+  root(el).querySelector("wt-step-sheet")!.dispatchEvent(new CustomEvent("wt-step-sheet-back"));
+  await el.updateComplete;
+  expect(row()?.value).toContain("House");
+  expect(button(el).disabled).toBe(false);
+});
+
+it("opens Other on its own step and keeps the kitchen answer and note on Back", async () => {
+  const el = await mount({ dishes: [dish("flan", "fired")] });
+  await click(el, '[data-answer="table.sent_not_started"]');
+  await reason(el, "other");
+  expect(root(el).querySelector("[data-dish]")).toBeNull();
+  expect(root(el).textContent).toContain(t("cancel.few_words"));
+  root(el)
+    .querySelector("wt-input")!
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "Guests left" } }));
+  await el.updateComplete;
+  await userEvent.click(page.elementLocator(backButton(el)));
+  await el.updateComplete;
+  expect(root(el).querySelector("wt-choice-tile")!.selected).toBe(true);
+  expect(root(el).querySelector("wt-menu-row")!.value).toBe("Other");
+  expect(button(el).disabled).toBe(false);
+  await reason(el, "other");
+  expect(root(el).querySelector("wt-input")!.value).toBe("Guests left");
 });

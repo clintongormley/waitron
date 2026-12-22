@@ -1166,6 +1166,7 @@ What each element sends, and what its code does not show at a glance:
   `wt-guide-open` — `{ href }`, cancelable, so an app can show the guide its own way.
 - `wt-menu-row`: a leading `wt-icon` sits 14 px before the label. Use the `leading` slot for decorative content before the label, for example
   `wt-initials` in a person row. Use `description` for a short muted second line under the label.
+  Set `required` to show the required star after the label. The caller handles validation.
   The action button contains the leading item, label, description and trailing indicator.
   A wrapped `value` aligns each line to the end of the row’s value area.
   `busy` does not disable the button; also set `disabled` where a tap must do nothing.
@@ -3582,6 +3583,17 @@ the same `noticeLine` and `noticeLineStyles`.
 `till-main-server-strip` (`apps/till/src/widgets/main-server-strip.ts`) is app-owned, not a `wt-*`
 primitive. On the lock screen it is drawn with `panel` and replaces the sign-in; on the shell it is
 a strip in the waiting line's place.
+
+### One reason for several dishes (till)
+
+Finish table uses `reasonStep` from `apps/till/src/widgets/reason-steps.ts` to choose one reason
+for all dishes. Pass its ID as `currentId` to mark the selected row.
+For a reason that needs a note, it draws the same `noteField` as `fewWordsStep`.
+Pass the note, busy state, error, input callback and optional placeholder.
+
+Put `ignoreEarlyPress()` on the element around newly shown actions, as in `goStep` and Finish
+table’s footer. It ignores clicks from a pointer, Enter or Space press begun in the first 500 ms
+after the element appears. A click without a preceding press still counts.
 
 ### The approval step (till)
 

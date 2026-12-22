@@ -608,9 +608,10 @@ amb un mitjà que aquest dispositiu no admet, la finestra diu **Aquest dispositi
 
 ## Tanca una taula pagada amb plats pendents {#finish-paid-table}
 
-Quan tries **Tanca la taula** i queden plats per servir en un compte pagat, una finestra
-amb una capçalera com ara **2 plats sense servir** els llista. Pots cancel·lar-los tots o, si almenys un té una comanda al punt de preparació, enviar-los al
-taulell. Indica què ha passat amb cada plat. El justificant de cancel·lació de la cuina segueix la
+Tria **Tanca la taula** per veure els plats sense servir dels comptes pagats, agrupats per compte.
+Per cancel·lar-los, respon les preguntes de cuina i toca **Motiu** si vols canviar el motiu de tots els plats.
+Si algun plat té una comanda al punt de preparació, pots enviar el menjar al taulell sense respondre
+les preguntes. Toca l’enllaç sota el botó de cancel·lació. El justificant de cancel·lació de la cuina segueix la
 [configuració d’agrupació del punt de preparació](kitchen-service.md#identical-dishes).
 
 Per a cada plat enviat a cuina, tria **Encara no s’ha començat**, **Ja començat, es cobra** o **Ja començat,
@@ -634,7 +635,7 @@ opcions. Tanca la taula i retorna la resta des del tiquet.
 Si retornes una part del total del compte, cada plat pagat mostra la seva part.
 
 Tria **Cancel·la i retorna** amb el total a retornar o **Cancel·la** si mantens tots els cobraments.
-**Enrere** deixa la taula oberta. Si el tiquet és de la jornada d’avui, per fer servir **Cancel·la i retorna**
+✕ (**Tanca**) deixa la taula oberta. Si el tiquet és de la jornada d’avui, per fer servir **Cancel·la i retorna**
 et cal **Cobra pagaments**. El PIN d’una altra persona no serveix per a aquest permís.
 Si és d’una jornada anterior, et cal **Emet rebuts i factures rectificatius** en lloc de **Cobra pagaments**.
 Si ja ha començat la preparació del plat, et cal **Aprova descomptes**. Si et falta algun dels dos

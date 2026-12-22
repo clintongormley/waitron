@@ -22,6 +22,7 @@ export interface ReasonStepView {
   failure?: FailedReadView;
   /** An optional reason ends with No reason, which can be tapped before the reasons have loaded. */
   need: "required" | "optional";
+  currentId?: string;
   /** The row being sent: a reason's id, or null for No reason. */
   sending: { reasonId: string | null } | null;
   /** A reason, or null for No reason. */
@@ -51,6 +52,7 @@ export function reasonStep(view: ReasonStepView): TemplateResult {
     (reason) =>
       html`<wt-answer-row
         data-reason=${reason.id}
+        ?current=${view.currentId === reason.id}
         label=${reason.name}
         description=${view.describe?.(reason) ?? (reason.noteRequired ? t("cancel.few_words") : "")}
         ?chevron=${view.opensStep?.(reason) ?? reason.noteRequired}
@@ -98,25 +100,31 @@ export interface FewWordsStepView {
   variant?: "danger" | "primary";
 }
 
+export function noteField(
+  view: Pick<FewWordsStepView, "note" | "busy" | "error" | "input"> & { placeholder?: string },
+) {
+  return html`<wt-input
+    name="note"
+    .placeholder=${view.placeholder ?? ""}
+    required
+    autocomplete="off"
+    .label=${t("adjust.note")}
+    .maxlength=${NOTE_MAX_LENGTH}
+    .value=${live(view.note)}
+    .disabled=${view.busy}
+    .error=${view.error}
+    @wt-change=${(event: CustomEvent<{ value: string }>) => {
+      event.stopPropagation();
+      view.input(event.detail.value);
+    }}
+  ></wt-input>`;
+}
+
 /** The few-words step, drawn inside a `wt-step-sheet`: the note and one button. */
 export function fewWordsStep(view: FewWordsStepView): TemplateResult {
   const note = view.note.trim();
   return html`<div class="few-words">
-    <wt-input
-      name="note"
-      required
-      autocomplete="off"
-      .label=${t("adjust.note")}
-      .maxlength=${NOTE_MAX_LENGTH}
-      .value=${live(view.note)}
-      .disabled=${view.busy}
-      .error=${view.error}
-      @wt-change=${(event: CustomEvent<{ value: string }>) => {
-        event.stopPropagation();
-        view.input(event.detail.value);
-      }}
-    ></wt-input>
-    ${formMessage(view.refusal)}
+    ${noteField(view)} ${formMessage(view.refusal)}
     <wt-button
       data-few-words-confirm
       variant=${view.variant ?? "danger"}
@@ -215,7 +223,7 @@ class IgnoreEarlyPress extends Directive {
   }
 }
 
-const ignoreEarlyPress = directive(IgnoreEarlyPress);
+export const ignoreEarlyPress = directive(IgnoreEarlyPress);
 
 /** A new step can put focus straight onto its button, so a held Enter from the press before would
  * otherwise press it again by auto-repeat. */

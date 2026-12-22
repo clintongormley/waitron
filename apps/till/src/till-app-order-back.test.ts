@@ -1,8 +1,7 @@
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import type { PartyAllergyRead } from "@waitron/module";
 import { navigationGuardFor } from "@waitron/ui";
-import type { WtFormActions } from "@waitron/ui";
-import { formMessageOf, slidIn } from "@waitron/ui/src/test-helpers.js";
+import { slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
@@ -645,15 +644,15 @@ describe("till-app: Back on a phone's order while a manager's PIN is being check
     pins: string[];
     answers: Answer[];
     sheet: () => Element | null;
-    /** Asks for the PIN again from the sheet, once its window is closed. */
-    askAgain: () => Promise<void>;
     /** Answers what the sheet asks before it closes. */
     discard: () => Promise<void>;
     completed: () => Promise<void>;
   };
   const managers = [{ personId: "m-1", displayName: "Marta" }];
   const pinWindow = (el: TillApp) =>
-    el.shadowRoot!.querySelector("till-supervisor-override-dialog");
+    el
+      .shadowRoot!.querySelector("till-finish-table-dialog")
+      ?.shadowRoot!.querySelector("till-supervisor-override-dialog") ?? null;
   const pinButton = (el: TillApp, selector: string) =>
     pinWindow(el)!.shadowRoot!.querySelector<HTMLElement>(selector);
 
@@ -705,14 +704,13 @@ describe("till-app: Back on a phone's order while a manager's PIN is being check
       await userEvent.click(control()!);
     };
     await tap('[data-answer="cancel.started_no_charge"]');
-    const askAgain = () => tap(`[data-reason="${cancelReason.id}"]`);
-    await askAgain();
+    await tap(`[data-reason="${cancelReason.id}"]`);
     const completed = async () => {
       await expect.poll(sheet).toBeNull();
       expect(pinWindow(el)).toBeNull();
       await expectOnOrder(order);
     };
-    return { el, order, pins, answers, sheet, askAgain, discard: async () => {}, completed };
+    return { el, order, pins, answers, sheet, discard: async () => {}, completed };
   }
 
   async function finishTheTable(): Promise<Asked> {
@@ -781,13 +779,14 @@ describe("till-app: Back on a phone's order while a manager's PIN is being check
     await userEvent.click(menuSheet.querySelector<HTMLElement>("[data-finish-table]")!);
     const sheet = () => el.shadowRoot!.querySelector("till-finish-table-dialog");
     await expect.poll(sheet).not.toBeNull();
-    const reason = () => sheet()!.shadowRoot!.querySelector('wt-combobox[name="reason"]');
+    const reason = () => sheet()!.shadowRoot!.querySelector<HTMLButtonElement>("[data-row-choice]");
     await expect.poll(reason).not.toBeNull();
-    emit(reason()!, "wt-change", { value: cancelReason.id });
+    reason()!.click();
+    await sheet()!.updateComplete;
+    sheet()!.shadowRoot!.querySelector<HTMLElement>(`[data-reason="${cancelReason.id}"]`)!.click();
     await flush(el);
-    const askAgain = () =>
-      userEvent.click(sheet()!.shadowRoot!.querySelector<HTMLElement>("[data-confirm]")!);
-    await askAgain();
+    pastEarlyPress();
+    await userEvent.click(sheet()!.shadowRoot!.querySelector<HTMLElement>("[data-confirm]")!);
     const discard = async () => {
       await expect.poll(() => unsavedQuestion(el).open).toBe(true);
       emit(unsavedQuestion(el), "wt-unsaved-choice", { decision: "discard" });
@@ -797,7 +796,7 @@ describe("till-app: Back on a phone's order while a manager's PIN is being check
       expect(sheet()).toBeNull();
       expect(pinWindow(el)).toBeNull();
     };
-    return { el, order, pins, answers, sheet, askAgain, discard, completed };
+    return { el, order, pins, answers, sheet, discard, completed };
   }
 
   async function typePin({ el, pins }: Asked, pin: string): Promise<void> {
@@ -815,12 +814,13 @@ describe("till-app: Back on a phone's order while a manager's PIN is being check
     await flush(el);
   }
 
-  /** The sheet's red box says the PIN was wrong, in exactly those words. */
-  async function expectWrongPinOn({ sheet }: Asked): Promise<void> {
-    const message = () =>
-      formMessageOf(sheet()!.shadowRoot!.querySelector<WtFormActions>("wt-form-actions")!);
-    await expect.poll(async () => (await message())?.textContent).toBe("Wrong PIN.");
-    expect((await message())!.checkVisibility()).toBe(true);
+  async function expectChecking({ el, order, sheet }: Asked): Promise<void> {
+    await flush(el);
+    expect(sheet()).not.toBeNull();
+    expect(pinWindow(el)).not.toBeNull();
+    expect(pinButton(el, ".authorize")!.hasAttribute("loading")).toBe(true);
+    expect(unsavedQuestion(el).open).toBe(false);
+    await expectOnWindowStep(order, 1);
   }
 
   /** Presses Back and waits for the PIN window's own close, which follows its hiding. */
@@ -832,56 +832,60 @@ describe("till-app: Back on a phone's order while a manager's PIN is being check
     await closed;
     await flush(el);
     expect(sheet()).not.toBeNull();
-    expect(pinWindow(el)?.shadowRoot!.querySelector("wt-dialog")!.open ?? false).toBe(false);
+    expect(pinWindow(el)).toBeNull();
     await expectOnWindowStep(order, 1);
   }
 
-  it("Finish table: the PIN window over the changed sheet takes its own step, and its Cancel asks nothing", async () => {
+  it("Finish table: approval stays in the same sheet and Cancel returns without asking", async () => {
     const asked = await finishTheTable();
     const { el, sheet } = asked;
     await expect.poll(() => pinWindow(el)).not.toBeNull();
-    await expect.poll(windowSteps).toBe(2);
+    await expect.poll(windowSteps).toBe(1);
     const top = guard().position.index;
     expect(unsavedQuestion(el).open).toBe(false);
 
     await userEvent.click(pinButton(el, ".cancel")!);
 
-    await expect
-      .poll(() => pinWindow(el)?.shadowRoot!.querySelector("wt-dialog")!.open ?? false)
-      .toBe(false);
-    await expectWindowSteps(1, top - 2);
+    await expect.poll(() => pinWindow(el)).toBeNull();
+    await expectWindowSteps(1, top - 1);
     expect(unsavedQuestion(el).open).toBe(false);
     expect(sheet()).not.toBeNull();
   });
 
   describe.each([["Finish table", finishTheTable]] as const)("%s", (_name, ask) => {
-    it("says on the sheet that the PIN was refused, and a second PIN completes it", async () => {
+    it("keeps checking through Back, Escape, Cancel and a tap outside, then accepts a second PIN after refusal", async () => {
       const asked = await ask();
-      const { el, pins, answers, askAgain, completed } = asked;
+      const { el, pins, answers, completed } = asked;
       await typePin(asked, "11");
-      await backClosesPinWindow(asked);
+      await pressBack(el);
+      await expectChecking(asked);
+      await pressEscape(el);
+      await expectChecking(asked);
+      await userEvent.click(pinButton(el, ".cancel")!);
+      await expectChecking(asked);
+      await userEvent.click(page.elementLocator(document.body), { position: { x: 5, y: 5 } });
+      await expectChecking(asked);
 
       answers[0]!.refuse({ code: "pin.invalid" });
-      await expectWrongPinOn(asked);
-      expect(pinWindow(el)).toBeNull();
-
-      await askAgain();
-      await typePin(asked, "77");
+      await expect
+        .element(page.getByText(t("override.pin_invalid"), { exact: true }))
+        .toBeVisible();
+      await typeApproverPin(pinWindow(el)!, "77");
+      await userEvent.click(pinButton(el, ".authorize")!);
+      await expect.poll(() => pins.length).toBe(2);
       answers[1]!.accept();
       await completed();
       expect(pins).toEqual(["11", "77"]);
     });
 
-    it("after a refusal, Back closes the PIN window asked for again, then the sheet", async () => {
+    it("after a refusal, Back closes the PIN step, then the sheet", async () => {
       const asked = await ask();
-      const { el, order, pins, answers, sheet, askAgain, discard } = asked;
+      const { el, order, pins, answers, sheet, discard } = asked;
       await typePin(asked, "11");
-      await backClosesPinWindow(asked);
       answers[0]!.refuse({ code: "pin.invalid" });
-      await expectWrongPinOn(asked);
-
-      await askAgain();
-      await expect.poll(() => pinWindow(el)).not.toBeNull();
+      await expect
+        .element(page.getByText(t("override.pin_invalid"), { exact: true }))
+        .toBeVisible();
       await backClosesPinWindow(asked);
       expect(pinWindow(el)).toBeNull();
 
@@ -895,13 +899,12 @@ describe("till-app: Back on a phone's order while a manager's PIN is being check
 
     it("completes it with one request when that PIN is accepted, a second Back changing nothing", async () => {
       const asked = await ask();
-      const { el, order, pins, answers, sheet, completed } = asked;
+      const { el, pins, answers, completed } = asked;
       await typePin(asked, "77");
-      await backClosesPinWindow(asked);
-
       await pressBack(el);
-      await expectOnWindowStep(order, 1);
-      expect(sheet()).not.toBeNull();
+      await expectChecking(asked);
+      await pressBack(el);
+      await expectChecking(asked);
 
       answers[0]!.accept();
       await completed();

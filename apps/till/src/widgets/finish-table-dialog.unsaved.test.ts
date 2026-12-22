@@ -1,8 +1,9 @@
+import { pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { LeaveController } from "@waitron/ui";
-import { panelBackButton, cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import type { UnservedDish } from "../api/finish-table-types.js";
 import type { AdjustmentReason } from "../api/payments-api.js";
@@ -63,6 +64,7 @@ class FinishLeaveApp extends LitElement {
   }
 }
 customElements.define("finish-leave-test-app", FinishLeaveApp);
+usePressClock();
 beforeEach(() => setLocale("en"));
 afterEach(() => {
   cleanupWidgets();
@@ -72,11 +74,14 @@ async function mount() {
   const { el: app } = await mountWidget<FinishLeaveApp>("finish-leave-test-app", {});
   const form = app.shadowRoot!.querySelector("till-finish-table-dialog")!;
   await form.updateComplete;
-  await form.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
+  await form.shadowRoot!.querySelector("wt-step-sheet")!.updateComplete;
   return { app, form };
 }
 const close = (form: TillFinishTableDialog) =>
-  panelBackButton(form.shadowRoot!.querySelector<HTMLElement>("[data-close]")!).click();
+  form
+    .shadowRoot!.querySelector("wt-step-sheet")!
+    .shadowRoot!.querySelector("wt-icon-button")!
+    .click();
 const unload = () => {
   const event = new Event("beforeunload", { cancelable: true });
   window.dispatchEvent(event);
@@ -169,6 +174,10 @@ it("new observed food retires an old leave choice and resets its answers", async
 });
 it("required reason notes are staged and returning to the opened note clears the warning", async () => {
   const { form } = await mount();
+  form.shadowRoot!.querySelector<HTMLButtonElement>("[data-row-choice]")!.click();
+  await form.updateComplete;
+  form.shadowRoot!.querySelector<HTMLElement>('[data-reason="house"]')!.click();
+  await form.updateComplete;
   const field = form.shadowRoot!.querySelector("wt-input")!;
   await field.updateComplete;
   await userEvent.fill(
@@ -188,22 +197,22 @@ it("a start reason that arrives after it opened is not an unsaved change", async
   });
   const form = app.shadowRoot!.querySelector("till-finish-table-dialog")!;
   await form.updateComplete;
-  expect(form.shadowRoot!.querySelector("wt-combobox")!.value).toBe("");
+  expect(form.shadowRoot!.querySelector("wt-menu-row")).toBeNull();
   app.reasons = reasons;
   app.requestUpdate();
   await app.updateComplete;
   await form.updateComplete;
-  expect(form.shadowRoot!.querySelector("wt-combobox")!.value).toBe("house");
+  expect(form.shadowRoot!.querySelector("wt-menu-row")!.value).toBe("House");
   expect(unload()).toBe(false);
 });
 it("a start reason deleted while it is open is not an unsaved change", async () => {
   const { app, form } = await mount();
-  expect(form.shadowRoot!.querySelector("wt-combobox")!.value).toBe("house");
+  expect(form.shadowRoot!.querySelector("wt-menu-row")!.value).toBe("House");
   app.reasons = [{ ...app.reasons[0]!, id: "other", name: "Other" }];
   app.requestUpdate();
   await app.updateComplete;
   await form.updateComplete;
-  expect(form.shadowRoot!.querySelector("wt-combobox")!.value).toBe("");
+  expect(form.shadowRoot!.querySelector("wt-menu-row")!.value).toBe("");
   expect(unload()).toBe(false);
 });
 it("a chosen reason deleted while it is open stays an unsaved change", async () => {
@@ -213,28 +222,26 @@ it("a chosen reason deleted while it is open stays an unsaved change", async () 
   app.requestUpdate();
   await app.updateComplete;
   await form.updateComplete;
-  form
-    .shadowRoot!.querySelector("wt-combobox")!
-    .dispatchEvent(
-      new CustomEvent("wt-change", { detail: { value: "other" }, bubbles: true, composed: true }),
-    );
+  form.shadowRoot!.querySelector<HTMLButtonElement>("[data-row-choice]")!.click();
+  await form.updateComplete;
+  form.shadowRoot!.querySelector<HTMLElement>('[data-reason="other"]')!.click();
   await form.updateComplete;
   app.reasons = [house!];
   app.requestUpdate();
   await app.updateComplete;
   await form.updateComplete;
-  expect(form.shadowRoot!.querySelector("wt-combobox")!.value).toBe("");
+  expect(form.shadowRoot!.querySelector("wt-menu-row")!.value).toBe("");
   expect(unload()).toBe(true);
 });
 it("a start reason deleted while another becomes the start reason takes the new one", async () => {
   const { app, form } = await mount();
-  expect(form.shadowRoot!.querySelector("wt-combobox")!.value).toBe("house");
+  expect(form.shadowRoot!.querySelector("wt-menu-row")!.value).toBe("House");
   app.reasons = [{ ...app.reasons[0]!, id: "other", name: "Other" }];
   form.defaultReasonId = "other";
   app.requestUpdate();
   await app.updateComplete;
   await form.updateComplete;
-  expect(form.shadowRoot!.querySelector("wt-combobox")!.value).toBe("other");
+  expect(form.shadowRoot!.querySelector("wt-menu-row")!.value).toBe("Other");
   expect(unload()).toBe(false);
 });
 it("a changed draft then a collection opens no leave prompt: the dialog emits and the app closes it", async () => {
@@ -243,6 +250,7 @@ it("a changed draft then a collection opens no leave prompt: the dialog emits an
   expect(unload()).toBe(true);
   let collections = 0;
   form.addEventListener("finish-table-collect", () => collections++);
+  pastEarlyPress();
   await userEvent.click(
     page.elementLocator(form.shadowRoot!.querySelector<HTMLElement>("[data-collect]")!),
   );

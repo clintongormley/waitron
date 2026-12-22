@@ -642,9 +642,10 @@ rellenada, como se explica en [Devolución desde un ticket](table-service.md#giv
 
 ## Cerrar una mesa pagada con platos aún por llegar {#finish-paid-table}
 
-Cuando eliges **Cerrar mesa** y una cuenta pagada aún tiene platos sin servir, una ventana con un
-título como **2 platos sin servir** los muestra, y puedes cancelarlos todos o, si alguno tiene comanda de estación, pasar
-la comida al mostrador. Indicas qué ha pasado con cada plato. El ticket de anulación
+Elige **Cerrar mesa** para ver todos los platos sin servir de las cuentas pagadas, agrupados por cuenta.
+Para cancelarlos, responde a las preguntas de cocina y toca **Motivo** si quieres cambiar el motivo para todos.
+Si algún plato tiene comanda de estación, puedes pasar la comida al mostrador sin responder a las
+preguntas. Usa el enlace bajo el botón de cancelación. El ticket de anulación
 sigue el [ajuste de agrupación de la estación](kitchen-service.md#identical-dishes).
 
 Para cada plato enviado a cocina, elige **Aún no se ha empezado**, **Empezado, se cobra** o
@@ -668,7 +669,7 @@ opciones. Cierra la mesa y devuelve el importe restante desde el ticket.
 Si devuelves parte del total de la cuenta, cada plato pagado muestra su parte.
 
 Elige **Cancelar y devolver** con el total a devolver, o **Cancelar** si mantienes todos los
-cobros. **Atrás** deja la mesa abierta. Para un plato que quitas cuyo ticket es de este día de trabajo,
+cobros. ✕ (**Cerrar**) deja la mesa abierta. Para un plato que quitas cuyo ticket es de este día de trabajo,
 **Cancelar y devolver** necesita que tengas **Cobrar pagos** tú mismo; el PIN de otra persona no lo
 sustituye. Si el ticket es de un día de trabajo anterior, necesita en su lugar **Emitir tickets y
 facturas rectificativos**, y un plato que quitas cuya preparación ha
