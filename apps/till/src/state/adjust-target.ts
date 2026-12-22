@@ -169,8 +169,6 @@ export function lineAdjustTarget(
   };
 }
 
-/** An extra's `started` and `kitchenTold` marks, as {@link lineAdjustTarget} gives them, from the
- * box's cancellation read of its dish `dishLineId`, which lists the extra `extraLineId` too. */
 export function extraKitchenMarks(
   context: CancellationContext,
   extraLineId: string,

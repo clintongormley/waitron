@@ -14,9 +14,9 @@ does not exist.
 
 ## Task 5 (#750, kitchen, pass and table screen by group; printing problems)
 
-- If the pass marks a group Ready while you have the table open, the box refuses a Serve
-  request sent with the previous version of the table.
-  The box should accept Serve if Ready was the only change and the dish being served is unchanged.
+If the pass marks a group Ready while you have the table open, the box refuses a Serve
+request sent with the previous version of the table.
+The box should accept Serve if Ready was the only change and the dish being served is unchanged.
 
 ## Task 6 (#761, HOLD tickets in advance)
 

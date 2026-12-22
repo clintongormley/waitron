@@ -268,11 +268,6 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
 - **Loose ends left by C126 (cancelling an order whose invoice was issued credits it, #1030).**
   [Detail](backlog/fiscal.md#c126-cancelling-an-order-whose-invoice-was-issued-credits-it-owner-2026-10-02-option-b-decided-without-the-asesor--landed-as-1030)
 
-- **Task 6 (#818) and C50 (#847): the ticket of a bill collected after a correction still shows the original invoice total.** **PARKED (owner,
-  2026-09-29)** until the product can issue a corrective invoice. Left
-  open by the table actions plan.
-  [Detail](backlog/till.md#tables-parties-and-bills--the-tills-table-actions)
-
 - **A receipt printer can lose its reply after printing.**
   **Next action:** decide how an uncertain physical delivery should be recovered; request deduplication alone does not establish one physical print.
   [Detail](backlog/fiscal.md#uncertain-receipt-delivery)
@@ -437,10 +432,6 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 _Formerly the kitchen entries in the opening part of the old Track A (before A1), and kitchen entries elsewhere; part of A9._ Detail: [backlog/kitchen.md](backlog/kitchen.md).
 
 - **Held paper followups** (1 entry, size M). [Detail](backlog/kitchen.md#bundle-held-paper-followups)
-
-- **Loose ends left by service Task 5 (#750): printer policy, dish units, group records,
-  and screen refresh.**
-  [Detail](backlog/kitchen.md#task-5-750-kitchen-pass-and-table-screen-by-group-printing-problems)
 
 - **KDS corrections deferred from #191** — owner, 2026-09-01.
   [Detail](backlog/kitchen.md#kds-corrections-deferred-from-191)

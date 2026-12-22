@@ -10,9 +10,10 @@ their full text.
 
 ## Checks after a correction or a move to the counter
 
-- **Collection after a correction (Task 6, #818, C50).** Check whether the ticket and its reprint
+- **Collection after a correction (Task 6, #818, C50, #847).** Check whether the ticket and its reprint
   still show the original invoice total when you collect a reduced bill. The cash line could show
-  more than the customer handed over (parked by the owner on 29 September 2026).
+  more than the customer handed over (the owner parked this on 29 September 2026 until Waitron
+  could issue a corrective invoice, see the R5 decision).
 - **Card payment on a bill corrected to zero (C67).** An earlier recovery check recorded the
   entire card payment as a tip when there was no sale yet. Check what happens at zero and below
   zero before relying on that result.

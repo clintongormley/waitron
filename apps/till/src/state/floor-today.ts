@@ -144,7 +144,7 @@ export function backGroupRefusal(
   const words = (key: StringKey) => fill(t(key), { table: name });
   if (table.today?.joinId == null)
     return code === "table.not_on_today_plan" && refused.id === table.id
-      ? words("floor.back_group_saved_missing")
+      ? words("floor.back_group_check_plan")
       : undefined;
   switch (code) {
     case "table.not_on_today_plan":

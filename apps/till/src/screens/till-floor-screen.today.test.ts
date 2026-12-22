@@ -470,7 +470,13 @@ describe("till-floor-screen: dragging on today's plan", () => {
   });
 
   const backRefusals = [
-    ["table.not_on_today_plan", "t1", "1 has no saved place.", "1 no tiene sitio guardado.", true],
+    [
+      "table.not_on_today_plan",
+      "t1",
+      "1 has no place to return to.",
+      "1 no tiene un sitio al que volver.",
+      true,
+    ],
     ["table.not_on_today_plan", "t2", "2 has no saved place.", "2 no tiene sitio guardado."],
     [
       "table.not_on_today_plan",
@@ -488,7 +494,7 @@ describe("till-floor-screen: dragging on today's plan", () => {
       [code, tableId, "en", english, single] as const,
       [code, tableId, "es", spanish, single] as const,
     ]),
-  )("Back %s at %s in %s says %s", async (code, tableId, locale, words, single) => {
+  )("Back %s at %s in %s says %s (single %s)", async (code, tableId, locale, words, single) => {
     setLocale(locale);
     onTestFinished(() => setLocale("en"));
     const backToSavedToday = vi
