@@ -260,27 +260,40 @@ it("shows no cash summary when one cash payment can refund the excess", async ()
   expect(root(el).textContent).not.toContain("The cash drawer opens.");
 });
 
-it("shows no cash summary for a card refunded in cash, and asks for a refund PIN even within the excess", async () => {
+it("starts a single card payment on Cash without a PIN hint and asks for cash", async () => {
   const el = await mount({
-    payment: { ...cardWithTip, entry: "manual" },
+    payment: { ...cardWithTip, entry: "manual", cardLast4: "4242" },
     takesCash: true,
     suggested: "10.00",
   });
-  const cash = root(el).querySelector<HTMLInputElement>('input[name="refundPayout"][value="cash"]');
-  expect(cash, "a cash-capable till offers cash on a card payment").not.toBeNull();
-  cash!.click();
-  await el.updateComplete;
+  const choices = () => [...root(el).querySelectorAll("wt-choice-tile")];
+  expect(choices().map((row) => [row.label, row.selected])).toEqual([
+    ["Cash", true],
+    ["Card ending 4242", false],
+  ]);
+  expect(root(el).querySelector("[data-how]")?.getAttribute("aria-label")).toBe("Refund method");
+  expect(root(el).querySelector('input[name="refundPayout"]')).toBeNull();
+  await type(el, "amount", "5.00");
+  expect(choices().map((row) => row.hint)).toEqual(["up to €5.00", "up to €5.00"]);
+  expect(text(button(el, "[data-refund-continue]"))).toBe("Refund €5.00");
   expect(root(el).textContent).not.toContain("will be refunded in cash");
   expect(root(el).textContent).not.toContain("The cash drawer opens.");
-  expect(text(root(el).querySelector("[data-refund-next]"))).toBe(
-    "Enter a PIN with Give cash refunds permission",
-  );
+  expect(root(el).querySelector("[data-refund-next]")).toBeNull();
   await choose(el, "twice");
   const asks = capture<RefundAsk>(el, "bill-refund-continue");
   await click(el, "[data-refund-continue]");
   expect(asks).toEqual([
-    { appliedAmount: "10.00", tipAmount: "0.00", reason: "Charged twice", cashInstead: true },
+    { appliedAmount: "5.00", tipAmount: "0.00", reason: "Charged twice", cashInstead: true },
   ]);
+});
+
+it("returns the whole payment including the tip to the chosen card", async () => {
+  const el = await mount({ payment: { ...cardWithTip, entry: "reader" }, takesCash: true });
+  const asks = capture<RefundAsk>(el, "bill-refund-continue");
+  await click(el, '[data-way="pay-1"]');
+  await choose(el, "twice");
+  await click(el, "[data-refund-continue]");
+  expect(asks).toEqual([{ appliedAmount: "40.00", tipAmount: "5.00", reason: "Charged twice" }]);
 });
 
 describe("the overpaid refund's main button names only the amount", () => {

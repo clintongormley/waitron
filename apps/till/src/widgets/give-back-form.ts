@@ -4,12 +4,18 @@ import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
-import type { GiveBackPurpose, GiveBackView, GiveBackWay } from "../api/give-back-types.js";
+import type {
+  GiveBackPurpose,
+  GiveBackView,
+  GiveBackWaitReason,
+  GiveBackWay,
+} from "../api/give-back-types.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { moneyPlus, typedMoney } from "../state/bill-payment.js";
 import { refundFoot, type RefundFoot } from "./give-back-result.js";
-import { positive, usable, type Draft, type Field } from "./give-back-draft.js";
+import { wayName } from "./give-back-steps.js";
+import { payoutAvailable, positive, usable, type Draft, type Field } from "./give-back-draft.js";
 import { dishLines, wayLines, type DishLinesOptions } from "./give-back-lines.js";
 import { helpBadge } from "./help-badge.js";
 import { amountEntry } from "./till-amount-entry.js";
@@ -283,7 +289,13 @@ export function refundPanelHeadings(
 
 export function refundWays(
   ways: readonly GiveBackWay[],
-  options: Parameters<typeof wayLines>[1] & { takesCash: boolean },
+  options: {
+    purpose: GiveBackPurpose;
+    chosen: string;
+    onChoose: (way: GiveBackWay) => void;
+    reasonText: (reason: GiveBackWaitReason) => string;
+    takesCash: boolean;
+  },
   cashInstead: boolean,
   change: (cash: boolean) => void,
   disabled: boolean,
@@ -303,6 +315,24 @@ export function refundWays(
           })}
           ${cash.reason === null ? nothing : html`<p class="reason">${options.reasonText(cash.reason)}</p>`}
         </div>`;
-  return html`${wayLines(ways, { ...options, underChosen })}
+  const rows = ways.map((payment) => ({
+    id: payment.way,
+    name: wayName(payment),
+    detail: t(
+      payment.way === "cash"
+        ? "give_back.way_cash"
+        : payment.manual
+          ? "give_back.way_terminal"
+          : "give_back.way_reader",
+    ),
+    most: options.purpose === "extra" ? payment.extraLeft : payment.moneyLeft,
+    reason: payoutAvailable(payment)
+      ? ""
+      : payment.reason === null
+        ? t("give_back.way_not_here")
+        : options.reasonText(payment.reason),
+    choose: () => options.onChoose(payment),
+  }));
+  return html`${wayLines(rows, options.chosen, { heading: t("give_back.back_to"), underChosen })}
   ${cashInstead && pinNeeded ? html`<p class="muted">${t("refund_payout.pin")}</p>` : nothing}`;
 }

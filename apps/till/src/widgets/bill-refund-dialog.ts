@@ -37,6 +37,7 @@ import { pressIfEnabled } from "../state/pad-keys.js";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { AdjustmentReason, BillPaymentView } from "../api/payments-api.js";
+import { wayLines } from "./give-back-lines.js";
 import { cashPayoutRefusal, cashPayoutStyles, refundPayout } from "./refund-payout.js";
 import { reasonPicker, voidReasons } from "./reason-picker.js";
 import {
@@ -87,6 +88,11 @@ export class TillBillRefundDialog extends LitElement {
     cashPayoutStyles,
     billRefundSheetTitleStyles,
     css`
+      [data-how] {
+        display: grid;
+        gap: var(--wt-space-2);
+      }
+
       .body {
         display: flex;
         flex-direction: column;
@@ -352,7 +358,7 @@ export class TillBillRefundDialog extends LitElement {
       this.#amountTyped = false;
       this.reasonId = "";
       this.note = "";
-      this.cashInstead = false;
+      this.cashInstead = !this.overpaid && this.takesCash && this.payment.method === "card";
       this.#feedback.reset();
       this.active = true;
     }
@@ -474,10 +480,14 @@ export class TillBillRefundDialog extends LitElement {
 
   #nextStep(): TemplateResult | typeof nothing {
     const approval = this.#approval();
-    if (this.#cashPayout())
-      return this.overpaid || !approval
-        ? nothing
-        : html`<p class="muted" data-refund-next>${t("refund_payout.pin")}</p>`;
+    if (
+      this.#cashPayout() ||
+      (!this.overpaid &&
+        this.takesCash &&
+        this.payment.method === "card" &&
+        this.payment.entry !== "manual")
+    )
+      return nothing;
     const keyed = this.payment.entry === "manual";
     if (!approval && !keyed) return nothing;
     const key = !keyed
@@ -685,6 +695,37 @@ export class TillBillRefundDialog extends LitElement {
     </wt-button>`;
   }
 
+  #paymentMethods(most: string) {
+    const choose = (cash: boolean) => {
+      this.cashInstead = cash;
+      this.shownRefusal = null;
+      this.#scope?.changed();
+    };
+    const { id, cardLast4, entry } = this.payment;
+    return wayLines(
+      [
+        {
+          id: "cash",
+          name: t("tender.cash"),
+          detail: t("give_back.way_cash"),
+          most,
+          choose: () => choose(true),
+        },
+        {
+          id,
+          name: cardLast4
+            ? fill(t("bill_refund.card_digits"), { last4: cardLast4 })
+            : t("tender.card"),
+          detail: t(entry === "manual" ? "give_back.way_terminal" : "give_back.way_reader"),
+          most,
+          choose: () => choose(false),
+        },
+      ],
+      this.#cashPayout() ? "cash" : id,
+      { busy: this.busy },
+    );
+  }
+
   #form(): { fields: TemplateResult; actions: TemplateResult } {
     const own = this.#feedback.attempted ? this.#ownErrors() : new Map<Field, string>();
     const errors = this.#fieldErrors(own);
@@ -720,18 +761,21 @@ export class TillBillRefundDialog extends LitElement {
     const fields = html`${this.#howMuch()} ${this.overpaid ? amount?.field : nothing} ${reason}
     ${
       this.takesCash && this.payment.method === "card"
-        ? refundPayout(
-            this.#cashPayout(),
-            (cash) => {
-              this.cashInstead = cash;
-              this.shownRefusal = null;
-              this.#scope?.changed();
-            },
-            {
-              disabled: this.busy,
-              cashHint: this.overpaid && this.needsApproval.cash ? t("refund_payout.pin_hint") : "",
-            },
-          )
+        ? !this.overpaid
+          ? this.#paymentMethods(giving ?? left.applied)
+          : refundPayout(
+              this.#cashPayout(),
+              (cash) => {
+                this.cashInstead = cash;
+                this.shownRefusal = null;
+                this.#scope?.changed();
+              },
+              {
+                disabled: this.busy,
+                cashHint:
+                  this.overpaid && this.needsApproval.cash ? t("refund_payout.pin_hint") : "",
+              },
+            )
         : nothing
     }
     ${fixedReason ? html`<p data-refund-reason><span class="muted">${t("adjust.reason")}:</span> ${t("bill_pay.overpaid")}</p>` : nothing}

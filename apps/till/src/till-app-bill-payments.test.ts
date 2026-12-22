@@ -9635,7 +9635,9 @@ describe("till-app: giving back a bill payment", () => {
     await openTable(el);
     await openDialog(el, "rest");
     await press(el, `[data-payment-refund="${payment.id}"]`);
-    await chooseRefundReason(el, reason);
+    await chooseRefundReason(el, reason, () => {
+      if (payment.method === "card") inRefund(el, `[data-way="${payment.id}"]`)!.click();
+    });
   }
 
   async function chooseRefundReason(
@@ -10553,7 +10555,7 @@ describe("till-app: giving back a bill payment", () => {
     await openDialog(el, "rest");
     await press(el, '[data-payment-refund="pay-1"]');
     await chooseRefundReason(el, "Charged twice", () => {
-      const cash = inRefund(el, 'input[name="refundPayout"][value="cash"]');
+      const cash = inRefund(el, '[data-way="cash"]');
       expect(cash).not.toBeNull();
       cash!.click();
     });
@@ -10614,7 +10616,7 @@ describe("till-app: giving back a bill payment", () => {
       await openDialog(el, "rest");
       await press(el, `[data-payment-refund="${payment.id}"]`);
       await chooseRefundReason(el, "Charged twice", () => {
-        if (cash) inRefund(el, 'input[name="refundPayout"][value="cash"]')!.click();
+        inRefund(el, `[data-way="${cash ? "cash" : payment.id}"]`)!.click();
       });
       return el;
     }
