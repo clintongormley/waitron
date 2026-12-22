@@ -2690,6 +2690,42 @@ describe("A790 recorded document then printer", () => {
   const noPrinter = (el: TillTicketView) => part(el, "receipt-no-printer")?.textContent?.trim();
   const done: OriginalReceiptPrint = { status: "done", jobId: "original", canRetry: false };
 
+  it.each([390, 844, 1280])(
+    "keeps all three actions still when the one-line copy appears at %i px",
+    async (width) => {
+      const previous = [innerWidth, innerHeight] as const;
+      await page.viewport(width, 844);
+      try {
+        const { el } = await mountChoice(
+          {
+            canOpenDrawer: true,
+            originalReceiptAvailable: false,
+            originalReceiptPrint: done,
+            receiptEquipment: undefined,
+            invoicePrinterLoading: true,
+          },
+          "F2",
+        );
+        await press(el, "document-print-toggle");
+        const positions = () =>
+          [
+            part(el, "document-back")!,
+            part(el, "open-drawer")!,
+            el.shadowRoot!.querySelector(".new-sale")!,
+          ].map((button) => button.getBoundingClientRect().top);
+        expect(part(el, "reprint")).toBeNull();
+        const before = positions();
+        el.receiptEquipment = roleOf("receipt", bar, [bar]);
+        el.invoicePrinterLoading = false;
+        await el.updateComplete;
+        expect(part(el, "reprint")!.textContent).toContain("Print a copy on Bar");
+        expect(positions()).toEqual(before);
+      } finally {
+        await page.viewport(...previous);
+      }
+    },
+  );
+
   it.each([
     ["an F2 copy", "F2", done, "reprint", uiText("document.no_receipt_printer_assigned_copy")],
     ["an F1 copy", "F1", done, "reprint", uiText("document.no_receipt_printer_assigned_copy")],

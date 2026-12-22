@@ -325,6 +325,10 @@ export const tillTicketViewStyles = css`
     gap: var(--wt-space-2);
   }
 
+  .receipt-print-space {
+    min-block-size: var(--wt-tap-min);
+  }
+
   .receipt-actions wt-button {
     flex: 1;
   }

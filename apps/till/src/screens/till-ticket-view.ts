@@ -97,16 +97,13 @@ export class TillTicketView extends LitElement {
   @property({ type: Boolean }) useDeviceInvoicePrinter = false;
   @property({ type: Boolean }) receiptCopiesOnly = false;
   @property({ type: Boolean }) refundable = false;
-  /** With `saleId`, offers a past receipt's Make it a full invoice. */
   @property({ attribute: false }) fullInvoiceApi?: TillReceiptFullInvoice["api"];
   @property() saleId = "";
-  /** With `saleId`, offers a past full invoice's Change customer. */
   @property({ attribute: false }) customerChangeApi?: TicketActions["customerChangeApi"];
   @property() fullInvoiceLine = "";
   @property({ attribute: false }) fullInvoiceLineParts: EndLineParts = NO_END_PARTS;
   /** A full invoice made from this receipt during this sign-in when the till did not open it. */
   @property() fullInvoiceMade = "";
-  /** True only while the issuance-time original action remains available on this completion screen. */
   @property({ type: Boolean }) originalReceiptAvailable = false;
   @property({ attribute: false }) originalReceiptPrint?: OriginalReceiptPrint;
   @property({ type: Boolean }) originalReceiptBusy = false;
@@ -262,8 +259,11 @@ export class TillTicketView extends LitElement {
                       ${receipt || !this.#showBillA4Printer ? this.renderInvoicePrinter() : nothing}
                       ${
                         receipt
-                          ? designation === null
-                            ? nothing
+                          ? designation === null ||
+                            (destination == null &&
+                              this.invoicePrinterLoading &&
+                              !this.invoicePrinterReadFailed)
+                            ? html`<div class="receipt-print-space" aria-hidden="true"></div>`
                             : destination == null
                               ? this.renderReceiptPrinterNote(designation)
                               : html`<wt-button
