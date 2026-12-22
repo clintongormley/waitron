@@ -1,4 +1,9 @@
-import { emailCustomerReceipt, type CustomerPaymentConfig } from "./bill-payment-customer.js";
+import {
+  completeCustomerPayment,
+  requireTillSettlement,
+  emailCustomerReceipt,
+  type CustomerPaymentConfig,
+} from "./bill-payment-customer.js";
 import { type SettleSaleTender, recordSale, settleSale } from "@waitron/core";
 import {
   receivedBeforeTip,
@@ -112,7 +117,8 @@ export async function latestHeldAcceptance(
     settlingPayments(await readHeld(tx, [billId])).map(({ row }) => row),
   );
 }
-// Whether the payer needed an advance depends on the balance when they paid.
+// Use write order, not clock order. No invoice may intervene after reading the figures.
+// A refused advance rolls the payment back with it.
 export async function issueAdvanceIfOwed(
   tx: Transaction,
   deps: TillSaleDeps,
@@ -191,8 +197,6 @@ type IssueOptions = {
    * throws stops both. */
   beforeClosing?: () => Promise<void>;
 };
-/** What {@link issueOrSettleWhenFullyPaid} did: the invoice it issued or settled, and the bill's
- * figures when it knows them. */
 interface IssueOutcome {
   invoice: TillSaleResult | null;
   figures?: BillFigures;
@@ -371,17 +375,10 @@ async function issueOrSettleWhenFullyPaid(
 ): Promise<IssueOutcome> {
   await requireEconomicWrite(tx, cfg, deps.admission);
   const found = await readyToIssue(tx, workingOrderId, options);
-  if (
-    "customerPayment" in cfg &&
-    (!("ready" in found) || found.ready.cancelled || found.ready.figures.issued !== undefined)
-  )
-    throw new AppError("bill.attestation_contradicted", {
-      id: cfg.customerPayment.id,
-      evidence: "captured",
-    });
-  if ("reopened" in found && !("customerPayment" in cfg))
-    return settleReopenedBill(tx, deps, cfg, workingOrderId, operatorId, options);
   if (!("ready" in found)) {
+    requireTillSettlement(cfg);
+    if ("reopened" in found)
+      return settleReopenedBill(tx, deps, cfg, workingOrderId, operatorId, options);
     if (found.settled && options.received !== undefined)
       await clearBillRequestIfPaid(tx, workingOrderId, deps.log, {
         at: options.received,
@@ -404,7 +401,8 @@ async function issueOrSettleWhenFullyPaid(
       (latest, at) => (latest === undefined || at > latest ? at : latest),
       undefined,
     );
-  if (found.ready.cancelled && !("customerPayment" in cfg)) {
+  if (found.ready.cancelled) {
+    requireTillSettlement(cfg);
     if (issued !== undefined) {
       await settleSale(tx, { saleId: issued.saleId, tenders: [] });
       await linkCardBillPayments(tx, received, issued.saleId, advancePayments);
@@ -412,7 +410,8 @@ async function issueOrSettleWhenFullyPaid(
     await endCancelledBill(tx, cfg, { billId: workingOrderId, partyId: order.partyId }, deps.log);
     return { invoice: null, figures };
   }
-  if (issued !== undefined && !("customerPayment" in cfg)) {
+  if (issued !== undefined) {
+    requireTillSettlement(cfg);
     const context = await VENUE_SERVICE.findOrderContext(tx, workingOrderId);
     if (context?.tablePayFirst === true) {
       const notSent = await releasePaidTableRound(tx, cfg, workingOrderId);
@@ -812,26 +811,16 @@ export async function completeBillPayment(
     })
     .where(eq(billPayments.id, billPaymentId))
     .returning();
-  if (payment!.source === "customer") {
-    const issued = await issueOrSettleWhenFullyPaid(
-      tx,
-      deps,
-      { ...cfg, origin: { source: "customer", deviceId: null }, customerPayment: payment! },
-      payment!.workingOrderId,
-      undefined,
-      {
+  if (payment!.source === "customer")
+    return completeCustomerPayment(cfg, payment!, (customer) =>
+      issueOrSettleWhenFullyPaid(tx, deps, customer, payment!.workingOrderId, undefined, {
         moneyMoved: true,
         paymentUnderWay: true,
         datedByLatestAcceptance,
         received: payment!.receivedAt!,
-      },
+      }),
     );
-    return {
-      payment: { ...payment!, receiptEmail: null },
-      invoice: issued.invoice,
-      meal: issued.figures?.meal,
-    };
-  }
+  // Recovery files under the device that took the payment, whoever completes it.
   const takenAt = { ...cfg, origin: storedDeviceOrigin(payment!) };
   const printers = printerLookup(tx, takenAt.origin);
   await recordBillDrawerPayment(tx, takenAt, payment!, printers);
@@ -879,6 +868,7 @@ async function itemsPaymentSource(
   const alone = rows.slice(1).every((row) => row.state !== "pending" && row.state !== "received");
   return { sourceId, alone };
 }
+// Callers have read the payment as pending in this transaction.
 export async function failBillPayment(
   tx: Transaction,
   deps: TillSaleDeps,
