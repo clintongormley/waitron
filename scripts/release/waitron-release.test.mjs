@@ -33,6 +33,7 @@ const PR_BODY =
   "which the producer read and signed with `pnpm release prepare`.";
 
 const SHOWN = { show: true };
+// The timeout guard counts a numeric literal in this expected call as a real test wait.
 const TAG_PUSH = { show: true, timeout: 60 * 60 * 1000 };
 const argvOnly = (calls) => calls.map((call) => call.filter((part) => typeof part === "string"));
 
