@@ -1093,6 +1093,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
     const kept = await keepAsTip(billId, "5.00", submissionId);
     expect(kept.status, JSON.stringify(kept.json)).toBe(200);
     expect(await balanceOf(billId)).toMatchObject({
+      timeZone: "Europe/Madrid",
       keeps: [{ by: "Anna", at: expect.any(String), amount: "5.00" }],
       payments: [
         { id: cash, by: "Anna", keptTip: "2.00" },

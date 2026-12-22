@@ -463,6 +463,7 @@ export interface KeepAsTipAsk {
 }
 
 export interface BillBalance {
+  timeZone?: string;
   keeps?: { by: string; at: string; amount: string }[];
   captureWarning?: CaptureWarning;
   workingOrderId: string;

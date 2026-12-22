@@ -2587,6 +2587,53 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
   const row = (el: TillBillPayDialog, id: string) =>
     root(el).querySelector<HTMLElement>(`[data-payment="${id}"]`)!;
 
+  it("orders money by venue time and keeps the original payment numbers and refund links", async () => {
+    const el = await mount({
+      balance: balanceOf({
+        timeZone: "America/New_York",
+        payments: [
+          paymentOf({
+            by: "Ana",
+            refunds: [
+              {
+                ...refundOf("4.00", "completed"),
+                by: "Pat",
+                method: "cash",
+                completedAt: "2026-09-30T20:12:00Z",
+              },
+            ],
+          }),
+          { ...cardPaid, receivedAt: "2026-09-30T20:15:00Z" },
+        ],
+        keeps: [{ by: "Sam", at: "2026-09-30T20:11:00Z", amount: "5.00" }],
+      }),
+    });
+    const history = [
+      ...root(el).querySelectorAll<HTMLElementTagNameMap["wt-menu-row"]>(
+        "[data-pay-payments] wt-menu-row",
+      ),
+    ];
+    expect(history.map((r) => r.value)).toEqual([
+      money("50.00"),
+      "",
+      "−" + money("4.00"),
+      money("35.00"),
+    ]);
+    expect(history[0]!.description).toMatch(/16:00.*Ana/);
+    expect(history[1]!.description).toMatch(/16:11.*Sam/);
+    expect(history[2]!.description).toMatch(/16:12.*Pat/);
+    expect(
+      history[2]!.closest("li")!.querySelector('[data-payment-refund-ack="r-completed"]'),
+    ).not.toBeNull();
+    expect(
+      history[3]!
+        .closest("li")!
+        .querySelector('[data-payment-refund="pay-2"]')!
+        .getAttribute("aria-label"),
+    ).toBe(t("bill_pay.refund_label").replace("{n}", "2").replace("{amount}", money("35.00")));
+    expect(text(root(el).querySelector("[data-pay-received]"))).toContain(money("81.00"));
+  });
+
   it("adds received money including held money and tips, less completed refunds only", async () => {
     const el = await mount({
       balance: balanceOf({
@@ -2660,11 +2707,15 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
     });
 
     expect(
-      [...row(el, "pay-1").querySelectorAll("[data-payment-refunded]")].map((each) => text(each)),
+      [
+        ...root(el).querySelectorAll<HTMLElementTagNameMap["wt-menu-row"]>(
+          "[data-payment-refunded] wt-menu-row",
+        ),
+      ].map((r) => [r.label, r.value]),
     ).toEqual([
-      t("bill_pay.refunded").replace("{amount}", money("10.00")),
-      t("bill_pay.refund_failed_row").replace("{amount}", money("5.00")),
-      t("bill_pay.refund_waiting").replace("{amount}", money("5.00")),
+      [t("find_page.history_cash"), "−" + money("10.00")],
+      [t("bill_pay.refund_failed_row").replace("{amount}", money("5.00")), ""],
+      [t("bill_pay.refund_waiting").replace("{amount}", money("5.00")), ""],
     ]);
   });
 

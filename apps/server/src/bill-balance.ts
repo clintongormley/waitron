@@ -134,6 +134,7 @@ export interface BillPaymentView extends OutsideCardDetails {
 }
 
 export interface BillBalance {
+  timeZone?: string;
   keeps?: { by: string; at: string; amount: Decimal }[];
   captureWarning?: import("@waitron/payments").CaptureMismatch;
   workingOrderId: string;
@@ -552,16 +553,9 @@ export async function readBillBalance(
           .from(saleReissues)
           .where(eq(saleReissues.originalSaleId, issued.saleId));
   const captureWarning = await findCaptureWarning(tx, { orderIds: [workingOrderId] });
-  // Read only for a payment whose refund advice asks its trading day.
+  const clock = held.length ? await readVenueClock(tx) : undefined;
   const earlierDay =
-    now === null
-      ? undefined
-      : held.some(
-            ({ row }) =>
-              row.receivedAt !== null && (row.method === "card" || row.method === "cash"),
-          )
-        ? earlierBusinessDayCheck(await readVenueClock(tx), now)
-        : () => false;
+    now === null ? undefined : clock ? earlierBusinessDayCheck(clock, now) : () => false;
   const beingPaidOn = await itemsBeingPaidOn(tx, workingOrderId, order);
   const bookingPaymentsWaiting =
     waiting === undefined
@@ -597,6 +591,7 @@ export async function readBillBalance(
     outstanding: order.status === "abandoned" ? ZERO : money(outstanding),
     overpaid,
     tips: money(sumDecimals(tipsHeld(held))),
+    ...(clock && { timeZone: clock.timeZone }),
     ...(keeps.size && { keeps: [...keeps.values()] }),
     payments: held.map((payment) =>
       toView(

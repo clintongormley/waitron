@@ -1,3 +1,4 @@
+import "@waitron/ui/src/components/wt-menu-row.js";
 import { formMessage } from "@waitron/ui";
 import { captureText } from "./page-toasts.js";
 import { html, nothing, type TemplateResult } from "lit";
@@ -248,17 +249,7 @@ export function paymentsList(host: PaymentsListHost): TemplateResult | typeof no
     ${host.showHeading ? html`<h3 id="payments-heading">${t("bill_pay.payments")}</h3>` : nothing}
     ${choosingRefund && balance.cancelled !== true ? html`<p class="muted" data-refund-excess-guidance>${t("bill_pay.choose_refund_payment")}</p>` : nothing}
     <ol>
-      ${balance.payments.map((payment, index) =>
-        paymentRow(
-          payment.submissionId === host.checkedElsewhere
-            ? { ...host, checkPending: undefined }
-            : host,
-          payment,
-          index + 1,
-          balance.status,
-          choosingRefund,
-        ),
-      )}
+      ${paymentHistory(balance, balance.timeZone, host, choosingRefund)}
     </ol>
   </section>`;
 }
@@ -286,12 +277,8 @@ function paymentRow(
   choosingRefund: boolean,
   bill?: string,
   timeout?: string,
+  history?: TemplateResult,
 ): TemplateResult {
-  const REFUNDS: Record<BillPaymentView["refunds"][number]["state"], StringKey> = {
-    completed: "bill_pay.refunded",
-    pending: "bill_pay.refund_waiting",
-    failed: "bill_pay.refund_failed_row",
-  };
   const method = t(PAYMENT_METHODS[payment.method]);
   const left = refundableOf(payment);
   const leftTotal = moneyPlus(left.applied, left.tip);
@@ -305,7 +292,7 @@ function paymentRow(
     data-payment=${payment.id}
   >
     <div class="payment-text">
-      ${outsideCardSummary(payment)}
+      ${history} ${outsideCardSummary(payment)}
       ${payment.externalRef ? html`<p>${t("tender.operation_number")} ${payment.externalRef}</p>` : nothing}
       <span class="payment-head">
         ${t("bill_pay.payment")
@@ -351,28 +338,6 @@ function paymentRow(
             </p>`
           : nothing
       }
-      ${payment.refunds.map(
-        (refund) =>
-          html`<p class="muted" data-payment-refunded>
-              ${t(
-                refund.state === "completed" && refund.method === "cash"
-                  ? "refund_payout.given"
-                  : REFUNDS[refund.state],
-              ).replace("{amount}", () => money(moneyPlus(refund.appliedAmount, refund.tipAmount)))}
-            </p>
-            ${
-              refund.state === "completed"
-                ? html`<wt-button
-                    variant="secondary"
-                    size="sm"
-                    data-payment-refund-ack=${refund.id}
-                    .disabled=${host.busy}
-                    @click=${() => host.emit?.("bill-refund-acknowledgment", { refundId: refund.id })}
-                    >${t("refund_ack.open")}</wt-button
-                  >`
-                : nothing
-            }`,
-      )}
     </div>
     ${host.record ? html`<wt-button variant="secondary" size="sm" data-record-outcome .disabled=${host.busy} @click=${host.record}>${t("bill_pay.record")}</wt-button>` : nothing}
     ${
@@ -409,56 +374,99 @@ function paymentRow(
   </li>`;
 }
 
-export function paymentHistory(balance: BillBalance, timeZone: string) {
+export function paymentHistory(
+  balance: BillBalance,
+  timeZone?: string,
+  host?: PaymentsListHost,
+  choosingRefund = false,
+) {
   const events: { at: string; row: TemplateResult }[] = [];
-  function add(at: string, by: string | undefined, icon: string, label: string, value = "") {
+  function entry(at: string, by: string | undefined, icon: string, label: string, value = "") {
     const when = formatRecentMinute(at, currentLocale(), { timeZone });
     const description = by
       ? [when, fill(t("find_page.history_by"), { name: by })].join(" · ")
       : when;
-    events.push({
-      at,
-      row: html`<wt-menu-row .label=${label} .description=${description} .value=${value}>
-        <wt-icon slot="leading" name=${icon} size="lg"></wt-icon>
-      </wt-menu-row>`,
-    });
+    return html`<wt-menu-row .label=${label} .description=${description} .value=${value}>
+      <wt-icon slot="leading" name=${icon} size="lg"></wt-icon>
+    </wt-menu-row>`;
   }
-  for (const payment of balance.payments) {
-    if (payment.state !== "received") continue;
+  for (const [index, payment] of balance.payments.entries()) {
+    const at = payment.receivedAt ?? payment.createdAt;
+    if (payment.state !== "received" && !host) continue;
     const label = payment.cardLast4
       ? fill(t("bill_refund.card_digits"), { last4: payment.cardLast4 })
       : t(PAYMENT_METHODS[payment.method]);
-    add(
-      payment.receivedAt ?? payment.createdAt,
+    const summary = entry(
+      at,
       payment.by,
       payment.method === "card" ? "card" : "cash",
       label,
-      money(paymentTotal(payment)),
+      payment.state === "received" ? money(paymentTotal(payment)) : "",
     );
+    events.push({
+      at,
+      row: host
+        ? paymentRow(
+            host,
+            payment,
+            index + 1,
+            balance.status,
+            choosingRefund,
+            undefined,
+            undefined,
+            summary,
+          )
+        : summary,
+    });
   }
   for (const keep of balance.keeps ?? []) {
-    add(keep.at, keep.by, "check", fill(t("find_page.tip_kept"), { amount: money(keep.amount) }));
+    const summary = entry(
+      keep.at,
+      keep.by,
+      "check",
+      fill(t("find_page.tip_kept"), { amount: money(keep.amount) }),
+    );
+    events.push({ at: keep.at, row: host ? html`<li>${summary}</li>` : summary });
   }
   for (const payment of balance.payments) {
     for (const refund of payment.refunds ?? []) {
       const amount = money(moneyPlus(refund.appliedAmount, refund.tipAmount));
       const at = refund.completedAt ?? refund.createdAt;
-      if (refund.state !== "completed") {
-        const waiting = refund.state === "pending";
-        add(
-          at,
-          refund.by,
-          waiting ? "clock" : "undo",
-          fill(t(waiting ? "bill_pay.refund_waiting" : "bill_pay.refund_failed_row"), { amount }),
-        );
-        continue;
-      }
       const cash = (refund.method ?? payment.method) === "cash";
       const label =
         refund.appliedAmount === "0.00"
           ? t(cash ? "find_page.tip_cash" : "find_page.tip_card")
           : t(cash ? "find_page.history_cash" : "find_page.history_card");
-      add(at, refund.by, "undo", label, "−" + amount);
+      const completed = refund.state === "completed";
+      const waiting = refund.state === "pending";
+      const summary = completed
+        ? entry(at, refund.by, "undo", label, "−" + amount)
+        : entry(
+            at,
+            refund.by,
+            waiting ? "clock" : "undo",
+            fill(t(waiting ? "bill_pay.refund_waiting" : "bill_pay.refund_failed_row"), { amount }),
+          );
+      events.push({
+        at,
+        row: host
+          ? html`<li data-payment-refunded=${payment.id}>
+              ${summary}
+              ${
+                completed
+                  ? html`<wt-button
+                      variant="secondary"
+                      size="sm"
+                      data-payment-refund-ack=${refund.id}
+                      .disabled=${host.busy}
+                      @click=${() => host.emit("bill-refund-acknowledgment", { refundId: refund.id })}
+                      >${t("refund_ack.open")}</wt-button
+                    >`
+                  : nothing
+              }
+            </li>`
+          : summary,
+      });
     }
   }
   return events.sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).map((event) => event.row);

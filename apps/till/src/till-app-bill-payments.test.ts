@@ -10426,9 +10426,10 @@ describe("till-app: giving back a bill payment", () => {
       t("bill_refund.done_cash").replace("{amount}", money("50.00")),
     );
     expect(shownBalance(el)).toEqual(balanceShows("120.00", "0.00", "120.00"));
-    expect(text(inDialog(el, '[data-payment="pay-1"] [data-payment-refunded]'))).toBe(
-      t("bill_pay.refunded").replace("{amount}", money("50.00")),
-    );
+    expect(inDialog(el, '[data-payment-refunded="pay-1"] wt-menu-row')).toMatchObject({
+      label: t("find_page.history_cash"),
+      value: "−" + money("50.00"),
+    });
     expect(inDialog(el, "[data-payment-refund]")).toBeNull();
     expect(getTabLines.mock.calls.length).toBeGreaterThan(readsBefore);
     expect(openDrawer).not.toHaveBeenCalled();
@@ -10541,7 +10542,10 @@ describe("till-app: giving back a bill payment", () => {
     expect(text(inDialog(el, "[data-pay-refunded]"))).toBe(
       t("bill_refund.done_cash").replace("{amount}", money("50.00")),
     );
-    expect(text(inDialog(el, "[data-payment-refunded]"))).toBe("Refunded in cash: €50.00");
+    expect(inDialog(el, "[data-payment-refunded] wt-menu-row")).toMatchObject({
+      label: "Refunded in cash",
+      value: "−€50.00",
+    });
   });
 
   describe("asks for a PIN only when the operator lacks the right the box names", () => {
