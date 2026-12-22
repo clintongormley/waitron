@@ -3524,7 +3524,11 @@ export class DashboardApp extends LitElement {
         ${
           this.#searchHidden()
             ? nothing
-            : html`<p class="nav-search-empty" role="status" data-test="nav-search-empty">
+            : html`<p
+                class=${noMatch ? "empty-read-message" : "nav-search-empty"}
+                role="status"
+                data-test="nav-search-empty"
+              >
                 ${noMatch ? t("nav.no_matches") : nothing}
               </p>`
         }

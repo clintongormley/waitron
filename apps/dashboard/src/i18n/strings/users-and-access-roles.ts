@@ -173,7 +173,6 @@ export const catalanUsersAndAccessRoles = {
   "person.display_name": "Nom visible",
   "person.telephone": "Telèfon",
   "person.reload_job_roles": "Torna a carregar",
-  "person.retry_languages": "Torna a provar de carregar els idiomes",
   "person.job_roles": "Rols de personal",
   "person.job_roles_hint": "Assignen la persona als torns i als dispositius que admeten el rol",
   "person.save_job_roles": "Desa els rols de personal",

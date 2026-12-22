@@ -1,3 +1,4 @@
+import { refusalText, refusedLanguage } from "./menu-patch-refusals.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
 import { FirstListRead } from "./first-list-read.js";
@@ -40,7 +41,7 @@ import type {
   MenuPublicationsAnswer,
   PatchDraftAnswer,
 } from "../api/client.js";
-import { codeMessage, codeOf } from "../i18n/codes.js";
+import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import {
@@ -89,15 +90,6 @@ const INPUT_NAMES: Record<string, string> = {
   price: "price",
 };
 
-function refusalText(field: string, error: unknown): string {
-  if (field === "name") return t("editor.name_required");
-  if (field === "internalName") return t("sections.internal_name_required");
-  if (field === "price") return t("editor.price_invalid");
-  return codeMessage(
-    (error as AppError<"menu_patch.invalid">).params.reason ?? "menu_patch.invalid",
-  );
-}
-
 interface Typed {
   target: MenuPatchTarget;
   value: unknown;
@@ -107,23 +99,6 @@ interface Typed {
   /** Whether `error` is a refused send's: its change stays staged, and it never holds back
    * Review. */
   refused: boolean;
-}
-
-/** A merge refusal can name no language whose text fails the patch parser. */
-function refusedLanguage(
-  target: MenuPatchTarget,
-  field: string,
-  value: Record<string, string>,
-): string | undefined {
-  const languages = Object.keys(value);
-  return languages.find((language) => {
-    try {
-      parseMenuPatch([{ target, field, value: { [language]: value[language] } }]);
-      return false;
-    } catch {
-      return true;
-    }
-  });
 }
 
 /** One edited field, as the draft scope compares them. */
@@ -174,7 +149,7 @@ export class MenuPatchDialog extends LitElement {
   /** A refusal that names no field the form shows. */
   @state() private refusal: Refusal | null = null;
   /** Why the last Reload failed, shown beside the refusal that offered it. */
-  @state() private reloadFailure: string | null = null;
+  @state() private reloadFailure: { error: unknown } | null = null;
   @state() private dropped = 0;
   /** The `changeKey`s of the edited fields, staged or failing their own check, that have let go of
    * text typed in a language removed since the dialog opened. */
@@ -716,7 +691,11 @@ export class MenuPatchDialog extends LitElement {
     );
     if (session !== this.#session) return;
     if ("error" in read) {
-      this.reloadFailure = codeOf(read.error);
+      this.reloadFailure = read;
+      await this.updateComplete;
+      this.shadowRoot
+        ?.querySelector("[data-first-read-failed]")
+        ?.scrollIntoView({ block: "nearest" });
       return;
     }
     setContentLanguages(read.languages);
@@ -866,7 +845,9 @@ export class MenuPatchDialog extends LitElement {
         if (event.target !== event.currentTarget) return;
         this.#close();
       }}
-      >${this.#renderBody()}${this.#renderFooter()}</wt-modal
+      >${this.#renderBody()}
+      ${this.reloadFailure ? dashboardReadNotice(this.reloadFailure.error, () => this.#reload(), t("menus.structure_error")) : nothing}
+      ${this.#renderFooter()}</wt-modal
     >`;
   }
 
@@ -883,7 +864,6 @@ export class MenuPatchDialog extends LitElement {
     const outdated = this.#reviewOutdated();
     const bottom = [
       ...refusals.map(refusalWords),
-      ...(this.reloadFailure === null ? [] : [codeMessage(this.reloadFailure)]),
       ...(errors ? [fill("menu_patch.fix_items", { items: conjunctionList(toCorrect) })] : []),
       ...this.#lostNotes(),
     ].join(" ");
@@ -1049,7 +1029,7 @@ export class MenuPatchDialog extends LitElement {
         ></wt-input>
         ${
           shown.length === 0
-            ? html`<p class="message" data-test="no-matches">${t("menu_patch.no_matches")}</p>`
+            ? emptyReadMessage(t("menu_patch.no_matches"))
             : html`<nav aria-label=${t("menu_patch.tree")} data-test="tree">
                 ${renderPatchTree(shown, { picked: this.picked, marked, changed: (target) => this.#draft!.changed(target), pick: (target) => this.#pick(target) })}
               </nav>`

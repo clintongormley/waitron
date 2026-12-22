@@ -1073,7 +1073,7 @@ describe("the logo in the editor", () => {
       await pick(el, "light", L);
       saveTheme.mockRejectedValueOnce({ code: "image.changed", params: { imageId: "x" } });
       await userEvent.click(button(el, "save"));
-      const english = "This photo has changed. Reload it before saving again.";
+      const english = "This photo has changed.";
       const expected = locale === "en-GB" ? english : codeMessage("image.changed");
       expect(codeMessage("image.changed")).not.toBe(codeMessage("no.such_code"));
       expect(expected !== english).toBe(locale === "es-ES");

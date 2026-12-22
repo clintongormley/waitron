@@ -1,3 +1,6 @@
+import { isUnreachableReadError } from "@waitron/dashboard-kit";
+import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { fieldStyles } from "@waitron/ui-core/field-styles";
 import { unitPresentation } from "@waitron/menu/src/unit-presentation.js";
 import { sameValue } from "./product-editor-model.js";
@@ -46,6 +49,7 @@ import {
 import type { ExtraList, ExtraListInput, Product } from "../api/client.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { extraProductChoices, type ExtraProductChoice } from "./extra-product-choices.js";
+import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
 import { extraListFormPhoneStyles } from "./extra-list-form-phone.styles.js";
 
 const decreaseLabel = (label: string) => fill("action.decrease", { label });
@@ -73,6 +77,7 @@ interface DraftItem {
 export class ExtraListForm extends LitElement {
   static override styles = [
     baseStyles,
+    dashboardReadNoticeStyles,
     fieldStyles,
     ReorderController.styles,
     ReorderController.tableStyles,
@@ -118,13 +123,9 @@ export class ExtraListForm extends LitElement {
         margin: var(--wt-space-1) 0;
       }
       .item-actions {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: end;
-        gap: var(--wt-space-2);
-      }
-      .picker {
-        flex: 1 1 var(--wt-cell-name-max-width);
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--wt-space-3);
       }
       .picker::part(action-option) {
         border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
@@ -216,7 +217,8 @@ export class ExtraListForm extends LitElement {
   @property({ type: Boolean }) creatingProduct = false;
   @property({ attribute: false }) productPickerError = "";
   @property({ attribute: false }) productPickerHint = "";
-  @property({ type: Boolean }) retryProducts = false;
+  @property({ attribute: false }) productReadError: { error: unknown } | null = null;
+  @property({ attribute: false }) retryProducts?: () => Promise<void>;
   /** The server's refusal, keyed by the field path `parseExtraListInput` reports. */
   @property({ attribute: false }) fieldErrors: Record<string, string> = {};
   @state() private name = "";
@@ -311,6 +313,12 @@ export class ExtraListForm extends LitElement {
   }
 
   protected override updated(changes: PropertyValues<this>): void {
+    if (changes.has("productReadError") && this.productReadError)
+      requestAnimationFrame(() =>
+        this.shadowRoot
+          ?.querySelector("[data-first-read-failed]")
+          ?.scrollIntoView({ block: "center" }),
+      );
     if (changes.has("fieldErrors") && this.#messages(this.#visibleValidation()).fieldKeys.size > 0)
       void this.#focusFirstInvalid();
   }
@@ -1035,13 +1043,22 @@ export class ExtraListForm extends LitElement {
           }}
         ></wt-combobox>
         ${
-          this.retryProducts
-            ? html`<wt-button
-                variant="secondary"
-                data-test="retry-products"
-                @click=${() => this.dispatchEvent(new Event("retry-products"))}
-                >${t("content_languages.retry")}</wt-button
-              >`
+          this.productReadError
+            ? this.creatingProduct && isUnreachableReadError(this.productReadError.error)
+              ? firstReadNotice(
+                  "unreachable",
+                  {
+                    ...readStateCopy(currentLocale()),
+                    connectionDetail: t("extras.new_product_reload"),
+                  },
+                  this.retryProducts,
+                  true,
+                )
+              : dashboardReadNotice(
+                  this.productReadError.error,
+                  this.retryProducts,
+                  t(this.creatingProduct ? "extras.new_product_reload" : "extras.new_product_load"),
+                )
             : nothing
         }
       </div>`;

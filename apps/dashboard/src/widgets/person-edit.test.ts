@@ -1,8 +1,9 @@
+import { page, userEvent } from "vitest/browser";
 import { invalidFieldsMessage } from "@waitron/dashboard-kit";
 import { DASHBOARD_MODULES } from "@waitron/dashboard-modules";
 import { SUPPORTED_LOCALES } from "@waitron/shared";
 import { useLocale } from "../testing/locale-setup.js";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { DashboardApi } from "../api/client.js";
 import { type PersonSummary } from "../api/staff-api.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -28,6 +29,28 @@ beforeEach(() => {
 afterEach(() => {
   cleanupWidgets();
   vi.restoreAllMocks();
+});
+
+it("retries all three failed reads together for one outage", async () => {
+  const down = { code: "connection.failed" };
+  const api = new DashboardApi();
+  const languages = vi.mocked(DashboardApi.prototype.getLocales).mockRejectedValueOnce(down);
+  const jobs = vi.spyOn(api, "listJobRoles").mockRejectedValueOnce(down).mockResolvedValue([]);
+  const access = vi.spyOn(api, "listAccessRoles").mockRejectedValueOnce(down).mockResolvedValue([]);
+  vi.spyOn(api, "listStaff").mockResolvedValue([person]);
+  const { el } = await mountWidget<PersonEdit>("dashboard-person-edit", {
+    open: true,
+    person,
+    canManageSchedule: true,
+    canAdminister: true,
+    api,
+  });
+  const root = el.shadowRoot!;
+  await expect.poll(() => root.querySelectorAll("[data-first-read-retry]").length).toBe(1);
+  expect(root.querySelector('[name="accessRoles"]')!.getAttribute("placeholder")).toBe("");
+  root.querySelector<HTMLElement>("[data-stage=unreachable] [data-first-read-retry]")!.click();
+  await expect.poll(() => root.querySelector("[data-first-read-failed]")).toBeNull();
+  for (const read of [languages, jobs, access]) expect(read).toHaveBeenCalledTimes(2);
 });
 
 const person: PersonSummary = {
@@ -825,6 +848,45 @@ describe("job roles on the person editor", () => {
     },
     { id: "chef", name: "Chef", colour: "red", position: 1, holderIds: [], holderNames: [] },
   ];
+  it("never displays or saves the previous person's roles when the next reads fail", async () => {
+    const api = new DashboardApi();
+    const down = { code: "connection.failed" };
+    vi.spyOn(api, "listJobRoles").mockResolvedValueOnce(roles).mockRejectedValue(down);
+    vi.spyOn(api, "listAccessRoles").mockResolvedValueOnce([]).mockRejectedValue(down);
+    const jobs = vi.spyOn(api, "setPersonJobRoles").mockRejectedValue(down);
+    const access = vi.spyOn(api, "setPersonAccessRoles").mockRejectedValue(down);
+    const { el } = await mountWidget<PersonEdit>("dashboard-person-edit", {
+      open: true,
+      person,
+      api,
+      canManageSchedule: true,
+      canAdminister: true,
+    });
+    const root = el.shadowRoot!;
+    const field = (name: string) =>
+      root.querySelector<HTMLElementTagNameMap["wt-combobox"]>('[name="' + name + '"]')!;
+    await expect.poll(() => field("jobRoles").values).toEqual(["waiter"]);
+    expect(field("accessRoles").values).toEqual(["manager"]);
+    expect(field("locale").options.length).toBeGreaterThan(0);
+    el.open = false;
+    await el.updateComplete;
+    vi.mocked(api.getLocales).mockRejectedValueOnce(down);
+    el.person = { ...person, personId: "p2", displayName: "Grace", roleIds: [] };
+    el.open = true;
+    await el.updateComplete;
+    await expect.poll(() => root.querySelector("[data-first-read-retry]")).not.toBeNull();
+    for (const name of ["access", "job"]) {
+      const button = root.querySelector<HTMLElementTagNameMap["wt-button"]>(
+        "[data-test=save-" + name + "-roles]",
+      )!;
+      expect(button.disabled).toBe(true);
+      button.click();
+      expect.soft(field(name + "Roles").values).toEqual([]);
+    }
+    expect(access).not.toHaveBeenCalled();
+    expect(jobs).not.toHaveBeenCalled();
+    expect(field("locale").options).toEqual([]);
+  });
   it("saves job roles with the set it read, independently of the person's details", async () => {
     const calls: { path: string; init: RequestInit }[] = [];
     const api = new DashboardApi("", async (path, init) => {
@@ -870,6 +932,9 @@ describe("job roles on the person editor", () => {
   });
 
   it("keeps the draft after a stale save until Reload is pressed", async () => {
+    const viewport = [innerWidth, innerHeight] as const;
+    onTestFinished(() => page.viewport(...viewport));
+    await page.viewport(390, 700);
     setLocale("en-GB");
     let reads = 0;
     const api = new DashboardApi("", async (_path, init) => {
@@ -909,8 +974,47 @@ describe("job roles on the person editor", () => {
     );
     expect(field().values).toEqual(["chef"]);
     expect(reads).toBe(1);
-    el.shadowRoot!.querySelector<HTMLElement>('[data-test="reload-job-roles"]')!.click();
+    vi.spyOn(el.api!, "listJobRoles")
+      .mockRejectedValueOnce({ code: "connection.failed" })
+      .mockRejectedValueOnce({ code: "server.internal" });
+    await userEvent.click(
+      page.elementLocator(el.shadowRoot!.querySelector('[data-test="reload-job-roles"]')!),
+    );
+    const offline = el.shadowRoot!.querySelector<HTMLElement>(
+      "[data-stage=unreachable] [data-first-read-retry]",
+    )!;
+    await expect.poll(() => offline.getBoundingClientRect().top).toBeGreaterThan(0);
+    offline.click();
+    const retry = () =>
+      el.shadowRoot!.querySelector<HTMLElement>('[data-test="job-roles"] [data-first-read-retry]');
+    await expect.poll(retry).not.toBeNull();
+    expect(retry()!.parentElement!.textContent).toContain(t("device_profiles.roles_load_failed"));
+    expect(field().disabled).toBe(true);
+    retry()!.click();
     await vi.waitFor(() => expect(field().values).toEqual([]));
     expect(actions().error).toBe("");
   });
+});
+
+it("keeps all three shapes while the box is slow", async () => {
+  vi.useFakeTimers();
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const pending = () => new Promise<never>(() => {});
+  vi.mocked(DashboardApi.prototype.getLocales).mockImplementation(pending);
+  const api = new DashboardApi();
+  vi.spyOn(api, "listJobRoles").mockImplementation(pending);
+  vi.spyOn(api, "listAccessRoles").mockImplementation(pending);
+  const { el } = await mountWidget<PersonEdit>("dashboard-person-edit", {
+    open: true,
+    person,
+    api,
+    canManageSchedule: true,
+    canAdminister: true,
+  });
+  await vi.advanceTimersByTimeAsync(5100);
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("[data-stage=waiting]")).not.toBeNull();
+  expect(el.shadowRoot!.querySelectorAll("wt-placeholder")).toHaveLength(3);
 });

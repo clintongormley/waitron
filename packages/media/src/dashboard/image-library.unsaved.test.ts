@@ -436,13 +436,20 @@ it("conflict reload asks before discarding a photo's file draft and Keep retains
     image: { ...image, names: { es: "Newer photo" }, revision: 7 },
     uses: [],
   });
+  app.client.getImage.mockRejectedValueOnce({ code: "image.busy" });
   library.shadowRoot!.querySelector<HTMLElement>("[data-test=reload-photo]")!.click();
+  const retry = () =>
+    library.shadowRoot!.querySelector<HTMLElement>("wt-modal [data-first-read-retry]");
+  await expect.poll(retry).not.toBeNull();
+  retry()!.click();
   await vi.waitFor(() =>
     expect(app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(true),
   );
   const q = await question();
   q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
   await expect.poll(() => q.open).toBe(false);
+  expect(library.shadowRoot!.querySelector("[data-first-read-failed]")).toBeNull();
+  expect(library.shadowRoot!.querySelector("[data-test=reload-photo]")).not.toBeNull();
   expect(library.shadowRoot!.querySelector("[data-test=photo-filename]")!.textContent).toBe(
     "my-photo.png",
   );

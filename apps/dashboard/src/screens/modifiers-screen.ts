@@ -180,6 +180,7 @@ export class ModifiersScreen extends LitElement {
   @state() private products: Product[] = [];
   @state() private locales: ContentLanguages | null = null;
   @state() private openingProduct = false;
+  @state() private productReadError: { error: unknown } | null = null;
   @state() private productPickerError = "";
   @state() private productNeedsVariant = false;
   @state() private pendingProduct: string | null = null;
@@ -240,12 +241,13 @@ export class ModifiersScreen extends LitElement {
     if (editing?.kind !== "extras" || this.openingProduct || this.pendingProduct) return;
     this.openingProduct = true;
     this.productPickerError = "";
+    this.productReadError = null;
     this.productNeedsVariant = false;
     const current = () => this.isConnected && this.editing === editing;
     try {
       await this.#productEditor.openNew(current);
-    } catch {
-      if (current()) this.productPickerError = t("extras.new_product_load");
+    } catch (error) {
+      if (current()) this.productReadError = { error };
     } finally {
       if (current()) this.openingProduct = false;
     }
@@ -255,7 +257,7 @@ export class ModifiersScreen extends LitElement {
     const id = this.pendingProduct;
     await this.#load();
     if (id !== null && this.pendingProduct === id)
-      this.productPickerError = t("extras.new_product_reload");
+      this.productReadError = this.loadError ?? { error: null };
   }
 
   async #showProducts(products: Product[]): Promise<void> {
@@ -269,6 +271,7 @@ export class ModifiersScreen extends LitElement {
     if (!this.isConnected || this.pendingProduct !== id || !form?.open) return;
     this.pendingProduct = null;
     this.productPickerError = "";
+    this.productReadError = null;
     this.productNeedsVariant = product.variants.some((variant) => variant.active);
     if (this.productNeedsVariant) form.focusProductPicker();
     else form.addProduct(product.id);
@@ -402,6 +405,7 @@ export class ModifiersScreen extends LitElement {
     this.openingProduct = false;
     this.pendingProduct = null;
     this.productPickerError = "";
+    this.productReadError = null;
     this.productNeedsVariant = false;
   }
   #dependantsOf(kind: Kind, id: string): Promise<ExtraListDependants | OptionListDependants> {
@@ -886,7 +890,7 @@ export class ModifiersScreen extends LitElement {
         ${t(`${kind}.description`)} <a href=${`/${other}`}>${t(`${other}.title`)}</a>.
       </p>
       ${
-        this.loadError
+        this.loadError && this.productReadError !== this.loadError
           ? html`<div data-test="load-error">
               ${dashboardReadNotice(this.loadError.error, () => this.#load(), t(`${kind}.load_error`))}
             </div>`
@@ -902,17 +906,17 @@ export class ModifiersScreen extends LitElement {
         .creatingProduct=${this.openingProduct || this.pendingProduct !== null}
         .productPickerError=${this.productPickerError}
         .productPickerHint=${this.productNeedsVariant ? t("extras.new_product_variant") : ""}
-        .retryProducts=${this.pendingProduct !== null && this.productPickerError !== ""}
+        .productReadError=${this.productReadError}
+        .retryProducts=${() => (this.pendingProduct === null ? this.#openNewProduct() : this.#reloadProduct())}
         .languages=${this.locales ?? { defaultLanguage: "en", languages: ["en"] }}
         .fieldErrors=${this.fieldErrors}
         @new-product=${() => void this.#openNewProduct()}
         @product-picked=${() => {
-          if (this.pendingProduct === null) this.productPickerError = "";
+          if (this.pendingProduct === null) {
+            this.productPickerError = "";
+            this.productReadError = null;
+          }
           this.productNeedsVariant = false;
-        }}
-        @retry-products=${() => {
-          this.#extraEditor?.focusProductPicker();
-          void this.#reloadProduct();
         }}
         @wt-submit=${(event: CustomEvent<{ value: ExtraListInput }>) =>
           void this.#save("extras", event)}

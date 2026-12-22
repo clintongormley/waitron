@@ -1294,8 +1294,8 @@ async function newExtraProduct(form: ExtraListForm): Promise<void> {
   const picker = form.shadowRoot!.querySelector<WtCombobox>('[name="add-product"]')!;
   await picker.updateComplete;
   await userEvent.click(page.elementLocator(picker.shadowRoot!.querySelector("button")!));
-  await expect.element(page.getByRole("option", { name: "New product…" })).toBeVisible();
-  await userEvent.click(page.getByRole("option", { name: "New product…" }));
+  await expect.element(page.getByRole("option", { name: t("extras.new_product") })).toBeVisible();
+  await userEvent.click(page.getByRole("option", { name: t("extras.new_product") }));
 }
 
 async function openExtraProductEditor(screen: ModifiersScreen) {
@@ -1477,7 +1477,10 @@ it("reopens a resaved Extras list with the saved values after a slow Save", asyn
 });
 
 it("adds a newly saved measured product to the existing draft after retrying its read", async () => {
-  setLocale("en-GB");
+  const viewport = [innerWidth, innerHeight] as const;
+  onTestFinished(() => page.viewport(...viewport));
+  await page.viewport(390, 700);
+  setLocale("es-ES");
   const unit = {
     ...products[0]!.unit!,
     id: "millilitre",
@@ -1493,7 +1496,7 @@ it("adds a newly saved measured product to the existing draft after retrying its
     listProducts: vi
       .fn()
       .mockResolvedValueOnce(breads)
-      .mockRejectedValueOnce(new Error("offline"))
+      .mockRejectedValueOnce({ code: "connection.failed" })
       .mockResolvedValue([...breads, newProduct]),
     createProductEditor: vi.fn().mockResolvedValue({ id: newProduct.id }),
   });
@@ -1517,13 +1520,29 @@ it("adds a newly saved measured product to the existing draft after retrying its
   await closed;
   const rows = () => form.shadowRoot!.querySelectorAll("tbody tr");
   await vi.waitFor(() =>
-    expect(form.shadowRoot!.querySelector('[data-test="retry-products"]')).not.toBeNull(),
+    expect(form.shadowRoot!.querySelector("[data-first-read-retry]")).not.toBeNull(),
   );
+  expect(form.shadowRoot!.querySelector("[data-stage=unreachable]")?.textContent).toContain(
+    t("extras.new_product_reload"),
+  );
+  const panel = form.shadowRoot!.querySelector("[data-first-read-failed]")!;
+  await document.fonts.ready;
+  await new Promise(requestAnimationFrame);
+  await expect
+    .poll(() => panel.getBoundingClientRect().bottom)
+    .toBeLessThanOrEqual(
+      form
+        .shadowRoot!.querySelector("wt-modal")!
+        .shadowRoot!.querySelector(".footer")!
+        .getBoundingClientRect().top,
+    );
+  expect(screen.shadowRoot!.querySelector("[data-test=load-error]")).toBeNull();
   expect(rows()).toHaveLength(2);
   expect(form.open).toBe(true);
   expect(client.updateExtraList).not.toHaveBeenCalled();
-  form.shadowRoot!.querySelector<HTMLElement>('[data-test="retry-products"]')!.click();
+  form.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
   await vi.waitFor(() => expect(rows()).toHaveLength(3));
+  expect(client.createProductEditor).toHaveBeenCalledTimes(1);
   expect(rows()[2]!.textContent).toContain("Oat milk");
   expect(rows()[0]!.textContent).toContain("White bread");
   expect(rows()[1]!.textContent).toContain("Rye bread");
@@ -1555,19 +1574,31 @@ it("adds a newly saved measured product to the existing draft after retrying its
 it("keeps the extras draft open and reports a lookup failure at the picker", async () => {
   setLocale("en-GB");
   const client = extraProductApi({
-    listUnits: vi.fn().mockRejectedValue(new Error("offline")),
+    listUnits: vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue([]),
   });
   const screen = await mount(client);
   await clickInTable(screen, "extra-lists", "edit-extra-e1");
   const form = extraForm(screen);
   await newExtraProduct(form);
   await vi.waitFor(() =>
-    expect(form.shadowRoot!.querySelector<WtCombobox>('[name="add-product"]')!.error).toBeTruthy(),
+    expect(form.shadowRoot!.querySelector("[data-first-read-failed]")).not.toBeNull(),
   );
   expect(screen.shadowRoot!.querySelector<ProductEditor>("dashboard-product-editor")?.open).toBe(
     false,
   );
+  const errorPanel = form.shadowRoot!.querySelector("[data-first-read-failed]")!;
+  expect(errorPanel.textContent).toContain(t("extras.new_product_load"));
+  expect(
+    errorPanel.getBoundingClientRect().top -
+      form.shadowRoot!.querySelector("[data-test=add-product]")!.getBoundingClientRect().bottom,
+  ).toBeCloseTo(12, 0);
   expect(form.open).toBe(true);
+  form.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+  await vi.waitFor(() =>
+    expect(screen.shadowRoot!.querySelector<ProductEditor>("dashboard-product-editor")?.open).toBe(
+      true,
+    ),
+  );
 });
 
 it("returns to the picker to choose a variant of the saved product", async () => {

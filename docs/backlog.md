@@ -790,7 +790,7 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
 Detail: [backlog/dashboard.md](backlog/dashboard.md).
 
 - **A1912. Shared refusal lines.** Use shared feedback
-  for the remaining local lines in Till, Setup’s saved request and other staff screens. A2037's first part restyled the shared line these move onto.
+  for the remaining local lines in Till, Setup’s saved request and Dashboard settings, equipment and module windows.
   [Detail](backlog/dashboard.md#a1912-shared-refusal-lines)
 
 - **Form implementation leftovers:** Report a problem's extra line above its buttons, and eventual summary retirement. [Detail](backlog/dashboard.md#bundle-form-implementation-leftovers)

@@ -5,6 +5,10 @@ export const menuPatchDialogStyles = [
   baseStyles,
   fieldFeedbackStyles,
   css`
+    wt-modal > [data-first-read-failed] {
+      margin-block-start: var(--wt-space-3);
+      scroll-margin-block-end: var(--wt-space-3);
+    }
     .layout {
       display: flex;
       flex-wrap: wrap;

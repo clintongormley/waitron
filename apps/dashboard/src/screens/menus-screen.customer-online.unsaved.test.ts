@@ -24,6 +24,7 @@ import { setLocale, t } from "../i18n/t.js";
 import { useLocale } from "../testing/locale-setup.js";
 import {
   cleanupWidgets,
+  computedColour,
   dialogClosed,
   menuReadFixture,
   mountWidget,
@@ -1069,6 +1070,39 @@ it("copies the saved address and withholds sharing when availability changes", a
   }
 });
 
+it("shows a failed copy above the phone footer", async () => {
+  setLocale("es");
+  await page.viewport(390, 820);
+  await open(
+    undefined,
+    { ...initial, enabled: true },
+    vi.fn(async () => ({ status: "ready", origin: "https://cafe.example.test" })),
+  );
+  await page.getByRole("radio", { name: t("customer_menu.settings"), exact: true }).click();
+  await page.getByRole("button", { name: t("customer_menu.embed") }).click();
+  const disclosure = page
+    .getByRole("button", { name: t("customer_menu.copy_embed") })
+    .element()
+    .getRootNode() as ShadowRoot;
+  const panel = disclosure.host.closest("wt-disclosure")!;
+  await new Promise(requestAnimationFrame);
+  await Promise.allSettled(panel.shadowRoot!.getAnimations().map((effect) => effect.finished));
+  const copy = vi
+    .spyOn(navigator.clipboard, "writeText")
+    .mockRejectedValueOnce(new Error("denied"));
+  try {
+    await page.getByRole("button", { name: t("customer_menu.copy_embed") }).click();
+    const failure = page.getByText(t("customer_menu.copy_failed"), { exact: true });
+    await expect.element(failure).toBeVisible();
+    const root = failure.element().getRootNode() as ShadowRoot;
+    await expect
+      .poll(() => failure.element().getBoundingClientRect().bottom)
+      .toBeLessThanOrEqual(root.querySelector(".structure-actions")!.getBoundingClientRect().top);
+  } finally {
+    copy.mockRestore();
+  }
+});
+
 it("copies the saved address in the inline embed code", async () => {
   await open(
     undefined,
@@ -1089,6 +1123,10 @@ it("copies the saved address in the inline embed code", async () => {
     await copyCode.click();
     const failure = page.getByText("Could not copy.", { exact: true });
     await expect.element(failure).toBeVisible();
+    expect(failure.element().closest(".form-message[role=alert]")).not.toBeNull();
+    expect(getComputedStyle(failure.element()).color).toBe(
+      computedColour(failure.element().getRootNode() as ShadowRoot, "var(--wt-color-danger)"),
+    );
     expect(failure.element().closest("wt-disclosure")).not.toBeNull();
     await copyCode.click();
     await expect.element(failure).not.toBeInTheDocument();

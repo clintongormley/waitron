@@ -5,7 +5,7 @@ import { codeMessage, currentLocale, setLocale, LiveData } from "@waitron/dashbo
 import type { ImageApi, LibraryImage } from "./client.js";
 import type { ImageLibrary } from "./image-library.js";
 import "./image-library.js";
-import { MEDIA_STRINGS } from "./strings.js";
+import { MEDIA_STRINGS, t } from "./strings.js";
 
 const image: LibraryImage = {
   id: "photo",
@@ -310,15 +310,19 @@ function reloadButton() {
     "[data-test=reload-photo]",
   );
 }
+function reloadError() {
+  return el
+    .shadowRoot!.querySelector("wt-modal [data-first-read-failed] [role=alert]")
+    ?.textContent?.trim();
+}
 function formError() {
   return el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>(
     "wt-modal wt-form-actions",
   )!.error;
 }
-const conflict =
-  "The image could not be saved. This photo has changed. Reload it before saving again.";
-const reloadBusy = "The photo could not be reloaded. The photo service is busy. Try again shortly.";
-const photoDeleted = "This photo has been deleted in the meantime. Cancel to close this editor.";
+const conflict = "The image could not be saved. This photo has changed.";
+const reloadBusy = "The photo could not be reloaded. The photo service is busy.";
+const photoDeleted = "This photo is no longer available.";
 function nameField() {
   return el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name-en]")!;
 }
@@ -331,7 +335,8 @@ async function pressReload() {
 async function reloadFails(api: Awaited<ReturnType<typeof mount>>) {
   api.getImage.mockRejectedValueOnce({ code: "image.busy" });
   await pressReload();
-  await vi.waitFor(() => expect(formError()).toBe(`${conflict} ${reloadBusy}`));
+  await vi.waitFor(() => expect(reloadError()).toBe(reloadBusy));
+  expect(formError()).toBe(conflict);
 }
 async function cancel() {
   el.shadowRoot!.querySelector<HTMLElement>("wt-modal wt-button[slot=cancel]")!.click();
@@ -343,6 +348,10 @@ it("a reload that fails keeps the conflict and the draft, says why, and can be t
   await reloadFails(api);
   expect(reloadButton()).not.toBeNull();
   expect(reloadButton()!.disabled).toBe(false);
+  expect(
+    el.shadowRoot!.querySelector("[data-first-read-failed]")!.getBoundingClientRect().top -
+      reloadButton()!.getBoundingClientRect().bottom,
+  ).toBeCloseTo(12, 0);
   expect(filename()).toContain(file.name);
   expect(nameField().value).toBe("Spicy potatoes");
   expect(save().disabled).toBe(false);
@@ -350,9 +359,12 @@ it("a reload that fails keeps the conflict and the draft, says why, and can be t
     image: { ...image, names: { en: "Newer" }, revision: 7 },
     uses: [],
   });
-  await pressReload();
+  await userEvent.click(
+    page.elementLocator(el.shadowRoot!.querySelector("wt-modal [data-first-read-retry]")!),
+  );
   await vi.waitFor(() => expect(nameField().value).toBe("Newer"));
   expect(filename()).not.toContain(file.name);
+  expect(reloadError()).toBeUndefined();
   expect(formError()).toBe("");
   expect(reloadButton()).toBeNull();
 });
@@ -363,19 +375,17 @@ it("a failed reload is worded in Spanish too", async () => {
   api.getImage.mockRejectedValueOnce({ code: "image.busy" });
   await pressReload();
   await vi.waitFor(() =>
-    expect(formError()).toBe(
-      [
-        MEDIA_STRINGS.es["image.save_error"],
-        codeMessage("image.changed", "es"),
-        MEDIA_STRINGS.es["image.reload_error"],
-        codeMessage("image.busy", "es"),
-      ].join(" "),
+    expect(reloadError()).toBe(
+      [MEDIA_STRINGS.es["image.reload_error"], codeMessage("image.busy", "es")].join(" "),
     ),
   );
-  expect(formError()).not.toContain(MEDIA_STRINGS.en["image.reload_error"]);
+  expect(formError()).toBe(
+    [MEDIA_STRINGS.es["image.save_error"], codeMessage("image.changed", "es")].join(" "),
+  );
+  expect(reloadError()).not.toContain(MEDIA_STRINGS.en["image.reload_error"]);
 });
 
-it("a new reload takes the last reload's failure away while it runs", async () => {
+it("a retry keeps the failed panel in place until the answer", async () => {
   const { api } = await conflictedDraft();
   await reloadFails(api);
   let fail!: (reason: unknown) => void;
@@ -387,8 +397,11 @@ it("a new reload takes the last reload's failure away while it runs", async () =
   await pressReload();
   await vi.waitFor(() => expect(reloadButton()!.disabled).toBe(true));
   expect(formError()).toBe(conflict);
+  expect(reloadError()).toBe(reloadBusy);
   fail({ code: "image.busy" });
-  await vi.waitFor(() => expect(formError()).toBe(`${conflict} ${reloadBusy}`));
+  await vi.waitFor(() => expect(reloadButton()!.disabled).toBe(false));
+  expect(reloadError()).toBe(reloadBusy);
+  expect(formError()).toBe(conflict);
   expect(reloadButton()!.disabled).toBe(false);
 });
 
@@ -399,27 +412,28 @@ it("pressing Save takes a reload's failure away", async () => {
   save().click();
   await vi.waitFor(() => expect(api.updateImage).toHaveBeenCalledTimes(2));
   await vi.waitFor(() => expect(formError()).toBe(conflict));
+  expect(reloadError()).toBeUndefined();
   expect(reloadButton()).not.toBeNull();
 });
 
-it("a reload that finds the photo deleted keeps the conflict and the reload button, says so, and Cancel still closes", async () => {
+it("a deleted photo replaces the conflict, prevents Save and retry, and keeps Cancel", async () => {
   const { api, file } = await conflictedDraft();
   api.getImage.mockRejectedValueOnce({ code: "image.not_found" });
   await pressReload();
-  await vi.waitFor(() =>
-    expect(formError()).toBe(`${conflict} The photo could not be reloaded. ${photoDeleted}`),
-  );
-  expect(reloadButton()).not.toBeNull();
+  await vi.waitFor(() => expect(formError()).toBe(photoDeleted));
+  expect(reloadError()).toBeUndefined();
+  expect(reloadButton()).toBeNull();
+  expect(save().disabled).toBe(true);
   expect(filename()).toContain(file.name);
   expect(nameField().value).toBe("Spicy potatoes");
   await cancel();
 });
 
-it("the deleted photo's sentence names the editor's Cancel button in each language", () => {
-  for (const language of ["en", "es"] as const)
-    expect(MEDIA_STRINGS[language]["image.reload_deleted"]).toContain(
-      MEDIA_STRINGS[language]["image.cancel"],
-    );
+it("the unavailable photo message omits instructions in each language", () => {
+  for (const locale of Object.keys(MEDIA_STRINGS)) {
+    setLocale(locale);
+    expect(t("image.unavailable")).not.toContain(t("image.cancel"));
+  }
 });
 
 it("Save refused with image.not_found does not claim the photo was deleted", async () => {
@@ -441,6 +455,7 @@ it("closing the editor takes a reload's failure away", async () => {
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-photo]")!.click();
   await el.updateComplete;
   await el.shadowRoot!.querySelector("wt-modal")!.updateComplete;
+  expect(reloadError()).toBeUndefined();
   expect(formError()).toBe("");
   expect(reloadButton()).toBeNull();
 });

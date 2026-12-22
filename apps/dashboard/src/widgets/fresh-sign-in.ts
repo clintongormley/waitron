@@ -8,7 +8,11 @@ import type { DashboardApi } from "../api/client.js";
 import type { FreshSignInBody, OwnProfile } from "../api/account-api.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { passwordVisibility, t } from "../i18n/t.js";
+import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
+import { FirstListRead } from "./first-list-read.js";
+import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import { currentLocale, passwordVisibility, t } from "../i18n/t.js";
 import {
   authenticateWithPasskey,
   classifyPasskeySignInError,
@@ -35,12 +39,17 @@ type Field = "password" | "code";
 export class FreshSignIn extends LitElement {
   static override styles = [
     baseStyles,
+    FirstListRead.styles,
+    dashboardReadNoticeStyles,
     autofillUsernameStyles,
     css`
       :host {
         display: flex;
         flex-direction: column;
         gap: var(--wt-space-3);
+      }
+      wt-placeholder {
+        height: var(--wt-field-height);
       }
       p {
         margin: 0;
@@ -61,20 +70,25 @@ export class FreshSignIn extends LitElement {
   @property({ type: Boolean }) passwordOnly = false;
 
   @state() private profile: OwnProfile | null = null;
-  @state() private profileFailed = false;
+  @state() private profileFailure: { error: unknown } | null = null;
   @state() private password = "";
   @state() private code = "";
   @state() private errors: Partial<Record<Field, string>> = {};
   @state() private message = "";
+
+  readonly #initial = new FirstListRead(
+    this,
+    () => !!this.api && !this.profile && !this.profileFailure,
+  );
 
   #attempt = 0;
   #prompting = false;
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
-    () => {
+    (error) => {
       this.profile = null;
-      this.profileFailed = true;
+      this.profileFailure = { error };
       this.#announceWays();
     },
   );
@@ -145,9 +159,8 @@ export class FreshSignIn extends LitElement {
     this.#prompting = false;
   }
 
-  /** The shared cache reads again after any read in flight. */
   #readProfile(): void {
-    this.profileFailed = false;
+    this.profileFailure = null;
     this.api.liveData.invalidate([{ type: "persons" }]);
   }
 
@@ -165,7 +178,7 @@ export class FreshSignIn extends LitElement {
     this.#queries
       .watch("getProfile", [], (own) => {
         this.profile = own;
-        this.profileFailed = false;
+        this.profileFailure = null;
         if (this.errors.code !== undefined && !own.hasTotp) {
           this.errors = {};
           this.message = t("fresh_sign_in.code_no_longer_needed");
@@ -266,17 +279,24 @@ export class FreshSignIn extends LitElement {
   }
 
   override render() {
-    if (this.profileFailed)
-      return html`<p data-test="profile-failed" role="alert">
-          ${t("fresh_sign_in.profile_failed")}
-        </p>
-        <div>
-          <wt-button data-test="profile-retry" @click=${() => this.#readProfile()}
-            >${t("fresh_sign_in.retry")}</wt-button
-          >
-        </div>`;
     const ways = this.ways;
-    if (ways === null) return nothing;
+    if (ways === null) {
+      if (!this.profileFailure) {
+        const stage = this.#initial.view;
+        return stage === "quiet"
+          ? nothing
+          : html`<wt-placeholder></wt-placeholder>
+              ${firstReadNotice(stage, readStateCopy(currentLocale()), undefined, true)}`;
+      }
+      return dashboardReadNotice(
+        this.profileFailure.error,
+        () => {
+          this.#readProfile();
+          return this.#queries.settled("getProfile");
+        },
+        t("fresh_sign_in.profile_failed"),
+      );
+    }
     if (!ways.password && !ways.passkey)
       return this.passwordOnly
         ? html`<p data-test="no-way-in">${t("box_status.shutdown.add_password")}</p>`

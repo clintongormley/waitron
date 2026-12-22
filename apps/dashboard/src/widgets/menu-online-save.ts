@@ -17,6 +17,7 @@ import {
   cardFrameStyles,
   draftScopeFor,
   FormFeedback,
+  formMessage,
   leaveCoordinatorFor,
   saveActionState,
   type DraftScope,
@@ -117,17 +118,15 @@ export const menuOnlineStyles = css`
     border: 0;
     border-block-start: 1px solid var(--wt-color-border);
   }
-  .online-copy-result[data-quiet] {
+  .online-copy-result {
     position: absolute;
     clip-path: inset(50%);
   }
   .online-availability,
-  .online-copy-result,
   .online-draft-hint,
-  .online-embed p {
+  .online-embed-hint {
     color: var(--wt-color-text-muted);
   }
-  .online-copy-result,
   .online-draft-hint {
     font-size: var(--wt-font-size-sm);
   }
@@ -209,6 +208,7 @@ export const menuOnlineStyles = css`
   .online-embed {
     padding-block-start: var(--wt-space-3);
   }
+  .online-copy-result + .form-message,
   .online-embed > wt-button {
     justify-self: start;
     scroll-margin-block-end: calc(var(--wt-tap-min) + var(--wt-space-6) + var(--wt-space-1));
@@ -726,6 +726,12 @@ export class MenuOnlineSave implements ReactiveController {
     window.clearTimeout(this.#copyTimer);
     this.#copyFeedback = { target, copied };
     this.host.requestUpdate();
+    if (!copied) {
+      await this.host.updateComplete;
+      this.host.shadowRoot
+        ?.querySelector(".online-copy-result + .form-message")
+        ?.scrollIntoView({ block: "nearest" });
+    }
     if (copied)
       this.#copyTimer = window.setTimeout(() => {
         this.#copyFeedback = undefined;
@@ -747,16 +753,10 @@ export class MenuOnlineSave implements ReactiveController {
 
   #copyStatus(target: CopyTarget) {
     const feedback = this.#copyFeedback?.target === target ? this.#copyFeedback : undefined;
-    const message = feedback
-      ? t(feedback.copied ? "customer_menu.copied" : "customer_menu.copy_failed")
-      : "";
-    return html`<p
-      class="online-copy-result"
-      role="status"
-      ?data-quiet=${feedback?.copied !== false}
-    >
-      ${message}
-    </p>`;
+    return html`<p class="online-copy-result" role="status">
+        ${feedback?.copied ? t("customer_menu.copied") : ""}
+      </p>
+      ${formMessage(feedback?.copied === false ? t("customer_menu.copy_failed") : "")}`;
   }
 
   #sharingControls(url: string, menuName: string, addressChanged: boolean) {
@@ -823,7 +823,7 @@ export class MenuOnlineSave implements ReactiveController {
         summary=${t("customer_menu.embed_summary")}
       >
         <div class="online-embed">
-          <p>${t("customer_menu.embed_hint")}</p>
+          <p class="online-embed-hint">${t("customer_menu.embed_hint")}</p>
           <pre><code>${embed}</code></pre>
           ${this.#copyButton(url, "embed", embed)} ${this.#copyStatus("embed")}
         </div>

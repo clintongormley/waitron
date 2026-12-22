@@ -174,7 +174,6 @@ export const galicianUsersAndAccessRoles = {
   "person.name": "Nome",
   "person.no_access_role": NO_ACCESS_ROLE_NAMES["gl-ES"],
   "person.reload_job_roles": "Volve cargar",
-  "person.retry_languages": "Volve cargar os idiomas",
   "person.job_roles": "Roles do persoal",
   "person.job_roles_hint":
     "Permiten asignar a persoa ao cadro de quendas e aos dispositivos que admiten eses roles.",

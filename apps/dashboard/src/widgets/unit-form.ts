@@ -1,3 +1,6 @@
+import { isUnreachableReadError } from "@waitron/dashboard-kit";
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { LitElement, css, html, nothing } from "lit";
 import { inheritedValue } from "./form-fields.js";
 import { customElement, property, state } from "lit/decorators.js";
@@ -80,9 +83,14 @@ export class UnitForm extends LitElement {
   }
 
   static override styles = [
+    firstReadNoticeStyles,
     baseStyles,
     switchHintStyles,
     css`
+      fieldset > [data-first-read-failed],
+      [data-test="measure-usage-unavailable"] {
+        margin-block-start: var(--wt-space-3);
+      }
       fieldset {
         min-inline-size: 0;
         margin: 0 0 var(--wt-space-5);
@@ -170,10 +178,10 @@ export class UnitForm extends LitElement {
   @state() private measure = false;
   readonly #feedback = new FormFeedback(this);
   @state() private precisionUsage: ExtraOfferUsage[] = [];
-  @state() private precisionUsageUnavailable = false;
+  @state() private precisionUsageUnavailable: false | "failed" | "unreachable" = false;
   #usageGeneration = 0;
   @state() private measureUsage = 0;
-  @state() private measureUsageUnavailable = false;
+  @state() private measureUsageUnavailable: false | "failed" | "unreachable" = false;
   #measureGeneration = 0;
   #measureRead?: Promise<void>;
   #scope?: DraftScope<UnitDraft>;
@@ -358,8 +366,9 @@ export class UnitForm extends LitElement {
     try {
       const { dishCount } = await this.api.getUnitAttachedExtrasCount(unit.id);
       if (generation === this.#measureGeneration) this.measureUsage = dishCount;
-    } catch {
-      if (generation === this.#measureGeneration) this.measureUsageUnavailable = true;
+    } catch (error) {
+      if (generation === this.#measureGeneration)
+        this.measureUsageUnavailable = isUnreachableReadError(error) ? "unreachable" : "failed";
     }
   }
 
@@ -373,9 +382,9 @@ export class UnitForm extends LitElement {
       const usage = await this.api.getUnitExtraUsage(id);
       if (generation === this.#usageGeneration && this.open && this.value?.id === id)
         this.precisionUsage = usage;
-    } catch {
+    } catch (error) {
       if (generation === this.#usageGeneration && this.open && this.value?.id === id)
-        this.precisionUsageUnavailable = true;
+        this.precisionUsageUnavailable = isUnreachableReadError(error) ? "unreachable" : "failed";
     }
   }
 
@@ -576,10 +585,19 @@ export class UnitForm extends LitElement {
               : nothing
           }
           ${
-            this.precisionUsageUnavailable
-              ? html`<p data-test="precision-usage-unavailable">
-                  ${t("units.precision_usage_unavailable")}
-                </p>`
+            this.precisionUsageUnavailable &&
+            !(
+              this.precisionUsageUnavailable === "unreachable" &&
+              this.measureUsageUnavailable === "unreachable"
+            )
+              ? firstReadNotice(
+                  this.precisionUsageUnavailable === "unreachable"
+                    ? "unreachable"
+                    : { failed: t("units.precision_usage_unavailable") },
+                  readStateCopy(currentLocale()),
+                  () => this.#readPrecisionUsage(),
+                  true,
+                )
               : nothing
           }
           ${switchWithHint(
@@ -596,7 +614,31 @@ export class UnitForm extends LitElement {
             measureHint,
           )}
           ${this.measureUsage > 0 ? html`<p role="status" data-test="measure-usage-warning">${t(this.measureUsage === 1 ? "units.measure_usage_warning_one" : "units.measure_usage_warning").replace("{count}", String(this.measureUsage))}</p>` : nothing}
-          ${this.measureUsageUnavailable ? html`<p role="status" data-test="measure-usage-unavailable">${t("units.measure_usage_unavailable")}</p>` : nothing}
+          ${
+            this.measureUsageUnavailable
+              ? html`<div data-test="measure-usage-unavailable">
+                  ${firstReadNotice(
+                    this.measureUsageUnavailable === "unreachable"
+                      ? "unreachable"
+                      : {
+                          failed: `${t("units.measure_usage_unavailable")} ${t("units.measure_consequence")}`,
+                        },
+                    {
+                      ...readStateCopy(currentLocale()),
+                      connectionDetail: t("units.measure_consequence"),
+                    },
+                    () =>
+                      Promise.all([
+                        this.measureUsageUnavailable === "unreachable" &&
+                          this.precisionUsageUnavailable === "unreachable" &&
+                          this.#readPrecisionUsage(),
+                        (this.#measureRead = this.#readMeasureUsage()),
+                      ]),
+                    true,
+                  )}
+                </div>`
+              : nothing
+          }
         </fieldset>
         <wt-form-actions slot="footer" .error=${bottom}>
           <wt-button

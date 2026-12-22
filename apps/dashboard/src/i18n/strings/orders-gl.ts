@@ -190,9 +190,8 @@ export const galicianOrders = {
   "invoice_customer.tax_id_invalid": "Introduce un identificador fiscal español válido.",
   "invoice_customer.find": "Busca",
   "invoice_customer.none_document":
-    "Non hai ningunha factura completa co tipo de documento, país emisor e número exactos. Os espazos, as maiúsculas e as minúsculas contan.",
-  "invoice_customer.none":
-    "Non hai ningunha factura completa con este NIF. A busca só ten en conta as letras e os números. As maiúsculas, as minúsculas e o prefixo ES non cambian o resultado.",
+    "Non hai ningunha factura completa co tipo de documento, país emisor e número exactos.",
+  "invoice_customer.none": "Non hai ningunha factura completa con este NIF.",
   "invoice_customer.count": "{count} facturas completas inclúen este identificador.",
   "invoice_customer.count_one": "1 factura completa inclúe este identificador.",
   "invoice_customer.col.invoice": "Factura",

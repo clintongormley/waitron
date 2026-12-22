@@ -97,8 +97,6 @@ export const galicianProducts = {
     "Non se puido comprobar a asignación ás estacións de preparación. As categorías sen estación aparecen sen marca.",
   "folders.preview_error": "Non se puido cargar a vista previa da asignación.",
   "folders.summary_loading": "Comprobando a que elementos afecta…",
-  "folders.summary_error":
-    "Non se poden eliminar as categorías porque non se puido comprobar o seu contido.",
   "folders.summary_changed": "O contido das categorías cambiou. Non se eliminou nada.",
   "folders.changed_unshown":
     "O contido das categorías cambiou durante a eliminación. Non se eliminou nada. As cantidades que ves son as actuais.",

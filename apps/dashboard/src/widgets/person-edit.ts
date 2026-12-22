@@ -1,3 +1,5 @@
+import { isUnreachableReadError } from "@waitron/dashboard-kit";
+import { dashboardReadNotice } from "./dashboard-read-notice.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { invalidFieldsMessage } from "@waitron/dashboard-kit";
@@ -21,7 +23,10 @@ import type { DashboardApi } from "../api/client.js";
 import type { JobRole, PersonEditDetails, AccessRole, PersonSummary } from "../api/staff-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { accessRoleName, statusName } from "../i18n/domain.js";
-import { t } from "../i18n/t.js";
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import { FirstListRead } from "./first-list-read.js";
+import { currentLocale, t } from "../i18n/t.js";
 import { refusedField } from "./person-form.js";
 import { sameValue } from "./product-editor-model.js";
 
@@ -39,9 +44,23 @@ const FIELDS: readonly string[] = [
 export class PersonEdit extends LitElement {
   static override styles = [
     baseStyles,
+    firstReadNoticeStyles,
     css`
       wt-modal {
         --wt-form-max-width: none;
+      }
+      .lookup {
+        display: grid;
+      }
+      .lookup > * {
+        grid-area: 1 / 1;
+      }
+      .lookup:has(wt-placeholder) wt-combobox {
+        visibility: hidden;
+      }
+      wt-placeholder {
+        align-self: end;
+        height: var(--wt-field-height);
       }
       .fields {
         display: grid;
@@ -77,7 +96,7 @@ export class PersonEdit extends LitElement {
   @state() private jobRoleIds: string[] = [];
   @state() private jobRolesLoaded = false;
   @state() private jobRolesBusy = false;
-  @state() private jobRolesError: string | null = null;
+  @state() private jobRolesError: { error: unknown } | null = null;
   #expectedJobRoleIds: string[] = [];
   #jobScope?: DraftScope<string[]>;
   readonly #jobScopeId = {};
@@ -86,7 +105,7 @@ export class PersonEdit extends LitElement {
   @state() private accessRoleIds: string[] = [];
   @state() private accessRolesLoaded = false;
   @state() private accessRolesBusy = false;
-  @state() private accessRolesError: string | null = null;
+  @state() private accessRolesError: { error: unknown } | null = null;
   #expectedAccessRoleIds: string[] = [];
   #accessScope?: DraftScope<string[]>;
   readonly #accessScopeId = {};
@@ -109,7 +128,7 @@ export class PersonEdit extends LitElement {
   @state() private locales: Array<{ code: string; label: string }> = [];
   @state() private venueLocale = "en-GB";
   @state() private localesReady = false;
-  @state() private localeLoadError: string | null = null;
+  @state() private localeLoadError: { error: unknown } | null = null;
   #localeGeneration = 0;
   readonly #feedback = new FormFeedback(this);
   #personId: string | null = null;
@@ -150,6 +169,14 @@ export class PersonEdit extends LitElement {
     if (personChanged) {
       this.#scope?.dispose();
       this.#scope = undefined;
+      this.#disposeJobRoles();
+      this.#disposeAccessRoles();
+      this.jobRoles = [];
+      this.jobRoleIds = [];
+      this.accessRoles = [];
+      this.accessRoleIds = [];
+      this.locales = [];
+      this.venueLocale = "";
       this.#loadPerson();
     }
     if (!this.open || !this.person) {
@@ -210,6 +237,65 @@ export class PersonEdit extends LitElement {
       : refusedField(this.error, this.errorField);
   }
 
+  readonly #languages = new FirstListRead(
+    this,
+    () => !!this.api && this.open && !!this.person && !this.localesReady && !this.localeLoadError,
+  );
+  readonly #jobs = new FirstListRead(
+    this,
+    () =>
+      !!this.api &&
+      this.open &&
+      !!this.person &&
+      this.canManageSchedule &&
+      !this.jobRolesLoaded &&
+      !this.jobRolesError,
+  );
+  readonly #access = new FirstListRead(
+    this,
+    () =>
+      !!this.api &&
+      this.open &&
+      !!this.person &&
+      this.canAdminister &&
+      !this.accessRolesLoaded &&
+      !this.accessRolesError,
+  );
+
+  #readNotice(
+    read: FirstListRead,
+    failure: { error: unknown } | null,
+    retry: () => Promise<void>,
+    subject: string,
+  ) {
+    if (failure) {
+      if (!isUnreachableReadError(failure.error))
+        return dashboardReadNotice(failure.error, retry, subject);
+      const languages = isUnreachableReadError(this.localeLoadError?.error);
+      const jobs =
+        this.canManageSchedule &&
+        !this.jobRolesLoaded &&
+        isUnreachableReadError(this.jobRolesError?.error);
+      const access =
+        this.canAdminister &&
+        !this.accessRolesLoaded &&
+        isUnreachableReadError(this.accessRolesError?.error);
+      if (read !== (languages ? this.#languages : jobs ? this.#jobs : this.#access)) return nothing;
+      return dashboardReadNotice(failure.error, () =>
+        Promise.all([
+          languages && this.#loadLocales(),
+          jobs && this.#loadJobRoles(),
+          access && this.#loadAccessRoles(true),
+        ]),
+      );
+    }
+    return [this.#languages, this.#jobs, this.#access].find(
+      (candidate) => candidate.view === "waiting",
+    ) === read
+      ? firstReadNotice("waiting", readStateCopy(currentLocale()), undefined, true)
+      : nothing;
+  }
+
   async #loadLocales(): Promise<void> {
     const generation = ++this.#localeGeneration;
     this.localesReady = false;
@@ -222,7 +308,7 @@ export class PersonEdit extends LitElement {
       this.localesReady = true;
     } catch (error) {
       if (generation === this.#localeGeneration && this.isConnected && this.open)
-        this.localeLoadError = codeOf(error);
+        this.localeLoadError = { error };
     }
   }
 
@@ -388,7 +474,7 @@ export class PersonEdit extends LitElement {
       scope.commit(this.jobRoleIds);
       this.jobRolesLoaded = true;
     } catch (error) {
-      if (read === this.#jobRead) this.jobRolesError = codeOf(error);
+      if (read === this.#jobRead) this.jobRolesError = { error };
     }
   }
 
@@ -414,7 +500,7 @@ export class PersonEdit extends LitElement {
       this.jobRoleIds = [...staffRoleIds];
       this.#jobScope?.commit(staffRoleIds);
     } catch (error) {
-      this.jobRolesError = codeOf(error);
+      this.jobRolesError = { error };
     } finally {
       this.jobRolesBusy = false;
     }
@@ -428,25 +514,29 @@ export class PersonEdit extends LitElement {
       data-test="job-roles"
       @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-test=save-job-roles]"))}
     >
-      <wt-combobox
-        multiple
-        name="jobRoles"
-        label=${t("person.job_roles")}
-        hint=${t("person.job_roles_hint")}
-        .values=${this.jobRoleIds}
-        .options=${this.jobRoles.map((r) => ({ value: r.id, label: r.name }))}
-        ?disabled=${!this.jobRolesLoaded || this.busy || this.jobRolesBusy}
-        @wt-change=${(event: CustomEvent<{ values: string[] }>) => {
-          event.stopPropagation();
-          this.jobRoleIds = [...event.detail.values].sort();
-          this.#jobScope?.changed();
-        }}
-      ></wt-combobox>
+      <div class="lookup">
+        <wt-combobox
+          multiple
+          name="jobRoles"
+          label=${t("person.job_roles")}
+          hint=${t("person.job_roles_hint")}
+          .values=${this.jobRoleIds}
+          .options=${this.jobRoles.map((r) => ({ value: r.id, label: r.name }))}
+          ?disabled=${!this.jobRolesLoaded || this.busy || this.jobRolesBusy}
+          @wt-change=${(event: CustomEvent<{ values: string[] }>) => {
+            event.stopPropagation();
+            this.jobRoleIds = [...event.detail.values].sort();
+            this.#jobScope?.changed();
+          }}
+        ></wt-combobox>
+        ${this.#jobs.view !== "quiet" ? html`<wt-placeholder></wt-placeholder>` : nothing}
+      </div>
+      ${this.jobRolesLoaded ? nothing : this.#readNotice(this.#jobs, this.jobRolesError, () => this.#loadJobRoles(), t("device_profiles.roles_load_failed"))}
       <wt-form-actions
         data-test="job-role-actions"
-        .error=${this.jobRolesError ? codeMessage(this.jobRolesError) : ""}
+        .error=${this.jobRolesLoaded && this.jobRolesError ? codeMessage(codeOf(this.jobRolesError.error)) : ""}
       >
-        ${this.jobRolesError ? html`<wt-button slot="cancel" data-test="reload-job-roles" variant="secondary" ?disabled=${this.jobRolesBusy} @click=${() => void this.#loadJobRoles()}>${t("person.reload_job_roles")}</wt-button>` : nothing}
+        ${this.jobRolesLoaded && this.jobRolesError ? html`<wt-button slot="cancel" data-test="reload-job-roles" variant="secondary" ?disabled=${this.jobRolesBusy} @click=${() => void this.#loadJobRoles()}>${t("person.reload_job_roles")}</wt-button>` : nothing}
         <wt-button
           data-test="save-job-roles"
           variant=${save.variant}
@@ -503,7 +593,7 @@ export class PersonEdit extends LitElement {
       scope.commit(this.accessRoleIds);
       this.accessRolesLoaded = true;
     } catch (error) {
-      if (read === this.#accessRead) this.accessRolesError = codeOf(error);
+      if (read === this.#accessRead) this.accessRolesError = { error };
     }
   }
 
@@ -531,7 +621,7 @@ export class PersonEdit extends LitElement {
       this.person = { ...this.person!, roleIds: [...roleIds] };
       this.#emit("access-roles-saved", { personId: this.person.personId, roleIds: [...roleIds] });
     } catch (error) {
-      this.accessRolesError = codeOf(error);
+      this.accessRolesError = { error };
     } finally {
       this.accessRolesBusy = false;
     }
@@ -547,40 +637,44 @@ export class PersonEdit extends LitElement {
       data-test="access-roles"
       @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-test=save-access-roles]"))}
     >
-      <wt-combobox
-        multiple
-        name="accessRoles"
-        label=${t("person.access_roles")}
-        placeholder=${t("person.no_access_role")}
-        searchPlaceholder=${t("categories.combobox_search")}
-        noResultsLabel=${t("categories.combobox_no_results")}
-        .values=${this.accessRoleIds}
-        .options=${[
-          ...changeable.map((role) => ({
-            value: role.id,
-            label: accessRoleName(role, this.accessRoles),
-          })),
-          ...locked.map((id) => {
-            const role = this.accessRoles.find((entry) => entry.id === id);
-            return {
-              value: id,
-              label: role ? accessRoleName(role, this.accessRoles) : id,
-              disabled: true,
-            };
-          }),
-        ]}
-        ?disabled=${!this.accessRolesLoaded || this.busy || this.accessRolesBusy}
-        @wt-change=${(event: CustomEvent<{ values: string[] }>) => {
-          event.stopPropagation();
-          this.accessRoleIds = [...new Set([...locked, ...event.detail.values])].sort();
-          this.#accessScope?.changed();
-        }}
-      ></wt-combobox>
+      <div class="lookup">
+        <wt-combobox
+          multiple
+          name="accessRoles"
+          label=${t("person.access_roles")}
+          placeholder=${this.accessRolesLoaded ? t("person.no_access_role") : ""}
+          searchPlaceholder=${t("categories.combobox_search")}
+          noResultsLabel=${t("categories.combobox_no_results")}
+          .values=${this.accessRoleIds}
+          .options=${[
+            ...changeable.map((role) => ({
+              value: role.id,
+              label: accessRoleName(role, this.accessRoles),
+            })),
+            ...locked.map((id) => {
+              const role = this.accessRoles.find((entry) => entry.id === id);
+              return {
+                value: id,
+                label: role ? accessRoleName(role, this.accessRoles) : id,
+                disabled: true,
+              };
+            }),
+          ]}
+          ?disabled=${!this.accessRolesLoaded || this.busy || this.accessRolesBusy}
+          @wt-change=${(event: CustomEvent<{ values: string[] }>) => {
+            event.stopPropagation();
+            this.accessRoleIds = [...new Set([...locked, ...event.detail.values])].sort();
+            this.#accessScope?.changed();
+          }}
+        ></wt-combobox>
+        ${this.#access.view !== "quiet" ? html`<wt-placeholder></wt-placeholder>` : nothing}
+      </div>
+      ${this.accessRolesLoaded ? nothing : this.#readNotice(this.#access, this.accessRolesError, () => this.#loadAccessRoles(true), t("access_roles.load_error"))}
       <wt-form-actions
         data-test="access-role-actions"
-        .error=${this.accessRolesError ? codeMessage(this.accessRolesError) : ""}
+        .error=${this.accessRolesLoaded && this.accessRolesError ? codeMessage(codeOf(this.accessRolesError.error)) : ""}
       >
-        ${this.accessRolesError ? html`<wt-button slot="cancel" data-test="reload-access-roles" variant="secondary" ?disabled=${this.accessRolesBusy} @click=${() => void this.#loadAccessRoles(true)}>${t("person.reload_access_roles")}</wt-button>` : nothing}
+        ${this.accessRolesLoaded && this.accessRolesError ? html`<wt-button slot="cancel" data-test="reload-access-roles" variant="secondary" ?disabled=${this.accessRolesBusy} @click=${() => void this.#loadAccessRoles(true)}>${t("person.reload_access_roles")}</wt-button>` : nothing}
         <wt-button
           data-test="save-access-roles"
           variant=${save.variant}
@@ -668,20 +762,23 @@ export class PersonEdit extends LitElement {
                   )}
                   ${this.#input("edit-email", "email", t("person.email"), "email", errors)}
                   ${this.#input("edit-telephone", "telephone", t("person.telephone"), "telephone", errors)}
-                  <wt-combobox
-                    name="locale"
-                    label=${t("profile.language")}
-                    required
-                    ?disabled=${this.busy || !this.localesReady}
-                    search="auto"
-                    searchPlaceholder=${t("categories.combobox_search")}
-                    noResultsLabel=${t("categories.combobox_no_results")}
-                    .options=${this.locales.map((locale) => ({ value: locale.code, label: locale.label }))}
-                    .value=${this.details.locale ?? this.venueLocale}
-                    error=${this.localeLoadError ? codeMessage(this.localeLoadError) : (errors.locale ?? "")}
-                    @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("locale", event)}
-                  ></wt-combobox>
-                  ${this.localeLoadError ? html`<wt-button data-test="locale-retry" variant="secondary" ?disabled=${this.busy} @click=${() => void this.#loadLocales()}>${t("person.retry_languages")}</wt-button>` : nothing}
+                  <div class="lookup">
+                    <wt-combobox
+                      name="locale"
+                      label=${t("profile.language")}
+                      required
+                      ?disabled=${this.busy || !this.localesReady}
+                      search="auto"
+                      searchPlaceholder=${t("categories.combobox_search")}
+                      noResultsLabel=${t("categories.combobox_no_results")}
+                      .options=${this.locales.map((locale) => ({ value: locale.code, label: locale.label }))}
+                      .value=${this.details.locale ?? this.venueLocale}
+                      error=${errors.locale ?? ""}
+                      @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("locale", event)}
+                    ></wt-combobox>
+                    ${this.#languages.view !== "quiet" ? html`<wt-placeholder></wt-placeholder>` : nothing}
+                  </div>
+                  ${this.localesReady ? nothing : this.#readNotice(this.#languages, this.localeLoadError, () => this.#loadLocales(), t("content_languages.load_error"))}
 
                   <wt-combobox
                     ?preserve-order=${true /* Preserve account lifecycle. */}

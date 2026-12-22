@@ -7,6 +7,10 @@ export const imageLibraryStyles = css`
     min-height: 100%;
     container-type: inline-size;
   }
+  .photo-editor [data-test="reload-photo"],
+  .photo-editor [data-test="reload-photo"] + [data-first-read-failed] {
+    margin-block-start: var(--wt-space-3);
+  }
   .library-subtitle,
   .header-actions p {
     margin: 0;

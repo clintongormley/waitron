@@ -100,8 +100,9 @@ export const galicianProductDialogs = {
   "units.measure": "Véndese por peso ou volume",
   "units.measure_hint":
     "O punto de venda pide a cantidade, por exemplo 250 {abbr}, e o produto non admite extras.",
-  "units.measure_usage_unavailable":
-    "Non se puideron contar os pratos con listas de extras. Se a unidade pasa a ser de peso ou volume, o punto de venda deixará de ofrecer os seus extras cando publiques a carta.",
+  "units.measure_usage_unavailable": "Non se puideron contar os pratos con listas de extras.",
+  "units.measure_consequence":
+    "Se a unidade pasa a ser de peso ou volume, o punto de venda deixará de ofrecer extras nos seus pratos cando publiques a carta.",
   "units.measure_usage_warning":
     "{count} pratos con esta unidade teñen listas de extras. Se a unidade pasa a ser de peso ou volume, o punto de venda deixará de ofrecer os seus extras cando publiques a carta.",
   "units.measure_usage_warning_one":

@@ -377,17 +377,36 @@ describe("the ways in", () => {
   it("says why when the profile cannot be read, and reads it again on request", async () => {
     const own = profile();
     const api = stubApi(own);
-    api.getProfile.mockRejectedValueOnce({ code: "connection.failed" });
+    let fail!: (reason: unknown) => void;
+    const pending = new Promise<OwnProfile>((_, reject) => {
+      fail = reject;
+    });
+    api.getProfile
+      .mockReturnValueOnce(pending)
+      .mockRejectedValueOnce({ code: "connection.failed" });
     const { el } = await mountWidget<FreshSignIn>("dashboard-fresh-sign-in", {
       api: api as unknown as DashboardApi,
     });
     const root = el.shadowRoot!;
-    await vi.waitFor(() => expect(root.querySelector("[data-test=profile-failed]")).not.toBeNull());
-    expect(root.querySelector("[data-test=profile-failed]")!.textContent).toContain(
+    await expect.poll(() => root.querySelector("wt-placeholder")).not.toBeNull();
+    expect(root.querySelectorAll("wt-placeholder")).toHaveLength(1);
+    fail({ code: "server.internal" });
+    await vi.waitFor(() => expect(root.querySelector("[data-first-read-failed]")).not.toBeNull());
+    expect(root.querySelector("[data-first-read-failed]")!.textContent).toContain(
       t("fresh_sign_in.profile_failed"),
     );
     expect(el.ways).toBeNull();
-    root.querySelector<HTMLElement>("[data-test=profile-retry]")!.click();
+    const retry = root.querySelector<HTMLElement>("[data-first-read-retry]")!;
+    retry.focus();
+    retry.click();
+    await expect
+      .poll(
+        () =>
+          root.activeElement?.matches("[data-first-read-retry]") && root.activeElement !== retry,
+      )
+      .toBe(true);
+    expect(root.querySelector("[data-stage=unreachable]")).not.toBeNull();
+    root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
     await vi.waitFor(() => expect(el.ways).toEqual({ password: true, passkey: false }));
   });
 });
