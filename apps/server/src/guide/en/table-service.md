@@ -629,7 +629,8 @@ A dish marked **Given free** comes back with the paid dishes when you take them 
 If the device can’t print the correction or you lack **Take payments**, you can choose
 **Cancel, still charge** after the refusal. The dish stays on the bill.
 
-If you can’t take the last paid dish off the bill when you finish the table, keep the charge,
+If a free dish has been served and Finish table won’t take the last paid dish off the bill, keep
+the charge,
 then open **Refund** on the receipt and choose **An amount** to return the full amount.
 
 If you’ve already refunded some or all of a dish, you see the amount returned instead of the

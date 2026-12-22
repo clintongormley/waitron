@@ -144,8 +144,10 @@ it("states a known preparation as a statement, not the question with a colon", a
   await el.updateComplete;
   expect(line("croquetas")).toContain(es["table.sent_started"]);
   expect(root(el).textContent).toContain(es["finish_table.unsent"]);
-  setLocale("ca-ES-valencia");
-  expect(t("finish_table.unsent")).toContain(t("cancel.off_bill").toLowerCase());
+  for (const locale of ["ca-ES", "ca-ES-valencia", "gl-ES"]) {
+    setLocale(locale);
+    expect(t("finish_table.unsent")).toContain(t("cancel.off_bill").toLowerCase());
+  }
 });
 it("offers the counter collection under Back and the main action", async () => {
   for (const refundAtTill of [false, true]) {

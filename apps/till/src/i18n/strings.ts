@@ -3316,7 +3316,7 @@ export const es: Record<StringKey, string> = {
   "finish_table.unserved_one": "{n} plato sin servir",
   "finish_table.already_refunded": "Ya se han devuelto {amount}",
   "finish_table.unsent": "Sin enviar a cocina · quitarlo de la cuenta",
-  "finish_table.on_bill": "{dishes} en la {bill}",
+  "finish_table.on_bill": "{dishes} en la {billInText}",
   "finish_table.preparation_required": "Indica si ha empezado la preparación",
   "finish_table.collect": "Lo recogerán en el mostrador",
   "finish_table.free_refunded": "Por invitación: se devuelve con los platos pagados",

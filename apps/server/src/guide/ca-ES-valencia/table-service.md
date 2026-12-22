@@ -625,7 +625,8 @@ l’[ajust d’agrupació de l’estació](kitchen-service.md#identical-dishes).
 
 Per a cada plat enviat a cuina, tria **Encara no**, **Ja començat, es cobra** o **Ja començat,
 no es cobra**. Si a cuina ja han indicat que l’han començat, només veuràs les dues últimes opcions.
-Els plats en espera i els que encara no has enviat es lleven del compte automàticament si en pots retornar l’import.
+Els plats en espera i els que encara no has enviat es lleven del compte automàticament si en
+pots retornar l’import.
 Si es manté el cobrament, respon a la pregunta sobre la preparació quan aparega.
 
 Un sol **Motiu** s’aplica a tots els plats. D’entrada hi ha **No servit** si el local conserva este
@@ -634,7 +635,8 @@ motiu. Quan lleves tots els plats pagats, també es lleven els plats **De franc*
 Si el dispositiu no pot imprimir la rectificació o no tens **Cobra pagaments**, després del rebuig
 pots triar **Cancel·la, es cobra**. El plat es queda en el compte.
 
-Si en tancar la taula no pots llevar del compte l’últim plat pagat, mantín el cobrament
+Si ja has servit un plat de franc i en tancar la taula no pots llevar del compte l’últim plat
+pagat, mantín el cobrament
 i obri **Devolució** en el tiquet per a retornar l’import sencer amb **Un import**.
 
 Si ja has retornat una part o tot l’import d’un plat, voràs l’import retornat en lloc de les

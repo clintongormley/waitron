@@ -1466,6 +1466,11 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       refundHandoff: true,
     });
     expect(card("cancel.paid_still_charge")).not.toBeNull();
+    if (error.code !== "tab.free_item_with_dish") {
+      const root = finishDialog(el)!.shadowRoot!;
+      expect(root.querySelector<WtCombobox>('wt-combobox[name="reason"]')!.value).toBe("r-cancel");
+      expect(root.querySelector("wt-choice-tile")!.selected).toBe(true);
+    }
     if (error.code === "receipt.no_printer" || error.code === "device.forbidden_action")
       expect(finishDialog(el)!.refusal).toBe(t("reopened_close.correction_unsendable"));
     await userEvent.click(card("cancel.paid_still_charge")!);
@@ -2112,6 +2117,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(note).not.toBeNull();
     expect(note!.required).toBe(true);
     expect(note!.error).toBe(codeMessage("adjustment.note_required"));
+    expect(dialog.shadowRoot!.querySelector("[data-removal]")).not.toBeNull();
     await vi.waitFor(() => expect(dialog.shadowRoot!.activeElement).toBe(note));
     expect(dialog.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
     emit(note!, "wt-change", { value: "Guests left" });
@@ -3379,7 +3385,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
               locale === "es" ? "2 platos sin servir" : "2 dishes not served",
             );
             expect(dialog.shadowRoot!.textContent).toContain(
-              locale === "es" ? "1 plato sin servir en la Cuenta 1" : "1 dish not served on Bill 1",
+              locale === "es" ? "1 plato sin servir en la cuenta 1" : "1 dish not served on Bill 1",
             );
             await expectNoA11yViolations(dialog);
             expect(innerWidth).toBe(width);

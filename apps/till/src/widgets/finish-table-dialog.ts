@@ -28,7 +28,7 @@ import type { FinishCancellation, UnservedDish } from "../api/finish-table-types
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { dishQuantityText, quantityText } from "./dish-format.js";
 import { asksPreparation, dishAnswers } from "../state/cancel-answers.js";
-import { billLabel } from "../state/bill-state.js";
+import { billLabel, billLabelInText } from "../state/bill-state.js";
 import type { PartyBill } from "../api/floor-api.js";
 import type { StringKey } from "../i18n/strings.js";
 import { answerAmount } from "./cancel-sheet.js";
@@ -449,7 +449,8 @@ export class TillFinishTableDialog extends LitElement {
         ${Array.from(new Set(this.dishes.map((dish) => dish.billId)), (id) => {
           const bill = this.bills.find((row) => row.workingOrderId === id);
           const rows = this.dishes.filter((dish) => dish.billId === id);
-          return html`${bill ? html`<p class="name">${fill(t("finish_table.on_bill"), { dishes: heading(rows), bill: billLabel(bill) })}</p>` : nothing}
+          const label = bill && billLabel(bill);
+          return html`${label ? html`<p class="name">${fill(t("finish_table.on_bill"), { dishes: heading(rows), bill: label, billInText: billLabelInText(label) })}</p>` : nothing}
           ${rows.map((dish) => this.#dish(dish, this.draft.choices[this.dishes.indexOf(dish)]!))}`;
         })}
         ${this.refundAtTill ? html`<p data-refund-at-till>${t("cancel_item.refund_at_till")}</p>` : nothing}

@@ -644,7 +644,8 @@ sigue el [ajuste de agrupación de la estación](kitchen-service.md#identical-di
 
 Para cada plato enviado a cocina, elige **Aún no se ha empezado**, **Empezado, se cobra** o
 **Empezado, no se cobra**. Si cocina ya lo ha marcado como empezado, solo verás las dos últimas
-opciones. Los platos en espera y los que aún no has enviado se quitan de la cuenta automáticamente si puedes devolver su importe.
+opciones. Los platos en espera y los que aún no has enviado se quitan de la cuenta
+automáticamente si puedes devolver su importe.
 Si se mantiene el cobro, responde a la pregunta sobre la preparación cuando aparezca.
 
 Un solo **Motivo** sirve para todos los platos. Empieza en **No servido** si tu local conserva
@@ -653,7 +654,8 @@ ese motivo. Al quitar todos los platos pagados, también se quitan los platos **
 Si el dispositivo no puede imprimir la corrección o no tienes **Cobrar pagos**, tras el rechazo
 puedes elegir **Cancelar, se cobra**. El plato se queda en la cuenta.
 
-Si al cerrar la mesa no puedes quitar de la cuenta el último plato pagado, mantén el cobro
+Si ya has servido un plato por invitación y al cerrar la mesa no puedes quitar de la cuenta el
+último plato pagado, mantén el cobro
 y abre **Devolución** en el ticket para devolver el importe completo con **Un importe**.
 
 Si ya has devuelto parte o todo el importe de un plato, verás cuánto has devuelto en lugar de las
