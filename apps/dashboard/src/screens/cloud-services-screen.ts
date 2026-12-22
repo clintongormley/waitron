@@ -96,6 +96,11 @@ export class CloudServicesScreen extends LitElement {
       dl {
         margin-block: var(--wt-space-4);
       }
+      #recovery-load + .first-content-read,
+      #recovery-load + [data-first-read-failed],
+      [data-first-read-failed] + #recovery-sign-in {
+        margin-block-start: var(--wt-space-3);
+      }
       dt {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
@@ -150,7 +155,11 @@ export class CloudServicesScreen extends LitElement {
     request: CloudOwnerRecoveryRequest;
   };
   @state() private recoveryBusy = false;
-  @state() private recoveryReadError?: string;
+  @state() private recoveryReadError?: { error: unknown };
+  readonly #recoveryRead = new FirstListRead(
+    this,
+    () => this.recoveryBusy && !this.recoveryChoice && !this.recoveryReadError,
+  );
   @state() private recoveryActionError?: string;
   @state() private recoveryNotice?: "cloud.recovery_approved" | "cloud.recovery_refused";
   #recoveryGeneration = 0;
@@ -181,7 +190,6 @@ export class CloudServicesScreen extends LitElement {
     if (!key || this.recoveryBusy) return;
     const generation = ++this.#recoveryGeneration;
     this.recoveryBusy = true;
-    this.recoveryReadError = undefined;
     this.recoveryRequests = undefined;
     try {
       const { requests } = await this.api.readCloudOwnerRecovery();
@@ -197,12 +205,13 @@ export class CloudServicesScreen extends LitElement {
             v.environment !== this.status!.environment,
         )
       ) {
-        this.recoveryReadError = "cloud.binding_conflict";
+        this.recoveryReadError = { error: { code: "cloud.binding_conflict" } };
         return;
       }
+      this.recoveryReadError = undefined;
       this.recoveryRequests = requests;
     } catch (error) {
-      if (generation === this.#recoveryGeneration) this.recoveryReadError = codeOf(error);
+      if (generation === this.#recoveryGeneration) this.recoveryReadError = { error };
     } finally {
       if (generation === this.#recoveryGeneration) this.recoveryBusy = false;
     }
@@ -259,18 +268,25 @@ export class CloudServicesScreen extends LitElement {
     </dl>`;
   }
   #recoveryPanel(s: CloudConnectionStatus) {
-    const failures = [...new Set([this.recoveryActionError, this.recoveryReadError])].filter(
-      (v): v is string => v !== undefined,
-    );
+    const read = this.recoveryReadError;
+    const readCode = read && codeOf(read.error);
+    const action = this.recoveryActionError;
     const choice = this.recoveryChoice;
-    const error = html`${failures.map((failure) =>
-      formMessage(
-        failure === "cloud.request_unavailable"
-          ? t("cloud.recovery_changed")
-          : codeMessage(failure),
-      ),
-    )}
-    ${failures.includes("cloud.owner_recovery_admin_required") ? html`<wt-button id="recovery-sign-in" @click=${() => this.dispatchEvent(new CustomEvent("admin-sign-in", { bubbles: true, composed: true }))}>${t("cloud.recovery_sign_in")}</wt-button>` : nothing}`;
+    const error = html` ${
+      action && action !== readCode
+        ? formMessage(
+            action === "cloud.request_unavailable"
+              ? t("cloud.recovery_changed")
+              : codeMessage(action),
+          )
+        : nothing
+    }
+    ${
+      read
+        ? dashboardReadNotice(read.error, () => this.#loadRecovery(), undefined, this.recoveryBusy)
+        : this.#recoveryRead.render("recovery-loading")
+    }
+    ${[action, readCode].includes("cloud.owner_recovery_admin_required") ? html`<wt-button id="recovery-sign-in" @click=${() => this.dispatchEvent(new CustomEvent("admin-sign-in", { bubbles: true, composed: true }))}>${t("cloud.recovery_sign_in")}</wt-button>` : nothing}`;
     return html`<section>
       <h2>${t("cloud.recovery_title")}</h2>
       <p>${t(s.isRemote ? "cloud.recovery_local" : "cloud.recovery_help")}</p>
