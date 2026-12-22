@@ -100,7 +100,6 @@ export const galicianSignInAndShell = {
   "fresh_sign_in.confirm": "Continúa",
   "fresh_sign_in.no_way_in": "A túa conta non ten contrasinal nin chave de acceso.",
   "fresh_sign_in.profile_failed": "Non se puideron cargar os teus datos de inicio de sesión.",
-  "fresh_sign_in.retry": "Téntao de novo",
   "staff.add_passkey": "Engade unha chave de acceso",
   "staff.sign_in_as_admin": "Inicia sesión como administrador",
   "action.account_settings": "Configuración da conta",

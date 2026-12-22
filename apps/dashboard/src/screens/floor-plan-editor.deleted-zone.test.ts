@@ -180,6 +180,9 @@ it.each([false, true])(
     const message = () => editor.shadowRoot!.querySelector("wt-form-actions")!.error;
     const retry = () => editor.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
     await expect.poll(retry).not.toBeNull();
+    expect(editor.shadowRoot!.querySelector("[data-first-read-failed]")?.textContent).toContain(
+      "The zones could not be loaded.",
+    );
     retry()!.focus();
     editor.requestUpdate();
     await editor.updateComplete;

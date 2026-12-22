@@ -116,6 +116,11 @@ it("while asking, shows an empty paper box marked busy and the caption", async (
   expect(figure.textContent!.trim()).toBe(fill("appearance.logo_print", { width: "80" }));
   expect(figure.querySelector("img")).toBeNull();
   await expect.poll(() => el.shadowRoot!.querySelectorAll(".paper wt-placeholder").length).toBe(2);
+  await expect
+    .poll(() => el.shadowRoot!.querySelector("[data-stage=waiting]")?.checkVisibility(), {
+      timeout: 7000,
+    })
+    .toBe(true);
 });
 
 it("shows the picture and the caption", async () => {

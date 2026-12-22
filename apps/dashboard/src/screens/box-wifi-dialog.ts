@@ -272,10 +272,8 @@ export class BoxWifiDialog extends LitElement {
               }
               ${
                 this.#scanRead.view !== "quiet"
-                  ? html`<div class="first-content-read">
-                      <wt-placeholder></wt-placeholder>
-                      ${firstReadNotice(this.#scanRead.view, readStateCopy(currentLocale()))}
-                    </div>`
+                  ? html`<wt-placeholder></wt-placeholder>
+                      ${this.#scanRead.view === "waiting" ? firstReadNotice("waiting", readStateCopy(currentLocale()), undefined, true) : nothing}`
                   : html`<wt-combobox
                       name="network"
                       required

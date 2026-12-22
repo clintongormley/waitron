@@ -320,6 +320,11 @@ it("Print is quiet while the printers are read", async () => {
   expect(print).not.toHaveBeenCalled();
   const shape = () => el.shadowRoot!.querySelector("wt-form-actions wt-placeholder");
   await expect.poll(() => shape()?.checkVisibility()).toBe(true);
+  await expect
+    .poll(() => el.shadowRoot!.querySelector("[data-stage=waiting]")?.checkVisibility(), {
+      timeout: 7000,
+    })
+    .toBe(true);
   complete(active);
   await listed(el);
   expect(shape()).toBeNull();

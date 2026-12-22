@@ -158,8 +158,17 @@ it("shows a failed first scan without claiming an empty successful scan", async 
     } as unknown as DashboardApi,
   });
   el.show(false);
+  await el.updateComplete;
+  const height = () => el.shadowRoot!.querySelector(".fields")!.getBoundingClientRect().height;
+  const before = height();
   await expect.poll(() => el.shadowRoot!.querySelector("wt-placeholder")).not.toBeNull();
   expect(el.shadowRoot!.querySelectorAll("wt-placeholder")).toHaveLength(1);
+  expect(height()).toBeCloseTo(before, 0);
+  await expect
+    .poll(() => el.shadowRoot!.querySelector("[data-stage=waiting]")?.checkVisibility(), {
+      timeout: 7000,
+    })
+    .toBe(true);
   scan.reject({ code: "box_network.no_wifi" });
   await expect
     .poll(() => el.shadowRoot!.querySelector("[data-first-read-failed]")?.textContent)

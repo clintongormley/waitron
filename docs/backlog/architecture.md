@@ -17,6 +17,8 @@ Allow for wrapped printer names and messages of different heights when a printer
 switched off or could not be read.
 
 Move the remaining Dashboard calendar, special day and prep station read errors to the shared panel.
+Use shared loading shapes for department transfers and season deletion, and centre the empty
+message for fiscal warnings.
 A missing order keeps its own message.
 Shared tables and the Menus and Set menus lists show the loading shapes. Servers and the alerts
 popup offer Try again after a failed list read.

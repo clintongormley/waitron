@@ -131,6 +131,15 @@ it.each(["none", "off"] as const)("offers Enable when Check returns %s", async (
   );
 });
 
+it("shows a refused Cloud check as an alert", async () => {
+  const { el, client } = await mount({ ...stored, cloudStaffEmail: true });
+  vi.mocked(client.checkStaffEmail).mockRejectedValue(new Error());
+  q(el, "[data-test=cloud-check]")!.click();
+  await expect
+    .poll(() => q(el, "[data-test=cloud-status] [role=alert]")?.textContent)
+    .toContain(t("email.cloud.failed"));
+});
+
 it("labels the saved on status as last confirmed", async () => {
   const { el } = await mount({ ...stored, cloudStaffEmail: true });
   expect(q(el, "[data-test=cloud-status]")?.textContent).toContain("last confirmation");

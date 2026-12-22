@@ -101,7 +101,6 @@ export const catalanSignInAndShell = {
   "fresh_sign_in.confirm": "Continua",
   "fresh_sign_in.no_way_in": "El teu compte no té cap contrasenya ni clau d’accés.",
   "fresh_sign_in.profile_failed": "No s’han pogut carregar les dades d’inici de sessió.",
-  "fresh_sign_in.retry": "Torna-ho a provar",
   "staff.add_passkey": "Afegeix una clau d’accés",
   "staff.sign_in_as_admin": "Inicia la sessió com a administrador",
   "action.account_settings": "Configuració del compte",
