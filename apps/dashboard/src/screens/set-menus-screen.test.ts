@@ -1,5 +1,5 @@
 import { LiveData } from "@waitron/dashboard-kit";
-import { formatMoney } from "@waitron/shared";
+import { DEFAULT_CUSTOMER_MENU_PRINT, formatMoney } from "@waitron/shared";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { DashboardApi, DashboardMenuSummary } from "../api/client.js";
@@ -413,6 +413,40 @@ it.each([
     await expect.poll(() => location.pathname).toBe(left);
   },
 );
+
+it.each([
+  ["default", "dialog"],
+  ["gone", "alert"],
+] as const)("opens a customer style address on a phone, over Preview: %s", async (style, role) => {
+  const frame = { width: window.innerWidth, height: window.innerHeight };
+  const before = location.href;
+  onTestFinished(async () => {
+    history.replaceState(null, "", before);
+    await page.viewport(frame.width, frame.height);
+  });
+  await page.viewport(390, 844);
+  history.replaceState(null, "", customerStylePath("set-menus", "daily", style));
+  await mountWidget<SetMenusScreen>("dashboard-set-menus-screen", {
+    api: {
+      liveData: new LiveData(),
+      listMenus: async () => [daily],
+      getContentLanguages: async () => ({ defaultLanguage: "en", languages: ["en"] }),
+      getCustomerSettings: async () => ({
+        styleId: null,
+        online: { enabled: false, address: null, photos: "large" },
+        print: DEFAULT_CUSTOMER_MENU_PRINT,
+      }),
+      getCustomerStyles: async () => [
+        { id: "default", isDefault: true, name: "Default", appearance: {}, affectedMenus: [] },
+      ],
+      getCustomerPreview: async () => ({ state: "unpublished" }),
+    } as unknown as DashboardApi,
+  });
+  await expect.element(page.getByRole(role)).toBeVisible();
+  await expect
+    .element(page.getByRole("link", { name: "Change…", exact: true }))
+    .not.toBeInTheDocument();
+});
 
 describe("a dish's variants address", () => {
   const list = "/set-menus/menu/daily";

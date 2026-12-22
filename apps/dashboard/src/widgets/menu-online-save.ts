@@ -37,6 +37,7 @@ import {
   type TemplateResult,
 } from "lit";
 import { qrPngDataUrl } from "@waitron/shared/src/qr.js";
+import { phonePrintPreviewStyleCard } from "./menu-customer-style-card.js";
 import type { DashboardApi } from "../api/client.js";
 import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
@@ -273,9 +274,7 @@ export const menuOnlineStyles = css`
       margin-block-start: var(--wt-space-4);
       ${cardFrameStyles}
     }
-    .customer-menu-editor[data-print][data-view="preview"] dashboard-menu-customer-style-dialog {
-      display: none;
-    }
+    ${phonePrintPreviewStyleCard}
     .online-workspace:not([data-print])[data-view="preview"] .online-settings {
       padding-block-end: 0;
     }

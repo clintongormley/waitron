@@ -33,6 +33,17 @@ export const customerStyleCardStyles = css`
   }
 `;
 
+/** Only the card goes: the style window and its message still show over Preview. */
+export const phonePrintPreviewStyleCard = css`
+  .customer-menu-editor[data-print][data-view="preview"] dashboard-menu-customer-style-dialog {
+    display: contents;
+  }
+  .customer-menu-editor[data-print][data-view="preview"]
+    dashboard-menu-customer-style-dialog::part(style-card) {
+    display: none;
+  }
+`;
+
 export function styleSwatches(tokens: Readonly<Record<string, string>>) {
   const swatches = [
     tokens["--wt-color-bg"],
@@ -51,7 +62,7 @@ export function renderCustomerStyleCard(
 ) {
   const tokens =
     prepareMenuAppearance(WAITRON_DEFAULTS, style?.appearance)?.tokens ?? WAITRON_DEFAULTS.light;
-  return html`<div class="style-card">
+  return html`<div class="style-card" part="style-card">
     <div>
       <span class="style-label">${t("customer_menu.style.open")}</span>
       ${
