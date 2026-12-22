@@ -262,7 +262,8 @@ Se a mesa segue aberta, escolle a conta pagada e preme **⋮** → **Factura com
 o tícket. Tamén podes abrilo en **Busca unha conta ou tícket**. No tícket, escolle **Convérteo en
 factura completa**. Introduce os datos do cliente, escolle como enviar a factura en **Envía a
 factura** e preme de novo **Convérteo en factura completa**. Waitron emite un abono polo
-tícket, emite no seu lugar a factura completa e ábrea. Se despois fas unha devolución, aplícase
+tícket, emite no seu lugar a factura completa e ábrea. Se algún dos dous non se pode imprimir nin
+enviar por correo, aparece en **Avisos** do panel de control. Se despois fas unha devolución, aplícase
 á factura completa.
 
 Para cambiar o cliente dunha factura completa, ábrea en **Busca unha conta ou tícket** e escolle
@@ -2088,6 +2089,7 @@ Cando vexas a confirmación da devolución nunha conta que suma 0,00 €, escol
 ten factura, Cobra comeza en **Pagamento parcial**. Se quere un documento propio, escolle a
 opción do lado. Di **Factura propia** se o pagamento ten datos de factura completa e **Tícket
 propio** nos demais casos. En **Un importe**, escolle antes de premer **Cobra**.
+Se o documento non se pode imprimir nin enviar por correo, aparece en **Avisos** do panel de control.
 
 Despois de escoller un documento propio, escolle **Usa unha factura completa** para introducir
 os datos do cliente e como enviar a factura. Logo escolle **Usa para este pagamento**.
@@ -2289,6 +2291,7 @@ Nunha conta de mesa, abre **Cobra** e escolle **Adía o pagamento**. Se aparece 
 escóllea primeiro. Comproba a conta, a factura e o total e confirma. Waitron emite a factura
 se aínda non se emitiu e pecha a conta definitivamente. Non rexistra máis pagamentos para a
 conta, nin agora nin máis tarde. Desde ese momento, na conta aparece **Pagamento aprazado**.
+Se a factura non se pode imprimir nin enviar por correo, aparece en **Avisos** do panel de control.
 Se a conta xa ten un pagamento, Waitron consérvao e o total que ves é o que queda por pagar.
 Se a conta está pendente de pagamento ou os clientes marcharon sen pagar, tamén podes abrila
 en **Busca unha conta ou tícket** e escoller aí **Adía o pagamento**.

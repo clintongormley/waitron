@@ -230,7 +230,8 @@ Si la taula continua oberta, selecciona el compte pagat i tria **⋮** → **Fac
 També el pots obrir en **Busca un compte o tiquet**. En el tiquet, tria **Passa a factura completa**.
 Introduïx les dades del client, tria com
 enviar-la en **Envia la factura** i torna a triar **Passa a factura completa**. Waitron emet
-un abonament del tiquet, després la factura completa en el seu lloc, i obri la factura completa. Una devolució
+un abonament del tiquet, després la factura completa en el seu lloc, i obri la factura completa. Si algun dels
+dos no es pot imprimir ni enviar per correu, apareix en **Avisos** del tauler. Una devolució
 feta després va en la factura completa.
 
 Per a canviar el client d’una factura completa, obri-la en **Busca un compte o tiquet** i tria **Canvia el
@@ -2060,6 +2061,7 @@ Quan veges la confirmació de la devolució en un compte de 0,00 €, tria **Efe
 **Cobra** comença en **Pagament parcial**. Si el client vol el seu propi document, tria l’opció del
 costat. Diu **Factura separada** quan el pagament té dades de factura completa i **Tiquet separat** en
 els altres casos. En **Un import**, tria abans de prémer **Cobra**.
+Si el document no es pot imprimir ni enviar per correu, apareix en **Avisos** del tauler.
 
 Després de triar l’opció separada, tria **Fes una factura completa** per a introduir les dades del
 client i com s’ha d’enviar la factura, i després tria **Fes servir per a este pagament**. **Fes una
@@ -2249,6 +2251,7 @@ tria’l primer).
 Comprova el compte, la factura i el total, i després confirma. Waitron emet la factura si encara no
 s’ha emés i tanca el compte definitivament. No registra cap altre pagament per al compte, ni ara ni
 més tard, i a partir d’eixe moment el compte mostra **Pagament ajornat**.
+Si la factura no es pot imprimir ni enviar per correu, apareix en **Avisos** del tauler.
 Si el compte ja té un pagament, Waitron el conserva, i el total que es mostra és el que encara es deu.
 Per a un compte que espera el pagament, o un compte els clients del qual se n’han anat sense pagar,
 també el pots obrir en **Busca un compte o tiquet** i triar-hi **Ajorna el pagament**.

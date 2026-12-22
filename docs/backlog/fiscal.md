@@ -39,9 +39,6 @@ receipt printer, a setting that does not exist yet (`apps/server/src/receipt-und
 adds it (whether the venue's receipt printer, chosen on the Printers page, serves instead is an open
 question for part 3g: watcher, 2026-12-20 22:53), and a receipt's replacement must then try it before the issuing till's current printer
 (`replacementPrinter`, `apps/server/src/replacement-delivery.ts`).
-Neither printed nor listed on a device that cannot print: a bill closed as a deferred payment
-(`apps/server/src/deferred-close.ts`) and a payment on account's own receipt
-(`apps/server/src/bill-advances.ts`).
 
 **A printer took a job and never answered.** List a receipt or invoice still marked as printing
 after a day, including at a switched-off printer. Let staff check the paper and choose **Print

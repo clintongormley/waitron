@@ -240,7 +240,8 @@ Si la mesa sigue abierta, selecciona la cuenta pagada y elige **⋮** → **Fact
 También puedes abrirlo en **Buscar cuenta o ticket**. En el ticket, elige **Pasar a factura completa**.
 Introduce los datos del cliente, elige cómo
 enviarla en **Enviar la factura** y vuelve a elegir **Pasar a factura completa**. Waitron emite un
-abono del ticket y, después, la factura completa en su lugar, y abre la factura completa. Una
+abono del ticket y, después, la factura completa en su lugar, y abre la factura completa. Si alguno de
+los dos no se puede imprimir ni enviar por correo, aparece en **Avisos** del panel. Una
 devolución posterior va en la factura completa.
 
 Para cambiar el cliente de una factura completa, ábrela en **Buscar cuenta o ticket** y elige
@@ -2013,7 +2014,7 @@ Cuando veas la confirmación de la devolución en una cuenta de 0,00 €, elige 
 factura, **Cobrar** muestra **Pago parcial** seleccionado. Si el cliente quiere su propio ticket
 o factura, elige la opción de al lado. Dice **Factura propia** si el cobro tiene datos de factura
 completa y **Ticket propio** si no los tiene. En **Una cantidad**, haz la elección antes de pulsar
-**Cobrar**.
+**Cobrar**. Si el documento no se puede imprimir ni enviar por correo, aparece en **Avisos** del panel.
 
 Después de elegir la opción para un documento por separado, pulsa **Factura completa en su lugar**
 para indicar los datos del cliente y cómo enviar la factura. Luego elige **Usar en este cobro**.
@@ -2200,6 +2201,7 @@ En una cuenta de mesa, abre **Cobrar** y elige **Aplazar el pago** (donde se ofr
 antes). Comprueba la cuenta, la factura y el total, y confirma. Waitron emite la factura si aún no se ha emitido y cierra la cuenta
 definitivamente. No registra ningún otro pago de la cuenta, ni ahora ni después, y la cuenta muestra
 **Pago aplazado** desde entonces.
+Si la factura no se puede imprimir ni enviar por correo, aparece en **Avisos** del panel.
 Si la cuenta ya tiene un pago, Waitron lo conserva, y el total que se muestra es lo que aún se debe.
 Una cuenta pendiente de pago, o una cuyos clientes se fueron sin pagar, también puedes abrirla en
 **Buscar cuenta o ticket** y elegir **Aplazar el pago** allí.

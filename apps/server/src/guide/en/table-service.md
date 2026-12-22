@@ -230,7 +230,8 @@ If the table is still open, select the paid bill and choose **⋮** → **Full i
 You can also open the receipt in **Find a bill or receipt**. On the receipt, choose **Make it a full invoice**.
 Enter the customer's details, choose how
 to send it under **Send the invoice**, and choose **Make it a full invoice** again. Waitron issues
-a credit for the receipt, then the full invoice in its place, and opens the full invoice. A refund
+a credit for the receipt, then the full invoice in its place, and opens the full invoice. If either
+cannot be printed or emailed, **Alerts** on the dashboard lists it. A refund
 made afterwards goes on the full invoice.
 
 To change the customer on a full invoice, open it in **Find a bill or receipt** and choose **Change
@@ -1906,6 +1907,7 @@ and **Confirm payment** for €0.00 to close it.
 Pay starts on **Part payment**. If the guest wants their own document, choose the option beside
 it. It reads **Separate invoice** when the payment has full invoice details and **Separate
 receipt** otherwise. In **An amount**, make the choice before pressing **Pay**.
+If the document cannot be printed or emailed, **Alerts** on the dashboard lists it.
 
 After choosing the separate option, choose **Full invoice instead** to enter the customer's details
 and how to send the invoice, then choose **Use for this payment**. **Full invoice instead**,
@@ -2081,6 +2083,7 @@ On a handheld, if **Find a bill or receipt** opens **Pay** directly for a parked
 On a table bill, open **Pay** and choose **Defer payment** (where **Whole bill** is offered, choose it first).
 Check the bill, the invoice and the total, then confirm. Waitron issues the invoice if it has not been issued yet and closes the bill for good. It
 records no further payment for the bill, now or later, and the bill shows **Deferred payment** from then on.
+If the invoice cannot be printed or emailed, **Alerts** on the dashboard lists it.
 If the bill already holds a payment, Waitron keeps it, and the total shown is what is still owed.
 For a bill waiting for payment, or one whose guests left without paying, you can also open it in
 **Find a bill or receipt** and choose **Defer payment** there.
