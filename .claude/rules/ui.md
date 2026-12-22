@@ -62,8 +62,7 @@ are relative to this file.
   and the design-review lane may prune or reword them (watcher, 2026-12-07). Nothing guards it.
 
 - **A dashboard item a person opens is a real link to an address that opens it** (owner, 2026-12-04, A1844).
-  The [spec](../../docs/superpowers/specs/2026-12-04-items-open-as-links-design.md) and
-  [backlog](../../docs/backlog.md) describe the rollout. Nothing guards it.
+  [Spec](../../docs/superpowers/specs/2026-12-04-items-open-as-links-design.md). Nothing guards it.
 
 - **New or changed forms use [design-system.md](../../docs/developers/design-system.md) → Forms.**
   Mark required fields and put an error beside each invalid field. Keep the top free of a validation
