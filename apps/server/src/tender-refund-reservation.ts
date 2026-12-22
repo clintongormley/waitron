@@ -1,3 +1,4 @@
+import { remainingKeptTip } from "./kept-tip-shares.js";
 import { and, eq, or } from "drizzle-orm";
 import {
   linkRefundToCancels,
@@ -318,11 +319,24 @@ export function assertRefundReplay(
 export async function insertRefundReservation(
   tx: Transaction,
   cfg: DeviceRequestConfig,
-  fields: Omit<typeof refunds.$inferInsert, "state" | "source" | "deviceId" | "nodeId">,
+  fields: Omit<
+    typeof refunds.$inferInsert,
+    "state" | "source" | "deviceId" | "nodeId" | "keptTipAmount"
+  >,
 ) {
+  const tip = fields.tipAmount ?? 0;
+  let paymentId = fields.billPaymentId;
+  if (tip && fields.tenderId) {
+    const [tender] = await tx
+      .select({ paymentId: tenders.billPaymentId })
+      .from(tenders)
+      .where(eq(tenders.id, fields.tenderId));
+    paymentId = tender?.paymentId;
+  }
+  const keptTipAmount = tip && paymentId ? Math.min(tip, await remainingKeptTip(tx, paymentId)) : 0;
   const [refund] = await tx
     .insert(refunds)
-    .values({ ...fields, ...cfg.origin, nodeId: cfg.nodeId, state: "pending" })
+    .values({ ...fields, keptTipAmount, ...cfg.origin, nodeId: cfg.nodeId, state: "pending" })
     .returning();
   return refund!;
 }

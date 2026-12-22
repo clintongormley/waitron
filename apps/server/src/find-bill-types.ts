@@ -64,17 +64,29 @@ export interface BillRow {
   } | null;
 }
 
+export interface KeptTipShare {
+  paymentId: string;
+  amount: string;
+  refundable: string;
+  pending: string;
+  keptAt: string;
+  keptBy: string;
+  refunds: { amount: string; method: "cash" | "card"; by: string; at: string }[];
+}
+
 export interface TransactionRow {
+  billNumber?: number | null;
+  keptTips?: KeptTipShare[];
   transactionId: string;
   refundId: string | null;
-  saleId: string;
+  saleId: string | null;
   workingOrderId: string | null;
   orderNumber: number | null;
   zoneName: string | null;
   scopeOrderIds: string[];
   issuedAt: string;
-  invoiceNumber: string;
-  type: TransactionType;
+  invoiceNumber: string | null;
+  type: TransactionType | "tip";
   tableName: string | null;
   customerName: string | null;
   methods: { method: TenderMethod; last4: string | null }[];

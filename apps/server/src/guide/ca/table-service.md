@@ -324,6 +324,12 @@ sense pagar i les comandes de taulell que encara no has acabat. Toca-la i tria�
 pendents, incloses les de targeta que esperen la companyia de la targeta, tenen una franja pròpia a
 sobre, de més antigues a més recents, sigui quin sigui el dia en què es van fer. Toca-la i tria’n una per continuar.
 
+Per retornar un import pagat de més que es va deixar de propina, tria **Tipus** i després **Pagat de més**.
+La cerca inclou totes les dates. Obre la fila **Propina** per veure qui la va registrar i quan.
+Si la propina era de 3 € en efectiu i 2 € amb targeta, pots retornar 5 € en efectiu o 2 € a la targeta.
+Per retornar efectiu necessites **Fes devolucions en efectiu** o el PIN d’algú que tingui aquest permís,
+fins i tot el mateix dia. L’historial conserva tant la propina com la devolució.
+
 Si la llista no es carrega, tria **Torna-ho a provar**. Es conserven la cerca i les dates triades.
 
 En un tiquet o justificant de devolució, tria **Cerca un compte** o torna enrere al navegador per reprendre

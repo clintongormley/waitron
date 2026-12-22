@@ -27,7 +27,7 @@ export type BillsQuery = FindBillQuery & {
  * `corrective` asks for every `correction`, `full-correction`, `cancellation`, `full-cancellation`,
  * `replacement`, `full-replacement` and `receipt-credit`.
  */
-export type TransactionKind = TransactionType | "corrective";
+export type TransactionKind = TransactionType | "corrective" | "overpaid";
 export type TransactionsQuery = FindBillQuery & {
   dates: FindBillDates;
   type?: TransactionKind;

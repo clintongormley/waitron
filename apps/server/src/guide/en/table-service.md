@@ -333,6 +333,12 @@ name and enters their PIN. If the payment went through and the receipt still nee
 go out, open the receipt options on **Paid** to print or email it. If it didn't go through,
 check how much the guest still owes before taking payment.
 
+To refund an overpayment kept as a tip, choose **Any kind**, then **Overpaid**.
+This searches all dates. Open the **Tip** row to see who kept it and when.
+If the tip was €3 in cash and €2 by card, you can refund €5 in cash or €2 to the card.
+A cash refund needs **Give cash refunds** or the PIN of someone who has it, even on the same day.
+The original tip and the refund both stay in the history.
+
 If the list fails to load, choose **Try again**. Your search and date choice stay in place.
 
 In a receipt or refund acknowledgment, choose **Find a bill** or use browser Back to return to

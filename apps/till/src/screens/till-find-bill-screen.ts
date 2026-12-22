@@ -1,9 +1,16 @@
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, visuallyHiddenStyles } from "@waitron/ui";
+import { formMessageStyles, baseStyles, visuallyHiddenStyles } from "@waitron/ui";
 import { formatDateRange } from "@waitron/shared";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import { choiceChip, choiceChipStyles } from "@waitron/ui/src/components/choice-chip.js";
+import type { RefundSubmission } from "../state/bill-payment.js";
+import { giveBackStyles } from "../widgets/give-back-styles.js";
+import { type RefundEnding } from "../widgets/give-back-result.js";
+import { tipSheet, TipRefund } from "./find-tip-sheet.js";
+import { billMoneyNoticeStyles } from "./bill-money-notice.js";
+import type { BillBalance } from "../api/payments-api.js";
 import type { TillApi } from "../api/client.js";
 import type { RefundsUnderWay } from "../api/invoice-correction-types.js";
 import type {
@@ -48,7 +55,7 @@ const presets = [
   "custom",
   "any",
 ] as const;
-const kinds = ["any", "sale", "full-invoice", "corrective", "refund"] as const;
+const kinds = ["any", "sale", "full-invoice", "corrective", "refund", "overpaid"] as const;
 const label = (key: string) => t(`find_page.${key}` as StringKey);
 function validDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -63,12 +70,15 @@ export class TillFindBillScreen extends LitElement {
     new LocaleChangeController(this);
   }
   static override styles = [
+    formMessageStyles,
     baseStyles,
     actionChoiceStyles,
     choiceChipStyles,
     findBillRowStyles,
+    billMoneyNoticeStyles,
     findBillSheetStyles,
     firstReadNoticeStyles,
+    FirstListRead.styles,
     css`
       :host {
         display: block;
@@ -148,6 +158,37 @@ export class TillFindBillScreen extends LitElement {
       .retained-transactions:has(> [data-list-error]) > [data-transactions] {
         opacity: var(--wt-opacity-disabled);
       }
+      [data-tip] {
+        ${giveBackStyles}
+        .form-message {
+          margin: var(--wt-space-4) 0 0;
+        }
+      }
+      [data-tip] .bill-order-totals {
+        border-block-start: none;
+        margin-block-start: 0;
+        padding-block-start: 0;
+      }
+      .tip-actions {
+        display: grid;
+        gap: var(--wt-space-3);
+      }
+      .tip-actions wt-button {
+        --wt-tap-min: var(--wt-form-actions-button-height, inherit);
+        --wt-action-font-size: var(--wt-form-actions-button-font-size, inherit);
+      }
+      .tip-permission {
+        text-wrap: balance;
+        text-align: center;
+        font-size: var(--wt-font-size-sm);
+        color: var(--wt-color-text-muted);
+        margin: 0;
+      }
+      [data-tip] wt-menu-row {
+        border: 1px solid var(--wt-color-border);
+        border-radius: var(--wt-radius-md);
+        margin-block-start: var(--wt-space-2);
+      }
       .more {
         padding-block-end: var(--wt-space-4);
       }
@@ -159,6 +200,8 @@ export class TillFindBillScreen extends LitElement {
       }
     `,
   ];
+  @property({ attribute: false }) capabilities: string[] = [];
+  @property({ attribute: false }) permissions: string[] = [];
   @property({ attribute: false }) api!: TillApi;
   @property({ type: Boolean }) active = false;
   @property({ type: Boolean }) busy = false;
@@ -185,6 +228,78 @@ export class TillFindBillScreen extends LitElement {
   /** The last page a refresh under way reads; Show more pressed meanwhile adds one. */
   #refresh: { through: number } | null = null;
   #opened?: string;
+  @state() private tip?: {
+    row: TransactionRow;
+    timeZone: string;
+    balance?: BillBalance;
+    refund?: TipRefund;
+    ending?: RefundEnding;
+    refusal?: string;
+    error?: FailedReadView;
+  };
+  #retryTip: { submission: RefundSubmission | null } = { submission: null };
+  readonly #tipLoading = new FirstListRead(
+    this,
+    () => !!this.tip && !this.tip.balance && !this.tip.error && !this.tip.ending,
+    { locale: currentLocale },
+  );
+  #tipRead?: AbortController;
+  #closeTip() {
+    this.#tipRead?.abort();
+    this.tip = undefined;
+  }
+
+  async #openTip(row: TransactionRow, timeZone: string, refusal?: string, ending?: RefundEnding) {
+    this.#closeTip();
+    const { signal } = (this.#tipRead = new AbortController());
+    this.tip = { row, timeZone };
+    try {
+      const balance = await this.api.getBillBalance(row.workingOrderId!, { signal });
+      if (signal.aborted) return;
+      const refund = new TipRefund(
+        this,
+        this.api,
+        this.permissions,
+        this.#retryTip,
+        row.workingOrderId!,
+        signal,
+        async (refusal, ending, pending) => {
+          await this.#reread();
+          if (signal.aborted) return;
+          const updated = this.rows.find((r) => r.transactionId === row.transactionId);
+          if (!ending && this.listError) {
+            const { view } = this.listError;
+            this.tip?.refund?.readFailed(
+              t(view === "box-unreachable" ? "deferred_close.unanswered" : view.failed),
+            );
+            return;
+          }
+          if (pending) {
+            if (updated && this.tip) this.tip = { ...this.tip, row: updated };
+            return;
+          }
+          if (!updated) {
+            if (ending) this.tip = { row, timeZone, ending, refusal };
+            else this.#closeTip();
+            return;
+          }
+          await this.#openTip(updated, timeZone, refusal, ending);
+        },
+        refusal,
+        ending,
+      );
+      this.tip = { row, timeZone, balance, refund };
+    } catch (error) {
+      if (!signal.aborted)
+        this.tip = {
+          row,
+          timeZone,
+          ending,
+          refusal,
+          error: failedTillRead(error, "bill_pay.balance_unavailable"),
+        };
+    }
+  }
   @state() private underWay: RefundsUnderWay = { corrections: [], waitingRefunds: [] };
   @state() private correctionsError?: FailedReadView;
   #correctionsController?: AbortController;
@@ -211,6 +326,7 @@ export class TillFindBillScreen extends LitElement {
 
   protected override updated(changed: PropertyValues): void {
     if (changed.has("active") || changed.has("api")) {
+      this.#closeTip();
       this.#cancel();
       this.#optionsController?.abort();
       this.#optionsGeneration++;
@@ -235,6 +351,7 @@ export class TillFindBillScreen extends LitElement {
     }
   }
   override disconnectedCallback(): void {
+    this.#closeTip();
     this.#correctionsController?.abort();
     this.#owedController?.abort();
     this.#owedController = undefined;
@@ -652,6 +769,7 @@ export class TillFindBillScreen extends LitElement {
   #setKind(kind: (typeof kinds)[number]): void {
     if (kind === this.kind) return;
     this.kind = kind;
+    if (kind === "overpaid") this.dates = { preset: "any" };
     this.#schedule();
   }
   #filterChips() {
@@ -659,7 +777,8 @@ export class TillFindBillScreen extends LitElement {
       { key: "any", label: label("any_staff") },
       ...(this.options?.transactionStaff ?? []).map(({ id, name }) => ({ key: id, label: name })),
     ];
-    const kindLabel = (kind: string) => label(kind === "any" ? "any_kind" : kind);
+    const kindLabel = (kind: string) =>
+      kind === "overpaid" ? t("bill_pay.overpaid") : label(kind === "any" ? "any_kind" : kind);
     const chosenStaff = staff.find((choice) => choice.key === (this.staffId ?? "any"));
     const staffText = this.staffId === undefined ? label("any_staff_chip") : chosenStaff?.label;
     const kindText = this.kind === "any" ? label("any_kind_chip") : kindLabel(this.kind);
@@ -701,7 +820,7 @@ export class TillFindBillScreen extends LitElement {
     return this.search.trim() !== "";
   }
   #subtitle(): string {
-    if (this.#searching && this.found !== null)
+    if ((this.#searching || this.kind === "overpaid") && this.found !== null)
       return countText(this.found, "find_page.found", "find_page.found_one");
     if (this.dates.preset === "today") return "";
     const period =
@@ -810,6 +929,10 @@ export class TillFindBillScreen extends LitElement {
               disabled,
               open: () => {
                 if (!this.busy && this.active) {
+                  if (row.type === "tip") {
+                    void this.#openTip(row, timeZone);
+                    return;
+                  }
                   this.#opened = row.transactionId;
                   this.#emit("find-transaction-open", { row, found: foundLine(row, timeZone) });
                 }
@@ -851,8 +974,19 @@ export class TillFindBillScreen extends LitElement {
   }
   override render() {
     return html`<wt-full-screen-panel .bodyLabel=${t("find_bill.open")}>
-      ${this.#header()} ${this.#body()}
-    </wt-full-screen-panel>`;
+        ${this.#header()} ${this.#body()}
+      </wt-full-screen-panel>
+      ${
+        this.tip
+          ? tipSheet(
+              this.tip,
+              this.#tipLoading.render(),
+              this.capabilities,
+              () => this.#closeTip(),
+              () => void this.#openTip(this.tip!.row, this.tip!.timeZone),
+            )
+          : nothing
+      }`;
   }
 }
 

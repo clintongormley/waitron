@@ -1,3 +1,5 @@
+import { parseTransactionsQuery } from "./find-bill-query.js";
+import { readFindTransactions } from "./find-bill-transactions.js";
 import { billRefundFields, seedCashWithTip } from "./testing/bill-payment-fixture.js";
 import { personHolding, sessionHolding } from "./testing/session-holding.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
@@ -3028,4 +3030,52 @@ describe("a stuck refund's outcome is a Give cash refunds decision", () => {
       }
     },
   );
+});
+
+it("reserves a kept card tip until retry confirms the payout in Find a bill", async () => {
+  const { tabId } = await seatedWith(venue, "Croquettes");
+  const card = await pay(tabId, "card", "2.00");
+  expect(card.answer.status).toBe(200);
+  expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, tabId, 1)).status).toBe(200);
+  const kept = await send(
+    venue.app,
+    venue.cookie,
+    "POST",
+    `/api/working-orders/${tabId}/overpaid/keep-as-tip`,
+    {
+      submissionId: randomUUID(),
+      overpaid: "2.00",
+    },
+  );
+  expect(kept.status).toBe(200);
+  const filter = parseTransactionsQuery(new URLSearchParams({ preset: "any", type: "overpaid" }));
+  const history = async () =>
+    (await inTx(venue, (tx) => readFindTransactions(tx, filter))).rows.find(
+      (row) => row.workingOrderId === tabId,
+    )?.keptTips;
+  const ask = { applied: "0.00", tip: "2.00", withoutPin: true };
+  const tooMuch = await refund(tabId, card.id, { ...ask, tip: "2.01" });
+  expect(tooMuch.answer.json).toMatchObject({
+    code: "bill.refund_exceeds_payment",
+    params: { tip: "2.00" },
+  });
+  expect(await refundRowsOf(card.id)).toEqual([]);
+  venue.card.scriptNextRefund({ made: "completed", answer: "throw" });
+  const first = await refund(tabId, card.id, ask);
+  expect(first.answer.json).toMatchObject({ refund: { state: "pending" } });
+  expect
+    .soft(await history())
+    .toMatchObject([{ paymentId: card.id, refundable: "0.00", pending: "2.00", refunds: [] }]);
+  expect(
+    (await inTx(venue, (tx) => readFindTransactions(tx, { ...filter, q: "€0.00" }))).rows.map(
+      (row) => row.workingOrderId,
+    ),
+  ).toContain(tabId);
+  const retry = await first.again();
+  expect(retry.answer.json).toMatchObject({ refund: { state: "completed" } });
+  expect(await history()).toMatchObject([
+    { refundable: "0.00", pending: "0.00", refunds: [{ method: "card", amount: "2.00" }] },
+  ]);
+  expect(callsFor((await onlyRefundOf(card.id)).id)).toHaveLength(1);
+  expect(fiscalRecordCount(venue, tabId)).toBe(0);
 });

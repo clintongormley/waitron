@@ -208,7 +208,7 @@ export class FoundBillOpening {
   }
 
   async #onFindTransactionOpen({ detail }: CustomEvent<TransactionOpen>): Promise<void> {
-    if (this.host.drill?.kind !== "find-bill") return;
+    if (this.host.drill?.kind !== "find-bill" || detail.row.saleId === null) return;
     this.host.deferredClose().foundSelectionChanged();
     await this.openHistoricalReceipt({
       saleId: detail.row.saleId,
@@ -572,6 +572,8 @@ export class FoundBillOpening {
     if (this.host.drill?.kind !== "find-bill" && this.host.historicalReceipt === null)
       return nothing;
     return html`<till-find-bill-screen
+      .capabilities=${this.host.capabilities()}
+      .permissions=${this.host.permissions()}
       slot="drill"
       ?hidden=${this.host.drill?.kind !== "find-bill"}
       .api=${this.host.api()}
@@ -579,6 +581,7 @@ export class FoundBillOpening {
       .active=${this.host.drill?.kind === "find-bill"}
       @find-bill-open=${(event: CustomEvent<{ row: BillRow }>) =>
         void this.onFindBillOpen(event.detail.row.workingOrderId)}
+      @give-back-signed-out=${() => void this.host.onLogout()}
       @find-bill-back=${() => this.host.leaveFindBill()}
       @find-transaction-open=${(event: CustomEvent<TransactionOpen>) => void this.#onFindTransactionOpen(event)}
       @find-refund-open=${(event: CustomEvent<{ saleId: string }>) => void this.#onFindRefundOpen(event)}

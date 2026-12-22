@@ -6,6 +6,7 @@ import { SQLiteSyncDialect } from "drizzle-orm/sqlite-core";
 import {
   allocateInvoiceNumber,
   billAdvances,
+  billKeptTips,
   billPayments,
   invoiceSeries,
   persons,
@@ -27,6 +28,7 @@ import { loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { payments } from "@waitron/payments";
 import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
+import { readFindBillOptions } from "./find-bill-api.js";
 import { readFindBills } from "./find-bill-bills.js";
 import { parseBillsQuery, parseTransactionsQuery } from "./find-bill-query.js";
 import {
@@ -35,7 +37,8 @@ import {
   resolveTransactionScope,
 } from "./find-bill-transactions.js";
 import { VENUE_SERVICE } from "./modules.js";
-import { inTx, seatedWith } from "./testing/bill-venue.js";
+import { cancelItemHttp } from "./testing/cancel-line.js";
+import { inTx, seatedWith, send } from "./testing/bill-venue.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import {
@@ -1023,6 +1026,7 @@ describe("Find Transactions amount search", () => {
   it("finds a counter sale by its order number, and still by its invoice number", async () => {
     const { saleId } = await paidCounterSale(4321);
     const sale = (await list()).rows.find((r) => r.saleId === saleId)!;
+    if (sale.invoiceNumber === null) throw new Error("Expected an invoiced transaction");
     expect(`${sale.invoiceNumber} ${sale.amount}`).not.toContain("4321");
     expect((await list({ q: "4321" })).rows.map((r) => r.transactionId)).toEqual([
       `sale:${saleId}`,
@@ -1437,4 +1441,165 @@ describe("Find a bill names a corrective leaving nothing owing a cancellation", 
     expect(await typeOf(cancel)).toBe("cancellation");
     expect((await list()).rows.filter((r) => r.refundId === refund.id)).toEqual([]);
   });
+});
+
+it("finds one kept tip across two payments without an invoice, within zone and search limits", async () => {
+  const { tabId } = await seatedWith(venue, "Croquettes");
+  const post = (route: string, body: Record<string, string>) =>
+    send(venue.app, venue.cookie, "POST", `/api/working-orders/${tabId}/${route}`, {
+      submissionId: randomUUID(),
+      ...body,
+    });
+  for (const amount of ["3.00", "2.00"]) {
+    expect(
+      await post("payments", {
+        kind: "contribution",
+        amount,
+        ...(amount === "3.00"
+          ? { method: "cash", tendered: amount }
+          : { method: "card", entry: "manual" }),
+        applied: amount,
+        tip: "0.00",
+      }),
+    ).toMatchObject({ status: 200 });
+  }
+  expect(await cancelItemHttp(venue.db, venue.app, venue.cookie, tabId, 1)).toMatchObject({
+    status: 200,
+  });
+  expect(await post("overpaid/keep-as-tip", { overpaid: "5.00" })).toMatchObject({ status: 200 });
+  await inTx(venue, (tx) =>
+    tx.update(payments).set({ cardLast4: "0091" }).where(eq(payments.workingOrderId, tabId)),
+  );
+  const type = "overpaid";
+  expect.soft(await list({ type, q: "0091" })).toMatchObject({
+    total: 1,
+    rows: [
+      {
+        methods: [
+          { method: "card", last4: "0091" },
+          { method: "cash", last4: null },
+        ],
+      },
+    ],
+  });
+  expect
+    .soft(await list({ type, q: "€3.00" }))
+    .toMatchObject({ total: 1, rows: [{ amountMatch: "payment" }] });
+  const options = await inTx(venue, (tx) => readFindBillOptions(tx));
+  expect.soft(options.transactionStaff.map((p) => p.id)).toContain(venue.operatorId);
+  expect(
+    (await inTx(venue, (tx) => readFindBillOptions(tx, () => sql`0`))).transactionStaff,
+  ).toEqual([]);
+  expect(await list({ type, q: "€5.00" })).toMatchObject({
+    total: 1,
+    rows: [
+      {
+        transactionId: `tip:${tabId}`,
+        type: "tip",
+        workingOrderId: tabId,
+        saleId: null,
+        invoiceNumber: null,
+        amount: "5.00",
+        amountMatch: "amount",
+        staff: { name: expect.any(String) },
+        scopeOrderIds: [tabId],
+      },
+    ],
+  });
+  expect(await list({ type, q: "€4.99" })).toMatchObject({ total: 0, rows: [] });
+  expect(await list({ type, page: "1" })).toMatchObject({ total: 1, rows: [] });
+  expect(
+    await inTx(venue, (tx) =>
+      readFindTransactions(tx, query({ type }), (id) => sql`${id} != ${tabId}`),
+    ),
+  ).toMatchObject({ total: 0, rows: [] });
+  const paid = await inTx(venue, (tx) =>
+    tx.select().from(billPayments).where(eq(billPayments.workingOrderId, tabId)),
+  );
+  const cash = paid.find((p) => p.method === "cash")!;
+  const balance = await send(
+    venue.app,
+    venue.cookie,
+    "GET",
+    `/api/working-orders/${tabId}/payments`,
+  );
+  expect(balance.json).toMatchObject({
+    total: "0.00",
+    tips: "5.00",
+    payments: expect.arrayContaining([
+      expect.objectContaining({
+        id: cash.id,
+        refundable: { applied: "0.00", tip: "3.00" },
+        refundNeeds: expect.objectContaining({ tipInCash: "sale.refund" }),
+      }),
+      expect.objectContaining({
+        method: "card",
+        entry: "manual",
+        refundable: { applied: "0.00", tip: "2.00" },
+      }),
+    ]),
+  });
+  const giveCash = (override?: { personId: string; pin: string }) =>
+    send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${tabId}/payments/${cash.id}/refunds`,
+      {
+        submissionId: randomUUID(),
+        appliedAmount: "0.00",
+        tipAmount: "3.00",
+        reason: "Return part of tip",
+        override,
+      },
+    );
+  expect(await giveCash()).toMatchObject({
+    status: 403,
+    json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
+  });
+  const result = await giveCash({ personId: venue.adminId, pin: "1234" });
+  expect(result.json).toMatchObject({ refund: { state: "completed" } });
+  expect((await list({ type })).rows[0]).toMatchObject({
+    amount: "5.00",
+    keptTips: expect.arrayContaining([
+      expect.objectContaining({
+        paymentId: cash.id,
+        amount: "3.00",
+        refundable: "0.00",
+        keptAt: expect.any(String),
+        keptBy: expect.any(String),
+        refunds: [
+          expect.objectContaining({
+            amount: "3.00",
+            method: "cash",
+            by: expect.any(String),
+            at: expect.any(String),
+          }),
+        ],
+      }),
+      expect.objectContaining({
+        paymentId: paid.find((p) => p.method === "card")!.id,
+        amount: "2.00",
+        refundable: "2.00",
+        refunds: [],
+      }),
+    ]),
+  });
+  await inTx(venue, (tx) =>
+    tx.insert(billKeptTips).values({
+      billPaymentId: cash.id,
+      amount: 100,
+      keptBy: venue.supervisorId,
+      keptAt: "2025-01-01T12:00:00.000Z",
+    }),
+  );
+  expect
+    .soft((await inTx(venue, (tx) => readFindBillOptions(tx))).transactionStaff.map((p) => p.id))
+    .toContain(venue.supervisorId);
+  for (const staffId of [venue.supervisorId, venue.operatorId]) {
+    expect
+      .soft(await list({ type, staffId }))
+      .toMatchObject({ total: 1, rows: [{ amount: "6.00" }] });
+  }
+  expect(await list({ type, staffId: venue.adminId })).toMatchObject({ total: 0 });
 });

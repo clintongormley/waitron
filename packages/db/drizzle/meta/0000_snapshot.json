@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "15f6f30e-4c87-40b2-8b00-f28cbc895029",
+  "id": "e0c56222-d0f3-4dbd-9f0f-c40f399a0a67",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -12705,6 +12705,14 @@
           "autoincrement": false,
           "default": 0
         },
+        "kept_tip_amount": {
+          "name": "kept_tip_amount",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
         "reason": {
           "name": "reason",
           "type": "text",
@@ -13076,7 +13084,7 @@
         },
         "refunds_amounts_ck": {
           "name": "refunds_amounts_ck",
-          "value": "typeof(\"refunds\".\"applied_amount\") = 'integer' and typeof(\"refunds\".\"tip_amount\") = 'integer' and \"refunds\".\"applied_amount\" >= 0 and \"refunds\".\"tip_amount\" >= 0 and \"refunds\".\"applied_amount\" + \"refunds\".\"tip_amount\" between 1 and 99999999999999"
+          "value": "typeof(\"refunds\".\"applied_amount\") = 'integer' and typeof(\"refunds\".\"tip_amount\") = 'integer' and \"refunds\".\"applied_amount\" >= 0 and typeof(\"refunds\".\"kept_tip_amount\") = 'integer' and \"refunds\".\"kept_tip_amount\" between 0 and \"refunds\".\"tip_amount\" and \"refunds\".\"applied_amount\" + \"refunds\".\"tip_amount\" between 1 and 99999999999999"
         },
         "refunds_reason_ck": {
           "name": "refunds_reason_ck",

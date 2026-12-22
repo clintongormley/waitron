@@ -8,6 +8,7 @@ import {
   loadPhoneFont,
   menuOpen,
   mountWidget,
+  sizeActionsAsTheTill,
   pageAt,
   PHONE_FONT,
   resetPage,
@@ -28,6 +29,7 @@ import type { TillApi } from "../api/client.js";
 import type { BillRow, BillState, TransactionRow } from "../api/find-bill-types.js";
 const modules = import.meta.glob("./till-find-bill-screen.ts");
 type Screen = HTMLElement & {
+  capabilities: string[];
   api: TillApi;
   active: boolean;
   busy: boolean;
@@ -473,6 +475,141 @@ it("deactivation aborts reads and late responses cannot restore rows; a new visi
   await el.updateComplete;
   await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(2));
 });
+it.each([
+  ["4.00", "0.00"],
+  ["3.00", "1.00"],
+] as const)("opens a Tip with the original payment and a cash reversal of %s", checkTipReversal);
+
+async function checkTipReversal(returned: string, remaining: string) {
+  const keptAt = "2026-12-01T21:41:00Z";
+  const tip = transactionRow({
+    type: "tip",
+    transactionId: "tip:order",
+    workingOrderId: "order",
+    saleId: null,
+    billNumber: 3,
+    invoiceNumber: "A/1043",
+    amount: "4.00",
+    issuedAt: keptAt,
+    keptTips: [
+      {
+        paymentId: "card",
+        amount: "4.00",
+        refundable: remaining,
+        pending: "0.00",
+        keptAt,
+        keptBy: "Ana",
+        refunds: [{ method: "cash", by: "Pat", at: "2026-12-02T09:05:00Z", amount: returned }],
+      },
+    ],
+  });
+  const { el } = await mount(
+    findBillApi(async ({ pathname }) => {
+      if (pathname.endsWith("options")) return json(billOptions);
+      if (pathname === "/api/bills") return json(listPage([]));
+      if (pathname === "/api/working-orders/order/payments")
+        return json({
+          total: "46.00",
+          received: "46.00",
+          tips: "0.00",
+          status: "settled",
+          payments: [
+            {
+              id: "card",
+              method: "card",
+              state: "received",
+              applied: "46.00",
+              tip: "4.00",
+              cardLast4: "4242",
+              receivedAt: "2026-12-01T21:38:00Z",
+            },
+          ],
+        });
+      return json({ ...listPage([tip]), dates: resolvedDates });
+    }),
+  );
+  await ready(el);
+  const button = row(el, "tip:order");
+  expect(button.disabled).toBe(false);
+  expect(words(button.querySelector("[data-amount]"))).toBe("€" + remaining);
+  expect(words(button.querySelector("[data-place]"))).toBe("T3 · Bill 3");
+  await userEvent.click(button);
+  const sheet = () => el.shadowRoot!.querySelector("wt-step-sheet[data-tip]");
+  const payment = () => sheet()?.querySelector("wt-menu-row");
+  await vi.waitFor(() => expect(payment()?.label).toBe("Card ending 4242"));
+  expect(payment()?.description).toBe("22:38");
+  expect(payment()?.value).toBe("€50.00");
+  const text = words(sheet());
+  for (const part of [
+    "T3 · Bill 3",
+    "A/1043",
+    "€46.00",
+    "€50.00",
+    "€4.00",
+    "Ana",
+    "22:41",
+    "Pat",
+    "Pat refunded €" + returned + " in cash",
+    "10:05",
+  ])
+    expect(text).toContain(part);
+  expect(text).not.toContain("Keep as tip");
+  if (remaining === "0.00") expect(text).not.toContain("Refund €");
+  expect(words(sheet()?.querySelector("[data-last]"))).toContain("€" + remaining);
+  expect(text).toContain("receipt A/1043");
+  expect(text).toContain("Ana kept €4.00 as tip, 22:41");
+  await userEvent.click(
+    [...sheet()!.querySelectorAll("wt-button")].find((b) => words(b) === "Close")!,
+  );
+  await vi.waitFor(() => expect(sheet()).toBeNull());
+}
+
+it("Overpaid searches all dates for kept tips including bills without a receipt", async () => {
+  const tip = transactionRow({
+    transactionId: "tip:empty",
+    type: "tip",
+    workingOrderId: "empty",
+    invoiceNumber: null,
+    saleId: null,
+    amount: "4.00",
+    amountMatch: "amount",
+    staff: { id: "staff", name: "Ana" },
+    issuedAt: "2026-12-01T21:41:00Z",
+  });
+  const { el, fetcher } = await mount(
+    findBillApi(async (url) =>
+      json(
+        url.pathname.endsWith("options")
+          ? billOptions
+          : url.pathname === "/api/bills"
+            ? listPage([])
+            : {
+                ...listPage([url.searchParams.get("type") === "overpaid" ? tip : transactionRow()]),
+                dates: resolvedDates,
+              },
+      ),
+    ),
+  );
+  await ready(el);
+  const menu = await openSheet(el, "kind");
+  const option = menu.querySelector<HTMLElement>('[data-choice="overpaid"]');
+  expect(option).not.toBeNull();
+  expect(rowLabel(option!)).toBe("Overpaid");
+  await userEvent.click(option!);
+  await vi.waitFor(() => expect(row(el, "tip:empty")).toBeTruthy());
+  expect(requests(fetcher)[1]!.searchParams.get("preset")).toBe("any");
+  expect(words(daysMenu(el).querySelector('[slot="trigger"]'))).toBe("Any date");
+  const result = row(el, "tip:empty");
+  expect(words(result.querySelector('[data-tag][tone="neutral"]'))).toBe("Tip");
+  expect(words(result.querySelector("[data-way]"))).toContain("Kept as tip by Ana");
+  expect(words(result.querySelector("[data-amount]"))).toBe("€4.00");
+  expect(words(result.querySelector("[data-amount] .hl"))).toBe("€4.00");
+  await choose(el, "yesterday");
+  await pick(el, "kind", "any");
+  await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(4));
+  expect(requests(fetcher)[3]!.searchParams.get("preset")).toBe("yesterday");
+});
+
 it("shows Issued for a custom period and leaves Today on the date button", async () => {
   const { el, fetcher } = await mount();
   await ready(el);
@@ -2181,7 +2318,7 @@ it.each([
     "kind",
     "type",
     "corrective",
-    ["Any kind", "Sale", "Full invoice", "Correction or credit", "Refund"],
+    ["Any kind", "Sale", "Full invoice", "Correction or credit", "Refund", "Overpaid"],
     "Correction or credit",
   ],
 ])(
@@ -3750,3 +3887,408 @@ it("moves keyboard focus to the screen's heading once the retried search choices
     expect(bar.shadowRoot!.activeElement).toBe(bar.shadowRoot!.querySelector("h2")),
   );
 });
+
+const tipActionCases = [
+  "waiting",
+  "balance",
+  "pending",
+  "pending refused",
+  "pending offline",
+  "cash only",
+  "reader only",
+  "manual only",
+];
+it.each(tipActionCases)(
+  "limits kept tip actions on two cards and keeps the pending amount visible (%s)",
+  async (mode) => {
+    const keptAt = "2026-12-01T21:41:00Z";
+    const ids = ["first", "second"];
+    let readFailed = false;
+    let waiting = mode === "waiting";
+    const sent: string[] = [];
+    const { el, fetcher } = await mount(
+      findBillApi(async ({ pathname }) => {
+        if (pathname.endsWith("options")) return json(billOptions);
+        if (pathname === "/api/bills") return json(listPage([]));
+        if (pathname.endsWith("/refunds")) {
+          sent.push(pathname.split("/").at(-2)!);
+          if (sent.length === 2 && mode !== "pending") {
+            if (mode === "pending offline") throw new TypeError("Failed to fetch");
+            return json({ error: { code: "server.waiting_sales" } }, 503);
+          }
+          waiting = true;
+          return json({ refund: { state: "pending" } });
+        }
+        if (pathname.endsWith("/payments"))
+          return json({
+            total: "0.00",
+            status: "settled",
+            payments: ids.map((id) => ({
+              id,
+              method: "card",
+              entry: "reader",
+              state: "received",
+              receivedAt: keptAt,
+              applied: "0.00",
+              tip: "1.00",
+              refunds: mode === "balance" && id === "first" ? [{ state: "pending" }] : [],
+            })),
+          });
+        if (readFailed) return json({}, 500);
+        return json({
+          ...listPage([
+            transactionRow({
+              type: "tip",
+              transactionId: "tip:order",
+              workingOrderId: "order",
+              amount: "2.00",
+              keptTips: ids.map((paymentId) => ({
+                paymentId,
+                keptAt,
+                keptBy: "Ana",
+                amount: "1.00",
+                refunds: [],
+                pending: waiting && paymentId === "first" ? "1.00" : "0.00",
+                refundable: waiting && paymentId === "first" ? "0.00" : "1.00",
+              })),
+            }),
+          ]),
+          dates: resolvedDates,
+        });
+      }),
+    );
+    el.capabilities =
+      mode === "cash only"
+        ? ["take-cash"]
+        : mode === "reader only"
+          ? ["integrated-card-payment"]
+          : mode === "manual only"
+            ? ["hand-keyed-card-payment"]
+            : ["take-cash", "integrated-card-payment"];
+    await ready(el);
+    await userEvent.click(row(el, "tip:order"));
+    const sheet = () => el.shadowRoot!.querySelector("wt-step-sheet[data-tip]");
+    const actions = () =>
+      [...sheet()!.querySelectorAll("wt-button")].filter((b) => words(b).startsWith("Refund €"));
+    await vi.waitFor(() => expect(sheet()?.querySelector("wt-menu-row")).toBeTruthy());
+    if (mode === "waiting") {
+      expect(words(sheet()?.querySelector("[data-last]"))).toContain("€1.00");
+      readFailed = true;
+      await userEvent.click(sheet()!.querySelector<HTMLElement>("[data-check-again]")!);
+      await vi.waitFor(() =>
+        expect(el.shadowRoot!.querySelector("[data-list-error]")).toBeTruthy(),
+      );
+      expect(sheet()?.querySelector("[data-check-again]")).toBeTruthy();
+    }
+    if (mode.startsWith("pending")) {
+      await userEvent.click(actions().find((b) => words(b) === "Refund €2.00 to the card")!);
+      await vi.waitFor(() => expect(words(sheet())).toContain("€1.00 still waiting"));
+      expect(words(sheet())).not.toContain("Nothing was refunded");
+      expect(words(sheet())).toContain("€1.00 is waiting for the card company's answer.");
+      expect(sent).toEqual(["first"]);
+      expect(actions()).toEqual([]);
+      const check = sheet()!.querySelector<HTMLElement>("[data-check-again]");
+      expect(check?.closest("[slot=footer]")).toBeTruthy();
+      expect(check?.getAttribute("variant")).toBe("primary");
+      await userEvent.click(check!);
+      await vi.waitFor(() => expect(sent).toEqual(["first", "first"]));
+      const bodies = fetcher.mock.calls
+        .filter(([url]) => String(url).endsWith("/refunds"))
+        .map(([, init]) => init?.body);
+      expect(bodies[1]).toEqual(bodies[0]);
+      if (mode === "pending refused") {
+        await vi.waitFor(() =>
+          expect(words(sheet())).toContain("No box is taking sales right now."),
+        );
+        expect(words(sheet())).toContain("€1.00 still waiting");
+        expect(words(sheet())).not.toContain("Nothing was refunded");
+      }
+      if (mode === "pending offline") {
+        const cancel = () => sheet()!.querySelector<HTMLElement>("[data-close]");
+        await vi.waitFor(() => expect(cancel()).toBeTruthy());
+        readFailed = true;
+        await userEvent.click(cancel()!);
+        await vi.waitFor(() => expect(sheet()?.querySelector(".form-message")).toBeTruthy());
+        readFailed = false;
+        await userEvent.click(sheet()!.querySelector<HTMLElement>("[data-check-again]")!);
+        await vi.waitFor(() => expect(words(sheet())).toContain("€1.00 still waiting"));
+        expect(sheet()?.querySelector(".form-message")).toBeNull();
+      }
+    }
+    expect(actions().map((b) => words(b))).toEqual(
+      mode === "cash only"
+        ? ["Refund €2.00 in cash"]
+        : mode === "reader only"
+          ? ["Refund €2.00 to the card"]
+          : [],
+    );
+  },
+);
+
+const tipRefundScenarios = [
+  "cash",
+  "card",
+  "manual",
+  "approval",
+  "retry",
+  "lost",
+  "ordinary",
+  "refresh",
+  "refused-list",
+  "refused-balance",
+  "cancel-lost",
+  "offline-back",
+  "offline-cancel",
+  "server-lost",
+  "gateway-lost",
+  "expired",
+  "stale",
+];
+it.each(tipRefundScenarios)(
+  "refunds only the remaining kept shares grouped by payment (%s)",
+  async (mode) => {
+    const lostAnswer = mode === "lost" || mode === "server-lost" || mode === "gateway-lost";
+    if (lostAnswer) await pageAt(1024, 844);
+    if (mode === "cancel-lost") await pageAt(390, 844);
+    const offline = mode.startsWith("offline");
+    const manual = mode === "manual" || mode === "offline-back";
+    const destination = manual || offline || mode === "card" ? "card" : "cash";
+    let resume!: () => void;
+    const sending = new Promise<void>((resolve) => {
+      resume = resolve;
+    });
+    const retrying =
+      mode === "retry" || lostAnswer || mode === "cancel-lost" || mode.startsWith("refused");
+    let failed = false;
+    const keptAt = "2026-12-01T21:41:00Z";
+    const share = (paymentId: string, refundable: string) => ({
+      paymentId,
+      amount: refundable,
+      refundable,
+      pending: "0.00",
+      keptAt,
+      keptBy: "Ana",
+      refunds: [],
+    });
+    const tip = transactionRow({
+      type: "tip",
+      transactionId: "tip:order",
+      workingOrderId: "order",
+      amount: "5.00",
+      keptTips: [share("cash", "3.00"), share("card", "1.50"), share("card", "0.50")],
+    });
+    const { el, fetcher } = await mount(
+      findBillApi(async ({ pathname }) => {
+        if (pathname.endsWith("options")) return json(billOptions);
+        if (pathname === "/api/bills") return json(listPage([]));
+        if (pathname.startsWith("/api/adjustment-approvers"))
+          return json([{ personId: "manager", displayName: "Sam" }]);
+        if (
+          failed &&
+          (mode === "refused-list" ||
+            (mode === "refused-balance" && pathname.endsWith("/payments")))
+        )
+          return json({}, 500);
+        if (pathname.endsWith("/payments"))
+          return json({
+            total: "10.00",
+            received: "10.00",
+            status: "settled",
+            payments: ["cash", "card"].map((id) => ({
+              id,
+              method: id === "cash" ? "cash" : "card",
+              entry: id === "cash" ? null : manual ? "manual" : "reader",
+              state: "received",
+              refundNeeds:
+                mode === "approval"
+                  ? { inCash: "sale.refund", tipInCash: "sale.refund" }
+                  : undefined,
+              applied: id === "card" ? "10.00" : "0.00",
+              tip: id === "cash" ? "3.00" : mode === "ordinary" ? "8.00" : "2.00",
+              receivedAt: keptAt,
+            })),
+          });
+        if (offline && (failed || pathname.endsWith("/refunds")))
+          throw new TypeError("disconnected");
+        if (pathname.endsWith("/refunds") && mode === "expired")
+          return json({ error: { code: "session.required" } }, 401);
+        if (pathname.endsWith("/refunds") && mode === "stale")
+          return json({ error: { code: "bill.refund_exceeds_payment" } }, 422);
+        if (mode === "cash" && pathname.endsWith("/cash/refunds")) await sending;
+        if (retrying && pathname.endsWith("/card/refunds") && !failed) {
+          failed = true;
+          tip.keptTips![0]!.refundable = "0.00";
+          if (mode === "gateway-lost") return json({ error: { code: "server.unavailable" } }, 503);
+          if (mode === "server-lost") return json({ error: { code: "server.internal" } }, 500);
+          if (mode === "lost" || mode === "cancel-lost") throw new TypeError("disconnected");
+          return json({ refund: { state: "failed" } });
+        }
+        if (pathname.endsWith("/refunds")) {
+          if (mode === "refresh") failed = true;
+          return json({ refund: { state: "completed" } });
+        }
+        if (mode === "refresh" && failed) return json({}, 500);
+        return json({ ...listPage([tip]), dates: resolvedDates });
+      }),
+    );
+    el.capabilities = ["take-cash", "integrated-card-payment", "hand-keyed-card-payment"];
+    sizeActionsAsTheTill(el);
+    await ready(el);
+    await userEvent.click(row(el, "tip:order"));
+    const sheet = () => el.shadowRoot!.querySelector("wt-step-sheet[data-tip]");
+    await vi.waitFor(() => expect(sheet()?.querySelector("wt-menu-row")).toBeTruthy());
+    expect(words(sheet()).match(/Kept as tip at the table by Ana, 22:41\./g)).toHaveLength(1);
+    expect(words(sheet()?.querySelector("h2"))).toBe("T3");
+    const logout = vi.fn();
+    el.addEventListener("give-back-signed-out", logout);
+    if (mode === "ordinary")
+      expect(words(sheet()?.querySelector(".bill-order-totals"))).toContain("€21.00");
+    const label = destination === "cash" ? "Refund €5.00 in cash" : "Refund €2.00 to the card";
+    expect(words(sheet())).toContain(
+      "A cash refund needs Give cash refunds, or a PIN from someone who has it.",
+    );
+    expect(words(sheet())).toContain(label);
+    expect(words(sheet()?.querySelector("[slot=footer]"))).toBe("Close");
+    expect(sheet()!.querySelector(".tip-actions wt-button")!.getBoundingClientRect().height).toBe(
+      52,
+    );
+    await userEvent.click(
+      [...sheet()!.querySelectorAll("wt-button")].find((b) => words(b) === label)!,
+    );
+    if (offline) {
+      const leave = () =>
+        sheet()!.querySelector<HTMLElement>(manual ? "[data-terminal-back]" : "[data-close]");
+      await vi.waitFor(() => expect(leave()).toBeTruthy());
+      expect.soft(leave()!.getBoundingClientRect().height).toBe(52);
+      failed = true;
+      await userEvent.click(leave()!);
+      await vi.waitFor(() =>
+        expect(sheet()?.querySelector(".form-message")?.textContent).toContain(
+          "The box did not answer.",
+        ),
+      );
+      expect(leave()).toBeNull();
+      expect(sheet()!.querySelector(".tip-actions wt-button")).toBeNull();
+      failed = false;
+      await userEvent.click(sheet()!.querySelector<HTMLElement>("[data-check-again]")!);
+      await vi.waitFor(() => expect(words(sheet())).toContain(label));
+      expect(fetcher.mock.calls.filter(([url]) => String(url).endsWith("/refunds"))).toHaveLength(
+        manual ? 0 : 1,
+      );
+      return;
+    }
+    if (mode === "manual") {
+      await vi.waitFor(() => expect(sheet()?.querySelector("[data-terminal]")).toBeTruthy());
+      const record = () => sheet()!.querySelector<HTMLElement>("[data-record]")!;
+      await userEvent.click(record());
+      expect(sheet()!.querySelector("[data-terminal-error]")).toBeTruthy();
+      sheet()!
+        .querySelector("wt-switch")!
+        .dispatchEvent(new CustomEvent("wt-change", { detail: { checked: true } }));
+      await el.updateComplete;
+      await userEvent.click(record());
+    }
+    if (mode === "approval") {
+      const approval = () => el.shadowRoot!.querySelector("till-supervisor-override-dialog");
+      await vi.waitFor(() => expect(approval()).toBeTruthy());
+      expect(fetcher.mock.calls.filter(([url]) => String(url).endsWith("/refunds"))).toHaveLength(
+        0,
+      );
+      approval()!.dispatchEvent(
+        new CustomEvent("override-confirm", { detail: { personId: "manager", pin: "1234" } }),
+      );
+    }
+    if (mode === "cash") {
+      try {
+        expect(sheet()).toHaveProperty("busy", true);
+        for (const button of sheet()!.querySelectorAll("wt-button"))
+          expect(button).toHaveProperty("loading", words(button) === label);
+      } finally {
+        resume();
+      }
+    }
+    if (mode === "expired") {
+      await vi.waitFor(() => expect(logout).toHaveBeenCalledOnce());
+      return;
+    }
+    if (mode === "stale") {
+      await vi.waitFor(() => expect(words(sheet())).toContain("The refundable tip has changed."));
+      expect(getComputedStyle(sheet()!.querySelector(".form-message")!).marginTop).toBe("16px");
+      return;
+    }
+    if (mode.startsWith("refused")) {
+      await vi.waitFor(() =>
+        expect(words(sheet()?.querySelector(".form-message"))).toContain("The refund failed"),
+      );
+      expect(words(sheet())).toContain("Give the customer €3.00 in cash.");
+      return;
+    }
+    if (mode === "cancel-lost") {
+      await vi.waitFor(() => expect(sheet()?.querySelector("[data-lost]")).toBeTruthy());
+      expect(sheet()?.querySelector("wt-form-actions")?.hasAttribute("stacked")).toBe(true);
+      await userEvent.click(sheet()!.querySelector<HTMLElement>("[data-close]")!);
+      await vi.waitFor(() => expect(words(sheet())).toContain("Give the customer €3.00 in cash."));
+      return;
+    }
+    if (lostAnswer) {
+      await vi.waitFor(() => expect(sheet()?.querySelector("[data-lost]")).toBeTruthy());
+      expect(words(sheet()?.querySelector("[data-lost]"))).toContain("€2.00");
+      expect(sheet()?.querySelector("wt-form-actions")).toHaveProperty(
+        "error",
+        expect.stringContaining("The box did not answer"),
+      );
+      expect(getComputedStyle(sheet()!.querySelector("[data-lost] .total")!).fontWeight).toBe(
+        "600",
+      );
+      expect(sheet()?.querySelector("wt-form-actions")?.hasAttribute("stacked")).toBe(false);
+      expect(requests(fetcher)).toHaveLength(1);
+      await userEvent.click(sheet()!.querySelector<HTMLElement>("[data-send-again]")!);
+    } else if (retrying) {
+      const retry = () =>
+        [...sheet()!.querySelectorAll("wt-button")].find(
+          (b) => words(b) === "Refund €2.00 in cash",
+        );
+      await vi.waitFor(() => expect(retry()).toBeTruthy());
+      expect(words(sheet()?.querySelector("[data-outcome]"))).toContain("€3.00 refunded in cash");
+      await userEvent.click(retry()!);
+    }
+    await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(mode === "retry" ? 3 : 2));
+    await vi.waitFor(() => expect(sheet()?.querySelector("[data-completed]")).toBeTruthy());
+    const outcome = words(sheet()?.querySelector("[data-outcome]"));
+    if (destination === "cash")
+      expect(outcome).toContain(
+        `Give the customer ${mode === "retry" ? "€2.00" : "€5.00"} in cash.`,
+      );
+    else
+      expect(outcome).toContain(
+        mode === "manual"
+          ? "€2.00 refunded on the separate card terminal"
+          : "€2.00 refunded on the card",
+      );
+    const payouts = fetcher.mock.calls
+      .filter(([url]) => String(url).endsWith("/refunds"))
+      .map(([url, init]) => ({
+        payment: String(url).split("/").at(-2),
+        ...(JSON.parse(String(init?.body)) as Record<string, unknown>),
+      }));
+    for (const payout of payouts) expect(payout).toHaveProperty("keptTip", true);
+    if (mode === "approval")
+      for (const payout of payouts)
+        expect(payout).toMatchObject({ override: { personId: "manager", pin: "1234" } });
+    if (lostAnswer) expect(payouts[2]).toEqual(payouts[1]);
+    if (mode === "manual") expect(payouts[0]).toHaveProperty("manualConfirmed", true);
+    expect(payouts.map((p) => p.payment)).toEqual(
+      retrying ? ["cash", "card", "card"] : destination === "cash" ? ["cash", "card"] : ["card"],
+    );
+    expect(payouts.at(-1)).toMatchObject({
+      appliedAmount: "0.00",
+      tipAmount: "2.00",
+      submissionId: expect.any(String),
+    });
+    expect(payouts.at(-1)).toHaveProperty("payment", "card");
+    if (destination === "cash") {
+      expect(payouts[0]).toMatchObject({ appliedAmount: "0.00", tipAmount: "3.00" });
+      expect(payouts[1]).toHaveProperty("cashInstead", true);
+    } else expect(payouts[0]).not.toHaveProperty("cashInstead");
+  },
+);

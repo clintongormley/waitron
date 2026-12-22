@@ -1,3 +1,4 @@
+import { remainingKeptTip } from "./kept-tip-shares.js";
 import { assertStillSignedIn } from "./till-session.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import { and, eq } from "drizzle-orm";
@@ -65,6 +66,7 @@ export interface BillRefundRequest {
   tipAmount: string;
   reason: string;
   overpaid?: true;
+  keptTip?: true;
   /** The PIN of a person holding the permission the refund needs, for an operator who lacks it. */
   override?: Override;
   /** Staff confirms the refund has already completed on the standalone card terminal. */
@@ -384,6 +386,17 @@ export async function refundPayment(
             });
         }
 
+        // A second till can still show the old Keep after a payout. The
+        // payment's ordinary tip must never cover that second request.
+        if (req.keptTip) {
+          const remaining = await remainingKeptTip(tx, paymentId);
+          if (applied !== 0 || tip !== remaining)
+            throw new AppError("bill.refund_exceeds_payment", {
+              paymentId,
+              applied: ZERO,
+              tip: centsToDecimal(remaining),
+            });
+        }
         const parent = await refundParentOf(tx, paymentId);
         if (parent.kind === "tender") {
           const refund = await refundThroughTender(
@@ -430,7 +443,15 @@ export async function refundPayment(
               : await billCardRefundRemaining(tx, payment, provided, held.netApplied, held.netTip);
         const appliedLimit = decimalToCents(refundable);
         const tipLimit = decimalToCents(refundableTip);
-        if (!refundAmountsFit(applied, tip, appliedLimit, tipLimit)) {
+        // The same card may also have an ordinary tip. Return just the
+        // remaining Keep without touching that tip or the meal.
+        const returnsKeptTip =
+          applied === 0 &&
+          tip > 0 &&
+          (req.keptTip
+            ? tip <= tipLimit
+            : tip < tipLimit && tip === (await remainingKeptTip(tx, paymentId)));
+        if (!returnsKeptTip && !refundAmountsFit(applied, tip, appliedLimit, tipLimit)) {
           throw new AppError("bill.refund_exceeds_payment", {
             paymentId,
             applied: centsToDecimal(appliedLimit),

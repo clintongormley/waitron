@@ -1056,6 +1056,14 @@ for (const locale of ["en", "es"] as const) {
       expected[phase].tables.unpaid_departures!.columns.find(
         (column) => column.name === "party_id",
       )!.notnull = 0;
+      const tipIndex = refundRows.columns.findIndex((column) => column.name === "tip_amount");
+      refundRows.columns.splice(tipIndex + 1, 0, {
+        name: "kept_tip_amount",
+        type: "INTEGER",
+        notnull: 1,
+        dflt_value: "0",
+        pk: 0,
+      });
       refundRows.columns.push({
         name: "drawer_opened_at",
         type: "TEXT",

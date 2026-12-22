@@ -291,7 +291,10 @@ async function foundOn(day: string, q: string): Promise<string[]> {
       parseTransactionsQuery(new URLSearchParams({ preset: "custom", from: day, to: day, q })),
     ),
   );
-  return found.rows.map((row) => row.invoiceNumber);
+  return found.rows.map((row) => {
+    if (row.invoiceNumber === null) throw new Error("Expected an invoiced transaction");
+    return row.invoiceNumber;
+  });
 }
 
 /** Pays `amount` of the bill, then gives `back` of it back through the refund route. */

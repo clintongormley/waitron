@@ -101,6 +101,7 @@ export function parseTransactionsQuery(params: URLSearchParams): TransactionsQue
     "receipt-credit",
     "refund",
     "corrective",
+    "overpaid",
   ]);
   return {
     ...base(params),
