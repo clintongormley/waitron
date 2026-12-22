@@ -1,7 +1,6 @@
 import { mailLanguage, mailWords } from "./i18n/mail-words.js";
-import { formatAbsoluteTime, formatZoneName } from "@waitron/shared";
+import { formatAbsoluteTime, formatZoneName, shownRoleName } from "@waitron/shared";
 import { ACCOUNT_EMAIL_WORDS } from "./i18n/account-email.js";
-import { emailRoleName } from "./i18n/role-membership-email.js";
 import type { MailMessage } from "./mail-sender.js";
 import type { AccountActionPurpose, BuiltInRoleKey } from "@waitron/identity";
 
@@ -14,6 +13,7 @@ export interface AccountEmail {
   codeExpiresAt: string;
   expiresAt: string;
   locale: string;
+  customRoles?: AccountEmail["roles"];
   roles?: readonly { builtInKey: BuiltInRoleKey | null; name: string | null }[];
 }
 
@@ -80,8 +80,8 @@ export function composeAccountEmail(
         .join("\n"),
     };
   }
-  const roleNames = (message.roles ?? []).map((role) =>
-    role.builtInKey === null ? role.name! : emailRoleName(role.builtInKey, message.locale),
+  const roleNames = (message.roles ?? []).map(
+    (role) => shownRoleName(role, message.customRoles ?? [], message.locale).label,
   );
   const rolesLine = roleNames.length === 0 ? undefined : copy.yourRoles(roleNames.join(", "));
   if (message.purpose === "invitation") {

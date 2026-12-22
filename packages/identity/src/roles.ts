@@ -18,6 +18,13 @@ import { queueRoleMembershipMail } from "./role-mail.js";
 
 export const BUILT_IN_ROLE_KEYS = ["staff", "supervisor", "manager", "admin"] as const;
 
+export async function readCustomRoleNames(tx: Transaction) {
+  return tx
+    .select({ builtInKey: roles.builtInKey, name: roles.name })
+    .from(roles)
+    .where(isNull(roles.builtInKey));
+}
+
 function byAccessRoleOrder(locale: string) {
   return (
     a: { builtInKey: BuiltInRoleKey | null; name: string | null },

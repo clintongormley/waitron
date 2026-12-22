@@ -1,4 +1,6 @@
-import { seedPersons } from "@waitron/identity/test/person-rows.js";
+import { BUILT_IN_LABEL, PERSON_ROLE_NAMES, pickStaffText } from "@waitron/shared";
+import { mailLanguage, mailWords } from "./i18n/mail-words.js";
+import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import { randomUUID, randomInt } from "node:crypto";
 import { sql } from "drizzle-orm";
@@ -496,6 +498,29 @@ describe("account mail owner", () => {
         .mock.calls.every((c) => !JSON.stringify(c).includes("person@example.test")),
     ).toBe(true);
   });
+  it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
+    "distinguishes both roles in one invitation in %s",
+    async (locale) => {
+      const name = pickStaffText(PERSON_ROLE_NAMES.manager, locale);
+      const qualified = name + " (" + pickStaffText(BUILT_IN_LABEL, locale).toLowerCase() + ")";
+      await suite.db.insert(roles).values({ id: "custom", name, nameFolded: name.toLowerCase() });
+      await suite.db.run(
+        sql`update persons set status='pending', locale=${locale} where id=${personId}`,
+      );
+      await setBuiltInRoleForTest(suite.db, personId, "manager");
+      await suite.db.insert(personRoles).values({ personId, roleId: "custom" });
+      const send = vi.fn(deps.send!);
+      for (const names of [qualified + ", " + name, qualified]) {
+        await queue("invitation");
+        await runMailPass({ ...deps, send });
+        const line = mailWords(ACCOUNT_EMAIL_WORDS, mailLanguage(locale)).yourRoles(names);
+        const message = send.mock.calls.at(-1)![1];
+        expect(message.text).toContain("\n" + line + "\n");
+        expect(message.html).toContain("<p>" + line + "</p>");
+        await suite.db.run(sql`delete from person_roles where role_id='custom'`);
+      }
+    },
+  );
   it("lists the roles the person holds when the invitation is sent, and none in a reset", async () => {
     await suite.db.run(sql`update persons set status='pending' where id=${personId}`);
     await queue("invitation");

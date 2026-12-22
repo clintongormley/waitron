@@ -1,11 +1,12 @@
 import { expect, it } from "vitest";
-import { emailRoleName, ROLE_MEMBERSHIP_EMAIL_WORDS } from "./role-membership-email.js";
+import { shownRoleName } from "@waitron/shared";
+import { ROLE_MEMBERSHIP_EMAIL_WORDS } from "./role-membership-email.js";
 
 function names(locale: string) {
   return Object.fromEntries(
     (["staff", "supervisor", "manager", "admin"] as const).map((key) => [
       key,
-      emailRoleName(key, locale),
+      shownRoleName({ builtInKey: key, name: null }, [], locale).label,
     ]),
   );
 }

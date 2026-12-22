@@ -66,7 +66,7 @@ their full text.
   In Content and images, recheck «Pas del menú» in Translations against «Ordre dels plats» in navigation and «ordre de plat» on Courses.
   The English and Spanish Modifiers guides use a different unit label from the Dashboard. Match the weight or volume setting in the Dashboard.
 - **C125 release checks for staff languages.** Once `SUPPORTED_LOCALE_CODES` includes the language, check that
-  `/management-api/staff/page` sorts by displayed roles and statuses. Invitation and role-change emails use the shared role names. Check the translated messages and exports.
+  `/management-api/staff/page` sorts by displayed roles and statuses. Local invitations and role-change emails mark a built-in role when a custom role has the same name in the recipient’s language. Check the translated messages and exports.
   Check the staged Catalan and Valencian wording in Dashboard Staff roles, staffing needs, the rota, Hours, approvals and My schedule. Both previews also cover cancellation and discount reasons, the adjustment report and Bookings.
   On the Modules screen, both previews cover module names, filters, on/off controls, restart messages, Disconnect and the Stripe and SumUp connection forms.
   Before release, check regional Cloud templates and delivery with the provider. For all three regional languages, Cloud account notices request English. Cloud certificate reminders request Spanish at Spanish-language venues and English elsewhere.
