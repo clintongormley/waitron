@@ -18,12 +18,12 @@ Si tens un problema al tauler i en vols conservar un fitxer, tria la bafarada am
 d’exclamació de la barra superior (**Informa d’un problema**). També ho pots fer abans d’iniciar
 la sessió. Si no veus el botó, obri el tauler per HTTPS.
 
-Amb la sessió iniciada i connexió, obri **Detalls tècnics** per a revisar el fitxer. Prem **Informa d’un problema** per a guardar-lo en el servidor per als responsables i administradors. Abans d’iniciar la sessió o sense connexió, només el pots descarregar. L’enviament a Cloud és un pas a banda després de guardar-lo.
+Amb la sessió iniciada i connexió, obri **Detalls tècnics** per a revisar el fitxer. Prem **Informa d’un problema** per a guardar-lo en el servidor per als responsables i administradors. Abans d’iniciar la sessió, sense connexió o amb accés només per a inspeccionar factures, només el pots descarregar. L’enviament a Cloud és un pas a banda després de guardar-lo.
 
 Durant la configuració, tria **Informa d’un problema** a la capçalera. Pots conservar l’informe
 encara que el servidor no responga o la pàgina oberta perda la connexió.
 
-Si veus **Envia a Waitron Cloud**, revisa l’annex abans d’enviar-lo. Inclou els codis d’error,
+Abans de guardar, obri **Detalls tècnics** per a revisar l’annex per a Cloud si està disponible. Inclou els codis d’error,
 la versió de Waitron i dades bàsiques de la instal·lació. El servidor t’indica si Cloud l’ha
 rebut o si ho tornarà a provar. Si hi afiges una descripció, queda al servidor perquè la
 revise un administrador. Si ets administrador, pots enviar directament la teua descripció.

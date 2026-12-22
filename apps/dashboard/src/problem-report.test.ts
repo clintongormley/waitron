@@ -314,7 +314,7 @@ it.each([
       expect(init.body).toBe(text ? JSON.stringify({ description: text }) : undefined);
       return Response.json({ delivery: "sent", description: result });
     });
-    const { dialog } = await fixture(api);
+    const { el, dialog } = await fixture(api);
     if (text) await describeProblem(dialog, text);
     await expect
       .poll(
@@ -337,6 +337,15 @@ it.each([
     await expect
       .poll(() => dialog.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim())
       .toBe(status);
+    const online = vi.spyOn(navigator, "onLine", "get");
+    for (const connected of [false, true]) {
+      online.mockReturnValue(connected);
+      window.dispatchEvent(new Event(connected ? "online" : "offline"));
+      await el.updateComplete;
+      await dialog.updateComplete;
+      expect(dialog.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim()).toBe(status);
+      expect(dialog.shadowRoot!.querySelector("[data-send]")).toBeNull();
+    }
     expect(urls).toEqual([
       "GET /management-api/problem-reports/preview",
       "POST /management-api/problem-reports",
@@ -378,16 +387,13 @@ it("reports a Spanish dashboard's language as Spanish", async () => {
   expect(data(preview(dialog)).client.locale).toBe("es");
 });
 
-it("keeps the Dashboard preview for download and retry when the session expires", async () => {
+it("keeps the Dashboard preview for download and retry when the box refuses the save", async () => {
   const files: unknown[] = [];
   const api = new DashboardApi("", async (_, init) => {
     if (init.method === "GET") return Response.json({ available: false });
     files.push(JSON.parse(String(init.body)));
     return files.length === 1
-      ? Response.json(
-          { error: { code: "management_session.expired", params: {} } },
-          { status: 401 },
-        )
+      ? Response.json({ error: { code: "problem_report.conflict", params: {} } }, { status: 409 })
       : Response.json({});
   });
   const { dialog } = await fixture(api);

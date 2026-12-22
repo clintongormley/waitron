@@ -2668,7 +2668,7 @@ export class DashboardApp extends LitElement {
                 <wt-help-switch data-test="help-switch" label=${t("help.label")}></wt-help-switch>
                 <dashboard-problem-report
                   data-test="problem-report"
-                  .api=${this.api}
+                  .api=${this.#confinedToInvoices() ? undefined : this.api}
                   .navigationScreens=${REPORT_SCREENS}
                 ></dashboard-problem-report>
                 ${keyed(

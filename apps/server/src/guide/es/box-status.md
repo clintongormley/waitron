@@ -11,11 +11,11 @@ registro del servidor, usa **Diagnóstico**.
 Para guardar un archivo sobre un problema del panel, elige el botón con un bocadillo y un signo de exclamación
 en la barra superior (**Informar de un problema**). También puedes hacerlo antes de iniciar sesión.
 Abre el panel por HTTPS si no aparece el botón.
-Con la sesión iniciada y conexión, abre **Detalles técnicos** para revisar el archivo. Pulsa **Informar de un problema** para guardarlo en el servidor para los encargados y administradores. Antes de iniciar sesión o sin conexión, solo puedes descargarlo. El envío a Cloud es un paso aparte después de guardarlo.
+Con la sesión iniciada y conexión, abre **Detalles técnicos** para revisar el archivo. Pulsa **Informar de un problema** para guardarlo en el servidor para los encargados y administradores. Antes de iniciar sesión, sin conexión o con acceso solo para inspeccionar facturas, solo puedes descargarlo. El envío a Cloud es un paso aparte después de guardarlo.
 
 Durante la configuración, elige **Informar de un problema** en la cabecera de la página. Puedes
 guardar un informe aunque el servidor no responda o esta página ya abierta pierda la conexión.
-Si aparece **Enviar a Waitron Cloud**, revisa el informe adjunto antes de enviarlo. Incluye
+Antes de guardar, abre **Detalles técnicos** para revisar el informe adjunto para Cloud si está disponible. Incluye
 códigos de error, la versión de Waitron y datos básicos de la instalación. El servidor te indica
 si Cloud lo ha recibido o si volverá a intentar enviarlo. Si añades una descripción, queda
 pendiente de que un administrador la revise en el servidor. Si eres administrador, puedes

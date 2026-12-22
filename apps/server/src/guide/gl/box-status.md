@@ -10,12 +10,12 @@ un responsable ou un administrador pode facelo aquí. Para ler o rexistro de act
 Para gardar un ficheiro sobre un problema no panel, preme a icona de conversa cun signo de exclamación
 na barra superior (**Informa dun problema**). Tamén podes facelo antes de iniciar sesión.
 Se non ves o botón, abre o panel por HTTPS.
-Coa sesión iniciada e con conexión, abre **Detalles técnicos** para revisar o ficheiro. Preme **Informa dun problema** para gardalo no servidor para os responsables e administradores. Antes de iniciar sesión ou sen conexión, só podes descargalo. O envío a Cloud é un paso á parte despois de gardalo.
+Coa sesión iniciada e con conexión, abre **Detalles técnicos** para revisar o ficheiro. Preme **Informa dun problema** para gardalo no servidor para os responsables e administradores. Antes de iniciar sesión, sen conexión ou con acceso só para inspeccionar facturas, só podes descargalo. O envío a Cloud é un paso á parte despois de gardalo.
 
 Durante a configuración, escolle **Informa dun problema** na cabeceira. Podes gardar un informe
 mesmo se o servidor non responde ou se a páxina que xa tes aberta perde a conexión.
 
-Se ves **Envía a Waitron Cloud**, revisa o anexo para Cloud antes de envialo. Inclúe os códigos de erro,
+Antes de gardar, abre **Detalles técnicos** para revisar o anexo para Cloud se está dispoñible. Inclúe os códigos de erro,
 a versión de Waitron e datos básicos da instalación. O servidor indica se Cloud o recibiu ou se
 volverá tentar envialo. Se engades unha descrición, queda no servidor ata que a revise un administrador.
 Se es administrador, podes enviar directamente a túa propia descrición.

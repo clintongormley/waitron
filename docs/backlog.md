@@ -778,6 +778,10 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
 
 _Formerly A5, and the logging part of A9._ Detail: [backlog/alerts.md](backlog/alerts.md).
 
+- **A982. Problem reports.** Combine Cloud descriptions and local reports in one list after
+  the drawing is agreed. Automatic crash and freeze reports and forwarding to GitHub through
+  Waitron Cloud remain open. [Decisions](backlog/alerts.md#logging-diagnostics--one-touch-bug-report-a9-slice-1-landed-192).
+
 ### Working time and staff
 
 _Formerly A10; part of A9._ Detail: [backlog/workforce.md](backlog/workforce.md).

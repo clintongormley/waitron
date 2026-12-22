@@ -122,6 +122,11 @@ export class WtReportDialog extends LitElement {
     if (!changed.has("open") && !changed.has("cloud")) return;
     this.cloudRequest?.abort();
     if (changed.has("open")) this.localState = undefined;
+    else if (
+      this.localState === "saved" &&
+      (this.delivery === "sent" || this.delivery === "queued")
+    )
+      return;
     else if (this.localState === "saving") this.localState = "failed";
     this.cloudPreview = undefined;
     this.delivery = undefined;

@@ -23,13 +23,12 @@ separate follow-ups.
 
 **2026-12-22 update:** The watcher cleared the [local report plan](../superpowers/plans/2026-12-22-k-a982-s2-reports.md)
 for Slice 2. Keep the preview in a file on the box for manager review, outside backups. The plan
-replaces the proposed table and server log collection below. The owner approved the revised drawings on 22 December 2026.
+replaces the October proposal for a table and server log collection. The owner approved the revised drawings on 22 December 2026.
 Signed-in staff can save the till or Dashboard preview on the box. Managers can open, download
 and delete it in Diagnostics. Setup stays download-only. Cloud descriptions still have their
 own administrator review. Combining the lists waits for a drawing (watcher, 22 December 21:09).
 
-- **Slice 3 — triage and forwarding.** A dashboard _Problem reports_ screen and automated GitHub-issue
-  creation (through Waitron Cloud — see below).
+- **Slice 3 — triage and forwarding.** Automate GitHub issue creation through Waitron Cloud.
 - **Owner decisions 2026-09-24 — crash and freeze reports, and where reports go.** These extend
   Slices 2 and 3 and replace one part of Slice 3; design them together before building:
   - **Reports go to Waitron Cloud, which files the GitHub issue.** The box holds no GitHub
