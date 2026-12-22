@@ -21,17 +21,16 @@ their full text.
   cover all pages. Check the till link to [Table service](../../apps/server/src/guide/gl/table-service.md)
   at `#pay-window` after reload in the release build. Check Setup’s
   link to `email#test-results` when Galician is selectable. Match the Modules guide to the
-  recovery buttons and accountant workbook headings when those have Galician wording.
+  recovery buttons when those have Galician wording.
   Check Dashboard links to Servers, Backups and Backup recovery and the Products course link.
   Check Dashboard links to Sales, Invoices, Box status and the AEAT certificate guide.
   Check both Setup links to the AEAT certificate guide.
-  Match the sheet names in Invoices to the Galician corrections workbook before release.
   Match the two choices at the end of Box status to the Galician startup waiting page before release.
   Preview Appearance, Content and images, and Modifiers locally. Check Users, Opening hours,
   Time zone and Data protection against the final staff, privacy and account labels.
-  Before offering Galician, match the Users guide to the Galician hours PDF headings for
-  day approval and adjustments from earlier months. Check the language of `README.txt`
-  in staff and invoice customer downloads against the guide too.
+  Check [staff downloads](../superpowers/plans/2026-12-22-g-a2064-exports.md) with Galician
+  selected in the release build. An older box that does not recognise `gl-ES` can refuse
+  the request for its workbook. Decide whether Galicia should default to Galician or Spanish.
   Before offering Galician, decide which language to use for the signed emergency switch
   declaration. The Galician preview sends it in English.
   The public recovery page still selects English or Spanish. Check regional language names

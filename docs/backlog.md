@@ -861,7 +861,8 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   sales page and drawer close ticket, and the working-time record, personal-data and copied bills
   downloads have staged Catalan and Valencian wording; a downloaded problem report records either
   language.
-  The [Galician recovery pack cover](superpowers/plans/2026-12-22-g-a2064-exports.md) is staged for preview.
+  The [Galician staff downloads and recovery pack cover](superpowers/plans/2026-12-22-g-a2064-exports.md)
+  are staged for preview. The Hours download needs Galician enabled on the server.
   Complete the C125 release checks before offering Galician, including a reload with
   Galician saved as the staff language.
   [Detail](backlog/languages.md#bundle-regional-languages)
