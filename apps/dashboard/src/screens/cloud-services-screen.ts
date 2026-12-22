@@ -299,18 +299,19 @@ export class CloudServicesScreen extends LitElement {
                 variant="primary"
                 .disabled=${this.recoveryBusy}
                 @click=${async () => {
-                  this.recoveryNotice = undefined;
+                  this.recoveryActionError = this.recoveryNotice = undefined;
                   await this.#loadRecovery();
                   await this.updateComplete;
                   if (
                     (document.activeElement === document.body ||
                       this.shadowRoot?.activeElement?.id === "recovery-load") &&
-                    this.recoveryReadError &&
-                    dashboardReadError(this.recoveryReadError.error).unreachable
+                    this.recoveryReadError
                   )
                     this.shadowRoot
                       ?.querySelector<HTMLElement>(
-                        "h1 + [data-first-read-failed] [data-first-read-retry]",
+                        dashboardReadError(this.recoveryReadError.error).unreachable
+                          ? "h1 + [data-first-read-failed] [data-first-read-retry]"
+                          : "#recovery-load ~ [data-first-read-failed] [data-first-read-retry]",
                       )
                       ?.focus();
                 }}

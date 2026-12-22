@@ -1824,6 +1824,7 @@ export const en = {
   "email.to": "To",
   "email.open_link": "Open account link",
   "email.settings.heading": "Mail server",
+  "email.settings.load_error": "The mail server settings could not be loaded.",
   "email.cloud.enable": "Enable Cloud staff email",
   "email.cloud.check": "Check Cloud staff email",
   "email.cloud.approve":
@@ -6291,7 +6292,7 @@ export const es: Record<StringKey, string> = {
   "cloud.emergency_nobody": "Nadie",
   "cloud.recovery_load_error": "No se pudieron cargar las solicitudes de recuperación.",
   "cloud.billing_load_error": "No se pudieron cargar los detalles de tu plan.",
-  "cloud.emergency_load_error": "No se pudieron cargar los detalles del inicio de emergencia.",
+  "cloud.emergency_load_error": "No se pudieron cargar los detalles del arranque de emergencia.",
   "cloud.emergency_people_unavailable":
     "No se pudo cargar la lista de personas que pueden iniciar el local.",
   "cloud.menu_permission":
@@ -7223,6 +7224,7 @@ export const es: Record<StringKey, string> = {
   "email.to": "Para",
   "email.open_link": "Abrir enlace de cuenta",
   "email.settings.heading": "Servidor de correo",
+  "email.settings.load_error": "No se pudieron cargar los ajustes del servidor de correo.",
   "email.cloud.enable": "Activar el correo del personal en Cloud",
   "email.cloud.check": "Comprobar el correo del personal en Cloud",
   "email.cloud.approve":

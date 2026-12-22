@@ -67,6 +67,7 @@ export class EmailSettingsPanel extends LitElement {
         gap: var(--wt-space-2);
       }
       .actions + .actions {
+        row-gap: var(--wt-space-3);
         margin-block-start: var(--wt-space-3);
         align-items: center;
       }
@@ -263,7 +264,7 @@ export class EmailSettingsPanel extends LitElement {
             ? nothing
             : this.#firstRead.render()
       }
-      ${this.readError && !spokenFor ? dashboardReadNotice(this.readError.error, () => this.#load()) : nothing}
+      ${this.readError && !spokenFor ? dashboardReadNotice(this.readError.error, () => this.#load(), t("email.settings.load_error")) : nothing}
       ${
         this.editor
           ? keyed(

@@ -65,12 +65,12 @@ export class DailyReportMailForm extends LitElement {
     this.#scope?.dispose();
     this.#scope = undefined;
     this.draft = undefined;
+    this.readError = undefined;
     this.saving = false;
     super.disconnectedCallback();
   }
 
   async #load(): Promise<void> {
-    this.readError = undefined;
     this.error = undefined;
     const generation = ++this.#generation;
     try {
@@ -78,6 +78,7 @@ export class DailyReportMailForm extends LitElement {
         this.api.background ?? this.api
       ).getDailyReportSettings();
       if (generation !== this.#generation) return;
+      this.readError = undefined;
       this.recipients = recipients;
       this.draft = {
         enabled,

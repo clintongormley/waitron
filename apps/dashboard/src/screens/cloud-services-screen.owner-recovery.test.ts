@@ -327,7 +327,7 @@ it("keeps Cancel and Escape from suggesting withdrawal while a decision sends", 
   await expect.poll(() => f.el.shadowRoot!.textContent).toContain("Cloud recorded the approval");
 });
 
-it("keeps a decision failure visible alongside a new read's administrator sign-in", async () => {
+it("clears a decision failure on a fresh load and offers administrator sign-in", async () => {
   const f = await fixture();
   await expect.poll(() => f.find("recovery-load")).not.toBeNull();
   await userEvent.click(f.find("recovery-load"));
@@ -353,13 +353,17 @@ it("keeps a decision failure visible alongside a new read's administrator sign-i
   );
   await userEvent.click(f.find("recovery-cancel"));
   await closed;
+  const section = f.find("recovery-load").closest("section")!;
+  const decision = () => section.querySelector(".form-message[role=alert]")?.textContent?.trim();
+  expect(decision()).toBe(codeMessage("cloud.unavailable"));
   await userEvent.click(f.find("recovery-load"));
   await expect
     .poll(() => f.el.shadowRoot!.textContent)
     .toContain(codeMessage("cloud.owner_recovery_admin_required"));
-  const section = f.find("recovery-load").closest("section")!;
-  const decision = () => section.querySelector(".form-message[role=alert]")?.textContent?.trim();
-  expect(decision()).toBe(codeMessage("cloud.unavailable"));
+  expect
+    .soft(f.el.shadowRoot!.activeElement)
+    .toBe(section.querySelector("[data-first-read-retry]"));
+  expect.soft(decision()).toBeUndefined();
   expect(f.find("recovery-sign-in")).not.toBeNull();
   f.answer(async () =>
     Response.json({ error: { code: "cloud.unavailable", params: {} } }, { status: 503 }),
@@ -368,7 +372,7 @@ it("keeps a decision failure visible alongside a new read's administrator sign-i
   await expect
     .poll(() => section.querySelector("[data-first-read-failed]")?.textContent)
     .toContain(codeMessage("cloud.unavailable"));
-  expect(decision()).toBe(codeMessage("cloud.unavailable"));
+  expect(decision()).toBeUndefined();
 });
 
 it("says when no recovery request is waiting with the shared empty sentence", async () => {

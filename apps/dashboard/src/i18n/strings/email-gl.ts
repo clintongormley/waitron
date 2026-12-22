@@ -57,6 +57,7 @@ export const galicianEmail = {
   "email.to": "Para",
   "email.open_link": "Abre a ligazón da conta",
   "email.settings.heading": "Servidor de correo",
+  "email.settings.load_error": "Non se puido cargar a configuración do servidor de correo.",
   "email.cloud.enable": "Activa o correo do persoal en Cloud",
   "email.cloud.check": "Comproba o correo do persoal en Cloud",
   "email.cloud.approve":

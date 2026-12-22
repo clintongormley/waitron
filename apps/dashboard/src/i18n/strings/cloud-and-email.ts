@@ -220,6 +220,7 @@ export const catalanCloudAndEmail = {
   "email.to": "Per a",
   "email.open_link": "Obre l’enllaç del compte",
   "email.settings.heading": "Servidor de correu",
+  "email.settings.load_error": "No s’ha pogut carregar la configuració del servidor de correu.",
   "email.cloud.enable": "Activa el correu del personal a Cloud",
   "email.cloud.check": "Comprova el correu del personal a Cloud",
   "email.cloud.approve":

@@ -85,10 +85,11 @@ it("names the daily report settings when the box answers with an error", async (
 });
 
 it("explains a failed read without a form, and shows the form after Retry", async () => {
+  const retry = deferred<DailyReportSettingsView>();
   const getDailyReportSettings = vi
     .fn()
     .mockRejectedValueOnce({ code: "connection.failed" })
-    .mockResolvedValueOnce(view());
+    .mockReturnValueOnce(retry.promise);
   const el = await mount({ getDailyReportSettings });
   await vi.waitFor(() =>
     expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
@@ -97,7 +98,11 @@ it("explains a failed read without a form, and shows the form after Retry", asyn
   );
   expect(q(el, "[data-test=daily-report-enabled]")).toBeNull();
 
-  q<HTMLElementTagNameMap["wt-button"]>(el, "[data-first-read-retry]")!.click();
+  const button = q<HTMLElementTagNameMap["wt-button"]>(el, "[data-first-read-retry]")!;
+  button.click();
+  await el.updateComplete;
+  expect.soft(q(el, "[data-first-read-retry]")).toBe(button);
+  retry.resolve(view());
   await vi.waitFor(() => expect(q(el, "[data-test=daily-report-enabled]")).not.toBeNull());
   expect(q(el, "[role=alert]")).toBeNull();
   expect(recipient(el, "Alex").checked).toBe(true);

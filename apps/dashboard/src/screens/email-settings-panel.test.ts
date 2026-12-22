@@ -53,6 +53,14 @@ async function mount(settings: EmailSettingsView = stored, canConfigureDailyRepo
   await vi.waitFor(() => expect(q(mounted.el, "[data-test=summary]")).not.toBeNull());
   return { ...mounted, read, client };
 }
+it("names the mail server settings when the box refuses the read", async () => {
+  const { el } = await mountWidget<Panel>("dashboard-email-settings-panel", {
+    api: { getEmailSettings: vi.fn().mockRejectedValue({ code: "server.internal" }) },
+  });
+  await expect
+    .poll(() => q(el, "[data-first-read-failed]")?.textContent)
+    .toContain("The mail server settings could not be loaded.");
+});
 it("opens a blank tab on the Enable click and removes its opener before sending it to Cloud", async () => {
   const { el, client } = await mount({ ...stored, cloudStaffEmail: false });
   const tab = { opener: window, location: { replace: vi.fn() } };
@@ -117,6 +125,7 @@ it("offers an administrator sign-in when Cloud approval is unavailable and the m
     expect(
       row.getBoundingClientRect().top - row.previousElementSibling!.getBoundingClientRect().bottom,
     ).toBeCloseTo(12);
+    expect(getComputedStyle(row).rowGap).toBe("12px");
     expect(getComputedStyle(row).alignItems).toBe("center");
     button.click();
     expect(signIn).toHaveBeenCalledOnce();
