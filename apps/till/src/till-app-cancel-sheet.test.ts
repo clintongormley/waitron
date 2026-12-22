@@ -32,7 +32,10 @@ import {
   pageAt,
   resetPage,
 } from "./widgets/test-helpers.js";
-import { row } from "./screens/till-table-order-screen.current-orders.test-helpers.js";
+import {
+  currentGroup,
+  row,
+} from "./screens/till-table-order-screen.current-orders.test-helpers.js";
 import type { TillApp } from "./till-app.js";
 import type { TillCancelSheet } from "./widgets/cancel-sheet.js";
 import type { TillSentOrders } from "./widgets/sent-orders.js";
@@ -526,6 +529,78 @@ describe("a table's sent dish cancels in a step sheet", () => {
     expect(bounds.bottom).toBeCloseTo(bar.bottom, 0);
     expect(bar.bottom).toBeCloseTo(innerHeight, 0);
   });
+
+  it("reads the reasons once when they are asked for again meanwhile", async () => {
+    const listAdjustmentReasons = vi.fn(() => new Promise(() => {}));
+    const el = await tableWithSentWine({ listAdjustmentReasons });
+    await openCancelSheet(el);
+    emit(cancelSheet(el)!, "cancel-item-reasons");
+    emit(cancelSheet(el)!, "cancel-item-reasons");
+    await flush(el);
+    expect(listAdjustmentReasons).toHaveBeenCalledOnce();
+  });
+
+  it("asks the box nothing about a dish that has left the order", async () => {
+    const el = await tableWithSentWine();
+    emitCancelItem(el, { lineId: "line-gone" });
+    await flush(el);
+    expect(api.getCancellation).not.toHaveBeenCalled();
+    expect(cancelSheet(el)).toBeNull();
+  });
+
+  it.each(["bill", "cancellation", "payments"] as const)(
+    "after a cancel the box no longer finds, asks and says nothing more once staff open table 7 before the %s read answers",
+    async (held) => {
+      const read = cancellationStubs().getCancellation;
+      let refused = false;
+      let release: (() => void) | undefined;
+      const answer = async <T>(name: typeof held, value: T): Promise<T> => {
+        if (refused && name === held && release === undefined)
+          await new Promise<void>((resolve) => (release = resolve));
+        return value;
+      };
+      const getCancellation = vi.fn(async (...args: [unknown, string]) => {
+        const one: CancellationRead = await read(...args);
+        if (!refused) return one;
+        const components = one.context.components.map((component) => ({
+          ...component,
+          cancelledQuantity: component.quantity,
+        }));
+        return answer("cancellation", {
+          ...one,
+          saleId: "sale-1",
+          context: { ...one.context, billStatus: "settled" as const, components },
+        });
+      });
+      const getRefundableTenders = vi.fn(() => answer("payments", []));
+      const el = await tableWithSentWine({
+        getCancellation,
+        getRefundableTenders,
+        getTabLines: vi.fn(() => answer("bill", { lines: [sentWine], revision: 1 })),
+        cancelItem: vi.fn(async () => {
+          refused = true;
+          throw { code: "tab.line_not_found" };
+        }),
+      });
+      await openCancelSheet(el);
+      await tapInSheet(el, '[data-answer="cancel.started_charge"]');
+      await tapInSheet(el, "[data-no-reason]");
+      await expect.poll(() => release).toBeTypeOf("function");
+      emit(shell(el), "screen-select", { screen: "floor" });
+      await flush(el);
+      emit(el.shadowRoot!.querySelector("till-floor-screen")!, "open-table", {
+        tableId: "t7",
+        seated: true,
+      });
+      await flush(el);
+      release!();
+      await flush(el, 8);
+      expect(getCancellation).toHaveBeenCalledTimes(held === "bill" ? 1 : 2);
+      expect(getRefundableTenders).toHaveBeenCalledTimes(held === "payments" ? 1 : 0);
+      expect(cancelSheet(el)).toBeNull();
+      expect(banner(el)).toBeNull();
+    },
+  );
 
   it("asks the box to print the receipt when a cancel answered after staff left the table closed the bill", async () => {
     let answer!: (value: unknown) => void;
@@ -1310,38 +1385,44 @@ describe("a table's sent dish cancels in a step sheet", () => {
     expect(cancelSheet(el)!.lineId).toBe("line-1");
   });
 
-  it("keeps every dish of a row on a changed read once its bill is paid, when only Current orders can be read", async () => {
-    let paid = false;
-    const getTabLines = vi.fn(async () => {
-      if (paid) throw new TypeError("Failed to fetch");
-      return { lines: [sentWine, { ...sentWine, id: "line-2", lineNo: 2 }], revision: 1 };
-    });
-    const getCancellation = vi.fn(portionReads(() => (paid ? "settled" : "open")));
-    const el = await tableWithSentWine({
-      getTabLines,
-      getCancellation,
-      cancelItem: vi.fn(async () => {
-        paid = true;
-        throw { code: "tab.cancel_context_changed" };
-      }),
-      readCurrentOrders: vi.fn().mockResolvedValue({
-        ...orders,
-        ungrouped: [...orders.ungrouped, row("line-2", "Vino", "1.000", { lineNo: 2 })],
-      }),
-    });
-    emitCancelItem(el, { lineId: "line-1", lineIds: ["line-1", "line-2"] });
-    await expect.poll(() => cancelSheet(el)).not.toBeNull();
-    await tapInSheet(el, '[data-answer="cancel.started_charge"]');
-    await tapInSheet(el, "[data-no-reason]");
-    await expect
-      .poll(() => sheetRefusal(stepSheet(el)))
-      .toBe(codeMessage("tab.cancel_context_changed"));
-    expect(getCancellation).toHaveBeenLastCalledWith(expect.anything(), "line-1", {
-      signal: expect.any(AbortSignal),
-      lineIds: ["line-1", "line-2"],
-    });
-    expect(cancelSheet(el)!.lineIds).toEqual(["line-1", "line-2"]);
-  });
+  it.each(["on its own", "in a group"])(
+    "keeps every dish of a row sent %s on a changed read once its bill is paid, when only Current orders can be read",
+    async (sent) => {
+      let paid = false;
+      const getTabLines = vi.fn(async () => {
+        if (paid) throw new TypeError("Failed to fetch");
+        return { lines: [sentWine, { ...sentWine, id: "line-2", lineNo: 2 }], revision: 1 };
+      });
+      const getCancellation = vi.fn(portionReads(() => (paid ? "settled" : "open")));
+      const rows = [...orders.ungrouped, row("line-2", "Vino", "1.000", { lineNo: 2 })];
+      const el = await tableWithSentWine({
+        getTabLines,
+        getCancellation,
+        cancelItem: vi.fn(async () => {
+          paid = true;
+          throw { code: "tab.cancel_context_changed" };
+        }),
+        readCurrentOrders: vi.fn().mockResolvedValue({
+          ...orders,
+          ...(sent === "in a group"
+            ? { groups: [currentGroup("g-1", 1, "fired", rows)], ungrouped: [] }
+            : { ungrouped: rows }),
+        }),
+      });
+      emitCancelItem(el, { lineId: "line-1", lineIds: ["line-1", "line-2"] });
+      await expect.poll(() => cancelSheet(el)).not.toBeNull();
+      await tapInSheet(el, '[data-answer="cancel.started_charge"]');
+      await tapInSheet(el, "[data-no-reason]");
+      await expect
+        .poll(() => sheetRefusal(stepSheet(el)))
+        .toBe(codeMessage("tab.cancel_context_changed"));
+      expect(getCancellation).toHaveBeenLastCalledWith(expect.anything(), "line-1", {
+        signal: expect.any(AbortSignal),
+        lineIds: ["line-1", "line-2"],
+      });
+      expect(cancelSheet(el)!.lineIds).toEqual(["line-1", "line-2"]);
+    },
+  );
 
   it("keeps a paid row's dishes on a changed read when Current orders cannot be read again", async () => {
     let paid = false;
@@ -1444,6 +1525,21 @@ describe("a table's dish cancel the box says would close the bill", () => {
     await expect.poll(() => cancelSheet(el)).toBeNull();
     expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).not.toBeNull();
     expect(banner(el)).toBeNull();
+  });
+
+  it("sends the confirmed cancel once when its red button is heard twice", async () => {
+    const cancelItem = vi
+      .fn()
+      .mockRejectedValueOnce(wouldClose)
+      .mockReturnValue(new Promise(() => {}));
+    const el = await tableWithSentWine({ getCancellation: vi.fn(unfiredReads()), cancelItem });
+    await openCancelSheet(el);
+    await tapInSheet(el, '[data-answer="cancel.off_bill"]');
+    await expect.poll(() => confirmButton(el)).not.toBeNull();
+    emit(cancelSheet(el)!, "cancel-item-confirm");
+    emit(cancelSheet(el)!, "cancel-item-confirm");
+    await flush(el);
+    expect(cancelItem).toHaveBeenCalledTimes(2);
   });
 
   it("draws the stop left of the order column's dividing line at 1280 × 800, and whole on screen after the window narrows to 390 × 844", async () => {

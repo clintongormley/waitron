@@ -1594,3 +1594,209 @@ it("keeps an unanswered Counter close's recovered closure off the screen after s
   expect(api.getFiledTicket).not.toHaveBeenCalled();
   expect(api.closeDeferred).toHaveBeenCalledOnce();
 });
+
+/** Holds the next call of `api[method]`, once made, until the returned function is called. */
+function holdNext(
+  api: ReturnType<typeof deferredApi>,
+  method: keyof typeof api,
+  failure?: unknown,
+) {
+  const mock = vi.mocked(api[method] as (...args: unknown[]) => Promise<unknown>);
+  const answer = mock.getMockImplementation()!;
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  mock.mockImplementationOnce(async (...args) => {
+    await held;
+    if (failure !== undefined) throw failure;
+    return answer(...args);
+  });
+  return release;
+}
+
+it.each(["the bill read again after a lost answer", "the save of a removed dish"])(
+  "sends no close and shuts the window when the till moves to another bill before %s answers",
+  async (held) => {
+    const api = deferredApi({
+      getPartyBills: vi
+        .fn()
+        .mockResolvedValue([billOf(), billOf({ workingOrderId: "wo-9", billNumber: 2 })]),
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    await openClosing(el);
+    let release: () => void;
+    let sent = 0;
+    if (held === "the save of a removed dish") {
+      addWater(el);
+      await vi.waitFor(() => expect(api.saveDraft).toHaveBeenCalledOnce());
+      release = holdNext(api, "saveDraft");
+      tableOrder(el).draftStore!.removeLine(0);
+    } else {
+      vi.mocked(api.closeDeferred).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      await confirm(el);
+      sent = 1;
+      release = holdNext(api, "getPartyBills");
+    }
+    await flush(el);
+    await confirm(el);
+    expect(closing(el)!.busy).toBe(true);
+    moveTo(el, "wo-9");
+    release();
+    await flush(el, 8);
+    expect(api.closeDeferred).toHaveBeenCalledTimes(sent);
+    expect(closing(el)).toBeNull();
+  },
+);
+
+it("sends nothing and says the order changed when another device added a bill the till holds no edit of", async () => {
+  const api = deferredApi({
+    getPartyBills: vi
+      .fn()
+      .mockResolvedValue([billOf(), billOf({ workingOrderId: "wo-5", billNumber: 2 })]),
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  const drafts = vi.mocked(api.listDrafts);
+  const read = drafts.getMockImplementation()!;
+  drafts.mockImplementation(async (...args) => {
+    const answer = await read(...args);
+    return { ...answer, billEdits: answer.billEdits.filter((edit) => edit.billId === "wo-4") };
+  });
+  await openClosing(el);
+  await confirm(el);
+  expect(api.closeDeferred).not.toHaveBeenCalled();
+  expect(closing(el)!.busy).toBe(false);
+  expect(closing(el)!.refusal).toBe(codeMessage("draft.out_of_date"));
+});
+
+it("keeps the window open, saying a payment is unconfirmed, when one starts after a lost answer", async () => {
+  const { api, el } = await afterLostAnswer({}, billOf());
+  const payment = vi.spyOn(BillPaymentChecks.prototype, "billPaymentHeld").mockReturnValue(true);
+  onTestFinished(() => payment.mockRestore());
+  await confirm(el);
+  expect(closing(el)!.busy).toBe(false);
+  expect(closing(el)!.refusal).toBe(t("deferred_close.payment_unconfirmed"));
+  payment.mockReturnValue(false);
+  vi.mocked(api.closeDeferred).mockResolvedValue(closedAs("open"));
+  await confirm(el);
+  expect(api.closeDeferred).toHaveBeenCalledTimes(2);
+  expect(documents(el)).not.toBeNull();
+});
+
+it("does not open Pay on another bill when Cancel follows a move to it", async () => {
+  const { el } = await mountWidget<TillApp>("till-app", { api: deferredApi() });
+  await openClosing(el);
+  moveTo(el, "wo-9");
+  await cancel(el);
+  expect(closing(el)).toBeNull();
+  expect(payDialog(el)).toBeNull();
+});
+
+it("opens nothing for the next person when the Counter balance answers after sign-out", async () => {
+  const { api, el } = await counterOrder();
+  const release = holdNext(api, "getBillBalance");
+  deferredButton(el)!.click();
+  await flush(el);
+  emit(shell(el), "logout");
+  await flush(el);
+  emit(lock(el), "logged-in", { personId: "p2", displayName: "Sam", permissions: [] });
+  await flush(el);
+  release();
+  await flush(el, 8);
+  expect(closing(el)).toBeNull();
+  expect(text(appRefusal(el))).toBe("");
+});
+
+it.each([
+  ["close", "closeDeferred"],
+  ["bill read after a lost answer", "getPartyBills"],
+  ["closure read after a lost answer", "getDeferredClosure"],
+] as const)(
+  "leaves the next person's window alone when the earlier person's %s answers after sign-out",
+  async (_, method) => {
+    const getDeferredClosure = vi.fn().mockResolvedValue({ closure: null });
+    const api = deferredApi({ getDeferredClosure });
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    await openClosing(el);
+    if (method !== "closeDeferred") {
+      vi.mocked(api.closeDeferred).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      await confirm(el);
+    }
+    if (method === "getDeferredClosure")
+      vi.mocked(api.getPartyBills).mockResolvedValueOnce([closedBill()]);
+    const release = holdNext(
+      api,
+      method,
+      method === "getPartyBills" ? new TypeError("Failed to fetch") : undefined,
+    );
+    await confirm(el);
+    expect(closing(el)!.busy).toBe(true);
+    emit(shell(el), "logout");
+    await flush(el);
+    const next = await openClosing(el);
+    release();
+    await flush(el, 8);
+    expect(closing(el)).toBe(next);
+    expect(next).toMatchObject({ busy: false, refusal: "", bill: { total: "120.00" } });
+    expect(documents(el)).toBeNull();
+  },
+);
+
+it("sends one close and keeps its window when Confirm and Cancel are heard again meanwhile", async () => {
+  const { closeDeferred } = heldClose();
+  const { el } = await mountWidget<TillApp>("till-app", { api: deferredApi({ closeDeferred }) });
+  const window = await openClosing(el);
+  await confirm(el);
+  emit(window, "deferred-close-confirm");
+  emit(window, "deferred-close-cancel");
+  await flush(el, 8);
+  expect(closeDeferred).toHaveBeenCalledOnce();
+  expect(closing(el)).toBe(window);
+});
+
+it("opens no close from a presented bill's Pay once a payment is unconfirmed", async () => {
+  const api = deferredApi({
+    getPartyBills: vi.fn().mockResolvedValue([billOf({ status: "placed" })]),
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  await openTable(el);
+  tableOrder(el).shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
+  await flush(el);
+  const payment = vi.spyOn(BillPaymentChecks.prototype, "billPaymentHeld").mockReturnValue(true);
+  onTestFinished(() => payment.mockRestore());
+  emit(presentedPay(el)!, "presented-pay-deferred");
+  await flush(el);
+  expect(closing(el)).toBeNull();
+  expect(presentedPay(el)).not.toBeNull();
+});
+
+it("says payments are paused, opening no Counter close, when they start to wait for the time meanwhile", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  onTestFinished(() => void vi.useRealTimers());
+  const getDeviceEquipment = vi.fn().mockResolvedValue({ roles: [] });
+  const { api, el } = await counterOrder({ getDeviceEquipment });
+  const release = holdNext(api, "parkOrder");
+  deferredButton(el)!.click();
+  await flush(el);
+  getDeviceEquipment.mockResolvedValue({ roles: [], notices: [CLOCK_WAITING] });
+  vi.advanceTimersByTime(15_000);
+  await flush(el, 8);
+  release();
+  await flush(el, 8);
+  expect(closing(el)).toBeNull();
+  expect(el.shadowRoot!.querySelector("till-payments-paused-dialog")).not.toBeNull();
+});
+
+it("reads nothing for the left order when Cancel follows a new Counter sale", async () => {
+  const { api, el } = await counterOrder({
+    closeDeferred: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+  });
+  deferredButton(el)!.click();
+  await flush(el);
+  await confirm(el);
+  basket(el).clear();
+  await flush(el);
+  const reads = vi.mocked(api.retrieveWorkingOrder).mock.calls.length;
+  await cancel(el);
+  expect(closing(el)).toBeNull();
+  expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(reads);
+  expect(basket(el).lines).toEqual([]);
+});

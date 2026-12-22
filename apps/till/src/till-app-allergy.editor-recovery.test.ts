@@ -284,3 +284,18 @@ it.each(["group", "held-line"] as const)(
     expect(write).toHaveBeenCalledOnce();
   },
 );
+
+it("saves once when the editor's confirm is heard twice", async () => {
+  const { el } = await mountApp({ savePartyAllergy: vi.fn(() => new Promise(() => {})) });
+  await openTable(el);
+  const { form } = await changedEditor(el);
+  const detail = {
+    scopeKey: form.scopeKey,
+    expectedPartyRevision: 3,
+    patch: { party: { answer: "none", guests: [] }, ticks: [] },
+  };
+  emit(form, "allergy-confirm", detail);
+  emit(form, "allergy-confirm", detail);
+  await flush(el);
+  expect(api.savePartyAllergy).toHaveBeenCalledOnce();
+});

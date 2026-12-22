@@ -3043,6 +3043,24 @@ describe("till-app: comping a stored counter order", () => {
       );
     });
 
+    it.each([
+      ["says why when the dish's cancellation cannot be read", "refused"],
+      ["stays closed when the dish is read on another bill", "moved"],
+    ])("%s", async (_, answer) => {
+      const el = await retrieved({
+        getCancellation:
+          answer === "refused"
+            ? vi.fn().mockRejectedValue({ code: "bill.other_party", status: 409 })
+            : vi.fn().mockResolvedValue({ ...counterCancellationRead(), billId: "wo-8" }),
+      });
+      await press(el, inBasket(el, '[data-cancel-line="0"]')!);
+      await flush(el);
+      expect(api.getCancellation).toHaveBeenCalledOnce();
+      expect(cancelSheet(el)).toBeNull();
+      if (answer === "refused")
+        expect(banner(el)!.textContent!.trim()).toBe(codeMessage("bill.other_party"));
+    });
+
     it("closes on Escape, sending nothing", async () => {
       const cancelItem = vi.fn();
       const { el } = await opened({ cancelItem });

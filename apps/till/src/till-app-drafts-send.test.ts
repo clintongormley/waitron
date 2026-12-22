@@ -7,7 +7,7 @@ import {
 import { moveSheetShown } from "./screens/draft-move.test-helpers.js";
 import { describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { type DraftServer } from "./widgets/test-helpers.js";
+import { partyBillOf, type DraftServer } from "./widgets/test-helpers.js";
 import { SUBMIT_RETRY_PAUSE_MS, TillApp } from "./till-app.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
@@ -50,6 +50,7 @@ import {
   holdNextSave,
   submitRecordingWho,
 } from "../test/draft-app-fixture.js";
+import { saleResult } from "../test/till-app-fixture.js";
 
 describe("till-app: sending the draft", () => {
   describe("per-group draft destinations", () => {
@@ -841,6 +842,27 @@ describe("till-app: sending the draft", () => {
       expect(banner(el)).toBeNull();
     });
 
+    it("says only that the change was not saved when the repaired dishes' save is refused on the next table", async () => {
+      const { el, detail } = await raced("submit");
+      let refuse!: () => void;
+      emit(tableOrder(el)!, "submit-draft", detail);
+      api.saveDraft!.mockImplementation(async (partyId, save) => {
+        if (api.submitDraft!.mock.calls.length === 0)
+          return server.snapshot(server.save(partyId, save));
+        await new Promise<void>((resolve) => (refuse = resolve));
+        throw { code: "storage.disk_full", status: 507 };
+      });
+      await vi.waitFor(() => expect(refuse).toBeTypeOf("function"));
+      emit(tableOrder(el)!, "back", {});
+      await flush(el, 6);
+      emit(floor(el)!, "open-table", { tableId: "t7", seated: true });
+      await flush(el, 6);
+      refuse();
+      await flush(el, 6);
+      expect(tableOrder(el)!.orderId).toBe("wo-7");
+      expect(banner(el)!.textContent!.trim()).toBe(t("table.draft_save_failed"));
+    });
+
     it("retains the local candidate when the authoritative draft revision moved", async () => {
       const { el, store, before, detail } = await raced("submit");
       api.submitDraft!.mockReset().mockImplementationOnce(() => {
@@ -866,6 +888,49 @@ describe("till-app: sending the draft", () => {
       expect(banner(el)?.textContent).toContain(codeMessage("draft.out_of_date"));
     });
   });
+
+  it("says last orders have ended and sends nothing for a dish whose menu period is over", async () => {
+    const { el } = await mountApp();
+    await openTable(el);
+    await tap(el, "Beer");
+    const store = draft(el);
+    emit(tableOrder(el)!, "submit-draft", {
+      groups: [{ release: "fire", lineIndexes: [0] }],
+      store,
+      sent: [{ ...store.lines[0]!, blocked: "period_ended" }],
+    });
+    await flush(el, 6);
+    expect(banner(el)!.textContent).toContain(t("menu.last_orders_ended"));
+    expect(api.submitDraft).not.toHaveBeenCalled();
+    expect(rows(el)).toEqual(["Beer ×1"]);
+  });
+
+  it.each([undefined, "pay-and-send"] as const)(
+    "shows the invoice a Send answers with and asks for no payment (intent %s)",
+    async (intent) => {
+      const { el } = await mountApp({
+        submitDraft: vi.fn(async (...args: Parameters<DraftServer["apply"]>) => ({
+          ...server.apply(...args),
+          invoice: saleResult,
+        })),
+      });
+      await openTable(el, "t4", ["payment.take"]);
+      await tap(el, "Beer");
+      const store = draft(el);
+      emit(tableOrder(el)!, "submit-draft", {
+        groups: [{ release: "fire", lineIndexes: [0] }],
+        store,
+        sent: [...store.lines],
+        draft: { laterAddition: false },
+        intent,
+      });
+      const paper = () => el.shadowRoot!.querySelector("till-settlement-document-dialog");
+      await expect.poll(paper).not.toBeNull();
+      await flush(el, 8);
+      expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).toBeNull();
+      expect(paper()).not.toBeNull();
+    },
+  );
 
   it("sends Drinks and holds Mains under the ids the save answered", async () => {
     const { el } = await mountApp({
@@ -1696,6 +1761,106 @@ describe("till-app: a Send the session outlives", () => {
     expect(banner(el)).toBeNull();
     expect(api.submitDraft).toHaveBeenCalledOnce();
   });
+
+  /** Holds the next call of `mock` until the returned function is called; it then answers as before. */
+  function holdNext(mock: typeof api.saveDraft) {
+    const answer = mock.getMockImplementation() as (...args: unknown[]) => unknown;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    mock.mockImplementationOnce(async (...args) => {
+      await held;
+      return answer(...args);
+    });
+    return release;
+  }
+  const refuseSend = (code: string) => api.submitDraft.mockRejectedValue({ code, status: 409 });
+
+  it.each([
+    [
+      "the draft read after a save that lost a dish",
+      () => {
+        api.saveDraft.mockImplementationOnce(async (partyId, save) =>
+          server.snapshot(server.save(partyId, { ...save, lines: [] })),
+        );
+        return holdNext(api.listDrafts);
+      },
+    ],
+    [
+      "the draft read after a refused Send",
+      () => {
+        refuseSend("draft.out_of_date");
+        return holdNext(api.listDrafts);
+      },
+    ],
+    [
+      "the order read after its group was gone",
+      () => {
+        refuseSend("group.not_held");
+        return holdNext(api.getTabLines);
+      },
+    ],
+  ])("says nothing to the next person when %s answers after sign-out", async (_, hold) => {
+    const { el } = await mountApp();
+    await openTable(el);
+    const release = hold();
+    await tap(el, "Beer");
+    await act(el, "fire-all");
+    emit(tableOrder(el)!, "logout");
+    await flush(el);
+    await signIn(el, "p2", "Sam");
+    release();
+    await flush(el, 8);
+    expect(banner(el)).toBeNull();
+  });
+
+  it.each([
+    ["sent to another bill", "signs out", true],
+    ["left unanswered", "signs out", false],
+    ["sent to another bill", "opens table 7", true],
+  ] as const)(
+    "does not move the bill on screen after a Send %s when the sender %s before the floor is read",
+    async (_, leaves, answered) => {
+      const { el } = await mountApp({
+        submitDraft: vi.fn(async (...args: Parameters<DraftServer["apply"]>) => {
+          if (!answered) throw new TypeError("Failed to fetch");
+          return { ...server.apply(...args), tabId: "wo-new" };
+        }),
+        getPartyBills: vi.fn(async (partyId: string) =>
+          (partyId === "v1" ? ["wo-4", "wo-new"] : ["wo-7"]).map((id) => partyBillOf(partyId, id)),
+        ),
+      });
+      await openTable(el);
+      await tap(el, "Beer");
+      const release = holdNext(api.getTablesState);
+      const reads = api.getTablesState.mock.calls.length;
+      const store = draft(el);
+      emit(tableOrder(el)!, "submit-draft", {
+        groups: [{ release: "fire", lineIndexes: [0] }],
+        billId: "wo-new",
+        store,
+        sent: [...store.lines],
+      });
+      await vi.waitFor(() => expect(api.getTablesState.mock.calls.length).toBeGreaterThan(reads), {
+        timeout: 4000,
+      });
+      const next = leaves === "signs out" ? "t4" : "t7";
+      if (leaves === "signs out") {
+        emit(tableOrder(el)!, "logout");
+        await flush(el);
+        await signIn(el, "p2", "Sam");
+      }
+      emit(shell(el), "screen-select", { screen: "floor" });
+      await flush(el);
+      emit(floor(el)!, "open-table", { tableId: next, seated: true });
+      await flush(el);
+      const shown = next === "t4" ? "wo-4" : "wo-7";
+      expect(tableOrder(el)!.orderId).toBe(shown);
+      release();
+      await flush(el, 8);
+      expect(tableOrder(el)!.orderId).toBe(shown);
+      expect(api.getTabLines).not.toHaveBeenCalledWith("wo-new");
+    },
+  );
 
   it("leaves the next person where they are when the reads after a Send answer after sign-out", async () => {
     let answer!: () => void;

@@ -29,6 +29,7 @@ import {
   table7,
   draft,
   openTable,
+  signIn,
   addDish,
   dialog,
   allergyView,
@@ -39,6 +40,7 @@ import {
   closeKitchen,
   resetAllergyFixture,
 } from "../test/allergy-app-fixture.js";
+import { saleResult } from "../test/till-app-fixture.js";
 const originalLocale = currentLocale();
 usePressClock();
 beforeEach(() => {
@@ -2163,6 +2165,52 @@ it("keeps Remove disabled while a marked submission is unanswered and retries th
   await send();
   await vi.waitFor(() => expect(submitDraft).toHaveBeenCalledTimes(4));
   expect(submitDraft.mock.calls[3]![2]).toEqual(submitDraft.mock.calls[0]![2]);
+});
+
+it("keeps a marked dish, and its sheet open, when Remove is heard while its send is out", async () => {
+  const submitDraft = vi.fn(() => new Promise(() => {}));
+  const { el } = await mountApp({ submitDraft });
+  const sheet = await markedSheet(el);
+  await userEvent.click(sheet.querySelector<HTMLElement>("[data-allergy-none]")!);
+  await userEvent.click(sheet.querySelector<HTMLElement>("[data-confirm]")!);
+  await vi.waitFor(() => expect(submitDraft).toHaveBeenCalledOnce());
+  emit(sheet.host, "wt-late-send-removed");
+  await flush(el);
+  expect(draft(el).lines).toHaveLength(1);
+  expect(el.shadowRoot!.querySelector("till-late-send-dialog")).toBe(sheet.host);
+});
+
+it("shows the next person no invoice when a Send's sender signs out as its question slides away", async () => {
+  let answer!: () => void;
+  const submitDraft = vi.fn<TillApi["submitDraft"]>(async (...args) => {
+    await new Promise<void>((resolve) => (answer = resolve));
+    return { ...(await server.submitDraft(args[0], args[1], args[2])), invoice: saleResult };
+  });
+  const { el } = await mountApp({ submitDraft });
+  await openTable(el);
+  await addDish(el);
+  await userEvent.click(
+    tableOrder(el)!.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="send-all"]')!,
+  );
+  await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
+  await userEvent.click(dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-none]")!);
+  await vi.waitFor(() => expect(answer).toBeTypeOf("function"));
+  const question = dialog(el)!;
+  const close = question.closeSaved.bind(question);
+  let slidAway!: () => void;
+  const sliding = new Promise<void>((resolve) => (slidAway = resolve));
+  const closed = vi.spyOn(question, "closeSaved").mockImplementation(async (key) => {
+    await close(key);
+    await sliding;
+  });
+  answer();
+  await vi.waitFor(() => expect(closed).toHaveBeenCalledOnce());
+  emit(shell(el), "logout");
+  await flush(el);
+  await signIn(el, "p2", "Sam");
+  slidAway();
+  await flush(el, 8);
+  expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).toBeNull();
 });
 
 it("removes the marked dish after a refused send without submitting again", async () => {
