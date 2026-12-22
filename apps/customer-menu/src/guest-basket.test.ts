@@ -178,6 +178,7 @@ it("keeps the name and price clear of both controls under a large photo", async 
     expect.soft(bounds(".dish-heading").top).toBe(bounds(".dish + .dish .dish-heading").top);
     const photo = bounds(".dish img");
     const plus = bounds(".add-dish");
+    expect.soft(photo.left).toBe(bounds(".dish-heading").left);
     expect.soft(plus.left).toBeLessThan(photo.right);
     expect.soft(plus.top).toBeLessThan(photo.bottom);
     expect.soft(plus.bottom).toBeGreaterThanOrEqual(photo.bottom);
@@ -186,6 +187,12 @@ it("keeps the name and price clear of both controls under a large photo", async 
     await button("Soup (1)").click();
     expect(bounds("wt-stepper").right).toBeGreaterThanOrEqual(plus.right - 8);
     expect(clear("wt-stepper")).toBe(true);
+    await button("View order (1) €4.15").click();
+    expect.soft(bounds(".order-line").left).toBe(bounds(".detail .menu-title").left);
+    expect.soft(bounds(".order-line").left).toBe(bounds(".detail .place").left);
+    await button("Back to menu").click();
+    await page.viewport(390, 800);
+    expect(bounds(".dish + .dish .add-dish").right).toBe(bounds(".dish + .dish").right);
   } finally {
     await page.viewport(...size);
   }

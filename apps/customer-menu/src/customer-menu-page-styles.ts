@@ -200,6 +200,7 @@ export const customerMenuPageStyles = [
       position: relative;
     }
     .dish > div:has(.add-dish) {
+      grid-column: 1 / -1;
       min-block-size: var(--wt-tap-min);
       padding-inline-end: calc(var(--wt-tap-min) + var(--wt-space-2));
     }
@@ -230,10 +231,12 @@ export const customerMenuPageStyles = [
       --wt-action-radius: var(--wt-radius-full);
       --wt-foot-content-max-width: var(--wt-dialog-max-width);
     }
-    .guest-order {
-      margin-block-start: var(--wt-space-4);
+    .detail:has(.guest-order) {
       margin-inline: auto;
       max-inline-size: var(--wt-dialog-max-width);
+    }
+    .guest-order {
+      margin-block-start: var(--wt-space-4);
       display: grid;
       gap: var(--wt-space-3);
       font-variant-numeric: tabular-nums;
@@ -532,8 +535,8 @@ export const customerMenuPageStyles = [
       :host([photos="large"]) .members:has(> .dish > .dish-photo) > .dish > div {
         grid-row: 2;
       }
-      :host([photos="large"]) .dish:has(.add-dish, .adjust) .dish-photo {
-        justify-self: end;
+      :host([photos="large"]) .dish:has(.dish-photo) > div:has(.adjust) {
+        max-inline-size: var(--desktop-list-photo-max);
       }
       :host([photos="large"]) .dish-photo {
         inline-size: min(100%, var(--desktop-list-photo-max));
