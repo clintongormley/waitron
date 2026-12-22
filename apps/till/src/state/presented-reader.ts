@@ -85,6 +85,7 @@ export interface CardOutcomeMark {
   recordedLater?: true;
   fromWindow?: true;
   windowCause?: Cause;
+  windowSubmissionId?: string;
 }
 
 export function checkedWindowCard(

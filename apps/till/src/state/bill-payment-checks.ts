@@ -48,7 +48,7 @@ import {
 } from "./table-pay-quote.js";
 import type { TableBillActionsHost } from "../screens/table-bill-actions.js";
 import type { BillRevisions } from "../api/floor-api.js";
-import type { AllocationPreview, BillBalance, Tender } from "../api/payments-api.js";
+import type { AllocationPreview, BillBalance } from "../api/payments-api.js";
 import type { BillPaymentInFlight, PendingBillPayment } from "./till-app-types.js";
 
 type Actions = Pick<
@@ -454,10 +454,14 @@ export class BillPaymentChecks {
 
   /** Forgets the bill's unanswered payment once `balance` answers its key. A settled bill takes no
    * later payment, so there a missing key is one the box never recorded, returned to be said. */
-  answeredBy(billId: string, balance?: BillBalance): "waiting" | "recorded" | Tender["method"] {
+  answeredBy(
+    billId: string,
+    balance?: BillBalance,
+    readerKey?: string,
+  ): "waiting" | "recorded" | StringKey {
     const held = this.host.unansweredPayments.get(billId);
-    if (held?.unconfirmed !== true) return "recorded";
-    const key = held.request.submissionId;
+    const key = held?.unconfirmed ? held.request.submissionId : readerKey;
+    if (!key) return "recorded";
     const kept = balance?.payments.find((payment) => payment.submissionId === key);
     if (!balance || this.billPaymentSending(billId) || kept?.state === "pending") return "waiting";
     if (
@@ -468,7 +472,12 @@ export class BillPaymentChecks {
     )
       return "waiting";
     this.host.unansweredPayments.delete(billId);
-    return kept?.state === "received" ? "recorded" : held.request.method;
+    if (kept?.state === "declined") return "bill_pay.card_declined";
+    if (kept?.state === "failed") return "bill_pay.payment_failed";
+    if (kept) return "recorded";
+    return held?.request.method === "cash"
+      ? "tender.owed_changed"
+      : "tender.owed_changed_manual_card";
   }
 
   unconfirmedTender(billId: string): boolean {
@@ -662,7 +671,8 @@ export class BillPaymentChecks {
     const balance = await this.host.payResults.rereadBillPaying(open.id, billId, order, liveRefund);
     if (waitForBalance && balance?.reserved === "0.00") {
       const now = this.actions.billPayingNow(open.id);
-      if (now?.balance === balance && !now.busy && !now.asked) this.billPaying = { ...now, way };
+      if (now?.balance === balance && !now.busy && !now.asked)
+        this.billPaying = { ...now, way, amount: balance.outstanding };
     }
     return open;
   }

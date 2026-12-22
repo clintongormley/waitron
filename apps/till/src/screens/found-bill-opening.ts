@@ -13,7 +13,6 @@ import type { CustomerChangeOpen } from "./till-receipt-customer-change.js";
 import type { CustomerChangeFlow } from "../customer-change-flow.js";
 import type { FullInvoiceReissueFlow } from "../full-invoice-reissue-flow.js";
 import type { CounterPlacementOptions } from "./till-counter-placement.js";
-import { heldOrderLoadRefusal } from "../till-app-helpers.js";
 import type { CardOutcomeMark } from "../state/presented-reader.js";
 import {
   cardMessage,
@@ -760,10 +759,7 @@ export class FoundBillOpening {
       });
     } catch (error) {
       if (!current()) return;
-      if (isOrderGone(error) && h.paymentChecks().billPaymentHeld(workingOrderId)) {
-        if (!(await collection.closeRefreshedBill(h, workingOrderId, false)))
-          h.setErrorKey("sale.unconfirmed");
-      } else h.setErrorKey(heldOrderLoadRefusal(error));
+      await collection.handleOpeningError(h, workingOrderId, error, current);
     } finally {
       if (session === h.operatorSession() && visit === this.visit) h.setFindBillBusy(false);
     }
@@ -914,7 +910,8 @@ export class FoundBillOpening {
         }}
         .bill=${bill}
         .behindPay=${(h.wholePay().presentedNow()?.found === true || h.paymentChecks().billPaying?.found !== undefined) && h.panelInset() > 0}
-        .unconfirmed=${bill !== null && (h.unansweredWholePayments.has(bill.workingOrderId) || h.paymentChecks().unconfirmedTender(bill.workingOrderId))}
+        .unconfirmed=${bill !== null && h.unansweredWholePayments.has(bill.workingOrderId)}
+        .tenderUnanswered=${bill !== null && h.paymentChecks().unconfirmedTender(bill.workingOrderId)}
         .takesCash=${h.takesCash()}
         .takesManualCard=${h.capabilities().includes("hand-keyed-card-payment")}
         .takesReaderCard=${h.capabilities().includes("integrated-card-payment")}

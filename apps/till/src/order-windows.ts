@@ -106,8 +106,6 @@ export function latestWindow(overPay = false): OrderWindow | undefined {
   return closer && isOrderWindow(closer) ? closer : undefined;
 }
 
-/** Why Back closes `each`. The presented Pay's window closes as Escape does, so Back leaves Cash,
- * Other card machine or the demo reader for Pay's choices before it closes Pay. */
 export function backReason(each: WtDialog | WtStepSheet): "escape" | "navigation" {
   const name = hostOf(each)?.localName;
   return name === "till-presented-pay-dialog" || name === payHost ? "escape" : "navigation";

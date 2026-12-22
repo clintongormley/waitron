@@ -881,6 +881,7 @@ export class BillPaymentResults {
       this.app.unknownCardOutcome.set(key, {
         ...this.app.unknownCardOutcome.get(key),
         fromWindow: true,
+        windowSubmissionId: request.submissionId,
         windowCause,
       });
       this.app.requestUpdate();

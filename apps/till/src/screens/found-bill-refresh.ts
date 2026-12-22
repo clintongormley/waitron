@@ -1,8 +1,9 @@
+import { heldOrderLoadRefusal } from "../till-app-helpers.js";
 import type { BillPaying } from "../state/table-pay-quote.js";
 import type { FoundBillOpening, FoundBillOpeningHost } from "./found-bill-opening.js";
 import { readRefundBalance } from "./till-bill-refund.js";
 import type { TillApi } from "../api/client.js";
-import type { Tender } from "../api/payments-api.js";
+import type { StringKey } from "../i18n/strings.js";
 import { owedChangedWords } from "../state/counter-owed.js";
 import { isOrderGone } from "../state/counter-copies-read.js";
 import { TABLE_REQUEST_LIMIT_MS } from "../state/draft-request.js";
@@ -52,27 +53,42 @@ function collectionAfterRead(before: Bill, row: Bill, waiting: boolean) {
     : row;
 }
 
-export async function closeRefreshedBill(host: FoundBillOpeningHost, id: string, failed: boolean) {
+export async function handleOpeningError(
+  h: FoundBillOpeningHost,
+  id: string,
+  error: unknown,
+  current: () => boolean,
+) {
+  if (
+    isOrderGone(error) &&
+    (h.paymentChecks().billPaymentHeld(id) || h.unknownCardOutcome.get(id)?.windowSubmissionId)
+  ) {
+    if (!(await closeRefreshedBill(h, id, false)) && current()) h.setErrorKey("sale.unconfirmed");
+  } else h.setErrorKey(heldOrderLoadRefusal(error));
+}
+
+async function closeRefreshedBill(host: FoundBillOpeningHost, id: string, failed: boolean) {
   const checks = host.paymentChecks();
   const session = host.operatorSession();
   const held = checks.billPaymentHeld(id);
-  let notRecorded: Tender["method"] | undefined;
-  if (held) {
+  const readerKey = host.unknownCardOutcome.get(id)?.windowSubmissionId;
+  let warning: StringKey | undefined;
+  if (held || (readerKey && !failed)) {
     if (failed || checks.billPaymentSending(id)) return false;
     const api = host.api();
     const balance = await readRefundBalance(api, id);
     if (session !== host.operatorSession() || api !== host.api()) return false;
-    const answer = checks.answeredBy(id, balance);
+    const answer = checks.answeredBy(id, balance, readerKey);
     if (answer === "waiting") return false;
-    if (answer !== "recorded") notRecorded = answer;
+    if (answer !== "recorded") warning = answer;
   }
   const open = checks.billPaying;
   if (open?.found && open.billId === id) {
     host.closeBillPaying();
     if (open.refusal?.code === "working_order.not_open")
-      notRecorded = open.refusal.manualCard ? "card" : "cash";
+      warning ??= owedChangedWords({ method: open.refusal.manualCard ? "card" : "cash" });
   }
-  if (notRecorded) host.setErrorKey(owedChangedWords({ method: notRecorded }));
+  if (warning) host.setErrorKey(warning);
   else if (failed) host.setErrorKey("held.open_failed");
   if (failed) return true;
   if (host.unknownCardOutcome.delete(id) || held) void host.documentDelivery().printOwedReceipt(id);
@@ -85,8 +101,7 @@ export function openBillPay(
   session: number,
   panel = row.pendingReader || row.state === "unpaid",
 ) {
-  const amount = panel ? undefined : row.stillOwed;
-  return h.paymentChecks().openBillPaying(panel ? "whole" : "contribution", [], amount, {
+  return h.paymentChecks().openBillPaying(panel ? "whole" : "contribution", [], undefined, {
     surface: "counter",
     billId: row.workingOrderId,
     visit: session,

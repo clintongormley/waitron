@@ -345,8 +345,8 @@ it("a card out on the reader keeps Pay on Back; its answer puts the receipt in t
   expect(openDialogs()).toEqual([]);
 });
 
-it("Back keeps Pay on its unanswered cash, as over a table; the Back button returns to the window, where browser Back keeps that", async () => {
-  const { el, bill, sent, bodies, answer } = await foundBill();
+it("Back keeps Pay on its unanswered cash, as over a table; the Back button returns to the window, where browser Back leaves for the list", async () => {
+  const { el, page, bill, sent, bodies, answer } = await foundBill();
   await openPay(el, bill);
   await takeCash(el, { tendered: "60.00" });
   await expect.poll(() => sent.mock.calls).toHaveLength(1);
@@ -363,8 +363,8 @@ it("Back keeps Pay on its unanswered cash, as over a table; the Back button retu
   await settledAt(bill.index, bill.pathname);
 
   await pressBack(el);
-  await settledAt(bill.index, bill.pathname);
-  expect(windowOf(el)?.unconfirmed).toBe(true);
+  await expect.poll(() => windowOf(el)).toBeNull();
+  await onList(el, page);
   expect(sent).toHaveBeenCalledTimes(3);
   expect(bodies[0]).toMatchObject({ method: "cash", submissionId: expect.any(String) });
   expect(bodies).toEqual([bodies[0], bodies[0], bodies[0]]);

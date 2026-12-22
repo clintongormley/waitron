@@ -1154,8 +1154,10 @@ describe("Pay for items in the bill payment state", () => {
     );
   });
 
-  it("a stale party revision is not recorded", () => {
+  it("a stale revision, closed order or fully paid bill refuses the payment", () => {
     expect(paymentNotRecorded({ code: "party.out_of_date" })).toBe(true);
+    expect(paymentNotRecorded({ code: "working_order.not_open" })).toBe(true);
+    expect(paymentNotRecorded({ code: "bill.nothing_outstanding" })).toBe(true);
   });
 
   it("a refusal naming the card machine is not recorded; one naming another field may be", () => {
