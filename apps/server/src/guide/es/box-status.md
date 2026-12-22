@@ -13,11 +13,7 @@ en la barra superior (**Informar de un problema**). También puedes hacerlo ante
 Abre el panel por HTTPS si no aparece el botón.
 Con la sesión iniciada y conexión, abre **Detalles técnicos** para revisar el archivo. Pulsa **Informar de un problema** para guardarlo en el servidor para los encargados y administradores. Antes de iniciar sesión, sin conexión o con acceso solo para inspeccionar facturas, solo puedes descargarlo. El envío a Cloud es un paso aparte después de guardarlo.
 
-Antes de guardar, abre **Detalles técnicos** para revisar el informe adjunto para Cloud si está disponible. Incluye
-códigos de error, la versión de Waitron y datos básicos de la instalación. El servidor te indica
-si Cloud lo ha recibido o si volverá a intentar enviarlo. Si añades una descripción, queda
-pendiente de que un administrador la revise en el servidor. Si eres administrador, puedes
-enviar tu propia descripción directamente.
+Si en **Detalles técnicos** aparece **Informe adjunto para Cloud**, revísalo antes de guardar. Después de guardar, pulsa **Enviar a Waitron Cloud** para enviarlo. Incluye códigos de error, la versión de Waitron y datos básicos de la instalación. El servidor te indica si Cloud lo ha recibido o si volverá a intentar enviarlo. Si lo envías con una descripción, esta queda pendiente de que un administrador la revise en el servidor. Si eres administrador, envías tu propia descripción directamente.
 
 Durante la configuración, elige **Informar de un problema** en la cabecera de la página. Puedes
 guardar un informe aunque el servidor no responda o esta página ya abierta pierda la conexión.

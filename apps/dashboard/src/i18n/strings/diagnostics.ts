@@ -73,6 +73,9 @@ export const catalanDiagnostics = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianDiagnostics = {
+  "problem_report.missing": "Este informe ja no està disponible.",
+  "problem_report.delete": "Vols eliminar este informe?",
+  "problem_report.saved": "Guardat",
   "problem_report.file_failed": "No s’ha pogut carregar este informe.",
   "problem_report.local_scope": "«Informa d’un problema» guarda este informe en el servidor.",
   "problem_report.readers": "Els responsables i administradors el poden llegir.",

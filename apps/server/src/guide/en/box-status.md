@@ -12,10 +12,7 @@ in the top banner (**Report a problem**). You can use it before signing in too. 
 over HTTPS if the button is missing.
 When signed in and online, open **Technical details** to check the file. Choose **Report a problem** to save it on the box for managers and administrators. Before signing in, while offline or with access only to inspect invoices, you can only download it. Sending to Cloud is a separate step after saving.
 
-Before saving, open **Technical details** to review the Cloud attachment if available. It contains
-error codes, the Waitron version and basic installation details. The box tells you whether Cloud
-received it or the box will try again. If you add a description, it waits on the box for an
-administrator to review. As an administrator, you can send your own description directly.
+If **Technical details** shows a **Cloud attachment**, check it before saving. After saving, choose **Send to Waitron Cloud** to send it. It contains error codes, the Waitron version and basic installation details. The box tells you whether Cloud received it or the box will try again. If you send it with a description, the description waits on the box for an administrator to review. As an administrator, you send your own description directly.
 
 During setup, choose **Report a problem** in the page header. You can keep a report even if
 the box cannot answer or this already-open page loses its connection.
