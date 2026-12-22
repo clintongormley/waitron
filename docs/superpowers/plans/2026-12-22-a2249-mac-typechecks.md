@@ -1,4 +1,4 @@
-# A2249. Let small Mac typechecks run alongside Server
+# A2249. Let other Mac typechecks run alongside Server
 
 ## Reuse search
 
@@ -19,48 +19,47 @@ accounted for 109 pairs and 5,083 s of summed waits, which overlap. The remainin
 passed in 686 s sequentially, all reporting contention. Below are resident MiB by member
 (packages unless prefixed). Samples can miss peaks. Timed maxima include pnpm.
 
-- The original slot keeps these sampled members.
+- Server keeps the original slot. The others share a second slot. Largest samples in MiB:
   apps/dashboard 4565, apps/server 8616, apps/till 5367, fiscal-verifactu 3733,
   venue-service 2424, workforce 2196
-- The small slot takes these sampled members.
+- Other sampled members in the second slot:
   apps/setup 1141, adjustments 1101, bookings 1394, composition 1529, core 1038,
   credentials 558, dashboard-modules 1989, db 1898, fiscal 574, fiscal-none 603, handover
   566, identity 862, layouts 952, media 1715, menu 1807, migrations 532, module 598,
   node-db 726, orders-sales 1357, payments 1735, payments-stripe 1097, payments-sumup 1090,
   printing 694, provisioning 1852, purchasing 515, reporting 614, staffing 1913, ui 1089,
   workforce-es 974
-- The small slot also takes these members measured with `/usr/bin/time -l`.
+- The second slot also takes these members measured with `/usr/bin/time -l`.
   apps/customer-menu 297, apps/print-agent 202, bench/sqlite-failover 166, contract 131,
   country 110, country-es 254, country-gb 111, country-packs 151, dashboard-kit 147,
   diagnostics 111, membership 148, print-agent 155, recovery-pack 141, server-kit 152,
   shared 246, store 350, stream 398, sync-enrolment 111, ui-core 314
 
-The two largest readings across slots sum to 10,605 MiB on this 64 GiB Mac. This is
-an estimate, not a ceiling. Remeasure before adding a path or after substantial growth.
-The hook’s current `...@waitron/shared` selects 45 members, 39 moving. The incident’s
-exact selection is unknown.
+Server and Till together give an estimated 13,983 MiB (13.7 GiB) on this 64 GiB Mac.
+Samples are not ceilings. The hook’s current `...@waitron/shared` selects 45 members.
+The incident’s exact selection is unknown.
 
 ## One pull request
 
 - [ ] In scripts/typecheck.test.mjs hold Server in one checkout and require UI in another
-  to start before release. See it wait first. Verify two small checks serialize, Server
-  and unlisted paths keep the original lock, and listed paths exist via workspaceMembers.
-- [ ] In scripts/typecheck.mjs resolve both checkout root (replaceable in tests) and cwd
-  to real paths. Use a sibling lock on Mac only for the 48 listed small members.
-  Keep older Server checkouts on the same lock, 8 GiB soft target and sandbox warning
-  and fallback. Exclusion requires lock access. Keep cancellation and error checks.
-- [ ] Run `pnpm exec vitest run scripts/typecheck.test.mjs`. Compare base in a disposable
-  checkout and branch with other lanes active. Start the same 19 sequential checks under
-  a real Server lock each time. Also time the Shared filter on both. Report contention,
-  overlap, elapsed times and memory in the PR. Require faster small checks and no overlapping
-  lock-holding Server checks. Explain both slots, readings alongside A1645 and sandbox limits
-  in “Typecheck memory targets”. Link from the backlog’s A1449 entry.
+  to start before release. See it wait first. Verify two Server checks wait for each other,
+  as do two other packages. Check apps/server still declares @waitron/server.
+- [ ] In scripts/typecheck.mjs read the current package name on macOS. Keep @waitron/server
+  on the original lock across checkouts. Give all other packages one sibling lock.
+  Keep the 8 GiB soft target, cancellation handling and sandbox warning and fallback.
+  Exclusion requires lock access.
+- [ ] Run `pnpm exec vitest run scripts/typecheck.test.mjs`. Compare the 45-package Shared
+  selection on the base and branch, each with another checkout checking Server during
+  normal lane activity. Report contention, overlap, elapsed times and peak memory in the PR.
+  Look for faster completion and no overlap between lock-holding Server checks. Explain
+  both slots, readings alongside A1645 and sandbox limits in “Typecheck memory targets”.
+  Link from the backlog’s A1449 entry.
 
-Expect about 60 launcher lines and 45 test lines, at most 150 combined.
+Expect about 10 launcher lines and 45 test lines, at most 150 combined.
 
 Land-check:
-product: 10-75
-tests: 10-75
+product: 4-30
+tests: 25-70
 files:
 - scripts/typecheck.mjs
 - scripts/typecheck.test.mjs
