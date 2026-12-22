@@ -18,7 +18,14 @@ import {
   till,
 } from "../test/bill-pay-app.js";
 import { takeCash, typeCash } from "../test/cash-pay.js";
-import { billOptions, billRow, json, listPage } from "../test/find-bill-fixtures.js";
+import {
+  billOptions,
+  leftUnpaid as found,
+  owing,
+  settled,
+  json,
+  listPage,
+} from "../test/find-bill-fixtures.js";
 import { SECOND_READER } from "../test/pay-equipment-fixtures.js";
 import {
   openDialogs,
@@ -47,47 +54,11 @@ afterEach(() => {
   setLocale(locale);
 });
 
-const found = {
-  ...billRow({
-    workingOrderId: "wo-52",
-    partyId: "party-5",
-    label: null,
-    orderStatus: "placed",
-    collectionStatus: "left_without_paying",
-    invoiceNumber: "S/101",
-    saleId: "s-101",
-    state: "unpaid",
-    paid: "0.00",
-    stillOwed: "52.00",
-    total: "52.00",
-  }),
-  edit: {
-    billId: "wo-52",
-    editorId: null,
-    editorName: null,
-    editorVersion: 4,
-    draftId: null,
-    draftRevision: null,
-  },
-  close: null,
-};
-const owing = {
-  workingOrderId: "wo-52",
-  revision: 0,
-  status: "placed",
-  total: "52.00",
-  received: "0.00",
-  reserved: "0.00",
-  outstanding: "52.00",
-  overpaid: "0.00",
-  tips: "0.00",
-  payments: [],
-};
 const receivedCard = () =>
   json({
     outcome: "received",
     payment: cardPaymentOf({ applied: "52.00", entry: "reader" }),
-    balance: { ...owing, status: "settled", received: "52.00", outstanding: "0.00" },
+    balance: settled,
     invoice: invoiceOf("52.00"),
   });
 
@@ -151,6 +122,7 @@ async function foundBill(tillOver: Record<string, unknown> = {}, width = 390, he
   const bill = await pageEntry(/\/payment\/pay$/);
   return {
     el,
+    api,
     page,
     bill,
     sent,
@@ -395,4 +367,19 @@ it("Back keeps Pay on its unanswered cash, as over a table; the Back button retu
   expect(sent).toHaveBeenCalledTimes(3);
   expect(bodies[0]).toMatchObject({ method: "cash", submissionId: expect.any(String) });
   expect(bodies).toEqual([bodies[0], bodies[0], bodies[0]]);
+});
+
+it("Back requests the owed receipt when the box settled cash but the reply was lost", async () => {
+  const { el, api, bill, answer, sent } = await foundBill();
+  await openPay(el, bill);
+  await takeCash(el, { tendered: "60.00" });
+  await expect.poll(() => sent.mock.calls).toHaveLength(1);
+  answer(Promise.reject(new TypeError("Failed to fetch")));
+  await expect.poll(() => pay(el)?.confirmationLocked, { timeout: 10000 }).toBe(true);
+  vi.mocked(api.getFindBill).mockRejectedValue({ code: "working_order.not_found", status: 404 });
+  await userEvent.click(inPay(el, "[data-pay-back]")!);
+  await expect.poll(() => windowOf(el)).toBeNull();
+  await expect.poll(() => pay(el)).toBeNull();
+  expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-52", { ifOwed: true });
+  expect(sent).toHaveBeenCalledTimes(3);
 });

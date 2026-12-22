@@ -1,3 +1,4 @@
+import type { BillBalance } from "../src/api/payments-api.js";
 import { vi } from "vitest";
 import { TillApi } from "../src/api/client.js";
 import type { BillRow, TransactionRow } from "../src/api/find-bill-types.js";
@@ -26,6 +27,50 @@ export const billRow = (patch: Partial<BillRow> = {}): BillRow => ({
   recipient: null,
   ...patch,
 });
+export const leftUnpaid = {
+  ...billRow({
+    workingOrderId: "wo-52",
+    partyId: "party-5",
+    label: null,
+    orderStatus: "placed",
+    collectionStatus: "left_without_paying",
+    invoiceNumber: "S/101",
+    saleId: "s-101",
+    state: "unpaid",
+    paid: "0.00",
+    stillOwed: "52.00",
+    total: "52.00",
+  }),
+  edit: {
+    billId: "wo-52",
+    editorId: null,
+    editorName: null,
+    editorVersion: 4,
+    draftId: null,
+    draftRevision: null,
+  },
+  close: null,
+};
+
+export const owing: BillBalance = {
+  workingOrderId: "wo-52",
+  revision: 0,
+  status: "placed",
+  total: "52.00",
+  received: "0.00",
+  reserved: "0.00",
+  outstanding: "52.00",
+  overpaid: "0.00",
+  tips: "0.00",
+  payments: [],
+};
+export const settled: BillBalance = {
+  ...owing,
+  status: "settled",
+  received: "52.00",
+  outstanding: "0.00",
+};
+
 export const transactionRow = (patch: Partial<TransactionRow> = {}): TransactionRow => ({
   transactionId: "sale-1",
   refundId: null,

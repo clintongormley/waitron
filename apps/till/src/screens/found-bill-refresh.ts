@@ -1,0 +1,40 @@
+import type { FoundBillOpeningHost } from "./found-bill-opening.js";
+import type { TillApi } from "../api/client.js";
+import { isOrderGone } from "../state/counter-copies-read.js";
+import { TABLE_REQUEST_LIMIT_MS } from "../state/draft-request.js";
+import { withinLimit } from "../state/write-answer.js";
+
+type Bill = Awaited<ReturnType<TillApi["getFindBill"]>>;
+
+export async function readFoundDebt(api: TillApi, id: string, stop: AbortSignal) {
+  const row = await withinLimit(
+    (signal) => api.getFindBill(id, { signal }),
+    TABLE_REQUEST_LIMIT_MS,
+    stop,
+  ).catch((error: unknown) => (isOrderGone(error) ? null : undefined));
+  if (row === null) return null;
+  if (row?.workingOrderId !== id) return undefined;
+  return row.stillOwed === "0.00" ? null : row;
+}
+
+// A pending reader can remove the collection options from the reply while the bill still owes.
+export function collectionAfterRead(before: Bill, row: Bill) {
+  return row.pendingReader
+    ? {
+        ...row,
+        collectionStatus: before.collectionStatus,
+        close: before.close,
+        ...(before.partyClosed && { partyClosed: true as const }),
+      }
+    : row;
+}
+
+export function closeRefreshedBill(host: FoundBillOpeningHost, id: string, failed: boolean) {
+  const checks = host.paymentChecks();
+  const open = checks.billPaying;
+  if (open?.found && open.billId === id) host.closeBillPaying();
+  if (failed) return host.setErrorKey("held.open_failed");
+  const unanswered = checks.clearFoundPayment(id);
+  const marked = host.unknownCardOutcome.delete(id);
+  if (unanswered || marked) void host.documentDelivery().printOwedReceipt(id);
+}

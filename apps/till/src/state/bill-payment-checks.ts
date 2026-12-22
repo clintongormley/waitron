@@ -95,7 +95,7 @@ interface Host {
   readonly handheldMode: boolean;
   readonly draftSync: Pick<DraftSync, "expectedEditFor"> | undefined;
   readonly store: Pick<WorkingOrderStore, "loadGeneration" | "revision">;
-  readonly unansweredPayments: Pick<Map<string, PendingBillPayment>, "get">;
+  readonly unansweredPayments: Pick<Map<string, PendingBillPayment>, "get" | "delete">;
   readonly unknownCardOutcome: Pick<Set<string>, "has">;
   readonly equipmentFlow: Pick<
     TillDeviceEquipment,
@@ -434,6 +434,10 @@ export class BillPaymentChecks {
 
   billPaymentSending(billId: string): boolean {
     return this.host.paymentsOut.has(billId);
+  }
+
+  clearFoundPayment(billId: string): boolean {
+    return !this.billPaymentSending(billId) && this.host.unansweredPayments.delete(billId);
   }
 
   unconfirmedTender(billId: string): boolean {

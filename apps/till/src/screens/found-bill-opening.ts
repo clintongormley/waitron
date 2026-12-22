@@ -1,3 +1,4 @@
+import { closeRefreshedBill, collectionAfterRead, readFoundDebt } from "./found-bill-refresh.js";
 import { rememberFailedCard } from "../state/counter-owed.js";
 import { isOrderGone } from "../state/counter-copies-read.js";
 import { withinLimit } from "../state/write-answer.js";
@@ -69,7 +70,7 @@ export type GivingBack = {
   fill: GiveBackFill | null;
 };
 
-interface FoundBillOpeningHost {
+export interface FoundBillOpeningHost {
   api(): TillApi;
   isConnected(): boolean;
   operatorSession(): number;
@@ -814,6 +815,7 @@ export class FoundBillOpening {
   backToCollection(open: BillPaying): boolean {
     if (!open.found || !this.host.findingBill()) return false;
     this.host.closeBillPaying();
+    void this.refreshCollection(open.billId, true);
     return true;
   }
 
@@ -901,9 +903,10 @@ export class FoundBillOpening {
           current === this.#collectionObservation &&
           current.session === h.operatorSession()
         )
-          h.foundBillPay().reconcileWindow(opened.id, h.unknownCardOutcome, () =>
-            h.closeBillPaying(),
-          );
+          h.foundBillPay().reconcileWindow(opened.id, h.unknownCardOutcome, (settled) => {
+            h.closeBillPaying();
+            if (settled) void h.documentDelivery().printOwedReceipt(billId);
+          });
       });
   }
 
@@ -928,28 +931,32 @@ export class FoundBillOpening {
     h.setFindBillError(undefined);
   }
 
-  async refreshCollection(billId: string): Promise<void> {
+  async refreshCollection(billId: string, back = false): Promise<void> {
     const h = this.host;
     const before = this.#collectionObservation;
     if (!h.findingBill() || before?.billId !== billId || before.session !== h.operatorSession())
       return;
     const stop = this.startRead().signal;
-    const row = await withinLimit(
-      (signal) => before.api.getFindBill(billId, { signal }),
-      TABLE_REQUEST_LIMIT_MS,
-      stop,
-    ).catch(() => undefined);
+    const row = await readFoundDebt(before.api, billId, stop);
     if (
       stop.aborted ||
       !h.findingBill() ||
+      (back && h.paymentChecks().billPaying !== null) ||
+      h.paymentChecks().billPaying?.busy ||
+      h.paymentChecks().billPaymentSending(billId) ||
       before !== this.#collectionObservation ||
       before.session !== h.operatorSession() ||
       before.api !== h.api()
     )
       return;
-    if (row?.workingOrderId !== billId || row.collectionStatus === null)
+    const mark = h.unknownCardOutcome.get(billId);
+    if (!row) {
+      closeRefreshedBill(h, billId, row === undefined);
       return this.refreshPaidBill(billId);
-    this.#showCollection(row);
+    }
+    this.#showCollection(collectionAfterRead(before.row, row));
+    if (back && row.stillOwed === before.row.stillOwed) return;
+    if (back && mark?.fromWindow) h.setFindBillError({ code: "bill.allocation_changed" });
     h.renderRoot().querySelector("till-find-bill-screen")?.readAgain();
   }
 
@@ -981,7 +988,7 @@ export class FoundBillOpening {
         .takesReaderCard=${h.capabilities().includes("integrated-card-payment")}
         .busy=${h.findBillBusy()}
         .sending=${sending}
-        .cardUnanswered=${!!bill?.restoredCards || h.readerOnly(bill?.workingOrderId) || (!sending && bill !== null && h.paymentChecks().billPaymentHeld(bill.workingOrderId))}
+        .cardUnanswered=${!!bill?.restoredCards || (bill !== null && h.unknownCardOutcome.has(bill.workingOrderId)) || (!sending && bill !== null && h.paymentChecks().billPaymentHeld(bill.workingOrderId))}
         .error=${this.foundWindowError()}
         .paymentSlip=${this.#foundSlipAction()}
         .reopen=${h.foundReopen().view(h.opening.tables(), h.zones())}

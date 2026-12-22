@@ -101,6 +101,23 @@ describe("a reader card on a bill left unpaid", () => {
     expect(drawerJobCount()).toBe(drawerJobs);
   });
 
+  it("keeps the debt when a reader holds it and collection is unavailable", async () => {
+    const { tabId } = await departed(venue, ...DISHES);
+    const paid = await payCard(simulator, tabId, "52.00", {
+      entry: "reader",
+      simulationOutcome: "attempting",
+    });
+    expect(paid.json).toMatchObject({
+      outcome: "timeout",
+      balance: { reserved: "52.00", outstanding: "0.00" },
+    });
+    expect(await inTx(venue, (tx) => readFindBill(tx, tabId))).toMatchObject({
+      collectionStatus: null,
+      pendingReader: true,
+      stillOwed: "52.00",
+    });
+  });
+
   it("leaves the bill owed when declined", async () => {
     const left = await departed(venue, ...DISHES);
 
@@ -113,6 +130,13 @@ describe("a reader card on a bill left unpaid", () => {
     expect(await inTx(venue, (tx) => readFindBill(tx, left.tabId))).toMatchObject({
       stillOwed: "52.00",
       collectionStatus: "left_without_paying",
+    });
+    await takeCashContribution(venue, left.tabId, "20.00");
+    expect(await inTx(venue, (tx) => readFindBill(tx, left.tabId))).toMatchObject({
+      collectionStatus: "left_without_paying",
+      state: "part-paid",
+      paid: "20.00",
+      stillOwed: "32.00",
     });
   });
 

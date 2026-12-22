@@ -31,7 +31,7 @@ import { formatMoney } from "@waitron/shared";
 import { currentLocale, t } from "../i18n/t.js";
 import type { TillApi } from "../api/client.js";
 import { TABLE_REQUEST_LIMIT_MS, limited } from "./draft-sync.js";
-import { refusedCause, type CardOutcomeMark } from "./presented-reader.js";
+import { checkedWindowCard, refusedCause, type CardOutcomeMark } from "./presented-reader.js";
 import {
   NOT_CHARGED_OUTCOMES,
   READER_REFUSED_BEFORE_LOOKUP,
@@ -328,6 +328,8 @@ export class BillPaymentResults {
     for (const [id, taken] of [...reread.pending]) {
       const payment = balance.payments.find((shown) => shown.id === id);
       if (payment?.state === "pending") continue;
+      if (payment && this.app.billPayingNow(reread.dialogId)?.found)
+        checkedWindowCard(this.app.unknownCardOutcome, billId, { payment, balance });
       if (payment === undefined || (await this.#onPendingEnded(reread, taken, payment, balance))) {
         reread.pending.delete(id);
         ended = true;
@@ -381,9 +383,7 @@ export class BillPaymentResults {
 
   #checked(open: BillPaying, result: BillPaymentResult | PayRefusal): result is BillPaymentResult {
     const checked = "payment" in result;
-    const mark = this.app.unknownCardOutcome.get(open.billId);
-    if (!checked && result.code === "unread" && mark?.windowCause === "reader")
-      this.app.unknownCardOutcome.set(open.billId, { ...mark, windowCause: undefined });
+    checkedWindowCard(this.app.unknownCardOutcome, open.billId, result);
     if (!open.refusal || open.refusal.code === "unread" || open.refusal === this.#checkRefusal) {
       this.#checkRefusal = checked ? undefined : result;
       if (open.refusal || !checked)
