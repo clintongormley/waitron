@@ -583,6 +583,14 @@ export class CustomerMenuPage extends LitElement {
     </${tag}>`;
   }
 
+  protected override willUpdate() {
+    if (
+      this.detail?.member.kind === "set_menu" &&
+      this.#basket?.edition !== this.menu?.ordering?.edition
+    )
+      this.detail = undefined;
+  }
+
   protected override updated(): void {
     const root = this.renderRoot.querySelector<HTMLElement>("article");
     if (root && !root.hasAttribute("data-wt-theme-root")) applyTokens(root);
@@ -739,7 +747,7 @@ export class CustomerMenuPage extends LitElement {
                 </div>
                 <strong class="set-price">${money(member.price)}</strong>
                 ${
-                  basket && member.setMenuId
+                  basket?.canChoose(member, this.excluded)
                     ? html`<wt-button
                         class="add-dish"
                         shape="round"

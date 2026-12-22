@@ -532,6 +532,10 @@ export const customerMenuPageStyles = [
     .choices li:has(input, wt-stepper) :is(.description, .choice-caution) {
       grid-column: 2 / -1;
     }
+    .choices li:has(wt-stepper) :is(.description, .choice-caution) {
+      grid-column: 1 / -1;
+      order: 2;
+    }
     .choice-price {
       text-align: end;
     }

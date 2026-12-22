@@ -1,7 +1,8 @@
+import { excludeFish } from "../test/exclude-fish.js";
 import { expectNoA11yViolations } from "@waitron/ui/src/a11y-helpers.js";
 import { guestMenuWords, type PublicGuestMenu } from "@waitron/shared";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { page } from "vitest/browser";
 import { published } from "../test/published-menu.js";
 import "./customer-menu-page.js";
 
@@ -616,14 +617,6 @@ it("takes a tap near the price edge and keeps lines differing in just one choice
   await button("View order (4) €20.50").click();
   expect(customer.shadowRoot!.querySelectorAll(".order-line")).toHaveLength(4);
 });
-
-async function excludeFish() {
-  await button("Allergies and diets").click();
-  await page.getByRole("combobox", { name: "Exclude allergens" }).click();
-  await page.getByRole("option", { name: "Fish", exact: true }).click();
-  await userEvent.keyboard("{Escape}");
-  await button("Close").click();
-}
 
 it("hides a dish when exclusions make a required list impossible", async () => {
   const sauce = { ...topping, preselected: false, allergens: { fish: {} } };

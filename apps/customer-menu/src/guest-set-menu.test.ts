@@ -1,3 +1,4 @@
+import { excludeFish } from "../test/exclude-fish.js";
 import { afterEach, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import type { GuestMember } from "@waitron/shared";
@@ -27,7 +28,7 @@ const lunch = {
       count: 1,
       courses: ["Starter", "Side"],
       courseIds: ["starter", "side"],
-      choices: [pick("Soup", "starter"), pick("Salad", "side")],
+      choices: [{ ...pick("Soup", "starter"), allergens: { fish: {} } }, pick("Salad", "side")],
     },
     {
       count: 1,
@@ -71,12 +72,12 @@ it("keeps each diner’s courses together and charges only their supplement", as
   expect(customer.shadowRoot!.activeElement?.textContent).toContain("Pasta");
   await radio("Pasta").click();
   await expect.element(button("Add €14.00")).toBeVisible();
-  await radio("Steak").click();
+  await radio("Steak + €4.00").click();
   await button("Add €18.00").click();
   for (let i = 0; i < 2; i++) {
     await button("Lunch").click();
     await expect.element(radio("Salad")).not.toBeChecked();
-    await radio("Soup").click();
+    await page.getByRole("radio", { name: /^Soup\b/ }).click();
     await radio("Pasta").click();
     await button("Add €14.00").click();
   }
@@ -109,8 +110,10 @@ it("requires every portion even when the shared fitter can place fewer", async (
 
 it("disables sold-out products and variants but leaves alternatives available", async () => {
   await open(1, ["product-Soup", "large"]);
-  await expect.element(radio("Soup")).toBeDisabled();
-  await expect.element(radio("Steak")).toBeDisabled();
+  expect(
+    (page.getByRole("radio", { name: /^Soup\b/ }).element() as HTMLInputElement).disabled,
+  ).toBe(true);
+  await expect.element(radio("Steak + €4.00")).toBeDisabled();
   expect(page.getByText("Sold out").all()).toHaveLength(2);
   await radio("Salad").click();
   await radio("Pasta").click();
@@ -121,6 +124,8 @@ it("dims an unavailable counted choice and keeps the alternative usable", async 
   await open(2, ["product-Soup"]);
   await expect.element(button("Increase Soup")).toBeDisabled();
   const rows = customer.shadowRoot!.querySelectorAll(".choices li");
+  const left = (row: Element) => row.querySelector("wt-stepper")!.getBoundingClientRect().left;
+  expect(left(rows[0]!)).toBeCloseTo(left(rows[1]!), 0);
   expect(getComputedStyle(rows[0]!).color).not.toBe(getComputedStyle(rows[1]!).color);
   await button("Increase Salad").click();
   await button("Increase Salad").click();
@@ -135,4 +140,101 @@ it("leaves a set without an ordering ID readable but offers no way to add it", a
   await expect.element(page.getByText("Steak", { exact: true })).toBeVisible();
   await button("Back to menu").click();
   expect(button("Add Lunch").query()).toBeNull();
+});
+
+it("requires a fresh choice if a pick sells out, and removes Add when no main is left", async () => {
+  await open();
+  await radio("Salad").click();
+  await radio("Steak + €4.00").click();
+  await expect.element(button("Add €18.00")).toBeVisible();
+  const update = async (soldOut: string[]) => {
+    customer.menu = { ...customer.menu!, ordering: { ...customer.menu!.ordering!, soldOut } };
+    await customer.updateComplete;
+  };
+  await update(["large"]);
+  expect(button("Add €18.00").query()).toBeNull();
+  await radio("Pasta").click();
+  await expect.element(button("Add €14.00")).toBeVisible();
+  await update(["large", "product-Pasta"]);
+  expect(customer.shadowRoot!.querySelector(".detail .order-bar")).toBeNull();
+  await button("Back to menu").click();
+  expect(button("Add Lunch").query()).toBeNull();
+  await expect.element(button("Lunch")).toBeVisible();
+});
+
+it("still draws the menu when a replacement lacks a chosen dish", async () => {
+  await open();
+  await page.getByRole("radio", { name: /^Soup\b/ }).click();
+  await radio("Pasta").click();
+  await button("Add €14.00").click();
+  customer.menu = {
+    ...customer.menu!,
+    members: [
+      {
+        ...lunch,
+        name: "Dinner",
+        lines: [lunch.lines[0]!, { ...lunch.lines[1]!, choices: [lunch.lines[1]!.choices[1]!] }],
+      },
+    ],
+  };
+  await customer.updateComplete;
+  await expect.element(button("Dinner")).toBeVisible();
+  expect(button("View order (1) €14.00").query()).toBeNull();
+});
+
+it("drops the open set on an edition change", async () => {
+  await open();
+  customer.menu = {
+    ...customer.menu!,
+    ordering: { edition: "evening", maxQuantity: 4 },
+    members: [],
+  };
+  await customer.updateComplete;
+  expect(customer.shadowRoot!.querySelector(".detail")).toBeNull();
+});
+
+it("keeps a mixed order in the order added and stays open until both kinds are removed", async () => {
+  await open();
+  await radio("Salad").click();
+  await radio("Pasta").click();
+  await button("Add €14.00").click();
+  const tea = {
+    kind: "product" as const,
+    name: "Tea",
+    description: "",
+    menuItemId: "tea",
+    counted: true,
+    price: { min: "2.00", max: "2.00" },
+    unit: "",
+    image: null,
+    variants: [],
+    modifiers: [],
+    allergens: {},
+    dietary: [],
+  };
+  customer.menu = { ...customer.menu!, members: [lunch, tea] };
+  await button("Add Tea").click();
+  await button("View order (2) €16.00").click();
+  const total = () => customer.shadowRoot!.querySelector(".guest-order strong")?.textContent;
+  expect(customer.shadowRoot!.querySelector(".order-line")?.textContent).toContain("Lunch");
+  await button("Tea (1)").click();
+  await button("Decrease Tea").click();
+  expect(total()).toContain("€14.00");
+  await button("Back to menu").click();
+  await button("Add Tea").click();
+  await button("View order (2) €16.00").click();
+  await button("Lunch, Salad, Pasta (1)").click();
+  await button("Decrease Lunch, Salad, Pasta").click();
+  expect(total()).toContain("€2.00");
+});
+
+it("keeps excluded choices out of the set", async () => {
+  await open();
+  await button("Back to menu").click();
+  await excludeFish();
+  await button("Add Lunch").click();
+  expect(
+    (page.getByRole("radio", { name: /^Soup\b/ }).element() as HTMLInputElement).disabled,
+  ).toBe(true);
+  await expect.element(radio("Salad")).toBeEnabled();
 });

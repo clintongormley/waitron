@@ -3,7 +3,7 @@ import { centsToDecimal, fitSetMenus, stringToCents, type GuestMember } from "@w
 export type GuestSet = Extract<GuestMember, { kind: "set_menu" }>;
 type Course = GuestSet["lines"][number];
 type Choice = Course["choices"][number];
-export type SetPick = Pick<Choice, "menuItemId" | "variantId">;
+type SetPick = Pick<Choice, "menuItemId" | "variantId">;
 
 export function findSet(members: GuestMember[], id: string): GuestSet | undefined {
   for (const member of members) {
@@ -20,13 +20,14 @@ function samePick(a: SetPick, b: SetPick) {
 }
 
 export class SetSelection {
+  readonly count = 1;
   readonly picks: SetPick[][];
 
   constructor(readonly menu: GuestSet) {
     this.picks = menu.lines.map(() => []);
   }
 
-  count(index: number, item: Choice) {
+  portions(index: number, item: Choice) {
     return this.picks[index]!.filter((pick) => samePick(pick, item)).length;
   }
 
@@ -47,12 +48,14 @@ export class SetSelection {
   line(menu: GuestSet) {
     if (this.missing()) return;
     const id = menu.setMenuId!;
-    const selected = this.picks.flatMap((picks, lineIndex) =>
-      picks.map((pick) => ({
-        choice: menu.lines[lineIndex]!.choices.find((item) => samePick(pick, item))!,
-        lineIndex,
-      })),
-    );
+    const selected: { choice: Choice; lineIndex: number }[] = [];
+    for (const [lineIndex, picks] of this.picks.entries()) {
+      for (const pick of picks) {
+        const choice = menu.lines[lineIndex]?.choices.find((item) => samePick(pick, item));
+        if (!choice) return;
+        selected.push({ choice, lineIndex });
+      }
+    }
     const dishes = selected.map(({ choice }) => ({
       productId: choice.productId!,
       variantId: choice.variantId!,
