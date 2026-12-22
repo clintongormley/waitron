@@ -6,8 +6,8 @@ import { helpEn, helpEs, helpText, type HelpKey } from "./help-strings.js";
 import { catalogues, en, es, type StringKey } from "./strings.js";
 
 it.each([
-  ["ca-ES", "en aquest compte"],
-  ["ca-ES-valencia", "en este compte"],
+  ["ca-ES", "En aquest compte hi ha un pagament"],
+  ["ca-ES-valencia", "En este compte hi ha un pagament"],
   ["gl-ES", "nesta conta"],
 ])("names this bill before another card payment in %s", (locale, bill) => {
   expect(t("bill_pay.card_in_progress_ask", locale)).toContain(bill);
