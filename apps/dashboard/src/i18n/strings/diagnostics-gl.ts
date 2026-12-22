@@ -43,6 +43,7 @@ export const galicianDiagnostics = {
   "problem_report.list": "Informes de problemas",
   "problem_report.refresh": "Actualiza os informes",
   "problem_report.empty": "Aínda non hai informes de problemas.",
+  "problem_report.file_failed": "Non se puido cargar este informe.",
   "problem_report.failed": "Non se puideron cargar os informes de problemas.",
   "problem_report.single": "Informe de problema",
   "problem_report.missing": "Este informe xa non está dispoñible.",

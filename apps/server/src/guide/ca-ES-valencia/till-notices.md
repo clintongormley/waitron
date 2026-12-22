@@ -186,8 +186,9 @@ Amb la sessió iniciada i connexió, descriu què ha passat i obri **Detalls tè
 revisar l’informe. Tria **Informa d’un problema** per guardar-lo en el servidor, on el poden
 llegir els responsables i administradors. Enviar-lo a Waitron Cloud és opcional.
 
-Si veus **Envia a Waitron Cloud**, revisa l’annex per a Cloud abans d’enviar-lo. Inclou els codis
-d’error, la versió de Waitron i dades bàsiques de la instal·lació. El servidor t’indica si Cloud
+Abans de guardar, obri **Detalls tècnics** per a revisar l’annex per a Cloud si està disponible. Inclou els codis
+d’error, la versió de Waitron i dades bàsiques de la instal·lació.
+Per a enviar el resum després de guardar, tria **Envia a Waitron Cloud**. El servidor t’indica si Cloud
 l’ha rebut o si ha guardat l’informe per tornar-ho a provar més tard. Si hi afiges una
 descripció, queda al servidor perquè la revise un administrador. Si ets administrador, pots enviar
 directament la teua descripció.

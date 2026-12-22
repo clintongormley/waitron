@@ -71,6 +71,7 @@ export class WtReportDialog extends LitElement {
         margin-bottom: var(--wt-space-3);
       }
       .label {
+        margin-bottom: var(--wt-space-1);
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
       }
@@ -79,11 +80,18 @@ export class WtReportDialog extends LitElement {
         text-wrap: wrap;
         overflow-wrap: anywhere;
       }
+      .cloud-status {
+        flex-basis: 100%;
+      }
       .description-notice {
         ${visuallyHiddenStyles}
       }
-      .cloud-status {
-        flex-basis: 100%;
+      .local::part(dialog) {
+        height: fit-content;
+      }
+      wt-disclosure::part(header),
+      wt-disclosure::part(body) {
+        padding-inline: 0;
       }
     `,
   ];
@@ -258,7 +266,24 @@ export class WtReportDialog extends LitElement {
     const saved = this.localState === "saved";
     const local = this.open && (saved || this.cloud) && c.local;
     const saving = this.localState === "saving";
-    const cloudCopy = ((!local || saved) && this.cloudPreview && c.cloud) || undefined;
+    const cloudCopy = this.cloudPreview && c.cloud;
+    const delivery = this.delivery;
+    const delivered = delivery === "sent" || delivery === "queued";
+    const showSend = cloudCopy && (!local || (saved && !delivered));
+    const threeButtons = local && (!saved || showSend);
+    const deliveryMessage =
+      cloudCopy && delivered
+        ? [
+            cloudCopy[delivery],
+            this.descriptionDelivery === "waiting"
+              ? cloudCopy.waiting
+              : this.descriptionDelivery === "queued"
+                ? cloudCopy.descriptionQueued
+                : "",
+          ]
+            .filter(Boolean)
+            .join(" ")
+        : "";
     const preview = this.preview
       ? html`<wt-text-preview .label=${c.preview} .text=${this.preview}></wt-text-preview>`
       : nothing;
@@ -276,9 +301,10 @@ export class WtReportDialog extends LitElement {
         ? this.descriptionBusy && this.description.trim()
           ? cloudCopy?.descriptionRefused
           : cloudCopy?.refused
-        : this.downloadError || (this.localState === "failed" && local ? local.failed : "");
+        : this.downloadError || (this.localState === "failed" && c.local ? c.local.failed : "");
     return html`<wt-modal
-      size="standard"
+      class=${local ? "local" : nothing}
+      size=${saved && !showSend ? "compact" : "standard"}
       .open=${this.open}
       .heading=${saved && local ? local.saved : c.heading}
       .opener=${this.opener}
@@ -290,7 +316,6 @@ export class WtReportDialog extends LitElement {
       >
       ${local ? html`<p>${saved ? nothing : local.scope} ${local.readers}</p>` : html`<p>${cloudCopy ? cloudCopy.scope : c.scope}</p>`}
       ${local ? nothing : cloudAttachment} ${saved ? nothing : html`<p>${c.warning}</p>`}
-      ${cloudCopy ? html`<p>${this.cloudPreview?.admin ? cloudCopy.descriptionDirect : cloudCopy.descriptionReview}</p>` : nothing}
       ${
         saved
           ? this.description.trim()
@@ -308,35 +333,29 @@ export class WtReportDialog extends LitElement {
               ></wt-textarea>
             `
       }
-      ${local ? (saved ? html`<wt-disclosure .heading=${local.details}>${preview}${cloudAttachment}</wt-disclosure>` : html`<wt-disclosure .heading=${local.details}>${preview}</wt-disclosure>`) : html`${cloudCopy && this.preview ? html`<p>${c.preview}</p>` : nothing}${preview}`}
+      ${!saved && cloudCopy ? html`<p>${this.cloudPreview?.admin ? cloudCopy.descriptionDirect : cloudCopy.descriptionReview}</p>` : nothing}
+      ${
+        saved
+          ? nothing
+          : local
+            ? html`<wt-disclosure .heading=${local.details}>
+                ${cloudCopy ? html`<p>${c.preview}</p>` : nothing}${preview}${cloudAttachment}
+              </wt-disclosure>`
+            : html`${cloudCopy && this.preview ? html`<p>${c.preview}</p>` : nothing}${preview}`
+      }
+      ${saved && cloudCopy ? html`<div role="status">${deliveryMessage}</div>` : nothing}
       <wt-form-actions
         slot="footer"
-        ?stacked=${local && this.#phone.matches}
+        ?stacked=${threeButtons && this.#phone.matches}
         .error=${feedback ?? ""}
       >
         <wt-button slot="cancel" variant="secondary" @click=${this.cancel}
           >${saved && local ? local.close : c.cancel}</wt-button
         >
-        ${local && !saved ? html`<wt-button data-save variant="primary" ?disabled=${!ready || saving} @click=${this.save}>${c.heading}</wt-button>` : nothing}
+        ${local && !saved ? html`<wt-button data-save variant="primary" ?loading=${saving} ?disabled=${!ready} @click=${this.save}>${c.heading}</wt-button>` : nothing}
         ${
-          cloudCopy
-            ? html`<div class="cloud-status" slot="secondary" role="status">
-                  ${
-                    this.delivery === "sent" || this.delivery === "queued"
-                      ? [
-                          cloudCopy[this.delivery],
-                          this.descriptionDelivery === "waiting"
-                            ? cloudCopy.waiting
-                            : this.descriptionDelivery === "queued"
-                              ? cloudCopy.descriptionQueued
-                              : "",
-                        ]
-                          .filter(Boolean)
-                          .join(" ")
-                      : ""
-                  }
-                </div>
-                <wt-button
+          showSend && cloudCopy
+            ? html`${local ? nothing : html`<div class="cloud-status" slot="secondary" role="status">${deliveryMessage}</div>`}<wt-button
                   data-send
                   variant=${!local && (this.canSend || this.delivery === "sending") ? "primary" : "secondary"}
                   ?disabled=${!this.canSend}

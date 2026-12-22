@@ -162,8 +162,9 @@ When you’re signed in and online, describe what happened and open **Technical 
 check the report. Choose **Report a problem** to save it on the box for managers and
 administrators to read. Sending it to Waitron Cloud is a separate choice.
 
-If **Send to Waitron Cloud** is available, review the Cloud attachment before sending it. It
-contains error codes, the Waitron version and basic details about the installation. The box tells
+Before saving, open **Technical details** to review the Cloud attachment if available. It
+contains error codes, the Waitron version and basic details about the installation.
+To send the summary after saving, choose **Send to Waitron Cloud**. The box tells
 you when Cloud receives it or when it has saved the report to try again later. If you add a
 description, it waits on the box for an administrator to review. As an administrator, you can
 send your own description directly.

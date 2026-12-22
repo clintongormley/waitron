@@ -109,6 +109,7 @@ it.each([true, false])(
       .poll(() => root.querySelector("wt-modal")?.heading)
       .toBe(t("problem_report.saved"));
     expect(root.querySelector("[data-save], [data-send]")).toBeNull();
+    expect(root.querySelector("wt-form-actions")?.stacked).toBe(false);
     expect(saveProblemReport).toHaveBeenCalledOnce();
     expect(root.activeElement).toBe(root.querySelector('[slot="cancel"]'));
     expect(root.querySelector('[aria-live="polite"]')?.textContent).toBe(t("problem_report.saved"));
@@ -247,6 +248,14 @@ it.each([
     expect(leave.isDirty()).toBe(Boolean(description));
     const root = dialog.shadowRoot!;
     const details = root.querySelector("wt-disclosure");
+    await expect
+      .poll(
+        () =>
+          details!.querySelector<HTMLElementTagNameMap["wt-text-preview"]>("[data-cloud-preview]")
+            ?.text,
+      )
+      .toBe('{"version":"1.2.3"}');
+    expect(root.textContent).toContain("After saving, you can send this summary");
     expect(details?.heading).toBe("Technical details");
     expect(details?.open).toBe(false);
     await userEvent.click(details!.shadowRoot!.querySelector("button")!);
@@ -269,19 +278,14 @@ it.each([
     expect(sendProblemReport).not.toHaveBeenCalled();
     expect(root.querySelector("wt-textarea")).toBeNull();
     expect(root.textContent).toContain(description);
-    expect(root.querySelector("wt-disclosure")?.open).toBe(false);
-    await expect
-      .poll(
-        () =>
-          dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-text-preview"]>(
-            "[data-cloud-preview]",
-          )?.text,
-      )
-      .toBe('{"version":"1.2.3"}');
+    expect(root.querySelector("wt-disclosure, wt-text-preview")).toBeNull();
+    expect(root.textContent).not.toContain(t("problem_report.description_review"));
     await userEvent.click(dialog.shadowRoot!.querySelector<WtButton>("[data-send]")!);
     await expect
       .poll(() => dialog.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim())
       .toBe(status);
+    expect(root.querySelector("[data-send]")).toBeNull();
+    expect(root.querySelector('[role="status"]')?.closest("wt-form-actions")).toBeNull();
     expect(sendProblemReport).toHaveBeenCalledExactlyOnceWith(
       "preview",
       expect.any(AbortSignal),
@@ -316,6 +320,7 @@ it.each(["refused", "offline"])(
       connection.mockReturnValue(false);
       window.dispatchEvent(new Event("offline"));
       await expect.poll(() => root.querySelector("[data-save]")).toBeNull();
+      expect(root.querySelector("wt-form-actions")?.error).toBe(t("first_read.failed"));
       pending.resolve();
       connection.mockReturnValue(true);
       window.dispatchEvent(new Event("online"));

@@ -21,6 +21,7 @@ import {
 import {
   UrlStateController,
   encodePathSegment,
+  ListRefusalActions,
   formMessage,
   formMessageStyles,
   baseStyles,
@@ -59,6 +60,7 @@ const LEVELS = ["error", "warn", "info", "all"] as const;
 export class DiagnosticsScreen extends LitElement {
   static override styles = [
     baseStyles,
+    ListRefusalActions.styles,
     formMessageStyles,
     FirstListRead.styles,
     dashboardReadNoticeStyles,
@@ -93,7 +95,7 @@ export class DiagnosticsScreen extends LitElement {
         font-family: inherit;
       }
       section {
-        margin-bottom: var(--wt-space-6);
+        margin-bottom: var(--wt-space-5);
       }
       .report-header {
         display: flex;
@@ -103,11 +105,20 @@ export class DiagnosticsScreen extends LitElement {
         gap: var(--wt-space-2);
         margin-bottom: var(--wt-space-3);
       }
-      .report-header h2 {
+      wt-modal::part(dialog) {
+        height: fit-content;
+      }
+      wt-disclosure::part(header),
+      wt-disclosure::part(body) {
+        padding-inline: 0;
+      }
+      .report-header h2,
+      [data-description-heading] {
         margin: 0;
         font-size: var(--wt-font-size-lg);
       }
       wt-data-table::part(report-description) {
+        max-width: 65ch;
         display: -webkit-box;
         -webkit-line-clamp: 2;
         -webkit-box-orient: vertical;
@@ -116,6 +127,7 @@ export class DiagnosticsScreen extends LitElement {
         overflow-wrap: anywhere;
       }
       wt-data-table::part(no-description),
+      .report-body.empty,
       .report-info {
         color: var(--wt-color-text-muted);
         font-weight: var(--wt-font-weight-normal);
@@ -313,6 +325,9 @@ export class DiagnosticsScreen extends LitElement {
   @state() private selected?: SavedReport;
   @state() private file?: string;
   @state() private fileFailure?: { error: unknown };
+  readonly #missingNotice = new ListRefusalActions(this, "wt-data-table", () => {
+    this.missing = false;
+  });
   @state() private missing = false;
   @state() private confirming = false;
   @state() private deleting = false;
@@ -438,14 +453,17 @@ export class DiagnosticsScreen extends LitElement {
         .heading=${t("problem_report.single")}
         @wt-close=${() => this.#closeReport(id)}
       >
-        <p class="report-body">${row.description || t("problem_report.no_description")}</p>
+        <p
+          class=${row.description ? "report-body" : "report-body empty"}
+          .textContent=${row.description || t("problem_report.no_description")}
+        ></p>
         <p class="report-info">${row.deviceName} · ${this.#savedTime(row)}</p>
         ${
           this.fileFailure
             ? dashboardReadNotice(
                 this.fileFailure.error,
                 () => this.#readFile(row),
-                t("problem_report.failed"),
+                t("problem_report.file_failed"),
               )
             : this.file === undefined
               ? html`<wt-spinner></wt-spinner>`
@@ -497,14 +515,21 @@ export class DiagnosticsScreen extends LitElement {
         ? html`<span part="report-description">${row.description}</span>`
         : html`<span part="no-description">${t("problem_report.no_description")}</span>`;
     const columns = [
-      { key: "description", label: t("problem_report.heading"), cell: title },
+      {
+        key: "description",
+        pinned: "start" as const,
+        label: t("problem_report.heading"),
+        cell: title,
+      },
       {
         key: "device",
+        choosable: "shown" as const,
         label: t("problem_report.device"),
         cell: (row: SavedReport) => row.deviceName,
       },
       {
         key: "saved",
+        choosable: "shown" as const,
         label: t("problem_report.saved"),
         cell: (row: SavedReport) => html`<span part="saved-time">${this.#savedTime(row)}</span>`,
       },
@@ -515,11 +540,21 @@ export class DiagnosticsScreen extends LitElement {
         <h2>${t("problem_report.list")}</h2>
         ${this.reportFailure ? nothing : html`<wt-button data-refresh-reports variant="secondary" ?loading=${this.loadingReports} @click=${this.#loadReports}>${t("problem_report.refresh")}</wt-button>`}
       </div>
-      ${this.missing ? formMessage(t("problem_report.missing")) : nothing}
       ${this.reportFailure && !this.#sharedFailure(this.reportFailure) ? dashboardReadNotice(this.reportFailure.error, () => this.#loadReports(), t("problem_report.failed"), this.loadingReports) : nothing}
       ${
         this.reports
           ? html`<wt-data-table
+              viewKey="waitron.problem-reports.table"
+              customiseColumnsLabel=${t("table.customise_columns")}
+              customiseLabel=${t("table.customise")}
+              restoreColumnsLabel=${t("table.restore_columns")}
+              doneLabel=${t("table.done")}
+              moveColumnLabel=${t("table.move_column")}
+              showColumnLabel=${t("table.show_column")}
+              hideColumnLabel=${t("table.hide_column")}
+              alwaysShownColumnLabel=${t("table.column_always_shown")}
+              lastShownColumnLabel=${t("table.column_last_shown")}
+              columnPositionLabel=${t("table.column_position")}
               wrap-to-fit
               aria-label=${t("problem_report.list")}
               .rows=${this.reports}
@@ -530,7 +565,8 @@ export class DiagnosticsScreen extends LitElement {
               .rowHref=${(row: SavedReport) => `/diagnostics/report/${encodePathSegment(row.reportId)}`}
               .rowClickLabel=${(row: SavedReport) => `${row.description || t("problem_report.no_description")} · ${row.deviceName} · ${this.#savedTime(row)}`}
               .rowClick=${(row: SavedReport) => this.#followReport(row)}
-            ></wt-data-table>`
+              >${this.#missingNotice.render(this.missing ? t("problem_report.missing") : null, t("action.close"), "row-refusal")}</wt-data-table
+            >`
           : this.reportFailure
             ? nothing
             : this.#listRead.render("reports-loading")

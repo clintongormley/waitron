@@ -43,6 +43,7 @@ export const catalanDiagnostics = {
   "problem_report.list": "Informes de problemes",
   "problem_report.refresh": "Actualitza els informes",
   "problem_report.empty": "Encara no hi ha informes de problemes.",
+  "problem_report.file_failed": "No s’ha pogut carregar aquest informe.",
   "problem_report.failed": "No s’han pogut carregar els informes de problemes.",
   "problem_report.single": "Informe de problema",
   "problem_report.missing": "Aquest informe ja no està disponible.",

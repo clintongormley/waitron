@@ -1000,6 +1000,7 @@ describe("saved till reports", () => {
       .poll(() => el.shadowRoot!.querySelector("wt-text-preview")?.text)
       .toBe("file for r1");
     expect(el.shadowRoot!.querySelector("wt-disclosure")!.open).toBe(false);
+    expect(q(el, ".report-body")?.textContent).toBe(report.description);
     const blob = vi.spyOn(URL, "createObjectURL");
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     onTestFinished(() => {
@@ -1010,6 +1011,17 @@ describe("saved till reports", () => {
     expect(await (blob.mock.calls[0]![0] as Blob).text()).toBe("file for r1");
   });
 
+  it("names the single report when only its file fails", async () => {
+    visit("/diagnostics/report/r1");
+    const api = stubApi({
+      getSavedReports: async () => [report],
+      getSavedReport: vi.fn().mockRejectedValue({ code: "unknown" }),
+    });
+    const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", { api });
+    await flush(el);
+    expect(q(el, "wt-modal")?.textContent).toContain(t("problem_report.file_failed"));
+  });
+
   it("explains a removed report and clears the notice on the next read", async () => {
     visit("/diagnostics/report/r1");
     const api = stubApi({
@@ -1018,11 +1030,13 @@ describe("saved till reports", () => {
     });
     const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", { api });
     await flush(el);
-    expect(el.shadowRoot!.textContent).toContain(t("problem_report.missing"));
+    expect(
+      el.shadowRoot!.querySelector('[slot="row-refusal"]')?.querySelector("wt-banner")?.message,
+    ).toContain(t("problem_report.missing"));
     expect(q(el, "wt-modal")).toBeNull();
     await userEvent.click(q(el, "[data-refresh-reports]")!);
     await flush(el);
-    expect(el.shadowRoot!.textContent).not.toContain(t("problem_report.missing"));
+    expect(q(el, '[slot="row-refusal"]')).toBeNull();
   });
 
   it.each(["before", "after"])(

@@ -173,10 +173,11 @@ para ver la opción.
 
 Con la sesión iniciada y conexión, describe qué ha pasado y abre **Detalles técnicos** para
 revisar el informe. Pulsa **Informar de un problema** para guardarlo en el servidor, donde
-pueden leerlo los responsables y administradores. Enviarlo a Waitron Cloud es opcional.
+pueden leerlo los encargados y administradores. Enviarlo a Waitron Cloud es opcional.
 
-Si aparece **Enviar a Waitron Cloud**, revisa el informe adjunto antes de enviarlo. Incluye los
-códigos de error, la versión de Waitron y datos básicos de la instalación. El servidor te avisa
+Antes de guardar, abre **Detalles técnicos** para revisar el archivo adjunto para Cloud si está disponible. Incluye los
+códigos de error, la versión de Waitron y datos básicos de la instalación.
+Para enviar el resumen después de guardar, pulsa **Enviar a Waitron Cloud**. El servidor te avisa
 cuando Cloud lo recibe o cuando lo ha guardado para volver a intentar enviarlo más adelante.
 Si añades una descripción, queda pendiente de que un administrador la revise en el servidor.
 Si eres administrador, puedes enviar tu propia descripción directamente.

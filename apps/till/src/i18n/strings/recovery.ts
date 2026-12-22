@@ -30,9 +30,9 @@ export const catalanRecovery = {
   "problem_report.cloud_scope":
     "Revisa l’annex abans d’enviar-lo a Waitron Cloud. La descàrrega desa l’activitat d’aquest navegador i la teva descripció en un fitxer.",
   "problem_report.description_review":
-    "Un administrador pot revisar la teva descripció en aquest servidor i decidir si l’envia.",
+    "Després de desar, pots enviar aquest resum a Waitron Cloud. Un administrador revisa la teva descripció abans d’enviar-la.",
   "problem_report.description_direct":
-    "Quan envies l’informe, també envies la teva descripció a Waitron Cloud.",
+    "Després de desar, pots enviar aquest resum i la teva descripció a Waitron Cloud.",
   "problem_report.description_waiting":
     "La teva descripció està pendent que un administrador l’enviï.",
   "problem_report.description_queued": "La teva descripció és a la cua d’enviament.",
@@ -187,13 +187,13 @@ export const valencianRecovery = {
   "problem_report.cloud_scope":
     "Revisa l’annex abans d’enviar-lo a Waitron Cloud. La descàrrega guarda l’activitat d’este navegador i la teua descripció en un fitxer.",
   "problem_report.description_review":
-    "Un administrador pot revisar la teua descripció en este servidor i decidir si l’envia.",
+    "Després de guardar, pots enviar este resum a Waitron Cloud. Un administrador revisa la teua descripció abans d’enviar-la.",
   "problem_report.description_waiting":
     "La teua descripció està pendent que un administrador l’envie.",
   "problem_report.description_queued": "La teua descripció està en la cua d’enviament.",
   "problem_report.queued": "L’informe s’ha guardat en este servidor. Es tornarà a intentar enviar.",
   "problem_report.description_direct":
-    "Quan envies l’informe, també envies la teua descripció a Waitron Cloud.",
+    "Després de guardar, pots enviar este resum i la teua descripció a Waitron Cloud.",
   ...valencianBoxTimeWords,
   ...offlineValencian,
   "pin_recovery.invitation_prompt": "Escriu els sis dígits de la teua invitació",
@@ -254,13 +254,13 @@ export const galicianRecovery = {
     "Revisa o informe adxunto antes de envialo a Cloud. A descarga garda a actividade deste navegador e a túa descrición nun ficheiro.",
   "problem_report.description": "Que pasou?",
   "problem_report.description_direct":
-    "Ao enviar este informe tamén envías a túa descrición a Waitron Cloud.",
+    "Despois de gardar, podes enviar este resumo e a túa descrición a Waitron Cloud.",
   "problem_report.description_invalid":
     "A descrición supera os 2000 caracteres ou contén caracteres non admitidos.",
   "problem_report.description_queued": "A túa descrición está en cola para o envío.",
   "problem_report.description_refused": "Non se puido enviar o informe coa descrición.",
   "problem_report.description_review":
-    "Unha persoa administradora pode revisar a túa descrición neste servidor e decidir se a envía.",
+    "Despois de gardar, podes enviar este resumo a Waitron Cloud. Unha persoa administradora revisa a túa descrición antes de enviala.",
   "problem_report.description_waiting":
     "A túa descrición está pendente de que a envíe unha persoa administradora.",
   "problem_report.download": "Descarga o informe",
