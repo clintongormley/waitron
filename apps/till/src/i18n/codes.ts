@@ -2439,20 +2439,20 @@ const FREE_ITEM_WITH_DISH: Record<string, { en: string; es: string } & RegionalS
  * item already served, is refused. */
 const FREE_ITEM_AT_FINISH: Record<string, { en: string; es: string } & RegionalStaffText> = {
   free_item: {
-    en: "A dish given free on this bill can no longer come back with the paid dishes ticked here: the bill changed since this window opened. The window now shows it as it is.",
-    es: "Un plato por invitación de esta cuenta ya no puede volver con los platos pagados marcados aquí: la cuenta ha cambiado desde que se abrió esta ventana. La ventana ya la muestra como está.",
+    en: "A dish given free on this bill can no longer come back with the paid dishes chosen here: the bill changed since this window opened. The window now shows it as it is.",
+    es: "Un plato por invitación de esta cuenta ya no puede volver con los platos pagados elegidos aquí: la cuenta ha cambiado desde que se abrió esta ventana. La ventana ya la muestra como está.",
     "ca-ES":
-      "El compte ha canviat des que es va obrir la finestra i ja no es pot incloure el plat de franc en la devolució dels plats pagats que has marcat.",
+      "El compte ha canviat des que es va obrir la finestra i ja no es pot incloure el plat de franc en la devolució dels plats pagats que has triat.",
     "gl-ES":
-      "A conta cambiou desde que se abriu a xanela. Xa non se pode incluír o prato de balde na devolución dos pratos pagados que marcaches.",
+      "A conta cambiou desde que se abriu a xanela. Xa non se pode incluír o prato de balde na devolución dos pratos pagados que escolliches.",
   },
   not_listed: {
-    en: "A dish given free on this bill now comes back with the paid dishes ticked here: the bill changed since this window opened. The window now shows it as it is.",
-    es: "Un plato por invitación de esta cuenta ahora vuelve con los platos pagados marcados aquí: la cuenta ha cambiado desde que se abrió esta ventana. La ventana ya la muestra como está.",
+    en: "A dish given free on this bill now comes back with the paid dishes chosen here: the bill changed since this window opened. The window now shows it as it is.",
+    es: "Un plato por invitación de esta cuenta ahora vuelve con los platos pagados elegidos aquí: la cuenta ha cambiado desde que se abrió esta ventana. La ventana ya la muestra como está.",
     "ca-ES":
-      "El compte ha canviat des que es va obrir la finestra. La devolució dels plats pagats que has marcat ara inclou un plat de franc.",
+      "El compte ha canviat des que es va obrir la finestra. La devolució dels plats pagats que has triat ara inclou un plat de franc.",
     "gl-ES":
-      "A conta cambiou desde que se abriu a xanela. A devolución dos pratos pagados que marcaches agora inclúe un prato de balde.",
+      "A conta cambiou desde que se abriu a xanela. A devolución dos pratos pagados que escolliches agora inclúe un prato de balde.",
   },
   served: {
     en: "A dish given free on this bill has been served, so the paid dishes cannot all be refunded here.",

@@ -425,9 +425,9 @@ export function mountTillTableRoutes(
       const resolution = parseFinishCancellations(body);
       const approver = parseDrawerOverride(body.approver);
       const ticked = (resolution.cancellations ?? []).filter((item) => item.refundHandoff === true);
-      // A dish ticked Refund reopens its bill: one closed on the current trading day asks the
+      // Taking a dish off a bill closed on the current trading day requires the
       // operator's own `payment.take`, with no approver standing in, here before any PIN is checked
-      // and again by `reopenBill` inside the write; an earlier day's asks only `sale.rectify`.
+      // and again by `reopenBill` inside the write. Earlier bills require only `sale.rectify` here.
       if (
         await anyReopensAsToday(
           deps.db,

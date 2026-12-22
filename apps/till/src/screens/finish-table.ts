@@ -1,3 +1,4 @@
+import { unsendableCorrection } from "../state/close-first-refusal.js";
 import { finishRightLacking } from "./finish-right-lacking.js";
 import { failedTillRead } from "../state/first-read.js";
 import { paidTableFoot } from "./table-order-foot-options.js";
@@ -331,8 +332,6 @@ export class FinishTable {
     await this.#refreshOverpaid(open);
   }
 
-  /** The till's error in words, taken off the screen to be shown here instead; `fallback`'s words
-   * when it names no code, and "" with no `fallback`. */
   #takeError(fallback?: string): string {
     const error = this.host.readError();
     const words =
@@ -750,6 +749,7 @@ export class FinishTable {
         if (code === "tab.free_item_with_dish" && reread?.composition === asked)
           this.host.finishingTable = {
             ...reread,
+            allowKeepCharge: (error as { reason?: unknown }).reason === "served",
             refusal: freeItemAtFinishMessage((error as { reason?: unknown }).reason),
           };
       } else if (
@@ -779,9 +779,13 @@ export class FinishTable {
         );
       } else {
         const field = refusalField(code, "cancel", false);
+        const blocked = isTakePaymentRefusal(error)
+          ? t("take_payment.not_permitted")
+          : unsendableCorrection(error);
         this.host.finishingTable = {
           ...open,
           busy: false,
+          allowKeepCharge: blocked !== undefined || open.allowKeepCharge === true,
           refusalField: field === "reason" || field === "note" ? field : null,
           reasons:
             code === "adjustment.note_required"
@@ -799,11 +803,10 @@ export class FinishTable {
             : undefined,
           refusal: isNetworkFailure(error)
             ? t("adjust.unconfirmed")
-            : isTakePaymentRefusal(error)
-              ? t("take_payment.not_permitted")
-              : codeMessage(refusalForDisplay(code, approver !== undefined), undefined, {
-                  reason: (error as { reason?: unknown } | undefined)?.reason,
-                }),
+            : (blocked ??
+              codeMessage(refusalForDisplay(code, approver !== undefined), undefined, {
+                reason: (error as { reason?: unknown } | undefined)?.reason,
+              })),
         };
         if (DRAFT_REFUSALS.has(code)) await this.host.refreshBillDraft();
       }
@@ -816,7 +819,6 @@ export class FinishTable {
     this.host.finishRefunds = null;
   }
 
-  /** Asks for one approver holding every one of `rights`. */
   async #askFinishApprover(open: FinishingTable, rights: FinishRight[]): Promise<void> {
     const asked = open.composition;
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
@@ -919,6 +921,8 @@ export class FinishTable {
               .dishes=${open.dishes}
               .refunds=${open.refunds}
               .freeItems=${open.freeItems}
+              .allowKeepCharge=${open.allowKeepCharge === true}
+              .bills=${this.host.partyBills}
               .refundAtTill=${open.refundAtTill}
               .reasons=${open.reasons}
               .defaultReasonId=${open.reasons?.find((reason) => reason.startsFinishTable)?.id ?? ""}

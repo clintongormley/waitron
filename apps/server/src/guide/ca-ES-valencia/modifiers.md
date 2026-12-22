@@ -120,7 +120,7 @@ Per canviar un plat ja enviat d’una taula, toca’l entre els plats enviats a 
 prem **Més** (⋮) al final de la fila i tria **Canvia…**. Un plat en espera torna a **Comanda nova**.
 Canvia’l com un plat nou i torna’l a enviar. Es cobra al preu del moment en què el tornes a enviar.
 Si ja has donat l’ordre de preparar-lo però l’estació encara no l’ha començat, la caixa pregunta
-**La cuina ja l’ha començat a preparar?**. Amb **Encara no** torna igualment a **Comanda nova**.
+**La cuina ja l’ha començat a preparar?**. Amb **Encara no s’ha començat** torna igualment a **Comanda nova**.
 Si tries **Ja ha començat** o l’estació ja el marca com a començat, veuràs que la cuina ja l’ha començat.
 Consulta-ho amb la cuina i tria **La cuina ho pot canviar** per obrir **Canvia el plat**.
 El plat conserva el preu de venda. Fes el canvi i prem **Canvia el plat** perquè l’estació el reba.

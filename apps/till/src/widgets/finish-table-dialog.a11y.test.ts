@@ -92,37 +92,17 @@ for (const locale of ["en-GB", "es-ES"]) {
         confirm.click();
         await el.updateComplete;
         expect(root.querySelector("wt-form-actions")!.error).toBe("");
-        const message = root.querySelector("fieldset [role=alert]")!;
-        const lastAnswer = message.previousElementSibling!;
-        const gap = message.getBoundingClientRect().top - lastAnswer.getBoundingClientRect().bottom;
-        const star = root.querySelector("legend [aria-hidden=true]")!;
-        const rootFontSize = parseFloat(getComputedStyle(document.documentElement).fontSize);
-        expect.soft(gap).toBe(4);
-        expect.soft(parseFloat(getComputedStyle(message).fontSize)).toBe(rootFontSize * 0.75);
-        expect.soft(getComputedStyle(star).marginInlineStart).toBe("4px");
-        const question = document.createRange();
-        const label = [...star.parentNode!.childNodes].find(
-          (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
-        )!;
-        question.setStart(label, 0);
-        question.setEnd(label, label.textContent!.trimEnd().length);
-        expect
-          .soft(question.toString())
-          .toBe(locale === "en-GB" ? "Has preparation started?" : "¿Ha empezado la preparación?");
-        expect
-          .soft(message.textContent?.trim())
-          .toBe(
-            locale === "en-GB"
-              ? "Choose whether preparation has started"
-              : "Indica si ha empezado la preparación",
-          );
-        expect
-          .soft(star.getBoundingClientRect().left - question.getBoundingClientRect().right)
-          .toBe(4);
-        await expectNoA11yViolations(host);
-        await userEvent.click(
-          page.elementLocator(root.querySelector<HTMLElement>('input[value="no"]')!),
+        expect(root.querySelector("[role=alert]")!.textContent?.trim()).toBe(
+          locale === "en-GB"
+            ? "Choose whether preparation has started"
+            : "Indica si ha empezado la preparación",
         );
+        await expectNoA11yViolations(host);
+        for (const key of ["cancel.started_charge", "table.sent_not_started"]) {
+          const card = root.querySelector<HTMLElement>(`[data-answer="${key}"]`)!;
+          expect(card.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+          await userEvent.click(page.elementLocator(card));
+        }
         root.querySelector("wt-combobox")!.dispatchEvent(
           new CustomEvent("wt-change", {
             detail: { value: "other" },
@@ -178,7 +158,10 @@ for (const locale of ["en-GB", "es-ES"]) {
         el.refunds = {};
         el.refundAtTill = true;
         await el.updateComplete;
-        expect(root.querySelector('input[name="refund"]')).toBeNull();
+        expect(root.querySelector("[data-removal]")).toBeNull();
+        expect(root.querySelector("[role=group]")!.getAttribute("aria-label")).toBe(
+          locale === "en-GB" ? "Has the kitchen started it?" : "¿La cocina ya lo ha empezado?",
+        );
         await expectNoA11yViolations(host);
       });
     }
@@ -229,7 +212,7 @@ for (const [theme, refunded] of [
       theme,
     );
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelectorAll('input[name="refund"]')).toHaveLength(1);
+    expect(el.shadowRoot!.querySelectorAll("[data-removal]")).toHaveLength(1);
     expect(el.shadowRoot!.querySelector("[data-free]")!.textContent!.trim()).toBe(
       refunded
         ? "Por invitación: se devuelve con los platos pagados"

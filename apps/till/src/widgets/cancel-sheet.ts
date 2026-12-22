@@ -331,14 +331,6 @@ export class TillCancelSheet extends LitElement {
       .replace("{amount}", () => amount)
       .trim();
   }
-  #answerAmount(answer: CancelAnswer): string {
-    if (answer.amount === undefined || answer.choice.outcome === "refund") return "";
-    const amount =
-      answer.choice.outcome === "remove_charge"
-        ? negateDecimal(decimal(answer.amount))
-        : answer.amount;
-    return formatMoney(amount, currentLocale());
-  }
   #named(key: "cancel.answer_back" | "cancel.confirm", answer: string): string {
     if (this.selected)
       return key === "cancel.confirm"
@@ -428,7 +420,7 @@ export class TillCancelSheet extends LitElement {
                       ? ""
                       : this.#words(answer.does)
                 }
-                amount=${this.#answerAmount(answer)}
+                amount=${answerAmount(answer.amount, answer.choice.outcome)}
                 ?chevron=${answer.reason !== "none"}
                 ?busy=${tapped?.kind === "answer" && tapped.index === index}
                 @click=${() => this.#pickAnswer(answer, index)}
@@ -552,4 +544,15 @@ declare global {
   interface HTMLElementTagNameMap {
     "till-cancel-sheet": TillCancelSheet;
   }
+}
+
+export function answerAmount(
+  value: CancelAnswer["amount"],
+  outcome: CancelAnswer["choice"]["outcome"],
+): string {
+  if (value === undefined || outcome === "refund") return "";
+  return formatMoney(
+    outcome === "remove_charge" ? negateDecimal(decimal(value)) : value,
+    currentLocale(),
+  );
 }

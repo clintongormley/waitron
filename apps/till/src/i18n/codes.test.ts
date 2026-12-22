@@ -1908,13 +1908,13 @@ it("words tab.free_item_with_dish with an unknown reason as a readable sentence"
 it.each([
   [
     "free_item",
-    "A dish given free on this bill can no longer come back with the paid dishes ticked here: the bill changed since this window opened. The window now shows it as it is.",
-    "Un plato por invitación de esta cuenta ya no puede volver con los platos pagados marcados aquí: la cuenta ha cambiado desde que se abrió esta ventana. La ventana ya la muestra como está.",
+    "A dish given free on this bill can no longer come back with the paid dishes chosen here: the bill changed since this window opened. The window now shows it as it is.",
+    "Un plato por invitación de esta cuenta ya no puede volver con los platos pagados elegidos aquí: la cuenta ha cambiado desde que se abrió esta ventana. La ventana ya la muestra como está.",
   ],
   [
     "not_listed",
-    "A dish given free on this bill now comes back with the paid dishes ticked here: the bill changed since this window opened. The window now shows it as it is.",
-    "Un plato por invitación de esta cuenta ahora vuelve con los platos pagados marcados aquí: la cuenta ha cambiado desde que se abrió esta ventana. La ventana ya la muestra como está.",
+    "A dish given free on this bill now comes back with the paid dishes chosen here: the bill changed since this window opened. The window now shows it as it is.",
+    "Un plato por invitación de esta cuenta ahora vuelve con los platos pagados elegidos aquí: la cuenta ha cambiado desde que se abrió esta ventana. La ventana ya la muestra como está.",
   ],
   [
     "served",

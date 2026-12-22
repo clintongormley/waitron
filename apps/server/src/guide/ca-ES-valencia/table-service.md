@@ -577,13 +577,13 @@ del plat per a començar a cancel·lar una porció. **Cancel·la…** en **Canvi
 **Cancel·la**. Quan en queda més d’un, tria primer **Quants**. Després toca una resposta:
 
 - **Trau-lo del compte**, quan encara no ha passat a l’estació;
-- **Encara no**, **Ja començat, es cobra** o **Ja començat, no es cobra**, quan ha passat a
+- **Encara no s’ha començat**, **Ja començat, es cobra** o **Ja començat, no es cobra**, quan ha passat a
   l’estació i ningú l’ha marcat com a començat;
 - **Ja començat, es cobra** o **Ja començat, no es cobra**, quan l’estació el mostra començat.
 
 **Ja començat, es cobra** el manté en el compte, i l’estació deixa de preparar-lo. Les altres
 respostes el lleven del compte. **Trau-lo del
-compte** i **Encara no** envien la cancel·lació immediatament. **Ja començat, no es cobra**
+compte** i **Encara no s’ha començat** envien la cancel·lació immediatament. **Ja començat, no es cobra**
 pregunta **Per què?** i necessita un motiu. **Ja començat, es cobra** pregunta **Per què?
 (opcional)**: toca un motiu, o **Sense motiu** al final de la llista. Un motiu que necessita una nota
 et demana **Afig unes paraules**: escriu-les i envia-les amb el botó. Qualsevol altre motiu envia la
@@ -623,22 +623,31 @@ emplenada, com s’explica en [Retorna diners des d’un tiquet](table-service.m
 Quan tries **Tanca la taula** i un compte pagat encara té plats que ningú ha servit, una finestra
 amb un títol com, per exemple, **2 plats sense servir** els mostra, i pots cancel·lar-los tots o,
 quan algun té tiquet d’estació, passar el menjar al
-taulell. Tries una devolució per a cada plat. El tiquet de cancel·lació de la cuina seguix
+taulell. Indiques què ha passat amb cada plat. El tiquet de cancel·lació de la cuina seguix
 l’[ajust d’agrupació de l’estació](kitchen-service.md#identical-dishes).
 
-Per a un plat que ha passat a l’estació però no està marcat com a començat, respon a **Ja se n’ha
-començat la preparació?**. Per als altres, la finestra mostra la resposta. Marca **Devolució** al
-costat de cada plat que s’ha de retornar; un plat comença marcat quan no se n’ha començat la
-preparació. Un sol **Motiu** servix per a tots els plats, i comença en **No servit** quan el teu
-local conserva eixe motiu. Un plat marcat **De franc** no té marca pròpia: els seus diners es
-retornen amb els plats pagats del compte quan els marques tots.
+Per a cada plat enviat a cuina, tria **Encara no s’ha començat**, **Ja començat, es cobra** o **Ja començat,
+no es cobra**. Si a cuina ja han indicat que l’han començat, només veuràs les dues últimes opcions.
+Els plats en espera i els que encara no has enviat es lleven del compte automàticament si en
+pots retornar l’import.
+Si es manté el cobrament, respon a la pregunta sobre la preparació quan aparega.
 
-Si ja has retornat una part o tot l’import d’un plat, voràs l’import retornat en lloc de la
-casella **Devolució**. Tanca la taula i retorna la resta des del tiquet.
+Un sol **Motiu** s’aplica a tots els plats. D’entrada hi ha **No servit** si el local conserva este
+motiu. Quan lleves tots els plats pagats, també es lleven els plats **De franc**.
+
+Si el dispositiu no pot imprimir la rectificació o no tens **Cobra pagaments**, després del rebuig
+pots triar **Cancel·la, es cobra**. El plat es queda en el compte.
+
+Si ja has servit un plat de franc i en tancar la taula no pots llevar del compte l’últim plat
+pagat, mantín el cobrament
+i obri **Devolució** en el tiquet per a retornar l’import sencer amb **Un import**.
+
+Si ja has retornat una part o tot l’import d’un plat, voràs l’import retornat en lloc de les
+opcions. Tanca la taula i retorna la resta des del tiquet.
 Si retornes una part del total del compte, cada plat pagat mostra la seua part.
 
-Tria **Cancel·la i retorna** amb el total dels plats marcats, o **Cancel·la** quan no n’hi ha cap
-de marcat. **Arrere** deixa la taula oberta. Si el tiquet és de la jornada d’hui, per a usar **Cancel·la i retorna**
+Tria **Cancel·la i retorna** amb el total a retornar, o **Cancel·la** si mantens tots els
+cobraments. **Arrere** deixa la taula oberta. Si el tiquet és de la jornada d’hui, per a usar **Cancel·la i retorna**
 et cal **Cobra pagaments**. El PIN d’una altra persona no servix per a este permís.
 Si és d’una jornada anterior, et cal **Emet rebuts i factures rectificatius** en lloc de **Cobra pagaments**.
 Si ja ha començat la preparació del plat, et cal **Aprova descomptes**. Si et falta algun dels dos
@@ -646,7 +655,7 @@ Si ja ha començat la preparació del plat, et cal **Aprova descomptes**. Si et 
 Quan un pagament es va fer d’una manera que
 este dispositiu no accepta, la finestra diu **Este dispositiu no pot retornar este pagament.**
 
-En tancar la taula, Waitron lleva els plats marcats de cada compte pagat i imprimix el tiquet
+En tancar la taula, Waitron lleva els plats que has triat retornar de cada compte pagat i imprimix el tiquet
 rectificatiu. Si el tiquet es va enviar per correu i el servidor pot enviar correus, l’envia per correu.
 A **Devolució**, tria un compte amb diners de més per a tornar la diferència.
 Si només n’hi ha un, la finestra de devolució s’obri directament.

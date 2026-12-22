@@ -78,6 +78,8 @@ import {
 } from "./testing/adjustment-venue.js";
 import { applyAdjustment } from "./adjustments-apply.js";
 
+import { ask, giveBackBody } from "./testing/full-invoice-give-back.js";
+
 let venue: AdjustmentVenue;
 useVenueDb({
   resetPerTest: false,
@@ -1358,6 +1360,47 @@ describe("a free item holding a share at Finish (plan 2026-11-19 §4.3.1)", () =
         body: { error: { code: "tab.free_item_with_dish", params: { reason: "served" } } },
       });
       expect(await snapshot(p)).toEqual(before);
+      const kept = await post(
+        p,
+        {
+          ...confirmed,
+          submissionId: randomUUID(),
+          cancellations: confirmed.cancellations
+            .filter((item) => item.lineId !== served.id)
+            .map((item) => ({ ...item, preparationStarted: false })),
+        },
+        venue.cookie.manager,
+      );
+      expect(kept.status, JSON.stringify(kept.body)).toBe(200);
+      const receipt = before.sales.find((sale) => sale.workingOrderId === p.billId)!;
+      expect(receipt.total).toBe(1000);
+      const route = `/api/transactions/${receipt.id}/give-back`;
+      const cookie = venue.cookie.manager;
+      const read = () => send(venue.app, cookie, "GET", route);
+      expect(await read()).toMatchObject({
+        status: 200,
+        json: { choices: { goodwill: { available: true } }, ways: [{ moneyLeft: "10.00" }] },
+      });
+      const refund = await giveBackBody(
+        venue,
+        cookie,
+        receipt.id,
+        ask("goodwill", "10.00"),
+        venue.reasonId.mistake,
+      );
+      const paid = await send(venue.app, cookie, "POST", route, refund);
+      expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+      expect(paid.json).toMatchObject({ parts: [{ amount: "10.00", state: "completed" }] });
+      expect(await read()).toMatchObject({
+        status: 200,
+        json: {
+          choices: {
+            goodwill: { available: false },
+            dishes: { available: false },
+            extra: { available: false },
+          },
+        },
+      });
     },
   );
 

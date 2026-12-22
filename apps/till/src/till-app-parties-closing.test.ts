@@ -732,7 +732,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     refundWindow(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
       'wt-price-input[name="amount"]',
     )!.value;
-  /** Finish's answer naming each `[billId, overpaid]` it reopened for dishes ticked Refund. */
+  /** Finish's answer naming each `[billId, overpaid]` it reopened for dishes taken off. */
   const closedOverpaid = (...bills: [string, string][]) => ({
     state: "closed",
     refunds: bills.map(([billId, overpaid]) => ({ billId, overpaid })),
@@ -760,12 +760,15 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       value: "r-cancel",
     });
     await dialog.updateComplete;
-    if (!refund)
-      for (const input of dialog.shadowRoot!.querySelectorAll<HTMLInputElement>(
-        'input[name="refund"]',
-      )) {
-        if (input.checked) await userEvent.click(input);
-      }
+    const key = refund ? "cancel.started_no_charge" : "cancel.started_charge";
+    for (const card of dialog.shadowRoot!.querySelectorAll<HTMLElement>(`[data-answer="${key}"]`)) {
+      if (
+        ![...card.closest("[data-dish]")!.querySelectorAll("wt-choice-tile")].some(
+          (tile) => tile.selected,
+        )
+      )
+        await userEvent.click(card);
+    }
     await userEvent.click(dialog.shadowRoot!.querySelector<HTMLElement>("[data-confirm]")!);
     await flush(el, 8);
   }
@@ -848,7 +851,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
   });
 
   it("cancels the complete observed set and closes with every family editing observation", async () => {
-    const { el } = await mountFinish();
+    const { el } = await mountFinish({ getRefundableTenders: vi.fn().mockResolvedValue([]) });
     await openFinish(el);
     await choose(el);
     expect(api.finishTable).toHaveBeenCalledTimes(2);
@@ -875,7 +878,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
   });
 
   it.each(["none", "pending", "tip-only"])(
-    "shows no Refund tick for %s principal on this device",
+    "shows no refund choice for %s principal on this device",
     async (kind) => {
       const { el } = await mountFinish(
         kind === "none"
@@ -896,7 +899,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       const dialog = await openFinish(el);
       expect(dialog).not.toBeNull();
       expect(dialog!.refunds).toEqual({});
-      expect(dialog!.shadowRoot!.querySelector('input[name="refund"]')).toBeNull();
+      expect(dialog!.shadowRoot!.querySelector("[data-removal]")).toBeNull();
       expect(dialog!.refundAtTill).toBe(kind === "none");
       await choose(el);
       expect(
@@ -1102,9 +1105,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(approval(el)).toBeNull();
     const dialog = finishDialog(el)!;
     expect(dialog.busy).toBe(false);
-    expect(
-      dialog.shadowRoot!.querySelector<HTMLInputElement>('input[name="refund"]')!.checked,
-    ).toBe(true);
+    expect(dialog.shadowRoot!.querySelector("[data-removal]")).not.toBeNull();
     expect(dialog.shadowRoot!.querySelector<WtCombobox>('wt-combobox[name="reason"]')!.value).toBe(
       "r-cancel",
     );
@@ -1214,10 +1215,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(
       finishDialog(el)!.shadowRoot!.querySelector<WtCombobox>('wt-combobox[name="reason"]')!.value,
     ).toBe("");
-    expect(
-      finishDialog(el)!.shadowRoot!.querySelector<HTMLInputElement>('input[name="refund"]')!
-        .checked,
-    ).toBe(false);
+    expect(finishDialog(el)!.shadowRoot!.querySelector("wt-choice-tile")!.selected).toBe(false);
     await choose(el);
     expect(finish.mock.calls[2]![3].cancellations[0].quantity).toBe("0.500");
     expect(finish.mock.calls[2]![3].submissionId).not.toBe(finish.mock.calls[1]![3].submissionId);
@@ -1302,7 +1300,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     },
   );
 
-  it("shows money already returned and ticks only the other unstarted dish", async () => {
+  it("shows money already returned and removes only the other unstarted dish", async () => {
     const rows = [dish(), dish("line-2")];
     const finishTable = vi
       .fn()
@@ -1318,8 +1316,8 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     const dialog = await openFinish(el);
     const root = dialog!.shadowRoot!;
     expect(root.textContent).toContain("€5.00 already refunded");
-    expect(root.querySelectorAll('input[name="refund"]')).toHaveLength(1);
-    expect(root.querySelector<HTMLInputElement>('input[name="refund"]')!.checked).toBe(true);
+    expect(root.querySelectorAll("[data-removal]")).toHaveLength(1);
+    expect(root.querySelector('[data-dish="line-2"] [data-removal]')).not.toBeNull();
     await choose(el, true);
     const [first, second] = finishTable.mock.calls[1]![3].cancellations;
     expect(first.refundHandoff).not.toBe(true);
@@ -1405,7 +1403,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       getRefundableTenders: vi.fn().mockResolvedValue([{ ...cash, appliedRemaining: "1.00" }]),
     });
     const dialog = await openFinish(el);
-    const ticks = dialog!.shadowRoot!.querySelectorAll<HTMLInputElement>('input[name="refund"]');
+    const ticks = dialog!.shadowRoot!.querySelectorAll("[data-removal]");
     expect(
       [...ticks].map((tick) => tick.closest("[data-dish]")!.getAttribute("data-dish")),
     ).toEqual(["line-1"]);
@@ -1431,10 +1429,63 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     await expect
       .poll(() => finishDialog(el)?.refusal)
       .toBe(
-        "A dish given free on this bill can no longer come back with the paid dishes ticked here: the bill changed since this window opened. The window now shows it as it is.",
+        "A dish given free on this bill can no longer come back with the paid dishes chosen here: the bill changed since this window opened. The window now shows it as it is.",
       );
     expect(getCancellation).toHaveBeenCalledTimes(4);
     expect(finishDialog(el)!.freeItems).toEqual({ "line-w": ["line-1"] });
+    expect(finishDialog(el)!.shadowRoot!.querySelector("[data-removal]")).not.toBeNull();
+  });
+
+  it.each([
+    [{ code: "tab.free_item_with_dish", reason: "served" }, true],
+    [{ code: "tab.free_item_with_dish", reason: "served" }, false],
+    [{ code: "device.forbidden_action", action: "receipt" }, true],
+    [{ code: "receipt.no_printer" }, false],
+    [{ code: "authorization.not_permitted", permission: "payment.take" }, false],
+  ] as const)("keeps an unstarted dish charged after %o", async (error, fired) => {
+    const row = dish();
+    if (fired) row.context.components[0]!.firedAt = "2026-10-19T12:00:00Z";
+    else row.context.components[0]!.id = null;
+    const finish = vi
+      .fn()
+      .mockRejectedValueOnce(refusal([row]))
+      .mockRejectedValueOnce(error)
+      .mockResolvedValue({ state: "closed" });
+    const { el } = await mountFinish({
+      finishTable: finish,
+      getCancellation: vi.fn().mockResolvedValue(consent(row)),
+    });
+    await openFinish(el);
+    const card = (key: string) =>
+      finishDialog(el)!.shadowRoot!.querySelector<HTMLElement>(`[data-answer="${key}"]`);
+    expect(card("cancel.paid_still_charge")).toBeNull();
+    if (fired) await userEvent.click(card("table.sent_not_started")!);
+    await choose(el, true);
+    expect(finish.mock.calls[1]![3].cancellations[0]).toMatchObject({
+      ...(fired ? { preparationStarted: false } : {}),
+      refundHandoff: true,
+    });
+    expect(card("cancel.paid_still_charge")).not.toBeNull();
+    expect(card("cancel.paid_still_charge")!.textContent?.trim()).toBe(
+      fired ? "Not started yet" : "",
+    );
+    if (error.code !== "tab.free_item_with_dish") {
+      const root = finishDialog(el)!.shadowRoot!;
+      expect(root.querySelector<WtCombobox>('wt-combobox[name="reason"]')!.value).toBe("r-cancel");
+      expect(root.querySelector("wt-choice-tile")!.selected).toBe(true);
+    }
+    if (error.code === "receipt.no_printer" || error.code === "device.forbidden_action")
+      expect(finishDialog(el)!.refusal).toBe(t("reopened_close.correction_unsendable"));
+    await userEvent.click(card("cancel.paid_still_charge")!);
+    await choose(el);
+    expect(finish.mock.calls[2]![3].cancellations[0]).toEqual({
+      lineId: row.lineId,
+      quantity: row.quantity,
+      expectedBillRevision: 0,
+      expectedContext: row.context,
+      ...(fired ? { preparationStarted: false } : {}),
+      reasonId: "r-cancel",
+    });
   });
 
   describe("the refund window after Finish gives back what the box says is overpaid", () => {
@@ -1451,14 +1502,6 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       };
     const handedOff = () =>
       command().cancellations.map((row) => [row.lineId, row.refundHandoff === true]);
-    async function untick(el: TillApp, index: number) {
-      const dialog = finishDialog(el)!;
-      await dialog.updateComplete;
-      await userEvent.click(
-        dialog.shadowRoot!.querySelectorAll<HTMLInputElement>('input[name="refund"]')[index]!,
-      );
-      await dialog.updateComplete;
-    }
     async function closeWindow(el: TillApp) {
       const close = refundWindow(el)?.shadowRoot!.querySelector<HTMLElement>("[data-refund-close]");
       close?.click();
@@ -1475,12 +1518,13 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       await expect.poll(() => refundWindow(el)?.payment.id).toBe(`pay-${billId}`);
     }
 
-    it("sends only the ticked dishes, with their reason, and gives back the box's overpaid amount without a PIN", async () => {
+    it("sends only the removed dishes, with their reason, and gives back the box's overpaid amount without a PIN", async () => {
       const rows = [
         named("line-c", "Croquetas", "2.000"),
         named("line-1", "Flan", "1.000"),
         named("line-3", "Water", "1.000"),
       ];
+      rows[2]!.context.stage = "started";
       const { el } = await mountFinish({
         finishTable: vi
           .fn()
@@ -1492,7 +1536,11 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         getBillBalance: balances({ "wo-4": "16.50" }),
       });
       await openFinish(el);
-      await untick(el, 2);
+      await userEvent.click(
+        finishDialog(el)!.shadowRoot!.querySelector<HTMLElement>(
+          '[data-answer="cancel.started_charge"]',
+        )!,
+      );
       await choose(el, true);
       expect(handedOff()).toEqual([
         ["line-c", true],
@@ -1860,7 +1908,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(tableOrder(el)).toBeNull();
   });
 
-  it("asks the holders of sale.rectify when the box refuses a dish ticked Refund for want of it", async () => {
+  it("asks the holders of sale.rectify when the box refuses a dish taken off for want of it", async () => {
     const listApprovers = vi.fn().mockResolvedValue([{ personId: "r1", displayName: "Rosa" }]);
     const { el } = await mountFinish({
       finishTable: vi
@@ -1885,7 +1933,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     });
   });
 
-  it("asks the holders of Approve discounts when the box refuses a started dish ticked Refund for want of it", async () => {
+  it("asks the holders of Approve discounts when the box refuses a started dish taken off for want of it", async () => {
     const listApprovers = vi.fn().mockResolvedValue([{ personId: "d1", displayName: "Dani" }]);
     const { el } = await mountFinish({
       finishTable: vi
@@ -2072,6 +2120,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(note).not.toBeNull();
     expect(note!.required).toBe(true);
     expect(note!.error).toBe(codeMessage("adjustment.note_required"));
+    expect(dialog.shadowRoot!.querySelector("[data-removal]")).not.toBeNull();
     await vi.waitFor(() => expect(dialog.shadowRoot!.activeElement).toBe(note));
     expect(dialog.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
     emit(note!, "wt-change", { value: "Guests left" });
@@ -3175,7 +3224,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       const { el } = await mountFinish({ getCancellation: vi.fn().mockResolvedValue(value) });
       await openFinish(el);
       expect(finishDialog(el)!.refunds).toEqual({});
-      expect(finishDialog(el)!.shadowRoot!.querySelector('input[name="refund"]')).toBeNull();
+      expect(finishDialog(el)!.shadowRoot!.querySelector("[data-removal]")).toBeNull();
       if (missing !== "quantity") expect(api.getRefundableTenders).not.toHaveBeenCalled();
       await choose(el);
       expect(
@@ -3337,6 +3386,9 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
             const dialog = finishDialog(el)!;
             expect(dialog.shadowRoot!.querySelector("wt-top-bar")!.subtitle).toBe(
               locale === "es" ? "2 platos sin servir" : "2 dishes not served",
+            );
+            expect(dialog.shadowRoot!.textContent).toContain(
+              locale === "es" ? "1 plato sin servir en la cuenta 1" : "1 dish not served on Bill 1",
             );
             await expectNoA11yViolations(dialog);
             expect(innerWidth).toBe(width);
@@ -3628,10 +3680,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       const { el } = await mountCollect();
       const dialog = await openFinish(el);
       await dialog!.updateComplete;
-      const ticks = [
-        ...dialog!.shadowRoot!.querySelectorAll<HTMLInputElement>('input[name="refund"]'),
-      ];
-      expect(ticks.some((input) => input.checked)).toBe(true);
+      expect(dialog!.shadowRoot!.querySelector("[data-removal]")).not.toBeNull();
       await collect(el);
       expect(api.finishTable).toHaveBeenCalledTimes(2);
       expect(tableOrder(el)).toBeNull();

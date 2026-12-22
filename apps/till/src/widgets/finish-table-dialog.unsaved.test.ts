@@ -91,7 +91,9 @@ async function question(app: FinishLeaveApp) {
 }
 async function answer(form: TillFinishTableDialog) {
   await userEvent.click(
-    page.elementLocator(form.shadowRoot!.querySelector<HTMLElement>('input[value="no"]')!),
+    page.elementLocator(
+      form.shadowRoot!.querySelector<HTMLElement>('[data-answer="table.sent_not_started"]')!,
+    ),
   );
   await form.updateComplete;
 }
@@ -109,11 +111,13 @@ it.each(["Back", "Escape"])(
     expect(app.closes).toBe(0);
     q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
     await expect.poll(() => q.open).toBe(false);
-    expect(form.shadowRoot!.querySelector<HTMLInputElement>('input[value="no"]')!.checked).toBe(
-      true,
-    );
-    expect(form.shadowRoot!.querySelector<HTMLInputElement>('input[name="refund"]')!.checked).toBe(
-      true,
+    expect(
+      form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
+        '[data-answer="table.sent_not_started"]',
+      )!.selected,
+    ).toBe(true);
+    expect(form.shadowRoot!.querySelector("[data-confirm]")!.textContent).toContain(
+      "Cancel and refund",
     );
     close(form);
     await question(app);
@@ -136,7 +140,11 @@ it("disconnect cancels a pending leave answer and reconnect keeps the original b
   expect(unload()).toBe(false);
   app.shadowRoot!.appendChild(form);
   await form.updateComplete;
-  expect(form.shadowRoot!.querySelector<HTMLInputElement>('input[value="no"]')!.checked).toBe(true);
+  expect(
+    form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
+      '[data-answer="table.sent_not_started"]',
+    )!.selected,
+  ).toBe(true);
   expect(unload()).toBe(true);
 });
 it("new observed food retires an old leave choice and resets its answers", async () => {
@@ -152,9 +160,11 @@ it("new observed food retires an old leave choice and resets its answers", async
   await expect.poll(() => q.open).toBe(false);
   discard.click();
   expect(app.closes).toBe(0);
-  expect(form.shadowRoot!.querySelector<HTMLInputElement>('input[value="no"]')!.checked).toBe(
-    false,
-  );
+  expect(
+    form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
+      '[data-answer="table.sent_not_started"]',
+    )!.selected,
+  ).toBe(false);
   expect(unload()).toBe(false);
 });
 it("required reason notes are staged and returning to the opened note clears the warning", async () => {

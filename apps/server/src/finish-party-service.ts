@@ -82,11 +82,9 @@ export type FinishPartyArgs = Parameters<typeof finishTable>[1] & {
   cancellations?: FinishCancellation[];
   collect?: CounterCollection;
   approver?: CancelItemCommand["approver"];
-  /** What reopening a closed bill for its dishes ticked Refund needs (spec O17). */
   reopen?: { deps: TillSaleDeps; sessionId: string; sameDay: "payment.take" };
 };
 
-/** `refunds` names each bill reopened for its dishes ticked Refund and what it is now overpaid. */
 export type FinishPartyAnswer = {
   state: "closed";
   refunds?: { billId: string; overpaid: string }[];
@@ -199,7 +197,6 @@ async function finish(
       throw invalid("preparationStarted");
     if (item.reasonId === undefined) throw invalid("reasonId");
   }
-  // A dish ticked Refund comes off its closed bill by reopening it.
   const reopened = new Map<string, UnservedDish[]>();
   for (const dish of dishes) {
     const item = byLine.get(dish.lineId)!;
@@ -302,19 +299,14 @@ async function finish(
   return refunds.length === 0 ? closed : { ...closed, refunds };
 }
 
-/** What reopening a bill for its dishes ticked Refund needs: a till's request. */
 function deviceReopening(cfg: OriginConfig, args: FinishPartyArgs) {
   const { origin } = cfg;
   if (args.reopen === undefined || origin.source !== "device") throw invalid("refundHandoff");
   return { ...args.reopen, cfg: { ...cfg, origin } };
 }
 
-/**
- * Checks the Refund ticks of the free items holding a share among `dishes` (plan 2026-11-19
- * §4.3.1) over the whole request: a free item's tick stands only when the request lists and ticks
- * every one of its bill's {@link lastPaidDishes} (the cancellation read's `comesBackWith`), and then
- * every free item of that bill must be ticked and none may have a served portion.
- */
+/** Free dishes sharing the price must come off together with the last paid dishes of their bill.
+ * A served portion prevents the whole group from coming off (plan 2026-11-19 §4.3.1). */
 async function checkFreeItemPairing(
   tx: Transaction,
   dishes: readonly UnservedDish[],
