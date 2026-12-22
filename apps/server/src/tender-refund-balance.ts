@@ -31,12 +31,15 @@ const maximum = (left: Decimal, right: Decimal) =>
 const minimum = (left: Decimal, right: Decimal) =>
   compareDecimal(left, right) <= 0 ? left : right;
 
-type BillAmount = Pick<typeof billPayments.$inferSelect, "applied" | "tip">;
+type BillAmount = Pick<typeof billPayments.$inferSelect, "applied" | "tip" | "held">;
 
 function providerReturnsAlreadyRetained(captured: Decimal, original?: BillAmount): Decimal {
   if (original === undefined) return ZERO;
   // Retention records the amount left after provider refunds.
-  return maximum(ZERO, subtractDecimal(captured, centsToDecimal(original.applied + original.tip)));
+  return maximum(
+    ZERO,
+    subtractDecimal(captured, centsToDecimal(original.applied + original.tip + original.held)),
+  );
 }
 
 function subtractUnmatchedProviderReturns(
@@ -67,9 +70,10 @@ export async function billCardRefundRemaining(
   const cardReturns = await tx
     .select({ appliedAmount: refunds.appliedAmount, tipAmount: refunds.tipAmount })
     .from(refunds)
+    .leftJoin(tenders, eq(tenders.id, refunds.tenderId))
     .where(
       and(
-        eq(refunds.billPaymentId, original.id),
+        or(eq(refunds.billPaymentId, original.id), eq(tenders.billPaymentId, original.id)),
         eq(refunds.state, "completed"),
         eq(refunds.method, "card"),
       ),
@@ -177,6 +181,7 @@ export async function readRefundableTenders(
           .select({
             id: billPayments.id,
             applied: billPayments.applied,
+            held: billPayments.held,
             tip: billPayments.tip,
             kept: sql<number>`exists(select 1 from bill_kept_tips k where k.bill_payment_id = bill_payments.id)`,
           })

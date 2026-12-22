@@ -1,3 +1,4 @@
+import { undecidedPayments } from "./closed-bill-money.js";
 import { remainingKeptTip } from "./kept-tip-shares.js";
 import { assertStillSignedIn } from "./till-session.js";
 import { requireEconomicWrite } from "./trading-admission.js";
@@ -254,8 +255,7 @@ async function readRefundSubject(
 
 /**
  * Give back money from a payment of an open, placed or settled bill, under {@link refundNeedsOf}'s
- * answer; it may leave the bill owing (O14). A payment a tender names is refunded through that
- * tender. When a refund leaves an unsettled bill exactly paid, issue it or settle its receipt, or
+ * answer; it may leave the bill owing (O14). The sale covers its tender, while the day close's extra stays on the payment. When a refund leaves an unsettled bill exactly paid, issue it or settle its receipt, or
  * close it if it was reopened.
  *
  * Keyed by `submissionId` across the whole bill (design §5.1): the same refund again answers the
@@ -397,7 +397,14 @@ export async function refundPayment(
               tip: centsToDecimal(remaining),
             });
         }
-        const parent = await refundParentOf(tx, paymentId);
+        const heldRefund = status === "settled" && req.overpaid && payment.held > 0;
+        const heldLimit = heldRefund
+          ? ((await undecidedPayments(tx, workingOrderId)).find(({ row }) => row.id === paymentId)
+              ?.cents ?? 0)
+          : undefined;
+        const parent = heldRefund
+          ? { kind: "payment" as const }
+          : await refundParentOf(tx, paymentId);
         if (parent.kind === "tender") {
           const refund = await refundThroughTender(
             tx,
@@ -435,12 +442,13 @@ export async function refundPayment(
         }
 
         const held = await readOnePaymentMoney(tx, payment);
+        const available = heldLimit === undefined ? held.netApplied : centsToDecimal(heldLimit);
         const [refundable, refundableTip] =
           payment.state !== "received"
             ? [ZERO, ZERO]
             : provided === undefined
-              ? [held.netApplied, held.netTip]
-              : await billCardRefundRemaining(tx, payment, provided, held.netApplied, held.netTip);
+              ? [available, held.netTip]
+              : await billCardRefundRemaining(tx, payment, provided, available, held.netTip);
         const appliedLimit = decimalToCents(refundable);
         const tipLimit = decimalToCents(refundableTip);
         // The same card may also have an ordinary tip. Return just the

@@ -1,5 +1,7 @@
-import { inArray, sql, type SQL } from "drizzle-orm";
+import { and, eq, gt, inArray, sql, type SQL } from "drizzle-orm";
 import {
+  workingOrders,
+  billPayments,
   correctivesOf,
   invoiceCorrections,
   refunds as refundRows,
@@ -8,6 +10,31 @@ import {
 } from "@waitron/db";
 import { listedWithoutOrder } from "./orders-list.js";
 import type { RefundRow } from "./bill-payment-rows.js";
+
+// Direct refunds can predate the close. The tender freezes the meal share,
+// even when a later refund returns some of that meal through the sale.
+export async function undecidedPayments(tx: Transaction, billId: string) {
+  const rows = await tx
+    .select({
+      row: billPayments,
+      cents: sql<number>`${billPayments.applied} + ${billPayments.held}
+        - coalesce((select sum(r.applied_amount) from refunds r
+          where r.bill_payment_id = ${billPayments.id} and r.state != 'failed'), 0)
+        - coalesce((select t.amount - t.tip_amount from tenders t
+          where t.bill_payment_id = ${billPayments.id}), 0)`,
+    })
+    .from(billPayments)
+    .innerJoin(workingOrders, eq(workingOrders.id, billPayments.workingOrderId))
+    .where(
+      and(
+        eq(workingOrders.status, "settled"),
+        eq(billPayments.workingOrderId, billId),
+        gt(billPayments.held, 0),
+        eq(billPayments.state, "received"),
+      ),
+    );
+  return rows.filter(({ cents }) => cents > 0);
+}
 
 /** A closed bill's money, in cents: the applied money its sale has kept, and what it owes
  * (negative when overpaid). */

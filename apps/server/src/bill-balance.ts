@@ -49,6 +49,7 @@ import {
   paymentMove,
   refundsOfPayments,
   tenderedPayments,
+  undecidedPayments,
 } from "./closed-bill-money.js";
 import { refundNeedsOf, type RefundNeeds } from "./refund-permission.js";
 import { reopenedOwed } from "./reopened-bill-money.js";
@@ -149,8 +150,7 @@ export interface BillBalance {
   /** The total less received and reserved, negative when overpaid; zero once the bill is
    * abandoned. */
   outstanding: Decimal;
-  /** The positive excess of received and reserved money over the total; an abandoned bill has
-   * none. */
+  /** Money still undecided after day close, or the excess over the bill total. */
   overpaid: Decimal;
   /** The net tips of the received payments. */
   tips: Decimal;
@@ -245,7 +245,9 @@ function toView(
     tip: centsToDecimal(payment.tip),
     tendered: payment.tendered === null ? null : centsToDecimal(payment.tendered),
     change:
-      payment.tendered === null ? null : cashChange(payment.tendered, payment.applied, payment.tip),
+      payment.tendered === null
+        ? null
+        : cashChange(payment.tendered, payment.applied + payment.held, payment.tip),
     state: payment.state,
     createdAt: payment.createdAt,
     receivedAt: payment.receivedAt,
@@ -349,7 +351,16 @@ export async function readBillBalance(
   const received =
     owed === undefined ? funds.received : subtractDecimal(funds.total, centsToDecimal(owed));
   const outstanding = subtractDecimal(subtractDecimal(funds.total, received), funds.reserved);
-  const overpaid = order.status === "abandoned" ? ZERO : (overpaidBy(outstanding) ?? ZERO);
+  const undecided =
+    order.status === "settled" && rows.some((row) => row.held > 0)
+      ? await undecidedPayments(tx, workingOrderId)
+      : [];
+  const overpaid =
+    undecided.length > 0
+      ? centsToDecimal(undecided.reduce((sum, move) => sum + move.cents, 0))
+      : order.status === "abandoned"
+        ? ZERO
+        : (overpaidBy(outstanding) ?? ZERO);
   const tendered = await tenderedPayments(
     tx,
     rows.map((row) => row.id),
@@ -405,7 +416,8 @@ export async function readBillBalance(
     status: order.status,
     ...((order.status === "open" || order.status === "placed") &&
       order.cancelled && { cancelled: true as const }),
-    ...(order.status === "placed" && issued?.dayClosed && { dayClosed: true }),
+    ...((order.status === "placed" || undecided.length > 0) &&
+      issued?.dayClosed && { dayClosed: true }),
     total: money(funds.total),
     received: money(received),
     reserved: money(funds.reserved),

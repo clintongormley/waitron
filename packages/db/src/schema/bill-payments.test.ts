@@ -949,6 +949,29 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
       expect(await amounts(id)).toEqual({ applied: 1000, tip: 500 });
     });
 
+    it("moves only the unrefunded hold to tip after settlement, leaving the meal alone", async () => {
+      const bill = await seedWorkingOrder(suite.db, {
+        ...DASHBOARD,
+        nodeId,
+        status: "open",
+        openedAt: AT,
+      });
+      const id = await receivedPayment({ applied: 1500, workingOrderId: bill.id });
+      await updatePayment(id, "applied = 1000, held = 500");
+      await tenderFor(id, 1000, bill.id);
+      await run(sql`update working_orders set status = 'placed' where id = ${bill.id}`);
+      await run(
+        sql`update working_orders set status = 'settled', settled_at = ${AT} where id = ${bill.id}`,
+      );
+      await insertRefund(id, { appliedAmount: 200, state: "completed", completedAt: AT });
+      for (const change of ["held = 199, tip = 301", "applied = 999, held = 200, tip = 301"]) {
+        const error = await captureError(() => updatePayment(id, change));
+        expect(triggerRaised(error, BILL_PAYMENT_CHANGE_REFUSAL)).toBe(true);
+      }
+      await updatePayment(id, "held = 200, tip = 300");
+      expect(await amounts(id)).toEqual({ applied: 1000, tip: 300 });
+    });
+
     it("holds the unrefunded part without creating or losing money", async () => {
       const id = await receivedPayment({ applied: 1500 });
       await insertRefund(id, { appliedAmount: 500, state: "completed", completedAt: AT });

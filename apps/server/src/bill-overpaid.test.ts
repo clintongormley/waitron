@@ -252,6 +252,7 @@ function giveBack(
   applied: string,
   submissionId = randomUUID(),
   more: {
+    overpaid?: true;
     keptTip?: true;
     cashInstead?: true;
     tip?: string;
@@ -269,6 +270,7 @@ function giveBack(
       submissionId,
       appliedAmount: applied,
       tipAmount: more.tip ?? "0.00",
+      overpaid: more.overpaid,
       keptTip: more.keptTip,
       cashInstead: more.cashInstead,
       reason: "Paid more than the bill",
@@ -344,6 +346,13 @@ describe("A1515 a bill left owing less than it was paid", () => {
       const { billId, paymentId } = await overpaidBill();
       if (dayClosed) expect((await closeBillOnNextDay(venue, billId)).outcome.kind).toBe("issued");
 
+      if (dayClosed) {
+        expect(await balanceOf(billId)).toMatchObject({
+          status: "settled",
+          overpaid: "5.00",
+          payments: [{ change: "0.00" }],
+        });
+      }
       const kept = await keepAsTip(billId, "5.00");
 
       expect(kept.status, JSON.stringify(kept.json)).toBe(200);
@@ -715,23 +724,57 @@ describe("A1515 a bill left owing less than it was paid", () => {
     expect(fiscalRecordCount(venue, billId)).toBe(1);
   });
 
+  it.each([
+    ["cash", true],
+    ["cash", false],
+    ["card", true],
+    ["card", false],
+  ] as const)(
+    "returns the meal and the hold once (%s, meal first: %s)",
+    async (method, mealFirst) => {
+      const { billId, paymentId } = await overpaidBill(method);
+      const { outcome, closedAt } = await closeBillOnNextDay(venue, billId);
+      expect(outcome.kind).toBe("issued");
+      const at = new Date(closedAt.getTime() + 60_000).toISOString();
+      for (const meal of [mealFirst, !mealFirst]) {
+        const answer = await giveBack(billId, paymentId, meal ? "10.00" : "5.00", randomUUID(), {
+          at,
+          ...(method === "cash" && { asManager: true }),
+          ...(!meal && { overpaid: true as const }),
+        });
+        expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      }
+      expect(
+        venue.db.all(sql`select r.applied_amount as amount, r.bill_payment_id as direct,
+      t.bill_payment_id as meal from refunds r left join tenders t on t.id = r.tender_id
+      where (r.bill_payment_id = ${paymentId} or t.bill_payment_id = ${paymentId})
+      and r.state = 'completed' order by r.applied_amount`),
+      ).toEqual([
+        { amount: 500, direct: paymentId, meal: null },
+        { amount: 1000, direct: null, meal: paymentId },
+      ]);
+      expect(fiscalRecordCount(venue, billId)).toBe(1);
+    },
+  );
+
   it("lets a waiter give back what a card paid over an issued day-close bill with no approver's PIN, never more than the card holds", async () => {
     const { billId, paymentId } = await overpaidBill("card", false, ["15.00"], "1.00");
     const { outcome, closedAt } = await closeBillOnNextDay(venue, billId);
     if (outcome.kind !== "issued") throw new Error(`Expected to issue, got ${outcome.kind}`);
     const at = new Date(closedAt.getTime() + 60_000).toISOString();
-    const later = { at } as const;
+    const settled = settledAtOf(billId);
+    const later = { at, overpaid: true } as const;
     for (const [applied, tip] of [
       ["15.01", "0.00"],
       ["15.00", "1.01"],
     ]) {
       await expect(
-        giveBack(billId, paymentId, applied!, randomUUID(), { ...later, tip }),
+        giveBack(billId, paymentId, applied!, randomUUID(), { at, tip }),
       ).resolves.toMatchObject({ status: 422, json: { code: "bill.refund_exceeds_payment" } });
     }
     await expect(giveBack(billId, paymentId, "2.00", randomUUID(), later)).resolves.toMatchObject({
       status: 200,
-      json: { balance: { status: "placed", overpaid: "3.00" } },
+      json: { balance: { status: "settled", overpaid: "3.00" } },
     });
     const submissionId = randomUUID();
     const drawers = () => venue.db.$count(printJobs, eq(printJobs.kind, "drawer"));
@@ -742,13 +785,13 @@ describe("A1515 a bill left owing less than it was paid", () => {
         status: 200,
         json: { refund: { state: "completed", completedAt: at }, balance: { status: "settled" } },
       });
-      expect(await giveBack(billId, paymentId, "3.00", submissionId)).toEqual(done);
+      expect(await giveBack(billId, paymentId, "3.00", submissionId, later)).toEqual(done);
     });
     expect(await drawers()).toBe(before);
     expect(await invoicesOf(billId)).toEqual(["10.00"]);
     expect(await tendersOfBill(venue, billId)).toMatchObject([{ amount: 1100, tip: 100 }]);
     expect(fiscalRecordCount(venue, billId)).toBe(1);
-    expect(settledAtOf(billId)).toBe(at);
+    expect(settledAtOf(billId)).toBe(settled);
     expect(await venue.db.$count(printJobs, eq(printJobs.saleId, outcome.saleId))).toBe(0);
   });
 
@@ -783,7 +826,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
         expect(outcome.kind).toBe("issued");
       } else await issueBillWhileOpen(billId);
       const balance = await balanceOf(billId);
-      expect(balance).toMatchObject({ status: "placed", overpaid: "5.00" });
+      expect(balance).toMatchObject({ status: dayClosed ? "settled" : "placed", overpaid: "5.00" });
       expect(balance.dayClosed === true).toBe(dayClosed);
       const { saleId } = balance;
       if (typeof saleId !== "string") throw new Error("Expected the issued bill's sale id");
@@ -801,7 +844,12 @@ describe("A1515 a bill left owing less than it was paid", () => {
 
       expect(await paymentOf(paymentId)).toEqual({ applied: "10.00", tip: "5.00" });
       expect(await tendersOfBill(venue, billId)).toMatchObject([
-        { method: "card", amount: 1500, tip: 500, billPaymentId: paymentId },
+        {
+          method: "card",
+          amount: dayClosed ? 1000 : 1500,
+          tip: dayClosed ? 0 : 500,
+          billPaymentId: paymentId,
+        },
       ]);
       expect(await invoicesOf(billId)).toEqual(["10.00"]);
       expect(fiscalRecordCount(venue, billId)).toBe(1);
@@ -834,7 +882,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
     expect(fiscalRecordCount(venue, billId)).toBe(1);
   });
 
-  it("settles an issued zero receipt when all the extra goes back", async () => {
+  it("keeps the zero receipt settled when all the extra goes back", async () => {
     const { billId } = await zeroBillHoldingMoney(venue);
     const [payment] = await venue.db
       .select({ id: billPayments.id })
@@ -842,16 +890,17 @@ describe("A1515 a bill left owing less than it was paid", () => {
       .where(eq(billPayments.workingOrderId, billId));
     const { outcome, closedAt } = await closeBillOnNextDay(venue, billId);
     expect(outcome).toMatchObject({ kind: "issued" });
+    const settled = settledAtOf(billId);
     const at = new Date(closedAt.getTime() + 60_000).toISOString();
 
     await expect(
-      giveBack(billId, payment!.id, "15.00", randomUUID(), { asManager: true, at }),
+      giveBack(billId, payment!.id, "15.00", randomUUID(), { asManager: true, at, overpaid: true }),
     ).resolves.toMatchObject({ status: 200, json: { balance: { status: "settled" } } });
 
     expect(fiscalRecordCount(venue, billId)).toBe(1);
     expect(await invoicesOf(billId)).toEqual(["0.00"]);
     expect(await tendersOfBill(venue, billId)).toEqual([]);
-    expect(settledAtOf(billId)).toBe(at);
+    expect(settledAtOf(billId)).toBe(settled);
   });
 
   it("a waiter gives back the excess of a card keyed on a separate terminal only on an approver's PIN", async () => {

@@ -21,7 +21,7 @@ import type { Decimal } from "@waitron/shared";
 import { ZERO, money } from "./bill-allocation.js";
 import { findSubmission, requireRefundableBill } from "./bill-payments.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
-import { refundsOfPayments } from "./closed-bill-money.js";
+import { refundsOfPayments, undecidedPayments } from "./closed-bill-money.js";
 import { refundableOf, readBillBalance, type BillBalance } from "./bill-balance.js";
 import { overpaidBy } from "./bill-payment-money.js";
 import {
@@ -88,7 +88,13 @@ export async function keepOverpaidAsTip(
     sessionId: operator.sessionId,
   });
   const issuedExtra = await excessOnIssuedSale(tx, workingOrderId);
-  if (issuedExtra !== undefined || (await requireRefundableBill(tx, workingOrderId)) === "placed") {
+  const undecided = await undecidedPayments(tx, workingOrderId);
+  const settled = undecided.length > 0;
+  if (
+    issuedExtra !== undefined ||
+    settled ||
+    (await requireRefundableBill(tx, workingOrderId)) === "placed"
+  ) {
     await refuseRefundInProgress(tx, [workingOrderId]);
     await refusePendingPartPayment(tx, [workingOrderId], "any");
   } else {
@@ -98,19 +104,27 @@ export async function keepOverpaidAsTip(
   if (earlier.payment !== undefined || earlier.refund !== undefined)
     throw new AppError("submission.id_reused", { submissionId });
   const { excess: billExtra, held, advances } = await readBillExcess(tx, workingOrderId);
-  const excess = (await isReopenedIn(tx, null, workingOrderId))
-    ? await reopenedOverpaid(tx, workingOrderId)
-    : (issuedExtra ?? billExtra);
+  const excess = settled
+    ? centsToDecimal(undecided.reduce((sum, move) => sum + move.cents, 0))
+    : (await isReopenedIn(tx, null, workingOrderId))
+      ? await reopenedOverpaid(tx, workingOrderId)
+      : (issuedExtra ?? billExtra);
   if (excess === undefined) throw new AppError("bill.not_overpaid", { workingOrderId });
   if (compareDecimal(excess, ask.overpaid) !== 0)
     throw new AppError("bill.overpaid_changed", { workingOrderId, overpaid: money(excess) });
 
-  const moves = await excessPayments(tx, workingOrderId, { held, advances }, excess);
+  const moves = settled
+    ? undecided
+    : await excessPayments(tx, workingOrderId, { held, advances }, excess);
   const keptAt = deps.clock.now().instant.toISOString();
   for (const { row, cents } of moves) {
     await tx
       .update(billPayments)
-      .set({ applied: row.applied - cents, tip: row.tip + cents })
+      .set(
+        settled
+          ? { held: row.held - cents, tip: row.tip + cents }
+          : { applied: row.applied - cents, tip: row.tip + cents },
+      )
       .where(and(eq(billPayments.id, row.id), eq(billPayments.workingOrderId, workingOrderId)));
     await tx
       .insert(billKeptTips)
@@ -129,10 +143,11 @@ export async function keepOverpaidAsTip(
       })),
     },
   });
-  await issueIfFullyPaid(tx, deps, cfg, workingOrderId, operator.personId, {
-    keptAt,
-    moneyMoved: issuedExtra !== undefined,
-  });
+  if (!settled)
+    await issueIfFullyPaid(tx, deps, cfg, workingOrderId, operator.personId, {
+      keptAt,
+      moneyMoved: issuedExtra !== undefined,
+    });
   return readBillBalance(tx, workingOrderId, { now: deps.clock.now().instant });
 }
 
