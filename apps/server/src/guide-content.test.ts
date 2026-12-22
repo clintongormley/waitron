@@ -8,8 +8,7 @@ import { describe, expect, it } from "vitest";
 import { GUIDE_LANGUAGES, GUIDE_PAGES, guideRoot, readGuide } from "./guide-catalogue.js";
 import { renderGuide, type RenderedGuide } from "./guide-markdown.js";
 
-const checkedLanguages = [...GUIDE_LANGUAGES, "ca", "ca-ES-valencia", "gl"] as const;
-type Language = (typeof checkedLanguages)[number];
+type Language = (typeof GUIDE_LANGUAGES)[number];
 type Page = (typeof GUIDE_PAGES)[number];
 
 const root = guideRoot();
@@ -100,7 +99,7 @@ describe("the user guides", () => {
     },
   );
 
-  it.each(checkedLanguages)("the Box status guide in %s registers its sections", (lang) => {
+  it.each(GUIDE_LANGUAGES)("the Box status guide in %s registers its sections", (lang) => {
     expect(GUIDE_PAGES).toContain("box-status");
     const markdown = readGuide(root, lang, "box-status");
     expect(markdown).toBeDefined();
@@ -186,7 +185,7 @@ describe("the user guides", () => {
     "time-zone",
     "till-notices",
   ] as const) {
-    for (const lang of checkedLanguages) if (lang !== "en") linkCases.push([page, lang]);
+    for (const lang of GUIDE_LANGUAGES) if (lang !== "en") linkCases.push([page, lang]);
   }
 
   it.each(linkCases)("the %s guide in %s keeps every English link", (page, lang) => {
@@ -197,7 +196,7 @@ describe("the user guides", () => {
     expect(destinations(guide!)).toEqual(destinations(english(page)));
   });
 
-  it.each(checkedLanguages)("the servers guide in %s registers its sections", (lang) => {
+  it.each(GUIDE_LANGUAGES)("the servers guide in %s registers its sections", (lang) => {
     expect(GUIDE_PAGES).toContain("servers");
     const markdown = readGuide(root, lang, "servers");
     expect(markdown).toBeDefined();
@@ -284,7 +283,7 @@ describe("the user guides", () => {
   });
 
   it("every link names a guide page and a section that page has", () => {
-    for (const lang of checkedLanguages) {
+    for (const lang of GUIDE_LANGUAGES) {
       for (const page of GUIDE_PAGES) {
         const guide = rendered(lang, page);
         if (guide === undefined) continue;
@@ -302,15 +301,14 @@ describe("the user guides", () => {
     }
   });
 
-  it.each(["es", "ca", "ca-ES-valencia", "gl"] as const)(
+  it.each(GUIDE_LANGUAGES.filter((lang) => lang !== "en"))(
     "a %s twin keeps the English sections in order",
     (lang) => {
       for (const page of GUIDE_PAGES) {
         const twin = rendered(lang, page);
-        if (lang === "gl") expect(twin, page).toBeDefined();
-        if (twin === undefined) continue;
+        expect(twin, page).toBeDefined();
         expect(
-          twin.sections.map(({ id }) => id),
+          twin!.sections.map(({ id }) => id),
           page,
         ).toEqual(english(page).sections.map(({ id }) => id));
       }
@@ -394,8 +392,7 @@ it.each(GUIDE_LANGUAGES)("serves the till notices guide in %s with its sections"
   ]);
 });
 
-const privacyLanguages = [...GUIDE_LANGUAGES, "ca", "ca-ES-valencia", "gl"] as const;
-it.each(privacyLanguages)("serves the data protection guide in %s with its sections", (lang) => {
+it.each(GUIDE_LANGUAGES)("serves the data protection guide in %s with its sections", (lang) => {
   expect(GUIDE_PAGES).toContain("data-protection");
   const markdown = readGuide(root, lang, "data-protection");
   expect(markdown).toBeDefined();
@@ -425,7 +422,7 @@ it("the data protection guide marks placeholders and never says whether to notif
     for (const lang of ["en", "ca", "ca-ES-valencia", "gl"] as const)
       expect(section(lang, id), id).toContain("<em>");
   }
-  for (const lang of privacyLanguages) {
+  for (const lang of GUIDE_LANGUAGES) {
     const text = html(lang).toLowerCase();
     expect(text, lang).not.toBe("");
     for (const verdict of [

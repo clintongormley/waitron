@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const GUIDE_LANGUAGES = ["en", "es"] as const;
+export { GUIDE_LANGUAGES } from "@waitron/shared";
 export const GUIDE_PAGES = [
   "products",
   "modules",

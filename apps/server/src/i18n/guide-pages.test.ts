@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GUIDE_PAGES } from "../guide-catalogue.js";
+import { GUIDE_LANGUAGES, GUIDE_PAGES } from "../guide-catalogue.js";
 
 describe("guide frame wording", () => {
   it.each([
@@ -40,7 +40,7 @@ describe("guide frame wording", () => {
     );
   });
 
-  it.each(["en", "es"] as const)("names every guide page in %s", async (lang) => {
+  it.each(GUIDE_LANGUAGES)("names every guide page in %s", async (lang) => {
     const { GUIDE_FRAME_WORDS } = await import("./guide-pages.js");
     expect(Object.keys(GUIDE_FRAME_WORDS[lang].names).sort()).toEqual([...GUIDE_PAGES].sort());
     for (const page of GUIDE_PAGES) {
@@ -48,3 +48,29 @@ describe("guide frame wording", () => {
     }
   });
 });
+
+it.each([
+  ["ca", "Servei a les estacions", "català"],
+  ["ca-ES-valencia", "Servici a les estacions", "valencià"],
+  ["gl", "Servizo nas estacións", "galego"],
+] as const)(
+  "names the kitchen guide and fallback language in %s",
+  async (lang, title, language) => {
+    const { GUIDE_FRAME_WORDS } = await import("./guide-pages.js");
+    expect(GUIDE_FRAME_WORDS[lang].names["kitchen-service"]).toBe(title);
+    expect(GUIDE_FRAME_WORDS[lang].missingTwin).toContain(language);
+  },
+);
+
+it.each(["ca", "ca-ES-valencia", "gl"] as const)(
+  "uses the Setup and Opening hours names in %s",
+  async (lang) => {
+    const { GUIDE_FRAME_WORDS } = await import("./guide-pages.js");
+    expect(GUIDE_FRAME_WORDS[lang].names).toMatchObject({
+      "backup-recovery":
+        lang === "gl" ? "Recupera unha copia de seguridade" : "Recupera una còpia de seguretat",
+      "opening-hours":
+        lang === "gl" ? "Festivos en Horario de apertura" : "Festius a Horari d’obertura",
+    });
+  },
+);

@@ -1,3 +1,4 @@
+import { guidePageHref } from "../packages/ui/src/guide-page-href.js";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -19,6 +20,17 @@ import { sourceFilesIn } from "./no-till-as-issuer.mjs";
 const ROOT = join(import.meta.dirname, "..");
 
 describe.each([
+  {
+    app: "example destinations copied from Setup and Media",
+    links: {
+      emergency: { page: "servers", section: "emergency" },
+      certificate: { page: "aeat-certificate", section: "venue-details" },
+      refusals: { page: "aeat-certificate", section: "refusals" },
+      email: { page: "email", section: "test-results" },
+      upload: { page: "content-and-images", section: "upload" },
+      find: { page: "content-and-images", section: "find" },
+    },
+  },
   { app: "dashboard", links: GUIDE_LINKS },
   { app: "till", links: TILL_GUIDE_LINKS },
   { app: "fiscal-verifactu", links: FISCAL_GUIDE_LINKS },
@@ -31,8 +43,17 @@ describe.each([
       const { page } = target;
       const section = "section" in target ? target.section : undefined;
       expect(GUIDE_PAGES, `${key}: page "${page}"`).toContain(page);
+      for (const [locale, folder] of [
+        ["ca-ES", "ca"],
+        ["ca-ES-valencia", "ca-ES-valencia"],
+        ["gl-ES", "gl"],
+      ] as const) {
+        expect(guidePageHref(target, locale)).toBe(
+          `/help/${folder}/${page}${section ? "#" + section : ""}`,
+        );
+      }
       for (const lang of GUIDE_LANGUAGES) {
-        const markdown = readGuide(guideRoot(), lang, page) ?? readGuide(guideRoot(), "en", page);
+        const markdown = readGuide(guideRoot(), lang, page);
         expect(markdown, `${key}: ${lang}/${page}.md`).toBeDefined();
         const ids = renderGuide(markdown!, GUIDE_PAGES).sections.map(({ id }) => id);
         if (section !== undefined) {

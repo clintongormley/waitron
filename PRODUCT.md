@@ -75,7 +75,8 @@ venue having to think about it.
 - **Documents people handle:** receipts and invoices (one for every sale), kitchen station tickets
   on narrow thermal paper, A4 invoices, QR labels and a printed recovery sheet.
 - **Help:** short help bubbles on screen, switched on with help mode, link to a full guide in
-  English and Spanish (`apps/server/src/guide/`).
+  English and Spanish. Catalan, Valencian and Galician guides are available by direct link
+  (`apps/server/src/guide/`).
 
 ## Capabilities and Constraints
 
@@ -112,7 +113,7 @@ venue having to think about it.
 
 - **Pre-release.** Waitron is not yet running in production anywhere. There are no customers,
   testimonials, case studies, usage figures or press, and future work must not invent any.
-- Real material: the user guide (`apps/server/src/guide/en/` and its Spanish twin), the design
+- Real material: the user guide (`apps/server/src/guide/`), the design
   system contract (`docs/developers/design-system.md`), the licence summary in `README.md`, and a
   demo venue the dev stack seeds.
 

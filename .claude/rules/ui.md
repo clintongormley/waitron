@@ -105,7 +105,7 @@ are relative to this file.
 - **A guide sentence earns its place by changing what staff do; never explain exceptions and corner
   cases the code handles by itself** (owner, 2026-11-04, A803 4b). Cut it, do not reword it. Nothing
   guards it. [Receipt](../../docs/developers/conventions-ui.md#a-guide-says-what-to-do-not-how-the-code-decides).
-- **A screen change updates its guide in English and, where a twin exists, Spanish.** Every section
+- **A screen change updates its guide in every language under `apps/server/src/guide/` (watcher, 22 Dec 2026).** Every section
   heading carries a shared `{#id}`; dashboard/till links use each app's `help-guide.ts`. Guards:
   `apps/server/src/guide-content.test.ts` and `scripts/guide-links.test.ts`, weaker than their
   names. [Limits](../../docs/developers/conventions-ui.md#root-receipts-moved-on-2026-11-02).
