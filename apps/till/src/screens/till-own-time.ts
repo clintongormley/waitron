@@ -541,6 +541,7 @@ export class TillOwnTime {
     const snapshot = this.attendanceSnapshot;
     if (!this.#attendance || !snapshot?.inbox || snapshot.busy || snapshot.uncertainCommandId)
       return;
+    this.#failedFixDayRead = null;
     await this.#attendance.act({
       ...payload,
       commandId: crypto.randomUUID(),
@@ -567,8 +568,7 @@ export class TillOwnTime {
       !this.host.isConnected
     )
       return;
-    const inbox = this.attendanceSnapshot?.inbox;
-    if (!inbox) return;
+    if (!this.attendanceSnapshot?.inbox) return;
     await controller.readDay(this.attendanceDayDate);
   }
 

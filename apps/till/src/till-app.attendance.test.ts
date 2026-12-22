@@ -1348,6 +1348,78 @@ describe("till correction editors", () => {
     expect(f.api.sendAttendanceCommand).not.toHaveBeenCalled();
   });
 
+  it.each([
+    { action: "confirm", promptId: "question" },
+    { action: "not-working", promptId: "till-use" },
+    { action: "accept", promptId: "proposal-prompt" },
+  ])(
+    "Retry read that finds a lost $action saved does not open the question whose day failed to load",
+    async ({ action, promptId }) => {
+      const f = await clockApp();
+      const item = attendanceItem({ personId: "p1" });
+      const open: AttendanceInbox = {
+        ...inbox(),
+        prompts: [
+          ...inbox().prompts,
+          attendanceTillUsePrompt({ personId: "p1" }),
+          attendancePrompt({
+            id: "proposal-prompt",
+            kind: "proposal",
+            questionId: null,
+            itemId: item.id,
+            personId: "p1",
+            businessDay: null,
+            day: null,
+            history: item.history,
+          }),
+        ],
+        items: [item],
+      };
+      f.api.getAttendanceInbox.mockResolvedValueOnce(open).mockResolvedValue({
+        ...open,
+        prompts: open.prompts.filter((prompt) => prompt.id !== promptId),
+      });
+      dayOf(f, wholeDayEntries());
+      f.api.getAttendanceDay.mockRejectedValueOnce(new TypeError("day offline"));
+      f.api.sendAttendanceCommand.mockRejectedValueOnce(new TypeError("lost response"));
+      f.api.getAttendanceCommand
+        .mockRejectedValueOnce(new TypeError("offline"))
+        .mockImplementationOnce(async (commandId) => ({
+          commandId,
+          entryIds: ["answer"],
+          replayed: true,
+        }));
+      await signIn(f.el);
+      await askAtClockIn(f);
+      await questionButton(f.el, "[data-prompt=question] [data-edit]");
+      await vi.waitFor(() =>
+        expect(
+          questions(f.el)!.shadowRoot!.querySelector("[data-first-read-retry]"),
+        ).not.toBeNull(),
+      );
+      await questionButton(f.el, `[data-prompt=${promptId}] [data-${action}]`);
+      await vi.waitFor(() =>
+        expect(questions(f.el)!.shadowRoot!.textContent).toContain(
+          "Could not confirm whether your response was recorded.",
+        ),
+      );
+      await questionButton(f.el, "[data-retry]");
+      await vi.waitFor(() =>
+        expect(questions(f.el)!.shadowRoot!.querySelector(`[data-prompt=${promptId}]`)).toBeNull(),
+      );
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      await f.el.updateComplete;
+      expect({
+        windowOpen: f.el.shadowRoot!.querySelector("till-attendance-correction-dialog") !== null,
+        dayReads: f.api.getAttendanceDay.mock.calls.length,
+      }).toEqual({ windowOpen: false, dayReads: 1 });
+      expect(f.api.getAttendanceCommand).toHaveBeenCalledTimes(2);
+      expect(f.api.sendAttendanceCommand.mock.calls.map(([command]) => command.action)).toEqual([
+        action,
+      ]);
+    },
+  );
+
   it.each([false, true])(
     "a day read answering after Answer later opens no window (after Retry read: %s)",
     async (afterRetry) => {
