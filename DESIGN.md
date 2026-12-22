@@ -287,9 +287,9 @@ larger sizes and weights of its own (Patterns, "The kitchen card").
   and table orders at every width, counted ones included, the menu path, Find a bill's row heading and its amount, the ways to pay, Cash's amount tiles, the
   menu switcher, the zone box); an order row's quantity, new or sent; the heading of a failed-load or connection panel ("Can't reach the box.", "[thing] could not be loaded."). Headline 18: a screen's title,
   a sheet's own title, a table's name on the map. Title 22.
-  On a table's or a Counter order's totals, and in Find a bill's Tip window, the last line, Still to
+  On a table's or a Counter order's totals, and in Find a bill's Tip and Overpaid windows, the last line, Still to
   pay, Overpaid or Tip, is 22, label and amount alike; Total and Paid are 14 (owner, 20 Dec 2026,
-  A1988-2, #6562; Tip, #6756, not an owner decision). Pay's own breakdown and
+  A1988-2, #6562; the two windows, #6756 and #6787, not an owner decision). Pay's own breakdown and
   the "Still to pay at this table" line stay 14. Kept for money only: Cash's typed amount
   and its € 24, the change to give 26, Paid's amount 30, the centred typed amount (An amount, Cash
   in or out, the float, the drawer count) 40, Pay's amount and Cash's "To pay" 42. On a tablet or
@@ -2386,10 +2386,11 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   line went: the order shows only its rows and total.
   Later words win: `s4a`'s order screen is the Counter entry's (`c2`, `c3`).
 - **After payment (Find a bill, receipt):** `till/` `be`, and `bf` with the actions of
-  `mockups/2026-12-08-one-refund-window/` `7-receipt`; overpaid bills' settle view `mockups/2026-12-02-overpaid-bills-simpler/6b-settle-*`. Find
+  `mockups/2026-12-08-one-refund-window/` `7-receipt`; overpaid bills' settle view
+  `mockups/2026-12-20-keep-as-tip-always/` `4-settle-not-decided`. Find
   a bill is one results list, `be`'s rows; there is no separate Overpaid section, and overpaid bills
   are found with a filter. Spec: till redesign §7.12–7.13; `2026-12-02-overpaid-bills-simpler-design.md`
-  §12 item 6. Approved 26 Nov; settle view 2 Dec; one list, 7 Dec 2026. Set aside: `6a-find-bill-*`'s Overpaid group.
+  §12 item 6. Approved 26 Nov; settle view 20 Dec; one list, 7 Dec 2026. Set aside: `6a-find-bill-*`'s Overpaid group.
   Choosing Overpaid sets the date to Any date. Extra money kept as a tip is a row with its table and
   bill number, a grey Tip badge, "Tue 1 Dec · Kept as tip by Ana" and the amount still kept; once it
   has all gone back the row stays, at €0.00. The row opens a window with Total, Paid and Tip (what is
@@ -2399,10 +2400,25 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   or Back, the window returns to the bill's lines with "The box did not answer." on the red line, or
   why it could not be read, no refund buttons, and Close and Check again. Frames:
   `mockups/2026-12-20-keep-as-tip-always/` `2-find-bill`, `3-settle-tip`, `5-settle-tip-cash`;
-  `6b-settle-*` is set aside for kept tips. (The rows, the window, its buttons and words, and the
+  `6b-settle-*` is set aside. (The rows, the window, its buttons and words, and the
   cash permission: owner, 20 Dec 2026. The amount still kept, the €0.00 row, the history and hiding
   both buttons while a refund waits: the watcher, 22 Dec 2026 01:11; the waiting words and Check
   again, 02:02 and 03:02; hiding both buttons while the list cannot be read, 03:27; A2209, #6756.)
+  A bill the day close closed with its extra money undecided is a row with a red Overpaid badge,
+  "Mon 30 Nov · Not decided, closed at the end of the day" and the amount still undecided. The date is
+  the business day of the meal. Its window shows the receipt issued when the day closed, Total, Paid
+  and Overpaid, "Not decided at the table.", the payments, "Refund €5.00 in cash", "Refund €2.00 to
+  the card" when a card can take some back, and "Keep €5.00 as tip" for someone with Take payments.
+  (The row, the window, its buttons and words: owner, 20 Dec 2026, §13, frames `2-find-bill` and
+  `4-settle-not-decided`.) When the bill has an ordinary tip, a Tip line with the amount alone stands
+  between Total and Paid. A Counter order says "Not decided". A kept tip's line reads "Kept as tip by
+  Ana, 22:41.", without §13's "at the table". (These three: the watcher, 22 Dec 2026 09:01.) Paid is
+  less any refund. A refused Keep shows why on the red line and leaves any choices that still apply.
+  When someone else has already dealt with the money, the window stays open with its title, the date
+  and receipt line, "What this bill was paid over its total has changed." on the red line and Close,
+  without figures or choices (the watcher, 22 Dec 2026 09:24 and 09:43). With no answer, the line says
+  "The box did not answer." and Check again replaces the choices. (Paid, the refused Keep's choices and
+  no answer: lane P's read of #6787, not an owner decision.)
   The Refund window's third choice is titled Overpaid, «Pagado de más» (owner, 21 Dec 2026, "Extra
   paid on top of the bill -> Overpaid", #6488).
   `mockups/2026-12-09-calmer-phone-till/` `f2` wins for the heading: no line under the title while
@@ -2492,7 +2508,11 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   Spec: `2026-12-02-overpaid-bills-simpler-design.md` §12 and §13. Approved 2 Dec; §13, 20 Dec.
   Keep as tip stands beside Refund on every overpaid bill that is not closed, cash or card, whether
   or not the venue takes tips, always for the whole amount (owner, 20 Dec 2026); someone without
-  Take payments sees Refund alone. In Finish a bill answered that way reads "€4.00 kept as tip ✓"
+  Take payments sees Refund alone. On a bill the day close closed with its extra undecided, Keep as
+  tip and the refunds are in Find a bill; if another bill keeps its table open, the table shows that
+  bill's Total, Paid and Overpaid with no Refund or Keep button (A2209, #6787; not an owner
+  decision). Any other closed overpaid bill offers Refund alone. In Finish a bill answered with Keep
+  as tip reads "€4.00 kept as tip ✓"
   («4,00 € de propina ✓») each time the window opens, less any tip refunded from the same payment
   since it was kept, once that refund completes; with none left it reads "Paid ✓" («Pagada ✓»). The
   sentence above the pair, in Finish and Handed over, says only what is overpaid (Refund alone, the
