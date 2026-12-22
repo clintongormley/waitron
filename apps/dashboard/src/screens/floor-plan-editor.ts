@@ -1485,7 +1485,7 @@ export class FloorPlanEditor extends LitElement {
                     : readPanel(zones, t("floor_plan_editor.zones_error"))
                 }`
           }
-          ${this.draft ? this.#body(this.draft) : this.loadError === null && this.readError === undefined && zones === undefined ? this.#opening.render() : nothing}
+          ${this.draft ? this.#body(this.draft) : this.loadError === null && failure === undefined ? this.#opening.render() : nothing}
         </div>
       </wt-modal>
     `;
