@@ -2030,6 +2030,15 @@ it("opens framing directly from the photo's tile menu", async () => {
   expect(framing?.source).toBe(`/media/${image.sourceFilename}`);
 });
 
+it("Space on Adjust framing in the photo's menu opens it", async () => {
+  await mount();
+  (await openFrameItem()).focus();
+  await userEvent.keyboard(" ");
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("media-photo-framing-dialog")).not.toBeNull(),
+  );
+});
+
 it("Adjust framing in the photo's menu links to its own address; Ctrl-click leaves it to the browser; a plain click opens it", async () => {
   await mount();
   const item = await openFrameItem();

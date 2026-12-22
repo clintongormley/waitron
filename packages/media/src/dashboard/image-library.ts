@@ -1437,7 +1437,10 @@ export class ImageLibrary extends LitElement {
                 </p>
                 ${isLowResolution(image) ? html`<p class="photo-warning"><wt-icon name="warning"></wt-icon>${t("image.show_low_resolution")}</p>` : nothing}
               </div>
-              <wt-row-actions label=${`${t("image.actions")}: ${name}`}>
+              <wt-row-actions
+                @keydown=${pressLinkOnSpace}
+                label=${`${t("image.actions")}: ${name}`}
+              >
                 ${itemEditLink({ test: `edit-${image.id}`, href: photoHref(image.id, true), disabled: this.picker && this.batchRunning, label: `${t("action.edit")}: ${name}`, content: t("action.edit"), open: () => this.#openPhoto(image, "edit") })}
                 ${
                   this.picker
