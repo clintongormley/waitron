@@ -57,7 +57,7 @@ export interface FullInvoiceReissueAnswer {
   invoiceNumber: string;
   creditSaleId: string;
   creditNumber: string;
-  /** How the full invoice went; null when no delivery was recorded. */
+  /** How the full invoice went; null when nothing was queued. */
   delivery: InvoiceDeliveryAttempt | null;
 }
 
@@ -196,9 +196,9 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
  * paper, the full invoice then the credit at the device's receipt printer; on A4, the full invoice
  * to the chosen A4 printer and the credit at the device's receipt printer; by email, the full invoice
  * then the credit, under `reissueCreditRequestKey`, to the same address. Receipt paper prints only
- * where the device's profile may print receipts. A credit whose email or print threw while being
- * queued is recorded as sent no way, so it shows as undelivered; a credit this till may not print,
- * or that no receipt printer takes, is recorded nowhere. Answers the full invoice's attempt.
+ * where the device's profile may print receipts. Either document that queued nothing, whatever the
+ * reason, is recorded as sent no way, so it shows as undelivered. Answers the full invoice's
+ * attempt, null when it queued nothing.
  */
 async function deliver(
   tx: Transaction,
@@ -208,7 +208,6 @@ async function deliver(
   written: { creditSaleId: SaleId; invoiceSaleId: SaleId; delivery: StagedInvoiceDelivery | null },
 ): Promise<InvoiceDeliveryAttempt | null> {
   const { creditSaleId, invoiceSaleId, delivery } = written;
-  if (delivery === null) return null;
   const requestKey = reissueRequestKey(invoiceSaleId);
   const printOriginal = async (saleId: SaleId, enrol?: { personId: string; requestKey: string }) =>
     enqueueOriginalReceipt(
@@ -222,6 +221,7 @@ async function deliver(
   const mayPrint = async () =>
     (mayPrintRead ??= await deviceMayPrintReceipts(tx, cfg.origin.deviceId));
   const sent = await optionalDocument(tx, "deliverReissue", invoiceSaleId, async () => {
+    if (delivery === null) return null;
     if (delivery.medium === "receipt") {
       if (await mayPrint()) await printOriginal(invoiceSaleId, { personId, requestKey });
     } else {
@@ -243,26 +243,44 @@ async function deliver(
   const creditRequestKey = reissueCreditRequestKey(invoiceSaleId);
   // Its own savepoint, so a failure on the credit cannot undo the full invoice's delivery.
   const creditSent = await optionalDocument(tx, "deliverReissueCredit", creditSaleId, async () => {
-    if (delivery.medium === "email")
+    if (delivery === null) return false;
+    if (delivery.medium === "email") {
       await reserveInvoiceDelivery(tx, creditSaleId, {
         ...delivery,
         personId,
         requestKey: creditRequestKey,
       });
-    else if (await mayPrint()) await printOriginal(creditSaleId);
-    return true;
+      return true;
+    }
+    return (await mayPrint()) && typeof (await printOriginal(creditSaleId)) === "object";
   });
   // `optionalDocument` answers undefined when the send threw; it has already reported that.
-  if (creditSent === undefined)
+  if (sent == null)
+    await optionalDocument(tx, "deliverReissue", invoiceSaleId, () =>
+      recordUnsentInvoiceDelivery(tx, invoiceSaleId, {
+        requestKey,
+        personId,
+        failureCode: null,
+        ...(delivery?.medium === "a4"
+          ? { medium: "a4", pagePrinterId: delivery.pagePrinterId }
+          : unsentWay(delivery)),
+      }),
+    );
+  if (creditSent !== true)
     await optionalDocument(tx, "deliverReissueCredit", creditSaleId, () =>
       recordUnsentInvoiceDelivery(tx, creditSaleId, {
         requestKey: creditRequestKey,
         personId,
         failureCode: null,
-        ...(delivery.medium === "email"
-          ? { medium: "email" as const, recipient: delivery.recipient }
-          : { medium: "receipt" as const }),
+        ...unsentWay(delivery),
       }),
     );
   return sent ?? null;
+}
+
+/** The email the document was to go by, or receipt paper for every other way. */
+function unsentWay(delivery: StagedInvoiceDelivery | null) {
+  return delivery?.medium === "email"
+    ? { medium: "email" as const, recipient: delivery.recipient }
+    : { medium: "receipt" as const };
 }

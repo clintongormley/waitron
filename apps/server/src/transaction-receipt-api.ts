@@ -46,6 +46,7 @@ import {
   saleReceiptLayout,
   type DevicePrinter,
 } from "./receipt-print.js";
+import { printOwedCredit } from "./reissue-credit-delivery.js";
 import { requestCfg } from "./request-config.js";
 import { requireRecipient } from "./till-request-fields.js";
 import type { Run } from "./till-api-errors.js";
@@ -232,12 +233,15 @@ export function mountTransactionReceiptApi(
           throw new AppError("print_job.not_resendable", { id: state.receipt.jobId });
         if (state.receiptPrinterWithdrawn)
           throw new AppError("invoice_delivery.printer_invalid", {});
-        return resendInvoicePrintJob(
+        const resent = await resendInvoicePrintJob(
           tx,
           saleReceiptLayout(deps.backend, deps.cfg),
           state.receipt.jobId,
           session.personId,
         );
+        const own = await resolveReceiptPrinter(tx, requestCfg(deps.cfg, session).origin);
+        await printOwedCredit(tx, deps, id, session.personId, own);
+        return resent;
       });
       return c.json(result);
     }),

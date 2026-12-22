@@ -1,6 +1,6 @@
-import { enqueuePrintJob, PRINT_RETRY_MAX_WAIT_MS } from "@waitron/printing";
+import { enqueuePrintJob, MAX_DELIVERY_ATTEMPTS, PRINT_RETRY_MAX_WAIT_MS } from "@waitron/printing";
 import { randomUUID } from "node:crypto";
-import { eq, sql } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   previewCorrectionAmounts,
@@ -13,6 +13,7 @@ import {
   devices,
   floorZones,
   invoiceCorrections,
+  invoiceDeliveries,
   readLiveSeriesIdTx,
   refunds,
   saleVoids,
@@ -53,15 +54,19 @@ import { describeDepartmentOf, filedDescriptions } from "./testing/department-de
 import { createTable } from "./testing/live-table.js";
 import { openPartyTab } from "./testing/serve-line.js";
 import { gateSeatOnStartClock } from "./start-clock-gate.js";
+import { settleInvoiceEmail, startInvoiceEmail } from "./invoice-delivery.js";
+import { printOwedTickets } from "./owed-receipts.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
 import { inTx, provisionBillVenue, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
 import { listInvoicePrinter } from "./testing/invoice-printer.js";
+import { moveTo } from "./testing/moved-deferred-invoice.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
 import { reissue } from "./testing/reissued-receipt.js";
 import { BASIC_ACTIONS } from "./testing/session-device.js";
 import { SESSION_COOKIE } from "./till-session.js";
+import { alertsOf } from "./testing/undelivered-alerts.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 
@@ -1159,6 +1164,429 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
       "receipt.optional_document_failed",
       expect.objectContaining({ saleId: invoiceSaleId }),
     );
+  });
+
+  describe("when a document was queued no way", () => {
+    /** Gives the first till this receipt printer, or none, for this test. */
+    const tillPrintsOn = (id: string | null) => {
+      const before = receiptPrinterId();
+      const set = (to: string | null) =>
+        venue.db.run(
+          sql`update devices set receipt_printer_id = ${to} where id = ${venue.deviceId}`,
+        );
+      set(id);
+      onTestFinished(() => {
+        set(before);
+      });
+    };
+
+    const switchedOff = (id: string) => {
+      const set = (active: number) =>
+        venue.db.run(sql`update printers set active = ${active} where id = ${id}`);
+      set(0);
+      onTestFinished(() => {
+        set(1);
+      });
+    };
+
+    /** Makes this receipt printer the first till's one for full invoices, for this test. */
+    const fullInvoicesOn = async (printerId: string) => {
+      const [before] = venue.db.all<{ lists: string }>(
+        sql`select printer_lists as lists from device_profiles where id = ${tillProfileId}`,
+      );
+      await inTx(venue, (tx) =>
+        listInvoicePrinter(tx, {
+          profileId: tillProfileId,
+          printerId,
+          isDefault: true,
+        }),
+      );
+      onTestFinished(() => {
+        venue.db.run(sql`update device_profiles set printer_lists = ${before!.lists}
+          where id = ${tillProfileId}`);
+      });
+    };
+
+    const refusedDeliveries = () => {
+      const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      onTestFinished(() => warned.mockRestore());
+      const allow = () => venue.db.run(sql`drop trigger if exists temp.refuse_queueing`);
+      venue.db.run(sql`create temp trigger refuse_queueing before insert on print_jobs
+        when new.sale_id is not null begin select raise(abort, 'queueing refused'); end`);
+      onTestFinished(() => {
+        allow();
+      });
+      return allow;
+    };
+
+    /** Makes a paid receipt a full invoice sent `delivery`, answering both documents. */
+    async function made(delivery?: unknown, app = venue.app) {
+      const { saleId, billId } = await receipt();
+      const answer = await write(saleId, request(delivery), adminCookie, app);
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      const { invoiceSaleId, creditSaleId } = answer.json as Record<string, string>;
+      return {
+        billId,
+        invoice: invoiceSaleId!,
+        credit: creditSaleId!,
+        delivery: answer.json.delivery as unknown,
+      };
+    }
+
+    const attempts = (saleId: string) =>
+      venue.db.all<{ medium: string; status: string; recipient: string | null }>(
+        sql`select medium, status, recipient from invoice_deliveries
+            where sale_id = ${saleId} order by generation`,
+      );
+
+    const bothListed = async ({ invoice, credit }: { invoice: string; credit: string }) => {
+      expect(await alertsOf(venue, invoice)).toEqual(["failed"]);
+      expect(await alertsOf(venue, credit)).toEqual(["failed"]);
+    };
+
+    const neitherListed = async ({ invoice, credit }: { invoice: string; credit: string }) => {
+      expect(await alertsOf(venue, invoice)).toEqual([]);
+      expect(await alertsOf(venue, credit)).toEqual([]);
+    };
+
+    const NOTHING_QUEUED: [why: string, arrange: () => unknown, delivery: () => unknown][] = [
+      ["the till has no receipt printer", () => tillPrintsOn(null), () => ({ medium: "receipt" })],
+      [
+        "its receipt printer is switched off",
+        () => switchedOff(receiptPrinterId()),
+        () => ({ medium: "receipt" }),
+      ],
+      [
+        "its profile may not print receipts",
+        async () => {
+          await mayPrintReceipts(false);
+          onTestFinished(() => mayPrintReceipts(true));
+        },
+        () => ({ medium: "receipt" }),
+      ],
+      ["queueing receipt paper fails", refusedDeliveries, () => ({ medium: "receipt" })],
+      [
+        "queueing the office printer fails",
+        refusedDeliveries,
+        () => ({ medium: "a4", pagePrinterId: officeId }),
+      ],
+      ["the request chose no way", () => undefined, () => undefined],
+    ];
+
+    it.each(NOTHING_QUEUED)(
+      "lists the full invoice and its credit once each when %s",
+      async (_, arrange, delivery) => {
+        await arrange();
+        const documents = await made(delivery());
+
+        expect(documents.delivery).toBeNull();
+        expect(jobsFor(documents.invoice, documents.credit)).toEqual([]);
+        expect(attempts(documents.invoice)).toHaveLength(1);
+        expect(attempts(documents.credit)).toHaveLength(1);
+        await bothListed(documents);
+      },
+    );
+
+    it.each([
+      ["receipt paper", () => ({ medium: "receipt" })],
+      ["the office printer", () => ({ medium: "a4", pagePrinterId: officeId })],
+    ])("lists neither when both were queued, the full invoice on %s", async (_, delivery) => {
+      const documents = await made(delivery());
+
+      expect(jobsFor(documents.invoice, documents.credit)).toHaveLength(2);
+      await neitherListed(documents);
+      await printOwedTickets(
+        { db: venue.db, backend: venue.backend, cfg: venue.cfg, log: () => {} },
+        new Date(Date.now() + 11 * 60_000),
+      );
+      expect(jobsFor(documents.invoice, documents.credit)).toHaveLength(2);
+    });
+
+    it("lists only the credit when the full invoice goes to the office and the till has no receipt printer", async () => {
+      tillPrintsOn(null);
+      const { invoice, credit } = await made({ medium: "a4", pagePrinterId: officeId });
+
+      expect(jobsFor(invoice, credit)).toEqual([{ saleId: invoice, printerId: officeId }]);
+      expect(await alertsOf(venue, invoice)).toEqual([]);
+      expect(await alertsOf(venue, credit)).toEqual(["failed"]);
+    });
+
+    describe("and the full invoice is sent later", () => {
+      type Documents = { invoice: string; credit: string };
+      const ANA = "ana@example.com";
+
+      const post = (path: string, body: unknown, app = venue.app) =>
+        send(app, adminCookie, "POST", path, body);
+
+      const email = (
+        app: BillVenue["app"],
+        path: string,
+        requestKey: string = randomUUID(),
+        recipient = ANA,
+      ) => post(path, { medium: "email", recipient, requestKey }, app);
+
+      const deliveries = (saleId: string) => `/api/transactions/${saleId}/deliveries`;
+
+      const print = (saleId: string, printerId: string, requestKey: string = randomUUID()) =>
+        post(deliveries(saleId), { medium: "print", printerId, requestKey });
+
+      const ok = (answer: Awaited<ReturnType<typeof send>>) => {
+        expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+        return answer.json;
+      };
+
+      /** The mail worker's report on the newest attempt of each of `saleIds`. */
+      const mailEnds = (status: "sent" | "failed", ...saleIds: string[]) =>
+        inTx(venue, async (tx) => {
+          for (const saleId of saleIds) {
+            const [newest] = await tx
+              .select()
+              .from(invoiceDeliveries)
+              .where(eq(invoiceDeliveries.saleId, saleId))
+              .orderBy(desc(invoiceDeliveries.generation));
+            await startInvoiceEmail(tx, newest!.id);
+            await settleInvoiceEmail(
+              tx,
+              newest!,
+              1,
+              status === "sent" ? { status } : { status, failureCode: "transport_failed" },
+              new Date(),
+              false,
+            );
+          }
+        });
+
+      const printed = (...saleIds: string[]) => {
+        for (const saleId of saleIds)
+          venue.db.run(sql`update print_jobs set status = 'done', delivered_at = created_at
+            where sale_id = ${saleId}`);
+        venue.db.run(sql`update invoice_deliveries set status = 'sent', completed_at = created_at
+          where print_job_id in (select id from print_jobs where status = 'done')`);
+      };
+
+      const gaveUp = (saleId: string) =>
+        venue.db
+          .run(sql`update print_jobs set status = 'failed', attempts = ${MAX_DELIVERY_ATTEMPTS},
+          last_error = 'refused' where sale_id = ${saleId}`);
+
+      /** Made on a till with no receipt printer, so neither document was queued. */
+      async function unsent(app = venue.app) {
+        const till = receiptPrinterId();
+        tillPrintsOn(null);
+        const documents = await made({ medium: "receipt" }, app);
+        await bothListed(documents);
+        return { ...documents, till };
+      }
+
+      const EMAILED = [
+        { medium: "receipt", status: "failed", recipient: null },
+        { medium: "email", status: "queued", recipient: ANA },
+      ];
+
+      const emailedOnce = ({ invoice, credit }: Documents, status: string) => {
+        for (const saleId of [invoice, credit])
+          expect(attempts(saleId)).toEqual([EMAILED[0], { ...EMAILED[1], status }]);
+      };
+
+      it("emails its credit to the same address, once however often the request is sent, clearing both alerts", async () => {
+        const app = mailingApp();
+        const documents = await unsent(app);
+        const requestKey = randomUUID();
+        const first = ok(await email(app, deliveries(documents.invoice), requestKey));
+
+        expect(first).toMatchObject({ medium: "email", designation: "original" });
+        await neitherListed(documents);
+        expect(ok(await email(app, deliveries(documents.invoice), requestKey))).toEqual(first);
+        emailedOnce(documents, "queued");
+
+        await mailEnds("sent", documents.invoice, documents.credit);
+        expect(ok(await email(app, deliveries(documents.invoice), requestKey))).toMatchObject({
+          id: first.id,
+        });
+        emailedOnce(documents, "sent");
+        await neitherListed(documents);
+
+        expect(ok(await email(app, deliveries(documents.invoice)))).toMatchObject({
+          designation: "duplicate",
+        });
+        expect(attempts(documents.credit)).toHaveLength(2);
+        expect(jobsFor(documents.invoice, documents.credit)).toEqual([]);
+      });
+
+      it("lists both again when their email fails for good, and a retry sends both once", async () => {
+        const app = mailingApp();
+        const documents = await unsent(app);
+        const requestKey = randomUUID();
+        const first = ok(await email(app, deliveries(documents.invoice), requestKey));
+        await mailEnds("failed", documents.invoice, documents.credit);
+        await bothListed(documents);
+        ok(await email(app, deliveries(documents.invoice), requestKey));
+        emailedOnce(documents, "failed");
+
+        const path = `${deliveries(documents.invoice)}/${String(first.id)}/retry`;
+        const retry = { requestKey: randomUUID() };
+        const again = ok(await post(path, retry, app));
+        expect(ok(await post(path, retry, app))).toEqual(again);
+        for (const saleId of [documents.invoice, documents.credit])
+          expect(attempts(saleId)).toEqual([
+            EMAILED[0],
+            { ...EMAILED[1], status: "failed" },
+            EMAILED[1],
+          ]);
+        await neitherListed(documents);
+      });
+
+      it("sends the credit again with it when nobody knows whether their emails arrived", async () => {
+        const app = mailingApp();
+        const documents = await unsent(app);
+        ok(await email(app, deliveries(documents.invoice)));
+        venue.db.run(sql`update invoice_deliveries
+          set status = 'unknown', failure_code = 'timeout', expired_at = created_at
+          where medium = 'email' and sale_id in (${documents.invoice}, ${documents.credit})`);
+        ok(await email(app, deliveries(documents.invoice)));
+
+        expect(attempts(documents.credit)).toHaveLength(3);
+        await neitherListed(documents);
+      });
+
+      it("prints it at the office and its credit on receipt paper, once however often the request is sent", async () => {
+        const { till, ...documents } = await unsent();
+        tillPrintsOn(till);
+        const requestKey = randomUUID();
+        const first = ok(await print(documents.invoice, officeId, requestKey));
+
+        expect(ok(await print(documents.invoice, officeId, requestKey))).toEqual(first);
+        const jobs = [
+          { saleId: documents.invoice, printerId: officeId },
+          { saleId: documents.credit, printerId: till },
+        ];
+        expect(jobsFor(documents.invoice, documents.credit)).toEqual(jobs);
+        expect(
+          venue.db.all(sql`select receipt_copy as copy from print_jobs
+            where sale_id = ${documents.credit}`),
+        ).toEqual([{ copy: 0 }]);
+        printed(documents.credit);
+        await neitherListed(documents);
+        ok(await print(documents.invoice, officeId, requestKey));
+        expect(jobsFor(documents.invoice, documents.credit)).toEqual(jobs);
+      });
+
+      it("prints both on the receipt printer that takes the till's full invoices", async () => {
+        const { till, ...documents } = await unsent();
+        await fullInvoicesOn(till);
+        ok(await print(documents.invoice, till));
+
+        expect(jobsFor(documents.invoice, documents.credit)).toEqual([
+          { saleId: documents.invoice, printerId: till },
+          { saleId: documents.credit, printerId: till },
+        ]);
+        printed(documents.invoice, documents.credit);
+        await neitherListed(documents);
+      });
+
+      it("keeps the credit listed when the full invoice prints at the office and the till has no receipt printer", async () => {
+        const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+        onTestFinished(() => warned.mockRestore());
+        const { invoice, credit } = await unsent();
+        ok(await print(invoice, officeId));
+
+        expect(jobsFor(invoice, credit)).toEqual([{ saleId: invoice, printerId: officeId }]);
+        expect(await alertsOf(venue, invoice)).toEqual([]);
+        expect(await alertsOf(venue, credit)).toEqual(["failed"]);
+      });
+
+      it("prints the credit again with it once both prints gave up", async () => {
+        const { till, ...documents } = await unsent();
+        await fullInvoicesOn(till);
+        tillPrintsOn(till);
+        ok(await print(documents.invoice, till));
+        gaveUp(documents.invoice);
+        gaveUp(documents.credit);
+        venue.db.run(sql`update invoice_deliveries set status = 'failed', reported_at = created_at
+          where sale_id = ${documents.invoice}`);
+        await bothListed(documents);
+        ok(await post(`/api/transactions/${documents.invoice}/receipt-print/retry`, {}));
+
+        expect(jobsFor(documents.invoice)).toHaveLength(2);
+        expect(jobsFor(documents.credit)).toHaveLength(2);
+      });
+
+      it("prints the credit with it when paper replaces its waiting email", async () => {
+        const app = mailingApp();
+        const { invoice, credit, till } = await unsent(app);
+        const waiting = ok(await email(app, deliveries(invoice)));
+        await mailEnds("failed", credit);
+        tillPrintsOn(till);
+        const path = `${deliveries(invoice)}/${String(waiting.id)}/to-receipt`;
+        ok(await post(path, { requestKey: randomUUID() }, app));
+
+        expect(jobsFor(invoice, credit)).toEqual([
+          { saleId: invoice, printerId: till },
+          { saleId: credit, printerId: till },
+        ]);
+      });
+
+      it("prints the credit no second time while its first print waits", async () => {
+        const { till, ...documents } = await unsent();
+        tillPrintsOn(till);
+        ok(await print(documents.invoice, officeId));
+        gaveUp(documents.invoice);
+        venue.db.run(sql`update invoice_deliveries set status = 'failed', reported_at = created_at
+          where sale_id = ${documents.invoice}`);
+        ok(await print(documents.invoice, officeId));
+
+        expect(jobsFor(documents.invoice)).toHaveLength(2);
+        expect(jobsFor(documents.credit)).toEqual([{ saleId: documents.credit, printerId: till }]);
+      });
+
+      it("leaves out a credit a copy of which has printed", async () => {
+        const app = mailingApp();
+        const { till, ...documents } = await unsent(app);
+        tillPrintsOn(till);
+        ok(await post(`/api/transactions/${documents.credit}/reprint`, {}));
+        printed(documents.credit);
+        ok(await email(app, deliveries(documents.invoice)));
+
+        expect(attempts(documents.credit)).toEqual([EMAILED[0]]);
+        await neitherListed(documents);
+      });
+
+      it("leaves out the corrective Change customer files, which is sent by itself", async () => {
+        const app = mailingApp();
+        tillPrintsOn(null);
+        const sold = await fixture.fullInvoice(venue, { cash: "37.00" });
+        const moved = await moveTo({ venue }, sold.saleId);
+        const [link] = venue.db.all<{ corrective: string }>(
+          sql`select credit_sale_id as corrective from sale_reissues where invoice_sale_id = ${moved}`,
+        );
+        const before = attempts(link!.corrective);
+        expect(await alertsOf(venue, link!.corrective)).toEqual(["failed"]);
+        ok(await email(app, deliveries(moved)));
+
+        expect(attempts(link!.corrective)).toEqual(before);
+      });
+
+      it("leaves out a credit that has gone out", async () => {
+        const app = mailingApp();
+        const { invoice, credit } = await made({ medium: "receipt" });
+        printed(invoice, credit);
+        ok(await email(app, deliveries(invoice)));
+
+        expect(attempts(invoice)).toHaveLength(2);
+        expect(attempts(credit)).toEqual([]);
+        expect(jobsFor(invoice, credit)).toHaveLength(2);
+      });
+
+      it("emails its credit when it is sent from its reopened bill", async () => {
+        const app = mailingApp();
+        const documents = await unsent(app);
+        ok(await reopenInPlace(venue, documents.billId, { cookie: adminCookie }));
+        ok(await email(app, `/api/sales/${documents.billId}/deliveries`));
+
+        emailedOnce(documents, "queued");
+        await neitherListed(documents);
+      });
+    });
   });
 });
 
