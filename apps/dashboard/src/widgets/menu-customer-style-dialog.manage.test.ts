@@ -125,37 +125,37 @@ describe("its address", () => {
     await page.getByRole("option", { name: to, exact: true }).click();
   };
 
-  it.each([false, true])(
-    "Rename…, its Cancel and its Save, and choosing another style, change the address, add no entry and keep the choice (navigation guard: %s)",
-    async (guarded) => {
+  it.each([
+    [false, "Use venue default", "Terrace", "terrace", "venue-default", "default"],
+    [true, "Use venue default", "Terrace", "terrace", "venue-default", "default"],
+    [false, "Terrace", "Use venue default", null, "terrace", "terrace"],
+    [true, "Terrace", "Use venue default", null, "terrace", "terrace"],
+  ] as const)(
+    "Rename…, its Cancel and its Save, and choosing another style, change the address, add no entry and keep the choice (navigation guard: %s, chosen: %s)",
+    async (guarded, chosen, from, styleId, words, id) => {
       const push = visit(tab);
       const leave = { isDirty: () => false, request: async () => "proceeded" as const };
       const guard = guarded ? new NavigationGuard(window, leave) : undefined;
       onTestFinished(() => guard?.dispose());
-      const { el } = await mount({ manage: async () => [venueDefault(), terrace] });
+      const { el } = await mount({ styleId, manage: async () => [venueDefault(), terrace] });
       const at = (words: string) =>
         expect.poll(() => location.pathname).toBe(`${tab}/style/${words}`);
-      for (const [from, chosen, words, id] of [
-        ["Terrace", "Use venue default", "venue-default", "default"],
-        ["Use venue default", "Terrace", "terrace", "terrace"],
-      ] as const) {
-        await choose(from, chosen);
+      await choose(from, chosen);
+      await at(words);
+      for (const end of ["Cancel", "Rename"]) {
+        const address = `${id}/edit/rename`;
+        await expect.element(renameLink()).toHaveAttribute("href", `${tab}/style/${address}`);
+        await renameLink().click();
+        await at(address);
+        history.back();
+        await expect.element(dialog()).not.toBeInTheDocument();
+        history.forward();
+        await expect.element(nameField()).toBeVisible();
+        el.parentElement!.append(el); // Reads the styles again.
+        await nameField().fill("Garden");
+        await button(end).click();
+        await expect.element(styleChoice(chosen)).toBeVisible();
         await at(words);
-        for (const end of ["Cancel", "Rename"]) {
-          const address = `${id}/edit/rename`;
-          await expect.element(renameLink()).toHaveAttribute("href", `${tab}/style/${address}`);
-          await renameLink().click();
-          await at(address);
-          history.back();
-          await expect.element(dialog()).not.toBeInTheDocument();
-          history.forward();
-          await expect.element(nameField()).toBeVisible();
-          el.parentElement!.append(el); // Reads the styles again.
-          await nameField().fill("Garden");
-          await button(end).click();
-          await expect.element(styleChoice(chosen)).toBeVisible();
-          await at(words);
-        }
       }
       expect(push).toHaveBeenCalledOnce();
       await button("Cancel").click();
