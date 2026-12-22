@@ -2,19 +2,23 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
-import { devices, invoiceCorrections, refunds, sales, tenders } from "@waitron/db";
+import { devices, invoiceCorrections, refunds, sales, tenders, workingOrders } from "@waitron/db";
 import { loginWithPin } from "@waitron/identity";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { GiveBackView } from "./give-back-read.js";
 import {
   fiscalRecordCount,
+  partyRevisionOf,
+  refundAsManager,
   inTx,
   seatedWith,
   send,
   takeContribution,
   type Answer,
 } from "./testing/bill-venue.js";
+import { closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
+import { readBillEditState } from "./bill-editing.js";
 import { serveLine } from "./testing/serve-line.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
@@ -90,9 +94,14 @@ async function receiptOf(billId: string) {
 }
 
 /** Keep as tip, as a till showing the bill paid `overpaid` over its total asks. */
-const keepAsTip = (billId: string, overpaid: string) =>
-  send(venue.app, venue.cookie, "POST", `/api/working-orders/${billId}/overpaid/keep-as-tip`, {
-    submissionId: randomUUID(),
+const keepAsTip = (
+  billId: string,
+  overpaid: string,
+  submissionId = randomUUID(),
+  cookie = venue.cookie,
+) =>
+  send(venue.app, cookie, "POST", `/api/working-orders/${billId}/overpaid/keep-as-tip`, {
+    submissionId,
     overpaid,
   });
 
@@ -986,13 +995,160 @@ describe("Give money back on a bill closed €5.00 overpaid by cash that also ho
   });
 });
 
-it("refuses to keep a closed bill's overpayment as a tip", async () => {
-  const { tabId } = await closedOverpaid();
+it("keeps the €9.50 after closing again without settling or issuing again", async () => {
+  const { partyId, tabId, cardId } = await closedOverpaid({ tip: "2.00" });
+  const settlement = () =>
+    venue.db
+      .select({ at: workingOrders.settledAt })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, tabId))
+      .get();
+  const before = settlement();
+  const receipt = await settled.tenderOf(cardId);
+  const records = fiscalRecordCount(venue);
 
-  expect(refusalOf(await keepAsTip(tabId, "9.50"))).toMatchObject({
-    status: 409,
-    code: "working_order.not_open",
+  const kept = await keepAsTip(tabId, "9.50");
+  ok(kept);
+  expect(kept.json).toMatchObject({
+    received: "20.50",
+    overpaid: "0.00",
+    outstanding: "0.00",
+    tips: "11.50",
   });
-
-  await settled.expectHeldOverpaid(tabId, "9.50");
+  expect(settlement()).toEqual(before);
+  expect(await settled.tenderOf(cardId)).toEqual(receipt);
+  expect(fiscalRecordCount(venue)).toBe(records);
+  await expectNoLongerOverpaid(partyId, tabId);
 });
+
+async function discountedAfterClose(
+  method: "card" | "cash",
+  amounts: string[],
+  print: boolean,
+  returnHeld = false,
+) {
+  const { partyId, tabId } = await seatedWith(venue, "Croquettes", "Croquettes");
+  const ids: string[] = [];
+  for (const amount of amounts) ids.push(await takeContribution(venue, tabId, amount, { method }));
+  const [dish] = await dishesOf(venue, tabId);
+  ok(
+    await send(venue.app, venue.cookie, "POST", `/api/working-orders/${tabId}/item-payments`, {
+      submissionId: randomUUID(),
+      picks: [{ lineId: dish!.id, quantity: "1" }],
+      partyId,
+      expectedPartyRevision: await partyRevisionOf(venue, tabId),
+      expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, tabId))],
+      method: "cash",
+      tendered: "10.00",
+      applied: "10.00",
+      tip: "0.00",
+    }),
+  );
+  const { outcome } = await closeBillOnNextDay(venue, tabId);
+  expect(outcome.kind).toBe("issued");
+  const paymentId = ids[0]!;
+  if (returnHeld) ok(await refundAsManager(venue, tabId, paymentId, "9.00", { overpaid: true }));
+  ok(await reopenInPlace(venue, tabId, { approver: { personId: venue.adminId, pin: "1234" } }));
+  ok(await settled.discountDish(tabId, "Croquettes", "2.00"));
+  if (print) await settled.closeReopenedByPrint(tabId);
+  return { tabId, paymentId };
+}
+
+for (const method of ["cash", "card"] as const) {
+  for (const print of [false, true]) {
+    it.each([["15.00"], ["12.00", "3.00"]])(
+      `offers and keeps the same €7 as Refund on ${method} (printed ${print}) %s`,
+      async (...amounts) => {
+        for (const action of ["keep", "refund"]) {
+          const { tabId, paymentId } = await discountedAfterClose(method, amounts, print);
+          const read = () =>
+            send(venue.app, venue.cookie, "GET", `/api/working-orders/${tabId}/payments`);
+          expect((await read()).json).toMatchObject({
+            overpaid: "7.00",
+            refundDestinations: {
+              overpaid: expect.arrayContaining([
+                expect.objectContaining({ method, paymentId, maximum: "7.00" }),
+              ]),
+            },
+          });
+          if (action === "keep") ok(await keepAsTip(tabId, "7.00"));
+          else ok(await refundAsManager(venue, tabId, paymentId, "7.00", { overpaid: true }));
+          expect((await read()).json).toMatchObject({
+            status: "settled",
+            outstanding: "0.00",
+            overpaid: "0.00",
+            tips: action === "keep" ? "7.00" : "0.00",
+          });
+        }
+      },
+    );
+  }
+}
+
+it("keeps only the €2 discount after returning all €9 held and closing again", async () => {
+  const { tabId } = await discountedAfterClose("cash", ["19.00"], true, true);
+  const kept = await keepAsTip(tabId, "2.00");
+  ok(kept);
+  expect(kept.json).toMatchObject({ received: "8.00", overpaid: "0.00", tips: "2.00" });
+});
+
+it("keeps the €7 once across two tills and a retry, then shares the tip between receipt and bill refunds", async () => {
+  const { tabId, paymentId } = await discountedAfterClose("cash", ["12.00", "3.00"], true);
+  expect((await keepAsTip(tabId, "7.01")).json.code).toBe("bill.overpaid_changed");
+  const calls = [venue.cookie, venue.cookie2].map((cookie) => {
+    const id = randomUUID();
+    return () => keepAsTip(tabId, "7.00", id, cookie);
+  });
+  const results = await Promise.all(calls.map((call) => call()));
+  expect(results.map((a) => a.status).sort()).toEqual([200, 409]);
+  expect((await calls[results.findIndex((a) => a.status === 200)]!()).json.code).toBe(
+    "working_order.not_open",
+  );
+  expect(
+    venue.db.all(
+      sql`select amount, kept_by from bill_kept_tips where bill_payment_id = ${paymentId}`,
+    ),
+  ).toEqual([{ amount: 700, kept_by: venue.operatorId }]);
+  expect(
+    (await refundAsManager(venue, tabId, paymentId, "0.01", { overpaid: true })).json.code,
+  ).toBe("bill.overpaid_changed");
+  const saleId = await receiptOf(tabId);
+  expect((await windowOf(saleId)).extraPaid).toBe("2.00");
+  ok(await press(saleId, "extra", "2.00", "cash"));
+  const refund = (tipAmount: string) =>
+    send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${tabId}/payments/${paymentId}/refunds`,
+      {
+        submissionId: randomUUID(),
+        appliedAmount: "0.00",
+        tipAmount,
+        keptTip: true,
+        reason: "Extra",
+        override: { personId: venue.adminId, pin: "1234" },
+      },
+    );
+  expect((await refund("5.01")).json.code).toBe("bill.refund_exceeds_payment");
+  ok(await refund("5.00"));
+  expect((await refund("0.01")).json.code).toBe("bill.refund_exceeds_payment");
+});
+
+it.each(["failed", "completed"] as const)(
+  "waits for a pending card refund before Keep (%s)",
+  async (made) => {
+    const { tabId, cardId } = await closedOverpaid();
+    venue.card.scriptNextRefund({ made, answer: { kind: "uncertain", reason: "network" } });
+    const submissionId = randomUUID();
+    const refund = () =>
+      refundAsManager(venue, tabId, cardId, "2.00", { overpaid: true, submissionId });
+    expect((await refund()).json).toMatchObject({ refund: { state: "pending" } });
+    expect((await keepAsTip(tabId, "9.50")).json.code).toBe("bill.refund_in_progress");
+    expect((await refund()).json).toMatchObject({ refund: { state: made } });
+    const amount = made === "failed" ? "9.50" : "7.50";
+    const kept = await keepAsTip(tabId, amount);
+    ok(kept);
+    expect(kept.json).toMatchObject({ tips: amount, overpaid: "0.00", outstanding: "0.00" });
+  },
+);

@@ -342,6 +342,10 @@ with Overpaid) for the owner's approval before PR 3-i-a builds them.
 
 ### Frame 3: closed again, overpaid (`3-closed-overpaid`)
 
+**23 December 2026 · Box only.** After you close a bill again, the box can keep the
+whole overpayment as a tip, including money set aside at day close. Lane H still has
+the table buttons to add. [Keep after closing again](../plans/2026-12-22-a2256-keep.md).
+
 - Picker: **Bill 1 · €9.50 overpaid** (today's tag).
 - No basket. Discounted dish as in frame 2.
 - Totals: Total, Paid with View payments, Overpaid (the 2 December block).

@@ -1,6 +1,7 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import {
   billPayments,
+  billReopenings,
   recordActivity,
   sales,
   saleSettlements,
@@ -21,8 +22,8 @@ import type { Decimal } from "@waitron/shared";
 import { ZERO, money } from "./bill-allocation.js";
 import { findSubmission, requireRefundableBill } from "./bill-payments.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
-import { refundsOfPayments, undecidedPayments } from "./closed-bill-money.js";
-import { excessShares, readBillBalance, type BillBalance } from "./bill-balance.js";
+import { closedBillMoney, refundsOfPayments, undecidedPayments } from "./closed-bill-money.js";
+import { excessShares, overpaidShares, readBillBalance, type BillBalance } from "./bill-balance.js";
 import { overpaidBy } from "./bill-payment-money.js";
 import {
   type HeldMoney,
@@ -88,7 +89,23 @@ export async function keepOverpaidAsTip(
   });
   const issuedExtra = await excessOnIssuedSale(tx, workingOrderId);
   const undecided = await undecidedPayments(tx, workingOrderId);
-  const settled = undecided.length > 0;
+  const [closedAgain] = await tx
+    .select({ id: billReopenings.id })
+    .from(billReopenings)
+    .innerJoin(workingOrders, eq(workingOrders.id, billReopenings.workingOrderId))
+    .where(
+      and(
+        eq(workingOrders.id, workingOrderId),
+        eq(workingOrders.status, "settled"),
+        isNotNull(billReopenings.closedAt),
+      ),
+    )
+    .limit(1);
+  const owed = closedAgain
+    ? (await closedBillMoney(tx, [workingOrderId])).get(workingOrderId)?.owed
+    : undefined;
+  const mealExtra = Math.max(0, -(owed ?? 0));
+  const settled = undecided.length > 0 || mealExtra > 0;
   if (
     issuedExtra !== undefined ||
     settled ||
@@ -104,7 +121,7 @@ export async function keepOverpaidAsTip(
     throw new AppError("submission.id_reused", { submissionId });
   const { excess: billExtra, held, advances } = await readBillExcess(tx, workingOrderId);
   const excess = settled
-    ? centsToDecimal(undecided.reduce((sum, move) => sum + move.cents, 0))
+    ? centsToDecimal(undecided.reduce((sum, move) => sum + move.cents, mealExtra))
     : (await isReopenedIn(tx, null, workingOrderId))
       ? await reopenedOverpaid(tx, workingOrderId)
       : (issuedExtra ?? billExtra);
@@ -112,12 +129,10 @@ export async function keepOverpaidAsTip(
   if (compareDecimal(excess, ask.overpaid) !== 0)
     throw new AppError("bill.overpaid_changed", { workingOrderId, overpaid: money(excess) });
 
-  const moves = settled
-    ? undecided
-    : await excessPayments(tx, workingOrderId, { held, advances }, excess);
   const shares = settled
     ? undecided
     : await undecidedPayments(tx, workingOrderId, decimalToCents(excess));
+  const moves = await excessPayments(tx, workingOrderId, { held, advances }, excess, shares);
   const keptAt = deps.clock.now().instant.toISOString();
   for (const { row, cents } of moves) {
     // When the meal shrinks too, the same Keep can draw on both the hold and the meal.
@@ -166,6 +181,7 @@ export async function excessPayments(
   workingOrderId: string,
   { held, advances }: HeldMoney,
   excess: Decimal,
+  shares: Awaited<ReturnType<typeof undecidedPayments>> = [],
 ) {
   const received = held.filter(
     ({ row }) => row.state === "received" && !advances.payments.has(row.id),
@@ -174,7 +190,17 @@ export async function excessPayments(
     tx,
     received.map(({ row }) => row.id),
   );
-  const moves = excessShares(received, refunds, excess);
+  let moves;
+  if (shares.length) {
+    const mealExtra = decimalToCents(excess) - shares.reduce((sum, move) => sum + move.cents, 0);
+    const amounts = overpaidShares(received, refunds, mealExtra, shares);
+    moves = received.flatMap(({ row }) => {
+      const cents = amounts.get(row.id);
+      return cents ? [{ row, cents }] : [];
+    });
+  } else {
+    moves = excessShares(received, refunds, excess);
+  }
   const left = decimalToCents(excess) - moves.reduce((sum, move) => sum + move.cents, 0);
   // Money already receipted as an advance needs a correction before it can become a tip.
   if (left > 0)

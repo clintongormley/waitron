@@ -1,12 +1,19 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
-import { billKeptTips, billPayments, CORE_MIGRATIONS, withTransaction } from "@waitron/db";
+import {
+  billKeptTips,
+  billPayments,
+  billReopenings,
+  CORE_MIGRATIONS,
+  withTransaction,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   seedBillPayment,
   seedBillRefund,
   seedNodeAndSeries,
   seedOpenOrder,
+  seedSale,
   settleOrder,
   seedVenueWithSeries,
   seedVenueDevice,
@@ -459,3 +466,62 @@ describe("computeCashUp — settled-tender refunds", () => {
     },
   );
 });
+
+it.each(["cash", "card"] as const)(
+  "dates a tip kept after closing again to Keep without moving %s takings",
+  async (method) => {
+    const { orderId } = await seedOpenOrder(suite.db, venue, 1);
+    const billPaymentId = await seedBillPayment(
+      suite.db,
+      { workingOrderId: orderId, deviceId: venue.deviceId },
+      { method, applied: "30.00", state: "received", at: DAY1 },
+    );
+    const saleId = await seedSale(suite.db, venue, {
+      workingOrderId: orderId,
+      invoiceNumber: 1,
+      issuedAt: DAY1,
+      total: "30.00",
+      lines: [{ vatRate: "0.00", lineTotal: "30.00" }],
+    });
+    await settleOrder(suite.db, orderId, DAY1);
+    const [payment] = await suite.db
+      .select()
+      .from(billPayments)
+      .where(eq(billPayments.id, billPaymentId));
+    const person = payment!.requestedBy!;
+    await suite.db.insert(billReopenings).values({
+      workingOrderId: orderId,
+      reopenedBy: person,
+      reopenedAt: DAY2,
+      reopenedVersionId: saleId,
+      statusBefore: "settled",
+      settledAtBefore: DAY1,
+    });
+    await suite.db
+      .update(billReopenings)
+      .set({ closedAt: DAY2, closedBy: person, closedHow: "unchanged" })
+      .where(eq(billReopenings.workingOrderId, orderId));
+    await suite.db
+      .update(billPayments)
+      .set({ applied: 2050, tip: 950 })
+      .where(eq(billPayments.id, billPaymentId));
+    await suite.db
+      .insert(billKeptTips)
+      .values({ billPaymentId, keptAt: DAY2, keptBy: person, amount: 950 });
+    expect(await run({ businessDay: "2026-08-04" })).toMatchObject({
+      tenderTotal: "30.00",
+      tipTotal: "0.00",
+      byOrigin: [
+        {
+          cashTakings: method === "cash" ? "30.00" : "0.00",
+          byMethod: [{ method, amount: "30.00", tip: "0.00" }],
+        },
+      ],
+    });
+    expect(await run()).toMatchObject({
+      tenderTotal: "0.00",
+      tipTotal: "9.50",
+      byOrigin: [{ cashTakings: "0.00", byMethod: [{ method, amount: "0.00", tip: "9.50" }] }],
+    });
+  },
+);
