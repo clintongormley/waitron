@@ -99,53 +99,28 @@ redesign of the table screens.
 
 ## A508. A table's QR code: order, call a waiter, ask for the bill or pay
 
-**A508 (owner, 2026-10-11) — backlog only.** When guests sit down and a tab is opened for them, a
-QR code is printed for the table. Scanning it opens a page on the guest's own phone where they can:
+**A508 (owner, 2026-10-11; design approved 2026-12-22).** Guests scan their table's code to read the menu, order, follow
+and change their order, call a waiter and pay, on their own phone. Design:
+[online ordering](../superpowers/specs/2026-12-22-online-ordering-design.md), sections 4, 6 and 7. To build: its pieces 2, 6 and 7.
 
-- read the menu and order from it;
-- call a waiter to the table;
-- say they want the bill, or pay it online.
+**Each table has one fixed code (owner, 2026-12-22).** This replaces the note of 11 October that a code is printed for each tab. When
+a table has several bills, guests pick theirs or start their own. An order goes straight to the kitchen.
 
-This grows the parked [A guest paying from their own phone](payments.md#a-guest-paying-from-their-own-phone),
-which holds two owner decisions taken on 2026-09-18 while pricing the payment part: the phone
-reaches us over the public internet through the venue's cloud instance, not the restaurant's wifi;
-and Waitron runs several payment providers at once.
+**It needs the internet (owner, 2026-10-11).** The guest's phone is on mobile data, so the page is served through Waitron
+Cloud. While the venue's internet is down the page does not work; the till and the waiters carry on, because nothing external may
+block a sale (CLAUDE.md §5).
 
-**It needs the internet (owner, 2026-10-11).** The guest's phone is on mobile data, so the page is
-served through the venue's cloud instance, and nothing serves it yet: public hosting and ingress
-are open deployment work under _Replication, failover and the cloud_, and Waitron Cloud, which would
-host the instance, has not been started. While the venue's internet is down the QR page does not
-work; the till and the waiters carry on, because nothing external may block a sale (CLAUDE.md §5).
-
-To decide before building:
-
-- **What the code stands for.** It has to open this tab and no other and stop working when the tab
-  closes, so it cannot be the table's number. A code that lets its holder order on a tab works as a
-  live login, so CLAUDE.md §3's rule applies: the box stores it only as a hash.
-- Whether an order from the phone goes straight to the kitchen or waits for a waiter to accept it.
-- How a call or a bill request reaches staff: on the till, on the handhelds, or both.
-- Which printer prints the code, and whether it prints when the tab opens or on request.
-- What the page shows when the cloud instance is up but the box cannot be reached.
+It grows the parked [A guest paying from their own phone](payments.md#a-guest-paying-from-their-own-phone).
 
 ## A509. Online ordering for collection at the counter
 
-**A509 (owner, 2026-10-11) — backlog only.** A customer orders from the venue's online menu and
-collects the order at the counter. This was _online ordering (SP15)_ in _Later and parked_; it
-shares A508's customer-facing menu, and its online payment is the same provider question as
-[A guest paying from their own phone](payments.md#a-guest-paying-from-their-own-phone).
+**A509 (owner, 2026-10-11; design approved 2026-12-22).** A customer orders from the venue's online menu for the same day, pays when
+ordering, and collects at the counter. Design: [online ordering](../superpowers/specs/2026-12-22-online-ordering-design.md),
+sections 4, 5 and 7. To build: its pieces 1 to 5, starting with a trial on a SumUp test account and the joint contract with
+Waitron Cloud.
 
-**It needs the internet (owner, 2026-10-11)**, for the same reason as A508: the customer is not in
-the venue, so the page is served through the venue's cloud instance, which does not exist yet.
-While the box cannot be reached no online order can be taken; sales on the till carry on.
-
-To decide before building:
-
-- Paying when ordering or at collection. The split of an order's service mode
-  ([service-periods.md](service-periods.md#split-an-orders-recorded-service-mode-into-two-facts))
-  already names "at collection" as one of the times payment can fall due.
-- Choosing a collection time, and whether the venue can pause online orders when it is busy.
-- How the customer learns the order is ready, and how the counter finds it when they arrive.
-- When the fiscal record is made: when the customer pays online, or when the order is handed over.
+**It needs the internet (owner, 2026-10-11)**, for the same reason as A508. While the box cannot be reached no online order can
+be taken; sales on the till carry on.
 
 **Allergens on the online menu (owner, 2026-10-14).** Each dish shows its allergen icons after its
 name, with a key on the page naming every icon; the customer can hide dishes containing chosen
@@ -158,6 +133,10 @@ allergens, or show only dishes matching a chosen diet. Icons and words as in
 instead of collected. It shares A509's online menu, payment question and need for remote access
 (A951), and comes after A509. It is not the till's delivery table (a counter order carried to a
 table) nor invoice delivery, which already use the word.
+
+It gets its own design on top of [online ordering](../superpowers/specs/2026-12-22-online-ordering-design.md). Proposed there: delivery and
+company lunches share one Delivery zone on the till's home, not a department of their own (owner, 2026-12-22: "we could maybe have a
+separate zone for delivery (including company lunches)").
 
 To decide before building:
 
@@ -352,16 +331,15 @@ Printer identity is separate from the till route inventory.
 
 ## Bundle: Guest-facing QR, online ordering, delivery, online booking
 
-4 entries, size L. Their text is unchanged from the index they came from (backlog review, 2026-11-06).
+4 entries, size L.
 
 - **A508. A table's QR code: order, call a waiter, ask for the bill or pay (owner, 2026-10-11).**
-  When a tab is opened for seated guests, a QR code is printed for them; on their own phone it
-  opens the menu to order from, a button to call a waiter, and one to ask for the bill or pay
-  online. Backlog only, not queued to a lane.
+  Each table's fixed code opens the menu on the guests' own phones, to order, call a waiter and
+  pay. Design approved 2026-12-22; not built.
   [Detail](till.md#a508-a-tables-qr-code-order-call-a-waiter-ask-for-the-bill-or-pay)
 - **A509. Online ordering for collection at the counter (owner, 2026-10-11).** A customer orders
   from the venue's online menu and collects at the counter. Needs the internet, as A508 does.
-  Backlog only, not queued to a lane.
+  Design approved 2026-12-22; not built.
   [Detail](till.md#a509-online-ordering-for-collection-at-the-counter)
 - **A1012. Delivery for online orders (owner, 2026-10-22).** An A509 online order taken to the
   customer's address instead of collected. Needs the internet, as A509 does, and comes after it.

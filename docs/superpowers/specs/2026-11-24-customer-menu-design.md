@@ -353,7 +353,8 @@ PDFs of every layout.
 
 Not built here and to be designed on their own, in this order (**my call**, shown to the owner): table
 ordering (A508), pickup (A509), delivery (A1012, as a department of its own with its own periods, hours
-and menu: **owner**), and sending menus to delivery apps (joins A1513).
+and menu: **owner**), and sending menus to delivery apps (joins A1513). Table ordering and pickup are designed in
+[the online ordering design](2026-12-22-online-ordering-design.md) (22 December 2026), which proposes delivery as a zone instead.
 
 waitron-cloud's `docs/backlog/guest-menu.md` still records the 13 November direction; its update travels with
 piece 6's hand-off.

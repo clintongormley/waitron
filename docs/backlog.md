@@ -577,7 +577,7 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
   A470. Review round table captions and the still Forgotten ring with the floor pictures.
   [Detail](backlog/till.md#bundle-for-the-owners-redesign-of-the-table-screens-and-review-of-the-device-screens)
 
-- **Guest-facing QR, online ordering, delivery, online booking** (bundle of 4, size L, waits for another entry). Holds A508, A509, A1012, A1013. [Detail](backlog/till.md#bundle-guest-facing-qr-online-ordering-delivery-online-booking)
+- **Guest-facing QR, online ordering, delivery, online booking** (bundle of 4, size L). Holds A508, A509, A1012, A1013. Table codes and collection have an approved [design](superpowers/specs/2026-12-22-online-ordering-design.md) (owner, 2026-12-22); delivery and booking wait for their own. [Detail](backlog/till.md#bundle-guest-facing-qr-online-ordering-delivery-online-booking)
 
 - **A1513. Take orders from the delivery apps: Glovo, Uber Eats, Just Eat (owner, 2026-11-11).**
   After go-live, not at it. Today staff would type each app order into the till by hand. Needs a
