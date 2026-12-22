@@ -105,9 +105,10 @@ export async function refuseUnlessProviderRefunds(
   tx: Transaction,
   deps: Pick<TenderRefundDeps, "refundProviderFor">,
   reserved: RefundRow,
+  destination?: Pick<typeof payments.$inferSelect, "provider" | "amount">,
 ): Promise<void> {
   if (reserved.method !== "card" || reserved.manual) return;
-  const capture = (await captureFor(tx, reserved))!;
+  const capture = destination ?? (await captureFor(tx, reserved))!;
   const provider = await deps.refundProviderFor?.(capture.provider);
   if (
     !sendsRefunds(provider, capture.provider) ||

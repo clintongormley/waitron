@@ -23,7 +23,7 @@ import {
 import { refusePlainRefundOfAdvance, refuseTakenOffAdvance } from "./advance-taken-off.js";
 import type { FiscalBackend, TrustedReading } from "@waitron/fiscal";
 import { authorizeApproval, type Authorization } from "@waitron/identity";
-import { assertReversible, payments } from "@waitron/payments";
+import { MANUAL_PROVIDER, assertReversible, payments } from "@waitron/payments";
 import {
   AppError,
   centsToDecimal,
@@ -147,6 +147,7 @@ export function refundPrint(fields: {
   tipAmount: number;
   reason: string;
   manualConfirmed: boolean;
+  toCardPaymentId?: string;
   cashInstead?: true;
   cancellationIds?: readonly string[];
   invoiceCorrectionId?: string;
@@ -159,6 +160,7 @@ export function refundPrint(fields: {
     tipAmount: centsToDecimal(fields.tipAmount),
     reason: fields.reason,
     manualConfirmed: fields.manualConfirmed,
+    ...(fields.toCardPaymentId ? { toCardPaymentId: fields.toCardPaymentId } : {}),
     ...(fields.cashInstead ? { cashInstead: true } : {}),
     ...(fields.cancellationIds === undefined
       ? {}
@@ -356,7 +358,13 @@ export async function reserveTenderRefund(
   correctionRead?: CorrectionRead,
   /** O14: a refund of a settled bill's payment may leave the bill owing, so it is not held to what
    * the sale could give back without a correction. */
-  { mayLeaveOwing = false }: { mayLeaveOwing?: boolean } = {},
+  {
+    mayLeaveOwing = false,
+    destination,
+  }: {
+    mayLeaveOwing?: boolean;
+    destination?: Pick<typeof payments.$inferSelect, "billPaymentId" | "provider" | "paymentRef">;
+  } = {},
 ): Promise<{
   refund: typeof refunds.$inferSelect;
   replayed: boolean;
@@ -397,6 +405,7 @@ export async function reserveTenderRefund(
     tipAmount,
     reason,
     manualConfirmed: request.manualConfirmed === true,
+    ...(destination?.billPaymentId ? { toCardPaymentId: destination.billPaymentId } : {}),
     ...(request.cashInstead ? { cashInstead: true } : {}),
     ...(cancellationIds === undefined ? {} : { cancellationIds }),
     ...(correctionLink === undefined ? {} : { invoiceCorrectionId: correctionLink.id }),
@@ -457,31 +466,16 @@ export async function reserveTenderRefund(
   }
   if (request.cashInstead && (refundable.method !== "card" || request.manualConfirmed === true))
     throw invalid("cashInstead");
-  const method = request.cashInstead ? "cash" : refundable.method;
-  const manual = refundable.manual && !request.cashInstead;
+  const method = destination ? "card" : request.cashInstead ? "cash" : refundable.method;
+  const manual = destination
+    ? destination.provider === MANUAL_PROVIDER
+    : refundable.manual && !request.cashInstead;
   if (manual && request.manualConfirmed !== true) throw invalid("manualConfirmed");
 
   let provider: string | null = null;
   let providerPaymentRef: string | null = null;
-  if (refundable.method === "card") {
-    const originals = await tx.select().from(tenders).where(eq(tenders.saleId, saleId));
-    const tender = originals.find((row) => row.id === tenderId)!;
-    const captures = await tx
-      .select()
-      .from(payments)
-      .where(
-        or(
-          eq(payments.saleId, saleId),
-          tender.billPaymentId === null
-            ? undefined
-            : eq(payments.billPaymentId, tender.billPaymentId),
-        ),
-      );
-    const capture = matchTenderRefundCapture(
-      { ...tender, amount: centsToDecimal(tender.amount) },
-      captures,
-      originals.filter((row) => row.method === "card" && row.billPaymentId === null).length,
-    );
+  if (destination || refundable.method === "card") {
+    const capture = destination ?? (await originalCapture(tx, saleId, tenderId));
     if (capture === undefined) throw new AppError("tender.refund_unavailable", { tenderId });
     if (capture.billPaymentId !== null) {
       const [pending] = await tx
@@ -490,7 +484,7 @@ export async function reserveTenderRefund(
         .where(and(eq(refunds.billPaymentId, capture.billPaymentId), eq(refunds.state, "pending")));
       if (pending !== undefined) throw new AppError("tender.refund_in_progress", { tenderId });
     }
-    if (!refundable.manual) {
+    if (capture.provider !== MANUAL_PROVIDER) {
       const [pending] = await tx
         .select({ id: refunds.id })
         .from(refunds)
@@ -603,4 +597,25 @@ export async function reserveTenderRefund(
       ? {}
       : { cancelsCanStillTake: centsToDecimal(allocation.canStillTake) }),
   };
+}
+
+async function originalCapture(tx: Transaction, saleId: string, tenderId: string) {
+  const originals = await tx.select().from(tenders).where(eq(tenders.saleId, saleId));
+  const tender = originals.find((row) => row.id === tenderId)!;
+  const captures = await tx
+    .select()
+    .from(payments)
+    .where(
+      or(
+        eq(payments.saleId, saleId),
+        tender.billPaymentId === null
+          ? undefined
+          : eq(payments.billPaymentId, tender.billPaymentId),
+      ),
+    );
+  return matchTenderRefundCapture(
+    { ...tender, amount: centsToDecimal(tender.amount) },
+    captures,
+    originals.filter((row) => row.method === "card" && row.billPaymentId === null).length,
+  );
 }

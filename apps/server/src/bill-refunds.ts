@@ -241,6 +241,7 @@ async function readRefundSubject(
       refundPrint({
         saleId: parent.saleId,
         tenderId: parent.tenderId,
+        ...(req.toCardPaymentId ? { toCardPaymentId: req.toCardPaymentId } : {}),
         appliedAmount: decimalToCents(decimal(req.appliedAmount)),
         tipAmount: decimalToCents(decimal(req.tipAmount)),
         reason: reason.trim(),
@@ -441,7 +442,6 @@ export async function refundPayment(
             });
         }
         if (parent.kind === "tender") {
-          if (req.toCardPaymentId) throw invalid("toCardPaymentId");
           const refund = await refundThroughTender(
             tx,
             deps,
@@ -455,6 +455,7 @@ export async function refundPayment(
               viaOverride: approver!.viaOverride,
               reading,
             },
+            req.toCardPaymentId ? provided : undefined,
           );
           if (refund.state === "completed") {
             if (await isReopenedIn(tx, null, workingOrderId))
@@ -642,8 +643,18 @@ async function refundThroughTender(
     viaOverride: boolean;
     reading: ReturnType<BillRefundDeps["clock"]["now"]>;
   },
+  provided: RefundPayment["provided"],
 ): Promise<RefundRow> {
   const cashInstead = req.cashInstead === true;
+  const destination =
+    req.toCardPaymentId && provided
+      ? {
+          billPaymentId: req.toCardPaymentId,
+          provider: provided.provider,
+          paymentRef: provided.paymentRef,
+          amount: decimalToCents(decimal(provided.amount)),
+        }
+      : undefined;
   const begun = await reserveTenderRefund(
     tx,
     cfg,
@@ -661,14 +672,15 @@ async function refundThroughTender(
     by.reading.instant.toISOString(),
     { backend: deps.backend, reading: by.reading },
     undefined,
-    { mayLeaveOwing: true },
+    { mayLeaveOwing: true, ...(destination ? { destination } : {}) },
   ).catch((error: unknown) => {
     throw asBillRefundRefusal(error, bill);
   });
   if (begun.replayed) return begun.refund;
   return carryNewTenderRefund(tx, deps, cfg.nodeId, by.reading, begun.refund, {
-    manualPaymentRef: async (reserved) => (await captureFor(tx, reserved))!.paymentRef,
-    beforeCompletion: (reserved) => refuseUnlessProviderRefunds(tx, deps, reserved),
+    manualPaymentRef: async (reserved) =>
+      destination?.paymentRef ?? (await captureFor(tx, reserved))!.paymentRef,
+    beforeCompletion: (reserved) => refuseUnlessProviderRefunds(tx, deps, reserved, destination),
     openDrawer: (reserved, printers) =>
       enqueueRefundDrawer(
         tx,
