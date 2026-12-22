@@ -314,7 +314,10 @@ it("asks for the reasons when it steps to them before they have loaded", async (
   expect(events).toEqual(["cancel-item-reasons"]);
   el.reasonsLoading = true;
   await settle(el);
-  await tap(el, "[data-reasons-retry]");
+  expect(root(el).querySelector("[data-reasons-retry]")).toBeNull();
+  expect(root(el).querySelector("wt-placeholder")).toBeNull();
+  await expect.poll(() => root(el).querySelector("wt-placeholder")).not.toBeNull();
+  expect(root(el).querySelector("[data-no-reason]")).not.toBeNull();
   expect(events).toEqual(["cancel-item-reasons"]);
 });
 

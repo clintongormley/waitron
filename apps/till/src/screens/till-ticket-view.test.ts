@@ -2793,7 +2793,9 @@ describe("A790 recorded document then printer", () => {
         expect(times()).toBe(1);
         if (flag === "invoicePrinterLoading")
           await vi.waitFor(() =>
-            expect(el.shadowRoot!.querySelector(".invoice-printer wt-placeholder")).not.toBeNull(),
+            expect(el.shadowRoot!.querySelectorAll(".invoice-printer wt-placeholder")).toHaveLength(
+              1,
+            ),
           );
         expect(refreshes()).toHaveLength(1);
         expect(

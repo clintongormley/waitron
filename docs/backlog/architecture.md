@@ -7,6 +7,7 @@ their full text.
 
 Owner, 2026-12-02. Grey shapes while loading on every app (the till's first read, timer and notice), a pale red notice box
 with Try again for a failed load, a grey sentence centred in the list's frame for nothing here.
+Finish table still shows a refusal and a separate Retry when the reasons fail to load.
 Move the remaining Dashboard read errors to the shared panel. The Menus status reset has a
 local style allowance in `scripts/shared-refusal-lines.test.ts` (`menu-list-layout.ts`).
 The invoice list’s More action uses a plain alert without an allowance. A missing order keeps its own message.

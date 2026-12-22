@@ -135,11 +135,19 @@ it("the optional step lists the reasons with No reason last", async () => {
   expect(rows(host)).toEqual(["House", "Other", t("cancel.no_reason")]);
 });
 
+it("names the failed reasons list", async () => {
+  const host = await draw(
+    reasonStep(reasons({ reasons: null, failure: { failed: "adjust.reasons_error" } }).view),
+  );
+  expect(host.querySelector("[data-first-read-failed]")!.textContent!.trim()).toContain(
+    "The reasons could not be loaded.",
+  );
+});
+
 it("No reason can be tapped while the reasons are loading", async () => {
   const { view, picked } = reasons({ reasons: null, loading: true });
   const host = await draw(reasonStep(view));
-  const retry = host.querySelector("[data-reasons-retry]")!;
-  expect(retry.hasAttribute("busy")).toBe(true);
+  expect(host.querySelector("[data-reasons-retry]")).toBeNull();
   await tap(host, "[data-no-reason]");
   expect(picked).toEqual([null]);
 });

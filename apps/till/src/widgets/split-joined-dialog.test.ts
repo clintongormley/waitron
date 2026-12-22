@@ -337,6 +337,7 @@ it("shows a refusal naming partIds under Tables to split off until the choice ch
   await el.updateComplete;
   const group = el.renderRoot.querySelector("fieldset")!;
   expect(group.matches(":focus")).toBe(true);
+  expect(parseFloat(getComputedStyle(group).marginBlockStart)).toBeGreaterThanOrEqual(4);
   expect(group.getAttribute("aria-describedby")).toBe("split-parts-error");
   expect(group.getAttribute("aria-invalid")).toBe("true");
   expect(splitChoiceError(el)).toBe(codeMessage("merge.member_invalid"));

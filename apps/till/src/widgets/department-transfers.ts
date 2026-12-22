@@ -140,6 +140,9 @@ export class TillDepartmentTransfers extends LitElement {
       p {
         margin: var(--wt-space-2) 0;
       }
+      section > [role="status"] {
+        margin-block-end: var(--wt-space-3);
+      }
       section > .first-read-notice {
         margin-block-start: var(--wt-space-4);
       }

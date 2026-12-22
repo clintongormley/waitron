@@ -50,7 +50,7 @@ export class TillSplitJoinedDialog extends LitElement {
     choiceControlRowStyles,
     css`
       fieldset {
-        margin: 0;
+        margin: var(--wt-space-1) 0 0;
         padding: 0;
         border: 0;
         min-inline-size: 0;

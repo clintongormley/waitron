@@ -159,6 +159,9 @@ it("keeps the incoming request visible while the detail loads, then shows empty 
   click(el, "[data-view]");
   await vi.waitFor(() => expect(root.querySelector("wt-placeholder")).not.toBeNull());
   expect(root.querySelector("[data-incoming]")).not.toBeNull();
+  expect(root.querySelector("[data-refresh-detail]")!.getBoundingClientRect().top).toBeGreaterThan(
+    root.querySelector(".read-list-shapes")!.getBoundingClientRect().bottom,
+  );
   answer(detail);
   await vi.waitFor(() => expect(root.querySelector("[data-current-tab]")).not.toBeNull());
   expect(root.querySelector("wt-placeholder")).toBeNull();

@@ -207,17 +207,24 @@ describe("till-device-chooser", () => {
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("[data-use]")).not.toBeNull();
     expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull();
-    expect(el.shadowRoot!.querySelector('.form-message[role="alert"]')?.textContent).toContain(
-      t("boot.error"),
-    );
     expect(
-      el.shadowRoot!.querySelector('.form-message[role="alert"]')!.getBoundingClientRect().bottom,
+      el.shadowRoot!.querySelector('wt-banner[variant="floating-dismissible"]')?.textContent,
+    ).toContain("This choice could not be saved on this device.");
+    expect(
+      el
+        .shadowRoot!.querySelector('wt-banner[variant="floating-dismissible"]')!
+        .getBoundingClientRect().bottom,
     ).toBeLessThanOrEqual(window.innerHeight);
     expect(navigate).not.toHaveBeenCalled();
     const first = el.shadowRoot!.querySelector("[data-use]")!.getBoundingClientRect();
-    expect(first.top).toBeGreaterThanOrEqual(
-      el.shadowRoot!.querySelector(".form-message")!.getBoundingClientRect().bottom,
+    const banner = el.shadowRoot!.querySelector("wt-banner")!;
+    expect(banner.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      el.shadowRoot!.querySelector("header")!.getBoundingClientRect().bottom,
     );
+    expect(banner.hasAttribute("close-label")).toBe(true);
+    el.shadowRoot!.querySelector<HTMLElement>("[data-setup-new]")!.click();
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("wt-banner")).toBeNull();
     expect(first.top).toBeGreaterThanOrEqual(0);
   });
 
@@ -405,23 +412,25 @@ describe("till-device-chooser", () => {
     await flush(el);
     expect(root.querySelector("till-enrol-screen")).toBeNull();
     expect(root.querySelector('[data-use="fresh"]')).not.toBeNull();
-    expect(root.querySelector(".form-message")?.textContent).toContain(t("boot.error"));
-    expect(root.querySelector(".form-message")!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    expect(root.querySelector("wt-banner")?.textContent).toContain(
+      "This choice could not be saved on this device.",
+    );
+    expect(root.querySelector("wt-banner")!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       window.innerHeight,
     );
   });
 
-  it("retries a failed device read", async () => {
+  it.each([
+    [{ code: "server.internal" }, "The devices could not be loaded."],
+    [new TypeError("Failed to fetch"), "Can't reach the box."],
+  ] as const)("retries a failed device read %s", async (error, message) => {
     const { el } = await mountWidget<TillDeviceChooser>("till-device-chooser", {
       api: stubApi({
-        getDevDevices: vi
-          .fn()
-          .mockRejectedValueOnce({ code: "server.internal" })
-          .mockResolvedValue(emptyList()),
+        getDevDevices: vi.fn().mockRejectedValueOnce(error).mockResolvedValue(emptyList()),
       }),
     });
     await flush(el);
-    expect(el.shadowRoot!.textContent).toContain(t("boot.error"));
+    expect(el.shadowRoot!.textContent).toContain(message);
     expect(el.shadowRoot!.textContent).not.toContain("WAITRON_ENV");
     expect(el.shadowRoot!.querySelector("[data-setup-new]")).toBeNull();
     const retry = el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
@@ -429,7 +438,7 @@ describe("till-device-chooser", () => {
     retry!.click();
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-setup-new]")).not.toBeNull();
-    expect(el.shadowRoot!.textContent).not.toContain(t("boot.error"));
+    expect(el.shadowRoot!.textContent).not.toContain(message);
   });
 });
 

@@ -1243,6 +1243,8 @@ export const en = {
   "device.type.kds": "Station screens",
   "device.switch": "Choose another device",
   "device.chooser.title": "Choose a device",
+  "device.chooser.failed": "The devices could not be loaded.",
+  "device.chooser.save_failed": "This choice could not be saved on this device.",
   "device.chooser.empty": "No devices enrolled yet — pair one below.",
   "device.chooser.pair": "Pair another device",
   // Expo / pass display.
@@ -2033,7 +2035,7 @@ export const en = {
   "adjust.approval_bill_limit": "This is past the bill's discount limit of {limit}.",
   "adjust.approval_served": "This needs the PIN of someone who can approve discounts.",
   "adjust.approval_any": "This needs the PIN of someone who can approve it.",
-  "adjust.reasons_error": "Could not load the reasons.",
+  "adjust.reasons_error": "The reasons could not be loaded.",
   "adjust.unconfirmed":
     "The box did not answer, so the change may have been saved. The bill has been read again.",
   "adjust.unconfirmed_unread": "The box did not answer, so the change may have been saved.",
@@ -4383,6 +4385,8 @@ export const es: Record<StringKey, string> = {
   "device.type.kds": "Pantallas de estación",
   "device.switch": "Elegir otro dispositivo",
   "device.chooser.title": "Elegir un dispositivo",
+  "device.chooser.failed": "No se pudieron cargar los dispositivos.",
+  "device.chooser.save_failed": "No se pudo guardar esta elección en este dispositivo.",
   "device.chooser.empty": "Aún no hay dispositivos registrados. Empareja uno a continuación.",
   "device.chooser.pair": "Emparejar otro dispositivo",
   "pass.column.held": "En espera",

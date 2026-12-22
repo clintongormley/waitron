@@ -18,6 +18,7 @@ export interface ReasonStepView {
   /** The reasons the action allows, already filtered by the caller; null until they have loaded. */
   reasons: readonly AdjustmentReason[] | null;
   loading: boolean;
+  placeholders?: TemplateResult;
   failure?: FailedReadView;
   /** An optional reason ends with No reason, which can be tapped before the reasons have loaded. */
   need: "required" | "optional";
@@ -39,7 +40,7 @@ export function reasonStepHeading(need: ReasonStepView["need"]): string {
 }
 
 /** The reason step's rows, drawn inside a `wt-step-sheet`: one row per reason, then No reason when
- * the reason is optional; Retry while the reasons are not loaded, busy while they load. */
+ * the reason is optional. */
 export function reasonStep(view: ReasonStepView): TemplateResult {
   const sending = (reasonId: string | null) => view.sending?.reasonId === reasonId;
   return html`${
@@ -62,12 +63,13 @@ export function reasonStep(view: ReasonStepView): TemplateResult {
           ${firstReadNotice(view.failure, view.retry, true, view.loading)}
         </div>`
       : view.reasons === null
-        ? html`<wt-answer-row
-            data-reasons-retry
-            label=${t("find_page.retry")}
-            ?busy=${view.loading}
-            @click=${() => view.retry()}
-          ></wt-answer-row>`
+        ? view.loading
+          ? view.placeholders
+          : html`<wt-answer-row
+              data-reasons-retry
+              label=${t("find_page.retry")}
+              @click=${() => view.retry()}
+            ></wt-answer-row>`
         : nothing
   }${
     view.need === "optional"

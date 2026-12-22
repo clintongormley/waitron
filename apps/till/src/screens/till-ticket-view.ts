@@ -24,7 +24,7 @@ import {
 } from "./ticket-delivery.js";
 import { tillTicketViewStyles } from "./till-ticket-view-styles.js";
 import { firstReadNoticeStyles } from "../widgets/first-read-notice.js";
-import { printerReadFailure, receiptPrinterNote } from "./receipt-printer-note.js";
+import { printerLoading, printerReadFailure, receiptPrinterNote } from "./receipt-printer-note.js";
 import { renderReceipt } from "./till-receipt-preview.js";
 import {
   deliveryRefusalLine,
@@ -429,7 +429,7 @@ export class TillTicketView extends LitElement {
       ${
         this.invoicePrinterOpen
           ? html`
-              ${this.#firstRead() ? html`<div role="status" aria-label=${t("login.loading")}>${this.#printerRead.render()}</div>` : nothing}
+              ${this.#firstRead() ? printerLoading(this.#printerRead.view) : nothing}
               ${
                 this.invoicePrinterReadFailed
                   ? printerReadFailure(

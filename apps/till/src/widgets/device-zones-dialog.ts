@@ -298,7 +298,7 @@ export class DeviceZonesDialog extends LitElement {
         ${this.selection?.adjusted ? html`<p class="notice">${t("device_zones.adjusted")}</p>` : nothing}
         ${empty ? emptyReadMessage(codeMessage("device_profile.no_service_zone")) : nothing}
         ${
-          this.selection
+          this.selection && !empty
             ? html`<table class="choices">
                 <thead>
                   <tr>

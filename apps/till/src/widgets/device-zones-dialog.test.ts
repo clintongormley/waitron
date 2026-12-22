@@ -75,6 +75,7 @@ it("replaces the zone placeholders with the empty message when no zones arrive",
   el.selection = { ...selection, zones: [], selectedZoneIds: [], startingZoneId: null };
   await el.updateComplete;
   expect(root.querySelector("wt-placeholder")).toBeNull();
+  expect(root.querySelector("thead")).toBeNull();
   expect(root.querySelector(".empty-read-message")?.textContent).toBe(
     codeMessage("device_profile.no_service_zone"),
   );

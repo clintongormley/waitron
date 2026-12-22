@@ -1,20 +1,16 @@
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
-import { failedReadPanel, firstReadNoticeStyles } from "../widgets/first-read-notice.js";
+import { failedTillRead, type FailedReadView } from "../state/first-read.js";
+import { refusalBox, refusalStackStyles } from "../widgets/refusal-box.js";
+import { firstReadNotice, firstReadNoticeStyles } from "../widgets/first-read-notice.js";
 import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
-import { unsafeCSS, LitElement, type TemplateResult, css, html } from "lit";
+import { nothing, unsafeCSS, LitElement, type TemplateResult, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 import { signInMenu } from "../widgets/till-shell-menus.js";
 import { signInHeaderStyles } from "../widgets/screen-menu-icon.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
-import {
-  formMessage,
-  formMessageStyles,
-  baseStyles,
-  menuSheetSectionHeadingStyles,
-  ThemeChoiceController,
-} from "@waitron/ui";
+import { baseStyles, menuSheetSectionHeadingStyles, ThemeChoiceController } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dialog.js";
 import { setDevDeviceId } from "../api/dev-device.js";
 import { currentLocale, t } from "../i18n/t.js";
@@ -27,7 +23,7 @@ import type { DevDeviceList } from "../api/device-session-api.js";
 export class TillDeviceChooser extends LitElement {
   static override styles = [
     baseStyles,
-    formMessageStyles,
+    refusalStackStyles,
     firstReadNoticeStyles,
     FirstListRead.styles,
     signInHeaderStyles,
@@ -74,6 +70,17 @@ export class TillDeviceChooser extends LitElement {
         overflow-wrap: anywhere;
       }
 
+      .feedback {
+        position: relative;
+      }
+
+      [data-refusal-stack] {
+        position: absolute;
+        inset-inline: var(--wt-space-3);
+        inset-block-start: var(--wt-space-2);
+        z-index: 4;
+      }
+
       .setup {
         container-type: inline-size;
         --wt-action-font-size: var(--wt-font-size-till-action);
@@ -106,7 +113,7 @@ export class TillDeviceChooser extends LitElement {
 
   @property({ attribute: false }) pickedLocale?: () => string | undefined;
   @property({ attribute: false }) list?: DevDeviceList;
-  @state() private loadFailed = false;
+  @state() private loadFailed?: FailedReadView;
   @state() private useFailed = false;
   readonly #reading = new FirstListRead(this, () => !this.list && !this.loadFailed, {
     locale: currentLocale,
@@ -125,11 +132,11 @@ export class TillDeviceChooser extends LitElement {
   }
 
   async #load(): Promise<void> {
-    this.loadFailed = false;
+    this.loadFailed = undefined;
     try {
       this.list = await this.api.getDevDevices();
-    } catch {
-      this.loadFailed = true;
+    } catch (error) {
+      this.loadFailed = failedTillRead(error, "device.chooser.failed");
     }
   }
 
@@ -155,7 +162,15 @@ export class TillDeviceChooser extends LitElement {
 
   override render(): TemplateResult {
     return html`
-      <div class="screen">
+      <div
+        class="screen"
+        @click=${{
+          capture: true,
+          handleEvent: () => {
+            this.useFailed = false;
+          },
+        }}
+      >
         <header class="names-bar">
           <h1 class="heading">${t("device.chooser.title")}</h1>
           ${signInMenu(this, this.api)}
@@ -167,14 +182,30 @@ export class TillDeviceChooser extends LitElement {
 
   #body(): TemplateResult {
     if (this.loadFailed) {
-      return failedReadPanel(t("boot.error"), () => this.#load());
+      return firstReadNotice(this.loadFailed, () => this.#load(), true);
     }
     if (this.list === undefined) {
       return html`<div role="status" aria-label=${t("login.loading")}>
         ${this.#reading.render()}
       </div>`;
     }
-    return html`${formMessage(this.useFailed ? t("boot.error") : "")}
+    return html`${
+      this.useFailed
+        ? html`<div class="feedback">
+            <div data-refusal-stack>
+              ${refusalBox(
+                {
+                  said: t("device.chooser.save_failed"),
+                  close: () => {
+                    this.useFailed = false;
+                  },
+                },
+                { resting: () => this },
+              )}
+            </div>
+          </div>`
+        : nothing
+    }
     ${this.#devicesSection(this.list)} ${this.#setupSection()}`;
   }
 
