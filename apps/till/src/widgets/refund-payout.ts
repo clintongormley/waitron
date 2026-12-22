@@ -1,10 +1,8 @@
 import { css, html, nothing } from "lit";
 import { compareDecimal, decimal, formatMoney, type Decimal } from "@waitron/shared";
 import type { GiveBackPurpose, GiveBackWay } from "../api/give-back-types.js";
-import type { BillPaymentView } from "../api/payments-api.js";
 import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { refundableOf } from "../state/bill-payment.js";
 
 export const cashPayoutStyles = css`
   .payout-hint {
@@ -61,14 +59,6 @@ export type RefundPayout = "card" | "cash";
 function wholePayout(card: boolean, held: string, amount: Decimal): RefundPayout | undefined {
   if (compareDecimal(decimal(held), amount) < 0) return undefined;
   return card ? "card" : "cash";
-}
-
-export function overpaidPayout(
-  payment: BillPaymentView | undefined,
-  excess: string,
-): RefundPayout | undefined {
-  if (payment === undefined || payment.method === "booking_advance") return undefined;
-  return wholePayout(payment.method === "card", refundableOf(payment).applied, decimal(excess));
 }
 
 export function extraPayout(

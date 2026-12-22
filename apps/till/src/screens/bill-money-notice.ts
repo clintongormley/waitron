@@ -18,7 +18,6 @@ import { firstReadNotice } from "../widgets/first-read-notice.js";
 import { ignoreEarlyPress } from "../widgets/reason-steps.js";
 import { alreadyRefundedRow, countedPaid, tipRow } from "../widgets/bill-payments-list.js";
 import { billTotalPair } from "../widgets/bill-total-pair.js";
-import { overpaidPayout, refundText, type RefundPayout } from "../widgets/refund-payout.js";
 import { liveRefundPayments, liveRefundRefusal } from "./till-bill-refund.js";
 
 /** The embedded tender uses the bill's stored total so it never reprices sent dishes. */
@@ -182,7 +181,6 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
                   busy: notice.busy || refundPending,
                   onGiveBack: notice.onGiveBack,
                   onKeepAsTip: keep,
-                  payout: full === undefined ? overpaidPayout(first, excess) : undefined,
                 })
           }
           ${reason ? html`<p role="status">${reason}</p>` : nothing}`
@@ -206,7 +204,6 @@ export function overpaidActions(
     displayAmount?: string;
     onGiveBack?: (excess: string) => void;
     onKeepAsTip?: (excess: string) => void;
-    payout?: RefundPayout;
   },
 ): TemplateResult {
   const amount = formatMoney(decimal(actions.displayAmount ?? excess), currentLocale());
@@ -221,7 +218,7 @@ export function overpaidActions(
             data-give-back
             ?disabled=${actions.busy}
             @click=${() => actions.onGiveBack?.(excess)}
-            >${refundText(amount, actions.payout, "table.give_back")}</wt-button
+            >${fill(t("table.give_back"), { amount })}</wt-button
           >`
     }
     ${

@@ -2337,7 +2337,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     await expect.poll(() => vi.mocked(api.finishTable).mock.calls.length).toBe(2);
   });
 
-  describe("Finish's Refund on a closed bill overpaid by €9.50 says where the money goes; the refund window's button names only the amount", () => {
+  describe("Finish and the refund window show only the amount on a closed bill overpaid by €9.50", () => {
     const cash = (applied: string) => paymentOf({ id: "cash", applied, tendered: applied });
     const card = (applied: string) =>
       cardPaymentOf({ id: "card", applied, receivedAt: "2026-09-30T20:01:00.000Z" });
@@ -2390,10 +2390,10 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     }
 
     it.each([
-      { paid: "by card", payments: () => [card("30.00")], label: "Refund €9.50 to the card" },
-      { paid: "in cash", payments: () => [cash("30.00")], label: "Refund €9.50 in cash" },
-    ])("names the payment's way when it was paid $paid", async ({ payments, label }) => {
-      expect(await overpaidFinish(payments())).toEqual([label, "Refund €9.50"]);
+      { paid: "by card", payments: () => [card("30.00")] },
+      { paid: "in cash", payments: () => [cash("30.00")] },
+    ])("shows only the amount when paid $paid", async ({ payments }) => {
+      expect(await overpaidFinish(payments())).toEqual(["Refund €9.50", "Refund €9.50"]);
     });
 
     it("names no way when the cash the refund takes first holds less than the €9.50", async () => {
@@ -2403,16 +2403,16 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       ]);
     });
 
-    it("names the cash when the cash the refund takes first holds exactly the €9.50", async () => {
+    it("shows just the amount when the cash the refund takes first holds exactly the €9.50", async () => {
       expect(await overpaidFinish([cash("9.50"), card("40.00")])).toEqual([
-        "Refund €9.50 in cash",
+        "Refund €9.50",
         "Refund €9.50",
       ]);
     });
 
-    it("names the card in Spanish", async () => {
+    it("shows the amount alone in Spanish", async () => {
       expect(await overpaidFinish([card("30.00")], "es")).toEqual([
-        "Devolver 9,50\u00a0€ a la tarjeta",
+        "Devolver 9,50\u00a0€",
         "Devolver 9,50\u00a0€",
       ]);
     });
@@ -2943,7 +2943,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       const sheet = () => el.shadowRoot!.querySelector("[data-finish-overpaid]");
       await expect
         .poll(() => sheet()?.querySelector("[data-give-back]")?.textContent?.trim())
-        .toBe("Refund €5.00 to the card");
+        .toBe("Refund €5.00");
       expect(sheet()!.querySelector("[data-keep-as-tip]")).toBeNull();
     },
   );
@@ -3007,9 +3007,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(sheet()!.querySelector("wt-card p")?.textContent?.trim()).toBe(
       "Bill 1 is overpaid by €5.00.",
     );
-    expect(sheet()!.querySelector("[data-give-back]")?.textContent?.trim()).toBe(
-      "Refund €5.00 in cash",
-    );
+    expect(sheet()!.querySelector("[data-give-back]")?.textContent?.trim()).toBe("Refund €5.00");
     tip()!.click();
     await expect
       .poll(() => keepOverpaidAsTip.mock.calls[0]?.[2])

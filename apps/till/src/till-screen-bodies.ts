@@ -1,5 +1,4 @@
 import { finishOverpaidSheet } from "./widgets/finish-overpaid-sheet.js";
-import { overpaidPayout } from "./widgets/refund-payout.js";
 import { formatMoney } from "@waitron/shared";
 import { orderLabelFor } from "./state/counter-paid-settlement.js";
 import { liveRefundPayments, shownRefundOutcome } from "./screens/till-bill-refund.js";
@@ -61,7 +60,6 @@ export class TillScreenBodies {
           busy,
           waiting: false,
           status: "",
-          payout: overpaidPayout(first, excess),
           refund: () => {
             close();
             this.options.refundCounter(excess);

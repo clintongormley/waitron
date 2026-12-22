@@ -550,9 +550,7 @@ describe("till-table-order-screen: a bill paid elsewhere or paid too much", () =
       `Bill 1 · ${money("5.00")} overpaid`,
     );
     expect(el.shadowRoot!.querySelector("[data-overpaid] p")).toBeNull();
-    expect(text(el.shadowRoot!.querySelector("[data-give-back]"))).toBe(
-      `Refund ${money("5.00")} to the card`,
-    );
+    expect(text(el.shadowRoot!.querySelector("[data-give-back]"))).toBe(`Refund ${money("5.00")}`);
     expect(text(el.shadowRoot!.querySelector("[data-keep-as-tip]"))).toBe(
       `Keep ${money("5.00")} as tip`,
     );
@@ -713,9 +711,7 @@ describe("till-table-order-screen: a bill paid elsewhere or paid too much", () =
       tipsEnabled: true,
     });
 
-    expect(text(el.shadowRoot!.querySelector("[data-give-back]"))).toBe(
-      `Refund ${money("15.00")} to the card`,
-    );
+    expect(text(el.shadowRoot!.querySelector("[data-give-back]"))).toBe(`Refund ${money("15.00")}`);
     expect(el.shadowRoot!.querySelector("[data-keep-as-tip]")).not.toBeNull();
     expect(el.shadowRoot!.querySelector("till-tender-pay")).toBeNull();
   });
