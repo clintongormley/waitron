@@ -558,6 +558,8 @@ link, follow it to check the setting named in the message.
 To share one dish, open it in the public menu and copy the address from your browser.
 To share the same dish in another language, switch languages while it is open and copy the new address.
 
+Each public menu ends with **Report illegal content**. Reports go to Waitron, not to you.
+
 When you switch a live menu off or change its address, replace the links and printed QR codes that
 used the old address.
 

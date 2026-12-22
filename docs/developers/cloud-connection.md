@@ -441,8 +441,11 @@ paths redirects to that same path with the query removed. Forward relative redir
 their cache headers. The box uses the new edition when a scheduled publication falls due.
 An absent or switched-off menu returns 404. [Route contract](../superpowers/plans/2026-11-28-h-a1637-public-customer-menu.md#what-cloud-can-request)
 
-The page can be embedded on another site. Pages, redirects and brand icons keep for at most
-60 seconds. Content-named assets and listed photo recipes keep for one year. Asset and photo
+The page can be embedded on another site. Each menu, dish and list of menus links to
+`/report` at `WAITRON_CLOUD_ORIGIN`, so check that page answers before you make a menu public.
+The link replaces the whole browser page. A site that puts the menu in a sandboxed frame must
+include `allow-top-navigation-by-user-activation`, or the link does nothing. Pages, redirects and
+brand icons keep for at most 60 seconds. Content-named assets and listed photo recipes keep for one year. Asset and photo
 requests require a query-free URL. The box caps customer work at eight concurrent requests
 and 120 admissions per one-second window. It returns 429 when full and 503 when a read
 times out or an admitted request reaches a box that cannot serve. Work still running after a timeout counts against
