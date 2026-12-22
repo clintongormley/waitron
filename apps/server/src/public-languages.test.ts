@@ -1,3 +1,12 @@
+import { escapeHtml } from "./html-page.js";
+import { renderRestrictedPage } from "./restricted-page.js";
+import { resolveLoginLocale } from "./login-locale.js";
+import {
+  RESTRICTED_PAGE_WORDS,
+  RESTRICTED_RETURN_WORDS,
+  RESTRICTED_RESET_WORDS,
+  RESTRICTED_DOWNLOAD_WORDS,
+} from "./i18n/restricted-page.js";
 import { mountRemovedSparePage } from "./removed-spare-page.js";
 import { spareReadGate } from "./spare-read-gate.js";
 import { REMOVED_SPARE_WORDS } from "./i18n/removed-spare.js";
@@ -117,3 +126,20 @@ it.each(["gl-ES", "eu-ES"] as const)("shows the spare pages for %s", async (loca
   expect(await notice.text()).toContain(REMOVED_SPARE_WORDS[expected].title);
   expect(await current.text()).toContain(SPARE_WORDS[expected].title);
 });
+
+it.each([...previewLocales, "gl-ES", "eu-ES"] as const)(
+  "renders a restricted box's return, download and reset in %s or English",
+  (language) => {
+    const locale = resolveLoginLocale(language, "en-GB");
+    expect(locale).toBe(language);
+    const expected = language === "eu-ES" ? "en-GB" : language;
+    const view = { planned: false, returnState: "hours-refused" } as const;
+    const page = renderRestrictedPage(view, locale, true);
+    expect(page).toContain(RESTRICTED_PAGE_WORDS[expected].title);
+    expect(page).toContain(escapeHtml(RESTRICTED_RETURN_WORDS[expected]["hours-refused"]));
+    expect(page).toContain(RESTRICTED_DOWNLOAD_WORDS[expected].action);
+    expect(renderRestrictedPage({ ...view, reset: "ordered" }, locale, true)).toContain(
+      RESTRICTED_RESET_WORDS[expected].ordered,
+    );
+  },
+);
