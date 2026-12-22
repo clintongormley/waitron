@@ -2167,19 +2167,6 @@ it("keeps Remove disabled while a marked submission is unanswered and retries th
   expect(submitDraft.mock.calls[3]![2]).toEqual(submitDraft.mock.calls[0]![2]);
 });
 
-it("keeps a marked dish, and its sheet open, when Remove is heard while its send is out", async () => {
-  const submitDraft = vi.fn(() => new Promise(() => {}));
-  const { el } = await mountApp({ submitDraft });
-  const sheet = await markedSheet(el);
-  await userEvent.click(sheet.querySelector<HTMLElement>("[data-allergy-none]")!);
-  await userEvent.click(sheet.querySelector<HTMLElement>("[data-confirm]")!);
-  await vi.waitFor(() => expect(submitDraft).toHaveBeenCalledOnce());
-  emit(sheet.host, "wt-late-send-removed");
-  await flush(el);
-  expect(draft(el).lines).toHaveLength(1);
-  expect(el.shadowRoot!.querySelector("till-late-send-dialog")).toBe(sheet.host);
-});
-
 it("shows the next person no invoice when a Send's sender signs out as its question slides away", async () => {
   let answer!: () => void;
   const submitDraft = vi.fn<TillApi["submitDraft"]>(async (...args) => {

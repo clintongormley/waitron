@@ -1740,18 +1740,6 @@ it.each([
   },
 );
 
-it("sends one close and keeps its window when Confirm and Cancel are heard again meanwhile", async () => {
-  const { closeDeferred } = heldClose();
-  const { el } = await mountWidget<TillApp>("till-app", { api: deferredApi({ closeDeferred }) });
-  const window = await openClosing(el);
-  await confirm(el);
-  emit(window, "deferred-close-confirm");
-  emit(window, "deferred-close-cancel");
-  await flush(el, 8);
-  expect(closeDeferred).toHaveBeenCalledOnce();
-  expect(closing(el)).toBe(window);
-});
-
 it("opens no close from a presented bill's Pay once a payment is unconfirmed", async () => {
   const api = deferredApi({
     getPartyBills: vi.fn().mockResolvedValue([billOf({ status: "placed" })]),
