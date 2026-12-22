@@ -2001,6 +2001,16 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   `c11`); a manager's approval as a step (`c5`, `c5b`). Approved 8 Dec;
   `c5`, 11 and 12 Dec. Patterns, "PIN and approval steps", wins over `c5` for Cancel in place of Back
   and for the dots. Set aside: `c8`, `c10`, `c12`, `c13`.
+  Until A2060 builds `c7`, Finish table keeps its earlier sheet. There, a paid dish with money
+  already refunded shows "€5.00 already refunded" («Ya se han devuelto 5,00 €») in place of its
+  Refund tick, in the same text as "Preparation started: No", and the button's total leaves it out
+  (the watcher, 22 Dec 2026 12:07, #6496; not an owner decision). A dish given free shows only its
+  "Given free" line, never that amount (the watcher, 22 Dec 2026 13:12, #6496; not an owner
+  decision). "Cancel and refund €5.50" corrects the receipt in one press (owner, 8 Dec 2026,
+  one-refund-window spec, O17), then the refund window (`4-refund`, Refunds entry) opens over the
+  floor. When several bills are overpaid, a window titled Refund first lists them by name
+  ("4 · Bill 1"), one button each, with Back at the left (as built in #6496, no frame; not an owner
+  decision).
 - **Close without paying (the ⋮ menu's last row):**
   `mockups/2026-12-09-close-without-paying/` `b1`–`b4`, in place of Record unpaid departure and Nothing
   was served. The bill decides the ending: with a dish served, "Record €24.50 unpaid"; with none,
