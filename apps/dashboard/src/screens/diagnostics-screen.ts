@@ -100,6 +100,7 @@ export class DiagnosticsScreen extends LitElement {
         border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-md);
       }
+      :is(.first-content-read, [data-first-read-failed]):has(+ .filters),
       .review-empty {
         margin-block-end: var(--wt-space-4);
       }
@@ -148,6 +149,12 @@ export class DiagnosticsScreen extends LitElement {
   @state() private reviewBusy = false;
   @state() private reviewError = false;
   @state() private reviewResult?: "review_queued" | "review_discarded";
+  @state() private reviewFailure?: { error: unknown };
+  readonly #draftRead = new FirstListRead(
+    this,
+    () =>
+      this.canReviewDescriptions && this.reviewBusy && !this.descriptions && !this.reviewFailure,
+  );
   #reviewRead?: AbortController;
 
   @state() private recent?: DiagnosticsLog;
@@ -202,12 +209,16 @@ export class DiagnosticsScreen extends LitElement {
       const drafts = await this.api.getProblemDescriptions(read.signal);
       if (!read.signal.aborted) {
         this.descriptions = drafts;
+        this.reviewFailure = undefined;
         this.reviewError = false;
       }
     } catch (error) {
       if (!read.signal.aborted) {
-        this.reviewError = codeOf(error) !== "authorization.not_permitted";
-        if (!this.reviewError) this.descriptions = undefined;
+        this.reviewError = false;
+        if (codeOf(error) === "authorization.not_permitted") {
+          this.descriptions = undefined;
+          this.reviewFailure = undefined;
+        } else this.reviewFailure = { error };
       }
     } finally {
       this.reviewBusy = false;
@@ -233,18 +244,40 @@ export class DiagnosticsScreen extends LitElement {
     }
   }
 
+  #draftNotice() {
+    if (!this.reviewFailure) return nothing;
+    const failure =
+      this.logReadError && dashboardReadError(this.logReadError.error).unreachable
+        ? this.logReadError
+        : this.reviewFailure;
+    return dashboardReadNotice(
+      failure.error,
+      () => Promise.all([this.#loadDescriptions(), this.logReadError && this.#refresh()]),
+      t("problem_report.review_failed"),
+      this.reviewBusy,
+    );
+  }
+
   #renderDescriptions() {
-    if (!this.canReviewDescriptions || !this.descriptions) return nothing;
+    if (!this.canReviewDescriptions) return nothing;
+    if (!this.descriptions)
+      return this.reviewFailure
+        ? this.#draftNotice()
+        : this.#draftRead.render("descriptions-loading");
     return html`
       <h2 data-description-heading tabindex="-1">${t("problem_report.review_title")}</h2>
       ${this.reviewError ? formMessage(t("problem_report.review_failed")) : nothing}
-      <wt-button
-        data-description-refresh
-        variant="secondary"
-        ?disabled=${this.reviewBusy}
-        @click=${this.#loadDescriptions}
-        >${t("problem_report.review_refresh")}</wt-button
-      >
+      ${
+        this.reviewFailure
+          ? this.#draftNotice()
+          : html`<wt-button
+              data-description-refresh
+              variant="secondary"
+              ?disabled=${this.reviewBusy}
+              @click=${this.#loadDescriptions}
+              >${t("problem_report.review_refresh")}</wt-button
+            >`
+      }
       <p role="status">${this.reviewResult ? t(`problem_report.${this.reviewResult}`) : ""}</p>
       ${
         this.descriptions?.length === 0
@@ -441,7 +474,7 @@ export class DiagnosticsScreen extends LitElement {
         ></wt-input>
       </div>
 
-      ${this.logReadError ? dashboardReadNotice(this.logReadError.error, () => this.#refresh(), t("diagnostics.load_error")) : nothing}
+      ${this.logReadError && !(this.canReviewDescriptions && this.reviewFailure) ? dashboardReadNotice(this.logReadError.error, () => this.#refresh(), t("diagnostics.load_error")) : nothing}
       ${this.recent ? this.#renderLog() : this.logReadError ? nothing : this.#logRead.render()}
     `;
   }

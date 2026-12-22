@@ -1,3 +1,8 @@
+import { FirstListRead } from "../widgets/first-list-read.js";
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { guideHref } from "../help-guide.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
@@ -108,6 +113,8 @@ export class ServersScreen extends LitElement {
   }
 
   static override styles = [
+    FirstListRead.styles,
+    dashboardReadNoticeStyles,
     ListRefusalActions.styles,
     tableTextLinkStyles,
     baseStyles,
@@ -349,7 +356,11 @@ export class ServersScreen extends LitElement {
   @state() private handoverTarget: ServerRow | null = null;
   @state() private switchLabel: { address: string; opener: HTMLElement | null } | null = null;
   @state() private handoverHasPassword: boolean | null = null;
-  @state() private handoverProfileFailed = false;
+  @state() private profileFailure?: { error: unknown };
+  readonly #profileRead = new FirstListRead(
+    this,
+    () => this.handoverTarget !== null && this.handoverHasPassword === null && !this.profileFailure,
+  );
   @state() private handoverError = "";
   @state() private handoverBusy = false;
   get resetAccepted(): boolean {
@@ -370,23 +381,22 @@ export class ServersScreen extends LitElement {
     this.#handoverSent = false;
     this.#startRefusal = undefined;
     this.handoverHasPassword = null;
-    this.handoverProfileFailed = false;
+    this.profileFailure = undefined;
     this.handoverError = "";
     void this.#readHandoverProfile(row);
   }
   async #readHandoverProfile(target: ServerRow): Promise<void> {
-    this.handoverProfileFailed = false;
     this.handoverError = "";
     try {
       const profile = await this.api.background.getProfile();
       if (this.handoverTarget !== target) return;
+      this.profileFailure = undefined;
       this.handoverHasPassword = profile.hasPassword;
       if (!profile.hasPassword)
         this.handoverError = `${t("servers.handover_no_password")} ${t("profile.password_recovery")}`;
     } catch (error) {
       if (this.handoverTarget !== target) return;
-      this.handoverProfileFailed = true;
-      this.handoverError = codeMessage(codeOf(error));
+      this.profileFailure = { error };
     }
   }
   #closeHandover(): void {
@@ -854,14 +864,13 @@ export class ServersScreen extends LitElement {
                 >
               </p>
               ${
-                this.handoverProfileFailed
-                  ? html`<wt-button
-                      data-test="retry-handover-profile"
-                      variant="secondary"
-                      @click=${() => void this.#readHandoverProfile(this.handoverTarget!)}
-                      >${t("fresh_sign_in.retry")}</wt-button
-                    >`
-                  : nothing
+                this.profileFailure
+                  ? dashboardReadNotice(this.profileFailure.error, () =>
+                      this.#readHandoverProfile(this.handoverTarget!),
+                    )
+                  : this.handoverHasPassword === null
+                    ? this.#profileRead.render()
+                    : nothing
               }`
           : nothing
       }

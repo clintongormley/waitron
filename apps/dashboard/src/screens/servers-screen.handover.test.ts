@@ -365,12 +365,14 @@ it("keeps Hand over quiet after a failed passive profile read and retries it", a
   const { el, start } = await mount();
   vi.mocked(el.api.getProfile).mockRejectedValueOnce({ code: "connection.failed" });
   q(q(el, "wt-data-table"), '[data-test="handover-new"]').click();
-  await vi.waitFor(() => expect(q(el, "[data-test=retry-handover-profile]")).not.toBeNull());
+  await vi.waitFor(() =>
+    expect(q(el, "[data-test=handover-dialog] [data-first-read-retry]")).not.toBeNull(),
+  );
   expect(
     (q(el, "[data-test=confirm-handover]") as HTMLElement & { disabled: boolean }).disabled,
   ).toBe(true);
   expect(start).not.toHaveBeenCalled();
-  q(el, "[data-test=retry-handover-profile]").click();
+  q(el, "[data-test=handover-dialog] [data-first-read-retry]").click();
   await vi.waitFor(() =>
     expect(
       (q(el, "[data-test=confirm-handover]") as HTMLElement & { disabled: boolean }).disabled,
@@ -561,6 +563,9 @@ it("ignores a failed profile read for a spare whose dialog was closed", async ()
   );
   q(q(el, "wt-data-table"), '[data-test="handover-new"]').click();
   await el.updateComplete;
+  await expect
+    .poll(() => q(el, "[data-test=handover-dialog] wt-placeholder")?.checkVisibility())
+    .toBe(true);
   const handoverDialog = () =>
     q(el, "[data-test=handover-dialog]") as HTMLElement & { open: boolean };
   const closed = new Promise((resolve) =>
@@ -580,7 +585,7 @@ it("ignores a failed profile read for a spare whose dialog was closed", async ()
   fail({ code: "connection.failed" });
   await new Promise((resolve) => setTimeout(resolve, 0));
   await el.updateComplete;
-  expect(q(el, "[data-test=retry-handover-profile]")).toBeNull();
+  expect(q(el, "[data-test=handover-dialog] [data-first-read-retry]")).toBeNull();
   expect(
     (q(el, "[data-test=confirm-handover]") as HTMLElement & { disabled: boolean }).disabled,
   ).toBe(false);
