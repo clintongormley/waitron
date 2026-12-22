@@ -1,5 +1,6 @@
 import type { FoundBillOpeningHost } from "./found-bill-opening.js";
 import type { TillApi } from "../api/client.js";
+import { owedChangedWords } from "../state/counter-owed.js";
 import { isOrderGone } from "../state/counter-copies-read.js";
 import { TABLE_REQUEST_LIMIT_MS } from "../state/draft-request.js";
 import { withinLimit } from "../state/write-answer.js";
@@ -47,7 +48,10 @@ export function closeRefreshedBill(host: FoundBillOpeningHost, id: string, faile
   const checks = host.paymentChecks();
   const open = checks.billPaying;
   if (open?.found && open.billId === id) host.closeBillPaying();
-  if (failed) return host.setErrorKey("held.open_failed");
+  if (open?.found && open.billId === id && open.refusal?.code === "working_order.not_open")
+    host.setErrorKey(owedChangedWords({ method: open.refusal.manualCard ? "card" : "cash" }));
+  else if (failed) host.setErrorKey("held.open_failed");
+  if (failed) return;
   const unanswered = checks.clearFoundPayment(id);
   const marked = host.unknownCardOutcome.delete(id);
   if (unanswered || marked) void host.documentDelivery().printOwedReceipt(id);

@@ -1207,32 +1207,6 @@ it("Cash on a bill another till has part paid since Pay opened sends no payment,
   expect(posts[0]!.body).toMatchObject({ method: "cash", tendered: "40.00", applied: "32.00" });
 });
 
-it("Cash on a bill another till has settled since Pay opened sends no payment, shows no Paid, closes the window and says the cash was not recorded", async () => {
-  let row = found;
-  const { el, posts } = await findBill(
-    [],
-    {},
-    { getFindBill: vi.fn(async () => row), boxBalance: settled },
-  );
-  const shown = await openPay(el);
-  row = {
-    ...found,
-    orderStatus: "settled",
-    collectionStatus: null,
-    state: "paid-not-handed-over",
-    paid: "52.00",
-    stillOwed: "0.00",
-  };
-
-  emit(shown, "presented-pay", { method: "cash", tendered: "60.00" });
-
-  await expect.element(page.getByText(t("tender.owed_changed"))).toBeVisible();
-  expect(windowOf(el)).toBeNull();
-  expect(pay(el)).toBeNull();
-  expect(posts).toEqual([]);
-  expect(ticket(el)).toBeNull();
-});
-
 const otherMachine = { method: "manual", otherCardMachineId: "m-1", externalRef: "op-7" };
 
 it("Other card machine on a bill another till has part paid since Pay opened sends no payment, says the bill changed, shows what it owes now, and the next one sends that", async () => {
@@ -1263,32 +1237,6 @@ it("Other card machine on a bill another till has part paid since Pay opened sen
   expect(posts[0]!.body).toMatchObject({ method: "card", entry: "manual", applied: "32.00" });
 });
 
-it("Other card machine on a bill another till has settled since Pay opened sends no payment, shows no Paid, closes the window and says the payment was not recorded", async () => {
-  let row = found;
-  const { el, posts } = await findBill(
-    [],
-    {},
-    { getFindBill: vi.fn(async () => row), boxBalance: settled },
-  );
-  const shown = await openPay(el);
-  row = {
-    ...found,
-    orderStatus: "settled",
-    collectionStatus: null,
-    state: "paid-not-handed-over",
-    paid: "52.00",
-    stillOwed: "0.00",
-  };
-
-  emit(shown, "presented-pay", otherMachine);
-
-  await expect.element(page.getByText(t("tender.owed_changed_manual_card"))).toBeVisible();
-  expect(windowOf(el)).toBeNull();
-  expect(pay(el)).toBeNull();
-  expect(posts).toEqual([]);
-  expect(ticket(el)).toBeNull();
-});
-
 const settledElsewhere = {
   ...found,
   orderStatus: "settled",
@@ -1298,26 +1246,109 @@ const settledElsewhere = {
   stillOwed: "0.00",
 };
 
+it("reader preview refused on a settled bill without a window returns to the list without charging", async () => {
+  const row = { ...found, collectionStatus: null };
+  const getFindBill = vi.fn().mockResolvedValue(row);
+  const { el, api, posts } = await findBill([], {}, { getFindBill, listOnly: true });
+  emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row });
+  await expect.poll(() => dialog(el)?.busy).toBe(false);
+  expect(windowOf(el)).toBeNull();
+  getFindBill.mockRejectedValue({ code: "working_order.not_found", status: 404 });
+  vi.mocked(api.previewBillPayment).mockRejectedValue({
+    code: "working_order.not_open",
+    status: 409,
+  });
+  await takeBillPaymentFromDialog(el);
+  await expectRefusal(el, t("tender.owed_changed"));
+  expect([dialog(el), ticket(el)]).toEqual([null, null]);
+  expect(posts).toEqual([]);
+});
+
+it("a bill still owing after not_open keeps the edit Ana saw on retry", async () => {
+  const getFindBill = vi.fn().mockResolvedValue(found);
+  const { el, api, posts } = await findBill([receivedCash], {}, { getFindBill });
+  const shown = await openCollectionPay(el);
+  await type(el, "tendered", "60.00");
+  getFindBill.mockClear();
+  getFindBill.mockResolvedValue({ ...found, edit: { ...found.edit, editorVersion: 5 } });
+  vi.mocked(api.previewBillPayment).mockRejectedValueOnce({
+    code: "working_order.not_open",
+    status: 409,
+  });
+  await takeBillPaymentFromDialog(el);
+  await expect.poll(() => shown.refusal?.code).toBe("working_order.not_open");
+  await expect.poll(() => getFindBill.mock.calls.length).toBe(1);
+  await flush(el);
+  await takeCash(el, { tendered: "60.00" });
+  await expect.poll(() => ticket(el)).not.toBeNull();
+  expect(posts.map(({ body }) => body)).toMatchObject([{ expectedEdit: { editorVersion: 4 } }]);
+});
+
 it.each([
-  ["Cash", { method: "cash", tendered: "60.00" }, "tender.owed_changed"],
-  ["Other card machine", otherMachine, "tender.owed_changed_manual_card"],
+  ["cash", "preview", "paid"],
+  ["manual", "preview", "paid"],
+  ["cash", "take", "paid"],
+  ["manual", "take", "paid"],
+  ["cash", "preview", "gone"],
+  ["manual", "take", "gone"],
+  ["manual", "take", "offline"],
+  ["cash", "preview", "phone Counter"],
 ] as const)(
-  "%s that the box refuses because another till has just settled the bill shows no Paid, closes the window and says the payment was not recorded",
-  async (_way, detail, words) => {
-    const getFindBill = vi.fn().mockResolvedValue(found);
-    const { el, posts } = await findBill(
-      [refusal("working_order.not_open", 409, { workingOrderId: "wo-52" })],
-      {},
-      { getFindBill },
+  "a bill settled elsewhere refuses %s at %s (%s) without showing Paid",
+  async (method, stage, outcome) => {
+    const counter = outcome === "phone Counter";
+    const listBills = vi.fn().mockResolvedValue(listPage([found], 1));
+    const getBillBalance = vi.fn().mockResolvedValue(owing);
+    const getFindBill = vi
+      .fn()
+      .mockResolvedValue(counter ? { ...found, partyId: null, collectionStatus: null } : found);
+    const { el, api, posts } = await findBill(
+      stage === "take" ? [refusal("working_order.not_open", 409, { workingOrderId: "wo-52" })] : [],
+      { otherCardMachines: [{ id: "m-1", name: "BBVA", paysInto: "other" }] },
+      { getFindBill, getBillBalance, listBills, smallScreen: counter },
     );
-    const shown = await openPay(el);
-    getFindBill.mockResolvedValue(settledElsewhere);
+    await openCollectionPay(el);
+    if (method === "cash") await type(el, "tendered", "60.00");
+    else await type(el, "externalRef", "op-7");
+    await expect.poll(() => inDialog(el, "[data-pay-continue]")?.disabled).toBe(false);
+    getFindBill.mockClear();
+    if (outcome === "offline") getFindBill.mockRejectedValue(new TypeError("offline"));
+    else if (outcome === "gone") {
+      getBillBalance.mockRejectedValue({ code: "working_order.not_found", status: 404 });
+      getFindBill.mockRejectedValue({ code: "working_order.not_found", status: 404 });
+    } else {
+      getBillBalance.mockResolvedValue(settled);
+      getFindBill.mockResolvedValue(
+        counter ? { ...settledElsewhere, partyId: null } : settledElsewhere,
+      );
+    }
+    if (stage === "preview")
+      vi.mocked(api.previewBillPayment).mockRejectedValue({
+        code: "working_order.not_open",
+        status: 409,
+      });
 
-    emit(shown, "presented-pay", detail);
+    await takeBillPaymentFromDialog(el);
 
-    await expect.element(page.getByText(t(words))).toBeVisible();
-    expect([pay(el), windowOf(el), ticket(el)]).toEqual([null, null, null]);
-    expect(posts).toHaveLength(1);
+    await expectRefusal(
+      el,
+      t(method === "cash" ? "tender.owed_changed" : "tender.owed_changed_manual_card"),
+    );
+    expect([dialog(el), windowOf(el), ticket(el)]).toEqual([null, null, null]);
+    expect(getFindBill).toHaveBeenCalledExactlyOnceWith("wo-52", expect.anything());
+    expect(posts).toHaveLength(stage === "preview" ? 0 : 1);
+    if (outcome === "offline") {
+      const screen = el.shadowRoot!.querySelector("till-find-bill-screen")!;
+      listBills.mockResolvedValue(listPage([{ ...found, workingOrderId: "wo-53" }, found], 2));
+      screen.readAgain();
+      await expect.poll(() => openBills(el)).toContain("wo-53");
+      expect(appRefusal(el)?.textContent).toBe(t("tender.owed_changed_manual_card"));
+      getFindBill.mockResolvedValue(found);
+      const strip = pageOf(el)!.querySelector('[data-sheet="owed-strip"]')!;
+      await userEvent.click(strip.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!);
+      await userEvent.click(strip.querySelector<HTMLElement>('[data-bill="wo-52"]')!);
+      await expect.poll(() => windowOf(el)?.bill?.workingOrderId).toBe("wo-52");
+    }
   },
 );
 
@@ -1441,24 +1472,6 @@ it("a payment not recorded is not said to the next person when the first signs o
 
   expect(lock(el)).toBeNull();
   expect(page.getByText(t("tender.owed_changed")).query()).toBeNull();
-});
-
-it("Cash on a phone for a Counter bill another till has settled since Pay opened sends no payment and says the payment was not recorded", async () => {
-  const counterBill = { ...found, partyId: null, collectionStatus: null };
-  const getFindBill = vi.fn().mockResolvedValue(counterBill);
-  const { el, posts } = await findBill(
-    [],
-    {},
-    { smallScreen: true, getFindBill, boxBalance: settled },
-  );
-  const shown = await openPay(el);
-  getFindBill.mockResolvedValue({ ...settledElsewhere, partyId: null });
-
-  emit(shown, "presented-pay", { method: "cash", tendered: "60.00" });
-
-  await expectRefusal(el, t("tender.owed_changed"));
-  expect([pay(el), windowOf(el)]).toEqual([null, null]);
-  expect(posts).toEqual([]);
 });
 
 /** Card, Cash and Other card machine on Pay: offered, greyed out, or not shown. */
