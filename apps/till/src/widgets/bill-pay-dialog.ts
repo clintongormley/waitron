@@ -584,6 +584,7 @@ export class TillBillPayDialog extends LitElement {
     if (changed.has("guestBill") && changed.get("guestBill") == null) this.guest = GUEST_START;
     const bill = this.balance?.workingOrderId;
     if (bill !== undefined && bill !== this.#shownBill) {
+      this.delivery.clear();
       this.#shownBill = bill;
       this.tableTip.showing(bill);
     }
@@ -694,6 +695,7 @@ export class TillBillPayDialog extends LitElement {
     this.#charge.followBill(cashQuote);
     const wasPending = (changed.get("taken") as PayTaken | null | undefined)?.pending !== undefined;
     if (changed.has("refusal")) {
+      if (this.refusal && !this.confirmationLocked && !this.taken?.pending) this.delivery.clear();
       if (chargedOldAmount(this.refusal)) this.#retireTender();
       this.#feedback.newRefusal();
       if (this.refusal?.field === "otherCardMachineId") this.otherCardMachineId = undefined;

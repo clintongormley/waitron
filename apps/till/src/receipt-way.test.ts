@@ -6,13 +6,19 @@ import { page, userEvent } from "vitest/browser";
 import type { TablePayQuoteRequest } from "./state/table-pay-quote.js";
 import {
   balanceOf,
+  cardPaymentOf,
+  choosePayMethod,
+  inDialog,
+  orderTakingTill,
+  press,
+  takeBillPaymentFromDialog,
   cash,
   dialog,
   invoiceOf,
   takenOf,
   resetBillPayDrafts,
 } from "../test/bill-pay-app.js";
-import { BAR_PRINTER, roleOf } from "../test/pay-equipment-fixtures.js";
+import { BAR_PRINTER, equipmentItem, roleOf } from "../test/pay-equipment-fixtures.js";
 import { setLocale } from "./i18n/t.js";
 import { cleanupWidgets, mountWidget, segmentedButton } from "./widgets/test-helpers.js";
 import "./till-app.js";
@@ -167,5 +173,128 @@ it.each(["sent", "lost", "refused"])(
         .toContain(codeMessage("invoice_delivery.active"));
       expect(paid.querySelector("[data-test=email-invoice]")).toBeTruthy();
     }
+  },
+);
+
+it.each(["declined", "bill.allocation_changed", "another bill"])(
+  "forgets the guest's receipt address after %s",
+  async (reason) => {
+    const root = await pay();
+    const sheet = root.host as TillBillPayDialog;
+    await userEvent.click(segmentedButton(root, ways, "email")!);
+    await userEvent.fill(address(root)!.shadowRoot!.querySelector("input")!, "ana@example.org");
+    if (reason === "another bill") sheet.balance = balanceOf({ workingOrderId: "wo-5" });
+    else sheet.refusal = { code: reason };
+    await sheet.updateComplete;
+    expect(segmentedButton(root, ways, "print")?.getAttribute("aria-checked")).toBe("true");
+    await userEvent.click(segmentedButton(root, ways, "email")!);
+    expect(address(root)!.shadowRoot!.querySelector("input")!.value).toBe("");
+  },
+);
+
+it.each(["reader", "after Check again", "Other card machine", "after a decline"])(
+  "uses only the successful card payment’s email choice (%s)",
+  async (when) => {
+    resetBillPayDrafts();
+    const reader = equipmentItem("r1", "Bar", { provider: "stripe" });
+    const manual = when === "Other card machine";
+    const declined = when === "after a decline";
+    const payment = cardPaymentOf({ applied: "120.00", entry: manual ? "manual" : "reader" });
+    const pending = { ...payment, state: "pending" as const, receivedAt: null };
+    const held = takenOf(pending, { reserved: "120.00", outstanding: "0.00", payments: [pending] });
+    const ticket = invoiceOf("120.00");
+    const paid = takenOf(
+      payment,
+      {
+        status: "settled",
+        received: "120.00",
+        outstanding: "0.00",
+        payments: [payment],
+      },
+      ticket,
+    );
+    const getReceiptPrintStatus = vi.fn().mockResolvedValue({ status: "not_queued" });
+    const check = when === "after Check again";
+    let balance = balanceOf();
+    const requestEmailDelivery = vi.fn().mockResolvedValue({});
+    const takeBillPayment = vi.fn(async () => {
+      balance = check ? held.balance : paid.balance;
+      return check ? { ...held, outcome: "timeout" } : paid;
+    });
+    if (declined)
+      takeBillPayment.mockResolvedValueOnce({
+        ...takenOf({ ...payment, id: "failed-card", state: "failed" }, {}),
+        outcome: "declined",
+      });
+    const checkBillReaderPayment = vi.fn(async () => {
+      balance = paid.balance;
+      return paid;
+    });
+    const { el } = await openTablePay({
+      getTill: vi.fn().mockResolvedValue({
+        ...orderTakingTill,
+        capabilities: [
+          ...orderTakingTill.capabilities,
+          "integrated-card-payment",
+          "hand-keyed-card-payment",
+        ],
+        cardProvider: "stripe_terminal",
+        activeReaders: [{ id: reader.id, name: reader.name, provider: "stripe_terminal" }],
+        defaultReaderId: reader.id,
+      }),
+      getBillBalance: vi.fn(async () => balance),
+      getFiledTicket: vi.fn().mockResolvedValue(ticket),
+      getReceiptPrintStatus,
+      getDeviceEquipment: vi
+        .fn()
+        .mockResolvedValue({ roles: [roleOf("card_terminal", reader, [reader])] }),
+      getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ printers: [], emailAvailable: true }),
+      previewBillPayment: vi
+        .fn()
+        .mockResolvedValue({ ...cash("120.00", "0.00"), charged: "120.00", change: null }),
+      takeBillPayment,
+      checkBillReaderPayment,
+      requestEmailDelivery,
+    });
+    const root = dialog(el)!.shadowRoot!;
+    await expect.poll(() => segmentedButton(root, ways, "email")).toBeTruthy();
+    await userEvent.click(segmentedButton(root, ways, "email")!);
+    await userEvent.fill(address(root)!.shadowRoot!.querySelector("input")!, "ana@example.org");
+    if (manual) {
+      await choosePayMethod(el, "manual");
+      await expect.poll(() => inDialog(el, "[data-pay-continue]")?.disabled).toBe(false);
+    }
+    if (declined) {
+      await takeBillPaymentFromDialog(el);
+      await expect.poll(() => dialog(el)?.refusal?.code).toBe("declined");
+    }
+    await takeBillPaymentFromDialog(el);
+    if (check) {
+      await expect.poll(() => dialog(el)?.taken?.pending).toBe("120.00");
+      await press(el, "[data-quiet-pay-card]");
+    }
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("till-settlement-document-dialog"))
+      .toBeTruthy();
+    await expect.poll(() => getReceiptPrintStatus.mock.calls.length).toBeGreaterThan(0);
+    expect(takeBillPayment).toHaveBeenCalledTimes(declined ? 2 : 1);
+    expect(takeBillPayment).toHaveBeenLastCalledWith(
+      "wo-4",
+      expect.objectContaining({ entry: payment.entry }),
+      expect.anything(),
+    );
+    if (declined) {
+      expect(requestEmailDelivery).not.toHaveBeenCalled();
+      return;
+    }
+    expect(requestEmailDelivery).toHaveBeenCalledOnce();
+    expect(requestEmailDelivery).toHaveBeenCalledWith(
+      "wo-4",
+      "ana@example.org",
+      expect.any(String),
+    );
+    expect(check ? checkBillReaderPayment : takeBillPayment).toHaveBeenCalledBefore(
+      requestEmailDelivery,
+    );
   },
 );

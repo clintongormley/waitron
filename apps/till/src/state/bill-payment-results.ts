@@ -587,6 +587,7 @@ export class BillPaymentResults {
     result: BillPaymentResult & { paidOn?: string; sourceBalance?: BillBalance },
     { readerName, readerMakesSlip, dishes }: PendingBillPayment,
     cancelled: boolean,
+    onReceipt: () => void,
   ): Promise<void> {
     const now = this.app.billPayingNow(open.id);
     if (now === null) return;
@@ -633,6 +634,7 @@ export class BillPaymentResults {
       ?.paymentAccepted();
     const taken = paymentTaken(result.payment, result.paidOn, readerName, readerMakesSlip, dishes);
     const paidOn = result.paidOn;
+    if (result.payment.state === "pending") taken.onReceipt = onReceipt;
     if (paidOn !== undefined && result.payment.state === "pending") {
       taken.separatePayment = result.payment;
       taken.check = () => this.#checkItems(open.id, taken, paidOn, result.payment.submissionId);
@@ -926,7 +928,7 @@ export class BillPaymentResults {
           return;
         }
         cards.settleAnsweredCard(marks, result);
-        await this.onBillPaid(open, result, submission, cancelled);
+        await this.onBillPaid(open, result, submission, cancelled, onReceipt);
       } catch (cause) {
         const error = replaced() ? disconnected : cause;
         const code = (error as { code?: unknown } | null)?.code;
@@ -977,6 +979,7 @@ export class BillPaymentResults {
     context: PaidTicketContext,
   ): Promise<void> {
     const { paidOn } = context;
+    if (payment && open.taken?.paymentId === payment.id) open.taken.onReceipt?.();
     const atCounter = payment !== null && this.#showCounterPaid(open, paidOn !== undefined);
     const split = atCounter && paidOn !== undefined;
     if (open.surface === "counter" && open.found === undefined && paidOn === undefined)

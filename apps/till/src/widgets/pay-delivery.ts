@@ -40,6 +40,12 @@ export class PayDelivery {
       : undefined;
   }
 
+  clear() {
+    this.#email = "";
+    this.#chosen = false;
+    this.#invalid = false;
+  }
+
   valid() {
     const address = this.recipient;
     if (address === undefined || isValidEmail(address)) return true;
