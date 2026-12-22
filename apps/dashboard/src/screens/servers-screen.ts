@@ -198,6 +198,9 @@ export class ServersScreen extends LitElement {
         text-align: end;
         text-wrap: wrap;
       }
+      .profile-wait {
+        min-block-size: var(--wt-tap-min);
+      }
       .target {
         margin: 0 0 var(--wt-space-3);
         font-weight: var(--wt-font-weight-bold);
@@ -871,7 +874,9 @@ export class ServersScreen extends LitElement {
                       this.#readHandoverProfile(this.handoverTarget!),
                     )
                   : this.handoverHasPassword === null
-                    ? firstReadNotice(this.#profileRead.view, readStateCopy(currentLocale()))
+                    ? html`<div class="profile-wait">
+                        ${firstReadNotice(this.#profileRead.view, readStateCopy(currentLocale()), undefined, true)}
+                      </div>`
                     : nothing
               }`
           : nothing
@@ -887,7 +892,7 @@ export class ServersScreen extends LitElement {
         >
         <wt-button
           data-test="confirm-handover"
-          aria-busy=${this.handoverHasPassword === null && !this.profileFailure ? "true" : nothing}
+          aria-label=${this.handoverHasPassword === null && !this.profileFailure ? `${t("servers.hand_over")} · ${readStateCopy(currentLocale()).waiting}` : nothing}
           variant=${this.handoverHasPassword ? "primary" : "secondary"}
           .loading=${this.handoverBusy}
           .disabled=${this.handoverBusy || !this.handoverHasPassword}

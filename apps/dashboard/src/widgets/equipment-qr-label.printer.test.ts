@@ -413,6 +413,17 @@ describe("Copy code", () => {
     return mounted.el;
   }
 
+  it("clears a refused copy when printing on this computer", async () => {
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error());
+    const el = await shown();
+    el.print = vi.fn();
+    q<WtButton>(el, "copy-equipment-code").click();
+    await expect.poll(() => error(el)).toBe("Could not copy the code.");
+    choose(el, "this-computer");
+    await el.updateComplete;
+    expect(error(el)).toBe("");
+  });
+
   it("copies the visible code and explains a refused clipboard", async () => {
     const copy = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
     const el = await shown();

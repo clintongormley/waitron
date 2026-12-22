@@ -564,7 +564,8 @@ it("ignores a failed profile read for a spare whose dialog was closed", async ()
   q(q(el, "wt-data-table"), '[data-test="handover-new"]').click();
   await el.updateComplete;
   const confirm = q(el, "[data-test=confirm-handover]");
-  expect(confirm.getAttribute("aria-busy")).toBe("true");
+  await el.updateComplete;
+  expect(q(confirm, "button").getAttribute("aria-label")).toContain("Still waiting for the box");
   const top = confirm.getBoundingClientRect().top;
   await expect
     .poll(() => q(el, "[data-test=handover-dialog] [data-stage=waiting]")?.checkVisibility(), {
@@ -573,6 +574,14 @@ it("ignores a failed profile read for a spare whose dialog was closed", async ()
     .toBe(true);
   expect(q(el, "[data-test=handover-dialog] wt-placeholder")).toBeNull();
   expect(confirm.getBoundingClientRect().top).toBeCloseTo(top, 0);
+  const notice = q(el, "[data-test=handover-dialog] [data-stage=waiting]").getBoundingClientRect();
+  expect(
+    q(q(el, "[data-test=handover-dialog]"), "h2").getBoundingClientRect().bottom,
+  ).toBeLessThanOrEqual(notice.top);
+  for (const paragraph of el.shadowRoot!.querySelectorAll("[data-test=handover-dialog] p")) {
+    const rect = paragraph.getBoundingClientRect();
+    expect(rect.bottom <= notice.top || rect.top >= notice.bottom).toBe(true);
+  }
   const handoverDialog = () =>
     q(el, "[data-test=handover-dialog]") as HTMLElement & { open: boolean };
   const closed = new Promise((resolve) =>

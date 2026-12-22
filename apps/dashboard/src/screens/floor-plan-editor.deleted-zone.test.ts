@@ -168,6 +168,27 @@ it("a plan read that finishes after deletion cannot reopen the same owner", asyn
   expect(editor.shadowRoot!.querySelector("wt-floor-plan-canvas")).toBeNull();
   expect(app.leave.coordinator.isDirty()).toBe(false);
 });
+it("names separate zone and layout failures and retries both", async () => {
+  history.replaceState(null, "", "/floor-plan/set/s1/zone/z1");
+  app = document.createElement("deleted-floor-owner-app") as App;
+  app.read.mockRejectedValueOnce({ code: "server.internal" });
+  document.body.append(app);
+  await app.updateComplete;
+  const root = app.shadowRoot!.querySelector("dashboard-floor-plan-editor")!.shadowRoot!;
+  await expect.poll(() => root.textContent).toContain("The floor plan could not be loaded.");
+  app.api.listZones = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "server.internal" })
+    .mockResolvedValue(app.zones);
+  app.live.invalidate([{ type: "floor_zones" }]);
+  await expect.poll(() => root.querySelectorAll("[data-first-read-failed]").length).toBe(2);
+  expect(root.textContent).toContain("The zones could not be loaded.");
+  expect(root.textContent).toContain("The floor plan could not be loaded.");
+  root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+  await expect.poll(() => root.querySelector("wt-floor-plan-canvas")).not.toBeNull();
+  expect(root.querySelector("[data-first-read-failed]")).toBeNull();
+});
+
 it.each([false, true])(
   "zone-watch recovery clears its read failure and preserves a newer action refusal (%s)",
   async (action) => {

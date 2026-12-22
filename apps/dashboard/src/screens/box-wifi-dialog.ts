@@ -20,7 +20,7 @@ import type { DashboardApi } from "../api/client.js";
 import type { BoxWifiNetwork } from "../api/servers-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import "@waitron/ui/src/components/wt-placeholder.js";
-import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
+import { firstReadNotice, holdRetryFocus } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { currentLocale, passwordVisibility, t } from "../i18n/t.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
@@ -149,12 +149,10 @@ export class BoxWifiDialog extends LitElement {
       }
     } catch (error) {
       if (generation === this.#generation) {
-        const focused = this.shadowRoot?.activeElement?.matches("[data-test=wifi-scan-again]");
+        const button = this.renderRoot.querySelector("[data-test=wifi-scan-again]");
+        const restore = button && holdRetryFocus(button);
         this.scanFailure = { error };
-        if (focused) {
-          await this.updateComplete;
-          this.renderRoot.querySelector<HTMLElement>("[data-first-read-retry]")?.focus();
-        }
+        restore?.();
       }
     } finally {
       if (generation === this.#generation) this.scanning = false;

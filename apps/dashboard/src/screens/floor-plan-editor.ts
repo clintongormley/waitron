@@ -1365,7 +1365,7 @@ export class FloorPlanEditor extends LitElement {
 
   override render() {
     const zones = this.#queries.anyFailure?.error;
-    const failure = isUnreachableReadError(zones) ? zones : (this.readError ?? zones);
+    const failure = this.readError ?? zones;
     const save = saveActionState(this.#scope);
     const history = this.#history;
     // On a phone an empty cancel slot would still take a gap the row lacks room for.
@@ -1468,9 +1468,23 @@ export class FloorPlanEditor extends LitElement {
               ? html`<div data-load-error>${formMessage(codeMessage(this.loadError))}</div>`
               : failure === undefined
                 ? nothing
-                : html`<div class="read-error" data-load-error>
-                    ${dashboardReadNotice(failure, this.#retry, t(this.readError === undefined ? "floor_plan_editor.zones_error" : "floor_plan_editor.load_error"))}
-                  </div>`
+                : html`
+                    ${
+                      this.readError !== undefined
+                        ? html`<div class="read-error" data-load-error>
+                            ${dashboardReadNotice(this.readError, this.#retry, t("floor_plan_editor.load_error"))}
+                          </div>`
+                        : nothing
+                    }
+                    ${
+                      zones !== undefined &&
+                      !(isUnreachableReadError(zones) && isUnreachableReadError(this.readError))
+                        ? html`<div class="read-error" data-load-error>
+                            ${dashboardReadNotice(zones, this.#retry, t("floor_plan_editor.zones_error"))}
+                          </div>`
+                        : nothing
+                    }
+                  `
           }
           ${this.draft ? this.#body(this.draft) : this.loadError === null && failure === undefined ? this.#opening.render() : nothing}
         </div>

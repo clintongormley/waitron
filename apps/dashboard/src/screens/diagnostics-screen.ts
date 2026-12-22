@@ -1,3 +1,4 @@
+import { holdRetryFocus } from "@waitron/ui/src/first-read-notice.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -219,15 +220,14 @@ export class DiagnosticsScreen extends LitElement {
           this.descriptions = undefined;
           this.reviewFailure = undefined;
         } else {
-          const focused = this.shadowRoot?.activeElement?.matches("[data-description-refresh]");
+          const button = this.renderRoot.querySelector("[data-description-refresh]");
+          const restore = button && holdRetryFocus(button);
           this.reviewFailure = { error };
-          if (focused) {
-            await this.updateComplete;
-            this.renderRoot.querySelector<HTMLElement>("[data-first-read-retry]")?.focus();
-          }
+          restore?.();
         }
       }
     } finally {
+      this.#reviewRead = undefined;
       this.reviewBusy = false;
     }
   }
@@ -289,7 +289,8 @@ export class DiagnosticsScreen extends LitElement {
           : html`<wt-button
               data-description-refresh
               variant="secondary"
-              ?loading=${this.reviewBusy}
+              ?loading=${!!this.#reviewRead}
+              ?disabled=${this.reviewBusy && !this.#reviewRead}
               @click=${this.#loadDescriptions}
               >${t("problem_report.review_refresh")}</wt-button
             >`

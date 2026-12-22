@@ -879,6 +879,10 @@ it("sends one decision when the button is pressed twice before the screen redraw
   send.click();
   send.click();
   expect(decideProblemDescription).toHaveBeenCalledOnce();
+  await el.updateComplete;
+  const refresh = q(el, "[data-description-refresh]")!;
+  expect(refresh.hasAttribute("loading")).toBe(false);
+  expect(refresh.hasAttribute("disabled")).toBe(true);
 });
 
 it.each([
