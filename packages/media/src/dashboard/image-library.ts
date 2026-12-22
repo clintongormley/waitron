@@ -1,7 +1,6 @@
 import {
   photoHref,
   imagePath,
-  previewOnSpace,
   followPhoto,
   SHOW_OPTIONS,
   usageHref,
@@ -45,6 +44,7 @@ import {
   draftScopeFor,
   leftToBrowser,
   navigationGuardFor,
+  pressLinkOnSpace,
   saveActionState,
 } from "@waitron/ui";
 import type {
@@ -1425,7 +1425,7 @@ export class ImageLibrary extends LitElement {
                 class="thumb"
                 data-test=${`preview-${image.id}`}
                 aria-label=${`${t("image.preview_open")}: ${name}`}
-                @keydown=${previewOnSpace}
+                @keydown=${pressLinkOnSpace}
                 @click=${(event: MouseEvent) => followPhoto(event, () => this.#openPhoto(image))}
               >
                 <img

@@ -156,13 +156,6 @@ export function routeCellAt(model: RoutingModel, word: string): CellAddress | un
     : { row, zoneId };
 }
 
-/** A link opens on Enter alone; a cell also opens on Space, as a button does. */
-export function pressLinkOnSpace(event: KeyboardEvent): void {
-  if (event.key !== " " || !(event.target instanceof HTMLAnchorElement)) return;
-  event.preventDefault();
-  event.target.click();
-}
-
 export interface PeriodLineText {
   readonly periodIds: readonly string[];
   readonly target: RouteTarget;

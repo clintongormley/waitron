@@ -1325,7 +1325,7 @@ describe("venue-routing-grid", () => {
         },
       });
 
-    it("makes the whole cell the button, with a warning, a refusal or a repair note under the station", async () => {
+    it("makes the whole cell the link, with a warning, a refusal or a repair note under the station", async () => {
       const { el } = await warned();
       for (const [grid, row, zone] of [
         [el, "c:drinks", "every"],
@@ -1508,7 +1508,7 @@ describe("venue-routing-grid", () => {
             : stored,
         ),
       });
-      /** The button's lines and marks, in the order drawn. */
+      /** The link's lines and marks, in the order drawn. */
       const drawn = (el: RoutingGrid, row: string, zone: string) =>
         [...combo(el, row, zone)!.querySelectorAll(".line, [data-test='period-flag']")].map(
           (node) => `${node.matches(".line") ? "line" : "flag"}: ${node.textContent!.trim()}`,

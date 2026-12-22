@@ -7214,6 +7214,16 @@ describe("dashboard URL navigation", () => {
     expect(navigationGuardFor(window)!.hasPendingNavigation).toBe(false);
   });
 
+  it("a link from one routing cell to another opens the second and keeps its address", async () => {
+    const el = await mountWithGrill(drinksCell, true);
+    await expect.poll(() => cellEditor(el)).not.toBeNull();
+    const next = "/prep-stations/view/routing/cell/default";
+    await navigationGuardFor(window)!.write(new URL(next, location.href));
+    await expect.poll(() => cellEditor(el)?.cell?.address.row).toEqual({ kind: "all" });
+    await flush(el);
+    expect(location.pathname).toBe(next);
+  });
+
   it("leaving Prep stations from a routing cell's address does not bring the cell back", async () => {
     const el = await mountWithGrill(drinksCell);
     await expect.poll(() => cellEditor(el)).not.toBeNull();

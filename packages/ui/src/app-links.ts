@@ -6,6 +6,13 @@ export function leftToBrowser(event: MouseEvent): boolean {
   return event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey;
 }
 
+/** A link opens on Enter alone; with this as its `keydown` it opens on Space too, as a button does. */
+export function pressLinkOnSpace(event: KeyboardEvent): void {
+  if (event.key !== " " || !(event.target instanceof HTMLAnchorElement)) return;
+  event.preventDefault();
+  event.target.click();
+}
+
 /** Opens a click on a same-origin link accepted by `isAppPath` inside `host` with `open` instead of
  * the browser, and returns the function that stops it. Listening in the capture phase, this runs
  * before an anchor's own click handler. Put `data-own-click` on the anchor, or on the element

@@ -1,10 +1,17 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
+import { ref } from "lit/directives/ref.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { currentLocale, subscribeLocale } from "@waitron/dashboard-kit";
 import { isStationColour, type StationColour } from "@waitron/shared";
-import { ChangeObserver, baseStyles, itemEditLink, visuallyHiddenStyles } from "@waitron/ui";
+import {
+  ChangeObserver,
+  baseStyles,
+  itemEditLink,
+  pressLinkOnSpace,
+  visuallyHiddenStyles,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -42,7 +49,6 @@ import {
   highlighted,
   matchCount,
   offeredPeriods,
-  pressLinkOnSpace,
   pruneExpanded,
   routeCellPath,
   routingLookups,
@@ -993,13 +999,14 @@ export class RoutingGrid extends LitElement {
     )?.focus();
   }
 
-  #placeRefusal(event: Event): void {
-    const heading = this.shadowRoot!.querySelector("thead")!.offsetHeight;
-    (event.currentTarget as HTMLElement).style.setProperty(
+  readonly #headingSize = new ResizeObserver(([entry]) =>
+    this.shadowRoot!.querySelector("slot")!.style.setProperty(
       "--wt-floating-refusal-offset",
-      `calc(${heading}px + var(--wt-space-1))`,
-    );
-  }
+      `calc(${(entry!.target as HTMLElement).offsetHeight}px + var(--wt-space-1))`,
+    ),
+  );
+  readonly #observeHeading = (heading?: Element): void =>
+    heading ? this.#headingSize.observe(heading) : this.#headingSize.disconnect();
 
   #search(): RoutingSearch | undefined {
     const { query, searchOpen: open } = this;
@@ -1149,6 +1156,7 @@ export class RoutingGrid extends LitElement {
       @wt-change=${(event: CustomEvent<{ value: string }>) => {
         event.stopPropagation();
         this.period = event.detail.value === "" ? null : event.detail.value;
+        this.#emit("wt-filter-change", { filters: { period: event.detail.value } });
       }}
     ></wt-combobox>`;
   }
@@ -1189,7 +1197,7 @@ export class RoutingGrid extends LitElement {
         >${search === undefined ? "" : matchCount(search.count)}</span
       >
       ${this.#key(model)}
-      <slot name="row-refusal" @slotchange=${this.#placeRefusal}></slot>
+      <slot name="row-refusal"></slot>
       <div
         class="scroll"
         data-test="grid-scroll"
@@ -1203,7 +1211,7 @@ export class RoutingGrid extends LitElement {
           aria-label=${t("routing.grid")}
           style=${styleMap({ "--routing-zones": String(zones.length) })}
         >
-          <thead>
+          <thead ${ref(this.#observeHeading)}>
             <tr>
               <th scope="col">
                 <span class="long-heading">${t("routing.row_heading")}</span>

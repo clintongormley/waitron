@@ -3641,6 +3641,18 @@ describe("Routing grid", () => {
   describe("a cell's address", () => {
     const routes = "/prep-stations/view/routing";
     const at = (word: string) => `${routes}/cell/${encodeURIComponent(word)}`;
+    const goTo = (word: string) => {
+      history.replaceState(null, "", at(word));
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    };
+    const searchFor = (el: PrepStationsScreen, words: string) => {
+      const box = gridOf(el).shadowRoot!.querySelector("wt-input[name=search]")!;
+      return userEvent.fill(box.shadowRoot!.querySelector("input")!, words);
+    };
+    const pick = (root: ShadowRoot, name: string, value: string) =>
+      root
+        .querySelector(`wt-combobox[name=${name}]`)!
+        .dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
     const routeBox = (el: PrepStationsScreen) =>
       gridOf(el).querySelector<HTMLElementTagNameMap["wt-banner"]>('[slot="row-refusal"] wt-banner')
         ?.message;
@@ -3690,14 +3702,13 @@ describe("Routing grid", () => {
         expect(link.isConnected).toBe(true);
         expect(back).not.toHaveBeenCalled();
         expect(push).not.toHaveBeenCalled();
-        history.replaceState(null, "", at("c:cocktails|terrace"));
-        window.dispatchEvent(new PopStateEvent("popstate"));
+        goTo("c:cocktails|terrace");
         await expect.poll(() => cellEditor(el)).not.toBeNull();
       },
     );
 
     it.each(["row", "zone"])(
-      "a refresh that removes the %s closes the editor and clears the address",
+      "a refresh that removes the %s closes the editor, clears the address and says so",
       async (gone) => {
         const next = gridView();
         if (gone === "row") next.routing.products = [];
@@ -3707,9 +3718,10 @@ describe("Routing grid", () => {
         history.replaceState(null, "", at("p:bread|terrace"));
         const { el } = await mountGrid({ liveData, load });
         await expect.poll(() => cellEditor(el)).not.toBeNull();
+        Object.assign(el, { cellRefusal: { address: cellEditor(el)!.cell!.address, message: "" } });
         liveData.invalidate([{ type: "kitchen_stations", id: "bar" }]);
         await closed(el);
-        expect(routeBox(el)).toBeUndefined();
+        await expect.poll(() => routeBox(el)).toBe(goneLine);
       },
     );
 
@@ -3731,7 +3743,7 @@ describe("Routing grid", () => {
 
     it("a click outside Prep stations' own address opens the editor and writes no address", async () => {
       const { el } = await mountGrid();
-      history.replaceState(null, "", "/elsewhere");
+      history.replaceState(null, "", "/elsewhere/cell/other");
       const push = vi.spyOn(history, "pushState");
       cellCombo(el, "c:drinks", "every").button().click();
       await expect.poll(() => cellEditor(el)).not.toBeNull();
@@ -3742,6 +3754,7 @@ describe("Routing grid", () => {
     it.each([
       ["a gone row", "c:ghost|every", goneLine, "a cell opens"],
       ["a gone zone", "c:drinks|ghost", goneLine, "a search starts"],
+      ["a gone product", "p:ghost|every", goneLine, "a period is chosen"],
       [
         "the default without permission",
         "default",
@@ -3751,6 +3764,8 @@ describe("Routing grid", () => {
     ])("%s (%s) says %s until %s", async (_, word, line, until) => {
       const load = gridView();
       load.routing.canMakeDefault = word !== "default";
+      const dining = { departmentId: "dining", departmentName: "Dining", colour: "blue" as const };
+      load.routing.periods = [{ id: "lunch", name: "Lunch", ...dining, productIds: [] }];
       history.replaceState(null, "", at(word));
       const push = vi.spyOn(history, "pushState");
       const { el } = await mountGrid({ load: vi.fn().mockResolvedValue(load) });
@@ -3758,19 +3773,17 @@ describe("Routing grid", () => {
       expect(cellEditor(el)).toBeNull();
       expect(location.pathname).toBe(routes);
       expect(push).not.toHaveBeenCalled();
-      const heading = gridOf(el).shadowRoot!.querySelector("thead")!.getBoundingClientRect();
-      const box = gridOf(el).querySelector("wt-banner")!.getBoundingClientRect();
-      expect(box.top - heading.bottom).toBeGreaterThanOrEqual(0);
-      expect(box.top - heading.bottom).toBeLessThan(8);
+      const heading = gridOf(el).shadowRoot!.querySelector("thead")!;
+      const box = gridOf(el).querySelector("wt-banner")!;
+      const gap = () => box.getBoundingClientRect().top - heading.getBoundingClientRect().bottom;
+      const justBelow = (px: number) => px >= 0 && px < 8;
+      await expect.poll(gap).toSatisfy(justBelow);
+      heading.querySelector("th")!.style.height = "160px";
+      await expect.poll(gap).toSatisfy(justBelow);
 
       if (until === "a cell opens") cellCombo(el, "c:drinks", "every").button().click();
-      else if (until === "a search starts")
-        await userEvent.fill(
-          gridOf(el)
-            .shadowRoot!.querySelector("wt-input[name=search]")!
-            .shadowRoot!.querySelector("input")!,
-          "d",
-        );
+      else if (until === "a search starts") await searchFor(el, "d");
+      else if (until === "a period is chosen") pick(gridOf(el).shadowRoot!, "period", "lunch");
       else
         el.shadowRoot!.querySelector("wt-tabs")!.dispatchEvent(
           new CustomEvent("wt-tab-change", { detail: { value: "stations" } }),
@@ -3778,16 +3791,36 @@ describe("Routing grid", () => {
       await expect.poll(() => routeBox(el)).toBeUndefined();
     });
 
+    it.each(["", "food", "zzz"])(
+      "a link from a changed cell to another, with '%s' searched for, opens it fresh and keeps its address",
+      async (query) => {
+        history.replaceState(null, "", routes);
+        const { el } = await mountGrid();
+        await searchFor(el, query);
+        goTo("c:drinks|every");
+        await expect.poll(() => cellEditor(el)).not.toBeNull();
+        await cellEditor(el)!.updateComplete;
+        pick(cellEditor(el)!.shadowRoot!, "target", "station:kitchen");
+        expect(cellEditor(el)!.dirty).toBe(true);
+        goTo("c:food|every");
+        await expect.poll(() => cellEditor(el)?.cell?.label).toContain("Food");
+        await settle(el);
+        expect(cellEditor(el)!.dirty).toBe(false);
+        expect(cellEditor(el)!.shadowRoot!.querySelector<WtCombobox>("[name=target]")!.value).toBe(
+          "station:bar",
+        );
+        expect(location.pathname).toBe(at("c:food|every"));
+      },
+    );
+
     it("a link to a gone cell closes the open editor, and a good one clears the old line", async () => {
       history.replaceState(null, "", at("c:drinks|every"));
       const { el } = await mountGrid();
       await expect.poll(() => cellEditor(el)).not.toBeNull();
-      history.replaceState(null, "", at("c:ghost|every"));
-      window.dispatchEvent(new PopStateEvent("popstate"));
+      goTo("c:ghost|every");
       await expect.poll(() => routeBox(el)).toBe(goneLine);
       await closed(el);
-      history.replaceState(null, "", at("c:food|every"));
-      window.dispatchEvent(new PopStateEvent("popstate"));
+      goTo("c:food|every");
       await expect.poll(() => cellEditor(el)).not.toBeNull();
       expect(routeBox(el)).toBeUndefined();
     });
@@ -4963,6 +4996,7 @@ describe("Routing grid", () => {
       expect(a.setCell).not.toHaveBeenCalled();
       expect(q(el, '[data-test="routing-preview"]')).toBeNull();
       expect(await gridMessage(el)).toBe(message);
+      expect(gridOf(el).querySelector("wt-banner")).toBeNull();
       expect(pageAlert(el)).toBe("");
       expect(shownTargets(el)).not.toContain("station:kitchen");
       for (const outcome of ["fails", "succeeds"]) {
@@ -5012,6 +5046,7 @@ describe("Routing grid", () => {
     expect(await gridMessage(el)).toBe(
       "Your choice was not saved: its zone is no longer in the grid.",
     );
+    expect(gridOf(el).querySelector("wt-banner")).toBeNull();
     expect(a.preview).not.toHaveBeenCalled();
     expect(pageAlert(el)).toBe("");
   });

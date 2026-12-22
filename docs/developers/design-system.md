@@ -486,7 +486,8 @@ that support browser link dragging. If the row has its own drag or hold action, 
 `draggable: false` and turn off the browser's long-press link menu. Pass `disabled` when the action is busy.
 The dashboard routes a plain click through its navigation guard. Put `data-own-click` on a link
 or on the `wt-button` that draws it when your screen handles a plain click itself. In that handler,
-use `leftToBrowser` to leave modified clicks to the browser.
+use `leftToBrowser` to leave modified clicks to the browser. Where a link stands in
+for a button, pass `pressLinkOnSpace` to its `keydown` so Space opens it too.
 
 ### Invoice page images
 

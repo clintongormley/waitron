@@ -208,7 +208,7 @@ export class PrepStationsScreen extends LitElement {
   blocksNavigation(): false | Promise<void> {
     return this.#pendingLinkedSave ?? false;
   }
-  /** Holds Back until the write settles. */
+  /** Holds navigation until `write` settles, including a cell choice's preview. */
   async #holdNavigation(write: Promise<void>) {
     this.#pendingLinkedSave ??= write;
     try {
@@ -227,7 +227,8 @@ export class PrepStationsScreen extends LitElement {
       const cell = requested === "routing" ? this.#url.read("cell") : null;
       if (cell !== this.#addressCell) {
         this.#addressCell = this.#linkedCell = cell;
-        this.#closeCellEditor();
+        // Another cell's editor replaces this one; closing it first would clear the new address.
+        if (cell === null) this.#closeCellEditor();
         this.requestUpdate();
       }
       this.#url.write({ dashboard: "prep-stations", view: this.tab, station: id, cell }, true);
@@ -441,16 +442,23 @@ export class PrepStationsScreen extends LitElement {
     }
     this.routeFailure = t(denied ? "special.view_denied" : "routing.target_unavailable");
     this.#addressCell = null;
+    this.#closeCellEditor();
     void this.#url.write({ cell: null }, true);
   }
   #cellOpened(address: CellAddress) {
     this.routeFailure = "";
+    if (this.#url.read("dashboard") !== "prep-stations") return;
     this.#addressCell = routeCellWord(address);
     void this.#cellHistory.push(this.#addressCell);
   }
   #closeCellAddress() {
     const word = this.#addressCell;
     if (word === null) return;
+    // A choice being saved, or one dropped with its row or zone, is not reported here.
+    const dropped = this.cellRefusal === this.#droppedRefusal ? this.cellRefusal : null;
+    const told = this.cellChoice ?? dropped;
+    if (!(told && routeCellWord(told.address) === word) && !routeCellAt(this.view!.routing, word))
+      this.routeFailure = t("routing.target_unavailable");
     // A held Back takes the cell out of the address itself; closing it too would go back twice.
     if (!navigationGuardFor(window)?.hasPendingNavigation) void this.#cellHistory.close(word);
     // A standalone address replacement doesn't notify the screen.

@@ -192,7 +192,8 @@ Every zone.
 - The preview needs the server to count moves for a default change: extend `previewRoutingChange`
   (`packages/venue-service/src/routing-store.ts`) or add a sibling, reusing its move calculation.
 - Today the top-left cell is drawn as text, not a button (`#defaultCell`). It becomes a button only
-  with `canMakeDefault`; without it, it stays text.
+  with `canMakeDefault`; without it, it stays text. _22 December 2026: every cell a person can open is now a
+  link; see the PR 3 section of the [links plan](../plans/2026-12-21-a2230-links.md)._
 
 ### 4d. The cell editor
 
