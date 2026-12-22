@@ -514,7 +514,7 @@ export const galicianCorrections = {
   "settlement.closing_prints": "Ao pechar, imprímese o tícket se non o envías por correo.",
   "settlement.closing_prints_no_email": "Ao pechar, imprímese o tícket.",
   "settlement.closing_switched_off":
-    "{printer} está apagada. O tícket imprimirase cando se volva acender.",
+    "{printer} está desactivada. O tícket imprimirase cando se reactive.",
   "settlement.document": "Documento para o cliente",
   "settlement.done": "Feito",
   "settlement.full_invoice": "Factura completa",

@@ -177,7 +177,7 @@ export const firstHourStrings = {
     confirmWhyProceedServer:
       "O servidor non puido comprobar a hora por internet. Comproba que a hora do servidor que se amosa é correcta antes de premer Continúa.",
     secondClockDo:
-      "Deixa que o servidor axuste o reloxo por internet ou abre esta páxina nun móbil ou nunha caixa da rede do local e introduce o contrasinal de configuración.",
+      "Deixa que o servidor axuste o reloxo por internet ou abre esta páxina nun móbil ou nun punto de venda da rede do local e introduce o contrasinal de configuración.",
     secondClockEnds:
       "A configuración continuará automaticamente cando o servidor axuste o reloxo por internet ou no móbil se continúas desde alí.",
     next: "Paquete de recuperación",

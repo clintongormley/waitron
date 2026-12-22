@@ -139,7 +139,7 @@ export const MODULE_LABELS = {
     "modules.turn_on": "Activa",
     "modules.turn_off": "Desactiva",
     "modules.off_explanation":
-      "Impide engadir lectores deste provedor. As credenciais gardadas seguen dispoñibles para os pagamentos anteriores e os seus reembolsos.",
+      "Impide engadir lectores deste provedor. As credenciais gardadas seguen dispoñibles para os pagamentos anteriores e as súas devolucións.",
     "modules.on_explanation":
       "Permite engadir lectores deste provedor. Se cómpre, configura as credenciais por separado.",
     "modules.remove_readers": "Estes lectores de tarxetas seguen activados:",
@@ -148,7 +148,7 @@ export const MODULE_LABELS = {
     "modules.bookings_explanation":
       "Garda o cambio e abre Estado do servidor en Sistema. Cando poidas interromper o servizo, escolle Reinicia o servidor. As reservas consérvanse. Os puntos de venda volven conectarse. Se envías pratos a unha estación durante o reinicio, pode que teñas que envialos de novo.",
     "modules.payments_explanation":
-      "Desactiva primeiro todos os provedores de tarxetas. Garda o cambio e abre Estado do servidor en Sistema para reiniciar cando poidas interromper o servizo. Os pagamentos anteriores e os seus reembolsos seguen dispoñibles. Tras o reinicio desactívase o cobro con lectores conectados. Os puntos de venda volven conectarse. Se envías pratos a unha estación durante o reinicio, pode que teñas que envialos de novo.",
+      "Desactiva primeiro todos os provedores de tarxetas. Garda o cambio e abre Estado do servidor en Sistema para reiniciar cando poidas interromper o servizo. Os pagamentos anteriores e as súas devolucións seguen dispoñibles. Tras o reinicio desactívase o cobro con lectores conectados. Os puntos de venda volven conectarse. Se envías pratos a unha estación durante o reinicio, pode que teñas que envialos de novo.",
     "modules.workforce_es_explanation":
       "Garda o cambio e abre Estado do servidor en Sistema para reiniciar cando poidas interromper o servizo. Mentres o módulo estea desactivado non estarán dispoñibles as comprobacións laborais españolas nin a exportación española do rexistro horario. As quendas e as fichaxes seguen dispoñibles. A descarga de datos persoais conserva as fichaxes en JSON, pero omite os ficheiros PDF e Excel do rexistro horario en formato español. Os puntos de venda volven conectarse. Se envías pratos a unha estación durante o reinicio, pode que teñas que envialos de novo.",
     "modules.guide": "Como configurar os módulos",

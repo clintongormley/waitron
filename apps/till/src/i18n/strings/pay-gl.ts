@@ -325,7 +325,7 @@ export const galicianPay = {
   "equipment.nfc_allow": "Permite o NFC",
   "equipment.receipt": "Impresora de tíckets",
   "equipment.scan_qr": "Escanea o código QR",
-  "equipment.switched_off": "{item} está apagado",
+  "equipment.switched_off": "{item} está desactivado",
   "equipment.take": "Colle o equipamento",
   "equipment.take_question": "Coller {item} de {device}?",
   "equipment.take_question_person": "Coller {item} de {device} ({person})?",
@@ -410,13 +410,13 @@ export const galicianPay = {
   "paid.own_invoice_goes_to": "A factura propia vai a {printer}",
   "paid.own_invoice_no_printer":
     "Non se imprimiu a factura propia. Este dispositivo non ten asignada ningunha impresora de tíckets.",
-  "paid.own_invoice_printer_off": "Non se imprimiu a factura propia. {printer} está apagada.",
+  "paid.own_invoice_printer_off": "Non se imprimiu a factura propia. {printer} está desactivada.",
   "paid.own_invoice_sent": "Factura propia enviada a {printer}",
   "paid.own_receipt_after_card":
     "O tícket propio imprímese cando se completa o pagamento con tarxeta",
   "paid.own_receipt_no_printer":
     "Non se imprimiu o tícket propio. Este dispositivo non ten asignada ningunha impresora de tíckets.",
-  "paid.own_receipt_printer_off": "Non se imprimiu o tícket propio. {printer} está apagada.",
+  "paid.own_receipt_printer_off": "Non se imprimiu o tícket propio. {printer} está desactivada.",
   "paid.own_receipt_sent": "Tícket propio enviado a {printer}",
   "paid.pay_bill": "Cobra {bill}",
   "paid.pay_the_rest": "Cobra o resto\u00a0· {amount}",
@@ -441,7 +441,7 @@ export const galicianPay = {
   "pay_equipment.printer_none": "Sen impresora de tíckets. O tícket non se vai imprimir agora.",
   "pay_equipment.printer_placeholder": "Escolle unha impresora",
   "pay_equipment.printer_switched_off":
-    "{item} está apagada. O tícket imprimirase cando se acenda de novo.",
+    "{item} está desactivada. O tícket imprimirase cando se reactive.",
   "pay_equipment.qr": "QR",
   "pay_equipment.reader_gone": "{item} xa non está dispoñible",
   "pay_equipment.reader_placeholder": "Escolle o lector que tes na man",
