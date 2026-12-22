@@ -48,6 +48,7 @@ export interface FirstSetupOwnership {
   ownerGeneration: number;
 }
 export interface FirstSetupStatus {
+  busy?: boolean;
   claimed: boolean;
   conflict?: boolean;
   resolution?: boolean;

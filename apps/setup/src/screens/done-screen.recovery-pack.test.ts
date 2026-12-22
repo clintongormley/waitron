@@ -232,19 +232,22 @@ vi.mock("@waitron/dashboard-kit/src/replacement-pack.js", () => ({ replacementPa
 
 it("asks again after a refusal and hands over the confirmed replacement on Setup", async () => {
   const email = "admin@example.test";
+  let release!: () => void;
+  const retry = new Promise<void>((resolve) => {
+    release = resolve;
+  });
   const signOut = vi
     .fn()
     .mockImplementationOnce(async () => {
       keyAtLogout = text(el, "[data-test=master-key]");
       throw new TypeError("offline");
     })
-    .mockResolvedValueOnce(undefined);
+    .mockReturnValueOnce(retry);
   let keyAtLogout: string | undefined;
   const make = vi
     .mocked(replacementPack)
     .mockClear()
     .mockRejectedValueOnce({ code: "password.invalid" })
-
     .mockResolvedValueOnce({
       signOut,
       masterKey: { key: KEY, name: KEY_NAME },
@@ -267,6 +270,9 @@ it("asks again after a refusal and hands over the confirmed replacement on Setup
   await expect.poll(() => keyAtLogout).toBe(KEY);
   expect(el.shadowRoot!.querySelector("wt-form-actions")?.error).toBe("Sign-out failed.");
   q(el, "[data-test=sign-out]")!.click();
+  await el.updateComplete;
+  expect(q(el, "[data-test=sign-out]")).toHaveProperty("loading", true);
+  release();
   await expect.poll(() => q(el, "[data-test=sign-out]")).toBeNull();
   expect(signOut).toHaveBeenCalledTimes(2);
   expect(make).toHaveBeenCalledTimes(2);
@@ -297,6 +303,7 @@ it("marks the required password and clears the error when typing", async () => {
   q(el, "[data-test=make-pack]")!.click();
   await el.updateComplete;
   expect(field.error).toBe("Enter your password.");
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(field);
   expect(field.required).toBe(true);
   expect(field.name).toBe("password");
   expect(el.shadowRoot!.querySelector("wt-form-actions")?.error).toBe("");
@@ -326,6 +333,9 @@ it("explains why the password needs a secure connection and links to it", async 
   field.value = "typed";
   q(el, "[data-test=make-pack]")!.click();
   await expect.poll(() => q(el, 'a[href="/setup/connection"]')).toBeTruthy();
+  await userEvent.fill(field.shadowRoot!.querySelector("input")!, "again");
+  await el.updateComplete;
+  expect(q(el, 'a[href="/setup/connection"]')).toBeTruthy();
   expect(el.shadowRoot!.querySelector("wt-form-actions")?.error).toBe(
     "Setup needs a secure connection to show your master key.",
   );

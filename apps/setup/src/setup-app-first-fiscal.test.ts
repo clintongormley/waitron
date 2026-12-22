@@ -1,5 +1,5 @@
 import replies from "../../../packages/fiscal-verifactu/src/testing/aeat-replies.json";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { applyTokens } from "@waitron/ui";
 import { VENUE_SETUP_COUNTRY_PACKS } from "@waitron/country-packs";
@@ -805,9 +805,16 @@ it.each(["committed", "publication"])(
 
 const activationReplies = [
   {
-    name: "publication finishes during the restart wait after a lost response",
+    name: "publication finishes after 90 seconds without leaving the waiting page",
     status: "publication",
-    finishes: true,
+    finishes: 90,
+    reply: () => Promise.reject(new TypeError("lost response")),
+    resultWords: "Recovery pack",
+  },
+  {
+    name: "publication finishes after 5 seconds without leaving the waiting page",
+    status: "publication",
+    finishes: 5,
     reply: () => Promise.reject(new TypeError("lost response")),
     resultWords: "Recovery pack",
   },
@@ -936,7 +943,7 @@ async function checkActivationReply(scenario: (typeof activationReplies)[number]
           return new Response(null, { status: 404 });
       }
       if (path.endsWith("/first-setup/status") && headers.has("X-Waitron-Setup-Owner"))
-        return Response.json({ claimed: true, state: retained });
+        return Response.json({ claimed: true, busy: "finishes" in scenario, state: retained });
     },
   });
   await liveVenue(app);
@@ -961,11 +968,37 @@ async function checkActivationReply(scenario: (typeof activationReplies)[number]
   if (status === "publication") {
     const waiting = await screen(app, "done");
     expect(waiting.shadowRoot!.textContent).not.toContain("Setup complete");
-    if ("finishes" in scenario) {
-      retained = { ...retained, status: "complete" };
-      await expect.poll(() => waiting.shadowRoot!.querySelector("wt-input")?.type).toBe("password");
-      expect(requests.filter((r) => r.path.endsWith("/provision"))).toHaveLength(1);
-      return;
+    Object.assign(waiting, { pollIntervalMs: 40 });
+    const elapsed = vi.spyOn(performance, "now");
+    const start = performance.now();
+    const polls = (suffix: string) => requests.filter((r) => r.path.endsWith(suffix)).length;
+    const checks = polls("/setup-api/status");
+    const reads = polls("/first-setup/status");
+    try {
+      elapsed.mockReturnValue(start + 5000);
+      await expect.poll(() => polls("/setup-api/status")).toBeGreaterThan(checks);
+      expect(waiting.shadowRoot!.textContent).toContain("Provisioning…");
+      if (!("finishes" in scenario) || scenario.finishes === 90) {
+        elapsed.mockReturnValue(start + 60000);
+        if ("finishes" in scenario) {
+          await expect.poll(() => polls("/first-setup/status")).toBeGreaterThan(reads + 1);
+          expect(waiting.isConnected).toBe(true);
+          expect(waiting.shadowRoot!.textContent).toContain("taking longer than usual");
+          elapsed.mockReturnValue(start + 90000);
+        } else {
+          await screen(app, "first-owner");
+        }
+      }
+      if ("finishes" in scenario) {
+        retained = { ...retained, status: "complete" };
+        await expect
+          .poll(() => waiting.shadowRoot!.querySelector("wt-input")?.type)
+          .toBe("password");
+        expect(polls("/provision")).toBe(1);
+        return;
+      }
+    } finally {
+      elapsed.mockRestore();
     }
     if ("offline" in scenario) {
       const interrupted = await screen(app, "first-owner");

@@ -1,6 +1,12 @@
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { TickingClock, submitOnEnter, baseStyles, pageTitleStyles } from "@waitron/ui";
+import {
+  TickingClock,
+  focusFirstInvalid,
+  submitOnEnter,
+  baseStyles,
+  pageTitleStyles,
+} from "@waitron/ui";
 import { formatAbsoluteTime } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-card.js";
@@ -415,7 +421,11 @@ export class SetupDoneScreen extends LitElement {
     const confirmationsBefore = this.#confirmations;
     try {
       await this.api.getStatus(signal);
-      if (this.replacementEmail && this.isConnected)
+      if (
+        this.replacementEmail &&
+        this.isConnected &&
+        performance.now() - this.#openedAt >= this.lostAfterMs
+      )
         this.dispatchEvent(new CustomEvent("setup-returned"));
     } catch (error) {
       const waiting = waitingForClock(error);
@@ -628,10 +638,10 @@ export class SetupDoneScreen extends LitElement {
   }
 
   async #signOut(signOut: () => Promise<void>): Promise<void> {
-    this.retrySignOut = undefined;
     this.makingPack = true;
     try {
       await signOut();
+      this.retrySignOut = undefined;
     } catch {
       this.retrySignOut = signOut;
     } finally {
@@ -645,6 +655,8 @@ export class SetupDoneScreen extends LitElement {
     const password = input.value;
     if (!password) {
       this.packError = "admin.password.error";
+      await this.updateComplete;
+      if (this.isConnected) void focusFirstInvalid(this.shadowRoot!);
       return;
     }
     input.value = "";
@@ -682,7 +694,7 @@ export class SetupDoneScreen extends LitElement {
         ?invalid=${this.packError === "admin.password.error"}
         error=${this.packError === "admin.password.error" ? t(this.packError) : ""}
         @wt-change=${() => {
-          this.packError = undefined;
+          if (this.packError === "admin.password.error") this.packError = undefined;
         }}
         autocomplete="current-password"
         .passwordVisibility=${passwordVisibility()}
@@ -737,6 +749,7 @@ export class SetupDoneScreen extends LitElement {
           ? html`<wt-form-actions .error=${t("done.pack.sign_out_failed")}>
               <wt-button
                 data-test="sign-out"
+                ?loading=${this.makingPack}
                 @click=${() => {
                   if (this.retrySignOut) void this.#signOut(this.retrySignOut);
                 }}
@@ -785,7 +798,7 @@ export class SetupDoneScreen extends LitElement {
       }
       <p class="intro restart-status" data-test="status" role="status">
         ${checking ? html`<wt-spinner decorative size="sm"></wt-spinner>` : nothing}
-        ${format(status, { address: location.origin })}
+        ${this.replacementEmail && status === "done.restarting" ? t("provisioning.busy") : format(status, { address: location.origin })}
       </p>
       ${
         this.cloudStaffEmailUnavailable

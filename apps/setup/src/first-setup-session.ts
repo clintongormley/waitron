@@ -393,7 +393,7 @@ export class FirstSetupSession {
     this.#attemptLock = undefined;
     this.#save();
   }
-  refresh(): Promise<void> {
+  refresh(): Promise<boolean> {
     return this.#run(async (current) => {
       this.#keyRefused = false;
       if (this.#saved!.owner !== undefined) {
@@ -410,13 +410,13 @@ export class FirstSetupSession {
         this.#repairPage = result?.resolution === true;
         if (result?.claimed && result.resolution === true && result.state === undefined) {
           this.#forgetOwner();
-          return;
+          return false;
         }
         if (result !== undefined) {
           if (!result.claimed || !result.state) failure("setup.attempt_conflict");
           this.#acceptState(result.state);
           this.#needsRefresh = false;
-          return;
+          return result.busy === true;
         }
         this.#keyRefused = true;
         this.#forgetOwner();
@@ -431,6 +431,7 @@ export class FirstSetupSession {
         this.#needsRefresh = false;
       }
       this.#save();
+      return false;
     });
   }
   #change(

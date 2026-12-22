@@ -2056,7 +2056,8 @@ export class SetupApp extends LitElement {
       const session = this.#firstSession!;
       let inspect = false;
       try {
-        await session.refresh();
+        const busy = await session.refresh();
+        if (waiting && busy) return;
       } catch (error) {
         if (session.state || !statusReadUnusable(error)) throw error;
         inspect = true;

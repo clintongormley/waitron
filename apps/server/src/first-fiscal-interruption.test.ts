@@ -304,12 +304,22 @@ it("retains a consumed uncertain assignment after rollback and refuses blind act
 });
 
 it("lets the original owner read completed outcome after a lost response without reopening activation", async () => {
-  const f = await fixture();
+  const app = new Hono();
+  const route = "/setup-api/first-setup/status";
+  let during, publicRead;
+  const f = await fixture(undefined, undefined, {
+    persistTrading: async () => {
+      during = await (await app.request(route, { headers: f.headers() })).json();
+      publicRead = await (await app.request(route)).json();
+    },
+  });
+  mountSetup(app, { environment: "production", firstFiscal: f.host }, () => {});
   await f.confirm();
   expect((await f.activate()).status).toBe(200);
-  const app = new Hono();
-  mountSetup(app, { environment: "production", firstFiscal: f.host }, () => {});
-  const actual = await app.request("/setup-api/first-setup/status", { headers: f.headers() });
+  expect(during).toMatchObject({ busy: true });
+  expect(publicRead).toEqual({ claimed: true });
+  const actual = await app.request(route, { headers: f.headers() });
+  expect(await actual.clone().json()).toMatchObject({ busy: false });
   expect(actual.status).toBe(200);
   expect((await actual.json()).state.status).toBe("complete");
   expect((await f.activate()).status).toBe(403);

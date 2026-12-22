@@ -494,7 +494,11 @@ export function mountSetupFirstFiscalApi(
         }
       }
       const state = await host.owner.status(firstFiscalOwner(c));
-      return c.json({ claimed: true, state: publicFirstSetupState(state) });
+      return c.json({
+        claimed: true,
+        busy: host.coordinator.busy(),
+        state: publicFirstSetupState(state),
+      });
     }),
   );
   app.post(`${root}/reconfirm`, (c) =>
