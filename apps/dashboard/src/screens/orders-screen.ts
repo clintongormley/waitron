@@ -61,7 +61,7 @@ import {
 } from "./orders-filter.js";
 import "../widgets/invoice-customer-dialog.js";
 import "../widgets/order-detail-dialog.js";
-import { mayPrintInvoice, mayReprint, mayReprintInWindow } from "../widgets/order-print-actions.js";
+import { mayPrintInvoice, mayReprint } from "../widgets/order-print-actions.js";
 import "../widgets/order-reprint-dialog.js";
 import { titleRowStyles } from "../widgets/title-row.js";
 
@@ -787,7 +787,7 @@ export class OrdersScreen extends LitElement {
         .orderId=${detailOrderId}
         .listFailure=${inWindow && failure ? { ...failure, retry: this.#retry.start } : undefined}
         .opener=${this.#detailOpener}
-        .mayReprint=${mayReprintInWindow}
+        .mayReprint=${mayReprint}
         .mayExport=${this.canExport}
         .canInspectInvoices=${this.canInspectInvoices}
         @order-reprint=${(event: CustomEvent<{ row: OrderRowDto }>) => {

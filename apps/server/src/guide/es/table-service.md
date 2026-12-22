@@ -423,7 +423,7 @@ espera a una impresora de tickets desactivada se imprime cuando vuelves a activa
 **Imprimir en otra impresora** en la [Cola de impresión](printers.md#print-queue).
 El aviso de una corrección de ticket, una corrección de ticket por sustitución, un ticket de anulación o
 un abono de un ticket no tiene botón: abre el documento en **Buscar cuenta o ticket** en una caja para
-imprimirlo. Cada aviso desaparece cuando se imprime su documento o, si esperaba a una impresora
+imprimirlo. Cada aviso desaparece cuando su documento se imprime o se envía por correo o, si esperaba a una impresora
 desactivada, cuando vuelves a activarla o lo envías a otra desde la Cola de impresión.
 
 Si usas **Dar por pagado** y el ticket no se puede imprimir ni enviar por correo, también recibes un
@@ -450,7 +450,7 @@ Si tienes acceso a **Facturas**, pulsa un número de factura en **Ver detalle** 
 previa sobre la lista de facturas de su fecha de emisión. También puedes abrirlo en otra pestaña.
 
 Para obtener un documento más tarde, abre **Pedidos** en el panel y elige **Imprimir…**
-en la cuenta. Para el pago de una reserva, pulsa su fila y elige **Imprimir…** en **Ver detalle**.
+en la cuenta o en el pago de la reserva.
 Para una factura completa, elige **Ticket** para papel de tickets o **Factura** para
 la lista mixta de impresoras; ambos conservan la factura y el cliente registrados. Una factura
 simplificada abre directamente sus impresoras de tickets. Espera a que termine cualquier original

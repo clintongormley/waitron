@@ -1683,9 +1683,28 @@ describe("dashboard Orders", () => {
   });
 
   it.each([
-    ["an invoice without a bill", { ...ROW, kind: "sale" as const }],
-    ["a bill without an invoice", { ...ROW, invoiceNumber: null, invoiceType: null }],
-  ])("does not offer reprint for %s", async (_name, row) => {
+    ["receipt", "F2", "receipt"],
+    ["full invoice", "F1", "choose"],
+  ] as const)(
+    "offers View details and Print on the row of a %s with no order",
+    async (_name, invoiceType, mode) => {
+      const row: OrderRowDto = { ...ROW, kind: "sale", id: "sale-only", invoiceType };
+      const { el } = await loaded(
+        stubApi({ listOrdersPage: vi.fn().mockResolvedValue({ ...PAGE, rows: [row] }) }),
+      );
+      const table = el.shadowRoot!.querySelector("wt-data-table")!;
+      await table.updateComplete;
+      const menu = table.shadowRoot!.querySelector("wt-row-actions")!;
+      expect(menu.querySelector("[data-test=view-order]")).not.toBeNull();
+      menu.querySelector<HTMLElement>('wt-button[icon="menu-print"]')!.click();
+      const picker = el.shadowRoot!.querySelector("dashboard-order-reprint-dialog")!;
+      await vi.waitFor(() => expect(picker.row?.id).toBe("sale-only"));
+      expect(picker.mode).toBe(mode);
+    },
+  );
+
+  it("does not offer reprint for a bill without an invoice", async () => {
+    const row = { ...ROW, invoiceNumber: null, invoiceType: null };
     const api = stubApi({ listOrdersPage: vi.fn().mockResolvedValue({ ...PAGE, rows: [row] }) });
     const { el } = await loaded(api);
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
@@ -1715,7 +1734,6 @@ describe("dashboard Orders", () => {
     const { el } = await loaded(api);
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     await table.updateComplete;
-    expect(table.shadowRoot!.querySelector("wt-row-actions")).toBeNull();
     table.shadowRoot!.querySelector<HTMLElement>("tbody a")!.click();
     const opened = el.shadowRoot!.querySelector("dashboard-order-detail-dialog")!;
     const print = () =>
@@ -1756,7 +1774,7 @@ describe("dashboard Orders", () => {
       const table = el.shadowRoot!.querySelector("wt-data-table")!;
       await expect.poll(() => table.shadowRoot!.querySelectorAll("tbody tr").length).toBe(3);
       const root = table.shadowRoot!;
-      expect(root.querySelectorAll('tbody [part="row-link-chevron"]')).toHaveLength(2);
+      expect(root.querySelectorAll('tbody [part="row-link-chevron"]')).toHaveLength(1);
       const menu = root.querySelector("tbody wt-row-actions")!;
       const trigger = menu.shadowRoot!.querySelector('button[part="trigger"]')!;
       const renderedRows = [...root.querySelectorAll<HTMLTableRowElement>("tbody tr")];

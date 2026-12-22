@@ -395,8 +395,8 @@ rectificació, que espera una impressora de tiquets desactivada s’imprimeix qu
 pots triar **Imprimeix en una altra impressora** a la [Cua d’impressió](printers.md#print-queue).
 Si l’avís és d’un tiquet rectificatiu, un tiquet
 rectificatiu per substitució, un tiquet d’anul·lació o un abonament d’un tiquet, no hi ha cap botó. Obre el document a **Cerca
-un compte o tiquet** en una caixa per imprimir-lo. Cada avís desapareix quan s’imprimeix el document
-o, si esperava una impressora desactivada, quan la tornes a activar o l’envies a una altra des de la Cua d’impressió.
+un compte o tiquet** en una caixa per imprimir-lo. Cada avís desapareix quan el document s’imprimeix
+o s’envia per correu o, si esperava una impressora desactivada, quan la tornes a activar o l’envies a una altra des de la Cua d’impressió.
 
 Si fas servir **Dona per pagat** i el tiquet no es pot imprimir ni enviar per correu, també reps un
 avís de lliurament. Si la impressora està desactivada, el tiquet queda a la cua. L’avís desapareix
@@ -420,8 +420,8 @@ fes-hi clic amb el botó del mig o fes-hi clic amb el botó dret i tria **Obre l
 Si pots obrir **Factures**, selecciona un número de factura a **Mostra els detalls** per previsualitzar el document
 damunt de la llista Factures de la seva data d’emissió. També pots obrir el número en una pestanya nova.
 
-Per obtenir un document més tard, obre **Comandes** al tauler i tria **Imprimeix…** al compte.
-Per al pagament d’una reserva, fes clic a la seva fila i tria **Imprimeix…** a **Mostra els detalls**.
+Per obtenir un document més tard, obre **Comandes** al tauler i tria **Imprimeix…** al compte
+o al pagament de la reserva.
 Per a una factura completa, tria **Tiquet** per imprimir en paper de tiquet o **Factura** per veure tots dos tipus d’impressora.
 Totes dues opcions conserven la factura i el client registrats. Una factura simplificada obre directament les impressores de tiquets.
 Espera que s’enviï l’original si és a la cua per a A4 o correu abans de triar Tiquet per a una factura completa.

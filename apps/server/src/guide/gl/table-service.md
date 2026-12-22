@@ -467,8 +467,8 @@ volves activala. Tamén podes escoller **Imprime noutra impresora** na
 
 Os avisos de corrección dun tícket, de corrección dun tícket substitutivo, de tícket de anulación
 ou de abono dun tícket non teñen botón. Abre o documento en **Busca unha conta ou tícket**
-nun punto de venda para imprimilo. Cada aviso desaparece cando se imprime o documento
-ou, se agardaba por unha impresora desactivada, cando volves activala ou o envías a outra desde a
+nun punto de venda para imprimilo. Cada aviso desaparece cando o documento se imprime
+ou se envía por correo ou, se agardaba por unha impresora desactivada, cando volves activala ou o envías a outra desde a
 Cola de impresión.
 
 Se escolles **Dar por pagado** e non se pode imprimir o tícket nin envialo por correo, tamén
@@ -495,7 +495,7 @@ Se tes acceso a **Facturas**, preme un número de factura en **Amosa os detalles
 sobre a lista de facturas da súa data de emisión. Tamén podes abrir o número noutra lapela.
 
 Para obter un documento máis tarde, abre **Pedidos** no panel de control e escolle **Imprime…**
-na conta. Para o pagamento dunha reserva, preme a súa fila e escolle **Imprime…** en **Amosa os detalles**.
+na conta ou no pagamento da reserva.
 Para unha factura completa, escolle **Tícket** para papel de tícket ou **Factura** para
 ver a lista dos dous tipos de impresora. Ambas as opcións conservan a factura e o cliente
 rexistrados. Se é unha factura simplificada, ves directamente as impresoras de tíckets. Antes
