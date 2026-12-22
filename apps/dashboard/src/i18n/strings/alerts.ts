@@ -44,6 +44,7 @@ export const catalanAlerts = {
   "alerts.area.invoice_delivery": "Enviament de factures",
   "alerts.area.content": catalanSignInAndShell["nav.translations"],
   "alerts.area.box": "Servidor",
+  "source.customer": "Client",
   "source.dashboard": DASHBOARD_NAMES.ca,
   "source.fiscal_filing": taxFiling,
   "source.payment_check": "Comprovació de pagaments",

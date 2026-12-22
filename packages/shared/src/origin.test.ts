@@ -31,8 +31,8 @@ describe("the source vocabulary", () => {
     ]);
   });
 
-  it("lists the incident sources: every source, then backup", () => {
-    expect(INCIDENT_SOURCES).toEqual([...SOURCES, "backup"]);
+  it("lists the incident sources: every source, then customer and backup", () => {
+    expect(INCIDENT_SOURCES).toEqual([...SOURCES, "customer", "backup"]);
   });
 
   it("allows only named sale sources", () => {
@@ -44,6 +44,24 @@ describe("the source vocabulary", () => {
       "operator_script",
       "business_day_close",
     ]);
+  });
+});
+
+describe("customer orders", () => {
+  it("reads the customer on the order, sale and incident without naming a till", () => {
+    const customer = { source: "customer", deviceId: null };
+    expect(readOrigin("customer", null)).toEqual(customer);
+    expect(readSaleOrigin("customer", null)).toEqual(customer);
+    expect(readIncidentOrigin("customer", null)).toEqual(customer);
+    expect(isSaleOrigin(readOrigin("customer", null))).toBe(true);
+  });
+
+  it("refuses to attribute the customer order to a till", () => {
+    for (const read of [readOrigin, readSaleOrigin, readIncidentOrigin]) {
+      expect(() => read("customer", DEVICE)).toThrow(
+        expect.objectContaining({ code: "origin.invalid" }),
+      );
+    }
   });
 });
 

@@ -2,10 +2,7 @@ import { AppError } from "./errors.js";
 import { deviceId as brandDeviceId } from "./ids.js";
 import type { DeviceId } from "./ids.js";
 
-/**
- * Where a record came from. `device` names the device in `device_id`; every other source is a named
- * job with no device.
- */
+/** Shared by staff records and jobs, including attendance. Customer orders opt in separately. */
 export const SOURCES = [
   "device",
   "dashboard",
@@ -20,7 +17,7 @@ export const SOURCES = [
 ] as const;
 export type Source = (typeof SOURCES)[number];
 
-/** The sources a sale table accepts. Every source but `device` carries no device. */
+/** Refunds and corrections use this list without customer orders. */
 export const SALE_SOURCES = [
   "device",
   "dashboard",
@@ -31,18 +28,20 @@ export const SALE_SOURCES = [
 ] as const satisfies readonly Source[];
 export type SaleSource = (typeof SALE_SOURCES)[number];
 
-/** The sources the incidents table accepts: every source, plus the backup job, which writes only incidents. */
-export const INCIDENT_SOURCES = [...SOURCES, "backup"] as const;
+export const INCIDENT_SOURCES = [...SOURCES, "customer", "backup"] as const;
 export type IncidentSource = (typeof INCIDENT_SOURCES)[number];
 
 export type JobSource = Exclude<Source, "device">;
 export type DeviceOrigin = { readonly source: "device"; readonly deviceId: DeviceId };
 export type JobOrigin = { readonly source: JobSource; readonly deviceId: null };
-export type Origin = DeviceOrigin | JobOrigin;
+type CustomerOrigin = { readonly source: "customer"; readonly deviceId: null };
+export type Origin = DeviceOrigin | JobOrigin | CustomerOrigin;
 export type BackupOrigin = { readonly source: "backup"; readonly deviceId: null };
 export type IncidentOrigin = Origin | BackupOrigin;
 export type SaleOrigin =
-  DeviceOrigin | { readonly source: Exclude<SaleSource, "device">; readonly deviceId: null };
+  | DeviceOrigin
+  | CustomerOrigin
+  | { readonly source: Exclude<SaleSource, "device">; readonly deviceId: null };
 
 export const deviceOrigin = (id: string): DeviceOrigin => ({
   source: "device",
@@ -59,6 +58,7 @@ export const backupOrigin = (): BackupOrigin => ({ source: "backup", deviceId: n
 const isSource = (value: string): value is Source => (SOURCES as readonly string[]).includes(value);
 
 export function readOrigin(source: string, deviceId: string | null): Origin {
+  if (source === "customer" && deviceId === null) return { source, deviceId };
   if (isSource(source)) {
     if (source === "device" && deviceId !== null) return deviceOrigin(deviceId);
     if (source !== "device" && deviceId === null) return jobOrigin(source);
@@ -67,7 +67,9 @@ export function readOrigin(source: string, deviceId: string | null): Origin {
 }
 
 export function isSaleOrigin(origin: Origin): origin is SaleOrigin {
-  return (SALE_SOURCES as readonly string[]).includes(origin.source);
+  return (
+    origin.source === "customer" || (SALE_SOURCES as readonly string[]).includes(origin.source)
+  );
 }
 
 /** A sale table's stored source and optional device. */
