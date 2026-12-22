@@ -3784,11 +3784,15 @@ it("covers every till help entry in Galician without fallback", () => {
   checkWords(tillHelpEnglish, galician);
 });
 
+function refusalRows(name: string, table: unknown): Record<string, Strings> {
+  const entries = table as Record<string, Strings>;
+  return typeof entries.en === "string" ? { [name]: table as Strings } : entries;
+}
+
 it.each(Object.entries(tillCodeTables))(
   "covers the %s refusal table in Galician",
   (name, table) => {
-    const entries = table as Record<string, Strings>;
-    const rows = typeof entries.en === "string" ? { [name]: table as Strings } : entries;
+    const rows = refusalRows(name, table);
     const english = localizedCodeText(rows, "en");
     const galician = localizedCodeText(rows, "gl-ES");
     expect(Object.keys(galician).toSorted()).toEqual(Object.keys(english).toSorted());
@@ -4028,12 +4032,12 @@ it.each([...new Set([...SUPPORTED_LOCALE_CODES, "ca-ES", "ca-ES-valencia", "gl-E
     const primary = locale.split("-")[0]!;
     for (const [app, errors] of Object.entries({
       dashboard: dashboardCodes,
-      till: tillCodeTables.CODE_MESSAGES,
+      ...tillCodeTables,
     })) {
-      for (const [key, entry] of Object.entries(errors)) {
-        const words: Strings = entry;
+      for (const [key, entry] of Object.entries(refusalRows(app, errors))) {
+        const words = entry;
         check(
-          app + "." + key,
+          app === key ? key : app + "." + key,
           words.en!,
           staffCatalogueText(locale, (tag) => words[tag]) ?? words[primary],
         );

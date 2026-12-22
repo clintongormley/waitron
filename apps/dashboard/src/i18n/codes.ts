@@ -9,6 +9,7 @@ import { formatBytes, type RegionalStaffText } from "@waitron/shared";
 import { formatRecentMinute } from "../date-utils.js";
 import { t, currentLocale, pickLocale } from "./t.js";
 import { en, es } from "./strings.js";
+import { catalanSignInAndShell, valencianSignInAndShell } from "./strings/sign-in-shell.js";
 import { galicianSignInAndShell } from "./strings/sign-in-shell-gl.js";
 import { galicianBoxStatus } from "./strings/box-status-gl.js";
 import { catalanBoxStatus, valencianBoxStatus } from "./strings/box-status.js";
@@ -247,21 +248,21 @@ export const CODE_MESSAGES: Readonly<
     es: `Waitron no tiene tipos de IVA para el país y el territorio fiscal de este local, que quedaron fijados al configurar el servidor, así que reintentarlo no servirá. Es un fallo de Waitron; elige ${es["problem_report.title"]} en la parte superior de la página para comunicarlo.`,
   },
   "venue.time_zone_invalid": {
-    "ca-ES": "Aquest fus horari no és vàlid per al local.",
-    "ca-ES-valencia": "Este fus horari no és vàlid per al local.",
+    "ca-ES": catalanSignInAndShell["zone_repair.invalid_zone"],
+    "ca-ES-valencia": valencianSignInAndShell["zone_repair.invalid_zone"],
     en: en["zone_repair.invalid_zone"],
     es: es["zone_repair.invalid_zone"],
     "gl-ES": galicianSignInAndShell["zone_repair.invalid_zone"],
   },
   "venue.time_zone_conversion_failed": {
-    "ca-ES": "No s’ha pogut calcular l’hora local d’aquest fus horari.",
-    "ca-ES-valencia": "No s’ha pogut calcular l’hora local d’este fus horari.",
+    "ca-ES": catalanSignInAndShell["zone_repair.conversion_failed"],
+    "ca-ES-valencia": valencianSignInAndShell["zone_repair.conversion_failed"],
     en: en["zone_repair.conversion_failed"],
     es: es["zone_repair.conversion_failed"],
     "gl-ES": galicianSignInAndShell["zone_repair.conversion_failed"],
   },
   "venue.time_zone_repair_not_needed": {
-    "ca-ES": "El local ja té un fus horari vàlid.",
+    "ca-ES": catalanSignInAndShell["zone_repair.not_needed"],
     en: en["zone_repair.not_needed"],
     es: es["zone_repair.not_needed"],
     "gl-ES": galicianSignInAndShell["zone_repair.not_needed"],

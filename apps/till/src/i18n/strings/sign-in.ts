@@ -13,14 +13,14 @@ export const catalanSignInAndShell = {
   "manager_pin.hand_over": "Passa el dispositiu a la persona perquè introdueixi el seu PIN.",
   "manager_pin.unavailable": "Aquest compte ja no està actiu.",
   "manager_pin.refused": "No pots configurar el PIN d’aquesta persona.",
-  "device.paired_title": "S’ha vinculat {name}",
+  "device.paired_title": "S’ha aparellat {name}",
   "device.paired_venue": "Ara forma part de {venue}.",
   "device.paired_staff": "El personal ja pot iniciar la sessió.",
   "device.paired_open_login": "S’està obrint la pantalla d’inici de sessió…",
   "device.paired_open_kitchen": "S’està obrint la pantalla de cuina…",
   "device.paired_open": "S’està obrint…",
   "profile.title": "Perfil d’aquest dispositiu",
-  "profile.label": "Perfil del dispositiu",
+  "profile.label": "Perfil de dispositiu",
   "profile.switch": "Canvia",
   "profile.order_open": "No es pot canviar el perfil mentre hi ha una comanda oberta.",
   "profile.draft_unsaved": "No s’ha pogut desar l’últim canvi de la comanda.",
@@ -145,6 +145,8 @@ export const catalanSignInAndShell = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianSignInAndShell = {
+  "profile.label": "Perfil del dispositiu",
+  "manager_pin.open": "Posa el PIN d’algú",
   "visit.details_failed": "No s’han pogut carregar les teues dades.",
   "manager_pin.hand_over": "Passa el dispositiu a la persona perquè introduïsca el seu PIN.",
   "manager_pin.unavailable": "Este compte ja no està actiu.",
