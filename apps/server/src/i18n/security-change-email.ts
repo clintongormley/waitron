@@ -36,18 +36,18 @@ export const SECURITY_CHANGE_EMAIL_WORDS = {
   "gl-ES": {
     subject: "Cambiou a seguridade da túa conta",
     managerPin: {
-      subject: "Cambiou o teu PIN de Waitron",
+      subject: "Cambiouse o teu PIN de Waitron",
       text: (editorName: string, venue: string, at: string) =>
         `${editorName} cambiou o teu PIN en ${venue} o ${at}.`,
     },
     changes: {
-      password_changed: "Cambiou o teu contrasinal.",
+      password_changed: "Cambiouse o teu contrasinal.",
       passkey_added: "Engadiuse unha chave de acceso á túa conta.",
       passkey_removed: "Eliminouse unha chave de acceso da túa conta.",
       authenticator_set_up: "Configurouse un autenticador para a túa conta.",
       authenticator_removed: "Eliminouse o autenticador da túa conta.",
-      recovery_codes_regenerated: "Xeráronse novos códigos de recuperación.",
-      email_changed: "Cambiou o teu correo de acceso.",
+      recovery_codes_regenerated: "Xeráronse de novo os teus códigos de recuperación.",
+      email_changed: "Cambiouse o teu correo de acceso.",
       google_connected: "Conectouse o acceso con Google á túa conta.",
       google_disconnected: "Desconectouse o acceso con Google da túa conta.",
     },
