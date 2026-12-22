@@ -197,7 +197,7 @@ async function setupVenue(): Promise<{
         country: "ES",
         taxId: nextNif(),
         legalName: "Deli Recibos SL",
-        name: "Sala principal",
+        name: "Main room",
         fiscalTerritory: "ES-common",
         invoiceLocales: [LOCALE],
         addressLine1: "Main Street 1",
@@ -225,7 +225,7 @@ async function setupVenue(): Promise<{
   venueReceiptPrinter = null;
   const { each, operatorId, supervisorId } = await withTransaction(suite.db, async (tx) => {
     const cat = await createMenu(tx, { name: "Delicatessen" });
-    const drinksCategory = await createCategory(tx, { name: "Bebidas" });
+    const drinksCategory = await createCategory(tx, { name: "Drinks" });
     const product = await createProduct(tx, {
       categoryId: drinksCategory.id,
       name: "Mineral water",
@@ -926,7 +926,7 @@ describe("POST /api/sales/:id/receipt/retry (failed original)", () => {
             {
               lineNo: 1,
               name: "Coffee",
-              descriptions: { "es-ES": "Coffee" },
+              descriptions: { "es-ES": "House coffee" },
               quantity: "1",
               unitPrice: "1.00",
               vatRate: "0",
@@ -1455,7 +1455,7 @@ describe("POST /api/sales/:id/reprint (manual receipt reprint over HTTP)", () =>
     expect(beforeText).toContain("Deli Recibos SL");
     expect(beforeText).toContain("Guest trading name");
     expect(beforeText).not.toContain("Staff department name");
-    expect(beforeText).not.toContain("Sala principal");
+    expect(beforeText).not.toContain("Main room");
     const retained = () => ({
       sales: suite.db.all(sql`select * from sales order by id`),
       fiscal: suite.db.all(sql`select * from verifactu_records order by id`),
@@ -3399,7 +3399,7 @@ describe("explicit F1 receipt delivery enrollment", () => {
           {
             lineNo: 1,
             name: "Coffee",
-            descriptions: { "es-ES": "Coffee" },
+            descriptions: { "es-ES": "House coffee" },
             quantity: "1",
             unitPrice: "1.50",
             vatRate: "21",

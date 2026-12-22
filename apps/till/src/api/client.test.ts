@@ -420,7 +420,7 @@ describe("TillApi", () => {
 
   it("retries a fresh cash basket as the same single save-and-pay request", async () => {
     const ticket = {
-      receiptTrim: { headerSubtitle: "Terrace", email: "terraza@example.com" },
+      receiptTrim: { headerSubtitle: "Terrace", email: "terrace@example.com" },
       venueAddress: ["Current Street"],
       receiptSettings: { printAddress: false },
       orderLabel: null,
@@ -5724,7 +5724,7 @@ describe("TillApi: a seated party", () => {
       firedAt: null,
       remindAt: null,
       lineIds: ["l2", "l3"],
-      summary: "1 × Tarta, 1 × Flan",
+      summary: "1 × Cake, 1 × Flan",
     },
   ];
 
@@ -5770,7 +5770,7 @@ describe("TillApi: a seated party", () => {
         { lines: [{ menuItemId: "mi-cana", quantity: "2" }], release: "fire" as const },
         {
           lines: [
-            { menuItemId: "mi-tarta", quantity: "1" },
+            { menuItemId: "mi-cake", quantity: "1" },
             { menuItemId: "mi-flan", quantity: "1", courseId: "c-postres" },
           ],
           release: "hold" as const,
@@ -5791,7 +5791,7 @@ describe("TillApi: a seated party", () => {
       submissionId: "sub-2",
       expectedPartyRevision: 7,
       expectedEdit: { billId: "wo-1", editorVersion: 3, draftId: null, draftRevision: null },
-      groups: [{ lines: [{ menuItemId: "mi-tarta", quantity: "1" }], release: "hold" as const }],
+      groups: [{ lines: [{ menuItemId: "mi-cake", quantity: "1" }], release: "hold" as const }],
       joinGroupId: "g2",
     };
 
@@ -5810,7 +5810,7 @@ describe("TillApi: a seated party", () => {
         submissionId: "sub-3",
         expectedPartyRevision: 1,
         expectedEdit: { billId: "wo-1", editorVersion: 4, draftId: null, draftRevision: null },
-        groups: [{ lines: [{ menuItemId: "mi-tarta", quantity: "1" }], release: "fire" }],
+        groups: [{ lines: [{ menuItemId: "mi-cake", quantity: "1" }], release: "fire" }],
       }),
     ).rejects.toMatchObject({ code: "party.out_of_date", status: 409 });
   });
@@ -6900,16 +6900,16 @@ describe("menuOfferToTillProduct", () => {
       variants: [
         {
           id: "wine-carafe",
-          name: "Jarra",
-          customerName: { es: "Jarra carta" },
-          kitchenName: "Jarra KDS",
+          name: "Jug",
+          customerName: { es: "House jug" },
+          kitchenName: "Jug KDS",
           image: "carafe.webp",
           unitPrice: "9.00",
           menuPrice: "9.00",
           available: true,
           unit: litre,
           pricingUnit: "weight",
-          category: "Jarras",
+          category: "Jugs",
           allergens: { sulphites: {} },
           diet: { vegan: "yes", vegetarian: "yes", contains: [] },
           dietOverride: { vegan: "yes" },
@@ -6921,15 +6921,15 @@ describe("menuOfferToTillProduct", () => {
     expect(product.variants).toEqual([
       {
         id: "wine-carafe",
-        name: "Jarra",
-        customerName: { es: "Jarra carta" },
-        kitchenName: "Jarra KDS",
+        name: "Jug",
+        customerName: { es: "House jug" },
+        kitchenName: "Jug KDS",
         image: "carafe.webp",
         unitPrice: "9.00",
         available: true,
         unit: litre,
         pricingUnit: "weight",
-        category: "Jarras",
+        category: "Jugs",
         allergens: { sulphites: {} },
         diet: { vegan: "yes", vegetarian: "yes", contains: [] },
         dietOverride: { vegan: "yes" },

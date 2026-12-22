@@ -159,10 +159,10 @@ async function setupVenue(taxId: string = nextNif()): Promise<{
         country: "ES",
         taxId,
         legalName: "Deli Test SL",
-        name: "Sala principal",
+        name: "Main room",
         fiscalTerritory: "ES-common",
         invoiceLocales: [LOCALE],
-        addressLine1: "Calle Mayor 1",
+        addressLine1: "Main Street 1",
         addressLine2: null,
         postalCode: "28013",
         city: "Madrid",
@@ -190,8 +190,8 @@ async function setupVenue(taxId: string = nextNif()): Promise<{
   });
   const { menuId, available, operatorId } = await withTransaction(suite.db, async (tx) => {
     const cat = await createMenu(tx, { name: "Delicatessen" });
-    const foodCategory = await createCategory(tx, { name: "Comida" });
-    const drinkCategory = await createCategory(tx, { name: "Bebidas" });
+    const foodCategory = await createCategory(tx, { name: "Food" });
+    const drinkCategory = await createCategory(tx, { name: "Drinks" });
     const seededUnits = await tx.execute<{ id: string; seed_key: string }>(sql`
       select id, seed_key from units where seed_key = 'kg'`);
     const kgId = seededUnits.rows.find((unit) => unit.seed_key === "kg")!.id;
@@ -869,7 +869,7 @@ describe("the fiscal sale path over HTTP", () => {
 
     // 3. Ring a MIXED basket: 0.200 kg ham (4.98 gross @10%) + 2 × water (3.00 gross @21%) = 7.98,
     // tendered 10.00 → 2.02 change. Two rate groups, so the vatBreakdown must carry a per-rate base
-    // for each (findings §14: the base imponible split per rate is mandatory once rates mix).
+    // for each (findings §14: the taxable base split per rate is mandatory once rates mix).
     const lines = [
       { menuItemId: ham.menuItemId, quantity: "0.200" },
       { menuItemId: water.menuItemId, quantity: "2" },
@@ -881,9 +881,8 @@ describe("the fiscal sale path over HTTP", () => {
     const { invoice: ticket } = await saleRes.json();
     expect(ticket.invoiceNumber).toMatch(/^A\/\d+$/);
     expect(ticket.issuedAt).toMatch(/^\d{4}-\d\d-\d\dT/);
-    expect(Number.isNaN(Date.parse(ticket.issuedAt))).toBe(false); // …and a real instant
+    expect(Number.isNaN(Date.parse(ticket.issuedAt))).toBe(false);
     expect(ticket.total).toBe("7.98");
-    // base imponible per rate — ≥2 rate groups, asserted order-independently.
     expect(ticket.vatBreakdown).toHaveLength(2);
     expect(ticket.vatBreakdown).toEqual(
       expect.arrayContaining([
@@ -978,7 +977,7 @@ describe("sale-time device from the authenticated session", () => {
     const app = new Hono();
     mountTillApi(app, apiDeps(cfg), noopLog);
 
-    // A `kds_station` device's profile carries no `take-cash`. Provisioning already seeds "Cocina".
+    // A `kds_station` device's profile carries no `take-cash`.
     const station = await withTransaction(suite.db, async (tx) => {
       return createStation(tx, { name: "Pass", isDefault: false });
     });
@@ -3937,7 +3936,7 @@ describe("a weighed line's filed rows and hash input stay as they are while its 
       ...varies("id", "sale_id", "product_id", "menu_id", "menu_version_id"),
       // Only the category's id varies.
       classification: expect.stringMatching(
-        /^\{"reporting":\[\{"id":"[0-9a-f-]{36}","name":"Comida"\}\]\}$/,
+        /^\{"reporting":\[\{"id":"[0-9a-f-]{36}","name":"Food"\}\]\}$/,
       ),
     },
     records: varies("id", "device_id", "node_id", "sif_id", "sale_id", "creado_en"),
@@ -3982,7 +3981,7 @@ describe("a weighed line's filed rows and hash input stay as they are while its 
         taxpayer_domicile: null,
         authorized_by: null,
         receipt_guest_count: null,
-        receipt_trading_name: "Sala principal",
+        receipt_trading_name: "Main room",
         receipt_prints_trading_name: 1,
       },
     ]);
@@ -4004,7 +4003,7 @@ describe("a weighed line's filed rows and hash input stay as they are while its 
         unit_price: 2264,
         vat_rate: 1000,
         line_total: 793,
-        category: "Comida",
+        category: "Food",
         parent_line_id: null,
         parent_product_id: null,
         line_gross: 872,

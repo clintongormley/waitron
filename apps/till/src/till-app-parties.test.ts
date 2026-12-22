@@ -7390,7 +7390,7 @@ describe("till-app: the order's groups", () => {
     emit(order, "change-line", {
       lineNo: 2,
       lineName: "Wine",
-      patch: { note: "sin hielo" },
+      patch: { note: "no ice" },
       revision: 0,
     });
     await flush(el);
@@ -8381,7 +8381,7 @@ describe("till-app: the order's groups", () => {
         emit(order, "change-line", {
           lineNo: 3,
           lineName: "Wine",
-          patch: { note: "sin hielo" },
+          patch: { note: "no ice" },
           revision: 0,
         });
         await flush(el);
@@ -8447,7 +8447,7 @@ describe("till-app: the order's groups", () => {
         emit(order, "change-line", {
           lineNo: 3,
           lineName: "Wine",
-          patch: { note: "sin hielo" },
+          patch: { note: "no ice" },
           revision: 0,
         });
         await flush(el);
@@ -8615,7 +8615,7 @@ describe("till-app: submitting the draft", () => {
   });
   const beer = dish("beer", "Beer", "drinks");
   const salad = dish("salad", "Salad", "cold");
-  const croquettes = dish("croquetas", "Croquettes", "warm");
+  const croquettes = dish("croquettes", "Croquettes", "warm");
   const steak = dish("steak", "Steak", "mains");
   const flan = dish("flan", "Flan", "desserts");
 
@@ -8746,7 +8746,7 @@ describe("till-app: submitting the draft", () => {
     ).toEqual([
       { position: 1, state: "fired", summary: "1 × offer-beer" },
       { position: 2, state: "fired", summary: "1 × offer-salad" },
-      { position: 3, state: "held", summary: "1 × offer-croquetas" },
+      { position: 3, state: "held", summary: "1 × offer-croquettes" },
       { position: 4, state: "held", summary: "1 × offer-steak" },
       { position: 5, state: "held", summary: "1 × offer-flan" },
     ]);

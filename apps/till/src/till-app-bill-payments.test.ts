@@ -216,7 +216,7 @@ async function typeRecipient(form: InvoiceScreen, fields: [string, string][]) {
   }
 }
 
-const anaGarcia: [string, string][] = [
+const annWalker: [string, string][] = [
   ["taxId", "12345678Z"],
   ["legalName", "Ann Walker"],
   ["address", "1 Main Street"],
@@ -802,7 +802,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
     await chooseInvoiceFromTableMenu(order);
     await flush(el);
     const form = invoiceScreen(el)!;
-    await typeRecipient(form, anaGarcia);
+    await typeRecipient(form, annWalker);
     const recipient = {
       taxId: "12345678Z",
       legalName: "Ann Walker",
@@ -886,7 +886,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
     await chooseInvoiceFromTableMenu(order);
     await flush(el);
     const form = invoiceScreen(el)!;
-    await typeRecipient(form, anaGarcia);
+    await typeRecipient(form, annWalker);
     form.shadowRoot!.querySelector<HTMLElement>("[data-invoice-save]")!.click();
     await flush(el);
     const name = form
@@ -1108,7 +1108,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
       );
       const form = await open();
       expect(form.shadowRoot!.querySelector("[data-invoice-simplified]")).toBeNull();
-      await typeRecipient(form, anaGarcia);
+      await typeRecipient(form, annWalker);
       form.shadowRoot!.querySelector<HTMLElement>("[data-invoice-save]")!.click();
       await flush(el);
       await typeRecipient(form, [["legalName", "Newer name"]]);
@@ -1142,7 +1142,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
         revision: 7 + setOrderInvoiceChoice.mock.calls.length,
       }));
       const form = await open();
-      await typeRecipient(form, anaGarcia);
+      await typeRecipient(form, annWalker);
       form.shadowRoot!.querySelector<HTMLElement>("[data-invoice-save]")!.click();
       await flush(el);
       expect(setOrderInvoiceChoice.mock.calls[0]![1].invoiceType).toBe("F1");
@@ -6925,7 +6925,7 @@ describe("till-app: the owner's split after a contribution", () => {
     const contribution = paymentOf({ applied: "50.00" });
     const original = { tabLines: [paella, chuleton, ensalada] };
     const moved = [
-      line({ lineNo: 1, name: "Tarta", unitPriceGross: "12.00", id: "line-t" }),
+      line({ lineNo: 1, name: "Cake", unitPriceGross: "12.00", id: "line-t" }),
       line({ lineNo: 2, name: "Wine", unitPriceGross: "18.00", id: "line-v" }),
     ];
     let split = false;
