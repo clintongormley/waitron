@@ -92,6 +92,7 @@ export class SetMenuDishes extends LitElement {
   @state() private dialog: "add" | "copy" | Dish | null = null;
 
   showVariants(dish: Dish): void {
+    this.actionError = "";
     if (this.variantsAddress) this.variantsAddress.open(dish.menuItemId);
     else this.dialog = dish;
   }

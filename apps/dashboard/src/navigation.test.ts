@@ -5,7 +5,7 @@ import { LitElement } from "lit";
 import { UrlStateController } from "@waitron/ui";
 import { registerIcons } from "@waitron/ui";
 import { DASHBOARD_ICONS } from "./icons.js";
-import { dashboardPath, productsPath, setMenuVariantsPath, variantsEditor } from "./navigation.js";
+import { dashboardPath, productsPath, setMenuVariantsPath, setMenuVariants } from "./navigation.js";
 
 class NavigationHost extends LitElement {}
 customElements.define("test-dashboard-navigation-host", NavigationHost);
@@ -219,7 +219,7 @@ it("a set menu's variants address survives a round trip", () => {
   const url = new UrlStateController(host, () => {}, dashboardPath);
   document.body.append(host);
   expect(url.read("setMenu")).toBe("lunch special");
-  expect(url.read(variantsEditor)).toBe("wine/item");
+  expect(url.read(setMenuVariants)).toBe("wine/item");
   url.write({ dashboard: "set-menus" }, true);
   expect(location.pathname).toBe(address);
 });

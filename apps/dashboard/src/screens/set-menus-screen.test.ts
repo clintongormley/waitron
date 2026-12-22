@@ -518,4 +518,14 @@ describe("a dish's variants address", () => {
     expect(location.pathname).toBe(list);
     expect(dialog.query()).toBeNull();
   });
+
+  it("clears an earlier refusal when a dish's variants open from the warning", async () => {
+    await openAt(`${list}/variants/gone-item`);
+    const refusal = page.getByText("These variants are no longer available.");
+    await expect.element(refusal).toBeVisible();
+    await page.getByRole("link", { name: "Edit variants for Wine" }).click();
+    await expect.element(dialog).toBeVisible();
+    expect(location.pathname).toBe(address);
+    await expect.element(refusal).not.toBeInTheDocument();
+  });
 });

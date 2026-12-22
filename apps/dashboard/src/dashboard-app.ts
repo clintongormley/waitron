@@ -17,7 +17,7 @@ import {
   pathScreen,
   removeOldInvitationDetails,
   translationsNav,
-  variantsEditor,
+  setMenuVariants,
 } from "./navigation.js";
 import { openProfileDevices } from "./device-profile-used-by.js";
 import { mayOpenRule, type AccessRule } from "./access-rule.js";
@@ -2719,7 +2719,7 @@ export class DashboardApp extends LitElement {
           );
         case "set-menus":
           return this.#url.write(
-            { dashboard: destination, setMenu: null, view: null, [variantsEditor]: null },
+            { dashboard: destination, setMenu: null, view: null, [setMenuVariants]: null },
             false,
             removeQuery,
           );

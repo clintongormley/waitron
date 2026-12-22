@@ -2170,15 +2170,16 @@ describe("Set menu variants browser history", () => {
     await m.open();
     await m.change();
     const opened = navigationGuardFor(window)!.position;
+    const choices = m.choices().element();
     await m.save();
     const back = vi.spyOn(history, "back");
     const go = history.go.bind(history);
-    // The window closes before the guard has put its address back.
+    // The editor handles the close before the guard has put its address back.
     vi.spyOn(history, "go").mockImplementationOnce((delta) => {
       write.resolve(wineDetails);
       void expect
-        .element(m.dialog)
-        .not.toBeInTheDocument()
+        .poll(() => choices.isConnected)
+        .toBe(false)
         .then(() => go(delta));
     });
     history.back();
