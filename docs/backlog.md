@@ -1094,7 +1094,7 @@ The membership, promotion and rejoin arc remains in the tree. What remains, larg
 - **A951-S provider trials.** Public staff-name changes and certificate renewal still need joint
   qualification. Translate all returned one editable menu suggestion on the test box;
   the live Google address trial remains open. Keep the approved consent and request limits.
-  Idle gateway recovery still needs testing through Cloud’s staff and public HTTPS routes.
+  Test idle gateway recovery through Cloud’s staff and public HTTPS routes, including a change of gateway address.
   [Detail](backlog/replication-cloud.md#a951-the-boxs-lasting-tunnel-and-public-certificate-client)
 
 - **Waitron retains:** first-contact trust bootstrap; and the cloud-standby end-to-end proof. Do not restart the cloud-standby work until the boundary contract is settled.
