@@ -856,6 +856,7 @@ export interface VenueServiceContribution {
     reason: string,
   ): Promise<DepartmentTransfer>;
   listServiceZones(tx: Transaction): Promise<readonly ServiceZoneSummary[]>;
+  /** Null means no running period could be identified. Check zone hours and publication separately. */
   resolveZoneMainMenu(tx: Transaction, zoneId: string, at: Date): Promise<string | null>;
   resolveZoneContext(tx: Transaction, zoneId: string): Promise<OrderServiceContext>;
   closedZoneIdsAt(

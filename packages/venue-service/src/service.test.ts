@@ -103,6 +103,7 @@ describe("VENUE_SERVICE", () => {
       "resolveOrderDining",
       "resolveSalePolicy",
       "resolveZoneContext",
+      "resolveZoneMainMenu",
       "retargetOrderContext",
       "routingAt",
       "saleReceiptHeader",

@@ -2427,6 +2427,9 @@ describe("department service periods", () => {
       sql`update settings set doc = json_set(doc, '$.timeZone', ${"Unreadable/Clock"}) where module = 'business_day'`,
     );
     const result = await scoped((tx) => listZoneOffers(tx, v.bar, { at: madrid(FRIDAY, "20:00") }));
+    expect(
+      await scoped((tx) => VENUE_SERVICE.resolveZoneMainMenu(tx, v.bar, madrid(FRIDAY, "20:00"))),
+    ).toBeNull();
     expect(result.service).toEqual({
       open: true,
       zoneOpen: true,

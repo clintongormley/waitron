@@ -42,6 +42,10 @@ publication dates, imports), so it needs a decision.
 
 ## Decisions and deliberate limits
 
+- **A1523, owner 2026-12-22.** Leave out cover charges. Use the table’s main menu for the full
+  price of a dish it lists, even when staff pick it from another menu. Moving tables keeps the
+  prices of dishes already ordered. [Zone menus](../superpowers/plans/2026-12-22-g-a1523-zone-menu.md)
+
 - **A876, watcher 2026-11-23.** When a later business-day start creates a day longer than 24 hours,
   Calendar cuts the season's opening hours and zone closures at hour 24 if the date has a special
   day (`cutSeason` in `packages/venue-service/src/day-resolver.ts`). A yearly closure saved under the
