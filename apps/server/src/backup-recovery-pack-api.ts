@@ -115,7 +115,7 @@ function failure(error: unknown): string {
   return isAppError(error) ? error.code : (errnoOf(error) ?? "unknown");
 }
 
-function invalid(reason: "shape" | "unknown_pack"): never {
+function invalid(reason: "shape" | "unknown_pack" | "already_taken"): never {
   throw new AppError("recovery.pack_invalid", { reason });
 }
 
@@ -215,7 +215,7 @@ async function makePack(
     request.pendingOnly &&
     !(await readSettings(tx, RECOVERY_PACK_SETTINGS)).doc.pending
   )
-    invalid("unknown_pack");
+    invalid("already_taken");
   const masterKey =
     newMasterKey?.made ??
     (await printedMasterKey(tx, (request as { masterKey: string }).masterKey));
@@ -566,7 +566,7 @@ export function mountBackupRecoveryPackMakeApi(
     if (bytes === null || !masterKeyMatches(bytes, waiting.checkValue)) invalid("unknown_pack");
     if (waiting.pendingOnly && !(await readSettings(deps.db, RECOVERY_PACK_SETTINGS)).doc.pending) {
       holder.forget();
-      invalid("unknown_pack");
+      invalid("already_taken");
     }
     const authorizeWaiting = async (tx: Transaction, touch: boolean) => {
       const { authorizedBy } = await authorizeManager(tx, {

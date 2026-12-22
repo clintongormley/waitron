@@ -1978,7 +1978,7 @@ export class DashboardApp extends LitElement {
           rememberedEmail: detail?.rememberedEmail,
         };
     await this.#probeSession(preference);
-    void this.#offerSetupPack();
+    if (!accountSetup) void this.#offerSetupPack();
     if (this.sessionPersonId !== undefined && this.isConnected)
       void signalAcceptedPasskeys(this.api);
     if (accountSetup && this.sessionPersonId !== undefined && this.isConnected) {

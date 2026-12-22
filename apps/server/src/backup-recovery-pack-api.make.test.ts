@@ -1847,7 +1847,9 @@ it("a sign-in offer cannot replace the key taken in another tab before make or c
   expect(used.status).toBe(204);
   for (const response of [await f.confirm(made), await offer()]) {
     expect(response.status).toBe(400);
-    expect(await response.json()).toMatchObject({ error: { code: "recovery.pack_invalid" } });
+    expect(await response.json()).toMatchObject({
+      error: { code: "recovery.pack_invalid", params: { reason: "already_taken" } },
+    });
   }
   expect(await storedMasterKeys()).toHaveLength(1);
   const manual = await f.make(true);

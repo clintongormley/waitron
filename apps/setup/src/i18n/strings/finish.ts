@@ -1,3 +1,4 @@
+import { SETUP_PACK_LEAD } from "@waitron/recovery-pack/src/i18n/pack-words.js";
 // The provisioning, reset and done screens, and the mode pill they share with the review screen.
 
 export const finishEn = {
@@ -88,8 +89,7 @@ export const finishEn = {
   "done.pack.expired": "Your sign-in has expired.",
   "done.pack.permission": "You do not have permission to make a recovery pack.",
   "done.pack.heading": "Recovery pack",
-  "done.pack.lead":
-    "Download, print or copy the master key, then keep it somewhere safe, away from this box.",
+  "done.pack.lead": SETUP_PACK_LEAD["en"],
   "done.pack.warning": "This is the only time the master key is shown.",
   "done.pack.key_name": "Master key · {name}",
   "done.pack.download": "Download",
@@ -223,8 +223,7 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "done.pack.expired": "Tu sesión ha caducado.",
   "done.pack.permission": "No tienes permiso para crear un paquete de recuperación.",
   "done.pack.heading": "Paquete de recuperación",
-  "done.pack.lead":
-    "Descarga, imprime o copia la clave maestra y guárdala en un lugar seguro, lejos de este servidor.",
+  "done.pack.lead": SETUP_PACK_LEAD["es"],
   "done.pack.warning": "Esta es la única vez que se muestra la clave maestra.",
   "done.pack.key_name": "Clave maestra · {name}",
   "done.pack.download": "Descargar",
@@ -364,8 +363,7 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "done.pack.expired": "La sessió ha caducat.",
   "done.pack.permission": "No tens permís per crear un paquet de recuperació.",
   "done.pack.heading": "Paquet de recuperació",
-  "done.pack.lead":
-    "Descarrega, imprimeix o copia la clau mestra i guarda-la en un lloc segur, lluny d’aquest servidor.",
+  "done.pack.lead": SETUP_PACK_LEAD["ca-ES"],
   "done.pack.warning": "La clau mestra només es mostra aquesta vegada.",
   "done.pack.key_name": "Clau mestra · {name}",
   "done.pack.download": "Descarrega",
@@ -466,8 +464,7 @@ export const finishValencia = {
   "done.devices.trust_new_tab": "{address} (s’obri en una pestanya nova)",
   "done.devices.print_agent":
     "L’agent d’impressió d’este servidor es reconnecta automàticament. Si un agent d’un altre ordinador es va configurar amb una adreça IP, canvia l’adreça del servidor en la pàgina de l’agent, en el port 9110 d’aquell ordinador.",
-  "done.pack.lead":
-    "Descarrega, imprimix o copia la clau mestra i guarda-la en un lloc segur, lluny d’este servidor.",
+  "done.pack.lead": SETUP_PACK_LEAD["ca-ES-valencia"],
   "done.pack.warning": "La clau mestra només es mostra esta vegada.",
   "done.pack.print": "Imprimix",
   "done.pack.copy_failed": "No s’ha pogut copiar la clau.",

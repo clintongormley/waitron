@@ -4,6 +4,17 @@ export type PartKind = "bucket";
 const COVER_LOCALES = ["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"] as const;
 export type PackCoverLocale = (typeof COVER_LOCALES)[number];
 
+export const SETUP_PACK_LEAD: Record<PackCoverLocale, string> = {
+  en: "Download, print or copy the master key, then keep it somewhere safe, away from this box.",
+  es: "Descarga, imprime o copia la clave maestra y guárdala en un lugar seguro, lejos de este servidor.",
+  "ca-ES":
+    "Descarrega, imprimeix o copia la clau mestra i guarda-la en un lloc segur, lluny d’aquest servidor.",
+  "ca-ES-valencia":
+    "Descarrega, imprimix o copia la clau mestra i guarda-la en un lloc segur, lluny d’este servidor.",
+  "gl-ES":
+    "Descarga, imprime ou copia a chave mestra e gárdaa nun lugar seguro, lonxe deste servidor.",
+};
+
 export function isPackCoverLocale(locale: unknown): locale is PackCoverLocale {
   return COVER_LOCALES.some((candidate) => locale === candidate);
 }

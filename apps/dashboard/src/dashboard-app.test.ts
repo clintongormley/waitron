@@ -14037,6 +14037,7 @@ describe("the setup recovery pack at sign-in", () => {
   async function enter(
     pending: boolean | Promise<{ pending: boolean }>,
     permissions = ["system.manage", "venue.view"],
+    accountSetup = false,
   ) {
     const api = stubApi({
       getMe: vi
@@ -14057,11 +14058,40 @@ describe("the setup recovery pack at sign-in", () => {
     });
     const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
     await flush(el);
-    emitLoggedIn(login(el)!);
+    emit(login(el)!, "logged-in", { personId: "p1", accountSetup });
     await flush(el);
     const dialog = () => el.shadowRoot!.querySelector("dashboard-recovery-pack-dialog");
     return { api, el, dialog };
   }
+
+  it("opens only Account settings when an administrator activates their account", async () => {
+    const { el, api, dialog } = await enter(true, undefined, true);
+    expect(el.shadowRoot!.querySelector("dashboard-profile-screen")).not.toBeNull();
+    expect(api.getSetupPackPending).not.toHaveBeenCalled();
+    expect(dialog()?.isOpen).toBeFalsy();
+  });
+
+  it.each(["makeRecoveryPack", "markRecoveryPackReceived"] as const)(
+    "offers only Stop if another device took the pack before %s",
+    async (operation) => {
+      const { api, dialog } = await enter(true);
+      setLocale("en-GB");
+      vi.mocked(api[operation]).mockRejectedValue({
+        status: 400,
+        code: "recovery.pack_invalid",
+        params: { reason: "already_taken" },
+      });
+      await expect.poll(() => dialog()?.isOpen).toBe(true);
+      const root = dialog()!.shadowRoot!;
+      root.querySelector<HTMLElement>("[data-test=make-pack]")!.click();
+      await expect
+        .poll(() => root.querySelector("wt-form-actions")?.error)
+        .toBe("Someone has already downloaded, printed or copied a recovery pack.");
+      expect(root.querySelectorAll("wt-button")).toHaveLength(1);
+      root.querySelector<HTMLElement>("[data-test=cancel-pack]")!.click();
+      await expect.poll(() => dialog()?.isOpen ?? false).toBe(false);
+    },
+  );
 
   it.each(["waiting", "shown"])("keeps a %s offer out of the next account", async (phase) => {
     const reply = deferred<{ pending: boolean }>();
@@ -14124,6 +14154,12 @@ describe("the setup recovery pack at sign-in", () => {
     const root = dialog()!.shadowRoot!;
     root.querySelector<HTMLElement>("[data-test=make-pack]")!.click();
     await expect.poll(() => root.querySelector("wt-master-key-box")).not.toBeNull();
+    setLocale("en-GB");
+    await expect
+      .poll(() => root.querySelector("[data-test=shown-lead]")?.textContent)
+      .toBe(
+        "Download, print or copy the master key, then keep it somewhere safe, away from this box.",
+      );
     expect(api.makeRecoveryPack).toHaveBeenCalledWith(
       expect.objectContaining({ newMasterKey: true, pendingOnly: true }),
     );
