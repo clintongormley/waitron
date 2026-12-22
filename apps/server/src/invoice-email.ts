@@ -102,7 +102,9 @@ export async function composeInvoiceEmail({
       staffNotice: {
         class: "invoice",
         displayName: letterhead.tradingName ?? letterhead.legalName,
-        locale: cloudEmailLocale(locale),
+        locale: ["ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"].includes(locale)
+          ? "es-ES"
+          : cloudEmailLocale(locale),
         ...cloud,
         facts: {
           invoiceNumber,
