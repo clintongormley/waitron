@@ -71,7 +71,7 @@ space, deleted backups, backup runs that stopped, rolled-back upgrades and clock
 If you add your own mail server, Waitron uses it for those messages. For invoice email, check the
 **Mail server** section in **System → Email**. It shows when Cloud is configured to send invoices.
 
-If you have already set up a paired Prepare test box, open **System → Email** and choose
+If you have already set up a paired Prepare box, open **System → Email** and choose
 **Enable Cloud staff email**. Sign in and approve in Cloud, then return to the box and choose
 **Check Cloud staff email**. If setup could not confirm Cloud staff email, open **System → Email** from the done screen.
 If Cloud approval is unavailable, use **Set up mail server**. Choose **Sign in as an administrator**

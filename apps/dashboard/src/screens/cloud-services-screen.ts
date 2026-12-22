@@ -139,11 +139,18 @@ export class CloudServicesScreen extends LitElement {
       #stop-access {
         margin-block-start: var(--wt-space-3);
       }
+      #refresh {
+        margin-inline-end: var(--wt-space-3);
+      }
       a {
         color: var(--wt-color-primary-text);
         display: inline-flex;
         align-items: center;
         min-height: var(--wt-tap-min);
+      }
+      .form-message a {
+        display: inline;
+        min-height: 0;
       }
     `,
   ];

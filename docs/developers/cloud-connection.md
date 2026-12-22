@@ -142,11 +142,13 @@ See the [action tuples](../../packages/contract/README.md) for what each message
 
 Outside production, a box with `WAITRON_CLOUD_ORIGIN` set and an HTTPS `WAITRON_MANAGEMENT_ORIGIN`
 offers Cloud sign-in in Prepare. Development Live setup offers it too when starting empty. Cloud
-returns to the management origin followed by `/cloud/pairing/callback`. Cloud accepts only a
-`.local` name or a private IPv4 address as that origin, and refuses the sign-in from any other. Setup offers sign-in only
-when it is opened at that origin. From another of the
-box's addresses, Cloud services refuses to start sign-in and links to that origin. To offer it in Demo setup as well, set
-`WAITRON_DEMO_CLOUD_SIGN_IN=enabled`; a box installed from USB never offers it in Demo.
+returns to the management origin followed by `/cloud/pairing/callback`. For Prepare and Demo, Cloud
+accepts only a `.local` name or a private IPv4 address as that origin, and refuses the sign-in from
+any other. A test Cloud that lists one box's key accepts only the return address listed with it.
+
+Setup offers sign-in only when it is opened at that origin. From another of the box's addresses,
+Cloud services refuses to start sign-in and links to that origin. To offer it in Demo setup as well,
+set `WAITRON_DEMO_CLOUD_SIGN_IN=enabled`; a box installed from USB never offers it in Demo.
 
 The box creates its key after Setup accepts the administrator details and saves the key with the
 first sign-in attempt. A cancelled attempt leaves the key available for a retry. The key file is

@@ -310,7 +310,7 @@ It reads its own boot env — `WAITRON_STATE_DIR`, `WAITRON_VENUE_DIR` (both res
 
 ## Remote staff entrance
 
-Connect your test box to Cloud. Cloud assigns the staff hostname.
+Connect your Prepare box to Cloud. Cloud assigns the staff hostname.
 The box requests and renews its certificate with a key kept under `WAITRON_STATE_DIR`.
 On the box, Compose sets `WAITRON_STAFF_SOCKET` to a socket in the tunnel's shared volume.
 For a standalone server that uses TCP, set `WAITRON_STAFF_HOST` and `WAITRON_STAFF_PORT`.

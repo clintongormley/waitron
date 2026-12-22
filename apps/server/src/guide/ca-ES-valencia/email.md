@@ -81,7 +81,7 @@ aturats, actualitzacions revertides i correccions del rellotge. Si afiges un ser
 propi, Waitron l’usa per a estos missatges. Per al correu de factures, consulta **Servidor de correu**
 a **Sistema → Correu electrònic**. Hi veuràs si Cloud està configurat per a enviar factures.
 
-Si ja has configurat i aparellat un servidor de prova en mode de preparació, obri **Sistema → Correu electrònic**
+Si ja has configurat i aparellat un servidor en mode de preparació, obri **Sistema → Correu electrònic**
 i tria **Activa el correu del personal a Cloud**. Inicia sessió i aprova la sol·licitud a Cloud.
 Torna al servidor i tria **Comprova el correu del personal a Cloud**. Si la configuració inicial
 no ha pogut confirmar el correu del personal a Cloud, obri **Sistema → Correu electrònic** des de

@@ -371,4 +371,5 @@ it.each([
   expect(refresh!.top - remote!.bottom).toBeGreaterThanOrEqual(space - 0.5);
   if (stop!.top > refresh!.top + 1)
     expect(stop!.top - refresh!.bottom).toBeGreaterThanOrEqual(space - 0.5);
+  else expect(stop!.left - refresh!.right).toBeGreaterThanOrEqual(space - 0.5);
 });

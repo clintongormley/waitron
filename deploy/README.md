@@ -302,8 +302,8 @@ The main listener serves this guide during setup, trading, pending adoption and 
 While the listener presents your own TLS certificate, the guide directs you to whoever installed
 it. It does not offer the box's fallback CA, which cannot certify that connection.
 
-The [staff tunnel companion](tunnel/README.md) starts with the box. Pair your test box with Cloud
-and use the Remote access switch under **System → Cloud services** to control its connection.
+The [staff tunnel companion](tunnel/README.md) starts with the box. Connect your Prepare box to
+Cloud and use the Remote access switch under **System → Cloud services** to control its connection.
 
 ## Checked manual upgrades
 

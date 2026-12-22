@@ -88,7 +88,7 @@ Se engades un servidor de correo propio, Waitron úsao para esas mensaxes.
 Para as facturas, consulta **Servidor de correo** en **Sistema → Correo electrónico**.
 Aí verás se Cloud está configurado para envialas.
 
-Se xa configuraches e emparellaches o servidor de proba en Prepara o teu restaurante,
+Se xa configuraches e emparellaches un servidor en **Preparación**,
 abre **Sistema → Correo electrónico** e escolle **Activa o correo do persoal en Cloud**.
 Inicia sesión e dá a aprobación en Cloud. Volve ao servidor e escolle
 **Comproba o correo do persoal en Cloud**. Se o asistente non puido confirmar o correo
