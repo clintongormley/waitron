@@ -30,6 +30,14 @@ export function watchPendingCard(
   };
 }
 
+export function heldRemainder(balance: BillBalance | null | undefined) {
+  return balance?.outstanding === "0.00"
+    ? balance.payments.find(
+        (p) => p.entry === "reader" && p.state === "pending" && !p.canChoose && !p.readerChoice,
+      )
+    : undefined;
+}
+
 // A reader deadline can pass without a payment event. Only the box decides when a choice is due.
 export function watchReaderChoice(
   host: ReactiveControllerHost & { busy: boolean },
@@ -45,13 +53,7 @@ export function watchReaderChoice(
   host.addController({
     hostUpdated() {
       const balance = shown();
-      if (
-        balance?.outstanding !== "0.00" ||
-        !balance.payments.some(
-          (p) => p.entry === "reader" && p.state === "pending" && !p.canChoose && !p.readerChoice,
-        )
-      )
-        return stop();
+      if (!heldRemainder(balance)) return stop();
       timer ??= liveGate(undefined, {
         types: [],
         quietWhileConnected: false,

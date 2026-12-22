@@ -3364,7 +3364,7 @@ it.each(["unpaid", "part-paid"] as const)(
   },
 );
 
-it.each(["paid", "ticket unread", "part paid", "declined"])(
+it.each(["paid", "ticket unread", "part paid", "declined", "timed out"])(
   "Check again after reload on a reader share (%s)",
   async (result) => {
     const declined = result === "declined";
@@ -3378,20 +3378,33 @@ it.each(["paid", "ticket unread", "part paid", "declined"])(
       paid: "20.00",
       stillOwed: "32.00",
     };
-    const checked = { ...payment, state: declined ? "declined" : "received" };
+    const timeout = result === "timed out";
+    const held = {
+      ...owing,
+      received: row.paid,
+      outstanding: part ? "20.00" : "0.00",
+      reserved: payment.applied,
+      payments: [payment],
+    };
+    const checked = timeout
+      ? { ...payment, canChoose: true }
+      : { ...payment, state: declined ? "declined" : "received" };
     const takeBillPayment = vi.fn();
-    const checkBillReaderPayment = vi.fn().mockResolvedValue({
+    const reply = {
       outcome: checked.state,
       payment: checked,
       balance: {
-        ...(declined
-          ? { ...owing, received: row.paid, outstanding: row.stillOwed }
-          : part
-            ? { ...owing, received: "32.00", outstanding: "20.00" }
-            : settled),
+        ...(timeout
+          ? held
+          : declined
+            ? { ...owing, received: row.paid, outstanding: row.stillOwed }
+            : part
+              ? { ...owing, received: "32.00", outstanding: "20.00" }
+              : settled),
         payments: [checked],
       },
-    });
+    };
+    const checkBillReaderPayment = vi.fn().mockResolvedValue(reply);
     const getFiledTicket = vi
       .fn()
       .mockResolvedValue({ ...invoiceOf(found.total), invoiceNumber: found.invoiceNumber });
@@ -3412,13 +3425,7 @@ it.each(["paid", "ticket unread", "part paid", "declined"])(
           ],
         }),
         getFindBill: vi.fn().mockResolvedValue(row),
-        boxBalance: {
-          ...owing,
-          received: row.paid,
-          outstanding: part ? "20.00" : "0.00",
-          reserved: payment.applied,
-          payments: [payment],
-        },
+        boxBalance: held,
         previewBillPayment: vi.fn().mockResolvedValue(cash("20.00", "0.00")),
         checkBillReaderPayment,
         takeBillPayment,
@@ -3429,12 +3436,54 @@ it.each(["paid", "ticket unread", "part paid", "declined"])(
     store.addProduct(coffee, "2");
     emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row });
     const check = () => dialog(el)?.shadowRoot?.querySelector<HTMLElement>("[data-check-pending]");
-    await expect.poll(check).toBeTruthy();
-    check()!.click();
+    await expect.poll(() => dialog(el)?.balance?.reserved).toBe(payment.applied);
+    expect(offered(dialog(el)!).slice(1)).toEqual(part ? ["on", "on"] : ["greyed", "greyed"]);
+    if (!part) {
+      const shown = dialog(el)!;
+      for (const way of ["cash", "manual"]) {
+        const button = shown.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+          `[data-quiet-pay-${way}]`,
+        )!;
+        expect(button.disabled).toBe(false);
+        button.click();
+        await flush(el);
+        expect(shown.shadowRoot!.querySelector("wt-form-actions")!.error).toContain(
+          t("deferred_close.payment_unconfirmed"),
+        );
+        expect(checkBillReaderPayment).not.toHaveBeenCalled();
+      }
+      expect(cardLabel(shown)).toBe(t("bill_pay.recheck"));
+      expect(check()).toBeNull();
+      const recheck =
+        shown.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+          "[data-quiet-pay-card]",
+        )!;
+      let finish!: () => void;
+      checkBillReaderPayment.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = () => resolve(reply);
+          }),
+      );
+      recheck.click();
+      await flush(el);
+      recheck.click();
+      expect(checkBillReaderPayment).toHaveBeenCalledOnce();
+      expect(recheck.loading).toBe(true);
+      finish();
+      await expect.poll(() => recheck.loading).toBe(false);
+    } else check()!.click();
     await expect
       .poll(() => checkBillReaderPayment)
       .toHaveBeenCalledWith(row.workingOrderId, payment.submissionId, expect.anything());
-    if (part || declined) {
+    if (timeout) {
+      await expect
+        .poll(() => dialog(el)?.shadowRoot?.querySelector("[data-count-paid]"))
+        .toBeTruthy();
+      expect(check()).toBeTruthy();
+      expect(offered(dialog(el)!)).toEqual(["on", "on", "on"]);
+      expect(cardLabel(dialog(el)!)).not.toBe(t("bill_pay.recheck"));
+    } else if (part || declined) {
       await expect.poll(() => dialog(el)?.balance?.reserved).toBe("0.00");
       expect(dialog(el)?.balance?.outstanding).toBe(declined ? "32.00" : "20.00");
       expect(dialog(el)?.balance?.received).toBe(declined ? "20.00" : "32.00");
@@ -3462,6 +3511,60 @@ it.each(["paid", "ticket unread", "part paid", "declined"])(
     expect(posts).toEqual([]);
   },
 );
+
+it("checks two held cards separately on a till without a reader", async () => {
+  const row = {
+    ...found,
+    collectionStatus: null,
+    pendingReader: true,
+    state: "part-paid",
+    paid: "20.00",
+    stillOwed: "32.00",
+  };
+  const payments = ["first", "second"].map((id) =>
+    cardPaymentOf({ id, submissionId: id, state: "pending", applied: "16.00" }),
+  );
+  const balance = {
+    ...owing,
+    received: row.paid,
+    outstanding: "0.00",
+    reserved: "32.00",
+    payments,
+  };
+  const checkBillReaderPayment = vi.fn(async (_bill, id) => ({
+    outcome: "pending",
+    payment: payments.find((p) => p.submissionId === id),
+    balance,
+  }));
+  const { el, posts } = await findBill(
+    [],
+    {
+      cardProvider: "none",
+      activeReaders: [],
+      defaultReaderId: null,
+      capabilities: ["take-cash", "hand-keyed-card-payment"],
+    },
+    {
+      listOnly: true,
+      boxBalance: balance,
+      checkBillReaderPayment,
+      getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [] }),
+      getFindBill: vi.fn().mockResolvedValue(row),
+    },
+  );
+  emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row });
+  await expect.poll(() => dialog(el)?.balance?.reserved).toBe("32.00");
+  const root = dialog(el)!.shadowRoot!;
+  expect(cardLabel(dialog(el)!)).toBe(t("bill_pay.recheck"));
+  expect(root.querySelectorAll("[data-check-pending]")).toHaveLength(1);
+  root.querySelector<HTMLElement>("[data-quiet-pay-card]")!.click();
+  await flush(el);
+  root.querySelector<HTMLElement>("[data-check-pending]")!.click();
+  await flush(el);
+  expect(checkBillReaderPayment.mock.calls.map((call) => call[1])).toEqual(["first", "second"]);
+  expect(posts).toEqual([]);
+  expect(root.querySelector("[data-quiet-pay-manual]")).toHaveProperty("variant", "ghost");
+});
 
 it("opens the receipt for a card already counted on another till without checking the reader", async () => {
   const payment = cardPaymentOf({ state: "pending", applied: "52.00", readerChoice: "count-paid" });

@@ -15,6 +15,7 @@ import { billTotalPair } from "./bill-total-pair.js";
 import { payLine, type SheetView } from "./pay-equipment.js";
 
 export interface PaymentsListHost {
+  readonly checkedElsewhere?: string;
   readonly balance: BillBalance | null;
   readonly busy: boolean;
   readonly showHeading: boolean;
@@ -230,7 +231,15 @@ export function paymentsList(host: PaymentsListHost): TemplateResult | typeof no
     ${choosingRefund && balance.cancelled !== true ? html`<p class="muted" data-refund-excess-guidance>${t("bill_pay.choose_refund_payment")}</p>` : nothing}
     <ol>
       ${balance.payments.map((payment, index) =>
-        paymentRow(host, payment, index + 1, balance.status, choosingRefund),
+        paymentRow(
+          payment.submissionId === host.checkedElsewhere
+            ? { ...host, checkPending: undefined }
+            : host,
+          payment,
+          index + 1,
+          balance.status,
+          choosingRefund,
+        ),
       )}
     </ol>
   </section>`;

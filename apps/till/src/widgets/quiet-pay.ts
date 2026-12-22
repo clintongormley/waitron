@@ -358,7 +358,7 @@ export function quietZeroPay(
 }
 
 interface QuietTenderAction {
-  run: () => void;
+  run: (event: Event) => void;
   disabled?: boolean;
   primary?: boolean;
   /** Why the button is greyed out; it still answers a tap, so `run` must start nothing. */

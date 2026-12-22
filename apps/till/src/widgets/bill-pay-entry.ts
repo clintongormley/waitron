@@ -1,5 +1,5 @@
 import { focusIn } from "./focus-in.js";
-import { watchReaderChoice } from "../state/pending-card-watch.js";
+import { heldRemainder, watchReaderChoice } from "../state/pending-card-watch.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type { GuestBillView } from "../state/guest-bill.js";
 import type { GuestShare } from "./guest-share.js";
@@ -15,7 +15,7 @@ import {
   pickedDishCount,
   reviewedPicks,
 } from "./items-pay.js";
-import { lateCardRefusal } from "./payment-taken.js";
+import { lateCardRefusal, runPendingCheck } from "./payment-taken.js";
 import { outsideCardFields } from "./outside-card.js";
 import type { PanelKeysFit, compactKeys } from "./compact-keys.js";
 import {
@@ -282,7 +282,12 @@ export class BillPayEntry {
           amount: this.opts.money(moneyPlus(replacement.applied, replacement.tip)),
         })
       : "";
-    const line = html`${this.opts.warnings("message")}${this.#footLine(feedback || warning)}`;
+    const waiting = heldRemainder(this.pay.balance);
+    const unavailable = waiting ? t("deferred_close.payment_unconfirmed") : "";
+    const barred = waiting
+      ? { unavailable, disabled: false, run: () => this.opts.feedback().dismiss("refusal") }
+      : {};
+    const line = html`${this.opts.warnings("message")}${this.#footLine(feedback || warning || unavailable)}`;
     const review = () => {
       if (this.pay.busy || this.charge.openingQuote() !== quote || !quoted) return;
       this.opts.setItemsReview(true);
@@ -371,7 +376,7 @@ export class BillPayEntry {
             : this.#quietTipEditor(errors)
           : nothing
       }
-      ${reading} ${pendingFirst ? this.payments() : nothing}
+      ${reading} ${pendingFirst ? this.payments(waiting?.submissionId) : nothing}
       ${
         sharePay || reviewItems || reviewingAmount
           ? nothing
@@ -407,29 +412,36 @@ export class BillPayEntry {
       ${receipt === null || partItems ? nothing : itemsReceiptWarning(receipt, this.pay)}
       ${ownReceipt ? this.charge.ownReceiptChoice(receipt.applied, this.pay.receiptLanguage) : nothing}
       ${this.#deferred()}
-      ${pendingFirst ? nothing : sharePay && !holdsOtherPayments(this.pay.balance, this.opts.run()) ? pendingRows(this.pay) : this.payments()}
+      ${pendingFirst ? nothing : sharePay && !holdsOtherPayments(this.pay.balance, this.opts.run()) ? pendingRows(this.pay, waiting?.submissionId) : this.payments(waiting?.submissionId)}
       ${!this.pay.takesCash && (card || manual) ? html`<p class="muted cash-at-till">${t("tender.cash_at_till")}</p>` : nothing}
       ${card || manual || this.pay.takesCash ? nothing : html`<p role="status">${t("bill_pay.no_method")}</p>`}`,
       actions: quietTenderActions(amount, this.pay.busy, this.opts.landscape().matches, {
         message: line,
-        card: !card
-          ? undefined
-          : {
-              retry: this.opts.shownRefusal()?.code === "declined",
-              disabled:
-                (!replacement && !checkEntry && checked == null) ||
-                this.charge.heldForEquipment(this.charge.cardOnReader("card")),
-              run: () => {
-                if (replacement) return replace("card");
-                if (checkEntry) return this.opts.feedback().refuse(this.pay.renderRoot);
-                this.opts.setMethod("card");
-                void this.charge.continue();
-              },
-            },
+        card:
+          waiting && this.pay.checkPending
+            ? {
+                checkAgain: true,
+                retry: false,
+                run: runPendingCheck(() => this.pay.checkPending!(waiting.submissionId)),
+              }
+            : !card
+              ? undefined
+              : {
+                  retry: this.opts.shownRefusal()?.code === "declined",
+                  disabled:
+                    (!replacement && !checkEntry && checked == null) ||
+                    this.charge.heldForEquipment(this.charge.cardOnReader("card")),
+                  run: () => {
+                    if (replacement) return replace("card");
+                    if (checkEntry) return this.opts.feedback().refuse(this.pay.renderRoot);
+                    this.opts.setMethod("card");
+                    void this.charge.continue();
+                  },
+                },
         cash: !this.pay.takesCash
           ? undefined
           : {
-              primary: !card && !this.pay.takesManualCard,
+              primary: !waiting && !card && !this.pay.takesManualCard,
               disabled: !replacement && !checkCash && cashChecked == null,
               run: () =>
                 replacement
@@ -437,11 +449,12 @@ export class BillPayEntry {
                   : checkCash
                     ? this.opts.feedback().refuse(this.pay.renderRoot)
                     : this.opts.quietMethod("cash"),
+              ...barred,
             },
         manual: !manual
           ? undefined
           : {
-              primary: !card && this.pay.takesManualCard,
+              primary: !waiting && !card && this.pay.takesManualCard,
               disabled:
                 own.size > 0 ||
                 (!replacement && !this.charge.canAsk()) ||
@@ -455,6 +468,7 @@ export class BillPayEntry {
                   : checkEntry
                     ? this.opts.feedback().refuse(this.pay.renderRoot)
                     : this.opts.quietMethod("manual"),
+              ...barred,
             },
       }),
     });
@@ -496,8 +510,9 @@ export class BillPayEntry {
     });
   }
 
-  payments(): TemplateResult | typeof nothing {
+  payments(checkedElsewhere?: string): TemplateResult | typeof nothing {
     return paymentsList({
+      checkedElsewhere,
       checkPending: this.pay.checkPending,
       countPending: this.pay.countPending,
       balance: this.pay.balance,
