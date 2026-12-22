@@ -1,3 +1,4 @@
+import { getCACertificates, setDefaultCACertificates } from "node:tls";
 import { createServer as createHttpsServer } from "node:https";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -209,6 +210,25 @@ describe("the resolved client over a real client-certificate handshake", () => {
     const client = await resolver.resolve();
     await captureError(() => client.submit(anyCabecera(), [anyRegistro()]));
     expect(server.sawClientCn()).toBe(material.clientCn);
+  });
+
+  it("trusts a server issuer found only in Node's default store", async () => {
+    const other = mintMtlsMaterial();
+    const peer = await startMtlsServer({ ...other, caPem: material.caPem }, MINIMAL_SOAP_BODY);
+    const defaults = getCACertificates("default");
+    try {
+      setDefaultCACertificates([other.caPem]);
+      await provision("representante");
+      const transport = mtlsFetch(await readCertMaterial(suite.db, ring));
+      try {
+        expect(await (await transport.fetch(peer.origin)).text()).toBe(MINIMAL_SOAP_BODY);
+      } finally {
+        await transport.close();
+      }
+    } finally {
+      setDefaultCACertificates(defaults);
+      await peer.close();
+    }
   });
 
   it("is refused when no client certificate is presented", async () => {
@@ -446,6 +466,27 @@ describe("aeatClientResolver lifetime", () => {
     await expect(resolver.closeAll()).resolves.toBeUndefined();
     // The transport AFTER the failing one still got released — the loop was not abandoned.
     expect(closed).toEqual(["ok"]);
+  });
+
+  it("opens a directly supplied file through the same bounded opener before connecting", async () => {
+    const opener = await import("./certificate-open.js");
+    const spy = vi
+      .spyOn(opener, "openCertificate")
+      .mockResolvedValueOnce({ ok: false, reason: "unavailable" });
+    const transport = mtlsFetch(
+      { pfx: material.clientPfx, passphrase: material.clientPassphrase, certKind: "representante" },
+      material.caPem,
+    );
+    const before = server.requests();
+    try {
+      await expect(transport.fetch(server.origin)).rejects.toMatchObject({
+        code: "credentials.unusable",
+      });
+      expect(server.requests()).toBe(before);
+    } finally {
+      spy.mockRestore();
+      await transport.close();
+    }
   });
 
   it("mtlsFetch's close closes the Agent it built", async () => {

@@ -77,6 +77,23 @@ describe("bounded certificate opening", () => {
     });
   });
 
+  it("keeps the file refusal when TLS rejects the client key", async () => {
+    const pair = forge.pki.rsa.generateKeyPair(1024);
+    const cert = forge.pki.createCertificate();
+    cert.publicKey = pair.publicKey;
+    cert.setSubject([{ name: "commonName", value: "Rejected client" }]);
+    cert.setIssuer(cert.subject.attributes);
+    cert.sign(pair.privateKey, forge.md.sha256.create());
+    const container = forge.pkcs12.toPkcs12Asn1(pair.privateKey, [cert], "example", {
+      algorithm: "aes256",
+    });
+    const file = Buffer.from(forge.asn1.toDer(container).getBytes(), "binary");
+    const refusal = { ok: false, reason: "unreadable" };
+    expect(openCertificateFile(file, "example")).toEqual(refusal);
+    const prepared = await openCertificate(file, "example", { prepare: true, rewriteOld: true });
+    expect(prepared.ok ? "accepted" : prepared).toEqual(refusal);
+  });
+
   it("ends hostile-cost opening while other work keeps running", async () => {
     const asn = forge.asn1.fromDer(candidate.pfx.toString("binary"));
     const mac = (asn.value as forge.asn1.Asn1[])[2]!;

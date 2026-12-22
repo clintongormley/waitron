@@ -1,3 +1,4 @@
+import { createSecureContext } from "node:tls";
 import crypto, { type KeyObject, type X509Certificate } from "node:crypto";
 import {
   describeCertificate,
@@ -61,15 +62,12 @@ function prepareConnection(file: Buffer, passphrase: string): RewrittenResult | 
   try {
     const { privateKey, certificate, additionalCertificates } = parsePKCS12(file, { passphrase });
     if (!privateKey || !certificate || !certificate.checkPrivateKey(privateKey)) return;
+    const key = privateKey.export({ format: "pem", type: "pkcs8" }).toString();
+    const chain = [certificate, ...additionalCertificates].map((cert) => cert.toString());
+    // Parsing alone accepts keys and issuers that TLS refuses.
+    createSecureContext({ key, cert: chain.join("\n") });
     const details = describeCertificate(certificate);
-    if (details.ok)
-      return {
-        ...details,
-        identity: {
-          key: privateKey.export({ format: "pem", type: "pkcs8" }).toString(),
-          chain: [certificate, ...additionalCertificates].map((cert) => cert.toString()),
-        },
-      };
+    if (details.ok) return { ...details, identity: { key, chain } };
   } catch {
     // Let the admission reader distinguish old exports from a wrong password.
   }

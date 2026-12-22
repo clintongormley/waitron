@@ -467,7 +467,7 @@ a fixed diagnostic summary without raw errors, certificate subjects or secret ma
 status or a completed query does not establish the cause of a refusal or a later filing's outcome.
 Use the separate editor's Save to install; it still runs its own checks.
 
-To check a real certificate against AEAT with the same code an install runs, without installing it,
+To check a real certificate against AEAT without installing it,
 run the operator harness `src/aeat-certificate-check.preprod.test.ts`. It sends one read-only
 `consultar` and files nothing. Set:
 
@@ -790,13 +790,12 @@ The ones worth grepping for:
 - **`drain.skipped`** (`warn`) — `{ errorCode }`. The pass had due fiscal work and could not
   submit any of it — unless `drain.restart_reset_failed` is also logged, in which case the restart
   reset failed before any work was looked for, and the cause is the database, not the credential.
-  There is at most one of these per pass: one database files for one taxpayer. This line is the
-  ONLY place this fact exists outside `/health`'s `skipped` count — a skipped drain has no ledger
-  row (`drain` has no table of its own) and raises no incident. `errorCode` is `credentials.unusable`
-  when the saved AEAT certificate material has a missing field, an unrecognised certificate kind or
-  base64 data that decodes to zero bytes. It can also carry a code thrown by
-  `getCredential` (`credentials.missing` — no row for that purpose at all,
-  `credentials.decrypt_failed`, `credentials.key_version_unknown`, `credentials.malformed_payload`).
+  If the box cannot open the stored certificate for a filing pass, it retries later and
+  marks the next submission as following a technical incident. You may see
+  `credentials.unusable` if opening times out, the opener fails, the file or password is
+  invalid, a field is missing, the certificate kind is unknown or the decoded file is empty.
+  Other codes include `credentials.missing` (no saved credential),
+  `credentials.decrypt_failed`, `credentials.key_version_unknown`, `credentials.malformed_payload`.
   The event NAME still reads `taxpayer`, and stays that way: a log event is a name operators grep
   for, so it is renamed deliberately or not at all.
 - **`drain.restart_reset_failed`** (`error`) — `{ errorCode }`. Before this process's first drain,

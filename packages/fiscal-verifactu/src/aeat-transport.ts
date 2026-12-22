@@ -161,17 +161,15 @@ export interface AeatTransport {
 export function mtlsFetch(material: CertMaterial, ca?: string): AeatTransport {
   const prepared = connections.get(material);
   if (prepared === null) throw unusable();
-  const dispatcher = new Agent({
-    connect: prepared
-      ? { secureContext: contextFor(prepared, ca) }
-      : {
-          pfx: material.pfx,
-          passphrase: material.passphrase,
-          ...(ca === undefined ? {} : { ca }),
-        },
-  });
+  const opening = prepared ?? prepare(material);
+  let dispatcher: Agent | undefined;
+  let closed = false;
   return {
     fetch: (async (input, init) => {
+      const connection = await opening;
+      if (!connection) throw unusable();
+      if (closed) throw new Error("Transport closed");
+      dispatcher ??= new Agent({ connect: { secureContext: contextFor(connection, ca) } });
       const response = await undiciFetch(
         input as string,
         {
@@ -187,7 +185,10 @@ export function mtlsFetch(material: CertMaterial, ca?: string): AeatTransport {
       }
       return response as unknown as Response;
     }) as typeof globalThis.fetch,
-    close: () => dispatcher.close(),
+    close: async () => {
+      closed = true;
+      await dispatcher?.close();
+    },
   };
 }
 
