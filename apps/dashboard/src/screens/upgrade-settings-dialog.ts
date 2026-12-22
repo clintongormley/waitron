@@ -17,6 +17,10 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import type { DashboardApi } from "../api/client.js";
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import type { BoxUpgradeSettingsEdit } from "../api/servers-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
@@ -62,6 +66,7 @@ export class UpgradeSettingsDialog extends LitElement {
   static override styles = [
     baseStyles,
     FirstListRead.styles,
+    dashboardReadNoticeStyles,
     css`
       .fields {
         display: grid;
@@ -76,6 +81,7 @@ export class UpgradeSettingsDialog extends LitElement {
   @property({ attribute: false }) api!: DashboardApi;
   @state() private opener: HTMLElement | null = null;
   @state() private draft: Draft | null = null;
+  @state() private readError: unknown;
   @state() private error = "";
   @state() private saving = false;
   @state() private attempted = false;
@@ -86,16 +92,21 @@ export class UpgradeSettingsDialog extends LitElement {
   readonly #settingsRead = new FirstListRead(this, () => this.#settingsPending);
 
   get #settingsPending(): boolean {
-    return this.opener !== null && this.draft === null && this.error === "";
+    return this.opener !== null && this.draft === null && this.readError === undefined;
   }
 
   async show(opener: HTMLElement): Promise<void> {
     if (this.opener) return;
     this.opener = opener;
+    return this.#read();
+  }
+
+  async #read(): Promise<void> {
     const generation = ++this.#generation;
     try {
       const { revision, automatic, start, end } = await this.api.getBoxUpgradeSettings();
       if (generation !== this.#generation) return;
+      this.readError = undefined;
       this.#revision = revision;
       this.draft = { automatic, start: start ?? "", end: end ?? "" };
       const { coordinator, scope } = draftScopeFor(this, {
@@ -111,9 +122,8 @@ export class UpgradeSettingsDialog extends LitElement {
       });
       this.#scope = scope;
       this.#leave = coordinator;
-    } catch {
-      if (generation === this.#generation)
-        this.error = t("box_status.upgrade_settings.read_failed");
+    } catch (error) {
+      if (generation === this.#generation) this.readError = error;
     }
   }
 
@@ -123,6 +133,7 @@ export class UpgradeSettingsDialog extends LitElement {
     this.#scope = undefined;
     this.#leave = undefined;
     this.opener = null;
+    this.readError = undefined;
     this.draft = null;
     this.error = "";
     this.saving = false;
@@ -228,9 +239,15 @@ export class UpgradeSettingsDialog extends LitElement {
               <p>${t("box_status.upgrade_settings.hours_help")}</p>
               ${this.#hour("start", draft, errors.start)} ${this.#hour("end", draft, errors.end)}
             </div>`
-          : this.#settingsPending
-            ? html`<div class="fields">${this.#settingsRead.render()}</div>`
-            : nothing
+          : this.readError !== undefined
+            ? dashboardReadNotice(
+                this.readError,
+                () => this.#read(),
+                t("box_status.upgrade_settings.read_failed"),
+              )
+            : this.#settingsPending
+              ? html`<div class="fields">${this.#settingsRead.render()}</div>`
+              : nothing
       }
       <wt-form-actions slot="footer" .error=${this.error}>
         <wt-button

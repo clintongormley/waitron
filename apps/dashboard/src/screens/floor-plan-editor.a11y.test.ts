@@ -286,8 +286,9 @@ describe.each(["light", "dark"] as const)("floor-plan-editor a11y (%s theme)", (
     const failed = el.shadowRoot!.querySelector("wt-form-actions")!.error;
     el.shadowRoot!.querySelector<HTMLElement>("wt-button[data-action=load-newer]")!.click();
     await expect
-      .poll(() => el.shadowRoot!.querySelector("wt-form-actions")!.error)
-      .not.toBe(failed);
+      .poll(() => el.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]"))
+      .not.toBeNull();
+    expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(failed);
     expect(el.shadowRoot!.querySelector("wt-button[data-action=load-newer]")).not.toBeNull();
     await expectNoA11yViolations(host);
   });

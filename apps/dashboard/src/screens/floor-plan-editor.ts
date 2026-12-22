@@ -1,4 +1,4 @@
-import { invalidFieldsMessage } from "@waitron/dashboard-kit";
+import { invalidFieldsMessage, isUnreachableReadError } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -13,6 +13,8 @@ import {
   UrlStateController,
   baseStyles,
   draftScopeFor,
+  formMessage,
+  formMessageStyles,
   leaveCoordinatorFor,
   navigationGuardFor,
   saveActionState,
@@ -38,6 +40,7 @@ import "./floor-plan-add-tables.js";
 import "./floor-plan-table-panel.js";
 import "./floor-plan-tables-panel.js";
 import { bookedReason } from "./floor-plan-booked.js";
+import { FirstListRead } from "../widgets/first-list-read.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { dashboardPath, leftToBrowser } from "../navigation.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -103,10 +106,8 @@ const HOME = "/";
 /** Below this width, measured inside the editor's modal, the side panel becomes a bottom sheet. */
 const NARROW_PX = 600;
 
-/** The editor's one message, remembering whether a read or an action set it (CLAUDE.md §3). */
 interface EditorMessage {
   text: () => string;
-  from: "read" | "action";
   /** The generic sentence standing for a field's own; it goes when that field's mark goes. */
   fix?: true;
   noRoom?: true;
@@ -224,8 +225,6 @@ function checkText(check: DraftCheck): string {
   }
 }
 
-const actionMessage = (text: () => string): EditorMessage => ({ text, from: "action" });
-
 /** A table a save could not delete, put back; the mark lasts while the draft holds this object. */
 interface RefusedTable {
   table: DraftTable;
@@ -249,6 +248,8 @@ export class FloorPlanEditor extends LitElement {
   static override styles = [
     baseStyles,
     dashboardReadNoticeStyles,
+    FirstListRead.styles,
+    formMessageStyles,
     css`
       :host {
         display: block;
@@ -313,10 +314,6 @@ export class FloorPlanEditor extends LitElement {
         width: var(--wt-font-size-xl);
         height: var(--wt-font-size-xl);
         color: var(--wt-color-warning);
-      }
-      .load-error {
-        margin: var(--wt-space-4) 0;
-        color: var(--wt-color-danger);
       }
       .read-error {
         margin: var(--wt-space-4) 0;
@@ -470,12 +467,34 @@ export class FloorPlanEditor extends LitElement {
   #scope?: DraftScope<StagedPlan>;
   readonly #scopeId = {};
 
+  readonly #opening = new FirstListRead(
+    this,
+    () =>
+      this.#setId !== null &&
+      this.#zoneId !== null &&
+      this.draft === null &&
+      this.loadError === null &&
+      this.readError === undefined,
+  );
+
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
-    (error) => this.#showReadFailure(error),
-    () => this.#clearReadMessage(),
+    () => {},
   );
+
+  readonly #retry = async () => {
+    const reads = [];
+    if (this.#queries.failing("listZones")) {
+      this.api.liveData.invalidate([{ type: "floor_zones" }]);
+      reads.push(this.#queries.settled("listZones"));
+    }
+    if (this.readError !== undefined) {
+      const args = [this.#setId!, this.#zoneId!, this.#request] as const;
+      reads.push(this.draft ? this.#reread(...args, false) : this.#load(...args));
+    }
+    await Promise.all(reads);
+  };
 
   readonly #url = new UrlStateController(this, () => this.#route(), dashboardPath);
 
@@ -551,7 +570,7 @@ export class FloorPlanEditor extends LitElement {
       this.deleteAsk = (event as CustomEvent<FloorPlanDeleteAsk>).detail.key;
     });
     this.addEventListener("floor-plan-no-room", () => {
-      this.message = { ...actionMessage(() => t("floor_plan_editor.no_room")), noRoom: true };
+      this.message = { text: () => t("floor_plan_editor.no_room"), noRoom: true };
     });
   }
 
@@ -761,7 +780,6 @@ export class FloorPlanEditor extends LitElement {
     this.#history.push(next, mergeKey);
     this.#remember(this.draft, next);
     this.draft = next;
-    this.#clearReadMessage();
     this.#clearNoRoom();
     this.#followMark(next);
     this.#followRefused(next);
@@ -775,7 +793,6 @@ export class FloorPlanEditor extends LitElement {
     this.#remember(this.draft, next);
     this.draft = next;
     this.#setTyped([]);
-    this.#clearReadMessage();
     this.#clearNoRoom();
     this.#followMark(next);
     this.#followRefused(next);
@@ -835,28 +852,18 @@ export class FloorPlanEditor extends LitElement {
     if (this.narrow) this.sheetOpen = true;
   }
 
-  #clearReadMessage(): void {
-    if (this.message?.from === "read") this.message = null;
-  }
-
   #clearNoRoom(): void {
     if (!this.message?.noRoom) return;
     this.message = this.typedMarks.length > 0 || this.mark !== null ? this.#fixMessage() : null;
   }
 
-  #showReadFailure(error: unknown): void {
-    if (this.message?.from === "action") return;
-    const code = codeOf(error);
-    this.message = { text: () => codeMessage(code), from: "read" };
-  }
-
   #fixMessage(): EditorMessage {
     return {
-      ...actionMessage(() => {
+      text: () => {
         const marks = this.mark === null ? this.typedMarks : [...this.typedMarks, this.mark];
         const fields = new Set(marks.map(({ key, field }) => JSON.stringify([key, field])));
         return invalidFieldsMessage(fields.size);
-      }),
+      },
       fix: true,
     };
   }
@@ -958,7 +965,7 @@ export class FloorPlanEditor extends LitElement {
         return;
       }
     }
-    this.message = actionMessage(own);
+    this.message = { text: own };
     if (key === undefined) return;
     this.#selectFlagged(key);
     const field = serverField === undefined ? undefined : SERVER_FIELDS[serverField];
@@ -1057,20 +1064,14 @@ export class FloorPlanEditor extends LitElement {
     } catch (error) {
       if (this.isConnected && request === this.#request) {
         this.loadingNewer = false;
-        if (SET_GONE.has(codeOf(error))) {
-          this.#retireZone();
-        } else if (replace) {
-          const code = codeOf(error);
-          this.message = actionMessage(() => codeMessage(code));
-        } else {
-          this.#showReadFailure(error);
-        }
+        if (SET_GONE.has(codeOf(error))) this.#retireZone();
+        else this.readError = error;
       }
       return;
     }
     if (!this.isConnected || request !== this.#request) return;
     this.loadingNewer = false;
-    this.#clearReadMessage();
+    this.readError = undefined;
     if (replace) {
       this.#clearFeedback();
     } else if (!saveActionState(this.#scope).unchanged) {
@@ -1362,6 +1363,8 @@ export class FloorPlanEditor extends LitElement {
   }
 
   override render() {
+    const zones = this.#queries.anyFailure?.error;
+    const failure = isUnreachableReadError(zones) ? zones : (this.readError ?? zones);
     const save = saveActionState(this.#scope);
     const history = this.#history;
     // On a phone an empty cancel slot would still take a gap the row lacks room for.
@@ -1461,21 +1464,14 @@ export class FloorPlanEditor extends LitElement {
           </div>
           ${
             this.loadError !== null
-              ? html`<p class="load-error" role="alert" data-load-error>
-                  ${codeMessage(this.loadError)}
-                </p>`
-              : this.readError !== undefined
-                ? html`<div class="read-error" data-load-error>
-                    ${dashboardReadNotice(
-                      this.readError,
-                      () => this.#load(this.#setId!, this.#zoneId!, this.#request),
-                      t("floor_plan_editor.load_error"),
-                    )}
+              ? html`<div data-load-error>${formMessage(codeMessage(this.loadError))}</div>`
+              : failure === undefined
+                ? nothing
+                : html`<div class="read-error" data-load-error>
+                    ${dashboardReadNotice(failure, this.#retry, t("floor_plan_editor.load_error"))}
                   </div>`
-                : this.draft === null
-                  ? nothing
-                  : this.#body(this.draft)
           }
+          ${this.draft ? this.#body(this.draft) : this.loadError === null && failure === undefined ? this.#opening.render() : nothing}
         </div>
       </wt-modal>
     `;

@@ -28,3 +28,13 @@ it.each([
     expect(editor.querySelector("[data-test=reader-device-profiles]") !== null).toBe(shown);
   },
 );
+
+it("centres the empty assignment across the reader's Used by section", async () => {
+  const { app } = await mountReaderApp({ path: "/payments/reader/r1" });
+  const editor = await readyReaderEditor(app);
+  const section = editor.querySelector("[data-test=reader-used-by]")!;
+  const empty = section.querySelector("[role=status]");
+  expect(empty?.textContent?.trim()).toBe("None");
+  expect(getComputedStyle(empty!).textAlign).toBe("center");
+  expect(empty!.clientWidth).toBe(section.clientWidth);
+});

@@ -4,6 +4,7 @@ import type { WtButton, WtFloorPlanCanvas, WtModal, WtSheet } from "@waitron/ui"
 import { chooseOption, chooseOptions } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import "./floor-plan-editor.js";
+import { deferred } from "../testing/backup-settings-evidence-fixture.js";
 import type { FloorPlanEditor } from "./floor-plan-editor.js";
 import type { DashboardApi, PlanPlacement } from "../api/client.js";
 import type { FloorPlan } from "../api/venue-api.js";
@@ -489,12 +490,26 @@ it("a late answer for the zone it left is dropped", async () => {
   expect(canvas(el).tables.map((t) => t.key)).toEqual(["b1"]);
 });
 
+it("shows grey shapes until the plan arrives, then opens the canvas", async () => {
+  const plan = deferred<FloorPlan>();
+  const el = await open(stubApi({ getFloorPlan: () => plan.promise }));
+  const shapes = () => el.shadowRoot!.querySelector("wt-placeholder");
+  await expect.poll(() => shapes()?.checkVisibility()).toBe(true);
+  plan.resolve(terrace());
+  await expect.poll(() => canvas(el)).not.toBeNull();
+  expect(shapes()).toBeNull();
+});
+
 it("a load failure shows its sentence and no canvas", async () => {
   const el = await open(
     stubApi({
       getFloorPlan: vi.fn().mockRejectedValue({ code: "zone.not_found" }),
     }),
   );
+  expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull();
+  expect(
+    el.shadowRoot!.querySelector("[data-load-error] .form-message[role=alert]"),
+  ).not.toBeNull();
   expect(el.shadowRoot!.querySelector("[data-load-error]")!.textContent!.trim()).toBe(
     "That zone no longer exists",
   );

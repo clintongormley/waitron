@@ -1,5 +1,6 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import "@waitron/ui/src/components/wt-button.js";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import type { ReaderRow } from "../api/payments-api.js";
 import { conjunctionList } from "../i18n/list.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -8,11 +9,11 @@ import { t } from "../i18n/t.js";
 const DEVICE_PROFILES_PATH = "/device-profiles";
 
 export const readerUsedByStyles = css`
+  ${emptyReadMessageStyles}
   .reader-used-by {
     display: grid;
     gap: var(--wt-space-1);
     margin-block-start: var(--wt-space-5);
-    justify-items: start;
   }
   .reader-used-by h3 {
     margin: 0 0 var(--wt-space-1);
@@ -26,6 +27,7 @@ export const readerUsedByStyles = css`
     color: var(--wt-color-text-muted);
   }
   .reader-used-by wt-button {
+    justify-self: start;
     margin-block-start: var(--wt-space-2);
   }
 `;
@@ -54,9 +56,9 @@ export function readerUsedBy(reader: ReaderRow, canChangeProfiles: boolean): Tem
     ${line(reader.profiles, "payments.reader_used_by_profiles", "reader-used-by-profiles")}
     ${
       empty
-        ? html`<p class="muted" data-test="reader-used-by-none">
-            ${t("payments.reader_used_by_none")}
-          </p>`
+        ? html`<div class="muted" data-test="reader-used-by-none">
+            ${emptyReadMessage(t("payments.reader_used_by_none"))}
+          </div>`
         : nothing
     }
     ${

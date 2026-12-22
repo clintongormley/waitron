@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, focusFirstInvalid, type PrinterPaper, type WtDialog } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dialog.js";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -27,6 +28,7 @@ type ReprintPrinter = Pick<Printer, "id" | "name" | "active"> & {
 export class PrintJobReprintDialog extends LitElement {
   static override styles = [
     baseStyles,
+    emptyReadMessageStyles,
     css`
       p {
         margin-block: var(--wt-space-3);
@@ -135,20 +137,20 @@ export class PrintJobReprintDialog extends LitElement {
 
   #renderChoice(job: PrintJobRow | null, offers: ReprintPrinter[]) {
     if (offers.length === 0)
-      return html`<p data-test="reprint-nowhere">
-        ${
+      return html`<div data-test="reprint-nowhere">
+        ${emptyReadMessage(
           // A job stuck on an active printer no agent sees is not offered it either.
           job === null ||
-          this.printers.some((printer) => printer.id === job.printerId && printer.active)
+            this.printers.some((printer) => printer.id === job.printerId && printer.active)
             ? t("printers.reprint_none_elsewhere")
             : fill(
                 job.reprintRule === "own"
                   ? "printers.reprint_original_off"
                   : "printers.reprint_none",
                 { printer: job.printerName },
-              )
-        }
-      </p>`;
+              ),
+        )}
+      </div>`;
     const rule =
       job?.reprintRule === "wide_enough"
         ? t("printers.reprint_wide_enough")

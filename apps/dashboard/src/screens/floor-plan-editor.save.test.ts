@@ -7,7 +7,6 @@ import type { FloorPlanEditor } from "./floor-plan-editor.js";
 import type { DashboardApi } from "../api/client.js";
 import type { FloorPlan } from "../api/venue-api.js";
 import { currentLocale, fill, setLocale } from "../i18n/t.js";
-import { codeMessage } from "../i18n/codes.js";
 import {
   addTables,
   changePlacement,
@@ -345,9 +344,13 @@ it("a failed re-read after a save shows as a read's failure, and the next Save s
   const el = await open(stubApi({ saveFloorPlan, getFloorPlan }));
   await fromCanvas(el, "floor-plan-change", { draft: withT5() });
   await press(el, "save");
-  expect(message(el)).toBe("Request unsuccessful, please try again.");
+  expect(el.shadowRoot!.querySelector("[data-first-read-failed]")?.textContent).toContain(
+    "The floor plan could not be loaded.",
+  );
   expectSave(el, "quiet");
   await move(el, "m5", 22);
+  expect(placed(el, "m5").x).toBe(22);
+  expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).not.toBeNull();
   expect(message(el)).toBe("");
   await press(el, "save");
   const body = saveFloorPlan.mock.calls[1]![2] as ReturnType<typeof saveFromDraft>;
@@ -804,22 +807,32 @@ it("a successful Reload clears every message", async () => {
   expect(button(el, "load-newer")).toBeNull();
 });
 
-it("a failed Reload replaces the older copy's message with its own, and Reload stays", async () => {
+it("a failed Reload adds a panel and retry keeps the newer-copy warning and draft", async () => {
   const saveFloorPlan = vi
     .fn()
     .mockRejectedValue({ code: "floor_plan.out_of_date", params: { zoneId: "z1", revision: 4 } });
   const getFloorPlan = vi
     .fn()
     .mockResolvedValueOnce(plan())
-    .mockRejectedValueOnce({ code: "connection.failed" });
+    .mockRejectedValueOnce({ code: "connection.failed" })
+    .mockResolvedValueOnce(plan(7));
   const el = await open(stubApi({ saveFloorPlan, getFloorPlan }));
   await move(el, "m1", 5);
   await press(el, "save");
   const outOfDate = message(el);
   await press(el, "load-newer");
   await flush(el);
-  expect(message(el)).not.toBe(outOfDate);
-  expect(message(el)).toBe(codeMessage("connection.failed"));
+  expect(message(el)).toBe(outOfDate);
+  const retry = () => el.shadowRoot!.querySelector<WtButton>("[data-first-read-retry]");
+  expect(el.shadowRoot!.querySelector("[data-first-read-failed]")?.textContent).toContain(
+    "Can't reach the box.",
+  );
+  expect(placed(el, "m1").x).toBe(5);
+  retry()!.click();
+  await expect.poll(retry).toBeNull();
+  expect(getFloorPlan).toHaveBeenCalledTimes(3);
+  expect(saveFloorPlan).toHaveBeenCalledTimes(1);
+  expect(message(el)).toBe(outOfDate);
   expect(button(el, "load-newer")).not.toBeNull();
   expect(placed(el, "m1").x).toBe(5);
 });
