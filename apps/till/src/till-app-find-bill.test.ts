@@ -66,6 +66,9 @@ import {
   counterFloor,
   toTableOrder,
 } from "../test/till-app-shared.js";
+import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 describe("A737 Find a bill page", () => {
   const pageOf = (el: TillApp) =>
@@ -1792,6 +1795,7 @@ describe("A767 card outcome belongs to its order", () => {
               path: `__screenshots__/a767/${locale}-${theme}-${width}-restored.png`,
             });
             pay.mockClear();
+            pastEarlyPress();
             await userEvent.click(
               tenderPay(el)
                 .shadowRoot!.querySelector(".retry")!
@@ -1925,6 +1929,7 @@ describe("A767 card outcome belongs to its order", () => {
     await flush(el);
     expect(tenderPay(el).shadowRoot!.querySelector(".retry")).not.toBeNull();
     pay.mockClear();
+    pastEarlyPress();
     await userEvent.click(
       tenderPay(el).shadowRoot!.querySelector(".retry")!.shadowRoot!.querySelector("button")!,
     );

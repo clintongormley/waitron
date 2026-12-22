@@ -13,6 +13,9 @@ import "./bill-pay-dialog.js";
 import "./bill-refund-dialog.js";
 import "./tender-pay.js";
 import type { TillTenderPay } from "./tender-pay.js";
+import { pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
+
+usePressClock();
 
 afterEach(() => {
   cleanupWidgets();
@@ -78,6 +81,7 @@ async function choose(dialog: TillBillRefundDialog, id: string): Promise<void> {
 }
 
 async function click(dialog: Dialog, selector: string): Promise<void> {
+  pastEarlyPress();
   await userEvent.click(dialog.shadowRoot!.querySelector<HTMLElement>(selector)!);
   await dialog.updateComplete;
 }

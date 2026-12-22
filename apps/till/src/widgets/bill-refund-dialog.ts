@@ -47,6 +47,7 @@ import {
   type DialogRefusal,
   type RefundAsk,
 } from "../state/bill-payment.js";
+import { ignoreEarlyPress, ignoreHeldKey } from "./reason-steps.js";
 
 export const billRefundSheetTitleStyles = css`
   .sheet-title {
@@ -740,6 +741,8 @@ export class TillBillRefundDialog extends LitElement {
       <wt-button
         variant=${fixedReason || (this.#reason() && !this.reasonsLoading) ? "primary" : "secondary"}
         data-refund-continue
+        @keydown=${ignoreHeldKey}
+        ${ignoreEarlyPress()}
         .loading=${this.busy}
         .disabled=${this.busy || own.size > 0}
         @click=${() => void this.#continue()}
@@ -828,6 +831,8 @@ export class TillBillRefundDialog extends LitElement {
       <wt-button
         variant="primary"
         data-refund-terminal-done
+        @keydown=${ignoreHeldKey}
+        ${ignoreEarlyPress()}
         .loading=${this.busy}
         .disabled=${this.busy}
         @click=${() => this.#confirmTerminal()}

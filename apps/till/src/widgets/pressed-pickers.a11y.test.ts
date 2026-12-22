@@ -11,6 +11,9 @@ import { deepActive } from "../../test/cash-pay.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import "../screens/till-station-screen.js";
 import "./tender-pay.js";
+import { pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
+
+usePressClock();
 
 const originalLocale = currentLocale();
 const stations: Station[] = ["Kitchen", "Bar"].map((name, index) => ({
@@ -105,6 +108,7 @@ for (const locale of ["en", "es"]) {
             { store, cardProvider: "simulator" },
             theme,
           );
+          pastEarlyPress();
           await userEvent.click(el.shadowRoot!.querySelector(".pay-card")!);
           const screen = page.elementLocator(el);
           const cancel = screen.getByRole("button", { name: t("bill_pay.cancel_reader") });

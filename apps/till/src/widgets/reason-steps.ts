@@ -227,7 +227,7 @@ export const ignoreEarlyPress = directive(IgnoreEarlyPress);
 
 /** A new step can put focus straight onto its button, so a held Enter from the press before would
  * otherwise press it again by auto-repeat. */
-function ignoreHeldKey(event: KeyboardEvent): void {
+export function ignoreHeldKey(event: KeyboardEvent): void {
   if (event.repeat && event.key === "Enter") event.preventDefault();
 }
 

@@ -7,6 +7,9 @@ import { catalanCorrections, valencianCorrections } from "../i18n/strings/correc
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import "./deferred-close-dialog.js";
 import type { DeferredCloseBill, TillDeferredCloseDialog } from "./deferred-close-dialog.js";
+import { pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
+
+usePressClock();
 
 beforeEach(() => setLocale("es"));
 afterEach(() => {
@@ -104,6 +107,7 @@ describe("till-deferred-close-dialog", () => {
     confirmButton(el).click();
     confirmButton(el).click();
     confirmButton(el).focus();
+    pastEarlyPress();
     await userEvent.keyboard("{Enter}");
     await el.updateComplete;
     el.busy = true;

@@ -51,6 +51,9 @@ import {
   toCounter,
 } from "../test/till-app-fixture.js";
 import { diskStopEquipment, ticket } from "../test/till-app-shared.js";
+import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 describe("A737 post-invoice refund integration", () => {
   const cash: RefundableTender = {
@@ -389,6 +392,7 @@ describe("A737 post-invoice refund integration", () => {
           "primary",
         ),
       );
+      pastEarlyPress();
       await userEvent.click(page.elementLocator(inWindow(el, "[data-submit]")!));
       await flush(el);
       return window;

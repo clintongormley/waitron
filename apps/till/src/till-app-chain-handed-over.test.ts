@@ -26,6 +26,9 @@ import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillProduct } from "./api/menu-api.js";
 import { setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
+import { usePressClock } from "./widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 const refusal = { code: "fiscal.chain_handed_over", status: 409, nodeId: "this-box" };
 const product: TillProduct = {

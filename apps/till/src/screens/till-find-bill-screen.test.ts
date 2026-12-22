@@ -27,6 +27,9 @@ import {
 } from "../../test/find-bill-fixtures.js";
 import type { TillApi } from "../api/client.js";
 import type { BillRow, BillState, TransactionRow } from "../api/find-bill-types.js";
+import { pastEarlyPress, usePressClock } from "../widgets/early-press.test-helpers.js";
+
+usePressClock();
 const modules = import.meta.glob("./till-find-bill-screen.ts");
 type Screen = HTMLElement & {
   permissions: string[];
@@ -4018,6 +4021,7 @@ it.each(tipActionCases)(
       expect(words(pending.shadowRoot!.querySelector("small"))).toMatch(/22:45 · by Pat$/);
       expect(pending.value).toBe("");
       readFailed = true;
+      pastEarlyPress();
       await userEvent.click(sheet()!.querySelector<HTMLElement>("[data-check-again]")!);
       await vi.waitFor(() =>
         expect(el.shadowRoot!.querySelector("[data-list-error]")).toBeTruthy(),
@@ -4025,6 +4029,7 @@ it.each(tipActionCases)(
       expect(sheet()?.querySelector("[data-check-again]")).toBeTruthy();
     }
     if (mode.startsWith("pending")) {
+      pastEarlyPress();
       await userEvent.click(actions().find((b) => words(b) === "Refund €2.00 to the card")!);
       await vi.waitFor(() => expect(words(sheet())).toContain("€1.00 still waiting"));
       expect(words(sheet())).not.toContain("Nothing was refunded");
@@ -4038,6 +4043,7 @@ it.each(tipActionCases)(
       const check = sheet()!.querySelector<HTMLElement>("[data-check-again]");
       expect(check?.closest("[slot=footer]")).toBeTruthy();
       expect(check?.getAttribute("variant")).toBe("primary");
+      pastEarlyPress();
       await userEvent.click(check!);
       await vi.waitFor(() => expect(sent).toEqual(["first", "first"]));
       const bodies = fetcher.mock.calls
@@ -4058,6 +4064,7 @@ it.each(tipActionCases)(
         await userEvent.click(cancel()!);
         await vi.waitFor(() => expect(sheet()?.querySelector(".form-message")).toBeTruthy());
         readFailed = false;
+        pastEarlyPress();
         await userEvent.click(sheet()!.querySelector<HTMLElement>("[data-check-again]")!);
         await vi.waitFor(() => expect(words(sheet())).toContain("€1.00 still waiting"));
         expect(sheet()?.querySelector(".form-message")).toBeNull();
@@ -4212,6 +4219,7 @@ it.each(tipRefundScenarios)(
     expect(words(sheet())).toContain(label);
     expect(words(sheet()?.querySelector("[slot=footer]"))).toBe("Close");
     expect(sheet()!.querySelector<HTMLElement>(".tip-actions wt-button")!.offsetHeight).toBe(52);
+    pastEarlyPress();
     await userEvent.click(
       [...sheet()!.querySelectorAll("wt-button")].find((b) => words(b) === label)!,
     );
@@ -4230,6 +4238,7 @@ it.each(tipRefundScenarios)(
       expect(leave()).toBeNull();
       expect(sheet()!.querySelector(".tip-actions wt-button")).toBeNull();
       failed = false;
+      pastEarlyPress();
       await userEvent.click(sheet()!.querySelector<HTMLElement>("[data-check-again]")!);
       await vi.waitFor(() => expect(words(sheet())).toContain(label));
       expect(fetcher.mock.calls.filter(([url]) => String(url).endsWith("/refunds"))).toHaveLength(
@@ -4240,12 +4249,14 @@ it.each(tipRefundScenarios)(
     if (mode === "manual") {
       await vi.waitFor(() => expect(sheet()?.querySelector("[data-terminal]")).toBeTruthy());
       const record = () => sheet()!.querySelector<HTMLElement>("[data-record]")!;
+      pastEarlyPress();
       await userEvent.click(record());
       expect(sheet()!.querySelector("[data-terminal-error]")).toBeTruthy();
       sheet()!
         .querySelector("wt-switch")!
         .dispatchEvent(new CustomEvent("wt-change", { detail: { checked: true } }));
       await el.updateComplete;
+      pastEarlyPress();
       await userEvent.click(record());
     }
     if (mode === "approval") {
@@ -4302,6 +4313,7 @@ it.each(tipRefundScenarios)(
       );
       expect(sheet()?.querySelector("wt-form-actions")?.hasAttribute("stacked")).toBe(false);
       expect(requests(fetcher)).toHaveLength(1);
+      pastEarlyPress();
       await userEvent.click(sheet()!.querySelector<HTMLElement>("[data-send-again]")!);
     } else if (retrying) {
       const retry = () =>
@@ -4310,6 +4322,7 @@ it.each(tipRefundScenarios)(
         );
       await vi.waitFor(() => expect(retry()).toBeTruthy());
       expect(words(sheet()?.querySelector("[data-outcome]"))).toContain("€3.00 refunded in cash");
+      pastEarlyPress();
       await userEvent.click(retry()!);
     }
     await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(mode === "retry" ? 3 : 2));
@@ -4511,6 +4524,7 @@ it.each(decisionCases)(
       Array(3).fill(actions[0]!.getBoundingClientRect().width),
     );
     expect(words(sheet())).toContain("Refund €5.00 in cash");
+    pastEarlyPress();
     await userEvent.click(
       [...sheet()!.querySelectorAll("wt-button")].find((b) => words(b) === label)!,
     );

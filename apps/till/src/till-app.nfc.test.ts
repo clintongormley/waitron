@@ -42,6 +42,9 @@ import {
   text,
   till,
 } from "../test/bill-pay-app.js";
+import { usePressClock } from "./widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 beforeEach(() => {
   setLocale("en");

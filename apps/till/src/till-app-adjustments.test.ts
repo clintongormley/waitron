@@ -3491,6 +3491,7 @@ describe("till-app: service cancellation consent", () => {
         .poll(() => inForm<HTMLElementTagNameMap["wt-button"]>(el, "[data-submit]")?.variant)
         .toBe("primary");
       await form.updateComplete;
+      pastEarlyPress();
       await userEvent.click(page.elementLocator(inForm(el, "[data-submit]")!));
       await flush(el);
     }
@@ -4882,6 +4883,7 @@ describe("till-app: service cancellation consent", () => {
       expect(inForm<HTMLElementTagNameMap["wt-form-actions"]>(el, "wt-form-actions")!.error).toBe(
         t("give_back.lost"),
       );
+      pastEarlyPress();
       await userEvent.click(page.elementLocator(inForm(el, "[data-send-again]")!));
       await flush(el);
       await expect.poll(() => gaveBack()).toHaveLength(2);

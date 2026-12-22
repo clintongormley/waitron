@@ -3,6 +3,7 @@ import { addDecimal, decimal, formatMoney, subtractDecimal } from "@waitron/shar
 import { listedCardSummary } from "./outside-card.js";
 import { currentLocale, t } from "../i18n/t.js";
 import type { RetainedTender } from "./tender-pay.js";
+import { ignoreEarlyPress, ignoreHeldKey } from "./reason-steps.js";
 
 /** A payment that got no answer, drawn in the tender's styles, and, unless already `said`, the
  * warning that it may have gone through. Confirm payment, which sends it again, is drawn only with
@@ -55,6 +56,8 @@ export function renderTenderConfirmation(
         : html`<div class="actions">
             <wt-button
               class="confirm"
+              @keydown=${ignoreHeldKey}
+              ${ignoreEarlyPress()}
               variant="primary"
               size="lg"
               .loading=${busy && !held}

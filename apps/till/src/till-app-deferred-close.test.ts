@@ -50,6 +50,9 @@ import type { CloseDeferredResult } from "./api/deferred-close-types.js";
 import type { CapabilityFlag } from "./layout.js";
 import type { TillDeferredCloseDialog } from "./widgets/deferred-close-dialog.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
+import { usePressClock } from "./widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 const originalLocale = currentLocale();
 beforeEach(() => {

@@ -74,6 +74,9 @@ import {
   openFindBillFromMore,
   selectDebt,
 } from "../test/till-app-shared.js";
+import { usePressClock } from "./widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 describe("till-app", () => {
   it("a failed recordSale keeps the counter and the basket, showing a non-fatal error", async () => {

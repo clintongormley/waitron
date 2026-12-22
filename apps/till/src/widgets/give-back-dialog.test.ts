@@ -45,8 +45,11 @@ import {
   refundsOn,
   sentCorrective,
 } from "./give-back-dialog.test-helpers.js";
+import { holdPressClock, pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
 import "./give-back-dialog.js";
 import type { TillGiveBackDialog } from "./give-back-dialog.js";
+
+usePressClock();
 
 beforeEach(() => setLocale("en"));
 afterEach(() => {
@@ -4679,6 +4682,7 @@ describe("a give-back still under way", () => {
       getComputedStyle(dialog, "::backdrop").backgroundColor;
     const cash = () => underWay(el)!.shadowRoot!.querySelector("[data-choice=cash]");
     await vi.waitFor(() => expect(cash()).not.toBeNull());
+    pastEarlyPress();
     await userEvent.click(page.elementLocator(cash()!));
 
     const sheet = page.getByRole("dialog", { name: "Supervisor approval required" });
@@ -4828,6 +4832,7 @@ describe("a give-back still under way", () => {
       el.corrections = new InvoiceCorrectionSession(SCOPE, api);
       await vi.waitFor(() => expect(inUnderWay(el, "[data-choice=cash]")).not.toBeNull());
 
+      pastEarlyPress();
       await userEvent.click(page.elementLocator(inUnderWay(el, "[data-choice=cash]")!));
       await settled(el, api.giveInvoiceCorrectionCash);
 
@@ -4847,6 +4852,7 @@ describe("a give-back still under way", () => {
       const { el } = await mount(api);
       await vi.waitFor(() => expect(inUnderWay(el, "[data-choice=finish]")).not.toBeNull());
 
+      pastEarlyPress();
       await userEvent.click(page.elementLocator(inUnderWay(el, "[data-choice=finish]")!));
       await settled(el, api.fileInvoiceCorrection);
 
@@ -4870,6 +4876,7 @@ describe("a give-back still under way", () => {
       const { el } = await mount(api);
       await vi.waitFor(() => expect(inUnderWay(el, "[data-choice=card]")).not.toBeNull());
 
+      pastEarlyPress();
       await userEvent.click(page.elementLocator(inUnderWay(el, "[data-choice=card]")!));
       await settled(el, api.getInvoiceCorrection);
 
@@ -5244,5 +5251,23 @@ describe("till-give-back-dialog: the amount on the till keypad", () => {
     await userEvent.keyboard("{Enter}");
     await el.updateComplete;
     expect(root(el).querySelector("[data-how]")).not.toBeNull();
+  });
+});
+
+describe("the Refund button drawn where Next was", () => {
+  it("gives nothing back on a second quick press, and gives it back once on a later one", async () => {
+    const { el, api } = await mount();
+    await choose(el, "goodwill");
+    await type(el, "5.00");
+    await reason(el, "complaint");
+    holdPressClock();
+    await userEvent.click(nextButton(el));
+    await vi.waitFor(() => expect(submit(el).disabled).toBe(false));
+    await userEvent.click(submit(el));
+    expect(api.giveBack).not.toHaveBeenCalled();
+
+    pastEarlyPress();
+    await userEvent.click(submit(el));
+    await vi.waitFor(() => expect(api.giveBack).toHaveBeenCalledTimes(1));
   });
 });

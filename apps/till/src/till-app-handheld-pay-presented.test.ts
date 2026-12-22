@@ -94,6 +94,7 @@ import {
   mountApp,
   setApi,
 } from "../test/handheld-pay-app.js";
+import { pastEarlyPress } from "./widgets/early-press.test-helpers.js";
 
 describe("a presented bill on a handheld", () => {
   const placedBill = billOf({ status: "placed", receiptAvailable: true });
@@ -884,6 +885,7 @@ describe("a presented bill on a handheld", () => {
     await presented(el)!.updateComplete;
     emit(inPresented(el, 'wt-input[name="externalRef"]')!, "wt-change", { value: "OP-7" });
     await presented(el)!.updateComplete;
+    pastEarlyPress();
     await userEvent.click(inPresented(el, "[data-pay-continue]")!);
     await flush(el);
 
@@ -921,6 +923,7 @@ describe("a presented bill on a handheld", () => {
       },
     );
     const record = async () => {
+      pastEarlyPress();
       await userEvent.click(inPresented(el, "[data-pay-continue]")!);
       await flush(el);
     };
@@ -966,6 +969,7 @@ describe("a presented bill on a handheld", () => {
       emit(inPresented(el, "wt-combobox")!, "wt-change", { value: "terrace" });
       emit(inPresented(el, 'wt-input[name="externalRef"]')!, "wt-change", { value: "OP-7" });
       await presented(el)!.updateComplete;
+      pastEarlyPress();
       await userEvent.click(inPresented(el, "[data-pay-continue]")!);
       await flush(el);
       expect(presented(el)).toBeNull();
@@ -1004,6 +1008,7 @@ describe("a presented bill on a handheld", () => {
 
       emit(inPresented(el, "wt-combobox")!, "wt-change", { value: "bar" });
       await presented(el)!.updateComplete;
+      pastEarlyPress();
       await userEvent.click(inPresented(el, "[data-pay-continue]")!);
       await flush(el);
       expect(collectOrder.mock.calls.map((call) => call[1])).toEqual([

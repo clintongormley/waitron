@@ -7,6 +7,7 @@ import {
 import { FoundBillOpening } from "./screens/found-bill-opening.js";
 import { deferred } from "../test/clock-app.js";
 import { closeDocuments } from "../test/handheld-pay-app.js";
+import { pastEarlyPress } from "./widgets/early-press.test-helpers.js";
 import { stalledBox } from "../test/stalled-read.js";
 import { coffee, toCounter } from "../test/till-app-fixture.js";
 import { appText, appRefusal, expectRefusal } from "../test/order-refusal.js";
@@ -579,6 +580,7 @@ it("Other card machine refused for a machine setup no longer lists clears the ch
   const reads = vi.mocked(api.getTill).mock.calls.length;
 
   await expect.poll(() => inDialog(el, "[data-pay-continue]")?.disabled).toBe(false);
+  pastEarlyPress();
   await userEvent.click(inPay("[data-pay-continue]")!);
 
   await expect.poll(() => vi.mocked(api.getTill).mock.calls.length).toBe(reads + 1);
