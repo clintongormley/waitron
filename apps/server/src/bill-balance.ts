@@ -207,7 +207,9 @@ function toView(
   choices: { tendered: boolean; overpaid: Decimal; now: Date | null },
 ): BillPaymentView {
   const own = refunds.filter((refund) => refund.paymentId === payment.id);
-  const refundable = refundableOf(payment, own, advance);
+  const refundable = own.some((r) => r.emergencySource)
+    ? { applied: ZERO, tip: ZERO }
+    : refundableOf(payment, own, advance);
   const manual = card?.provider === MANUAL_PROVIDER ? card : undefined;
   const cardLast4 = manual === undefined && payment.state === "received" ? card?.cardLast4 : null;
   return {
@@ -282,8 +284,7 @@ export function refundableOf(
   own: readonly PaymentRefund[],
   advance: PaymentMoney | undefined,
 ): { applied: Decimal; tip: Decimal } {
-  if (payment.state !== "received" || own.some((r) => r.emergencySource))
-    return { applied: ZERO, tip: ZERO };
+  if (payment.state !== "received") return { applied: ZERO, tip: ZERO };
   if (advance !== undefined) return { applied: advance.netApplied, tip: advance.netTip };
   const held = own.filter((refund) => refund.state !== "failed");
   const less = (amount: number, pick: (refund: PaymentRefund) => number) =>

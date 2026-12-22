@@ -504,7 +504,7 @@ Waitron emails them that you changed it. You can set a PIN even when email is un
 ## Refund all or part of a payment {#refund-payment}
 
 After an emergency switch, you can’t refund a payment here if the previous box recorded
-a refund for it, even one marked as failed. You can still refund other payments on the bill.
+a refund for it after the bill was settled, even one marked as failed. You can still refund other payments on the bill.
 
 When a bill's payment needs refunding, start with that payment so you can see how much remains
 available to refund.

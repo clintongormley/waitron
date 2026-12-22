@@ -494,7 +494,7 @@ Waitron li envia un correu per avisar-la del canvi. Pots configurar un PIN encar
 ## Retorna tot un pagament o una part {#refund-payment}
 
 Després d’un canvi d’emergència, no pots retornar un pagament aquí si el servidor anterior
-en va registrar una devolució, encara que consti com a fallida. Pots retornar altres pagaments del compte.
+en va registrar una devolució després de liquidar el compte, encara que consti com a fallida. Pots retornar altres pagaments del compte.
 
 Si has de retornar un pagament d’un compte, comença pel pagament per veure quant queda disponible per
 retornar.

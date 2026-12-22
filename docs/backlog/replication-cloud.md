@@ -329,10 +329,12 @@ lacked those payments, staff cannot see them, including money held back from the
 kept a tip and when. Without the dishes the box cannot correct the receipt and refuses a plain
 meal refund. The tip total can be wrong if the bill history is missing.
 
-After an emergency switch, a refund recorded by the old box blocks more refunds on that payment,
+After an emergency switch, a refund the old box recorded after settlement blocks more refunds on that payment,
 even if it failed or was already in the copy. If the refund failed here but completed there,
 the return waits for a manager to accept the difference. There is no screen for that step yet.
 The signed batch holds the other result. The excess alert does not cover that difference.
+If the receiving box lacks a refund made before settlement and the payment is refunded twice
+after an emergency switch, the alert may show too little or never appear.
 If both boxes have a pending refund for the same card charge, later batches wait for the local
 refund to settle and the old box to retry.
 
