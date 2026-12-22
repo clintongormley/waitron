@@ -7,12 +7,12 @@ Part of [A1844](../specs/2026-12-04-items-open-as-links-design.md) (owner, 4 Dec
 - `rg "ItemAddress"`: Rename on Menus (`menus-screen.ts:1160`) and Floor plans (`floor-plans-screen.ts:362`) already use it, at `/menus/rename/<id>` and `/floor-plans/rename/<id>`. Used as it is, at `/appearance/rename/<id>`.
 - `rg "itemEditLink"`: Edit, one line above Rename, uses it. Used as it is, with `icon: "menu-rename"`. The ⋮ menu already opens a focused link with Space (`wt-row-actions.ts:794`).
 - `rg "childNavigationScopes"`: Set menus and others use it so that opening or closing a window asks only about that window's own unsaved work (`child-editor-address.ts`). Used as it is.
-- `rg "link_unavailable|link_refused" apps/dashboard/src`: the theme link's red box and both sentences exist in five languages (`appearance-screen.ts:166-173`). Used as they are, in a row of their own. No new words.
+- `rg "link_unavailable|link_refused" apps/dashboard/src`: the theme link's red box and both sentences exist in five languages (`appearance-screen.ts:166-173`). Used as they are. No new words.
 - Not used: the `edit/rename` pair in #6802 (`/…/style/<id>/edit/rename`). There Rename is a step inside the style window. Here it opens straight from a theme's row.
 
 ## Current design
 
-Appearance `f1`–`f10`, [spec](../specs/2026-11-29-appearance-design.md), approved 29 November 2026 (DESIGN.md, Current drawings). Only the red box moves (below). In a trial build the link had the same text colour, size, height and icon position as **Make a copy…** beside it.
+Appearance `f1`–`f10`, [spec](../specs/2026-11-29-appearance-design.md), approved 29 November 2026 (DESIGN.md, Current drawings). Nothing changes its look: in a trial build the link had the same text colour, size, height and icon position as **Make a copy…** beside it.
 
 ## Pieces used
 
@@ -29,7 +29,7 @@ The author and then a fresh reviewer each tried this design in a throwaway copy 
 - **Unsaved work in the Look card.** Opening, closing or saving Rename asks nothing about it and keeps it. With step 3's branch in `dashboard-app.ts` taken out, the address never changed to Rename's.
 - **Back while a save is being sent** does nothing, as on Menus and Floor plans. A saved name then closes the window; a refusal keeps it, and Back asks again. Without this, a reviewer pressed Back, chose **Discard changes**, and the discarded name was saved.
 - **Forward to a rename address while another theme window or the logo's image library is open** drops the address and leaves that window alone, as Floor plans does (`floor-plans-screen.ts:380`).
-- **A theme that has gone, or a person who may not edit**, gets the existing red box and the address returns to Appearance. The box sits in the page's flow between the page's heading and the Look card and moves what follows down, so it covers no control; before, it covered most of the Look card's **Edit** button. The Edit link's box moves with it. It goes with ✕, opening a theme's ⋮ menu, **Rename…**, **Add theme**, or opening the Look card's editor. ✕ puts focus on the page's heading. An address naming a missing theme and a rename keeps the red box while the name window opens.
+- **A theme that has gone, or a person who may not edit**, gets the existing red box and the address returns to Appearance. The box floats at the top of the Look card, as before, over part of that card's **Edit** button (owner, 22 December 2026, "Always float"). It goes with ✕, opening a theme's ⋮ menu, **Rename…**, **Add theme**, or opening the Look card's editor. ✕ puts focus on the page's heading. An address naming a missing theme and a rename keeps the red box while the name window opens.
 - **Focus.** The name window opens with the caret at the end of the name, from a click and from an address.
 - **A session that ends during a save** goes to the sign-in address at once.
 
@@ -72,7 +72,7 @@ Lane P reads one before-and-after pair of the open ⋮ menu (1280 and 390 px, li
 
 Description line:
 
-- `Design rule change: in Appearance's Themes list, Rename… in a theme's ⋮ menu is a link with the same look. A new tab shows Appearance with that theme's name window open. A theme that has gone, or a person who may not edit it, gets the red box the theme's Edit link already uses. That box now sits in the page's flow under the page's heading and moves the Look card down, instead of floating over the Look card's Edit, so it covers no control. ✕ puts focus on the page's heading. The name window opens with the caret in the name field.`
+- `Design rule change: in Appearance's Themes list, Rename… in a theme's ⋮ menu is a link with the same look. A new tab shows Appearance with that theme's name window open. A theme that has gone, or a person who may not edit it, gets the floating red box the theme's Edit link already uses, where it already floats, over part of the Look card's Edit. ✕ puts focus on the page's heading. The name window opens with the caret in the name field.`
 
 ## Land-check
 

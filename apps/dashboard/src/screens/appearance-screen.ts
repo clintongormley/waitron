@@ -73,9 +73,11 @@ export class AppearanceScreen extends LitElement {
         gap: var(--wt-space-5);
         min-width: 0;
       }
+      .cards > :is(dashboard-look-card, .list-refusal) {
+        grid-area: 1 / 1;
+      }
       .cards > .list-refusal {
-        --wt-floating-refusal-position: static;
-        position: static;
+        align-self: start;
       }
     `,
   ];

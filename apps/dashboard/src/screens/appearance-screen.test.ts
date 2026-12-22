@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { userEvent } from "vitest/browser";
 import { captureAppLinks, type WtButton, type WtDialog, type WtRowActions } from "@waitron/ui";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { WAITRON_CHOICES, type ThemeChoices } from "@waitron/ui-core/theme";
@@ -675,6 +675,10 @@ describe("the page opens the Look card's editor from the Themes card", () => {
           ? "This theme is no longer available."
           : "You don’t have permission to edit this theme.",
       );
+      const banner = refusal!.getBoundingClientRect();
+      const look = card(el)!.getBoundingClientRect();
+      expect(getComputedStyle(refusal!).position).toBe("absolute");
+      expect(banner.top).toBeCloseTo(look.top, 0);
       expect(table(el).shadowRoot!.querySelector('[data-test="theme-row-t-xmas"]')).not.toBeNull();
       await userEvent.click(refusal!.shadowRoot!.querySelector("wt-icon-button")!);
       await expect.poll(() => linkRefusal(el)).toBeNull();
@@ -682,33 +686,13 @@ describe("the page opens the Look card's editor from the Themes card", () => {
     },
   );
 
-  it.each(
-    [1280, 390].flatMap((width) =>
-      ["theme", "rename"].map((kind) => ({ width, kind, address: `/appearance/${kind}/gone` })),
-    ),
-  )("a theme that has gone takes its own row at $width px ($kind)", async ({ width, address }) => {
-    const before = [window.innerWidth, window.innerHeight] as const;
-    onTestFinished(() => page.viewport(...before));
-    await page.viewport(width, 900);
-    history.replaceState(null, "", address);
-    const { el } = await mountBoth();
-    await expect.poll(() => linkRefusal(el)).not.toBeNull();
-    const box = linkRefusal(el)!.getBoundingClientRect();
-    expect(box.height).toBeGreaterThan(0);
-    expect(box.top).toBeGreaterThanOrEqual(q(el, "h1")!.getBoundingClientRect().bottom);
-    const controls = [card(el)!, themesCard(el)!].flatMap((part) => [
-      ...part.shadowRoot!.querySelectorAll("wt-button"),
-    ]);
-    expect(controls).toContain(lookQ(el, "[data-test=edit]"));
-    for (const at of [card(el)!, ...controls].map((part) => part.getBoundingClientRect()))
-      expect(at.top).toBeGreaterThanOrEqual(box.bottom);
-  });
-
   it("editing the built-in look clears a missing theme's notice", async () => {
     history.replaceState(null, "", "/appearance/rename/gone");
     const { el } = await mountBoth([{ ...BOTH, inUse: null }]);
     await expect.poll(() => linkRefusal(el)).not.toBeNull();
-    await userEvent.click(lookQ(el, "[data-test=edit]")!);
+    // The box covers the middle of Edit; the keyboard still reaches it.
+    lookQ(el, "[data-test=edit]")!.shadowRoot!.querySelector("button")!.focus();
+    await userEvent.keyboard("{Enter}");
     await expect.poll(() => lookQ(el, "form")).not.toBeNull();
     expect(linkRefusal(el)).toBeNull();
   });
