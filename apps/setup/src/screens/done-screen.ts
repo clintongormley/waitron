@@ -19,21 +19,13 @@ import { modePill } from "../mode-pill.js";
 import type { JoinCopyStage, SetupApi } from "../api/client.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { markPackUsed, replacementPack } from "@waitron/dashboard-kit/src/replacement-pack.js";
+import { packErrors } from "./done-pack-errors.js";
 import { initialOwnerWords } from "./initial-owner-strings.js";
 import { wordsLanguage } from "../i18n/master-key-words.js";
 import "@waitron/ui/src/components/wt-input.js";
 import { currentLocale, format, passwordVisibility, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import "../widgets/box-label.js";
-
-const packErrors = new Map<string, StringKey>([
-  ["password.invalid", "done.pack.invalid"],
-  ["password.throttled", "emergency.throttled"],
-  ["storage.disk_full", "shell.configuration.disk_full"],
-  ["management_session.expired", "done.pack.expired"],
-  ["authorization.not_permitted", "done.pack.permission"],
-  ["recovery.pack_connection_insecure", "shell.connection.provision_secure"],
-]);
 
 const HEADINGS = {
   none: "done.heading",
