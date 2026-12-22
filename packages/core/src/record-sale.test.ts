@@ -504,6 +504,16 @@ describe("recordSale — operator attribution", () => {
   // produce it.
   const OPERATOR_ID = "11111111-1111-4111-8111-111111111111";
 
+  it("refuses a staff operator on a customer sale", async () => {
+    await seedPerson(suite.db, { id: OPERATOR_ID, displayName: "Sale operator" });
+    await expect(
+      run(new FakeFiscalBackend(suite.db), {
+        origin: { source: "customer", deviceId: null },
+        operatorId: OPERATOR_ID,
+      }),
+    ).rejects.toThrow("sales_customer_operator_ck");
+  });
+
   it("stamps input.operatorId onto sales.operator_id when supplied", async () => {
     await seedPerson(suite.db, { id: OPERATOR_ID, displayName: "Sale operator" });
     const { saleId } = await run(new FakeFiscalBackend(suite.db), { operatorId: OPERATOR_ID });

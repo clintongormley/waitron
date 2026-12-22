@@ -25,7 +25,8 @@ import { refunds } from "./refunds.js";
 import { drawerOpens } from "./drawer-opens.js";
 import { persons } from "./identity/persons.js";
 import { printers } from "./printers.js";
-import { sales, tenders } from "./sales.js";
+import { invoiceDeliveries } from "./invoice-deliveries.js";
+import { sales, saleSettlements, tenders } from "./sales.js";
 import { invoiceSeries } from "./series.js";
 
 /**
@@ -297,6 +298,7 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
     billPaymentId: string | null,
     amount = 1000,
     workingOrderId: string | null = null,
+    source: "device" | "customer" = "device",
   ): Promise<string> {
     nextInvoice += 1;
     const invoiceNumber = nextInvoice;
@@ -304,8 +306,8 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
       const [sale] = await tx
         .insert(sales)
         .values({
-          source: "device",
-          deviceId,
+          source,
+          deviceId: source === "device" ? deviceId : null,
           nodeId,
           seriesId,
           invoiceNumber,
@@ -330,6 +332,51 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
       return sale!.id;
     });
   }
+
+  it("only the first original email of a customer-made, customer-paid sale needs no staff", async () => {
+    const db = suite.db;
+    const payment = await receivedPayment({
+      source: "customer",
+      deviceId: null,
+      requestedBy: null,
+    });
+    const saleId = await tenderFor(payment, 1000, null, "customer");
+    const staffPaid = await tenderFor(await receivedPayment(), 1000, null, "customer");
+    const tillSale = await tenderFor(await receivedPayment());
+    const email = {
+      saleId,
+      requestKey: "original",
+      generation: 1,
+      medium: "email",
+      recipient: "guest@example.org",
+      designation: "original",
+      status: "sent",
+    } as const;
+    const refusal = "invoice_deliveries_person_ck";
+    await expect(db.insert(invoiceDeliveries).values(email)).rejects.toThrow(refusal);
+    for (const id of [saleId, staffPaid, tillSale]) {
+      await db.insert(saleSettlements).values({ saleId: id, settledAt: AT });
+    }
+    for (const id of [staffPaid, tillSale]) {
+      await expect(db.insert(invoiceDeliveries).values({ ...email, saleId: id })).rejects.toThrow(
+        refusal,
+      );
+    }
+    await expect(
+      db.insert(invoiceDeliveries).values({ ...email, madeByRetry: true }),
+    ).rejects.toThrow(refusal);
+    const [saved] = await db.insert(invoiceDeliveries).values(email).returning();
+    expect(saved).toMatchObject({ saleId, personId: null, recipient: email.recipient });
+    await expect(
+      db.insert(invoiceDeliveries).values({ ...email, requestKey: "again", generation: 2 }),
+    ).rejects.toThrow(refusal);
+    await expect(
+      db
+        .update(invoiceDeliveries)
+        .set({ saleId: tillSale })
+        .where(eq(invoiceDeliveries.id, saved!.id)),
+    ).rejects.toThrow(refusal);
+  });
 
   it("stores a capture's remaining balance only as it becomes received, then freezes it", async () => {
     const id = await insertPayment();

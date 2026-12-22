@@ -67,7 +67,6 @@ export const invoiceDeliveries = table(
     // printer. A resend's own row stays false; a resend that takes the row over keeps the mark
     // (`receiptPrinterWithdrawn`, apps/server).
     printerChosen: flag("printer_chosen").notNull().default(false),
-    // Automatic receipts may lack an operator.
     personId: id("person_id").references(() => persons.id),
     createdAt: tsString("created_at").notNull().$defaultFn(nowIso),
     completedAt: tsString("completed_at"),
@@ -95,7 +94,9 @@ export const invoiceDeliveries = table(
     check("invoice_deliveries_generation_ck", sql`${t.generation} > 0`),
     check(
       "invoice_deliveries_person_ck",
-      sql`${t.personId} is not null or ${t.medium} = 'receipt'`,
+      sql`${t.personId} is not null or ${t.medium} = 'receipt'
+        or (${t.medium} = 'email' and ${t.designation} = 'original'
+          and ${t.generation} = 1 and ${t.madeByRetry} = 0)`,
     ),
     check(
       "invoice_deliveries_email_ck",

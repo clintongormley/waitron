@@ -1,3 +1,26 @@
+CREATE TRIGGER invoice_deliveries_customer_insert
+BEFORE INSERT ON invoice_deliveries
+WHEN new.medium = 'email' AND new.person_id IS NULL
+BEGIN
+  SELECT raise(abort, 'CHECK constraint failed: invoice_deliveries_person_ck')
+  WHERE NOT EXISTS (
+    SELECT 1 FROM sales s JOIN sale_settlements st ON st.sale_id = s.id
+    WHERE s.id = new.sale_id AND s.source = 'customer' AND s.operator_id IS NULL
+      AND EXISTS (SELECT 1 FROM tenders WHERE sale_id = s.id)
+      AND NOT EXISTS (
+        SELECT 1 FROM tenders t LEFT JOIN bill_payments b ON b.id = t.bill_payment_id
+        WHERE t.sale_id = s.id AND (b.source IS NOT 'customer' OR b.state IS NOT 'received'))
+  );
+END;
+--> statement-breakpoint
+CREATE TRIGGER invoice_deliveries_customer_update
+BEFORE UPDATE ON invoice_deliveries
+WHEN new.medium = 'email' AND new.person_id IS NULL
+  AND (old.medium IS NOT new.medium OR old.person_id IS NOT NULL OR old.sale_id IS NOT new.sale_id)
+BEGIN
+  SELECT raise(abort, 'CHECK constraint failed: invoice_deliveries_person_ck');
+END;
+--> statement-breakpoint
 CREATE TRIGGER activity_log_refuse_update
 BEFORE UPDATE ON activity_log
 FOR EACH ROW

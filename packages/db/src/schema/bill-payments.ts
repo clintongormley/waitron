@@ -63,8 +63,8 @@ export const billPayments = table(
      * only with the move out of `pending` (the guard trigger). */
     attestedBy: id("attested_by"),
     attestationNote: label("attestation_note"),
-    /** The payer asked for their own receipt for this payment. */
     receiptEmail: label("receipt_email"),
+    /** The payer asked for their own receipt for this payment. */
     ownReceipt: flag("own_receipt").notNull().default(false),
     /** The payer's own invoice choice, as `working_orders` stages one. Set only with `own_receipt`,
      * which requires the type: `F1` with the whole customer, `F2` with none. Never changed

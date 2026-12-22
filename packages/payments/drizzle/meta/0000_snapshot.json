@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "937e40cc-9db0-456a-905e-5158dcc06858",
+  "id": "b6284e1e-3399-4637-ba82-2b05bfe865b7",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "card_readers": {
@@ -285,6 +285,20 @@
           "notNull": false,
           "autoincrement": false
         },
+        "checkout_id": {
+          "name": "checkout_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "cancel_requested_at": {
+          "name": "cancel_requested_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "external_provider": {
           "name": "external_provider",
           "type": "text",
@@ -483,6 +497,15 @@
         }
       },
       "indexes": {
+        "payments_provider_checkout_key": {
+          "name": "payments_provider_checkout_key",
+          "columns": [
+            "provider",
+            "checkout_id"
+          ],
+          "isUnique": true,
+          "where": "\"payments\".\"checkout_id\" is not null"
+        },
         "payments_provider_external_ref_key": {
           "name": "payments_provider_external_ref_key",
           "columns": [
@@ -676,6 +699,10 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {
+        "payments_customer_claim_ck": {
+          "name": "payments_customer_claim_ck",
+          "value": "\"payments\".\"source\" <> 'customer' or \"payments\".\"reconcile_remediated_at\" is null\n        or (\"payments\".\"resolution_outcome\" is 'failed' and \"payments\".\"sale_id\" is null\n          and \"payments\".\"external_ref\" is not null and \"payments\".\"checkout_id\" is not null)"
+        },
         "payments_resolution_outcome_ck": {
           "name": "payments_resolution_outcome_ck",
           "value": "\"payments\".\"resolution_outcome\" in ('captured', 'failed')"
@@ -731,6 +758,10 @@
         "payments_external_provider_ck": {
           "name": "payments_external_provider_ck",
           "value": "\"payments\".\"external_provider\" in ('connected_account', 'other')"
+        },
+        "payments_customer_requester_ck": {
+          "name": "payments_customer_requester_ck",
+          "value": "\"payments\".\"source\" <> 'customer' or \"payments\".\"requested_by\" is null"
         },
         "payments_source_ck": {
           "name": "payments_source_ck",

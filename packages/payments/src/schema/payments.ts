@@ -66,6 +66,9 @@ export const payments = table(
     /** The processor's own reference, or for a manual tender the operation number keyed off a
      * standalone terminal. Its format is never validated. */
     externalRef: label("external_ref"),
+    // The hosted page can outlive a decline. Only a successful transaction supplies externalRef.
+    checkoutId: label("checkout_id"),
+    cancelRequestedAt: tsString("cancel_requested_at"),
     externalProvider: externalProviderType("external_provider"),
     externalMachine: label("external_machine"),
     /** Card-present facts from the provider, which can arrive after capture. */
@@ -111,6 +114,15 @@ export const payments = table(
       foreignColumns: [persons.id],
       name: "payments_requested_by_fk",
     }).onDelete("restrict"),
+    uniqueIndex("payments_provider_checkout_key")
+      .on(t.provider, t.checkoutId)
+      .where(sql`${t.checkoutId} is not null`),
+    check(
+      "payments_customer_claim_ck",
+      sql`${t.source} <> 'customer' or ${t.reconcileRemediatedAt} is null
+        or (${t.resolutionOutcome} is 'failed' and ${t.saleId} is null
+          and ${t.externalRef} is not null and ${t.checkoutId} is not null)`,
+    ),
     unique("payments_provider_ref_key").on(t.provider, t.paymentRef),
     // `manual` is left out: a hand-keyed operation number is a human's transcription, so two
     // manual tenders may carry the same one.
@@ -203,6 +215,10 @@ export const payments = table(
     ),
     check("payments_state_ck", enumCheck(t.state)),
     check("payments_external_provider_ck", enumCheck(t.externalProvider)),
+    check(
+      "payments_customer_requester_ck",
+      sql`${t.source} <> 'customer' or ${t.requestedBy} is null`,
+    ),
     ...originChecks("payments", t.source, t.deviceId),
   ],
 );

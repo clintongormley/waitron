@@ -39,6 +39,8 @@ CREATE TABLE `payments` (
 	`provider` text NOT NULL,
 	`payment_ref` text NOT NULL,
 	`external_ref` text,
+	`checkout_id` text,
+	`cancel_requested_at` text,
 	`external_provider` text,
 	`external_machine` text,
 	`card_scheme` text,
@@ -76,6 +78,9 @@ CREATE TABLE `payments` (
 	FOREIGN KEY (`bill_payment_id`) REFERENCES `bill_payments`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`resolved_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`hold_decided_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
+	CONSTRAINT "payments_customer_claim_ck" CHECK("payments"."source" <> 'customer' or "payments"."reconcile_remediated_at" is null
+        or ("payments"."resolution_outcome" is 'failed' and "payments"."sale_id" is null
+          and "payments"."external_ref" is not null and "payments"."checkout_id" is not null)),
 	CONSTRAINT "payments_resolution_outcome_ck" CHECK("payments"."resolution_outcome" in ('captured', 'failed')),
 	CONSTRAINT "payments_resolution_cancelled_ck" CHECK("payments"."resolution_cancelled_at_provider" is null or "payments"."resolution_cancelled_at_provider" = 0 or "payments"."resolution_outcome" = 'failed'),
 	CONSTRAINT "payments_resolution_fields_ck" CHECK(("payments"."resolution_outcome" is null) = ("payments"."resolved_at" is null) and ("payments"."resolution_outcome" is null) = ("payments"."resolution_cancelled_at_provider" is null) and ("payments"."resolution_outcome" is not null or ("payments"."resolution_provider_status" is null and "payments"."resolved_by" is null))),
@@ -90,10 +95,12 @@ CREATE TABLE `payments` (
 	CONSTRAINT "payments_card_entry_mode_ck" CHECK("payments"."card_entry_mode" is null or "payments"."card_entry_mode" in ('contactless','chip','swipe','unknown')),
 	CONSTRAINT "payments_state_ck" CHECK("payments"."state" in ('attempting', 'captured', 'voided', 'refunded', 'partially_refunded', 'failed', 'initiated')),
 	CONSTRAINT "payments_external_provider_ck" CHECK("payments"."external_provider" in ('connected_account', 'other')),
+	CONSTRAINT "payments_customer_requester_ck" CHECK("payments"."source" <> 'customer' or "payments"."requested_by" is null),
 	CONSTRAINT "payments_source_ck" CHECK("payments"."source" in ('device', 'dashboard', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close', 'customer')),
 	CONSTRAINT "payments_source_device_ck" CHECK(("payments"."source" = 'device') = ("payments"."device_id" is not null))
 );
 --> statement-breakpoint
+CREATE UNIQUE INDEX `payments_provider_checkout_key` ON `payments` (`provider`,`checkout_id`) WHERE "payments"."checkout_id" is not null;--> statement-breakpoint
 CREATE UNIQUE INDEX `payments_provider_external_ref_key` ON `payments` (`provider`,`external_ref`) WHERE "payments"."external_ref" is not null and "payments"."provider" <> 'manual';--> statement-breakpoint
 CREATE UNIQUE INDEX `payments_bill_payment_key` ON `payments` (`bill_payment_id`) WHERE "payments"."bill_payment_id" is not null;--> statement-breakpoint
 CREATE INDEX `payments_working_order_idx` ON `payments` (`working_order_id`);--> statement-breakpoint
@@ -146,6 +153,9 @@ BEGIN
     AND new.node_id IS old.node_id
     AND new.provider IS old.provider
     AND new.payment_ref IS old.payment_ref
+    AND (old.checkout_id IS NULL OR new.checkout_id IS old.checkout_id)
+    AND (old.cancel_requested_at IS NULL OR new.cancel_requested_at IS old.cancel_requested_at)
+    AND (old.source <> 'customer' OR old.external_ref IS NULL OR new.external_ref IS old.external_ref)
     AND (old.requested_amount IS NULL OR new.requested_amount IS old.requested_amount)
     AND new.created_at IS old.created_at
     AND new.requested_by IS old.requested_by

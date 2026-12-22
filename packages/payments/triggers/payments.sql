@@ -18,6 +18,9 @@ BEGIN
     AND new.node_id IS old.node_id
     AND new.provider IS old.provider
     AND new.payment_ref IS old.payment_ref
+    AND (old.checkout_id IS NULL OR new.checkout_id IS old.checkout_id)
+    AND (old.cancel_requested_at IS NULL OR new.cancel_requested_at IS old.cancel_requested_at)
+    AND (old.source <> 'customer' OR old.external_ref IS NULL OR new.external_ref IS old.external_ref)
     AND (old.requested_amount IS NULL OR new.requested_amount IS old.requested_amount)
     AND new.created_at IS old.created_at
     AND new.requested_by IS old.requested_by

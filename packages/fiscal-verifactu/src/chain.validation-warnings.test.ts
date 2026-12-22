@@ -4,6 +4,7 @@ import type { ValidationCode, ValidationIssue } from "@waitron/verifactu";
 import { withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
+import { decodeRegistroRow, fromRegistroRow } from "./registro-row.js";
 import { appendToChain } from "./chain.js";
 import { verifactuRecords } from "./schema/verifactu-records.js";
 import { altaFor, seedSale, seedNode, type SeededNode } from "./testing/seed.js";
@@ -54,6 +55,35 @@ async function incidents() {
   );
   return rows.map((row) => ({ ...row, params: JSON.parse(row.params) as unknown }));
 }
+
+it("keeps the customer on the flagged record and incident without changing the hash or filing", async () => {
+  const saleId = await seedSale(suite.db, node, 1);
+  const alta = altaFor(node, saleId, 1, 1);
+  injected.issues = [warning("FECHA_HORA_FUTURE")];
+  const rollback = new Error("repeat with the same chain head");
+  const filings: { hash: string; record: ReturnType<typeof fromRegistroRow> }[] = [];
+  for (const origin of [alta.origin, { source: "customer", deviceId: null } as const]) {
+    await expect(
+      withTransaction(suite.db, async (tx) => {
+        await appendToChain(tx, node.nodeId, { ...alta, origin });
+        const { rows } = await tx.execute<Record<string, unknown>>(
+          sql`select * from verifactu_records where sale_id = ${saleId}`,
+        );
+        expect(rows).toMatchObject([{ source: origin.source, device_id: origin.deviceId }]);
+        const row = decodeRegistroRow(rows[0]!);
+        filings.push({ hash: row.huella, record: fromRegistroRow(row) });
+        expect(
+          tx.all(sql`select source, device_id, code from incidents where sale_id = ${saleId}`),
+        ).toEqual([
+          { source: origin.source, device_id: origin.deviceId, code: "fiscal.record_flagged" },
+        ]);
+        throw rollback;
+      }),
+    ).rejects.toBe(rollback);
+  }
+  expect(filings).toHaveLength(2);
+  expect(filings[1]).toEqual(filings[0]);
+});
 
 describe("a totals warning files the record and flags the totals", () => {
   it.each<ValidationCode>(["CUOTA_TOTAL_MISMATCH", "IMPORTE_TOTAL_MISMATCH"])(
