@@ -466,7 +466,7 @@ aberta co tícket sen imprimir. **Vai a Pedidos** abre o pedido para que poidas 
 
 O tícket ou a factura completa do pagamento dunha reserva, e a corrección que se emite ao escoller
 **Non se presentou**, **Cancela** ou **Devolver…**, tamén teñen un aviso se non se puideron imprimir
-ou agardan por unha impresora desactivada. Se é o pagamento, **Vai a Pedidos** ábreo e alí podes
+ou enviar por correo, ou agardan por unha impresora desactivada. Se é o pagamento, **Vai a Pedidos** ábreo e alí podes
 imprimilo, agás que sexa unha factura completa que aínda agarda pola súa impresora. Unha factura
 completa, ou a súa corrección, que agarda por unha impresora de tíckets desactivada imprímese cando
 volves activala. Tamén podes escoller **Imprime noutra impresora** na

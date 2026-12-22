@@ -434,6 +434,7 @@ importers (`invoice-details-screen.ts`, `screens/invoice-details-view.ts`, `till
   today by default), **Ticket** / **Full invoice**, then for a full invoice `wt-invoice-recipient-fields`
   with no send choice; the address lookup when the person holds `venue.configure`. Button
   **Record payment**, quiet until the form is valid; `FormFeedback` for refusals.
+  _2026-12-22 (A2011): the bar is now a "Full invoice instead" link, and the window asks print or email._
 - The booking shows «Paid before the day: F/3 · 1000,00 € · 7 dic 2026» per payment, with **Email**,
   which opens `wt-invoice-email-dialog` and calls Task 2's email route.
 - [ ] **Failing tests:** "the company fields appear and are required only for a full invoice"; "an

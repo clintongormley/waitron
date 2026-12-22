@@ -394,7 +394,7 @@ potser no ha arribat, quan el dispositiu que ha tancat el compte no el podia imp
 no ha pogut imprimir el tiquet d’un compte impagat o quan encara no s’ha imprès el tiquet d’un compte que continuava obert al final de la
 jornada. **Ves a Comandes** obre la comanda corresponent, des d’on el pots imprimir.
 El tiquet o la factura completa del pagament d’una reserva, i la rectificació que s’emet quan tries
-**No s’ha presentat**, **Cancel·la** o **Retornar…**, també tenen un avís si no s’han pogut imprimir o esperen una
+**No s’ha presentat**, **Cancel·la** o **Retornar…**, també tenen un avís si no s’han pogut imprimir o enviar per correu, o esperen una
 impressora desactivada. Si és el pagament, **Ves a Comandes** l’obre i des d’allà el pots imprimir, tret
 que sigui una factura completa que encara espera la seva impressora. Una factura completa, o la seva
 rectificació, que espera una impressora de tiquets desactivada s’imprimeix quan la tornes a activar. També
