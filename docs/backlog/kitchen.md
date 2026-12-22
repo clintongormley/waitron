@@ -14,19 +14,9 @@ does not exist.
 
 ## Task 5 (#750, kitchen, pass and table screen by group; printing problems)
 
-Left open:
-
-- Switching off a printer leaves its failed ticket visible on the table and at the station.
-  The warning cleared when we switched it back on and printed a Reprint, or when we detached
-  the printer from the station.
-- Two identical dishes sold in a unit you create print on separate lines on a combined ticket,
-  even if you give the unit the same abbreviation as Each.
-  The same ticket combines dishes sold in the built-in Each unit even after you rename it.
 - If the pass marks a group Ready while you have the table open, the box refuses a Serve
   request sent with the previous version of the table.
-  The till reads the bills and dishes again when it gets this refusal on Move dishes or Join tables.
-- A signed-in person's Ready action counts towards their attendance activity.
-  The order history gets no entry showing who marked the group Ready.
+  The box should accept Serve if Ready was the only change and the dish being served is unchanged.
 
 ## Task 6 (#761, HOLD tickets in advance)
 

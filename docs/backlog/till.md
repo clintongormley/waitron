@@ -84,17 +84,6 @@ Left open by A429 slice 3.
   `detail` 1 or more and no pointer events would open nothing. Unmeasured; needs a manual
   VoiceOver and TalkBack check.
 
-## A474 — today's floor changes on the till: follow-ups
-
-Left open by A429 slice 4
-(#1526).
-
-- If you choose Back to saved place from an old view after a reset removes the saved place,
-  the till can say “That table is not on today's plan” even when the table is still there.
-  Decide whether to name the missing saved place for a single table, as the till does for
-  a joined table when its partner has no saved place.
-- The new floor test files repeat their setup; shared helpers were left out to avoid churn.
-
 ## A turned floor plan table narrower than its unturned box stops short of the plan's left or top edge
 
 **Left open by A672 (2026-10-16).** A table's saved x and y are its corner before it is turned, and
@@ -193,24 +182,14 @@ Left open:
 - An extra counts its dish's percentage under a reason's per-line cap, and a dish the largest
   of its extras', which errs toward refusing. **Next action:** none unless staff find it gets
   in the way.
+- The box refused to move one of two portions stored together with extras to another group.
+  A portion with its own order line moved with its extras, so check whether staff can encounter
+  the first case before changing how extras split.
 
 ## Tables, parties and bills — the till's table actions
 
-[plan](https://github.com/clintongormley/waitron/blob/f2e5e9fb5976f4c5f63cf1143b9befa22fe2cd12/docs/superpowers/plans/2026-09-28-table-actions.md). What stays open:
+[plan](https://github.com/clintongormley/waitron/blob/f2e5e9fb5976f4c5f63cf1143b9befa22fe2cd12/docs/superpowers/plans/2026-09-28-table-actions.md).
 
-- **Task 6 (#818) and C50 (#847): the ticket of a bill collected after a correction still shows
-  the original invoice total.** `collectOrder` queues no receipt on this path; the ticket it
-  returns, the original receipt the till offers, and any reprint are all built by
-  `readSettledTicket` (`apps/server/src/till-sale.ts`) and show the invoice's original total, and
-  since C67 the card-reader payment of a bill that owes nothing returns the same. The printed
-  receipt and the screen both give the cash line as total plus change
-  (`apps/server/src/receipt-document.ts`), so it
-  overstates what was handed over. **PARKED (owner, 2026-09-29)** until the product can issue a
-  corrective invoice; the owner's points for that design are on the corrective-invoice entry (R5,
-  above). Also from C67's review (a probe, not a committed test): for a bill corrected to exactly
-  zero, a captured card payment with no sale still takes the recovery branch first, settling at
-  the captured amount with all of it recorded as tip; the below-zero case with a capture was not
-  run.
 - **Task 7 (#864, move a whole bill).** The move moves the bill's revision on, open or
   presented, without `bumpRevision`'s refusal of money in flight (plan P19): a decision, recorded
   under Decisions and deliberate limits.
@@ -343,21 +322,6 @@ and 360 px in the till page and bring any zone under either limit back to the ow
 (`wt-banner` would be close). The 390 px floor menu's heading still uses sentence case. Left open
 by A504.
 
-## A1033. A full invoice's later copies change their guests line when a bill moves to the counter (left open by A758-7).
-
-A full invoice reads its guests from the bill's party each time
-it prints, and only while the party's family holds exactly one bill (`readReceiptGuests`,
-`apps/server/src/receipt-guests.ts`): the moved bill's copies lose the line, and when one of two
-paid bills moves, the copies of the bill left behind gain one. A simplified receipt keeps the
-count stored at payment.
-
-
-## An element inside a shadow root attached after a drag starts keeps its own cursor rule during that drag
-
-If a new control appears under the pointer while you drag a row, you can see that control’s
-cursor instead of the drag cursor. Decide whether this matters for controls that appear during
-a drag (A642).
-
 ## A1013. Online booking for customers (owner, 2026-10-22).
 
 A customer books a table from the
@@ -439,9 +403,6 @@ are built with TILL-REDESIGN-1 and deleted as each lands. They were separate ent
   Settle the shared outline in the owner's look review.
 - **A859. Till layout banner and floor menu.** Review the banner and the phone menu heading.
   [Detail](till.md#a859-floor-plans-and-the-tills-layout-banner-looks-left-to-the-owner)
-- **Floor map names (A1991).** A phone can show “1 Pay 3′” while a screen reader names both
-  joined tables before saying “Wants to pay, 3 min ago”. Decide how to match the visible words
-  while keeping the full time and the other table’s name.
 - **A672. A turned floor plan table narrower than its unturned box stops short of the plan's left or
   top edge.** Kept as built.
   [Detail](till.md#a-turned-floor-plan-table-narrower-than-its-unturned-box-stops-short-of-the-plans-left-or-top-edge)
@@ -472,15 +433,20 @@ cuts the work into pull requests. Every point below is the owner's unless marked
 - **Party labels (Task 4, #832, owner, 29 September 2026).** The owner chose to leave the
   post-payment labels on the station queue, kitchen notices and bill list as they were.
 
+<a id="a1976-refusals-the-person-notices"></a>
+
 - **Refusals (A1976, owner, 9 December 2026, revised 13 December by A2037).** Use the red
   line above the buttons where there is a button row and the floating box otherwise.
   [Till decisions](../superpowers/plans/2026-12-17-a2037-till-errors.md).
 
+<a id="a1984-a-quieter-order-screen-on-the-phone"></a>
+
 - **Order screen (A1984, owner, 9 December 2026).** Use the same order column at every width.
   [Approved design, §10](../superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md).
 
-- **Pay-later Counter orders (Task 11, watcher, 22 December 2026).** Once you send the order
-  to the kitchen, you cannot adjust it before collection.
+- **Pay-later Counter orders (Task 11, watcher, 22 December 2026).** After you send the order,
+  you cannot add a new discount or give a dish away before collection. You can still remove
+  or replace a discount you gave before sending.
 
 - **A bill left unpaid (Task 17, #991, Q28).** On 1 October 2026 the owner decided without
   consulting the asesor that a bill left unpaid gets a full simplified invoice. See

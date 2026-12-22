@@ -75,6 +75,12 @@ describe("whether a dish's cancel consent still matches what the kitchen has", (
     expect(
       sameFinishContext(
         context(read),
+        context([{ ...again[0]!, holdPaperQueued: true }, ...again.slice(1)]),
+      ),
+    ).toBe(false);
+    expect(
+      sameFinishContext(
+        context(read),
         context([{ ...again[0]!, state: "ready" }, again[1]!, again[2]!]),
       ),
     ).toBe(false);

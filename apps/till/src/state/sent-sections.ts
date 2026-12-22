@@ -186,7 +186,7 @@ function orderedRows(
     keys.set(row, portion.key);
     places.set(row, {
       rank: rank(row),
-      when: time(left?.readyAt ?? left?.firedAt ?? left?.requestedAt ?? null),
+      when: time(left?.readyAt ?? left?.requestedAt ?? left?.firedAt ?? null),
     });
   }
   const sorted = [...keys.keys()].sort((a, b) => compareRows(a, b, readOrder, places));

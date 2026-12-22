@@ -70,6 +70,7 @@ export function sameFinishContext(
         row.lineId,
         row.state,
         row.firedAt,
+        row.holdPaperQueued,
         row.requestedAt,
         row.stationId,
         row.quantity,

@@ -143,6 +143,9 @@ that bundle's heading in the area's file: take a bundle as one pull request.
 
 ### Fiscal records, invoices and the asesor
 
+- **Check corrected totals, card tips and guest counts on invoice copies** (C50, C67 and A1033).
+  [Detail](backlog/fiscal.md#checks-after-a-correction-or-a-move-to-the-counter)
+
 - **A2011: every receipt or invoice Waitron issues is printed or emailed** (fiscal, the owner lands
   it). Not yet true on every path. Trace every issuing path and close each gap. Left open by A2011
   parts 1, 2, 3a, 3b, 3f and 3l.
@@ -582,14 +585,6 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   5's size check ran on Santet's invented grid, where Terrace's tables show names but no cue; re-run
   it on the owner's floor. [Detail](backlog/till.md#a937-measure-the-owners-real-floor-plan-once-it-is-drawn)
 
-- **A1033. A full invoice's later copies change their guests line when a bill moves to the counter
-  (left open by A758-7).** A simplified receipt keeps the count stored at payment.
-  [Detail](backlog/till.md#a1033-a-full-invoices-later-copies-change-their-guests-line-when-a-bill-moves-to-the-counter-left-open-by-a758-7)
-
-- **An element inside a shadow root attached after a drag starts keeps its own cursor rule during
-  that drag** — left open by A642.
-  [Detail](backlog/till.md#an-element-inside-a-shadow-root-attached-after-a-drag-starts-keeps-its-own-cursor-rule-during-that-drag)
-
 _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
 
 - **Cash handed back for a voided cash sale is recorded nowhere** — OPEN (found 2026-09-24 by #605).
@@ -601,12 +596,6 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
 - **For the owner's redesign of the table screens and review of the device screens** (remaining work). Holds A893, A856, A859, A672,
   A470. Review round table captions and the still Forgotten ring with the floor pictures.
   [Detail](backlog/till.md#bundle-for-the-owners-redesign-of-the-table-screens-and-review-of-the-device-screens)
-
-- **A474 — today's floor changes on the till: follow-ups (2026-10-11).** Decide whether
-  Back to saved place needs its own refusal when the last reset's plan no longer has the table. Left
-  open by A429 slice 4 (#1526).
-  [Detail](backlog/till.md#a474--todays-floor-changes-on-the-till-follow-ups)
-
 
 - **Guest-facing QR, online ordering, delivery, online booking** (bundle of 4, size L, waits for another entry). Holds A508, A509, A1012, A1013. [Detail](backlog/till.md#bundle-guest-facing-qr-online-ordering-delivery-online-booking)
 
@@ -627,7 +616,7 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
   Cancelling a waiting dish on a paid bill moved to the counter remains part of unified refunds.
   [Detail](backlog/till.md#task-11-916-cancellations-comps-and-discounts-b11ab11g)
 
-- **Table actions (Task 6, #818, C50).** Check the ticket and captured amount after a correction.
+- **Table actions** (Tasks 7 and 9). Decisions on moving bills and grouping dishes.
   [Detail](backlog/till.md#tables-parties-and-bills--the-tills-table-actions)
 
 - **Later: optional seat/guest item assignment (owner, 2026-09-20).** Include shared items when this

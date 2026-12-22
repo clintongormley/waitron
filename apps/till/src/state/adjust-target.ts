@@ -137,8 +137,7 @@ export function listedGross(line: TabLine): Decimal {
 /** A dish with its extras (`lines` holds the order's rows, the dish's children among them), or an
  * extra on its own. Part of a dish can be adjusted when it is several whole units, taking each
  * unit's share of its extras; an extra is adjusted whole only, as the server allows. An extra of a
- * fired dish or with its own fired record is marked `kitchenTold`. The cancellation read also
- * identifies held work sent to a printer. An extra whose own
+ * fired dish or with its own fired record is marked `kitchenTold`. An extra whose own
  * kitchen `state` is null (one made with its dish) takes its dish's started mark. */
 export function lineAdjustTarget(
   line: TabLine,

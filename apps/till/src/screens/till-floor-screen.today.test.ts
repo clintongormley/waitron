@@ -469,7 +469,8 @@ describe("till-floor-screen: dragging on today's plan", () => {
     expect(drawnAt(el, "t1")).toBe(16);
   });
 
-  const groupedBackRefusals = [
+  const backRefusals = [
+    ["table.not_on_today_plan", "t1", "1 has no saved place.", "1 no tiene sitio guardado.", true],
     ["table.not_on_today_plan", "t2", "2 has no saved place.", "2 no tiene sitio guardado."],
     [
       "table.not_on_today_plan",
@@ -483,11 +484,11 @@ describe("till-floor-screen: dragging on today's plan", () => {
     ["tab.already_open", "t2", "Guests are still at 2.", "2 todavía tiene clientes."],
   ] as const;
   it.each(
-    groupedBackRefusals.flatMap(([code, tableId, english, spanish]) => [
-      [code, tableId, "en", english] as const,
-      [code, tableId, "es", spanish] as const,
+    backRefusals.flatMap(([code, tableId, english, spanish, single]) => [
+      [code, tableId, "en", english, single] as const,
+      [code, tableId, "es", spanish, single] as const,
     ]),
-  )("names the Back refusal for %s at %s in %s", async (code, tableId, locale, words) => {
+  )("Back %s at %s in %s says %s", async (code, tableId, locale, words, single) => {
     setLocale(locale);
     onTestFinished(() => setLocale("en"));
     const backToSavedToday = vi
@@ -495,7 +496,9 @@ describe("till-floor-screen: dragging on today's plan", () => {
       .mockRejectedValue({ code, tableId });
     const api = { ...stubApi(), backToSavedToday };
     const el = await mount(
-      [planned("t1", 2, { joinId: "j" }), planned("t2", 4, { joinId: "j" })],
+      single
+        ? [planned("t1", 2, { movedFromSaved: true })]
+        : [planned("t1", 2, { joinId: "j" }), planned("t2", 4, { joinId: "j" })],
       api,
     );
     mapOf(el).dispatchEvent(
