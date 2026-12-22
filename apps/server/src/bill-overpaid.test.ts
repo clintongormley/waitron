@@ -711,13 +711,13 @@ describe("A1515 a bill left owing less than it was paid", () => {
   });
 
   it.each([
-    ["cash", false, ["15.00"]],
-    ["card", true, ["15.00"]],
-    ["card", false, ["12.00", "3.00"]],
-    ["cash", true, ["12.00", "3.00"]],
+    ["cash", false, ["15.00"], true],
+    ["card", true, ["15.00"], true],
+    ["card", false, ["12.00", "3.00"], false],
+    ["cash", true, ["12.00", "3.00"], false],
     ["card", true, ["12.00", "3.00"], true],
   ] as const)(
-    "returns day-close money together with a discount (%s, printed %s, %j)",
+    "returns day-close money together with a discount (%s, printed %s, %j, together %s)",
     async (method, printed, amounts, together) => {
       const { billId, paymentIds } = await overpaidBill(method, false, [...amounts]);
       const { outcome, closedAt } = await closeBillOnNextDay(venue, billId);
@@ -743,7 +743,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
         .soft(alerts.find((a) => a.key === "bill.refund_due:" + billId))
         .toMatchObject({ params: { amount: "7.00" } });
       const limits = amounts.length === 1 ? ["7.00"] : ["7.00", "2.00"];
-      const returns = together || amounts.length === 1 ? ["7.00"] : ["4.00", "3.00"];
+      const returns = together ? ["7.00"] : ["4.00", "3.00"];
       expect.soft(await balanceOf(billId)).toMatchObject({
         overpaid: "7.00",
         payments: limits.map((refundableWithoutOwing) => ({ refundableWithoutOwing })),
