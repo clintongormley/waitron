@@ -178,6 +178,96 @@ export const customerMenuPageStyles = [
     .set-menu .set-price {
       white-space: nowrap;
     }
+    .place {
+      display: flex;
+      align-items: center;
+      gap: var(--wt-space-3);
+      padding: var(--wt-space-2) var(--wt-space-3);
+      min-block-size: calc(var(--wt-tap-min) + var(--wt-space-3));
+      border: 1px solid var(--wt-color-primary);
+      border-radius: var(--wt-radius-md);
+      color: var(--wt-color-text-muted);
+    }
+    .place wt-icon {
+      color: var(--wt-color-primary-text);
+    }
+    .place strong {
+      color: var(--wt-color-text);
+      font-size: var(--wt-text-control-font-size);
+    }
+    .dish-photo,
+    .dish > div:has(.add-dish) {
+      position: relative;
+    }
+    .dish:not(:has(> .dish-photo)) > div:has(.adjust),
+    .dish > div:has(.add-dish) {
+      grid-column: 1 / -1;
+    }
+    .dish > div:has(.add-dish) {
+      min-block-size: var(--wt-tap-min);
+      padding-inline-end: calc(var(--wt-tap-min) + var(--wt-space-2));
+    }
+    .dish .add-dish {
+      position: absolute;
+      inset-inline-end: 0;
+      inset-block-start: 0;
+      --wt-action-icon-color: var(--wt-color-primary-text);
+    }
+    .dish .add-dish::part(button) {
+      box-shadow: var(--wt-shadow-1);
+      font-size: var(--wt-font-size-lg);
+    }
+    .dish-photo .add-dish {
+      inset-block-start: auto;
+      inset-inline-end: calc(var(--wt-space-3) / -2);
+      inset-block-end: calc(var(--wt-space-3) / -2);
+    }
+    .dish .adjust {
+      display: flex;
+      justify-content: end;
+      margin-block-start: var(--wt-space-3);
+    }
+    .order-bar {
+      position: sticky;
+      inset-block-end: 0;
+      margin-inline: calc(-1 * var(--menu-padding));
+      --wt-action-radius: var(--wt-radius-full);
+      --wt-foot-content-max-width: var(--wt-dialog-max-width);
+    }
+    .detail:has(.guest-order) {
+      margin-inline: auto;
+      max-inline-size: var(--wt-dialog-max-width);
+    }
+    .guest-order {
+      margin-block-start: var(--wt-space-4);
+      display: grid;
+      gap: var(--wt-space-3);
+      font-variant-numeric: tabular-nums;
+    }
+    .guest-order .order-summary {
+      font-size: var(--wt-font-size-lg);
+    }
+    .order-line {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      font-size: var(--wt-text-control-font-size);
+      gap: var(--wt-space-2);
+      border-block-end: 1px solid var(--wt-menu-dish-line);
+      padding-block-end: var(--wt-space-3);
+    }
+    .order-line .add-dish::part(button):not(:focus-visible) {
+      border: 0;
+      background: transparent;
+      outline: 1px solid var(--wt-color-border);
+      outline-offset: calc(-1 * var(--wt-space-1));
+    }
+    .order-summary {
+      display: flex;
+      justify-content: space-between;
+      width: 100%;
+      gap: var(--wt-space-2);
+    }
     .dish {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
@@ -391,6 +481,10 @@ export const customerMenuPageStyles = [
           );
         align-items: center;
       }
+      header > .place {
+        grid-column: 1;
+        grid-row: 2;
+      }
       header > search {
         align-self: end;
       }
@@ -419,7 +513,7 @@ export const customerMenuPageStyles = [
         flex-basis: 100%;
         order: 1;
       }
-      :host([photos="small"]) .dish:has(> img) {
+      :host([photos="small"]) .dish:has(> .dish-photo) {
         grid-template-columns: minmax(0, 1fr) auto;
       }
       :host([photos="small"]) .dish-heading,
@@ -431,22 +525,28 @@ export const customerMenuPageStyles = [
         margin: var(--wt-space-1) 0 0;
         text-align: start;
       }
-      :host([photos="large"]) .members:has(> .dish > img) {
+      :host([photos="large"]) .members:has(> .dish > .dish-photo) {
         /* An empty photo row still has two gaps between captions. */
         row-gap: calc(var(--wt-space-5) / 2);
       }
-      :host([photos="large"]) .members:has(> .dish > img) > .dish {
+      :host([photos="large"]) .members:has(> .dish > .dish-photo) > .dish {
         grid-row: span 2;
         grid-template-rows: auto auto;
         grid-template-rows: subgrid;
         row-gap: inherit;
       }
-      :host([photos="large"]) .members:has(> .dish > img) > .dish > div {
+      :host([photos="large"]) .members:has(> .dish > .dish-photo) > .dish > div {
         grid-row: 2;
       }
-      :host([photos="large"]) .dish img {
-        grid-row: 1;
+      :host([photos="large"]) .dish:has(.dish-photo) > div:has(.adjust) {
+        max-inline-size: var(--desktop-list-photo-max);
+      }
+      :host([photos="large"]) .dish-photo {
         inline-size: min(100%, var(--desktop-list-photo-max));
+        grid-row: 1;
+      }
+      :host([photos="large"]) .dish img {
+        inline-size: 100%;
       }
     }
   `,

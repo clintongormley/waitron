@@ -778,3 +778,5 @@ export {
 
 export { TAX_OFFICE_NUMBER_PATTERNS } from "./tax-office-numbers.js";
 export { GUIDE_LANGUAGES, guideLanguage } from "./guide-language.js";
+
+export { takesExtras, type ExtrasUnit } from "./unit-extras.js";

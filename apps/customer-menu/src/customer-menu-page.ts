@@ -1,3 +1,4 @@
+import { GuestBasket } from "./guest-basket.js";
 import { scrollSource, jumpToMenuHeading } from "@waitron/ui/src/menu-jump.js";
 import { menuFontFamily, menuFontSource } from "./customer-menu-appearance.js";
 import "./customer-menu-font.css";
@@ -36,8 +37,9 @@ registerIcons(NUTRITION_ICONS);
 type Words = ReturnType<typeof guestMenuWords>;
 type PageMember = { member: GuestMember; sectionId?: string };
 type MenuEntry = Exclude<GuestMember, { kind: "section" }>;
+type DetailMember = MenuEntry | { kind: "basket"; name: string };
 type OpenDetail = {
-  member: MenuEntry;
+  member: DetailMember;
   button?: HTMLElement;
   top: number;
   left: number;
@@ -275,6 +277,10 @@ export class CustomerMenuPage extends LitElement {
   @property({ attribute: false }) defaultLanguage = "en";
   @property({ attribute: false }) appearance?: PreparedMenuAppearance;
 
+  @property({ attribute: false }) place?: string;
+  @property({ attribute: false }) area?: string;
+  #basket?: GuestBasket;
+
   @state() private query = "";
   @state() private excluded: string[] = [];
   @state() private diet = "";
@@ -389,7 +395,7 @@ export class CustomerMenuPage extends LitElement {
     } else if (this.detail) void this.#closeDetail(this.detail);
   };
 
-  #openDetail(member: MenuEntry, event: MouseEvent, path: string | undefined): void {
+  #openDetail(member: DetailMember, event: MouseEvent, path: string | undefined): void {
     const button = event.currentTarget as HTMLElement;
     if (path) {
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
@@ -397,14 +403,21 @@ export class CustomerMenuPage extends LitElement {
       event.preventDefault();
       history.pushState({ customerMenuDish: path }, "", path);
       this.#dishOpener = button;
-    } else if (this.publicMenuPath && member.kind === "set_menu") {
+    } else if (this.publicMenuPath && member.kind !== "product") {
       // No address of its own: the box and Cloud's gateway serve only menu and dish pages.
-      history.pushState({ customerMenuSetMenu: true }, "");
+      history.pushState(
+        member.kind === "basket" ? { customerMenuBasket: true } : { customerMenuSetMenu: true },
+        "",
+      );
     }
     void this.#showDetail(member, button, event.detail === 0);
   }
 
-  async #showDetail(member: MenuEntry, button?: HTMLElement, focusVisible = false): Promise<void> {
+  async #showDetail(
+    member: DetailMember,
+    button?: HTMLElement,
+    focusVisible = false,
+  ): Promise<void> {
     const scroller = this.#scroller();
     const detail = {
       member,
@@ -435,7 +448,10 @@ export class CustomerMenuPage extends LitElement {
         return;
       }
       history.replaceState(null, "", this.publicMenuPath);
-    } else if (this.publicMenuPath && history.state?.customerMenuSetMenu) {
+    } else if (
+      this.publicMenuPath &&
+      (history.state?.customerMenuSetMenu || history.state?.customerMenuBasket)
+    ) {
       history.back();
       return;
     }
@@ -576,7 +592,28 @@ export class CustomerMenuPage extends LitElement {
     const titleTag = this.standalone ? literal`h1` : literal`h2`;
     const subtitleTag = this.standalone ? literal`h2` : literal`h3`;
     const words = guestMenuWords(menu.language, this.defaultLanguage);
+    if (!this.place || !menu.ordering) this.#basket = undefined;
+    else if (this.#basket?.edition !== menu.ordering.edition) {
+      this.#basket = new GuestBasket(menu.ordering.edition, (empty) => {
+        if (empty && this.detail?.member.kind === "basket") this.#returnToMenu(this.detail);
+        this.requestUpdate();
+      });
+    }
+    const basket = this.#basket?.view(
+      (event) =>
+        this.#openDetail({ kind: "basket", name: words.text.yourOrder! }, event, undefined),
+      menu,
+      words,
+    );
     const hasQuery = this.query.trim() !== "";
+    const place = basket
+      ? html`<div class="place">
+          <wt-icon name="menu-map" size="lg" aria-hidden="true"></wt-icon>
+          <div>
+            <strong>${this.place}</strong>${this.area ? html`<div>${this.area}</div>` : nothing}
+          </div>
+        </div>`
+      : nothing;
     const { entries: visible, dishes } = filterCustomerMenu(
       menu.members,
       this.query,
@@ -634,6 +671,8 @@ export class CustomerMenuPage extends LitElement {
               const image = this.#photo(member.image, "list");
               const eager = firstPhoto && image !== undefined;
               if (image !== undefined) firstPhoto = false;
+              const control = basket?.control(member);
+              const onPhoto = image !== undefined && !basket?.editing(member);
               return html`<div class="dish">
                 <div>
                   <div class="dish-heading">
@@ -644,16 +683,19 @@ export class CustomerMenuPage extends LitElement {
                     ${hasCautionedChoice(member, this.excluded) ? html`<p class="description" lang=${words.language}>${words.text.checkChoices}</p>` : nothing}
                     <p class="price">${dishPrice(member, menu.language)}</p>
                   </div>
+                  ${onPhoto ? nothing : control}
                 </div>
                 ${
                   image === undefined
                     ? nothing
-                    : html`<img
-                        src=${image}
-                        alt=""
-                        loading=${eager ? nothing : "lazy"}
-                        fetchpriority=${eager ? "high" : nothing}
-                      />`
+                    : html`<span class="dish-photo"
+                        ><img
+                          src=${image}
+                          alt=""
+                          loading=${eager ? nothing : "lazy"}
+                          fetchpriority=${eager ? "high" : nothing}
+                        />${onPhoto ? control : nothing}</span
+                      >`
                 }
               </div>`;
             }
@@ -697,7 +739,7 @@ export class CustomerMenuPage extends LitElement {
                 ${detailImage ? html`<img src=${detailImage} alt="" />` : nothing}
               </div>
               ${staticHtml`<${titleTag} class="menu-title" tabindex="-1">${detail.member.name}</${titleTag}>`}
-              ${detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered)}
+              ${detail.member.kind === "basket" ? html`${place}${basket?.order}` : detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered)}
             </div>`
           : nothing
       }
@@ -711,6 +753,7 @@ export class CustomerMenuPage extends LitElement {
             }</${titleTag}>`}
             ${detail ? nothing : html`<slot name="header-actions"></slot>`}
           </div>
+          ${place}
           <search lang=${words.language}>
             <wt-input
               name="dish-search"
@@ -756,7 +799,7 @@ export class CustomerMenuPage extends LitElement {
           ${noResults ? emptyMessage : nothing}
         </div>
         ${members(visible, this.standalone ? 2 : 3)} ${legend(subtitleTag, words)}
-        ${this.#filterDialog(words)}
+        ${this.#filterDialog(words)} ${basket?.bar}
       </div>
     </article>`;
   }

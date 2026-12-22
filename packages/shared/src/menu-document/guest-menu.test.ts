@@ -84,6 +84,39 @@ it("allows only resolved guest content, with the effective price and reviewed st
   });
 });
 
+it("identifies a one-tap offer only in an ordering menu", () => {
+  const doc = document({ ...offer, unit: { ...unit, id: eachUnitId } });
+  doc.root.members.push({ kind: "product", menuItemId: "hidden", productId: "staff" });
+  doc.offers.hidden = { ...offer, ordering: "staff_only" };
+  const order = prepareGuestMenu(doc, config, "en", eachUnitId, {
+    edition: "lunch",
+    maxQuantity: 4,
+  });
+  expect(order.ordering).toEqual({ edition: "lunch", maxQuantity: 4 });
+  expect(order.members).toMatchObject([
+    {
+      menuItemId: "item",
+      productId: offer.productId,
+      dishId: offer.productId,
+      counted: true,
+      name: "Soup",
+      unit: "",
+    },
+  ]);
+  expect(
+    prepareGuestMenu(doc, config, "en", eachUnitId, "shareable").members[0],
+  ).not.toHaveProperty("menuItemId");
+});
+
+it("distinguishes counted servings from measured units even with a printed unit", () => {
+  const ordering = { edition: "lunch", maxQuantity: 4 };
+  const byUnit = (soldUnit: FrozenOffer["unit"]) =>
+    prepareGuestMenu(document({ ...offer, unit: soldUnit }), config, "en", eachUnitId, ordering)
+      .members[0];
+  expect(byUnit(unit)).toMatchObject({ unit: "ea", counted: true });
+  expect(byUnit({ ...unit, measure: true })).toMatchObject({ unit: "ea", counted: false });
+});
+
 it("adds shareable ids only to dishes listed in the public menu", () => {
   const productId = "e63762b0-da86-4f4e-920b-23de0e97ab33";
   const doc = document({ ...offer, productId });

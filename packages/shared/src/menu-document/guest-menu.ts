@@ -1,3 +1,4 @@
+import { takesExtras } from "../unit-extras.js";
 import type { ContentLanguages } from "../content-languages.js";
 import { matchLanguage } from "../language-match.js";
 import { ALLERGEN_CODES, type ProductAllergens } from "./allergens.js";
@@ -42,6 +43,9 @@ export type GuestMember =
   | (GuestDeclarations & {
       kind: "product";
       dishId?: string;
+      menuItemId?: string;
+      productId?: string;
+      counted?: boolean;
       name: string;
       description: string;
       image: string | null;
@@ -51,6 +55,7 @@ export type GuestMember =
       modifiers: GuestModifier[];
     });
 export interface PublicGuestMenu {
+  ordering?: { edition: string; maxQuantity: number };
   name: string;
   language: string;
   languages: string[];
@@ -160,7 +165,7 @@ export function publicGuestMenu(
   config: ContentLanguages,
   requested: string | readonly string[],
   eachUnitId: string,
-  mode: "online" | "print" | "shareable" = "online",
+  mode: "online" | "print" | "shareable" | NonNullable<PublicGuestMenu["ordering"]> = "online",
 ): PublicGuestMenu {
   const language =
     matchLanguage(typeof requested === "string" ? [requested] : requested, [
@@ -265,7 +270,14 @@ export function publicGuestMenu(
       return [
         {
           kind: "product",
-          ...(mode === "shareable" && { dishId: member.productId.toLowerCase() }),
+          ...((mode === "shareable" || typeof mode === "object") && {
+            dishId: member.productId.toLowerCase(),
+          }),
+          ...(typeof mode === "object" && {
+            menuItemId: member.menuItemId,
+            productId: member.productId,
+            counted: takesExtras(offer.unit),
+          }),
           name: text(offer.customerName, offer.name),
           description: text(offer.description, null),
           image: offer.image,
@@ -320,6 +332,7 @@ export function publicGuestMenu(
     }
   }
   return {
+    ...(typeof mode === "object" && { ordering: mode }),
     name: text(document.menuNames, document.menuName),
     language,
     languages,
