@@ -978,12 +978,10 @@ it("the save body never carries a remembered place", async () => {
 it("clears the stale warning when retry replaces the plan after undoing the edit", async () => {
   const el = await open(
     stubApi({
-      saveFloorPlan: vi
-        .fn()
-        .mockRejectedValue({
-          code: "floor_plan.out_of_date",
-          params: { zoneId: "z1", revision: 4 },
-        }),
+      saveFloorPlan: vi.fn().mockRejectedValue({
+        code: "floor_plan.out_of_date",
+        params: { zoneId: "z1", revision: 4 },
+      }),
       getFloorPlan: vi
         .fn()
         .mockResolvedValueOnce(plan())
