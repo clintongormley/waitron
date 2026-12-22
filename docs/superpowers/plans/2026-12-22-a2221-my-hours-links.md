@@ -12,7 +12,7 @@ No address names a person. The server answers with the signed-in person's own ho
 
 Out of scope: **Check your times** opens a list. **That's right**, **I wasn't working**, **Accept** and **Disagree** are answers.
 
-**Order:** build after #6802 (customer styles) and the Themes **Rename** pull request land. This one deletes A1844, and all three edit the backlog files.
+**Order:** #6802 (customer styles), the Themes **Rename** (#6816) and **Disagree opens** (#6833, step 1 below) landed first. This one deletes A1844.
 
 Throwaway builds on `caccf4b0f2` and `e24c374dd3` were run on 22 December 2026 and removed. Below, **run** means seen in one of them and **read** means only read in the code.
 
@@ -59,9 +59,9 @@ The till draws the same rows, day window and questions. Each shared piece gets o
 
 ## Steps
 
-Write each test, see it fail for the stated reason, then change the code. Run from the package named. `my-hours-panel.ts` is at 799 of 1,000 lines (920 in the trial, about 950 expected), `dashboard-app.ts` 3,912 of 4,000 once Themes Rename lands, `hours-day-dialog.ts` 634 and `hours-view.ts` 517 of 1,000. Raise nothing.
+Write each test, see it fail for the stated reason, then change the code. Run from the package named. `my-hours-panel.ts` is at 805 of 1,000 lines on `main` and 999 as built, `dashboard-app.ts` 3,912 of 4,000 on `main` and 3,913 as built, `hours-day-dialog.ts` 634 and `hours-view.ts` 517 of 1,000. Raise nothing.
 
-1. **Disagree opens** (include unless the watcher says otherwise). On the Dashboard, **Disagree** on a manager's proposal does nothing (run): the server sends proposals with `businessDay: null` (`attendance-reads.ts:149-157`) and `#prompt` stops there (`my-hours-panel.ts:482`). In `my-hours-panel.test.ts`, "uses only a current proposal for acceptance or reasoned disagreement": give the proposal `businessDay: null` and `day: null`. Fails: the window never opens. Fix (read): `#prompt` opens Disagree before that check without reading a day, as the till does (`till-own-time.ts:602`), and `#edit` and `#save` need a day only when there is no proposal. The window shows only a reason, so it needs no day or time zone. Every proposal fixture in this plan's tests uses `null` for both.
+1. **Disagree opens** (landed first as #6833, so it is not in this pull request; #6833 also makes the page forget a **Fix my hours** day it could not read once another question is answered). On the Dashboard, **Disagree** on a manager's proposal does nothing (run): the server sends proposals with `businessDay: null` (`attendance-reads.ts:149-157`) and `#prompt` stops there (`my-hours-panel.ts:482`). In `my-hours-panel.test.ts`, "uses only a current proposal for acceptance or reasoned disagreement": give the proposal `businessDay: null` and `day: null`. Fails: the window never opens. Fix (read): `#prompt` opens Disagree before that check without reading a day, as the till does (`till-own-time.ts:602`), and `#edit` and `#save` need a day only when there is no proposal. The window shows only a reason, so it needs no day or time zone. Every proposal fixture in this plan's tests uses `null` for both.
 2. **Addresses.** `apps/dashboard/src/navigation.test.ts`: "a My hours day, its editor and a question survive a round trip". Fails: `my-hours` has no words of its own. Add them, `ownDayAddress` and `ownQuestionAddress`. Build both with `encodePathSegment`, as the others are.
 3. **Shared pieces.** In `packages/workforce/src/hours-ui`, `hours-view.test.ts`, `hours-day-dialog.test.ts` and `attendance-questions.test.ts`: "with an address, it is a link; Ctrl-click is left to the browser; click, Enter and Space send the event once; a click on a disabled one opens nothing; without an address it stays a button". Fail: there is no link. Put `pressLinkOnSpace` on the rows' container and on both **Fix my hours** buttons. Add `text-decoration: none` to `.row`, and give `.row[aria-disabled="true"]` the default cursor that `.row:disabled` has. Test `data.day` and `data.fix` in `item-edit-link.test.ts`. Add the link state to `hours-view.a11y.test.ts`.
 4. **Open, close, Back.** `apps/dashboard/src/dashboard-app.attendance.test.ts`, extending its `mount` to answer the week asked for and to take questions and a waiting request: one test for each **run** line above on days, plus "opening My hours from an Hours day opens no day". Fail: the page ignores its address.
@@ -93,11 +93,11 @@ Description line:
 
 ## Land-check
 
-One pull request. The trial added 234 product lines. The Disagree fix, the windows with no address and the unknown outcome are estimated at about 30 more, with about 100 more test lines.
+One pull request. Disagree landed first as #6833, so its lines are not counted here. The watcher accepted 320 product lines and about 800 test lines on 22 December 2026.
 
 Land-check:
-product: 230-310
-tests: 420-680
+product: 230-330
+tests: 420-830
 files:
 - .claude/rules/ui.md
 - apps/dashboard/src/dashboard-app.ts
@@ -115,6 +115,7 @@ files:
 - packages/workforce/src/hours-ui/hours-day-dialog*.test.ts
 - packages/workforce/src/hours-ui/hours-view.ts
 - packages/workforce/src/hours-ui/hours-view*.test.ts
+- packages/workforce/test/link-helpers.ts
 - apps/server/src/guide/*/staff.md
 - docs/developers/design-system.md
 - docs/developers/shared-pieces.md

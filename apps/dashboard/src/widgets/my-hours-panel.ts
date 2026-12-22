@@ -439,9 +439,9 @@ export class MyHoursPanel extends LitElement {
     this.editorOpen = false;
     this.dayDate = "";
     this.dayReading = false;
-    this.day = null;
-    this.#release("day");
+    this.#dropQuestionDay();
   }
+  /** Forgets a day read for a question; a day open in its own window stays. */
   #dropQuestionDay() {
     if (this.dayDate) return;
     this.day = null;

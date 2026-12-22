@@ -1372,6 +1372,37 @@ it("closing Check your times clears a question's address", async () => {
   expect(own.questions().open).toBe(false);
 });
 
+it("a question's address does not open a day that failed to load once a Disagree is found saved", async () => {
+  const { prompts, items } = proposalInbox();
+  const inbox = ownInbox([ownQuestion, ...prompts], items);
+  let receiptReads = 0;
+  const own = await mountOwn(ownQuestionAddress, (path, method) => {
+    if (path.includes("/me/attendance/commands/") && ++receiptReads === 2)
+      return Promise.resolve({
+        commandId: path.split("/").at(-1),
+        entryIds: ["saved"],
+        replayed: true,
+      });
+    return method === "POST" || path.includes("/commands/") || path.includes("/day?")
+      ? Promise.reject(new Error("offline"))
+      : answerInbox(inbox)(path);
+  });
+  const dayReads = () => own.requests.filter((path) => path.includes("/day?")).length;
+  await expect.poll(() => readRetry(own.cards())).not.toBeNull();
+  await openDisagree(own);
+  await expect.poll(() => readRetry(own.cards())).toBeNull();
+  await ownReason(own).fill("I left at five");
+  await userEvent.click(own.editor().shadowRoot!.querySelector("[data-save]")!);
+  await expect.poll(() => own.editor().recovery === "uncertain" && !own.editor().busy).toBe(true);
+  await press(own.editor(), "Try again");
+  await expect.poll(() => location.pathname).toBe("/my-hours");
+  await expect.poll(() => own.cards().busy).toBe(false);
+  expect(own.editor().open).toBe(false);
+  expect(own.questions().open).toBe(true);
+  expect(own.el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
+  expect(dayReads()).toBe(1);
+});
+
 it("Back before a question's day is read leaves Fix my hours closed", async () => {
   const held = deferred<void>();
   onTestFinished(() => held.resolve());
