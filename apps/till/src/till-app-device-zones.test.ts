@@ -1128,6 +1128,11 @@ it.each([false, true])(
   },
 );
 
+async function destinationSlidIn(el: TillApp) {
+  await vi.waitFor(() => expect(page.getByText("Where does it go?").query()).toBeTruthy());
+  await slidIn(slideOf(el.shadowRoot!.querySelector("till-order-destination")!).sheet);
+}
+
 async function sendNewOrder(screen: TillCounterScreen) {
   await screen.updateComplete;
   const foot = screen.shadowRoot!.querySelector("[data-menu-foot]");
@@ -1153,6 +1158,7 @@ it.each([
       screen.store.addProduct(screen.products[0]!, "1");
       Object.assign(api, { askSaleDeadEnds: async () => ({ deadEnds: [] }) });
       await sendNewOrder(screen);
+      await destinationSlidIn(el);
       await page.getByText("A name", { exact: true }).click({ timeout: 1500 });
       await vi.waitFor(() => expect(page.getByText("Name for collection").query()).toBeTruthy());
       expect(page.getByText("Which counter?").query()).toBeNull();
@@ -1221,7 +1227,7 @@ async function checkOrderMenu(width: number) {
     });
     await sendNewOrder(screen);
     await expect.element(page.getByRole("button", { name: /A name.*Shop/ })).toBeVisible();
-    await vi.waitFor(() => expect(page.getByText("Where does it go?").query()).toBeTruthy());
+    await destinationSlidIn(el);
     await checkStep("till-order-destination");
     await page.getByText("A name", { exact: true }).click({ timeout: 2000 });
     await vi.waitFor(() => expect(page.getByText("Name for collection").query()).toBeTruthy());
@@ -1489,6 +1495,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     await sendNewOrder(screen);
     await vi.waitFor(() => expect(page.getByText("A table", { exact: true }).query()).toBeTruthy());
     expect(page.getByText("A name", { exact: true }).query()).toBeTruthy();
+    await destinationSlidIn(el);
     await page.getByRole("button", { name: "Try again" }).click({ timeout: 1500 });
     await vi.waitFor(() => expect(page.getByText("0 open", { exact: true }).query()).toBeTruthy());
   });
@@ -1543,7 +1550,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     const screen = counter(el)!;
     screen.store.addProduct(screen.products[0]!, "1");
     await sendNewOrder(screen);
-    await vi.waitFor(() => expect(page.getByText("Where does it go?").query()).toBeTruthy());
+    await destinationSlidIn(el);
     expect(page.getByText("3 open", { exact: true }).query()).toBeTruthy();
     await page.getByText("An open bill", { exact: true }).click();
     const sheet = el.shadowRoot!.querySelector("till-order-destination")!;
@@ -1655,6 +1662,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
       const source = screen.store.id;
       screen.store.addProduct(screen.products[0]!, "1");
       await sendNewOrder(screen);
+      await destinationSlidIn(el);
       await page.getByText("An open bill", { exact: true }).click();
       api.listZoneOffers.mockResolvedValue(otherMenu("shop", kind === "changed" ? "3.00" : "2.00"));
       if (kind === "missing")
@@ -1677,6 +1685,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
           await sheet.getByRole("button", { name: "Back" }).click();
           await expect.element(sheet.getByText("A name", { exact: true })).toBeVisible();
         } else {
+          await destinationSlidIn(el);
           await sheet.getByText("An open bill", { exact: true }).click();
           await expect.element(sheet.getByRole("searchbox")).toBeVisible();
         }
@@ -1826,8 +1835,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
         expect(foot.querySelector('[data-foot="send"]')?.getAttribute("variant")).toBe("primary");
       });
       emit(screen, "place-order", {});
-      await vi.waitFor(() => expect(page.getByText("Where does it go?").query()).toBeTruthy());
-      await slidIn(slideOf(el.shadowRoot!.querySelector("till-order-destination")!).sheet);
+      await destinationSlidIn(el);
       await page.getByText("A name", { exact: true }).click({ timeout: 1500 });
       await vi.waitFor(() => expect(page.getByText("Which counter?").query()).toBeTruthy());
       const dialog = el.shadowRoot!.querySelector("till-late-send-dialog")!;
@@ -2094,6 +2102,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
         moveBill,
       });
       emit(counter(el)!, "place-order", {});
+      await destinationSlidIn(el);
       await page.getByText("A name", { exact: true }).click({ timeout: 2000 });
       await page.getByRole("textbox", { name: /Name for collection/ }).fill("Sam");
       const shop = page.getByRole("button", { name: "Shop", exact: true });
@@ -3096,6 +3105,7 @@ describe("a handheld's zones", () => {
         api.listZoneOffers.mockResolvedValue(offers);
       }
       await sendNewOrder(screen);
+      await destinationSlidIn(el);
       await page.getByText("An open bill", { exact: true }).click();
       await page.getByText("T1 · Bill 2", { exact: true }).click();
       await vi.waitFor(() => expect(moveBill).toHaveBeenCalledOnce());
@@ -3133,6 +3143,7 @@ describe("a handheld's zones", () => {
         expect(moveBill.mock.calls[0]![3].placement.lines[0].slot).toBe(old[0]!.slot + 1);
       }
       if (kind === "stale") {
+        await destinationSlidIn(el);
         await page.getByText("An open bill", { exact: true }).click();
         await page.getByText("T1 · Bill 2", { exact: true }).click();
         await vi.waitFor(() =>
@@ -3250,6 +3261,7 @@ describe("a handheld's zones", () => {
     const screen = counter(el)!;
     screen.store.addProduct(screen.products[0]!, "1");
     emitOrder(screen, "place-order");
+    await destinationSlidIn(el);
     const sheet = page.elementLocator(el.shadowRoot!.querySelector("till-order-destination")!);
     if (name !== "A name") await sheet.getByText("An open bill", { exact: true }).click();
     const pick = async () => {
@@ -3547,6 +3559,7 @@ describe("a handheld's zones", () => {
       const held = holdNext(calls[method]);
       emitOrder(screen, "place-order");
       if (route === "A name") {
+        await destinationSlidIn(el);
         const sheet = page.elementLocator(destination(el));
         await sheet.getByText("A name", { exact: true }).click();
         if (method !== "askSaleDeadEnds") {
@@ -3637,6 +3650,7 @@ describe("a handheld's zones", () => {
     screen.store.addProduct(screen.products[0]!, "1");
     emitOrder(screen, "place-order");
     const sheet = page.elementLocator(destination(el));
+    await destinationSlidIn(el);
     await sheet.getByText("A table", { exact: true }).click();
     const choose = async () => {
       const read = holdNext(getSeatBooking);
@@ -3829,6 +3843,7 @@ describe("a handheld's zones", () => {
     const id = screen.store.id;
     screen.store.addProduct(screen.products[0]!, "1");
     await sendNewOrder(screen);
+    await destinationSlidIn(el);
     await page.getByText("A name", { exact: true }).click({ timeout: 2000 });
     const sheet = () => el.shadowRoot!.querySelector("till-late-send-dialog")?.shadowRoot;
     await vi.waitFor(() => expect(sheet()?.querySelector("wt-input")).toBeTruthy());
@@ -3894,6 +3909,7 @@ describe("a handheld's zones", () => {
         api.listZoneOffers.mockResolvedValue(offers);
       }
       await sendNewOrder(screen);
+      await destinationSlidIn(el);
       await page.getByText("A table", { exact: true }).click({ timeout: 2000 });
       const id = screen.store.id;
       const edit = { billId: id, editorVersion: 0, draftId: null, draftRevision: null };
@@ -4064,6 +4080,7 @@ describe("a handheld's zones", () => {
     const destination = page.elementLocator(
       el.shadowRoot!.querySelector("till-order-destination")!,
     );
+    await destinationSlidIn(el);
     const table = destination.getByText("A table", { exact: true });
     await table.click();
     const search = destination.getByRole("searchbox");
@@ -4210,7 +4227,7 @@ describe("a handheld's zones", () => {
         api.listZoneOffers.mockResolvedValue(offers);
       }
       await sendNewOrder(screen);
-      await vi.waitFor(() => expect(page.getByText("Where does it go?").query()).toBeTruthy());
+      await destinationSlidIn(el);
       expect(page.getByText("1 free", { exact: true }).query()).toBeTruthy();
       expect(page.getByText("A name").query()).toBeNull();
       if (!phone) {
