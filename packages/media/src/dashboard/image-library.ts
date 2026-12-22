@@ -739,7 +739,7 @@ export class ImageLibrary extends LitElement {
       this.#scope?.changed();
     }
     this.framingOpen = false;
-    if (!this.picker && this.editor) leaveFramingAddress(this.editor.image.id);
+    if (!this.picker && this.editor) leaveFramingAddress(this.#address, this.editor.image.id);
     await this.updateComplete;
     this.shadowRoot!.querySelector<HTMLElement>("[data-test=adjust-framing]")?.focus();
   }

@@ -632,3 +632,16 @@ it("Done with a changed framing, opened from its address, asks nothing and keeps
   expect(save().disabled).toBe(false);
   expect((await adjust()).framing).toEqual({ x: 5000, y: 5000, zoom: 100 });
 });
+
+it("Cancel at a framing address with a trailing slash moves to Edit photo and keeps the query and hash", async () => {
+  startAt(`${framingAddress}/?image-search=bread#mark`);
+  const asked = guardNavigation(true);
+  await mount(image, false);
+  const dialog = await openedFraming();
+  dialog.shadowRoot!.querySelector<HTMLElement>("[slot=cancel]")!.click();
+  await expect.poll(framingDialog).toBeNull();
+  expect(location.pathname).toBe("/images/photo/photo/view/edit");
+  expect(new URLSearchParams(location.search).get("image-search")).toBe("bread");
+  expect(location.hash).toBe("#mark");
+  expect(asked).not.toHaveBeenCalled();
+});
