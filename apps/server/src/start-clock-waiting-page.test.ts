@@ -304,7 +304,7 @@ it.each(["en-GB", "es-ES"] as const)("names the expected key after a wrong key i
       await field.fill(KEY.replaceAll(/\s/g, "").toLowerCase());
       await field.press("Enter");
       await expect.poll(() => box.confirmation()?.boot.bootId).toBe("boot-1");
-      expect(await field.count()).toBe(0);
+      await expect.poll(() => field.count()).toBe(0);
     } finally {
       await rm(named, { recursive: true, force: true });
     }
