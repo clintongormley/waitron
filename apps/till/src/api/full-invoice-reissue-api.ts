@@ -27,7 +27,7 @@ export interface FullInvoiceMade {
   invoiceNumber: string;
   creditSaleId: string;
   creditNumber: string;
-  /** Null when no delivery was recorded. */
+  /** Null when nothing was queued. */
   delivery: InvoiceDeliveryAttempt | null;
 }
 

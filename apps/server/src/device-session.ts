@@ -445,8 +445,8 @@ function takesOrdersOrPayment(device: DeviceBinding | null): boolean {
 }
 
 /**
- * Emailing a sale's document needs a profile that takes orders or any payment, and not one that
- * prints. `label` is the refusal's `action` param; `null` (no device) passes.
+ * On the till's routes, emailing a sale's document needs a profile that takes orders or any
+ * payment; it need not print. `label` is the refusal's `action` param; `null` (no device) passes.
  */
 export function assertMayEmailDocument(device: DeviceBinding | null, label: string): void {
   if (!takesOrdersOrPayment(device))

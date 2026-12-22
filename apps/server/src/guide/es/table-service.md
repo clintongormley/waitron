@@ -241,7 +241,8 @@ También puedes abrirlo en **Buscar cuenta o ticket**. En el ticket, elige **Pas
 Introduce los datos del cliente, elige cómo
 enviarla en **Enviar la factura** y vuelve a elegir **Pasar a factura completa**. Waitron emite un
 abono del ticket y, después, la factura completa en su lugar, y abre la factura completa. Si alguno de
-los dos no se puede imprimir ni enviar por correo, aparece en **Avisos** del panel. Una
+los dos no se puede imprimir ni enviar por correo, aparece en **Avisos** del panel: imprime o envía por
+correo la factura completa desde **Buscar cuenta o ticket**, y el abono sale con ella. Una
 devolución posterior va en la factura completa.
 
 Para cambiar el cliente de una factura completa, ábrela en **Buscar cuenta o ticket** y elige
@@ -405,8 +406,8 @@ elige **Imprimir otra vez**, y luego una impresora A4 para el formato de factura
 completado un original, una impresora de tickets para una copia compacta. Una corrección de factura, una factura de anulación o una factura completa hecha a partir de
 un ticket también puede salir por correo desde ahí: elige **Enviar por correo electrónico**, o
 **Volver a enviar el correo** si falló, salvo que el servidor de correo haya rechazado la dirección.
-Una corrección de factura o factura de anulación que no ha llegado a su cliente
-también puede salir por la impresora de tickets. Mientras siga en cola para la impresora de oficina
+Una corrección de factura, una factura de anulación o una factura completa hecha a partir de un ticket
+que no ha llegado a su cliente también puede salir por la impresora de tickets. Mientras siga en cola para la impresora de oficina
 o el correo, pulsa **Imprimir en {printer} en su lugar**, que nombra la impresora de tickets. Si
 falla la impresión, comprueba el destino de **Reintentar original** o elige la impresora de tickets
 indicada en su lugar.
@@ -432,7 +433,8 @@ espera a una impresora de tickets desactivada se imprime cuando vuelves a activa
 **Imprimir en otra impresora** en la [Cola de impresión](printers.md#print-queue).
 El aviso de una corrección de ticket, una corrección de ticket por sustitución, un ticket de anulación o
 un abono de un ticket no tiene botón: abre el documento en **Buscar cuenta o ticket** en una caja para
-imprimirlo. Cada aviso desaparece cuando su documento se imprime o se envía por correo o, si esperaba a una impresora
+imprimirlo. Si el abono se emitió junto con una factura completa, al enviar esa factura desde ahí también
+se envía el abono. Cada aviso desaparece cuando su documento se imprime o se envía por correo o, si esperaba a una impresora
 desactivada, cuando vuelves a activarla o lo envías a otra desde la Cola de impresión.
 
 También recibes un aviso si un ticket sigue sin poder imprimirse un día después de su emisión
@@ -2014,7 +2016,8 @@ Cuando veas la confirmación de la devolución en una cuenta de 0,00 €, elige 
 factura, **Cobrar** muestra **Pago parcial** seleccionado. Si el cliente quiere su propio ticket
 o factura, elige la opción de al lado. Dice **Factura propia** si el cobro tiene datos de factura
 completa y **Ticket propio** si no los tiene. En **Una cantidad**, haz la elección antes de pulsar
-**Cobrar**. Si el documento no se puede imprimir ni enviar por correo, aparece en **Avisos** del panel.
+**Cobrar**. Si el documento no se puede imprimir ni enviar por correo, aparece en **Avisos** del panel:
+ábrelo en **Buscar cuenta o ticket** para imprimirlo.
 
 Después de elegir la opción para un documento por separado, pulsa **Factura completa en su lugar**
 para indicar los datos del cliente y cómo enviar la factura. Luego elige **Usar en este cobro**.
@@ -2201,7 +2204,8 @@ En una cuenta de mesa, abre **Cobrar** y elige **Aplazar el pago** (donde se ofr
 antes). Comprueba la cuenta, la factura y el total, y confirma. Waitron emite la factura si aún no se ha emitido y cierra la cuenta
 definitivamente. No registra ningún otro pago de la cuenta, ni ahora ni después, y la cuenta muestra
 **Pago aplazado** desde entonces.
-Si la factura no se puede imprimir ni enviar por correo, aparece en **Avisos** del panel.
+Si la factura no se puede imprimir ni enviar por correo, aparece en **Avisos** del panel: imprímela
+allí desde **Pedidos**.
 Si la cuenta ya tiene un pago, Waitron lo conserva, y el total que se muestra es lo que aún se debe.
 Una cuenta pendiente de pago, o una cuyos clientes se fueron sin pagar, también puedes abrirla en
 **Buscar cuenta o ticket** y elegir **Aplazar el pago** allí.

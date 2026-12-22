@@ -231,7 +231,8 @@ You can also open the receipt in **Find a bill or receipt**. On the receipt, cho
 Enter the customer's details, choose how
 to send it under **Send the invoice**, and choose **Make it a full invoice** again. Waitron issues
 a credit for the receipt, then the full invoice in its place, and opens the full invoice. If either
-cannot be printed or emailed, **Alerts** on the dashboard lists it. A refund
+cannot be printed or emailed, **Alerts** on the dashboard lists it: print or email the full invoice from
+**Find a bill or receipt**, and the credit goes with it. A refund
 made afterwards goes on the full invoice.
 
 To change the customer on a full invoice, open it in **Find a bill or receipt** and choose **Change
@@ -387,7 +388,7 @@ For an older full invoice with no bill, an invoice correction or a cancellation 
 receipt printer for a compact copy.
 An invoice correction, a cancellation invoice or a full invoice made from a receipt can also go by email from there: choose
 **Send by email**, or **Send the email again** after a failed one, unless the mail server refused the
-address. An invoice correction or cancellation invoice that has not
+address. An invoice correction, a cancellation invoice or a full invoice made from a receipt that has not
 reached its customer can also go to the receipt printer. While it is still queued for the office
 printer or email, press **Print on {printer} instead**, which names the receipt printer. If printing
 fails, check the destination named by **Retry original** or choose the named receipt printer instead.
@@ -413,7 +414,8 @@ printer prints once you switch that printer back on. You can also choose **Print
 [Print queue](printers.md#print-queue).
 An alert for a receipt correction, a replacement
 receipt correction, a cancellation receipt or a credit of a receipt has no button: open it in **Find
-a bill or receipt** on a till to print it. Each alert goes once its document
+a bill or receipt** on a till to print it. If the credit was issued with a full invoice, sending that
+full invoice from there sends the credit too. Each alert goes once its document
 is printed or emailed or, if it was waiting for a switched-off printer, once you switch that printer back on or move the
 print in Print queue.
 
@@ -1907,7 +1909,8 @@ and **Confirm payment** for €0.00 to close it.
 Pay starts on **Part payment**. If the guest wants their own document, choose the option beside
 it. It reads **Separate invoice** when the payment has full invoice details and **Separate
 receipt** otherwise. In **An amount**, make the choice before pressing **Pay**.
-If the document cannot be printed or emailed, **Alerts** on the dashboard lists it.
+If the document cannot be printed or emailed, **Alerts** on the dashboard lists it: open it in **Find a
+bill or receipt** to print it.
 
 After choosing the separate option, choose **Full invoice instead** to enter the customer's details
 and how to send the invoice, then choose **Use for this payment**. **Full invoice instead**,
@@ -2083,7 +2086,8 @@ On a handheld, if **Find a bill or receipt** opens **Pay** directly for a parked
 On a table bill, open **Pay** and choose **Defer payment** (where **Whole bill** is offered, choose it first).
 Check the bill, the invoice and the total, then confirm. Waitron issues the invoice if it has not been issued yet and closes the bill for good. It
 records no further payment for the bill, now or later, and the bill shows **Deferred payment** from then on.
-If the invoice cannot be printed or emailed, **Alerts** on the dashboard lists it.
+If the invoice cannot be printed or emailed, **Alerts** on the dashboard lists it: print it from
+**Orders** there.
 If the bill already holds a payment, Waitron keeps it, and the total shown is what is still owed.
 For a bill waiting for payment, or one whose guests left without paying, you can also open it in
 **Find a bill or receipt** and choose **Defer payment** there.

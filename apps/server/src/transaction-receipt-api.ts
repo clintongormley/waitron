@@ -65,10 +65,8 @@ import { readOfferedReceiptLanguages } from "./venue-locale.js";
 import { withEmailFailure } from "./unsent-email-cause.js";
 import { checkZones } from "./zone-access.js";
 import "./errors.js";
-/**
- * Find a bill emails a corrective or a full invoice made from a past receipt, never another
- * orderless F1. The status and both email writes ask this.
- */
+/** Whether `sale` is a corrective or a full invoice made from a receipt, which Find a bill may
+ * email. */
 async function emailsFromFindABill(
   tx: Transaction,
   sale: { id: string; correctsSaleId: string | null },

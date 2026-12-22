@@ -957,7 +957,8 @@ request key). Status map: `sale.reissue_not_admitted` and `fiscal.credit_not_adm
 the zones are checked with `checkZones` over `resolveTransactionScope` inside the transaction, not
 `gateZones`; the delivery choice is checked before anything is filed, so an invalid one refuses the
 press; receipt paper prints only where the till's profile may print receipts; and the answer's
-`delivery` is null whenever no delivery was recorded, failed sends included.
+`delivery` is null whenever no delivery was recorded, failed sends included. _2026-12-22 (A2011): a full
+invoice or credit that queued nothing is now recorded as not delivered; `delivery` is still null._
 
 - [ ] **Step 1: Failing tests:** one per refusal reason (asserting the code and reason); no
   `take-orders` refused; outside the zones refused; the clock not confirmed refused before any read;
