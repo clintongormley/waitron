@@ -123,7 +123,7 @@ export interface BillPaymentView extends OutsideCardDetails {
   refunds: BillRefundView[];
   /** What is left of it to refund: its applied money and its tip, less every refund not failed. */
   refundable: { applied: Decimal; tip: Decimal };
-  /** Includes the remaining tip. After day close each payment can return only its own held share. */
+  /** Includes the remaining tip. A payment can return its own held share plus later excess. */
   refundableWithoutOwing: Decimal;
   move: PaymentMove;
 }
@@ -153,7 +153,7 @@ export interface BillBalance {
   /** The total less received and reserved, negative when overpaid; zero once the bill is
    * abandoned. */
   outstanding: Decimal;
-  /** Money still undecided after day close, or the excess over the bill total. */
+  /** Money still undecided after day close plus any later excess. */
   overpaid: Decimal;
   /** The net tips of the received payments. */
   tips: Decimal;
@@ -175,7 +175,12 @@ interface RefundDestination {
   reason: { code: string } | null;
 }
 
-export function excessShares(received: PaymentMoney[], refunds: PaymentRefund[], excess: Decimal) {
+export function excessShares(
+  received: PaymentMoney[],
+  refunds: PaymentRefund[],
+  excess: Decimal,
+  booked: ReadonlyMap<string, number> = new Map(),
+) {
   // `held` is oldest first, so reversing it before this stable sort puts the later of two payments
   // received at the same instant first.
   const newestFirst = [...received]
@@ -189,10 +194,12 @@ export function excessShares(received: PaymentMoney[], refunds: PaymentRefund[],
       refunds.filter((r) => r.paymentId === row.id),
       undefined,
     );
-    return { row, cents: decimalToCents(applied) };
+    return { row, cents: decimalToCents(applied) - (booked.get(row.id) ?? 0) };
   });
-  // A single share can go back in one card refund.
-  const whole = available.find(({ cents }) => cents >= left);
+  // A discount after reopening can go back with the money held at day close.
+  const whole =
+    available.find(({ row, cents }) => booked.has(row.id) && cents >= left) ??
+    available.find(({ cents }) => cents >= left);
   if (whole) return [{ row: whole.row, cents: left }];
 
   const moves: { row: PaymentRow; cents: number }[] = [];
@@ -213,7 +220,7 @@ async function refundDestinations(
   cards: Awaited<ReturnType<typeof findPaymentsByBillPayments>>,
   refunds: PaymentRefund[],
   advanced: Set<string>,
-  overpaid: Decimal,
+  mealExtra: number,
   undecided: Awaited<ReturnType<typeof undecidedPayments>>,
 ): Promise<BillBalance["refundDestinations"]> {
   if (refunds.some((r) => r.state === "pending")) return undefined;
@@ -228,12 +235,10 @@ async function refundDestinations(
     for (const { paymentId, remaining } of await keptTipShares(tx, [workingOrderId]))
       kept.set(paymentId, (kept.get(paymentId) ?? 0) + remaining);
   }
-  if (!kept.size && overpaid === ZERO) return undefined;
-  const applied = new Map(
-    (undecided.length ? undecided : excessShares(sources, refunds, overpaid)).map(
-      ({ row, cents }) => [row.id, cents] as const,
-    ),
-  );
+  if (!kept.size && !undecided.length && !mealExtra) return undefined;
+  const applied = new Map(undecided.map(({ row, cents }) => [row.id, cents]));
+  for (const { row, cents } of excessShares(sources, refunds, centsToDecimal(mealExtra), applied))
+    applied.set(row.id, (applied.get(row.id) ?? 0) + cents);
   for (const { row } of sources) {
     const card = cards.get(row.id);
     if (!card || (!applied.get(row.id) && !kept.get(row.id))) continue;
@@ -537,7 +542,7 @@ export async function readBillBalance(
     cards,
     refunds,
     advanced,
-    overpaid,
+    order.status === "abandoned" ? 0 : mealExtra,
     undecided,
   );
   return {

@@ -715,9 +715,10 @@ describe("A1515 a bill left owing less than it was paid", () => {
     ["card", true, ["15.00"]],
     ["card", false, ["12.00", "3.00"]],
     ["cash", true, ["12.00", "3.00"]],
+    ["card", true, ["12.00", "3.00"], true],
   ] as const)(
     "returns day-close money together with a discount (%s, printed %s, %j)",
-    async (method, printed, amounts) => {
+    async (method, printed, amounts, together) => {
       const { billId, paymentIds } = await overpaidBill(method, false, [...amounts]);
       const { outcome, closedAt } = await closeBillOnNextDay(venue, billId);
       expect(outcome.kind).toBe("issued");
@@ -741,10 +742,20 @@ describe("A1515 a bill left owing less than it was paid", () => {
       expect
         .soft(alerts.find((a) => a.key === "bill.refund_due:" + billId))
         .toMatchObject({ params: { amount: "7.00" } });
-      const returns = amounts.length === 1 ? ["7.00"] : ["4.00", "3.00"];
+      const limits = amounts.length === 1 ? ["7.00"] : ["7.00", "2.00"];
+      const returns = together || amounts.length === 1 ? ["7.00"] : ["4.00", "3.00"];
       expect.soft(await balanceOf(billId)).toMatchObject({
         overpaid: "7.00",
-        payments: returns.map((refundableWithoutOwing) => ({ refundableWithoutOwing })),
+        payments: limits.map((refundableWithoutOwing) => ({ refundableWithoutOwing })),
+        refundDestinations: {
+          overpaid:
+            method === "cash"
+              ? [destination(paymentIds[0]!, "cash", "7.00")]
+              : [
+                  destination(paymentIds[0]!, "cash", "7.00"),
+                  destination(paymentIds[0]!, "card", "7.00"),
+                ],
+        },
       });
       for (const [index, amount] of returns.entries()) {
         const answer = await giveBack(billId, paymentIds[index]!, amount, randomUUID(), {
