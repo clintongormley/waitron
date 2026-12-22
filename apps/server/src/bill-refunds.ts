@@ -73,6 +73,7 @@ export interface BillRefundRequest {
   /** Staff confirms the refund has already completed on the standalone card terminal. */
   manualConfirmed?: boolean;
   cashInstead?: boolean;
+  toCardPaymentId?: string;
 }
 
 export interface BillRefundResult {
@@ -126,6 +127,7 @@ export function refundFingerprint(
   manualConfirmed = false,
   cashInstead = false,
   overpaid = false,
+  toCardPaymentId?: string,
 ): string {
   return fingerprint({
     paymentId,
@@ -134,6 +136,7 @@ export function refundFingerprint(
     reason,
     ...(manualConfirmed ? { manualConfirmed: true } : {}),
     ...(cashInstead ? { cashInstead: true } : {}),
+    ...(toCardPaymentId ? { toCardPaymentId } : {}),
     ...(overpaid ? { overpaid: true } : {}),
   });
 }
@@ -207,7 +210,20 @@ async function readRefundSubject(
   paid?: RefundPayment,
 ) {
   const cashInstead = req.cashInstead === true;
-  const { found, provided } = paid ?? (await readRefundPayment(tx, workingOrderId, paymentId));
+  const source = paid ?? (await readRefundPayment(tx, workingOrderId, paymentId));
+  const { found } = source;
+  const destination =
+    req.toCardPaymentId === undefined
+      ? source
+      : await readRefundPayment(tx, workingOrderId, req.toCardPaymentId);
+  const { provided } = destination;
+  if (
+    req.toCardPaymentId !== undefined &&
+    (!provided ||
+      destination.found?.advanceSaleId !== null ||
+      destination.found.payment.state !== "received")
+  )
+    throw invalid("toCardPaymentId");
   let print = refundFingerprint(
     paymentId,
     req.appliedAmount,
@@ -216,6 +232,7 @@ async function readRefundSubject(
     provided?.provider === MANUAL_PROVIDER && req.manualConfirmed === true,
     cashInstead,
     req.overpaid,
+    req.toCardPaymentId,
   );
   const earlier = await findSubmission(tx, workingOrderId, req.submissionId);
   const parent = earlier.refund?.tenderId == null ? undefined : await refundParentOf(tx, paymentId);
@@ -239,7 +256,7 @@ async function readRefundSubject(
       prints.find((candidate) => candidate === earlier.refund!.fingerprint) ??
       printWith(tenderRefundReason(req, cfgLocale));
   }
-  const payment = found?.payment;
+  const payment = destination.found?.payment;
   const at = earlier.refund?.fingerprint === print ? new Date(earlier.refund.createdAt) : now;
   const permission: RefundPermission | undefined =
     payment === undefined
@@ -410,7 +427,21 @@ export async function refundPayment(
           heldLimit !== undefined
             ? { kind: "payment" as const }
             : await refundParentOf(tx, paymentId, req.keptTip);
+        if (req.toCardPaymentId) {
+          const balance = await readBillBalance(tx, workingOrderId, { now: reading.instant });
+          const choices = balance.refundDestinations?.[req.keptTip ? "keptTip" : "overpaid"];
+          const choice = choices?.find(
+            (c) => c.toCardPaymentId === req.toCardPaymentId && c.paymentId === paymentId,
+          );
+          if (!choice || applied + tip > decimalToCents(choice.maximum))
+            throw new AppError("bill.refund_exceeds_payment", {
+              paymentId,
+              applied: req.overpaid ? (choice?.maximum ?? ZERO) : ZERO,
+              tip: req.keptTip ? (choice?.maximum ?? ZERO) : ZERO,
+            });
+        }
         if (parent.kind === "tender") {
+          if (req.toCardPaymentId) throw invalid("toCardPaymentId");
           const refund = await refundThroughTender(
             tx,
             deps,
@@ -456,7 +487,7 @@ export async function refundPayment(
         const [refundable, refundableTip] =
           payment.state !== "received"
             ? [ZERO, ZERO]
-            : provided === undefined
+            : provided === undefined || req.toCardPaymentId !== undefined
               ? [available, held.netTip]
               : await billCardRefundRemaining(tx, payment, provided, available, held.netTip);
         const appliedLimit = decimalToCents(refundable);
@@ -478,7 +509,10 @@ export async function refundPayment(
         }
 
         const manual = provided?.provider === MANUAL_PROVIDER && req.manualConfirmed === true;
-        const connected = payment.method === "card" && !manual && !cashInstead;
+        const connected =
+          (req.toCardPaymentId !== undefined || payment.method === "card") &&
+          !manual &&
+          !cashInstead;
         const provider =
           connected && provided !== undefined
             ? await deps.refundProviderFor?.(provided.provider)
@@ -495,7 +529,7 @@ export async function refundPayment(
         }
         const reserved = await insertRefundReservation(tx, cfg, {
           billPaymentId: paymentId,
-          method: cashInstead ? "cash" : payment.method,
+          method: cashInstead ? "cash" : req.toCardPaymentId ? "card" : payment.method,
           submissionId: req.submissionId,
           fingerprint: print,
           appliedAmount: applied,

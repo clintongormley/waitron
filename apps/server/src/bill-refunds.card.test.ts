@@ -180,6 +180,7 @@ async function pay(
 }
 
 interface RefundAsk {
+  toCardPaymentId?: string;
   overpaid?: true;
   submissionId?: string;
   applied: string;
@@ -206,6 +207,7 @@ async function refund(billId: string, paymentId: string, ask: RefundAsk) {
       submissionId,
       appliedAmount: ask.applied,
       overpaid: ask.overpaid,
+      toCardPaymentId: ask.toCardPaymentId,
       tipAmount: ask.tip ?? "0.00",
       reason: REASON,
       ...(ask.withoutPin
@@ -3101,4 +3103,28 @@ it("reserves a kept card tip until retry confirms the payout in Find a bill", as
   ]);
   expect(callsFor((await onlyRefundOf(card.id)).id)).toHaveLength(1);
   expect(fiscalRecordCount(venue, tabId)).toBe(0);
+});
+
+it("routes the overpayment to the chosen card once and binds the choice on retry", async () => {
+  const { tabId } = await seatedWith(venue, "Croquettes", "Croquettes");
+  const target = await pay(tabId, "card", "6.00");
+  const source = await pay(tabId, "card", "9.00");
+  expect(target.answer.status).toBe(200);
+  expect(source.answer.status).toBe(200);
+  expect(await cancelItemHttp(venue.db, venue.app, venue.cookie, tabId, 1)).toMatchObject({
+    status: 200,
+  });
+  const ask = { applied: "5.00", overpaid: true as const, toCardPaymentId: target.id };
+  const sent = await refund(tabId, source.id, ask);
+  expect(sent.answer).toMatchObject({ status: 200, json: { refund: { state: "completed" } } });
+  expect((await sent.again()).answer.status).toBe(200);
+  expect(providerRefundsOf(target.id)).toMatchObject([{ amount: 500 }]);
+  expect(providerRefundsOf(source.id)).toEqual([]);
+  expect(await onlyRefundOf(source.id)).toMatchObject({ appliedAmount: 500 });
+  const changed = await refund(tabId, source.id, {
+    applied: "5.00",
+    overpaid: true,
+    submissionId: sent.submissionId,
+  });
+  expect(changed.answer).toMatchObject({ status: 409, json: { code: "submission.id_reused" } });
 });
