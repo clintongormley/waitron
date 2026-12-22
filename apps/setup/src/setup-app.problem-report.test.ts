@@ -1,9 +1,9 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { leaveCoordinatorFor, type WtButton, type WtReportDialog } from "@waitron/ui";
-import type { TrailEvent } from "@waitron/diagnostics";
+import { createInstrumentedFetch, type TrailEvent } from "@waitron/diagnostics";
 import { diag } from "./diagnostics.js";
-import type { SetupApi } from "./api/client.js";
+import { SetupApi } from "./api/client.js";
 import type { Screen, SetupApp } from "./setup-app.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import { setLocale } from "./i18n/t.js";
@@ -139,6 +139,10 @@ it("records rendered wizard steps once in the downloadable report", async () => 
 });
 
 it("downloading from the real setup shell preserves its unfinished venue details", async () => {
+  const client = new SetupApi(
+    "",
+    createInstrumentedFetch(async () => Response.json({ caDownloadAvailable: false }), diag),
+  );
   const { el: app } = await mountWidget<SetupApp>("setup-app", {
     browserLanguages: ["en-GB"],
     api: {
@@ -147,7 +151,7 @@ it("downloading from the real setup shell preserves its unfinished venue details
         environment: "preproduction",
         needs: ["venue"],
       }),
-      getDiscovery: async () => ({ caDownloadAvailable: false }),
+      getDiscovery: () => client.getDiscovery(),
       firstSetupStatus: async () => ({ claimed: false }),
     } as unknown as SetupApi,
   });
@@ -173,6 +177,7 @@ it("downloading from the real setup shell preserves its unfinished venue details
   await userEvent.fill(field.shadowRoot!.querySelector("textarea")!, "The wizard stalled.");
   await expect.poll(() => dialog.description).toBe("The wizard stalled.");
   const visible = dialog.shadowRoot!.querySelector("wt-text-preview")!.text;
+  expect(visible).toContain("/setup-api/discovery");
   const reportId = JSON.parse(visible.split("```json\n")[1]!.split("\n```")[0]!).id;
   const create = vi.spyOn(URL, "createObjectURL");
   const files: string[] = [];
