@@ -110,7 +110,6 @@ export const billBalanceStyles = css`
 
   .balance dd {
     margin: 0;
-    font-weight: var(--wt-font-weight-bold);
   }
 `;
 
@@ -134,6 +133,10 @@ export const billPayDialogStyles = css`
   .balance dt {
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
+  }
+
+  .balance dd {
+    font-weight: var(--wt-font-weight-bold);
   }
 
   wt-dialog:not([full-screen]):has(> .body > [data-pay-own-receipt])::part(dialog) {

@@ -2583,6 +2583,7 @@ describe("an earlier card with no answer", () => {
     await el.updateComplete;
     const total = el.shadowRoot!.querySelector("[data-pay-total]")!;
     expect(getComputedStyle(total.querySelector("dt")!).fontSize).toBe("14px");
+    expect(getComputedStyle(total.querySelector("dd")!).fontWeight).toBe("400");
     expect(getComputedStyle(total).flexDirection).toBe("row");
     expect(total.clientWidth).toBeGreaterThan(total.parentElement!.clientWidth * 0.9);
   });
