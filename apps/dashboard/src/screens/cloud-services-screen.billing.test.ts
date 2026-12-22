@@ -249,6 +249,7 @@ it("clears every plan value when a later read fails, without the screen's own er
   expect(section(el)!.textContent).not.toContain("Free trial");
   expect(section(el)!.textContent).not.toContain("€30.00");
   expect(el.shadowRoot!.querySelector("[data-test=cloud-error]")).toBeNull();
+  expect(el.shadowRoot!.querySelector("wt-card > [data-first-read-failed]")).toBeNull();
   expect(section(el)!.querySelector("a#cloud-account")!.getAttribute("href")).toBe(
     `${ORIGIN}/account`,
   );
@@ -265,6 +266,7 @@ it("names the plan when the first read fails, and the status still shows", async
     .toContain("Your plan's details could not be loaded.");
   expect(el.shadowRoot!.textContent).toContain("Cloud access active");
   expect(el.shadowRoot!.querySelector("[data-test=cloud-error]")).toBeNull();
+  expect(el.shadowRoot!.querySelector("wt-card > [data-first-read-failed]")).toBeNull();
 });
 
 it.each([

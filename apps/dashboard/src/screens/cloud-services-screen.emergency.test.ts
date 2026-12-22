@@ -344,6 +344,7 @@ it("spaces Print the recovery pack and Open Cloud account apart as an action row
 });
 
 it("names each failed Cloud read separately when the box answers", async () => {
+  let emergencyRetries = 0;
   let hold = false;
   let release!: () => void;
   const wait = new Promise<void>((resolve) => {
@@ -351,6 +352,7 @@ it("names each failed Cloud read separately when the box answers", async () => {
   });
   const api = new DashboardApi("", async (url) => {
     if (String(url).endsWith("/status")) return Response.json(status);
+    if (hold && String(url).endsWith("/emergency")) emergencyRetries++;
     if (hold && String(url).endsWith("/billing")) await wait;
     return Response.json({ error: { code: "server.internal", params: {} } }, { status: 500 });
   });
@@ -378,6 +380,8 @@ it("names each failed Cloud read separately when the box answers", async () => {
     await el.updateComplete;
     expect(plan!.loading).toBe(true);
     expect(emergency!.loading).toBe(false);
+    emergency!.click();
+    await expect.poll(() => emergencyRetries).toBe(1);
   } finally {
     release();
   }

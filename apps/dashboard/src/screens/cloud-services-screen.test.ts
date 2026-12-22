@@ -1724,3 +1724,21 @@ it("focuses a refused action when the background status read also fails", async 
     .poll(() => el.shadowRoot!.activeElement?.textContent?.trim())
     .toBe(codeMessage("cloud.busy"));
 });
+
+it("focuses the failed status retry when the screen reopens with a previous answer", async () => {
+  let failed = false;
+  const api = new DashboardApi("", async () =>
+    failed
+      ? Response.json({ error: { code: "server.internal", params: {} } }, { status: 500 })
+      : Response.json(awaitingCloud),
+  );
+  const { el, host } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
+    api,
+  });
+  await expect.poll(() => el.shadowRoot!.querySelector("#check")).not.toBeNull();
+  el.remove();
+  failed = true;
+  host.append(el);
+  await expect.poll(() => retryRead(el)).not.toBeNull();
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(retryRead(el));
+});

@@ -452,3 +452,24 @@ it("brings the page retry into focus when Load recovery requests loses the box",
     )
     .toBe(true);
 });
+
+it("keeps focus on another control when a slow recovery read fails", async () => {
+  const f = await fixture();
+  let reject!: () => void;
+  f.answer(
+    () =>
+      new Promise<Response>((_, fail) => {
+        reject = () => fail(new TypeError("offline"));
+      }),
+  );
+  await expect.poll(() => f.find("recovery-load")).not.toBeNull();
+  await userEvent.click(f.find("recovery-load"));
+  const other = f.el.shadowRoot!.querySelector<HTMLElement>("wt-button:not(#recovery-load)")!;
+  other.focus();
+  expect(f.el.shadowRoot!.activeElement).toBe(other);
+  reject();
+  await expect
+    .poll(() => f.el.shadowRoot!.querySelector("h1 + [data-first-read-failed]"))
+    .not.toBeNull();
+  expect(f.el.shadowRoot!.activeElement).toBe(other);
+});

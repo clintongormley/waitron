@@ -303,6 +303,8 @@ export class CloudServicesScreen extends LitElement {
                   await this.#loadRecovery();
                   await this.updateComplete;
                   if (
+                    (document.activeElement === document.body ||
+                      this.shadowRoot?.activeElement?.id === "recovery-load") &&
                     this.recoveryReadError &&
                     dashboardReadError(this.recoveryReadError.error).unreachable
                   )
@@ -569,7 +571,7 @@ export class CloudServicesScreen extends LitElement {
           },
         )
         // Only the opening read takes focus: a background read fails again on every retry.
-        .catch(() => (opening ? this.#focusError(generation) : undefined))
+        .catch(() => (opening ? this.#focusError(generation, true) : undefined))
     );
   }
   #retryStatus(): Promise<void> {
@@ -658,10 +660,14 @@ export class CloudServicesScreen extends LitElement {
       }
     }
   }
-  async #focusError(generation: number) {
+  async #focusError(generation: number, opening = false) {
     await this.updateComplete;
-    if (generation === this.#generation)
-      this.shadowRoot?.querySelector<HTMLElement>("[data-test=cloud-error]")?.focus();
+    if (generation !== this.#generation) return;
+    const target =
+      opening && this.status
+        ? "h1 + [data-first-read-failed] [data-first-read-retry], wt-card > [data-first-read-failed] [data-first-read-retry]"
+        : "[data-test=cloud-error]";
+    this.shadowRoot?.querySelector<HTMLElement>(target)?.focus();
   }
   #connect() {
     const status = this.status!;
