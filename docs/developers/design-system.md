@@ -3579,6 +3579,12 @@ the same `noticeLine` and `noticeLineStyles`.
 primitive. On the lock screen it is drawn with `panel` and replaces the sign-in; on the shell it is
 a strip in the waiting line's place.
 
+### One reason for several dishes (till)
+
+Finish table uses `reasonStep` from `apps/till/src/widgets/reason-steps.ts` to choose one reason
+for all dishes. For a reason that needs a note, it draws the same `noteField` as `fewWordsStep`.
+Pass the note, busy state, error, input callback and optional placeholder.
+
 ### The approval step (till)
 
 `till-supervisor-override-dialog` (`apps/till/src/widgets/supervisor-override-dialog.ts`) is
@@ -3615,10 +3621,6 @@ the dots; a wait says **Too many wrong PINs. 30 s** there, counting down. The fi
 choosing another approver, clears both; so does the wait ending. A sheet that draws the step afresh
 with a refusal shows four red dots, the shortest PIN. The line's words are announced as an alert; a wait's seconds are hidden from screen readers, so they are not read out each second. Any other
 refusal is the red line above **Cancel** and **Authorise** (`formMessage`) until a digit is typed.
-
-Finish table uses `reasonStep` from `apps/till/src/widgets/reason-steps.ts` to choose one reason
-for all dishes. For a reason that needs a note, it draws the same `noteField` as `fewWordsStep`.
-Pass the note, busy state, error, input callback and optional placeholder.
 
 A sheet draws the step with the helpers in `apps/till/src/widgets/approval-step.ts`:
 

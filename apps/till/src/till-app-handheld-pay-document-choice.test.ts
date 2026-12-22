@@ -1,3 +1,4 @@
+import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { pressBack, pageEntry, settledAt } from "../test/window-back.js";
 import { receiptLine, appRefusal } from "../test/order-refusal.js";
 import { describe, expect, it, vi } from "vitest";
@@ -67,6 +68,7 @@ import {
 } from "../test/handheld-pay-app.js";
 import { spanishGuestName } from "../test/i18n/till-app-text.js";
 
+usePressClock();
 describe("the document choice on a handheld", () => {
   const share: AllocationPreview = { ...wholeCard, applied: "40.00", charged: "40.00" };
   const simplified = () => invoiceOf("120.00", "F2");
@@ -503,6 +505,7 @@ describe("the document choice on a handheld", () => {
     await confirm!.updateComplete;
     confirm!.shadowRoot!.querySelector<HTMLElement>("[data-reason]")!.click();
     await confirm!.updateComplete;
+    pastEarlyPress();
     await userEvent.click(confirm!.shadowRoot!.querySelector<HTMLElement>("[data-confirm]")!);
     await flush(el, 8);
 

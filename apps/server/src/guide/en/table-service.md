@@ -642,7 +642,7 @@ choices. Finish the table, then refund any remaining amount from the receipt.
 When you refund part of the whole bill, each paid dish shows its share.
 
 Choose **Cancel and refund** with the total to return, or **Cancel** if all charges stay.
-**Back** leaves the table open. For a dish you take off whose receipt is from today's business day,
+**Close** leaves the table open. For a dish you take off whose receipt is from today's business day,
 **Cancel and refund** needs **Take payments** of your own; nobody else's PIN can stand in for it. If
 the receipt is from an earlier business day it needs **Issue corrective receipts and invoices**
 instead, and a dish you take off whose preparation has started needs

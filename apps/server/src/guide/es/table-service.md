@@ -667,7 +667,7 @@ opciones. Cierra la mesa y devuelve el importe restante desde el ticket.
 Si devuelves parte del total de la cuenta, cada plato pagado muestra su parte.
 
 Elige **Cancelar y devolver** con el total a devolver, o **Cancelar** si mantienes todos los
-cobros. **Atrás** deja la mesa abierta. Para un plato que quitas cuyo ticket es de este día de trabajo,
+cobros. **Cerrar** deja la mesa abierta. Para un plato que quitas cuyo ticket es de este día de trabajo,
 **Cancelar y devolver** necesita que tengas **Cobrar pagos** tú mismo; el PIN de otra persona no lo
 sustituye. Si el ticket es de un día de trabajo anterior, necesita en su lugar **Emitir tickets y
 facturas rectificativos**, y un plato que quitas cuya preparación ha

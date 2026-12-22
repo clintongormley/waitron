@@ -10,6 +10,7 @@ import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import type { WtFormActions } from "@waitron/ui";
 import "./finish-table-dialog.js";
+import { holdPressClock, pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
 import { dialogOpenUnder } from "./track-dialog.js";
 
 const house: AdjustmentReason = {
@@ -50,6 +51,7 @@ function dish(lineId: string, stage: "held" | "fired" | "started" = "held"): Uns
   };
 }
 type Dialog = LitElement & {
+  approval: FinishingTable["approval"];
   table: string;
   dishes: FinishingTable["dishes"];
   refunds: Record<string, string>;
@@ -65,6 +67,7 @@ type Dialog = LitElement & {
   collectPending: boolean;
   refusal: string;
 };
+usePressClock();
 beforeEach(() => setLocale("en"));
 afterEach(() => {
   cleanupWidgets();
@@ -85,6 +88,7 @@ const button = (el: Dialog) =>
 const backButton = (el: Dialog) =>
   root(el).querySelector("wt-step-sheet")!.shadowRoot!.querySelector<HTMLButtonElement>(".back")!;
 async function click(el: Dialog, selector: string) {
+  pastEarlyPress();
   await userEvent.click(
     page.elementLocator(
       selector === "[data-close]"
@@ -148,6 +152,30 @@ it("states a known preparation as a statement, not the question with a colon", a
     setLocale(locale);
     expect(t("finish_table.unsent")).toContain(t("cancel.off_bill").toLowerCase());
   }
+});
+it.each([
+  ["confirm", "Reason"],
+  ["collect", "Reason"],
+  ["collect", "approval"],
+])("ignores a second tap landing on %s after %s", async (action, step) => {
+  holdPressClock();
+  const el = await mount();
+  const calls = action === "confirm" ? collect(el) : collections(el);
+  const target = () => page.elementLocator(action === "confirm" ? button(el) : collectButton(el)!);
+  pastEarlyPress();
+  await reason(el);
+  if (step === "approval") {
+    el.approval = { authorizers: [], error: null };
+    await el.updateComplete;
+    pastEarlyPress();
+    el.approval = undefined;
+    await el.updateComplete;
+  }
+  await userEvent.click(target());
+  expect(calls).toEqual([]);
+  pastEarlyPress();
+  await userEvent.click(target());
+  expect(calls).toHaveLength(1);
 });
 it("offers the counter collection under Close and the main action", async () => {
   for (const refundAtTill of [false, true]) {

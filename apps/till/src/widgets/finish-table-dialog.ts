@@ -18,7 +18,7 @@ import {
   type LeaveReason,
   type WtStepSheetDismissReason,
 } from "@waitron/ui";
-import { noteField, reasonStep, reasonStepHeading } from "./reason-steps.js";
+import { ignoreEarlyPress, noteField, reasonStep, reasonStepHeading } from "./reason-steps.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -574,7 +574,7 @@ export class TillFinishTableDialog extends LitElement {
               `
         }
       </div>
-      <div slot="footer" class="finish-footer">
+      <div slot="footer" class="finish-footer" ${ignoreEarlyPress()}>
         <wt-foot-button-bar>
           ${footLine(message)}
           <wt-button

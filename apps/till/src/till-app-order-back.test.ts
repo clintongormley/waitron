@@ -789,8 +789,10 @@ describe("till-app: Back on a phone's order while a manager's PIN is being check
     await sheet()!.updateComplete;
     sheet()!.shadowRoot!.querySelector<HTMLElement>(`[data-reason="${cancelReason.id}"]`)!.click();
     await flush(el);
-    const askAgain = () =>
-      userEvent.click(sheet()!.shadowRoot!.querySelector<HTMLElement>("[data-confirm]")!);
+    const askAgain = () => {
+      pastEarlyPress();
+      return userEvent.click(sheet()!.shadowRoot!.querySelector<HTMLElement>("[data-confirm]")!);
+    };
     await askAgain();
     const discard = async () => {
       await expect.poll(() => unsavedQuestion(el).open).toBe(true);

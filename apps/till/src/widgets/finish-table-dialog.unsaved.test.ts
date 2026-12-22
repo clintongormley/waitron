@@ -1,3 +1,4 @@
+import { pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
@@ -63,6 +64,7 @@ class FinishLeaveApp extends LitElement {
   }
 }
 customElements.define("finish-leave-test-app", FinishLeaveApp);
+usePressClock();
 beforeEach(() => setLocale("en"));
 afterEach(() => {
   cleanupWidgets();
@@ -248,6 +250,7 @@ it("a changed draft then a collection opens no leave prompt: the dialog emits an
   expect(unload()).toBe(true);
   let collections = 0;
   form.addEventListener("finish-table-collect", () => collections++);
+  pastEarlyPress();
   await userEvent.click(
     page.elementLocator(form.shadowRoot!.querySelector<HTMLElement>("[data-collect]")!),
   );

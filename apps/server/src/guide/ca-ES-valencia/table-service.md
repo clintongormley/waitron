@@ -647,7 +647,7 @@ opcions. Tanca la taula i retorna la resta des del tiquet.
 Si retornes una part del total del compte, cada plat pagat mostra la seua part.
 
 Tria **Cancel·la i retorna** amb el total a retornar, o **Cancel·la** si mantens tots els
-cobraments. **Arrere** deixa la taula oberta. Si el tiquet és de la jornada d’hui, per a usar **Cancel·la i retorna**
+cobraments. **Tanca** deixa la taula oberta. Si el tiquet és de la jornada d’hui, per a usar **Cancel·la i retorna**
 et cal **Cobra pagaments**. El PIN d’una altra persona no servix per a este permís.
 Si és d’una jornada anterior, et cal **Emet rebuts i factures rectificatius** en lloc de **Cobra pagaments**.
 Si ja ha començat la preparació del plat, et cal **Aprova descomptes**. Si et falta algun dels dos

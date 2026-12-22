@@ -1,3 +1,4 @@
+import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { balanceOf, cardPaymentOf, paymentOf } from "../test/bill-pay-app.js";
 import type { FinishTableResolution } from "./api/finish-table-types.js";
 import { switchToBill } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
@@ -599,6 +600,7 @@ describe("till-app: reopening a printed bill", () => {
 });
 
 describe("till-app: Finish table confirms paid unserved dishes", () => {
+  usePressClock();
   type Dish = import("./api/finish-table-types.js").UnservedDish;
   type Consent = import("./api/line-cancel-types.js").CancellationRead;
   type FinishDialog = HTMLElementTagNameMap["till-finish-table-dialog"];
@@ -770,6 +772,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       )
         await userEvent.click(card);
     }
+    pastEarlyPress();
     await userEvent.click(dialog.shadowRoot!.querySelector<HTMLElement>("[data-confirm]")!);
     await flush(el, 8);
   }
@@ -1129,6 +1132,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(approval(el)).toBeNull();
     expect(finishDialog(el)!.busy).toBe(false);
     expect(finishDialog(el)!.refusal).toBe(codeMessage("server.internal"));
+    pastEarlyPress();
     await userEvent.click(
       finishDialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-confirm]")!,
     );
@@ -1902,6 +1906,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(dialog.shadowRoot!.querySelector<HTMLButtonElement>("[data-row-choice]")!.disabled).toBe(
       true,
     );
+    pastEarlyPress();
     await userEvent.click(dialog.shadowRoot!.querySelector<HTMLElement>("[data-confirm]")!);
     await flush(el, 8);
     expect(finish.mock.calls[4]![3]).toEqual(command);
@@ -2015,6 +2020,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       { personId: "m2", displayName: "Other" },
     ]);
     const sends = finish.mock.calls.length;
+    pastEarlyPress();
     await userEvent.click(
       finishDialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-confirm]")!,
     );
@@ -2052,6 +2058,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       .poll(() => finishDialog(el)?.refusal, { timeout: 5000 })
       .toBe(t("adjust.unconfirmed"));
     const confirm = async () => {
+      pastEarlyPress();
       await userEvent.click(
         finishDialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-confirm]")!,
       );
@@ -2131,6 +2138,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       .click();
     await flush(el);
     expect(dialog.shadowRoot!.querySelector("[data-removal]")).not.toBeNull();
+    pastEarlyPress();
     await userEvent.click(dialog.shadowRoot!.querySelector<HTMLElement>("[data-confirm]")!);
     await flush(el, 8);
     expect(finish.mock.calls[2]![3].cancellations[0]).toMatchObject({
@@ -3507,6 +3515,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       const dialog = finishDialog(el)!;
       expect(dialog).not.toBeNull();
       await dialog.updateComplete;
+      pastEarlyPress();
       await userEvent.click(dialog.shadowRoot!.querySelector<HTMLElement>("[data-collect]")!);
       await flush(el, 10);
     }
@@ -3663,6 +3672,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       await flush(el, 8);
       expect(finish).toHaveBeenCalledTimes(4);
       await dialog.updateComplete;
+      pastEarlyPress();
       await userEvent.click(dialog.shadowRoot!.querySelector<HTMLElement>("[data-collect]")!);
       await flush(el, 10);
       expect(finish).toHaveBeenCalledTimes(5);
@@ -3686,6 +3696,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       emit(dialog, "finish-table-collect", {});
       await flush(el, 8);
       expect(finish).toHaveBeenCalledTimes(4);
+      pastEarlyPress();
       await userEvent.click(dialog.shadowRoot!.querySelector<HTMLElement>("[data-confirm]")!);
       await flush(el, 10);
       expect(finish).toHaveBeenCalledTimes(5);
