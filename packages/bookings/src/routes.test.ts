@@ -865,6 +865,138 @@ describe("Bookings API: a booking's payments", () => {
     expect(await res.json()).toEqual({ error: { code: "settings.invalid", params } });
   });
 
+  const PRINTER_ID = "abcdefab-1111-4111-8111-111111111111";
+  const OFFICE = { id: PRINTER_ID, name: "Office", paper: "a4", switchedOff: false } as const;
+  const NO_WAY = { printers: [], startsOn: null };
+
+  it.each([
+    [
+      { medium: "print", printerId: PRINTER_ID.toUpperCase() },
+      { medium: "print", printerId: PRINTER_ID },
+    ],
+    [
+      { medium: "email", recipient: " ana@example.com " },
+      { medium: "email", recipient: "ana@example.com" },
+    ],
+  ])("asks core to send the document the way staff chose: %o", async (delivery, sent) => {
+    const { ctx, core, managerCookie } = await setupVenue();
+    const app = mountApp(ctx);
+    const id = await acmeBooking(app, managerCookie);
+    const res = await send(app, "POST", `/management-api/bookings/${id}/payments`, managerCookie, {
+      ...e1(),
+      delivery,
+    });
+    expect(res.status).toBe(201);
+    expect(core.issued.map((req) => req.delivery)).toEqual([sent]);
+  });
+
+  it.each([
+    ["delivery", "print"],
+    ["delivery", { medium: "none" }],
+    ["delivery.printerId", { medium: "print", printerId: "1" }],
+    ["delivery.recipient", { medium: "email", recipient: "not an address" }],
+    ["delivery.recipient", { medium: "email" }],
+  ])("refuses a malformed %s and issues nothing", async (field, delivery) => {
+    const { ctx, core, managerCookie } = await setupVenue();
+    const app = mountApp(ctx);
+    const id = await acmeBooking(app, managerCookie);
+    const res = await send(app, "POST", `/management-api/bookings/${id}/payments`, managerCookie, {
+      ...e1(),
+      delivery,
+    });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      error: { code: "management.request_invalid", params: { field } },
+    });
+    expect(core.issued).toEqual([]);
+  });
+
+  it.each([
+    ["neither way", "ticket", "recorded", {}],
+    ["only an A4 printer", "ticket", "recorded", { invoice: "office" }],
+    ["only an A4 printer", "full", "refused", { invoice: "office" }],
+    ["email", "ticket", "refused", { emailAvailable: true }],
+  ] as const)("with %s, a %s payment naming no way is %s", async (_, kind, outcome, works) => {
+    const { ctx, core, managerCookie } = await setupVenue();
+    core.ways = {
+      receipt: NO_WAY,
+      invoice: "invoice" in works ? { printers: [OFFICE], startsOn: PRINTER_ID } : NO_WAY,
+      emailAvailable: "emailAvailable" in works,
+    };
+    const app = mountApp(ctx);
+    const id = await acmeBooking(app, managerCookie);
+    const res = await send(app, "POST", `/management-api/bookings/${id}/payments`, managerCookie, {
+      ...e1(),
+      ...(kind === "ticket" && { invoice: { kind } }),
+    });
+    if (outcome === "recorded") {
+      expect(res.status).toBe(201);
+      expect(core.issued.map((req) => req.delivery)).toEqual([null]);
+    } else {
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({
+        error: { code: "management.request_invalid", params: { field: "delivery" } },
+      });
+      expect(core.issued).toEqual([]);
+    }
+  });
+
+  it.each([
+    ["invoice_delivery.printer_invalid", "delivery.printerId"],
+    ["invoice_delivery.email_unavailable", "delivery.recipient"],
+  ] as const)("answers 409 %s naming %s when core refuses the way", async (code, field) => {
+    const { ctx, core, managerCookie } = await setupVenue();
+    core.bookingAdvances.issueBookingAdvance = () =>
+      Promise.reject(new AppError(code as never, { field } as never));
+    const app = mountApp(ctx);
+    const id = await acmeBooking(app, managerCookie);
+    const res = await send(app, "POST", `/management-api/bookings/${id}/payments`, managerCookie, {
+      ...e1(),
+      delivery: { medium: "print", printerId: PRINTER_ID },
+    });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: { code, params: { field } } });
+  });
+
+  it("reads the ways a payment's document can go, for the booking's table", async () => {
+    const { ctx, core, managerCookie } = await setupVenue();
+    core.ways = {
+      receipt: NO_WAY,
+      invoice: { printers: [OFFICE], startsOn: PRINTER_ID },
+      emailAvailable: true,
+    };
+    const app = mountApp(ctx);
+    const tableId = await seedTable();
+    const id = await createBooking(app, managerCookie, {
+      bookingDate: "2026-12-14",
+      bookingTime: "21:00",
+      partySize: 40,
+      contactName: "Acme SL",
+      tableId,
+    });
+    const res = await send(
+      app,
+      "GET",
+      `/management-api/bookings/${id}/payment-delivery`,
+      managerCookie,
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual(core.ways);
+    expect(core.waysAsked).toEqual([tableId]);
+  });
+
+  it("refuses that read without booking.manage, and for an unknown booking", async () => {
+    const { ctx, core, managerCookie, staffCookie } = await setupVenue();
+    const app = mountApp(ctx);
+    const read = (id: string, cookie: string) =>
+      send(app, "GET", `/management-api/bookings/${id}/payment-delivery`, cookie);
+    expect((await read(await acmeBooking(app, managerCookie), staffCookie)).status).toBe(403);
+    const unknown = await read(randomUUID(), managerCookie);
+    expect(unknown.status).toBe(404);
+    expect(await unknown.json()).toMatchObject({ error: { code: "booking.not_found" } });
+    expect(core.waysAsked).toEqual([]);
+  });
+
   it("refuses an email request with no valid address and sends nothing", async () => {
     const { ctx, core, managerCookie } = await setupVenue();
     const app = mountApp(ctx);

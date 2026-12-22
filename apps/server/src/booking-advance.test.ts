@@ -4,7 +4,15 @@ import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BOOKINGS_PERMISSIONS, BOOKINGS_ROUTES, bookingAdvances } from "@waitron/bookings";
-import { departments, invoiceDeliveries, saleLines, sales, taxpayer, tenders } from "@waitron/db";
+import {
+  departments,
+  invoiceDeliveries,
+  printers,
+  saleLines,
+  sales,
+  taxpayer,
+  tenders,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { registerModulePermissions, startManagementSession } from "@waitron/identity";
@@ -53,6 +61,7 @@ const LINE_ES = receiptLabelsFor("es-ES")
 let venue: BillVenue;
 let app: Hono;
 let cookie: string;
+let emailWorks = true;
 
 useVenueDb({
   resetPerTest: false,
@@ -74,7 +83,7 @@ useVenueDb({
         admission: testTradingAdmission(),
         backend: venue.backend,
         clock: clockAtIso(RECORDED_AT),
-        invoiceEmailAvailable: () => Promise.resolve(true),
+        invoiceEmailAvailable: () => Promise.resolve(emailWorks),
       }),
     };
     const ctx: ModuleRouteContext = { db, cfg: {}, core };
@@ -128,11 +137,41 @@ async function booking(tableId: string | null): Promise<string> {
 }
 
 function payment(invoice: unknown, amount = "1000.00", submissionId: string = randomUUID()) {
-  return { amount, receivedOn: "2026-12-05", invoice, purpose: "deposit", submissionId };
+  return {
+    amount,
+    receivedOn: "2026-12-05",
+    invoice,
+    delivery: { medium: "email", recipient: "ana@example.com" },
+    purpose: "deposit",
+    submissionId,
+  };
 }
 
 async function record(bookingId: string, body: unknown) {
   return send("POST", `/management-api/bookings/${bookingId}/payments`, body);
+}
+
+/** A payment recorded while the box could neither email nor print, so its document went nowhere. */
+async function recordUndelivered(bookingId: string, invoice: unknown): Promise<string> {
+  const setPrinters = (from: boolean, to: boolean) =>
+    inTx(venue, (tx) =>
+      tx
+        .update(printers)
+        .set({ active: to })
+        .where(eq(printers.active, from))
+        .returning({ id: printers.id }),
+    );
+  // Every printer of this venue is switched on, so all of them are switched back on after.
+  expect(await setPrinters(true, false)).not.toEqual([]);
+  emailWorks = false;
+  try {
+    const res = await record(bookingId, { ...payment(invoice), delivery: null });
+    expect(res.status).toBe(201);
+    return (res.json as { saleId: string }).saleId;
+  } finally {
+    emailWorks = true;
+    await setPrinters(false, true);
+  }
 }
 
 function written() {
@@ -358,8 +397,7 @@ describe("a booking payment (E1)", () => {
 
   it("lists the booking's payment by its invoice number, total and kind", async () => {
     const bookingId = await booking(await tableIn());
-    const res = await record(bookingId, payment({ kind: "full", recipient: ACME }));
-    const { saleId } = res.json as { saleId: string };
+    const saleId = await recordUndelivered(bookingId, { kind: "full", recipient: ACME });
     const listed = await send("GET", "/management-api/bookings?date=2026-12-14");
     const row = (listed.json as { id: string; payments: unknown[] }[]).find(
       (b) => b.id === bookingId,
@@ -385,11 +423,8 @@ describe("a booking payment (E1)", () => {
   it("emails a booking's payment once per request key, and refuses another booking's sale", async () => {
     const bookingId = await booking(await tableIn());
     const other = await booking(await tableIn());
-    const { saleId } = (await record(bookingId, payment({ kind: "full", recipient: ACME })))
-      .json as { saleId: string };
-    const otherSale = (
-      (await record(other, payment({ kind: "ticket" }))).json as { saleId: string }
-    ).saleId;
+    const saleId = await recordUndelivered(bookingId, { kind: "full", recipient: ACME });
+    const otherSale = await recordUndelivered(other, { kind: "ticket" });
     const body = { requestKey: randomUUID(), recipient: "accounts@acme.example" };
     const path = `/management-api/bookings/${bookingId}/payments/${saleId}/invoice-deliveries`;
 
@@ -430,9 +465,7 @@ describe("a booking payment (E1)", () => {
 describe("emailing a booking's receipt made a full invoice", () => {
   it("queues the email for the full invoice the list shows, not the receipt it replaced", async () => {
     const bookingId = await booking(await tableIn());
-    const { saleId } = (await record(bookingId, payment({ kind: "ticket" }))).json as {
-      saleId: string;
-    };
+    const saleId = await recordUndelivered(bookingId, { kind: "ticket" });
     const tillCookie = await inTx(venue, (tx) => adminTillCookie(tx, venue));
     const later = venue.appAt(clockAtIso("2026-12-08T11:00:00.000Z"));
     const { invoiceSaleId } = await makeFullInvoice(later, tillCookie, saleId);

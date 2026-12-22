@@ -6,6 +6,7 @@ import { tableInService, diningTables, type Transaction } from "@waitron/db";
 import { AppError, isValidGuestCount, type Decimal } from "@waitron/shared";
 import type {
   BookingAdvanceServices,
+  BookingDocumentDelivery,
   ConfirmedAdvance,
   CoreServices,
   DescribedAdvance,
@@ -169,6 +170,8 @@ export interface RecordBookingAdvanceInput {
   amount: Decimal;
   receivedOn: string;
   invoice: IssueBookingAdvanceRequest["invoice"];
+  /** Absent or null: no way was chosen. */
+  delivery?: BookingDocumentDelivery | null;
   /** Shown on the dashboard only: core is never told it, so it files nothing differently. */
   purpose: BookingAdvancePurpose;
   recordedBy: string;
@@ -189,11 +192,38 @@ function advanceFingerprint(id: string, input: RecordBookingAdvanceInput): strin
           invoice.recipient.identifierCountryCode ?? null,
         ]
       : null;
+  const delivery = input.delivery ?? null;
+  const way =
+    delivery === null
+      ? null
+      : [delivery.medium, delivery.medium === "print" ? delivery.printerId : delivery.recipient];
   return createHash("sha256")
     .update(
-      JSON.stringify([id, input.amount, input.receivedOn, invoice.kind, recipient, input.purpose]),
+      JSON.stringify([
+        id,
+        input.amount,
+        input.receivedOn,
+        invoice.kind,
+        recipient,
+        input.purpose,
+        way,
+      ]),
     )
     .digest("hex");
+}
+
+/** Refuses a payment naming no way for its document while there is one to choose; with none, the
+ * payment is still recorded. */
+async function requireWayChosen(
+  tx: Transaction,
+  kind: IssueBookingAdvanceRequest["invoice"]["kind"],
+  tableId: string | null,
+  core: Pick<BookingAdvanceServices, "readBookingPaymentDelivery">,
+): Promise<void> {
+  const ways = await core.readBookingPaymentDelivery(tx, tableId);
+  const { printers } = kind === "ticket" ? ways.receipt : ways.invoice;
+  if (ways.emailAvailable || printers.length > 0)
+    throw new AppError("management.request_invalid", { field: "delivery" });
 }
 
 /**
@@ -205,7 +235,7 @@ export async function recordBookingAdvance(
   tx: Transaction,
   id: string,
   input: RecordBookingAdvanceInput,
-  core: Pick<BookingAdvanceServices, "issueBookingAdvance">,
+  core: Pick<BookingAdvanceServices, "issueBookingAdvance" | "readBookingPaymentDelivery">,
 ): Promise<{ saleId: string }> {
   const fingerprint = advanceFingerprint(id, input);
   const [earlier] = await tx
@@ -225,6 +255,8 @@ export async function recordBookingAdvance(
   if (booking.status !== "booked") {
     throw new AppError("booking.invalid_transition", { bookingId: id });
   }
+  const delivery = input.delivery ?? null;
+  if (delivery === null) await requireWayChosen(tx, input.invoice.kind, booking.tableId, core);
   const { saleId } = await core.issueBookingAdvance(tx, {
     bookingId: id,
     tableId: booking.tableId,
@@ -233,7 +265,7 @@ export async function recordBookingAdvance(
     bookingDate: booking.bookingDate,
     partySize: booking.partySize,
     invoice: input.invoice,
-    delivery: null,
+    delivery,
     operatorId: input.recordedBy,
   });
   await tx.insert(bookingAdvances).values({

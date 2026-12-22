@@ -14,7 +14,11 @@ import {
   floorZones,
 } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
-import type { CoreServices, CreditBookingAdvancesRequest } from "@waitron/module";
+import type {
+  BookingDocumentDelivery,
+  CoreServices,
+  CreditBookingAdvancesRequest,
+} from "@waitron/module";
 import type { BookingCloser } from "./bookings.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
@@ -1103,6 +1107,49 @@ describe("recordBookingAdvance", () => {
       code: "submission.id_reused",
       params: { submissionId: input.submissionId },
     });
+    expect(core.issued).toHaveLength(1);
+  });
+
+  it("answers a retry naming the same way with the first payment, and refuses one naming another", async () => {
+    const { core, createdBy, recordedBy } = await setupPaymentVenue();
+    const id = await acmeBooking(createdBy);
+    const input = {
+      amount: decimal("1000.00"),
+      receivedOn: "2026-12-05",
+      invoice: { kind: "ticket" } as const,
+      recordedBy,
+      purpose: "deposit" as const,
+      submissionId: randomUUID(),
+    };
+    const send = (delivery: BookingDocumentDelivery | null) =>
+      scoped((tx) => recordBookingAdvance(tx, id, { ...input, delivery }, core.bookingAdvances));
+    const first = await send({ medium: "print", printerId: "printer-1" });
+    expect(await send({ medium: "print", printerId: "printer-1" })).toEqual(first);
+    for (const other of [
+      { medium: "print", printerId: "printer-2" },
+      { medium: "email", recipient: "ana@example.com" },
+      null,
+    ] as const) {
+      await expect(send(other)).rejects.toMatchObject({ code: "submission.id_reused" });
+    }
+    expect(core.issued).toHaveLength(1);
+  });
+
+  it("answers a retry naming no way with the first payment, though a way has since appeared", async () => {
+    const { core, createdBy, recordedBy } = await setupPaymentVenue();
+    const id = await acmeBooking(createdBy);
+    const input = {
+      amount: decimal("1000.00"),
+      receivedOn: "2026-12-05",
+      invoice: { kind: "ticket" } as const,
+      recordedBy,
+      purpose: "deposit" as const,
+      submissionId: randomUUID(),
+    };
+    const send = () => scoped((tx) => recordBookingAdvance(tx, id, input, core.bookingAdvances));
+    const first = await send();
+    core.ways = { ...core.ways, emailAvailable: true };
+    expect(await send()).toEqual(first);
     expect(core.issued).toHaveLength(1);
   });
 

@@ -65,12 +65,39 @@ export interface CloseAnswer {
   correctives: { saleId: string; invoiceNumber: string; emailed: boolean }[];
 }
 
+/** How a payment's receipt or full invoice reaches the guest, as staff chose it. */
+export type PaymentDelivery =
+  { medium: "print"; printerId: string } | { medium: "email"; recipient: string };
+
+/** The printers one kind of document may be printed on, by name. */
+export interface DocumentPrinters {
+  printers: {
+    id: string;
+    name: string;
+    paper: "58mm" | "80mm" | "a4" | "letter";
+    /** Only the venue's own printer for the document is offered switched off: its print waits. */
+    switchedOff: boolean;
+  }[];
+  /** The venue's own printer for the document, else the only one offered. */
+  startsOn: string | null;
+}
+
+/** The ways a payment's document can go now. */
+export interface PaymentDeliveryWays {
+  receipt: DocumentPrinters;
+  invoice: DocumentPrinters;
+  emailAvailable: boolean;
+}
+
 export interface BookingPaymentInput {
   /** Two decimals, such as `1000.00`. */
   amount: string;
   /** `YYYY-MM-DD`. */
   receivedOn: string;
   invoice: { kind: "ticket" } | { kind: "full"; recipient: InvoiceRecipient };
+  /** Absent or null: no way was chosen, refused while {@link PaymentDeliveryWays} offers one for
+   * the document. */
+  delivery?: PaymentDelivery | null;
   purpose: "deposit" | "advance";
   /** One per opening of Record a payment, so a retry records the payment once. */
   submissionId: string;
@@ -175,6 +202,15 @@ export class BookingApi {
 
   completeBooking(id: string): Promise<void> {
     return this.#request<void>(`/management-api/bookings/${id}/complete`, "POST");
+  }
+
+  readPaymentDelivery(id: string): Promise<PaymentDeliveryWays> {
+    return this.#request<PaymentDeliveryWays>(
+      `/management-api/bookings/${id}/payment-delivery`,
+      "GET",
+      undefined,
+      { passive: this.passive },
+    );
   }
 
   recordBookingPayment(id: string, input: BookingPaymentInput): Promise<{ saleId: string }> {
