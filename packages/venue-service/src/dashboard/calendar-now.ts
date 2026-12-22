@@ -1,5 +1,3 @@
-import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
-import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { currentLocale, readFailure } from "@waitron/dashboard-kit";
 import { css, html, nothing, type ReactiveController, type ReactiveControllerHost } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
@@ -194,6 +192,14 @@ export class CalendarNow implements ReactiveController {
     );
   }
 
+  get failure() {
+    return this.#failure;
+  }
+
+  retry() {
+    this.#follow(this.#api, this.#watched, true);
+  }
+
   render(model: OpeningHoursModel, departmentId: string, stationsOnly: boolean) {
     const moment = this.#moment;
     if (!moment) return nothing;
@@ -207,16 +213,6 @@ export class CalendarNow implements ReactiveController {
           time: moment.time,
         })}</strong
       >
-      ${
-        !stationsOnly && this.#failure && this.#watched
-          ? firstReadNotice(
-              this.#failure.unreachable ? "unreachable" : { failed: this.#failure.message },
-              readStateCopy(currentLocale()),
-              () => this.#follow(this.#api, this.#watched, true),
-              true,
-            )
-          : nothing
-      }
       <span class="now-services" role="status">
         ${
           stationsOnly

@@ -740,7 +740,7 @@ describe("Year special-day actions", () => {
     const form = await specialPainter(el);
     expect(form.shadowRoot!.querySelector("[data-test=add-to]")).toBeNull();
     expect(field(form, "name").value).toBe("Public feast");
-    expect(el.shadowRoot!.querySelector("[data-test=special-read-error]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-first-read-failed]")).toBeNull();
   });
   it("shows a refused save of the date Add to added beside Save, keeping the painter open", async () => {
     const { el, cal, writes } = await yearMount({
@@ -780,7 +780,7 @@ describe("Year special-day actions", () => {
     await action(cal, "2026-10-13", "edit");
     const form = await specialPainter(el);
     expect(frame(form).readError).toBe(t("special.load_error"));
-    expect(el.shadowRoot!.querySelector("[data-test=special-read-error]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-first-read-failed]")).toBeNull();
   });
   it("Make on a plain date creates a special day in the painter and refreshes the year", async () => {
     const { el, cal, writes, reads } = await yearMount();
@@ -1203,14 +1203,26 @@ describe("Year view", () => {
     vi.setSystemTime(new Date("2026-10-12T12:00:00Z"));
     history.replaceState(null, "", "/opening-hours/view/year/year/2026");
     let offline = false;
+    let monthReads = 0;
     const el = await mount((async (path: string) => {
-      if (path.includes("/opening-hours/month?")) throw { code: "connection.failed" };
+      if (path.includes("/opening-hours/month?")) {
+        monthReads++;
+        throw { code: "connection.failed" };
+      }
       const asked = /\/opening-hours\/year\?year=(\d+)$/.exec(path);
       if (asked && offline) throw { code: "connection.failed" };
       if (asked) return yearModel(Number(asked[1]));
       return path.endsWith("/special-days") ? [] : model();
     }) as DashboardRequest);
     const view = () => el.shadowRoot!.querySelector("opening-hours-year");
+    const retries = () => el.shadowRoot!.querySelectorAll("[data-first-read-retry]");
+    await expect.poll(() => retries().length).toBe(1);
+    expect(
+      el.shadowRoot!.querySelector("[data-test=calendar-now] [data-first-read-retry]"),
+    ).toBeNull();
+    const before = monthReads;
+    el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await expect.poll(() => monthReads).toBe(before + 1);
     yearDate(await shownYear(view), "2026-10-13").click();
     await expect.poll(() => boxOpen(el)).toBe(true);
     await expect.poll(() => dayBox(el)?.failure?.message).toBe(t("opening.load_error"));
@@ -1223,7 +1235,7 @@ describe("Year view", () => {
     expect(dayBox(el)!.shadowRoot!.querySelector("[data-first-read-retry]")).not.toBeNull();
     expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull();
     dayBox(el)!.hide();
-    await expect.poll(() => el.shadowRoot!.querySelector("[data-first-read-retry]")).not.toBeNull();
+    await expect.poll(() => retries().length).toBe(1);
   });
 
   it("fills the box once a reread of its failed month succeeds", async () => {

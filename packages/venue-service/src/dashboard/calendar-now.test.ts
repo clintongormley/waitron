@@ -166,15 +166,12 @@ describe("Calendar Now", () => {
       view.visible = false;
       view.refuse = true;
     });
-    const panel = () => line(view)?.querySelector("[data-first-read-failed]");
-    await expect
-      .poll(() => panel()?.querySelector('[role="alert"]')?.textContent)
-      .toBe("Opening hours could not be loaded.");
+    await expect.poll(() => view.now.failure?.message).toBe("Opening hours could not be loaded.");
     expect(reads).toEqual([{ month: "2026-12", passive: true }]);
     view.refuse = false;
-    panel()!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    view.now.retry();
     await expect.poll(() => services(view)).toContain("Restaurant: Lunch until 16:00");
-    expect(panel()).toBeNull();
+    expect(view.now.failure).toBeUndefined();
     expect(reads).toEqual(Array(2).fill({ month: "2026-12", passive: true }));
   });
 
