@@ -252,12 +252,14 @@ export function signInMenu(host: HTMLElement, api: TillApi, switchDevice?: () =>
   };
   return html`<wt-row-actions bottom-sheet focus-sheet label=${t("shell.more")}>
       ${screenMenuIcon}
-      <wt-language-chooser
-        data-keep-open
-        @wt-locale-selected=${(event: Event) => (event.currentTarget as HTMLElement).closest<WtRowActions>("wt-row-actions")!.hide({ restoreFocus: true })}
-        active=${currentLocale()}
-        .loadLocales=${() => api.getLocales().then((r) => r.locales)}
-      ></wt-language-chooser>
+      <wt-menu-row divider data-keep-open label=${t("shell.language")}>
+        <wt-language-chooser
+          label=${t("shell.language")}
+          @wt-locale-selected=${(event: Event) => (event.currentTarget as HTMLElement).closest<WtRowActions>("wt-row-actions")!.hide({ restoreFocus: true })}
+          active=${currentLocale()}
+          .loadLocales=${() => api.getLocales().then((r) => r.locales)}
+        ></wt-language-chooser
+      ></wt-menu-row>
       ${menuThemeChoices((choice) => emit(THEME_SELECTED_EVENT, { choice }))}
       ${reportOption({ emit })}
       ${floorMoreRow(t("about.title"), () => about.value!.open(), { className: "about" })}

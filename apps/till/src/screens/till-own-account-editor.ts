@@ -263,6 +263,7 @@ export class TillOwnAccountEditor extends LitElement {
         return this.#editor(
           t("shell.language"),
           html`<wt-language-chooser
+              align="start"
               data-keep-open
               active=${currentLocale()}
               .loadLocales=${() => this.api.getLocales().then((answer) => answer.locales)}

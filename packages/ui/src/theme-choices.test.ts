@@ -1,11 +1,9 @@
-import { SUPPORTED_LOCALES } from "@waitron/shared";
 import { adoptStyles, html, render } from "lit";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { themeChoices, themeLabelsPerLocale } from "./theme-choices.js";
 import { choiceGroupStyles } from "./components/choice-group-styles.js";
 import type { WtSegmentedControl } from "./components/wt-segmented-control.js";
-import type { WtLanguageChooser } from "./components/wt-language-chooser.js";
 import "./components/wt-language-chooser.js";
 import { applyTokens } from "./tokens/index.js";
 import type { ThemeChoice } from "./theme-choice.js";
@@ -113,42 +111,31 @@ it("with reselect, hands the checked choice to onPick once on a click, on Enter 
 });
 
 it.each([320, 390])(
-  "aligns the theme and language bars with muted labels and no divider at %i px",
+  "aligns the theme bar and language dropdown with muted labels and no divider at %i px",
   async (width) => {
     const { root, bar } = mountChoices("device");
     (root.host as HTMLElement).style.width = width + "px";
-    const language = document.createElement("wt-language-chooser") as WtLanguageChooser;
-    Object.assign(language, { layout: "group", label: "Language", active: "es-ES" });
-    if (width === 320) {
-      language.loadLocales = async () => SUPPORTED_LOCALES.slice(0, 2);
-    }
-    root.append(language);
-    await bar.updateComplete;
-    await vi.waitFor(() =>
-      expect(language.shadowRoot!.querySelector("wt-segmented-control")?.options).toHaveLength(
-        width === 320 ? 2 : 4,
-      ),
+    const languageRow = document.createElement("div");
+    languageRow.className = "choice-group";
+    render(
+      html`<span class="choice-group-label">Language</span
+        ><wt-language-chooser active="es-ES"></wt-language-chooser>`,
+      languageRow,
     );
-    const look = (label: HTMLElement, control: Element) => {
-      const range = document.createRange();
-      range.selectNodeContents(label);
-      const style = getComputedStyle(label);
-      return {
-        fontSize: style.fontSize,
-        color: style.color,
-        left: range.getBoundingClientRect().left,
-        end: control.shadowRoot!.querySelector('[role="radiogroup"]')!.getBoundingClientRect()
-          .right,
-        hidden: label.getAttribute("aria-hidden"),
-      };
-    };
+    root.append(languageRow);
+    const language = languageRow.querySelector("wt-language-chooser")!;
+    await language.updateComplete;
+    await bar.updateComplete;
     const row = root.querySelector<HTMLElement>("[data-test=theme-row]")!;
-    const themeLook = look(row.querySelector(".choice-group-label")!, bar);
-    expect(themeLook).toEqual(
-      look(
-        language.shadowRoot!.querySelector(".choice-group-label")!,
-        language.shadowRoot!.querySelector("wt-segmented-control")!,
-      ),
+    const label = row.querySelector<HTMLElement>(".choice-group-label")!;
+    const themeLook = getComputedStyle(label);
+    expect(label.getAttribute("aria-hidden")).toBe("true");
+    expect(label.getBoundingClientRect().left).toBe(
+      languageRow.querySelector("span")!.getBoundingClientRect().left,
+    );
+    expect(bar.getBoundingClientRect().right).toBeCloseTo(
+      language.getBoundingClientRect().right,
+      0,
     );
     const tokens = document.createElement("span");
     tokens.style.cssText = "font-size: var(--wt-font-size-sm); color: var(--wt-color-text-muted)";

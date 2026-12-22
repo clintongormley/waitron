@@ -1632,6 +1632,10 @@ describe("till-lock-screen", () => {
     const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api });
     await flush(el);
     await userEvent.click(query(el, "wt-row-actions")!.shadowRoot!.querySelector("button")!);
+    expect(query(el, "wt-language-chooser")!.closest("wt-menu-row")).toHaveProperty(
+      "label",
+      t("shell.language"),
+    );
     await userEvent.click(
       query(el, "wt-language-chooser")!.shadowRoot!.querySelector<HTMLElement>(
         "[data-test=lang-trigger]",

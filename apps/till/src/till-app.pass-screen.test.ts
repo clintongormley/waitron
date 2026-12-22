@@ -715,10 +715,8 @@ describe("A773 pass screen: app", () => {
     const { el } = await mountDisplay("pass", [], options);
     const menu = deviceHeader(el)!.shadowRoot!.querySelector("wt-row-actions")!;
     await userEvent.click(menu.shadowRoot!.querySelector("button")!);
-    await userEvent.click(
-      menu.querySelector("[data-kitchen-language]")!.shadowRoot!.querySelector("button")!,
-    );
     const chooser = menu.querySelector("wt-language-chooser")!;
+    expect(chooser).toBeVisible();
     await userEvent.click(
       chooser.shadowRoot!.querySelector<HTMLElement>("[data-test=lang-trigger]")!,
     );

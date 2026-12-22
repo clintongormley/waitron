@@ -29,12 +29,16 @@ export const chooserStyles = css`
     padding-block-end: var(--wt-space-3);
   }
 
+  wt-menu-row wt-language-chooser {
+    --wt-sheet-row-divider-width: 0px;
+  }
+
   @media ${unsafeCSS(PHONE_WIDTH)} {
-    wt-language-chooser::part(name) {
+    .language-corner wt-language-chooser::part(name) {
       display: none;
     }
 
-    wt-language-chooser::part(code) {
+    .language-corner wt-language-chooser::part(code) {
       display: inline;
     }
   }
