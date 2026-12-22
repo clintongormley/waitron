@@ -8150,6 +8150,10 @@ describe("publishing", () => {
         const el = await mount(client, LUNCH_PATH);
         const retry = page.getByRole("button", { name: "Try again", exact: true });
         await expect.poll(() => retry.elements()).toHaveLength(1);
+        if (failed === "selected")
+          expect(text(q(el, '[role="alert"]'))).toBe(
+            "Could not check whether this menu is published.",
+          );
         const changed = () => q(el, '[data-test="unpublished-changes"]') !== null;
         const link = () => text(q(el, '[data-test="included-by"] a'));
         expect(changed()).toBe(failed === "included");
@@ -8163,6 +8167,22 @@ describe("publishing", () => {
         expect(writeCalls(client)).toEqual([]);
       }),
   );
+
+  it("keeps the unsupported format reason when the structure also fails", () =>
+    at([1280, 900], "en-GB", async () => {
+      const client = api();
+      client.getMenuStatus.mockRejectedValueOnce({ code: "menu.reset_required" });
+      client.getMenuStructure.mockRejectedValueOnce({ code: "server.internal" });
+      const el = await mount(client, LUNCH_PATH);
+      await expect
+        .poll(() => text(q(el, '[data-test="structure-error"]')))
+        .toContain("This venue has a menu in an unsupported format.");
+      const retry = page.getByRole("button", { name: "Try again", exact: true });
+      expect(retry.elements()).toHaveLength(1);
+      await retry.click();
+      await expect.poll(() => structure(el)).not.toBeNull();
+      expect(retry.elements()).toHaveLength(0);
+    }));
 
   it("says in the editor when the menu's state could not be checked", async () => {
     const el = await mount(
@@ -10602,7 +10622,9 @@ it.each(["en", "es-ES"])(
       LUNCH_PATH,
     );
     await vi.waitFor(() =>
-      expect(text(q(selected, '[role="alert"]'))).toBe(`${t("menus.statuses_error")} ${expected}`),
+      expect(text(q(selected, '[role="alert"]'))).toBe(
+        `${t("menus.publication_error")} ${expected}`,
+      ),
     );
     expect(text(q(selected, '[data-test="menu-status"]'))).toBe(t("menus.status_error"));
   },

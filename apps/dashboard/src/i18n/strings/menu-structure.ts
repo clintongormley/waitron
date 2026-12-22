@@ -203,6 +203,7 @@ export const catalanMenuStructure = {
   "menus.changes_link": "Canvis sense publicar",
   "menus.price_clash": "1 conflicte de preu",
   "menus.price_clashes": "{count} conflictes de preu",
+  "menus.publication_error": "No s’ha pogut comprovar si aquesta carta està publicada.",
   "menus.statuses_error": "No s’ha pogut comprovar quines cartes s’han publicat.",
   "menu_status.unpublished": "Sense publicar",
   "menu_status.current": "Publicada",

@@ -202,6 +202,7 @@ export const galicianMenuStructure = {
   "menus.changes_link": "Cambios sen publicar",
   "menus.price_clash": "1 conflito de prezo",
   "menus.price_clashes": "{count} conflitos de prezo",
+  "menus.publication_error": "Non se puido comprobar se esta carta está publicada.",
   "menus.statuses_error": "Non se puido comprobar que cartas se publicaron.",
   "menu_status.unpublished": "Sen publicar",
   "menu_status.current": "Publicada",

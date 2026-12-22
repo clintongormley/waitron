@@ -2217,7 +2217,14 @@ export class MenusScreen extends LitElement {
         isUnreachableReadError(this.structureError.error)
       )
         ? html`<div data-test="structure-error">
-            ${dashboardReadNotice(this.structureError.error, () => this.#watchMenu(true), t("menus.structure_error"))}
+            ${dashboardReadNotice(
+              codeOf(this.statusError?.error) === "menu.reset_required" &&
+                !isUnreachableReadError(this.structureError.error)
+                ? this.statusError?.error
+                : this.structureError.error,
+              () => this.#watchMenu(true),
+              t("menus.structure_error"),
+            )}
           </div>`
         : nothing;
     if (structure === null)
@@ -3366,7 +3373,7 @@ export class MenusScreen extends LitElement {
     return dashboardReadNotice(
       failure.error,
       () => Promise.all([selected && this.#watchMenu(true), included && this.#watchListStatuses()]),
-      t("menus.statuses_error"),
+      t(included ? "menus.statuses_error" : "menus.publication_error"),
     );
   }
 
