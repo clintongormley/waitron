@@ -579,7 +579,8 @@ Choose where dishes with no route should go and select **Save**. If a review ope
 dishes move and select **Confirm**. To delete the default station, choose another one here first.
 
 Bold names show stations chosen in that cell. Paler cells follow another setting. Open a cell
-to see where its choice comes from or to choose a different station there.
+to see where its choice comes from or to choose a different station there. Ctrl-click a cell
+(Cmd-click on a Mac) to open it in a new tab.
 
 On **Stations**, select a row to edit its settings. Follow a name in **Shown on** to edit
 that device. For a station other than the default, open **When it is closed**. Choose the station

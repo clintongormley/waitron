@@ -479,14 +479,15 @@ Call `open(id)` for a click, `close(id)` when the window closes and `clear(id)` 
 Use `itemEditLink` from `@waitron/ui` for Edit links in the menu. Pass `href` for the item’s address
 and `open` for the in-place action. The handler receives the anchor on a plain click.
 Pass `label` for an accessible name without swatch styling and `title` for a tooltip.
-Pass `className` for card styles and `data` with optional `shift`, `slot` and `kind` for the matching `data-*` attributes.
+Pass `className` for card styles and `data` with optional `shift`, `slot`, `kind`, `target` and `style` for the matching `data-*` attributes.
 Use `pinnedRowLink` with the row address in the blank space of a sticky cell. A plain click
 passes the primary row link to the handler. Start a mouse drag from the primary link on rows
 that support browser link dragging. If the row has its own drag or hold action, pass
 `draggable: false` and turn off the browser's long-press link menu. Pass `disabled` when the action is busy.
 The dashboard routes a plain click through its navigation guard. Put `data-own-click` on a link
 or on the `wt-button` that draws it when your screen handles a plain click itself. In that handler,
-use `leftToBrowser` to leave modified clicks to the browser.
+use `leftToBrowser` to leave modified clicks to the browser. Where a link stands in
+for a button, pass `pressLinkOnSpace` to its `keydown` so Space opens it too.
 
 ### Invoice page images
 

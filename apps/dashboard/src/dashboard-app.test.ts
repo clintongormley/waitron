@@ -7047,6 +7047,7 @@ describe("dashboard URL navigation", () => {
     path: string,
     canMakeDefault = false,
     saveStation: () => Promise<void> = async () => {},
+    saveCell: () => Promise<void> = async () => {},
   ) {
     history.replaceState(null, "", path);
     const { el } = await mountWidget<DashboardApp>("dashboard-app", {
@@ -7070,7 +7071,7 @@ describe("dashboard URL navigation", () => {
               clockReadable: true,
               zones: [],
               periods: [],
-              categories: [],
+              categories: [{ id: "drinks", name: "Drinks", parentId: null }],
               products: [],
               cells: [],
               defaultStationId: "grill",
@@ -7101,7 +7102,11 @@ describe("dashboard URL navigation", () => {
               ] as never)
             : path === "/management-api/stations/grill" && method === "PATCH"
               ? ((await saveStation()) as never)
-              : stubRequest(path, method, body, options),
+              : path === "/management-api/venue-service/routing/preview"
+                ? ([] as never)
+                : path === "/management-api/venue-service/routing/cell" && method === "PUT"
+                  ? ((await saveCell()) as never)
+                  : stubRequest(path, method, body, options),
     });
     await flush(el);
     return el;
@@ -7130,9 +7135,107 @@ describe("dashboard URL navigation", () => {
         await expect
           .poll(() => editor()?.cell?.address)
           .toEqual({ row: { kind: "all" }, zoneId: null });
-      else expect(editor()).toBeNull();
+      else {
+        expect(editor()).toBeNull();
+        await expect
+          .poll(() => grid?.querySelector("wt-banner")?.message)
+          .toBe("You don't have permission to do that.");
+      }
     },
   );
+
+  const drinksCell = "/prep-stations/view/routing/cell/c%3Adrinks%7Cevery";
+  const routingGrid = (el: DashboardApp) =>
+    el
+      .shadowRoot!.querySelector("dashboard-prep-stations-screen")
+      ?.shadowRoot!.querySelector("venue-routing-grid");
+  const cellEditor = (el: DashboardApp) =>
+    routingGrid(el)?.shadowRoot?.querySelector("routing-cell-editor") ?? null;
+  async function saveDrinksCell(el: DashboardApp) {
+    const inEditor = (selector: string) =>
+      cellEditor(el)!.shadowRoot!.querySelector<HTMLElement>(selector)!;
+    inEditor("wt-combobox[name=target]").dispatchEvent(
+      new CustomEvent("wt-change", { detail: { value: "no_preparation" } }),
+    );
+    await flush(el);
+    await userEvent.click(inEditor('[data-test="save-cell"]'));
+  }
+
+  it.each(["succeeds", "is refused"] as const)(
+    "Back waits when a routing cell's Save %s, then takes one history step",
+    async (outcome) => {
+      const written = deferred<void>();
+      const save = vi.fn(() => written.promise);
+      const el = await mountWithGrill("/prep-stations/view/stations", true, undefined, save);
+      const guard = navigationGuardFor(window)!;
+      await guard.write(new URL("/prep-stations/view/routing", location.href));
+      const link = () =>
+        routingGrid(el)?.shadowRoot?.querySelector<HTMLElement>('td[data-row="c:drinks"] .cell');
+      await expect.poll(link).toBeTruthy();
+      await userEvent.click(link()!);
+      await expect.poll(() => location.pathname).toBe(drinksCell);
+      await saveDrinksCell(el);
+      await expect.poll(() => save.mock.calls.length).toBe(1);
+
+      const back = history.back.bind(history);
+      const extraBack = vi.spyOn(history, "back").mockImplementation(() => {});
+      onTestFinished(() => {
+        extraBack.mockRestore();
+        written.resolve();
+      });
+      back();
+      const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+      await expect.poll(() => guard.hasPendingNavigation).toBe(true);
+      await expect.poll(() => location.pathname).toBe(drinksCell);
+      await flush(el);
+      expect(question.open).toBe(false);
+      if (outcome === "succeeds") written.resolve();
+      else {
+        written.reject(new Error("Cell write failed"));
+        await expect.poll(() => question.open).toBe(true);
+        expect(cellEditor(el)).not.toBeNull();
+        question.shadowRoot!.querySelector<HTMLElement>('[data-choice="discard"]')!.click();
+      }
+      await expect.poll(() => location.pathname).toBe("/prep-stations/view/routing");
+      await expect.poll(() => cellEditor(el)).toBeNull();
+      expect(question.open).toBe(false);
+      expect(extraBack).not.toHaveBeenCalled();
+    },
+  );
+
+  it("Save from a pasted routing cell address clears it without the leave question", async () => {
+    const el = await mountWithGrill(drinksCell);
+    await expect.poll(() => cellEditor(el)).not.toBeNull();
+    await saveDrinksCell(el);
+    const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+    await expect.poll(() => location.pathname).toBe("/prep-stations/view/routing");
+    await expect.poll(() => cellEditor(el)).toBeNull();
+    expect(question.open).toBe(false);
+    expect(navigationGuardFor(window)!.hasPendingNavigation).toBe(false);
+  });
+
+  it("a link from one routing cell to another opens the second and keeps its address", async () => {
+    const el = await mountWithGrill(drinksCell, true);
+    await expect.poll(() => cellEditor(el)).not.toBeNull();
+    const next = "/prep-stations/view/routing/cell/default";
+    await navigationGuardFor(window)!.write(new URL(next, location.href));
+    await expect.poll(() => cellEditor(el)?.cell?.address.row).toEqual({ kind: "all" });
+    await flush(el);
+    expect(location.pathname).toBe(next);
+  });
+
+  it("leaving Prep stations from a routing cell's address does not bring the cell back", async () => {
+    const el = await mountWithGrill(drinksCell);
+    await expect.poll(() => cellEditor(el)).not.toBeNull();
+    const guard = navigationGuardFor(window)!;
+    await guard.write(new URL("/printers", location.href));
+    await expect.poll(() => routingGrid(el)).toBeUndefined();
+    expect(location.pathname).toBe("/printers");
+    await guard.write(new URL("/prep-stations/view/routing", location.href));
+    await expect.poll(() => routingGrid(el)?.shadowRoot?.querySelector(".cell")).toBeTruthy();
+    expect(cellEditor(el)).toBeNull();
+    expect(location.pathname).toBe("/prep-stations/view/routing");
+  });
 
   it("an address naming a station opens that station's editor and keeps it in the address", async () => {
     const el = await mountWithGrill("/printers");

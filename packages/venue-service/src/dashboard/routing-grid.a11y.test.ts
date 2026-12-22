@@ -319,8 +319,8 @@ describe.each(["light", "dark"] as const)("routing grid accessibility (%s)", (th
       if (marks !== state.search.marks) throw new Error(`search drew ${marks} marks`);
     }
     if (state.open) {
-      el.shadowRoot!.querySelector<HTMLButtonElement>(
-        `${state.open} button[data-test="routing-cell"]`,
+      el.shadowRoot!.querySelector<HTMLAnchorElement>(
+        `${state.open} a[data-test="routing-cell"]`,
       )!.click();
       await vi.waitFor(() => {
         if (!el.shadowRoot!.querySelector("routing-cell-editor")?.open)
@@ -347,7 +347,7 @@ describe.each(["light", "dark"] as const)("routing grid accessibility (%s)", (th
     }
     for (const [selector, style] of Object.entries(state.styles ?? {})) {
       const drawn = el.shadowRoot!.querySelector<HTMLElement>(
-        `${selector} button[data-test="routing-cell"]`,
+        `${selector} a[data-test="routing-cell"]`,
       )?.dataset.style;
       if (drawn !== style) throw new Error(`${selector}: drawn ${drawn}, not ${style}`);
     }
@@ -399,7 +399,7 @@ function contrastRatio(a: string, b: string): number {
 }
 
 describe.each(["light", "dark"] as const)("a hovered routing cell (%s)", (theme) => {
-  /** The grid with every row open, and the cell's `td`, its button and the text inside it. */
+  /** The grid with every row open, and the cell's `td`, its link and the text inside it. */
   async function hoverable(model: RoutingView, cellSelector: string, textSelector: string) {
     await mountThemed("<div></div>", theme);
     const el = document.createElement("venue-routing-grid");
@@ -409,7 +409,7 @@ describe.each(["light", "dark"] as const)("a hovered routing cell (%s)", (theme)
     await openAll(el);
     await el.updateComplete;
     const td = el.shadowRoot!.querySelector<HTMLElement>(cellSelector)!;
-    const cell = td.querySelector<HTMLButtonElement>('button[data-test="routing-cell"]')!;
+    const cell = td.querySelector<HTMLAnchorElement>('a[data-test="routing-cell"]')!;
     return { td, cell, text: cell.querySelector(textSelector)! };
   }
 
@@ -481,8 +481,8 @@ describe.each(["light", "dark"] as const)("a hovered routing cell (%s)", (theme)
     });
     host.append(el);
     await el.updateComplete;
-    const cell = el.shadowRoot!.querySelector<HTMLButtonElement>(
-      'td[data-row="c:drinks"][data-zone="every"] button[data-test="routing-cell"]',
+    const cell = el.shadowRoot!.querySelector<HTMLAnchorElement>(
+      'td[data-row="c:drinks"][data-zone="every"] a[data-test="routing-cell"]',
     )!;
     const refusal = cell.querySelector('[data-test="cell-error"]')!;
     await userEvent.hover(cell);
@@ -510,7 +510,7 @@ describe.each(["light", "dark"] as const)("a hovered routing cell (%s)", (theme)
     host.append(probe);
     const blue = getComputedStyle(probe).backgroundColor;
     expect(getComputedStyle(td).backgroundColor).toBe(blue);
-    const cell = td.querySelector<HTMLButtonElement>('button[data-test="routing-cell"]')!;
+    const cell = td.querySelector<HTMLAnchorElement>('a[data-test="routing-cell"]')!;
     await userEvent.hover(cell);
     expect(cell.matches(":hover")).toBe(true);
     const hovered = getComputedStyle(cell);

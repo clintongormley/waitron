@@ -780,7 +780,7 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   Cmd- or middle-click, or the right-click link menu, opens the item in a new tab: the list with that
   item's window open. Each table row becomes one link and item windows without an address get one. Back closes them.
   Remaining work includes My hours, saved theme names, photo framing,
-  live menu changes, customer styles and prep station routing.
+  live menu changes and customer styles.
   [Detail](backlog/dashboard.md#a1844-every-item-the-dashboard-opens-is-a-real-link)
 
 - **A venue without Cloud gets no dashboard email codes, texts or Google sign-in (left by A1437).**

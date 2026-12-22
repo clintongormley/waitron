@@ -54,6 +54,7 @@ it("blocks Edit while busy, including middle-click on a busy swatch", () => {
 
 it("keeps the card styling and targeting attributes on the link", () => {
   const host = document.createElement("div");
+  const data = { shift: "one", kind: "over", target: "station:bar", style: "set" };
   render(
     itemEditLink({
       test: "edit",
@@ -61,12 +62,12 @@ it("keeps the card styling and targeting attributes on the link", () => {
       disabled: false,
       content: "Edit",
       className: "card",
-      data: { shift: "one", kind: "over" },
+      data,
       open: vi.fn(),
     }),
     host,
   );
-  expect(host.querySelector('a.card[data-shift="one"][data-kind="over"]')).toBeTruthy();
+  expect({ ...host.querySelector<HTMLElement>("a.card")!.dataset }).toMatchObject(data);
 });
 
 it("names and titles a plain icon link without swatch styling", () => {

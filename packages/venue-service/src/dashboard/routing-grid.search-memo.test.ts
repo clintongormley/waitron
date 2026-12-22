@@ -69,7 +69,7 @@ it("does not search again when an editor opens or a choice is waiting, and does 
   const afterQuery = searches.count;
 
   root
-    .querySelector<HTMLButtonElement>('td[data-row="c:drinks"] button[data-test="routing-cell"]')!
+    .querySelector<HTMLAnchorElement>('td[data-row="c:drinks"] a[data-test="routing-cell"]')!
     .click();
   await el.updateComplete;
   expect(root.querySelector("routing-cell-editor")).not.toBeNull();

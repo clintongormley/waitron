@@ -68,6 +68,8 @@ import type {
 import "./routing-grid.js";
 import {
   cellPeriodLines,
+  routeCellAt,
+  routeCellWord,
   routingLookups,
   rowInModel,
   type CellPeriodLines,
@@ -206,6 +208,15 @@ export class PrepStationsScreen extends LitElement {
   blocksNavigation(): false | Promise<void> {
     return this.#pendingLinkedSave ?? false;
   }
+  /** Holds navigation until `write` settles, including a cell choice's preview. */
+  async #holdNavigation(write: Promise<void>) {
+    this.#pendingLinkedSave ??= write;
+    try {
+      await write;
+    } finally {
+      if (this.#pendingLinkedSave === write) this.#pendingLinkedSave = undefined;
+    }
+  }
   readonly #url = new UrlStateController(
     this,
     () => {
@@ -213,11 +224,10 @@ export class PrepStationsScreen extends LitElement {
       const requested = this.#url.read("view");
       this.tab = PREP_TABS.find((tab) => tab === requested) ?? "stations";
       const id = requested === "stations" ? this.#url.read("station") : null;
-      const cell =
-        requested === "routing" && this.#url.read("cell") === "default" ? "default" : null;
-      if (cell !== this.#addressDefault) {
-        this.#addressDefault = cell;
-        this.#linkedDefault = cell !== null;
+      const cell = requested === "routing" ? this.#url.read("cell") : null;
+      if (cell !== this.#addressCell) {
+        this.#addressCell = this.#linkedCell = cell;
+        // Another cell's editor replaces this one; closing it first would clear the new address.
         if (cell === null) this.#closeCellEditor();
         this.requestUpdate();
       }
@@ -247,8 +257,14 @@ export class PrepStationsScreen extends LitElement {
   });
   #linkedStation: string | null = null;
   #addressStation: string | null = null;
-  #addressDefault: "default" | null = null;
-  #linkedDefault = false;
+  readonly #cellHistory = new DialogEntryHistory(this.#url, "cell");
+  @state() private routeFailure = "";
+  readonly #routeRefusals = new ListRefusalActions(this, "venue-routing-grid", () => {
+    this.routeFailure = "";
+  });
+  /** The word of the cell the address names, and that word until its editor opens. */
+  #addressCell: string | null = null;
+  #linkedCell: string | null = null;
   /** The opening a link made, whose closing takes the station back out of the address. */
   #linkedEdit?: object;
   #clearStationAddress() {
@@ -405,19 +421,48 @@ export class PrepStationsScreen extends LitElement {
     }
     if (changedState.has("tab")) {
       this.cellRefusal = null;
+      this.routeFailure = "";
       this.#closeCellEditor();
     }
   }
   protected override updated() {
-    if (!this.view || this.tab !== "routing" || !this.#linkedDefault) return;
-    this.#linkedDefault = false;
-    const grid = this.renderRoot.querySelector("venue-routing-grid");
-    if (!grid?.openDefaultEditor()) this.#clearDefaultAddress();
-  }
-  #clearDefaultAddress() {
-    if (this.#addressDefault === null || this.#url.read("cell") !== "default") return;
-    this.#addressDefault = null;
+    const word = this.#linkedCell;
+    if (!this.view || this.tab !== "routing" || word === null) return;
+    this.#linkedCell = null;
+    const { routing } = this.view;
+    const address = routeCellAt(routing, word);
+    const denied =
+      address !== undefined &&
+      sameAddress(address, DEFAULT_ROUTE_ADDRESS) &&
+      !routing.canMakeDefault;
+    if (address !== undefined && !denied) {
+      this.routeFailure = "";
+      this.renderRoot.querySelector("venue-routing-grid")!.openCell(address);
+      return;
+    }
+    this.routeFailure = t(denied ? "special.view_denied" : "routing.target_unavailable");
+    this.#addressCell = null;
+    this.#closeCellEditor();
     void this.#url.write({ cell: null }, true);
+  }
+  #cellOpened(address: CellAddress) {
+    this.routeFailure = "";
+    if (this.#url.read("dashboard") !== "prep-stations") return;
+    this.#addressCell = routeCellWord(address);
+    void this.#cellHistory.push(this.#addressCell);
+  }
+  #closeCellAddress() {
+    const word = this.#addressCell;
+    if (word === null) return;
+    // A choice being saved, or one dropped with its row or zone, is not reported here.
+    const dropped = this.cellRefusal === this.#droppedRefusal ? this.cellRefusal : null;
+    const told = this.cellChoice ?? dropped;
+    if (!(told && routeCellWord(told.address) === word) && !routeCellAt(this.view!.routing, word))
+      this.routeFailure = t("routing.target_unavailable");
+    // A held Back takes the cell out of the address itself; closing it too would go back twice.
+    if (!navigationGuardFor(window)?.hasPendingNavigation) void this.#cellHistory.close(word);
+    // A standalone address replacement doesn't notify the screen.
+    if (this.#url.read("cell") === null) this.#addressCell = null;
   }
   override connectedCallback() {
     super.connectedCallback();
@@ -695,15 +740,14 @@ export class PrepStationsScreen extends LitElement {
     this.#cellRefreshing = pending;
     this.pending = undefined;
     this.#writtenChoice = this.cellChoice ?? undefined;
-    try {
-      await this.#load();
-    } finally {
+    // Not awaited: Back waits for the write, never for this read.
+    void this.#load().finally(() => {
       if (this.#cellRefreshing === pending) {
         this.#cellRefreshing = undefined;
         if (this.#cellScopeOwner === pending) this.#releaseCellScope();
       }
       if (pending.isCurrent()) this.busy = false;
-    }
+    });
   }
   async #confirmRouting() {
     const pending = this.pending;
@@ -893,13 +937,7 @@ export class PrepStationsScreen extends LitElement {
             event.currentTarget as HTMLElementTagNameMap["prep-station-editor"],
             event.detail,
           );
-          if (this.#linkedEdit === token && !this.#pendingLinkedSave)
-            this.#pendingLinkedSave = write;
-          try {
-            await write;
-          } finally {
-            if (this.#pendingLinkedSave === write) this.#pendingLinkedSave = undefined;
-          }
+          await (this.#linkedEdit === token ? this.#holdNavigation(write) : write);
         }}
         @station-close=${(event: Event) => {
           event.stopPropagation();
@@ -1056,8 +1094,7 @@ export class PrepStationsScreen extends LitElement {
           station: null,
           cell: "default",
         });
-      this.#addressDefault = "default";
-      this.#linkedDefault = true;
+      this.#addressCell = this.#linkedCell = "default";
       this.tab = "routing";
       this.requestUpdate();
     }
@@ -1276,7 +1313,7 @@ export class PrepStationsScreen extends LitElement {
           data-test="confirm-routing"
           variant="primary"
           ?disabled=${this.busy || unavailable}
-          @click=${() => void this.#confirmRouting()}
+          @click=${() => void this.#holdNavigation(this.#confirmRouting())}
           >${t("prep.confirm")}</wt-button
         ></wt-form-actions
       >
@@ -1414,11 +1451,18 @@ export class PrepStationsScreen extends LitElement {
                   .pending=${this.cellChoice}
                   .refusal=${this.cellRefusal}
                   @routing-cell-change=${(event: CustomEvent<RoutingCellChange>) =>
-                    void this.#chooseCell(event.detail)}
+                    void this.#holdNavigation(this.#chooseCell(event.detail))}
                   @routing-draft-lost=${(event: CustomEvent<{ address: CellAddress }>) =>
                     this.#dropDraft(event.detail.address)}
-                  @routing-default-close=${this.#clearDefaultAddress}
-                ></venue-routing-grid>
+                  @routing-cell-open=${(event: CustomEvent<{ address: CellAddress }>) =>
+                    this.#cellOpened(event.detail.address)}
+                  @routing-editor-close=${this.#closeCellAddress}
+                  >${this.#routeRefusals.render(
+                    this.routeFailure,
+                    t("venue.close_notice"),
+                    "row-refusal",
+                  )}</venue-routing-grid
+                >
               </div>
             </wt-tabs>`
           : failure

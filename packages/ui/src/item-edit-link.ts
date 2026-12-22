@@ -4,7 +4,7 @@ import { leftToBrowser } from "./app-links.js";
 export function itemEditLink(options: {
   test: string;
   className?: string;
-  data?: { shift?: string; slot?: string; kind?: string };
+  data?: { shift?: string; slot?: string; kind?: string; target?: string; style?: string };
   href: string;
   ownClick?: boolean;
   disabled: boolean;
@@ -32,6 +32,8 @@ export function itemEditLink(options: {
     data-shift=${options.data?.shift ?? nothing}
     data-slot=${options.data?.slot ?? nothing}
     data-kind=${options.data?.kind ?? nothing}
+    data-target=${options.data?.target ?? nothing}
+    data-style=${options.data?.style ?? nothing}
     data-test=${test}
     href=${href}
     ?data-own-click=${ownClick}

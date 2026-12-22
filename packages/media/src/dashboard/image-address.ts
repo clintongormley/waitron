@@ -97,11 +97,6 @@ export const imagePath = {
   primary: "screen",
   children: { images: { photo: "photo", view: "view" } },
 };
-export function previewOnSpace(event: KeyboardEvent) {
-  if (event.key !== " ") return;
-  event.preventDefault();
-  (event.currentTarget as HTMLAnchorElement).click();
-}
 
 export function usageName(use: ImageUsage, kindShown: boolean): string {
   switch (use.kind) {

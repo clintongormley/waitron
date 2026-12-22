@@ -641,6 +641,7 @@ Per eliminar l’estació predeterminada, primer tria’n una altra aquí.
 
 Els noms en negreta indiquen les estacions triades en aquella cel·la. Les cel·les més clares
 segueixen un altre ajust. Obre una cel·la per veure d’on ve la tria o per triar-hi una altra estació.
+Fes Ctrl+clic a una cel·la (Ordre+clic en un Mac) per obrir-la en una pestanya nova.
 
 A **Estacions**, tria una fila per editar-ne els ajustos. Segueix un nom a **Es mostra a**
 per editar el dispositiu. Si l’estació no és la predeterminada, obre **Quan està tancada**.

@@ -633,6 +633,7 @@ predeterminada, elige antes otra aquí.
 
 Los nombres en negrita muestran las estaciones elegidas en esa celda. Las celdas más claras siguen
 otra elección. Abre una celda para ver de dónde viene su elección o para elegir otra estación.
+Para abrir una celda en otra pestaña, mantén pulsada la tecla Ctrl (Cmd en Mac) y haz clic en ella.
 
 En **Estaciones**, pulsa una fila para editar sus ajustes. Sigue un nombre en **Se muestra en**
 para editar ese dispositivo. Si la estación no es la predeterminada, abre **Cuando está cerrada**.

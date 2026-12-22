@@ -1,5 +1,7 @@
+import { html } from "lit";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { createLabelComparator, foldForSearch, textSearch } from "@waitron/shared";
+import { encodePathSegment } from "@waitron/ui";
 import {
   visibleRoutingRows as routingRows,
   cellKey,
@@ -7,6 +9,8 @@ import {
   selectionRulesFromModel,
   selectRoutingCell,
   targetKey,
+  zoneKey,
+  type CellAddress,
   type GridRow,
   type RouteTarget,
   type RoutingModel,
@@ -15,8 +19,9 @@ import {
   type RoutingSelectionRules,
   type SelectedCell,
 } from "../routing.js";
-import type { PeriodLine, RoutingModelCell } from "../routing-types.js";
+import { DEFAULT_ROUTE_ADDRESS, type PeriodLine, type RoutingModelCell } from "../routing-types.js";
 import { format } from "./hours-view.js";
+import { t } from "./strings.js";
 
 export function visibleRoutingRows(model: RoutingModel, expanded: ReadonlySet<string>): GridRow[] {
   return routingRows(model, expanded, createLabelComparator(currentLocale()));
@@ -24,6 +29,27 @@ export function visibleRoutingRows(model: RoutingModel, expanded: ReadonlySet<st
 
 export function expandCategory(expanded: ReadonlySet<string>, id: string): ReadonlySet<string> {
   return new Set([...expanded, id]);
+}
+
+/** Opens every category above the row, so the grid draws it. */
+export function expandParents(
+  model: RoutingModel,
+  expanded: ReadonlySet<string>,
+  row: RoutingRow,
+): ReadonlySet<string> {
+  const parents = new Map(model.categories.map(({ id, parentId }) => [id, parentId]));
+  const above = new Set<string>();
+  let id =
+    row.kind === "category"
+      ? parents.get(row.categoryId)
+      : row.kind === "product"
+        ? model.products.find((product) => product.id === row.productId)?.categoryId
+        : null;
+  while (id && parents.has(id) && !above.has(id)) {
+    above.add(id);
+    id = parents.get(id);
+  }
+  return new Set([...expanded, ...above]);
 }
 
 /** Closes `id` and every category the fully expanded tree draws under it. */
@@ -100,6 +126,34 @@ export function rowInModel(model: RoutingModel, row: RoutingRow): boolean {
       );
     }
   }
+}
+
+/** The word that names a cell in the page's address. */
+export function routeCellWord(address: CellAddress): string {
+  const key = cellKey(address);
+  return key === cellKey(DEFAULT_ROUTE_ADDRESS) ? "default" : key;
+}
+
+export function routeCellPath(address: CellAddress): string {
+  return `/prep-stations/view/routing/cell/${encodePathSegment(routeCellWord(address))}`;
+}
+
+/** The cell a word names; undefined when the grid has no such row or zone. */
+export function routeCellAt(model: RoutingModel, word: string): CellAddress | undefined {
+  if (word === "default") return DEFAULT_ROUTE_ADDRESS;
+  const rows: RoutingRow[] = [
+    { kind: "all" },
+    { kind: "no_category" },
+    ...model.categories.map(({ id }) => ({ kind: "category", categoryId: id }) as const),
+    ...model.products.map(({ id }) => ({ kind: "product", productId: id }) as const),
+  ];
+  const zones = [null, ...model.zones.map(({ id }) => id)];
+  const split = word.lastIndexOf("|");
+  const row = rows.find((candidate) => rowKey(candidate) === word.slice(0, split));
+  const zoneId = zones.find((id) => zoneKey(id) === word.slice(split + 1));
+  return row === undefined || zoneId === undefined || !rowInModel(model, row)
+    ? undefined
+    : { row, zoneId };
 }
 
 export interface PeriodLineText {
@@ -492,4 +546,27 @@ export function routingSearch(
     });
     return { rows, count: match.filter(Boolean).length, open: opened };
   };
+}
+
+/** The periods the Period field offers: those of an active department, in the model's order. */
+export function offeredPeriods(model: RoutingModel): RoutingModel["periods"] {
+  return model.periods.filter((period) => period.departmentInactive !== true);
+}
+
+export function matchCount(count: number): string {
+  if (count === 0) return t("routing.matches_none");
+  if (count === 1) return t("routing.matches_one");
+  return format("routing.matches_many", { count: String(count) });
+}
+
+export function highlighted(name: string, ranges: readonly MatchRange[]) {
+  if (ranges.length === 0) return name;
+  const parts = [];
+  let at = 0;
+  for (const { start, end } of ranges) {
+    parts.push(name.slice(at, start), html`<mark>${name.slice(start, end)}</mark>`);
+    at = end;
+  }
+  parts.push(name.slice(at));
+  return parts;
 }

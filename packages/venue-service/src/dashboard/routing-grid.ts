@@ -1,10 +1,17 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
+import { ref } from "lit/directives/ref.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { currentLocale, subscribeLocale } from "@waitron/dashboard-kit";
 import { isStationColour, type StationColour } from "@waitron/shared";
-import { ChangeObserver, baseStyles, visuallyHiddenStyles } from "@waitron/ui";
+import {
+  ChangeObserver,
+  baseStyles,
+  itemEditLink,
+  pressLinkOnSpace,
+  visuallyHiddenStyles,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -38,7 +45,12 @@ import {
   collapseCategory,
   expandAll,
   expandCategory,
+  expandParents,
+  highlighted,
+  matchCount,
+  offeredPeriods,
   pruneExpanded,
+  routeCellPath,
   routingLookups,
   routingSearch,
   rowInModel,
@@ -46,7 +58,6 @@ import {
   usedStations,
   visibleRoutingRows,
   type CellPeriodLines,
-  type MatchRange,
   type PeriodLineText,
   type RoutingLookups,
   type RoutingSearch,
@@ -208,7 +219,7 @@ export class RoutingGrid extends LitElement {
       td[data-station-colour]:has(> .cell:not([data-style="set"])) {
         background: var(--station-pale);
       }
-      /* A shadow, not a border, so the cell's button still covers the whole cell. */
+      /* A shadow, not a border, so the cell's link still covers the whole cell. */
       td ~ td[data-station-colour] {
         box-shadow: inset 2px 0 0 var(--wt-color-surface);
       }
@@ -351,7 +362,7 @@ export class RoutingGrid extends LitElement {
         flex-direction: column;
         align-items: stretch;
         gap: var(--wt-space-1);
-        /* The cell keeps its padding and the button spreads over it, so the whole cell is the target. */
+        /* The cell keeps its padding and the link spreads over it, so the whole cell is the target. */
         inline-size: calc(100% + var(--routing-pad, var(--wt-space-2)) * 2);
         block-size: calc(100% + var(--routing-pad, var(--wt-space-2)) * 2);
         min-block-size: var(--wt-tap-min);
@@ -362,9 +373,10 @@ export class RoutingGrid extends LitElement {
         color: var(--wt-color-text);
         font: inherit;
         text-align: start;
+        text-decoration: none;
         cursor: pointer;
       }
-      /* A definite height, which the row then grows, lets the button's percentage height resolve. */
+      /* A definite height, which the row then grows, lets the link's percentage height resolve. */
       td:has(> .cell) {
         block-size: 1px;
       }
@@ -522,10 +534,11 @@ export class RoutingGrid extends LitElement {
     this.editing = null;
   }
 
-  openDefaultEditor(): boolean {
-    if (!this.model?.canMakeDefault) return false;
-    this.editing = DEFAULT_ROUTE_ADDRESS;
-    return true;
+  /** Opens the cell the page's address names, drawing its row if no search is hiding the tree. */
+  openCell(address: CellAddress): void {
+    if (this.query.trim() === "")
+      this.expanded = expandParents(this.model!, this.expanded, address.row);
+    this.editing = address;
   }
 
   #periodLines(
@@ -652,8 +665,8 @@ export class RoutingGrid extends LitElement {
       : html`<span class="cell-error" data-test="cell-error">${message}</span>`;
   }
 
-  /** `notes` are drawn inside the button, so the whole cell stays the target and they join its name. */
-  #button(
+  /** `notes` are drawn inside the link, so the whole cell stays the target and they join its name. */
+  #link(
     address: CellAddress,
     spoken: Spoken,
     target: RouteTarget | null,
@@ -671,16 +684,7 @@ export class RoutingGrid extends LitElement {
       blank: " inherited",
     }[style];
     // WCAG 2.5.3: no aria-label; the name is what the cell draws, with its row, zone and state.
-    return html`<button
-      type="button"
-      class="cell"
-      data-test="routing-cell"
-      data-target=${targetKey(target)}
-      data-style=${style}
-      @click=${() => {
-        this.editing = address;
-      }}
-    >
+    const content = html`
       <span class="visually-hidden">${spoken.before}${blank ? station : ""}</span>
       <span class=${`station${look}`}>${blank ? "" : station}</span>
       <span class="visually-hidden">${spoken.after}</span>
@@ -699,7 +703,19 @@ export class RoutingGrid extends LitElement {
           }`;
       })}
       ${shownNotes.length === 0 ? nothing : html`<span class="notes">${shownNotes}</span>`}
-    </button>`;
+    `;
+    return itemEditLink({
+      test: "routing-cell",
+      className: "cell",
+      data: { target: targetKey(target), style },
+      href: routeCellPath(address),
+      disabled: false,
+      content,
+      open: () => {
+        this.editing = address;
+        this.#emit("routing-cell-open", { address });
+      },
+    });
   }
 
   /** `every` is the row's Every zone's `saved`; a period view names a blank cell that differs. */
@@ -752,7 +768,7 @@ export class RoutingGrid extends LitElement {
             : period !== null && targetKey(target) !== targetKey(every)
               ? "differs"
               : "blank";
-    const content = this.#button(address, spoken, shown, style, text, lines, [
+    const content = this.#link(address, spoken, shown, style, text, lines, [
       this.#error(address),
       disabled === undefined
         ? null
@@ -781,7 +797,7 @@ export class RoutingGrid extends LitElement {
       return {
         saved,
         colour: this.#colourOf(target),
-        content: this.#button(
+        content: this.#link(
           address,
           this.#spoken(
             t("routing.all_categories"),
@@ -972,16 +988,25 @@ export class RoutingGrid extends LitElement {
     ></routing-cell-editor>`;
   }
 
-  /** A closed editor hands focus back to its cell's button, when the cell is still drawn. */
+  /** A closed editor hands focus back to its cell's link, when the cell is still drawn. */
   protected override updated(changed: Map<PropertyKey, unknown>): void {
     if (changed.has("model")) this.#fade.observe();
     const closed = changed.get("editing") as CellAddress | null | undefined;
     if (!changed.has("editing") || this.editing !== null || !closed) return;
-    if (sameAddress(closed, DEFAULT_ROUTE_ADDRESS)) this.#emit("routing-default-close", {});
+    this.#emit("routing-editor-close", {});
     this.shadowRoot!.querySelector<HTMLElement>(
-      `td[data-row="${rowKey(closed.row)}"][data-zone="${zoneKey(closed.zoneId)}"] button`,
+      `td[data-row="${rowKey(closed.row)}"][data-zone="${zoneKey(closed.zoneId)}"] .cell`,
     )?.focus();
   }
+
+  readonly #headingSize = new ResizeObserver(([entry]) =>
+    this.shadowRoot!.querySelector("slot")!.style.setProperty(
+      "--wt-floating-refusal-offset",
+      `calc(${(entry!.target as HTMLElement).offsetHeight}px + var(--wt-space-1))`,
+    ),
+  );
+  readonly #observeHeading = (heading?: Element): void =>
+    heading ? this.#headingSize.observe(heading) : this.#headingSize.disconnect();
 
   #search(): RoutingSearch | undefined {
     const { query, searchOpen: open } = this;
@@ -1059,6 +1084,7 @@ export class RoutingGrid extends LitElement {
             data-row=${rowKey(entry.row)}
             data-zone=${zoneKey(zone.id)}
             data-station-colour=${colour ?? nothing}
+            @keydown=${pressLinkOnSpace}
           >
             ${content}
           </td>`;
@@ -1130,6 +1156,7 @@ export class RoutingGrid extends LitElement {
       @wt-change=${(event: CustomEvent<{ value: string }>) => {
         event.stopPropagation();
         this.period = event.detail.value === "" ? null : event.detail.value;
+        this.#emit("wt-filter-change", { filters: { period: event.detail.value } });
       }}
     ></wt-combobox>`;
   }
@@ -1161,6 +1188,7 @@ export class RoutingGrid extends LitElement {
             event.stopPropagation();
             this.query = event.detail.value;
             this.searchOpen = null;
+            this.#emit("wt-search-change", { value: this.query });
           }}
         ></wt-input
         >${this.#periodField(model)}
@@ -1169,6 +1197,7 @@ export class RoutingGrid extends LitElement {
         >${search === undefined ? "" : matchCount(search.count)}</span
       >
       ${this.#key(model)}
+      <slot name="row-refusal"></slot>
       <div
         class="scroll"
         data-test="grid-scroll"
@@ -1182,7 +1211,7 @@ export class RoutingGrid extends LitElement {
           aria-label=${t("routing.grid")}
           style=${styleMap({ "--routing-zones": String(zones.length) })}
         >
-          <thead>
+          <thead ${ref(this.#observeHeading)}>
             <tr>
               <th scope="col">
                 <span class="long-heading">${t("routing.row_heading")}</span>
@@ -1212,29 +1241,6 @@ export class RoutingGrid extends LitElement {
       ></wt-form-actions>
       ${this.#editorDialog()}`;
   }
-}
-
-/** The periods the Period field offers: those of an active department, in the model's order. */
-function offeredPeriods(model: RoutingModel): RoutingModel["periods"] {
-  return model.periods.filter((period) => period.departmentInactive !== true);
-}
-
-function matchCount(count: number): string {
-  if (count === 0) return t("routing.matches_none");
-  if (count === 1) return t("routing.matches_one");
-  return format("routing.matches_many", { count: String(count) });
-}
-
-function highlighted(name: string, ranges: readonly MatchRange[]) {
-  if (ranges.length === 0) return name;
-  const parts = [];
-  let at = 0;
-  for (const { start, end } of ranges) {
-    parts.push(name.slice(at, start), html`<mark>${name.slice(start, end)}</mark>`);
-    at = end;
-  }
-  parts.push(name.slice(at));
-  return parts;
 }
 
 declare global {

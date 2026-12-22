@@ -262,7 +262,7 @@ export { itemEditLink } from "./item-edit-link.js";
 export { tableTextLinkStyles } from "./table-text-link.js";
 export { printerDetail, type PrinterPaper, type PrinterState } from "./printer-detail.js";
 export { DialogEntryHistory } from "./dialog-entry-history.js";
-export { captureAppLinks, leftToBrowser } from "./app-links.js";
+export { captureAppLinks, leftToBrowser, pressLinkOnSpace } from "./app-links.js";
 
 export {
   menuSheetSectionHeadingStyles,

@@ -117,9 +117,9 @@ const cell = (el: RoutingGrid, row: string, zone: string) =>
   root(el).querySelector<HTMLElement>(`td[data-row="${row}"][data-zone="${zone}"]`)!;
 type Combo = HTMLElementTagNameMap["wt-combobox"];
 type Editor = HTMLElementTagNameMap["routing-cell-editor"];
-/** The cell's button; `null` where the cell draws none. */
+/** The cell's link; `null` where the cell draws none. */
 const combo = (el: RoutingGrid, row: string, zone: string) =>
-  cell(el, row, zone).querySelector<HTMLButtonElement>('button[data-test="routing-cell"]');
+  cell(el, row, zone).querySelector<HTMLAnchorElement>('a[data-test="routing-cell"]');
 /** Test setup: opens each closed category toggle until none is closed. */
 async function openAll(el: RoutingGrid): Promise<void> {
   for (;;) {
@@ -250,7 +250,7 @@ describe("the toolbar", () => {
     expect(period.top).toBeLessThan(search.bottom);
   });
 });
-const trigger = (box: HTMLButtonElement) => box;
+const trigger = (box: HTMLAnchorElement) => box;
 /** The name a screen reader reads for `node`. */
 const named = (node: Element) => expect.element(page.elementLocator(node));
 const containing = (words: string) => new RegExp(words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
@@ -263,13 +263,13 @@ const drawnText = (node: Element) => {
 /** A whole name, word for word; a comma after a drawn block may read with a space before it. */
 const spoken = (words: string) =>
   new RegExp(`^${containing(words).source.replaceAll(", ", " ?, ")}$`);
-/** The station the cell's button draws, and whether it is drawn as inherited. */
-const shown = (box: HTMLButtonElement) => {
+/** The station the cell's link draws, and whether it is drawn as inherited. */
+const shown = (box: HTMLAnchorElement) => {
   const value = box.querySelector(".station")!;
   return { text: value.textContent!.trim(), muted: value.classList.contains("inherited") };
 };
 /** The look the cell is drawn in: `set`, `inherited`, `differs` or `blank`. */
-const styleOf = (box: HTMLButtonElement) => box.dataset.style;
+const styleOf = (box: HTMLAnchorElement) => box.dataset.style;
 const editorOf = (el: RoutingGrid) => root(el).querySelector<Editor>("routing-cell-editor");
 /** The open cell editor's `wt-close`; take it before the key or click that closes the editor. */
 function editorClosed(el: RoutingGrid) {
@@ -283,7 +283,7 @@ const editorButton = (editor: Editor, test: string) =>
 /** The station choices offered by the editor the cell opens. */
 const optionLabels = (box: Combo) => box.options.map((option) => option.label);
 
-async function openEditor(el: RoutingGrid, box: HTMLButtonElement): Promise<Editor> {
+async function openEditor(el: RoutingGrid, box: HTMLAnchorElement): Promise<Editor> {
   box.click();
   await el.updateComplete;
   const editor = editorOf(el)!;
@@ -304,7 +304,7 @@ async function pick(editor: Editor, name: string, label: string): Promise<void> 
   await editor.updateComplete;
 }
 
-/** The refusal drawn under a cell's button. */
+/** The refusal drawn inside a cell's link. */
 const errorOf = (el: RoutingGrid, row: string, zone: string) =>
   cell(el, row, zone).querySelector('[data-test="cell-error"]')?.textContent!.trim() ?? "";
 const carryingErrors = (el: RoutingGrid) =>
@@ -313,7 +313,7 @@ const carryingErrors = (el: RoutingGrid) =>
   );
 
 /** Opens the cell's editor and saves `label` as its station, or presses Clear setting. */
-async function choose(el: RoutingGrid, box: HTMLButtonElement, label: string): Promise<void> {
+async function choose(el: RoutingGrid, box: HTMLAnchorElement, label: string): Promise<void> {
   const editor = await openEditor(el, box);
   if (label === "Clear setting") {
     editorButton(editor, "clear-cell")!.click();
@@ -830,14 +830,51 @@ describe("venue-routing-grid", () => {
     expect(shown(button)).toEqual({ text: "Bar", muted: false });
   });
 
+  it("set, following and default cells link to their own address; Ctrl-click leaves them to the browser; a plain click opens the editor; the default stays text without permission", async () => {
+    const { el } = await mount();
+    for (const [row, zone, style, word] of [
+      ["c:drinks", "every", "set", "c%3Adrinks%7Cevery"],
+      ["c:food", "every", "inherited", "c%3Afood%7Cevery"],
+      ["c:drinks", "terrace", "blank", "c%3Adrinks%7Cterrace"],
+      ["all", "every", "set", "default"],
+    ] as const) {
+      const link = combo(el, row, zone)!;
+      expect(styleOf(link), row).toBe(style);
+      expect(link.getAttribute("href")).toBe(`/prep-stations/view/routing/cell/${word}`);
+      expect(getComputedStyle(link).textDecorationLine).toBe("none");
+      expect(getComputedStyle(link).color).toBe(getComputedStyle(link.parentElement!).color);
+      let leftToBrowser = false;
+      el.addEventListener(
+        "click",
+        (event) => {
+          leftToBrowser = !event.defaultPrevented;
+          event.preventDefault();
+        },
+        { once: true },
+      );
+      await userEvent.click(link, { modifiers: ["ControlOrMeta"] });
+      await el.updateComplete;
+      expect(leftToBrowser, row).toBe(true);
+      expect(editorOf(el)).toBeNull();
+      const editor = await openEditor(el, link);
+      expect(cellKey(editor.cell!.address)).toBe(`${row}|${zone}`);
+      const closed = editorClosed(el);
+      await userEvent.keyboard("{Escape}");
+      await closed;
+      await vi.waitFor(() => expect(editorOf(el)).toBeNull());
+    }
+    const fixed = await mount(routing({ canMakeDefault: false }));
+    expect(cell(fixed.el, "all", "every").querySelector("a")).toBeNull();
+  });
+
   it("All × Every zone shows the default without an editing action in a read-only view", async () => {
     const { el } = await mount(routing({ canMakeDefault: false }));
     const fixed = cell(el, "all", "every");
     expect(fixed.textContent!.trim()).toBe("Kitchen");
-    expect(fixed.querySelector("button")).toBeNull();
+    expect(fixed.querySelector("a, button")).toBeNull();
     const repair = await mount(routing({ defaultStationId: null, canMakeDefault: false }));
     expect(cell(repair.el, "all", "every").textContent!.trim()).toBe("No station");
-    expect(cell(repair.el, "all", "every").querySelector("button")).toBeNull();
+    expect(cell(repair.el, "all", "every").querySelector("a, button")).toBeNull();
   });
 
   it("a server refusal shows beside the field and once in the bottom action message, and retry stays enabled", async () => {
@@ -850,7 +887,7 @@ describe("venue-routing-grid", () => {
     expect(actions.error).toBe(`Drinks, Every zone: ${message}`);
     // Nowhere else: only one cell and the bottom message carry it.
     expect(carryingErrors(el)).toEqual(["c:drinks|every"]);
-    expect(trigger(box).disabled).toBe(false);
+    expect(trigger(box).getAttribute("aria-disabled")).toBeNull();
     await choose(el, box, "Kitchen");
     expect(emitted.changes).toEqual([
       { address, target: { kind: "station", stationId: "kitchen" } },
@@ -1288,7 +1325,7 @@ describe("venue-routing-grid", () => {
         },
       });
 
-    it("makes the whole cell the button, with a warning, a refusal or a repair note under the station", async () => {
+    it("makes the whole cell the link, with a warning, a refusal or a repair note under the station", async () => {
       const { el } = await warned();
       for (const [grid, row, zone] of [
         [el, "c:drinks", "every"],
@@ -1305,7 +1342,7 @@ describe("venue-routing-grid", () => {
 
     it("keeps a cell's row, zone and state off the screen, beside its station, never inside it", async () => {
       const { el } = await warned();
-      const hidden = [...root(el).querySelectorAll<HTMLElement>("button.cell .visually-hidden")];
+      const hidden = [...root(el).querySelectorAll<HTMLElement>("a.cell .visually-hidden")];
       expect(hidden.length).toBeGreaterThan(0);
       for (const span of hidden) {
         expect(span.getBoundingClientRect().width).toBeLessThanOrEqual(1);
@@ -1384,7 +1421,7 @@ describe("venue-routing-grid", () => {
     });
   });
 
-  describe("the cell's button and its editor", () => {
+  describe("the cell's link and its editor", () => {
     const dining = { departmentId: "dining", departmentName: "Dining", colour: "blue" as const };
     const lunch: RoutingPeriod = { id: "lunch", ...dining, name: "Lunch", productIds: ["mojito"] };
     const staff: RoutingPeriod = {
@@ -1426,7 +1463,7 @@ describe("venue-routing-grid", () => {
       };
       const { el } = await mount(model);
       const own = combo(el, "c:drinks", "every")!;
-      expect(own.tagName).toBe("BUTTON");
+      expect(own.tagName).toBe("A");
       expect(shown(own)).toEqual({ text: "Bar", muted: false });
       expect(lines(el, "c:drinks", "every")).toEqual(["Lunch: Kitchen"]);
       await named(own).toHaveAccessibleName(
@@ -1471,7 +1508,7 @@ describe("venue-routing-grid", () => {
             : stored,
         ),
       });
-      /** The button's lines and marks, in the order drawn. */
+      /** The link's lines and marks, in the order drawn. */
       const drawn = (el: RoutingGrid, row: string, zone: string) =>
         [...combo(el, row, zone)!.querySelectorAll(".line, [data-test='period-flag']")].map(
           (node) => `${node.matches(".line") ? "line" : "flag"}: ${node.textContent!.trim()}`,

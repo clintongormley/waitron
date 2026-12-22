@@ -1,6 +1,6 @@
 import { isDashboardPath } from "@waitron/shared";
 import { afterEach, expect, it, vi } from "vitest";
-import { captureAppLinks, leftToBrowser } from "./app-links.js";
+import { captureAppLinks, leftToBrowser, pressLinkOnSpace } from "./app-links.js";
 import { NavigationGuard } from "./navigation-guard.js";
 import "./components/wt-button.js";
 
@@ -224,4 +224,19 @@ it("leftToBrowser is true for another button or any modifier and false for a pla
   expect(leftToBrowser(new MouseEvent("click", { metaKey: true }))).toBe(true);
   expect(leftToBrowser(new MouseEvent("click", { shiftKey: true }))).toBe(true);
   expect(leftToBrowser(new MouseEvent("click", { altKey: true }))).toBe(true);
+});
+
+it.each([
+  ["Space on a link clicks it and stops the page scrolling", " ", "a", true],
+  ["another key on a link does nothing", "Enter", "a", false],
+  ["Space on anything else does nothing", " ", "button", false],
+])("%s", (_name, key, tag, pressed) => {
+  const target = document.createElement(tag);
+  const clicked = vi.fn();
+  target.addEventListener("click", clicked);
+  target.addEventListener("keydown", pressLinkOnSpace);
+  const event = new KeyboardEvent("keydown", { key, cancelable: true });
+  target.dispatchEvent(event);
+  expect(clicked).toHaveBeenCalledTimes(pressed ? 1 : 0);
+  expect(event.defaultPrevented).toBe(pressed);
 });
