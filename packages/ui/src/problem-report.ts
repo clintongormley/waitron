@@ -150,8 +150,11 @@ export class ProblemReportController implements ReactiveController {
       .opener=${this.opener}
       .beforeClose=${this.beforeClose}
       .copy=${copy}
-      @wt-description-change=${(event: CustomEvent<{ value: string }>) => {
+      @wt-description-change=${(event: CustomEvent<{ value: string; afterFailure?: boolean }>) => {
         event.stopPropagation();
+        // The box may already hold the original file under this ID if its reply was lost.
+        if (event.detail.afterFailure && this.snapshot)
+          this.snapshot = { ...this.snapshot, id: crypto.randomUUID() };
         this.description = event.detail.value;
         this.downloadError = "";
         this.draft?.scope.changed();

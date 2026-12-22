@@ -110,7 +110,7 @@ export class WtReportDialog extends LitElement {
   override willUpdate(changed: PropertyValues): void {
     if (!changed.has("open") && !changed.has("cloud")) return;
     this.cloudRequest?.abort();
-    this.localState = undefined;
+    if (changed.has("open") || this.localState !== "saved") this.localState = undefined;
     this.cloudPreview = undefined;
     this.delivery = undefined;
     this.descriptionDelivery = undefined;
@@ -157,6 +157,9 @@ export class WtReportDialog extends LitElement {
       );
       if (signal.aborted) return;
       this.localState = "saved";
+      void this.updateComplete.then(() =>
+        this.renderRoot.querySelector<HTMLElement>('[slot="cancel"]')?.focus(),
+      );
       this.dispatchEvent(
         new CustomEvent("wt-description-saved", {
           detail: { value: description },
@@ -213,9 +216,11 @@ export class WtReportDialog extends LitElement {
 
   private edited(event: CustomEvent<{ value: string }>): void {
     event.stopPropagation();
+    const afterFailure = this.localState === "failed" && event.detail.value !== this.description;
+    if (afterFailure) this.localState = undefined;
     this.dispatchEvent(
       new CustomEvent("wt-description-change", {
-        detail: event.detail,
+        detail: afterFailure ? { ...event.detail, afterFailure } : event.detail,
         bubbles: true,
         composed: true,
       }),
@@ -247,8 +252,8 @@ export class WtReportDialog extends LitElement {
     if (!c) return nothing;
     const invalid = this.validationError !== "",
       ready = !invalid && this.preview !== "";
-    const local = this.open && c.local;
     const saved = this.localState === "saved";
+    const local = this.open && (saved || this.cloud) && c.local;
     const saving = this.localState === "saving";
     const cloudCopy = ((!local || saved) && this.cloudPreview && c.cloud) || undefined;
     const preview = this.preview
@@ -277,17 +282,19 @@ export class WtReportDialog extends LitElement {
       .beforeClose=${this.beforeClose}
       @wt-close=${this.closed}
     >
+      <span class="description-notice" aria-live="polite"
+        >${saved && local ? local.saved : this.validationError}</span
+      >
       ${local ? html`<p>${saved ? nothing : local.scope} ${local.readers}</p>` : html`<p>${cloudCopy ? cloudCopy.scope : c.scope}</p>`}
       ${local ? nothing : cloudAttachment} ${saved ? nothing : html`<p>${c.warning}</p>`}
       ${cloudCopy ? html`<p>${this.cloudPreview?.admin ? cloudCopy.descriptionDirect : cloudCopy.descriptionReview}</p>` : nothing}
       ${
         saved
-          ? this.description
+          ? this.description.trim()
             ? html`<p class="label">${c.description}</p>
                 <p class="words">${this.description}</p>`
             : nothing
           : html`
-              <span class="description-notice" aria-live="polite">${this.validationError}</span>
               <wt-textarea
                 name="problemDescription"
                 ?disabled=${saving}

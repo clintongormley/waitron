@@ -1010,6 +1010,45 @@ describe("saved till reports", () => {
     expect(await (blob.mock.calls[0]![0] as Blob).text()).toBe("file for r1");
   });
 
+  it("explains a removed report and clears the notice on the next read", async () => {
+    visit("/diagnostics/report/r1");
+    const api = stubApi({
+      getSavedReports: vi.fn().mockResolvedValueOnce([report]).mockResolvedValue([]),
+      getSavedReport: vi.fn().mockRejectedValue({ code: "problem_report.not_found" }),
+    });
+    const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", { api });
+    await flush(el);
+    expect(el.shadowRoot!.textContent).toContain(t("problem_report.missing"));
+    expect(q(el, "wt-modal")).toBeNull();
+    await userEvent.click(q(el, "[data-refresh-reports]")!);
+    await flush(el);
+    expect(el.shadowRoot!.textContent).not.toContain(t("problem_report.missing"));
+  });
+
+  it("does not restore a deleted row when an older refresh finishes", async () => {
+    visit("/diagnostics");
+    const late = Promise.withResolvers<(typeof report)[]>();
+    const api = stubApi({
+      getSavedReports: vi.fn().mockResolvedValueOnce([report]).mockReturnValue(late.promise),
+      getSavedReport: async () => ({ text: "saved" }),
+      deleteSavedReport: async () => {},
+    });
+    const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", { api });
+    await flush(el);
+    await userEvent.click(q(el, "[data-refresh-reports]")!);
+    await userEvent.click(
+      q(el, "wt-data-table")!.shadowRoot!.querySelector<HTMLElement>(
+        'a[href="/diagnostics/report/r1"]',
+      )!,
+    );
+    await page.getByRole("button", { name: t("action.delete_dialog"), exact: true }).click();
+    await page.getByRole("button", { name: t("action.delete"), exact: true }).click();
+    await expect.poll(() => location.pathname).toBe("/diagnostics");
+    late.resolve([{ ...report }]);
+    await flush(el);
+    expect(q(el, "wt-data-table")!.shadowRoot!.textContent).not.toContain(report.description);
+  });
+
   it("opens a fresh address, keeps the file on Cancel and removes only the confirmed report", async () => {
     visit("/diagnostics/report/r1");
     const remove = vi.fn().mockResolvedValue(undefined);

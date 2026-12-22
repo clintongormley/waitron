@@ -1129,7 +1129,9 @@ What each element sends, and what its code does not show at a glance:
 - `wt-report-dialog`: give it a stable `beforeClose`. Closing, changing `cloud` or removing the dialog
   cancels its preview, save or send request. For local saving, supply `copy.local`, the
   controller’s `reportId` and `saveProblemReport` on the client. The dialog keeps the file
-  under **Technical details** and offers Cloud delivery only after the save succeeds. `wt-description-change`, `wt-description-saved`,
+  under **Technical details** and offers Cloud delivery only after the save succeeds.
+  The first edit after a failed local save sets `afterFailure` on `wt-description-change`
+  so the controller gives the edited file a fresh ID. The other events are `wt-description-saved`,
   `wt-report-download` — `{ description, preview }`, and `wt-close`, all bubbling and composed.
 - `wt-delete-dialog`: see "Switching off versus deleting". `wt-delete-confirm` — `{ id }`;
   `wt-delete-retry`; `wt-delete-secondary`; `wt-close` for Cancel, Close and Escape, not when the

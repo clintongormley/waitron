@@ -286,6 +286,10 @@ it("offers a local download without a Cloud report preview on an unlinked box", 
       headers: { cookie: venue.staffCookie },
     });
     expect(await answerOf(response)).toEqual({ status: 200, body: { available: false } });
+    const saved = await app.request("/management-api/problem-reports/saved", {
+      headers: { cookie: venue.managerCookie, "sec-fetch-site": "same-origin" },
+    });
+    expect(await answerOf(saved)).toEqual({ status: 200, body: [] });
   });
 });
 

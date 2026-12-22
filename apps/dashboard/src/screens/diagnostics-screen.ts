@@ -325,6 +325,7 @@ export class DiagnosticsScreen extends LitElement {
     try {
       const rows = await this.api.getSavedReports(read.signal);
       if (read.signal.aborted) return;
+      this.missing = false;
       this.reports = rows;
       this.reportFailure = undefined;
       this.#restoreReport();
@@ -347,7 +348,7 @@ export class DiagnosticsScreen extends LitElement {
       this.missing = true;
       void this.#address.clear(id);
     }
-    if (this.selected !== row) this.#select(row);
+    if (this.selected?.reportId !== row?.reportId) this.#select(row);
   }
 
   async #followReport(row: SavedReport) {
@@ -377,7 +378,11 @@ export class DiagnosticsScreen extends LitElement {
         this.fileFailure = undefined;
       }
     } catch (error) {
-      if (!read.signal.aborted) this.fileFailure = { error };
+      if (read.signal.aborted) return;
+      if (codeOf(error) === "problem_report.not_found") {
+        this.#forgetReport(row.reportId);
+        this.missing = true;
+      } else this.fileFailure = { error };
     }
   }
 
@@ -386,13 +391,19 @@ export class DiagnosticsScreen extends LitElement {
     void this.#address.close(id);
   }
 
+  #forgetReport(id: string) {
+    this.#listRequest?.abort();
+    this.loadingReports = false;
+    this.reports = this.reports?.filter((row) => row.reportId !== id);
+    if (this.selected?.reportId === id) this.#closeReport(id);
+  }
+
   async #deleteReport(id: string) {
     if (this.deleting) return;
     this.deleting = true;
     try {
       await this.api.deleteSavedReport(id);
-      this.reports = this.reports?.filter((row) => row.reportId !== id);
-      if (this.selected?.reportId === id) this.#closeReport(id);
+      this.#forgetReport(id);
     } catch (error) {
       if (this.selected?.reportId === id) this.actionError = codeMessage(codeOf(error));
     } finally {

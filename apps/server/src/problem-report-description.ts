@@ -3,11 +3,10 @@ import "./errors.js";
 export const draftLifetime = 30 * 24 * 60 * 60_000;
 
 export function checkedDescription(text: string, local = false): string {
-  if (local && text === "") return "";
   const description = text.replaceAll("\r\n", "\n");
   const bytes = Buffer.from(description, "utf8");
   if (
-    !description.trim() ||
+    (!local && !description.trim()) ||
     [...description].length > 2000 ||
     bytes.length > 8192 ||
     bytes.toString("utf8") !== description ||
@@ -17,5 +16,5 @@ export function checkedDescription(text: string, local = false): string {
     })
   )
     throw new AppError(local ? "problem_report.invalid" : "cloud.request_invalid", {});
-  return description;
+  return description.trim() ? description : "";
 }

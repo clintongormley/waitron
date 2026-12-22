@@ -272,7 +272,7 @@ export const galicianRecovery = {
   "problem_report.readers": "Os responsables e administradores poden lelo.",
   "problem_report.saved": "Informe gardado",
   "problem_report.details": "Detalles técnicos",
-  "problem_report.close": "Pechar",
+  "problem_report.close": "Pecha",
   "problem_report.scope":
     "Garda só a actividade deste navegador nun ficheiro. Non se garda nada no servidor nin se envía a ningures.",
   "problem_report.send": "Envía a Waitron Cloud",

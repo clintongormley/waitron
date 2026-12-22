@@ -27,6 +27,9 @@ it("keeps the first receipt and exact file across restarts and removes expired f
   await expect(restarted.save("till", { ...report, text: "other" })).rejects.toMatchObject({
     code: "problem_report.conflict",
   });
+  await expect(restarted.save("another till", report)).rejects.toMatchObject({
+    code: "problem_report.conflict",
+  });
   expect(await restarted.read(report.reportId)).toBe(report.text);
   await restarted.save("till", { ...report, reportId: randomUUID(), text: "second" });
   await restarted.expire(new Date(100 + 30 * 86400000));

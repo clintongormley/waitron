@@ -306,7 +306,15 @@ it("saves a till preview without Cloud and reserves local review and deletion fo
   const read = await request(manager, item);
   expect(read.headers.get("cache-control")).toBe("no-store");
   expect(await read.json()).toEqual({ text: report.text });
+  writable = false;
+  expect((await request(manager, item + "/delete")).status).toBe(409);
+  expect((await request(manager, item)).status).toBe(200);
+  writable = true;
   expect((await request(manager, item + "/delete")).status).toBe(204);
   expect((await request(manager, item)).status).toBe(404);
   expect(await (await request(manager)).json()).toEqual([]);
+  expect((await save(till, { ...report, reportId: randomUUID(), description: " \n" })).status).toBe(
+    200,
+  );
+  expect(await (await request(manager)).json()).toMatchObject([{ description: "" }]);
 });
