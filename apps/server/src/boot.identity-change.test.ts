@@ -381,6 +381,7 @@ describe("a production start whose chain is filed under another producer", () =>
   });
 
   it("with a note and the time service synchronised, opens a new installation before the listener, deletes the note and sells under it", async () => {
+    inMinute(0);
     const stateDir = await newStateDir();
     const producer = await noteTheOtherProducer(stateDir);
     const before = installations();
@@ -457,6 +458,7 @@ describe("a production start whose chain is filed under another producer", () =>
   });
 });
 
+// Each case that opens an installation needs its own minute.
 const middleOfMinute = (nth: number) => (firstMinute + nth) * 60_000 + 30_000;
 function inMinute(nth: number): void {
   readClockAs(middleOfMinute(nth));
