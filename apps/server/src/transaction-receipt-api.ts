@@ -1,6 +1,7 @@
 import type { Hono } from "hono";
 import { and, eq } from "drizzle-orm";
 import {
+  invoiceDeliveries,
   isReceiptPrinter,
   printers,
   printJobs,
@@ -31,7 +32,7 @@ import {
   switchToReceipt,
 } from "./invoice-delivery-actions.js";
 import { readInvoiceDeliveryState } from "./invoice-delivery-status.js";
-import { isRestoredAdvance, owesRestoredAdvance } from "./receipt-undelivered.js";
+import { isUndeliveredAdvance, owesUndeliveredAdvance } from "./receipt-undelivered.js";
 import { canEmailInvoice } from "./invoice-email-contact.js";
 import { deliversAsFullInvoice } from "./invoice-selection.js";
 import { resendInvoicePrintJob } from "./invoice-print.js";
@@ -73,6 +74,17 @@ async function emailsFromFindABill(
     .where(eq(saleReissues.invoiceSaleId, sale.id));
   return reissue !== undefined;
 }
+async function deliveryRequested(
+  tx: Transaction,
+  id: string,
+  requestKey: string,
+): Promise<boolean> {
+  const [made] = await tx
+    .select({ id: invoiceDeliveries.id })
+    .from(invoiceDeliveries)
+    .where(and(eq(invoiceDeliveries.saleId, id), eq(invoiceDeliveries.requestKey, requestKey)));
+  return made !== undefined;
+}
 function parsedId(value: string): string {
   if (!isUuid(value)) throw new AppError("sale.not_found", { saleId: value });
   return value.toLowerCase();
@@ -109,14 +121,17 @@ export function mountTransactionReceiptApi(
     return sale;
   }
 
-  /** Email may also carry a simplified invoice, so its routes here check the document first. */
+  /** Email may also carry a simplified invoice, so its routes here check the document first. The
+   * `requestKey` of a delivery already made passes, so its repeat is answered once it has gone. */
   async function emailableSale(
     tx: Transaction,
     session: Parameters<typeof checkZones>[1],
     id: string,
+    requestKey: string,
   ): Promise<string> {
     const sale = await orderlessSale(tx, session, id);
-    if (await owesRestoredAdvance(tx, id)) return id;
+    if (await owesUndeliveredAdvance(tx, id)) return id;
+    if (await deliveryRequested(tx, id, requestKey)) return id;
     if (!deliversAsFullInvoice(sale))
       throw new AppError("invoice_delivery.full_invoice_required", {});
     if (!(await emailsFromFindABill(tx, sale)))
@@ -142,7 +157,7 @@ export function mountTransactionReceiptApi(
     options: { withEmail: boolean; includeInvoiceRecipientEmail?: boolean },
   ) {
     const state = await readInvoiceDeliveryState(tx, id, {
-      includeSimplifiedEmail: await isRestoredAdvance(tx, id),
+      includeSimplifiedEmail: await isUndeliveredAdvance(tx, id),
       emailAvailable: options.withEmail
         ? async (sale) =>
             canEmailInvoice(tx, { kind: "sale", saleId: sale.id }, await readEmailTransport(tx))
@@ -169,7 +184,8 @@ export function mountTransactionReceiptApi(
     canDeliverInvoice: boolean,
   ) {
     const state = await readState(tx, session, sale.id, {
-      withEmail: (await emailsFromFindABill(tx, sale)) || (await owesRestoredAdvance(tx, sale.id)),
+      withEmail:
+        (await emailsFromFindABill(tx, sale)) || (await owesUndeliveredAdvance(tx, sale.id)),
       includeInvoiceRecipientEmail: canDeliverInvoice,
     });
     const { current } = state.status;
@@ -340,7 +356,7 @@ export function mountTransactionReceiptApi(
       if (body.medium === "email") {
         const recipient = requireRecipient(body.recipient);
         const attempt = await withTransaction(deps.db, async (tx) =>
-          requestEmailDelivery(tx, await emailableSale(tx, session, id), {
+          requestEmailDelivery(tx, await emailableSale(tx, session, id, requestKey), {
             requestKey,
             personId: session.personId,
             recipient,
@@ -388,11 +404,16 @@ export function mountTransactionReceiptApi(
       const body = await readJsonBody<{ requestKey?: unknown }>(c);
       const requestKey = requireBodyUuid(body.requestKey, "requestKey");
       const attempt = await withTransaction(deps.db, async (tx) =>
-        retryEmailDelivery(tx, await emailableSale(tx, session, id), c.req.param("deliveryId"), {
-          requestKey,
-          personId: session.personId,
-          transport: async () => (await deps.invoiceEmailAvailable?.(tx)) === true,
-        }),
+        retryEmailDelivery(
+          tx,
+          await emailableSale(tx, session, id, requestKey),
+          c.req.param("deliveryId"),
+          {
+            requestKey,
+            personId: session.personId,
+            transport: async () => (await deps.invoiceEmailAvailable?.(tx)) === true,
+          },
+        ),
       );
       return c.json(attempt);
     }),
@@ -460,7 +481,10 @@ export function mountTransactionReceiptApi(
           });
           if (!duplicate) return;
           copy = job;
-        } else if (ticket.corrects?.replacement === true || (await owesRestoredAdvance(tx, id))) {
+        } else if (
+          ticket.corrects?.replacement === true ||
+          (await owesUndeliveredAdvance(tx, id))
+        ) {
           const original = await enqueueOriginalReceipt(tx, cfg, ticket, id, {
             printers: async () => printer,
             personId: session.personId,

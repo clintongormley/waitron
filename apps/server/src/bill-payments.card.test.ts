@@ -1606,130 +1606,146 @@ it("Find a bill keeps the pending reader flag when a restored card covers the bi
   );
 });
 
-it.each(["print", "email", "later restore", "printer assigned", "final print", "final email"])(
-  "restored card original — %s",
-  async (action) => {
-    for (const department of await inTx(venue, (tx) => tx.select().from(departments)))
-      await seedDepartmentReceipt(venue.db, department.id, {
-        operationDescription: "Dining",
-        email: "dining@example.test",
-      });
-    const bill = await tabWithDishes("Seafood rice");
-    const till = eq(devices.id, venue.device2Id);
-    const [device] = await venue.db.select().from(devices).where(till);
+it.each([
+  "print",
+  "email",
+  "later restore",
+  "later restore, then email",
+  "printer assigned",
+  "printer switched off, then email",
+  "final print",
+  "final email",
+])("restored card original — %s", async (action) => {
+  const laterRestore = action.startsWith("later restore");
+  for (const department of await inTx(venue, (tx) => tx.select().from(departments)))
+    await seedDepartmentReceipt(venue.db, department.id, {
+      operationDescription: "Dining",
+      email: "dining@example.test",
+    });
+  const bill = await tabWithDishes("Seafood rice");
+  const till = eq(devices.id, venue.device2Id);
+  const [device] = await venue.db.select().from(devices).where(till);
+  onTestFinished(async () => {
+    await venue.db.update(devices).set({ receiptPrinterId: device!.receiptPrinterId }).where(till);
+  });
+  const onPrintingTill = action.startsWith("printer");
+  if (action.startsWith("printer switched off")) {
+    const switched = (active: boolean) =>
+      venue.db.update(printers).set({ active }).where(eq(printers.id, device!.receiptPrinterId!));
+    await switched(false);
     onTestFinished(async () => {
-      await venue.db
-        .update(devices)
-        .set({ receiptPrinterId: device!.receiptPrinterId })
-        .where(till);
+      await switched(true);
     });
-    if (action !== "printer assigned")
-      await venue.db
-        .update(devices)
-        .set({ receiptPrinterId: null })
-        .where(eq(devices.id, venue.device2Id));
-    const app = venue.appWith({ invoiceEmailAvailable: async () => true });
-    if (action.startsWith("final")) {
-      const card = await strandedPending(venue, bill, 3500);
-      await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
-      expect((await attest(bill, card)).json).toEqual({
-        outcome: "received",
-        invoiceNumber: expect.any(String),
-      });
-      const base = "/api/sales/" + bill;
-      if (action === "final email") {
-        expect(
-          (
-            await send(app, venue.cookie, "POST", base + "/deliveries", {
-              medium: "email",
-              recipient: "guest@example.org",
-              requestKey: randomUUID(),
-            })
-          ).json,
-        ).toMatchObject({ medium: "email", designation: "original", status: "queued" });
-      } else {
-        const jobs = () =>
-          venue.db.all(
-            sql`select j.receipt_copy from print_jobs j join sales s on s.id=j.sale_id where s.working_order_id=${bill} and j.kind='document'`,
-          );
-        expect(jobs()).toEqual([]);
-        expect(
-          (await send(app, venue.cookie, "POST", base + "/receipt", { ifOwed: true })).status,
-        ).toBe(200);
-        expect(jobs()).toEqual([{ receipt_copy: 0 }]);
-      }
-      return;
-    }
-    const id = await strandedPending(
-      venue,
-      bill,
-      500,
-      0,
-      action === "printer assigned" ? { deviceId: venue.deviceId } : undefined,
-      true,
-    );
-    if (action !== "later restore") {
-      await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
-      expect((await attest(bill, id)).json).toMatchObject({ outcome: "received" });
-    }
-    const saleId = await inTx(venue, async (tx) => {
-      if (action === "later restore")
-        await completeBillPayment(
-          tx,
-          { ...venue, admission: testTradingAdmission(), log: () => {} },
-          venue.cfg,
-          id,
-          venue.clock.now().instant,
-          {
-            attestation: { attestedBy: venue.operatorId, note: "Confirmed" },
-            datedByLatestAcceptance: true,
-          },
+  }
+  if (!onPrintingTill)
+    await venue.db
+      .update(devices)
+      .set({ receiptPrinterId: null })
+      .where(eq(devices.id, venue.device2Id));
+  const app = venue.appWith({ invoiceEmailAvailable: async () => true });
+  if (action.startsWith("final")) {
+    const card = await strandedPending(venue, bill, 3500);
+    await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+    expect((await attest(bill, card)).json).toEqual({
+      outcome: "received",
+      invoiceNumber: expect.any(String),
+    });
+    const base = "/api/sales/" + bill;
+    if (action === "final email") {
+      expect(
+        (
+          await send(app, venue.cookie, "POST", base + "/deliveries", {
+            medium: "email",
+            recipient: "guest@example.org",
+            requestKey: randomUUID(),
+          })
+        ).json,
+      ).toMatchObject({ medium: "email", designation: "original", status: "queued" });
+    } else {
+      const jobs = () =>
+        venue.db.all(
+          sql`select j.receipt_copy from print_jobs j join sales s on s.id=j.sale_id where s.working_order_id=${bill} and j.kind='document'`,
         );
-      const [advance] = await tx
-        .select()
-        .from(billAdvances)
-        .where(eq(billAdvances.billPaymentId, id));
-      const saleId = advance!.advanceSaleId;
-      if (action === "later restore") await leaveOpenBillsForStaffTx(tx, "restore");
+      expect(jobs()).toEqual([]);
+      expect(
+        (await send(app, venue.cookie, "POST", base + "/receipt", { ifOwed: true })).status,
+      ).toBe(200);
+      expect(jobs()).toEqual([{ receipt_copy: 0 }]);
+    }
+    return;
+  }
+  const id = await strandedPending(
+    venue,
+    bill,
+    500,
+    0,
+    onPrintingTill ? { deviceId: venue.deviceId } : undefined,
+    true,
+  );
+  let confirmed: Record<string, unknown> | undefined;
+  if (!laterRestore) {
+    await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+    confirmed = (await attest(bill, id)).json;
+    expect(confirmed).toMatchObject({ outcome: "received" });
+  }
+  const saleId = await inTx(venue, async (tx) => {
+    if (laterRestore)
+      await completeBillPayment(
+        tx,
+        { ...venue, admission: testTradingAdmission(), log: () => {} },
+        venue.cfg,
+        id,
+        venue.clock.now().instant,
+        {
+          attestation: { attestedBy: venue.operatorId, note: "Confirmed" },
+          datedByLatestAcceptance: true,
+        },
+      );
+    const [advance] = await tx
+      .select()
+      .from(billAdvances)
+      .where(eq(billAdvances.billPaymentId, id));
+    const saleId = advance!.advanceSaleId;
+    if (laterRestore) await leaveOpenBillsForStaffTx(tx, "restore");
 
-      return saleId;
-    });
-    if (action === "printer assigned") {
-      expect(
-        venue.db.all(sql`select receipt_copy from print_jobs where sale_id=${saleId}`),
-      ).toEqual([{ receipt_copy: 0 }]);
-      expect(
-        venue.db.all(sql`select medium from invoice_deliveries where sale_id=${saleId}`),
-      ).toEqual([]);
-      return;
-    }
-    const base = "/api/transactions/" + saleId;
-    const email = () =>
-      send(app, venue.cookie, "POST", base + "/deliveries", {
-        medium: "email",
-        recipient: "guest@example.org",
-        requestKey: randomUUID(),
-      });
-    if (action === "email") {
-      expect((await send(app, venue.cookie, "GET", base + "/receipt-print")).json).toMatchObject({
-        status: "not_queued",
-      });
-      expect((await send(app, venue.cookie, "GET", base + "/deliveries")).json).toMatchObject({
-        actions: { email: expect.any(Object) },
-      });
-      expect((await email()).json).toMatchObject({
-        medium: "email",
-        designation: "original",
-        status: "queued",
-      });
-      return;
-    }
-    expect((await send(app, venue.cookie, "POST", base + "/reprint", {})).status).toBe(200);
+    return saleId;
+  });
+  if (confirmed !== undefined)
+    expect(confirmed.advanceSaleId).toBe(action === "printer assigned" ? undefined : saleId);
+  if (action === "printer assigned") {
     expect(venue.db.all(sql`select receipt_copy from print_jobs where sale_id=${saleId}`)).toEqual([
-      { receipt_copy: action === "print" ? 0 : 1 },
+      { receipt_copy: 0 },
     ]);
-    if (action === "print")
-      await venue.db.update(printJobs).set({ status: "done" }).where(eq(printJobs.saleId, saleId));
-    expect((await email()).json.code).toBe("invoice_delivery.full_invoice_required");
-  },
-);
+    expect(
+      venue.db.all(sql`select medium from invoice_deliveries where sale_id=${saleId}`),
+    ).toEqual([]);
+    return;
+  }
+  const base = "/api/transactions/" + saleId;
+  const email = () =>
+    send(app, venue.cookie, "POST", base + "/deliveries", {
+      medium: "email",
+      recipient: "guest@example.org",
+      requestKey: randomUUID(),
+    });
+  if (action.endsWith("email")) {
+    expect((await send(app, venue.cookie, "GET", base + "/receipt-print")).json).toMatchObject({
+      status: "not_queued",
+    });
+    expect((await send(app, venue.cookie, "GET", base + "/deliveries")).json).toMatchObject({
+      actions: { email: expect.any(Object) },
+    });
+    expect((await email()).json).toMatchObject({
+      medium: "email",
+      designation: "original",
+      status: "queued",
+    });
+    return;
+  }
+  expect((await send(app, venue.cookie, "POST", base + "/reprint", {})).status).toBe(200);
+  expect(venue.db.all(sql`select receipt_copy from print_jobs where sale_id=${saleId}`)).toEqual([
+    { receipt_copy: 0 },
+  ]);
+  await venue.db.update(printJobs).set({ status: "done" }).where(eq(printJobs.saleId, saleId));
+  expect((await email()).json.code).toBe("invoice_delivery.full_invoice_required");
+});

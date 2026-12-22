@@ -63,6 +63,7 @@ import {
   reportInvoicePrintJob,
   resendInvoicePrintJob,
 } from "./invoice-print.js";
+import { recordReceiptUndelivered } from "./receipt-undelivered.js";
 import { decodeTicket } from "./testing/decode-ticket.js";
 import { seedReissuedReceipt } from "./testing/reissued-receipt.js";
 import { RECEIPT_OUT_OF_DATE, saleReceiptLayout } from "./receipt-print.js";
@@ -791,6 +792,27 @@ it("the new delivery paths refuse order-linked sales and simplified invoices wit
   }
   expect(await snapshot()).toEqual(before);
   expect(await jobs()).toEqual(printed);
+});
+it("refuses to email a receipt listed as not delivered that belongs to no bill, writing nothing", async () => {
+  const id = await billlessSale(venue);
+  await inTx(venue, (tx) => recordReceiptUndelivered(tx, id, venue.operatorId));
+  const rows = () =>
+    inTx(venue, (tx) =>
+      tx.select().from(invoiceDeliveries).where(eq(invoiceDeliveries.saleId, id)),
+    );
+  const before = await rows();
+  expect(before).toMatchObject([{ medium: "receipt", status: "failed" }]);
+  const path = `/api/transactions/${id}/deliveries`;
+  const refused = { status: 409, json: { code: "invoice_delivery.full_invoice_required" } };
+  expect(await send(venue.app, venue.cookie, "GET", path)).toMatchObject(refused);
+  expect(
+    await send(venue.app, venue.cookie, "POST", path, {
+      medium: "email",
+      recipient: "ana@example.com",
+      requestKey: randomUUID(),
+    }),
+  ).toMatchObject(refused);
+  expect(await rows()).toEqual(before);
 });
 it("orderless writes require device proof while reads and handover need no print capability", async () => {
   const id = (
