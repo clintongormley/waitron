@@ -6,10 +6,18 @@ import {
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
-import type { FirstReadView } from "../state/first-read.js";
+import type { FirstReadStage, FirstReadView } from "../state/first-read.js";
 import { serverConnectionNotice } from "./server-connection-notice.js";
 
 const tillReadStyles = css`
+  .field-loading.first-content-read {
+    min-block-size: var(--wt-field-height);
+  }
+
+  .field-loading wt-placeholder {
+    block-size: var(--wt-field-height);
+  }
+
   .first-floor-read {
     position: relative;
     display: flex;
@@ -183,6 +191,12 @@ const tillReadStyles = css`
 `;
 
 export const firstReadNoticeStyles = [noticeStyles, tillReadStyles, emptyReadMessageStyles];
+
+export const fieldLoading = (view: FirstReadStage | "quiet") =>
+  html`<div class="first-content-read field-loading" role="status" aria-label=${t("login.loading")}>
+    ${view === "quiet" ? nothing : html`<wt-placeholder></wt-placeholder>`}
+    ${renderFirstReadNotice(view, readStateCopy(currentLocale()))}
+  </div>`;
 
 export function firstReadNotice(
   view: FirstReadView,

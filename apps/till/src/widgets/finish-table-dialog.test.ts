@@ -815,8 +815,12 @@ it.each([
   },
 );
 
-it("shows loading shapes during a slow first reasons read", async () => {
+it("reserves one field from the start of a slow first reasons read", async () => {
   const el = await mount({ reasons: null, reasonsLoading: true });
+  const height = () => root(el).querySelector('[role="status"]')!.getBoundingClientRect().height;
+  expect.soft(height()).toBe(56);
   await expect.poll(() => root(el).querySelector("wt-placeholder")).not.toBeNull();
+  expect.soft(height()).toBe(56);
+  expect(root(el).querySelectorAll("wt-placeholder")).toHaveLength(1);
   expect(root(el).querySelector("[data-first-read-retry]")).toBeNull();
 });

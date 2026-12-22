@@ -753,12 +753,12 @@ export const hoursViewGalician: Record<keyof typeof hoursViewEnglish, string> = 
 };
 
 export const galicianScheduleWords = {
-  shiftsEmpty: "Non tes próximas quendas",
+  shiftsEmpty: "Non tes próximas quendas.",
   shiftTimeUnavailable: "Horario da quenda non dispoñible",
   coverTitle: "Ofrece unha quenda a alguén do equipo",
   coverColleague: "Ofrece a",
   coverSubmit: "Pide un cambio",
-  absencesEmpty: "Non tes ausencias rexistradas",
+  absencesEmpty: "Non tes ausencias rexistradas.",
   absenceToBeforeFrom: "O último día ten que ser igual ou posterior ao primeiro.",
 };
 

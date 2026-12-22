@@ -1,3 +1,4 @@
+import { transferChoices } from "./transfer-choices.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { READ_LIMIT_MS } from "../api/till-request.js";
@@ -145,6 +146,10 @@ export class TillDepartmentTransfers extends LitElement {
       }
       section > .first-read-notice {
         margin-block-start: var(--wt-space-4);
+      }
+      [data-refresh-detail] {
+        --wt-tap-min: var(--wt-form-actions-button-height, inherit);
+        --wt-action-font-size: var(--wt-form-actions-button-font-size, inherit);
       }
       .choices {
         margin-block-end: var(--wt-space-2);
@@ -743,25 +748,7 @@ export class TillDepartmentTransfers extends LitElement {
               ${detail.outstandingWork.length === 0 ? emptyReadMessage(t("department_transfer.no_work")) : nothing}
             `
       }
-      ${
-        detail === undefined
-          ? nothing
-          : this.action
-            ? this.#actionForm()
-            : html`<div class="choices">
-                <wt-form-actions
-                  ><wt-button slot="start" data-accept @click=${() => this.#begin("accept")}
-                    >${t("department_transfer.accept")}</wt-button
-                  ><wt-button
-                    slot="start"
-                    data-decline
-                    variant="secondary"
-                    @click=${() => this.#begin("decline")}
-                    >${t("department_transfer.decline")}</wt-button
-                  ></wt-form-actions
-                >
-              </div>`
-      }
+      ${detail === undefined ? nothing : this.action ? this.#actionForm() : transferChoices((action) => this.#begin(action))}
       ${
         this.action || this.failure
           ? nothing

@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { mountWidget, cleanupWidgets } from "./test-helpers.js";
+import { mountWidget, cleanupWidgets, sizeActionsAsTheTill } from "./test-helpers.js";
 import { TillApi } from "../api/client.js";
 import { TillDepartmentTransfers } from "./department-transfers.js";
 import type { DepartmentTransferDetail } from "../api/department-transfers-api.js";
@@ -92,8 +92,14 @@ it.each([
     expect(heading.compareDocumentPosition(root.querySelector("[data-incoming]")!)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
+    sizeActionsAsTheTill(el);
     const accept = root.querySelector("[data-accept]")!.getBoundingClientRect();
     const decline = root.querySelector("[data-decline]")!.getBoundingClientRect();
+    expect([
+      accept.height,
+      decline.height,
+      root.querySelector("[data-refresh-detail]")!.getBoundingClientRect().height,
+    ]).toEqual([52, 52, 52]);
     expect(accept.left).toBe(
       root.querySelector("[data-refresh-detail]")!.getBoundingClientRect().left,
     );

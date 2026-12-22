@@ -2,7 +2,7 @@ import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { reasonPicker, voidReasons } from "./reason-picker.js";
-import { firstReadNoticeStyles } from "./first-read-notice.js";
+import { fieldLoading, firstReadNoticeStyles } from "./first-read-notice.js";
 import type { FailedReadView } from "../state/first-read.js";
 import { addDecimal, compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import {
@@ -43,7 +43,6 @@ export class TillFinishTableDialog extends LitElement {
     tickStyles,
     firstReadNoticeStyles,
     FirstListRead.styles,
-    FirstListRead.insideCardStyles,
     fieldFeedbackStyles,
     css`
       .body,
@@ -452,9 +451,7 @@ export class TillFinishTableDialog extends LitElement {
         ${this.refundAtTill ? html`<p data-refund-at-till>${t("cancel_item.refund_at_till")}</p>` : nothing}
         ${
           this.#loadingReasons()
-            ? html`<div role="status" aria-label=${t("login.loading")}>
-                ${this.#reasonRead.render()}
-              </div>`
+            ? fieldLoading(this.#reasonRead.view)
             : reasonPicker({
                 reasons: this.reasons,
                 reasonsLoading: this.reasonsLoading,
