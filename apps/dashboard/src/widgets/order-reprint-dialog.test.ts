@@ -74,6 +74,30 @@ it.each(["ca-ES", "ca-ES-valencia"])("shows the bill number mid-sentence in %s",
   expect(el.shadowRoot!.textContent).toContain("Compte núm. 12, factura A/12");
 });
 
+it.each([
+  ["en-GB", "F2"],
+  ["es-ES", "F2"],
+  ["ca-ES", "F2"],
+  ["ca-ES-valencia", "F2"],
+  ["gl-ES", "F2"],
+  ["en-GB", "F1"],
+] as const)(
+  "names only the invoice of a sale with no order in %s (%s)",
+  async (locale, invoiceType) => {
+    setLocale(locale);
+    const api = {
+      getOrderPrinters: vi.fn().mockResolvedValue([]),
+      getOrder: vi.fn().mockResolvedValue({ deliveries: null }),
+      liveData: new LiveData(),
+    } as unknown as DashboardApi;
+    const { el } = await mountWidget<OrderReprintDialog>("dashboard-order-reprint-dialog", {
+      api,
+      row: { ...row, kind: "sale", id: "sale-1", orderNumber: null, invoiceType },
+    });
+    expect(el.shadowRoot!.querySelector("wt-dialog > p")!.textContent!.trim()).toBe("A/12");
+  },
+);
+
 it("prints a duplicate on the selected printer and says where it went", async () => {
   setLocale("en-GB");
   const api = {

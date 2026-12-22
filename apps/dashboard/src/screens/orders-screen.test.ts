@@ -10,7 +10,7 @@ import {
   openCustomDates,
 } from "../widgets/test-helpers.js";
 import { es } from "../i18n/strings.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
 import type {
   OrderDeliveryAttempt,
@@ -1694,6 +1694,48 @@ describe("dashboard Orders", () => {
     expect(
       table.shadowRoot!.querySelector('td:last-child wt-icon[name="chevron-right"]'),
     ).not.toBeNull();
+  });
+
+  it("prints the receipt of a sale with no order from its window, naming only its invoice", async () => {
+    const row: OrderRowDto = {
+      ...ROW,
+      kind: "sale",
+      id: "sale-only",
+      saleId: "sale-only",
+      orderNumber: null,
+      label: null,
+      invoiceType: "F2",
+    };
+    const getOrder = vi.fn().mockResolvedValue({ ...fullDetail(row), deliveries: null });
+    const api = stubApi({
+      listOrdersPage: vi.fn().mockResolvedValue({ ...PAGE, rows: [row] }),
+      getOrder,
+    });
+    api.background.getOrder = getOrder;
+    const { el } = await loaded(api);
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    expect(table.shadowRoot!.querySelector("wt-row-actions")).toBeNull();
+    table.shadowRoot!.querySelector<HTMLElement>("tbody a")!.click();
+    const opened = el.shadowRoot!.querySelector("dashboard-order-detail-dialog")!;
+    const print = () =>
+      [...opened.shadowRoot!.querySelectorAll<HTMLElement>("wt-button")].find(
+        (button) => button.textContent!.trim() === t("orders.print_document.title_dialog"),
+      );
+    await vi.waitFor(() => expect(print()).toBeDefined());
+
+    print()!.click();
+
+    const picker = el.shadowRoot!.querySelector("dashboard-order-reprint-dialog")!;
+    await vi.waitFor(() => expect(picker.row?.id).toBe("sale-only"));
+    expect(picker.mode).toBe("receipt");
+    expect(picker.shadowRoot!.querySelector("wt-dialog > p")!.textContent!.trim()).toBe(
+      row.invoiceNumber,
+    );
+    const send = () => picker.shadowRoot!.querySelector<HTMLElement>("[data-test=print]")!;
+    await vi.waitFor(() => expect(send().hasAttribute("disabled")).toBe(false));
+    send().click();
+    await vi.waitFor(() => expect(api.reprintOrder).toHaveBeenCalledWith("sale-only", "printer-1"));
   });
 
   it.each([390, 1440])(

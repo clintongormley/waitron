@@ -7,7 +7,6 @@ import {
   isReceiptPrinter,
   printers,
   receiptReprints,
-  sales,
   withTransaction,
   type Database,
   type Transaction,
@@ -45,6 +44,7 @@ import {
 import type { TradingContext } from "./trading-context.js";
 import type { Logger } from "./logger.js";
 import { reprintOrderReceipt } from "./orders-reprint.js";
+import { saleOfOrder } from "./orders-sale.js";
 import { readInvoiceForDownload } from "./orders-invoice-pdf.js";
 import { renderInvoicePdf } from "./invoice-pdf.js";
 import { assertDeviceCapability } from "./device-session.js";
@@ -177,22 +177,18 @@ export function mountOrdersApi(app: Hono, deps: OrdersApiDeps, log: Logger): voi
       return false;
     });
 
-  /** The sale filed for bill `id`, once the session's person holds `report.export`. */
+  /** The sale {@link saleOfOrder} finds for `id`, once the session's person holds `report.export`. */
   const exportableSale = async (
     tx: Transaction,
     sessionId: string,
     id: string,
-  ): Promise<{ saleId: string; personId: string }> => {
+  ): Promise<{ saleId: string; workingOrderId: string | null; personId: string }> => {
     const { authorizedBy } = await authorizeManager(tx, {
       managementSessionId: sessionId,
       permission: "report.export",
     });
-    const [sale] = await tx
-      .select({ id: sales.id })
-      .from(sales)
-      .where(eq(sales.workingOrderId, id));
-    if (sale === undefined) throw new AppError("working_order.not_found", { workingOrderId: id });
-    return { saleId: sale.id, personId: authorizedBy };
+    const { id: saleId, workingOrderId } = await saleOfOrder(tx, id);
+    return { saleId, workingOrderId, personId: authorizedBy };
   };
 
   /** Finished bills outside today's business day require `report.view`. */
@@ -334,7 +330,11 @@ export function mountOrdersApi(app: Hono, deps: OrdersApiDeps, log: Logger): voi
         const recipient = body.recipient.trim();
         const transport = await deps.invoiceEmailAvailable();
         const attempt = await withTransaction(deps.db, async (tx) => {
-          const { saleId: ownSaleId, personId } = await exportableSale(tx, sessionId, id);
+          const {
+            saleId: ownSaleId,
+            workingOrderId,
+            personId,
+          } = await exportableSale(tx, sessionId, id);
           const email = (saleId: string) =>
             requestEmailDelivery(tx, saleId, {
               requestKey,
@@ -342,7 +342,12 @@ export function mountOrdersApi(app: Hono, deps: OrdersApiDeps, log: Logger): voi
               recipient,
               transport: () => Promise.resolve(transport),
             });
-          const { documents, owedEarlier } = await billDocumentsOf(tx, id, ownSaleId, requestKey);
+          const { documents, owedEarlier } = await billDocumentsOf(
+            tx,
+            workingOrderId,
+            ownSaleId,
+            requestKey,
+          );
           const [version, ...corrections] = documents;
           const attempt = await email(version!);
           for (const saleId of corrections) await email(saleId);
@@ -355,12 +360,7 @@ export function mountOrdersApi(app: Hono, deps: OrdersApiDeps, log: Logger): voi
       await assertDeviceCapability(deps, c, "print-receipt", "invoice_delivery");
       const attempt = await withTransaction(deps.db, async (tx) => {
         const personId = await visibleOrderPerson(tx, sessionId, id);
-        const [sale] = await tx
-          .select({ id: sales.id })
-          .from(sales)
-          .where(eq(sales.workingOrderId, id));
-        if (sale === undefined)
-          throw new AppError("working_order.not_found", { workingOrderId: id });
+        const sale = await saleOfOrder(tx, id);
         const print = ({ saleId, readTicket }: ReceiptCopy) =>
           requestPrintDelivery(
             tx,
@@ -379,7 +379,7 @@ export function mountOrdersApi(app: Hono, deps: OrdersApiDeps, log: Logger): voi
           deps.backend,
           tx,
           deps.tradingContext,
-          id,
+          sale.workingOrderId,
           sale.id,
           requestKey,
         );

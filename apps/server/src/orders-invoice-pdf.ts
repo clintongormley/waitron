@@ -7,6 +7,7 @@ import { AppError, deviceOrigin } from "@waitron/shared";
 import { readInvoiceDocument, readReceiptEmailDocument } from "./invoice-document.js";
 import { renderInvoicePdf } from "./invoice-pdf.js";
 import { DEFAULT_PRINTER, layOutSaleReceipt, resolveReceiptPrinter } from "./receipt-print.js";
+import { saleOfOrder } from "./orders-sale.js";
 import { renderTicketPdf, ticketDrawing, type TicketDrawing } from "./ticket-pdf.js";
 import type { ReceiptDocumentInput } from "./receipt-document.js";
 import type { TradingContext } from "./trading-context.js";
@@ -17,24 +18,24 @@ export function invoicePdfFileName(code: string, number: number): string {
   return `${code.replace(/[^A-Za-z0-9_.-]/g, "_")}-${number}.pdf`;
 }
 
-/** The bill's full invoice as a duplicate, with the download recorded; writes no delivery row. */
+/** The full invoice of the sale {@link saleOfOrder} finds, as a duplicate, with the download recorded; writes no delivery row. */
 export async function readInvoiceForDownload(
   tx: Transaction,
   deps: { backend: FiscalBackend; tradingContext: TradingContext },
-  billId: string,
+  orderId: string,
   personId: string,
 ): Promise<{ document: ReceiptDocumentInput; fileName: string }> {
+  const { id: saleId } = await saleOfOrder(tx, orderId);
+  const document = await readInvoiceDocument(deps.backend, tx, deps.tradingContext, saleId);
+  await recordDownload(tx, saleId, personId);
   const [sale] = await tx
-    .select({ id: sales.id, code: invoiceSeries.code, number: sales.invoiceNumber })
+    .select({ code: invoiceSeries.code, number: sales.invoiceNumber })
     .from(sales)
     .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
-    .where(eq(sales.workingOrderId, billId));
-  if (sale === undefined) throw new AppError("working_order.not_found", { workingOrderId: billId });
-  const document = await readInvoiceDocument(deps.backend, tx, deps.tradingContext, sale.id);
-  await recordDownload(tx, sale.id, personId);
+    .where(eq(sales.id, saleId));
   return {
     document: { ...document, duplicate: true },
-    fileName: invoicePdfFileName(sale.code, sale.number),
+    fileName: invoicePdfFileName(sale!.code, sale!.number),
   };
 }
 

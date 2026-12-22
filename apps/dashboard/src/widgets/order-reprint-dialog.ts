@@ -313,15 +313,17 @@ export class OrderReprintDialog extends LitElement {
         this.row
           ? html`<p>
               ${
-                this.row.orderNumber === null
-                  ? fill("orders.reprint.bill", {
-                      bill: this.row.label ?? "",
-                      invoice: invoiceNumber,
-                    })
-                  : fill("orders.reprint.numbered_bill", {
-                      number: String(this.row.orderNumber),
-                      invoice: invoiceNumber,
-                    })
+                this.row.kind === "sale"
+                  ? invoiceNumber
+                  : this.row.orderNumber === null
+                    ? fill("orders.reprint.bill", {
+                        bill: this.row.label ?? "",
+                        invoice: invoiceNumber,
+                      })
+                    : fill("orders.reprint.numbered_bill", {
+                        number: String(this.row.orderNumber),
+                        invoice: invoiceNumber,
+                      })
               }
             </p>`
           : nothing

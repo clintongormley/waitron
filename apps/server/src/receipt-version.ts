@@ -91,7 +91,7 @@ export type BillDocuments<D> = { documents: D[]; owedEarlier: D[] };
  */
 export async function billDocumentsOf(
   tx: Transaction,
-  workingOrderId: string,
+  workingOrderId: string | null,
   saleId: string,
   requestKey?: string,
 ): Promise<BillDocuments<SaleId>> {
@@ -100,12 +100,12 @@ export async function billDocumentsOf(
 
 async function documentsOf(
   tx: Transaction,
-  workingOrderId: string,
+  workingOrderId: string | null,
   saleId: string,
   requestKey: string | undefined,
   readOwed: boolean,
 ): Promise<BillDocuments<SaleId>> {
-  if (!(await wasReopened(tx, workingOrderId)))
+  if (workingOrderId === null || !(await wasReopened(tx, workingOrderId)))
     return { documents: [brandSaleId(saleId)], owedEarlier: [] };
   return reopenedDocumentsOf(tx, saleId, requestKey, readOwed);
 }
@@ -219,7 +219,7 @@ export async function receiptCopiesOf(
   backend: FiscalBackend,
   tx: Transaction,
   cfg: TradingContext,
-  workingOrderId: string,
+  workingOrderId: string | null,
   ownSaleId: string,
   requestKey?: string,
 ): Promise<ReceiptCopy[]> {
@@ -232,7 +232,7 @@ export async function billCopiesOf(
   backend: FiscalBackend,
   tx: Transaction,
   cfg: TradingContext,
-  workingOrderId: string,
+  workingOrderId: string | null,
   ownSaleId: string,
 ): Promise<BillDocuments<ReceiptCopy>> {
   return copiesOf(backend, tx, cfg, workingOrderId, ownSaleId, undefined, true);
@@ -242,11 +242,19 @@ async function copiesOf(
   backend: FiscalBackend,
   tx: Transaction,
   cfg: TradingContext,
-  workingOrderId: string,
+  workingOrderId: string | null,
   ownSaleId: string,
   requestKey: string | undefined,
   readOwed: boolean,
 ): Promise<BillDocuments<ReceiptCopy>> {
+  // A reopened bill's dishes are no longer those its receipts filed, and a sale with no order has no
+  // dishes but its own: print what was filed.
+  const filed = (saleId: SaleId): ReceiptCopy => ({
+    saleId,
+    readTicket: () => readTransactionReceipt(backend, tx, cfg, saleId),
+  });
+  if (workingOrderId === null)
+    return { documents: [filed(brandSaleId(ownSaleId))], owedEarlier: [] };
   if (!(await wasReopened(tx, workingOrderId)))
     return {
       documents: [
@@ -257,11 +265,6 @@ async function copiesOf(
       ],
       owedEarlier: [],
     };
-  // A reopened bill's dishes are no longer those its receipts filed: print what was filed.
-  const filed = (saleId: SaleId): ReceiptCopy => ({
-    saleId,
-    readTicket: () => readTransactionReceipt(backend, tx, cfg, saleId),
-  });
   const { documents, owedEarlier } = await reopenedDocumentsOf(tx, ownSaleId, requestKey, readOwed);
   return { documents: documents.map(filed), owedEarlier: owedEarlier.map(filed) };
 }

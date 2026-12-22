@@ -5,7 +5,6 @@ import {
   isReceiptPrinter,
   printers,
   receiptReprints,
-  sales,
   type Transaction,
 } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
@@ -13,22 +12,19 @@ import { AppError } from "@waitron/shared";
 import { deliverOwedEarlier } from "./owed-earlier-documents.js";
 import { enqueueReceiptCopy } from "./receipt-print.js";
 import type { TradingContext } from "./trading-context.js";
+import { saleOfOrder } from "./orders-sale.js";
 import { billCopiesOf, type ReceiptCopy } from "./receipt-version.js";
 
-/** A copy of each document {@link billCopiesOf} names, own documents first; the first's job. A
- * receipt copy files nothing and uses a document job, which cannot open the drawer. */
+/** A copy of each document {@link billCopiesOf} names for the sale {@link saleOfOrder} finds, own
+ * documents first; the first's job. A receipt copy files nothing and uses a document job, which cannot open the drawer. */
 export async function reprintOrderReceipt(
   tx: Transaction,
   deps: { backend: FiscalBackend; tradingContext: TradingContext },
-  billId: string,
+  orderId: string,
   printerId: string,
   personId: string,
 ): Promise<{ jobId: string }> {
-  const [sale] = await tx
-    .select({ id: sales.id })
-    .from(sales)
-    .where(eq(sales.workingOrderId, billId));
-  if (sale === undefined) throw new AppError("working_order.not_found", { workingOrderId: billId });
+  const sale = await saleOfOrder(tx, orderId);
   const [printer] = await tx
     .select({ id: printers.id, ...receiptRollColumns })
     .from(printers)
@@ -38,7 +34,7 @@ export async function reprintOrderReceipt(
     deps.backend,
     tx,
     deps.tradingContext,
-    billId,
+    sale.workingOrderId,
     sale.id,
   );
   const copy = async ({ saleId, readTicket }: ReceiptCopy) => {
