@@ -95,7 +95,9 @@ it("A738 Language choices remain reachable inside More and emit one selection", 
   await openTillMore(el, "you");
   const row = page.getByRole("button", { name: /^Language/ });
   await row.click();
-  await page.getByRole("button", { name: "English", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Language English", exact: true, expanded: false })
+    .click();
   const language = page.getByRole("menuitemradio");
   await vi.waitFor(() => expect(language.elements()).toHaveLength(2));
   const spanish = page.getByRole("menuitemradio", { name: "Spanish", exact: true }).element();

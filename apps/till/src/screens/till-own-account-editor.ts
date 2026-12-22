@@ -264,6 +264,7 @@ export class TillOwnAccountEditor extends LitElement {
           t("shell.language"),
           html`<wt-language-chooser
               align="start"
+              label=${t("shell.language")}
               data-keep-open
               active=${currentLocale()}
               .loadLocales=${() => this.api.getLocales().then((answer) => answer.locales)}

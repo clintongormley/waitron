@@ -29,10 +29,6 @@ export const chooserStyles = css`
     padding-block-end: var(--wt-space-3);
   }
 
-  wt-menu-row wt-language-chooser {
-    --wt-sheet-row-divider-width: 0px;
-  }
-
   @media ${unsafeCSS(PHONE_WIDTH)} {
     .language-corner wt-language-chooser::part(name) {
       display: none;

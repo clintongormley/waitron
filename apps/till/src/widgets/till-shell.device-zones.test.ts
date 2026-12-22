@@ -502,7 +502,9 @@ it("picks a language in You from the keyboard once and returns to the Language r
     await page.getByRole("button", { name: /^Ana/ }).click();
     const languageRow = page.getByRole("button", { name: /^Language/ });
     await languageRow.click();
-    await page.getByRole("button", { name: "English", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Language English", exact: true, expanded: false })
+      .click();
     const language = page.getByRole("menuitemradio");
     await vi.waitFor(() => expect(language.elements()).toHaveLength(2));
     const picked = vi.fn();
@@ -570,7 +572,9 @@ it.each(["a click", "Enter"] as const)(
       await page.getByRole("button", { name: /^Ana/ }).click();
       const languageRow = page.getByRole("button", { name: /^Language/ });
       await languageRow.click();
-      await page.getByRole("button", { name: "English", exact: true }).click();
+      await page
+        .getByRole("button", { name: "Language English", exact: true, expanded: false })
+        .click();
       const language = page.getByRole("menuitemradio");
       await vi.waitFor(() => expect(language.elements()).toHaveLength(2));
       const english = page.getByRole("menuitemradio", { name: /^English/ }).element();

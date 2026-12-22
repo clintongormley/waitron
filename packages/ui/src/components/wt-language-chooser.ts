@@ -31,6 +31,7 @@ export class WtLanguageChooser extends LitElement {
     actionChoiceStyles,
     css`
       :host {
+        --wt-sheet-row-divider-width: 0px;
         display: inline-block;
       }
 
