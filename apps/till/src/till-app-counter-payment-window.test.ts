@@ -4804,15 +4804,28 @@ it.each(["cancel", "unpaid", "changed"])(
 );
 
 it.each([
-  ["on the Counter's list: nothing when the box's answer names no print", false, undefined, true],
-  ["on the Counter's list: why the receipt did not print", false, "not_queued", true],
+  [
+    "on the Counter's list: nothing when the box's answer names no print",
+    false,
+    undefined,
+    true,
+    false,
+  ],
+  ["on the Counter's list: why the receipt did not print", false, "not_queued", true, false],
   [
     "on the Counter's list: why the receipt did not print and that the list could not refresh",
     false,
     "not_queued",
     false,
+    false,
   ],
-  ["behind and after the refund window: why the credit did not print", true, "not_queued", true],
+  [
+    "behind and after the refund window: why the credit did not print",
+    true,
+    "not_queued",
+    true,
+    false,
+  ],
   ["after a completed refund: why the credit did not print", true, "not_queued", true, true],
 ] as const)("Counter close says %s", async (_, held, status, listRead, complete) => {
   const empty = { total: "0.00", dishes: [], cancelSlip: false };
