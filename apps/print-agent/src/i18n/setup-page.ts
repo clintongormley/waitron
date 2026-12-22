@@ -99,15 +99,15 @@ export const setupPageWords: Record<SetupPageWords["lang"], SetupPageWords> = {
       "A configuración do axente fixa o enderezo do servidor e non se pode cambiar aquí.",
     addressPrompt:
       "Escribe o enderezo do servidor do local para conectar este axente de impresión.",
-    invalidAddress: "Escribe o enderezo do servidor comezando por https://",
+    invalidAddress: "Escribe o enderezo do servidor, comezando por https://",
     name: "Nome",
-    save: "Gardar",
+    save: "Garda",
     checking: "Comprobando a conexión co local.",
     waiting: "Agardando polo emparellamento.",
     verification: "Agardando polo emparellamento. Número:",
     matchCode:
       "No panel de control, preme Emparella a carón deste axente e despois preme este número.",
-    pairingClosed: "O axente de impresión non se puido emparellar. Volverá tentalo.",
+    pairingClosed: "O axente de impresión non se puido emparellar. Seguirá intentándoo.",
     connected: "Conectado e listo para imprimir.",
     following: "Servidor conectado",
     lastJob: "Último traballo",
@@ -115,16 +115,17 @@ export const setupPageWords: Record<SetupPageWords["lang"], SetupPageWords> = {
     lastError: "Último erro",
     unauthorized: "Este axente de impresión xa non está emparellado.",
     box: "o servidor",
-    cannotReach: (box) => `Non hai conexión con ${box} neste momento. O axente volverá tentalo.`,
+    cannotReach: (box) =>
+      `Non hai conexión ${box === "o servidor" ? "co servidor" : `con ${box}`} neste momento. O axente volverá tentalo.`,
     spare:
       "Este é o servidor de reserva do local e non pode comunicarse co servidor principal. O axente volverá imprimir cando se restableza a conexión ou cando o servidor de reserva pase a ser o principal.",
-    resetTitle: "Conectar co servidor doutro local",
+    resetTitle: "Conecta co servidor doutro local",
     resetExplanation:
       "Este axente non pode conectar co seu local. Se restableces a conexión de rede, o servidor actual terá cinco minutos para recuperarse antes de que o axente perda a autorización.",
-    joinNetwork: "Conectar a outra rede",
+    joinNetwork: "Conecta a outra rede",
     resetPending: "Restablecemento da rede pendente",
     resetting: (remaining) => `Restablecerase en ${remaining}.`,
-    cancelReset: "Cancelar o restablecemento",
+    cancelReset: "Cancela o restablecemento",
     bluetoothUnavailable: "Non se poden atopar impresoras Bluetooth:",
     bluetoothReason: {
       dbus_unreachable: "o bus de mensaxes do sistema (D-Bus) rexeitou o axente.",

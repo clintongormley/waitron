@@ -20,7 +20,7 @@ const catalan = {
   topSellers: "Més venuts",
   drawerCloses: "Tancaments de calaix",
   openFloats: "Fons de canvi del personal pendents",
-  drawerCounted: "Recompte",
+  drawerCounted: "Comptat",
   drawerDifference: "Diferència",
   methods: {
     cash: "Efectiu",

@@ -127,7 +127,7 @@ the first two in Valencian, which inherits them from Catalan. Check them with th
 
 ## Bundle: Regional languages
 
-- Local attendance, monthly hours and daily report emails have staged Catalan and Valencian wording.
+- Local attendance and monthly hours emails have staged Catalan and Valencian wording. Local daily reports also have Galician wording.
   Full invoices in either language use it for the privacy notice through the venue’s mail server.
   Check the venue fallback for Galician and Basque preferences and that the Dashboard Hours tab
   matches «Hores» in both monthly reminders.
