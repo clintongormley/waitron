@@ -808,7 +808,8 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
     expect(checked).toEqual(["sub-p1"]);
     expect(uncertain(el)).toBeUndefined();
     expect(rows(el)?.[0]).toEqual(["Guest 1", "No answer yet", money("24.44"), "pending"]);
-    expect(check!.closest("li")!.textContent).toContain("No answer yet");
+    expect(check!.closest("li")!.textContent).toContain("Card · " + money("24.44"));
+    expect(check!.closest("li")!.textContent).toContain("Waiting for the card provider");
   });
 
   it("an earlier card declined while the next guest's share is being sent leaves no count once it is answered", async () => {

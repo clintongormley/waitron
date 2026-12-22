@@ -8483,6 +8483,10 @@ describe("till-app: a bill payment on the card reader", () => {
         const check = inDialog(el, "[data-check-pending]")!;
         const count = inDialog(el, "[data-count-paid]")!;
         expect(text(check)).toBe(t("bill_pay.recheck"));
+        const box = check.closest("li")!.getBoundingClientRect();
+        expect(check.getBoundingClientRect().left - box.left).toBeGreaterThanOrEqual(8);
+        expect(box.right - count.getBoundingClientRect().right).toBeGreaterThanOrEqual(8);
+        expect(box.bottom - count.getBoundingClientRect().bottom).toBeGreaterThanOrEqual(8);
         expect(check.getBoundingClientRect().top).toBe(count.getBoundingClientRect().top);
         for (const loading of [false, true]) {
           check.toggleAttribute("loading", loading);

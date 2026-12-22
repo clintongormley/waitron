@@ -18,6 +18,7 @@ import type { StringKey } from "../i18n/strings.js";
 import type { AdvanceTicket, BillBalance, BillPaymentView } from "../api/payments-api.js";
 import {
   PAYMENT_STATES,
+  cancelledRefundAmount,
   moneyPlus,
   paidOnBill,
   paymentTotal,
@@ -134,14 +135,15 @@ export function alreadyRefundedRow(balance: BillBalance) {
 }
 
 export function tipRow(balance: BillBalance) {
-  return hasTipHistory(balance)
+  return !balance.cancelled && hasTipHistory(balance)
     ? html`<div data-pay-tip-total>${billTotalPair(t("bill_pay.tip"), balance.tips)}</div>`
     : nothing;
 }
 
 export function billPayBalance(balance: BillBalance | null): TemplateResult {
   if (balance === null) return html`<p class="muted" data-pay-balance>${t("bill_pay.reading")}</p>`;
-  const over = overpaidOf(balance);
+  const full = cancelledRefundAmount(balance);
+  const over = full === undefined ? overpaidOf(balance) : overpaidOf({ overpaid: full });
   return html`<dl class="balance" data-pay-balance aria-label=${t("bill_pay.balance")}>
     <div data-pay-total>${billTotalPair(t("bill_pay.total"), balance.total)}</div>
     ${alreadyRefundedRow(balance)} ${tipRow(balance)}
@@ -250,6 +252,12 @@ export function pendingRows(
             false,
             undefined,
             timeout?.submissionId,
+            payment.canChoose || payment.readerChoice === "count-paid"
+              ? undefined
+              : html`<span class="payment-head">
+                  ${t(PAYMENT_METHODS[payment.method])} · ${money(paymentTotal(payment))}
+                  <span data-no-answer>${t("bill_pay.refund_waiting")}</span>
+                </span>`,
           ),
         ]
       : [],

@@ -41,6 +41,15 @@ export const historyStyles = css`
     display: block;
     padding: 0;
   }
+  [data-pay-payments] li:has([data-count-paid]) {
+    padding-block-end: var(--wt-space-2);
+  }
+  [data-pay-payments] li:has([data-count-paid]) > [data-check-pending] {
+    margin-inline-start: var(--wt-space-2);
+  }
+  [data-pay-payments] li > [data-count-paid] {
+    margin-inline-end: var(--wt-space-2);
+  }
   [data-pay-payments] li:not(:has([data-count-paid])) > wt-button,
   [data-pay-payments] .payment-text > :not([data-history]) {
     margin-inline: var(--history-inset) var(--wt-space-3);
@@ -99,6 +108,13 @@ export const billBalanceStyles = css`
     margin-block: var(--wt-space-3) 0;
   }
 
+  .balance dd {
+    margin: 0;
+    font-weight: var(--wt-font-weight-bold);
+  }
+`;
+
+export const billPayDialogStyles = css`
   .balance {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -120,13 +136,6 @@ export const billBalanceStyles = css`
     font-size: var(--wt-font-size-sm);
   }
 
-  .balance dd {
-    margin: 0;
-    font-weight: var(--wt-font-weight-bold);
-  }
-`;
-
-export const billPayDialogStyles = css`
   wt-dialog:not([full-screen]):has(> .body > [data-pay-own-receipt])::part(dialog) {
     inline-size: var(--wt-modal-compact-width);
   }

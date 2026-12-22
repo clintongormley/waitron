@@ -2583,6 +2583,24 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
     state: "declined",
     receivedAt: null,
   });
+  it("includes the remaining tip once in the cancelled bill's overpayment", async () => {
+    const el = await mount({
+      balance: balanceOf({
+        cancelled: true,
+        total: "0.00",
+        received: "6.00",
+        tips: "1.00",
+        overpaid: "6.00",
+        outstanding: "0.00",
+        payments: [{ ...cardPaid, applied: "6.00", tip: "1.00" }],
+      }),
+    });
+    expect(root(el).querySelector("[data-pay-tip-total]")).toBeNull();
+    for (const selector of ["[data-pay-received]", "[data-pay-overpaid]"]) {
+      expect(text(root(el).querySelector(selector))).toContain(money("7.00"));
+    }
+  });
+
   const rows = (el: TillBillPayDialog) => [...root(el).querySelectorAll("[data-payment]")];
   const row = (el: TillBillPayDialog, id: string) =>
     root(el).querySelector<HTMLElement>(`[data-payment="${id}"]`)!;

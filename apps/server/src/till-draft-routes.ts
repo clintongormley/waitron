@@ -143,7 +143,7 @@ export function mountTillDraftRoutes(
             billId: bill.workingOrderId,
             lines: await readBillLines(tx, bill.workingOrderId, namesLocale),
             balance: {
-              ...(await readBillBalance(tx, bill.workingOrderId, { now })),
+              ...(await readBillBalance(tx, bill.workingOrderId, { now, showTimeZone: true })),
               bookingPaymentsWaiting,
             },
           });

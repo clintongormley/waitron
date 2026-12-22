@@ -766,6 +766,7 @@ for a read-only list. The amount column shows money received and subtracts compl
 Keeping a tip moves money already received, so its amount appears only in the label.
 Use `billPayBalance(balance)` for the totals in Find a bill, View payments and the closed receipt.
 On the table, use `paidOnBill(balance)`, `tipRow(balance)` and `alreadyRefundedRow(balance)` for the same figures.
+On a cancelled bill, Overpaid includes the remaining tip. Leave out the separate Tip line.
 In Pay, pass the submission ID in `host.checkedElsewhere` when the card button already checks that payment.
 `paymentsList(host)` keeps payment numbers tied to the original payments and sends the
 completed refund’s ID with `bill-refund-acknowledgment`.
