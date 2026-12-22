@@ -747,7 +747,7 @@ export class ItemCancellation {
 
   /** After a refusal, the Counter's order read again and the sheet opened afresh on what is left of
    * the row, its amounts worked out again, saying `refusal`; closed, saying the dish changed, when
-   * the order read again lists none of it.
+   * none of it is left to cancel on this order.
    * "row", a refusal of the row's lines: as on a table, it counts as the dish having changed only
    * when the order, read again, lists fewer of the row's dishes. */
   async #reopenCounter(

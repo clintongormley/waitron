@@ -3517,6 +3517,17 @@ describe("till-app: comping a stored counter order", () => {
       expect(banner(el)?.textContent).toContain(codeMessage("tab.cancel_context_changed"));
     });
 
+    it("closes, saying the dish changed, when the dish read again is on another bill", async () => {
+      const { el, getCancellation } = await refusedThen(
+        { code: "tab.cancel_context_changed", status: 409 },
+        { consent: { ...counterCancellationRead(5), billRevision: 5, billId: "wo-other" } },
+      );
+      await expect.poll(() => getCancellation.mock.calls.length).toBe(2);
+      await flush(el);
+      expect(cancelSheet(el)).toBeNull();
+      expect(banner(el)?.textContent?.trim()).toBe(codeMessage("tab.cancel_context_changed"));
+    });
+
     it("reads the order and the cancellation again when someone else changed the order, keeping the sheet", async () => {
       const { el, getCancellation } = await refusedThen(
         { code: "working_order.out_of_date", status: 409 },
