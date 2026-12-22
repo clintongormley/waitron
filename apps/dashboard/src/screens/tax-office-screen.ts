@@ -156,6 +156,9 @@ export class TaxOfficeScreen extends LitElement {
       .month-file.failed p {
         color: var(--wt-color-danger);
       }
+      wt-data-table + [data-first-read-failed] {
+        margin-top: var(--wt-space-3);
+      }
       .more {
         display: flex;
         flex-wrap: wrap;
@@ -387,16 +390,16 @@ export class TaxOfficeScreen extends LitElement {
     if (this.next === null || this.#shown === undefined || this.loadingMore) return;
     const read = this.#read;
     this.loadingMore = true;
-    this.readError = undefined;
     try {
       const page = await this.api.listTaxOfficeInvoices({ ...this.#shown, after: this.next });
       if (read !== this.#read) return;
+      this.readError = undefined;
       this.invoices = [...this.invoices, ...page.rows];
       this.next = page.next;
     } catch (error) {
       if (read === this.#read) {
         this.readError = {
-          ...dashboardReadError(error, t("tax_office.load_failed")),
+          ...dashboardReadError(error, t("tax_office.more_failed")),
           retry: () => this.#more(),
         };
       }

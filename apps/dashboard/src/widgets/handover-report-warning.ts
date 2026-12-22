@@ -30,13 +30,16 @@ export class HandoverReportWarning extends LitElement {
       :host {
         display: block;
       }
+      [data-first-read-failed],
+      .notice {
+        margin-bottom: var(--wt-space-4);
+      }
       .notice {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         gap: var(--wt-space-3);
         padding: var(--wt-space-3);
-        margin-bottom: var(--wt-space-4);
         border: 1px solid var(--wt-color-warning);
         border-radius: var(--wt-radius-md);
         color: var(--wt-color-text);

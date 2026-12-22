@@ -108,7 +108,7 @@ export const VENUE_SERVICE_DASHBOARD: DashboardContribution & DashboardFurtherSc
                 })),
               );
             },
-            () => publish(null),
+            (error) => publish(null, error),
             () => {},
           ),
       };

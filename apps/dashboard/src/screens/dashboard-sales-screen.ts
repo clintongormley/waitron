@@ -1,5 +1,7 @@
 import { isUnreachableReadError } from "@waitron/dashboard-kit";
-import { keptRead } from "@waitron/ui/src/first-read-notice.js";
+import "@waitron/ui/src/components/wt-placeholder.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import { firstReadNotice, keptRead } from "@waitron/ui/src/first-read-notice.js";
 import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
@@ -182,6 +184,10 @@ export class SalesScreen extends LitElement {
       .print-action {
         margin-top: var(--wt-space-4);
       }
+      .print wt-placeholder {
+        height: var(--wt-field-height);
+      }
+      .print .first-content-read,
       .print wt-combobox {
         flex: 0 1 auto;
         min-width: min(calc(var(--wt-space-6) * 7), 100%);
@@ -682,8 +688,15 @@ export class SalesScreen extends LitElement {
             </div>`
           : nothing
       }
-      ${this.#printerPending() ? this.#printerRead.render("printers-loading", !this.#reportPending() && !this.#categoryPending()) : nothing}
       <div class="print">
+        ${
+          this.#printerPending() && this.#printerRead.view !== "quiet"
+            ? html`<div class="first-content-read" data-test="printers-loading">
+                <wt-placeholder></wt-placeholder>
+                ${this.#reportPending() || this.#categoryPending() ? nothing : firstReadNotice(this.#printerRead.view, readStateCopy(currentLocale()))}
+              </div>`
+            : nothing
+        }
         ${
           printers.length > 0
             ? html`<wt-combobox

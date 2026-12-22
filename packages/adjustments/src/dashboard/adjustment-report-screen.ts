@@ -235,6 +235,9 @@ export class AdjustmentReportScreen extends LitElement {
       .entries-head h2 {
         margin: 0;
       }
+      wt-data-table + [data-first-read-failed] {
+        margin-top: var(--wt-space-3);
+      }
       .more {
         margin-top: var(--wt-space-3);
       }
@@ -1161,7 +1164,7 @@ export class AdjustmentReportScreen extends LitElement {
               .noMatchesMessage=${tableNoMatches()}
             ></wt-data-table>`
       }
-      ${this.moreError ? notice : nothing}
+      ${notice}
       ${
         this.entriesNext === null
           ? nothing
@@ -1178,6 +1181,7 @@ export class AdjustmentReportScreen extends LitElement {
   }
 
   override render(): TemplateResult {
+    const pagingOnly = this.moreError && !this.loadError && !this.entriesError;
     const failure = panelReadFailure(this.loadError, this.entriesError, this.moreError);
     const notice = failure
       ? firstReadNotice(
@@ -1219,10 +1223,10 @@ export class AdjustmentReportScreen extends LitElement {
         >${!this.customDates && this.from ? html`<span class="intro">${formatAbsoluteDate(this.from, currentLocale())}</span>` : nothing}</wt-date-range-filter
       >
       ${this.entryNotice ? html`<wt-notice duration="0" data-test="entry-address-notice">${t(this.entryNotice)}</wt-notice>` : nothing}
-      ${this.moreError ? nothing : notice}
+      ${pagingOnly ? nothing : notice}
       ${
         report
-          ? html`${this.#summary(report)}${this.#people(report)}${this.#entriesSection(report, notice)}${this.#breakdowns(report)}`
+          ? html`${this.#summary(report)}${this.#people(report)}${this.#entriesSection(report, pagingOnly ? notice : nothing)}${this.#breakdowns(report)}`
           : this.firstRead === "quiet" || this.loadError
             ? nothing
             : html`<div class="first-content-read" data-test="loading">

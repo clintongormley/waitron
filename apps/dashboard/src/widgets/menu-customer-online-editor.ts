@@ -29,6 +29,7 @@ export function renderCustomerOnlineEditor({
   busy = false,
   cloud = null,
   cloudFailure = null,
+  retryPublication,
   retryCloud = () => {},
 }: {
   api: DashboardApi;
@@ -42,6 +43,7 @@ export function renderCustomerOnlineEditor({
   busy?: boolean;
   cloud?: CustomerMenuCloudStatus | null;
   cloudFailure?: { error: unknown } | null;
+  retryPublication?: () => unknown;
   retryCloud?: () => void;
 }) {
   const standaloneSet = online.printOnly;
@@ -107,7 +109,10 @@ export function renderCustomerOnlineEditor({
               cloudFailure,
               retryCloud,
               () => {
-                if (preview.value?.connectionFailed) void preview.value.reload();
+                return Promise.all([
+                  retryPublication?.(),
+                  preview.value?.connectionFailed && preview.value.reload(),
+                ]);
               },
             )
       }

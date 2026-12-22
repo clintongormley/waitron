@@ -68,6 +68,9 @@ export class OverviewScreen extends LitElement {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
       }
+      .first-content-read + .first-content-read {
+        margin-top: var(--wt-space-4);
+      }
       .cards {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(var(--wt-overview-card-min-width), 1fr));

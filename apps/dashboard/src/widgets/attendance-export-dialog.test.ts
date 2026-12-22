@@ -436,6 +436,9 @@ it("offers to read the export options again after a failed read, and enables Dow
   const panel = () => el.shadowRoot!.querySelector("[data-first-read-failed]");
   const retry = () => panel()?.querySelector<WtButton>("[data-floor-retry]");
   await expect.poll(() => panel()?.textContent).toContain("Can't reach the box.");
+  expect(
+    field(el, "exportFrom").getBoundingClientRect().top - panel()!.getBoundingClientRect().bottom,
+  ).toBeCloseTo(16);
   expect(retry()?.textContent?.trim()).toBe("Try again");
   expect(bottom()).toBe("");
   expect(download().disabled).toBe(true);

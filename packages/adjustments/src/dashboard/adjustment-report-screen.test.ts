@@ -1357,6 +1357,25 @@ describe("more of a long list", () => {
 
   const EVERYONE = ["2026-09-29", "2026-09-29", "everyone"] as const;
 
+  it("keeps a failed refresh above the summary when Show more fails too", async () => {
+    const { el, liveData, refresh } = await watchedList(
+      twoPages(() => Promise.reject({ code: "x" })),
+      vi.fn().mockRejectedValue({ code: "connection.failed" }),
+    );
+    try {
+      await showMore(el);
+      refresh.getReport.mockRejectedValueOnce({ status: 500 });
+      await refreshed(el, liveData, refresh, 1);
+      const panels = el.shadowRoot!.querySelectorAll("[data-first-read-failed]");
+      expect(panels).toHaveLength(1);
+      expect(panels[0]!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        part(el, "summary")!.getBoundingClientRect().top,
+      );
+    } finally {
+      liveData.clear();
+    }
+  });
+
   it("keeps the cursor and paged rows when both refreshes fail and retries only outstanding reads", async () => {
     const { el, liveData, api, refresh } = await watchedList(
       twoPages(),

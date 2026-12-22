@@ -100,6 +100,10 @@ describe("dashboard-overview-screen", () => {
     await vi.advanceTimersByTimeAsync(5100);
     expect(root.querySelector("[data-test=sales-loading] wt-placeholder")).not.toBeNull();
     expect(root.querySelector("[data-test=overdue-loading] wt-placeholder")).not.toBeNull();
+    expect(
+      root.querySelector("[data-test=overdue-loading]")!.getBoundingClientRect().top -
+        root.querySelector("[data-test=sales-loading]")!.getBoundingClientRect().bottom,
+    ).toBeCloseTo(16);
     expect(root.querySelectorAll('[data-stage="waiting"]')).toHaveLength(1);
     answer(overview);
     await vi.advanceTimersByTimeAsync(0);

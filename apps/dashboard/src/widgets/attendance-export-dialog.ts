@@ -60,6 +60,9 @@ export class AttendanceExportDialog extends LitElement {
       :host {
         display: contents;
       }
+      .fields > [data-first-read-failed] {
+        margin-bottom: var(--wt-space-1);
+      }
       .fields {
         display: grid;
         gap: var(--wt-space-3);
@@ -326,6 +329,7 @@ export class AttendanceExportDialog extends LitElement {
               class="fields"
               @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-test=export-download]"))}
             >
+              ${this.readError ? dashboardReadNotice(this.readError.error, () => this.#loadOptions(), t("attendance_export.options_load_failed")) : nothing}
               <wt-input
                 name="exportFrom"
                 type="date"
@@ -375,7 +379,6 @@ export class AttendanceExportDialog extends LitElement {
                 ?disabled=${this.busy}
                 @wt-change=${(e: CustomEvent<{ value: string }>) => this.#change(e, "format")}
               ></wt-combobox>
-              ${this.readError ? dashboardReadNotice(this.readError.error, () => this.#loadOptions(), t("attendance_export.options_load_failed")) : nothing}
             </div>`
           : nothing
       }

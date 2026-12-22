@@ -1773,6 +1773,32 @@ it("retries the failed first page in the table instead of showing an empty list"
   expect(panel()).toBeNull();
 });
 
+it("keeps the failed page message beside More until the retry succeeds", async () => {
+  history.replaceState(null, "", issuedList);
+  const next = { at: invoice().issuedAt, id: invoice().id };
+  let answer!: (result: TaxOfficePageDto) => void;
+  const retry = new Promise<TaxOfficePageDto>((resolve) => (answer = resolve));
+  const listTaxOfficeInvoices = vi
+    .fn()
+    .mockResolvedValueOnce(page([invoice()], next))
+    .mockRejectedValueOnce({ status: 500 })
+    .mockReturnValueOnce(retry);
+  const el = await mount({ listTaxOfficeInvoices });
+  const root = el.shadowRoot!;
+  await expect.poll(() => table(el).rows).toHaveLength(1);
+  root.querySelector<HTMLElement>("[data-test=more]")!.click();
+  const panel = () => root.querySelector("[data-first-read-failed]");
+  await expect.poll(() => panel()?.textContent).toContain("More invoices could not be loaded.");
+  expect(
+    panel()!.getBoundingClientRect().top - table(el).getBoundingClientRect().bottom,
+  ).toBeCloseTo(12);
+  root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+  await el.updateComplete;
+  expect(panel()).not.toBeNull();
+  answer(page([]));
+  await expect.poll(panel).toBeNull();
+});
+
 it("retries More from the same cursor and keeps the invoices already shown", async () => {
   history.replaceState(null, "", issuedList);
   const next = { at: invoice().issuedAt, id: invoice().id };

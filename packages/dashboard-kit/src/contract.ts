@@ -211,7 +211,7 @@ export interface MenuPeriodUsage {
 
 export interface MenuPeriodUsageProvider {
   /** Publishes null on a failed read. The returned function stops the watch and its deliveries. */
-  watch(publish: (rows: readonly MenuPeriodUsage[] | null) => void): () => void;
+  watch(publish: (rows: readonly MenuPeriodUsage[] | null, error?: unknown) => void): () => void;
 }
 
 export type PublicPageLocale = "en" | "es" | "gl-ES" | "ca-ES" | "ca-ES-valencia";

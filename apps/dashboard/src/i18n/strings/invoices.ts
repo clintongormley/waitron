@@ -43,6 +43,7 @@ export const catalanInvoices = {
   "tax_office.more": "Mostra més factures",
   "tax_office.loading": "Carregant les factures",
   "tax_office.load_failed": "No s’han pogut carregar les factures.",
+  "tax_office.more_failed": "No s’han pogut carregar més factures.",
   "tax_office.date_required": "Falta la data",
   "tax_office.refused.date": "La data no és vàlida. El format és dia, mes i any.",
   "tax_office.refused.range":
