@@ -141,6 +141,31 @@ describe("A737 Find a bill page", () => {
     }
   });
 
+  it("keeps the reader warning and prior decline on the list after viewing a receipt", async () => {
+    const { el, view } = await open(
+      { getTransactionReceipt: vi.fn().mockResolvedValue(saleResult) },
+      false,
+    );
+    const floor = counterFloor(el)!.host as HTMLElementTagNameMap["till-counter-floor"];
+    const foot = floor.shadowRoot!.querySelector<HTMLElement>(".new-order")!;
+    for (const hidden of [true, false]) {
+      foot.hidden = hidden;
+      floor.requestUpdate();
+      await floor.updateComplete;
+    }
+    Object.assign(el, { captureWarning: { requestedAmount: "52.00", reportedAmount: "53.00" } });
+    view.cardDecline = "Previous decline";
+    const messages = () => view.shadowRoot!.querySelector("[data-local-refusals]")?.textContent;
+    await expect.poll(messages).toContain(formatMoney("53.00", currentLocale()));
+    await userEvent.click(view.shadowRoot!.querySelector<HTMLElement>("button[data-transaction]")!);
+    await expect.poll(() => ticket(el)).not.toBeNull();
+    emit(ticket(el)!, "back-to-find-bill");
+    await expect.poll(() => pageOf(el)?.hidden).toBe(false);
+    await flush(el);
+    expect.soft(messages()).toContain(formatMoney("53.00", currentLocale()));
+    expect(messages()).toContain("Previous decline");
+  });
+
   it("Back closes Find a bill’s collection window and keeps the search and basket", async () => {
     const { el, counter, view } = await open({
       listBills: vi.fn().mockResolvedValue(listPage([billRow()])),

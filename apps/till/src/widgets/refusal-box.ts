@@ -483,7 +483,7 @@ export class RefusalFoot implements ReactiveController {
   }
 
   hostUpdated(): void {
-    const foot = this.#shown(this.#feet);
+    const foot = this.#host.hidden ? undefined : this.#shown(this.#feet);
     if (foot === this.#foot) this.#box?.place();
     else this.#box?.report(this, (this.#foot = foot));
     if (!this.#unrevealed || foot === undefined) return;

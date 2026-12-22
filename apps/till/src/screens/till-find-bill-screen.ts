@@ -804,7 +804,7 @@ export class TillFindBillScreen extends LitElement {
     this.#schedule();
   }
   #emit(name: string, detail: unknown = {}): void {
-    this.cardDecline = "";
+    if (name === "find-bill-open") this.cardDecline = "";
     this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
   }
   get #searching(): boolean {
