@@ -237,7 +237,7 @@ function closeCandidate(tx: Transaction) {
             and(
               eq(billPayments.workingOrderId, workingOrders.id),
               eq(billPayments.state, "received"),
-              gt(billPayments.applied, 0),
+              or(gt(billPayments.applied, 0), gt(billPayments.held, 0)),
             ),
           ),
       ),

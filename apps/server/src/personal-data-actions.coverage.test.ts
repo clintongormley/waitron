@@ -176,6 +176,7 @@ const COLUMNS: Record<string, { readonly in: string[]; readonly out: string[] }>
       "working_order_id",
       "method",
       "applied",
+      "held",
       "tip",
       "state",
       "created_at",

@@ -44,7 +44,8 @@ import { testTradingAdmission } from "./testing/trading-admission.js";
 import { DAILY_REPORT_MAIL_SETTINGS } from "./daily-report-mail-settings.js";
 import { overpaidBillAlertSource } from "./alert-sources.js";
 import { seedCashWithTip } from "./testing/bill-payment-fixture.js";
-import { cancelItemHttp } from "./testing/cancel-line.js";
+import { filedFor } from "./testing/later-sale-date-fixture.js";
+import { cancelItemHttp, seedGivenAwayLine } from "./testing/cancel-line.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { parkOrder } from "./working-order-open.js";
@@ -227,47 +228,59 @@ describe("bills.close_of_day", () => {
     seatHolds = false;
   });
 
-  it("hands over an overpaid Counter order and holds only the excess above the meal", async () => {
-    const id = randomUUID();
-    const deps = { db: venue.db, backend: venue.backend, clock: venue.clock };
-    const { zoneId } = await inTx(venue, (tx) =>
-      offerProducts(tx, { zone: "counter", orderStart: "counter" }),
-    );
-    await parkOrder(deps, venue.cfg, {
-      id,
-      zoneId,
-      operatorId: venue.operatorId,
-      lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }],
-    });
-    await placeOrder(
-      { ...deps, admission: testTradingAdmission() },
-      venue.cfg,
-      id,
-      venue.operatorId,
-    );
-    await seedCashWithTip(venue.db, id, venue.operatorId);
-    await seedCashWithTip(venue.db, id, venue.operatorId);
+  it.each([false, true])(
+    "hands over an overpaid Counter order and holds only the excess above the meal (free: %s)",
+    async (free) => {
+      const id = randomUUID();
+      const deps = { db: venue.db, backend: venue.backend, clock: venue.clock };
+      const { zoneId } = await inTx(venue, (tx) =>
+        offerProducts(tx, { zone: "counter", orderStart: "counter" }),
+      );
+      await parkOrder(deps, venue.cfg, {
+        id,
+        zoneId,
+        operatorId: venue.operatorId,
+        lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }],
+      });
+      if (free) await seedGivenAwayLine(venue, id, 1);
+      await placeOrder(
+        { ...deps, admission: testTradingAdmission() },
+        venue.cfg,
+        id,
+        venue.operatorId,
+      );
+      await seedCashWithTip(venue.db, id, venue.operatorId);
+      await seedCashWithTip(venue.db, id, venue.operatorId);
 
-    at = day(0).endAt + 60_000;
-    await look(job());
+      at = day(1).endAt + 60_000;
+      const before = await inTx(venue, (tx) =>
+        overpaidBillAlertSource().read({ tx, now: new Date(at) }),
+      );
+      expect(before.find((a) => a.key === `bill.refund_due:${id}`)).toMatchObject({
+        code: "bill.refund_due_open",
+        params: { amount: free ? "20.00" : "2.00" },
+      });
+      await look(job());
 
-    expect(salesOf(id)).toHaveLength(1);
-    expect(
-      venue.db.all(sql`select status, collected_at from working_orders where id = ${id}`),
-    ).toEqual([{ status: "settled", collected_at: expect.any(String) }]);
-    expect(
-      venue.db.all(
-        sql`select sum(held) as held, sum(tip) as tip from bill_payments where working_order_id = ${id}`,
-      ),
-    ).toEqual([{ held: 200, tip: 200 }]);
-    const alerts = await inTx(venue, (tx) =>
-      overpaidBillAlertSource().read({ tx, now: new Date(at) }),
-    );
-    expect(alerts.find((a) => a.key === `bill.refund_due:${id}`)).toMatchObject({
-      code: "bill.refund_due_issued",
-      params: { amount: "2.00" },
-    });
-  });
+      expect(salesOf(id)).toHaveLength(1);
+      expect(
+        venue.db.all(sql`select status, collected_at from working_orders where id = ${id}`),
+      ).toEqual([{ status: "settled", collected_at: expect.any(String) }]);
+      expect(
+        venue.db.all(
+          sql`select sum(held) as held, sum(tip) as tip from bill_payments where working_order_id = ${id}`,
+        ),
+      ).toEqual([{ held: free ? 2000 : 200, tip: 200 }]);
+      expect((await filedFor(venue, id)).record.operationDate).not.toBeNull();
+      const alerts = await inTx(venue, (tx) =>
+        overpaidBillAlertSource().read({ tx, now: new Date(at) }),
+      );
+      expect(alerts.find((a) => a.key === `bill.refund_due:${id}`)).toMatchObject({
+        code: "bill.refund_due_issued",
+        params: { amount: free ? "20.00" : "2.00" },
+      });
+    },
+  );
 
   it("frees the table and holds all the money without issuing for a cancelled last dish", async () => {
     const { tabId, partyId } = await seatedWith(venue, "Croquettes");

@@ -1,3 +1,4 @@
+import { undecidedPayments } from "./closed-bill-money.js";
 import { and, eq } from "drizzle-orm";
 import { billPayments, type Transaction } from "@waitron/db";
 import { carryProviderRows } from "@waitron/payments";
@@ -18,6 +19,8 @@ export async function refuseSplitMoney(tx: Transaction, id: string): Promise<voi
     throw new AppError("order.payment_in_flight", { workingOrderId: id });
   }
   await refuseRefundInProgress(tx, [id]);
+  if ((await undecidedPayments(tx, id)).length)
+    throw new AppError("bill.overpaid", { workingOrderId: id });
 }
 
 /**

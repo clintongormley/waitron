@@ -16,7 +16,7 @@ import type { RefundRow } from "./bill-payment-rows.js";
 export function undecidedCentsSql(payment: SQL) {
   return sql<number>`${payment}.applied + ${payment}.held
         - coalesce((select sum(r.applied_amount) from refunds r
-          where r.bill_payment_id = ${payment}.id and r.state != 'failed'), 0)
+          where r.bill_payment_id = ${payment}.id and r.state = 'completed'), 0)
         - coalesce((select t.amount - t.tip_amount from tenders t
           where t.bill_payment_id = ${payment}.id), 0)`;
 }
@@ -71,8 +71,8 @@ export function keptCentsSql(sale: SQL, bill: SQL): SQL {
   // whose applied amount still includes refunds made before settlement.
   return sql`((select coalesce(sum(case when exists (
         select 1 from bill_kept_tips k where k.bill_payment_id = kt.bill_payment_id)
-      then (select bp.applied + bp.held - coalesce((select sum(br.applied_amount) from refunds br
-        where br.bill_payment_id = bp.id and +br.state = 'completed'), 0)
+      then (select min(kt.amount - kt.tip_amount, bp.applied + bp.held - coalesce((select sum(br.applied_amount) from refunds br
+        where br.bill_payment_id = bp.id and +br.state = 'completed'), 0))
         from bill_payments bp where bp.id = kt.bill_payment_id)
       else kt.amount - kt.tip_amount end), 0) from tenders kt
       where kt.sale_id = ${sale})

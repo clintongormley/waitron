@@ -390,6 +390,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
     expect((await closeBillOnNextDay(venue, billId)).outcome.kind).toBe("issued");
     expect(await balanceOf(billId)).toMatchObject({
       overpaid: "5.00",
+      received: "10.00",
       payments: [
         { id: paymentIds[0], held: "2.00", refundableWithoutOwing: "2.00" },
         { id: paymentIds[1], held: "3.00", refundableWithoutOwing: "3.00" },
@@ -407,10 +408,14 @@ describe("A1515 a bill left owing less than it was paid", () => {
       (await inTx(venue, (tx) => readFindTransactions(tx, { ...filter, q }))).rows.filter(
         (row) => row.workingOrderId === billId,
       );
+    const reopen = () =>
+      reopenInPlace(venue, billId, { approver: { personId: venue.adminId, pin: "1234" } });
+    expect(await reopen()).toMatchObject({ status: 409, json: { code: "bill.overpaid" } });
     expect(await rows("€15.00")).toMatchObject([{ type: "overpaid", amount: "5.00", staff: null }]);
     const refund = (amount: string) =>
       giveBack(billId, paymentId, amount, randomUUID(), { at, overpaid: true });
     expect((await refund("2.00")).status).toBe(200);
+    expect(await reopen()).toMatchObject({ status: 409, json: { code: "bill.overpaid" } });
     expect(await rows("€3.00")).toMatchObject([{ type: "overpaid", amount: "3.00" }]);
     if (decision === "keep") {
       expect(
@@ -421,6 +426,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
       expect((await refund("3.00")).status).toBe(200);
       expect(await rows()).toEqual([]);
     }
+    expect(await reopen()).toMatchObject({ status: 200 });
   });
 
   it("shows cash held at day close as refundable without printing it as change", async () => {
@@ -812,6 +818,11 @@ describe("A1515 a bill left owing less than it was paid", () => {
       expect((await submitDish(partyId, billId, draft)).status).toBe(200);
       await payForCroquettes(partyId, billId, 2);
       expect((await closeBillOnNextDay(venue, billId)).outcome.kind).toBe("issued");
+      expect(await balanceOf(billId)).toMatchObject({
+        received: "6.00",
+        outstanding: "0.00",
+        overpaid: "7.00",
+      });
       const tip = { tip: "5.00", asManager: true } as const;
       expect(
         (await giveBack(billId, paymentId, "0.00", randomUUID(), { ...tip, keptTip: true })).status,

@@ -1196,7 +1196,7 @@ export function overpaidBillAlertSource(): AlertSource {
         .where(
           and(
             or(
-              and(eq(parties.state, "open"), inArray(workingOrders.status, ["open", "placed"])),
+              and(or(isNull(workingOrders.partyId),eq(parties.state, "open")), inArray(workingOrders.status, ["open", "placed"])),
               eq(workingOrders.status, "settled"),
             ),
             eq(workingOrders.beforeRestore, false),

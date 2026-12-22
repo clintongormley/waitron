@@ -111,6 +111,59 @@ it.each(["cash", "card"] as const)(
   },
 );
 
+it("counts the whole mixed payment on the meal day and just the tip the next day", async () => {
+  vi.setSystemTime(new Date("2026-11-22T12:00:00.000Z"));
+  const venue = await provisionBillVenue(suite.db);
+  const { tabId: id } = await seatedWith(
+    venue,
+    "Red wine bottle",
+    "Red wine bottle",
+    "Croquettes",
+    "Croquettes",
+  );
+  await takeCashContribution(venue, id, "20.00");
+  const paid = await send(venue.app, venue.cookie, "POST", `/api/working-orders/${id}/payments`, {
+    submissionId: randomUUID(),
+    kind: "contribution",
+    amount: "40.00",
+    applied: "40.00",
+    tip: "0.00",
+    method: "card",
+    entry: "reader",
+  });
+  expect(paid.status).toBe(200);
+  expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, id, 2)).status).toBe(200);
+  expect((await closeBillOnNextDay(venue, id)).outcome.kind).toBe("issued");
+  const report = await dailyReport(venue);
+  const opening = await report("2026-11-22");
+  expect(opening).toMatchObject({
+    heldToGiveBack: "10.00",
+    vat: { grossTotal: "50.00" },
+    cash: {
+      tenderTotal: "60.00",
+      tipTotal: "0.00",
+      byOrigin: [
+        {
+          cashTakings: "20.00",
+          byMethod: expect.arrayContaining([{ method: "card", amount: "40.00", tip: "0.00" }]),
+        },
+      ],
+    },
+  });
+  const kept = await send(
+    venue.appAt(clockAtIso("2026-11-23T12:00:00.000Z")),
+    venue.cookie,
+    "POST",
+    `/api/working-orders/${id}/overpaid/keep-as-tip`,
+    { submissionId: randomUUID(), overpaid: "10.00" },
+  );
+  expect(kept.status).toBe(200);
+  expect(await report("2026-11-22")).toEqual(opening);
+  expect(await report("2026-11-23")).toMatchObject({
+    cash: { tenderTotal: "0.00", tipTotal: "10.00" },
+  });
+});
+
 it("leaves advances and underpaid bills out of the extra held at cutover", async () => {
   vi.setSystemTime(new Date("2026-11-22T12:00:00.000Z"));
   const venue = await provisionBillVenue(suite.db);

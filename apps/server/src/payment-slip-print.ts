@@ -82,7 +82,7 @@ export async function printReceivedPaymentSlip(
     [
       {
         ...(readerPayment ? {} : { method: payment.method }),
-        charged: payment.applied + payment.tip,
+        charged: payment.applied + payment.held + payment.tip,
         tip: payment.tip,
         tendered: payment.tendered,
         paidAt: readerPayment ? (provided.settledAt ?? payment.receivedAt) : payment.receivedAt,
