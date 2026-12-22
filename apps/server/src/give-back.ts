@@ -24,6 +24,7 @@ import { refuseReopenedBills } from "./reopened-party-guard.js";
 import type { DeviceBinding } from "./device-session.js";
 import {
   cents,
+  cardSources,
   partRefunds,
   giveBackRefundOf,
   orderedEntries,
@@ -189,6 +190,12 @@ async function checkResend(
     const linked = new Set(links.map((link) => link.adjustmentId));
     if (fromCancel.some((id) => !linked.has(id))) throw reused();
   }
+  const cards = ask.request.cashInstead
+    ? await cardSources(
+        tx,
+        [...stored.refund, ...stored.extra].map((row) => row.tenderId!),
+      )
+    : new Set<string>();
   for (const [index, part] of ask.expected.entries()) {
     if (!present[index]) continue;
     if (part.kind === "correction") {
@@ -250,7 +257,7 @@ async function checkResend(
           ...(splitTip(row) && { extraOf: centsToDecimal(part.amount) }),
           reason,
           ...(row.manual ? { manualConfirmed: true } : {}),
-          ...(ask.request.cashInstead ? { cashInstead: true } : {}),
+          ...(cards.has(row.tenderId!) ? { cashInstead: true } : {}),
           ...(part.cancellationIds === null ? {} : { cancellationIds: part.cancellationIds }),
         },
         { requestedBy: personId, authorizedBy: row.authorizedBy },
@@ -278,13 +285,15 @@ async function matchesPayout(
     .select({ id: tenders.id })
     .from(tenders)
     .where(
-      and(
-        inArray(
-          tenders.saleId,
-          paying.map((sale) => sale.saleId),
-        ),
-        eq(tenders.method, "cash"),
-      ),
+      cashInstead
+        ? eq(tenders.saleId, saleId)
+        : and(
+            inArray(
+              tenders.saleId,
+              paying.map((sale) => sale.saleId),
+            ),
+            eq(tenders.method, "cash"),
+          ),
     );
   return rows.every((row) => originals.some(({ id }) => id === row.tenderId));
 }
@@ -341,13 +350,13 @@ function coveredRefundActor(who: GiveBackActor, permission: RefundPermission) {
 }
 
 /** The refund part of `ask` a cancel's approval could cover, when it names `fromCancel`. */
-function coverableRefund(ask: GiveBackWrite, manual: boolean) {
+function coverableRefund(ask: GiveBackWrite, of: RefundOf) {
   const refund = ask.expected.find((part) => part.kind === "refund");
   return refund !== undefined &&
     refund.cancellationIds !== null &&
     cents(ask.request.extra) === 0 &&
-    !manual &&
-    !ask.request.cashInstead
+    !of.manual &&
+    !(of.paidBy === "card" && of.payout === "cash")
     ? { cancellationIds: refund.cancellationIds }
     : undefined;
 }
@@ -361,10 +370,9 @@ async function resendRights(
   ask: GiveBackWrite,
   stored: StoredGiveBack,
   legs: readonly RefundRow[],
-  manual: boolean,
   of: RefundOf,
 ): Promise<NeededRight[]> {
-  const coverable = coverableRefund(ask, manual);
+  const coverable = coverableRefund(ask, of);
   let refundCovered =
     coverable !== undefined &&
     ask.request.fromCancel !== undefined &&
@@ -442,10 +450,10 @@ export async function giveBack(
     // drops one it could have used is judged without it.
     const ownRepeat =
       written.every((row) => row.requestedBy === who.personId) &&
-      (ask.request.fromCancel !== undefined || coverableRefund(ask, manual) === undefined) &&
+      (ask.request.fromCancel !== undefined || coverableRefund(ask, of) === undefined) &&
       ownRepeatAdmitted(who.authority, refundPermission(of));
     if (!ownRepeat)
-      await authorizeRights(tx, who, await resendRights(tx, ask, earlier, legs, manual, of), of);
+      await authorizeRights(tx, who, await resendRights(tx, ask, earlier, legs, of), of);
     await checkResend(tx, deps, cfg, reading, saleId, ask, earlier, legs, who.personId);
     const fileAfter = manual && earlier.correction?.state === "open" ? earlier.correction.id : null;
     return {
@@ -464,7 +472,7 @@ export async function giveBack(
   }
 
   await refuseReopenedBills(tx, (await resolveTransactionScope(tx, saleId)).workingOrderIds);
-  const { plan, rights, refundOf, paidOn } = await planWithRights(
+  const { plan, rights, refundOf, paidOn, combinedPayments } = await planWithRights(
     tx,
     deps,
     cfg,
@@ -491,9 +499,11 @@ export async function giveBack(
   const correction = plan.parts.find((part) => part.kind === "correction");
   const leg = correction === undefined ? 0 : cents(correction.amount) - cents(plan.leftUnderWay);
 
-  const payments = (await readRefundableTenders(tx, saleId)).filter((row) =>
-    ask.request.way === "cash" ? row.method === "cash" : row.tenderId === ask.request.way,
-  );
+  const payments =
+    combinedPayments ??
+    (await readRefundableTenders(tx, saleId)).filter((row) =>
+      ask.request.way === "cash" ? row.method === "cash" : row.tenderId === ask.request.way,
+    );
   const written = { refund: 0, extra: 0 };
   const writes = partRefunds(
     plan.parts.map((part) => ({ kind: part.kind, amount: cents(part.amount) })),
@@ -510,7 +520,10 @@ export async function giveBack(
         ...(row.extraOf !== undefined && { extraOf: centsToDecimal(row.extraOf) }),
         reason,
         ...(manual === null ? {} : { manualConfirmed: true }),
-        ...(cashInstead ? { cashInstead: true } : {}),
+        ...(cashInstead &&
+        payments.some((payment) => payment.tenderId === row.tenderId && payment.method === "card")
+          ? { cashInstead: true }
+          : {}),
         ...(part.kind === "refund" && part.cancellationIds !== undefined
           ? { cancellationIds: part.cancellationIds }
           : {}),
@@ -642,7 +655,7 @@ export async function giveBack(
                     viaOverride: done.authorizedBy !== who.personId,
                   },
                   printers,
-                  cashInstead,
+                  refundOf.paidBy === "card" && refundOf.payout === "cash",
                 ),
             }
           : {},
@@ -671,7 +684,11 @@ export async function giveBack(
         {
           submissionId: ask.ids.leg,
           amount: centsToDecimal(leg),
-          ...(cashInstead ? { tenderId: ask.request.way } : {}),
+          ...(cashInstead
+            ? ask.request.way === "cash"
+              ? { cashInstead: true }
+              : { tenderId: ask.request.way }
+            : {}),
         },
         {
           personId: who.personId,

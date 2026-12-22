@@ -174,6 +174,27 @@ describe("computeCashUp — settled-tender refunds", () => {
     },
   );
 
+  it("counts a €45 cash payout once and identifies the €15 taken from card money", async () => {
+    for (const [method, applied, invoice] of [
+      ["cash", "30.00", 1],
+      ["card", "15.00", 2],
+    ] as const) {
+      await seedTenderRefund(suite.db, await target(method, invoice), {
+        applied,
+        tip: "0.00",
+        state: "completed",
+        createdAt: DAY2,
+        at: DAY2,
+        payout: "cash",
+      });
+    }
+    expect(await run()).toMatchObject({
+      tenderTotal: "-45.00",
+      cashGivenBackForCardPayments: "15.00",
+      byOrigin: [{ cashTakings: "-45.00", byMethod: [{ method: "cash", amount: "-45.00" }] }],
+    });
+  });
+
   it("counts cash returned against a paid receipt's card on the refund day", async () => {
     const other = { ...venue, ...(await seedNodeAndSeries(suite.db)) };
     await seedTenderRefund(suite.db, await target("card"), {

@@ -89,6 +89,7 @@ export function mountInvoiceCorrectionApi(
         submissionId: body.submissionId,
         amount: body.amount,
         tenderId: body.tenderId,
+        cashInstead: body.cashInstead,
       });
       const override = overrideOf(body);
       // Read apart to name the invoice whose zones authorization checks, and, when an approver's

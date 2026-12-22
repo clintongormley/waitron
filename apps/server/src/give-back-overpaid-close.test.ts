@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
-import { invoiceCorrections, refunds, sales, tenders } from "@waitron/db";
+import { devices, invoiceCorrections, refunds, sales, tenders } from "@waitron/db";
 import { loginWithPin } from "@waitron/identity";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -119,7 +119,7 @@ async function pressBody(
   purpose: "extra" | "goodwill" | "dishes",
   amount: string,
   way: string,
-  more: { extra?: string; lineIds?: string[] } = {},
+  more: { extra?: string; lineIds?: string[]; cashInstead?: true } = {},
 ): Promise<Record<string, unknown>> {
   const request = { purpose, amount, extra: "0.00", way, ...more };
   const shown = await preview(saleId, request);
@@ -326,6 +326,42 @@ describe("Give money back on a bill closed €9.50 overpaid (€30.00 card, €2
 });
 
 describe("Give money back on a bill closed €9.50 overpaid by a card that carried a €2.00 tip", () => {
+  it.each([true, false])(
+    "keeps a blocked card tip out of combined Cash without a drawer (cash paid %s)",
+    async (mixed) => {
+      const { saleId } = await closedOverpaid({
+        tip: "2.00",
+        ...(mixed && { second: { amount: "18.00", method: "cash" as const } }),
+      });
+      const device = eq(devices.id, venue.deviceId);
+      const [row] = await venue.db.select().from(devices).where(device);
+      await venue.db.update(devices).set({ cashDrawerPrinterId: null }).where(device);
+      onTestFinished(async () => {
+        await venue.db
+          .update(devices)
+          .set({ cashDrawerPrinterId: row!.cashDrawerPrinterId })
+          .where(device);
+      });
+      const cash = (await windowOf(saleId)).refundDestinations.extra[0];
+      if (!mixed) {
+        expect(cash).toMatchObject({
+          way: "cash",
+          available: false,
+          reason: { code: "drawer.no_printer" },
+        });
+        return;
+      }
+      expect(cash).toMatchObject({ way: "cash", available: true, maximum: "9.50" });
+      ok(
+        await sendPress(
+          saleId,
+          await pressBody(saleId, "extra", "9.50", "cash", { cashInstead: true }),
+        ),
+      );
+      expect((await windowOf(saleId)).extraPaid).toBe("2.00");
+    },
+  );
+
   it("offers €11.50 paid on top and gives all of it back to the card, the tip and the overpayment, filing nothing", async () => {
     const { partyId, tabId, cardId, saleId } = await closedOverpaid({ tip: "2.00" });
     const view = await windowOf(saleId);
@@ -536,19 +572,19 @@ describe("Give money back on a bill closed €9.50 overpaid in cash (€30.00 ca
   });
 });
 
-describe("Paid on top given back from cash taken on an earlier trading day", () => {
-  /** A till cookie for a new person holding only payment.take. */
-  async function takesPaymentsOnly(): Promise<string> {
-    const personId = await personHolding(venue.db, ["payment.take"], {
-      pinHash: fixturePinHash("9753"),
-    });
-    const session = await inTx(venue, (tx) =>
-      loginWithPin(tx, { deviceId: venue.deviceId, personId, pin: "9753" }),
-    );
-    const device = venue.cookie.split("; ").find((part) => part.startsWith(`${DEVICE_COOKIE}=`))!;
-    return `${SESSION_COOKIE}=${session.token}; ${device}`;
-  }
+/** A till cookie for a new person holding only payment.take. */
+async function takesPaymentsOnly(): Promise<string> {
+  const personId = await personHolding(venue.db, ["payment.take"], {
+    pinHash: fixturePinHash("9753"),
+  });
+  const session = await inTx(venue, (tx) =>
+    loginWithPin(tx, { deviceId: venue.deviceId, personId, pin: "9753" }),
+  );
+  const device = venue.cookie.split("; ").find((part) => part.startsWith(`${DEVICE_COOKIE}=`))!;
+  return `${SESSION_COOKIE}=${session.token}; ${device}`;
+}
 
+describe("Paid on top given back from cash taken on an earlier trading day", () => {
   const written = () =>
     venue.db.all<{ refunds: number; drawerJobs: number }>(sql`
       select (select count(*) from refunds) as refunds,
@@ -603,6 +639,37 @@ describe("Paid on top given back from cash taken on an earlier trading day", () 
   });
 });
 
+it("offers goodwill beside €9.50 overpaid across two €5 payments only in combined Cash", async () => {
+  const { tabId } = await seatedWith(venue, "Croquettes");
+  await takeContribution(venue, tabId, "5.00", { method: "cash" });
+  await takeContribution(venue, tabId, "5.00", { method: "card" });
+  await inTx(venue, (tx) => serveLine(tx, venue.cfg, tabId, 1));
+  ok(await reopenInPlace(venue, tabId));
+  ok(await settled.discountDish(tabId, "Croquettes", "9.50"));
+  await settled.closeReopenedByPrint(tabId);
+  const saleId = await receiptOf(tabId);
+  const view = await windowOf(saleId);
+  expect(view.extraPaid).toBe("9.50");
+  expect(view.refundDestinations.extra).toMatchObject([
+    { way: "cash", maximum: "9.50", available: true },
+    { way: view.ways[1]!.way, maximum: "5.00", available: true },
+  ]);
+  expect(view.refundDestinations.goodwill).toMatchObject([
+    { way: "cash", maximum: "0.50", available: true },
+    { way: view.ways[1]!.way, available: false, reason: { code: "give_back.overpaid_first" } },
+  ]);
+  ok(
+    await sendPress(
+      saleId,
+      await pressBody(saleId, "goodwill", "0.50", "cash", {
+        extra: "9.50",
+        cashInstead: true,
+      }),
+    ),
+  );
+  expect((await windowOf(saleId)).extraPaid).toBe("0.00");
+});
+
 describe("Goodwill on a bill closed €9.50 overpaid, paid €25.00 in cash and €5.00 by card", () => {
   it("offers the €9.50 paid on top once though each way can give back some of it, and none on the card once the cash gave it back", async () => {
     const { saleId } = await closedOverpaid({ method: "cash", second: { amount: "5.00" } });
@@ -648,6 +715,32 @@ describe("Goodwill on a bill closed €9.50 overpaid, paid €25.00 in cash and 
     expect((await correctionsOf(saleId)).length).toBe(corrections + 1);
     await expectNoLongerOverpaid(partyId, tabId);
   });
+});
+
+it("limits dishes to the unpaid cancellation and never offers zero goodwill", async () => {
+  const { tabId, saleId } = await closedOverpaid({
+    method: "cash",
+    second: { amount: "9.50" },
+    served: [1],
+  });
+  const before = await windowOf(saleId);
+  await cancelCroquettes(tabId);
+  const view = await windowOf(saleId);
+  expect(view.refundDestinations.dishes.map((row) => row.maximum)).toEqual(["10.00", "9.50"]);
+  expect(
+    before.refundDestinations.goodwill.filter((row) => row.available).map((row) => row.maximum),
+  ).toEqual(["20.50"]);
+  const lineIds = [view.lines.find((line) => line.cancelled !== null)!.id];
+  ok(
+    await preview(saleId, {
+      purpose: "dishes",
+      amount: "10.00",
+      extra: "0.00",
+      way: "cash",
+      cashInstead: true,
+      lineIds,
+    }),
+  );
 });
 
 describe("Dishes on a bill closed €9.50 overpaid", () => {
@@ -840,6 +933,23 @@ describe("Give money back on a bill closed €5.00 overpaid by cash that also ho
     await settled.expectHeldOverpaid(tabId, "5.00");
     return { partyId, tabId, firstId, secondId, saleId: await receiptOf(tabId) };
   }
+
+  it("requires Give cash refunds for combined Cash taken only from the kept tip", async () => {
+    const { saleId, secondId } = await keptThenOverpaid();
+    const body = await pressBody(saleId, "extra", "3.00", "cash", { cashInstead: true });
+    const cookie = await takesPaymentsOnly();
+    const refused = await send(venue.app, cookie, "POST", `/api/transactions/${saleId}/give-back`, {
+      ...body,
+      override: undefined,
+    });
+    expect(refused.json).toMatchObject({
+      code: "authorization.not_permitted",
+      params: { permission: "sale.refund" },
+    });
+    expect(await refundsOn(secondId)).toEqual([]);
+    ok(await sendPress(saleId, body));
+    expect(await refundsOn(secondId)).toEqual([{ applied: 0, tip: 300 }]);
+  });
 
   it("takes a €9.50 extra from the tip alone, though an earlier payment holds meal money", async () => {
     const { firstId, secondId, saleId } = await keptThenOverpaid();

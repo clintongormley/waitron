@@ -16,6 +16,7 @@ import {
   saleId as brandSaleId,
 } from "@waitron/shared";
 import { refusePlainRefundOfAdvance } from "./advance-taken-off.js";
+import { readBillBalance, type BillBalance } from "./bill-balance.js";
 import type { RefundProviderFor } from "./bill-refunds.js";
 import { cancelsAndFreeByLine, correctionTargetLines } from "./cancelled-lines.js";
 import { closedBillMoney } from "./closed-bill-money.js";
@@ -99,8 +100,17 @@ export interface GiveBackView {
   /** Every way's `extraLeft` together, a closed bill's overpayment counted once though several
    * ways can each give it back. */
   extraPaid: string;
+  /** Refund through the bill. Its total already includes any receipt overpayment. */
+  billExtra?: {
+    workingOrderId: string;
+    held: Decimal;
+    overpaid: Decimal;
+    destinations: NonNullable<BillBalance["refundDestinations"]>["overpaid"];
+  };
   underWay: InvoiceCorrectionView | null;
   choices: Record<GiveBackPurpose, Availability>;
+  /** For cash deposits use ordinary cash from ways, even when this list is empty. */
+  refundDestinations: Record<GiveBackPurpose, (Availability & { way: string; maximum: string })[]>;
 }
 
 export interface GiveBackDeps {
@@ -327,6 +337,13 @@ export function waitsForEarlierPayments(reason: WaitReason | null): boolean {
   );
 }
 
+export function receiptCashSources<T>(payments: readonly T[], method: (row: T) => string) {
+  return [
+    ...payments.filter((row) => method(row) === "cash"),
+    ...payments.filter((row) => method(row) === "card"),
+  ];
+}
+
 /** Each way, and the reason it cannot be used on this device: its own `reason`, else the device's
  * refusal, as the preview checks them in that order. `held` holds a way back by the first of its
  * payments still holding money, which `refundable` lists in the order they are taken. A way's
@@ -340,18 +357,34 @@ function waysOf(
   cashRefusal: WaitReason | null,
   held: ReadonlyMap<string, WaitReason>,
   overpaid: number,
-): { way: GiveBackWay; here: WaitReason | null; overpaidHere: number }[] {
-  const cash = refundable.filter((tender) => tender.method === "cash");
+  combined = false,
+) {
+  let cash = combined
+    ? receiptCashSources(
+        refundable.filter((row) => row.saleId === ownSaleId),
+        (row) => row.method,
+      )
+    : refundable.filter((tender) => tender.method === "cash");
+  if (combined) {
+    // The write fills payments in order. Only offer the part before a blocked card.
+    const blocked = cash.findIndex(
+      (row) =>
+        row.method === "card" &&
+        (cashRefusal?.code === "drawer.no_printer" || row.pendingRefundId !== null),
+    );
+    if (blocked > 0) cash = cash.slice(0, blocked);
+    if (cashRefusal?.code === "drawer.no_printer" && blocked !== 0) cashRefusal = null;
+  }
   const groups = [
     ...(cash.length === 0 ? [] : [{ way: "cash", group: cash }]),
-    ...refundable
+    ...(combined ? [] : refundable)
       .filter((tender) => tender.method === "card")
       .map((tender) => ({ way: tender.tenderId, group: [tender] })),
   ];
   return groups.map(({ way, group }) => {
     const pending = group.find((tender) => tender.pendingRefundId !== null);
     const first = group[0]!;
-    const refused = refusedHere(device, tenderKind(first));
+    const refused = combined ? cashRefusal : refusedHere(device, tenderKind(first));
     const pendingReason: WaitReason | null =
       pending === undefined
         ? null
@@ -360,11 +393,12 @@ function waysOf(
       held.get(
         (group.find((tender) => positive(decimal(tender.appliedRemaining))) ?? first).saleId,
       ) ?? null;
-    const reason: WaitReason | null =
-      pendingReason ??
-      (cannotRefund.has(first.tenderId)
-        ? { code: "tender.refund_unavailable", params: { tenderId: first.tenderId } }
-        : heldReason);
+    const reason: WaitReason | null = combined
+      ? (pendingReason ?? cashRefusal)
+      : (pendingReason ??
+        (cannotRefund.has(first.tenderId)
+          ? { code: "tender.refund_unavailable", params: { tenderId: first.tenderId } }
+          : heldReason));
     const cashReason = pendingReason ?? heldReason ?? cashRefusal;
     const own = group.filter((tender) => tender.saleId === ownSaleId);
     const overpaidHere = Math.min(
@@ -374,7 +408,7 @@ function waysOf(
     const view = {
       way,
       last4: first.last4,
-      manual: first.manual,
+      manual: !combined && first.manual,
       moneyLeft: sumDecimals(group.map((tender) => decimal(tender.appliedRemaining))),
       extraLeft: centsToDecimal(
         decimalToCents(sumDecimals(own.map((tender) => decimal(tender.tipRemaining)))) +
@@ -383,11 +417,11 @@ function waysOf(
       pending: pending !== undefined,
       allowedHere: refused === null,
       reason,
-      ...(first.method === "card"
+      ...(!combined && first.method === "card"
         ? { cashInstead: { available: cashReason === null, reason: cashReason } }
         : {}),
     };
-    return { way: view, here: reason ?? refused, overpaidHere };
+    return { way: view, here: reason ?? refused, overpaidHere, group };
   });
 }
 
@@ -418,14 +452,33 @@ function overpaidFirst(
 
 /** What the receipt `saleId`'s bill, closed, was paid over what it owes, in cents, read by
  * {@link closedBillMoney} as Finish table reads it; 0 for a bill not settled or not overpaid. */
-async function closedOverpaidCents(tx: Transaction, saleId: SaleId): Promise<number> {
+async function closedOverpaidCents(
+  tx: Transaction,
+  saleId: SaleId,
+  includeHeld: boolean,
+): Promise<{
+  overpaid: number;
+  billExtra?: GiveBackView["billExtra"];
+}> {
   const [bill] = await tx
-    .select({ id: workingOrders.id, status: workingOrders.status })
+    .select({ id: workingOrders.id, status: workingOrders.status, source: sales.source })
     .from(sales)
     .innerJoin(workingOrders, eq(workingOrders.id, sales.workingOrderId))
     .where(eq(sales.id, saleId));
-  if (bill?.status !== "settled") return 0;
-  return Math.max(0, -((await closedBillMoney(tx, [bill.id])).get(bill.id)?.owed ?? 0));
+  if (bill?.status !== "settled") return { overpaid: 0 };
+  const overpaid = Math.max(0, -((await closedBillMoney(tx, [bill.id])).get(bill.id)?.owed ?? 0));
+  if (!includeHeld || bill.source !== "business_day_close") return { overpaid };
+  const balance = await readBillBalance(tx, bill.id, { now: null });
+  if (!balance.dayClosed || balance.saleId !== saleId) return { overpaid };
+  return {
+    overpaid,
+    billExtra: {
+      workingOrderId: bill.id,
+      held: centsToDecimal(decimalToCents(balance.overpaid) - overpaid),
+      overpaid: balance.overpaid,
+      destinations: balance.refundDestinations?.overpaid ?? [],
+    },
+  };
 }
 
 /**
@@ -539,8 +592,14 @@ export async function readFacts(
   {
     includeDishDetails = false,
     cashInstead = false,
+    combined = false,
     eitherPayout = false,
-  }: { includeDishDetails?: boolean; cashInstead?: boolean; eitherPayout?: boolean } = {},
+  }: {
+    includeDishDetails?: boolean;
+    cashInstead?: boolean;
+    combined?: boolean;
+    eitherPayout?: boolean;
+  } = {},
 ): Promise<GiveBackFacts> {
   await refuseCreditCorrection(tx, saleId);
   const correctable = await readCorrectableNow(tx, deps.backend, cfg, reading, saleId, () => false);
@@ -570,10 +629,10 @@ export async function readFacts(
     (await resolveDrawerAssignment(printerLookup(tx, cfg.origin))) === undefined
   )
     cashRefusal = { code: "drawer.no_printer", params: { deviceId: cfg.origin.deviceId } };
-  const overpaid = await closedOverpaidCents(tx, saleId);
+  const { overpaid, billExtra } = await closedOverpaidCents(tx, saleId, eitherPayout);
   const plainRoom = correctable.amounts.refundable - correctable.amounts.correctable;
   const overpaidOffered = Math.min(overpaid, Math.max(0, plainRoom));
-  const waysHere = waysOf(
+  const inputs = [
     correctable.tenders,
     correctable.paying[0]?.saleId,
     device,
@@ -581,7 +640,8 @@ export async function readFacts(
     cashRefusal,
     await heldAdvanceSales(tx, correctable.paying, correctable.tenders),
     overpaidOffered,
-  );
+  ] as const;
+  const waysHere = waysOf(...inputs, combined);
   const ways = waysHere.map(({ way }) =>
     cashInstead && way.cashInstead !== undefined
       ? { ...way, reason: way.cashInstead.reason, manual: false }
@@ -670,15 +730,51 @@ export async function readFacts(
         : {}),
     };
   });
-  const owes = lines.some((line) => positive(decimal(line.cancelled?.owed ?? "0.00")));
+  const owed = lines.reduce(
+    (sum, line) => sum + decimalToCents(decimal(line.cancelled?.owed ?? "0.00")),
+    0,
+  );
+  const owes = owed > 0;
   // Goodwill on a simplified invoice first pays a cancel still owed, plainly: beside the whole
   // overpayment, that is more than the payments hold over what Correct invoice can take (the plan's
   // check on the extra).
   const goodwillBeside = overpaid === 0 || !owes || correctable.fullInvoice || plainRoom > overpaid;
+  const payouts = eitherPayout
+    ? [...waysOf(...inputs, true), ...waysHere.filter(({ way }) => way.way !== "cash")]
+    : [];
+  function destinations(purpose: GiveBackPurpose) {
+    return payouts.flatMap(({ way, here, overpaidHere }) => {
+      const room = purpose === "extra" ? way.extraLeft : way.moneyLeft;
+      if (!positive(decimal(room))) return [];
+      const money = [{ ...way, reason: here }];
+      const choices = choiceAvailability(lines, money, waits);
+      if (!moneyAvailability(money).available) choices.dishes = moneyAvailability(money);
+      const state = overpaidFirst(choices, overpaid, {
+        owes,
+        offered: overpaidHere,
+        goodwillBeside,
+      })[purpose];
+      let maximum = room;
+      if (purpose === "goodwill" && overpaid > 0) {
+        const left = decimalToCents(decimal(room)) - overpaid;
+        if (left <= 0 && state.available) return [];
+        maximum = centsToDecimal(Math.max(0, left));
+      }
+      if (purpose === "dishes" && overpaid > 0)
+        maximum = centsToDecimal(Math.min(owed, decimalToCents(decimal(room))));
+      return [{ way: way.way, maximum, ...state }];
+    });
+  }
   return {
     view: {
       lines,
       ways,
+      ...(billExtra && { billExtra }),
+      refundDestinations: {
+        dishes: destinations("dishes"),
+        goodwill: destinations("goodwill"),
+        extra: destinations("extra"),
+      },
       extraPaid: centsToDecimal(
         waysHere.reduce(
           (sum, { way, overpaidHere }) =>
@@ -700,7 +796,7 @@ export async function readFacts(
       }),
     },
     waits,
-    tenders: correctable.tenders,
+    tenders: combined ? (waysHere[0]?.group ?? []) : correctable.tenders,
     correctable: correctable.amounts.correctable,
     cashNow: cashGivenNow(correctable.tenders),
     overpaid,
