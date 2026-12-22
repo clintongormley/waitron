@@ -960,6 +960,55 @@ describe("POST /api/invoice-corrections/:id/cash", () => {
     expect(counts()).toEqual(after);
   });
 
+  it("resumes with cash first, asks for card refund rights only past it and opens once on retry", async () => {
+    const saleId = await sold([{ reader: "7.00" }, "3.00"]);
+    const id = await opened(saleId);
+    const payments = await inTx(venue, (tx) => readRefundableTenders(tx, saleId));
+    const cash = payments.find((row) => row.method === "cash")!.tenderId;
+    const card = payments.find((row) => row.method === "card")!.tenderId;
+    expect(
+      await giveCash(id, cashBody({ amount: "1.00", cashInstead: true, override: undefined })),
+    ).toMatchObject({
+      status: 200,
+      json: { refunds: [{ tenderId: cash, appliedAmount: "1.00" }] },
+    });
+    const ask = cashBody({ amount: "4.00", cashInstead: true });
+    const before = counts();
+    expect(await giveCash(id, { ...ask, override: undefined })).toMatchObject({
+      status: 403,
+      json: { params: { permission: "sale.refund" } },
+    });
+    expect(counts()).toEqual(before);
+    const paid = await giveCash(id, ask);
+    expect(paid).toMatchObject({
+      status: 200,
+      json: {
+        correction: { id, state: "filed", moneyBack: "5.00" },
+        refunds: [
+          { tenderId: cash, appliedAmount: "2.00", state: "completed" },
+          { tenderId: card, appliedAmount: "2.00", state: "completed" },
+        ],
+      },
+    });
+    expect(venue.db.all(sql`select method from refunds where tender_id = ${card}`)).toEqual([
+      { method: "cash" },
+    ]);
+    expect(await giveCash(id, ask)).toEqual({
+      status: 200,
+      json: { ...paid.json, replayed: true },
+    });
+    expect(await giveCash(id, { ...ask, cashInstead: false })).toMatchObject({
+      status: 409,
+      json: { code: "submission.id_reused" },
+    });
+    expect(counts()).toEqual({
+      ...before,
+      invoices: before.invoices + 1,
+      refunds: before.refunds + 2,
+      drawers: before.drawers + 1,
+    });
+  });
+
   it("asks staff for a sale.refund holder's PIN for cash against a selected card and finishes the same correction", async () => {
     const saleId = await sold(["3.00", { reader: "7.00" }]);
     const id = await opened(saleId);
