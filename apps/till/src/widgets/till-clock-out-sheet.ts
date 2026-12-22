@@ -1,3 +1,5 @@
+import { failedTillRead, type FailedReadView } from "../state/first-read.js";
+import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -27,6 +29,7 @@ export class TillClockOutSheet extends LitElement {
   static override styles = [
     baseStyles,
     FirstListRead.styles,
+    ...firstReadNoticeStyles,
     css`
       wt-dialog {
         --wt-dialog-surface: transparent;
@@ -88,6 +91,7 @@ export class TillClockOutSheet extends LitElement {
   @property({ attribute: false }) api!: Pick<AttendanceApi, "getAttendanceDay">;
   @property({ attribute: false }) clockState!: TillClockState;
   @state() private day: AttendanceDayView | null = null;
+  @state() private failure?: FailedReadView;
   @state() private reading = false;
   readonly #clock = new TickingClock(this);
   #read?: AbortController;
@@ -126,6 +130,7 @@ export class TillClockOutSheet extends LitElement {
   async #readDay(): Promise<void> {
     this.#read?.abort();
     this.day = null;
+    this.failure = undefined;
     const date = clockOutDate(this.clockState);
     this.reading = date !== null;
     if (date === null) return;
@@ -136,8 +141,8 @@ export class TillClockOutSheet extends LitElement {
       const value = await this.api.getAttendanceDay(date, { signal: request.signal });
       if (!request.signal.aborted && value.personId === personId && value.date === date)
         this.day = value;
-    } catch {
-      // The clock write is independent of the day read.
+    } catch (error) {
+      if (!request.signal.aborted) this.failure = failedTillRead(error, "clock.out_unavailable");
     } finally {
       if (!request.signal.aborted) this.reading = false;
     }
@@ -175,7 +180,9 @@ export class TillClockOutSheet extends LitElement {
                 ? html`<div role="status" aria-label=${t("clock.reading")}>
                     ${this.#pendingRead.render()}
                   </div>`
-                : html`<p role="status">${t("clock.out_unavailable")}</p>`
+                : this.failure
+                  ? firstReadNotice(this.failure, () => this.#readDay(), true)
+                  : html`<p role="status">${t("clock.out_unavailable")}</p>`
               : html`<p>${t("clock.out_summary")}</p>
                   <dl>
                     <div>

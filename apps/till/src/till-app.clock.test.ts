@@ -1240,12 +1240,20 @@ describe("till clocking integration", () => {
   it("still lets the worker clock out when the day read fails", async () => {
     const shiftStart = { eventAt: "2026-10-14T09:00:00.000Z", offsetMinutes: 120 };
     const f = await clockApp({ state: { ...clockState("working", "in"), shiftStart } });
-    f.api.getAttendanceDay.mockRejectedValueOnce(new TypeError("read lost"));
+    f.api.getAttendanceDay
+      .mockRejectedValueOnce(new TypeError("read lost"))
+      .mockRejectedValueOnce(new Error("read refused"));
     await signIn(f.el);
     await working(f.el);
     await shellAction(f.el, '[data-clock-action="out"]');
-    await vi.waitFor(() =>
-      expect(clockOutSheet(f.el)?.shadowRoot?.textContent).toContain(t("clock.out_unavailable")),
+    const retry = await clockOutButton(f.el, "[data-first-read-retry]");
+    expect(retry.closest('[data-stage="unreachable"]')).not.toBeNull();
+    await userEvent.click(retry);
+    await vi.waitFor(() => expect(f.api.getAttendanceDay).toHaveBeenCalledTimes(2));
+    await clockOutButton(f.el, "[data-first-read-retry]");
+    expect(clockOutSheet(f.el)?.shadowRoot?.textContent).toContain(t("clock.out_unavailable"));
+    expect((await clockOutButton(f.el, "[data-stay-clocked-in]")).hasAttribute("disabled")).toBe(
+      false,
     );
     await userEvent.click(await clockOutButton(f.el, "[data-confirm-clock-out]"));
     await vi.waitFor(() => expect(f.api.logout).toHaveBeenCalledOnce());
