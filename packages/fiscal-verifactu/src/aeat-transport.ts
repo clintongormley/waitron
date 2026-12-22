@@ -168,7 +168,7 @@ export function mtlsFetch(material: CertMaterial, ca?: string): AeatTransport {
     fetch: (async (input, init) => {
       const connection = await opening;
       if (!connection) throw unusable();
-      if (closed) throw new Error("Transport closed");
+      if (closed && !dispatcher) throw new Error("Transport closed");
       dispatcher ??= new Agent({ connect: { secureContext: contextFor(connection, ca) } });
       const response = await undiciFetch(
         input as string,

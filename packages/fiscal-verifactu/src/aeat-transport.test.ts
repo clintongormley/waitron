@@ -17,6 +17,7 @@ import {
   readCertMaterial,
 } from "./aeat-transport.js";
 import type { CertKind, CertMaterial } from "./aeat-transport.js";
+import { makeAuthority } from "../test/certificate-fixtures.js";
 import { openCertificate } from "./certificate-open.js";
 import {
   mintMtlsMaterial,
@@ -213,8 +214,11 @@ describe("the resolved client over a real client-certificate handshake", () => {
   });
 
   it("trusts a server issuer found only in Node's default store", async () => {
-    const other = mintMtlsMaterial();
-    const peer = await startMtlsServer({ ...other, caPem: material.caPem }, MINIMAL_SOAP_BODY);
+    const other = makeAuthority();
+    const peer = await startMtlsServer(
+      { ...material, serverKeyPem: other.serverKeyPem, serverCertPem: other.serverCertPem },
+      MINIMAL_SOAP_BODY,
+    );
     const defaults = getCACertificates("default");
     try {
       setDefaultCACertificates([other.caPem]);
@@ -490,9 +494,6 @@ describe("aeatClientResolver lifetime", () => {
   });
 
   it("mtlsFetch's close closes the Agent it built", async () => {
-    // Against the suite's existing mTLS fixture: a request succeeds, close resolves, and a request
-    // after close rejects — which is what proves `close` reached the real Agent rather than a
-    // no-op wrapper.
     const certMaterial: CertMaterial = {
       pfx: material.clientPfx,
       passphrase: material.clientPassphrase,
@@ -501,7 +502,9 @@ describe("aeatClientResolver lifetime", () => {
     const transport = mtlsFetch(certMaterial, material.caPem);
     await transport.fetch(server.origin);
     await transport.close();
-    await expect(transport.fetch(server.origin)).rejects.toThrow();
+    const afterClose = transport.fetch(server.origin);
+    await expect(afterClose).rejects.toThrow();
+    await expect(afterClose).rejects.toMatchObject({ cause: { code: "UND_ERR_DESTROYED" } });
   });
 });
 
