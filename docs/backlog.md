@@ -643,8 +643,7 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
   [Detail](backlog/kitchen.md#task-5-750-kitchen-pass-and-table-screen-by-group-printing-problems)
 
 - **Loose ends left by service Task 11 (#916, cancellations, comps and discounts; B11a–B11g).**
-  The adjustment history records who approved, but not whether the bill's comp limit or the refund rule,
-  rather than the reason, is why.
+  Should the history show why a manager had to approve a free dish?
   [Detail](backlog/till.md#task-11-916-cancellations-comps-and-discounts-b11ab11g)
 
 - **Loose ends left by service Task 16 (#981, counter handover).**

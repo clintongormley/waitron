@@ -209,17 +209,14 @@ Left open:
   `management.request_invalid` (`apps/server/src/line-cancel.ts:226`). The 18 November
   Lane H reproductions on `16a6986d4b` are in `receipts/counter-waiting-dish-paper/red.log`
   and `red-expanded.log`. Route the paid case through the unified refunds work.
-- **The adjustment history records who approved, but not whether the bill's comp limit or the refund rule,
-  rather than the reason, is why.** Recording it would need a column. **Next action:** decide
-  whether to record it.
-- **A placed pay-later counter order (a `ticket_then_pay` zone's, sent to the kitchen before
-  it is paid) cannot be adjusted:** the placed-order trigger freezes its prices. B16 lets such
-  an order be handed over before it is paid but did not decide this. **Next action:** decide
-  whether a placed order can be adjusted before it is collected.
-- For an extra of a held dish whose HOLD ticket was queued, cancelling it tells the kitchen
-  (B11g) but the till's cancel dialog still says only that it comes off the bill, because the
-  till cannot see whether the HOLD ticket was queued. **Next action:** decide whether the till
-  should be told that.
+- When a manager approves a free dish, the history shows who approved it and the
+  limits in force. Should it also say which rule required approval?
+- You can give away a dish on an open counter order, but the till's request to do so
+  after you send a pay-later order to the kitchen is refused. Should you still be able
+  to give it away before collection?
+- When you cancel an extra on a held dish, the till says “It comes off the bill.”
+  Should it also say when the kitchen gets a cancellation on paper because it already
+  received a HOLD ticket?
 - An extra counts its dish's percentage under a reason's per-line cap, and a dish the largest
   of its extras', which errs toward refusing. **Next action:** none unless staff find it gets
   in the way.
