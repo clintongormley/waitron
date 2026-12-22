@@ -51,14 +51,21 @@ function escaped(phrase: string): RegExp {
   return new RegExp(phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+"));
 }
 
+const glSetup = new URL("../../setup/src/i18n/strings/restore-gl.ts", import.meta.url);
+const glField = readFileSync(glSetup, "utf8").match(
+  /"restore_bucket\.field\.bucket":\s*"([^"]+)"/,
+)![1]!;
+const glWord = glField.split(" ").at(-1)!;
+
 // "Bucket" is the storage provider's word: a page says it only to name the field a person fills in
 // (owner, 2026-12-02, A1796). Section anchors and link targets keep their old ids.
 function bucketLines(text: string): string[] {
   return hits(
     text
       .replace(/\{#[^}]*\}|\]\([^)]*\)/g, "~")
+      .replace(new RegExp(`\\b${escaped(glField).source}\\b`, "gi"), "~")
       .replace(/\b(bucket\s+name|nombre\s+del\s+bucket|nom\s+del\s+contenidor)\b/gi, "~"),
-    /bucket|contenidor/i,
+    new RegExp(`bucket|contenidor|${escaped(glWord).source}`, "i"),
   );
 }
 
@@ -91,7 +98,7 @@ describe("the user guides call the Waitron machine the box", () => {
 
 describe("the user guides' word for the backup location", () => {
   it.each(
-    ["en", "es", "ca", "ca-ES-valencia"].flatMap((lang) =>
+    ["en", "es", "ca", "ca-ES-valencia", "gl"].flatMap((lang) =>
       pages(lang).map(([file, text]) => [`${lang}/${file}`, text]),
     ),
   )("%s says bucket only for the bucket name", (_file, text) => {
@@ -99,6 +106,8 @@ describe("the user guides' word for the backup location", () => {
   });
 
   it("still sees bucket beside the field's name, or in a longer word", () => {
+    expect(bucketLines(`**${glField}**`)).toEqual([]);
+    expect(bucketLines(glWord)).not.toEqual([]);
     expect(bucketLines("El teu contenidor")).not.toEqual([]);
     expect(bucketLines("**Nom del contenidor**")).toEqual([]);
     expect(bucketLines("Type the **Bucket name** of your bucket.")).not.toEqual([]);

@@ -22,8 +22,8 @@ i les opcions que el defineixen.
   a la pàgina, al fons dels camps i a les vores.
 - **Cantonades**. Tria entre **Rectes**, **Estàndard** i **Arrodonides** per als botons,
   els camps i les targetes.
-- **Mida del text**. Indica la mida a totes les pantalles, des del «100 % (estàndard)»
-  fins a valors més grans com el «115 %».
+- **Mida del text**. Indica la mida a totes les pantalles, des del «100 % (estàndard)»
+  fins a valors més grans com el «115 %».
 - **Colors ajustats a mà**. Són els colors als quals has donat un valor propi en lloc del que
   calcula Waitron a partir del color de marca. Els pots ajustar a **Avançat**, com veuràs
   a «Ajusta els colors i el text a mà».
@@ -63,8 +63,8 @@ Després hi ha quatre opcions.
   incomplet, el quadrat i la previsualització conserven l’últim color complet.
 - **Fons**. Tria **Neutre** o **Tintat**.
 - **Cantonades**. Tria **Rectes**, **Estàndard** o **Arrodonides**.
-- **Mida del text**. Mou el control lliscant entre les marques del 100 % al 130 %.
-  A sota veuràs les quatre mides. Al 100 % hi diu «Text a les pantalles: petit 12 px · normal
+- **Mida del text**. Mou el control lliscant entre les marques del 100 % al 130 %.
+  A sota veuràs les quatre mides. Al 100 % hi diu «Text a les pantalles: petit 12 px · normal
   14 px · gran 18 px · molt gran 22 px».
 
 Sota el color de marca, **Tria un altre color per a les pantalles fosques** et permet donar
@@ -89,7 +89,7 @@ o **Pantalles fosques** per veure la mostra que vulguis.
 
 Fins que no desis, la resta de la pàgina i les altres pantalles es mantenen igual.
 **Fes servir el disseny de Waitron** treu el logotip i recupera el color de marca de Waitron,
-el fons neutre, les cantonades estàndard i el text al 100 %. També elimina tots els ajustos a mà.
+el fons neutre, les cantonades estàndard i el text al 100 %. També elimina tots els ajustos a mà.
 No desa res per si sol. Si ja tens el disseny de Waitron sense logotip, el botó està desactivat.
 **Cancel·la** tanca l’editor sense desar ni demanar confirmació. Si has fet canvis i surts de la
 pàgina o obres un altre tema des de **Temes**, et demana confirmació.
@@ -100,7 +100,7 @@ Per ampliar el text només en aquest dispositiu, fes servir el zoom o la mida de
 La **Mida del text** del local afecta les pantalles de tothom.
 
 El control **Mida del text** amplia les quatre mides en la mateixa proporció a tots els panells,
-punts de venda i pantalles d’estació. El 100 % és la mida de Waitron i el 130 % és el màxim.
+punts de venda i pantalles d’estació. El 100 % és la mida de Waitron i el 130 % és el màxim.
 Es mantenen els espais i la mida mínima dels botons, també la dels productes del punt de venda.
 Si un nom llarg ja no hi cap, ocupa una altra línia.
 
@@ -273,20 +273,20 @@ prem **Fes servir la mida calculada**, **Fes servir el tipus de lletra calculat*
 **Fes servir el gruix calculat** sota la fila. **Recalcula-ho tot** recupera els valors de text
 i de color alhora.
 
-La mida que introdueixes correspon al 100 %. **Mida del text** l’amplia igual que les de Waitron.
-Si tries un altre percentatge, cada fila mostra la mida que veuràs, per exemple «al 115 %: 16 px».
+La mida que introdueixes correspon al 100 %. **Mida del text** l’amplia igual que les de Waitron.
+Si tries un altre percentatge, cada fila mostra la mida que veuràs, per exemple «al 115 %: 16 px».
 Sota el control lliscant hi ha la llista de les mides resultants.
 
 Si el text es mostra a menys de 12 px, sota la fila veuràs un avís com «Text petit: 10 px és menys
 de 12 px i pot costar de llegir.» El botó aplica la mida mínima que dona 12 px en pantalla.
-Al 100 % diu **Fes servir 12 px** i al 130 %, **Fes servir 9 px (12 px al 130 %)**.
+Al 100 % diu **Fes servir 12 px** i al 130 %, **Fes servir 9 px (12 px al 130 %)**.
 Com passa amb els colors, compten aquesta dificultat de lectura els resums d’**Avançat** i **Text**,
 **Corregeix-ho tot**, el diàleg **Costa de llegir** i la targeta **Temes**.
 
-Waitron comprova els punts de venda amb les seves mides al 130 %, és a dir, 16, 18, 23 i 29 px.
+Waitron comprova els punts de venda amb les seves mides al 130 %, és a dir, 16, 18, 23 i 29 px.
 Si les superes, veuràs una nota com «Text molt gran: Waitron comprova mides més petites que 33 px
 als punts de venda. Els noms llargs poden ocupar més línies o quedar tallats.» El botó aplica
-la mida més gran dins del límit comprovat, per exemple **Fes servir 22 px (29 px al 130 %)**.
+la mida més gran dins del límit comprovat, per exemple **Fes servir 22 px (29 px al 130 %)**.
 La nota queda fora del recompte d’avisos i pots desar la mida tal com està.
 
 Si la mida no és un enter entre 8 i 40, Waitron no la fa servir. En prémer **Desa**, s’obren

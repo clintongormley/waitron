@@ -18,7 +18,7 @@ En una comanda aparcada del **Taulell**, toca un plat sense enviar i tria **Desc
 El full mostra la quantitat de cada extra per plat.
 
 Els descomptes sobre tot el compte i sobre els menús tancats apareixen en **Descomptes**, al peu de la comanda.
-El De franc, el 10 % o els 2,00 de descompte d’un plat apareixen davall del
+El De franc, el 10 % o els 2,00 de descompte d’un plat apareixen davall del
 plat. De franc o un percentatge de descompte en un plat també cobrix els extres que s’hi afigen després. El De franc o
 el descompte d’un extra apareix davall de l’extra, o davall del seu plat, seguit del nom de l’extra. Per a llevar un
 descompte, tria **Trau** al costat abans de cobrar o imprimir el compte. Un plat de franc o
@@ -54,7 +54,7 @@ Els motius de descompte nous comencen en **Sempre**.
 Per a permetre descomptes sense aprovació fins a un límit, tria **Només si se superen estos límits** i fixa un
 límit de percentatge per article, un límit d’import per compte, o tots dos.
 En un local nou, **Queixa**, **Invitació** i **Descompte general** comencen en **Sempre**.
-**Menjar del personal** comença amb un límit del 50 % per article.
+**Menjar del personal** comença amb un límit del 50 % per article.
 
 ## Repartix un compte del Taulell {#counter-part-payments}
 

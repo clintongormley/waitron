@@ -219,7 +219,7 @@ Si una miniatura muestra sobre todo la mesa en lugar del plato, elige **Ajustar 
 puedes enfocar el cuadrado y usar las flechas. Mantén pulsada Mayús para moverla más. Comprueba
 las dos vistas, **En la lista de la carta** y **En la página del plato**, antes de elegir **Hecho**.
 
-**Restablecer** vuelve al centro con un zoom del 100%. Elige **Cancelar** para dejar el encuadre tal
+**Restablecer** vuelve al centro con un zoom del 100 %. Elige **Cancelar** para dejar el encuadre tal
 como estaba al abrir la ventana. **Hecho** lleva el nuevo encuadre a Editar foto. Elige **Guardar**
 allí para conservarlo.
 

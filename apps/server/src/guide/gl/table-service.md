@@ -7,7 +7,7 @@ Para practicar un pagamento con tarxeta nun servidor en modo Demostración ou Pr
 
 Para aplicar un desconto a un prato xa enviado, toca o prato e escolle **Aplica un desconto…** na
 súa ficha. Para toda a conta da mesa, abre **⋮** na parte superior do pedido e escolle **Desconto na
-conta**. Para un menú, escolle **Desconto nun menú…** nese mesmo **⋮** e logo escolle o menú. No
+conta**. Para un menú pechado, escolle **Desconto nun menú…** nese mesmo **⋮** e logo escolle o menú pechado. No
 Mostrador, cando abras na cesta un pedido aparcado ou a conta dunha mesa, escolle **Aplica un
 desconto…** a carón dun prato (na ficha tamén aparecen os extras) ou abre **⋮** na parte superior do
 pedido e escolle **Desconto na conta**. Se hai varios pratos na mesma liña, indica primeiro cantos.
@@ -20,13 +20,13 @@ canto o tocas. Se a ficha se detén e amosa o que vai cambiar, toca o botón par
 Nun pedido de **Mostrador** aparcado, toca nun prato non enviado e escolle **Desconto**. A ficha
 mostra a cantidade de cada extra por prato.
 
-Os descontos da conta enteira e dos menús aparecen en **Descontos**, ao pé do pedido. Debaixo de
+Os descontos da conta enteira e dos menús pechados aparecen en **Descontos**, ao pé do pedido. Debaixo de
 cada prato verás se é de balde ou se ten, por exemplo, un desconto do 10 % ou de 2,00 €. Se o prato
 é de balde ou ten un desconto porcentual, o desconto tamén se aplica aos extras que engadas despois.
 Se un extra é de balde ou ten desconto, veralo debaixo do extra ou debaixo do prato, co nome do
 extra a continuación. Para retirar un desconto, escolle **Retira** ao seu carón antes de cobrar ou
-imprimir a conta. Un prato de balde ou cun desconto propio sae do menú e o desconto aplícase ao
-prezo do prato. Volve ao menú cando retiras o desconto. Nun pedido de Mostrador enviado antes de
+imprimir a conta. Un prato de balde ou cun desconto propio sae do menú pechado e o desconto aplícase ao
+prezo do prato. Volve ao menú pechado cando retiras o desconto. Nun pedido de Mostrador enviado antes de
 cobrar, podes retiralo ata que pague o cliente. Se ao retirar ou substituír un desconto outro fose
 superar o límite do seu motivo ou o da conta, pídelle a alguén con **Aproba descontos** que
 introduza o seu PIN.
@@ -74,7 +74,7 @@ inclúe todo o que engadas. Se o cliente pagou de máis, **Cobra** volve aparece
 pagar. Se modificaches o pedido e queres devolver o exceso ou gardalo como propina, toca a icona da
 casa ou preme **Atrás** para gardar os cambios e volve abrir o pedido.
 
-Para finalizar un menú de Mostrador de 0,00 €, escolle **Cobra** e logo **Confirma o pagamento**.
+Para finalizar un menú pechado de Mostrador de 0,00 €, escolle **Cobra** e logo **Confirma o pagamento**.
 
 Engade un artigo antes de pagar ou enviar un pedido.
 
@@ -93,7 +93,7 @@ Para dar unha instrución á cociña para a conta que tes aberta, toca en **⋮*
 
 ## Marcar algo que non está na carta {#counter-custom-item}
 
-En **Mostrador**, escolle **Artigo fóra da carta** na páxina de **Inicio** do menú para vender algo
+En **Mostrador**, escolle **Artigo fóra da carta** na páxina de **Inicio** da carta para vender algo
 que non está na carta. Introduce o seu **Nome** e **Prezo**, escolle a estación que o prepara en
 **Envía a**, ou **A ningures**, e logo escolle **Engade**. Nun pedido para levar, escolle tamén o
 seu **IVE para levar**. Se cambias o pedido a **Para levar** posteriormente, o punto de venda pídeo:
@@ -261,7 +261,7 @@ pregúntache antes de cambiar o cliente dunha factura completa.
 Se a mesa segue aberta, escolle a conta pagada e preme **⋮** → **Factura completa** para abrir
 o tícket. Tamén podes abrilo en **Busca unha conta ou tícket**. No tícket, escolle **Convérteo en
 factura completa**. Introduce os datos do cliente, escolle como enviar a factura en **Envía a
-factura** e preme de novo **Convérteo en factura completa**. Waitron emite un aboamento polo
+factura** e preme de novo **Convérteo en factura completa**. Waitron emite un abono polo
 tícket, emite no seu lugar a factura completa e ábrea. Se despois fas unha devolución, aplícase
 á factura completa.
 
@@ -456,7 +456,7 @@ dispositivo que pechou a conta non tiña como imprimilo, se a impresora non puid
 tícket dunha conta que quedou sen pagar ou se ao rematar o día de traballo queda unha conta
 aberta co tícket sen imprimir. **Vai a Pedidos** abre o pedido para que poidas imprimir o tícket.
 Os avisos de corrección dun tícket, de corrección dun tícket substitutivo, de tícket de anulación
-ou de aboamento dun tícket non teñen botón. Abre o documento en **Busca unha conta ou tícket**
+ou de abono dun tícket non teñen botón. Abre o documento en **Busca unha conta ou tícket**
 nun punto de venda para imprimilo. Cada aviso desaparece cando se imprime o documento.
 
 Se escolles **Dar por pagado** e non se pode imprimir o tícket nin envialo por correo, tamén
@@ -941,7 +941,7 @@ Nunha mesa ou no mostrador podes engadir ata 99 racións dun prato á vez.
 
 Nunha mesa, toca un prato novo para abrir a ficha. Toca a fila de iconas para ler os nomes dos
 alérxenos e das dietas. Usa **−** e **+** para cambiar a cantidade ou **Opcións** se é un prato
-por peso ou dun menú. **Nota** abre o editor na nota. Se só queda unha ración, **−** pide
+por peso ou dun menú pechado. **Nota** abre o editor na nota. Se só queda unha ración, **−** pide
 confirmación antes de retirar o prato. **Retira** na ficha retírao ao momento. Tamén podes manter
 premido un prato, tocar outros e despois tocar a papeleira ao pé da pantalla, ou arrastrar un
 prato ata a zona vermella **Retira**. Toca **Desfai** antes de que pasen 5 segundos para recuperar
@@ -1108,34 +1108,34 @@ amosa o último prato que engadiches. Na maioría dos pratos podes cambiar alí 
 retirar o prato. Toca **Desfai** ao pé da carta para recuperar un prato retirado ou toca o nome
 do prato para cambiar os detalles. Nunha pantalla máis ancha, verás o prato no pedido a carón da carta.
 
-## Menús {#set-menus}
+## Menús pechados {#set-menus}
 
 Engade os pratos que pidan os comensais desde calquera cartafol. Cando envías os pratos nunha
-mesa, a conta agrúpaos nos menús máis baratos que atopa. Os pratos que quedan fóra dos menús
-cóbranse á carta. Abre o cartafol dun menú para ver os pratos e os suplementos. Atópao na grella
+mesa, a conta agrúpaos nos menús pechados máis baratos que atopa. Os pratos que quedan fóra dos menús pechados
+cóbranse á carta. Abre o cartafol dun menú pechado para ver os pratos e os suplementos. Atópao na grella
 ou polo nome en **Busca na carta**.
 
-En **Pedido**, cada prato incluído amosa o nome do menú ou o importe que engade por un suplemento
+En **Pedido**, cada prato incluído amosa o nome do menú pechado ou o importe que engade por un suplemento
 ou polos extras de pago. Se a conta non ten nada pagado nin retido, escolle **Cobra** para
-amosarlle a conta ao cliente. Para revisar un menú e os pratos que faltan por pedir, escolle **Cobra**
-e despois **Pratos**. Selecciona os pratos do menú e continúa ata a revisión do pagamento.
-Para cancelar ou mover un prato dun menú, escolle o prato en **Pedido**.
+amosarlle a conta ao cliente. Para revisar un menú pechado e os pratos que faltan por pedir, escolle **Cobra**
+e despois **Pratos**. Selecciona os pratos do menú pechado e continúa ata a revisión do pagamento.
+Para cancelar ou mover un prato dun menú pechado, escolle o prato en **Pedido**.
 
-Para convidar a un menú, escolle **Desconto nun menú…** en **⋮** na conta e escolle o menú.
+Para convidar a un menú pechado, escolle **Desconto nun menú…** en **⋮** na conta e escolle o menú pechado.
 
-O desconto dun menú aplícase ao prezo e aos suplementos. Os extras de pago quedan fóra. Cada
-menú admite un desconto. Se aplicas outro, substitúe o anterior, e **Aplica un desconto…** indica
-cal substitúe. Se o menú se desfai ao cancelar, mover ou cobrar algúns pratos, o desconto queda
+O desconto dun menú pechado aplícase ao prezo e aos suplementos. Os extras de pago quedan fóra. Cada
+menú pechado admite un desconto. Se aplicas outro, substitúe o anterior, e **Aplica un desconto…** indica
+cal substitúe. Se o menú pechado se desfai ao cancelar, mover ou cobrar algúns pratos, o desconto queda
 na conta sen restar nada. Ao tocar **Cobra** ou **Imprime a conta**, pídeche que o retires ou
-apliques outro desconto. Se moves ou cobras o menú enteiro, o desconto vai con el.
+apliques outro desconto. Se moves ou cobras o menú pechado enteiro, o desconto vai con el.
 
-Para mover un menú a outra conta, abre **Move pratos** e selecciona o menú. Os seus pratos, cada
-un marcado co nome do menú, móvense con el.
+Para mover un menú pechado a outra conta, abre **Move pratos** e selecciona o menú pechado. Os seus pratos, cada
+un marcado co nome do menú pechado, móvense con el.
 
-No **Mostrador** hai menús tanto **Para comer aquí** coma **Para levar**. Engade pratos desde
+No **Mostrador** hai menús pechados tanto **Para comer aquí** coma **Para levar**. Engade pratos desde
 calquera cartafol. A cesta amosa o prezo á carta de cada prato novo e os extras de pago. Abre
-**Cobra** para comprobar o total unha vez agrupados os pratos en menús. Para engadir pratos máis
-tarde, toca o pedido aparcado en **Aparcados**. Unha vez gardado un pedido cun menú que xa ten
+**Cobra** para comprobar o total unha vez agrupados os pratos en menús pechados. Para engadir pratos máis
+tarde, toca o pedido aparcado en **Aparcados**. Unha vez gardado un pedido cun menú pechado que xa ten
 prezo, non podes cambiar se é para comer aquí ou para levar.
 
 ## Darlle un nome curto a unha mesa {#short-names}
@@ -1436,7 +1436,7 @@ Se o prato está en **Novo pedido**, tócao e escolle **Move a outra conta…**.
 varias racións, escolle cantas mover. Escolle outra conta aberta da mesa, **Conta nova** ou
 **Outra mesa…** e confirma. Se escolles outra mesa, os pratos pasan a unha conta nova alí e ti
 quedas na mesa de orixe. Os pratos seguen en **Novo pedido**. Para mover a conta enteira,
-escolle **Move esta conta**. Non podes mover un prato dun menú mentres estea en **Novo pedido**.
+escolle **Move esta conta**. Non podes mover un prato dun menú pechado mentres estea en **Novo pedido**.
 
 Para mover pratos que xa enviaches, abre **⋮** e escolle **Move pratos**. Podes facelo nunha
 conta de mesa aberta aínda que xa cobraches unha parte.
@@ -1951,9 +1951,9 @@ e escolle efectivo ou tarxeta. Para engadir unha propina con tarxeta a este paga
 En **Pratos**, comproba as opcións e os extras debaixo do nome para escoller os pratos correctos.
 As cantidades dos extras corresponden a un só prato. Podes ver `Olivas × 2` ou `Queixo 0,25 kg`
 aínda que a fila inclúa varias racións. Toca unha fila para escoller todas as racións e usa **−**
-e **+** debaixo para cambiar a cantidade. Un prato vendido ao peso cóbrase enteiro. Cada menú
+e **+** debaixo para cambiar a cantidade. Un prato vendido ao peso cóbrase enteiro. Cada menú pechado
 ten unha fila co seu prezo. Os pratos indican os suplementos e os extras de pagamento. Escolle
-todos os pratos dun menú para cobralos xuntos.
+todos os pratos dun menú pechado para cobralos xuntos.
 
 Toca **Cobra …** cando indique o prezo dos pratos escollidos. Se o local acepta propinas e o
 dispositivo pode cobrar con tarxeta, vira primeiro a pantalla cara ao cliente para que poida
@@ -1961,7 +1961,7 @@ deixar propina polos seus pratos. Se a mesa xa escolleu unha propina para a cont
 parte dese comensal xa aparece seleccionada e pode conservala ou cambiala.
 
 En **Pratos que se pagan**, comproba como se agrupan e canto custan na nova conta. O prezo do
-menú aparece unha soa vez, cos suplementos e extras de pagamento a carón dos pratos. Usa **Atrás**
+menú pechado aparece unha soa vez, cos suplementos e extras de pagamento a carón dos pratos. Usa **Atrás**
 desde a revisión para cambiar a selección en **Pratos**. Tócao de novo para ver todas as opcións
 de pagamento. Se volves a **Pratos**, consérvase a selección. Se escolles todos os pratos que
 quedan por pagar, cobras a conta enteira.

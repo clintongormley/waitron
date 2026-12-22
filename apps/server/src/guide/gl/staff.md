@@ -1,0 +1,264 @@
+# Usuarios
+
+En **Usuarios** podes manter ao día os datos e os roles de acceso do teu equipo. Os roles de acceso determinan que pode facer cada persoa. Os roles do persoal permiten incluíla no cadro de quendas e na lista de acceso dos dispositivos que admiten eses roles.
+
+Para atopar un axuste, escribe o seu nome en **Busca páxinas** e escolle a xanela que queres abrir. Se aparece en varias filas, escolle a que che interese.
+
+En **Busca usuarios**, escribe un nome, un enderezo de correo ou un teléfono. Abre **Filtros** e escolle **Roles de acceso** ou **Estado** para acurtar a lista. **Calquera estado** inclúe as contas desactivadas.
+
+Para quitar un filtro, preme **✕** na súa etiqueta baixo a barra de ferramentas. Se aparecen dúas ou máis etiquetas, escolle **Borra todo** para quitalas xuntas.
+
+A busca e a ordenación por columnas abranguen todas as persoas que cumpren os filtros. Usa **Páxina anterior** e **Páxina seguinte** para ver os resultados de 50 en 50.
+
+## Nomes e datos de contacto {#staff-details}
+
+Como responsable, selecciona a fila dunha persoa ou escolle **Edita…** no seu menú para cambiar os nomes e o teléfono. Para conservar a posición na lista, abre a fila ou a ligazón **Edita…** nunha lapela nova con Ctrl e un clic (Cmd e un clic nun Mac). A lapela abre **Usuarios** co editor desa persoa. Pecha a lapela para ver a lista. Se abriches o editor desde a lista na mesma lapela, péchao co botón de retroceso do navegador.
+
+O enderezo de correo serve para iniciar sesión. Para cambiar o doutra persoa necesitas un permiso adicional que, de partida, só ten o rol de Administrador.
+
+Para un teléfono estranxeiro, comeza por `+` e o prefixo do país, por exemplo `+44 7700 900123`.
+
+Escolle **Idioma** e preme **Garda** para gardar o idioma da persoa. Se o panel usa o idioma do navegador, escolle o idioma expresamente aínda que xa apareza. O panel aplica o cambio ao recargar a páxina, ao volver iniciar sesión ou ao volver ao panel. O punto de venda aplícao no seguinte inicio de sesión. Se cambias aquí o teu propio idioma, a páxina actual conserva o que tiña.
+
+## Acceso á conta {#account-access}
+
+Mantén activa polo menos unha conta de administración que poida iniciar sesión no panel con contrasinal, Google ou unha chave de acceso. O PIN por si só dá acceso unicamente ao punto de venda.
+
+Como responsable podes engadir unha persoa e enviarlle unha invitación, volver enviala, restablecer o PIN ou o acceso e desactivar ou reactivar a conta. Ao restablecer o PIN, bórrase e a persoa escolle outro. Ao restablecer o acceso, bórranse as credenciais e envíase outra invitación se o correo está configurado. Consulta en [Perdas habituais](data-protection.md#breach-losses) cando o impide Waitron.
+
+Ao desactivar a conta tamén se eliminan o PIN, o contrasinal, as chaves de acceso, a configuración do segundo factor, os códigos de recuperación e a ligazón con Google. Ao reactivala envíase outra invitación. Waitron non permite restablecer o acceso nin reactivar a conta dunha persoa sen enderezo de correo ata que o engadas con **Edita…**. Só podes cambiar o acceso doutra persoa se tes todos os seus permisos.
+
+Podes definir o primeiro PIN dun compañeiro no punto de venda mentres a conta estea pendente, tamén despois de **Restablece o acceso** ou de reactivala. A conta aparece activa en Usuarios e a persoa pode iniciar sesión nos puntos de venda que admita o seu rol. Máis adiante pode definir o primeiro contrasinal do panel con **Esquecín o contrasinal**. Waitron avísaa por correo do cambio de contrasinal e a persoa conserva o PIN.
+
+Abre **Roles de acceso — que pode facer**, marca os roles que precise a persoa e desmarca os que queiras quitar. Preme **Garda os roles de acceso**. Os roles bloqueados quedan marcados. Só podes cambiar un rol se tes todos os seus permisos. Unha persoa **Sen rol de acceso** pode iniciar sesión e usar as súas propias páxinas. As invitacións e os contrasinais temporais seguen a valer tras cambiar os roles. Garda os nomes e os datos de contacto por separado.
+
+Para configurar o correo das contas, abre [Configuración do correo](email.md#set-up). Se unha invitación tarda máis duns minutos, revisa o cartafol de correo non desexado do destinatario e a configuración do correo antes de volver enviala. Só vale o último contrasinal temporal. Waitron permite reenviar a invitación unha vez por minuto.
+
+Se o teu nome aparece na lista de acceso dun punto de venda vinculado, escólleo e introduce os seis díxitos da invitación. Escribe dúas veces un PIN novo e preme **Garda** para iniciar sesión. Se máis adiante precisas un contrasinal para o panel, escolle **Esquecín o contrasinal** no panel. Conservas o PIN do punto de venda.
+
+Para configurar no panel unha conta por invitación, abre o panel nunha rede desde a que poidas acceder ao servidor. Introduce o teu correo e escribe en **Contrasinal** os seis díxitos da invitación. Escolle un contrasinal para o panel e un PIN para o punto de venda. Tes 24 horas para gardalos con ese contrasinal temporal.
+
+Para entrar con outro correo, escolle **Cambia** a carón do enderezo na pantalla de inicio de sesión.
+
+Na pantalla de chaves de acceso, **Inicia sesión cunha chave de acceso** inicia a verificación e **Usa o teu contrasinal** abre a pantalla do contrasinal.
+
+Nesa pantalla escolle **Esquecín o contrasinal**. A mensaxe de confirmación é a mesma para todos os enderezos. Introduce en **Contrasinal** os seis díxitos do correo. Escribe dúas veces o contrasinal novo e preme **Garda o contrasinal** antes de que pasen dez minutos. A continuación, inicia sesión co contrasinal novo e o código da aplicación de autenticación se a usas. O contrasinal anterior vale ata que gardes o novo.
+
+Tras cinco intentos fallidos cos seis díxitos, o servidor bloquea durante 30 minutos tanto o acceso con contrasinal temporal como as solicitudes doutro contrasinal temporal. Se che ocorre cunha invitación, solicita outra ao rematar a espera. Un responsable pode reenviarcha durante a espera e poderás usar despois o novo contrasinal temporal.
+
+Se esqueces o PIN do punto de venda, escolle o teu nome e preme **Esqueciches o PIN?** debaixo do teclado. Introduce o código de seis díxitos do correo, escolle un PIN novo e repíteo para gardalo. Inicia sesión co PIN novo. Se solicitas outro código, usa o máis recente.
+
+Waitron pídeche que volvas iniciar sesión antes de invitar unha persoa, reenviarlle a invitación, restablecerlle o acceso, desactivar ou reactivar a conta ou cambiar un correo, un rol ou o estado dunha conta en **Usuarios**. Isto inclúe cambiar o teu propio correo en **Usuarios**. Tamén tes que confirmar a túa identidade para crear, copiar, editar ou eliminar un rol de acceso. Podes cambiar nomes e teléfonos e restablecer o PIN sen esta confirmación.
+
+Tamén confirmas a túa identidade antes de cambiar as copias de seguridade ou a súa chave, descargar ficheiros de recuperación ou exportar a configuración ou os datos doutra persoa do equipo. A mesma xanela aparece ao conectar ou desconectar provedores de pagamento, cambiar o servidor de correo ou a conexión con Cloud, activar o acceso remoto, preparar un servidor de substitución, instalar un certificado fiscal, cambiar a razón social, o domicilio fiscal ou a conta bancaria e retirar un servidor.
+
+Usa o contrasinal ou a chave de acceso e, se a túa conta o require, un código da aplicación de autenticación ou de recuperación. A confirmación vale para estas accións neste navegador durante 15 minutos ou ata que remate a sesión se remata antes. Escolle **Cancela** para deixar a acción sen facer. Se o disco está cheo, abre **Estado do servidor** e usa **Libera** para facer sitio antes de confirmar. Consulta [Libera espazo no servidor](box-status.md#free-space).
+
+## Roles de acceso {#access-roles}
+
+Escolle os roles de acceso segundo o que precise facer cada persoa, con independencia do nome do seu posto. Os permisos súmanse. Quen teña os roles de acceso de camareiro e contable pode facer todo o que permita calquera dos dous. Os roles do persoal serven para figurar no cadro de quendas e nas pantallas de acceso dos dispositivos. Non outorgan permisos.
+
+Abre **Roles de acceso** en **Equipo** para crear un rol, por exemplo o de contable. Escolle **Engade un rol de acceso**, escribe un nome, marca os permisos e preme **Garda**. Abre un rol existente para cambiar as marcas. Usa **Copia o rol** para partir dos seus permisos cun nome novo. Para retirar un rol personalizado, escolle **Elimina o rol** e comproba cantas persoas o perderán antes de confirmar. Só podes cambiar ou copiar roles se tes todos os seus permisos.
+
+Para comparar dous roles en paralelo, preme Ctrl e fai clic nun rol gardado ou na súa ligazón **Edita** para abrilo noutra lapela. Nun Mac, usa Cmd. Escolle **Atrás** no rol para volver á lista.
+
+Activa **Axuda** na cabeceira do panel e abre o globo dun permiso para ver que permite antes de marcalo. Podes cambiar os permisos dos roles predefinidos de Persoal, Supervisor e Responsable. O de Administrador ten sempre todos os permisos, mesmo os que se engadan despois, e as súas marcas están bloqueadas. Os roles predefinidos conservan o nome e non se poden eliminar. Se dous roles teñen o mesmo nome no teu idioma, busca a etiqueta do rol predefinido ao escoller.
+
+Asigna os roles en **Usuarios**, en **Roles de acceso — que pode facer**, e gárdaos alí. Ao crear un rol aínda non o ten ninguén. Mantén activa polo menos unha conta de administración con acceso ao panel.
+
+## A túa conta {#own-account}
+
+No punto de venda, abre **Máis** e escolle o teu nome. En **Ti** podes consultar as horas ou o horario, cambiar o PIN, escoller o idioma ou actualizar o teléfono. Cando cambias o PIN, o punto de venda volve á pantalla de inicio de sesión. Usa alí o PIN novo.
+
+No panel, abre o menú da conta para escoller o idioma ou consultar **O meu horario**. En **Configuración da conta**, abre **Os teus datos** e escolle **Edita** para cambiar o nome, o nome visible, o correo ou o teléfono. Para cambiar o PIN, escolle **Cambia** a carón de **PIN**. Abre **Inicio de sesión** para xestionar o contrasinal, as chaves de acceso, a aplicación de autenticación e Google se está dispoñible. Usa o menú de ligazóns do navegador en **Configuración da conta…** para copiar o enderezo ou abrilo noutra lapela.
+
+Estes cambios usan a mesma confirmación de 15 minutos que as demais accións protexidas. Se usas unha aplicación de autenticación, introduce o código actual en cada cambio de inicio de sesión. Aquí non vale un código de recuperación. Se adoitas entrar cunha chave de acceso, podes definir un contrasinal con **Engade**.
+
+Comeza os teléfonos estranxeiros por `+` e o prefixo do país.
+
+Para confirmar un enderezo de correo novo, introduce o código que recibas nel. Se o correo está sen configurar, usa a ligazón de configuración ou **Inicia sesión como administrador** no estado do correo. Volve á túa conta, escribe de novo o enderezo en **Os teus datos** e garda. Se o código tarda máis duns minutos, escribe de novo o enderezo e garda. Só vale o último código.
+
+En **Inicio de sesión**, escolle **Engade unha chave de acceso** a carón de **Chaves de acceso**. Segue as indicacións do xestor de contrasinais. Para quitar unha chave, escolle **Retira** ao seu carón. Na rede do local, engade e usa as chaves en `https://waitron.local`, non no enderezo IP do servidor.
+
+Se o local ten un enderezo para acceder desde fóra como persoal, inicia sesión alí co correo e o contrasinal habituais. Para usar unha chave nese enderezo, abre alí **Configuración da conta** e engade unha, aínda que xa uses outra no enderezo da rede local. Se cambia o enderezo de acceso do persoal, entra no novo co contrasinal e engade alí outra chave.
+
+## Descarga os teus datos {#own-data}
+
+Abre **Configuración da conta** no menú da conta. En **Os teus datos**, preme **Descarga** a carón de **Copia dos teus datos**. Recibirás un ZIP co perfil e os datos de inicio de sesión en ficheiros `.json`. Se o local planifica o persoal ou rexistra a xornada en Waitron, a descarga tamén pode incluír os datos laborais, o cadro de quendas, as ausencias, os roles do persoal e as preguntas sobre as horas en ficheiros `.json`, ademais do rexistro da xornada en PDF e nunha folla de cálculo de Excel (`.xlsx`).
+
+En `actions.json` podes atopar as vendas completas xa rexistradas que autorizaches anular, as devolucións que solicitaches ou autorizaches ou cuxo resultado rexistraches e as aperturas de caixón que fixeches ou autorizaches. Tamén inclúe o efectivo que engadiches, retiraches ou contaches, os peches de caixón que completaches, os pagamentos de contas que solicitaches ou confirmaches e as reimpresións de tíckets que solicitaches. En `adjustments.json` figuran as cancelacións de artigos e os descontos que fixeches ou aprobaches para outra persoa. Se decidiches sobre pagamentos retidos, busca `payment-holds.json`.
+
+Consulta en `payment-actions.json` os pagamentos con tarxeta que solicitaches ou resolviches e as devolucións que autorizaches ou confirmaches. Un pagamento ou unha devolución tamén pode aparecer en `actions.json`. En `adjustment-credits.json` figuran os pratos con axustes que se che atribuíron. Podes ver o mesmo prato en `staff-actions.json`.
+
+Consulta en `service-actions.json` as túas accións nos pedidos e no servizo de mesas. Un pedido do Mostrador que deixaches en espera só figura se fuches a última persoa en deixalo en espera. Nas reaperturas de contas, marchas sen pagar, peches con pagamento adiado e respostas sobre contas copiadas verás o número de pedido, a túa intervención e a hora.
+
+En `department-transfers.json` figuran os traspasos entre departamentos que solicitaches ou resolviches. Se retiraches unha solicitude túa, verás cando a enviaches e cando a retiraches.
+
+En `handover-activations.json` verás cando cambiaches de servidor e se o cambio foi controlado ou de emerxencia.
+
+Busca en `staff-actions.json` as contas, borradores e liñas que se che atribúen, as alertas que atendiches, a actividade rexistrada, o correo relacionado contigo, os tíckets que entregaches e os axustes que gardaches en último lugar. Tamén verás cando creaches unha chave mestra.
+
+Se decidiches sobre ausencias, cambios de quenda ou respostas doutras persoas sobre as súas horas, ou publicaches un cadro de quendas, busca as referencias e datas dos rexistros en `workforce-decisions.json`.
+
+Busca en `menu-publications.json` as edicións da carta que publicaches ou programaches e as cancelacións rexistradas ao teu nome. Se Reservas está activo, `bookings-created.json` recolle as reservas que creaches e `booking-payments-recorded.json` os pagamentos de reservas que rexistraches.
+
+O ficheiro `README.txt` explica o contido de cada ficheiro, quen máis recibe os datos, canto tempo se conservan e que dereitos tes. A descarga nunca inclúe segredos como o PIN ou o contrasinal. Para outras consultas sobre os teus datos, pregunta no local.
+
+## Descarga os datos doutra persoa {#person-data}
+
+Como administrador podes descargar unha copia dos datos doutra persoa, por exemplo se cha pide alguén que xa deixou o traballo. En **Usuarios**, escolle **Calquera estado** en **Estado** se a conta está desactivada. Abre o menú da fila e escolle **Descarga os seus datos**. Recibirás os mesmos ficheiros que recibe a persoa en **Copia dos teus datos**, co `README.txt` no idioma que escolleu ou no do local se non escolleu ningún. Os responsables non ven esta acción. Waitron non garda unha lista destas solicitudes. Anota a solicitude e a resposta nos rexistros do local. Consulta o prazo dun mes para responder e as demais obrigas do local en [Protección de datos](data-protection.md#who-does-what).
+
+## Descarga os datos dun cliente dunha factura {#invoice-customer-data}
+
+Cando un cliente pregunta que datos ten o local sobre el, un administrador pode buscar as súas facturas completas polo documento de identidade e descargalas. En **Pedidos**, preme **Busca un cliente dunha factura**. Introduce o NIF, NIE ou CIF no primeiro campo, mantén **NIF español** e preme **Busca**. Nesta busca dá igual usar maiúsculas ou minúsculas, espazos, puntos, guións ou ES ao principio. Para outro documento, escolle o tipo e o país emisor e introduce no primeiro campo o número tal como se rexistrou, cos mesmos espazos, maiúsculas e minúsculas.
+
+A xanela amosa as facturas completas que coinciden coa busca. Se tes acceso a **Facturas**, abre un resultado noutra lapela para manter aberta a busca. Preme **Descarga os seus datos** para obter un ZIP cunha copia en PDF de cada factura, un ficheiro `invoices.json` e un `README.txt` no idioma do local. O ficheiro de datos recolle o nome, o número fiscal, o tipo de documento e o país emisor cando consten, o domicilio de cada factura e todos os enderezos de correo aos que o servidor a enviou ou tentou enviala.
+
+Os responsables non ven esta acción. As reservas non gardan o número fiscal, polo que a busca non as atopa. Si atopa a factura completa dun pagamento rexistrado nunha reserva, igual que calquera outra factura completa. Waitron non garda unha lista destas solicitudes. Anota a solicitude e a resposta nos rexistros do local. Consulta o prazo dun mes para responder e as demais obrigas do local en [Protección de datos](data-protection.md#who-does-what).
+
+## Escolle a cor dun rol do persoal {#staff-role-colour}
+
+Ao editar un rol do persoal, abre **Cor** para ver que outros roles usan xa cada cor.
+
+## Escolle onde traballa cada rol do persoal {#staff-role-areas}
+
+En **Roles do persoal**, **Traballa en** amosa onde se aplica cada rol. Abre **Filtros** para buscar roles por lugar. Para cambiar os lugares dun rol, selecciona a fila e escolle **En todos os lugares** ou **Só nestes lugares**. Se limitas o rol, selecciona polo menos un departamento ou unha estación de preparación. Neses lugares podes marcar bloques de persoal para o rol en Calendario.
+
+Se non se carga a lista de roles, persoas ou lugares, escolle **Téntao de novo**.
+
+Para abrir un rol noutra lapela, preme Ctrl e fai clic na fila ou na ligazón **Edita…** (Cmd e un clic nun Mac).
+
+Para quitar un lugar dun rol, borra primeiro os bloques dese rol no lugar, na tempada ou no día especial onde os marcaches. Volve a **Roles do persoal** e garda a lista reducida.
+
+Se na lista aparece un departamento ou unha estación de preparación que xa non está dispoñible, desmárcao antes de gardar.
+
+## Elimina un rol do persoal {#delete-staff-role}
+
+Na lista de roles do persoal, escolle **Elimina…** no menú da fila. Antes de confirmar, comproba cantas persoas teñen o rol e en que perfís de dispositivo non hai outro rol visible seleccionado. Ao eliminalo, as persoas perden o rol e bórranse os seus bloques de persoal. As quendas existentes conservan o nome do rol. Para asignar quendas novas, escolle outro rol.
+
+## Roles do persoal de cada persoa {#job-roles}
+
+Para incluír unha persoa no cadro de quendas e na lista de acceso dos dispositivos que admiten o seu rol, abre o seu editor en **Usuarios**, escolle os **Roles do persoal** e preme **Garda os roles do persoal**. Precisas permiso para xestionar o cadro de quendas. Estas etiquetas gárdanse por separado dos datos da persoa. Se alguén as cambia mentres editas, preme **Volve cargar** para ver os últimos roles antes de escoller de novo.
+
+## Busca un perfil de dispositivo {#device-profiles}
+
+En **Equipamento**, abre **Perfís de dispositivo**. Busca polo nome, o tipo de dispositivo, onde atende ou que pode facer. Se a coincidencia non se ve no resumo, a fila amosa os detalles que coinciden.
+
+Selecciona unha fila para editala. Para abrila noutra lapela, preme Ctrl e fai clic na fila ou en **Edita** no menú **⋮** (Cmd e un clic nun Mac). Usa o menú **⋮** para duplicar ou eliminar o perfil. Co permiso **Xestiona dispositivos e impresoras**, selecciona o número de **En uso en** para abrir **Dispositivos** cos dispositivos activos dese perfil. Se o perfil segue en uso, a xanela de eliminación ofrece **Consérvao** e **Abre estes dispositivos**.
+
+Se abres **Dispositivos** desde un perfil, preme × no filtro para volver ver todos os dispositivos.
+
+Escolle **Engade un perfil** e despois **Punto de venda do mostrador**, **Móbil ou tableta do persoal de sala**, **Pantalla da estación de cociña** ou **Pantalla do pase**. Preme **Seguinte** para revisar e axustar a configuración antes de gardar. Para pasar dun punto de venda a unha pantalla de cociña ou á inversa, engade un perfil novo.
+
+Cando apareza **Téntao de novo**, prémeo para recuperar as opcións que faltan sen perder os cambios.
+
+Nun móbil, toca o título de cada sección para abrila ou pechala. Podes manter varias abertas e premer **Garda** unha soa vez para todo o perfil.
+
+Nun perfil de punto de venda, escolle a [zona inicial](table-service.md#device-zones) en **Onde atende**. En **Que pode facer**, escolle a pantalla de cociña e as estacións ou zonas que abrangue. En **Abre en**, escolle a primeira pantalla. Para traballar no Pase, activa **Marca os pedidos como listos e envía as quendas de pratos que agardan polo pase** e **Marca pratos como listos**.
+
+Nun perfil de cociña, abre **Pantalla de cociña**. Escolle o taboleiro e as estacións ou zonas que abrangue. Escolle as accións de **Estación** ou **Pase** en **Que pode facer**. Para unha pantalla só de consulta, escolle **Pantalla do pase**. Preme **Garda**.
+
+En **Impresoras e lectores de tarxetas**, marca os traballos que poida facer cada impresora para este perfil. A primeira impresora dispoñible que marques para un traballo queda como predeterminada. Se marcas varias, usa **Define como predeterminada** para escoller cal usan os puntos de venda que seguen este perfil. Selecciona a cabeceira dunha columna para ordenar a táboa. Escolle os lectores de tarxetas debaixo.
+
+Para imprimir os tíckets dunha estación, escolle a impresora en **Estacións de preparación**.
+
+Se ao mover ou eliminar unha zona un perfil de dispositivo quedaría sen lugar onde tomar pedidos, escolle outra zona permitida ou cambia o departamento do perfil e téntao de novo.
+
+## Quen pode iniciar sesión nun dispositivo {#device-profile-sign-in}
+
+Abre **Perfís de dispositivo** e edita o perfil que usa o dispositivo. En **Quen pode iniciar sesión**, selecciona os roles do persoal e garda. Por exemplo, escolle Camareiro nun dispositivo do persoal de sala. Quen teña un dos roles seleccionados pode iniciar sesión. Os permisos de cada persoa seguen a determinar que pode facer.
+
+Deixa todos os roles sen marcar para impedir que entre ninguén. Ao engadir un perfil aparecen marcados todos os roles actuais. Ao copiar un perfil mantéñense as seleccións. Cando engadas un rol, márcao nos perfís onde as persoas con ese rol precisen entrar. Os perfís de cociña non teñen **Quen pode iniciar sesión**. Calquera persoa cun PIN pode abrir **Ti** en **Estación** ou **Pase**. A pantalla segue a rexistrar os cambios dos pratos co seu propio nome.
+
+Se cambias o tempo de inactividade, a fichaxe ou as pantallas dispoñibles nun perfil, o punto de venda aberto aplica o cambio cando non ten ningún pedido aberto. Unha vez aplicada unha pantalla inicial nova, pecha a sesión e volve entrar para abrila.
+
+Para usar a túa conta, escolle **Outra persoa…** na pantalla de inicio de sesión do punto de venda. Busca o teu nome e introduce o PIN. Podes consultar o horario, cambiar o PIN, escoller o idioma ou actualizar o teléfono. Se o local rexistra a xornada, tamén podes fichar a entrada e consultar as horas. Escolle **Feito** cando devolvas o punto de venda. Tamén volve á pantalla de inicio de sesión tras 30 segundos sen tocar a pantalla nin premer unha tecla.
+
+## Planifica o cadro de quendas {#rota}
+
+Abre **Equipo** → **Cadro de quendas** ou busca **Plan de persoal**. En **Semana** asignas as persoas e publicas o cadro de quendas. Usa **Amosa** para escoller **Todo o persoal** ou unha área. En **Mes** verás cantas persoas precisa cada área. Selecciona unha data para ver os roles e as horas e escolle **Cadro de quendas desta semana** para abrir esa semana. **Hoxe** lévate á semana ou ao mes actual.
+
+Para consultar o persoal necesario sen saír da semana, preme Ctrl e fai clic en **Persoal necesario** (Cmd e un clic nun Mac). En **Mes** podes facer o mesmo cunha tempada ou un día especial tras seleccionar unha data.
+
+Se non se cargan a semana, o mes ou os avisos laborais, escolle **Téntao de novo** baixo os controis da data. Se estás a publicar o cadro de quendas, volve tentalo na xanela aberta. Poderás publicar cando se carguen os avisos.
+
+Para abrir noutra lapela unha quenda gardada nunha semana en borrador, preme Ctrl e fai clic nela (Cmd e un clic nun Mac). Na nova lapela verás a semana coa quenda aberta.
+
+Selecciona un posto sen cubrir para ver quen pode ocupalo. Para pechar a lista, toca fóra dela ou escolle **Cancela** nun móbil.
+
+Para configurar o plan de persoal, segue os pasos de **Semana**.
+
+- Engade os roles que precises en **Roles do persoal**.
+- Abre cada persoa en **Usuarios** e escolle os seus roles do persoal.
+- Escolle **Persoal necesario** para marcar os bloques da semana habitual da tempada actual. Indica cantas persoas precisas para cada rol, área e franxa horaria e garda. Usa as frechas do editor para configurar outra tempada. A tarxeta de configuración de **Semana** abre o editor da semana que estás a planificar.
+- Abre **Semana**, asigna as persoas aos postos e publica o cadro de quendas.
+
+Para un día especial, escolle a data en **Mes** e abre o editor do plan de persoal. En ambos os editores podes alternar entre **Horario de apertura** e **Plan de persoal**. Pecha o editor para volver á semana, ao mes ou á vista de Calendario desde onde o abriches.
+
+Se non se cargan o plan ou os roles do persoal, escolle **Téntao de novo** no editor.
+
+Nun día especial, as datas que seguen a tempada amosan o persoal da tempada en bloques tenues. Ao debuxar un bloque, comezas un plan propio para a data a partir dos bloques que xa ves. Abre o menú **⋯** da data e escolle **Segue a tempada** para recuperar o plan da tempada ou **Borra** para quitar o persoal dese día. Se copias unha data que segue a tempada, cada data seleccionada seguirá a súa propia tempada.
+
+Se as xornadas comerciais comezan a distintas horas nas datas especiais, fíxate na escala horaria de cada data. **Copia en…** conserva as horas do reloxo dos bloques. Se un bloque atravesa o inicio da xornada comercial nunha data seleccionada, quita esa data da selección e marca os bloques por separado.
+
+Antes de aprobar un cambio de quenda, abre **Equipo → Aprobacións** e revisa a data e as horas de cada quenda da solicitude. Se unha quenda remata ao día seguinte, verás **(+1)** a carón da hora de saída. Podes ver as mesmas horas antes de aceptar unha oferta en **O meu horario** no punto de venda ou no panel.
+
+Mentres se edita calquera das dúas semanas, **O meu horario** avisa baixo a data e as horas publicadas de que se está a modificar o cadro desa quenda. **Acepta** en **O meu horario** e **Aproba** e **Rexeita** en **Aprobacións** volven aparecer cando as dúas quendas se publican sen cambios. Se xestionas o cadro e gardas un cambio de persoa ou de horas nunha das quendas, ou eliminas unha delas, a proposta desaparece dos horarios das dúas persoas. Tamén se retiran as ofertas pendentes da decisión dun responsable.
+
+## Horas e descansos {#hours}
+
+Ao iniciar sesión, revisa a quenda se aparece baixo o teu nome. Para comezar a traballar, escolle **Ficha a entrada**. Para abrir o punto de venda sen fichar, escolle **Non estou a traballar**. Neste último caso, o inicio de sesión non conta como uso do punto de venda. Se entras durante un descanso, escolle **Remata o descanso** para retomar o traballo ou **Agora non** para abrir o punto de venda. Nese caso, o inicio de sesión si conta como uso.
+
+Se Waitron ten preguntas sobre as túas horas, aparece **Comproba as túas horas** ao escoller **Ficha a entrada**. Escolle **Así é** se a saída que engadiu Waitron é correcta ou **Corrixe as miñas horas** para cambiar ou engadir unha hora.
+
+Se Waitron pregunta por un uso do punto de venda fóra da xornada rexistrada ou por unha quenda prevista sen entrada nin saída e non traballabas, escolle **Non estaba a traballar**. A pregunta péchase e as horas quedan como estaban. Se traballabas cando usaches o punto de venda, **Corrixe as miñas horas** mantén esa hora arriba e ofrece só os cambios compatibles con ela. Podes cambiar a entrada ou a saída dunha quenda, rexistrar outra quenda por separado ou engadir unha nun día sen quendas.
+
+Se un responsable propón horas que faltan, revísaas e escolle **Acepta** ou **Non estou de acordo**. Escolle **Responde máis tarde** para fichar agora. As preguntas volverán na seguinte fichaxe de entrada. Ata entón, o teu nome en **Máis** e **As miñas horas** en **Ti** indican cantas quedan pendentes.
+
+Usa **Comeza o descanso** e **Remata o descanso** para facer unha pausa durante a quenda. Ao rematar o traballo, escolle **Ficha a saída**, revisa a xornada e confirma. Para deixar o punto de venda sen fichar a saída, usa **Pecha a sesión**.
+
+Abre **Máis**, escolle o teu nome e despois **As miñas horas**. Escolle **Semana** ou **Mes** para comparar as horas rexistradas co cadro de quendas. Usa as frechas a carón do período para ver datas anteriores ou posteriores e **Hoxe** para volver á semana ou ao mes actual. Abre un día para ver o cadro, as horas rexistradas e quen as engadiu. Se tes unha pregunta pendente no punto de venda, **As miñas horas** abre o día correspondente para que poidas responder.
+
+No panel, abre **As miñas horas** no menú da conta. Se tes preguntas pendentes, abre **Comproba as túas horas** enriba do período. Usa as frechas a carón do período para ver datas anteriores ou posteriores e **Hoxe** para volver á semana ou ao mes actual. Selecciona un día para revisalo e escolle **Pecha** para volver ao período. Se aparece **Exporta o rexistro da xornada laboral**, podes iniciar unha exportación co período que estás a ver. Se non se cargan as horas ou as preguntas, escolle **Téntao de novo** na xanela aberta ou na páxina.
+
+No punto de venda ou no panel, escolle **Corrixe as miñas horas** no día no que falta unha hora ou hai un erro. A xanela amosa as horas dese día. Cambia as incorrectas e completa as que falten. Se esqueciches rematar un descanso, enche **Fin do descanso**. Se esqueciches fichar un descanso enteiro, escolle **Engade un descanso** baixo a saída desa quenda e indica cando comezou e cando rematou. Nun día cunha quenda prevista, **Cadro de quendas** enche as horas desa quenda. Selecciónao de novo para recuperar as horas que amosaba a xanela ao abrirse.
+
+Se xa enviaches unha hora para aprobar, enche só a que falta. Explica o motivo e escolle **Envía para aprobar**. Abre o mesmo día para ver a solicitude. Se o panel avisa de que as horas cambiaron, pecha o editor e volve escoller **Corrixe as miñas horas** antes de enviar. Se un responsable che envía un cambio, responde en **Comproba as túas horas** ou **As miñas horas** no punto de venda ou en **As miñas horas** no panel.
+
+## Compara o tempo previsto co traballado {#planned-actual}
+
+Abre **Previsto e real** en **Equipo**. Usa as frechas para avanzar ou retroceder unha semana e **Hoxe** para volver á actual. Selecciona a cabeceira dunha columna para ordenar as filas. Usa **Personaliza as columnas** para cambiar a orde das columnas ou agochar **Avisos**.
+
+## Aproba as xornadas rematadas {#approve-hours}
+
+No punto de venda, abre **Máis** e escolle **Horas por aprobar** ou **Por aprobar**. O número indica cantas solicitudes, desacordos e xornadas rematadas podes atender desde o punto de venda. En **En desacordo**, compara o cambio do responsable coa resposta da persoa traballadora. Para cambiar as horas, escolle **Edita** nunha solicitude ou nun desacordo ou abre unha fila en **Xornadas rematadas**.
+
+Usa **Engade un descanso** dentro da quenda ou **Engade unha quenda** baixo a lista. Se un descanso non ten fin antes da saída da quenda, enche **Fin do descanso**. Unha hora con **(+1)** pertence ao día seguinte. Podes cambiar a data na mesma fila. Revisa o total novo, escribe o **Motivo** e escolle **Garda e envía a** seguido do nome da persoa.
+
+No panel, abre **Equipo** e escolle **Por aprobar**. Verás as mesmas listas que no punto de venda. En **Cambios solicitados**, escolle **Aproba** ou **Rexeita** na solicitude. En **En desacordo**, compara as horas propostas coa resposta da persoa e escolle o botón co seu nome, por exemplo **Acepta a hora de Ana**, cando estea dispoñible.
+
+Para cambiar as horas, escolle **Edita** nunha solicitude ou nun desacordo ou abre unha fila en **Xornadas rematadas**. Ábrese o día enteiro. Cambia as horas, engade o motivo e revisa o novo total traballado. Escolle **Garda e envía a** seguido do nome da persoa. A persoa poderá aceptar ou expresar o seu desacordo a próxima vez que inicie sesión.
+
+Se non se carga **Horas** ou **Por aprobar**, escolle **Téntao de novo** baixo os filtros. Se aparece **Téntao de novo** nunha corrección despois de enviala, preme para comprobar se o servidor recibiu a proposta sen volver enviala.
+
+No panel, preme Ctrl e fai clic nunha fila de **Xornadas rematadas** (Cmd e un clic nun Mac) para abrir o día noutra lapela e conservar a posición na lista. O mesmo atallo funciona en **Edita** nunha solicitude ou nun desacordo e en **Abre o día para propoñer un cambio** tras escoller unha persoa e unha data. Na nova lapela, o editor ábrese sobre **Por aprobar**.
+
+Para cambiar un día polo que ninguén preguntou, escolle a **Persoa traballadora** e a **Data** enriba das listas e preme **Abre o día para propoñer un cambio**. Se unha quenda comezou ese día e non se fichou a saída, **Saída** aparece en branco. Énchea para pechar a quenda ou déixaa en branco para non enviar ningunha saída. Se escolles o teu nome, cambia as túas horas en **As miñas horas**.
+
+Revisa os totais traballados en **Xornadas rematadas** e escolle **Apróbaas todas**. Se a lista cambia durante a revisión, comproba as horas actualizadas antes de volver aprobar. Abre **Horas** para ver os cambios pendentes de resposta da persoa traballadora.
+
+Para comprobar o estado de cada día nunha exportación, busca **Day approval** no PDF ou as filas **day-approvals** en Excel. O total inclúe as horas rexistradas aínda que estean pendentes de aprobación ou haxa un desacordo aberto.
+
+## Pecha as horas do mes {#monthly-hours-close}
+
+Abre **Horas** no panel. Usa as frechas a carón do mes para cambiar de mes e **Hoxe** para volver ao actual. Comproba a data de peche e revisa as horas pendentes do mes seleccionado. Se unha quenda abrangue dous días, búscaa no mes no que comezou.
+
+Escolle unha persoa e unha data ou busca o día na lista de horas traballadas. Preme Ctrl ou Cmd e fai clic en **Abre o día para propoñer un cambio** ou preme co botón central para ver ese día en **Horas** noutra lapela. Usa o mesmo atallo en **Detalles** dunha solicitude para abrir o día coa solicitude seleccionada ou en **Edita** dentro do día para abrir o editor en **Horas** noutra lapela.
+
+Se a túa conta ten enderezo de correo e o local usa o seu propio servidor de correo, recibirás un aviso a véspera do peche se faltan horas por comprobar ou hai solicitudes pendentes de revisión. Abre **Horas** desde o correo e escolle o mes que indica.
+
+Se xestionas a configuración do sistema, usa − ou + para cambiar **Días laborables antes do peche** ou escribe o número e preme **Garda**. De partida tes tres días laborables para comprobar as horas. As fins de semana e os festivos do calendario do local non contan. Pon cero para pechar cando cambie o día do local o primeiro día do mes seguinte.
+
+Tras o peche, usa **Total ao pechar** para ese mes. Se corrixes horas despois, **Cambio posterior ao peche** amosa o total ao pechar, o actual e a diferenza.
+
+Para actualizar cifras que xa enviaches dun mes anterior, exporta enteiro o primeiro mes que peche tras o cambio. Busca **Adjustments from earlier months** no PDF ou as filas **adjustments** en Excel. Os minutos positivos aumentan o total anterior e os negativos redúceno.

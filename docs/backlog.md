@@ -853,6 +853,9 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   Check the shared restore clock window in both previews before enabling them.
   The Galician Table service guide is available for local preview.
   The Setup, Dashboard and till catalogues, Dashboard and till refusals, and till help are staged in Galician.
+  Preview Servers, Backups, Backup recovery, Appearance, Content and images, Modifiers,
+  Products, Users, Opening hours, Time zone, Data protection, Purchases, Sales, Invoices,
+  Fiscal filing, the AEAT certificate and Box status locally in Galician.
   Translate the remaining [Galician staff guides](superpowers/plans/2026-12-21-k-a2218-galician-guides.md) for local preview.
   Local attendance, monthly hours and daily report emails have staged Catalan and Valencian wording.
   Full invoices in either language use it for the privacy notice through the venue’s mail server.
