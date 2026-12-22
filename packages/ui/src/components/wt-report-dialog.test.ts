@@ -226,7 +226,7 @@ test("starts closed and empty, with no message and Download disabled", async () 
   await settle(el);
   expect(el.shadowRoot!.querySelector<WtTextarea>("wt-textarea")!.value).toBe("");
   expect(el.shadowRoot!.querySelector<WtTextarea>("wt-textarea")!.error).toBe("");
-  expect(reportPreview(el).textContent).toBe("");
+  expect(el.shadowRoot!.querySelector("wt-text-preview")).toBeNull();
   expect(await messageText(el)).toBeFalsy();
   expect(download(el)!.disabled).toBe(true);
   const downloads: Event[] = [];
@@ -468,6 +468,30 @@ test("says Cloud is busy only for a busy refusal of a written description", asyn
     expect(sendButton(el)!.disabled).toBe(false);
     cleanup();
   }
+});
+
+test("a newly invalid description receives focus", async () => {
+  const el = await opened();
+  await userEvent.click(download(el)!);
+  el.validationError = descriptionError;
+  const field = el.shadowRoot!.querySelector<WtTextarea>("wt-textarea")!;
+  await expect
+    .poll(() => field.shadowRoot!.activeElement)
+    .toBe(field.shadowRoot!.querySelector("textarea"));
+});
+
+test("only the Cloud attachment remains until the report preview has text again", async () => {
+  const { el } = await cloudReady();
+  const root = el.shadowRoot!;
+  el.preview = "";
+  await settle(el);
+  expect(root.querySelector("wt-text-preview[data-cloud-preview]")).not.toBeNull();
+  expect(root.querySelector("wt-text-preview:not([data-cloud-preview])")).toBeNull();
+  expect(root.textContent).not.toContain(copy.preview);
+  el.preview = "Report";
+  await settle(el);
+  expect(root.textContent).toContain(copy.preview);
+  expect(reportPreview(el).textContent).toBe("Report");
 });
 
 test("a description error disables Send and marks only the field, preserving a send refusal", async () => {

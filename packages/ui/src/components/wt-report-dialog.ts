@@ -86,6 +86,16 @@ export class WtReportDialog extends LitElement {
     }
   }
 
+  override updated(changed: PropertyValues): void {
+    if (
+      this.open &&
+      changed.has("validationError") &&
+      !changed.get("validationError") &&
+      this.validationError
+    )
+      void this.feedback.focus(this.renderRoot);
+  }
+
   override disconnectedCallback(): void {
     this.cloudRequest?.abort();
     super.disconnectedCallback();
@@ -185,7 +195,6 @@ export class WtReportDialog extends LitElement {
           ? cloudCopy?.descriptionRefused
           : cloudCopy?.refused
         : this.downloadError;
-    const fields = new Set(invalid && this.delivery !== "refused" ? ["description"] : []);
     return html`<wt-modal
       size="standard"
       .open=${this.open}
@@ -214,12 +223,13 @@ export class WtReportDialog extends LitElement {
         .error=${this.validationError}
         @wt-change=${this.edited}
       ></wt-textarea>
-      ${cloudCopy ? html`<p>${c.preview}</p>` : nothing}
-      <wt-text-preview .label=${c.preview} .text=${this.preview}></wt-text-preview>
-      <wt-form-actions
-        slot="footer"
-        .error=${this.feedback.message({ report: fields.size ? undefined : feedback }, fields)}
-      >
+      ${
+        this.preview
+          ? html`${cloudCopy ? html`<p>${c.preview}</p>` : nothing}
+              <wt-text-preview .label=${c.preview} .text=${this.preview}></wt-text-preview>`
+          : nothing
+      }
+      <wt-form-actions slot="footer" .error=${feedback ?? ""}>
         <wt-button slot="cancel" variant="secondary" @click=${this.cancel}>${c.cancel}</wt-button>
         ${
           cloudCopy

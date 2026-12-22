@@ -793,7 +793,7 @@ Detail: [backlog/dashboard.md](backlog/dashboard.md).
   for the remaining local lines in Till, Setup’s saved request and Dashboard settings, equipment and module windows.
   [Detail](backlog/dashboard.md#a1912-shared-refusal-lines)
 
-- **Form implementation leftovers:** Report a problem's extra line above its buttons, and eventual summary retirement. [Detail](backlog/dashboard.md#bundle-form-implementation-leftovers)
+- **Form implementation leftovers:** Eventual summary retirement. [Detail](backlog/dashboard.md#bundle-form-implementation-leftovers)
 
 
 - **Wt dialog lifecycle** (covered-dialog reinsertion and the department and zone wrappers). [Detail](backlog/dashboard.md#bundle-wt-dialog-lifecycle)

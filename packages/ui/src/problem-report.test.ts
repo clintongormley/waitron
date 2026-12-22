@@ -275,11 +275,12 @@ it("downloads nothing for a scripted download request while the description is n
   const { dialog } = await fixture();
   await describeProblem(dialog, "Bell \u0007 rang");
   expect(dialog.validationError).not.toBe("");
+  expect(dialog.shadowRoot!.querySelector("wt-text-preview")).toBeNull();
   const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
   const createUrl = vi.spyOn(URL, "createObjectURL");
   dialog.dispatchEvent(
     new CustomEvent("wt-report-download", {
-      detail: { description: "Bell \u0007 rang", preview: preview(dialog) },
+      detail: { description: "Bell \u0007 rang", preview: dialog.preview },
       bubbles: true,
       composed: true,
     }),
