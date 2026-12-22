@@ -609,14 +609,15 @@ taulell. Tria si retornes l’import de cada plat. El justificant de cancel·lac
 [configuració d’agrupació del punt de preparació](kitchen-service.md#identical-dishes).
 
 Si has enviat un plat al punt de preparació però ningú no ha indicat que l’hagi començat, respon **Ja se n’ha començat
-la preparació?**. Per als altres, la finestra mostra la resposta. Marca **Retorna** al costat de cada plat que vulguis
+la preparació?**. Per als altres, la finestra mostra la resposta. Marca **Devolució** al costat de cada plat que vulguis
 retornar. Si encara no se n’ha començat la preparació, apareix marcat. El mateix **Motiu** s’aplica a tots els
 plats. D’entrada hi ha seleccionat **No servit** si el local conserva aquest motiu. Un plat marcat **De
 franc** no té casella pròpia. El seu import es retorna amb els plats pagats del compte si els marques
 tots.
 
 Si ja has retornat una part o tot l’import d’un plat, veuràs l’import retornat en lloc de la
-casella **Retorna**. Tanca la taula i retorna la resta des del tiquet.
+casella **Devolució**. Tanca la taula i retorna la resta des del tiquet.
+Si retornes una part del total del compte, cada plat mostra la seva part.
 
 Tria **Cancel·la i retorna** amb el total dels plats marcats o **Cancel·la** si no n’hi ha cap de marcat.
 **Enrere** deixa la taula oberta. Si el tiquet és de la jornada d’avui, per fer servir **Cancel·la i retorna**

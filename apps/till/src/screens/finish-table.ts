@@ -437,6 +437,7 @@ export class FinishTable {
     try {
       for (const dish of observation.dishes) {
         const consent = await asked.api.getCancellation(asked.partyId, dish.lineId, {
+          finish: true,
           signal: opening.controller.signal,
         });
         if (!current()) return;

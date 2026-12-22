@@ -645,12 +645,12 @@ export class OrdersApi extends FloorApi {
   getCancellation(
     target: string | { billId: string },
     lineId: string,
-    options: ReadOptions & { lineIds?: readonly string[] } = {},
+    options: ReadOptions & { lineIds?: readonly string[]; finish?: true } = {},
   ): Promise<CancellationRead> {
-    const query =
-      options.lineIds === undefined
-        ? ""
-        : `?${new URLSearchParams(options.lineIds.map((id) => ["lineIds", id])).toString()}`;
+    const params = new URLSearchParams();
+    for (const id of options.lineIds ?? []) params.append("lineIds", id);
+    if (options.finish) params.set("finish", "true");
+    const query = params.size === 0 ? "" : `?${params.toString()}`;
     return this.#request(
       `/api/${typeof target === "string" ? `parties/${target}` : `working-orders/${target.billId}`}/lines/${lineId}/cancellation${query}`,
       "GET",

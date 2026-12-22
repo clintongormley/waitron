@@ -1,3 +1,4 @@
+import type { FinishingTable } from "../state/bill-windows.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -88,7 +89,7 @@ export class TillFinishTableDialog extends LitElement {
     `,
   ];
   @property({ attribute: false }) panelInset = 0;
-  @property({ attribute: false }) dishes: UnservedDish[] = [];
+  @property({ attribute: false }) dishes: FinishingTable["dishes"] = [];
   @property({ attribute: false }) refunds: Record<string, string> = {};
   /** Each free item holding a share of the price paid, by line id, with the paid dishes of its bill
    * it comes back with: all of them ticked brings it back, and none listed never does. */

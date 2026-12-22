@@ -699,14 +699,15 @@ prato. O aviso de cancelación para a cociña segue a
 [configuración de agrupación da estación](kitchen-service.md#identical-dishes).
 
 Se un prato chegou á estación e non figura como iniciado, responde a **Xa comezou a preparación?**.
-Para os demais, a xanela amosa a resposta. Marca **Devolve** a carón de cada prato que queiras
+Para os demais, a xanela amosa a resposta. Marca **Devolución** a carón de cada prato que queiras
 devolver. Os que aínda non se empezaron a preparar xa aparecen marcados. Un só **Motivo** vale
 para todos os pratos. Se o local conserva o motivo **Non servido**, aparece seleccionado de entrada.
 Os pratos que figuran como **De balde** non teñen caixa propia. O seu importe devólvese co dos
 pratos de pago da conta se os marcas todos.
 
 Se xa devolviches unha parte ou todo o importe dun prato, verás o importe devolto no canto da
-casa **Devolve**. Pecha a mesa e devolve o importe restante desde o tícket.
+caixa **Devolución**. Pecha a mesa e devolve o importe restante desde o tícket.
+Se devolves parte do total da conta, cada prato amosa a súa parte.
 
 Escolle **Cancela e devolve** co total dos pratos marcados ou **Cancela** se non marcaches ningún.
 Con **Atrás** deixas a mesa aberta. Se o tícket é da xornada de hoxe, para **Cancela e devolve**

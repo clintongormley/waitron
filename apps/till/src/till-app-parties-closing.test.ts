@@ -837,7 +837,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(api.getCancellation).toHaveBeenCalledWith(
       "v1",
       "line-1",
-      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      expect.objectContaining({ finish: true, signal: expect.any(AbortSignal) }),
     );
     expect(api.getRefundableTenders).toHaveBeenCalledWith(
       "sale-wo-4",

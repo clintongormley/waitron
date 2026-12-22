@@ -627,6 +627,7 @@ all.
 
 If you’ve already refunded some or all of a dish, you see the amount returned in place of the
 **Refund** tick. Finish the table, then refund any remaining amount from the receipt.
+When you refund part of the whole bill, each dish shows its share.
 
 Choose **Cancel and refund** with the ticked dishes' total, or **Cancel** when nothing is ticked.
 **Back** leaves the table open. For a ticked dish whose receipt is from today's business day,

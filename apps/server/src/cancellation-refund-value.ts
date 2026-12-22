@@ -367,7 +367,7 @@ function byPosition(
   return { quantity: thousandthsToDecimal(family[0]!.quantity), gross };
 }
 
-function shareOfPortion(amount: number, count: number, index: number): number {
+export function shareOfPortion(amount: number, count: number, index: number): number {
   const base = Math.floor(amount / count);
   return base + (index < amount - base * count ? 1 : 0);
 }

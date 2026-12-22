@@ -328,8 +328,11 @@ export function mountLineCancelApi(
               ? refundValueIn(filing, lineId)
               : rowRefundValueIn(filing, lineIds);
         const alreadyRefunded =
-          filing !== undefined && !counter && lineIds === undefined
-            ? await alreadyRefundedOnDish(tx, sale!.id, lineId)
+          filing !== undefined &&
+          !counter &&
+          lineIds === undefined &&
+          c.req.query("finish") === "true"
+            ? await alreadyRefundedOnDish(tx, sale!.id, lineId, filing)
             : undefined;
         const rowRefunds =
           filing === undefined || lineIds === undefined

@@ -4,7 +4,6 @@ export interface UnservedDish {
   billId: string;
   billRevision: number;
   lineId: string;
-  alreadyRefunded?: string;
   name: string;
   quantity: string;
   unitName?: Record<string, string>;

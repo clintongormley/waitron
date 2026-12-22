@@ -313,7 +313,6 @@ export async function cancelItem(
                   recorder: attendance.recorder,
                   at: attendance.clock.now().instant.toISOString(),
                 };
-
           if (members === null)
             await removeFromLine(
               tx,
