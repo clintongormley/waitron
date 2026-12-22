@@ -106,7 +106,7 @@ describe("computeCashUp — settled-tender refunds", () => {
           billPaymentId,
           amount: 1000,
           keptAt: DAY2,
-          keptBy: payment!.requestedBy,
+          keptBy: payment!.requestedBy!,
         });
         expect(await run()).toMatchObject({
           tenderTotal: "0.00",
