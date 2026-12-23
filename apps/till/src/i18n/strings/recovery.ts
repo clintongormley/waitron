@@ -1,9 +1,15 @@
 import {
+  basqueBoxTimeWords,
   catalanBoxTimeWords,
   valencianBoxTimeWords,
   galicianBoxTimeWords,
 } from "@waitron/ui/src/i18n/box-time.js";
-import { offlineCatalan, offlineGalician, offlineValencian } from "../offline-strings.js";
+import {
+  offlineBasque,
+  offlineCatalan,
+  offlineGalician,
+  offlineValencian,
+} from "../offline-strings.js";
 import type { StringKey } from "../strings.js";
 
 export const catalanRecovery = {
@@ -412,4 +418,176 @@ export const galicianRecovery = {
   "box_time.refused.pending_step":
     "O servidor aínda non rematou de gardar o último cambio de hora.",
   "box_time.refused.other": "Non se puido comprobar a hora do servidor.",
+} satisfies Partial<Record<StringKey, string>>;
+
+export const basqueRecovery = {
+  ...basqueBoxTimeWords,
+  ...offlineBasque,
+  "problem_report.cloud_preview": "Cloud-era bidaltzeko txosten erantsia",
+  "problem_report.description": "Zer gertatu da?",
+  "problem_report.description_direct":
+    "Gorde ondoren, laburpen hau eta zure deskribapena Waitron Cloud-era bidal ditzakezu.",
+  "problem_report.description_invalid":
+    "Deskribapenak 2000 karaktere baino gehiago edo onartzen ez diren karaktereak ditu.",
+  "problem_report.description_queued": "Zure deskribapena bidaltzeko ilaran dago.",
+  "problem_report.description_refused": "Ezin izan da txostena deskribapenarekin bidali.",
+  "problem_report.description_review":
+    "Gorde ondoren, laburpen hau Waitron Cloud-era bidal dezakezu. Administratzaile batek zure deskribapena berrikusiko du bidali aurretik.",
+  "problem_report.description_waiting":
+    "Zure deskribapena administratzaile batek bidaltzeko zain dago.",
+  "problem_report.download": "Deskargatu txostena",
+  "problem_report.download_failed": "Ezin izan da deskargatzeko fitxategia sortu.",
+  "problem_report.preview": "Txostenaren aurrebista",
+  "problem_report.queued": "Waitron zerbitzari honetan gorde da. Berriro saiatuko da bidaltzen.",
+  "problem_report.refused": "Ezin izan da txostena bidali.",
+  "problem_report.local_scope":
+    "«Jakinarazi arazo bat» aukerak txosten hau Waitron zerbitzarian gordetzen du.",
+  "problem_report.readers": "Arduradunek eta administratzaileek irakur dezakete.",
+  "problem_report.saved": "Txostena gorde da",
+  "problem_report.details": "Xehetasun teknikoak",
+  "problem_report.close": "Itxi",
+  "problem_report.scope":
+    "Nabigatzaile honetako jarduera soilik gordetzen du fitxategi batean. Ez da ezer gordetzen Waitron zerbitzarian, eta ez da ezer inora bidaltzen.",
+  "problem_report.send": "Bidali Waitron Cloud-era",
+  "problem_report.sent": "Waitron Cloud-era bidali da.",
+  "problem_report.warning":
+    "Zure deskribapenak norbait identifikatzeko balio dezake. Ez sartu pasahitzik, ordainketa-daturik edo datu pertsonalik.",
+  "venue.time_zone_confirm": "Zerbitzua etenda dago lokalaren ordu-eremua baieztatu arte.",
+  "venue.time_zone_restart":
+    "Ordu-eremua gorde da. Itxaron Waitron zerbitzaria berrabiarazi arte eta kargatu berriro.",
+  "venue.time_zone_wait": "Zerbitzua abiarazten ari da.",
+  "pin_recovery.prompt": "Idatzi mezu elektronikoan jaso duzun kodea",
+  "pin_recovery.invitation_prompt": "Idatzi gonbidapeneko sei zifrak",
+  "pin_recovery.resend": "Bidali beste kode bat",
+  "pin_recovery.resend_countdown": "Bidali beste kode bat {seconds} s barru",
+  "pin_recovery.invalid": "Kode hau okerra da edo ez du jada balio.",
+  "pin_recovery.mail_unavailable": "Ezin izan da mezu elektronikoa bidali.",
+  "pin_recovery.too_many": "Saiakera gehiegi.",
+  "trust.title": "Konektatu gailu hau modu seguruan",
+  "trust.explanation":
+    "Instalatu Waitron zerbitzariaren ziurtagiria eta ireki berriro salmenta-puntuko terminala.",
+  "recovery.open": "Ireki berreskuratzea",
+  "recovery.issuance_stopped": "Faktura berrien jaulkipena etenda dago.",
+  "recovery.charged": "Txartelean kobratu da.",
+  "recovery.manual_card": "Datafonoan kobratu bada, kobrantza ez da baliogabetu.",
+  "bill_pay.recheck_or_manager":
+    "Egiaztatu berriro edo eskatu arduradun bati ordainketa kontrol-panelean amaitzeko.",
+  "bill_pay.manager_finalises": "Eskatu arduradun bati ordainketa kontrol-panelean amaitzeko.",
+  "bill_pay.charged_not_recorded": "Txartelean kobratu da, baina ordainketa ez da erregistratu.",
+  "sale.unconfirmed": "Waitron zerbitzariak ez du erantzun. Baliteke salmenta burutu izana.",
+  "server.waiting_sales": "Une honetan ez dago salmentak onartzen dituen Waitron zerbitzaririk.",
+  "server.checking_backup":
+    "Waitron zerbitzaria segurtasun-kopia egiaztatzen ari da salmentak onartu aurretik.",
+  "server.cover.waiting.heading": "Waitron zerbitzari batek ere ez du salmentarik onartzen",
+  "server.cover.bucket.heading": "Waitron zerbitzaria abiarazten ari da",
+  "server.cover.bucket.description":
+    "Waitron zerbitzaria prest dagoenean jarraituko du salmenta-puntuko terminalak.",
+  "server.cover.checking": "Egiaztatzen…",
+  "server.cover.countdown": "Hurrengo egiaztapena {n} s barru",
+  "server.cover.check_now": "Egiaztatu orain",
+  "server.switched": "Beste Waitron zerbitzari batera aldatu da. Idatzi zure PINa.",
+  "server.main_silent": "Waitron zerbitzari nagusiak ez du erantzuten.",
+  "server.last_contact_ago": "Azken kontaktua: {ago}.",
+  "server.carries_on":
+    "Waitron zerbitzari nagusiak berriro erantzuten badu, salmenta-puntuko terminalak automatikoki jarraituko du.",
+  "server.try_again": "Saiatu berriro",
+  "server.switch_to_spare": "Aldatu ordezko Waitron zerbitzarira",
+  "server.main_still_answering":
+    "Waitron zerbitzari nagusiak oraindik erantzuten duenez, salmenta-puntuko terminala ezin da ordezko zerbitzarira aldatu.",
+  "cloud_emergency.start": "Abiarazi lokala hodeian",
+  "cloud_emergency.main_answering": "Waitron zerbitzari nagusiak berriro erantzuten du.",
+  "cloud_emergency.master_key": "Uneko gako nagusiaren kopia bat beharko duzu.",
+  "cloud_emergency.qr": "Eskaneatu kodea Cloud-eko helbidea irekitzeko",
+  "cloud_emergency.open": "Ireki hemen",
+  "cloud_emergency.close": "Itxi",
+  "update.message": "Waitron eguneratu da.",
+  "update.reload": "Kargatu berriro",
+  "disk_stop.heading": "Diskoa beteta dago",
+  "disk_stop.description": "Waitronek ezin du funtzionatu.",
+  "staff_notice.storage.disk_full":
+    "Ezin da ezer gorde, Waitron zerbitzarian ez baita lekurik geratzen",
+  "staff_notice.clock.unusable":
+    "Ezin da salmentarik erregistratu, Waitron zerbitzariaren ordua okerra baita",
+  "staff_notice.storage.space_low": "Leku gutxi geratzen da Waitron zerbitzarian",
+  "staff_notice.card.not_charged":
+    "Ez da {amount} kobratu txartelean. Oraindik {difference} falta da ordaintzeko.",
+  "staff_notice.card.overpaid": "Behar baino {difference} gehiago ordaindu da.",
+  "staff_notice.clock.check_time": "Waitron zerbitzariaren ordua egiaztatu behar da",
+  "staff_notice.clock.device_wrong": "Gailu honen ordua okerra da",
+  "staff_notice.clock.unconfirmed":
+    "Kobrantzak etenda daude. Waitron zerbitzaria gailuak konektatu eta bere orduarekin bat datozela baieztatzeko zain dago (oraingoz 2tik {agreed})",
+  "staff_notice.clock.unconfirmed_jumped":
+    "Kobrantzak etenda daude. Waitron zerbitzariaren ordua bat-batean aldatu da eta ezin da Internet bidez egiaztatu. Gailuen ordua Waitron zerbitzariarenarekin bat datorrela baieztatzeko zain dago (oraingoz 2tik {agreed})",
+  "staff_notice.clock.unconfirmed_future_date":
+    "Zerga Agentziak salmenta bat baztertu du Waitron zerbitzariaren data aurreratuta zegoelako. Kobrantzak etenda daude norbaitek ordua egiaztatu arte.",
+  "staff_notice.clock.unconfirmed_identity_change":
+    "Kobrantzak etenda daude. Ordua baieztatu ondoren, Waitron zerbitzariak fakturen zenbaketa berria hasi behar du lehenik",
+  "staff_notice.fiscal.records_unsent": "{n} salmenta Zerga Agentziara bidaltzeko",
+  "staff_notice.fiscal.records_unsent_one": "Salmenta bat Zerga Agentziara bidaltzeko",
+  "staff_notice.printer.jobs_waiting": "«{printer}» inprimagailuak ez du inprimatzen",
+  "staff_notice.printer.ticket_failed": "«{printer}» inprimagailuak ezin izan du tiketa inprimatu",
+  "staff_notice.since": "{time} orduaz geroztik",
+  "staff_notice.unknown": "Waitron zerbitzariak arreta behar du",
+  "staff_notice.tell_manager": "Jakinarazi arduradunari",
+  "staff_notice.check_fiscal_filing": "Baliteke erregistro batzuk berrikusteko atxikita egotea",
+  "staff_notice.check_time": "Egiaztatu ordua",
+  "staff_notice.retried": "Automatikoki saiatzen da berriro",
+  "staff_notice.more": "+{n}",
+  "staff_notice.more_label": "Beste {n} abisu",
+  "staff_notice.more_label_one": "Beste abisu bat",
+  "staff_notice.list": "Abisuak",
+  "staff_notice.hide": "Ezkutatu",
+  "staff_notice.hide_label": "Ezkutatu gainerako abisuak",
+  "action.open_drawer": "Ireki tiradera",
+  "staff_notice.print_job.drawer_expired": "Tiradera ez da ireki",
+  "staff_notice.invoice_delivery.office_print":
+    "Faktura bat «{printer}» inprimagailuan inprimatzeko zain dago.",
+  "staff_notice.invoice_delivery.office_held": "Faktura oso bat inprimatzeko zain dago.",
+  "staff_notice.invoice_delivery.office_failed":
+    "Ezin izan da faktura bat «{printer}» inprimagailuan inprimatu.",
+  "staff_notice.invoice_delivery.office_uncertain":
+    "Baliteke faktura bat «{printer}» inprimagailuan inprimatu izana.",
+  "invoice.delivery_held_no_reason": "Bulegoko inprimagailuan zain.",
+  "invoice.office_paper_out": "«{printer}» inprimagailua paperik gabe geratu da.",
+  "invoice.office_hold":
+    "«{printer}» inprimagailuan zain ({reason}). Prest dagoenean inprimatuko da.",
+  "invoice.delivery_hold_paper_out": "paperik ez",
+  "invoice.delivery_hold_paper_jam": "papera trabatuta",
+  "invoice.delivery_hold_cover_open": "estalkia irekita",
+  "invoice.delivery_hold_tray_missing": "erretilu bat falta da",
+  "invoice.delivery_hold_ink_or_toner_out": "tintarik edo tonerrik ez",
+  "invoice.delivery_hold_output_full": "irteerako erretilua beteta",
+  "invoice.delivery_hold_paused": "pausatuta",
+  "invoice.delivery_hold_stopped": "geldituta",
+  "payments_paused.title": "Kobrantzak etenda daude",
+  "payments_paused.order_open": "Eskaerak irekita jarraitzen du.",
+  "payments_paused.close": "Itxi",
+  "box_time.admin_refused.not_permitted":
+    "Saioa hasi duen pertsona jada ez da administratzailea eta ezin du Waitron zerbitzariaren erlojua doitu.",
+  "box_time.refused.not_stopped":
+    "Jada ez da beharrezkoa Waitron zerbitzariaren erlojua egiaztatzea.",
+  "box_time.refused.not_start_up":
+    "Waitron zerbitzaria martxan dago erlojuak azken aldiz ordu zuzena erakutsi zuenetik. Langile batek jada ezin du erlojua gailu batetik doitu.",
+  "box_time.refused.target_invalid":
+    "Gailu honen erlojuak {till} erakusten du, eta ordu hori ezin da zuzena izan.",
+  "box_time.refused.synchronised":
+    "Waitron zerbitzariak Internet bidez sinkronizatzen du erlojua. Ez du gailu baten ordua hartzen.",
+  "box_time.refused.host_unavailable":
+    "Waitron zerbitzariak ezin du erlojua irakurri edo doitu, horretaz arduratzen den osagaiak ez baitu erantzuten. Interneteko konexioa badu, baliteke ordu-zerbitzuak berak erlojua zuzentzea.",
+  "box_time.refused.stale": "Waitron zerbitzariaren ordua aldatu da egiaztapena egin bitartean.",
+  "box_time.refused.moved": "Waitron zerbitzariaren ordua aldatu da hemen erakutsi zenetik.",
+  "box_time.refused.check_expired": "Egiaztapenak denbora gehiegi behar izan du.",
+  "box_time.refused.same_machine":
+    "Pantaila hau Waitron zerbitzariarena da eta haren erlojuaren ordua erakusten du.",
+  "box_time.refused.not_admitted":
+    "Gailu honen profilak jada ez dizu bertan lan egiten uzten, eta ezin duzu ordua egiaztatu.",
+  "box_time.refused.set_failed_refused":
+    "Waitron zerbitzariak ezin izan du erlojua doitu. Ez da ezer aldatu.",
+  "box_time.refused.set_failed_unverified":
+    "Waitron zerbitzariak erlojua doitzeko eskatu du, baina ezin izan du aldaketa baieztatu.",
+  "box_time.refused.stopped":
+    "Ezin da Waitron zerbitzariaren ordua baieztatu, erlojuak kobrantzak eten dituelako.",
+  "box_time.refused.pending_step":
+    "Waitron zerbitzariak oraindik ez du amaitu azken ordu-aldaketa gordetzen.",
+  "box_time.refused.other": "Ezin izan da Waitron zerbitzariaren ordua egiaztatu.",
 } satisfies Partial<Record<StringKey, string>>;

@@ -45,7 +45,17 @@ export const offlineGalician: OfflineWords = {
   "trust.open_setup": "Amósame como facelo",
 };
 
+export const offlineBasque: OfflineWords = {
+  "offline.title": "Gailu hau ezin izan da Waitron zerbitzarira konektatu.",
+  "offline.network": "Gailu hau lokaleko sarearen bidez konektatzen da Waitron zerbitzarira.",
+  "offline.already_connected":
+    "Gailu hau dagoeneko sarera konektatuta badago, baliteke Waitron zerbitzaria itzalita egotea edo haren ziurtagiria berriro instalatu behar izatea.",
+  "offline.opens_itself": "Waitron automatikoki irekiko da zerbitzariak erantzuten duenean.",
+  "trust.open_setup": "Erakutsi nola",
+};
+
 export const offlinePagesWords = {
+  "eu-ES": offlineBasque,
   "en-GB": offlineEnglish,
   "es-ES": offlineSpanish,
   "ca-ES": offlineCatalan,

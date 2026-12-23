@@ -325,7 +325,7 @@ function tillSignInAndShell(
 function tillRecovery(strings: Partial<Record<string, string>> = {}): Strings {
   return Object.fromEntries(
     Object.entries(strings).filter(([key]) =>
-      /^(recovery|offline|trust|staff_notice|server|cloud_emergency|update|disk_stop|payments_paused|box_time)\.|^invoice\.(office_(paper_out|hold)$|delivery_held_no_reason$|delivery_hold_)|^sale\.unconfirmed$|^bill_pay\.(recheck_or_manager|manager_finalises)$|^action\.open_drawer$/.test(
+      /^(pin_recovery|problem_report|recovery|offline|trust|staff_notice|server|cloud_emergency|update|disk_stop|payments_paused|box_time)\.|^invoice\.(office_(paper_out|hold)$|delivery_held_no_reason$|delivery_hold_)|^sale\.unconfirmed$|^venue\.time_zone_|^bill_pay\.(charged_not_recorded|recheck_or_manager|manager_finalises)$|^action\.open_drawer$/.test(
         key,
       ),
     ),
@@ -1587,6 +1587,16 @@ const topics: {
     english: localizedCodeText(tillCodeTables[table], "en"),
     base: localizedCodeText(tillCodeTables[table], "gl-ES"),
   })),
+  {
+    name: "Basque till recovery and staff notices",
+    english: tillRecovery(tillEnglish),
+    base: tillRecovery(tillCatalogues["eu-ES"]),
+  },
+  {
+    name: "Basque till recovery refusals",
+    english: localizedCodeText(tillRecoveryCodes, "en"),
+    base: localizedCodeText(tillRecoveryCodes, "eu-ES"),
+  },
   {
     name: "Galician till recovery and staff notices",
     english: tillRecovery(tillEnglish),
