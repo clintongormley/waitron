@@ -197,9 +197,32 @@ export async function customerPage(tx: Transaction, input: string, page = 0) {
     ],
     groups.flatMap((group) => group.sales.map((sale) => sale.saleId)),
   );
+  const readAdvances = ALL_MODULES.find((module) => module.advanceBookings)?.advanceBookings;
+  const confirmed = [
+    ...recipients.flatMap((row) => row.receipts),
+    ...[...namedReceipts.values()].flat(),
+  ]
+    .filter((row) => row.sentAt)
+    .map((row) => row.saleId);
+  const advances = new Map(
+    (confirmed.length && readAdvances ? await readAdvances(tx, [...new Set(confirmed)]) : []).map(
+      ({ saleId, ...visit }) => [saleId, visit],
+    ),
+  );
+  function linkedBookings(receipts: Receipt[]) {
+    const seen = new Set<string>();
+    const bookings = receipts.flatMap(({ saleId, sentAt }) => {
+      const row = sentAt && advances.get(saleId);
+      if (!row || seen.has(row.id)) return [];
+      const { id, ...visit } = row;
+      seen.add(id);
+      return [visit];
+    });
+    return bookings.length ? { bookings } : {};
+  }
   const invoices = groups.map((group) => {
     const receipts = group.sales.flatMap((sale) => namedReceipts.get(sale.saleId) ?? []);
-    return receipts.length ? { ...group, receipts } : group;
+    return receipts.length ? { ...group, receipts, ...linkedBookings(receipts) } : group;
   });
   const pending = await paymentMatches(tx, [
     ...ids("payment"),
@@ -251,7 +274,7 @@ export async function customerPage(tx: Transaction, input: string, page = 0) {
     })),
     ...invoices.map((group) => ({ group, at: group.sales[0]!.issuedAt })),
     ...[...separate].map((group) => ({
-      group,
+      group: { ...group, ...linkedBookings(group.receipts) },
       at: requested.get(JSON.stringify([group.receipts[0]!.saleId, group.identity.email]))!,
     })),
     ...collections.map((group) => ({ group, at: group.orders[0]!.wantedAt })),

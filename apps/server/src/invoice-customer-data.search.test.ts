@@ -1,3 +1,5 @@
+import { bookingAdvances, bookings } from "@waitron/bookings";
+import { seedReissuedReceipt } from "./testing/reissued-receipt.js";
 import { saveCollection } from "@waitron/orders-sales/collection.js";
 import { buildCustomerSearch } from "./customer-search-index.js";
 import { randomUUID } from "node:crypto";
@@ -479,4 +481,79 @@ it("groups invoices within each page and continues a name search past 50 custome
   const last = await db.withWriteLock(() => customerPage(db, "Frequent", first!.nextPage));
   expect(last!.customers).toHaveLength(2);
   expect(last!.nextPage).toBeUndefined();
+});
+
+it("links only confirmed advance recipients to the visit, including a reissued invoice", async () => {
+  const { db } = suite;
+  const { receipt, fullInvoice } = await seedReissuedReceipt(
+    fixture.venue,
+    await parked(fixture.venue, "Small beer"),
+  );
+  const s1 = receipt.saleId;
+  const createdBy = fixture.venue.operatorId;
+  const visit = {
+    bookingDate: "2020-05-04",
+    bookingTime: "20:30",
+    partySize: 3,
+    status: "completed" as const,
+  };
+  await db.insert(bookings).values({
+    ...visit,
+    id: "dinner",
+    contactName: "Morgan",
+    contactPhone: "600111222",
+    notes: "Private",
+    createdBy,
+  });
+  const recipient = "deposit@example.org";
+  const delivery = {
+    saleId: s1,
+    medium: "email",
+    designation: "original",
+    personId: createdBy,
+  } as const;
+  await db.insert(invoiceDeliveries).values([
+    {
+      ...delivery,
+      recipient,
+      generation: 1,
+      requestKey: randomUUID(),
+      status: "sent",
+      completedAt: "2020-05-01T10:00:00.000Z",
+    },
+    {
+      ...delivery,
+      recipient: "failed@example.org",
+      generation: 2,
+      requestKey: randomUUID(),
+      status: "failed",
+    },
+  ]);
+  const visits = async (email: string) =>
+    (await groups(email))!.flatMap((group) => ("bookings" in group ? group.bookings : []));
+  expect(await visits(recipient)).toEqual([]);
+  await db.insert(bookingAdvances).values({
+    bookingId: "dinner",
+    advanceSaleId: s1,
+    recordedBy: createdBy,
+    purpose: "deposit",
+    submissionId: randomUUID(),
+    fingerprint: "deposit",
+  });
+  expect(await visits(recipient)).toEqual([visit]);
+  expect(await visits("failed@example.org")).toEqual([]);
+  const invoiceEmail = "reissued@example.org";
+  expect(await visits(invoiceEmail)).toEqual([]);
+  const invoiceSaleId = fullInvoice.saleId;
+  await db.insert(invoiceDeliveries).values({
+    ...delivery,
+    saleId: invoiceSaleId,
+    recipient: invoiceEmail,
+    generation: 1,
+    requestKey: randomUUID(),
+    status: "sent",
+    completedAt: "2020-05-01T10:01:00.000Z",
+  });
+  expect(await visits(invoiceEmail)).toEqual([visit]);
+  expect(await visits(recipient)).toEqual([visit]);
 });

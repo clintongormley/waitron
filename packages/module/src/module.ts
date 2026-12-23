@@ -1335,6 +1335,10 @@ export interface WaitronModule {
     shiftIds: readonly string[],
   ) => Promise<Map<string, string>>;
   readonly floorAnnotations?: FloorAnnotator;
+  readonly advanceBookings?: (
+    tx: Transaction,
+    saleIds: string[],
+  ) => Promise<(Omit<CustomerBooking, "contactName" | "contactPhone"> & { saleId: string })[]>;
   readonly customerBookings?: (tx: Transaction, ids: string[]) => Promise<CustomerBooking[]>;
   readonly bookingPayments?: BookingPayments;
   readonly tableRemoval?: TableRemoval;
