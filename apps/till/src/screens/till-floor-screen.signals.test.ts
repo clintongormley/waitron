@@ -157,6 +157,27 @@ describe("till-floor-screen: the signals at a table", () => {
     });
   });
 
+  it("keeps calls and allergies answerable with a forgotten and a sold-out dish", async () => {
+    const el = await mountFloor(
+      [
+        table({
+          timingBand: "forgotten",
+          signals: [
+            { kind: "held_unavailable", groupId: "g2", lineNames: ["Steak"] },
+            { kind: "calling", dueAt: past },
+            { kind: "allergy", dueAt: past },
+          ],
+        }),
+      ],
+      { canAnswerWarnings: true },
+    );
+    const row = el.shadowRoot!.querySelector('[data-job="forgotten"]')!;
+    expect(jobsOf(el, "t2").marks).toContain(", Sold out: tell the table");
+    expect(text(row)).toContain("Calling · 1 min ago");
+    expect(text(row)).toContain("Allergy alert");
+    expect(words(row.querySelectorAll("wt-button"))).toEqual(["On my way", "OK"]);
+  });
+
   it("keeps the allergy mark alongside the seating job", async () => {
     const el = await mountFloor([
       table({
@@ -168,8 +189,8 @@ describe("till-floor-screen: the signals at a table", () => {
     ]);
     expect(jobsOf(el, "t2")).toMatchObject({
       words: "Sat down · 2 guests",
-      marks: [", Allergy alert"],
     });
+    expect(text(el.shadowRoot!.querySelector('[data-job="sat_down"]')!)).toContain("Allergy alert");
   });
 
   it("keeps the call age current in the tray even when dishes are ready", async () => {

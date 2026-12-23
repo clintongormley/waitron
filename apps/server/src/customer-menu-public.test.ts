@@ -1853,11 +1853,11 @@ async function callFixture() {
     async () => origin,
   );
   const pass = (await view.ordering!.visit!(tableCode))!.pass;
-  const call = (what: string, billId: string | null, from = origin, token = pass) =>
+  const call = (what: string, billId: string | null, from: string | null = origin, token = pass) =>
     app.request("/_order/api/call", {
       method: "POST",
       headers: {
-        Origin: from,
+        ...(from === null ? {} : { Origin: from }),
         Authorization: "Bearer " + token,
         "Content-Type": "application/json",
       },
@@ -1882,6 +1882,7 @@ it("routes guest calls to the current table and keeps the first request time", a
       .select({ id: diningTables.id, at: diningTables.callingAt })
       .from(diningTables)
       .orderBy(diningTables.id);
+  expect((await call("waiter", null, null)).status).toBe(403);
   expect((await call("waiter", null, "https://other.example")).status).toBe(403);
   expect((await call("waiter", null, origin, "invalid")).status).toBe(401);
   expect((await call("other", null)).status).toBe(400);
@@ -1935,6 +1936,12 @@ it("offers guest calls again two minutes after staff answer and stops outside ho
   advance(120000);
   expect(await read()).toMatchObject({ table: { call: "none" } });
   expect(await (await call("waiter", null)).json()).toMatchObject({ table: { call: "calling" } });
+  expect(
+    await db
+      .select({ coming: diningTables.onMyWayAt })
+      .from(diningTables)
+      .where(eq(diningTables.id, "Window")),
+  ).toEqual([{ coming: null }]);
   await db.update(diningTables).set({ callingAt: null });
   advance(5 * 3600000);
   expect(await (await call("waiter", null)).json()).toMatchObject({
@@ -1963,6 +1970,10 @@ it("keeps calls and bill requests available after lunch only while the seated pa
       start,
     ),
   );
+  advance(4 * 3600000);
+  expect(await (await call("bill", "open")).json()).toMatchObject({
+    table: { call: "not_offered", billRequested: false },
+  });
   advance(3 * 3600000);
   expect(await (await call("waiter", "open")).json()).toMatchObject({
     table: { call: "calling", ordering: { state: "outside_hours" } },

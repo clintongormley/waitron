@@ -166,6 +166,14 @@ it("marks another person's unsent order once, even under a ready job", () => {
 });
 
 describe("mapLook", () => {
+  it.each(["calling", "allergy", "sat_down"] as const)(
+    "keeps %s visible behind collection",
+    (kind) => {
+      const row = table({ readyToServe: 1, signals: [{ kind, dueAt: inMinutes(-2) }] });
+      expect(mapLook([row], now)).toMatchObject({ top: "ready", fill: "warning" });
+    },
+  );
+
   it("counts minutes from the call even on a free table", () => {
     const row = table({
       party: null,

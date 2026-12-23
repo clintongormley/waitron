@@ -470,7 +470,13 @@ function fillOf(kinds: readonly MapKind[], members: readonly TableState[]): Floo
     // Collection leads the words, while the higher alerts still paint the table.
     const alert = kinds.find(
       (kind) =>
-        kind === "forgotten" || kind === "unavailable" || kind === "fire" || kind === "bill",
+        kind === "forgotten" ||
+        kind === "unavailable" ||
+        kind === "fire" ||
+        kind === "calling" ||
+        kind === "sat_down" ||
+        kind === "allergy" ||
+        kind === "bill",
     );
     return FILL_OF[alert ?? "ready"]!;
   }

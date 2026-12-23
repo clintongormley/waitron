@@ -139,6 +139,19 @@ it("disables both answers while an answer to the party's shown deadline is pendi
   expect(disabled()).toEqual([true, true]);
 });
 
+it("updates the call age while the order stays open", async () => {
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+  vi.setSystemTime(new Date("2026-10-10T11:04:59Z"));
+  const p = party();
+  const { el } = await mountBand({
+    party: p,
+    tables: [row(p, { signals: [{ kind: "calling", dueAt: "2026-10-10T11:00:00Z" }] })],
+  });
+  expect(words(el)).toBe("Calling · 4 min ago");
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(words(el)).toBe("Calling · 5 min ago");
+});
+
 it("updates the warning’s elapsed minutes while the order stays open", async () => {
   vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
   vi.setSystemTime(new Date("2026-10-10T11:04:59Z"));

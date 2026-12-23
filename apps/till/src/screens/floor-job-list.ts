@@ -133,6 +133,7 @@ export function tableRow(
   job: TableRowJob,
   actions: RowActions,
   button: TemplateResult | typeof nothing,
+  extra?: TemplateResult[],
 ): TemplateResult {
   const { table, kind, name, marks } = job;
   const notSent = showsNotSent(job);
@@ -155,7 +156,7 @@ export function tableRow(
         )}</span
       >
     </button>
-    ${button === nothing ? nothing : html`<div class="floor-job-answers">${button}</div>`}
+    ${button === nothing ? nothing : html`<div class="floor-job-answers">${button}</div>`} ${extra}
   </li>`;
 }
 
@@ -274,6 +275,19 @@ export function floorStationList(
   </div>`;
 }
 
+function guestAnswer({ kind, table, name, text }: FloorOtherJob, actions: ListActions) {
+  const answer = actions.answer;
+  if (!answer || (kind !== "calling" && kind !== "sat_down" && kind !== "allergy")) return nothing;
+  const reply: WarningReply = { answer: "acknowledge", warning: signalOf(table.signals, kind)! };
+  const key = warningAnswerKey(warningAnswerDetail(table, reply));
+  return action(
+    warningReplyText(reply),
+    kind === "calling" ? name : `${text} · ${name}`,
+    () => answer(table, reply),
+    actions.offline || actions.answering.has(key),
+  );
+}
+
 function otherRows({ other }: Jobs, actions: ListActions) {
   return other.length === 0
     ? nothing
@@ -302,25 +316,6 @@ function otherRows({ other }: Jobs, actions: ListActions) {
             const shortcut = direct?.kind === "fire" ? actions.canFire : actions.canPay;
             const actionFor = (text: string, run: () => void, busy?: boolean) =>
               action(text, label, run, actions.offline || busy);
-            if (
-              actions.answer &&
-              (kind === "calling" || kind === "sat_down" || kind === "allergy")
-            ) {
-              const reply: WarningReply = {
-                answer: "acknowledge",
-                warning: signalOf(table.signals, kind)!,
-              };
-              const key = warningAnswerKey(warningAnswerDetail(table, reply));
-              return tableRow(
-                job,
-                actions,
-                actionFor(
-                  warningReplyText(reply),
-                  () => actions.answer!(table, reply),
-                  actions.answering.has(key),
-                ),
-              );
-            }
             const button =
               direct && shortcut
                 ? actionFor(t(direct.kind === "fire" ? "table.group_fire" : "action.pay"), () =>
@@ -342,8 +337,19 @@ function otherRows({ other }: Jobs, actions: ListActions) {
                           actions.moveDelivery &&
                           table.movableDeliveries?.length
                         ? actionFor(t("floor.move_delivery"), () => actions.moveDelivery!(table))
-                        : nothing;
-            return tableRow(job, actions, button);
+                        : guestAnswer(job, actions);
+            return tableRow(
+              job,
+              actions,
+              button,
+              job.guestJobs?.map(
+                (extra) =>
+                  html` <div class="floor-job-answers floor-job-guest">
+                    <span class="floor-job-words">${jobWords(extra)}</span>
+                    ${guestAnswer(extra, actions)}
+                  </div>`,
+              ),
+            );
           },
         )}
       </ul> `;
@@ -597,7 +603,11 @@ export const floorJobListStyles = css`
     grid-template-columns: subgrid;
     align-items: center;
   }
-  .floor-job-table + .floor-job-answers {
+  .floor-job-guest {
+    align-items: center;
+  }
+  .floor-job-table + .floor-job-answers,
+  .floor-job-guest {
     grid-column: 2 / -1;
     padding-inline-start: 0;
   }

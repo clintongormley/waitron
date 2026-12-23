@@ -2174,10 +2174,10 @@ describe("a Restaurant profile in its own zones", () => {
     const dueAt = new Date().toISOString();
     const party = eq(parties.id, f.restParty);
     await suite.db.update(parties).set({ satDownAt: dueAt, allergyJobAt: dueAt }).where(party);
-    const answer = (kind: string, tableId = f.restTable) =>
+    const answer = (kind: string, tableId = f.restTable, shown = dueAt) =>
       send(restaurant, "POST", `/api/tables/${tableId}/guest-job/answer`, {
         kind,
-        dueAt,
+        dueAt: shown,
         partyId: f.restParty,
       });
     const read = () =>
@@ -2194,6 +2194,8 @@ describe("a Restaurant profile in its own zones", () => {
     expect((await answer("sat_down")).status).toBe(204);
     expect(await read()).toEqual([{ sat: null, allergy: dueAt }]);
     expect(await guestJobs(f.restTable)).toEqual([{ kind: "allergy", dueAt }]);
+    expect((await answer("allergy", f.restTable, new Date(0).toISOString())).status).toBe(204);
+    expect(await read()).toEqual([{ sat: null, allergy: dueAt }]);
     expect((await answer("allergy")).status).toBe(204);
     expect(await read()).toEqual([{ sat: null, allergy: null }]);
   });

@@ -1069,8 +1069,8 @@ it("answers a free table call and clears seating and allergy jobs separately", a
   let sent = 0;
   for (const [name, id, body] of [
     [/^On my way · .*9$/, "t9", { kind: "calling", dueAt }],
-    [/^OK · .*4$/, "t4", { kind: "sat_down", dueAt, partyId: "v1" }],
-    [/^OK · .*4$/, "t4", { kind: "allergy", dueAt, partyId: "v1" }],
+    [/^OK · Sat down .*4$/, "t4", { kind: "sat_down", dueAt, partyId: "v1" }],
+    [/^OK · Allergy alert .*4$/, "t4", { kind: "allergy", dueAt, partyId: "v1" }],
   ] as const) {
     const button = page.getByRole("button", { name });
     await expect.element(button, { timeout: 2000 }).toBeVisible();
