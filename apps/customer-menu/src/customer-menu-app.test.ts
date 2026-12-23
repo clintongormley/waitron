@@ -565,10 +565,12 @@ it("refreshes the area's sold-out dishes every ten seconds only while visible", 
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
   let products: string[] = [];
+  let state = "open";
+  let menuVersionId = "lunch";
   const read = vi.spyOn(window, "fetch").mockImplementation(async () =>
     Response.json({
-      menuVersionId: "lunch",
-      ordering: { state: "open" },
+      menuVersionId,
+      ordering: { state },
       soldOut: { products, optionLabels: [] },
     }),
   );
@@ -593,7 +595,9 @@ it("refreshes the area's sold-out dishes every ten seconds only while visible", 
   await customer.updateComplete;
   expect(read.mock.calls[0]?.[0]).toBe("/_order/api/live/garden");
   const add = page.getByRole("button", { name: "Add Roast pepper" });
-  await expect.element(add).toBeVisible();
+  await vi.advanceTimersByTimeAsync(0);
+  await customer.updateComplete;
+  expect(add.element()).toBeVisible();
   products = ["pepper"];
   await vi.advanceTimersByTimeAsync(9999);
   expect(read).toHaveBeenCalledTimes(1);
@@ -618,7 +622,27 @@ it("refreshes the area's sold-out dishes every ten seconds only while visible", 
   await expect
     .element(customer.shadowRoot!.querySelector<HTMLElement>(".order-line strong"))
     .toBeVisible();
+  expect(read).toHaveBeenCalledTimes(5);
+
+  products = [];
+  state = "closed";
+  await vi.advanceTimersByTimeAsync(10000);
+  await expect.element(page.getByRole("link", { name: "Roast pepper" })).toBeVisible();
+  expect(add.query()).toBeNull();
+  const bar = page.getByRole("button", { name: /View order/ });
+  expect(bar.query()).toBeNull();
+  state = "open";
+  menuVersionId = "dinner";
+  const closedMenu = customer.menu;
+  await vi.advanceTimersByTimeAsync(10000);
+  await expect.poll(() => customer.menu).not.toBe(closedMenu);
+  await customer.updateComplete;
+  expect(bar.query()).toBeNull();
+  expect(add.query()).toBeNull();
+  menuVersionId = "lunch";
+  await vi.advanceTimersByTimeAsync(10000);
+  await expect.element(bar).toBeVisible();
   main.remove();
   await vi.advanceTimersByTimeAsync(10000);
-  expect(read).toHaveBeenCalledTimes(5);
+  expect(read).toHaveBeenCalledTimes(8);
 });

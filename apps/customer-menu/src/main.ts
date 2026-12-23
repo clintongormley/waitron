@@ -36,8 +36,7 @@ export function mountCustomerMenu(doc: Document): void {
   page.cloudOrigin = cloudOrigin;
   page.menu = menu;
   if (order && menu.ordering && location.pathname.startsWith("/_order/")) {
-    page.place = order.label;
-    watchAvailability(page, order.place);
+    watchAvailability(page, order);
   }
   page.defaultLanguage = defaultLanguage;
   page.photos = photos;
@@ -78,7 +77,10 @@ export function mountCustomerMenu(doc: Document): void {
   main.replaceChildren(page);
 }
 
-function watchAvailability(page: HTMLElementTagNameMap["customer-menu-page"], place: string) {
+function watchAvailability(
+  page: HTMLElementTagNameMap["customer-menu-page"],
+  { place, label }: NonNullable<CustomerMenuSnapshot["order"]>,
+) {
   const doc = page.ownerDocument;
   let timer: number | undefined;
   let request: AbortController | undefined;
@@ -89,9 +91,17 @@ function watchAvailability(page: HTMLElementTagNameMap["customer-menu-page"], pl
     try {
       const response = await fetch("/_order/api/live/" + encodeURIComponent(place), { signal });
       if (!response.ok) return;
-      const live = (await response.json()) as { soldOut: { products: string[] } };
+      const live = (await response.json()) as {
+        menuVersionId: string | null;
+        ordering: { state: string };
+        soldOut: { products: string[] };
+      };
       const menu = page.menu;
       if (!signal.aborted && menu?.ordering) {
+        page.place =
+          live.ordering.state === "open" && live.menuVersionId === menu.ordering.edition
+            ? label
+            : undefined;
         page.menu = { ...menu, ordering: { ...menu.ordering, soldOut: live.soldOut.products } };
       }
     } catch {

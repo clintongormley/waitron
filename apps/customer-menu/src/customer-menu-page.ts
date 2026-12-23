@@ -617,9 +617,9 @@ export class CustomerMenuPage extends LitElement {
 
   protected override willUpdate() {
     if (
-      this.detail?.member.kind === "set_menu" &&
+      (this.detail?.member.kind === "set_menu" || this.detail?.member.kind === "basket") &&
       this.#basket &&
-      this.#basket.edition !== this.menu?.ordering?.edition
+      (!this.place || this.#basket.edition !== this.menu?.ordering?.edition)
     )
       this.#returnToMenu(this.detail);
   }
