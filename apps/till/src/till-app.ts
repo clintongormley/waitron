@@ -1,3 +1,4 @@
+import { needsReceiptChoice } from "./widgets/pay-delivery.js";
 import { READ_LIMIT_MS as FLOOR_POLL_LIMIT_MS } from "./api/till-request.js";
 import { TillScreenBodies } from "./till-screen-bodies.js";
 import { TillPayViews } from "./till-pay-views.js";
@@ -1930,6 +1931,15 @@ export class TillApp extends TillStartup {
   @state() private overpaidBusy = false;
   @state() private billPaying: BillPaying | null = null;
   readonly #deferredClose = new TillDeferredClose({
+    print: () => ({
+      mayPrint: this.#mayPrintReceipt,
+      missing: needsReceiptChoice(this.#mayPrintReceipt, this.deviceEquipment),
+    }),
+    email: (id, address, session) => this.#documentDelivery.payEmail.set(id, address, session),
+    saved: (orderId, revision, invoice) => {
+      this.#store.markChoiceSaved(revision);
+      this.invoiceChoice = { orderId, invoice, saved: true };
+    },
     api: () => this.api,
     session: () => this.#operatorSession,
     connected: () => this.isConnected,

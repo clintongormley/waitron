@@ -141,7 +141,7 @@ describe("the till opens the full invoice as a full screen", () => {
       ).options.map((o) => [o.valueLabel ?? o.label, o.trailing]),
     ).toContainEqual(["Bar", "A4"]);
   });
-  it("names a changed printer above the foot when Email it was chosen while the save was sent", async () => {
+  it("leaves delivery to Pay until a refused printer needs replacing", async () => {
     let refuse!: (error: unknown) => void;
     const getInvoiceDeliveryOptions = vi.fn().mockResolvedValue({
       printers: [OFFICE],
@@ -158,17 +158,18 @@ describe("the till opens the full invoice as a full screen", () => {
       ),
     });
     const screen = await openFrom(el, order, "menu");
+    expect(screen.shadowRoot!.querySelector("[name=delivery]")).toBeNull();
     await fill(screen, SPANISH_CUSTOMER);
     await useFullInvoice(el, screen);
-    await chooseInvoiceDelivery(screen, "email");
-    await fill(screen, { email: "guest@example.com" });
-
     refuse({ code: "invoice_delivery.printer_invalid" });
     await vi.waitFor(() => expect(getInvoiceDeliveryOptions).toHaveBeenCalledTimes(2));
     await flush(el);
 
-    expect(screen.shadowRoot!.querySelector("[name=printer]")).toBeNull();
-    expect(invoiceMessage(screen)).toBe(t("invoice.delivery_printer_changed"));
+    expect(screen.shadowRoot!.querySelector("[name=printer]")).toHaveProperty(
+      "error",
+      t("invoice.delivery_printer_changed"),
+    );
+    expect(screen.shadowRoot!.querySelector("[name=delivery]")).not.toBeNull();
   });
 
   it("names a refused document country above the foot when Tax number was chosen while the save was sent", async () => {
@@ -203,10 +204,15 @@ describe("the till opens the full invoice as a full screen", () => {
       }),
       setOrderInvoiceChoice: vi
         .fn()
+        .mockRejectedValueOnce({ code: "invoice_delivery.printer_invalid" })
         .mockRejectedValueOnce({ code: "management.request_invalid", field: "delivery.recipient" }),
     });
     const screen = await openFrom(el, order, "menu");
     await fill(screen, SPANISH_CUSTOMER);
+    await useFullInvoice(el, screen);
+    await vi.waitFor(() =>
+      expect(screen.shadowRoot!.querySelector("[name=delivery]")).not.toBeNull(),
+    );
     await chooseInvoiceDelivery(screen, "email");
     await fill(screen, { email: "guest@example.com" });
     await useFullInvoice(el, screen);

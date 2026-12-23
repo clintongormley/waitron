@@ -1774,3 +1774,70 @@ it("emails the receipt only after Defer payment from Pay succeeds", async () => 
   );
   expect(api.closeDeferred).toHaveBeenCalledBefore(requestEmailDelivery);
 });
+
+it.each(["receipt", "invoice"])("chooses email in Counter Defer for a new %s", async (kind) => {
+  const full = kind === "invoice";
+  const requestEmailDelivery = vi.fn().mockResolvedValue({});
+  const { api, el, id } = await counterOrder(
+    {
+      requestEmailDelivery,
+      getTill: vi
+        .fn()
+        .mockResolvedValue({
+          ...till,
+          fullInvoices: true,
+          receiptLanguages: ["es", "en"],
+          capabilities: [...till.capabilities, "take-orders", "close-deferred"],
+        }),
+      getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [] }),
+      getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ printers: [], emailAvailable: true }),
+      setOrderInvoiceChoice: vi
+        .fn()
+        .mockResolvedValueOnce({ revision: 1 })
+        .mockResolvedValue({ revision: 2 }),
+    },
+    full
+      ? async (app) => {
+          emit(app.shadowRoot!.querySelector("till-counter-screen")!, "choose-invoice");
+          await flush(app);
+          emit(invoiceScreen(app)!, "invoice-recipient-confirm", {
+            invoiceType: "F1",
+            recipient: TALLERES,
+          });
+          await flush(app);
+        }
+      : undefined,
+  );
+  deferredButton(el)!.click();
+  await flush(el);
+  const root = closing(el)!.shadowRoot!;
+  const email = segmentedButton(root, 'wt-segmented-control[name="delivery"]', "email");
+  expect(email).toBeTruthy();
+  await userEvent.click(email!);
+  await confirm(el);
+  expect(api.closeDeferred).not.toHaveBeenCalled();
+  await userEvent.fill(
+    root.querySelector('wt-input[name="email"]')!.shadowRoot!.querySelector("input")!,
+    "ana@example.org",
+  );
+  await confirm(el);
+  await expect.poll(() => documents(el)).toBeTruthy();
+  if (full) {
+    const delivery = { medium: "email", recipient: "ana@example.org" };
+    expect(vi.mocked(api.setOrderInvoiceChoice).mock.calls.at(-1)?.[1]).toMatchObject({
+      delivery,
+      revision: 1,
+    });
+    expect(api.closeDeferred).toHaveBeenCalledExactlyOnceWith(
+      id(),
+      expect.objectContaining({ delivery, expectedRevision: 2 }),
+    );
+  } else {
+    expect(requestEmailDelivery).toHaveBeenCalledExactlyOnceWith(
+      id(),
+      "ana@example.org",
+      expect.any(String),
+    );
+    expect(api.closeDeferred).toHaveBeenCalledBefore(requestEmailDelivery);
+  }
+});

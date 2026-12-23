@@ -1,3 +1,6 @@
+import { invoiceRefusalOf, readInvoiceDeliveryOptions } from "./invoice-details-view.js";
+import type { TillDeferredCloseDialog } from "../widgets/deferred-close-dialog.js";
+import type { InvoiceRecipientDetail } from "../widgets/invoice-details-screen.js";
 import { owedReader } from "../state/counter-owed.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
@@ -46,6 +49,9 @@ import "../widgets/deferred-close-dialog.js";
 import type { HistoricalReceiptOpening } from "./till-document-delivery.js";
 
 interface DeferredCloseOptions {
+  print(): { mayPrint: boolean; missing: boolean };
+  email(id: string, address: string, session: number): void;
+  saved(id: string, revision: number, invoice: InvoiceRecipientDetail): void;
   api(): TillApi;
   session(): number;
   connected(): boolean;
@@ -161,6 +167,8 @@ export class TillDeferredClose {
     });
   }
 
+  #offer?: TillDeferredCloseDialog["offer"];
+
   render(): TemplateResult | typeof nothing {
     const open = this.#closing;
     if (open === null) return nothing;
@@ -168,6 +176,7 @@ export class TillDeferredClose {
       .panelInset=${this.options.panelInset(open)}
       .open=${true}
       .bill=${deferredView(open)}
+      .offer=${this.#offer}
       .busy=${open.busy}
       .refusal=${open.refusal}
       @deferred-close-confirm=${(event: Event) => void this.#onDeferredConfirm(event)}
@@ -303,7 +312,24 @@ export class TillDeferredClose {
   }
 
   #openDeferred(open: Omit<Parameters<typeof openedDeferred>[0], "id">): void {
-    this.#closing = openedDeferred({ ...open, id: ++this.#deferredCloses });
+    this.#offer = undefined;
+    const id = ++this.#deferredCloses;
+    this.#closing = openedDeferred({ ...open, id });
+    const { bill } = open;
+    if (open.onReceipt || bill.invoiceNumber !== undefined) return;
+    const print = this.options.print();
+    if (
+      bill.invoiceType === "F2"
+        ? !print.missing
+        : !this.options.capabilities().includes("take-orders") || open.from === "presented"
+    )
+      return;
+    void readInvoiceDeliveryOptions(this.options.api(), bill.workingOrderId).then((options) => {
+      if (!options?.emailAvailable || !this.#deferredNow(id)) return;
+      const saved = bill.invoiceDelivery;
+      this.#offer = { ...print, saved: saved?.medium === "email" ? saved.recipient : undefined };
+      this.options.redraw();
+    });
   }
 
   #deferredNow(id: number): DeferredClosing | null {
@@ -342,8 +368,48 @@ export class TillDeferredClose {
       this.#closing = null;
       return;
     }
-    if (counter || asked.from === "found")
-      return await this.#sendDeferred(id, this.#counterDeferredRequest(asked), send);
+    const email = (event.currentTarget as TillDeferredCloseDialog).deliveryEmail || undefined;
+    if (this.#offer && asked.bill.invoiceType === "F2") {
+      const session = this.options.session();
+      open = {
+        ...asked,
+        onReceipt: email ? () => this.options.email(billId, email, session) : undefined,
+      };
+      this.#closing = open;
+    }
+    if (counter || asked.from === "found") {
+      const { recipient, invoiceDelivery, revision } = open.bill;
+      if (
+        this.#offer &&
+        recipient &&
+        email !== (invoiceDelivery?.medium === "email" ? invoiceDelivery.recipient : undefined)
+      ) {
+        const delivery = email
+          ? { medium: "email" as const, recipient: email }
+          : { medium: "receipt" as const };
+        const invoice = { invoiceType: "F1" as const, recipient, delivery };
+        this.#closing = { ...open, busy: true, refusal: "" };
+        try {
+          const { expectedEdit } = this.#counterDeferredRequest(open);
+          const saved = await send.api.setOrderInvoiceChoice(billId, {
+            ...invoice,
+            revision,
+            expectedEdit,
+          });
+          if (!send.live() || !this.#deferredNow(id)) return this.#dropDeferred(id);
+          if (counter) this.options.saved(billId, saved.revision, invoice);
+          open = {
+            ...open,
+            bill: { ...open.bill, revision: saved.revision, invoiceDelivery: delivery },
+          };
+          this.#closing = open;
+        } catch (error) {
+          this.#setDeferred(id, { busy: false, refusal: invoiceRefusalOf(error).message });
+          return;
+        }
+      }
+      return await this.#sendDeferred(id, this.#counterDeferredRequest(open), send);
+    }
     if (this.options.unsentOnScreen(billId)) {
       event.preventDefault();
       this.#closing = { ...open, refusal: billUnsentText() };

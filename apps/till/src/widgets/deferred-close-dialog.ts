@@ -1,3 +1,6 @@
+import { isValidEmail } from "@waitron/shared";
+import { deliveryChoice } from "@waitron/ui/src/components/wt-delivery-choice.js";
+import { state } from "lit/decorators.js";
 import { helpAnchorStyles, helpBadge } from "./help-badge.js";
 import { LitElement, css, html, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
@@ -79,6 +82,45 @@ export class TillDeferredCloseDialog extends LitElement {
 
   /** A confirm has been sent and not yet answered: the app's `busy` may not have arrived yet. */
   #sent = false;
+  @property({ attribute: false }) offer?: { mayPrint: boolean; saved?: string; missing: boolean };
+  @state() private address?: string;
+  @state() private email?: boolean;
+  @state() private invalid = false;
+
+  get deliveryEmail() {
+    if (!this.offer) return undefined;
+    return !this.offer.mayPrint || (this.email ?? this.offer.saved !== undefined)
+      ? (this.address ?? this.offer.saved ?? "").trim()
+      : undefined;
+  }
+
+  #choice() {
+    if (!this.offer) return "";
+    const full = !!this.bill?.customer;
+    return html`<div ?inert=${this.busy}>
+      ${deliveryChoice({
+        labels: {
+          sendHeading: t(full ? "invoice.send_heading" : "document.receipt"),
+          sendPrint: t(full ? "payment.print_invoice" : "action.print_receipt"),
+          sendEmail: t(full ? "payment.email_invoice" : "payment.email_receipt"),
+          email: t(full ? "payment.invoice_address" : "payment.receipt_address"),
+        },
+        medium: this.deliveryEmail === undefined ? "print" : "email",
+        showWays: this.offer.mayPrint,
+        emailOptional: !this.offer.mayPrint,
+        email: this.address ?? this.offer.saved ?? "",
+        emailError: this.invalid ? t("invoice.email_invalid") : "",
+        onWay: ({ detail }) => {
+          this.email = detail.value === "email";
+          this.invalid = false;
+        },
+        onEmail: ({ detail }) => {
+          this.address = detail.value;
+          this.invalid = false;
+        },
+      })}
+    </div>`;
+  }
 
   override willUpdate(changed: PropertyValues<this>): void {
     const answered = changed.has("busy") && !this.busy && changed.get("busy") === true;
@@ -95,6 +137,12 @@ export class TillDeferredCloseDialog extends LitElement {
 
   #confirm(): void {
     if (!this.open || this.busy || this.#sent || this.bill === null) return;
+    const email = this.deliveryEmail;
+    if (email !== undefined && (email || this.offer?.mayPrint) && !isValidEmail(email)) {
+      this.invalid = true;
+      this.shadowRoot?.querySelector("wt-input")?.focus();
+      return;
+    }
     this.#sent = true;
     if (!this.#emit("deferred-close-confirm", true)) this.#sent = false;
   }
@@ -150,8 +198,13 @@ export class TillDeferredCloseDialog extends LitElement {
             },
           )}
         </p>
+        ${this.#choice()}
       </div>
-      <wt-form-actions slot="footer" ?stacked=${this.#phone.matches} .error=${this.refusal}>
+      <wt-form-actions
+        slot="footer"
+        ?stacked=${this.#phone.matches}
+        .error=${this.refusal || (this.offer?.missing && this.deliveryEmail === undefined ? t("paid.receipt_no_printer") : "")}
+      >
         <wt-button
           slot="cancel"
           variant="secondary"
