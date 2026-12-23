@@ -1,3 +1,4 @@
+import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -276,6 +277,16 @@ it("follows a moved bill through a merge without admitting the phone to its neig
     .where(eq(parties.id, "inside"));
   await withTransaction(db, (tx) => closePartyTables(tx, "inside"));
   await seedWorkingOrder(db, { id: "items", partyId, billNumber: 3, itemsPaidFrom: "combined" });
+  await seedPendingCardPayment(db, "items");
+  await seedWorkingOrder(db, { id: "returned", partyId, billNumber: 4, itemsPaidFrom: "combined" });
+  await seedWorkingOrder(db, {
+    id: "paid-items",
+    partyId,
+    billNumber: 5,
+    itemsPaidFrom: "combined",
+    status: "settled",
+    settledAt: new Date(now).toISOString(),
+  });
   const destination = await openVisit(db, ring, codes.get("terrace")!, now);
   if ("error" in destination) throw new Error(destination.error);
   const writes = () => db.get(sql`select total_changes() as n`);
@@ -291,7 +302,19 @@ it("follows a moved bill through a merge without admitting the phone to its neig
     });
   const local = await resolveVisit(db, ring, destination.pass, now);
   if ("error" in local) throw new Error(local.error);
-  expect(local.bills).toEqual([{ billId: "other", number: 1, name: "Pat", paid: true }, combined]);
+  expect(local.bills).toEqual([
+    { billId: "other", number: 1, name: "Pat", paid: true },
+    combined,
+    { billId: "returned", number: 4, name: null, paid: false },
+  ]);
+  expect(await resolveVisit(db, ring, destination.pass, now, "returned")).toMatchObject({
+    billId: "returned",
+  });
+  for (const id of ["items", "paid-items"])
+    expect(await resolveVisit(db, ring, destination.pass, now, id)).toMatchObject({
+      status: 400,
+      field: "billId",
+    });
   for (const id of ["other", "unknown", "unrelated"])
     expect(await read(id)).toEqual({ status: 400, error: "request.invalid", field: "billId" });
   expect(writes()).toEqual(before);

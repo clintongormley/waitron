@@ -323,7 +323,13 @@ function tableReads(
   { ring, annotators }: NonNullable<OrderingArea["tables"]>,
 ) {
   const booking = annotators.find((a) => a.seating)?.seating?.read;
-  const summary = async (tx: Transaction, pass: string, at: Date, billId?: string) => {
+  const summary = async (
+    tx: Transaction,
+    pass: string,
+    at: Date,
+    billId?: string,
+    language?: string,
+  ) => {
     const visit = await resolveVisit(tx, ring, pass, at.getTime(), billId);
     if (visit.error !== undefined) return visit;
     const header = await guestTableHeader(tx, visit, at, undefined, booking);
@@ -336,7 +342,7 @@ function tableReads(
       return { status: 400, error: "request.invalid", field: "billId" } as const;
     return {
       table: {
-        ...(chosen && { bill: await guestBillBalance(tx, chosen, at, header.place) }),
+        ...(chosen && { bill: await guestBillBalance(tx, chosen, at, header.place, language) }),
         version: 1,
         at: at.toISOString(),
         ...header,
@@ -355,7 +361,7 @@ function tableReads(
         if ("error" in result) return null;
         return { pass: scan.pass, endsAt: scan.endsAt, table: result.table };
       }),
-    table: (pass: string, billId?: string) =>
-      db.withReadTransaction((tx) => summary(tx, pass, now(), billId)),
+    table: (pass: string, billId?: string, language?: string) =>
+      db.withReadTransaction((tx) => summary(tx, pass, now(), billId, language)),
   };
 }

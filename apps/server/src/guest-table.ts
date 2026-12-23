@@ -1,11 +1,16 @@
 import { groupBy } from "./group-by.js";
 import { readPaymentsSettings } from "@waitron/payments";
+import { readHeldBillDiscounts } from "./bill-discounts-read.js";
 import { readBillBalance } from "./bill-balance.js";
 import { eq, sql } from "drizzle-orm";
 import { diningTables, parties, floorZones, tableMerges, type Transaction } from "@waitron/db";
 import type { FloorAnnotator } from "@waitron/module";
 import {
   AppError,
+  matchLocale,
+  parseAcceptLanguage,
+  decimalToCents,
+  centsToDecimal,
   perDishExtraPicks,
   grossOf,
   sumDecimals,
@@ -103,6 +108,7 @@ export async function guestBillBalance(
   { billId, number, name }: { billId: string; number: number | null; name: string | null },
   now: Date,
   zoneId: string,
+  language?: string,
 ) {
   const { total, received, reserved, outstanding } = await readBillBalance(tx, billId, { now });
   const { doc } = await readPaymentsSettings(tx);
@@ -116,6 +122,7 @@ export async function guestBillBalance(
       now,
       zoneId,
       Number(outstanding) > 0 ? "owed" : Number(reserved) > 0 ? "being_paid" : "paid",
+      language,
     )),
     total,
     paid: received,
@@ -133,15 +140,30 @@ async function guestCourses(
   now: Date,
   zoneId: string,
   money: "owed" | "being_paid" | "paid",
+  language?: string,
 ) {
-  const { locale } = await readReceiptLanguage(tx);
+  const { locale: fallback, invoiceLocales } = await readReceiptLanguage(tx);
+  const locale = matchLocale(parseAcceptLanguage(language), invoiceLocales, fallback);
   const lines = await readBillLines(tx, billId, locale);
   if (!lines.length) return { courses: [], setMenus: [] };
   const sets = await readBillSetMenus(tx, billId);
   const byId = new Map(lines.map((line) => [line.id, line]));
   const setFor = new Map(sets.dishes.map((d) => [d.lineId, d.setMenuLineId]));
   const menuIds = new Set(sets.setMenus.map((m) => m.lineId));
-  const price = (line: TabLine) => grossOf(line.unitPriceGross, line.quantity, line.priceQuantity);
+  const { bill, worked } = await readHeldBillDiscounts(tx, billId);
+  const reductions = new Map<string, number>();
+  let discount = 0;
+  for (const { id, takes } of worked.discounts) {
+    const held = bill!.held.get(id)!;
+    const target = held.lineId ?? held.setMenuLineId;
+    if (target) reductions.set(target, (reductions.get(target) ?? 0) + takes);
+    else discount += takes;
+  }
+  const price = (line: TabLine) =>
+    centsToDecimal(
+      decimalToCents(grossOf(line.unitPriceGross, line.quantity, line.priceQuantity)) -
+        (reductions.get(line.id) ?? 0),
+    );
   const setMenus = sets.setMenus.map(({ lineId: id }) => {
     const line = byId.get(id)!;
     return { id, name: line.customerName, price: price(line) };
@@ -177,6 +199,7 @@ async function guestCourses(
       const choices = (line.optionSnapshots ?? []).map((o) =>
         resolveSnapshotText(o.labelCustomerName ?? o.labelName, locale, locale),
       );
+      const amount = sumDecimals([price(line), ...children.map(price)]);
       const state = line.servedAt
         ? "served"
         : line.waitsInHeldGroup
@@ -191,12 +214,13 @@ async function guestCourses(
         name: line.customerName,
         choices: [...choices, ...children.map((c) => c.customerName)],
         quantity: Number(line.quantity),
-        price: sumDecimals([price(line), ...children.map(price)]),
+        ...(line.cancelledQuantity && { cancelledQuantity: Number(line.cancelledQuantity) }),
+        price: amount,
         state,
         mine: false,
         canChange: false,
         moveTo: [],
-        money,
+        money: !setFor.has(line.id) && decimalToCents(amount) === 0 ? "paid" : money,
         setMenu: setFor.get(line.id) ?? null,
         menuItemId: line.menuItemId,
         variantId: line.parentProductId ? line.productId : null,
@@ -228,5 +252,5 @@ async function guestCourses(
       };
     }),
   }));
-  return { courses, setMenus };
+  return { courses, setMenus, ...(discount && { discount: centsToDecimal(discount) }) };
 }

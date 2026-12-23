@@ -137,7 +137,6 @@ export async function resolveVisit(
       id: string;
       partyId: string | null;
       status: string;
-      itemsPaidFrom: string | null;
     }>(sql`
       with recursive
       origins(id) as (
@@ -153,20 +152,22 @@ export async function resolveVisit(
         )
         union select w.merged_into_bill_id from working_orders w join successors s on w.id = s.id
       )
-      select w.id, w.party_id as partyId, w.status, w.items_paid_from as itemsPaidFrom
+      select w.id, w.party_id as partyId, w.status
       from working_orders w join successors s on w.id = s.id where w.merged_into_bill_id is null`);
-    if (!bill || bill.itemsPaidFrom !== null) return invalid;
+    if (!bill) return invalid;
     if (!bill.partyId) return ended;
     if (bill.status === "abandoned") return { status: 409, error: "bill.closed", billId } as const;
     const table = await currentTable(tx, bill.partyId, visit.tableId);
     if (!table) return ended;
     const movedAlone = bill.partyId !== partyId;
+    const bills = await guestBills(tx, bill.partyId, movedAlone ? bill.id : undefined);
+    if (!bills.some((entry) => entry.billId === bill.id)) return invalid;
     return {
       ...visit,
       partyId: bill.partyId,
       billId: bill.id,
       movedAlone,
-      bills: await guestBills(tx, bill.partyId, movedAlone ? bill.id : undefined),
+      bills,
       tableId: table.tableId,
     };
   }
@@ -196,7 +197,12 @@ async function guestBills(tx: Transaction, partyId: string, onlyBill?: string) {
         eq(workingOrders.partyId, partyId),
         onlyBill === undefined ? undefined : eq(workingOrders.id, onlyBill),
         ne(workingOrders.status, "abandoned"),
-        isNull(workingOrders.itemsPaidFrom),
+        sql`(${workingOrders.itemsPaidFrom} is null or (
+          ${workingOrders.status} <> 'settled' and not exists (
+            select 1 from bill_payments p
+            where p.working_order_id = ${workingOrders.id} and p.state = 'pending'
+          )
+        ))`,
         isNotNull(workingOrders.billNumber),
       ),
     )

@@ -400,7 +400,7 @@ export function createCustomerMenuApp(
         if (refresh) {
           const pass = /^Bearer (.+)$/i.exec(c.req.header("Authorization") ?? "")?.[1];
           if (!pass) return c.json({ error: { code: "pass.invalid", params: {} } }, 401);
-          const result = await refresh(pass, tableRead?.[1]);
+          const result = await refresh(pass, tableRead?.[1], c.req.header("Accept-Language"));
           if ("error" in result)
             return c.json(
               {

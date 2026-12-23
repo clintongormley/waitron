@@ -1,3 +1,8 @@
+import { billWith, lineIdOf, provisionAdjustmentVenue } from "./testing/adjustment-venue.js";
+import { holdDiscount } from "./testing/bill-discounts.js";
+import { lineServiceCancellations, workingOrderLines } from "@waitron/db";
+import { seedVenueSettings } from "@waitron/db/testing/seed.js";
+import { eq } from "drizzle-orm";
 import { saveSetMenuDraft } from "./testing/set-menu-bill-fixture.js";
 import { setMenuBill, setupSetMenuReaders } from "./testing/set-menu-readers-fixture.js";
 import { expect, it } from "vitest";
@@ -117,5 +122,60 @@ it.each(["paid", "being_paid"])("shows a fully covered dish as %s", async (money
   ).toMatchObject({
     owed: "0.00",
     courses: [{ dishes: [{ money }] }],
+  });
+});
+
+it("shows the saved guest language on a cancelled but charged dish", async () => {
+  const db = suite.db;
+  const venue = await provisionBillVenue(db);
+  const { tabId: billId } = await seatedWith(venue, "Octopus");
+  const lineId = await lineIdOf(venue, billId, 1);
+  await seedVenueSettings(db, { invoiceLocales: ["es-ES", "en-GB"] });
+  await db
+    .update(workingOrderLines)
+    .set({ descriptions: { "es-ES": customerNameOf("Octopus"), "en-GB": "Grilled octopus" } })
+    .where(eq(workingOrderLines.id, lineId));
+  await db.insert(lineServiceCancellations).values({
+    lineId,
+    quantity: 1000,
+    cancelledAt: new Date().toISOString(),
+    wasStarted: true,
+    actorId: venue.operatorId,
+  });
+  const bill = { billId, number: 1, name: null };
+  const read = (language: string) =>
+    db.withReadTransaction((tx) => guestBillBalance(tx, bill, new Date(), venue.zoneId, language));
+  expect(await read("en")).toMatchObject({
+    courses: [{ dishes: [{ name: "Grilled octopus", cancelledQuantity: 1, price: "20.00" }] }],
+  });
+  expect(await read("fr")).toMatchObject({
+    courses: [{ dishes: [{ name: customerNameOf("Octopus") }] }],
+  });
+});
+
+it("takes dish discounts off each row and shows the bill discount once", async () => {
+  const db = suite.db;
+  const venue = await provisionAdjustmentVenue(db);
+  const { billId } = await billWith(venue, [{ name: "Burger" }, { name: "Salad" }]);
+  await holdDiscount(db, venue, {
+    lineId: await lineIdOf(venue, billId, 1),
+    action: "comp",
+    percentBp: null,
+  });
+  await holdDiscount(db, venue, {
+    lineId: await lineIdOf(venue, billId, 2),
+    percentBp: 5000,
+    position: 2,
+  });
+  await holdDiscount(db, venue, { workingOrderId: billId, position: 3 });
+  const bill = { billId, number: 1, name: null };
+  expect(
+    await db.withReadTransaction((tx) =>
+      guestBillBalance(tx, bill, new Date(), venue.tables.zoneId),
+    ),
+  ).toMatchObject({
+    courses: [{ dishes: [{ price: "0.00", money: "paid" }, { price: "5.00" }] }],
+    discount: "0.50",
+    total: "4.50",
   });
 });
