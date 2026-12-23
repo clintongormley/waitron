@@ -902,26 +902,36 @@ it("keeps an unpaid guest order out of staff search, payment and placing", async
   expect(fiscalRecordCount(venue, id)).toBe(0);
 });
 
-it("neither Back nor later expiry abandons received cash", async () => {
-  const { workingOrderId: id, reserve, deps } = await customerOrder();
-  const { paymentRef } = await reserve();
-  await seedCashWithTip(venue.db, id, venue.operatorId);
-  const provider = {
-    provider: "sumup",
-    initiate: vi.fn(),
-    lookup: async () => ({ state: "expired" as const, checkoutId: randomUUID() }),
-    cancel: vi.fn(),
-  };
-  expect(
-    await refreshOnlinePayment({ ...deps, cfg: venue.cfg }, provider, id, paymentRef, "back"),
-  ).toBe("cancelled");
-  const order = () => venue.db.select().from(workingOrders).where(eq(workingOrders.id, id));
-  expect(await order()).toMatchObject([{ status: "open" }]);
-  await inTx(venue, (tx) =>
-    abandonExpiredOrders(tx, new Date(venue.clock.now().instant.getTime() + 600001)),
-  );
-  expect(await order()).toMatchObject([{ status: "open" }]);
-});
+it.each(["back", "return"] as const)(
+  "keeps received cash and alerts once after %s",
+  async (action) => {
+    const { workingOrderId: id, reserve, deps } = await customerOrder();
+    const { paymentRef } = await reserve();
+    await seedCashWithTip(venue.db, id, venue.operatorId);
+    const provider = {
+      provider: "sumup",
+      initiate: vi.fn(),
+      lookup: async () => ({ state: "expired" as const, checkoutId: randomUUID() }),
+      cancel: vi.fn(),
+    };
+    expect(
+      await refreshOnlinePayment({ ...deps, cfg: venue.cfg }, provider, id, paymentRef, action),
+    ).toBe("cancelled");
+    const order = () => venue.db.select().from(workingOrders).where(eq(workingOrders.id, id));
+    expect(await order()).toMatchObject([{ status: "open" }]);
+    const alerts = () =>
+      venue.db.select().from(incidents).where(eq(incidents.code, "payment.online_attention"));
+    expect.soft(await alerts()).toHaveLength(action === "back" ? 1 : 0);
+    for (let pass = 0; pass < 2; pass++)
+      await inTx(venue, (tx) =>
+        abandonExpiredOrders(tx, new Date(venue.clock.now().instant.getTime() + 600001)),
+      );
+    expect(await order()).toMatchObject([{ status: "open" }]);
+    expect(await alerts()).toMatchObject([
+      { acknowledgedAt: null, params: { payments: [{ workingOrderId: id, outcome: "received" }] } },
+    ]);
+  },
+);
 
 it.each([true, false])(
   "keeps a released payment failed and saves late charges only for its checkout (matches %s)",

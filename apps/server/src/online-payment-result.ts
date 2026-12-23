@@ -1,7 +1,7 @@
 import type { BillPaymentsLoopDeps } from "./bill-payments-loop.js";
 import { markIncidentHandled, recordIncidentOnce } from "@waitron/core";
 import { centsToDecimal } from "@waitron/shared";
-import { and, eq, exists, isNull, lte, ne, notExists } from "drizzle-orm";
+import { and, eq, exists, isNull, lte, ne, not, notExists, type SQL } from "drizzle-orm";
 import {
   type Database,
   type Transaction,
@@ -13,6 +13,7 @@ import {
   payments,
   CheckoutAmountMismatch,
   recordCaptureMismatch,
+  recordOnlineIssue,
   type CheckoutRequest,
   type CheckoutResult,
   type PolledPaymentProvider,
@@ -248,16 +249,30 @@ export async function releaseCheckout(tx: Transaction, release: CheckoutRelease,
     resolvedAt: now,
   });
   if (failed.cancelRequestedAt)
-    await tx
-      .update(workingOrders)
-      .set({ status: "abandoned" })
-      .where(
-        and(
-          eq(workingOrders.id, failed.workingOrderId),
-          noReceivedPayment(tx),
-          eq(workingOrders.status, "open"),
-        ),
-      );
+    await abandonOrAlert(tx, eq(workingOrders.id, failed.workingOrderId), now);
+}
+
+async function abandonOrAlert(tx: Transaction, eligible: SQL, now: Date) {
+  const open = and(
+    eligible,
+    eq(workingOrders.status, "open"),
+    eq(workingOrders.source, "customer"),
+  );
+  await tx
+    .update(workingOrders)
+    .set({ status: "abandoned" })
+    .where(and(open, noReceivedPayment(tx)));
+  const blocked = await tx
+    .select({ workingOrderId: workingOrders.id, orderNumber: workingOrders.orderNumber })
+    .from(workingOrders)
+    .where(and(open, not(noReceivedPayment(tx))));
+  for (const order of blocked)
+    await recordOnlineIssue(
+      tx,
+      { raise: recordIncidentOnce, handle: markIncidentHandled },
+      { ...order, outcome: "received" },
+      now,
+    );
 }
 
 // Early expiry releases the payment immediately. The order can still be retried
@@ -265,28 +280,22 @@ export async function releaseCheckout(tx: Transaction, release: CheckoutRelease,
 export async function abandonExpiredOrders(tx: Transaction, now: Date) {
   const sameOrder = eq(payments.workingOrderId, workingOrders.id);
   const cutoff = new Date(now.getTime() - HOLD_MS).toISOString();
-  await tx
-    .update(workingOrders)
-    .set({ status: "abandoned" })
-    .where(
-      and(
-        eq(workingOrders.status, "open"),
-        eq(workingOrders.source, "customer"),
-        noReceivedPayment(tx),
-        exists(
-          tx
-            .select({ id: payments.id })
-            .from(payments)
-            .where(
-              and(sameOrder, eq(payments.source, "customer"), lte(payments.createdAt, cutoff)),
-            ),
-        ),
-        notExists(
-          tx
-            .select({ id: payments.id })
-            .from(payments)
-            .where(and(sameOrder, ne(payments.state, "failed"))),
-        ),
+  await abandonOrAlert(
+    tx,
+    and(
+      exists(
+        tx
+          .select({ id: payments.id })
+          .from(payments)
+          .where(and(sameOrder, eq(payments.source, "customer"), lte(payments.createdAt, cutoff))),
       ),
-    );
+      notExists(
+        tx
+          .select({ id: payments.id })
+          .from(payments)
+          .where(and(sameOrder, ne(payments.state, "failed"))),
+      ),
+    )!,
+    now,
+  );
 }

@@ -20,6 +20,9 @@ export type OrphanRemediation =
 
 declare module "@waitron/shared" {
   interface ErrorParams {
+    "payment.online_attention": {
+      payments: { workingOrderId: string; orderNumber: number; outcome: "received" }[];
+    };
     "payment.capture_mismatch": {
       payments: {
         provider: string;

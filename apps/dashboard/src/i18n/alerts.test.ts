@@ -2307,3 +2307,20 @@ it("names a station with no output", () => {
     "Bar has no printer or station screen in use.",
   );
 });
+
+it("names the online order kept open by money already received", () => {
+  for (const [locale, words] of Object.entries({
+    en: "Order 42 remains open",
+    es: "El pedido 42 sigue abierto",
+    "ca-ES": "La comanda 42 continua oberta",
+    "ca-ES-valencia": "La comanda 42 continua oberta",
+    "gl-ES": "O pedido 42 segue aberto",
+  }))
+    expect(
+      alertMessage(
+        "payment.online_attention",
+        { payments: [{ orderNumber: 42, outcome: "received" }] },
+        locale,
+      ),
+    ).toContain(" — " + words);
+});

@@ -981,6 +981,21 @@ export const ALERT_MESSAGES: Readonly<
     "gl-ES":
       "O certificado da AEAT caducou o {date:date}. As vendas continúan, pero os rexistros fiscais quedan en espera ata que instales un novo en «Axustes do local».",
   },
+  "payment.online_attention": {
+    en: "Online payments —",
+    es: "Pagos en línea —",
+    "ca-ES": "Pagaments en línia —",
+    "ca-ES-valencia": "Pagaments en línia —",
+    "gl-ES": "Pagamentos en liña —",
+    items: {
+      param: "payments",
+      en: "Order {orderNumber} remains open because a payment was received.",
+      es: "El pedido {orderNumber} sigue abierto porque se ha recibido un pago.",
+      "ca-ES": "La comanda {orderNumber} continua oberta perquè s’ha rebut un pagament.",
+      "ca-ES-valencia": "La comanda {orderNumber} continua oberta perquè s’ha rebut un pagament.",
+      "gl-ES": "O pedido {orderNumber} segue aberto porque se recibiu un pagamento.",
+    },
+  },
   "payment.capture_mismatch": {
     en: "The card amount differs.",
     es: "El importe de la tarjeta no coincide.",

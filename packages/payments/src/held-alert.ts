@@ -1,3 +1,5 @@
+import { incidents } from "@waitron/db";
+import { eq } from "drizzle-orm";
 import { readVenueClock, type Transaction } from "@waitron/db";
 import { AppError, businessDayAt, jobOrigin } from "@waitron/shared";
 import type { Origin } from "@waitron/shared";
@@ -101,4 +103,35 @@ function namedRefs(incident: HeldAlertIncident): Set<string> {
 
 function sameSet(a: Set<string>, b: Set<string>): boolean {
   return a.size === b.size && [...a].every((ref) => b.has(ref));
+}
+
+const ONLINE = "payment.online_attention";
+type OnlineIssue = AppError<typeof ONLINE>["params"]["payments"][number];
+
+export async function recordOnlineIssue(
+  tx: Transaction,
+  sink: Pick<HeldAlertSink, "handle" | "raise">,
+  issue: OnlineIssue,
+  now: Date,
+) {
+  const rows = await tx.select().from(incidents).where(eq(incidents.code, ONLINE));
+  const entries = (row: (typeof rows)[number]) => row.params.payments as OnlineIssue[];
+  // Acknowledging the alert must not make the next expiry pass raise it again.
+  if (
+    rows.some((row) =>
+      entries(row).some(
+        (item) => item.workingOrderId === issue.workingOrderId && item.outcome === issue.outcome,
+      ),
+    )
+  )
+    return;
+  const open = rows.find((row) => row.acknowledgedAt === null);
+  const payments = open ? entries(open) : [];
+  if (open) await sink.handle(tx, { id: open.id, personId: null, handledAt: now });
+  await sink.raise(tx, {
+    origin: PAYMENT_CHECK,
+    error: new AppError(ONLINE, { payments: [...payments, issue] }),
+    severity: "error",
+    detectedAt: now,
+  });
 }
