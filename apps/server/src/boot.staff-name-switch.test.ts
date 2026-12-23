@@ -1,6 +1,7 @@
 import { guestOrderHost } from "../scripts/a1751/guest-order-host.js";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
 import { seedModuleSettings } from "../test/module-settings.js";
+import { loadKeyRing } from "@waitron/credentials";
 import { saveCloudVenueId, stampDeployment, withTransaction } from "@waitron/db";
 import { seedPerson, seedZone } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -250,7 +251,11 @@ async function expectGuestBoot(
       WAITRON_CUSTOMER_MENU_SOCKET: guestConfigured ? guest : "",
       WAITRON_STAFF_SOCKET: staff,
     };
-    running = await startServer(env, env, ordering ? guestOrderHost(zone.id, visitor) : {});
+    running = await startServer(
+      env,
+      env,
+      ordering ? guestOrderHost(zone.id, visitor, loadKeyRing(env)) : {},
+    );
     expect(worker).toBeDefined();
     const onCertificate = worker?.onStaffCertificate;
     if (!guestConfigured) {
@@ -365,7 +370,21 @@ async function expectGuestBoot(
       const quote = await post(payload.padEnd(65536));
       expect(quote.status).toBe(200);
       expect(JSON.parse(quote.body).differences[0].what).toBe("time_closed");
-    } else expect((await read(check, "POST")).status).toBe(404);
+      const collection = { at: null, name: "Sam", email: "sam@example.org", language: "en" };
+      const submissionId = crypto.randomUUID();
+      const order = JSON.stringify({ ...JSON.parse(payload), submissionId, collection });
+      for (const path of [check, "/_order/api/orders"]) {
+        const reply = await read(path, "POST", { ...headers, Authorization: "" }, order);
+        expect(reply.status).toBe(409);
+        expect(JSON.parse(reply.body).error.code).toBe("ordering.not_open");
+      }
+      const live = await read("/_order/api/live/collect");
+      expect(JSON.parse(live.body).ordering.state).toBe("off");
+    } else {
+      expect((await read(check, "POST")).status).toBe(404);
+      expect((await read("/_order/api/orders", "POST")).status).toBe(404);
+      expect((await read("/_order/api/live/collect")).status).toBe(404);
+    }
     expect((await read("/management-api/session/me")).status).toBe(404);
     if (production) await expect(stat(staff)).rejects.toMatchObject({ code: "ENOENT" });
 

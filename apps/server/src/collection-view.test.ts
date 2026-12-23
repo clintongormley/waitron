@@ -37,7 +37,7 @@ import {
 } from "@waitron/venue-service";
 import { placeCollectionOrder } from "./collection-send.js";
 import { collectionOrderView } from "./collection-view.js";
-import { collectionLive } from "./customer-menu-public-view.js";
+import { collectionLive, createPublicMenuView } from "./customer-menu-public-view.js";
 import { readReceiptEmailDocument } from "./invoice-document.js";
 import { startOnlinePayment } from "./online-payment.js";
 import { collectionLunch } from "./testing/collection-lunch.js";
@@ -231,6 +231,25 @@ it("emails a receipt at the takeaway rate, where eating in pays 10%, and in the 
   });
   const [vat] = (await emailed({ dining: "eat_in" })).result.vatBreakdown;
   expect(vat!.rate).toBe("10.00");
+});
+
+it("answers a sent order, and its repeat, with the same key and the order as it is now", async () => {
+  const { cfg } = lunch.venue;
+  const { zoneId } = lunch;
+  const area = { zoneId, now: () => new Date(), collection: { ring } };
+  const menu = createPublicMenuView(suite.db, cfg.locale, area, cfg);
+  onTestFinished(menu.close);
+  const { send, check } = menu.ordering!.collection!;
+  const body = order(await publish());
+  expect(await check(body)).toMatchObject({ total: "25.00", differences: [] });
+  const first = await send(body, () => true);
+  const waiting = { state: "waiting_for_payment", total: "25.00", payment: null };
+  expect(first).toEqual({ orderKey: expect.any(String), order: expect.objectContaining(waiting) });
+  vi.setSystemTime(at("12:41"));
+  const expired = expect.objectContaining({ state: "expired" });
+  expect(await send(body, () => true)).toEqual({ ...first, order: expired });
+  const stopped = await send(order(body.menuVersionId), () => false);
+  expect(stopped).toMatchObject({ status: 503 });
 });
 
 it("says what can be collected before opening, open, closed and off, in one read for every phone", async () => {

@@ -7,7 +7,6 @@ import { TLSSocket } from "node:tls";
 import { Hono } from "hono";
 import { getMimeType } from "hono/utils/mime";
 import {
-  AppError,
   CUSTOMER_MENU_FONT_HASH,
   findGuestDish,
   guestMenuWords,
@@ -17,6 +16,7 @@ import {
 } from "@waitron/shared";
 import { codeOf } from "@waitron/server-kit";
 import { startCloudTlsListener } from "./cloud-remote.js";
+import { answer, collectionShape, type CollectionRefusal } from "./collection-send.js";
 import {
   CUSTOMER_FONTS,
   CUSTOMER_PHOTOS,
@@ -37,6 +37,8 @@ const MAX_REPLY_BYTES = 2 * 1024 * 1024;
 const MAX_ACTIVE = 8;
 const MAX_PER_SECOND = 120;
 const REQUEST_MS = 4000;
+const MAX_COLLECTION_ACTIVE = 2;
+const MAX_COLLECTION_PER_MINUTE = 300; // Cloud lets one address send 240, so one alone cannot use it up.
 const PREVIEW_CHOICE_MIN_WIDTH = 300;
 const REPORT_LINK_STYLE = `
 .report-link { display: flex; align-items: center; inline-size: fit-content; min-block-size: var(--wt-tap-min); margin-block-start: var(--wt-space-5); color: var(--wt-color-text-muted); font-size: var(--wt-font-size-sm); }
@@ -104,6 +106,13 @@ type PublicView = Pick<
     read: () => Promise<object>;
     check?: ((body: unknown) => Promise<object>) | undefined;
     menu?: NonNullable<ReturnType<typeof createPublicMenuView>["ordering"]>["menu"];
+    collection?:
+      | {
+          live: () => Promise<object>;
+          check: (body: unknown) => Promise<object | CollectionRefusal>;
+          send: (body: unknown, serving: () => boolean) => Promise<object | CollectionRefusal>;
+        }
+      | undefined;
   };
 };
 
@@ -165,6 +174,22 @@ export function createCustomerMenuApp(
   const scripts = { ...browsing };
   const pass = view.ordering?.visitor && view.ordering.check ? crypto.randomUUID() : undefined;
   const checks = { ...browsing };
+  const collectionChecks = { ...browsing };
+  const collectionOrders = { ...browsing };
+  /** Takes a place, or says how many seconds until there may be one. */
+  const takeCollectionPlace = (places: typeof browsing) => {
+    const now = performance.now();
+    if (now >= places.windowUntil) {
+      places.windowUntil = now + 60000;
+      places.count = 0;
+    }
+    if (places.count >= MAX_COLLECTION_PER_MINUTE)
+      return Math.ceil((places.windowUntil - now) / 1000);
+    if (places.active >= MAX_COLLECTION_ACTIVE) return 1;
+    places.count++;
+    places.active++;
+    return 0;
+  };
   let pending: Promise<object> | undefined;
   app.all("*", async (c) => {
     const { method, url } = c.req.raw;
@@ -183,14 +208,21 @@ export function createCustomerMenuApp(
     if (stopId && !isUuid(stopId)) return c.notFound();
     const write = view.writePayment && (stopId || pathname === "/_order/api/payments");
     const paymentRoute = returning || paymentId || write;
+    const collection = view.ordering?.collection;
+    const orders = collection && pathname === "/_order/api/orders";
+    const checking = (collection || pass) && pathname === "/_order/api/check";
+    const tableCheck =
+      checking && pass && c.req.header("Authorization") === "Bearer " + pass
+        ? view.ordering?.check
+        : undefined;
+    const withoutPass = orders || (checking && !tableCheck);
     const unavailable = () => {
-      if (!paymentRoute) return c.body(null, 503);
+      if (!paymentRoute && !withoutPass) return c.body(null, 503);
       c.header("Retry-After", "1");
       return c.json({ error: { code: "venue.unavailable", params: {} } }, 503);
     };
-    const check = pass && pathname === "/_order/api/check" ? view.ordering?.check : undefined;
     const visit = pathname === VISITS ? view.ordering?.visit : undefined;
-    const post = check || visit;
+    const post = checking || orders || visit;
     const tableRead = /^\/_order\/api\/table(?:\/([^/]+))?$/.exec(pathname);
     const refresh = tableRead ? view.ordering?.table : undefined;
     if (refresh && method !== "GET")
@@ -202,6 +234,8 @@ export function createCustomerMenuApp(
       method === "GET" && view.ordering && pathname === "/_order/api/live/" + view.ordering.zoneId
         ? view.ordering
         : undefined;
+    const collectionLive =
+      method === "GET" && pathname === "/_order/api/live/collect" ? collection?.live : undefined;
     const orderMenu =
       method === "GET" && view.ordering?.menu
         ? /^\/_order\/api\/menu\/([a-f0-9-]{36})\/([a-zA-Z0-9-]{2,35})$/.exec(pathname)
@@ -235,12 +269,13 @@ export function createCustomerMenuApp(
         address !== undefined &&
         isCustomerMenuAddress(address) &&
         (language === undefined || /^[a-z0-9-]+$/i.test(language)));
-    const orderRequest = paymentRoute || refresh || post || live || orderMenu || table;
+    const orderRequest =
+      paymentRoute || refresh || post || live || collectionLive || orderMenu || table;
     if (!orderRequest && !page && asset === undefined && !photo && !font) return c.notFound();
     const query = url.includes("?");
     if (query && !orderRequest && !page) return c.notFound();
 
-    const limits = check
+    const limits = tableCheck
       ? checks
       : orderRequest
         ? ordering
@@ -249,15 +284,17 @@ export function createCustomerMenuApp(
           : browsing;
     const now = performance.now();
     if (now >= limits.windowUntil) {
-      limits.windowUntil = now + (check ? 60000 : 1000);
+      limits.windowUntil = now + (tableCheck ? 60000 : 1000);
       limits.count = 0;
     }
-    const busy = () =>
-      c.json({ error: { code: "limit.reached", params: {} } }, 429, { "Retry-After": "1" });
-    if (check && checks.active) return busy();
+    const busy = (seconds = 1) =>
+      c.json({ error: { code: "limit.reached", params: {} } }, 429, {
+        "Retry-After": String(seconds),
+      });
+    if (tableCheck && checks.active) return busy();
     if (limits.active >= MAX_ACTIVE || limits.count >= MAX_PER_SECOND)
-      return paymentRoute ? busy() : c.body(null, 429, { "Retry-After": "1" });
-    if (!check) limits.count++;
+      return paymentRoute || withoutPass ? busy() : c.body(null, 429, { "Retry-After": "1" });
+    if (!tableCheck) limits.count++;
     limits.active++;
 
     const redirect = (path: string) =>
@@ -371,47 +408,60 @@ export function createCustomerMenuApp(
         if (!payment) return c.json({ error: { code: "payment.unknown", params: {} } }, 404);
         return c.json({ version: 1, state: payment.state, declined: payment.declined });
       }
-      if (check || visit) {
+      if (post) {
         const origin = c.req.header("Origin");
         if (!origin || origin !== (await publicOrigin?.()))
           return c.json({ error: { code: "request.foreign", params: {} } }, 403);
-        if (check && c.req.header("Authorization") !== "Bearer " + pass)
-          return c.json({ error: { code: "pass.invalid", params: {} } }, 401);
         const invalid = (field: string) =>
           c.json({ error: { code: "request.invalid", params: { field } } }, 400);
         const type = c.req.header("Content-Type");
-        if (check) {
+        if (tableCheck) {
           if (type !== "application/json") return invalid("body");
           if (checks.count >= 20) return busy();
           checks.count++;
-        } else if (type?.split(";")[0]?.trim().toLowerCase() !== "application/json") {
+        } else if (visit && type?.split(";")[0]?.trim().toLowerCase() !== "application/json") {
           return invalid("Content-Type");
         }
         const resultBody = await readOrderBody(65536);
         if (resultBody instanceof Response) return resultBody;
         const { body } = resultBody;
-        if (!check) {
+        if (visit) {
           const code = (body as { tableCode?: unknown } | null)?.tableCode;
           if (typeof code !== "string" || !TABLE_CODE.test(code)) return invalid("tableCode");
-          const result = await visit!(code);
+          const result = await visit(code);
           return result
             ? reply(JSON.stringify(result), "application/json", "no-store")
             : c.json({ error: { code: "table.code_unknown", params: {} } }, 404);
         }
+        const answered = (result: object | CollectionRefusal) => {
+          if (!("error" in result))
+            return reply(JSON.stringify(result), "application/json", "no-store");
+          return result.status === 503
+            ? unavailable()
+            : c.json({ error: result.error }, result.status);
+        };
+        const named = object(body) ? body : {};
+        // The table page sends its check without naming a table.
+        const forTable =
+          !collection ||
+          (named.collection === undefined && (checking || named.table !== undefined));
+        if (forTable) {
+          if (!tableCheck) return c.json({ error: { code: "pass.invalid", params: {} } }, 401);
+          return answered(await answer(() => tableCheck(body)));
+        }
+        const malformed = await collectionShape(body, !checking);
+        if (malformed) return answered(malformed);
+        const places = checking ? collectionChecks : collectionOrders;
+        const wait = takeCollectionPlace(places);
+        if (wait) return busy(wait);
         try {
-          return reply(JSON.stringify(await check(body)), "application/json", "no-store");
-        } catch (error) {
-          if (
-            error instanceof AppError &&
-            (error.code === "management.request_invalid" ||
-              error.code === "options.invalid" ||
-              error.code === "extras.invalid")
-          )
-            return invalid(error.params.field);
-          throw error;
+          const result = await (checking ? collection.check(body) : collection.send(body, serving));
+          return serving() ? answered(result) : unavailable();
+        } finally {
+          places.active--;
         }
       }
-      if (refresh || live || orderMenu || table) {
+      if (refresh || live || collectionLive || orderMenu || table) {
         const origin = c.req.header("Origin");
         if (origin !== undefined && origin !== (await publicOrigin?.()))
           return c.json({ error: { code: "request.foreign", params: {} } }, 403);
@@ -457,6 +507,12 @@ export function createCustomerMenuApp(
             ? reply(JSON.stringify(snapshot), "application/json", SHORT_CACHE)
             : c.json({ error: { code: "menu.not_current", params: {} } }, 404);
         }
+        if (collectionLive)
+          return reply(
+            JSON.stringify(await collectionLive()),
+            "application/json",
+            "public, max-age=5",
+          );
         pending ??= live!.read().finally(() => {
           pending = undefined;
         });

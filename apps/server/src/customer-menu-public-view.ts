@@ -1,3 +1,5 @@
+import { checkCollection, placeCollectionOrder } from "./collection-send.js";
+import { collectionOrderView } from "./collection-view.js";
 import { checkGuestBasket } from "./guest-order.js";
 import type { TradingContext } from "./trading-context.js";
 import type { KeyRing } from "@waitron/credentials";
@@ -169,6 +171,7 @@ const VIEW_CHANGES = new Set([
 ]);
 
 interface OrderingArea {
+  collection?: { ring: KeyRing };
   tables?: { ring: KeyRing; annotators: readonly FloorAnnotator[] };
   visitor?: { code: string; label: string };
   zoneId: string;
@@ -348,6 +351,10 @@ export function createPublicMenuView(
         check: cfg
           ? (body: unknown) => checkGuestBasket(db, cfg, area.zoneId, body, area.now())
           : undefined,
+        collection:
+          area.collection && cfg
+            ? collectionRoutes(db, venueLocale, cfg, area.now, area.collection.ring)
+            : undefined,
         ...(area.tables && tableReads(db, area.now, area.tables)),
         read: async () => (await readAvailability(db, venueLocale, area)).live,
         async menu(edition?: string, language?: string) {
@@ -372,6 +379,29 @@ export function createPublicMenuView(
       return (await photoFor(path)) ? bytes : null;
     },
     close,
+  };
+}
+
+function collectionRoutes(
+  db: Database,
+  venueLocale: string,
+  cfg: TradingContext,
+  now: () => Date,
+  ring: KeyRing,
+) {
+  const deps = { db, cfg, now, ring };
+  return {
+    live: collectionLive(db, venueLocale, now),
+    check: (body: unknown) => checkCollection(deps, body),
+    async send(body: unknown, serving: () => boolean) {
+      const sent = await placeCollectionOrder({ ...deps, serving }, body);
+      if ("error" in sent) return sent;
+      const { orderKey, workingOrderId } = sent;
+      const order = await db.withReadTransaction((tx) =>
+        collectionOrderView(tx, workingOrderId, { now: now(), payment: null }),
+      );
+      return { orderKey, order };
+    },
   };
 }
 
