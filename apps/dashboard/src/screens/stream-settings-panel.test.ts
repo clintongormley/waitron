@@ -271,6 +271,9 @@ describe("stream-settings-panel: the bucket form", () => {
   });
 
   it("Test sends the typed bucket and says it passed", async () => {
+    const previous = currentLocale();
+    setLocale("en-GB");
+    onTestFinished(() => setLocale(previous));
     const api = stubApi();
     const { el } = await mount(api);
     fillRequired(el);
@@ -284,6 +287,9 @@ describe("stream-settings-panel: the bucket form", () => {
       accessKeyId: "AKIAEXAMPLE",
       secretAccessKey: "not-a-real-secret-0123456789",
     });
+    expect(text(el, "[data-test=test-passed]")).toBe(
+      "Your backup location passed the access, safe-write and encryption checks.",
+    );
     expect(text(el, "[data-test=test-passed]")).toBe(t("stream.form.test_passed"));
   });
 

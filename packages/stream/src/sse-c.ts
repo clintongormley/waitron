@@ -76,7 +76,7 @@ export async function verifyStreamKey(
 export async function prepareBucketEncryption(
   bucket: BucketConfig,
   clientFor: typeof createBucketClient = createBucketClient,
-  call?: StoreCall,
+  call?: StoreCall & { mode?: "test" | "save" },
 ): Promise<ProbeResult> {
   const client = clientFor(bucket);
   const sent = { abortSignal: call?.signal };
@@ -97,37 +97,39 @@ export async function prepareBucketEncryption(
     detail: "customer-key storage could not be verified",
   });
   try {
-    try {
-      const { ServerSideEncryptionConfiguration: settings } = await client.send(
-        new GetBucketEncryptionCommand({ Bucket: bucket.bucket }),
-        sent,
-      );
-      if (
-        settings?.Rules?.some((rule) =>
-          rule.BlockedEncryptionTypes?.EncryptionType?.includes("SSE-C"),
-        )
-      ) {
-        operation = "put";
-        await client.send(
-          new PutBucketEncryptionCommand({
-            Bucket: bucket.bucket,
-            ServerSideEncryptionConfiguration: {
-              ...settings,
-              Rules: settings.Rules.map((rule) => ({
-                ...rule,
-                ...(rule.BlockedEncryptionTypes?.EncryptionType?.includes("SSE-C")
-                  ? { BlockedEncryptionTypes: { EncryptionType: ["NONE"] } }
-                  : {}),
-              })),
-            },
-          }),
+    if (call?.mode !== "test") {
+      try {
+        const { ServerSideEncryptionConfiguration: settings } = await client.send(
+          new GetBucketEncryptionCommand({ Bucket: bucket.bucket }),
           sent,
         );
+        if (
+          settings?.Rules?.some((rule) =>
+            rule.BlockedEncryptionTypes?.EncryptionType?.includes("SSE-C"),
+          )
+        ) {
+          operation = "put";
+          await client.send(
+            new PutBucketEncryptionCommand({
+              Bucket: bucket.bucket,
+              ServerSideEncryptionConfiguration: {
+                ...settings,
+                Rules: settings.Rules.map((rule) => ({
+                  ...rule,
+                  ...(rule.BlockedEncryptionTypes?.EncryptionType?.includes("SSE-C")
+                    ? { BlockedEncryptionTypes: { EncryptionType: ["NONE"] } }
+                    : {}),
+                })),
+              },
+            }),
+            sent,
+          );
+        }
+      } catch (error) {
+        if (statusOf(error) === null) throw error;
+        // A provider may already honour keys without offering this settings API or Put permission.
+        // Only the object controls below decide whether these settings can be saved.
       }
-    } catch (error) {
-      if (statusOf(error) === null) throw error;
-      // A provider may already honour keys without offering this settings API or Put permission.
-      // Only the object controls below decide whether these settings can be saved.
     }
     requestedKey = key;
     operation = "put";

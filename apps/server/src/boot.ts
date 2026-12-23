@@ -4238,7 +4238,8 @@ async function bootServer(
       readRecoveryKey,
       sealedState,
       probe: settingsBucketProbe,
-      prepareEncryption: (bucket, signal) => prepareBucketEncryption(bucket, undefined, { signal }),
+      prepareEncryption: (bucket, signal, mode) =>
+        prepareBucketEncryption(bucket, undefined, { signal, mode }),
       turns: backupTurns,
     },
     log,

@@ -3148,7 +3148,7 @@ export const en = {
     "Save can allow customer-supplied encryption keys in your backup location’s settings. That change remains if a later check fails.",
   "stream.form.cancel": "Cancel",
   "stream.form.test_passed":
-    "Your backup location passed the access and safe-write checks. Save also checks encryption support.",
+    "Your backup location passed the access, safe-write and encryption checks.",
   "stream.field.bucket_characters": "Use only lowercase letters, digits, dots and hyphens.",
   "stream.field.prefix_folders":
     'Two slashes in a row, or a folder named "." or "..", cannot be used.',
@@ -8637,7 +8637,7 @@ export const es: Record<StringKey, string> = {
     "Guardar puede permitir claves de cifrado proporcionadas por el cliente en los ajustes de la ubicación de la copia de seguridad. Ese cambio se mantiene si una comprobación posterior falla.",
   "stream.form.cancel": "Cancelar",
   "stream.form.test_passed":
-    "La ubicación de la copia de seguridad ha superado las comprobaciones de acceso y escritura segura. Al guardar también se comprueba el cifrado.",
+    "La ubicación de la copia de seguridad ha superado las comprobaciones de acceso, escritura segura y cifrado.",
   "stream.field.bucket_characters": "Usa solo minúsculas, cifras, puntos y guiones.",
   "stream.field.prefix_folders":
     'No se pueden usar dos barras seguidas ni una carpeta llamada "." o "..".',

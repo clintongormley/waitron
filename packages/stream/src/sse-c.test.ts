@@ -14,7 +14,7 @@ afterEach(async () => {
 type Behavior = {
   getSetting?: number;
   putSetting?: number;
-  ignoreKeys?: boolean;
+  ignoreKeys?: boolean | "missing";
   badBody?: boolean;
   controlStatus?: number;
   alreadyEnabled?: boolean;
@@ -134,7 +134,11 @@ async function provider(behavior: Behavior = {}) {
         behavior.stallRead();
         return;
       }
-      if (!behavior.ignoreKeys && key !== object.key)
+      if (
+        behavior.ignoreKeys !== true &&
+        !(behavior.ignoreKeys === "missing" && key === undefined) &&
+        key !== object.key
+      )
         return fail(res, behavior.controlStatus ?? (key === undefined ? 400 : 403));
       res.writeHead(200, { etag: '"encrypted-probe"' });
       res.end(behavior.badBody ? "wrong object" : object.body);
@@ -158,6 +162,37 @@ async function provider(behavior: Behavior = {}) {
   };
   return { bucket, seen, objects };
 }
+
+describe("Test checks customer keys without changing provider settings", () => {
+  it("refuses blocked keys even when Save can enable them", async () => {
+    const { bucket, seen } = await provider();
+    expect(await prepareBucketEncryption(bucket, undefined, { mode: "test" })).toMatchObject({
+      ok: false,
+      reason: "encryption_unavailable",
+    });
+    expect(seen.some(({ url }) => url.includes("?encryption"))).toBe(false);
+    expect(await prepareBucketEncryption(bucket)).toEqual({ ok: true });
+  });
+
+  it.each([true, "missing"] as const)("refuses ignored keys (%s)", async (ignoreKeys) => {
+    const { bucket, objects } = await provider({ alreadyEnabled: true, ignoreKeys });
+    expect(await prepareBucketEncryption(bucket, undefined, { mode: "test" })).toMatchObject({
+      ok: false,
+      reason: "encryption_ignored",
+    });
+    expect(objects.size).toBe(0);
+  });
+
+  it("reads the file with its own key and removes it", async () => {
+    const { bucket, seen, objects } = await provider({ alreadyEnabled: true });
+    expect(await prepareBucketEncryption(bucket, undefined, { mode: "test" })).toEqual({
+      ok: true,
+    });
+    expect(seen.map(({ method }) => method)).toEqual(["PUT", "GET", "GET", "GET", "DELETE"]);
+    expect(seen[1]!.key).toBe(seen[0]!.key);
+    expect(objects.size).toBe(0);
+  });
+});
 
 describe("Save's encryption capability check over the real S3 client", () => {
   it("uses the supplied client for Save instead of creating another client", async () => {

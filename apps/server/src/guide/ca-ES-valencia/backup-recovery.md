@@ -243,13 +243,10 @@ no repara res. Per substituir els ajustos guardats, torna a triar les destinacio
 claus de xifratge i els fitxers de les còpies.
 
 Si la còpia contínua indica que no s’han pogut fer servir els ajustos amb seguretat, tria **Canvia la ubicació de la
-còpia de seguretat** a **Còpies de seguretat**. Corregix els camps marcats. **Prova** comprova la ubicació sense
-guardar els ajustos. Abans d’aplicar-los, **Guarda i activa** també comprova que es puga llegir un fitxer de prova amb
-la clau correcta i que es rebutge la lectura amb una clau incorrecta o sense clau.
-
-Si es rebutja la ubicació en guardar, seguix el missatge per activar les claus de xifratge aportades pel client o tria
-un altre proveïdor. En guardar es pot activar l’ús d’estes claus a la ubicació de la còpia de seguretat. El canvi es
-manté encara que falle una comprovació posterior. **Cancel·la** conserva els ajustos guardats. El formulari no pot
+còpia de seguretat** a **Còpies de seguretat**. Corregix els camps marcats. **Prova** comprova l’accés, l’escriptura segura i el xifratge sense canviar els ajustos.
+Llig un fitxer de prova amb la clau correcta i comprova que no es puga llegir amb una clau incorrecta ni sense clau.
+Si el proveïdor bloqueja les claus del client, **Prova** indica que el xifratge no està disponible.
+**Guarda i activa** pot habilitar estes claus i repetix les comprovacions. El canvi en els ajustos del proveïdor es manté encara que falle una comprovació posterior. **Cancel·la** conserva els ajustos guardats. El formulari no pot
 diagnosticar un error de configuració del servidor mateix. Si el problema continua, conserva les claus de xifratge i
 les còpies que ja tens.
 
