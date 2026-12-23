@@ -144,26 +144,26 @@ export class GuestBasket {
       (dish.variants.length > 0 && dish.variants.every(soldOut)) ||
       exhausted(dish.modifiers);
     const unavailable = (groups: Group[], picks: Picks, clear = false) => {
-      let found = false;
+      const names: string[] = [];
       for (const group of groups) {
         if (group.kind === "options") {
           const id = group.listId!;
           if (picks.answers[id] && labelSoldOut(picks.answers[id])) {
-            found = true;
+            names.push(group.labels[group.labelIds!.indexOf(picks.answers[id])]!);
             if (clear) delete picks.answers[id];
           }
         } else
           for (const item of group.items) {
             const key = pickKey(group, item.productId!);
             if (picks.extras[key] && soldOut(item)) {
-              found = true;
+              names.push(item.name);
               if (clear) delete picks.extras[key];
             }
           }
       }
-      return found;
+      return names;
     };
-    const unavailableLines = new Set<string>();
+    const unavailableLines = new Map<string, string[]>();
     const lines: {
       id: string;
       dish: Dish | GuestSet;
@@ -177,33 +177,32 @@ export class GuestBasket {
         const line = set && entry.line(set);
         if (line && set) {
           lines.push({ ...line, id });
-          if (
-            set.lines.some((course, index) =>
-              course.choices.some((item) =>
-                entry
-                  .forItem(index, item)
-                  .some((pick) => soldOut(item) || unavailable(item.modifiers ?? [], pick.answers)),
-              ),
-            )
-          )
-            unavailableLines.add(id);
+          const names = set.lines.flatMap((course, index) =>
+            course.choices.flatMap((item) =>
+              entry
+                .forItem(index, item)
+                .flatMap((pick) =>
+                  soldOut(item) ? [item.name] : unavailable(item.modifiers ?? [], pick.answers),
+                ),
+            ),
+          );
+          if (names.length) unavailableLines.set(id, names);
         }
       } else {
         const dish = findGuestDish(menu.members, (d) => d.menuItemId === entry.offer);
         if (dish) {
           lines.push(lineFor(dish, entry.picks, entry.count));
-          if (
-            soldOut(dish) ||
-            soldOut({ variantId: entry.picks.variant }) ||
-            unavailable(dish.modifiers, entry.picks)
-          )
-            unavailableLines.add(id);
+          const names = unavailable(dish.modifiers, entry.picks);
+          const variant = dish.variants.find((v) => v.variantId === entry.picks.variant);
+          if (variant && soldOut(variant)) names.push(variant.name);
+          if (soldOut(dish) || names.length) unavailableLines.set(id, names);
         }
       }
     }
     const money = (amount: string) => formatMoney(amount, menu.language);
-    const total = money(sumDecimals(lines.map((line) => line.amount)));
-    const quantity = lines.reduce((n, line) => n + line.count, 0);
+    const availableLines = lines.filter(({ id }) => !unavailableLines.has(id));
+    const total = money(sumDecimals(availableLines.map((line) => line.amount)));
+    const quantity = availableLines.reduce((n, line) => n + line.count, 0);
     const stepper = (
       id: string,
       name: string,
@@ -572,7 +571,7 @@ export class GuestBasket {
       control,
       editing: (dish: Dish) =>
         !this.#inOrder && !!dish.menuItemId && dish.menuItemId === this.#editing,
-      bar: quantity
+      bar: lines.length
         ? html`<wt-foot-button-bar class="order-bar" lang=${language}>
             <wt-button
               variant="primary"
@@ -587,14 +586,15 @@ export class GuestBasket {
           </wt-foot-button-bar>`
         : nothing,
       order: html`<section class="guest-order">
-        ${lines.map(
-          ({ id, dish, amount, description }) =>
-            html`<div class="order-line">
-              ${control(dish, id, description)}<span
-                >${dish.name}${unavailableLines.has(id) ? html`<strong class="choice-caution" lang=${language}>${text.soldOut}</strong>` : nothing}${description ? html`<span class="description">${description}</span>` : nothing}</span
-              ><span>${money(amount)}</span>
-            </div>`,
-        )}
+        ${lines.map(({ id, dish, amount, description }) => {
+          const missing = unavailableLines.get(id);
+          return html`<div class="order-line" ?data-sold-out=${!!missing}>
+            ${control(dish, id, description)}<span
+              >${dish.name}${description ? html`<span class="description">${description}</span>` : nothing}
+              ${missing?.length ? html`<span class="description">${[...new Set(missing)].join(", ")}: ${text.soldOut}</span>` : nothing}</span
+            >${missing ? html`<strong lang=${language}>${text.soldOut}</strong>` : html`<span>${money(amount)}</span>`}
+          </div>`;
+        })}
         <strong class="order-summary"
           ><span lang=${language}>${text.orderTotal}</span>${total}</strong
         >

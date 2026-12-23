@@ -342,9 +342,17 @@ it("asks again when a dressing sells out and flags the serving already in the or
   expect(button("Choose Dressing").query()).not.toBeNull();
   await radio("Lemon").click();
   await button("Add €14.00").click();
-  await button("View order (2) €28.00").click();
+  expect(button("View order (1) €14.00").query()).not.toBeNull();
+  await button("View order (1) €14.00").click();
   const lines = customer.shadowRoot!.querySelectorAll(".order-line");
   expect(lines[0]!.textContent).toContain("Sold out");
+  expect(lines[0]!.querySelector(".description:last-child")?.textContent).toContain(
+    "Oil: Sold out",
+  );
+  expect(lines[0]!.lastElementChild?.textContent?.trim()).toBe("Sold out");
+  expect(customer.shadowRoot!.querySelector(".guest-order .order-summary")?.textContent).toContain(
+    "€14.00",
+  );
   expect(lines[1]!.textContent).not.toContain("Sold out");
 });
 

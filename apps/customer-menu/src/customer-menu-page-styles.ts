@@ -521,6 +521,11 @@ export const customerMenuPageStyles = [
       flex-basis: 100%;
       margin-block-start: var(--wt-space-1);
     }
+    .order-line[data-sold-out] strong {
+      font-weight: normal;
+    }
+    .order-line[data-sold-out],
+    .order-line[data-sold-out] .add-dish::part(button),
     .detail[data-sold-out] .set-price,
     .dish[data-sold-out],
     .choices li[data-sold-out],

@@ -724,8 +724,13 @@ it("marks a dish sold out in the menu and an existing order, still allowing remo
   document.body.append(customer);
   await update([]);
   await button("Add Soup").click();
-  await button("View order (1) €4.15").click();
+  expect(button("View order (1) €4.15").query()).not.toBeNull();
   await update(["pot"]);
+  expect(button("View order (0) €0.00").query()).not.toBeNull();
+  await button("View order (0) €0.00").click();
+  expect(
+    customer.shadowRoot!.querySelector(".order-line[data-sold-out]")?.textContent,
+  ).not.toContain("€4.15");
   expect(customer.shadowRoot!.querySelector(".order-line")?.textContent).toContain("Sold out");
   await button("Soup (1)").click();
   await button("Decrease Soup").click();
