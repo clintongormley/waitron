@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "18b35fa4-664e-416c-910c-33a5316da432",
+  "id": "53d37e91-4b89-487f-9d51-7ee484c4437f",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -4804,6 +4804,14 @@
           "autoincrement": false,
           "default": false
         },
+        "table_ordering": {
+          "name": "table_ordering",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'off'"
+        },
         "today_business_day": {
           "name": "today_business_day",
           "type": "text",
@@ -4894,6 +4902,10 @@
         "floor_zones_order_start_ck": {
           "name": "floor_zones_order_start_ck",
           "value": "\"floor_zones\".\"order_start\" in ('table', 'counter')"
+        },
+        "floor_zones_table_ordering_ck": {
+          "name": "floor_zones_table_ordering_ck",
+          "value": "\"floor_zones\".\"table_ordering\" in ('off', 'once_seated', 'on_their_own')"
         },
         "floor_zones_paid_when_ck": {
           "name": "floor_zones_paid_when_ck",

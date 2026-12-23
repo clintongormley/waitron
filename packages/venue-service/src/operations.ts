@@ -790,10 +790,17 @@ export async function saveZoneServiceSettings(
   if (!input.tablePayFirst) await assertNoTablesWaitingForPayment(tx, zoneId);
   if (input.tablePayFirst && (await resolveZoneContext(tx, zoneId)).serviceMode !== "table_tab")
     throw new AppError("management.request_invalid", { field: "tablePayFirst" });
-  await tx
+  const [saved] = await tx
     .update(floorZones)
     .set({ tablePayFirst: input.tablePayFirst })
-    .where(eq(floorZones.id, zoneId));
+    .where(
+      and(
+        eq(floorZones.id, zoneId),
+        input.tablePayFirst ? eq(floorZones.tableOrdering, "off") : undefined,
+      ),
+    )
+    .returning({ id: floorZones.id });
+  if (!saved) throw new AppError("management.request_invalid", { field: "tablePayFirst" });
 }
 
 async function assertNoTablesWaitingForPayment(tx: Transaction, zoneId: string): Promise<void> {

@@ -714,6 +714,7 @@ CREATE TABLE `floor_zones` (
 	`paid_when` text,
 	`collection_number` text,
 	`table_pay_first` integer DEFAULT false NOT NULL,
+	`table_ordering` text DEFAULT 'off' NOT NULL,
 	`today_business_day` text,
 	`today_revision` integer DEFAULT 0 NOT NULL,
 	`today_set_id` text,
@@ -722,6 +723,7 @@ CREATE TABLE `floor_zones` (
 	FOREIGN KEY (`today_set_id`) REFERENCES `floor_plan_sets`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`department_id`) REFERENCES `departments`(`id`) ON UPDATE no action ON DELETE no action,
 	CONSTRAINT "floor_zones_order_start_ck" CHECK("floor_zones"."order_start" in ('table', 'counter')),
+	CONSTRAINT "floor_zones_table_ordering_ck" CHECK("floor_zones"."table_ordering" in ('off', 'once_seated', 'on_their_own')),
 	CONSTRAINT "floor_zones_paid_when_ck" CHECK("floor_zones"."paid_when" in ('prepay', 'ticket_then_pay')),
 	CONSTRAINT "floor_zones_collection_number_ck" CHECK("floor_zones"."collection_number" in ('none', 'numbered'))
 );
