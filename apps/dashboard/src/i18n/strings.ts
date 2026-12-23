@@ -2923,6 +2923,7 @@ export const en = {
   "backup.configuration.request_error": "The configuration export could not be created.",
   "backup.status.state": "Backups",
   "backup.run_now": "Back up now",
+  "backup.requested": "Backup requested",
   "backup.status.manual_running": "Manual backup in progress (started {time})",
   "backup.status.scheduled_running": "Scheduled backup in progress (started {time})",
   "backup.status.stopped_space_low":
@@ -4531,8 +4532,7 @@ export const en = {
   "customer_menu.sharing_remote_off": "Remote access is off. Turn it on in {cloudServices}.",
   "customer_menu.sharing_plan_required":
     "Public menus need a Cloud plan with remote access. Check your plan in {cloudServices}.",
-  "customer_menu.sharing_waiting":
-    "The public address is not ready. Check the connection in {cloudServices}.",
+  "customer_menu.sharing_waiting": "The public address is not ready ({cloudServices}).",
   "customer_menu.copy_link": "Copy link",
   "customer_menu.copied_button": "Copied",
   "customer_menu.qr_for": "QR code for {address}",
@@ -8384,6 +8384,7 @@ export const es: Record<StringKey, string> = {
   "backup.configuration.request_error": "No se pudo crear la exportación de configuración.",
   "backup.status.state": "Copias de seguridad",
   "backup.run_now": "Hacer copia ahora",
+  "backup.requested": "Copia de seguridad solicitada",
   "backup.status.manual_running": "Copia manual en curso (inicio: {time})",
   "backup.status.scheduled_running": "Copia programada en curso (inicio: {time})",
   "backup.status.stopped_space_low":
@@ -10027,8 +10028,7 @@ export const es: Record<StringKey, string> = {
     "El acceso remoto está desactivado. Actívalo en {cloudServices}.",
   "customer_menu.sharing_plan_required":
     "Las cartas públicas requieren un plan de Cloud con acceso remoto. Consulta tu plan en {cloudServices}.",
-  "customer_menu.sharing_waiting":
-    "La dirección pública aún no está lista. Comprueba la conexión en {cloudServices}.",
+  "customer_menu.sharing_waiting": "La dirección pública aún no está lista ({cloudServices}).",
   "customer_menu.copy_link": "Copiar enlace",
   "customer_menu.copied_button": "Copiado",
   "customer_menu.qr_for": "Código QR para {address}",

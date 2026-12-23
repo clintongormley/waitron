@@ -595,16 +595,21 @@ Abre un menú para ver los órdenes de plato, las opciones y los suplementos. Co
 alérgenos o dietas, consulta los iconos de alérgenos junto a su nombre y las declaraciones dietéticas debajo.
 Elige **Carta** para seguir donde estabas. Para revisar o publicar tus cambios, abre **Vista previa**.
 
-Si **En línea** en **Cartas** muestra una dirección pública, ábrela desde ahí. En **Carta para clientes**,
-pulsa **Copiar enlace** para compartir la dirección completa. Pulsa **Descargar** para guardar el
+Si **En línea** en **Cartas** muestra una dirección pública, ábrela desde ahí.
+En **Carta para clientes**, el enlace y el código QR aparecen debajo de **Dirección** cuando la dirección está lista. En el móvil, abre **Ajustes**.
+Pulsa **Copiar enlace** para compartir la dirección completa. Pulsa **Descargar** para guardar el
 código QR como imagen o **Imprimir** para ponerlo en un cartel. Para mostrar la carta en tu sitio web,
 abre **Código para insertar**, pulsa **Copiar código** y pégalo donde quieras que aparezca la carta.
-Si **En línea** muestra un enlace a **Servicios Cloud**, síguelo para revisar el ajuste que indica el mensaje.
+Si un mensaje de **En línea** nombra un ajuste de Cloud y muestra un enlace a **Servicios Cloud**,
+sigue el enlace para revisar el ajuste.
 
 Para compartir un plato, ábrelo en la carta pública y copia la dirección del navegador.
 Para compartir el mismo plato en otro idioma, cambia de idioma con el plato abierto y copia la nueva dirección.
 
 Cada carta pública termina con **Denunciar contenido ilegal**. Las denuncias llegan a Waitron, no a ti.
+
+Cuando pases a ventas reales, escanea un código QR que hayas impreso durante la preparación.
+Si se abre la carta en la misma dirección con los precios actuales, conserva los códigos impresos.
 
 Si desactivas una carta en línea o cambias su dirección, sustituye los enlaces y los códigos QR
 impresos que usaban la dirección anterior.

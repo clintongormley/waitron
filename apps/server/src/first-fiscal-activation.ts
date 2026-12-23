@@ -283,6 +283,7 @@ export async function publishCheckedFirstFiscal(
           output.language,
           current.frozen.request.admin.locale,
           output.log,
+          "live",
         );
         await deps.persistTrading!({
           nodeId: result.nodeId,
@@ -292,7 +293,7 @@ export async function publishCheckedFirstFiscal(
         });
         await deps.clearConfiguration?.();
         await stageBrowserBackupKey(host.roots.stateDir, pack.publicKey);
-        output.pack = await pack.save("live");
+        output.pack = await pack.save();
         await pack.retire();
       },
     },

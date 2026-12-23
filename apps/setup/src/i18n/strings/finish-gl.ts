@@ -1,10 +1,10 @@
-import { SETUP_PACK_LEAD } from "@waitron/recovery-pack/src/i18n/pack-words.js";
+import { SETUP_PACK_LEAD, SETUP_PACK_MODE } from "@waitron/recovery-pack/src/i18n/pack-words.js";
 import type { finishEn } from "./finish.js";
 
 export const finishGl: Record<keyof typeof finishEn, string> = {
-  "mode_pill.demo": "Demostración",
-  "mode_pill.prepare": "Preparación",
-  "mode_pill.live": "En vivo",
+  "mode_pill.demo": SETUP_PACK_MODE["gl-ES"].demo,
+  "mode_pill.prepare": SETUP_PACK_MODE["gl-ES"].prepare,
+  "mode_pill.live": SETUP_PACK_MODE["gl-ES"].live,
   "mode_pill.not_live": "Preparación ou demostración",
   "provisioning.heading": "Configurando este servidor",
   "provisioning.setting_up": "Configurando {legalName}",

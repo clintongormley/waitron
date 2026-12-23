@@ -6,7 +6,7 @@ import { stat } from "node:fs/promises";
 import type { Context, Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { KeyRing } from "@waitron/credentials";
-import { withTransaction, type Database } from "@waitron/db";
+import { readVenueSettings, withTransaction, type Database } from "@waitron/db";
 import { authorizeManager, requireFreshManagementSignIn } from "@waitron/identity";
 import type { StreamView } from "@waitron/stream";
 import { AppError, hasCode, isAppError } from "@waitron/shared";
@@ -344,6 +344,7 @@ export function mountBackupApi(app: Hono, deps: BackupApiDeps, log: Logger): voi
     delete stream.pruneBlockedSince;
     const cloud = await deps.readCloudStatus?.().catch(() => undefined);
     return {
+      venueName: (await readVenueSettings(deps.db)).doc.name,
       cloudBackups: cloudArchiveAvailable(cloud) ? "available" : "unavailable",
       ...projectStatus(await deps.supervisor.status()),
       ...(key.fileKey === undefined

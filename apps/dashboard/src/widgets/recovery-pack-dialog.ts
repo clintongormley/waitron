@@ -1,3 +1,4 @@
+import { packDownloadName } from "./recovery-pack-words.js";
 import { confirmedPack } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -32,6 +33,7 @@ export type RecoveryPackDialogKind = "pack" | "master-key" | "check";
 
 /** The detail of `recovery-pack-made`: the pack's PDF. */
 export interface RecoveryPackMade {
+  fileName?: string;
   pdf: Blob;
   number: number;
   madeAt: string;
@@ -106,7 +108,8 @@ export class RecoveryPackDialog extends LitElement {
   /** A refusal's sentence that names no field, kept until the next press. */
   @state() private refusal = "";
   @state() private lostMasterKey = false;
-  @state() private shown: { key: string; name: string; url: string; number: number } | null = null;
+  @state() private shown: { key: string; name: string; url: string; fileName: string } | null =
+    null;
   @state() private used = false;
   @state() private backupKeyUnchanged = false;
   /** The master key typed for a copy, as printed; empty while the field holds no whole key. */
@@ -363,6 +366,7 @@ export class RecoveryPackDialog extends LitElement {
       new CustomEvent<RecoveryPackMade>("recovery-pack-made", {
         detail: {
           pdf: made.pdf,
+          ...(made.fileName && { fileName: made.fileName }),
           number: made.number,
           madeAt: made.madeAt,
           reportUse: () => void this.#reportUse(key),
@@ -435,7 +439,7 @@ export class RecoveryPackDialog extends LitElement {
         key: made.masterKey.key,
         name: made.masterKey.name,
         url: URL.createObjectURL(made.pdf),
-        number: made.number,
+        fileName: packDownloadName(made),
       };
       this.step = confirmed ? "shown" : "not-known";
     }
@@ -619,7 +623,7 @@ export class RecoveryPackDialog extends LitElement {
     ></wt-master-key-input>`;
   }
 
-  #shown(shown: { key: string; name: string; url: string; number: number }): TemplateResult {
+  #shown(shown: { key: string; name: string; url: string; fileName: string }): TemplateResult {
     const lead = this.#setupOffer
       ? SETUP_PACK_LEAD[packCoverLocaleFor(currentLocale())]
       : t("master_key_shown.lead");
@@ -635,13 +639,13 @@ export class RecoveryPackDialog extends LitElement {
       ${this.#keyBox(shown)}`;
   }
 
-  #keyBox(shown: { key: string; name: string; url: string; number: number }): TemplateResult {
+  #keyBox(shown: { key: string; name: string; url: string; fileName: string }): TemplateResult {
     return html`<wt-master-key-box
       data-test="master-key-box"
       .masterKey=${shown.key}
       .keyName=${shown.name}
       .pdfUrl=${shown.url}
-      fileName=${`waitron-recovery-pack-${shown.number}.pdf`}
+      fileName=${shown.fileName}
       .copy=${{
         name: (name: string) => fill("master_key_shown.key_name", { name }),
         download: t("master_key_shown.download"),

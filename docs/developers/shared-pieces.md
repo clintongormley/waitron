@@ -86,7 +86,7 @@ Use the existing hint for the name of the guest who already has the dish.
 - `wt-address-lookup` suggests addresses from a provider while accepting street text. See **Street address** in **Ticket**.
 - `wt-colour-chooser` picks a named colour and shows what already uses it. See **Colour** in **Ticket**.
 - Use `colourValueField` for the brand and page colours you can set to a hex code. The square opens the colour window. The blank code field names its default. [Source](../../apps/dashboard/src/widgets/color-field.ts)
-- `wt-master-key-input` accepts a master key for a restore or recovery. See the master key field below **Unpaired**.
+- `wt-master-key-input` accepts a master key for a restore or recovery. It marks a mistyped 28-symbol key as wrong. See the master key field below **Unpaired**.
 - `wt-master-key-box` shows the saved master key when someone reveals it. If Copy or Print fails, the red line appears above the buttons. See the key box below **Unpaired**.
 - Setup and Dashboard share [the recovery pack requests](../../packages/dashboard-kit/src/recovery-pack.ts). Use `confirmedPack` to check the current key name and pack number if confirmation loses its reply. Setup shows the [replacement pack](../../packages/dashboard-kit/src/replacement-pack.ts) before calling the returned `signOut` function.
 - `wt-qr-scanner` reads QR codes from a camera. Set `message` to show a refusal below the video. Select **Show the framed camera** in **Ticket**.
@@ -176,6 +176,7 @@ Use the existing hint for the name of the guest who already has the dish.
 - `wt-demo-bar` shows the current mode and navigation in the dashboard's practice environment. [Source](../../packages/ui/src/components/wt-demo-bar.ts)
 - `wt-notice` displays a short message near the affected content. See **Unpaired**.
 - `wt-toast` announces a short, dismissible message such as a saved result or Undo. Its notice action moves below the message when the two would squeeze the text. An info notice has a thin border all round and no coloured edge. See **2 new alerts**. For draft, served, Station, Pass Ready and Pass Fire actions, use [undoBar](../../apps/till/src/screens/draft-undo.ts) with the message and the action to reverse.
+- On the dashboard, use [pageToast](../../apps/dashboard/src/widgets/page-toast.ts) for a brief confirmation that stays in view even when you scroll. Backups uses it to acknowledge a manual backup request.
 - Station gives each change the thin border of an info toast. Keep the row in `apps/till/src/widgets/station-queue.ts` because each change needs room for dishes, notes, allergy details and its own **Got it** button. `wt-notice` draws no panel and `wt-toast` takes a text message and an action.
 - `wt-spinner` shows that work is in progress. See the spinners beside **Searching…**. The Demo card reader uses its still decorative ring while staff choose a result.
 - `wt-placeholder` reserves space for content while its first read is pending. See the grey shape beside the spinners.

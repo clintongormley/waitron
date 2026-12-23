@@ -1,10 +1,10 @@
-import { SETUP_PACK_LEAD } from "@waitron/recovery-pack/src/i18n/pack-words.js";
+import { SETUP_PACK_LEAD, SETUP_PACK_MODE } from "@waitron/recovery-pack/src/i18n/pack-words.js";
 // The provisioning, reset and done screens, and the mode pill they share with the review screen.
 
 export const finishEn = {
-  "mode_pill.demo": "Demo",
-  "mode_pill.prepare": "Preparation",
-  "mode_pill.live": "Live",
+  "mode_pill.demo": SETUP_PACK_MODE["en"].demo,
+  "mode_pill.prepare": SETUP_PACK_MODE["en"].prepare,
+  "mode_pill.live": SETUP_PACK_MODE["en"].live,
   "mode_pill.not_live": "Preparation or demo",
 
   "provisioning.heading": "Provisioning this box",
@@ -131,9 +131,9 @@ export const finishEn = {
 } as const;
 
 export const finishEs: Record<keyof typeof finishEn, string> = {
-  "mode_pill.demo": "Demostración",
-  "mode_pill.prepare": "Preparación",
-  "mode_pill.live": "En vivo",
+  "mode_pill.demo": SETUP_PACK_MODE["es"].demo,
+  "mode_pill.prepare": SETUP_PACK_MODE["es"].prepare,
+  "mode_pill.live": SETUP_PACK_MODE["es"].live,
   "mode_pill.not_live": "Preparación o demostración",
 
   "provisioning.heading": "Configurando este servidor",
@@ -268,9 +268,9 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
 };
 
 export const finishCa: Record<keyof typeof finishEn, string> = {
-  "mode_pill.demo": "Demostració",
-  "mode_pill.prepare": "Preparació",
-  "mode_pill.live": "Real",
+  "mode_pill.demo": SETUP_PACK_MODE["ca-ES"].demo,
+  "mode_pill.prepare": SETUP_PACK_MODE["ca-ES"].prepare,
+  "mode_pill.live": SETUP_PACK_MODE["ca-ES"].live,
   "mode_pill.not_live": "Preparació o demostració",
 
   "provisioning.heading": "S’està configurant aquest servidor",

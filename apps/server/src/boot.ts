@@ -4312,6 +4312,7 @@ async function bootServer(
   mountBackupRecoveryPackMakeApi(
     app,
     {
+      onboardingIntent: config.onboardingIntent,
       writeDiskMasterKey: localHost.writeDiskMasterKey,
       backupCheck: {
         environment: config.environment,

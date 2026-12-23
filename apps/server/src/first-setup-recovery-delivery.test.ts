@@ -1,3 +1,4 @@
+import { firstPageText } from "./testing/pack-first-page.js";
 import { decodeMasterKeyCode, nodeId as asNodeId } from "@waitron/shared";
 import { readSealingKeyById } from "./sealed-state.js";
 import { BACKUP_ENV_FILE } from "@waitron/store";
@@ -253,7 +254,11 @@ it.each(["scope", "node", "key-name", "taxpayer-name", "venue-name", "secret"])(
 it("browser publication persists only public key metadata", async () => {
   const f = await documentFixture();
   await f.register();
+  f.output.language = "en";
   await f.activate();
+  expect(await firstPageText(Buffer.from(f.output.pack!.recoveryPackPdf!, "base64"))).toContain(
+    " · Live · ",
+  );
   expect(f.counts()).toEqual({ activations: 1, publications: 1 });
   expect(await readCurrentMasterKey(suite.db)).toMatchObject({
     name: f.output.pack!.masterKeyName,

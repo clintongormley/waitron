@@ -372,6 +372,7 @@ export function mountSetupOperationRoutes(
           c.req.header("X-Waitron-Recovery-Pack-Locale"),
           venue.admin.locale,
           log,
+          mode,
         );
         const trading: TradingConfig = {
           nodeId: result.nodeId,
@@ -392,7 +393,7 @@ export function mountSetupOperationRoutes(
         }
         await deps.clearConfiguration?.();
         // Last venue.db write: a failure before it leaves no master_keys row.
-        madeMasterKey = await pack.save(mode);
+        madeMasterKey = await pack.save();
         await operation?.advance("publishing", { ...operation.data, cloudStaffEmailUnavailable });
         await pack.retire();
       }

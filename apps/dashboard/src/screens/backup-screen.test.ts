@@ -526,22 +526,40 @@ describe("backup-screen", () => {
   });
 
   it("exports prepared configuration under a confirmed passphrase", async () => {
-    const api = stubApi({
-      exportConfiguration: vi
-        .fn()
-        .mockResolvedValue(new Blob(["artifact"], { type: "application/octet-stream" })),
-    });
+    const api = stubApi(
+      {
+        exportConfiguration: vi
+          .fn()
+          .mockResolvedValue(new Blob(["artifact"], { type: "application/octet-stream" })),
+      },
+      { ...OFF, venueName: "Deli / East" },
+    );
     const createObjectURL = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:configuration");
-    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const names: string[] = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      names.push(this.download);
+    });
     const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
       api,
       onboardingIntent: "live",
     });
     await flush(el);
-    setInput(el, "[data-test=configuration-passphrase]", "a strong passphrase");
-    setInput(el, "[data-test=configuration-confirm]", "a strong passphrase");
-    (q(el, "[data-test=configuration-export]") as HTMLElement).click();
-    await flush(el);
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    for (const minute of ["04", "05"]) {
+      vi.setSystemTime(new Date(`2026-12-23T12:${minute}:00Z`));
+      setInput(el, "[data-test=configuration-passphrase]", "a strong passphrase");
+      setInput(el, "[data-test=configuration-confirm]", "a strong passphrase");
+      (q(el, "[data-test=configuration-export]") as HTMLElement).click();
+      await flush(el);
+    }
+    expect(names).toEqual([
+      "waitron-configuration-Deli-East-2026-12-23T12-04-00-000Z.enc",
+      "waitron-configuration-Deli-East-2026-12-23T12-05-00-000Z.enc",
+    ]);
     expect(api.exportConfiguration).toHaveBeenCalledWith("a strong passphrase");
     expect(createObjectURL).toHaveBeenCalled();
     expect(click).toHaveBeenCalled();
@@ -655,6 +673,37 @@ describe("backup-screen", () => {
     await flush(on);
     // The on state names where and how fresh.
     expect(on.shadowRoot!.textContent).toContain("/mnt/usb/waitron");
+  });
+
+  it("acknowledges an accepted manual backup even when the status stays the same", async () => {
+    const { innerWidth: width, innerHeight: height } = window;
+    onTestFinished(() => page.viewport(width, height));
+    await page.viewport(390, 820);
+    const request = deferred<void>();
+    const api = stubApi({ runBackupNow: () => request.promise }, ENABLED);
+    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
+      api,
+      canManage: true,
+    });
+    await flush(el);
+    const button = q(el, "[data-test=run-now]")!;
+    const toast = el.shadowRoot!.querySelector("wt-toast")!;
+    const held: boolean[] = [];
+    toast.addEventListener("beforetoggle", (event) => {
+      if ((event as ToggleEvent).newState === "open") held.push(toast.held);
+    });
+    button.scrollIntoView({ block: "end" });
+    button.click();
+    const notice = page.getByText("Copia de seguridad solicitada");
+    expect(notice.query()).toBeNull();
+    request.resolve();
+    await expect.element(notice).toBeVisible();
+    expect(notice.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
+    toast.dispatchEvent(new CustomEvent("wt-close"));
+    await el.updateComplete;
+    button.click();
+    await expect.element(notice).toBeVisible();
+    expect(held).toEqual([true, true]);
   });
 
   it("starts one manual backup and follows live status to the destination result", async () => {

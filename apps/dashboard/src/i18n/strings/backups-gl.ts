@@ -54,6 +54,7 @@ export const galicianBackups = {
   "backup.configuration.request_error": "Non se puido crear a exportación da configuración.",
   "backup.status.state": galicianSignInAndShell["nav.backup"],
   "backup.run_now": "Fai unha copia agora",
+  "backup.requested": "Copia de seguridade solicitada",
   "backup.status.manual_running": "Copia manual en curso (inicio: {time})",
   "backup.status.scheduled_running": "Copia programada en curso (inicio: {time})",
   "backup.status.stopped_space_low":

@@ -920,6 +920,21 @@ it("fits the public host beside the address text", async () => {
   expect(Math.abs(line.top + line.height / 2 - contentMiddle)).toBeLessThan(3);
 });
 
+it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"])(
+  "reports a pending address without a connection diagnosis in %s",
+  async (locale) => {
+    setLocale(locale);
+    await open(
+      undefined,
+      { ...initial, enabled: true },
+      vi.fn(async () => ({ status: "waiting" })),
+    );
+    const link = page.getByRole("link", { name: t("nav.cloud"), exact: true });
+    await expect.element(link).toHaveAttribute("href", "/cloud");
+    expect(link.element().closest("p")?.textContent).toMatch(/^[^.]+ \([^)]+\)\.$/);
+  },
+);
+
 it("explains why links are withheld and how to turn remote access back on", async () => {
   await open(
     undefined,

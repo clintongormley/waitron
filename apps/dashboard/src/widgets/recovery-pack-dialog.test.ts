@@ -368,6 +368,7 @@ describe("the new master key", () => {
       pdf: pdf(),
       number: 4,
       madeAt: "2026-11-23T09:00:00.000Z",
+      fileName: "waitron-recovery-pack-Live-2026-11-23-QZJV-4.pdf",
       masterKey: { key: KEY, name: NAME },
     });
     const opened = await open({ api, kind: "master-key" });
@@ -483,7 +484,10 @@ describe("the new master key", () => {
     inBox(first.el, "download")!.click();
     await expect.poll(() => button(first.el, "key-continue")).not.toBeNull();
     expect(clicked).toEqual([
-      { href: expect.stringMatching(/^blob:/), download: "waitron-recovery-pack-4.pdf" },
+      {
+        href: expect.stringMatching(/^blob:/),
+        download: "waitron-recovery-pack-Live-2026-11-23-QZJV-4.pdf",
+      },
     ]);
     expect(await (await fetch(clicked[0]!.href)).text()).toBe("%PDF-1.7 pack");
     cleanupWidgets();

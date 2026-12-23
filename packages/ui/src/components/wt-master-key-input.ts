@@ -23,7 +23,7 @@ export type MasterKeyInputCopy = {
   /** Said for a damaged pack instead of `damaged` where `scan` is not shown. */
   damagedNoScan: string;
   notWhole: string;
-  wrongKey: (keyName: string) => string;
+  wrongKey: (keyName: string | null) => string;
   /** A pack without the master key; `heldBy` is the number of the pack that holds it, when known. */
   elsewhere: (heldBy: number | null) => string;
   /** The camera button, shown only where the browser can film. */
@@ -351,6 +351,7 @@ export class WtMasterKeyInput extends LitElement {
     if (problem === "wrongKey") return copy.wrongKey(this.keyName!);
     if (typeof problem === "object") return copy.elsewhere(problem.heldBy);
     if (problem === "damaged" && !canFilm()) return copy.damagedNoScan;
+    if (problem === "notWhole" && normalise(value).length === SYMBOLS) return copy.wrongKey(null);
     if (problem !== undefined) return copy[problem];
     if (this.attempted && value !== "" && printed(value) === undefined) return copy.notWhole;
     return this.error;

@@ -1,4 +1,20 @@
-import { css } from "lit";
+import { css, html, nothing } from "lit";
+import "@waitron/ui/src/components/wt-toast.js";
+import { t } from "../i18n/t.js";
+
+export function pageToast(open: boolean, message: string, dismiss: () => void, testId?: string) {
+  return html`<wt-toast
+    class="page-toast"
+    data-test=${testId ?? nothing}
+    popover="manual"
+    tone="info"
+    .held=${open}
+    .open=${open}
+    .message=${message}
+    close-label=${t("action.close")}
+    @wt-close=${dismiss}
+  ></wt-toast>`;
+}
 
 /** Places a `wt-toast` popover carrying the `page-toast` class at the foot of the page. */
 export const pageToastStyles = css`

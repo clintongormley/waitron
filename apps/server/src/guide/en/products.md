@@ -549,16 +549,20 @@ allergens or diets, check the icons beside its name and the dietary declarations
 Choose **Menu** to pick up where you left off.
 To review or publish your changes, switch to **Preview**.
 
-When **Online** in **Menus** shows a public address, open it there. In **Customer menu**,
-use **Copy link** to share the full address. Choose **Download** to save the QR code as an image,
+When **Online** in **Menus** shows a public address, open it there.
+In **Customer menu**, the link and QR code appear below **Address** when the address is ready. On a phone, open **Settings**.
+Use **Copy link** to share the full address. Choose **Download** to save the QR code as an image,
 or **Print** to put the code on a sign. To show the menu on your website, open **Embed code**, choose
-**Copy code** and paste it where you want the menu to appear. If **Online** shows a **Cloud services**
-link, follow it to check the setting named in the message.
+**Copy code** and paste it where you want the menu to appear. If a message in **Online** names a Cloud setting
+and links to **Cloud services**, follow the link to check the setting.
 
 To share one dish, open it in the public menu and copy the address from your browser.
 To share the same dish in another language, switch languages while it is open and copy the new address.
 
 Each public menu ends with **Report illegal content**. Reports go to Waitron, not to you.
+
+After you go live, scan a QR code you printed during preparation.
+If it opens the menu at the same address with current prices, keep your printed codes.
 
 When you switch a live menu off or change its address, replace the links and printed QR codes that
 used the old address.

@@ -549,16 +549,20 @@ os que figuran a carón de cada opción. Se declara alérxenos ou dietas, revisa
 ao nome e as declaracións de dieta debaixo. Escolle **Carta** para volver onde estabas.
 Para revisar ou publicar os cambios, pasa a **Vista previa**.
 
-Se en **Cartas** aparece un enderezo público en **En liña**, ábreo alí. En **Carta para a clientela**,
-usa **Copia a ligazón** para compartir o enderezo completo. Con **Descarga o código QR** gardas unha imaxe.
+Se en **Cartas** aparece un enderezo público en **En liña**, ábreo alí.
+En **Carta para a clientela**, a ligazón e o código QR aparecen debaixo de **Enderezo** cando o enderezo está dispoñible. No móbil, abre **Axustes**.
+Usa **Copia a ligazón** para compartir o enderezo completo. Con **Descarga o código QR** gardas unha imaxe.
 Con **Imprime o código QR** podes poñelo nun cartel. Para amosar a carta na túa web, abre **Código para inserir**, escolle
-**Copia o código** e pégao onde queiras que apareza. Se en **En liña** ves unha ligazón aos servizos
-na nube, ábrea para comprobar o axuste indicado na mensaxe.
+**Copia o código** e pégao onde queiras que apareza. Se unha mensaxe de **En liña** indica un axuste da nube
+e amosa unha ligazón aos servizos na nube, ábrea para comprobar o axuste.
 
 Para compartir un prato, ábreo na carta pública e copia o enderezo do navegador. Para compartilo
 noutro idioma, cambia de idioma co prato aberto e copia o novo enderezo.
 
 Cada carta pública remata con **Denunciar contido ilegal**. As denuncias chegan a Waitron, non a ti.
+
+Cando pases a vendas reais, escanea un código QR que imprimises durante a preparación.
+Se abre a carta no mesmo enderezo cos prezos actuais, conserva os códigos impresos.
 
 Se desactivas unha carta publicada ou cambias o seu enderezo, substitúe as ligazóns e os códigos
 QR impresos que usaban o enderezo anterior.

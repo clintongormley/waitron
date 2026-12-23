@@ -1072,7 +1072,7 @@ What each element sends, and what its code does not show at a glance:
   it could render. If sign-out fails, keep the key visible and retry only `signOut`.
 - `wt-master-key-input`: set `readPack` to `loadRecoveryPackReader` and `maxPdfBytes` to
   `MAX_PACK_PDF`: until it is set every PDF is refused. Nothing is drawn until `copy` is set
-  (`MASTER_KEY_FIELD_WORDS`). A server's refusal of the key goes in `error`, worded by the host and
+  (`MASTER_KEY_FIELD_WORDS`). The field calls `wrongKey(null)` for a mistyped 28-symbol key. A server's refusal of the key goes in `error`, worded by the host and
   cleared on `wt-change`. A test awaits `pdfRead` rather than polling. It stops its scanner's
   `wt-qr-read` and `wt-qr-unavailable` at the scanner, and every inner event. `wt-change` —
   `{ masterKey? }`, only while the field holds a whole key.
@@ -1092,6 +1092,7 @@ What each element sends, and what its code does not show at a glance:
   open. An info notice has a thin border all round; an error notice also has a wide red starting edge.
   `variant="bar"` is the Undo bar, with `duration=0` for caller-controlled expiry. Station, Pass Ready and Pass Fire use `duration=5000` and clear the offer on `wt-close`. Positioning
   belongs to the consumer. `wt-activate` — `{}`; `wt-close` — `{}`.
+- For a dashboard confirmation, render `pageToast(open, message, dismiss)` with `pageToastStyles`. Call `syncPageToast` on the toast in `updated()`. Clear the open flag in `dismiss`, which handles `wt-close`.
 - `wt-notice`: the host takes `role="status"` unless given a role, hides itself (`hidden`) when its
   time is up and paints no colour of its own. `wt-notice-gone` — `{}`, not `wt-close`, which a dialog
   around it sends.

@@ -37,7 +37,7 @@ const EN: MasterKeyInputCopy = {
   damaged: "This recovery pack PDF is damaged. Type the key or scan it.",
   damagedNoScan: "This recovery pack PDF is damaged. Type the key.",
   notWhole: "Not a whole master key. Check it against the recovery pack.",
-  wrongKey: (name) => `Wrong master key. Use the one dated ${name}.`,
+  wrongKey: MASTER_KEY_FIELD_WORDS.en.wrongKey,
   elsewhere: (heldBy) =>
     heldBy === null ? "Choose the pack that holds it." : `It is on pack ${heldBy}.`,
   scan: "Scan the recovery pack",
@@ -136,7 +136,7 @@ test.each([
   expect(message(el)).toBeUndefined();
 });
 
-test("upper-cases ASCII letters only, so a letter that upper-cases into a symbol is not whole", async () => {
+test("accepts lowercase ASCII but rejects a non-ASCII lookalike as a wrong key", async () => {
   const withS = Array.from({ length: 256 }, (_, i) =>
     encodeMasterKeyCode(new Uint8Array(16).fill(i)),
   ).find((key) => key.includes("S"))!;
@@ -145,15 +145,15 @@ test("upper-cases ASCII letters only, so a letter that upper-cases into a symbol
   expect(seen.at(-1)).toEqual({ masterKey: withS });
   await type(el, withS.replace("S", "ſ"));
   expect(seen.at(-1)).toStrictEqual({});
-  expect(message(el)).toBe(EN.notWhole);
+  expect(message(el)).toBe(EN.wrongKey(null));
 });
 
-test("a wrong check symbol gets the not-whole line and no key", async () => {
+test("a wrong check symbol gets the wrong-key line and no key", async () => {
   const { el, seen } = await field();
   const last = KEY.at(-1) === "5" ? "6" : "5";
   await type(el, KEY.slice(0, -1) + last);
   expect(seen.at(-1)).toStrictEqual({});
-  expect(message(el)).toBe(EN.notWhole);
+  expect(message(el)).toBe(EN.wrongKey(null));
   expect(native(el).getAttribute("aria-invalid")).toBe("true");
 });
 

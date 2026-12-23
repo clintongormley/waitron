@@ -18,6 +18,7 @@ export async function prepareSetupRecoveryPack(
   packLanguage: string | undefined,
   adminLocale: string | null | undefined,
   log: Logger,
+  mode: "live" | "prepare" | "demo",
 ) {
   const madeAt = new Date();
   const masterKey = makeNewMasterKey(madeAt.toISOString().slice(0, 10));
@@ -28,11 +29,11 @@ export async function prepareSetupRecoveryPack(
   const packLocale = isPackCoverLocale(packLanguage)
     ? packLanguage
     : packCoverLocaleFor(resolveLoginLocale(packLanguage, adminLocale ?? FALLBACK_LOCALE));
-  const pack = await makeMasterKeyRecoveryPack(db, packLocale, log, shown);
+  const pack = await makeMasterKeyRecoveryPack(db, packLocale, log, shown, mode);
 
   return {
     publicKey: masterKey.publicKey,
-    async save(mode: "live" | "prepare" | "demo") {
+    async save() {
       await writeBackupKeyOne(stateDir, masterKey);
       const key = await saveNewMasterKey(db, masterKey, madeAt, null, pack, mode === "live");
       return { ...key, ...(pack === undefined ? {} : { recoveryPackPdf: pack.pdf }) };

@@ -18,6 +18,7 @@ export const catalanBackups = {
   "backup.configuration.request_error": "No s’ha pogut crear l’exportació de la configuració.",
   "backup.status.state": "Còpies de seguretat",
   "backup.run_now": "Fes una còpia ara",
+  "backup.requested": "Còpia de seguretat sol·licitada",
   "backup.status.manual_running": "Còpia manual en curs (inici: {time})",
   "backup.status.scheduled_running": "Còpia programada en curs (inici: {time})",
   "backup.status.stopped_space_low":
