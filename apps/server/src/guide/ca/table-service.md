@@ -786,6 +786,16 @@ PIN que la registris a Waitron.
 Si no hi ha resposta a una devolució, comprova els pagaments del compte abans de tornar-ho a provar. Pot ser que la primera sol·licitud
 ja s’hagi fet.
 
+## Codis QR de les taules {#table-codes}
+
+Quan tinguis **Codis QR de les taules** al tauler, podràs triar com es demana a cada zona.
+Amb **No**, els clients només poden veure la carta. Amb **Un cop asseguts**, poden demanar
+quan els hagis assegut a la taula.
+
+Si es fa malbé una etiqueta, tria **Imprimeix els codis…** a la zona corresponent. El full
+conté els mateixos codis. Si confirmes **Crea codis nous…**, els codis impresos de totes
+les zones deixaran de funcionar. Hauràs de substituir totes les etiquetes.
+
 ## Pren la comanda {#service-steps}
 
 Cerca **Pren nota** a **Taules** quan els clients d’una taula ja estan asseguts i encara no han fet la primera comanda.

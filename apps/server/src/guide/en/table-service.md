@@ -793,6 +793,16 @@ PIN.
 If a refund gets no answer, check the bill's payments before trying again. The first request may
 already have succeeded.
 
+## Table QR codes {#table-codes}
+
+When **Table QR codes** is available on your dashboard, you can choose how guests order
+in each area. With **Off**, guests can only read the menu. With **Once seated**, they can
+order after you seat them at the table.
+
+If a label gets damaged, choose **Print codes…** for that area. The sheet has the same
+codes. If you confirm **Make new codes…**, printed codes in every area stop working.
+You’ll need to replace every label.
+
 ## Take the order {#service-steps}
 
 Look for **Take the order** on **Tables** when a seated table is still waiting for its first order.

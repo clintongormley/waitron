@@ -825,6 +825,16 @@ registro en Waitron con su PIN.
 Si una devolución no recibe respuesta, revisa los pagos de la cuenta antes de intentarla otra vez.
 La primera petición puede haberse completado.
 
+## Códigos QR de las mesas {#table-codes}
+
+Cuando veas **Códigos QR de las mesas** en el panel, podrás elegir cómo se pide en cada zona.
+Con **No**, los clientes solo pueden ver la carta. Con **Una vez sentados**, pueden pedir
+cuando los hayas sentado a la mesa.
+
+Si se estropea una etiqueta, elige **Imprimir códigos…** en esa zona. La hoja lleva los mismos
+códigos. Si confirmas **Crear códigos nuevos…**, los códigos impresos de todas las zonas
+dejarán de funcionar. Tendrás que cambiar todas las etiquetas.
+
 ## Tomar nota {#service-steps}
 
 Busca **Tomar nota** en **Mesas** cuando una mesa ocupada aún espera su primer pedido. Abre la mesa
