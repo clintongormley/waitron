@@ -317,6 +317,7 @@ describe("a box holding a handover restriction starts restricted", () => {
     const { port, venue } = start();
     const probes: [string, string][] = [
       ["GET", "/management-api/alerts"],
+      ["POST", `/management-api/orders/${crypto.randomUUID()}/overpaid/keep-as-tip`],
       ["GET", "/management-api/menu-settings"],
       ["DELETE", "/api/session"],
       ["GET", "/api/device/active-profile"],
