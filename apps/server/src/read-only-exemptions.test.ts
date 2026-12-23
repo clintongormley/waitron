@@ -649,6 +649,10 @@ describe("each listed route is reached on a real read-only start, and nothing el
         ),
         handoverActivate: await post(base, `/api/node/handover/${MIRROR_OPERATION_ID}/activate`),
         enrolSelf: await post(base, "/api/node/enrol-self"),
+        customerDownload: await post(
+          base,
+          "/management-api/invoice-customers/personal-data/export",
+        ),
         customerSearch: await post(base, "/management-api/invoice-customers/personal-data"),
         unlisted: await post(base, "/management-api/menus"),
         startHandover: await post(base, "/management-api/handover"),
@@ -662,6 +666,7 @@ describe("each listed route is reached on a real read-only start, and nothing el
         handoverActivate: GATED,
         enrolSelf: GATED,
         unlisted: GATED,
+        customerDownload: GATED,
         customerSearch: GATED,
         startHandover: GATED,
       });

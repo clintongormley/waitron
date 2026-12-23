@@ -149,6 +149,29 @@ const lookup = (
     body: JSON.stringify(value),
   });
 
+function postDownload(
+  body: unknown,
+  cookie: string | null = fixture.venue.adminDashboard,
+  patch: Partial<InvoiceCustomerDataDeps> = {},
+  query = "",
+) {
+  return mounted(patch).request(DOWNLOAD + query, {
+    method: "POST",
+    headers: cookie === null ? {} : { cookie },
+    body: JSON.stringify(body),
+  });
+}
+
+async function downloadFirst(
+  text: string,
+  cookie: string | null,
+  patch: Partial<InvoiceCustomerDataDeps> = {},
+  query = "",
+) {
+  const { customers } = (await (await lookup(text)).json()) as { customers: { groupId: string }[] };
+  return postDownload({ text, groupId: customers[0]?.groupId ?? "missing" }, cookie, patch, query);
+}
+
 describe("the invoice customer search", () => {
   it("keeps the collection guest and pending payer separate even with the same address", async () => {
     const { venue } = fixture;
@@ -202,7 +225,10 @@ describe("the invoice customer search", () => {
     });
     const shared = async () =>
       (await (await lookup("red@house")).json()) as {
-        customers: [{ groupId: string }, { groupId: string }];
+        customers: [
+          { groupId: string; orders: unknown[] },
+          { groupId: string; payments: unknown[] },
+        ];
       };
     const result = await shared();
     expect(result).toEqual({
@@ -226,7 +252,25 @@ describe("the invoice customer search", () => {
     });
     const [guest, payer] = result.customers;
     expect(guest.groupId).not.toBe(payer.groupId);
-    await db.update(payments).set({ amount: 1100 }).where(eq(payments.billPaymentId, "guest-card"));
+    const selected = (groupId: string) => postDownload({ text: "red@house", groupId });
+    for (const { groupId, ...details } of result.customers) {
+      const response = await selected(groupId);
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      const files = unzipSync(new Uint8Array(await response.arrayBuffer()));
+      expect(Object.keys(files).sort()).toEqual(["README.txt", "customer.json"]);
+      expect(JSON.parse(strFromU8(files["customer.json"]!))).toEqual(details);
+    }
+    duringZip.run = async () => {
+      await db
+        .update(payments)
+        .set({ amount: 1100 })
+        .where(eq(payments.billPaymentId, "guest-card"));
+    };
+    const missing = { code: "invoice_customer.not_found", params: {} };
+    await refused(await selected(payer.groupId), 404, missing);
+    await refused(await selected(payer.groupId), 404, missing);
+    expect((await selected(guest.groupId)).status).toBe(200);
     const changed = await shared();
     expect(changed.customers[0].groupId).toBe(guest.groupId);
     expect(changed.customers[1].groupId).not.toBe(payer.groupId);
@@ -293,8 +337,8 @@ describe("the invoice customer search", () => {
     },
   );
 
-  it("no longer searches through a GET query", async () => {
-    expect((await ask(withTaxId(SEARCH, "12345678Z"), fixture.venue.adminDashboard)).status).toBe(
+  it.each(ROUTES)("refuses GET queries at %s", async (route) => {
+    expect((await ask(withTaxId(route, "12345678Z"), fixture.venue.adminDashboard)).status).toBe(
       404,
     );
   });
@@ -390,7 +434,7 @@ describe("the invoice customer search", () => {
         customers: [{ invoices: { invoice: string }[] }];
       };
       expect(found.invoices.length).toBeGreaterThan(0);
-      const download = await ask(withTaxId(DOWNLOAD, typed), fixture.venue.adminDashboard);
+      const download = await downloadFirst(typed, fixture.venue.adminDashboard);
       expect(download.status).toBe(200);
       const files = unzipSync(new Uint8Array(await download.arrayBuffer()));
       const exported = JSON.parse(strFromU8(files["invoices.json"]!)) as typeof found;
@@ -425,7 +469,7 @@ describe("both routes", () => {
     ) =>
       route === SEARCH
         ? lookup(value, cookie, query, patch)
-        : ask(query ? DOWNLOAD + query : withTaxId(DOWNLOAD, value), cookie, patch);
+        : downloadFirst(value, cookie, patch, query);
     // A number on invoices and a valid one on none: a refused caller gets one answer for both,
     // and nothing is read or rendered for them.
     for (const taxId of ["12345678Z", UNKNOWN_VALID])
@@ -510,28 +554,26 @@ describe("both routes", () => {
 });
 
 describe("the invoice customer download", () => {
-  it.each(["", "?taxId=ES", "?taxId=12345678%C3%91", "?taxId=B12345678", "?taxId=ESES12345678Z"])(
-    `refuses an administrator's tax number %s at download, keeping it out of the log`,
-    async (query) => {
-      await refused(await ask(`${DOWNLOAD}${query}`, fixture.venue.adminDashboard), 400, {
-        code: "management.request_invalid",
-        params: { field: "taxId" },
-      });
-      expect(logger.mock.calls).toEqual([
-        ["warn", "management.request_invalid", { field: "taxId", requestId: undefined }],
-      ]);
-    },
-  );
+  it.each([
+    {},
+    { text: "ES", groupId: "x" },
+    { text: "guest@example.org" },
+    { text: "guest@example.org", groupId: 42 },
+  ])("refuses an invalid selection without logging it", async (body) => {
+    await refused(await postDownload(body), 400, {
+      code: "management.request_invalid",
+      params: { field: "query" },
+    });
+    expect(logger.mock.calls).toEqual([
+      ["warn", "management.request_invalid", { field: "query", requestId: undefined }],
+    ]);
+  });
 
   it("answers a number on no invoice as a missing customer", async () => {
-    await refused(
-      await ask(withTaxId(DOWNLOAD, UNKNOWN_VALID), fixture.venue.adminDashboard),
-      404,
-      {
-        code: "invoice_customer.not_found",
-        params: {},
-      },
-    );
+    await refused(await downloadFirst(UNKNOWN_VALID, fixture.venue.adminDashboard), 404, {
+      code: "invoice_customer.not_found",
+      params: {},
+    });
   });
 
   it("changes no row, not the administrator's last-seen time nor a waiting change", async () => {
@@ -554,9 +596,9 @@ describe("the invoice customer download", () => {
     const before = lastSeen();
     const changesBefore = changes();
     expect((await lookup("12345678Z", admin.cookie)).status).toBe(200);
-    const download = await ask(withTaxId(DOWNLOAD, "12345678Z"), admin.cookie);
+    const download = await downloadFirst("12345678Z", admin.cookie);
     expect(download.status).toBe(200);
-    expect(Object.keys(unzipSync(new Uint8Array(await download.arrayBuffer())))).toHaveLength(5);
+    expect(Object.keys(unzipSync(new Uint8Array(await download.arrayBuffer())))).toHaveLength(6);
     expect(lastSeen()).toBe(before);
     expect(changes()).toBe(changesBefore);
     expect(suite.db.all(sql`select id from change_log where id = 'ic1'`)).toEqual([{ id: "ic1" }]);
@@ -569,7 +611,7 @@ describe("the invoice customer download", () => {
   ] as const) {
     it(`writes the README in the venue's language (${venueLocale})`, async () => {
       const text = await readme(
-        await ask(withTaxId(DOWNLOAD, "12345678Z"), fixture.venue.adminDashboard, { venueLocale }),
+        await downloadFirst("12345678Z", fixture.venue.adminDashboard, { venueLocale }),
       );
       expect(text.split("\n")[0]).toBe(
         PERSONAL_DATA_README_WORDS[language].title.replace("{venue}", "Tarjetas SL"),
@@ -579,7 +621,7 @@ describe("the invoice customer download", () => {
 
   it("writes the README in the venue's language, not the administrator's saved one", async () => {
     const text = await readme(
-      await ask(withTaxId(DOWNLOAD, "12345678Z"), fixture.people.otherAdminDashboard, {
+      await downloadFirst("12345678Z", fixture.people.otherAdminDashboard, {
         venueLocale: "en-GB",
       }),
     );
@@ -596,11 +638,7 @@ describe("the invoice customer download", () => {
       });
       return stubPdf();
     };
-    await refused(
-      await ask(withTaxId(DOWNLOAD, "12345678Z"), admin.cookie, { render }),
-      403,
-      notPermitted,
-    );
+    await refused(await downloadFirst("12345678Z", admin.cookie, { render }), 403, notPermitted);
   });
 
   it("checks again after the PDFs, and sends nothing to an admin disabled meanwhile", async () => {
@@ -614,7 +652,7 @@ describe("the invoice customer download", () => {
       });
       return stubPdf();
     };
-    await refused(await ask(withTaxId(DOWNLOAD, "12345678Z"), admin.cookie, { render }), 403, {
+    await refused(await downloadFirst("12345678Z", admin.cookie, { render }), 403, {
       code: "person.suspended",
       params: { personId: admin.id },
     });
@@ -626,46 +664,36 @@ describe("the invoice customer download", () => {
       await withTransaction(suite.db, (tx) => endManagementSession(tx, admin.token, "signed_out"));
       return stubPdf();
     };
-    await refused(
-      await ask(withTaxId(DOWNLOAD, "12345678Z"), admin.cookie, { render }),
-      401,
-      sessionRequired,
-    );
+    await refused(await downloadFirst("12345678Z", admin.cookie, { render }), 401, sessionRequired);
   });
 
   it("checks again once the ZIP is built, and sends nothing once the session ended while zipping", async () => {
     const admin = await ownAdmin();
     duringZip.run = () =>
       withTransaction(suite.db, (tx) => endManagementSession(tx, admin.token, "signed_out"));
-    await refused(await ask(withTaxId(DOWNLOAD, "12345678Z"), admin.cookie), 401, sessionRequired);
+    await refused(await downloadFirst("12345678Z", admin.cookie), 401, sessionRequired);
   });
 });
 
 describe("foreign identity query", () => {
   it.each(ROUTES)("refuses malformed identity metadata at %s", async (route) => {
-    for (const [query, field] of [
-      ["taxId=Ab-09&identifierType=passport", "identifierCountryCode"],
-      ["taxId=Ab-09&identifierCountryCode=FR", "identifierType"],
-      ["taxId=Ab-09&identifierType=unknown&identifierCountryCode=FR", "identifierType"],
-      ["taxId=Ab-09&identifierType=passport&identifierCountryCode=ZZ", "identifierCountryCode"],
-      ["taxId=%20%20&identifierType=passport&identifierCountryCode=FR", "taxId"],
-      [
-        "taxId=Ab-09&identifierType=passport&identifierType=passport&identifierCountryCode=FR",
-        "query",
-      ],
-      [
-        "taxId=Ab-09&identifierType=passport&identifierCountryCode=FR&identifierCountryCode=FR",
-        "query",
-      ],
+    for (const query of [
+      "taxId=Ab-09&identifierType=passport",
+      "taxId=Ab-09&identifierCountryCode=FR",
+      "taxId=Ab-09&identifierType=unknown&identifierCountryCode=FR",
+      "taxId=Ab-09&identifierType=passport&identifierCountryCode=ZZ",
+      "taxId=%20%20&identifierType=passport&identifierCountryCode=FR",
+      "taxId=Ab-09&identifierType=passport&identifierType=passport&identifierCountryCode=FR",
+      "taxId=Ab-09&identifierType=passport&identifierCountryCode=FR&identifierCountryCode=FR",
     ]) {
       await refused(
         route === SEARCH
           ? await lookup("Ab-09", undefined, "?" + query)
-          : await ask(`${route}?${query}`, fixture.venue.adminDashboard),
+          : await postDownload({ text: "Ab-09", groupId: "x" }, undefined, {}, "?" + query),
         400,
         {
           code: "management.request_invalid",
-          params: { field: route === SEARCH ? "query" : field },
+          params: { field: "query" },
         },
       );
     }

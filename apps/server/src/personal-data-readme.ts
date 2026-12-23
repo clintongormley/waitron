@@ -59,7 +59,7 @@ export interface InvoiceCustomerReadmeInput {
   readonly language: OutputLanguage;
   /** `taxpayer.legal_name`, or null when there is no taxpayer row. */
   readonly venue: string | null;
-  /** The name on the customer's newest invoice. */
+  readonly files?: readonly string[];
   readonly customer: string;
   /** YYYY-MM-DD, the venue's date. */
   readonly date: string;
@@ -74,25 +74,24 @@ export function invoiceCustomerReadme(input: InvoiceCustomerReadmeInput): string
   const w = PERSONAL_DATA_README_WORDS[input.language];
   const own = INVOICE_CUSTOMER_README_WORDS[input.language];
   const venue = input.venue ?? w.unnamedVenue;
+  const invoices = input.files?.includes("invoices.json") ?? true;
+  const details = input.files?.includes("customer.json");
   const lines: string[] = [
     fillTemplate(w.title, { venue }),
     fillTemplate(w.prepared, { name: input.customer, date: input.date }),
     "",
     w.filesHeading,
-    `- invoices.json: ${own.holds} ${own.use}`,
-    `- invoices/: ${own.pdfs}`,
-    w.machineReadable,
-    own.notFound,
-    "",
-    w.originHeading,
-    own.origin,
-    "",
-    w.sentToHeading,
-    `- ${w.backup}`,
   ];
+  if (details) lines.push(`- customer.json: ${own.details}`);
+  if (invoices) lines.push(`- invoices.json: ${own.holds} ${own.use}`, `- invoices/: ${own.pdfs}`);
+  lines.push(w.machineReadable, own.notFound, "", w.originHeading);
+  if (invoices) lines.push(own.origin);
+  if (details) lines.push(own.detailsOrigin);
+  lines.push("", w.sentToHeading, `- ${w.backup}`);
   if (input.anyTaxRecord) lines.push(`- ${own.taxRecord}`);
   if (input.anyEmail) lines.push(`- ${own.email}`);
-  lines.push("", w.keptHeading, ...own.kept.map((s) => `- ${s}`));
+  lines.push("", w.keptHeading);
+  if (invoices) lines.push(...own.kept.map((s) => `- ${s}`));
   lines.push(`- ${w.decides}`, "", w.rightsHeading, w.rights);
   lines.push(askLine(w, venue, input.privacyNoticeUrl));
   return `${lines.join("\n")}\n`;

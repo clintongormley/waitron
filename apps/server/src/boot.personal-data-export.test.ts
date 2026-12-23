@@ -220,12 +220,16 @@ describe("the personal-data downloads in a real start", () => {
 
       const invoiceCustomers = `http://127.0.0.1:${httpPort()}/management-api/invoice-customers/personal-data`;
       const search = (value: string) => ({ method: "POST", body: JSON.stringify(value) });
-      const download = `${invoiceCustomers}/export?taxId=12345678Z`;
+      const download = `${invoiceCustomers}/export`;
+      const selection = {
+        method: "POST",
+        body: JSON.stringify({ text: "12345678Z", groupId: "missing" }),
+      };
       const adminCookie = { cookie: `${MANAGEMENT_COOKIE}=${adminSession.token}` };
       const found = await fetch(invoiceCustomers, { ...search("12345678Z"), headers: adminCookie });
       expect(found.status).toBe(200);
       expect(await found.json()).toEqual({ customers: [] });
-      const missing = await fetch(download, { headers: adminCookie });
+      const missing = await fetch(download, { ...selection, headers: adminCookie });
       expect(missing.status).toBe(404);
       expect(await missing.json()).toEqual({
         error: { code: "invoice_customer.not_found", params: {} },
@@ -233,7 +237,7 @@ describe("the personal-data downloads in a real start", () => {
       const managerCookie = { cookie: `${MANAGEMENT_COOKIE}=${managerSession.token}` };
       for (const [target, init] of [
         [invoiceCustomers, search("12345678Z")],
-        [download, {}],
+        [download, selection],
       ] as const) {
         const managerRefused = await fetch(target, { ...init, headers: managerCookie });
         expect(managerRefused.status).toBe(403);

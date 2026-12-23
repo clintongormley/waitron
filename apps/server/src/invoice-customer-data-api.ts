@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
-import { recipientIdentifierResult } from "@waitron/country-packs";
-import type { RecipientIdentifier } from "@waitron/country-packs";
+import { jsonFile } from "@waitron/module";
 import "./errors.js";
 import { setImmediate as nextTurn } from "node:timers/promises";
 import { bodyLimit } from "hono/body-limit";
@@ -15,11 +14,9 @@ import { readJsonBody, requireManagementSession } from "@waitron/server-kit";
 import { archiveFileName, zipArchiveInTurns } from "./download-archive.js";
 import {
   buildInvoiceCustomerFiles,
-  findInvoiceCustomerSales,
   findInvoiceCustomers,
   type InvoiceCustomerFilesDeps,
 } from "./invoice-customer-data.js";
-import { requiredInvoiceTaxId } from "./invoice-customer-tax-id.js";
 import type { Logger } from "./logger.js";
 import { venuePlace, withPersonalDataErrors } from "./personal-data-export-api.js";
 import { outputLanguage } from "./i18n/output-language.js";
@@ -46,28 +43,22 @@ function groupId(group: Awaited<ReturnType<typeof findInvoiceCustomers>>[number]
   return createHash("sha256").update(JSON.stringify(group)).digest("hex");
 }
 
-function queriedIdentifier(c: Context): RecipientIdentifier {
-  const query = new URL(c.req.url).searchParams;
-  const keys = [...query.keys()];
-  const accepted = ["taxId", "identifierType", "identifierCountryCode"];
-  if (
-    keys.some((key) => !accepted.includes(key)) ||
-    accepted.some((key) => query.getAll(key).length > 1)
-  )
-    throw new AppError("management.request_invalid", { field: "query" });
-  if (!query.has("identifierType") && !query.has("identifierCountryCode")) {
-    return { taxId: requiredInvoiceTaxId(query.get("taxId") ?? undefined) };
-  }
-  const input = {
-    taxId: query.get("taxId"),
-    ...(query.has("identifierType") ? { identifierType: query.get("identifierType") } : {}),
-    ...(query.has("identifierCountryCode")
-      ? { identifierCountryCode: query.get("identifierCountryCode") }
-      : {}),
+function validText(input: unknown): input is string {
+  return (
+    typeof input === "string" &&
+    [...input.replace(/\s/gu, "")].length >= 3 &&
+    !input.includes("\0") &&
+    input.indexOf("@") === input.lastIndexOf("@")
+  );
+}
+
+function details(group: Awaited<ReturnType<typeof findInvoiceCustomers>>[number]) {
+  return {
+    ...group.identity,
+    ...("payments" in group ? { payments: group.payments } : {}),
+    ...("orders" in group ? { orders: group.orders } : {}),
+    ...("receipts" in group ? { receipts: group.receipts } : {}),
   };
-  const checked = recipientIdentifierResult(input);
-  if (!checked.valid) throw new AppError("management.request_invalid", { field: checked.field });
-  return checked.value;
 }
 
 export function mountInvoiceCustomerDataApi(
@@ -98,13 +89,7 @@ export function mountInvoiceCustomerDataApi(
         await authorize(token);
         if (new URL(c.req.url).search)
           throw new AppError("management.request_invalid", { field: "query" });
-        if (
-          typeof input !== "string" ||
-          [...input.replace(/\s/gu, "")].length < 3 ||
-          input.includes("\0") ||
-          input.indexOf("@") !== input.lastIndexOf("@")
-        )
-          throw new AppError("management.request_invalid", { field: "taxId" });
+        if (!validText(input)) throw new AppError("management.request_invalid", { field: "taxId" });
         const state = deps.searchState();
         if (state !== "ready") return { state };
         const { timeZone } = await resolveVenueClock(tx, deps.tradingContext.nodeId);
@@ -113,10 +98,7 @@ export function mountInvoiceCustomerDataApi(
         return {
           customers: groups.map((group) => ({
             groupId: groupId(group),
-            ...group.identity,
-            ...("payments" in group ? { payments: group.payments } : {}),
-            ...("orders" in group ? { orders: group.orders } : {}),
-            ...("receipts" in group ? { receipts: group.receipts } : {}),
+            ...details(group),
             invoices: group.sales.map(({ invoice, saleId, issuedAt, name, total }) => ({
               invoice,
               saleId,
@@ -136,64 +118,97 @@ export function mountInvoiceCustomerDataApi(
     lookup(c, false),
   );
 
-  app.get(DOWNLOAD_PATH, (c) =>
+  const download = (c: Context, oversized: boolean) =>
     withPersonalDataErrors(c, log, async () => {
       refuseOnMirror();
       const token = requireManagementSession(c);
+      const input = oversized ? null : await readJsonBody<{ text?: unknown; groupId?: unknown }>(c);
+      const selected = async () => {
+        if (
+          new URL(c.req.url).search ||
+          !validText(input?.text) ||
+          typeof input.groupId !== "string" ||
+          Object.keys(input).length !== 2
+        )
+          throw new AppError("management.request_invalid", { field: "query" });
+        const groups =
+          deps.searchState() === "ready" ? await findInvoiceCustomers(tx, input.text) : [];
+        const group = groups.length <= 50 && groups.find((row) => groupId(row) === input.groupId);
+        if (!group) throw new AppError("invoice_customer.not_found", {});
+        return group;
+      };
       const at = (deps.now ?? (() => new Date()))();
-      const first = await deps.db.withWriteLock(async () => {
+      const first = await tx.withWriteLock(async () => {
         const { authorizedBy } = await authorize(token);
-        const identity = queriedIdentifier(c);
+        const group = await selected();
         const place = await venuePlace(tx);
         const taxpayer = await readTaxpayer(tx);
         const privacyNoticeUrl = (await readPrivacyContact(tx))?.privacyNoticeUrl ?? null;
-        const sales = await findInvoiceCustomerSales(tx, identity.taxId, identity);
-        return { authorizedBy, taxId: identity.taxId, place, taxpayer, privacyNoticeUrl, sales };
+        return { authorizedBy, group, place, taxpayer, privacyNoticeUrl };
       });
-      const newest = first.sales.at(-1);
-      if (newest === undefined) throw new AppError("invoice_customer.not_found", {});
+      const { identity, sales } = first.group;
+      const customer =
+        "email" in identity
+          ? "name" in identity
+            ? identity.name
+            : identity.email
+          : sales[0]!.name;
       await nextTurn();
-      const built = await buildInvoiceCustomerFiles(
-        {
-          db: deps.db,
-          backend: deps.backend,
-          tradingContext: deps.tradingContext,
-          log,
-          render: deps.render,
-          readDocument: deps.readDocument,
-        },
-        first.taxId,
-        first.sales,
-      );
+      const built =
+        "taxId" in identity
+          ? await buildInvoiceCustomerFiles(
+              {
+                db: deps.db,
+                backend: deps.backend,
+                tradingContext: deps.tradingContext,
+                log,
+                render: deps.render,
+                readDocument: deps.readDocument,
+              },
+              identity.taxId,
+              sales.toReversed(),
+            )
+          : { files: [], anyTaxRecord: false, anyEmail: false };
+      const extra = "email" in identity || "receipts" in first.group;
+      const files = extra
+        ? [
+            jsonFile("customer.json", {
+              ...details(first.group),
+              invoices: sales.map((sale) => sale.invoice),
+            }),
+            ...built.files,
+          ]
+        : built.files;
       const readme = invoiceCustomerReadme({
         // A customer has no saved language, so the venue's (decision 10).
         language: outputLanguage(resolveActiveLocale(null, deps.venueLocale)),
         venue: first.taxpayer?.legalName ?? null,
-        customer: newest.name,
+        customer,
         date: civilDateOf(at, first.place.timeZone),
         ...(first.privacyNoticeUrl === null ? {} : { privacyNoticeUrl: first.privacyNoticeUrl }),
         anyTaxRecord: built.anyTaxRecord,
-        anyEmail: built.anyEmail,
+        files: files.map((file) => file.name),
+        anyEmail: built.anyEmail || "receipts" in first.group,
       });
-      const body = await zipArchiveInTurns(
-        [{ name: "README.txt", content: readme }, ...built.files],
-        at,
-      );
-      // Building and zipping outlive the first turn, so authority is checked again once the ZIP
-      // is whole, and nothing yields between that check and the answer.
+      const body = await zipArchiveInTurns([{ name: "README.txt", content: readme }, ...files], at);
+      // Both the session and the selected records can change while the ZIP is built.
       await deps.db.withWriteLock(async () => {
+        refuseOnMirror();
         const again = await authorize(token);
         if (again.authorizedBy !== first.authorizedBy)
           throw new Error("invoice customer authorisation named a different person after building");
+        await selected();
       });
       c.header("Content-Type", "application/zip");
       c.header(
         "Content-Disposition",
-        `attachment; filename="${archiveFileName(newest.name, at, first.place.timeZone)}"`,
+        `attachment; filename="${archiveFileName(customer, at, first.place.timeZone)}"`,
       );
       c.header("Cache-Control", "no-store");
       c.header("X-Content-Type-Options", "nosniff");
       return c.body(body);
-    }),
+    });
+  app.post(DOWNLOAD_PATH, bodyLimit({ maxSize: 8192, onError: (c) => download(c, true) }), (c) =>
+    download(c, false),
   );
 }

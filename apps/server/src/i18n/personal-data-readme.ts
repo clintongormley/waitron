@@ -752,6 +752,8 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
 
 /** The invoice-customer download's own lines; the shared ones come from `PERSONAL_DATA_README_WORDS`. */
 export interface InvoiceCustomerReadmeWords {
+  readonly details: string;
+  readonly detailsOrigin: string;
   readonly holds: string;
   readonly use: string;
   readonly pdfs: string;
@@ -763,12 +765,16 @@ export interface InvoiceCustomerReadmeWords {
 }
 
 const catalanInvoiceCustomer: InvoiceCustomerReadmeWords = {
+  details:
+    "les teves dades de contacte i els detalls de la comanda, el pagament o l’enviament del rebut que figuren en aquesta còpia.",
+  detailsOrigin:
+    "El local va registrar aquestes dades en rebre la comanda, tramitar el pagament o enviar el rebut.",
   holds:
-    "les factures completes que el local va emetre al teu NIF: de cadascuna, el número, quan es va emetre, el nom, el NIF, el país i l’adreça que hi consten, el total, la còpia en PDF d’aquesta descàrrega, si el servidor Waitron del local en guarda un registre fiscal, i totes les adreces de correu a les quals es va enviar o es va intentar enviar, amb quan es va demanar l’enviament, si va sortir i quan, i el resultat registrat de cada intent i quan.",
+    "les factures completes al teu nom, amb el número, la data, les dades del destinatari, el total, el PDF, l’indicador de registre fiscal i els intents d’enviament a les adreces originals.",
   use: "Es guarda perquè una factura ha d’identificar el destinatari i el local ha de conservar una còpia de cada factura que emet.",
   pdfs: "una còpia en PDF de cadascuna d’aquestes factures, marcada com a còpia.",
   notFound:
-    "Aquesta còpia conté les teves factures completes i un registre de cada intent d’enviar-les per correu. El servidor Waitron del local també guarda les dades que el personal va escriure per a una factura en el mateix compte i en els registres d’impressió; demana-les al local. Qualsevol altra dada teva que tingui el local, com una reserva o una factura que vas enviar al local, no és en aquesta còpia; demana-la al local.",
+    "Aquesta còpia només inclou els registres seleccionats. No inclou les dades del compte ni els registres d’impressió.",
   origin:
     "El personal del local va introduir el teu nom, el teu NIF i la teva adreça quan vas demanar una factura completa; la resta es va registrar en emetre i enviar cada factura.",
   taxRecord:
@@ -783,12 +789,16 @@ const catalanInvoiceCustomer: InvoiceCustomerReadmeWords = {
 
 export const INVOICE_CUSTOMER_README_WORDS: Record<OutputLanguage, InvoiceCustomerReadmeWords> = {
   en: {
+    details:
+      "your contact details and the order, payment or receipt delivery details in this copy.",
+    detailsOrigin:
+      "The venue recorded these details when taking the order, processing the payment or sending the receipt.",
     holds:
-      "the full invoices the venue issued to your tax number: for each one, its number, when it was issued, the name, tax number, country and address on it, its total, the PDF copy in this download, whether the box keeps a tax record of it, and every address the box emailed it to or tried to, with when the email was asked for, whether it went and when, and the result recorded for each attempt and when.",
+      "your full invoices, including the number, issue time, customer details, total, PDF file name, tax record indicator and email attempts to the original addresses.",
     use: "Kept because an invoice must name its customer and the venue must keep a copy of each invoice it issues.",
     pdfs: "a copy of each of those invoices as a PDF, marked as a copy.",
     notFound:
-      "This copy holds your full invoices and a record of every attempt to email them. The box also keeps the details staff typed for an invoice on the bill itself and in printer records; ask the venue for those. Anything else the venue holds about you, such as a booking or an invoice you sent the venue, is not in this copy; ask the venue for it.",
+      "This copy covers only the selected records. It leaves out details stored on the bill and in printer records.",
     origin:
       "Staff at the venue entered your name, tax number and address when you asked for a full invoice; the rest was recorded as each invoice was issued and sent.",
     taxRecord:
@@ -800,12 +810,16 @@ export const INVOICE_CUSTOMER_README_WORDS: Record<OutputLanguage, InvoiceCustom
     ],
   },
   "gl-ES": {
+    details:
+      "os teus datos de contacto e os detalles do pedido, do pagamento ou do envío do recibo que figuran nesta copia.",
+    detailsOrigin:
+      "O local rexistrou estes datos ao recibir o pedido, tramitar o pagamento ou enviar o recibo.",
     holds:
-      "as facturas completas que o local emitiu co teu NIF. Para cada unha figuran o número, cando se emitiu, o nome, o NIF, o país e o enderezo que constan nela, o total, a copia en PDF desta descarga, se o servidor garda un rexistro fiscal dela e todos os enderezos de correo aos que a enviou ou tentou enviala. Indica cando se pediu o envío, se se enviou e cando, e o resultado e a hora de cada intento.",
+      "as facturas completas ao teu nome, co número, a data, os datos do destinatario, o total, o PDF, o indicador de rexistro fiscal e os intentos de envío aos enderezos orixinais.",
     use: "O local conserva estes datos porque a factura debe identificar o cliente e o local debe gardar unha copia de cada factura que emite.",
     pdfs: "unha copia en PDF de cada unha desas facturas, marcada como copia.",
     notFound:
-      "Esta copia contén as túas facturas completas e o rexistro de cada intento de envialas por correo. O servidor tamén garda os datos que o persoal introduciu para a factura na propia conta e nos rexistros de impresión. Pídellos ao local. Esta copia non inclúe outros datos que o local teña sobre ti, como unha reserva ou unha factura que lle enviaches. Pídellos ao local.",
+      "Esta copia só inclúe os rexistros seleccionados. Non inclúe os datos da conta nin os rexistros de impresión.",
     origin:
       "O persoal do local introduciu o teu nome, NIF e enderezo cando pediches unha factura completa. O resto rexistrouse ao emitir e enviar cada factura.",
     taxRecord:
@@ -818,12 +832,16 @@ export const INVOICE_CUSTOMER_README_WORDS: Record<OutputLanguage, InvoiceCustom
     ],
   },
   es: {
+    details:
+      "tus datos de contacto y los detalles del pedido, del pago o del envío del recibo que figuran en esta copia.",
+    detailsOrigin:
+      "El local registró estos datos al recibir el pedido, tramitar el pago o enviar el recibo.",
     holds:
-      "las facturas completas que el local emitió a tu NIF: de cada una, su número, cuándo se emitió, el nombre, el NIF, el país y la dirección que lleva, su total, la copia en PDF de esta descarga, si el servidor Waitron del local guarda un registro fiscal de ella, y todas las direcciones de correo a las que se envió o se intentó enviar, con cuándo se pidió el envío, si salió y cuándo, y el resultado registrado de cada intento y cuándo.",
+      "las facturas completas a tu nombre, con el número, la fecha, los datos del destinatario, el total, el PDF, el indicador de registro fiscal y los intentos de envío a las direcciones originales.",
     use: "Se guarda porque una factura debe identificar a su destinatario y el local debe conservar una copia de cada factura que emite.",
     pdfs: "una copia en PDF de cada una de esas facturas, marcada como copia.",
     notFound:
-      "Esta copia contiene tus facturas completas y un registro de cada intento de enviarlas por correo. El servidor Waitron del local también guarda los datos que el personal escribió para una factura en la propia cuenta y en los registros de impresión; pídeselos al local. Cualquier otro dato tuyo que tenga el local, como una reserva o una factura que enviaste al local, no está en esta copia; pídeselo al local.",
+      "Esta copia solo incluye los registros seleccionados. No incluye los datos de la cuenta ni los registros de impresión.",
     origin:
       "El personal del local introdujo tu nombre, tu NIF y tu dirección cuando pediste una factura completa; el resto se registró al emitir y enviar cada factura.",
     taxRecord:
@@ -838,11 +856,15 @@ export const INVOICE_CUSTOMER_README_WORDS: Record<OutputLanguage, InvoiceCustom
   "ca-ES": catalanInvoiceCustomer,
   "ca-ES-valencia": {
     ...catalanInvoiceCustomer,
+    details:
+      "les teues dades de contacte i els detalls de la comanda, el pagament o l’enviament del rebut que figuren en esta còpia.",
+    detailsOrigin:
+      "El local va registrar estes dades en rebre la comanda, tramitar el pagament o enviar el rebut.",
     holds:
-      "les factures completes que el local va emetre al teu NIF: de cada una, el número, quan es va emetre, el nom, el NIF, el país i l’adreça que hi consten, el total, la còpia en PDF d’esta descàrrega, si el servidor Waitron del local en guarda un registre fiscal, i totes les adreces de correu a les quals es va enviar o es va intentar enviar, amb quan es va demanar l’enviament, si va eixir i quan, i el resultat registrat de cada intent i quan.",
+      "les factures completes al teu nom, amb el número, la data, les dades del destinatari, el total, el PDF, l’indicador de registre fiscal i els intents d’enviament a les adreces originals.",
     pdfs: "una còpia en PDF de cada una d’estes factures, marcada com a còpia.",
     notFound:
-      "Esta còpia conté les teues factures completes i un registre de cada intent d’enviar-les per correu. El servidor Waitron del local també guarda les dades que el personal va escriure per a una factura en el mateix compte i en els registres d’impressió; demana-les al local. Qualsevol altra dada teua que tinga el local, com una reserva o una factura que vas enviar al local, no és en esta còpia; demana-la al local.",
+      "Esta còpia només inclou els registres seleccionats. No inclou les dades del compte ni els registres d’impressió.",
     origin:
       "El personal del local va introduir el teu nom, el teu NIF i la teua adreça quan vas demanar una factura completa; la resta es va registrar en emetre i enviar cada factura.",
     taxRecord:

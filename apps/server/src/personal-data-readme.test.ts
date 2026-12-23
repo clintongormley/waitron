@@ -531,15 +531,29 @@ const INVOICE_EMAIL =
   "- Invoices emailed to you are sent through the email service the venue set up.";
 
 describe("invoiceCustomerReadme", () => {
+  it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
+    "describes the selected files in %s",
+    (language) => {
+      const input = { ...jordi, language, anyEmail: false, anyTaxRecord: false };
+      const guest = invoiceCustomerReadme({ ...input, files: ["customer.json"] });
+      expect(guest).toContain("- customer.json: ");
+      expect(guest).not.toContain("invoices/");
+      expect(guest).not.toContain("invoices.json");
+      const both = invoiceCustomerReadme({ ...input, files: ["customer.json", "invoices.json"] });
+      expect(both).toContain("- customer.json: ");
+      expect(both).toContain("- invoices.json: ");
+    },
+  );
+
   it("writes every section in English", () => {
     expect(invoiceCustomerReadme(jordi)).toBe(`Your data held by Example Bar S.L.
 Prepared for Jordi Puig on 2026-10-26.
 
 What each file holds
-- invoices.json: the full invoices the venue issued to your tax number: for each one, its number, when it was issued, the name, tax number, country and address on it, its total, the PDF copy in this download, whether the box keeps a tax record of it, and every address the box emailed it to or tried to, with when the email was asked for, whether it went and when, and the result recorded for each attempt and when. Kept because an invoice must name its customer and the venue must keep a copy of each invoice it issues.
+- invoices.json: your full invoices, including the number, issue time, customer details, total, PDF file name, tax record indicator and email attempts to the original addresses. Kept because an invoice must name its customer and the venue must keep a copy of each invoice it issues.
 - invoices/: a copy of each of those invoices as a PDF, marked as a copy.
 ${MACHINE}
-This copy holds your full invoices and a record of every attempt to email them. The box also keeps the details staff typed for an invoice on the bill itself and in printer records; ask the venue for those. Anything else the venue holds about you, such as a booking or an invoice you sent the venue, is not in this copy; ask the venue for it.
+This copy covers only the selected records. It leaves out details stored on the bill and in printer records.
 
 Where it came from
 Staff at the venue entered your name, tax number and address when you asked for a full invoice; the rest was recorded as each invoice was issued and sent.
