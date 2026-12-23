@@ -911,3 +911,53 @@ it("pages a whole address across receipt downloads while refusing a broad fragme
   });
   expect(contents).not.toContain("frequent-1");
 });
+
+it("ranks the latest linked invoice and the latest receipt request before cutting a page", async () => {
+  const db = suite.db;
+  const text = "boundary@site.test";
+  const [named] = await db.select().from(sales).where(eq(sales.id, fixture.sales.j1));
+  const [receipt] = await db.select().from(sales).where(eq(sales.id, fixture.sales.s1));
+  const deliver = (saleId: string, createdAt: string, generation = 1) =>
+    db.insert(invoiceDeliveries).values({
+      saleId,
+      personId: fixture.venue.operatorId,
+      recipient: text,
+      createdAt,
+      generation,
+      requestKey: saleId + "-" + generation,
+      medium: "email",
+      designation: generation === 1 ? "original" : "duplicate",
+      status: "failed",
+    });
+  for (let i = 0; i < 53; i++) {
+    const id = "boundary-" + i;
+    const issuedAt = new Date(Date.UTC(2026, 11, 1, 0, i)).toISOString();
+    await db.insert(sales).values({
+      ...(i === 0 || i === 52 ? named! : receipt!),
+      id,
+      issuedAt,
+      workingOrderId: null,
+      invoiceNumber: 920000 + i,
+    });
+    if (i !== 52) await deliver(id, issuedAt);
+    if (i === 2) {
+      await deliver("boundary-1", "2026-12-01T00:53:00.000Z", 2);
+      expect
+        .soft(await (await lookup(text)).json())
+        .toMatchObject({ customers: { 0: { receipts: [{ saleId: "boundary-1" }] } } });
+    }
+  }
+  const first = (await (await lookup(text)).json()) as { customers: unknown[]; nextPage: number };
+  expect(first.customers.slice(0, 3)).toMatchObject([
+    { receipts: [{ saleId: "boundary-1" }] },
+    { invoices: { 0: { saleId: "boundary-52" } } },
+    { receipts: [{ saleId: "boundary-51" }] },
+  ]);
+  const last = (await (await lookup({ text, page: first.nextPage })).json()) as {
+    customers: unknown[];
+  };
+  expect(last.customers).toMatchObject([
+    { receipts: [{ saleId: "boundary-3" }] },
+    { receipts: [{ saleId: "boundary-2" }] },
+  ]);
+});
