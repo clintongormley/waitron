@@ -2,7 +2,7 @@ import { html, nothing, type TemplateResult } from "lit";
 import { fill, t } from "../i18n/t.js";
 import type { TillBillPayDialog } from "./bill-pay-dialog.js";
 import { separateBillLabel } from "./bill-payments-list.js";
-import { ignoreEarlyPress, ignoreHeldKey } from "./reason-steps.js";
+import { ignoreEarlyPress } from "./reason-steps.js";
 
 export function deferredButton(
   pay: TillBillPayDialog,
@@ -22,7 +22,6 @@ export function deferredButton(
     <wt-button
       variant="secondary"
       data-pay-deferred
-      @keydown=${ignoreHeldKey}
       ${ignoreEarlyPress()}
       aria-description=${reason ?? nothing}
       .disabled=${busy || reason !== null}

@@ -17,7 +17,7 @@ import { tipEntry } from "./tender-pay-tip.js";
 import type { CollectCardDetail, ConfirmPaymentDetail, TillTenderPay, View } from "./tender-pay.js";
 import "./reader-picker.js";
 import { trackDialog } from "./track-dialog.js";
-import { ignoreEarlyPress, ignoreHeldKey } from "./reason-steps.js";
+import { ignoreEarlyPress } from "./reason-steps.js";
 
 export { typedAmountEntryStyles } from "./till-amount-entry.js";
 
@@ -359,7 +359,6 @@ export class TenderPayCard {
             )
           : html`<wt-button
               class="pay-card"
-              @keydown=${ignoreHeldKey}
               ${ignoreEarlyPress()}
               variant=${this.#options.cardVariant()}
               .unavailable=${host.payQuiet || host.pending.fullyHeld}
@@ -529,7 +528,6 @@ export class TenderPayCard {
             ? nothing
             : html`<wt-button
                 class="retry"
-                @keydown=${ignoreHeldKey}
                 ${ignoreEarlyPress()}
                 variant="primary"
                 .unavailable=${host.payQuiet}
@@ -591,7 +589,6 @@ export class TenderPayCard {
       <div class="actions">
         <wt-button
           class="confirm"
-          @keydown=${ignoreHeldKey}
           ${ignoreEarlyPress()}
           variant="primary"
           .unavailable=${host.payQuiet}

@@ -3608,9 +3608,10 @@ for all dishes. Pass its ID as `currentId` to mark the selected row.
 For a reason that needs a note, it draws the same `noteField` as `fewWordsStep`.
 Pass the note, busy state, error, input callback and optional placeholder.
 
-Put `ignoreEarlyPress()` on the element around newly shown actions, as in `goStep` and Finish
-table’s footer. It ignores clicks from a pointer, Enter or Space press begun in the first 500 ms
-after the element appears. A click without a preceding press still counts.
+Put `ignoreEarlyPress()` on a newly shown button, as in Pay and refunds, or on the element around
+newly shown actions, as in `goStep` and Finish table’s footer. It ignores clicks from a pointer,
+Enter or Space press begun in the first 500 ms after the element appears. It also cancels the
+repeats of a held Enter, however long it is held. A click without a preceding press still counts.
 
 ### The approval step (till)
 

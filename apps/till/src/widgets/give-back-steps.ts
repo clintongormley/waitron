@@ -57,7 +57,7 @@ import {
   type RefundEnding,
   type RefundFoot,
 } from "./give-back-result.js";
-import { ignoreEarlyPress, ignoreHeldKey } from "./reason-steps.js";
+import { ignoreEarlyPress } from "./reason-steps.js";
 
 export type Override = OverrideConfirmDetail;
 /** One send: the rights an approver must hold before it goes, the rights to ask for if the write
@@ -255,7 +255,6 @@ export function terminalStep(
       main: html`<wt-button
         variant="primary"
         data-record
-        @keydown=${ignoreHeldKey}
         ${ignoreEarlyPress()}
         .loading=${state.sending}
         .disabled=${state.sending || missing}
@@ -576,7 +575,6 @@ export const sendAgain = (sending: boolean, resend: () => void) =>
   html`<wt-button
     variant="primary"
     data-send-again
-    @keydown=${ignoreHeldKey}
     ${ignoreEarlyPress()}
     .loading=${sending}
     .disabled=${sending}
@@ -671,7 +669,6 @@ export function doneStep(
       main: html`<wt-button
         variant="primary"
         data-check-again
-        @keydown=${ignoreHeldKey}
         ${ignoreEarlyPress()}
         .loading=${sending}
         .disabled=${sending}

@@ -178,6 +178,31 @@ it.each([
   await userEvent.click(target());
   expect(calls).toHaveLength(1);
 });
+it("takes a fresh Enter on its button, and none still held from before it had focus", async () => {
+  const el = await mount({ defaultReasonId: "house" });
+  const calls = collect(el);
+  pastEarlyPress();
+  const before = document.createElement("button");
+  before.addEventListener("click", () => button(el).focus());
+  root(el).querySelector(".body")!.append(before);
+  before.focus();
+  await userEvent.keyboard("{Enter>5/}");
+  expect(calls).toEqual([]);
+  expect(root(el).activeElement).toBe(button(el));
+  await userEvent.keyboard("{Enter}");
+  expect(calls).toHaveLength(1);
+});
+it("sends on Enter typed in the note", async () => {
+  const el = await mount();
+  const calls = collect(el);
+  await reason(el, "other");
+  await userEvent.type(
+    root(el).querySelector("wt-input")!.shadowRoot!.querySelector("input")!,
+    "cold",
+  );
+  await userEvent.keyboard("{Enter}");
+  expect(calls).toHaveLength(1);
+});
 it("names the table, action and refund amount on the approval step", async () => {
   const el = await mount({ table: "4", defaultReasonId: "house" });
   el.approval = { authorizers: [], error: null };

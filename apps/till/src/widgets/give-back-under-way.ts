@@ -62,7 +62,7 @@ import {
 } from "../state/tender-refund.js";
 import { refusalOf } from "../state/bill-payment.js";
 import { cashPayoutAmountText, cashPayoutRefusal } from "./refund-payout.js";
-import { ignoreEarlyPress, ignoreHeldKey } from "./reason-steps.js";
+import { ignoreEarlyPress } from "./reason-steps.js";
 
 export type GiveBackUnderWayApi = Pick<
   TillApi,
@@ -598,7 +598,6 @@ export class TillGiveBackUnderWay extends LitElement {
       <wt-button
         variant=${variant}
         data-choice=${name}
-        @keydown=${ignoreHeldKey}
         ${ignoreEarlyPress()}
         .disabled=${this.busy || barred}
         @click=${() => {

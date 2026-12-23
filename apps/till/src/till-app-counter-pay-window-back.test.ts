@@ -302,7 +302,15 @@ describe("till-app: Back with a window of the Counter's own payment open", () =>
 
   it.each([
     ["Cash with an amount typed, on a phone", true, {}, typeCash],
-    ["the simulated reader", false, readerTill(), (el: TillApp) => press(el, ".pay-card")],
+    [
+      "the simulated reader",
+      false,
+      readerTill(),
+      (el: TillApp) => {
+        pastEarlyPress();
+        return press(el, ".pay-card");
+      },
+    ],
   ] as const)(
     "closes %s and keeps the order being collected; the next Back returns to the Counter",
     async (_name, phone, overrides, open) => {

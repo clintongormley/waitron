@@ -9,7 +9,7 @@ import { cashRows } from "./cash-pay.js";
 import type { SimulationOutcome } from "./card-waiting.js";
 import { readerButtonLabel, type SheetView } from "./pay-equipment.js";
 import { listedCardSummary } from "./outside-card.js";
-import { ignoreEarlyPress, ignoreHeldKey } from "./reason-steps.js";
+import { ignoreEarlyPress } from "./reason-steps.js";
 
 export type PayWay = PayChoice["kind"];
 
@@ -108,7 +108,6 @@ export function billPayConfirmation(
     <wt-button
       variant="primary"
       data-pay-confirm
-      @keydown=${ignoreHeldKey}
       ${ignoreEarlyPress()}
       .loading=${view.busy}
       .disabled=${view.disabled}

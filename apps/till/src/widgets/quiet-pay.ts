@@ -16,7 +16,7 @@ import { PanelKeysFit } from "./compact-keys.js";
 import { helpBadge } from "./help-badge.js";
 import { refusalText, type PayRefusal } from "./pay-refusal.js";
 import { footLine, recoveryLink } from "./recovery-refusal.js";
-import { ignoreEarlyPress, ignoreHeldKey } from "./reason-steps.js";
+import { ignoreEarlyPress } from "./reason-steps.js";
 
 registerIcons({
   "pay-card": "M2 3h12v10H2V3zm1.5 1.5v2h9v-2h-9zm0 3.5v3.5h9V8h-9z",
@@ -356,7 +356,6 @@ export function quietZeroPay(
         .loading=${busy}
         .disabled=${busy}
         @click=${() => void confirm()}
-        @keydown=${ignoreHeldKey}
         ${ignoreEarlyPress()}
         >${t("action.confirm_payment")}</wt-button
       >
@@ -413,7 +412,6 @@ export function quietTenderActions(
       : html`<wt-button
           data-quiet-pay-card
           variant="primary"
-          @keydown=${ignoreHeldKey}
           ${ignoreEarlyPress()}
           .loading=${busy}
           .disabled=${busy || card.disabled === true}

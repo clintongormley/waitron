@@ -7,7 +7,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import { PHONE_WIDTH } from "./chooser-styles.js";
 import { trackDialog } from "./track-dialog.js";
 import { currentLocale, t } from "../i18n/t.js";
-import { ignoreEarlyPress, ignoreHeldKey } from "./reason-steps.js";
+import { ignoreEarlyPress } from "./reason-steps.js";
 
 /** What the window shows of the bill it closes. */
 export interface DeferredCloseBill {
@@ -164,7 +164,6 @@ export class TillDeferredCloseDialog extends LitElement {
         <wt-button
           variant="primary"
           data-deferred-close-confirm
-          @keydown=${ignoreHeldKey}
           ${ignoreEarlyPress()}
           .loading=${this.busy}
           .disabled=${this.busy}

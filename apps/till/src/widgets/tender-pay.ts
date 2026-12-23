@@ -65,7 +65,7 @@ import {
 } from "./tender-pay-weighed-dish.js";
 
 import type { OrderSheetInsets } from "../screens/table-action-panel-placement.js";
-import { ignoreEarlyPress, ignoreHeldKey } from "./reason-steps.js";
+import { ignoreEarlyPress } from "./reason-steps.js";
 
 /**
  * For `cash`, `amount` is the FULL operator-entered tendered amount. `card` is a manual
@@ -657,6 +657,7 @@ export class TillTenderPay extends LitElement {
     if (this.view === "card" && this.#card.tipInvalid()) this.tipEntry = "";
     this.selected = undefined;
     this.entry = "";
+
     this.refEntry = "";
     this.view = "idle";
   }
@@ -966,7 +967,6 @@ export class TillTenderPay extends LitElement {
       <div class="actions" @keydown=${(event: KeyboardEvent) => this.#onFormKey(event)}>
         <wt-button
           class="confirm"
-          @keydown=${ignoreHeldKey}
           ${ignoreEarlyPress()}
           variant="primary"
           .unavailable=${this.payQuiet}

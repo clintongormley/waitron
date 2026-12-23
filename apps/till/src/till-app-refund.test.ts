@@ -338,6 +338,7 @@ describe("A737 post-invoice refund integration", () => {
       const finish = () => inner()?.shadowRoot!.querySelector<HTMLElement>("[data-choice=finish]");
       await vi.waitFor(() => expect(finish()).toBeTruthy());
 
+      pastEarlyPress();
       await userEvent.click(page.elementLocator(finish()!));
       await vi.waitFor(() => expect(fileInvoiceCorrection).toHaveBeenCalledOnce());
       await vi.waitFor(() =>

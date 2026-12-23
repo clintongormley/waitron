@@ -62,7 +62,7 @@ import {
   readyPayReader,
   type FixedReader,
 } from "../state/pay-equipment.js";
-import { ignoreEarlyPress, ignoreHeldKey } from "./reason-steps.js";
+import { ignoreEarlyPress } from "./reason-steps.js";
 
 type Method = "card" | "cash" | "manual";
 type Field = "tendered";
@@ -696,7 +696,6 @@ export class TillPresentedPayDialog extends LitElement {
     return html`<wt-button
         variant="secondary"
         data-pay-deferred
-        @keydown=${ignoreHeldKey}
         ${ignoreEarlyPress()}
         aria-description=${reason ?? nothing}
         .disabled=${this.busy || reason !== null}
@@ -760,7 +759,6 @@ export class TillPresentedPayDialog extends LitElement {
       <wt-button
         variant="primary"
         data-presented-pay-resend
-        @keydown=${ignoreHeldKey}
         ${ignoreEarlyPress()}
         .loading=${this.busy}
         .disabled=${this.busy}

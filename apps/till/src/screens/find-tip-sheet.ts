@@ -61,7 +61,7 @@ import {
   type OverrideConfirmDetail,
   type ApproverRefusal,
 } from "../widgets/supervisor-override-dialog.js";
-import { ignoreEarlyPress, ignoreHeldKey } from "../widgets/reason-steps.js";
+import { ignoreEarlyPress } from "../widgets/reason-steps.js";
 import "@waitron/ui/src/components/wt-switch.js";
 
 type TipPayout = {
@@ -273,7 +273,6 @@ export class TipRefund {
     return html`<wt-button
       variant="primary"
       data-check-again
-      @keydown=${ignoreHeldKey}
       ${ignoreEarlyPress()}
       .loading=${this.busy}
       .disabled=${this.busy}
@@ -466,7 +465,6 @@ export function tipSheet(
       .loading=${refund?.sending(cash) ?? false}
       ?disabled=${busy}
       @click=${() => refund?.start(parts)}
-      @keydown=${ignoreHeldKey}
       ${ignoreEarlyPress()}
       >${fill(t(cash ? "give_back.uw_cash" : "give_back.uw_card_any"), { amount })}</wt-button
     >`;
