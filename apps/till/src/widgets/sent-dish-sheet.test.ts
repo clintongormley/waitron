@@ -77,6 +77,16 @@ it("shows Online for a guest dish even when a waiter sent the course", () => {
   expect(facts(guest, true).getAttribute("caption")).toMatch(/^Sent .* · Online$/);
 });
 
+it("keeps both takers on the kitchen question for a mixed row", () => {
+  const guest = row("l1", "Soup", "1.000", { online: true });
+  const staff = row("l2", "Soup", "1.000", { takenBy: "Alex" });
+  const group = currentGroup("g1", 1, "fired", [guest, staff], { sentBy: "Luis" });
+  const sheet = changeSheet(step(), { group, row: guest, portions: [guest, staff] });
+  expect(sheet.querySelector("wt-dish-facts")!.getAttribute("caption")).toMatch(
+    /^Sent .* · Taken by Alex · Online$/,
+  );
+});
+
 function step(over: Partial<SentChangeStep> = {}): SentChangeStep {
   return {
     ask: true,
