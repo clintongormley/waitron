@@ -5,7 +5,12 @@ import { customElement, property, state } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import { documentCountryNameFor } from "@waitron/country-packs";
 import { live } from "lit/directives/live.js";
-import { subscribeLocalDay, formatMoney, formatRecentDate } from "@waitron/shared";
+import {
+  subscribeLocalDay,
+  formatMoney,
+  formatRecentMinute,
+  formatRecentDate,
+} from "@waitron/shared";
 import {
   ChangeObserver,
   MediaQueryController,
@@ -43,6 +48,27 @@ import { countOf } from "./count-text.js";
 type FoundInvoice = InvoiceCustomerSearchDto["invoices"][number];
 const previewAddress = ({ issueDay, saleId }: Pick<FoundInvoice, "issueDay" | "saleId">) =>
   invoicePreviewAddress(issueDay, issueDay, saleId);
+type Delivery = NonNullable<InvoiceCustomerSearchDto["receipts"]>[number];
+type GuestPayment = NonNullable<InvoiceCustomerSearchDto["payments"]>[number];
+const minute = (value: string) => formatRecentMinute(value, currentLocale());
+function paymentStatus({ state }: GuestPayment) {
+  switch (state) {
+    case "initiated":
+    case "attempting":
+      return t("orders.detail.payment_state_pending");
+    case "failed":
+      return t("orders.detail.payment_state_failed");
+    case "voided":
+      return t("orders.status.voided");
+    default:
+      return t("orders.detail.payment_state_received");
+  }
+}
+function delivery({ status, sentAt }: Delivery) {
+  return status === "sent"
+    ? [t("invoice_customer.sent"), sentAt && minute(sentAt)].filter(Boolean).join(" · ")
+    : t(`orders.detail.outcome_${status === "sending" ? "queued" : status}`);
+}
 type Refusal =
   | { code: string; action: "find" }
   | { code: string; action: "download"; group: InvoiceCustomerSearchDto };
@@ -261,7 +287,7 @@ export class InvoiceCustomerDialog extends LitElement {
       : nothing;
   }
 
-  #columns(): DataTableColumn<FoundInvoice>[] {
+  #columns(deliveries: Map<string, string>): DataTableColumn<FoundInvoice>[] {
     return [
       { key: "invoice", label: t("invoice_customer.col.invoice"), cell: (row) => row.invoice },
       {
@@ -269,7 +295,12 @@ export class InvoiceCustomerDialog extends LitElement {
         label: t("invoice_customer.col.issued"),
         cell: (row) => formatRecentDate(row.issuedAt, currentLocale()),
       },
-      { key: "name", label: t("invoice_customer.col.name"), cell: (row) => row.name },
+      {
+        key: "name",
+        label: t("invoice_customer.col.name"),
+        cell: (row) =>
+          html`${row.name}${deliveries.has(row.saleId) ? html`<div>${deliveries.get(row.saleId)}</div>` : nothing}`,
+      },
       {
         key: "total",
         label: t("invoice_customer.col.total"),
@@ -300,6 +331,67 @@ export class InvoiceCustomerDialog extends LitElement {
         </div>`
       : nothing;
   }
+  #guestTable(found: InvoiceCustomerSearchDto, title: string) {
+    const order = found.orders?.[0];
+    const payment = found.payments?.[0];
+    const receipt = found.receipts?.[0];
+    const bill = order ?? payment;
+    const number = bill
+      ? fill("orders.order_number", { number: String(bill.orderNumber) })
+      : receipt!.invoice;
+    const when = order ? minute(order.wantedAt) : payment ? minute(payment.createdAt) : "";
+    const amount = payment && formatMoney(payment.amount, currentLocale());
+    const refund =
+      payment && payment.refunded !== "0.00"
+        ? fill("orders.detail.refund", { amount: formatMoney(payment.refunded, currentLocale()) })
+        : "";
+    const state = order
+      ? t(`orders.status.${order.status}`)
+      : payment
+        ? paymentStatus(payment)
+        : delivery(receipt!);
+    const document = receipt ? receipt.invoice + " · " + delivery(receipt) : "—";
+    const columns: DataTableColumn<InvoiceCustomerSearchDto>[] = [
+      {
+        key: "number",
+        label: t(bill ? "orders.col.bill" : "orders.print_document.document"),
+        cell: () =>
+          html`${number}
+            <div>${when}</div>`,
+      },
+      {
+        key: "status",
+        label: t("orders.status"),
+        cell: () =>
+          html`${state}
+            <div>${refund}</div>`,
+      },
+    ];
+    if (payment)
+      columns.push(
+        { key: "amount", label: t("sales.amount"), numeric: true, cell: () => amount! },
+        { key: "document", label: t("orders.print_document.document"), cell: () => document },
+      );
+    return html`<wt-data-table
+      aria-label=${title}
+      noMatchesMessage=${tableNoMatches()}
+      .rows=${[found]}
+      .columns=${columns}
+      .rowKey=${(row: InvoiceCustomerSearchDto) => row.groupId}
+      .phoneRow=${
+        this.#phone.matches
+          ? () => ({
+              title: number,
+              end: amount,
+              detail: phoneRowJoined(
+                [when, state, refund, payment ? document : ""].filter(Boolean),
+                " · ",
+              ),
+            })
+          : undefined
+      }
+    ></wt-data-table>`;
+  }
   #renderFound() {
     const result = this.found;
     if (!result) return nothing;
@@ -309,49 +401,74 @@ export class InvoiceCustomerDialog extends LitElement {
       return html`<div data-test="none">${emptyReadMessage(t("invoice_customer.none"))}</div>`;
     return html`${result.customers.map((found, index) => {
       const { identifierType, identifierCountryCode } = found;
+      const deliveries = new Map(
+        found.receipts?.map((row) => [
+          row.saleId,
+          [row.email, delivery(row)].filter(Boolean).join(" · "),
+        ]),
+      );
       const repeated = result.customers.some(
         (other) =>
           other !== found &&
           other.identifierType === identifierType &&
           other.identifierCountryCode === identifierCountryCode,
       );
-      const label = [
-        t(`invoice_customer.identifier.${identifierType ?? "tax-number"}`),
-        identifierCountryCode && documentCountryNameFor(identifierCountryCode, currentLocale()),
-        repeated && found.taxId,
-      ]
-        .filter(Boolean)
-        .join(" · ");
-      const count = countOf("invoice_customer.count", found.invoices.length);
+      const label = found.invoices.length
+        ? [
+            t(`invoice_customer.identifier.${identifierType ?? "tax-number"}`),
+            identifierCountryCode && documentCountryNameFor(identifierCountryCode, currentLocale()),
+            repeated && found.taxId,
+          ]
+            .filter(Boolean)
+            .join(" · ")
+        : [found.name, found.email].filter(Boolean).join(" · ");
+      const count = found.invoices.length
+        ? countOf("invoice_customer.count", found.invoices.length)
+        : t(
+            found.orders
+              ? "invoice_customer.order"
+              : found.payments
+                ? "invoice_customer.payment"
+                : "invoice_customer.document",
+          );
       const title = label + " · " + count;
       return html`<section>
         <h3>${label} · <span role="status" data-test="count">${count}</span></h3>
-        <wt-data-table
-          aria-label=${title}
-          noMatchesMessage=${tableNoMatches()}
-          .rows=${this.expanded.has(index) ? found.invoices : found.invoices.slice(0, 3)}
-          .columns=${this.#columns()}
-          .phoneRow=${
-            this.#phone.matches
-              ? (row: FoundInvoice) => ({
-                  title: row.invoice,
-                  end: formatMoney(row.total, currentLocale()),
-                  detail: phoneRowJoined(
-                    [formatRecentDate(row.issuedAt, currentLocale()), row.name],
-                    " · ",
-                  ),
-                })
-              : undefined
-          }
-          .rowKey=${(row: FoundInvoice) => row.invoice}
-          .rowHref=${this.canInspectInvoices ? previewAddress : undefined}
-          .rowClick=${
-            this.canInspectInvoices
-              ? (row: FoundInvoice) => void navigationGuardFor(window)?.write(previewAddress(row))
-              : undefined
-          }
-          .rowClickLabel=${(row: FoundInvoice) => fill("tax_office.open_label", { number: row.invoice })}
-        ></wt-data-table>
+        ${
+          found.invoices.length
+            ? html`<wt-data-table
+                aria-label=${title}
+                noMatchesMessage=${tableNoMatches()}
+                .rows=${this.expanded.has(index) ? found.invoices : found.invoices.slice(0, 3)}
+                .columns=${this.#columns(deliveries)}
+                .phoneRow=${
+                  this.#phone.matches
+                    ? (row: FoundInvoice) => ({
+                        title: row.invoice,
+                        end: formatMoney(row.total, currentLocale()),
+                        detail: phoneRowJoined(
+                          [
+                            formatRecentDate(row.issuedAt, currentLocale()),
+                            row.name,
+                            deliveries.get(row.saleId) ?? "",
+                          ],
+                          " · ",
+                        ),
+                      })
+                    : undefined
+                }
+                .rowKey=${(row: FoundInvoice) => row.invoice}
+                .rowHref=${this.canInspectInvoices ? previewAddress : undefined}
+                .rowClick=${
+                  this.canInspectInvoices
+                    ? (row: FoundInvoice) =>
+                        void navigationGuardFor(window)?.write(previewAddress(row))
+                    : undefined
+                }
+                .rowClickLabel=${(row: FoundInvoice) => fill("tax_office.open_label", { number: row.invoice })}
+              ></wt-data-table>`
+            : this.#guestTable(found, title)
+        }
         ${this.#more(index, found.invoices.length, title)}
         <div>
           <wt-button

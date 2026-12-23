@@ -90,3 +90,76 @@ it("keeps matched passports separate for expansion and download", async () => {
   expect(tables()).toHaveLength(0);
   expect(root.querySelector("[data-test=download]")).toBeNull();
 });
+
+it("separates a collection, payer and resend at one address and downloads only the payer", async () => {
+  const email = "shared@example.org";
+  const at = "2026-10-10T12:30:00Z";
+  const receipt = { saleId: "sale", invoice: "R/123", status: "sent", sentAt: at };
+  const customers = [
+    { groupId: "guest", name: "Alex", orders: [{ orderNumber: 34, wantedAt: at, status: "open" }] },
+    {
+      groupId: "payer",
+      payments: [
+        { orderNumber: 56, createdAt: at, state: "captured", amount: "12.00", refunded: "1.25" },
+      ],
+      receipts: [receipt],
+    },
+    {
+      groupId: "resend",
+      receipts: [{ ...receipt, invoice: "R/456", status: "unknown", sentAt: null }],
+    },
+  ].map((group) => ({ ...group, email, invoices: [] }));
+  const { el, download } = await mount(vi.fn().mockResolvedValue({ customers }));
+  await edit(el, "taxId", "shared");
+  await press(el);
+  await expect.poll(() => el.shadowRoot!.querySelectorAll("section").length).toBe(3);
+  const sections = [...el.shadowRoot!.querySelectorAll("section")];
+  const rows = await Promise.all(
+    sections.map(async (section) => {
+      const table = section.querySelector("wt-data-table")!;
+      await table.updateComplete;
+      return table.shadowRoot!.querySelector("tr[data-row-key]")?.textContent;
+    }),
+  );
+  expect(rows[0]).toContain("34");
+  expect(rows[0]).toContain("Open");
+  expect(rows[1]).toContain("56");
+  expect(rows[1]).toContain("Payment received");
+  expect(rows[1]).toContain("1.25");
+  expect(rows[1]).toContain("R/123");
+  expect(rows[1]).toContain("Sent");
+  expect(rows[2]).toContain("R/456");
+  expect(rows[2]).toContain("Uncertain");
+  for (const section of sections) expect(section.querySelector("h3")!.textContent).toContain(email);
+  expect(sections[0]!.textContent).toContain("Alex");
+  sections[1]!.querySelector<HTMLElement>("[data-test=download]")!.click();
+  expect(download).toHaveBeenCalledExactlyOnceWith("shared", "payer");
+});
+
+it("shows the original recipient and delivery outcome on the matching invoice only", async () => {
+  const invoices = ["A", "B"].map((saleId) => ({
+    saleId,
+    invoice: "F/" + saleId,
+    issuedAt: "2026-10-10T12:30:00Z",
+    issueDay: "2026-10-10",
+    name: "Guest",
+    total: "10.00",
+  }));
+  const receipts = [
+    { saleId: "B", invoice: "F/B", email: "guest@example.org", status: "failed", sentAt: null },
+  ];
+  const { el } = await mount(
+    vi.fn().mockResolvedValue({
+      customers: [{ groupId: "one", taxId: "12345678Z", invoices, receipts }],
+    }),
+  );
+  await edit(el, "taxId", "guest");
+  await press(el);
+  await expect.poll(() => el.shadowRoot!.querySelector("wt-data-table")).toBeTruthy();
+  const table = el.shadowRoot!.querySelector("wt-data-table")!;
+  await table.updateComplete;
+  const rows = [...table.shadowRoot!.querySelectorAll("tr[data-row-key]")];
+  expect(rows[0]!.textContent).not.toContain("guest@example.org");
+  expect(rows[1]!.textContent).toContain("guest@example.org");
+  expect(rows[1]!.textContent).toContain("Not delivered");
+});

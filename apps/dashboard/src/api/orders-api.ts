@@ -11,7 +11,31 @@ export type CustomerSearchDto =
   { state: "preparing" | "failed" | "too_many" } | { customers: InvoiceCustomerSearchDto[] };
 export interface InvoiceCustomerSearchDto {
   groupId: string;
-  taxId: string;
+  taxId?: string;
+  name?: string;
+  email?: string;
+  orders?: { orderNumber: number; wantedAt: string; status: OrderStatus }[];
+  payments?: {
+    orderNumber: number;
+    createdAt: string;
+    state:
+      | "initiated"
+      | "attempting"
+      | "captured"
+      | "voided"
+      | "failed"
+      | "refunded"
+      | "partially_refunded";
+    amount: string;
+    refunded: string;
+  }[];
+  receipts?: {
+    email?: string;
+    invoice: string;
+    saleId: string;
+    status: OrderDeliveryAttempt["status"];
+    sentAt: string | null;
+  }[];
   identifierType?: RecipientIdentifierType;
   identifierCountryCode?: string;
   invoices: {
