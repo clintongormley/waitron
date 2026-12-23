@@ -25,6 +25,7 @@ import {
   incidents,
   billPayments,
   openVenueDatabase,
+  collectionSchedule,
   workingOrders,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -1382,3 +1383,123 @@ it("recovers a paid guest checkout on boot without either callback", async () =>
     vi.unstubAllGlobals();
   }
 }, 60000);
+
+async function scheduledOrder() {
+  const order = await customerOrder();
+  const orderId = order.workingOrderId;
+  const [saved] = await venue.db.select().from(workingOrders).where(eq(workingOrders.id, orderId));
+  const deadline = Date.parse(saved!.openedAt) + 600000;
+  const wantedAt = new Date(deadline + 3600000).toISOString();
+  await inTx(venue, (tx) =>
+    tx.insert(collectionSchedule).values({
+      orderId,
+      wantedAt,
+      prepareAt: wantedAt,
+      name: "Guest",
+      email: order.request.receiptEmail,
+      language: "en",
+    }),
+  );
+  return { ...order, deadline };
+}
+
+async function orderState(id: string) {
+  const [row] = await venue.db.select().from(workingOrders).where(eq(workingOrders.id, id));
+  return row!.status;
+}
+
+it("expires only scheduled collections when the phone never starts payment", async () => {
+  const other = await customerOrder();
+  const { deadline, workingOrderId } = await scheduledOrder();
+  const sweep = (at: number) => inTx(venue, (tx) => abandonExpiredOrders(tx, new Date(at)));
+  await sweep(deadline - 1);
+  expect(await orderState(workingOrderId)).toBe("open");
+  await sweep(deadline);
+  expect(await orderState(workingOrderId)).toBe("abandoned");
+  expect(await orderState(other.workingOrderId)).toBe("open");
+});
+
+it("refuses even the first collection payment at the deadline before the sweep", async () => {
+  const { reserve, deadline } = await scheduledOrder();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(deadline);
+    await expect(reserve()).rejects.toMatchObject({ code: "working_order.not_open" });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("lets a stopped collection retry and holds that unsettled payment at the original deadline", async () => {
+  const { reserve, request, workingOrderId, deps, deadline } = await scheduledOrder();
+  await inTx(venue, (tx) =>
+    tx
+      .update(workingOrders)
+      .set({ openedAt: new Date(deadline - 1800000).toISOString() })
+      .where(eq(workingOrders.id, workingOrderId)),
+  );
+  const { paymentRef } = await reserve();
+  const provider: PolledPaymentProvider = {
+    provider: "sumup",
+    initiate: vi.fn(),
+    lookup: async () => ({ state: "pending", checkoutId: randomUUID(), declined: false }),
+    cancel: async () => "cancelled",
+  };
+  expect(
+    await refreshOnlinePayment(
+      { ...deps, cfg: venue.cfg },
+      provider,
+      workingOrderId,
+      paymentRef,
+      "back",
+    ),
+  ).toBe("cancelled");
+  expect(await orderState(workingOrderId)).toBe("open");
+  const retry = await reserve({ ...request, submissionId: randomUUID() });
+  expect(retry.paymentRef).not.toBe(paymentRef);
+  await inTx(venue, (tx) => abandonExpiredOrders(tx, new Date(deadline)));
+  expect(await orderState(workingOrderId)).toBe("open");
+});
+
+it("counts ten minutes from clock confirmation when the original clock was wrong", async () => {
+  const { deadline, workingOrderId } = await scheduledOrder();
+  const confirm = (at: string | null) =>
+    inTx(venue, (tx) =>
+      tx
+        .update(workingOrders)
+        .set({ trustedOpenedAt: at })
+        .where(eq(workingOrders.id, workingOrderId)),
+    );
+  const sweep = (at: number) => inTx(venue, (tx) => abandonExpiredOrders(tx, new Date(at)));
+  await confirm(null);
+  await sweep(deadline);
+  expect(await orderState(workingOrderId)).toBe("open");
+  await confirm(new Date(deadline).toISOString());
+  await sweep(deadline + 599999);
+  expect(await orderState(workingOrderId)).toBe("open");
+  await sweep(deadline + 600000);
+  expect(await orderState(workingOrderId)).toBe("abandoned");
+});
+
+it("keeps a copied collection unanswered when the original box may have taken payment", async () => {
+  const { deadline, workingOrderId } = await scheduledOrder();
+  await inTx(venue, (tx) =>
+    tx
+      .update(workingOrders)
+      .set({ beforeRestore: true })
+      .where(eq(workingOrders.id, workingOrderId)),
+  );
+  await inTx(venue, (tx) => abandonExpiredOrders(tx, new Date(deadline)));
+  expect(await orderState(workingOrderId)).toBe("open");
+});
+
+it("refuses a first payment when correcting a fast clock moved opening back ten minutes", async () => {
+  const { reserve, workingOrderId, deadline } = await scheduledOrder();
+  await inTx(venue, (tx) =>
+    tx
+      .update(workingOrders)
+      .set({ trustedOpenedAt: new Date(deadline - 1200000).toISOString() })
+      .where(eq(workingOrders.id, workingOrderId)),
+  );
+  await expect(reserve()).rejects.toMatchObject({ code: "working_order.not_open" });
+});
