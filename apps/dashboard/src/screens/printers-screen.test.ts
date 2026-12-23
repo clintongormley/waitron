@@ -2406,7 +2406,9 @@ describe("printers-screen", () => {
       el.shadowRoot!.querySelector("wt-tabs")!.getBoundingClientRect().top -
         el.shadowRoot!.querySelector(".page-heading")!.getBoundingClientRect().bottom,
     ).toBeGreaterThan(0);
-    const help = q(el, "#agents-table > wt-help-tooltip[slot=toolbar-start]")!;
+    const help = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-help-tooltip"]>(
+      "#agents-table > wt-help-tooltip[slot=toolbar-start]",
+    )!;
     expect(getComputedStyle(help).display).toBe("none");
     setHelpMode(true);
     await help.updateComplete;
