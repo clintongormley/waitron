@@ -61,7 +61,7 @@ async function readOnSale(
   );
 }
 
-/** {@link ReopenedBillMoney} of each of these reopened bills that has issued a sale. The open bill's
+/** {@link ReopenedBillMoney} of each of these unsettled bills that has issued a sale. The open bill's
  * own money reads do not see a refund given back through a tender, so a reopened bill's money is
  * read here instead. `totals` holds the live totals the caller has read already; a bill it leaves
  * out is priced. */
