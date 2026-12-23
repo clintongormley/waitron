@@ -549,8 +549,9 @@ os que figuran a carón de cada opción. Se declara alérxenos ou dietas, revisa
 ao nome e as declaracións de dieta debaixo. Escolle **Carta** para volver onde estabas.
 Para revisar ou publicar os cambios, pasa a **Vista previa**.
 
-Se en **Cartas** aparece un enderezo público en **En liña**, ábreo alí. En **Carta para a clientela**,
-usa **Copia a ligazón** para compartir o enderezo completo. Con **Descarga o código QR** gardas unha imaxe.
+Se en **Cartas** aparece un enderezo público en **En liña**, ábreo alí.
+En **Carta para a clientela**, a ligazón e o código QR aparecen debaixo de **Enderezo** cando o enderezo está dispoñible. No móbil, abre **Axustes**.
+Usa **Copia a ligazón** para compartir o enderezo completo. Con **Descarga o código QR** gardas unha imaxe.
 Con **Imprime o código QR** podes poñelo nun cartel. Para amosar a carta na túa web, abre **Código para inserir**, escolle
 **Copia o código** e pégao onde queiras que apareza. Se en **En liña** ves unha ligazón aos servizos
 na nube, ábrea para comprobar o axuste indicado na mensaxe.
