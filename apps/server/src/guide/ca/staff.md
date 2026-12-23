@@ -209,26 +209,23 @@ sol·licitud i la teva resposta als registres propis del local.
 Per al termini d’un mes per respondre i les altres obligacions del local, consulta
 [Protecció de dades](data-protection.md#who-does-what).
 
-## Cerca les factures d’un client {#invoice-customer-data}
+## Cerca les dades d’un client {#invoice-customer-data}
 
-Quan un client et pregunti quines dades seves tens, obre **Comandes** com a administrador i prem
-**Cerca un client**. Introdueix el NIF o el número de document sencer i prem
-**Cerca**. Els espais i les majúscules no hi influeixen. En un NIF espanyol també pots ometre els
-punts, els guionets i el prefix ES.
-Els responsables no veuen aquesta acció.
+Quan un client et demani una còpia de les seves dades, obre **Comandes** com a administrador i prem
+**Cerca un client**. Escriu part del nom, el NIF, el número de document o el correu electrònic
+i prem **Cerca**. Fes servir almenys tres caràcters sense comptar els espais. Si hi ha més de
+50 resultats, escriu una part més llarga de la mateixa dada.
 
-Dos documents poden tenir el mateix número. Comprova el tipus de document,
-el país emissor i els noms de les factures abans de prémer **Descarrega les seves dades** sota el
-grup correcte. El ZIP inclou totes les factures completes del grup, fins i tot les que apareixen
-quan prems **Mostra més**. Conté un PDF per factura, un fitxer `invoices.json` i un `README.txt`
-en l’idioma del local. El fitxer de dades recull el nom, el número i l’adreça de cada factura, el
-tipus de document i el país emissor quan consten i totes les adreces electròniques a les quals el
-servidor la va enviar o ho va intentar.
+Dues persones poden compartir una adreça electrònica. Contrasta cada resultat amb la sol·licitud.
+A les factures, comprova també el tipus de document, el país emissor i el nom. Prem
+**Descarrega les seves dades** a cada grup que correspongui al client.
+
+Cada ZIP inclou només aquell grup, també les files que apareixen quan prems **Mostra més**.
+Obre `README.txt` per veure la llista de fitxers. A `customer.json` trobaràs les dades de
+comandes per recollir, pagaments en línia o enviaments per correu electrònic. Per a les factures
+completes, consulta `invoices.json` i el PDF de cada factura.
 
 Si tens accés a **Factures**, pots obrir una factura en una altra pestanya sense tancar la cerca.
-
-La cerca només troba factures completes. No inclou tiquets ni reserves. Amb el número de document pots trobar la factura completa del pagament
-d’una reserva.
 
 Waitron no guarda cap llista d’aquestes sol·licituds, així que
 anota la sol·licitud i la teva resposta als registres propis del local. Per al termini d’un mes per

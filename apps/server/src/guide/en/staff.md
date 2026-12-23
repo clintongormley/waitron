@@ -201,24 +201,21 @@ keeps no list of these requests, so note the request and your answer in the venu
 For the one-month answer time and the venue's other duties, see
 [Data protection](data-protection.md#who-does-what).
 
-## Find a customer's invoices {#invoice-customer-data}
+## Find a customer’s data {#invoice-customer-data}
 
-When a customer asks what data you hold, open **Orders** as an admin and press **Find a customer**.
-Enter the whole tax ID or document number and press **Find**. Spaces and letter case make no
-difference. For a Spanish tax ID, you can also leave out dots, hyphens and a leading ES.
-Managers don’t see this action.
+When a customer asks for a copy of their data, open **Orders** as an admin and press **Find a customer**.
+Enter part of their name, tax ID, document number or email address and press **Find**. Use at least
+three characters, excluding spaces. If more than 50 results match, enter more of the same detail.
 
-The same number can appear on different documents. Check the document type,
-issuing country and names on the invoices before you press **Download their data** under the right
-group. The ZIP includes all full invoices in that group, even those hidden behind **Show more**. It
-contains a PDF of each invoice, an `invoices.json` file and a `README.txt` in the venue’s language.
-The data file lists the name, number and address on each invoice, the document type and issuing
-country when recorded, and every address the box sent or tried to send the invoice to.
+Two people can share an email address. Check each result against the request. For invoices, check
+the document type, issuing country and name too. Press **Download their data** separately for
+each group that belongs to the customer.
+
+Each ZIP covers just that group, including rows behind **Show more**. Open `README.txt` for the
+list of files. Look in `customer.json` for collection orders, online payments or email delivery
+details. For full invoices, look in `invoices.json` and the PDF for each invoice.
 
 With access to **Invoices**, you can open an invoice in a new tab and keep the search open.
-
-The search finds full invoices only. It leaves out receipts and bookings. You can still find a full invoice for a booking payment by document
-number.
 
 Waitron keeps no list of these requests, so
 note the request and your answer in the venue's own records. For the one-month answer time and the
