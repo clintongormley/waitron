@@ -8,7 +8,7 @@ import {
   formatMoney,
   subtractDecimal,
 } from "@waitron/shared";
-import { groupError, type WtDialog } from "@waitron/ui";
+import { wayLines, groupError, type WtDialog } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dish-pick-row.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-stepper.js";
@@ -166,42 +166,6 @@ export function dishLines(view: GiveBackView, options: DishLinesOptions) {
   </fieldset>`;
 }
 
-export interface RefundWayRow {
-  id: string;
-  name: string;
-  detail: string;
-  most: string;
-  reason?: string;
-  choose: () => void;
-}
-
-export function wayLines(
-  rows: readonly RefundWayRow[],
-  chosen: string,
-  { label = t("give_back.how"), busy = false }: { label?: string; busy?: boolean } = {},
-) {
-  if (rows.length === 1 && !rows[0]!.reason)
-    return html`<p data-way=${rows[0]!.id}>${rows[0]!.name}</p>`;
-  return html`<fieldset class="choice" data-how aria-label=${label}>
-    ${rows.map(
-      (row) =>
-        html`<wt-choice-tile
-            check-position="hidden"
-            data-way=${row.id}
-            .label=${row.name}
-            .hint=${fill(t("give_back.method_limit"), { amount: formatMoney(row.most, currentLocale()) })}
-            .selected=${row.id === chosen}
-            ?disabled=${busy || !!row.reason}
-            @click=${() => {
-              if (!busy && !row.reason) row.choose();
-            }}
-            ><span slot="detail">${row.detail}</span></wt-choice-tile
-          >
-          ${row.reason ? html`<p class="reason" data-way-reason=${row.id}>${row.reason}</p>` : nothing}`,
-    )}
-  </fieldset>`;
-}
-
 export function billExtraRow(
   bill: NonNullable<GiveBackView["billExtra"]>,
   refund: (id: string, excess: string) => void,
@@ -307,5 +271,5 @@ export function refundChoices(
       choose: () => choose(offer),
     };
   });
-  return wayLines(rows, chosen, { busy });
+  return wayLines(rows, chosen, currentLocale(), { busy });
 }

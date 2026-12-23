@@ -1,3 +1,4 @@
+import { wayLines } from "@waitron/ui";
 import { html, nothing, type TemplateResult } from "lit";
 import { formatMoney } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
@@ -19,7 +20,6 @@ import {
   dishLines,
   refundMaximum,
   refundMethodName,
-  wayLines,
   type DishLinesOptions,
 } from "./give-back-lines.js";
 import { helpBadge } from "./help-badge.js";
@@ -345,5 +345,5 @@ export function refundWays(
         : options.reasonText(payment.reason),
     choose: () => options.onChoose(payment),
   }));
-  return wayLines(rows, options.chosen, { label: t("give_back.back_to") });
+  return wayLines(rows, options.chosen, currentLocale(), { label: t("give_back.back_to") });
 }

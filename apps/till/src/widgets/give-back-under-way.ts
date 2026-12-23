@@ -8,7 +8,7 @@ import {
   sumDecimals,
 } from "@waitron/shared";
 import { UPRIGHT_PHONE } from "./chooser-styles.js";
-import { baseStyles, MediaQueryController } from "@waitron/ui";
+import { baseStyles, MediaQueryController, wayLines, type RefundWayRow } from "@waitron/ui";
 import "./supervisor-override-dialog.js";
 import { leavingSheet } from "./leaving-sheet.js";
 import {
@@ -61,7 +61,7 @@ import {
   type TenderRefundSession,
 } from "../state/tender-refund.js";
 import { refusalOf } from "../state/bill-payment.js";
-import { refundMethodName, wayLines, type RefundWayRow } from "./give-back-lines.js";
+import { refundMethodName } from "./give-back-lines.js";
 import { cashPayoutRefusal, refundText } from "./refund-payout.js";
 import { ignoreEarlyPress } from "./reason-steps.js";
 
@@ -715,7 +715,7 @@ export class TillGiveBackUnderWay extends LitElement {
         ${
           rows.length === 0
             ? nothing
-            : wayLines(rows, selected?.id ?? "", { busy: this.busy || barred })
+            : wayLines(rows, selected?.id ?? "", currentLocale(), { busy: this.busy || barred })
         }
       `,
     };

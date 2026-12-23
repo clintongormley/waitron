@@ -1,3 +1,4 @@
+import { billMoneyWords } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import type { StringKey } from "../strings.js";
 
 export const catalanCorrections = {
@@ -77,7 +78,6 @@ export const catalanCorrections = {
   "give_back.which": "Quins plats?",
   "give_back.use_cancel": "Si el plat encara no s’ha servit, cancel·la’l a la comanda si pots.",
   "give_back.cancel_first": "Retorna primer l’import de les racions cancel·lades.",
-  "give_back.discount": "Descompte",
   "give_back.refunding_portions": "Per retornar",
   "give_back.credited": "Descompte aplicat: {amount}",
   "give_back.cancelled_owed": "Cancel·lat, sense servir",
@@ -90,7 +90,7 @@ export const catalanCorrections = {
   "give_back.dish_limit": "Es pot retornar un màxim de {amount} per aquests plats.",
   "give_back.extra_amount": "Import pagat de més per retornar",
   "give_back.extra_too": "Retorna també l’import pagat de més ({amount})",
-  "give_back.how": "Com retornar",
+  ...billMoneyWords("ca-ES"),
   "give_back.next": "Següent",
   "give_back.next_amount": "Següent · {amount}",
   "give_back.back_to": "Pagament per retornar",
@@ -100,7 +100,6 @@ export const catalanCorrections = {
   "give_back.method_cash": "Efectiu",
   "give_back.method_card": "Targeta",
   "give_back.method_terminal": "Un altre datàfon",
-  "give_back.method_limit": "fins a {amount}",
   "give_back.change_amount": "Aquest import no es pot retornar així.",
   "give_back.corrective_printed_a4": "Correcció de factura: s’imprimeix en A4 · {printer}",
   "give_back.corrective_printed_receipt":
@@ -246,7 +245,6 @@ export const catalanCorrections = {
   "bill_refund.overpaid_title": "Retorna {amount} pagats de més a {bill}",
   "bill_refund.table_bill": "{bill}",
   "bill_refund.choose_payment": "Retorna un altre pagament",
-  "bill_refund.card_digits": "Targeta acabada en {last4}",
   "bill_refund.close": "Tanca la devolució",
   "bill_refund.counter_order": "la comanda",
   "bill_refund.named_counter_order": "la comanda de {bill}",
@@ -509,6 +507,7 @@ export const catalanCorrections = {
 
 export const valencianCorrections = {
   "give_back.reopened_bill": "El compte continua obert. No s’ha emés el document de devolució.",
+  "bill_pay.balance": billMoneyWords("ca-ES-valencia")["bill_pay.balance"],
   "finish_table.unsent": "Sense enviar a cuina · trau-lo del compte",
   "invoice.email_note":
     "Vos enviarem el tiquet a esta adreça. Podeu demanar una còpia en paper en qualsevol moment.",

@@ -1,9 +1,10 @@
+import { moneyPlus } from "@waitron/ui";
+export { moneyPlus, paymentTotal, paidOnBill, cancelledRefundAmount } from "@waitron/ui";
 import { t } from "../i18n/t.js";
 import { billUnsentOf } from "./bill-unsent.js";
 import { parseDecimalInput } from "@waitron/ui";
 import {
   MONEY_SCALE,
-  addDecimal,
   compareDecimal,
   divideDecimal,
   decimal,
@@ -80,31 +81,6 @@ export function typedAmount(value: string): string | null {
 export function typedMoney(value: string): Decimal | null {
   const amount = typedAmount(value);
   return amount === null ? null : toScale(decimal(amount), MONEY_SCALE);
-}
-
-/** Two amounts added, at the money scale. */
-export function moneyPlus(a: string, b: string): Decimal {
-  return toScale(addDecimal(decimal(a), decimal(b)), MONEY_SCALE);
-}
-
-export function paymentTotal(payment: BillPaymentView): Decimal {
-  return moneyPlus(moneyPlus(payment.applied, payment.tip), payment.held ?? "0.00");
-}
-
-/** Paid follows the money exchanged. Keeping a tip only changes what the money covers. */
-export function paidOnBill(balance: BillBalance): Decimal {
-  const received = balance.payments.filter((payment) => payment.state === "received");
-  if (!received.length) return decimal(balance.received);
-  const returned = received.flatMap((payment) =>
-    (payment.refunds ?? [])
-      .filter((refund) => refund.state === "completed")
-      .map((refund) => moneyPlus(refund.appliedAmount, refund.tipAmount)),
-  );
-  return subtractDecimal(sumDecimals(received.map(paymentTotal)), sumDecimals(returned));
-}
-
-export function cancelledRefundAmount(balance: BillBalance | null): Decimal | undefined {
-  return balance?.cancelled ? moneyPlus(balance.received, balance.tips) : undefined;
 }
 
 /** How it is paid. `addedTip` is what a card is charged above what is due; cash carries no tip. */

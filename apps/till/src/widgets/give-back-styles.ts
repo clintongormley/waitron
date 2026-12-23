@@ -1,5 +1,5 @@
 import { css, unsafeCSS } from "lit";
-import { fieldFeedbackStyles } from "@waitron/ui";
+import { fieldFeedbackStyles, wayLinesStyles } from "@waitron/ui";
 import { emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { compactPadWidth } from "./numeric-pad.js";
@@ -62,13 +62,13 @@ export const giveBackStyles = css`
     font-size: var(--wt-font-size-lg);
     font-weight: var(--wt-font-weight-bold);
   }
-  .choice {
+  :where(div).choice {
     display: flex;
     flex-direction: column;
     gap: var(--wt-space-1);
   }
 
-  wt-choice-tile {
+  wt-choice-tile:where([data-choice]) {
     display: block;
     margin-block-end: var(--wt-space-2);
   }
@@ -77,16 +77,11 @@ export const giveBackStyles = css`
     margin-block-end: 0;
   }
 
-  wt-choice-tile::part(button) {
+  wt-choice-tile:where([data-choice])::part(button) {
     padding-block: var(--wt-space-2);
   }
 
-  [data-how] wt-choice-tile::part(hint) {
-    color: var(--wt-color-text);
-    font-weight: var(--wt-font-weight-bold);
-    font-variant-numeric: tabular-nums;
-  }
-
+  ${wayLinesStyles}
   ${refundResultStyles}
 `;
 

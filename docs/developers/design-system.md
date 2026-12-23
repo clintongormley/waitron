@@ -775,11 +775,13 @@ notice about a reader taking less than requested is centred above the amount que
 the **Pay** review and Back actions in the caller. Use `partPaidScreen()` for the **Paid** screen
 that follows a part payment. It gives the Back label room to fit, with wrapping on narrow panels.
 
-Pass the bill balance and venue time zone to [`paymentHistory()`](../../apps/till/src/widgets/bill-payments-list.ts)
-for a read-only list. The amount column shows money received and subtracts completed refunds.
+Use [`paymentHistory(balance, locale, timeZone)`](../../packages/ui/src/bill-money/history.ts)
+for a read-only list in the venue’s time zone. Put the list and totals inside `<section class="payments">` and include `billHistoryStyles` in the component’s styles.
+The amount column shows money received and subtracts completed refunds.
 Keeping a tip moves money already received, so its amount appears only in the label.
-Use `billPayBalance(balance)` for the totals in Find a bill, View payments and the closed receipt.
-On the table, use `paidOnBill(balance)`, `tipRow(balance)` and `alreadyRefundedRow(balance)` for the same figures.
+Use [`billPayBalance(balance, locale)`](../../packages/ui/src/bill-money/balance.ts) for the totals in Find a bill, View payments and the closed receipt.
+On the table, use [`paidOnBill(balance)`](../../apps/till/src/state/bill-payment.ts), `tipRow(balance)` and `alreadyRefundedRow(balance)` for the same figures.
+On the till, import the two rows, `billPayBalance` and `paymentHistory` from [`bill-payments-list.ts`](../../apps/till/src/widgets/bill-payments-list.ts). These functions supply the till’s language.
 On a cancelled bill, Overpaid includes the remaining tip. Leave out the separate Tip line.
 In Pay, pass the submission ID in `host.checkedElsewhere` when the card button already checks that payment.
 `paymentsList(host)` keeps payment numbers tied to the original payments and sends the
@@ -901,7 +903,7 @@ For example, the counter list returns to **This device**. Mark the current choic
 
 For a bill or Find, pass `refundChoices` the offers, payments, selected id, busy flag and selection callback. Use `cash` for Cash and the payment id for a card. Pass the requested amount to cap the displayed limits. A single available method appears as text when it is the only offer.
 
-For refund choices, pass [`wayLines(rows, chosen, options)`](../../apps/till/src/widgets/give-back-lines.ts) the rows in display order and the selected row’s id. Give each row a name, detail, maximum amount (`most`) and `choose` callback. If you pass a single row without a reason, only its name appears, as plain text. A reason disables that row and appears beneath it. The group has a spoken name only. Pass `label` to replace the default Refund method. Pass `busy` to disable all choices while submitting.
+For refund choices, pass [`wayLines(rows, chosen, locale, options)`](../../packages/ui/src/bill-money/way-lines.ts) the rows in display order and the selected row’s id. Include `wayLinesStyles` for the Give money back layout on the dashboard and till. The till’s bill refund dialog and tip sheet keep their own layouts. Pass the staff member’s language as `locale`. It sets the group’s spoken name and the limits. Give each row a name, detail, maximum amount (`most`) and `choose` callback. If you pass a single row without a reason, only its name appears, as plain text. A reason disables that row and appears beneath it. The group has a spoken name only. Pass `label` to replace the default Refund method. Pass `busy` to disable all choices while submitting.
 
 `wt-choice-tile` exposes its own pressed state and native click, so a group can allow one choice or
 several without changing the tile. For a plain tile with the tick at the end, `centered` keeps the

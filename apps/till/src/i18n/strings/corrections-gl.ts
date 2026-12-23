@@ -1,3 +1,4 @@
+import { billMoneyWords } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import type { StringKey } from "../strings.js";
 
 export const galicianCorrections = {
@@ -17,7 +18,6 @@ export const galicianCorrections = {
   "bill_refund.approval_next":
     "Se non podes facer devolucións, unha persoa responsable autorízala no seguinte paso co seu PIN.",
   "bill_refund.approvers_failed": "Non se puido cargar a lista de persoas que o poden autorizar.",
-  "bill_refund.card_digits": "Tarxeta rematada en {last4}",
   "bill_refund.choose_payment": "Devolve outro pagamento",
   "bill_refund.close": "Pecha a devolución",
   "bill_refund.continue": "Devolve {amount}",
@@ -251,7 +251,6 @@ export const galicianCorrections = {
     "Corrección de factura: imprímese na impresora de tíckets · {printer}",
   "give_back.corrective_printer_invalid": "Esa impresora xa non está dispoñible.",
   "give_back.credited": "Desconto aplicado: {amount}",
-  "give_back.discount": "Desconto",
   "give_back.dish_limit": "O máximo que se pode devolver por estes pratos é {amount}.",
   "give_back.dishes": "Pratos",
   "give_back.done": "Feito",
@@ -263,13 +262,12 @@ export const galicianCorrections = {
   "give_back.extra_too": "Devolve tamén o importe pagado de máis ({amount})",
   "give_back.given_free": "De balde",
   "give_back.goodwill": "Un importe",
-  "give_back.how": "Como devolver",
+  ...billMoneyWords("gl-ES"),
   "give_back.loading": "Cargando o tícket…",
   "give_back.lost":
     "O servidor non respondeu e non se sabe se se completou a devolución. Unha mesma devolución faise unha soa vez.",
   "give_back.method_card": "Tarxeta",
   "give_back.method_cash": "Efectivo",
-  "give_back.method_limit": "ata {amount}",
   "give_back.method_terminal": "Outro datáfono",
   "give_back.next": "Seguinte",
   "give_back.next_amount": "Seguinte · {amount}",
