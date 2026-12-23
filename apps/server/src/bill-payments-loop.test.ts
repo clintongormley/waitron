@@ -1432,12 +1432,13 @@ it("recovers a captured customer payment once after refused issuance and queues 
 });
 
 async function scheduledPayment(lastOrdersAt: Date, beer = false) {
+  const wantedAt = new Date(+lastOrdersAt + 600_000);
   const { id, recipient, paymentId } = await customerOrder("captured", beer ? 300 : 2500, beer);
   await inTx(venue, (tx) =>
     saveCollection(
       tx,
       id,
-      { wantedAt: new Date(+lastOrdersAt + 600_000), lastOrdersAt },
+      { wantedAt, lastOrdersAt, countedAt: wantedAt.toISOString() },
       { name: "Sam", email: recipient, language: "en" },
     ),
   );
@@ -1944,7 +1945,7 @@ it("routes the dish and extra by pickup period but stamps both at release", asyn
           },
         ]),
       ],
-      pricing!,
+      { ...pricing!, countedAt: wantedAt.toISOString() },
       { name: "Sam", email: "customer@example.org", language: "en" },
     );
     return [grill, grill, fryer, fryer];
