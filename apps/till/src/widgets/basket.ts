@@ -635,10 +635,9 @@ export class TillBasket extends LitElement {
             this.counterRound &&
             !this.readOnly &&
             sent &&
-            !busy &&
             listing &&
-            listing.revision === store.revision
-              ? roundCancellation(this, line, index, listing)
+            (busy || listing.revision === store.revision)
+              ? roundCancellation(this, line, index, listing, busy)
               : undefined;
           if (
             line.custom === undefined &&
@@ -661,6 +660,7 @@ export class TillBasket extends LitElement {
                     }),
               sent: compactSent,
               ...cancel,
+              cancelling: cancel && rowCancelling(this.cancellingLineId, line, undefined),
               discountIds:
                 this.draftDishSheets && adjustable && listed && !compactSent
                   ? (line.portionLineIds ?? [listed.id])

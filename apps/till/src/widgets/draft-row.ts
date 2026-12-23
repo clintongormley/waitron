@@ -159,7 +159,7 @@ export interface DraftRowView {
    * room for them, and a swipe over it scrolls the order. */
   plain?: boolean;
   disabled: boolean;
-  /** The row's discount lines, inside the row under the dish. */
+  cancelling?: boolean;
   remove?: TemplateResult;
   actions?: TemplateResult | typeof nothing;
   discounts?: TemplateResult | typeof nothing;
@@ -279,6 +279,7 @@ export function draftRow(view: DraftRowView): TemplateResult {
     <div
       class=${`entry draft-row${ended ? " period-ended-entry" : ""}${view.sent ? " sent-row" : ""}`}
       part=${view.opened && !view.sheet ? "entry opened-entry" : "entry"}
+      ?data-cancelling=${view.cancelling}
       ?data-last-added=${view.lastAdded}
       ?data-open=${view.opened && !view.sheet}
       ?data-draft-portion=${view.portion === "portion"}

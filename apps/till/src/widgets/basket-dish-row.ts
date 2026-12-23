@@ -68,9 +68,10 @@ interface DishRow {
   onSetQuantity: (quantity: string) => void;
 }
 
-export function removeDish(name: string, onRemove: () => void) {
+export function removeDish(name: string, onRemove: () => void, disabled = false) {
   return html`<wt-button
     class="remove"
+    ?disabled=${disabled}
     variant="ghost"
     size="md"
     aria-label=${`${t("action.remove")} ${name}`}
@@ -182,7 +183,7 @@ export function renderBasketDishRow(row: DishRow) {
               ? html`<wt-button class="remove-gap" variant="ghost" size="md" inert
                   ><span aria-hidden="true">×</span></wt-button
                 >`
-              : removeDish(name, onRemove)
+              : removeDish(name, onRemove, row.counterRound && rowBlocked)
           }
         </div>
         ${discountsUnder(discounts, discountIds.dish, sent, discountIds.unclaimed)}

@@ -1,3 +1,4 @@
+import { approverToCheck } from "./adjustments-api.js";
 import { getBillBalance } from "./bill-balance.js";
 import { createAdjustmentReason } from "@waitron/adjustments";
 import { REASONS } from "./testing/adjustment-venue.js";
@@ -304,10 +305,21 @@ it.each([
     },
   ],
 ] satisfies [string, string, (venue: BillVenue, id: string) => Promise<void>][])(
-  "does not add a round to an order with %s",
+  "does not add a round or cancel a dish on an order with %s",
   async (_, code, prepare) => {
     const { venue, id } = await sentOrder();
+    const { cancel, lineId } = await sentCancellation(venue, id);
     await prepare(venue, id);
+    const refused = { status: 409, json: { code: "working_order.not_open" } };
+    expect(
+      await send(
+        venue.app,
+        venue.cookie,
+        "GET",
+        `/api/working-orders/${id}/lines/${lineId}/cancellation`,
+      ),
+    ).toMatchObject(refused);
+    expect(await cancel()).toMatchObject(refused);
     const placed = await readPlaced(venue, id);
     expect(placed.status).toBe(200);
     expect(placed.json).not.toHaveProperty("canAddRound");
@@ -773,6 +785,25 @@ it.each(["remove_charge", "keep_charge"])(
       createAdjustmentReason(tx, REASONS.houseVoid),
     );
     if (outcome === "remove_charge") {
+      const pin = { personId: venue.adminId, pin: "1234" };
+      expect(
+        await approverToCheck(
+          venue.db,
+          {
+            orderId: id,
+            expectedEdit: null,
+            expectedRevision: body.expectedBillRevision,
+            lineId,
+            action: "cancel",
+            quantity: "1",
+            reasonId: reason.id,
+            note: null,
+            operatorId: venue.operatorId,
+          },
+          pin,
+          "en-GB",
+        ),
+      ).toBe(pin);
       const preview = await send(
         venue.app,
         venue.cookie,

@@ -7668,8 +7668,8 @@ menu, so taking that discount off can put it back, which writes lines. Remove ca
 discount it removes is still held, so the database's check still finds a row.
 
 What the database cannot tell is which caller reopens. Pay for items' move on a party's placed
-order holding a held discount would pass the second case, so Pay for items and a new round each
-check for a sent Counter order with no sale before using the first case. The caller guard checks
+order holding a held discount would pass the second case, so Pay for items, a new round and a sent dish cancellation
+(including its preview) each check for a sent Counter order with no sale before using the first case. The caller guard checks
 where the wrapper is used. The second case accepts any placed order with no sale that something
 has first written a held discount row on, so it rests on the write-path guard
 (`scripts/write-path-tables.test.ts`, which reads text only) keeping those writes to

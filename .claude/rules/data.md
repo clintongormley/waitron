@@ -171,7 +171,7 @@ are relative to this file.
   JSON names; the database refuses no write elsewhere.** Guard: `scripts/write-path-tables.test.ts`
   is the whole of the enforcement, weaker than its name. Receipt: [conventions-data.md](../../docs/developers/conventions-data.md#a-write-of-a-table-scriptswrite-path-tablesjson-lists-lives-only-in-the-files-it-names).
 - **Only `apps/server/src/sent-order-open.ts` sets a placed order with no sale back to `open`: to move dishes for Pay for
-  items or send a new round, which the database allows only for a Counter order marked for payment after sending with
+  items, send a new round, or preview or apply a sent dish cancellation, which the database allows only for a Counter order marked for payment after sending with
   no sale; and to write a placed order's pending discounts at its invoice, or work its set menus out
   again when a dish's held discount is removed or replaced, which it allows for a placed order with
   no sale holding one** (owner, 2026-11-27: "changing a discount changes what is

@@ -21,13 +21,14 @@ export function roundCancellation(
   line: OrderLine,
   index: number,
   listing: StoredLines,
+  busy: boolean,
 ) {
   const dishes = listedDishes(line, (id) => listing.lines.find((row) => row.id === id));
   if (!dishes) return undefined;
   const name = lineProductName(line.product);
   const target = () => dishesTarget(dishes, listing, name);
   return {
-    remove: removeDish(name, () => emitBasketAdjustment(basket, "cancel", target())),
+    remove: removeDish(name, () => emitBasketAdjustment(basket, "cancel", target()), busy),
     actions: adjustActions(
       basket,
       "line",
@@ -37,6 +38,8 @@ export function roundCancellation(
       null,
       true,
       dishes.map((dish) => dish.id),
+      null,
+      busy,
     ),
   };
 }
@@ -208,6 +211,7 @@ function adjustActions(
     name: string;
     stationId: string | null;
   } | null = null,
+  disabled = false,
 ) {
   return html`<div class="line-actions">
     ${
@@ -226,6 +230,7 @@ function adjustActions(
       sent
         ? html`<wt-button
             class="line-cancel"
+            ?disabled=${disabled}
             size="sm"
             variant="danger"
             data-cancel-line=${row === "line" ? place : nothing}

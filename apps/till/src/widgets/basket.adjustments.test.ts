@@ -542,6 +542,33 @@ describe("till-basket: a stored counter order", () => {
     ]);
   });
 
+  it("keeps Cancel and × in place during a round save and never offers Cancel on Bacon", async () => {
+    const sent = {
+      ...stored,
+      lines: listed.map((row) => ({ ...row, sentAt: "2026-09-30T09:00:00.000Z" })),
+    };
+    const { el } = await mountWidget<TillBasket>("till-basket", {
+      store: storedOrder(),
+      storedLines: sent,
+      counterTicket: true,
+      counterRound: true,
+      compactRows: true,
+    });
+    const row = () => el.cancelControl("l-3")!.closest(".entry")!;
+    expect(row().textContent).toContain("Bacon");
+    expect(all(el, "[data-cancel-extra]")).toBe(0);
+    const height = row().getBoundingClientRect().height;
+    el.orderInFlight = true;
+    await el.updateComplete;
+    expect(el.cancelControl("l-3")).toHaveProperty("disabled", true);
+    expect(row().querySelector(".remove")).toHaveProperty("disabled", true);
+    expect(row().getBoundingClientRect().height).toBe(height);
+    el.store.markSaved(5);
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(el.cancelControl("l-3")).toHaveProperty("disabled", true);
+  });
+
   it("cancels an extra on its own and whole once its dish is with the kitchen", async () => {
     const sentBurger: StoredLines = {
       ...stored,

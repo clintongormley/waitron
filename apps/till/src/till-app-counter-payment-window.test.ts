@@ -613,7 +613,7 @@ it.each(["en", "es"] as const)(
   },
 );
 
-async function sentLunch() {
+async function sentLunch(onlyDish = false) {
   let id = "";
   let sent = false;
   let lunchGone = false;
@@ -643,8 +643,9 @@ async function sentLunch() {
     unitPriceGross: "5.00",
   });
   const edit = { editorVersion: 2, draftId: null, draftRevision: null };
+  const total = () => ((lunchGone ? 0 : 30) + (onlyDish ? 0 : 5) + (saved ? 1 : 0)).toFixed(2);
   const left = () =>
-    balanceOf({ workingOrderId: id, status: "placed", total: "5.00", outstanding: "5.00" });
+    balanceOf({ workingOrderId: id, status: "placed", total: total(), outstanding: total() });
   const placedOrder = () => ({
     zoneId: null,
     serviceMode: "ticket_then_pay",
@@ -660,14 +661,23 @@ async function sentLunch() {
       ? []
       : [{ workingOrderLineId: "dish-1", menuItemId: "offer-meal", quantity: "1.000", product }]
     ).concat([
-      { workingOrderLineId: "dish-2", menuItemId: "offer-meal", quantity: "1.000", product },
+      ...(onlyDish
+        ? []
+        : [
+            {
+              workingOrderLineId: "dish-2",
+              menuItemId: "offer-beer",
+              quantity: "1.000",
+              product: { ...product, id: "beer", name: "Beer", unitPrice: "5.00" },
+            },
+          ]),
       ...(saved
         ? [
             {
               workingOrderLineId: "tea",
               menuItemId: "tea",
               quantity: "1.000",
-              product: { ...product, id: "tea", name: "Tea" },
+              product: { ...product, id: "tea", name: "Tea", unitPrice: "1.00" },
             },
           ]
         : []),
@@ -715,7 +725,7 @@ async function sentLunch() {
               orderNumber: 7,
               label: null,
               status: "placed",
-              total: lunchGone ? "5.00" : "35.00",
+              total: total(),
               openedAt: "2026-11-10T10:00:00Z",
               settledAt: null,
               collectedAt: null,
@@ -739,7 +749,7 @@ async function sentLunch() {
     })),
     getTabLines: vi.fn(async () => ({
       revision: revision(),
-      lines: [...(lunchGone ? [beer] : [lunch, beer]), ...(saved ? [tea] : [])],
+      lines: [...(lunchGone ? [] : [lunch]), ...(onlyDish ? [] : [beer]), ...(saved ? [tea] : [])],
     })),
     getBillBalance: vi.fn(async () =>
       lunchGone
@@ -747,8 +757,8 @@ async function sentLunch() {
         : balanceOf({
             workingOrderId: id,
             status: sent ? "placed" : "open",
-            total: "35.00",
-            outstanding: "35.00",
+            total: total(),
+            outstanding: total(),
           }),
     ),
     previewItemPayment: vi
@@ -808,52 +818,80 @@ async function sentLunch() {
   return { api, el, id, counter, basket, payForItems, collectPath, left };
 }
 
-it.each(["Cancel", "×"])("opens %s for sent Lunch and leaves Tea unsent", async (button) => {
-  const { api, el, id, counter, basket } = await sentLunch();
-  if (button === "×") {
-    counter.store.addProduct({ ...product, id: "tea", menuItemId: "tea", name: "Tea" }, "1");
-    await flush(el);
-  }
-  expect(basket.cancelControl("dish-1")).toBeTruthy();
-  expect(basket.shadowRoot!.querySelector("[data-comp-line], [data-cancel-extra]")).toBeNull();
-  const control =
-    button === "Cancel"
-      ? basket.cancelControl("dish-1")
-      : basket.shadowRoot!.querySelector<HTMLElement>(".remove");
-  pastEarlyPress();
-  await userEvent.click(control!);
-  await flush(el, 8);
-  const sheet = el.shadowRoot!.querySelector("till-cancel-sheet")!;
-  expect(sheet?.consent?.billRevision).toBe(button === "×" ? 1 : 0);
-  emit(sheet, "cancel-item-choice", {
-    lineId: "dish-1",
-    quantity: "1",
-    outcome: "remove_charge",
-    consent: sheet.consent,
-  });
-  await flush(el, 8);
-  expect(api.cancelItem).toHaveBeenCalledWith(
-    { billId: id },
-    "dish-1",
-    expect.objectContaining({ outcome: "remove_charge" }),
-    expect.anything(),
-  );
-  expect(counter.store.lines.map((row) => row.workingOrderLineId)).toEqual(
-    button === "×" ? ["dish-2", "tea"] : ["dish-2"],
-  );
-  if (button === "×") {
-    expect(api.sendCounterRound).toHaveBeenCalledWith(
-      id,
-      expect.objectContaining({ saveOnly: true }),
+it.each(["Cancel", "×"])(
+  "opens %s for sent Lunch and keeps the remaining order editable",
+  async (button) => {
+    const { api, el, id, counter, basket } = await sentLunch(button === "Cancel");
+    if (button === "×") {
+      counter.store.addProduct(
+        { ...product, id: "tea", menuItemId: "tea", name: "Tea", unitPrice: "1.00" },
+        "1",
+      );
+      await flush(el);
+    }
+    expect(basket.cancelControl("dish-1")).toBeTruthy();
+    expect(basket.shadowRoot!.querySelector("[data-comp-line]")).toBeNull();
+    const control =
+      button === "Cancel"
+        ? basket.cancelControl("dish-1")
+        : basket.shadowRoot!.querySelector<HTMLElement>(".remove");
+    pastEarlyPress();
+    await userEvent.click(control!);
+    await flush(el, 8);
+    const sheet = el.shadowRoot!.querySelector("till-cancel-sheet")!;
+    expect(sheet?.consent?.billRevision).toBe(button === "×" ? 1 : 0);
+    const marked = basket.shadowRoot!.querySelectorAll("[data-cancelling]");
+    expect(marked).toHaveLength(1);
+    expect(marked[0]!.contains(basket.cancelControl("dish-1"))).toBe(true);
+    emit(sheet, "cancel-item-choice", {
+      lineId: "dish-1",
+      quantity: "1",
+      outcome: "remove_charge",
+      consent: sheet.consent,
+    });
+    await flush(el, 8);
+    expect(api.cancelItem).toHaveBeenCalledWith(
+      { billId: id },
+      "dish-1",
+      expect.objectContaining({ outcome: "remove_charge" }),
+      expect.anything(),
     );
-    expect(counter.store.lines[1]!.counterAddition).toBe(true);
-  }
+    expect(counter.store.lines.map((row) => row.workingOrderLineId)).toEqual(
+      button === "×" ? ["dish-2", "tea"] : [],
+    );
+    if (button === "×") {
+      expect(api.sendCounterRound).toHaveBeenCalledWith(
+        id,
+        expect.objectContaining({ saveOnly: true }),
+      );
+      expect(counter.store.lines[1]!.counterAddition).toBe(true);
+    } else {
+      expect(
+        counterTicketMenu(counter).querySelector('[data-action="close-without-paying"]'),
+      ).toHaveProperty("disabled", false);
+    }
+  },
+);
+
+it("stops cancelling sent Lunch if it disappeared while saving Tea", async () => {
+  const { api, el, counter, basket } = await sentLunch();
+  vi.mocked(api.getTabLines).mockResolvedValue({ revision: 1, lines: [] });
+  counter.store.addProduct({ ...product, id: "tea", menuItemId: "tea", name: "Tea" }, "1");
+  await flush(el);
+  pastEarlyPress();
+  await userEvent.click(basket.cancelControl("dish-1")!);
+  await flush(el, 8);
+  expect(appText(el)).toContain(codeMessage("tab.cancel_context_changed"));
+  expect(api.getCancellation).not.toHaveBeenCalled();
 });
 
 it("stops cancelling sent Lunch if saving Tea fails", async () => {
   const { api, el, counter, basket } = await sentLunch();
   vi.mocked(api.sendCounterRound).mockRejectedValue({ code: "storage.disk_full" });
-  counter.store.addProduct({ ...product, id: "tea", menuItemId: "tea", name: "Tea" }, "1");
+  counter.store.addProduct(
+    { ...product, id: "tea", menuItemId: "tea", name: "Tea", unitPrice: "1.00" },
+    "1",
+  );
   await flush(el);
   pastEarlyPress();
   await userEvent.click(basket.cancelControl("dish-1")!);

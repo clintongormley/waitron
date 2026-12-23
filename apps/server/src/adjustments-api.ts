@@ -14,7 +14,7 @@ import {
 import { workingOrders, workingOrderLines, withTransaction, type Database } from "@waitron/db";
 import { listActivePersonsWithPermission, persons, type PinThrottle } from "@waitron/identity";
 import { requireNullableBodyUuid, requireBodyUuid, readRawJsonBody } from "@waitron/server-kit";
-import { decimal } from "@waitron/shared";
+import { AppError, decimal } from "@waitron/shared";
 import {
   applyAdjustment,
   planAdjustment,
@@ -132,11 +132,6 @@ function requireApproverPermission(
   return value;
 }
 
-/**
- * The approver whose PIN the transaction will check: the plan, read now, needs an approver, or
- * judged a dish's floor without the write the transaction makes to judge it. A plan that cannot be
- * made is refused inside the transaction, so it names no one here.
- */
 export async function approverToCheck(
   db: Database,
   ask: AdjustmentAsk,
@@ -149,7 +144,12 @@ export async function approverToCheck(
     // Outside a transaction it may write nothing, even to undo it. A different answer here only
     // moves where the PIN's key is derived: the transaction plans again and decides.
     plan = await planAdjustment(db, null, ask, fallbackLocale);
-  } catch {
+  } catch (error) {
+    // A sent dish can only be planned once the transaction reopens its bill.
+    if (ask.action === "cancel" && error instanceof AppError && error.code === "tab.not_open") {
+      const [bill] = await db.select().from(workingOrders).where(eq(workingOrders.id, ask.orderId));
+      if (bill && (await canCancelSentDish(db, bill))) return approver;
+    }
     return undefined;
   }
   return plan.approval === null && !plan.floorUntried ? undefined : approver;
