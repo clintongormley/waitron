@@ -24,8 +24,10 @@ import {
   setupSetMenuSpecVenue,
   type SpecVenue,
 } from "./testing/set-menu-spec-fixture.js";
+import { seedVariantOffer } from "./testing/working-order.test-support.js";
 import { checkGuestBasket } from "./guest-order.js";
 
+let coffee: Awaited<ReturnType<typeof seedVariantOffer>>;
 let otherItem: string;
 let spec: SpecVenue;
 let items: Awaited<ReturnType<typeof addSpecDishesToFullMenu>>;
@@ -37,6 +39,7 @@ const database = useVenueDb({
     spec = await setupSetMenuSpecVenue(db);
     const { venue, daily, special } = spec;
     await inTx(venue, async (tx) => {
+      coffee = await seedVariantOffer(tx, venue.tables.menuId);
       await updateProduct(tx, spec.productIds["Sea bass"], { ordering: "staff_only" });
       await tx
         .update(menuItems)
@@ -173,6 +176,18 @@ it("matches the phone for a set with two supplements", async () => {
     picks: [pick(special.items.Soup!), pick(special.items.Sirloin!)],
   };
   await expect(check([set], "19.50")).resolves.toMatchObject({ total: "19.50", differences: [] });
+});
+it("marks just the sold-out size and still prices the other size", async () => {
+  const size = (variantId: string) => ({ ...dish(), menuItemId: coffee.offerId, variantId });
+  await inTx(spec.venue, (tx) => updateProduct(tx, coffee.variantId, { available: false }));
+  await expect(check([size(coffee.smallVariantId)], "4.40")).resolves.toMatchObject({
+    total: "4.40",
+    differences: [],
+  });
+  await expect(check([size(coffee.variantId)])).resolves.toMatchObject({
+    lines: [],
+    differences: [{ key: "a", what: "sold_out" }],
+  });
 });
 it("checks live availability again after a lost reply", async () => {
   const { venue, productIds } = spec;

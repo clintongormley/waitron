@@ -112,6 +112,7 @@ export async function checkGuestBasket(
           return refused(copy ? "choice" : "not_on_menu", key);
         if (!offer.available) return refused("sold_out", key);
         const variant = offer.variants.find((v) => v.id === p.variantId);
+        if (variant?.available === false) return refused("sold_out", key);
         if ((offer.variants.length > 0 || p.variantId !== undefined) && !variant)
           return refused("choice", key);
         if (!takesExtras(variant?.unit ?? offer.unit)) return refused("choice", key);
