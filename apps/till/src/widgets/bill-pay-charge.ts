@@ -21,7 +21,7 @@ import { type PayMessages } from "./bill-pay-messages.js";
 import type { PayInvoice } from "./pay-invoice-line.js";
 import { ownInvoiceAt, renderOwnReceiptChoice } from "./pay-own-invoice.js";
 import { nothing, type TemplateResult } from "lit";
-import { type Decimal } from "@waitron/shared";
+import { compareDecimal, decimal, type Decimal } from "@waitron/shared";
 import { type DraftScope } from "@waitron/ui";
 import { payScope } from "./bill-pay-scope.js";
 import { type SheetView } from "./pay-equipment.js";
@@ -43,6 +43,7 @@ import { fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { AllocationPreview, OutsideCardDetails } from "../api/payments-api.js";
 import { cashShort, typedAmount } from "../state/bill-payment.js";
+import { amountToPay } from "../state/bill-state.js";
 import type { CardEntry, PayChoice, PayMethod } from "../state/bill-payment.js";
 import { type ShareRun } from "../state/share-run.js";
 import { itemsChoiceOf, paysOnNewBill } from "../state/pay-for-items.js";
@@ -131,6 +132,8 @@ export class BillPayCharge {
   #sentOwnInvoice?: PayInvoice | null;
   sent: SentCard | null = null;
   #replacement?: { request: TablePayQuoteRequest; amount: string };
+  /** What the bill owed when Cash's amount last followed it. */
+  #cashOwed?: string;
 
   chargeReplacement(amount: string): void {
     const request = this.#quotedRequest;
@@ -379,6 +382,22 @@ export class BillPayCharge {
       JSON.stringify(quote.request.asked.choice) === JSON.stringify(this.choice())
       ? (quote.preview ?? quote.cash)
       : null;
+  }
+
+  /** Cash's amount: the box's figure once `quote` answers, else what a bill that has moved since now
+   * leaves of the choice. For items only the box knows, so its last figure stays. */
+  cashDueNow(quote: TablePayQuote | null): string | null {
+    const due = this.opts.cashDue();
+    const owed = this.pay.balance?.outstanding;
+    // The payment being taken lowers the bill itself, so a balance read meanwhile moves nothing.
+    const moved = this.opts.cashScreen() && !this.pay.busy && owed !== this.#cashOwed;
+    if (!this.pay.busy) this.#cashOwed = owed;
+    const figure = quote?.preview ?? quote?.cash;
+    if (figure != null) return figure.applied;
+    const chosen = this.opts.quietAmount();
+    if (!moved || owed === undefined || chosen === null) return due;
+    const left = amountToPay(owed);
+    return compareDecimal(chosen, decimal(left)) > 0 ? left : chosen;
   }
 
   updateQuote(): void {

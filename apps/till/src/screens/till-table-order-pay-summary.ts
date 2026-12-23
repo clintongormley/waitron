@@ -13,6 +13,7 @@ import { t } from "../i18n/t.js";
 import { billGross } from "../state/adjust-target.js";
 import { cancelledRefundAmount, itemsPayLines } from "../state/bill-payment.js";
 import {
+  amountToPay,
   canCloseRefundedZeroBill,
   overpaidOf,
   owing,
@@ -120,7 +121,7 @@ export class TableOrderPaySummary {
       pays: this.footPays(),
       payOffered: () => this.payOffered(),
       payAmount: () => this.#draftBillDue(store) ?? this.payEstimate(store),
-      payAmountPending: () => this.payQuoteOut(store),
+      payAmountPending: () => this.payQuoteOut(store) || this.#cardsTakeAll(store),
       payPrimary: () => !this.billHasUnsent(),
       payUnavailable: () => this.#payQuiet("sheet"),
       onPay: () => {
@@ -164,9 +165,12 @@ export class TableOrderPaySummary {
     return this.options.payPending && this.billDraftLines(draft).length > 0;
   }
 
-  /** Pay's amount, or `null` while {@link payQuoteOut}. */
+  /** Pay's amount, or `null` while {@link payQuoteOut} or when waiting cards take all of it. An
+   * overpaid bill keeps its amount: Bill actions words the overpayment only beside one. */
   payAmount(draft: WorkingOrderStore | null): string | null {
-    return this.payQuoteOut(draft) ? null : this.payEstimate(draft);
+    const none =
+      this.payQuoteOut(draft) || (this.#cardsTakeAll(draft) && this.#overpaidHere() === null);
+    return none ? null : this.payEstimate(draft);
   }
 
   /** What the unsent dishes of the bill on screen add, as Pay counts them; undefined while Pay could
@@ -183,6 +187,27 @@ export class TableOrderPaySummary {
   }
 
   payEstimate(draft: WorkingOrderStore | null): string {
+    return this.#besideCards(draft) ?? this.#billOwes(draft);
+  }
+
+  /** What the bill on screen leaves to pay beside the money its waiting cards hold, never below
+   * zero; undefined with no card waiting, or while the box's price is still to come. */
+  #besideCards(draft: WorkingOrderStore | null): string | undefined {
+    const balance = this.balanceShown();
+    if (balance === null || reservedOf(balance) === null) return undefined;
+    const total = this.#draftBillTotal(draft, balance);
+    const due = draftBillDue(balance, total === undefined ? balance.total : total);
+    return due && amountToPay(due);
+  }
+
+  #cardsTakeAll(draft: WorkingOrderStore | null): boolean {
+    const due = this.#besideCards(draft);
+    return due !== undefined && compareDecimal(decimal(due), decimal("0")) === 0;
+  }
+
+  /** The bill's own figure, waiting cards not counted: what the table's total adds up, as the other
+   * bills' figures do not count theirs. */
+  #billOwes(draft: WorkingOrderStore | null): string {
     return footPayAmount(
       this.options.shownBill,
       this.#payStore!.total,
@@ -199,6 +224,7 @@ export class TableOrderPaySummary {
       return nothing;
     if (this.screen.paymentConfirmation !== undefined) return nothing;
     if (totalsShown && this.billHasUnsent()) return nothing;
+    if (this.#cardsTakeAll(draft)) return nothing;
     const pay = this.payAmount(draft);
     if (
       pay !== null &&
@@ -224,10 +250,9 @@ export class TableOrderPaySummary {
   }
 
   stillToPay(draft: WorkingOrderStore | null): TemplateResult | typeof nothing {
-    const estimate = this.payEstimate(draft);
     if (
       this.screen.party === null ||
-      !stillToPayShows(this.screen.bills, this.screen.orderId, estimate)
+      !stillToPayShows(this.screen.bills, this.screen.orderId, this.#billOwes(draft))
     )
       return nothing;
     const owed = this.tableOwes(draft);
@@ -240,8 +265,9 @@ export class TableOrderPaySummary {
   }
 
   tableOwes(draft: WorkingOrderStore | null): string | null {
-    const pay = this.payAmount(draft);
-    return pay === null ? null : tableStillToPay(this.screen.bills, this.screen.orderId, pay);
+    return this.payQuoteOut(draft)
+      ? null
+      : tableStillToPay(this.screen.bills, this.screen.orderId, this.#billOwes(draft));
   }
 
   chargeable(): boolean {

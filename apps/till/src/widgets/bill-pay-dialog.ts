@@ -690,8 +690,7 @@ export class TillBillPayDialog extends LitElement {
     if (this.#opening && this.#itemsChild() === "items" && !this.quietEntry)
       this.payHistory?.enterPayChild("items");
     const cashQuote = this.#cashScreen ? this.#charge.openingQuote() : null;
-    const cashFigure = cashQuote?.preview ?? cashQuote?.cash;
-    if (cashFigure != null) this.#cashDue = cashFigure.applied;
+    this.#cashDue = this.#charge.cashDueNow(cashQuote);
     const wasPending = (changed.get("taken") as PayTaken | null | undefined)?.pending !== undefined;
     if (changed.has("refusal")) {
       if (chargedOldAmount(this.refusal)) this.#retireTender();
