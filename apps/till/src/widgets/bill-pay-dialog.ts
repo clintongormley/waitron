@@ -260,8 +260,6 @@ export class TillBillPayDialog extends LitElement {
   @state() private quietTip = false;
   @state() private amountStep: "amount" | "amount-review" | null = null;
   @state() private scanning: false | "untracked" | "qr" = false;
-  /** After a payment that leaves money owing: a handheld's sheet offers the next guest in place of
-   * the form, and on a phone or a till a guest's equal share shows Paid. */
   @state() private nextOffered = false;
   @state() private splitShown: SplitOpening | null = null;
   @property({ attribute: false }) payHistory?: PayHistory;
