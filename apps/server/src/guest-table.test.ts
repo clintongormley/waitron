@@ -97,14 +97,15 @@ it("uses the enabled seating module at the thirty-minute booking boundary", asyn
     createdBy: await seedPerson(db),
     status: "booked",
   });
-  const scan = (at: Date) =>
+  const scan = (at: Date, partyId: string | null = null) =>
     guestTableHeader(
       db,
-      visit,
+      { ...visit, partyId },
       at,
       async () => "open",
       enabledFloorAnnotators(ALL_MODULES).find((a) => a.seating)?.seating?.read,
     );
+  expect((await scan(now, "seated")).ordering.state).toBe("open");
   expect((await scan(now)).ordering).toEqual({ state: "booked_soon", bookedFor: "13:30" });
   expect((await scan(new Date(now.getTime() - 60000))).ordering.state).toBe("open");
   expect((await read()).ordering.state).toBe("open");

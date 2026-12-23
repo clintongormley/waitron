@@ -67,7 +67,7 @@ async function freeForScan(tx: Transaction, partyId: string, phoneId: string) {
   if (
     !lastMoved &&
     (!bills.some((bill) => bill.status === "settled") ||
-      bills.some((bill) => bill.status !== "settled" && bill.status !== "abandoned"))
+      bills.some((bill) => bill.status === "open" && bill.lines > 0))
   )
     return false;
   const expectedEdits = [];
@@ -160,7 +160,11 @@ export async function resolveVisit(
   if (!party) return ended;
   const partyId = party.merged ? await survivingParty(tx, party.merged) : first;
   const last = tx.get<{ number: number }>(sql`
-    select number from bill_departures where party_id = ${first}
+    with recursive joined(id) as (
+      select ${first}
+      union select p.merged_into_party_id from parties p join joined j on p.id = j.id
+    )
+    select number from bill_departures where party_id in joined
     and kind = 'last_move' and number > ${visit.departureNumber} order by number limit 1`);
   if (billId !== undefined) {
     // Check the requested id as well as its successor. An unrelated bill may

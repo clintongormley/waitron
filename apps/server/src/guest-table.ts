@@ -97,7 +97,7 @@ export async function guestTableHeader(
   for (const member of members) {
     if (tableCondition({ ...member, held: visit.partyId !== null }) === "needs_clearing")
       return header("to_clear");
-    const due = await booking?.(tx, at, member.id);
+    const due = visit.partyId === null && (await booking?.(tx, at, member.id));
     if (due) times.push(due.time);
   }
   if (times.length) return header("booked_soon", times.sort()[0]);

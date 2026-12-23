@@ -252,6 +252,8 @@ it("follows a moved bill through a merge without admitting the phone to its neig
   expect(await read("counter")).toEqual({ status: 410, error: "visit.ended" });
   expect(await read("gone")).toEqual({ status: 409, error: "bill.closed", billId: "gone" });
   const partyId = "terrace";
+  const destination = await openVisit(db, ring, codes.get("terrace")!, now);
+  if ("error" in destination) throw new Error(destination.error);
   await seedWorkingOrder(db, {
     id: "other",
     partyId,
@@ -295,8 +297,6 @@ it("follows a moved bill through a merge without admitting the phone to its neig
     status: "settled",
     settledAt: new Date(now).toISOString(),
   });
-  const destination = await openVisit(db, ring, codes.get("terrace")!, now);
-  if ("error" in destination) throw new Error(destination.error);
   const writes = () => db.get(sql`select total_changes() as n`);
   const before = writes();
   const combined = { billId: "combined", number: 2, name: null, paid: false };

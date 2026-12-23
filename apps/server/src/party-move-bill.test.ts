@@ -563,7 +563,8 @@ describe("what a move refuses, changing nothing", () => {
   );
 
   it("keeps the original party when a combined bill moves again", async () => {
-    const { anna, lewis, second } = await twoParties("Combined");
+    const { anna, lewis, second, annaTable } = await twoParties("Combined");
+    const joined = await scanTable(v.db, annaTable);
     await inTx(v, (tx) =>
       combineParties(tx, v.cfg, {
         from: anna.partyId,
@@ -582,6 +583,12 @@ describe("what a move refuses, changing nothing", () => {
       { bill_id: second, party_id: anna.partyId },
       { bill_id: second, party_id: lewis.partyId },
     ]);
+    await move(anna.tabId, { tableId: await v.table("Other") });
+    await move(lewis.tabId, { tableId: await v.table("Away") });
+    const { tabId } = await orderForParty(v, lewis.partyId, ["Flan"]);
+    expect(await joined()).toMatchObject({ status: 410 });
+    expect(await joined(tabId)).toMatchObject({ status: 400 });
+    expect(await joined(anna.tabId)).toMatchObject({ billId: anna.tabId });
   });
 
   it("returns a presented bill from the counter to a table and keeps both departures", async () => {

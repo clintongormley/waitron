@@ -53,7 +53,13 @@ import { listCounterWaiting } from "./working-order-counter.js";
 import { listStationQueue } from "./working-order-station-queue.js";
 import { advanceTicketItem } from "./working-order-kitchen-service.js";
 import { markServed } from "./working-order-serving.js";
-import { partyFamily, seatTable, setPartyGuestCount, setPartyName } from "./parties.js";
+import {
+  createPartyBill,
+  partyFamily,
+  seatTable,
+  setPartyGuestCount,
+  setPartyName,
+} from "./parties.js";
 import { readFamilyBills } from "./party-close.js";
 import { fireGroup } from "./order-group-release.js";
 import { recordHeldPaper } from "./order-group-hold-paper.js";
@@ -1264,11 +1270,20 @@ describe("a finished table's paid bills are collected (A1344)", () => {
     const waiting = await scan();
     expect(await waiting()).toMatchObject({ partyId: t.partyId, bills: [] });
     expect(await waiting(bill)).toMatchObject({ status: 400, field: "billId" });
+    const expectedPartyRevision = await partyRevision(t.partyId);
+    const extra = await inTx(venue, (tx) =>
+      createPartyBill(tx, venue.cfg, t.partyId, { expectedPartyRevision }),
+    );
+    for (const phone of [original, waiting])
+      expect(await phone(extra.billId)).toMatchObject({ billId: extra.billId });
     await serveAll(t, bill);
     const fresh = await scan();
     expect(await fresh()).toMatchObject({ partyId: null, bills: [] });
     expect(await fresh(bill)).toMatchObject({ status: 400, field: "billId" });
-    expect(await original(bill)).toMatchObject({ billId: bill, bills: [{ paid: true }] });
+    expect(await original(bill)).toMatchObject({
+      billId: bill,
+      bills: [{ paid: true }, { billId: extra.billId }],
+    });
     expect(await post(t.partyId, await bodyFor(t))).toMatchObject({ status: 200 });
     const next = await inTx(venue, (tx) =>
       seatTable(tx, venue.cfg, { tableId, guestCount: null, operatorId: venue.staffId }),
