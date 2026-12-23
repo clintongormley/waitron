@@ -27,6 +27,8 @@ declare module "@waitron/shared" {
             outcome: "confirmed" | "refused" | "unconfirmed" | "overdue";
             paymentRef: string;
             amount?: string;
+            transactionCode?: string | undefined;
+            timestamp?: string | undefined;
             externalRef?: string;
           }
       ))[];

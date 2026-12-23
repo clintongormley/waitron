@@ -1,7 +1,7 @@
 import { CheckoutAmountMismatch } from "@waitron/payments";
 import type { CheckoutRequest, CheckoutResult, PolledPaymentProvider } from "@waitron/payments";
 import { compareDecimal, toScale } from "@waitron/shared";
-import { SUMUP_PROVIDER, fromMajorUnits, toMinorUnits } from "./client.js";
+import { SUMUP_PROVIDER, fromMajorUnits, toMinorUnits, transactionCode } from "./client.js";
 
 const endpoint = "/v0.1/checkouts";
 type Saved = CheckoutRequest & { checkoutId?: string };
@@ -82,7 +82,14 @@ function readCheckout(
         saved.currency,
       );
     }
-    return { checkoutId, state: "paid", externalRef: transaction.id };
+    const { timestamp } = transaction;
+    return {
+      checkoutId,
+      state: "paid",
+      externalRef: transaction.id,
+      ...transactionCode(transaction.transaction_code),
+      ...(typeof timestamp === "string" && Number.isFinite(Date.parse(timestamp)) && { timestamp }),
+    };
   }
   if (successful.length || page.amount !== amount) invalid();
   if (page.status === "EXPIRED") return { checkoutId, state: "expired" };

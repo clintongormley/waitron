@@ -1160,6 +1160,7 @@ it("leaves a captured orphan with an existing partial provider refund unclaimed"
 
 it.each([
   "lost reply",
+  "offline at one hour",
   "refused",
   "already returned",
   "lookup unavailable",
@@ -1194,6 +1195,7 @@ it.each([
       state: "paid",
       checkoutId: scenario === "wrong checkout" ? "other" : "page",
       externalRef: "charge",
+      transactionCode: "TPAGE",
     });
     const client = Object.assign(new FakeSumUp(), {
       hosted: { lookup, initiate: vi.fn(), cancel: vi.fn(), provider: "sumup" },
@@ -1205,6 +1207,7 @@ it.each([
     const returned = { id: "refund", status: "REFUNDED", amount, timestamp };
     const charge = {
       id: "charge",
+      transactionCode: "TPROOF",
       ...(scenario === "wrong foreign ID" && { foreignTransactionId: "other" }),
       status: "SUCCESSFUL",
       amount: scenario === "wrong amount" ? decimal("11.00") : amount,
@@ -1229,6 +1232,9 @@ it.each([
     const alerts = () =>
       suite.db.all(sql`select json_extract(params,'$.payments[0].outcome') as outcome
       from incidents where code='payment.online_attention' and acknowledged_at is null`);
+    const identification = () =>
+      suite.db.all(sql`select json_extract(params,'$.payments[0].transactionCode') as code,
+      json_extract(params,'$.payments[0].amount') as amount from incidents where acknowledged_at is null`);
     if (scenario === "lookup unavailable") {
       lookup.mockRejectedValueOnce(new Error("offline"));
       expect((await sweep()).resweepAfter).toEqual(new Date("2026-07-26T00:00:00Z"));
@@ -1238,6 +1244,7 @@ it.each([
         { state: "failed", external_ref: "charge" },
       ]);
       expect(alerts()).toEqual([{ outcome: "unconfirmed" }]);
+      expect(identification()).toEqual([{ code: "TPAGE", amount: "10.00" }]);
       expect(client.sendRefundCalls).toEqual([]);
     }
     if (scenario === "wrong page amount") {
@@ -1285,13 +1292,18 @@ it.each([
         ? []
         : [{ outcome: scenario === "refused" ? "refused" : "unconfirmed" }],
     );
-    if (scenario === "lost reply") {
+    if (scenario === "lost reply" || scenario === "offline at one hour") {
       expect((await sweep(59)).orphan).toEqual([]);
       expect(alerts()).toEqual([{ outcome: "unconfirmed" }]);
+      if (scenario === "offline at one hour")
+        vi.mocked(client.findTransaction).mockResolvedValueOnce(null);
       await sweep(60);
       expect(alerts()).toEqual([{ outcome: "overdue" }]);
+      const code = scenario === "lost reply" ? "TPROOF" : "TPAGE";
+      expect(identification()).toEqual([{ code, amount: "10.00" }]);
     }
     if (scenario === "refused") {
+      expect(identification()).toEqual([{ code: "TPROOF", amount: "10.00" }]);
       expect(details()).toEqual([{ ref: "charge", amount: "10.00" }]);
       await sweep(60);
       expect(alerts()).toEqual([{ outcome: "refused" }]);

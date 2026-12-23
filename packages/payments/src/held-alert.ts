@@ -1,5 +1,5 @@
 import { recordCaptureMismatch } from "./capture-mismatch.js";
-import { CheckoutAmountMismatch } from "./provider.js";
+import { CheckoutAmountMismatch, type CheckoutResult } from "./provider.js";
 import { incidents, workingOrders } from "@waitron/db";
 import { payments } from "./schema/payments.js";
 import { eq, and, isNull } from "drizzle-orm";
@@ -139,6 +139,13 @@ export async function recordOnlineIssue(
   if (issue.outcome === "confirmed" && (!open || !entries(open).some(sameIssue))) return;
   const payments = open ? entries(open).filter((item) => !sameIssue(item)) : [];
   if (open) await sink.handle(tx, { id: open.id, personId: null, handledAt: now });
+  if (issue.outcome !== "received" && !issue.transactionCode) {
+    const prior = rows
+      .flatMap(entries)
+      .find((item) => sameIssue(item) && item.outcome !== "received" && item.transactionCode);
+    if (prior && prior.outcome !== "received")
+      issue = { ...issue, transactionCode: prior.transactionCode };
+  }
   if (issue.outcome !== "confirmed") payments.push(issue);
   if (!payments.length) return;
   await sink.raise(tx, {
@@ -154,7 +161,7 @@ export async function saveLateCharge(
   sink: Pick<HeldAlertSink, "handle" | "raise">,
   provider: string,
   paymentRef: string,
-  result: { checkoutId: string; externalRef: string },
+  result: Extract<CheckoutResult, { state: "paid" }> | CheckoutAmountMismatch,
   now: Date,
 ) {
   // Keep the release intact. Only reconciliation may act on this money.
@@ -202,6 +209,9 @@ export async function saveLateCharge(
         orderNumber: order!.orderNumber,
         paymentRef,
         outcome: "unconfirmed",
+        amount: centsToDecimal(late.requested),
+        transactionCode: result.transactionCode,
+        timestamp: result.timestamp,
       },
       now,
     );
