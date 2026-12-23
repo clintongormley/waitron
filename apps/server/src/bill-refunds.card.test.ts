@@ -1,3 +1,4 @@
+import { insertRefundReservation } from "./tender-refund-reservation.js";
 import { parseTransactionsQuery } from "./find-bill-query.js";
 import { readFindTransactions } from "./find-bill-transactions.js";
 import { billRefundFields, seedCashWithTip } from "./testing/bill-payment-fixture.js";
@@ -935,7 +936,7 @@ it.each([true, false])(
   },
 );
 
-it("keeps the day-close settlement and shows the extra until the card refund completes", async () => {
+async function dayCloseExcess() {
   const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
   const card = await pay(billId, "card", "15.00");
   expect(card.answer.status).toBe(200);
@@ -944,6 +945,99 @@ it("keeps the day-close settlement and shows the extra until the card refund com
   });
   const { outcome, closedAt } = await closeBillOnNextDay(venue, billId);
   expect(outcome).toMatchObject({ kind: "issued" });
+  return { billId, card, closedAt };
+}
+
+async function dashboardReservation() {
+  const { billId, card, closedAt } = await dayCloseExcess();
+  const capture = await findPaymentByBillPayment(venue.db, card.id);
+  const clock = clockAtIso(new Date(closedAt.getTime() + HOUR).toISOString());
+  const { id } = await inTx(venue, (tx) =>
+    insertRefundReservation(
+      tx,
+      { ...venue.cfg, origin: jobOrigin("dashboard") },
+      {
+        billPaymentId: card.id,
+        submissionId: randomUUID(),
+        fingerprint: randomUUID(),
+        method: "card",
+        appliedAmount: 500,
+        reason: REASON,
+        authorizedBy: venue.adminId,
+        requestedBy: venue.adminId,
+        createdAt: clock.now().instant.toISOString(),
+        provider: capture!.provider,
+        providerPaymentRef: capture!.paymentRef,
+      },
+    ),
+  );
+  const check = (mode: "manager" | "retry") =>
+    resumeBillCardRefund(
+      {
+        db: venue.db,
+        admission: testTradingAdmission(),
+        backend: venue.backend,
+        cfg: venue.cfg,
+        clock,
+        refundProviderFor: (name) => venue.pool.get(name),
+      },
+      id,
+      mode,
+    );
+  return { id, billId, card, clock, check };
+}
+
+it("attributes conflicting provider evidence to the dashboard and keeps the refund pending", async () => {
+  const { id, check, card } = await dashboardReservation();
+  venue.card.scriptNextRefund({ made: false, answer: LOST });
+  expect((await check("retry")).refund.state).toBe("pending");
+  await inTx(venue, (tx) =>
+    tx.update(refunds).set({ providerRefundRef: "first-event" }).where(eq(refunds.id, id)),
+  );
+  const answer = await withProvider(
+    {
+      lookups: {
+        kind: "match",
+        outcome: "completed",
+        providerRefundRef: "other-event",
+        providerStatus: "succeeded",
+      },
+    },
+    () => check("manager"),
+  );
+  expect(answer.refund.state).toBe("pending");
+  expect(providerRefundsOf(card.id)).toEqual([]);
+  const raised = await inTx(venue, (tx) =>
+    tx.select().from(incidents).where(eq(incidents.code, "payment.refund_outcome_conflict")),
+  );
+  expect(raised).toContainEqual(
+    expect.objectContaining({
+      source: "dashboard",
+      deviceId: null,
+      params: expect.objectContaining({ refundId: id, providerRefundRef: "other-event" }),
+    }),
+  );
+});
+
+it.each(["immediate", "manager", "loop"] as const)(
+  "records a dashboard excess refund once without another receipt on %s confirmation",
+  async (resolver) => {
+    const { id, billId, card, clock, check } = await dashboardReservation();
+    if (resolver !== "immediate") venue.card.scriptNextRefund({ made: "completed", answer: LOST });
+    expect((await check("retry")).refund.state).toBe(
+      resolver === "immediate" ? "completed" : "pending",
+    );
+    if (resolver === "loop") await runLoop(clock);
+    if (resolver === "manager") expect((await check("manager")).refund.state).toBe("completed");
+    expect(await check("retry")).toMatchObject({ claimed: false, refund: { state: "completed" } });
+    expect(providerRefundsOf(card.id)).toMatchObject([{ amount: 500 }]);
+    expect(callsFor(id)).toHaveLength(1);
+    expect(fiscalRecordCount(venue, billId)).toBe(1);
+  },
+);
+
+it("keeps the day-close settlement and shows the extra until the card refund completes", async () => {
+  const { billId, card, closedAt } = await dayCloseExcess();
   const drawers = () => venue.db.$count(printJobs, eq(printJobs.kind, "drawer"));
   const before = await drawers();
   venue.card.scriptNextRefund({ made: "completed", answer: LOST });

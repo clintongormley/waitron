@@ -344,10 +344,11 @@ async function recordOutcomeIn(
           : refund.authorizedBy,
       ...(providerRef === null ? {} : { providerRefundRef: providerRef }),
     });
-  if (outcome === "completed" && refund.billPaymentId !== null)
-    await issueAfterBillRefund(tx, deps, saved!);
-  if (outcome === "completed" && refund.tenderId !== null)
-    await settleAfterTenderRefund(tx, deps, saved!);
+  // Dashboard refunds return excess on an already issued bill.
+  if (outcome === "completed" && refund.source !== "dashboard") {
+    if (refund.billPaymentId !== null) await issueAfterBillRefund(tx, deps, saved!);
+    if (refund.tenderId !== null) await settleAfterTenderRefund(tx, deps, saved!);
+  }
   signal.throwIfAborted();
   return saved!;
 }

@@ -49,7 +49,7 @@ import { emergencyRefundTenders } from "./closed-bill-money.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
 import { matchTenderRefundCapture } from "./tender-refund-capture.js";
 import { canonicaliseUuid } from "./till-session.js";
-import type { DeviceRequestConfig } from "./trading-context.js";
+import type { DeviceRequestConfig, SaleOriginConfig } from "./trading-context.js";
 import type { TenderRefundReservationRequest } from "./tender-refund-types.js";
 import "./errors.js";
 
@@ -320,7 +320,7 @@ export function assertRefundReplay(
 
 export async function insertRefundReservation(
   tx: Transaction,
-  cfg: DeviceRequestConfig,
+  cfg: SaleOriginConfig,
   fields: Omit<
     typeof refunds.$inferInsert,
     "state" | "source" | "deviceId" | "nodeId" | "keptTipAmount"
