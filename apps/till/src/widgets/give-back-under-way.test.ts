@@ -1303,6 +1303,7 @@ describe("a card", () => {
     api.getRefundableTenders.mockImplementationOnce(() => read.promise);
     press(el, "card");
     await vi.waitFor(() => expect(api.getRefundableTenders).toHaveBeenCalledTimes(2));
+    expect(root(el).querySelector("[data-way=card-1]")).toMatchObject({ selected: true });
     el.remove();
     read.resolve(TENDERS);
     await vi.waitFor(() => expect(idle(el)).toBe(true));
@@ -1498,6 +1499,7 @@ describe("a card", () => {
     foot(el).querySelector<HTMLElement>("[data-terminal-back]")!.click();
     await el.updateComplete;
     expect(shown(el, "card")).toBe(true);
+    expect(root(el).querySelector("[data-way=card-1]")).toMatchObject({ selected: true });
     expect(api.refundTransaction).not.toHaveBeenCalled();
   });
 });

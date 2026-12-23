@@ -545,6 +545,7 @@ export class TillGiveBackUnderWay extends LitElement {
   }
   /** `ours`: this till sent the refund as part of this correction. */
   #cardDone(result: TenderRefundView, ours = false): void {
+    this.selectedWay = "";
     this.lostCard = this.#lostCard();
     this.terminal = null;
     this.cardAnswered = true;
@@ -704,10 +705,7 @@ export class TillGiveBackUnderWay extends LitElement {
               "refund",
               refundText(this.#money(selected.most), undefined, "give_back.submit"),
               "",
-              () => {
-                this.selectedWay = "";
-                selected.send();
-              },
+              selected.send,
               this.lostCard === null ? "primary" : "secondary",
               barred && saved === null,
             )
