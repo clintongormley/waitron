@@ -18,3 +18,19 @@ it("starts over after reset", () => {
   arrivals.reset();
   expect(arrivals.next([a("two")])).toEqual([]);
 });
+
+it("announces the overpaid summary when a bill joins, even if another leaves", () => {
+  const arrivals = new AlertArrivals();
+  const summary = (...billIds: string[]) => ({
+    key: "bill.overpaid",
+    code: "bill.overpaid",
+    params: { billIds, count: billIds.length },
+  });
+  expect(arrivals.next([summary("A")])).toEqual([]);
+  expect(arrivals.next([summary("A", "B")])).toEqual([summary("A", "B")]);
+  expect(arrivals.next([summary("B")])).toEqual([]);
+  expect(arrivals.next([summary("C")])).toEqual([summary("C")]);
+  expect(arrivals.next([summary("C")])).toEqual([]);
+  arrivals.reset();
+  expect(arrivals.next([summary("D")])).toEqual([]);
+});

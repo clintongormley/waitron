@@ -1,12 +1,28 @@
-/** Which alerts are new since this tab's previous read. The first read raises nothing, so opening
- * the dashboard does not pop up everything already open. */
+import type { AlertView } from "../api/servers-api.js";
+
+type Arrival = Pick<AlertView, "key"> & Partial<Pick<AlertView, "code" | "params">>;
+
+function arrivalKeys(alert: Arrival): string[] {
+  const ids = alert.params?.billIds;
+  return alert.code === "bill.overpaid" && Array.isArray(ids)
+    ? ids.map((id: string) => `bill.overpaid:${id}`)
+    : [alert.key];
+}
+
+/** The first read raises nothing, so opening the dashboard does not pop up everything already open. */
 export class AlertArrivals {
   #previous: ReadonlySet<string> | null = null;
 
-  next<T extends { key: string }>(alerts: readonly T[]): T[] {
+  next<T extends Arrival>(alerts: readonly T[]): T[] {
     const previous = this.#previous;
-    this.#previous = new Set(alerts.map((alert) => alert.key));
-    return previous === null ? [] : alerts.filter((alert) => !previous.has(alert.key));
+    const current = new Set<string>();
+    const arrivals = alerts.filter((alert) => {
+      const keys = arrivalKeys(alert);
+      for (const key of keys) current.add(key);
+      return previous !== null && keys.some((key) => !previous.has(key));
+    });
+    this.#previous = current;
+    return arrivals;
   }
 
   reset(): void {
