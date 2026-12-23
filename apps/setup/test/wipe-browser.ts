@@ -1,7 +1,7 @@
 import { expect } from "vitest";
 import "../src/setup-app.js";
 import type { SetupApp } from "../src/setup-app.js";
-import { initialOwnerStrings } from "../src/screens/initial-owner-strings.js";
+import { initialOwnerStrings } from "../src/i18n/initial-owner-strings.js";
 import type {
   FirstSetupInspection,
   StartAgainConfirm,

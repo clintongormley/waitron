@@ -1,7 +1,7 @@
 import type { ApiError } from "./api/client.js";
 import type { StringKey } from "./i18n/strings.js";
 import { currentLocale, t } from "./i18n/t.js";
-import { initialOwnerWords } from "./screens/initial-owner-strings.js";
+import { initialOwnerWords } from "./i18n/initial-owner-strings.js";
 
 export function unreadableSetupReply(error: unknown): boolean {
   const reply = error as Partial<ApiError> | null | undefined;

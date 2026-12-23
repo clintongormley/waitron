@@ -4,7 +4,7 @@ import type { WtButton } from "@waitron/ui";
 import type { SetupApp } from "./setup-app.js";
 import { FIRST_SETUP_SESSION_KEY } from "./first-setup-session.js";
 import { setLocale } from "./i18n/t.js";
-import { initialOwnerStrings } from "./screens/initial-owner-strings.js";
+import { initialOwnerStrings } from "./i18n/initial-owner-strings.js";
 import { shellEn, shellEs } from "./i18n/strings/shell.js";
 import { initial } from "../test/first-setup-browser.js";
 import { click, formErrors, namedSummary, q, shown } from "../test/missing-database-browser.js";

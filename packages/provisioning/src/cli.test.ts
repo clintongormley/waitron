@@ -50,7 +50,7 @@ const VENUE_ARGS = [
   "--taxpayer-domicile",
   "Calle Fiscal 8, 28013 Madrid",
   "--venue-name",
-  "Centro",
+  "Central",
   "--territory",
   "ES-common",
   "--locale",
@@ -330,7 +330,7 @@ describe("runCli venue", () => {
     expect(printed).toContain(`Plan for a venue in ${VENUE_DIR} (preproduction):`);
     expect(printed).toContain("ensure taxpayer ES/B12345678");
     expect(printed).toContain("seed admin Owner");
-    expect(printed).toContain("create venue Centro in ES-common");
+    expect(printed).toContain("create venue Central in ES-common");
     expect(printed).not.toMatch(/series/i);
     expect(
       actions.filter((action) => action.kind === "create-series").map((action) => action.code),
@@ -393,7 +393,7 @@ describe("runCli venue", () => {
   it("refuses a series code the tax agency would reject with setup.request_invalid, never opening the venue", async () => {
     const h = harness({ env: VENUE_ENV, modules: verifactuModules });
     // A space is not in `NumSerieFactura`'s character set.
-    const args = VENUE_ARGS.map((arg) => (arg === "A" ? "Serie A" : arg));
+    const args = VENUE_ARGS.map((arg) => (arg === "A" ? "Series A" : arg));
 
     const code = await runCli([...args, "--yes"], h.deps);
 
@@ -406,7 +406,7 @@ describe("runCli venue", () => {
   it("names the OTHER series code when that is the bad one", async () => {
     // Without this the refusal above could be wired to any field and still pass.
     const h = harness({ env: VENUE_ENV, modules: verifactuModules });
-    const args = VENUE_ARGS.map((arg) => (arg === "R" ? "Serie R" : arg));
+    const args = VENUE_ARGS.map((arg) => (arg === "R" ? "Series R" : arg));
 
     const code = await runCli([...args, "--yes"], h.deps);
 
@@ -1077,7 +1077,7 @@ describe("runCli venue", () => {
         "B12345678",
         "Acme SL",
         "Calle Fiscal 8, 28013 Madrid",
-        "Centro",
+        "Central",
         "ES-common",
         "es-ES", // invoice locale
         "Calle Mayor 1",

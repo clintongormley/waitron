@@ -20,7 +20,7 @@ import type {
   StartAgainSummary,
 } from "./api/first-setup-types.js";
 import "./screens/initial-setup-screen.js";
-import { initialOwnerWords } from "./screens/initial-owner-strings.js";
+import { initialOwnerWords } from "./i18n/initial-owner-strings.js";
 import { helpLinkStyles } from "./form-styles.js";
 import {
   LeaveController,

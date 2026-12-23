@@ -4,7 +4,7 @@ import type { WtButton } from "@waitron/ui";
 import { FIRST_SETUP_SESSION_KEY } from "./first-setup-session.js";
 import { initial } from "../test/first-setup-browser.js";
 import { cleanupWidgets } from "./widgets/test-helpers.js";
-import { initialOwnerStrings } from "./screens/initial-owner-strings.js";
+import { initialOwnerStrings } from "./i18n/initial-owner-strings.js";
 import { shellEn, shellEs } from "./i18n/strings/shell.js";
 
 import {

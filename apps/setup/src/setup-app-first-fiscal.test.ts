@@ -1,5 +1,6 @@
 import replies from "../../../packages/fiscal-verifactu/src/testing/aeat-replies.json";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { es as setupEs } from "./i18n/strings.js";
 import { page, userEvent } from "vitest/browser";
 import { applyTokens } from "@waitron/ui";
 import { VENUE_SETUP_COUNTRY_PACKS } from "@waitron/country-packs";
@@ -8,7 +9,7 @@ import { SetupApp } from "./setup-app.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
 import { FIRST_SETUP_SESSION_KEY } from "./first-setup-session.js";
 import { shellCa, shellEn } from "./i18n/strings/shell.js";
-import { initialOwnerCa, initialOwnerStrings } from "./screens/initial-owner-strings.js";
+import { initialOwnerCa, initialOwnerStrings } from "./i18n/initial-owner-strings.js";
 import { venue, initial, wizardApi } from "../test/first-setup-browser.js";
 const mounted: HTMLElement[] = [];
 beforeEach(() => sessionStorage.removeItem(FIRST_SETUP_SESSION_KEY));
@@ -672,7 +673,7 @@ it.each(["en-GB", "es-ES"])(
       const words = owner.querySelector("[data-test=owner-required]")!.textContent!;
       expect(words).toBe(
         locale === "es-ES"
-          ? "El servidor ya no deja que esta página continúe esta configuración."
+          ? setupEs["shell.first_setup.owner_required"]
           : "The box no longer lets this page carry this setup on.",
       );
     } finally {
@@ -1113,11 +1114,7 @@ for (const [locale, expected, ownerStrings] of [
     "The box's time was set from this device, but the box could not save a note of that change, so setup cannot finish yet.",
     initialOwnerStrings.en,
   ],
-  [
-    "es-ES",
-    "La hora del servidor se puso desde este dispositivo, pero el servidor no pudo guardar una nota de ese cambio, así que la configuración todavía no puede terminar.",
-    initialOwnerStrings.es,
-  ],
+  ["es-ES", setupEs["shell.first_setup.clock_step_unsaved"], initialOwnerStrings.es],
   ["ca-ES", shellCa["shell.first_setup.clock_step_unsaved"], initialOwnerCa],
   ["ca-ES-valencia", shellCa["shell.first_setup.clock_step_unsaved"], initialOwnerCa],
 ] as const)
@@ -1138,7 +1135,7 @@ for (const [locale, expected, ownerStrings] of [
 
 const UNREADABLE_EXPORT = {
   "en-GB": "The box can no longer read the configuration export imported earlier.",
-  "es-ES": "El servidor ya no puede leer la exportación de configuración importada antes.",
+  "es-ES": setupEs["shell.first_setup.configuration_unreadable"],
 } as const;
 const ownerControls = (owner: HTMLElement) =>
   [...owner.querySelectorAll("wt-button")].map((button) => button.getAttribute("data-test"));

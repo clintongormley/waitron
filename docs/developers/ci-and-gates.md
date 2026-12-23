@@ -1038,8 +1038,8 @@ The root project keeps the high bar. Its `coverage.include` names `scripts/**/*.
 `packages/db/src/english-only*.ts`, so its table is the root's own non-test `.mjs` scripts — among
 them the two classifiers that decide what CI and the hook run — and the English vocabulary and exception files.
 Vitest leaves guard suites out of its own table. The other TypeScript files under `scripts/`,
-including `scripts/check-english-only.ts`, `scripts/dev-server-proxy.ts`,
-`scripts/english-only-still-to-clean.ts` and `scripts/personal-log-scan.ts`, are outside the include
+including `scripts/check-english-only.ts`, `scripts/dev-server-proxy.ts`
+and `scripts/personal-log-scan.ts`, are outside the include
 list. The T3 subsection below records the cost of leaving the dev server proxy where it is.
 
 ### The first promotion — measured 2026-09-23

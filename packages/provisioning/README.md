@@ -191,7 +191,7 @@ product constant (`W1`, owned by `packages/fiscal-verifactu`), which identifies 
 not the venue.
 
 `--territory` accepts a territory `@waitron/country-packs` lists in `FISCAL_TERRITORIES`: `ES-common`
-(common-territory Spain, Veri\*Factu with IVA) or `GB-vat`, which selects `fiscal-none` and files
+(common-territory Spain, Veri\*Factu with VAT) or `GB-vat`, which selects `fiscal-none` and files
 nothing; any other value is refused with `fiscal.regime_not_implemented`. The pure `planVenue` also
 refuses a `--locale` count outside one-or-two (`provisioning.invalid_locales`) before opening the directory.
 `--locale` is the language receipts print in by default. As in setup, the command takes exactly one,

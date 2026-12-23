@@ -251,16 +251,9 @@ the guide in every language but English (`apps/server/src/guide/<lang>/`), a
 package's `src/starter-content.ts`, and the two files that list forbidden words
 (`english-only.ts` itself and `packages/fiscal/src/no-regime-vocabulary.test.ts`).
 
-Two lists sit beside it. `KEEPS_NON_ENGLISH` in `english-only.ts`, with the area files it spreads
-in (such as `english-only-till-widgets-keeps.ts`), names the files outside the homes whose job needs
-non-English text, each with its reason. `scripts/english-only-still-to-clean.ts`
-names the files that held non-English text on 2026-11-10 and that nobody has yet cleaned or judged to
-need it. A listed file with nothing left to find fails the suite until its entry is deleted, and
-the suite holds the list's length equal to `STILL_TO_CLEAN_COUNT` in the suite, so deleting an entry lowers the
-count in the same change and adding one has to raise it where the diff shows it. A renamed or moved
-file's entry follows it, and the count stays. Never add a file to the list; clean the file, or move
-it to `KEEPS_NON_ENGLISH` with its reason. Each keep carries the number of findings its file holds,
-and the suite fails when the file holds more or fewer.
+Each file outside those homes that needs non-English text has an entry in
+`KEEPS_NON_ENGLISH` or one of its area files. Give the reason and the exact number of findings.
+The suite fails if the number rises or falls. Remove the entry when the last finding goes.
 
 A screen test's Spanish expectation that is exactly one fixed entry of its package's strings table
 reads it from there; plurals, dates, list joining and filled placeholders stay literal, at least one
@@ -270,10 +263,7 @@ file still holding such checks moves to `KEEPS_NON_ENGLISH` (watcher, 2026-11-19
 **What the guard does not see.** `scripts/english-only.test.ts` is weaker than its name. It knows a
 fixed word list plus a set of accented letters, so a Spanish word with no accent and not on the list
 passes. A kept file is held to its number of findings, not to which lines they are on, so new text
-that replaces kept text passes. A file on the still-to-clean list is checked only for holding at
-least one finding, never line by line. The pinned count stops the list growing on its own, not a
-swap: deleting a cleaned file's entry and adding another file in the same change keeps the length
-and passes, and nothing compares the list with `main`'s copy.
+that replaces kept text passes.
 It reads tracked files only, and never checks a file's NAME. It finds comments without a parser,
 guessing from the code before a `/` whether it opens a regular expression, and a wrong guess can
 hide a word in code on a later line; it applies the same guessing to every file, including
@@ -5657,8 +5647,8 @@ strips comments first, so a comment citing AEAT is fine while `export const aeat
 Measured 2026-09-12 on a copy of
 `packages/fiscal/src`: planting `export const huellaValue = 1;` and `export const cadenaValue = 1;`
 each turned the suite red. A PR introducing a regime term in any language into `packages/fiscal`, one that adds a
-module's word to the base list instead of the module's own declaration, or one that adds a file to
-`scripts/english-only-still-to-clean.ts` or a new home to `isHome` to make a scan pass, is a design question to raise,
+module's word to the base list instead of the module's own declaration, or one that adds a new home to `isHome`
+to make a scan pass, is a design question to raise,
 not a nit to wave through.
 
 ## Default optional input only when it is absent
@@ -6388,7 +6378,7 @@ exact path (owner, 2026-10-20, A918); a test of a non-English screen reads its e
 the strings file. A Spanish domain term
 has one declaring home, its module's vocabulary; a fiscal term never goes in the base list. Guard:
 `scripts/english-only.test.ts`, weaker than its name — it refuses only listed words and accented
-letters, reads tracked files only, does not read line by line the files on its still-to-clean list,
+letters, reads tracked files only,
 and holds each kept file only to its number of findings, so review greps the diff. Detail:
 [conventions-data.md](conventions-data.md).
 
@@ -7269,7 +7259,7 @@ does not see.
 ### General code is English only
 
 > Guard: `scripts/english-only.test.ts`, weaker than its name: listed words and accented letters
-> only, and files on its still-to-clean list not line by line; review greps the diff.
+> only. Review greps the diff.
 
 ### A change adding third-party code or a binary to the image carries its licence notices, shipped in `/app/third-party/`
 

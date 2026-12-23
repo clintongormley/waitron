@@ -6,7 +6,7 @@ import { FIRST_SETUP_SESSION_KEY } from "./first-setup-session.js";
 import { initial } from "../test/first-setup-browser.js";
 import { q, click, namedSummary } from "../test/missing-database-browser.js";
 import { cleanupWidgets, expectNoA11yViolations } from "./widgets/test-helpers.js";
-import { initialOwnerStrings } from "./screens/initial-owner-strings.js";
+import { initialOwnerStrings } from "./i18n/initial-owner-strings.js";
 import { heldFixture, refusedCause, settled } from "../test/held-database-browser.js";
 
 beforeEach(() => sessionStorage.removeItem(FIRST_SETUP_SESSION_KEY));

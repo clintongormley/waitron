@@ -10,9 +10,9 @@ import {
 const venue: ProvisionBody["venue"] = {
   country: "ES",
   taxId: "B12345674",
-  legalName: "Olivo SL",
+  legalName: "Olive SL",
   taxpayerDomicile: "Madrid",
-  name: "Olivo",
+  name: "Olive",
   fiscalTerritory: "ES-common",
   invoiceLocales: ["es-ES"],
   addressLine1: "Mayor 1",
@@ -28,7 +28,7 @@ const venue: ProvisionBody["venue"] = {
   fullCorrectiveSeriesCode: "FR",
   admin: {
     firstNames: "Elena",
-    lastNames: "García",
+    lastNames: "Green",
     displayName: "Elena",
     email: "elena@example.test",
     pin: "1357",
@@ -1040,7 +1040,7 @@ it("a refused Start again cause the page has no words for is undefined", () => {
 });
 
 it("inspects a replacement certificate and retries the fiscal test on the edited attempt", async () => {
-  const corrected = { ...venue, legalName: "Olivo Dos SL" };
+  const corrected = { ...venue, legalName: "Second Olive SL" };
   const cert = { pfxBase64: "replacement", passphrase: "new secret" };
   const { session, requests } = create((path, _body, headers) => {
     if (ends(path, "claim")) {

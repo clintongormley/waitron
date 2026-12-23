@@ -1,3 +1,4 @@
+import { es as setupEs } from "./i18n/strings.js";
 import { leaveCoordinatorFor } from "@waitron/ui";
 import type { LitElement } from "lit";
 import { page, userEvent } from "vitest/browser";
@@ -275,24 +276,24 @@ async function screenText(el: SetupApp, screen: Screen, sel: string): Promise<st
 const FIRST_SETUP_HELD = {
   provision: [
     "This box holds an unfinished first setup, so it sets nothing else up while that setup is there.",
-    "Este servidor tiene una primera configuración sin terminar, así que no configura nada más mientras esa configuración siga ahí.",
+    setupEs["shell.provisioning.first_setup_held"],
   ],
   restore: [
     "This box holds an unfinished first setup, so it restores no copy while that setup is there.",
-    "Este servidor tiene una primera configuración sin terminar, así que no restaura ninguna copia mientras esa configuración siga ahí.",
+    setupEs["shell.restore.first_setup_held"],
   ],
   reset: [
     "This box holds an unfinished first setup, so it resets nothing while that setup is there.",
-    "Este servidor tiene una primera configuración sin terminar, así que no restablece nada mientras esa configuración siga ahí.",
+    setupEs["shell.reset.first_setup_held"],
   ],
 } as const;
 const SETUP_NOT_ACCEPTED = [
   "This box did not accept this request from this page, so nothing changed. Reload starts setup again from its first screen; what you typed on this page is not kept.",
-  "Este servidor no ha aceptado esta petición desde esta página, así que no ha cambiado nada. Recargar empieza la configuración de nuevo desde su primera pantalla; lo que has escrito en esta página no se guarda.",
+  setupEs["shell.setup_not_accepted"],
 ] as const;
 const SETUP_CONFLICT = [
   "Another setup on this box is in the way, so the box did not do this.",
-  "Otra configuración de este servidor lo impide, así que el servidor no lo ha hecho.",
+  setupEs["shell.setup_conflict"],
 ] as const;
 type HeldCode = "setup.owner_required" | "setup.attempt_uncertain" | "setup.attempt_conflict";
 const firstSetupHeldWords = (code: HeldCode, kind: keyof typeof FIRST_SETUP_HELD, locale: string) =>
@@ -509,7 +510,7 @@ describe("setup-app", () => {
     const el = await mountSetupApp(
       stubApi({ provision: vi.fn().mockRejectedValue(new TypeError("network")) }),
     );
-    patch(el, { venue: { legalName: "La Mesa" } });
+    patch(el, { venue: { legalName: "The Table" } });
     provisionRequest(el);
     await flush(el);
     const host = await screenHost(el, "provisioning");
@@ -517,7 +518,7 @@ describe("setup-app", () => {
     expect(link.getAttribute("href")).toBe("/setup/trust");
     expect(link.target).toBe("_blank");
     expect(link.rel).toContain("noopener");
-    expect(readDraft(el).venue?.legalName).toBe("La Mesa");
+    expect(readDraft(el).venue?.legalName).toBe("The Table");
   });
 
   it("starts certificate setup before collecting details on a box with its own CA", async () => {
@@ -1915,11 +1916,7 @@ describe("setup-app", () => {
           "This box is stamped for production, so it does not offer Demo or Prepare your restaurant.",
           "Reload",
         ],
-        [
-          "es-ES",
-          "Este servidor está marcado para producción, así que no ofrece Demostración ni Prepara tu restaurante.",
-          "Recargar",
-        ],
+        ["es-ES", setupEs["shell.provision.throwaway_refused"], "Recargar"],
       ] as const
     ).flatMap(([locale, sentence, reload]) =>
       ["sif.throwaway_allocation_refused", "setup.mode_not_allowed"].map((code) => ({
@@ -1956,7 +1953,7 @@ describe("setup-app", () => {
 
   it.each([
     ["en-GB", "Demo is unavailable on this box.", "Reload"],
-    ["es-ES", "Demostración no está disponible en este servidor.", "Recargar"],
+    ["es-ES", setupEs["shell.provision.usb_demo_refused"], "Recargar"],
   ] as const)(
     "USB Demo refusal says Demo is unavailable and offers Reload (%s)",
     async (locale, sentence, reload) => {
@@ -2301,10 +2298,7 @@ describe("setup-app", () => {
       "en-GB",
       "This box already holds saved keys for other services, and joining would make them unreadable for good. Nothing was changed.",
     ],
-    [
-      "es-ES",
-      "Este servidor ya guarda claves de otros servicios y, al unirlo, dejarían de poder leerse para siempre. No se ha cambiado nada.",
-    ],
+    ["es-ES", setupEs["shell.adopt.vault_not_empty"]],
   ] as const)(
     "explains why this box cannot join while it holds keys for other services (%s)",
     async (locale, sentence) => {
@@ -2328,10 +2322,7 @@ describe("setup-app", () => {
       "en-GB",
       "This box's own settings give a WAITRON_CREDENTIALS_KEY setting a value that is not the primary box's, so after joining it could not open its saved keys. Nothing was changed.",
     ],
-    [
-      "es-ES",
-      "La configuración propia de este servidor da a un ajuste WAITRON_CREDENTIALS_KEY un valor que no es el del servidor principal, así que, tras unirse, no podría abrir sus claves guardadas. No se ha cambiado nada.",
-    ],
+    ["es-ES", setupEs["shell.adopt.vault_key_differs"]],
   ] as const)(
     "explains why this box cannot join with a different key setting (%s)",
     async (locale, sentence) => {
@@ -2381,12 +2372,7 @@ describe("setup-app", () => {
       "en-GB",
       "This copy of Waitron is not a released version, so it cannot run for real sales, and this primary box is for real sales. Nothing was changed.",
     ],
-    [
-      "server.unreleased_build",
-      {},
-      "es-ES",
-      "Esta copia de Waitron no es una versión publicada, así que no puede funcionar para ventas reales, y este servidor principal es para ventas reales. No se ha cambiado nada.",
-    ],
+    ["server.unreleased_build", {}, "es-ES", setupEs["shell.adopt.unreleased_build"]],
     [
       "mirror.environment_mismatch",
       { expected: "preproduction", actual: "production" },
@@ -2397,7 +2383,7 @@ describe("setup-app", () => {
       "mirror.environment_mismatch",
       { expected: "preproduction", actual: "production" },
       "es-ES",
-      "El ajuste WAITRON_ENV de este servidor indica un modo distinto del del servidor principal: uno es para ventas reales y el otro para pruebas. No se ha cambiado nada.",
+      setupEs["shell.adopt.environment_mismatch"],
     ],
   ] as const)(
     "says a server whose own settings it could not start with after joining cannot join (%s, %j, %s)",
@@ -3634,7 +3620,7 @@ describe("restore and configuration outcomes", () => {
 
   it.each([
     ["en-GB", "This passphrase does not open the export."],
-    ["es-ES", "Esta frase de contraseña no abre la exportación."],
+    ["es-ES", setupEs["shell.configuration.passphrase_invalid"]],
   ])("forwards a configuration passphrase refusal to its field (%s)", async (locale, message) => {
     const before = currentLocale();
     try {
@@ -3663,7 +3649,7 @@ describe("restore and configuration outcomes", () => {
 
   it.each([
     ["en-GB", "This file is not a configuration export Waitron can read.", ""],
-    ["es-ES", "Este archivo no es una exportación de configuración que Waitron pueda leer.", ""],
+    ["es-ES", setupEs["shell.configuration.unreadable"], ""],
   ])(
     "puts an unreadable configuration export under its file field (%s)",
     async (locale, message, fixFields) => {
@@ -3728,7 +3714,7 @@ describe("restore and configuration outcomes", () => {
       await confirmCheckPage(form);
       const check = await returnedCheckPage(el, form);
       const english = "Request unsuccessful, please try again.";
-      const spanish = "No se pudo completar la solicitud. Inténtalo de nuevo.";
+      const spanish = setupEs["shell.provision.failed"];
       const before = currentLocale();
       try {
         await vi.waitFor(async () => expect(await bottomOf(check)).toContain(english));
@@ -3762,7 +3748,7 @@ describe("restore and configuration outcomes", () => {
         "restore-bucket",
         "review",
         "The copy could not be downloaded from the backup location.",
-        "No se ha podido descargar la copia de la ubicación de la copia de seguridad.",
+        setupEs["shell.bucket.restore_failed"],
       );
     });
 
@@ -3926,7 +3912,7 @@ describe("restore and configuration outcomes", () => {
 
   it.each([
     ["en-GB", "This export assigns tables to a counter."],
-    ["es-ES", "Esta exportación asigna mesas a un mostrador."],
+    ["es-ES", setupEs["shell.configuration.counter_tables"]],
   ] as const)(
     "explains why an export assigning tables to a counter was refused (%s)",
     async (locale, sentence) => {
@@ -3945,8 +3931,7 @@ describe("restore and configuration outcomes", () => {
 
   const PARTS_DIFFER_EN =
     "This export comes from a newer version of Waitron. Update the software on this box then load the export again.";
-  const PARTS_DIFFER_ES =
-    "Esta exportación viene de una versión más reciente de Waitron. Actualiza el software de este servidor y vuelve a cargar la exportación.";
+  const PARTS_DIFFER_ES = setupEs["shell.configuration.newer"];
 
   it.each([
     ["en-GB", { exportOnly: ["fiscal-verifactu"], serverOnly: ["fiscal-none"] }, PARTS_DIFFER_EN],
@@ -3975,10 +3960,7 @@ describe("restore and configuration outcomes", () => {
       "en-GB",
       "This export comes from a newer version of Waitron. Update the software on this box then load the export again.",
     ],
-    [
-      "es-ES",
-      "Esta exportación viene de una versión más reciente de Waitron. Actualiza el software de este servidor y vuelve a cargar la exportación.",
-    ],
+    ["es-ES", setupEs["shell.configuration.newer"]],
   ] as const)("explains an export from newer software (%s)", async (locale, sentence) => {
     try {
       const el = await mountSetupApp(
@@ -4001,7 +3983,7 @@ describe("restore and configuration outcomes", () => {
 
   it.each([
     ["en-GB", "This configuration export is from an older format."],
-    ["es-ES", "Esta exportación de configuración usa un formato anterior."],
+    ["es-ES", setupEs["shell.configuration.outdated"]],
   ] as const)("explains the retired configuration format (%s)", async (locale, sentence) => {
     try {
       const el = await mountSetupApp(
@@ -4422,7 +4404,7 @@ describe("restore from my bucket", () => {
       await flush(el);
       await flush(el);
       const screen = (await screenHost(el, "restore-bucket")) as SetupRestoreBucketScreen;
-      expect(screen.errorMessage).toBe("La copia ha cambiado después de revisarla.");
+      expect(screen.errorMessage).toBe(setupEs["shell.remote.copy_changed"]);
     } finally {
       setLocale(previous);
     }
@@ -5630,8 +5612,8 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     afterEach(() => setLocale("en-GB"));
 
     it.each([
-      [{ field: "pointId" }, "No se ha aceptado la instantánea aprobada."],
-      [{ field: "oldBoxGone" }, "No se ha aceptado tu respuesta sobre el servidor anterior."],
+      [{ field: "pointId" }, setupEs["cloud_restore.check.point"]],
+      [{ field: "oldBoxGone" }, setupEs["cloud_restore.check.old_box"]],
       [{}, "El servidor ha rechazado los datos."],
     ])("says above Restore what the request check refused (%o)", async (params, sentence) => {
       const el = await approvedCloudApp({
@@ -5999,7 +5981,7 @@ describe("the wizard's language", () => {
     await flush(el);
     await choose(el, "es-ES");
     expect(actionRefusal(await screenHost(el, "review"))?.textContent).toBe(
-      "El correo del administrador no es válido.",
+      setupEs["shell.review.email_invalid"],
     );
   });
 
@@ -6010,10 +5992,10 @@ describe("the wizard's language", () => {
     await flush(el);
     await choose(el, "es-ES");
     expect(await screenText(el, "provisioning", "[data-error]")).toBe(
-      "Este servidor ya está configurado.",
+      setupEs["shell.already_provisioned"],
     );
     expect(await screenText(el, "provisioning", "[data-test=reload]")).toBe(
-      "Recargar para abrir Punto de venta",
+      setupEs["shell.reload_open_till"],
     );
   });
 
@@ -6101,7 +6083,7 @@ describe("application unsaved changes renderer", () => {
         await modal.updateComplete;
         expect(modal.shadowRoot!.querySelector("dialog")!.open).toBe(true);
         expect(question.heading).toBe(
-          locale === "en-GB" ? "Discard unsaved changes?" : "¿Descartar los cambios sin guardar?",
+          locale === "en-GB" ? "Discard unsaved changes?" : setupEs["unsaved.heading"],
         );
         expect(question.message).toBe(
           locale === "en-GB"
@@ -6124,7 +6106,7 @@ describe("application unsaved changes renderer", () => {
 
 it.each([
   ["en-GB", "This export refers to a deleted department."],
-  ["es-ES", "Esta exportación hace referencia a un departamento eliminado."],
+  ["es-ES", setupEs["shell.configuration.department_deleted"]],
 ] as const)(
   "explains a deleted-department export refusal without staging it (%s)",
   async (locale, sentence) => {
@@ -6316,13 +6298,13 @@ describe("first setup owner refusals", () => {
     [
       "setup.attempt_conflict",
       "Another setup attempt owns this venue.",
-      "Otro intento de configuración tiene el control de este local.",
+      setupEs["shell.first_setup.attempt_conflict"],
     ],
     ["setup.attempt_uncertain", ...FIRST_SETUP_HELD.provision],
     [
       "setup.attempt_invalid",
       "Waitron cannot read or save part of what it keeps about this setup, so this step cannot go on.",
-      "Waitron no puede leer o guardar parte de lo que conserva sobre esta configuración, así que este paso no puede seguir.",
+      setupEs["shell.first_setup.attempt_invalid"],
     ],
   ] as const;
   it.each(cases)(
@@ -6351,11 +6333,7 @@ describe("first setup owner refusals", () => {
   );
   it.each([
     ["en-GB", "The box can no longer read the configuration export imported earlier.", "Reload"],
-    [
-      "es-ES",
-      "El servidor ya no puede leer la exportación de configuración importada antes.",
-      "Recargar",
-    ],
+    ["es-ES", setupEs["shell.first_setup.configuration_unreadable"], "Recargar"],
   ] as const)(
     "says that provisioning cannot read the imported configuration export (%s)",
     async (locale, sentence, reload) => {
@@ -6386,7 +6364,7 @@ describe("first setup owner refusals", () => {
   it("shows a stored series pick found taken at activation as a fault in Waitron, without a retry, in both languages", async () => {
     for (const [locale, sentence] of [
       ["en-GB", "Setup could not finish. This is a fault in Waitron."],
-      ["es-ES", "No se pudo completar la configuración. Es un fallo de Waitron."],
+      ["es-ES", setupEs["shell.first_setup.series_minute_taken"]],
     ]) {
       try {
         const el = await mountSetupApp(
@@ -6433,9 +6411,9 @@ describe("a recovery request refused because another setup holds the server", ()
     createdAt: "2026-10-17T12:30:00Z",
     environment: "production",
     nodeId: "node-1",
-    nodeRecoveryKeyName: "Caja principal",
-    taxpayer: { legalName: "Olivo SL", taxId: "B12345674" },
-    venueName: "Centro",
+    nodeRecoveryKeyName: "Main box",
+    taxpayer: { legalName: "Olive SL", taxId: "B12345674" },
+    venueName: "Central",
     fiscalSelection: {
       module: "fiscal-verifactu",
       country: "ES",
@@ -6890,10 +6868,7 @@ describe("a finish refused while a clock step's note is unsaved", () => {
       "en-GB",
       "The box's time was set from this device, but the box could not save a note of that change, so this step cannot finish yet.",
     ],
-    [
-      "es-ES",
-      "La hora del servidor se puso desde este dispositivo, pero el servidor no pudo guardar una nota de ese cambio, así que este paso todavía no puede terminar.",
-    ],
+    ["es-ES", setupEs["shell.clock_step_unsaved"]],
   ] as const)(
     "provision says what happened and offers Try again, in %s",
     async (locale, expected) => {
