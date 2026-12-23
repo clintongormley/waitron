@@ -2512,7 +2512,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   of the next refund window, or of the payments list when several payments are left, until the
   next refund starts; other bills show no such line (the watcher, 17 Dec 2026 05:02, A1986, #6294;
   no frame).
-  **Refund method, on a bill and in Find a bill:** one Cash choice, first and already chosen, then
+  **Refund method, everywhere a refund asks how:** one Cash choice, first and already chosen, then
   one choice for each card that can take money back, which only ever goes back to that card. A
   device that cannot give cash leaves Cash out; when Cash was the only way, the red line says "This
   device cannot refund cash." («Este dispositivo no puede devolver en efectivo.»). A card is "Card
@@ -2531,9 +2531,29 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   so its extra lines fit. In Find a bill the choice is its own step, a sheet on a phone and a window
   on a wide till: the way back at the top, "Refund method", "Refund · €5.00" in small grey under it,
   the choices, and Refund alone at the right of the foot. A payment's own Refund uses the same
-  choices within that payment, so a card payment's also starts on Cash. Drawings:
-  `~/waitron-campaign-h/receipts/a2256/revision-2/` `cash`, `card`, `overpaid`, `tip`, `finish` and
-  `handed`; `failed` is set aside, and `closed` waits for A2256's second change. (The amount alone
+  choices within that payment, so a card payment's also starts on Cash. From a receipt, the choice
+  is its own full-screen step: the way back at the top, "Refund · €20.00" under the title, and
+  Refund across the foot's width. A refund you come back to draws the same choices, with "€17.00
+  refunded so far, of €20.00." above them. Its foot has Close at the left and Refund at the right,
+  stacked on an upright phone with Close on top. What is left shows once: above the buttons when the
+  chosen way cannot refund it all, otherwise only as the amount on Refund. A chosen card stays
+  chosen until its refund has an answer; then Cash is chosen again when it is available. When a card
+  could be refunded in cash but the device has no drawer, Cash stays in the list, greyed, with "This
+  device has no cash drawer assigned." («Este dispositivo no tiene un cajón asignado.») under it,
+  and the card is chosen. On a receipt the day close issued, Overpaid is the bill's whole excess and
+  opens the overpaid window; when some came later it says "€7.00 overpaid: €5.00 when the day closed
+  and €2.00 since." («7,00 € pagados de más: 5,00 € al cerrar el día y 2,00 € después.»), otherwise
+  "Some or all of the €5.00 paid on top of the bill." After that refund the receipt says "Refunded:
+  €7.00. Hand it over in cash." above the choices, and a tip still held is offered under Overpaid.
+  Why Overpaid cannot be pressed, or why its window could not open, is the red line under the
+  choices. While a card refund on the bill has no answer yet, "A card refund on this bill is still
+  waiting for the card provider." («Una devolución con tarjeta de esta cuenta sigue esperando al
+  proveedor de pagos.») is plain text there instead, with Check again in the foot. (The order and
+  the breakdown: the watcher, 23 Dec 2026 05:20; greyed Cash on a refund you come back to: the
+  watcher, 23 Dec 2026 10:53; the rest is from the plan and lane P's reads; not owner decisions;
+  A2256, #6943.) Drawings:
+  `~/waitron-campaign-h/receipts/a2256/revision-2/` `cash`, `card`, `only`, `overpaid`, `tip`,
+  `finish` and `handed`; `failed` is set aside. (The amount alone
   on the button, Cash first and chosen, the card's limit with what is left, and only the card that
   holds the money: owner, 22 Dec 2026 17:13, "Yes, build it (Recommended)"; a card payment's own
   Refund starting on Cash: owner, 23 Dec 2026 11:35, "Land it (Recommended)". Find's sheet and
@@ -2602,17 +2622,18 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   The Overpaid label is 22 px like its amount, and Total, Discount, Tip and Paid are 14, label and amount alike,
   where the frame draws them larger (owner, 20 Dec 2026, A1988-2).
   Spec: `2026-12-02-overpaid-bills-simpler-design.md` §12 and §13. Approved 2 Dec; §13, 20 Dec.
-  Keep as tip stands beside Refund on every overpaid bill that is not closed, cash or card, whether
-  or not the venue takes tips, always for the whole amount (owner, 20 Dec 2026); someone without
-  Take payments sees Refund alone. On a bill the day close closed with its extra undecided, Keep as
+  Keep as tip stands beside Refund on every overpaid bill, open or closed again after a correction,
+  cash or card, whether or not the venue takes tips, always for the whole amount (owner, 20 Dec
+  2026); someone without Take payments sees Refund alone. On a bill the day close closed with its extra undecided, Keep as
   tip and the refunds are in Find a bill; if another bill keeps its table open, the table shows that
   bill's Total, Paid and Overpaid with no Refund or Keep button (A2209, #6787; not an owner
-  decision). Any other closed overpaid bill offers Refund alone. In Finish a bill answered with Keep
-  as tip reads "€4.00 kept as tip ✓"
+  decision). In Finish a bill answered with Keep as tip reads "€4.00 kept as tip ✓"
   («4,00 € de propina ✓») each time the window opens, less any tip refunded from the same payment
   since it was kept, once that refund completes; with none left it reads "Paid ✓" («Pagada ✓»). The
-  sentence above the pair, in Finish and Handed over, says only what is overpaid (Refund alone, the
-  amount after a refund and the shorter sentence are not owner decisions; A2209, #6723).
+  sentence above the pair, in Finish and Handed over, says only what is overpaid. (The amount
+  after a refund and the shorter sentence are not owner decisions; A2209, #6723. Refund with Keep as
+  tip on a closed bill: owner, 22 Dec 2026 17:13; drawing `closed` in the Refunds entry's folder;
+  A2256, #6943.)
   Set aside: `2-refund`, for `4-refund` in the Refunds entry.
   Sales & takings is `7-sales`, redrawn on 2 Dec 2026 after the owner asked for "one alert saying (n)
   overpaid bills" (built from it on the watcher's word, 23 Dec 2026 01:58, #6898), without its two
@@ -2628,10 +2649,9 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   always show. A range has no cash refund line (the watcher, 23 Dec 2026 02:05 and, for the chooser,
   03:31; not owner decisions).
   A Refund button for overpaid money gives the amount only, "Refund €9.50" («Devolver 9,50 €»), on
-  the bill's and the Counter's totals, in Finish and Handed over, and in Find a bill, because the
-  next screen asks cash or card (owner, 22 Dec 2026 17:13; A2256, #6893). Until A2256's second
-  change, the Refund window's Overpaid choice still names the way picked when that payment holds the
-  whole amount, "Refund €9.50 to the card" or "Refund €9.50 in cash" (#6488). On a cancelled bill,
+  the bill's and the Counter's totals, in Finish and Handed over, in Find a bill, and on the
+  Refund window's Overpaid choice, because the next screen asks cash or card (owner, 22 Dec 2026
+  17:13; A2256, #6893 and #6943). On a cancelled bill,
   Paid, Overpaid, Refund, the ⋮ heading and the selected bill's row in the bill picker show the
   money received plus tips not yet given back; other cancelled bills in the picker show no amount.
   With only a tip left, the totals show Overpaid with View payments as the way to refund it; neither
