@@ -1,8 +1,11 @@
-export function lacksGalicianLocale(
+export function fallbackLanguage(
   locale: string,
   formatter: { supportedLocalesOf(locales: string): string[] },
-): boolean {
-  return /^gl(?:-|$)/i.test(locale) && formatter.supportedLocalesOf(locale).length === 0;
+): "gl" | "eu" | undefined {
+  const language = locale.split("-", 1)[0]?.toLowerCase();
+  if ((language === "gl" || language === "eu") && formatter.supportedLocalesOf(locale).length === 0)
+    return language;
+  return undefined;
 }
 
 type NumberOptions = Intl.NumberFormatOptions;

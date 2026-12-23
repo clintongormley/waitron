@@ -26,3 +26,11 @@ from [Unicode CLDR JSON at commit a4b67247b446fd51b475991017a2481911210c60](http
 supply the two- and three-letter language labels in the Spain pack, including “francés” for
 French. The pack keeps its own names for Spain’s official languages. The list omits
 `und`, `mul` and `zxx`, which Waitron excludes from the language picker.
+
+## Basque formatting in browsers
+
+The Basque screen preview uses Unicode CLDR 49 data from Node’s ICU through
+`Intl.DateTimeFormat`, `Intl.RelativeTimeFormat`, `Intl.ListFormat` and `Intl.NumberFormat`.
+The fallback keeps the month and weekday names, date and interval patterns, long time zone
+names for Madrid and the Canary Islands, relative times, duration units, list joiners and number
+symbols. See the [Unicode CLDR Basque data](https://github.com/unicode-org/cldr/blob/release-49/common/main/eu.xml).

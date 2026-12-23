@@ -1,4 +1,4 @@
-import { lacksGalicianLocale } from "./galician-format.js";
+import { fallbackLanguage } from "./galician-format.js";
 
 const formats = {
   conjunction: new Map<string, Intl.ListFormat>(),
@@ -14,13 +14,25 @@ export function disjunctionList(items: readonly string[], locale: string): strin
 }
 
 export function conjunctionListParts(items: readonly string[], locale: string) {
-  return lacksGalicianLocale(locale, Intl.ListFormat)
-    ? galicianParts(items, "conjunction")
+  const language = fallbackLanguage(locale, Intl.ListFormat);
+  return language
+    ? fallbackParts(language, items, "conjunction")
     : formatter(locale, "conjunction").formatToParts(items);
 }
 
-function galicianParts(items: readonly string[], type: keyof typeof formats) {
-  const joiner = type === "conjunction" ? " e " : " ou ";
+function fallbackParts(
+  language: "gl" | "eu",
+  items: readonly string[],
+  type: keyof typeof formats,
+) {
+  const joiner =
+    language === "eu"
+      ? type === "conjunction"
+        ? " eta "
+        : " edo "
+      : type === "conjunction"
+        ? " e "
+        : " ou ";
   return items.flatMap((value, index) => {
     const element = { type: "element" as const, value };
     if (index === 0) return [element];
@@ -32,8 +44,9 @@ function galicianParts(items: readonly string[], type: keyof typeof formats) {
 }
 
 function formatList(items: readonly string[], locale: string, type: keyof typeof formats): string {
-  return lacksGalicianLocale(locale, Intl.ListFormat)
-    ? galicianParts(items, type)
+  const language = fallbackLanguage(locale, Intl.ListFormat);
+  return language
+    ? fallbackParts(language, items, type)
         .map((part) => part.value)
         .join("")
     : formatter(locale, type).format(items);

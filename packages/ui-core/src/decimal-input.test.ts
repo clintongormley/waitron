@@ -39,3 +39,7 @@ test("Galician inputs keep the comma and every digit in Chromium", () => {
   expect(decimalMark("gl-ES")).toBe(",");
   expect(formatDecimalInput("123456789012.1234567890", "gl")).toBe("123456789012,1234567890");
 });
+
+test("Basque input keeps a decimal comma without rounding", () => {
+  expect(formatDecimalInput("1234.5600", "eu-ES")).toBe("1234,5600");
+});

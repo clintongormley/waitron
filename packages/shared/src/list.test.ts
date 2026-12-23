@@ -18,10 +18,10 @@ it.each([
   ).toBe(joined);
 });
 
-it("keeps Galician join words when the browser lacks Galician list data", () => {
+it("keeps Galician and Basque join words without native list data", () => {
   const ListFormat = class extends Intl.ListFormat {
     constructor(locale: string, options: Intl.ListFormatOptions) {
-      super(locale === "gl-ES" ? "en-GB" : locale, options);
+      super(locale === "gl-ES" || locale === "eu-ES" ? "en-GB" : locale, options);
     }
 
     static override supportedLocalesOf(): string[] {
@@ -30,6 +30,8 @@ it("keeps Galician join words when the browser lacks Galician list data", () => 
   };
   vi.stubGlobal("Intl", Object.create(Intl, { ListFormat: { value: ListFormat } }));
 
+  expect(conjunctionList(["A", "B"], "eu-ES")).toBe("A eta B");
+  expect(disjunctionList(["A", "B"], "eu-ES")).toBe("A edo B");
   expect.soft(conjunctionList([], "gl-ES")).toBe("");
   expect.soft(conjunctionList(["Pan"], "gl-ES")).toBe("Pan");
   expect.soft(conjunctionList(["Pan", "Queixo"], "gl-ES")).toBe("Pan e Queixo");

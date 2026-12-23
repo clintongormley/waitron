@@ -1,6 +1,7 @@
 import { staffCatalogueText } from "../staff-catalogue.js";
 
 const INVALID_FIELD = {
+  "eu-ES": "Eremu bat ez da baliozkoa.",
   en: "1 field is not valid.",
   es: "1 campo no es válido.",
   "ca-ES": "1 camp no és vàlid.",
@@ -9,6 +10,7 @@ const INVALID_FIELD = {
 };
 
 const INVALID_FIELDS = {
+  "eu-ES": "{count} eremu ez dira baliozkoak.",
   en: "{count} fields are not valid.",
   es: "{count} campos no son válidos.",
   "ca-ES": "{count} camps no són vàlids.",

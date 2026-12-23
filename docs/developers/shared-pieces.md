@@ -321,9 +321,9 @@ Use the existing hint for the name of the guest who already has the dish.
 - Pass the screen’s locale to `formatElapsedAgo` for ages and `formatDuration` for a span without a
   direction. Use `formatMoney` for euros, `formatPercent` for a percentage including its sign,
   `formatDecimalNumber` for the bare VAT or discount rate, and `formatDecimalInput` on quantity
-  text after trimming trailing zeros. The shared date, duration and number formatters supply
-  Galician patterns when the browser lacks that locale’s data. Use `numberFormat(locale, {})`
-  for page ranges and report counts. For Galician counts, money, decimal
+  text after trimming trailing zeros. The shared formatters supply Galician and Basque
+  patterns for dates, durations, counts, decimals, money and percentages when the browser lacks
+  the requested locale. Use `numberFormat(locale, {})` for page ranges and report counts. For Galician counts, money, decimal
   numbers, percentages and file sizes, the shared formatters group thousands with a space
   from four digits even when the browser has Galician data.
   [Date and time](../../packages/shared/src/date-time.ts),

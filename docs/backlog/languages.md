@@ -14,7 +14,7 @@ their full text.
   [C125 spec](../superpowers/specs/2026-11-30-c125-regional-languages.md) has the receipt wording
   sources and the remaining work for setup, dashboard and till.
 
-- **Basque staff screens (A2236).** Preview sign-in and Tables locally. A guest requesting Basque sees the venue’s menu language when supported, otherwise English, including the allergy warning. Check the allergy and diet names with a Basque reader and finish the [remaining batches](../superpowers/plans/2026-12-22-k-a2236-basque.md) before offering Basque to staff.
+- **Basque staff screens (A2236).** Preview sign-in, Tables, shared dates, numbers and loading messages locally. A guest requesting Basque sees the venue’s menu language when supported, otherwise English, including the allergy warning. Check the allergy and diet names with a Basque reader and finish the [remaining screen families](../superpowers/plans/2026-12-23-d-a2236-basque-screens.md) before offering Basque to staff.
 
 - **Printer checks before release (A2243).** In Catalan, Valencian and Galician, compare the
   printed ruler and QR questions with the Dashboard. Check that the drawer close and category
@@ -129,7 +129,7 @@ the first two in Valencian, which inherits them from Catalan. Check them with th
   For attendance and monthly hours, check the venue fallback for Galician and Basque preferences and that the Dashboard Hours tab
   matches «Hores» in both monthly reminders.
 
-- Check Basque guest bill dates and money on venue tablets. Playwright Chromium 160.0.8195.19 returned no `eu-ES` support from `Intl.DateTimeFormat.supportedLocalesOf` or `Intl.NumberFormat.supportedLocalesOf` and showed €43.50 (A2109).
+- Check Basque guest bill dates and money on venue tablets (A2109). In Playwright Chromium 160.0.8195.19, `supportedLocalesOf("eu-ES")` returned an empty list for `Intl.DateTimeFormat`, `Intl.NumberFormat`, `Intl.ListFormat` and `Intl.RelativeTimeFormat`. In the guest bill test, choosing Basque now shows `Atzo`, `43,50 €` and `% 10` even without native Basque data. At b3429e21ff the same test showed `Yesterday`, `€43.50` and `10%`.
 
 - **Catalan, Valencian, Galician and Basque — the receipt's words checked, and the whole app in all
   four (C125) — off hold (owner, 2026-11-08); Valencian is a variant of Catalan.**

@@ -21,10 +21,17 @@ const readStateGalician = {
   unreachable: "Non se pode conectar co servidor.",
 };
 
+const readStateBasque = {
+  waiting: "Waitron zerbitzariaren erantzunaren zain…",
+  retry: "Saiatu berriro",
+  unreachable: "Ezin da Waitron zerbitzariarekin konektatu.",
+};
+
 export function readStateCopy(locale: string) {
   const language = locale.toLowerCase().split("-")[0];
   if (language === "es") return readStateSpanish;
   if (language === "ca") return readStateCatalan;
   if (language === "gl") return readStateGalician;
+  if (language === "eu") return readStateBasque;
   return readStateEnglish;
 }

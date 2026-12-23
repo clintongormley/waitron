@@ -97,12 +97,35 @@ export const galicianBoxTimeWords = {
   "box_time.admin": "Inicia sesión como administrador",
 } satisfies Record<BoxTimeWord, string>;
 
+export const basqueBoxTimeWords = {
+  "box_time.title": "Egiaztatu ordua",
+  "box_time.loading": "Waitron zerbitzariaren ordua irakurtzen…",
+  "box_time.important": "Oso garrantzitsua da Waitron zerbitzariaren ordua zuzena izatea.",
+  "box_time.server_says": "Waitron zerbitzariaren data eta ordua:",
+  "box_time.device_says": "Gailu honen data eta ordua:",
+  "box_time.which_correct": "Zein da ordu zuzena?",
+  "box_time.server": "Waitron zerbitzaria",
+  "box_time.device": "Gailu hau",
+  "box_time.both_wrong": "Bi orduak oker daude",
+  "box_time.is_correct": "Zuzena al da ordu hau?",
+  "box_time.no": "Ez",
+  "box_time.yes": "Bai",
+  "box_time.correct_device":
+    "Zuzendu gailu honen ordua eta konektatu berriro Waitron zerbitzariarekin.",
+  "box_time.set_to": "Waitron zerbitzariaren erlojuak orain hau dio: {after}.",
+  "box_time.confirmed": "Waitron zerbitzariaren ordua baieztatu da.",
+  "box_time.close": "Itxi",
+  "box_time.check_again": "Egiaztatu berriro",
+  "box_time.admin": "Hasi saioa administratzaile gisa",
+} satisfies Record<BoxTimeWord, string>;
+
 const catalogues: Record<string, Partial<Record<BoxTimeWord, string>>> = {
   "en-GB": enBoxTimeWords,
   "es-ES": esBoxTimeWords,
   "ca-ES": catalanBoxTimeWords,
   "ca-ES-valencia": valencianBoxTimeWords,
   "gl-ES": galicianBoxTimeWords,
+  "eu-ES": basqueBoxTimeWords,
 };
 
 export function boxTimeWord(locale: string, key: BoxTimeWord): string {

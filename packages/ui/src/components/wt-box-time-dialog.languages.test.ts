@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
   boxTimeWord,
+  basqueBoxTimeWords,
   catalanBoxTimeWords,
   enBoxTimeWords,
   esBoxTimeWords,
@@ -15,6 +16,7 @@ import "./wt-box-time-dialog.js";
 afterEach(cleanup);
 
 const languages = [
+  { locale: "eu-ES", words: basqueBoxTimeWords },
   { locale: "en-GB", words: enBoxTimeWords },
   { locale: "es-ES", words: esBoxTimeWords },
   { locale: "ca-ES", words: catalanBoxTimeWords },
@@ -157,4 +159,9 @@ it("uses the Valencian device name alongside the shared Catalan box name", () =>
   expect(boxTimeWord("ca-ES-valencia", "box_time.server")).toBe(
     catalanBoxTimeWords["box_time.server"],
   );
+});
+
+it("names the box separately from the device in Basque", () => {
+  expect(boxTimeWord("eu-ES", "box_time.server")).toBe("Waitron zerbitzaria");
+  expect(boxTimeWord("eu-ES", "box_time.device")).toBe("Gailu hau");
 });
