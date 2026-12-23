@@ -97,17 +97,19 @@ export function mountInvoiceCustomerDataApi(
           typeof input !== "string" ||
           [...input.replace(/\s/gu, "")].length < 3 ||
           input.includes("\0") ||
-          input.includes("@")
+          input.indexOf("@") !== input.lastIndexOf("@")
         )
           throw new AppError("management.request_invalid", { field: "taxId" });
         const state = deps.searchState();
         if (state !== "ready") return { state };
         const { timeZone } = await resolveVenueClock(tx, deps.tradingContext.nodeId);
         const groups = await findInvoiceCustomers(tx, input);
+        if (groups.length > 50) return { state: "too_many" };
         return {
-          customers: groups.map(({ identity, sales }) => ({
-            ...identity,
-            invoices: sales.map(({ invoice, saleId, issuedAt, name, total }) => ({
+          customers: groups.map((group) => ({
+            ...group.identity,
+            ...("receipts" in group ? { receipts: group.receipts } : {}),
+            invoices: group.sales.map(({ invoice, saleId, issuedAt, name, total }) => ({
               invoice,
               saleId,
               issueDay: calendarDateKey(issuedAt, timeZone),
