@@ -9,7 +9,7 @@
 ## Current design
 
 - `DESIGN.md` · Menus list `menus-list-tabs-desktop`, *The Menus page* (24 Nov), dropdown v2 §4 (27 Nov), order `b1` 1–3, `b6` 13 §§1, 10 and Counter `c2` §4 (9 Dec), Home `o3` 9 §5.2 (16 Dec).
-- A2302 `proposal-3.png` supersedes earlier notices (owner “yes build it”, 23 Dec 11:56, lane D `questions.md:491–492`, #6957). **A2315 awaits owner choice** on lane D’s local `receipts/a2315/comparison-3.png`. No code yet.
+- A2302 `proposal-3.png` supersedes earlier notices (owner “yes build it”, 23 Dec 11:56, lane D `questions.md:491–492`, #6957). **A2315 awaits owner choice** on lane D’s local `receipts/a2315/comparison-4.png`. No code yet.
 
 ## One coffee · recommend one order
 
@@ -18,7 +18,7 @@
 | Open now | Staff menu |
 |---|---|
 | **Dining room: closed, opens at 09:00.** A waiter taps **Open now**. Today’s next service starts on every Dining room till with its published menus, prices and usual finish. | **Menus → Drinks → ⋮ → Always available to staff**. A waiter taps **Menu → Drinks → Coffee** at the published Drinks price. The picker still shows **Now · Closed**. |
-| At 23:00 after closing, **Reopen until 23:30** restores the last service for up to 30 minutes, ending by business day end. On a day off there’s no service to start. Show **Dining room: closed.** | Works before, between and after services and on days off. During service keep the usual default. You must set it up first and staff get the whole menu wherever assigned. |
+| At 23:10 after closing, **Reopen until 23:40** restores the last service for up to 30 minutes, ending by business day end. On a day off there’s no service to start. Show **Dining room: closed.** | Works before, between and after services and on days off. During service keep the usual default. You must set it up first and staff get the whole menu wherever assigned. |
 | Anyone allowed to take orders there can open or undo it. Limit the dated exception to staff reads. Service routing could send tickets to Kitchen before cooks arrive. | **Manage menus** can turn it off for new items. Include all-day holiday closures. With #6967, coffee costs 2,00 € from either menu during Breakfast. Drinks sets 1,50 € only when the main menu lacks coffee or no service runs. Existing bills stand. |
 
 ## Pieces used
@@ -33,7 +33,7 @@ Run each suite failing then passing with `pnpm exec vitest run <file> --maxWorke
 - [ ] **Toggle Drinks** (`menus-screen.test.ts`, `menu-api.test.ts`). Extend `updateMenuDetails` PATCH under `menu.manage`. One immediate full-menu flag, default off. Rebuild core and run `.claude/rules/data.md:362–369` checks.
 - [ ] **Sell coffee while closed** (`till-api.service-periods.test.ts`). In `resolveDepartmentService` add flagged department menus to staff `orderableMenuIds` only. Keep publication, waiter, device, zone and stock checks. Check offers, refresh and sale agree on 2,00 € from both menus during Breakfast, 1,50 € while closed or absent from Breakfast (`working-order-pricing.ts:432–573,771`). Leave `open` unchanged, guest preview unchanged and guest and online orders closed (`customer-menu-public.test.ts`, `guest-order.test.ts`, `collection-order.test.ts`).
 - [ ] **Guest isolation**. Exclude collection. Keep Calendar as the sole source of hours. Refuse Drinks items while closed and during Breakfast when Drinks isn’t the customer menu (`guest-order.ts:91–133`). A flagged menu stays selectable past its period, without the ended label.
-- [ ] **Bar takes coffee** (`till-api.last-orders.test.ts`). Before opening there’s no late question. Use **Any other time** and normal replacements or default, which may be Kitchen. Stations have no separate hours. Keep manual closures and test a stopped dish after service still requests confirmation or PIN (`routing.ts:195–233`, `last-orders.ts:82–159`).
+- [ ] **Bar takes coffee** (`till-api.last-orders.test.ts`). Before opening there’s no late question. Use **Any other time** and normal replacements or default, which may be Kitchen. Stations have no separate hours. Keep manual closures and test a stopped dish after service still asks if the station agrees or requires a manager’s PIN (`routing.ts:195–233`, `last-orders.ts:82–159`).
 - [ ] **Refresh both tills** (`till-app-menu-timetable.test.ts`). Let `menusOffered` and the picker show eligible menus while closed. Preserve held menus and A2302 otherwise. Translate the Dashboard switch and guides in all staff languages. Reuse till words. Check table and Counter in both themes at 390 and 1280 px including Galician. Lane P checks pictures before landing request.
 
 ```
