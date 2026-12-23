@@ -1395,7 +1395,7 @@ file alone is in `docs/superpowers/specs/`.
 
 ### Choosing one
 
-- **Use:** a short fixed set (two to four options whose labels fit one row at 390 px in every language the app has) uses `wt-segmented-control`, the pick-one bar. Radios are used only when the options grow with the venue's data, sit one per row in a table, or carry their own field or long explanation under them: on the till as `wt-choice-tile` rows, on the dashboard through `renderRadioChoices` (`apps/dashboard/src/widgets/radio-choice-row.ts`), on the guest's menu as plain rows with the shared mark (`packages/ui/src/choice-control-row.ts`). An option that cannot be used is left out, never greyed, with three exceptions: on the Dashboard's Options list, a sold-out default stays checked but cannot be pressed, its radio keeping its dot, drawn in the muted text colour so it still reads as chosen; on the till's Pay, Items stays in its place, greyed, with its reason under the ways to pay (not an owner decision); and on the guest's menu, when ordering is on, a variant, an extra or a set menu's dish with an excluded allergen stays, greyed, with its reason, as does a set menu's sold-out dish, and the other ticks are greyed at a list's maximum (not an owner decision). A new Options list starts with no Default radio selected (watcher, 17 Dec 2026 22:23, A2099, #6408; not an owner decision). A single fixed option is shown as text, not as a choice.
+- **Use:** a short fixed set (two to four options whose labels fit one row at 390 px in every language the app has) uses `wt-segmented-control`, the pick-one bar. Radios are used only when the options grow with the venue's data, sit one per row in a table, or carry their own field or long explanation under them: on the till as `wt-choice-tile` rows, on the dashboard through `renderRadioChoices` (`apps/dashboard/src/widgets/radio-choice-row.ts`), on the guest's menu as plain rows with the shared mark (`packages/ui/src/choice-control-row.ts`). An option that cannot be used is left out, never greyed, with three exceptions: on the Dashboard's Options list, a sold-out default stays checked but cannot be pressed, its radio keeping its dot, drawn in the muted text colour so it still reads as chosen; on the till's Pay, Items stays in its place, greyed, with its reason under the ways to pay (not an owner decision); and on the guest's menu, when ordering is on, a variant, an extra or a set menu's dish with an excluded allergen, its own or in a required or already ticked extra, stays, greyed, with its reason, as does a set menu's sold-out dish, and the other ticks are greyed at a list's maximum (not an owner decision). A new Options list starts with no Default radio selected (watcher, 17 Dec 2026 22:23, A2099, #6408; not an owner decision). A single fixed option is shown as text, not as a choice.
 - **Exception:** the till's Language choice (You's Language page, the menu before sign-in and the kitchen ☰ menu) is the Dashboard's drop-down list, `wt-language-chooser`: a button with the current language and ⌄ that opens a list, one language to a row at least 44 px tall, a single line between rows, a tick and a pale fill on the chosen one. In a menu it is one row: the label at the left, the button at the right with the language's full name at every width, and the list ending where the button ends. On You's Language page the title is the label, and the list starts where the button starts. In the corner of a screen with no menu, the button shows the short code on a phone. Theme keeps the joined bar. (Owner, 22 Dec 2026, "A drop-down list", and on the built screens, 23 Dec 2026, "Land it when green (Recommended)"; #6873, C125-GL. The label's place, the full name and the alignment are lane P's reads, not an owner decision.)
 - **Exception:** "When it needs approval", in a cancellation or discount reason, is the pick-one bar although its options carry fields: the chosen option's hint and then its fields sit under the bar.
 - **A choice names what it will do now:** when someone pays part of a bill, the bar reads "Part payment | Separate receipt" («Pago parcial | Ticket propio»), or "Part payment | Separate invoice" («Factura propia») while that payment has full invoice details. It starts on Part payment for every payer, and shows no caption or required star; its name, "Receipt for this amount" («Ticket de este importe»), is spoken only. "Receipt instead" clears those details, changes the word back and leaves the choice selected. Pay, its confirmation and the An amount keypad always agree, and Paid uses the same words (owner, 12 Dec 2026 10:48; landed 13 Dec 16:35, desk `done/20261212-2306-e-a1949-separate-invoice.md`, #5781; starting on Part payment with no caption, owner, 13 Dec 2026 16:17, desk `done/20261212-2130-l-a2011-pay-no-printer.md` Q2, A2031, #5960).
@@ -2839,11 +2839,11 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   preview and the printed menu leave it out.
   **Ordering:** `mockups/2026-12-22-online-ordering/` `b1` 1, `c1` 3–4, `s1` 2, `s2` 2. Spec:
   `2026-12-22-online-ordering-design.md` §4. Approved 22 Dec. Built in #6840 for dishes with nothing
-  to choose in #6864 for the other dishes and in #6881 for set menus, on a test page only; no guest
-  can order yet. The place is an outlined card under the venue's name, and again in **Your order**
-  («Tu pedido»): an icon, the table in bold, its seating area in grey. A counted dish with nothing
-  to choose has a round plus, over the photo's lower corner, or at the right of its row without a
-  photo. One tap adds one and the plus becomes the count; tapping the count opens − n +
+  to choose, in #6864 for the other dishes, and in #6881 and #6910 for set menus, on a test page
+  only; no guest can order yet. The place is an outlined card under the venue's name, and again in
+  **Your order** («Tu pedido»): an icon, the table in bold, its seating area in grey. A counted dish
+  with nothing to choose has a round plus, over the photo's lower corner, or at the right of its row
+  without a photo. One tap adds one and the plus becomes the count; tapping the count opens − n +
   (`wt-stepper`) under the dish's words. The section strip and its line run to both edges of the
   screen at every width, with or without photos, so a photo's plus never shows beside it while the
   menu scrolls; its words start where the page's words start. The read-only menu's strip keeps to
@@ -2881,15 +2881,29 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   `wt-stepper` at the row's end where it takes more ("2 × Starter"). A supplement is at the right as
   "+€4.00", on the read-only menu too. A sold-out dish stays in its place, greyed, with **Sold out**
   («Agotado») under its name, and cannot be taken. The foot is the dish page's: the button names the
-  first course still to choose ("Choose Main") and moves to it, then says **Add** with the set's
-  price plus its supplements, times the count. At the most a guest may order, the card keeps its
-  plus and the page's button is grey, "Maximum 5". In **Your order** every set menu is a line of its
-  own with a count of 1, even when two are the same, its dishes in small grey under the name and a
-  repeated dish as "2 × Soup"; its − removes it. A set menu with a course that has nothing left to
-  take, or with a dish that has options or extras, has no plus and stays readable. The course names,
-  the price, the count beside Add and the separate lines: the watcher, 23 Dec 2026 00:47; not owner
-  decisions. Not drawn, and not owner decisions: the plus on the card, the sold-out row, a course
-  that takes more than one, the maximum, and the wide layout.
+  first course still to choose ("Choose Main") and moves to it, then does the same for any open
+  question, then says **Add** with the set's price plus its supplements and extras, times the count.
+  At the most a guest may order, the card keeps its plus and the page's button is grey, "Maximum 5".
+  In **Your order** every set menu is a line of its own with a count of 1, even when two are the
+  same, its dishes in small grey under the name and a repeated dish as "2 × Soup"; its − removes it.
+  A set menu with a course that has nothing left to take has no plus and stays readable. The course
+  names, the price, the count beside Add and the separate lines: the watcher, 23 Dec 2026 00:47; not
+  owner decisions. Not drawn, and not owner decisions: the plus on the card, the sold-out row, a
+  course that takes more than one, the maximum, and the wide layout.
+  **A dish with options or extras inside a set menu:** no frame shows this; it uses the rows,
+  headings and small rule words of `b1` 3. Once the dish is chosen its questions open under it, one
+  step in, with one full-width line under the last answer. Where the course takes more than one,
+  each portion has its own questions under its own title, "Soup · 1", "Soup · 2", in the text colour
+  and in the size and weight of a dish's name on the menu, so it never looks like a question's
+  heading. A missing answer keeps the set from being added: once every course is chosen, the button
+  names the first open question ("Choose Temperature"; a list named as a question shows the
+  question) and moves to it in the right portion. Choosing another dish drops the answers; taking a
+  portion away drops the last one's. An extra's price reads "€1.20", as on a dish's own page. A dish
+  whose required or already ticked extra has an excluded allergen is greyed with "Contains a
+  selected allergen", and the set's allergen list includes its extras. In **Your order** the answers
+  follow the dish in brackets, "Soup (Hot, Croutons), Steak (Medium)"; portions answered alike read
+  "2 × Soup (Hot)", and the others are listed separately. Separate answers for each portion: the
+  watcher, 23 Dec 2026 00:33; the rest is lane P's read; not owner decisions (#6910).
 - **The box's plain pages (waiting, recovery, trust, connection, print agent setup):**
   `mockups/2026-12-02-built-twice/pB-recovery-1280.png`, `pB-recovery-390.png`. Spec: one-of-each
   round 13. Approved 2 Dec. The restore waiting page's clock check and first setup's comparison of
