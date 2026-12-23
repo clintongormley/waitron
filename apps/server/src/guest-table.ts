@@ -221,10 +221,10 @@ async function guestCourses(
     .filter((line) => line.shownQuantity > 0)
     .sort((a, b) => (a.course?.displayOrder ?? 0) - (b.course?.displayOrder ?? 0));
   const menuItemIds = dishes.flatMap((line) => (line.menuItemId ? [line.menuItemId] : []));
-  const offers = menuItemIds.length
+  const ordinary = menuItemIds.length
     ? (await VENUE_SERVICE.listZoneOffers(tx, zoneId, { menuItemIds, withDefault: false })).offers
     : [];
-  offers.push(...setMenuCopies.flatMap((copy) => copy.offers));
+  const offers = [...ordinary, ...setMenuCopies.flatMap((copy) => copy.offers)];
   const byItem = new Map(offers.map((offer) => [offer.id, offer]));
   const lists = new Map(
     offers.map((offer) => [offer.id, offerModifiers(offer, languages).options]),
