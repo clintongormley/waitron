@@ -305,3 +305,16 @@ it("marks only the line with a sold-out extra", async () => {
     await available(true);
   }
 });
+it("keeps extras with both individual portions beside a supplemented set", async () => {
+  await expect(
+    check([lunch("Sirloin"), { ...dish(), extras: [spec.bread] }], "33.00"),
+  ).resolves.toEqual({
+    lines: [
+      { key: "b", price: "18.00" },
+      { key: "a", price: "15.00" },
+    ],
+    total: "33.00",
+    differences: [],
+    warnings: [],
+  });
+});
