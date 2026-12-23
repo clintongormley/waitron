@@ -902,21 +902,26 @@ describe("the Box status read and free-space deletion on a real full disk", () =
     db.all(sql`pragma wal_checkpoint(truncate)`);
     small.fill(0);
 
-    const search = await app.request(
-      "/management-api/invoice-customers/personal-data?taxId=12345678Z",
-      { headers: { cookie: admin.cookie } },
-    );
+    const search = await app.request("/management-api/invoice-customers/personal-data", {
+      method: "POST",
+      body: JSON.stringify("12345678Z"),
+      headers: { cookie: admin.cookie },
+    });
     expect(search.status).toBe(200);
     expect(await search.json()).toEqual({
-      taxId: "12345678Z",
-      invoices: [
+      customers: [
         {
-          invoice: "FD/318",
-          saleId: customerInvoiceId,
-          issueDay: "2026-10-20",
-          issuedAt: "2026-10-20T09:00:00.000Z",
-          name: "Jordi Customer Ltd",
-          total: "50.00",
+          taxId: "12345678Z",
+          invoices: [
+            {
+              invoice: "FD/318",
+              saleId: customerInvoiceId,
+              issueDay: "2026-10-20",
+              issuedAt: "2026-10-20T09:00:00.000Z",
+              name: "Jordi Customer Ltd",
+              total: "50.00",
+            },
+          ],
         },
       ],
     });

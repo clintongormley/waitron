@@ -457,14 +457,17 @@ describe("mirror-mode boot (box.mode = 'mirror')", () => {
         expect(await read.json()).toMatchObject({ error: { code: "node.spare", params: {} } });
       }
       const cookie = `${MANAGEMENT_COOKIE}=forged`;
-      for (const path of ["", "/export"]) {
+      for (const path of ["", "/export?taxId=12345678Z"]) {
         const invoiceCustomer = await fetch(
-          `${base}/management-api/invoice-customers/personal-data${path}?taxId=12345678Z`,
-          { headers: { cookie } },
+          `${base}/management-api/invoice-customers/personal-data${path}`,
+          {
+            headers: { cookie },
+            ...(!path ? { method: "POST", body: JSON.stringify("guest@example.org") } : {}),
+          },
         );
         expect(invoiceCustomer.status).toBe(403);
         expect(await invoiceCustomer.json()).toMatchObject({
-          error: { code: "node.spare", params: {} },
+          error: { code: path ? "node.spare" : "node.read_only", params: {} },
         });
       }
 
