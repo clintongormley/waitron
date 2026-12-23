@@ -914,6 +914,10 @@ it.each([
   const way = (value: string) =>
     segmentedButton(root, 'wt-segmented-control[name="delivery"]', value);
   await expect.poll(() => way("email")).toBeTruthy();
+  expect(
+    root.querySelector(".receipt-way")!.compareDocumentPosition(ownLine(el)!) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
   await userEvent.click(way("email")!);
   await userEvent.fill(
     root.querySelector("wt-input[name=email]")!.shadowRoot!.querySelector("input")!,

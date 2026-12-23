@@ -9,7 +9,10 @@ import { renderPayInvoiceLine, type PayInvoice } from "./pay-invoice-line.js";
 import { ownChoiceLine } from "./pay-items-invoice-line.js";
 
 export interface OwnReceiptView {
-  delivery?: { invoiceChoice(): TemplateResult | typeof nothing };
+  delivery?: {
+    render(): TemplateResult | typeof nothing;
+    invoiceChoice(): TemplateResult | typeof nothing;
+  };
   busy: boolean;
   invoiceChoiceOffered: boolean;
   savedInvoice: PayInvoice | null;
@@ -78,7 +81,8 @@ export function renderOwnReceiptChoice(
           ),
         )
       : nothing;
-  if (asked.switched) return ownLine;
+  const delivery = asked.answer ? view.delivery?.render() : nothing;
+  if (asked.switched) return html`${delivery}${ownLine}`;
   const label = t("bill_pay.receipt_for_amount");
   const selected = asked.answer ? "separate" : "part";
   return html`<div class="choice" data-pay-own-receipt>
@@ -102,6 +106,6 @@ export function renderOwnReceiptChoice(
           (event.currentTarget as WtSegmentedControl).value = selected;
       }}
     ></wt-segmented-control>
-    ${ownLine}
+    ${delivery}${ownLine}
   </div>`;
 }
