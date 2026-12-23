@@ -5,7 +5,8 @@
 In **Backups**, choose **A folder on this box**, **S3-compatible storage** under **Off-box storage**, or both, then save. Bucket
 archives copy the current bucket settings when you save. Later edits to the continuous
 bucket copy do not move those archives. The recovery pack says where the archives
-and the continuous copy were kept when it was printed, but never how to sign in to their bucket, so
+and the continuous copy were kept when it was printed, or that those places could not be read or
+printed, but never how to sign in to their bucket, so
 keep your own way to sign in to that bucket away from the box.
 
 The **Recovery pack** card at the top of **Backups** prints one PDF holding the master key: see

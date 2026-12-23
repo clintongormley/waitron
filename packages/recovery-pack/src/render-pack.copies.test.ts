@@ -326,9 +326,9 @@ describe("a place the paper cannot show letter for letter", () => {
   });
 
   it("still prints accents, symbols and spaces the font has", async () => {
-    const folder = "/ café ñ·ç Ω_~%&+=@ /";
+    const folder = "/ ö ł·Ω_~%&+=@ /";
     const { typed, placesPrinted } = await placesOf({ continuous: { ...own, folder } });
-    expect(squash(typed.at(-1)!)).toBe(squash(folder));
+    expect(typed.at(-1)!).toBe(folder);
     expect(placesPrinted).toBe(true);
   });
 

@@ -10,7 +10,7 @@ Escolle **Imprime o paquete de recuperación**, escribe a túa chave mestra, vol
 
 A primeira páxina ten a chave mestra, cinco pasos breves para cando o servidor falle ou se perda e onde estaba cada unha das túas copias o día que fixeches o paquete. Se o servidor non puido ler ou imprimir esas localizacións, a páxina dío. Nunca leva o contrasinal nin as chaves de acceso do teu almacenamento, así que gárdaos tamén nun lugar seguro, lonxe do servidor.
 
-O paquete da primeira configuración non pode nomear ningunha copia, porque as copias de seguridade configúranse despois. Imprime un paquete novo cando as teñas configuradas e cada vez que cambies onde se gardan. Mentres non o fagas, a tarxeta **Paquete de recuperación** di que o paquete quedou desactualizado.
+O paquete da primeira configuración non pode nomear ningunha copia, porque as copias de seguridade configúranse despois. Imprime un paquete novo cando as teñas configuradas e cada vez que cambies onde se gardan. Mentres non o fagas, ou se a páxina non puido mostrar esas localizacións, a tarxeta **Paquete de recuperación** di que o paquete quedou desactualizado.
 
 Se perdiches a chave mestra ou puido vela alguén que non debía, escolle **Crea unha chave mestra nova**. Descarga ou imprime o paquete novo e escolle **Continúa**. Conserva o paquete antigo e todos os anteriores mentres gardes algunha copia que poida precisar unha desas chaves.
 

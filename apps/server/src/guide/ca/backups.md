@@ -10,7 +10,7 @@ Tria **Imprimeix el paquet de recuperació**, escriu la clau mestra, torna a tri
 
 La primera pàgina té la clau mestra, cinc passos breus per a quan el servidor falli o es perdi i on era cada una de les teves còpies el dia que vas fer el paquet. Si el servidor no va poder llegir o imprimir aquestes ubicacions, la pàgina ho diu. No porta mai la contrasenya ni les claus d’accés del teu emmagatzematge, així que guarda-les també en un lloc segur, lluny del servidor.
 
-El paquet de la primera configuració no pot anomenar cap còpia, perquè les còpies de seguretat es configuren després. Imprimeix un paquet nou quan les tinguis configurades i cada vegada que canviïs on es guarden. Mentre no ho facis, la targeta **Paquet de recuperació** diu que el paquet no està al dia.
+El paquet de la primera configuració no pot anomenar cap còpia, perquè les còpies de seguretat es configuren després. Imprimeix un paquet nou quan les tinguis configurades i cada vegada que canviïs on es guarden. Mentre no ho facis, o si la pàgina no ha pogut mostrar aquestes ubicacions, la targeta **Paquet de recuperació** diu que el paquet no està al dia.
 
 Si has perdut la clau mestra o sospites que l’ha vista algú que no hi hauria de tenir accés, tria **Crea una clau mestra nova**. Descarrega o imprimeix el paquet nou i tria **Continua**. Conserva tots els paquets anteriors mentre tinguis alguna còpia que pugui necessitar una d’aquestes claus.
 

@@ -11,7 +11,7 @@ needs the current master key; if you have lost the recovery pack,
 permission and a secure (HTTPS) connection to that box.
 
 1. Open **Backups**. The **Recovery pack** card at the top says which pack is the latest and
-   whether it is up to date. Choose **Print the recovery pack**.
+   whether it is up to date, or that the box cannot read where the copies are now. Choose **Print the recovery pack**.
 2. Type the current master key, or choose the recovery pack PDF that holds it. Printing changes no
    key: the new pack holds the same master key. A wrong master key prints nothing. If the master
    key is lost, choose **Make a new master key** instead (below).
