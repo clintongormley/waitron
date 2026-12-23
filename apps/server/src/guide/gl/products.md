@@ -309,7 +309,7 @@ para fixar o prezo na fila da variante afectada.
 
 Para cobrar máis na Terraza, inclúe a carta do Mediodía na Terraza. En **Estrutura**, abre as
 accións da fila da Terraza e escolle **Sobe todos os prezos**. Introduce un importe ou unha
-porcentaxe e preme **Aplica**. Preme **Desfai** antes de volver editar ou gardar.
+porcentaxe e preme **Aplica**. Para anular a subida, preme **Desfai** antes de volver editar ou gardar.
 Podes axustar prezos concretos. Os menús pechados e os extras de pago conservan os seus prezos.
 O Mediodía conserva os seus prezos. Se máis adiante engades un prato ao Mediodía, fixa o seu prezo
 na Terraza por separado.

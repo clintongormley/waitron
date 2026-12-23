@@ -637,7 +637,11 @@ export class MenusScreen extends LitElement {
     | null = null;
   #windowShut = false;
   #removalNotice = { key: "", name: "", count: 0 };
-  readonly #raise = new MenuRaisePrices(this, () => this.#returnFocusTo([], true));
+  readonly #raise = new MenuRaisePrices(
+    this,
+    () => this.#returnFocusTo([], true),
+    (scope, reason) => this.#beforeDraftClose(scope, reason),
+  );
   readonly #structureSave = new MenuStructureSave(
     this,
     () => {
@@ -1401,7 +1405,6 @@ export class MenusScreen extends LitElement {
   // ── Menus ────────────────────────────────────────────────────────────────────────────────────
 
   override disconnectedCallback(): void {
-    this.#raise.close();
     this.#stopUsage?.();
     this.#stopUsage = undefined;
     this.#followedUsage = undefined;
@@ -1753,12 +1756,7 @@ export class MenusScreen extends LitElement {
   readonly #beforeProductsClose = async (reason: LeaveReason): Promise<boolean> => {
     if (this.busy) return false;
     const picker = this.shadowRoot!.querySelector("dashboard-section-add-products");
-    const leave = leaveCoordinatorFor(this);
-    return (
-      !picker ||
-      !leave ||
-      (await leave.request({ scopes: [picker], reason, proceed() {} })) === "proceeded"
-    );
+    return !picker || this.#beforeDraftClose(picker, reason);
   };
 
   #addProducts(productIds: string[]): void {
@@ -1808,12 +1806,7 @@ export class MenusScreen extends LitElement {
 
   readonly #beforeShortcutsClose = async (reason: LeaveReason): Promise<boolean> => {
     const picker = this.renderRoot.querySelector("dashboard-home-shortcut-picker");
-    const leave = leaveCoordinatorFor(this);
-    return (
-      !picker ||
-      !leave ||
-      (await leave.request({ scopes: [picker], reason, proceed() {} })) === "proceeded"
-    );
+    return !picker || this.#beforeDraftClose(picker, reason);
   };
 
   #addShortcuts(values: string[]): void {
@@ -2699,14 +2692,15 @@ export class MenusScreen extends LitElement {
     this.#moveScope.commit("");
   }
 
-  readonly #beforeMoveClose = async (reason: LeaveReason): Promise<boolean> => {
-    if (this.busy) return false;
+  readonly #beforeMoveClose = async (reason: LeaveReason) =>
+    !this.busy && this.#beforeDraftClose(this.#moveId, reason);
+
+  async #beforeDraftClose(scope: object, reason: LeaveReason): Promise<boolean> {
     const leave = leaveCoordinatorFor(this);
     return (
-      !leave ||
-      (await leave.request({ scopes: [this.#moveId], reason, proceed() {} })) === "proceeded"
+      !leave || (await leave.request({ scopes: [scope], reason, proceed() {} })) === "proceeded"
     );
-  };
+  }
 
   #openMove(keys: string[]): void {
     this.moveSelectedError = "";

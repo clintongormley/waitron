@@ -576,6 +576,10 @@ it("asks before Escape discards a typed menu increase", async () => {
   const dialog = screen.shadowRoot!.querySelector('[data-test="raise-prices"]')!;
   const input = dialog.querySelector("wt-price-input")!.shadowRoot!.querySelector("input")!;
   await userEvent.fill(input, "1.25");
+  await reattachAfterDetachedUpdate(screen);
+  await vi.waitFor(() => expect(app.leave.coordinator.isDirty()).toBe(true));
+  expect(input.isConnected).toBe(true);
+  input.focus();
   await userEvent.keyboard("{Escape}");
   const q = await question(app);
   await vi.waitFor(() => expect(q.open).toBe(true));

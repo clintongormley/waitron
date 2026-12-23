@@ -291,17 +291,16 @@ export class MenuStructureDraft {
     amount: string,
     percentage: boolean,
     typePrice: MenuStructureDraft["setPrice"],
-    blocked?: (reason: "clash" | "invalid" | "overflow", productId: string) => void,
+    blocked?: (reason: "clash" | "invalid" | "overflow" | "unloaded", productId: string) => void,
   ): number {
     const delta = asPrice(amount);
     const includes = this.directIncludes;
-    if (
-      !delta ||
-      !stringToCents(delta) ||
-      !includes.length ||
-      includes.some((id) => !this.#includes.has(id))
-    )
+    if (!delta || !stringToCents(delta) || !includes.length) return 0;
+    const unloaded = includes.find((id) => !this.#includes.has(id));
+    if (unloaded !== undefined) {
+      blocked?.("unloaded", unloaded);
       return 0;
+    }
     const invalid = this.input().prices.find(({ price }) => !isProductPrice(price));
     if (invalid) {
       blocked?.("invalid", invalid.productId);

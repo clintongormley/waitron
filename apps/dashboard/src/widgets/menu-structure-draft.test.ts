@@ -316,6 +316,7 @@ it("leaves all prices alone for an unloaded menu, a clash, an invalid increase o
   const raise = (amount: string) =>
     draft.raisePrices(products, amount, false, draft.setPrice.bind(draft), blocked);
   expect(raise("1")).toBe(0);
+  expect(blocked).toHaveBeenCalledWith("unloaded", "drinks");
   draft.include("drinks", tree(product("inside")), [coffee("4.00")]);
   expect(raise("1")).toBe(0);
   expect(blocked).toHaveBeenCalledWith("clash", "coffee");

@@ -1,5 +1,5 @@
 import { isProductPrice } from "@waitron/menu/src/price-limits.js";
-import { draftScopeFor, leaveCoordinatorFor, type DraftScope, type LeaveReason } from "@waitron/ui";
+import { draftScopeFor, type DraftScope, type LeaveReason } from "@waitron/ui";
 import { html, nothing, type LitElement } from "lit";
 import type { Product } from "../api/client.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -15,19 +15,22 @@ export class MenuRaisePrices {
   constructor(
     private readonly host: LitElement,
     private readonly restoreFocus: () => void,
-  ) {}
+    private readonly beforeClose: (scope: object, reason: LeaveReason) => Promise<boolean>,
+  ) {
+    host.addController(this);
+  }
 
-  readonly #beforeClose = async (reason: LeaveReason) => {
-    const leave = leaveCoordinatorFor(this.host);
-    return (
-      !leave || (await leave.request({ scopes: [this], reason, proceed() {} })) === "proceeded"
-    );
-  };
+  readonly #beforeClose = (reason: LeaveReason) => this.beforeClose(this, reason);
 
   open() {
     this.#open = true;
     this.#percent = false;
     this.#reset();
+    this.hostConnected();
+  }
+
+  hostConnected() {
+    if (!this.#open || this.#scope) return;
     this.#scope = draftScopeFor<string>(this.host, {
       id: this,
       parent: this.host,
@@ -48,10 +51,14 @@ export class MenuRaisePrices {
     this.host.requestUpdate();
   }
 
-  close = () => {
-    if (!this.#open) return;
+  hostDisconnected() {
     this.#scope?.dispose();
     this.#scope = undefined;
+  }
+
+  close = () => {
+    if (!this.#open) return;
+    this.hostDisconnected();
     this.#open = false;
     this.host.requestUpdate();
   };
@@ -129,8 +136,14 @@ export class MenuRaisePrices {
                 this.#percent,
                 save.typePrice.bind(save),
                 (reason, id) => {
+                  if (reason === "unloaded") {
+                    this.#error = t("menus.load_error");
+                    return;
+                  }
                   const product = products.find((item) => item.id === id);
-                  if (product) this.#error = fill(`menus.raise_${reason}`, { name: product.name });
+                  this.#error = product
+                    ? fill(`menus.raise_${reason}`, { name: product.name })
+                    : t("menus.set_menu_products_load_error");
                 },
               )
             )

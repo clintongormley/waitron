@@ -6421,6 +6421,16 @@ describe("the Structure tree", () => {
       await settleStructure(el);
       await vi.waitFor(() => expect(rootAdds(el)!.matches(":focus-within")).toBe(true));
       expect(burger()).toBe(before);
+      const small = await open();
+      emit(small.querySelector("wt-segmented-control")!, "wt-change", { value: "percent" });
+      await el.updateComplete;
+      await enter(small, "0.05");
+      await press(small, "raise-apply");
+      expect(q<HTMLElementTagNameMap["wt-toast"]>(el, ".structure-undo")!.message).toBe(
+        t("menus.raised_one"),
+      );
+      await userEvent.click(q<HTMLElement>(el, ".structure-undo button")!);
+      await settleStructure(el);
       const percent = await open();
       emit(percent.querySelector("wt-segmented-control")!, "wt-change", { value: "percent" });
       await el.updateComplete;
@@ -6428,6 +6438,7 @@ describe("the Structure tree", () => {
       await enter(percent, "10");
       await press(percent, "raise-apply");
       expect(burger()).toBe("13.20");
+      expect(q<HTMLElementTagNameMap["wt-toast"]>(el, ".structure-undo")!.open).toBe(true);
       emit(structure(el), "wt-structure-price", { productId: "p-burger", value: "13.50" });
       await el.updateComplete;
       expect(q<HTMLElementTagNameMap["wt-toast"]>(el, ".structure-undo")?.open).toBeFalsy();
