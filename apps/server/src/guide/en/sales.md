@@ -13,7 +13,7 @@ When you count the drawer, **Cash** already includes the deduction for **Cash re
 
 In **Adjustment report**, use **By person** to open someone’s entries. To compare two people side by side, open a row in a new tab from the browser’s link menu. A link from **From / To** opens on those dates. Choose **Close the list** to close the entries and keep the dates. When you open a row in place, browser Back closes the entries too.
 
-The report groups adjustments by the business day you opened the bill. A person’s rate is what their adjustments took off, as a share of the sales credited to them before adjustments.
+The report groups adjustments by the business day the bill was opened. A person’s rate is what their adjustments took off, as a share of the sales credited to them before adjustments.
 
 If the report or list fails to refresh, you can still use **Show more**.
 
