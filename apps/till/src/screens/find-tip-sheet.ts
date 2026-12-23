@@ -13,15 +13,14 @@ import {
 } from "@waitron/shared";
 import type { TransactionRow } from "../api/find-bill-types.js";
 import type { BillBalance } from "../api/payments-api.js";
-import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import { refundMethodAllowed } from "../state/tender-refund.js";
 import { moneyPlus } from "../state/bill-payment.js";
 import type { FailedReadView } from "../state/first-read.js";
-import { PAYMENT_METHODS } from "../widgets/bill-payments-list.js";
-import { billTotalPair } from "../widgets/bill-total-pair.js";
+import { billPayBalance, paymentHistory } from "../widgets/bill-payments-list.js";
 import { firstReadNotice } from "../widgets/first-read-notice.js";
 import { trackDialog } from "../widgets/track-dialog.js";
-import { remainingTip, tipTitle } from "./find-bill-row.js";
+import { tipTitle } from "./find-bill-row.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -148,7 +147,11 @@ export class TipRefund {
     private retry: { submission: RefundSubmission | null },
     private bill: string,
     private signal: AbortSignal,
-    private refresh: (refusal?: string, ending?: RefundEnding, pending?: boolean) => Promise<void>,
+    private refresh: (
+      refusal?: string,
+      ending?: RefundEnding,
+      pending?: BillBalance,
+    ) => Promise<void>,
     public refusal?: string,
     public ending?: RefundEnding,
   ) {}
@@ -354,7 +357,7 @@ export class TipRefund {
           this.#pending = submission;
           this.approval = undefined;
           this.ending = this.#result(true);
-          await this.refresh(undefined, this.ending, true);
+          await this.refresh(undefined, this.ending, result.balance);
           return;
         }
         this.#pending = undefined;
@@ -434,27 +437,10 @@ export function tipSheet(
   close: () => void,
   retry: () => void,
 ) {
-  const payments = (balance?.payments ?? []).filter((p) => p.state === "received");
   const undecided = row.type === "overpaid";
-  const original = (p: BillBalance["payments"][number]) =>
-    moneyPlus(moneyPlus(p.applied, p.tip), p.held ?? "0.00");
-  const gross = sumOf(payments.map(original));
-  const paid = undecided
-    ? subtractDecimal(
-        gross,
-        sumOf(
-          payments.flatMap((p) =>
-            (p.refunds ?? [])
-              .filter((r) => r.state === "completed")
-              .map((r) => moneyPlus(r.appliedAmount, r.tipAmount)),
-          ),
-        ),
-      )
-    : gross;
   const busy = refund?.busy;
   const step = refund?.stepView();
   const title = tipTitle(row);
-  const time = (at: string) => clockTime(new Date(at), timeZone);
   const day = (at: string) =>
     formatBusinessDate(calendarDateKey(new Date(at), timeZone), currentLocale());
   const money = (amount: string) => formatMoney(amount, currentLocale());
@@ -508,20 +494,9 @@ export function tipSheet(
                   ? firstReadNotice(error, retry, true)
                   : !balance
                     ? loading
-                    : html` <dl>
-                          <div>${billTotalPair(t("bill_pay.total"), balance.total)}</div>
-                          ${
-                            undecided && balance.tips && !isZeroDecimal(decimal(balance.tips))
-                              ? html`<div>${billTotalPair(t("bill_pay.tip"), balance.tips)}</div>`
-                              : nothing
-                          }
-                          <div>${billTotalPair(t("bill_pay.paid"), paid)}</div>
-                          <div data-last>
-                            ${undecided ? billTotalPair(t("bill_pay.overpaid"), balance.overpaid!) : billTotalPair(t("bill_pay.tip"), remainingTip(row))}
-                          </div>
-                        </dl>
-                        ${undecided ? html`<p>${t(row.tableName ? "find_page.undecided_detail" : "find_page.undecided_counter")}</p>` : tipHistory(row, time, day, money)}
-                        ${payments.map((p) => html`<wt-menu-row .label=${p.cardLast4 ? fill(t("bill_refund.card_digits"), { last4: p.cardLast4 }) : t(PAYMENT_METHODS[p.method])} .description=${time(p.receivedAt ?? p.createdAt)} .value=${money(original(p))}><wt-icon slot="leading" name=${p.method === "card" ? "card" : "cash"} size="lg"></wt-icon></wt-menu-row>`)}`
+                    : html`${billPayBalance(balance)}
+                      ${undecided ? html`<p>${t(row.tableName ? "find_page.undecided_detail" : "find_page.undecided_counter")}</p>` : nothing}
+                      ${paymentHistory(balance, timeZone)}`
               }
             </div>`)
       }
@@ -563,47 +538,9 @@ export function tipSheet(
     >${refund?.approvalView()}`;
 }
 
-function tipHistory(
-  row: TransactionRow,
-  time: (at: string) => string,
-  day: (at: string) => string,
-  money: (amount: string) => string,
-) {
-  type Event = { at: string; by: string; amount: string; method?: "cash" | "card" };
-  const events = new Map<string, Event>();
-  function add(event: Event) {
-    const key = JSON.stringify([event.at, event.by, event.method]);
-    const previous = events.get(key);
-    if (previous) previous.amount = moneyPlus(previous.amount, event.amount);
-    else events.set(key, event);
-  }
-  let pending = "0.00";
-  for (const share of row.keptTips ?? []) {
-    add({ at: share.keptAt, by: share.keptBy, amount: share.amount });
-    for (const refund of share.refunds) add({ ...refund });
-    pending = moneyPlus(pending, share.pending);
-  }
-  const lines = [...events.values()]
-    .sort((a, b) => a.at.localeCompare(b.at))
-    .map(({ at, by, amount, method }) => {
-      if (events.size === 1) {
-        const [before, after] = t("find_page.kept_by").split("{name}");
-        return html`<p>${before}<strong>${by}</strong>${after}, ${time(at)}.</p>`;
-      }
-      const message =
-        method === "cash"
-          ? t("find_page.tip_cash")
-          : method === "card"
-            ? t("find_page.tip_card")
-            : t("find_page.tip_kept");
-      const when = day(at) === day(row.issuedAt) ? time(at) : [day(at), time(at)].join(" · ");
-      return html`<p>${fill(message, { name: by, amount: money(amount) })}, ${when}</p>`;
-    });
-  return html`${lines}${isZeroDecimal(decimal(pending)) ? nothing : html`<p>${fill(t("bill_pay.refund_waiting"), { amount: money(pending) })}</p>`}`;
-}
-
 export const tipActionStyles = css`
   .tip-actions {
+    margin-block-start: var(--wt-space-1);
     display: grid;
     gap: var(--wt-space-2);
   }

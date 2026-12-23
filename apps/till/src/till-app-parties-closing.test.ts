@@ -686,6 +686,9 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         ),
         getRefundableTenders: vi.fn().mockResolvedValue([cash]),
         getTransactionReceipt: vi.fn().mockResolvedValue(saleResult),
+        getBillBalance: vi
+          .fn()
+          .mockResolvedValue(balanceOf({ status: "settled", outstanding: "0.00", total: "0.00" })),
         listRefundAuthorizers: vi
           .fn()
           .mockResolvedValue([{ personId: "m1", displayName: "Marta" }]),

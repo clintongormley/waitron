@@ -309,7 +309,7 @@ describe("a booking payment in the payments list", () => {
   it("names the method Booking payment and its full invoice with the single-day date", async () => {
     const el = await mount({ balance: after });
     const row = root(el).querySelector("[data-payment]")!;
-    expect(text(row.querySelector(".payment-head"))).toBe("Payment 1: Booking payment · Received");
+    expect(row.querySelector("wt-menu-row")!.label).toBe("Booking payment");
     expect(text(row.querySelector("[data-payment-ticket]"))).toBe(
       `Full invoice F/3, ${formatAbsoluteDate("2026-12-07", "en")}: ${money("1000.00")} · VAT 10%: base ${money("909.09")}, VAT ${money("90.91")}`,
     );
@@ -325,9 +325,10 @@ describe("a booking payment in the payments list", () => {
     setLocale("es");
     try {
       const el = await mount({ balance: after });
-      expect(text(root(el).querySelector("[data-payment] .payment-head"))).toBe(
-        `${es["bill_pay.payment"].replace("{n}", "1").replace("{method}", es["bill_pay.method_booking"])} · ${es["bill_pay.state_received"]}`,
-      );
+      expect(
+        root(el).querySelector<HTMLElementTagNameMap["wt-menu-row"]>("[data-payment] wt-menu-row")!
+          .label,
+      ).toBe(es["bill_pay.method_booking"]);
     } finally {
       setLocale("en");
     }

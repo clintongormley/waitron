@@ -375,6 +375,8 @@ export interface AllocationPreview {
 }
 
 export interface BillRefundView {
+  by?: string;
+  keptTipAmount?: string;
   /** Present when the original payment was by card and the payout was in cash. */
   method?: "cash";
   refusalReason?: "provider_balance_unavailable";
@@ -390,6 +392,8 @@ export interface BillRefundView {
 }
 
 export interface BillPaymentView extends OutsideCardDetails {
+  by?: string;
+  keptTip?: string;
   canChoose?: true;
   readerChoice?: "count-paid" | "replace";
   readerCheckedAt?: string;
@@ -459,6 +463,9 @@ export interface KeepAsTipAsk {
 }
 
 export interface BillBalance {
+  alreadyRefunded?: string;
+  timeZone?: string;
+  keeps?: { by: string; at: string; amount: string }[];
   captureWarning?: CaptureWarning;
   workingOrderId: string;
   /** The bill's revision, read with these figures: the one its lines are read at. */

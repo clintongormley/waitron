@@ -30,7 +30,7 @@ describe("A803 refund wording", () => {
       "This change would leave this bill owing {amount} less than has already been paid on it.",
     ],
     ["bill.refund_excess", "Refund {amount}"],
-    ["bill_pay.refunded", "Refunded: {amount}"],
+    ["find_page.history_digits", "Refunded to card {card}"],
     ["bill_refund.title", "Refund a payment"],
     ["bill_refund.how_much", "How much to refund"],
     ["bill_refund.amount", "Amount to refund"],
@@ -193,7 +193,7 @@ describe("Devolución names the receipt's action in Spanish", () => {
     ["give_back.back_to", "Pago a devolver"],
     ["find_page.corrections", "Devoluciones en curso"],
     ["find_page.refund", "Devolución"],
-    ["bill_pay.refunded", "Devuelto: {amount}"],
+    ["find_page.history_digits", "Devuelto a la tarjeta {card}"],
     ["bill_pay.given_back", "Devuelto: {amount}"],
     ["cancel_item.refund_at_till", "Este dispositivo no puede devolver este pago."],
     [

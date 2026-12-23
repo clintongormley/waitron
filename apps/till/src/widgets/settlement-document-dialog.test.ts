@@ -2577,6 +2577,17 @@ describe("an earlier card with no answer", () => {
     return { el, cards, earlierCards, getBillBalance };
   }
 
+  it("keeps full width totals after a counted card is declined", async () => {
+    const { el, earlierCards } = await paidWithCard(vi.fn(() => deferred<unknown>().promise));
+    el.earlierCards = { ...earlierCards, counted: "one", balance: card("one", "declined") };
+    await el.updateComplete;
+    const total = el.shadowRoot!.querySelector("[data-pay-total]")!;
+    expect(getComputedStyle(total.querySelector("dt")!).fontSize).toBe("14px");
+    expect(getComputedStyle(total.querySelector("dd")!).fontWeight).toBe("400");
+    expect(getComputedStyle(total).flexDirection).toBe("row");
+    expect(total.clientWidth).toBeGreaterThan(total.parentElement!.clientWidth * 0.9);
+  });
+
   it("says its check failed until a timed read has the answer, though the till is connected", async () => {
     const connected = { up: true, addInterests: vi.fn(), removeInterests: vi.fn() };
     const { getBillBalance } = await paidWithCard(

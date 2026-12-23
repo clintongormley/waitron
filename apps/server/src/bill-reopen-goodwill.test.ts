@@ -645,6 +645,7 @@ describe("what a bill reopened after a refund owes", () => {
       const kept = 3000 - given;
       expect(await moneyOf(tabId)).toEqual({ due: kept, kept, owed: 0 });
       expect(await balanceOf(tabId)).toMatchObject({
+        alreadyRefunded: money(given),
         total: "30.00",
         outstanding: "0.00",
         overpaid: "0.00",

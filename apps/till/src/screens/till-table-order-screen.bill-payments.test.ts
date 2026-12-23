@@ -422,13 +422,12 @@ describe("till-table-order-screen: a bill paid elsewhere or paid too much", () =
     hasPayments: true,
   };
   /** Paid by card, which Keep as tip can put a tip on. */
-  const byCard = [cardPaymentOf({ applied: "50.00" })];
   const overpaidBalance = balance({
     total: "10.00",
     received: "15.00",
     outstanding: "-5.00",
     overpaid: "5.00",
-    payments: byCard,
+    payments: [cardPaymentOf({ applied: "15.00" })],
   });
   const totalsOf = (el: TillTableOrderScreen) =>
     [...el.shadowRoot!.querySelectorAll("[data-bill-totals] dt, [data-bill-totals] dd")].map(text);
@@ -631,7 +630,7 @@ describe("till-table-order-screen: a bill paid elsewhere or paid too much", () =
             received: "20.00",
             outstanding: "-10.00",
             overpaid: "10.00",
-            payments: byCard,
+            payments: [cardPaymentOf({ applied: "20.00" })],
           }),
           handheld: width === 390,
           tipsEnabled: true,

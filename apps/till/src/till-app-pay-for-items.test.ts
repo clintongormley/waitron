@@ -2721,6 +2721,26 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       expect(api.takeBillPayment).not.toHaveBeenCalled();
     });
 
+    it("View payments opens before any refund on a retrieved Counter order", async () => {
+      const el = await retrieved({
+        listWorkingOrders: vi.fn().mockResolvedValue([{ ...heldWo1, hasPayments: true }]),
+        getBillBalance: vi.fn().mockResolvedValue(
+          balanceOf({
+            workingOrderId: "wo-1",
+            total: "23.40",
+            received: "5.00",
+            outstanding: "18.40",
+            payments: [cardPaymentOf({ id: "first", applied: "5.00" })],
+          }),
+        ),
+      });
+      const button = counter(el).shadowRoot!.querySelector("[data-view-payments]");
+      expect(button).not.toBeNull();
+      await userEvent.click(button!);
+      await expect.poll(() => inDialog(el, '[data-payment="first"]')).not.toBeNull();
+      expect(location.pathname).toMatch(/\/payment\/payments$/);
+    });
+
     it("Back from View payments keeps the retrieved Counter order", async () => {
       const el = await retrieved({
         listWorkingOrders: vi.fn().mockResolvedValue([{ ...heldWo1, hasPayments: true }]),
@@ -4189,6 +4209,21 @@ describe("till-app: a bill paid more than it comes to", () => {
     expect(location.pathname).toBe(orderPath);
     expect(tableOrder(el).orderId).toBe("wo-4");
     expect(api.refundBillPayment).not.toHaveBeenCalled();
+  });
+
+  it("View payments opens before any refund on an overpaid table", async () => {
+    const { el } = await mountApp({
+      getPartyBills: vi.fn().mockResolvedValue([overpaidRow]),
+      getBillBalance: vi.fn().mockResolvedValue(tippableBalance),
+    });
+    const order = await openTable(el);
+    await flush(el);
+    const button = order.shadowRoot!.querySelector("[data-view-payments]");
+    expect(button).not.toBeNull();
+    await userEvent.click(button!);
+    await expect.poll(() => inDialog(el, "[data-payment]")).not.toBeNull();
+    expect(location.pathname).toMatch(/\/payment\/payments$/);
+    expect(billRefundWindow(el)).toBeNull();
   });
 
   it("Back from a refund acknowledgment returns to View payments without opening Pay", async () => {

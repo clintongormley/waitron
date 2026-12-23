@@ -761,6 +761,16 @@ notice about a reader taking less than requested is centred above the amount que
 the **Pay** review and Back actions in the caller. Use `partPaidScreen()` for the **Paid** screen
 that follows a part payment. It gives the Back label room to fit, with wrapping on narrow panels.
 
+Pass the bill balance and venue time zone to [`paymentHistory()`](../../apps/till/src/widgets/bill-payments-list.ts)
+for a read-only list. The amount column shows money received and subtracts completed refunds.
+Keeping a tip moves money already received, so its amount appears only in the label.
+Use `billPayBalance(balance)` for the totals in Find a bill, View payments and the closed receipt.
+On the table, use `paidOnBill(balance)`, `tipRow(balance)` and `alreadyRefundedRow(balance)` for the same figures.
+On a cancelled bill, Overpaid includes the remaining tip. Leave out the separate Tip line.
+In Pay, pass the submission ID in `host.checkedElsewhere` when the card button already checks that payment.
+`paymentsList(host)` keeps payment numbers tied to the original payments and sends the
+completed refund’s ID with `bill-refund-acknowledgment`.
+
 Pass the balance, `busy` and `checkPending` to [`pendingRows()`](../../apps/till/src/widgets/bill-payments-list.ts).
 The row passes the payment’s submission ID to the callback. Supply `countPending` for
 **Count as paid** where the box offers the choice. When a counted card covers the balance,

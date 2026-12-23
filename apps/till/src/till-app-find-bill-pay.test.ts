@@ -1528,14 +1528,14 @@ it.each([undefined, "42.00"])(
     const shown = await payWith(el, "card");
     await waitForReaderCheck(el);
     const pending = money("52.00");
-    expect(inDialog(el, "[data-payment]")?.textContent).toContain(pending);
+    expect(inDialog(el, "[data-payment]")?.querySelector("wt-menu-row")?.label).toContain(pending);
     expect(shown.shadowRoot!.textContent).not.toContain(t("bill_pay.recheck_or_manager"));
     await press(el, "[data-quiet-pay-card]");
     await expect.poll(() => posts).toHaveLength(2);
     await expect.poll(() => shown.busy).toBe(false);
     await flush(el);
-    expect(inDialog(el, "[data-payment]")?.textContent).toContain(pending);
-    expect(shown.shadowRoot!.textContent).toContain(t("bill_pay.state_pending"));
+    expect(inDialog(el, "[data-payment]")?.querySelector("wt-menu-row")?.label).toContain(pending);
+    expect(shown.shadowRoot!.textContent).toContain(t("bill_pay.refund_waiting"));
     expectCheck(posts);
     expect(shown.shadowRoot!.querySelector("[data-recovery]")).toBeNull();
   },
@@ -1574,7 +1574,7 @@ async function unsettledCard(
   await expect.poll(() => first.busy).toBe(false);
   expectCheck(posts, 1, lost);
   if (lost) expectCheck(posts, 2, true);
-  expect(first.shadowRoot!.textContent).toContain(t("bill_pay.state_pending"));
+  expect(first.shadowRoot!.textContent).toContain(t("bill_pay.refund_waiting"));
   const { submissionId } = payments(posts)[0]!.body as { submissionId: string };
   const end = (state: BillPaymentView["state"], now: Partial<BillBalance> = {}) =>
     Object.assign(balance, owing, now, {
@@ -1665,7 +1665,7 @@ it("Pay opened again on a card the box still holds as pending keeps only Check a
   expect(amountOn(again)).toBe(money("52.00"));
   expect(inDialog(el, "[data-quiet-pay-tip], [data-quiet-pay-way]")).toBeNull();
   expect(offered(again)).toEqual(["on", "greyed", "greyed"]);
-  expect(again.shadowRoot!.textContent).toContain(t("bill_pay.state_pending"));
+  expect(again.shadowRoot!.textContent).toContain(t("bill_pay.refund_waiting"));
 });
 
 it("Pay opened again once the box has ended the card as not taken offers every way, and Charge sends a new payment", async () => {
@@ -2039,7 +2039,9 @@ it.each([
   "after a Charge that %s, a check the box answers as still pending keeps €52 held, warns on Back and leaves only Check again on reopening",
   async (_, lost) => {
     const { el, posts } = await unsettledCard([], { close: false, lost });
-    expect(inDialog(el, "[data-payment]")?.textContent).toContain(money("52.00"));
+    expect(inDialog(el, "[data-payment]")?.querySelector("wt-menu-row")?.label).toContain(
+      money("52.00"),
+    );
     expect(dialog(el)!.refusal).toBeNull();
     expect(inDialog(el, "[data-quiet-pay-amount]")?.textContent).toContain(money("52.00"));
     expect(offered(dialog(el)!)).toEqual(["on", "greyed", "greyed"]);
@@ -4535,7 +4537,9 @@ it("a second card decline leaves the first €20 waiting and €32 payable", asy
   await expect.poll(() => shown.busy).toBe(false);
   await flush(el);
   expect.soft(amountOn(shown)).toBe(money("32.00"));
-  expect.soft(inDialog(el, "[data-payment]")?.textContent ?? "").toContain(money("20.00"));
+  expect
+    .soft(inDialog(el, "[data-payment]")?.querySelector("wt-menu-row")?.label ?? "")
+    .toContain(money("20.00"));
   expect.soft(inDialog(el, "[data-check-pending]")).toBeTruthy();
   expect(shownLine(shown)).toBe(t("bill_pay.card_declined"));
   getFindBill.mockResolvedValue({ ...found, collectionStatus: null });

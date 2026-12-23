@@ -499,7 +499,6 @@ export const galicianCorrections = {
   "refund_payout.drawer":
     "Ábrese o caixón. Nos totais do día consta como unha devolución en efectivo dun pagamento con tarxeta.",
   "refund_payout.for_card": "Para esta tarxeta",
-  "refund_payout.given": "Devolto en efectivo: {amount}",
   "refund_payout.no_drawer": "Este dispositivo non ten ningún caixón asignado.",
   "refund_payout.pin": "Introduce un PIN con permiso para facer devolucións en efectivo",
   "refund_payout.pin_hint": "Precísase un PIN con permiso para facer devolucións en efectivo.",

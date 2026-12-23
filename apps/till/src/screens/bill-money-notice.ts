@@ -11,11 +11,11 @@ import {
 import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { cancelledRefundAmount, moneyPlus } from "../state/bill-payment.js";
+import { cancelledRefundAmount, moneyPlus, paidOnBill } from "../state/bill-payment.js";
 import { billNumberLabel, overpaidOf } from "../state/bill-state.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { firstReadNotice } from "../widgets/first-read-notice.js";
-import { countedPaid } from "../widgets/bill-payments-list.js";
+import { alreadyRefundedRow, countedPaid, tipRow } from "../widgets/bill-payments-list.js";
 import { billTotalPair } from "../widgets/bill-total-pair.js";
 import { overpaidPayout, refundText, type RefundPayout } from "../widgets/refund-payout.js";
 import { liveRefundPayments, liveRefundRefusal } from "./till-bill-refund.js";
@@ -117,10 +117,8 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
       : null;
   const received = full ?? (held ? moneyPlus(balance.received, held) : balance.received);
   const paid = !isZeroDecimal(decimal(received));
-  const hasRefund = notice.balance?.payments.some(({ refunds }) =>
-    refunds.some(({ state }) => state === "completed"),
-  );
-  const history = hasRefund
+  const hasPayments = notice.balance && notice.balance.payments.length > 0;
+  const history = hasPayments
     ? html`<div class="bill-money-actions">
         <wt-button
           variant="secondary"
@@ -132,7 +130,7 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
         >
       </div>`
     : nothing;
-  if (!paid && !pending) return hasRefund ? html`${outcome}${history}` : outcome;
+  if (!paid && !pending) return hasPayments ? html`${outcome}${history}` : outcome;
   const { draftTotal } = notice;
   const total = draftTotal === undefined ? balance.total : draftTotal;
   const outstanding =
@@ -161,7 +159,8 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
   return html`<div class="bill-order-totals" ?data-overpaid=${shownExcess !== null}>
     <dl data-bill-totals>
       ${total === null ? nothing : html`<div>${billTotalPair(t("bill_pay.total"), total)}</div>`}
-      ${paid ? html`<div data-bill-received>${billTotalPair(t("paid.title"), received)}</div>` : nothing}
+      ${alreadyRefundedRow(balance)} ${tipRow(balance)}
+      ${paid ? html`<div data-bill-received>${billTotalPair(t("bill_pay.paid"), paidOnBill(balance))}</div>` : nothing}
       ${pending ? html`<div>${billTotalPair(t(countedPaid(balance) ? "bill_pay.counted_pending" : "bill_pay.reserved"), balance.reserved)}</div>` : nothing}
       ${
         shownExcess !== null

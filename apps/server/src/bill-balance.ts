@@ -55,7 +55,8 @@ import {
   undecidedPayments,
 } from "./closed-bill-money.js";
 import { refundNeedsOf, type RefundNeeds } from "./refund-permission.js";
-import { reopenedOwed } from "./reopened-bill-money.js";
+import { billStaffNames, readKeeps } from "./kept-tip-shares.js";
+import { reopenedMoneyAt } from "./reopened-bill-money.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { sentCounterOrderWithoutReceipt } from "./sent-order-open.js";
 import type { TillSaleDeps } from "./working-order-context.js";
@@ -69,6 +70,8 @@ import {
 
 /** Money given back from one bill payment, before its bill settled or through the tender it became. */
 export interface BillRefundView {
+  by?: string;
+  keptTipAmount?: Decimal;
   method?: "cash";
   refusalReason?: RefundRefusalReason;
   id: string;
@@ -83,6 +86,8 @@ export interface BillRefundView {
 }
 
 export interface BillPaymentView extends OutsideCardDetails {
+  by?: string;
+  keptTip?: Decimal;
   canChoose?: true;
   readerChoice?: NonNullable<PaymentRow["readerChoice"]>;
   readerCheckedAt?: string;
@@ -129,6 +134,9 @@ export interface BillPaymentView extends OutsideCardDetails {
 }
 
 export interface BillBalance {
+  alreadyRefunded?: Decimal;
+  timeZone?: string;
+  keeps?: { by: string; at: string; amount: Decimal }[];
   captureWarning?: import("@waitron/payments").CaptureMismatch;
   workingOrderId: string;
   /** The bill's revision, read with these figures: the one its lines are read at. */
@@ -145,7 +153,7 @@ export interface BillBalance {
   cancelled?: true;
   total: Decimal;
   /** The net applied of the received payments; on a settled or reopened bill, the total less what
-   * it owes ({@link closedBillMoney}, {@link reopenedOwed}), so a refund given back from a tender
+   * it owes ({@link closedBillMoney}, {@link reopenedMoneyAt}), so a refund given back from a tender
    * counts. */
   received: Decimal;
   /** Pending amounts still held against the bill, including cards counted as paid. */
@@ -331,7 +339,13 @@ function toView(
         })
     | undefined,
   receivedOnEarlierDay: boolean | undefined,
-  choices: { tendered: boolean; overpaid: Decimal; now: Date | null },
+  choices: {
+    names: Map<string, string>;
+    kept: number;
+    tendered: boolean;
+    overpaid: Decimal;
+    now: Date | null;
+  },
 ): BillPaymentView {
   const own = refunds.filter((refund) => refund.paymentId === payment.id);
   const refundable = own.some((r) => r.emergencySource)
@@ -340,6 +354,8 @@ function toView(
   const manual = card?.provider === MANUAL_PROVIDER ? card : undefined;
   const cardLast4 = manual === undefined && payment.state === "received" ? card?.cardLast4 : null;
   return {
+    ...(payment.requestedBy !== null && { by: choices.names.get(payment.requestedBy)! }),
+    ...(choices.kept && { keptTip: centsToDecimal(choices.kept) }),
     ...(payment.state === "pending" &&
       payment.readerChoice && { readerChoice: payment.readerChoice }),
     ...(payment.state === "pending" &&
@@ -390,7 +406,11 @@ function toView(
           },
         }
       : {}),
-    refunds: own.map((refund) => toRefundView(refund, payment.method)),
+    refunds: own.map((refund) => ({
+      ...toRefundView(refund, payment.method),
+      by: choices.names.get(refund.requestedBy)!,
+      ...(refund.keptTipAmount && { keptTipAmount: centsToDecimal(refund.keptTipAmount) }),
+    })),
     refundable: { applied: money(refundable.applied), tip: money(refundable.tip) },
     refundableWithoutOwing: money(
       addDecimal(
@@ -440,7 +460,12 @@ export function refundableOf(
 export async function readBillBalance(
   tx: Transaction,
   workingOrderId: string,
-  { total, waiting, now }: { total?: Decimal; waiting?: WaitingSeats; now: Date | null },
+  {
+    total,
+    waiting,
+    now,
+    showTimeZone,
+  }: { showTimeZone?: boolean; total?: Decimal; waiting?: WaitingSeats; now: Date | null },
 ): Promise<BillBalance> {
   const [order] = await tx
     .select({
@@ -460,6 +485,20 @@ export async function readBillBalance(
     tx,
     rows.map((row) => row.id),
   );
+  const shares = rows.some((row) => row.tip > 0) ? await readKeeps(tx, [workingOrderId]) : [];
+  const names = await billStaffNames(tx, [
+    ...rows.map((row) => row.requestedBy).filter((id) => id !== null),
+    ...refunds.map((row) => row.requestedBy),
+    ...shares.map((share) => share.keptBy),
+  ]);
+  const keeps = new Map<string, { by: string; at: string; amount: Decimal }>();
+  const kept = new Map<string, number>();
+  for (const share of shares) {
+    const key = JSON.stringify([share.keptBy, share.keptAt]);
+    const amount = addDecimal(keeps.get(key)?.amount ?? ZERO, centsToDecimal(share.amount));
+    keeps.set(key, { by: names.get(share.keptBy)!, at: share.keptAt, amount: money(amount) });
+    kept.set(share.paymentId, (kept.get(share.paymentId) ?? 0) + share.amount);
+  }
   const advances = await advancesPaidBy(tx, [workingOrderId], advanced);
   const held = moneyOf(rows, refunds, advances.payments);
   const cards = await findPaymentsByBillPayments(
@@ -468,14 +507,17 @@ export async function readBillBalance(
   );
   const { meal, due, issued } = await readBillFigures(tx, workingOrderId, advances, total);
   const funds = fundsOf(workingOrderId, meal, held);
+  const reopened =
+    order.status === "open" &&
+    issued !== undefined &&
+    (await isReopenedIn(tx, null, workingOrderId))
+      ? await reopenedMoneyAt(tx, workingOrderId, due)
+      : undefined;
+  const alreadyRefunded = reopened && money(subtractDecimal(due, centsToDecimal(reopened.due)));
   const owed =
     order.status === "settled"
       ? (await closedBillMoney(tx, [workingOrderId])).get(workingOrderId)?.owed
-      : order.status === "open" &&
-          issued !== undefined &&
-          (await isReopenedIn(tx, null, workingOrderId))
-        ? await reopenedOwed(tx, workingOrderId, due)
-        : undefined;
+      : reopened?.owed;
   const received =
     owed === undefined ? funds.received : subtractDecimal(funds.total, centsToDecimal(owed));
   const outstanding = subtractDecimal(subtractDecimal(funds.total, received), funds.reserved);
@@ -520,16 +562,17 @@ export async function readBillBalance(
           .from(saleReissues)
           .where(eq(saleReissues.originalSaleId, issued.saleId));
   const captureWarning = await findCaptureWarning(tx, { orderIds: [workingOrderId] });
-  // Read only for a payment whose refund advice asks its trading day.
+  const clock =
+    now !== null &&
+    held.some(
+      ({ row }) =>
+        showTimeZone ||
+        (row.receivedAt !== null && (row.method === "card" || row.method === "cash")),
+    )
+      ? await readVenueClock(tx)
+      : undefined;
   const earlierDay =
-    now === null
-      ? undefined
-      : held.some(
-            ({ row }) =>
-              row.receivedAt !== null && (row.method === "card" || row.method === "cash"),
-          )
-        ? earlierBusinessDayCheck(await readVenueClock(tx), now)
-        : () => false;
+    now === null ? undefined : clock ? earlierBusinessDayCheck(clock, now) : () => false;
   const beingPaidOn = await itemsBeingPaidOn(tx, workingOrderId, order);
   const bookingPaymentsWaiting =
     waiting === undefined
@@ -560,11 +603,14 @@ export async function readBillBalance(
     ...((order.status === "placed" || undecided.length > 0) &&
       issued?.dayClosed && { dayClosed: true }),
     total: money(funds.total),
+    ...(alreadyRefunded && compareDecimal(alreadyRefunded, ZERO) > 0 && { alreadyRefunded }),
     received: money(received),
     reserved: money(funds.reserved),
     outstanding: order.status === "abandoned" ? ZERO : money(outstanding),
     overpaid,
     tips: money(sumDecimals(tipsHeld(held))),
+    ...(showTimeZone && clock && { timeZone: clock.timeZone }),
+    ...(keeps.size && { keeps: [...keeps.values()] }),
     payments: held.map((payment) =>
       toView(
         payment.row,
@@ -573,6 +619,8 @@ export async function readBillBalance(
         advanceOf(payment),
         earlierDay && payment.row.receivedAt !== null && earlierDay(payment.row.receivedAt),
         {
+          names,
+          kept: kept.get(payment.row.id) ?? 0,
           tendered: tendered.has(payment.row.id),
           overpaid: undecided.length
             ? centsToDecimal(
@@ -613,7 +661,7 @@ async function itemsBeingPaidOn(
 export async function getBillBalance(
   deps: Pick<TillSaleDeps, "db">,
   workingOrderId: string,
-  at: { waiting?: WaitingSeats; now: Date | null },
+  at: { showTimeZone?: boolean; waiting?: WaitingSeats; now: Date | null },
 ): Promise<BillBalance> {
   return withTransaction(deps.db, (tx) => readBillBalance(tx, workingOrderId, at));
 }

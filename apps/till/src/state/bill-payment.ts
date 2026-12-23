@@ -87,6 +87,22 @@ export function moneyPlus(a: string, b: string): Decimal {
   return toScale(addDecimal(decimal(a), decimal(b)), MONEY_SCALE);
 }
 
+export function paymentTotal(payment: BillPaymentView): Decimal {
+  return moneyPlus(moneyPlus(payment.applied, payment.tip), payment.held ?? "0.00");
+}
+
+/** Paid follows the money exchanged. Keeping a tip only changes what the money covers. */
+export function paidOnBill(balance: BillBalance): Decimal {
+  const received = balance.payments.filter((payment) => payment.state === "received");
+  if (!received.length) return decimal(balance.received);
+  const returned = received.flatMap((payment) =>
+    (payment.refunds ?? [])
+      .filter((refund) => refund.state === "completed")
+      .map((refund) => moneyPlus(refund.appliedAmount, refund.tipAmount)),
+  );
+  return subtractDecimal(sumDecimals(received.map(paymentTotal)), sumDecimals(returned));
+}
+
 export function cancelledRefundAmount(balance: BillBalance | null): Decimal | undefined {
   return balance?.cancelled ? moneyPlus(balance.received, balance.tips) : undefined;
 }

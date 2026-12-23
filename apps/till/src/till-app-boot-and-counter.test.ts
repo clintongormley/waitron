@@ -1,3 +1,4 @@
+import { balanceOf } from "../test/bill-pay-app.js";
 import { deferred } from "../test/clock-app.js";
 import { zone as floorZone } from "../test/party-app-fixture.js";
 import type { TillKitchenScreens } from "./screens/till-kitchen-screens.js";
@@ -8510,6 +8511,9 @@ it.each(retirementActionLooks)(
           .fn()
           .mockResolvedValue({ ...listPage([transactionRow()]), dates: resolvedDates }),
         getTransactionReceipt: vi.fn().mockResolvedValue({ ...saleResult, invoiceType: "F1" }),
+        getBillBalance: vi
+          .fn()
+          .mockResolvedValue(balanceOf({ status: "settled", outstanding: "0.00", total: "0.00" })),
         getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
         getDeviceEquipment: vi.fn().mockResolvedValue(receiptPrinterEquipment()),
       });

@@ -68,6 +68,37 @@ function overpaid(over: Partial<Parameters<typeof billOrderTotals>[0]> = {}) {
 }
 
 describe("bill money notices", () => {
+  it("includes a card tip in Paid and shows it under Total", () => {
+    overpaid({
+      balance: balance({
+        total: "20.00",
+        received: "20.00",
+        tips: "2.00",
+        overpaid: "0.00",
+        outstanding: "0.00",
+        payments: [cardPaymentOf({ applied: "20.00", tip: "2.00" })],
+      }),
+    });
+    expect(text(host.querySelector("dl"))).toBe("Total €20.00 Tip €2.00 Paid €22.00");
+  });
+
+  it("shows earlier goodwill above net Paid on a reopened table", () => {
+    const payment = card("30.00");
+    overpaid({
+      balance: balance({
+        total: "20.00",
+        received: "30.00",
+        outstanding: "-10.00",
+        overpaid: "10.00",
+        alreadyRefunded: "10.00",
+        payments: [{ ...payment, refunds: [{ ...refundOf(payment.id), appliedAmount: "10.00" }] }],
+      }),
+    });
+    expect(text(host.querySelector("dl"))).toMatch(
+      /^Total €20\.00 Discount −\u2060?€10\.00 Paid €20\.00 Overpaid €10\.00$/,
+    );
+  });
+
   it("names the bill the chosen items are being paid on", () => {
     render(beingPaidNotice(balance({ beingPaidOn: { billId: "wo-9", billNumber: 3 } })), host);
     expect(text(host.querySelector("[data-being-paid-on]"))).toBe("Being paid on Bill 3");

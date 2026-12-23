@@ -1,6 +1,7 @@
+import { deferred } from "../test/clock-app.js";
 import { html } from "lit";
 import { bill as menuBill } from "../test/set-menu-widgets.js";
-import { balanceOf, openCollectionPay } from "../test/bill-pay-app.js";
+import { balanceOf, completedBillRefund, openCollectionPay } from "../test/bill-pay-app.js";
 import { appText } from "../test/order-refusal.js";
 import {
   equipmentItem,
@@ -645,6 +646,74 @@ describe("A737 Find a bill page", () => {
     await flush(el);
     expect(ticket(el)).toBeNull();
     expect(pageOf(el)).toBeNull();
+  });
+  it("reads a refund strip receipt's own bill and retries a failed payment read", async () => {
+    const fixture = completedBillRefund();
+    const gate = deferred<void>();
+    const getBillBalance = vi.fn(async (id: string) => {
+      await gate.promise;
+      return fixture.getBillBalance(id);
+    });
+
+    const { el, view } = await open({
+      getBillBalance,
+      getTransactionReceipt: vi.fn().mockResolvedValue({ ...saleResult, workingOrderId: "wo-4" }),
+    });
+    emit(view, "find-refund-open", { saleId: "sale-1" });
+    await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
+    const root = ticket(el)!.shadowRoot!;
+    await vi.waitFor(() =>
+      expect(root.querySelector(".field-loading wt-placeholder")).not.toBeNull(),
+    );
+    gate.resolve();
+    await vi.waitFor(() => expect(root.querySelectorAll("wt-menu-row")).toHaveLength(2));
+    expect(root.querySelector(".field-loading")).toBeNull();
+    vi.mocked(getBillBalance).mockRejectedValueOnce(new Error("offline"));
+    emit(el.shadowRoot!.querySelector("till-give-back-dialog")!, "give-back-close");
+    await vi.waitFor(() => expect(root.querySelector("[data-first-read-retry]")).not.toBeNull());
+    const retry = root.querySelector<HTMLElement>("[data-first-read-retry]")!;
+    retry.focus();
+    expect(root.activeElement).toBe(retry);
+    ticket(el)!.requestUpdate();
+    await ticket(el)!.updateComplete;
+    expect(root.activeElement).toBe(retry);
+    await userEvent.click(retry);
+    await vi.waitFor(() => expect(root.querySelectorAll("wt-menu-row")).toHaveLength(2));
+    expect(vi.mocked(getBillBalance).mock.calls.map(([id]) => id)).toEqual([
+      "wo-4",
+      "wo-4",
+      "wo-4",
+    ]);
+  });
+
+  it("keeps fully refunded payments outside the closed bill's receipt", async () => {
+    const { el, view } = await open({
+      getTransactionReceipt: vi.fn().mockResolvedValue({
+        ...saleResult,
+        receiptPreview: [{ kind: "text", text: "Filed bill", indent: 0 }],
+      }),
+      ...completedBillRefund({ status: "settled", total: "0.00", outstanding: "0.00" }),
+    });
+    emit(view, "find-transaction-open", { row: transactionRow({ workingOrderId: "wo-4" }) });
+    await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
+    const root = ticket(el)!.shadowRoot!;
+    const amount = formatMoney("1.00", currentLocale());
+    await expect
+      .poll(() => [...root.querySelectorAll("wt-menu-row")].map((row) => row.value))
+      .toEqual([amount, "−" + amount]);
+    const balance = root.querySelector("[data-pay-balance]")!;
+    expect(root.querySelector(".closed-history h3")?.textContent).toBe(t("bill_pay.payments"));
+    expect(balance.querySelector("[data-pay-outstanding]")).toBeNull();
+    expect(getComputedStyle(balance).display).toBe("grid");
+    expect
+      .soft(balance.querySelector("dd")!.getBoundingClientRect().left)
+      .toBeGreaterThan(balance.querySelector("dt")!.getBoundingClientRect().right);
+    const next = currentLocale().startsWith("es") ? "en-GB" : "es-ES";
+    setLocale(next);
+    await expect
+      .poll(() => ticket(el)?.shadowRoot?.querySelector("wt-menu-row")?.label)
+      .toBe(t("tender.cash", next));
+    expect(root.querySelector("article")!.querySelector("wt-menu-row")).toBeNull();
   });
   it("uses the historical sale ID for Reprint and a different offered language", async () => {
     const reprintTransaction = vi.fn().mockResolvedValue(undefined);

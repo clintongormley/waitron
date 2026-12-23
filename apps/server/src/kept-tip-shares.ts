@@ -1,8 +1,20 @@
 import { eq, inArray } from "drizzle-orm";
-import { billKeptTips, billPayments, type Transaction } from "@waitron/db";
+import { billKeptTips, billPayments, persons, type Transaction } from "@waitron/db";
 import { refundsOfPayments, type PaymentRefund } from "./closed-bill-money.js";
 
-export async function keptTipShares(tx: Transaction, billIds: string[] | string) {
+export async function billStaffNames(tx: Transaction, people: string[]) {
+  if (!people.length) return new Map<string, string>();
+  return new Map(
+    (
+      await tx
+        .select({ id: persons.id, name: persons.displayName })
+        .from(persons)
+        .where(inArray(persons.id, [...new Set(people)]))
+    ).map((p) => [p.id, p.name]),
+  );
+}
+
+export async function readKeeps(tx: Transaction, billIds: string[] | string) {
   if (!billIds.length) return [];
   const shares = await tx
     .select({
@@ -19,6 +31,11 @@ export async function keptTipShares(tx: Transaction, billIds: string[] | string)
         ? eq(billPayments.id, billIds)
         : inArray(billPayments.workingOrderId, billIds),
     );
+  return shares;
+}
+
+export async function keptTipShares(tx: Transaction, billIds: string[] | string) {
+  const shares = await readKeeps(tx, billIds);
   const refunds = await refundsOfPayments(tx, [...new Set(shares.map((s) => s.paymentId))]);
   const blocked = new Set(refunds.filter((r) => r.emergencySource).map((r) => r.paymentId));
   const result = shares.map((share) => ({

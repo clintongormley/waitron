@@ -38,9 +38,9 @@ it.each([
     balance: balanceOf({ payments: [{ ...card, id, state }] }),
   });
   const root = el.shadowRoot!;
-  const row = root.querySelector("[data-payment]")!.textContent!;
-  expect(row).toContain("Amount €40.00");
-  expect(row).not.toContain(t("bill_pay.applied"));
+  const row = root.querySelector("[data-payment]")!;
+  expect(row.querySelector("wt-menu-row")!.label).toBe("Card · €40.00");
+  expect(row.textContent).not.toContain(t("bill_pay.applied"));
   const pending = root.querySelector("[data-pay-taken]");
   const footer = root.querySelector("wt-form-actions")!;
   const message = t(key).replace("{amount}", "€38.00");

@@ -448,6 +448,7 @@ export function mountBillPaymentsApi(
       const now = deps.clock.now().instant;
       return c.json(
         await getBillBalance(deps, id, {
+          showTimeZone: true,
           waiting: { seats: deps.bookingPayments ?? [], now },
           now,
         }),
