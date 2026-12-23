@@ -35,7 +35,9 @@ collectNow|Now|Ahora|Ara|Agora
 readyAbout|ready about {time}|listo sobre las {time}|a punt cap a les {time}|listo sobre as {time}
 collect|Collect|Recoger|Recollir|Recoller
 whenCollect|When will you collect?|¿Cuándo lo recoges?|Quan ho recolliràs?|Cando o recolles?
-collectionOpens|Opens {time}|Abre el {time}|Obre el {time}|Abre o {time}
+collectionToday|Open today at {time}|Abren hoy a las {time}|Obren avui a les {time}|Abren hoxe ás {time}
+collectionTomorrow|Open tomorrow at {time}|Abren mañana a las {time}|Obren demà a les {time}|Abren mañá ás {time}
+collectionOpens|Open {day} at {time}|Abren el {day} a las {time}|Obren el {day} a les {time}|Abren o {day} ás {time}
 anotherTime|Choose another time|Elige otra hora|Tria una altra hora|Escolle outra hora
 timeFull|{time} is now full|Ya no quedan plazas para las {time}|Ja no queden places per a les {time}|Xa non quedan prazas para as {time}
 collectionTimeUnavailable|That collection time is no longer available.|Esa hora de recogida ya no está disponible.|Aquesta hora de recollida ja no està disponible.|Esa hora de recollida xa non está dispoñible.

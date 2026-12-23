@@ -70,11 +70,25 @@ body {
 }
 .collection-status :is(h2, strong) {
   font-family: var(--wt-menu-heading-font);
-  font-weight: var(--wt-menu-heading-weight);
+  font-weight: var(--wt-menu-heading-weight, var(--wt-font-weight-bold, 700));
+}
+.collection-status:has(#collection-number) {
+  font-size: 1rem;
+}
+.collection-status #collection-number {
+  display: block;
+}
+.collection-status h2[aria-describedby] {
+  font-size: 2.125rem;
+  outline: none;
+}
+.collection-status #collection-number ~ div {
+  min-block-size: var(--wt-tap-min);
 }
 .collection-status strong {
   display: block;
-  font-size: 5rem;
+  font-size: 7rem;
+  line-height: 1.1;
   color: var(--wt-menu-heading-color);
 }
 .collection-status :is(ol, div) {
@@ -89,8 +103,8 @@ body {
 }
 .collection-status ol {
   list-style: none;
-  background: linear-gradient(var(--wt-color-border) 0 0) center calc(var(--wt-space-3) + 0.75rem) /
-    66% 2px no-repeat;
+  background: linear-gradient(var(--wt-color-border) 0 0) center
+    calc(var(--wt-space-3) + 0.875rem) / 66% 2px no-repeat;
 }
 .collection-status li {
   flex: 1;
@@ -100,8 +114,8 @@ body {
 .collection-status li::before {
   content: "";
   display: block;
-  inline-size: 1.5rem;
-  block-size: 1.5rem;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
   box-sizing: border-box;
   background: var(--wt-color-bg);
   border: 2px solid var(--wt-color-border);
@@ -116,6 +130,10 @@ body {
   border: 0.45rem solid var(--wt-color-primary-text);
 }
 .collection-status a {
+  min-inline-size: var(--wt-tap-min, 44px);
+  justify-content: center;
+  font-weight: var(--wt-font-weight-bold);
+  text-decoration: none;
   color: var(--wt-color-primary-text);
   display: inline-flex;
   align-items: center;

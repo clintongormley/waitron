@@ -7,7 +7,7 @@ export interface OrderView {
   payBy: string | null;
   number: number;
   readyAt: string;
-  venue: { address: string };
+  venue: { name: string; address: string };
   dishes: { quantity: number }[];
   paid: string;
 }
@@ -20,10 +20,10 @@ export function receivedOrder(
 ) {
   const count = order.dishes.reduce((sum, dish) => sum + dish.quantity, 0);
   const address = order.venue.address;
-  return html` <h2>
+  return html` <h2 tabindex="-1" aria-describedby="collection-number">
       ${text.readyAt!.replace("{time}", formatClockTime(order.readyAt, zone, language))}
     </h2>
-    ${text.yourNumber}<strong>${order.number}</strong>
+    <span id="collection-number">${text.yourNumber} <strong>${order.number}</strong></span>
     <ol>
       <li aria-current="step">${text.received}</li>
       <li>${text.preparing}</li>

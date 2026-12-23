@@ -63,6 +63,10 @@ export const customerMenuPageStyles = [
       justify-content: space-between;
       gap: var(--wt-space-2);
     }
+    .status-title {
+      max-inline-size: 32rem;
+      margin-inline: auto;
+    }
     search {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;

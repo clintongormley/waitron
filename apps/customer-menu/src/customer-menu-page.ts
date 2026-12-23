@@ -372,6 +372,7 @@ export class CustomerMenuPage extends LitElement {
   orderPass?: string;
   onCollectionSent?: (state: "submitted" | "unanswered") => void;
   lostTime?: "full" | "closed";
+  collectionVenue?: string;
   collectionAt?: string | null;
   collection?: placeCard.CollectionAvailability;
   @state() choosingTime = false;

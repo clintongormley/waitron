@@ -118,7 +118,12 @@ function showMenu(
             }
             if (!zone) return unavailable();
             if (!current()) return;
+            if (page.collectionVenue !== view.venue.name) {
+              page.collectionVenue = view.venue.name;
+              page.requestUpdate();
+            }
             render(receivedOrder(view, zone, language, text), panel);
+            if (!received) panel.querySelector("h2")?.focus();
             received = true;
           } catch {
             if (!received) unavailable();

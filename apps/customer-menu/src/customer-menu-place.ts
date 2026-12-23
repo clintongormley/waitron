@@ -4,11 +4,17 @@ import { styleMap } from "lit/directives/style-map.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import { html, nothing } from "lit";
-import { formatAbsoluteTime, formatClockTime, type guestMenuWords } from "@waitron/shared";
+import {
+  calendarDateKey,
+  formatDayAndMonth,
+  formatClockTime,
+  type guestMenuWords,
+} from "@waitron/shared";
 import type { CustomerMenuPage } from "./customer-menu-page.js";
 
 export type CollectionAvailability = {
   venue?: { address: string };
+  at: string;
   timeZone: string;
   ordering: { opensAt?: string | null; state: string };
   now?: { readyAt: string; menuVersionId: string } | null;
@@ -60,15 +66,25 @@ export function orderPlace(page: CustomerMenuPage, words: ReturnType<typeof gues
         <wt-icon name="chevron-right" size="lg" aria-hidden="true"></wt-icon></button
       >${page.lostTime ? formMessage(warning) : nothing}`;
   }
-  const timing =
-    closed &&
-    collection?.ordering.opensAt &&
-    words.text.collectionOpens!.replace(
-      "{time}",
-      formatAbsoluteTime(collection.ordering.opensAt, words.language, {
-        timeZone: collection.timeZone,
-      }),
-    );
+  let timing;
+  if (closed && collection?.ordering.opensAt) {
+    const {
+      at,
+      timeZone,
+      ordering: { opensAt },
+    } = collection;
+    const day = calendarDateKey(opensAt, timeZone);
+    const today = calendarDateKey(at, timeZone);
+    const template =
+      day === today
+        ? words.text.collectionToday
+        : Date.parse(day) - Date.parse(today) === 86_400_000
+          ? words.text.collectionTomorrow
+          : words.text.collectionOpens;
+    timing = template!
+      .replace("{day}", formatDayAndMonth(day, words.language))
+      .replace("{time}", formatClockTime(opensAt, timeZone, words.language));
+  }
   return html`<div class="place" role="status" ?data-closed=${closed}>
     <wt-icon name="menu-map" size="lg" aria-hidden="true"></wt-icon>
     <div>
@@ -135,8 +151,8 @@ export function statusPage(page: CustomerMenuPage) {
     data-theme=${page.appearance?.scheme ?? "light"}
     style=${styleMap(page.appearance?.tokens ?? {})}
   >
-    <header class="title-row">
-      <h1 class="menu-title">${page.menu!.name}</h1>
+    <header class="title-row status-title">
+      <h1 class="menu-title">${page.collectionVenue ?? page.menu!.name}</h1>
       <slot name="header-actions"></slot>
     </header>
     <slot></slot>

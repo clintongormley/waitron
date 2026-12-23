@@ -1117,34 +1117,42 @@ it("resumes a lost collection reply on remount and keeps Pay off the pending ord
   expect(bodies).toHaveLength(3);
 });
 
-it("keeps the menu readable and shows when collection reopens in venue time", async () => {
-  atPath("/_order/collect");
-  onTestFinished(() => {
-    vi.restoreAllMocks();
-  });
-  vi.spyOn(window, "fetch").mockImplementation(async () =>
-    Response.json({
-      timeZone: "Asia/Tokyo",
-      menuVersionId: "lunch",
-      ordering: { state: "closed", opensAt: "2026-12-23T23:15:00.000Z" },
-      soldOut: { products: [], optionLabels: [] },
-      now: null,
-      times: [],
-    }),
-  );
-  const main = openMenu(
-    "none",
-    {},
-    { ...menu, members: [shareableDish], ordering: { edition: "lunch", maxQuantity: 4 } },
-    undefined,
-    undefined,
-    { order: { place: "collect", label: "Collection" } },
-  );
-  const root = main.querySelector("customer-menu-page")!.shadowRoot!;
-  await expect.poll(() => root.querySelector(".place")?.textContent).toMatch(/Opens .*24.*08:15/);
-  expect(root.textContent).toContain("Roast pepper");
-  expect(page.getByRole("button", { name: "Add Roast pepper" }).query()).toBeNull();
-});
+it.each([
+  ["2026-12-23T16:00:00Z", "Open today at 08:15"],
+  ["2026-12-23T12:00:00Z", "Open tomorrow at 08:15"],
+  ["2026-12-21T12:00:00Z", "Open 24 Dec at 08:15"],
+])(
+  "keeps the menu readable and shows when collection reopens in venue time from %s",
+  async (at, opening) => {
+    atPath("/_order/collect");
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+    vi.spyOn(window, "fetch").mockImplementation(async () =>
+      Response.json({
+        timeZone: "Asia/Tokyo",
+        menuVersionId: "lunch",
+        at,
+        ordering: { state: "closed", opensAt: "2026-12-23T23:15:00.000Z" },
+        soldOut: { products: [], optionLabels: [] },
+        now: null,
+        times: [],
+      }),
+    );
+    const main = openMenu(
+      "none",
+      {},
+      { ...menu, members: [shareableDish], ordering: { edition: "lunch", maxQuantity: 4 } },
+      undefined,
+      undefined,
+      { order: { place: "collect", label: "Collection" } },
+    );
+    const root = main.querySelector("customer-menu-page")!.shadowRoot!;
+    await expect.poll(() => root.querySelector(".place")?.textContent).toContain(opening);
+    expect(root.textContent).toContain("Roast pepper");
+    expect(page.getByRole("button", { name: "Add Roast pepper" }).query()).toBeNull();
+  },
+);
 
 it("switches the basket to the menu for the chosen collection time", async () => {
   await page.viewport(390, 844);
@@ -1341,6 +1349,19 @@ it("shows the paid order in venue time when payment clears after returning", asy
   expect(main.textContent).toMatch(/23[.,]00.*paid/);
   expect(new URL(main.querySelector("a")!.href).searchParams.get("query")).toBe("12 Hill & Park");
   expect(page.getByRole("button", { name: /Pay/ }).query()).toBeNull();
+  const ready = main.querySelector("h2")!;
+  const number = main.querySelector("strong")!;
+  const map = main.querySelector("a")!;
+  expect.soft(page.getByRole("heading", { level: 1 }).element().textContent).toBe("Cafe");
+  expect.soft(document.activeElement).toBe(ready);
+  expect.soft(ready).toHaveAccessibleDescription(/Your number\s*24/i);
+  expect.soft(getComputedStyle(ready).fontSize).toBe("34px");
+  expect.soft(getComputedStyle(number).fontSize).toBe("112px");
+  expect.soft(Number(getComputedStyle(number).fontWeight)).toBeGreaterThanOrEqual(600);
+  expect.soft(map.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
+  map.focus();
+  await vi.advanceTimersByTimeAsync(10000);
+  expect(document.activeElement).toBe(map);
 });
 
 it.each(["expired", "cancelled", "offline", "overdue", "slow"])(
