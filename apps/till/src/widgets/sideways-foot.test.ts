@@ -10,10 +10,12 @@ class SidewaysFootHost extends LitElement {
     flipped: { type: Boolean },
     dropped: { type: Boolean },
     bare: { type: Boolean },
+    off: { type: Boolean },
   };
   flipped = false;
   dropped = false;
   bare = false;
+  off = false;
   readonly foot = new SidewaysFoot(this, "data-test-");
   afterUpdate: () => void = () => {};
 
@@ -24,7 +26,9 @@ class SidewaysFootHost extends LitElement {
   override render() {
     const main = this.dropped
       ? nothing
-      : html`<wt-button data-main ?data-test-main=${!this.bare}>Main</wt-button>`;
+      : html`<wt-button data-main ?data-test-main=${!this.bare} .disabled=${this.off}
+          >Main</wt-button
+        >`;
     const plain = html`<wt-button>Plain</wt-button>`;
     return html`<button data-outside>Outside</button>
       <wt-foot-button-bar
@@ -73,6 +77,39 @@ describe("SidewaysFoot", () => {
     expect(button(el, "[data-test-main]")).not.toBe(before);
     expect(root(el).activeElement).toBe(button(el, "[data-test-main]"));
   });
+
+  it("focuses a button drawn afresh while disabled once it is enabled", async () => {
+    const el = await mount();
+    await focusAndRedraw(el, "[data-test-main]", () => {
+      el.flipped = true;
+      el.off = true;
+    });
+    expect(root(el).activeElement).toBeNull();
+    el.off = false;
+    await expect.poll(() => root(el).activeElement).toBe(button(el, "[data-test-main]"));
+  });
+
+  it.each(["in the screen", "elsewhere on the page"])(
+    "does not focus that button once focus has moved on, %s",
+    async (where) => {
+      const el = await mount();
+      const elsewhere = document.body.appendChild(document.createElement("button"));
+      onTestFinished(() => elsewhere.remove());
+      const next =
+        where === "in the screen"
+          ? root(el).querySelector<HTMLElement>("[data-outside]")!
+          : elsewhere;
+      await focusAndRedraw(el, "[data-test-main]", () => {
+        el.flipped = true;
+        el.off = true;
+      });
+      next.focus();
+      el.off = false;
+      await el.updateComplete;
+      await button(el, "[data-test-main]").updateComplete;
+      expect(next.matches(":focus")).toBe(true);
+    },
+  );
 
   it("leaves focus on a foot button the update did not redraw", async () => {
     const el = await mount();

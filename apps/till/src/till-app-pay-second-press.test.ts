@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import "./till-app.js";
 import type { TillApp } from "./till-app.js";
+import type { BillBalance, BillPaymentView } from "./api/payments-api.js";
+import { t } from "./i18n/t.js";
 import type { CapabilityFlag } from "./layout.js";
 import { WorkingOrderStore } from "./state/working-order.js";
 import type { TillBillRefundDialog } from "./widgets/bill-refund-dialog.js";
@@ -10,6 +12,7 @@ import type { TillTenderPay } from "./widgets/tender-pay.js";
 import { mountWidget, pageAt, resetPage } from "./widgets/test-helpers.js";
 import {
   balanceOf,
+  cardPaymentOf,
   choosePayWay,
   dialog,
   flush,
@@ -17,6 +20,7 @@ import {
   paymentOf,
   press,
   skipGuestBill,
+  text,
   type,
 } from "../test/bill-pay-app.js";
 import {
@@ -193,6 +197,75 @@ it("sends no second card when Enter is pressed twice on Charge", async () => {
   pastEarlyPress();
   await userEvent.keyboard("{Enter}");
   await expect.poll(() => sent().length).toBe(1);
+});
+
+describe("a card sent for the whole bill with no answer yet", () => {
+  const waiting = cardPaymentOf({ state: "pending", applied: "120.00", receivedAt: null });
+  const held = balanceOf({ outstanding: "0.00", reserved: "120.00", payments: [waiting] });
+  const declined = { ...waiting, state: "declined" as const };
+  const owed = balanceOf({ payments: [declined] });
+  const card = "[data-quiet-pay-card]";
+
+  /** Pay on that card, whose next check the box answers with `payment` and `balance`. */
+  async function openHeld(payment: BillPaymentView, balance: BillBalance) {
+    let current = held;
+    const check = vi.fn().mockImplementation(() => {
+      current = balance;
+      return Promise.resolve({ payment, balance, issued: null });
+    });
+    const el = await openPay({
+      getBillBalance: vi.fn().mockImplementation(() => Promise.resolve(current)),
+      checkBillReaderPayment: check,
+    });
+    await expect.poll(() => text(inDialog(el, card))).toBe(t("bill_pay.recheck"));
+    pastEarlyPress();
+    holdPressClock();
+    return { el, check };
+  }
+
+  const offersCharge = async (el: TillApp) => {
+    await expect.poll(() => text(inDialog(el, card))).toContain("Charge");
+    await enabled(el, card);
+  };
+
+  it("sends no new card on a quick press where Check again was, and one on a later press", async () => {
+    const { el } = await openHeld(declined, owed);
+    await userEvent.click(inDialog(el, card)!);
+    await offersCharge(el);
+    await earlyThenLate(
+      () => inDialog(el, card)!,
+      () => sent().length,
+    );
+  });
+
+  it("keeps the keyboard on the button when Check again becomes Charge", async () => {
+    const { el } = await openHeld(declined, owed);
+    inDialog(el, card)!.focus();
+    dialog(el)!.balance = owed;
+    await offersCharge(el);
+    await expect.poll(() => inDialog(el, card)!.matches(":focus-within, :focus")).toBe(true);
+  });
+
+  it("keeps the keyboard on the button when pressing Check again finds the card declined", async () => {
+    const { el } = await openHeld(declined, owed);
+    inDialog(el, card)!.focus();
+    await userEvent.keyboard("{Enter}");
+    await offersCharge(el);
+    await expect.poll(() => inDialog(el, card)!.matches(":focus-within, :focus")).toBe(true);
+  });
+
+  it("is not counted as paid by a quick press, and is by a later one", async () => {
+    const offered = { ...waiting, canChoose: true as const };
+    const { el, check } = await openHeld(offered, { ...held, payments: [offered] });
+    await userEvent.click(inDialog(el, card)!);
+    await enabled(el, "[data-count-paid]");
+    check.mockClear();
+    await earlyThenLate(
+      () => inDialog(el, "[data-count-paid]")!,
+      () => check.mock.calls.length,
+    );
+    expect(check.mock.calls[0]![2]).toMatchObject({ choice: "count-paid" });
+  });
 });
 
 describe("the Counter's payment", () => {

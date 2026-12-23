@@ -4484,6 +4484,7 @@ it.each(decisionCases)(
       return;
     }
     if (label === "refused" || label === "lost" || label === "already refunded") {
+      pastEarlyPress();
       await userEvent.click(keepButton()!);
       await vi.waitFor(() =>
         expect(requests(fetcher, "/api/working-orders/order/overpaid/keep-as-tip")).toHaveLength(1),

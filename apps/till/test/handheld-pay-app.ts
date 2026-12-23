@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, vi, type Mock } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { WtCombobox } from "@waitron/ui";
-import { pastFootChange, usePressClock } from "../src/widgets/early-press.test-helpers.js";
+import { pastEarlyPress, usePressClock } from "../src/widgets/early-press.test-helpers.js";
 import { cleanupWidgets, drawnText, mountWidget } from "../src/widgets/test-helpers.js";
 import type { TillApp } from "../src/till-app.js";
 import { setLocale, t } from "../src/i18n/t.js";
@@ -153,7 +153,7 @@ export async function pressPaySheet(el: TillApp, order: Element): Promise<void> 
   inOrder(order, "[data-pay-sheet]")!.click();
   await flush(el);
   await skipGuestBill(el);
-  pastFootChange();
+  pastEarlyPress();
 }
 
 export const THIRD_READER = equipmentItem(READER_ID, "Lector 3", {

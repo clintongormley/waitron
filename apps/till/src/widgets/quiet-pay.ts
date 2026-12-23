@@ -1,4 +1,5 @@
 import { css, html, nothing, unsafeCSS, type LitElement, type TemplateResult } from "lit";
+import { keyed } from "lit/directives/keyed.js";
 import { MediaQueryController, registerIcons, visuallyHiddenStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-amount-block.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
@@ -409,21 +410,24 @@ export function quietTenderActions(
   const main = html`${
     card === undefined
       ? nothing
-      : html`<wt-button
-          data-quiet-pay-card
-          variant="primary"
-          ${ignoreEarlyPress()}
-          .loading=${busy}
-          .disabled=${busy || card.disabled === true}
-          @click=${card.run}
-          >${card.checkAgain ? nothing : cardIcon}${
-            card.retry
-              ? t("bill_pay.retry")
-              : card.checkAgain
-                ? t("bill_pay.recheck")
-                : fill(t("bill_pay.charge_on_reader"), { amount })
-          }</wt-button
-        >`
+      : keyed(
+          card.checkAgain === true,
+          html`<wt-button
+            data-quiet-pay-card
+            variant="primary"
+            ${ignoreEarlyPress()}
+            .loading=${busy}
+            .disabled=${busy || card.disabled === true}
+            @click=${card.run}
+            >${card.checkAgain ? nothing : cardIcon}${
+              card.retry
+                ? t("bill_pay.retry")
+                : card.checkAgain
+                  ? t("bill_pay.recheck")
+                  : fill(t("bill_pay.charge_on_reader"), { amount })
+            }</wt-button
+          >`,
+        )
   }${manual?.primary ? manualButton : nothing}`;
   const cashButton =
     cash === undefined

@@ -15,6 +15,7 @@ import { cancelledRefundAmount, moneyPlus, paidOnBill } from "../state/bill-paym
 import { billNumberLabel, overpaidOf } from "../state/bill-state.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { firstReadNotice } from "../widgets/first-read-notice.js";
+import { ignoreEarlyPress } from "../widgets/reason-steps.js";
 import { alreadyRefundedRow, countedPaid, tipRow } from "../widgets/bill-payments-list.js";
 import { billTotalPair } from "../widgets/bill-total-pair.js";
 import { overpaidPayout, refundText, type RefundPayout } from "../widgets/refund-payout.js";
@@ -232,6 +233,7 @@ export function overpaidActions(
             .loading=${actions.keeping ?? false}
             ?disabled=${actions.busy}
             @click=${() => onKeepAsTip(excess)}
+            ${ignoreEarlyPress()}
             >${fill(t("table.keep_as_tip"), { amount: formatMoney(decimal(excess), currentLocale()) })}</wt-button
           >`
         : nothing
