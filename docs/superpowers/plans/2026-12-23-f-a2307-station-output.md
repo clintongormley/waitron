@@ -19,7 +19,7 @@ Lane A reproduced DE1 (`receipts/a2297/walk.md`). Checked `origin/main` `ff5d363
 
 Three hours total. Claude reviews, then the watcher clears the plan. For each step see the named case fail, make the smallest change and rerun the file. One run at a time, `--maxWorkers=2`.
 
-1. **Import** (`configuration-import.test.ts`, `configuration-preview-screen.test.ts`). Add top-level `stationsWithoutOutput` to both preview types and fixtures. Under Reconnect list all active stations under “Stations left without a printer or screen”. Resolve `printer_ids` to real printer names, “demo printer, for practice only” for demo alone, or station alone. Hide empty lists. Move `DEMO_PRINTER_KEY` from the server to provisioning. Keep table names inside provisioning (as at configuration-transfer.ts:976). Return display names only.
+1. **Import** (`configuration-import.test.ts`, `configuration-preview-screen.test.ts`). Add top-level `stationsWithoutOutput` to both preview types and fixtures. Under Reconnect list all active stations under “Stations left without a printer or screen”. Resolve `printer_ids` to real printer names, “used the demo printer, for practice only” for demo alone, or station alone. Hide empty lists. Move `DEMO_PRINTER_KEY` from the server to provisioning. Keep table names inside provisioning (as at configuration-transfer.ts:976). Return display names only.
 2. **Bell** (`station-outputs-down.test.ts`). Reproduce demo → live → Send and disabled imports. In `stationsWithoutOutput(tx)` check only active stations without active printers or assigned Station views on active devices, including tills seen in the last 24 hours (watcher 23 Dec 10:47). Test that a Pass alone cannot silence it (pass-board.ts:40 and pass-card.ts:352 can hide dishes). From the first unprinted dish fired there, `stationOutputAlertSource` emits one `station.no_output` error per station. Test silence before Send and for held, made-here, cancelled, abandoned or successfully printed/resent dishes. Serving and collection leave it visible. Only dishes fired in the last 24 hours count (watcher, 23 Dec 09:59). Either output clears it. Removing a screen can reveal an unprinted dish within that day. Use the station name even for the default. Keep the bell’s Prep stations action and the existing Printers row link. In `box-status-rows.test.ts` map only this kitchen code to Printers.
 3. **Till** (`box-staff-notices.test.ts`). Share that read across tills for ten seconds in `devicePrinterNoticeSources`. On equipment refresh show amber “{station} has no printer or station screen in use”. Keep «Enviado». Check Send through the next fresh read (15 s poll plus up to 10 s cached, excluding network delay). The notice can follow the confirmation. Check station names in `staff-notices.test.ts`, `alerts.test.ts` and the notice guard.
 
@@ -41,6 +41,7 @@ files:
 - apps/server/src/box-staff-notices*.ts
 - apps/server/src/guide/*/till-notices.md
 - apps/server/src/guide/*/backups.md
+- apps/server/src/guide/*/box-status.md
 - apps/setup/src/api/client*.ts
 - apps/setup/src/setup-app*.test.ts
 - apps/setup/src/screens/configuration-preview-screen*.ts
