@@ -1,10 +1,18 @@
 import { pricedDishUnit } from "./staff-unit-names.js";
 import { counterMenuDishes } from "./party-allergy.js";
 import type { AllergyDish, MakerResolver } from "@waitron/module";
-import { withTransaction, workingOrders, workingOrderLines, newId, products } from "@waitron/db";
+import {
+  withTransaction,
+  workingOrders,
+  workingOrderLines,
+  newId,
+  products,
+  type Transaction,
+} from "@waitron/db";
+import { liveVersions } from "@waitron/menu";
 import { requireUuidParam, readJsonBody } from "@waitron/server-kit";
 import { resolveReceiptPrinter } from "./receipt-print.js";
-import { AppError, deviceOrigin, type Dining } from "@waitron/shared";
+import { AppError, deviceOrigin, type Dining, type MenuState } from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
 import { invalid } from "./bill-allocation.js";
@@ -51,6 +59,14 @@ import { checkZones } from "./zone-access.js";
 import type { Logger } from "./logger.js";
 import "./errors.js";
 
+async function withPublicationStatus<
+  T extends { menus: readonly unknown[]; service: MenuState["service"] },
+>(tx: Transaction, result: T, at: Date) {
+  if (result.menus.length > 0) return result;
+  const hasPublishedMenu = (await liveVersions(tx, undefined, "metadata", at)).size > 0;
+  return { ...result, service: { ...result.service, hasPublishedMenu } };
+}
+
 export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): void {
   app.get("/api/default-service-zone/offers", (c) =>
     run(c, log, async () => {
@@ -78,12 +94,17 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
         }
         const policy = await VENUE_SERVICE.resolveSalePolicy(tx, context.zoneId);
         const takeawayVat = await VENUE_SERVICE.venueChargesTakeawayVat(tx);
+        const at = new Date();
         return {
           context: { ...context, dining: VENUE_SERVICE.diningStartOf(policy, takeawayVat) },
           zones: (await VENUE_SERVICE.listServiceZones(tx)).filter((zone) =>
             counters.some((counter) => counter.id === zone.id),
           ),
-          ...(await VENUE_SERVICE.listZoneOffers(tx, context.zoneId)),
+          ...(await withPublicationStatus(
+            tx,
+            await VENUE_SERVICE.listZoneOffers(tx, context.zoneId, { at }),
+            at,
+          )),
         };
       });
       return c.json(result);
@@ -103,9 +124,14 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
         const context = await VENUE_SERVICE.resolveZoneContext(tx, zoneId);
         const policy = await VENUE_SERVICE.resolveSalePolicy(tx, zoneId);
         const takeawayVat = await VENUE_SERVICE.venueChargesTakeawayVat(tx);
+        const at = new Date();
         return {
           context: { ...context, dining: VENUE_SERVICE.diningStartOf(policy, takeawayVat) },
-          ...(await VENUE_SERVICE.listZoneOffers(tx, zoneId)),
+          ...(await withPublicationStatus(
+            tx,
+            await VENUE_SERVICE.listZoneOffers(tx, zoneId, { at }),
+            at,
+          )),
         };
       });
       return c.json(result);
@@ -128,7 +154,11 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
               ).zoneId
             : (await VENUE_SERVICE.resolveZoneContext(tx, zoneId)).zoneId;
         const at = new Date();
-        const menuState = await VENUE_SERVICE.menuState(tx, zone, at);
+        const menuState = await withPublicationStatus(
+          tx,
+          await VENUE_SERVICE.menuState(tx, zone, at),
+          at,
+        );
         const defaultMenuId = await VENUE_SERVICE.resolveDefaultMenu(
           tx,
           zone,

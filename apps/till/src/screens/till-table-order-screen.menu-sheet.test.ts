@@ -990,7 +990,7 @@ describe("till-table-order-screen: the menu sheet's header", () => {
     el.service = { ...open, open: false, keepOpen: null };
     el.departmentName = "Restaurant";
     await el.updateComplete;
-    // The box says the department is closed, so the sheet draws no line of its own for it.
+    expect(sheet(el)!.querySelector(".menu-reason p")?.textContent).toBe("Restaurant: closed.");
     expect(found(el, "[data-service-closed]")).toBeNull();
     const switchers = sheet(el)!.querySelectorAll("till-menu-switcher");
     expect(switchers).toHaveLength(1);

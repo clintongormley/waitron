@@ -46,6 +46,7 @@ import "../widgets/drag-bin.js";
 import { draftGrip, type DraftPortionRow } from "../widgets/draft-row.js";
 import { OpenDraftRow } from "../widgets/draft-row-open.js";
 import { OrderFootPresses, orderColumn } from "./order-column.js";
+import { menuReason, menuReasonStyles } from "../widgets/service-period.js";
 import { counterScreenStyles } from "./till-counter-screen-styles.js";
 import { counterTicketHeadHeight, KeyboardBand, lastAddedRow, newRows } from "./order-columns.js";
 import { MediaQueryController } from "@waitron/ui";
@@ -122,7 +123,7 @@ export class TillCounterScreen extends LitElement {
   readonly #band: KeyboardBand;
   readonly #refusals: RefusalFoot;
 
-  static override styles = counterScreenStyles;
+  static override styles = [counterScreenStyles, menuReasonStyles];
 
   @property({ attribute: false }) api!: TillApi;
   @property({ attribute: false }) store!: WorkingOrderStore;
@@ -154,6 +155,8 @@ export class TillCounterScreen extends LitElement {
     closedZoneName: null,
     keepOpen: null,
   };
+  @property({ attribute: false }) menuEditor?: import("../widgets/service-period.js").MenuEditor;
+  @property() departmentName = "";
   @property() zoneName = "";
   @property() selectedMenuId = "";
   @property({ type: Boolean }) menuSelectionRequired = false;
@@ -741,6 +744,9 @@ export class TillCounterScreen extends LitElement {
       this.store.lineCount !== 0 &&
       (round ? !sent || totals === nothing : totals === nothing && !(payOffered && hasPayWindow));
     const menusOn = this.#menusOn();
+    const reason = menusOn
+      ? nothing
+      : menuReason(this.service, this.departmentName, this.zoneName, this.menuEditor);
     const lastOrdersEnded = this.service?.open === true && !menusOn;
     const headScrolls = this.wide && this.#band.headScrolls;
     const totalCell = html`<div
@@ -759,12 +765,8 @@ export class TillCounterScreen extends LitElement {
         embedded: false,
         header: nothing,
         body: html`${this.service === null || menusOn ? nothing : menuSwitcher(this.menus, "", this.service, false)}
-        ${
-          lastOrdersEnded
-            ? html`<p role="status" data-last-orders-ended>${t("menu.last_orders_ended")}</p>
-                ${this.service?.zoneOpen && this.#takesCustomItems() ? menuGrid(customItemTile(this)) : nothing}`
-            : nothing
-        }
+        ${reason}
+        ${lastOrdersEnded && this.service?.zoneOpen && this.#takesCustomItems() ? menuGrid(customItemTile(this)) : nothing}
         ${this.#menu(mergeableIds)}`,
         footer: narrow
           ? html`${menuUp && this.#undoInMenu ? undoBar(this.#undo, () => void this.#undoRemoval()) : nothing}
@@ -862,6 +864,7 @@ export class TillCounterScreen extends LitElement {
                 )}`,
             )}
           </till-basket>
+          ${narrow && !menuUp && !round && !sent && !this.store.lineCount ? reason : nothing}
           ${totals}
           ${
             heldOverpaid && balance === null

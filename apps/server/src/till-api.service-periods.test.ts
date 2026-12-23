@@ -2636,6 +2636,47 @@ describe("GET /api/menu-state", () => {
     return answer.body.defaultMenuId;
   };
 
+  it("distinguishes a first menu published elsewhere from no publication on all three reads", async () => {
+    const till = await provisionSignedInTill(suite.db, {
+      taxId: nextNif(),
+      dayCutover: "05:00",
+      seed: async (tx) => {
+        const departmentId = await createBareDepartment(tx, "Bar", MONDAY_10_00);
+        const { id: startingZoneId } = await createServiceZone(tx, { name: "Bar", departmentId });
+        const { id: menuId } = await createMenu(tx, { name: "Lunch" });
+        const product = await createProduct(tx, {
+          categoryId: null,
+          name: "Soup",
+          pricingUnit: "each",
+          unitPrice: "3.00",
+        });
+        await addProductToMenu(tx, { menuId, productId: product.id });
+        return { departmentId, startingZoneId, menuId };
+      },
+    });
+    const checkEmptyZone = async (hasPublishedMenu: boolean) => {
+      for (const route of [
+        "/api/default-service-zone/offers",
+        `/api/service-zones/${till.startingZoneId}/offers`,
+        `/api/menu-state?zoneId=${till.startingZoneId}`,
+      ]) {
+        const answer = await rawSendAsTill(till, "GET", route);
+        expect(answer, route).toMatchObject({
+          status: 200,
+          body: { menus: [], service: { hasPublishedMenu } },
+        });
+      }
+    };
+    await checkEmptyZone(false);
+    await withTransaction(suite.db, async (tx) => {
+      const departmentId = await createBareDepartment(tx, "Dining", MONDAY_10_00);
+      const zone = await createServiceZone(tx, { name: "Dining", departmentId });
+      await publishWorkingMenu(tx, till.menuId);
+      await offerMenuThroughZone(tx, zone.id, till.menuId, { makeDefault: true });
+    });
+    await checkEmptyZone(true);
+  });
+
   it("names the zone's default menu at the moment it is read", async () => {
     const v = await setupVenue({ timetable: true });
     at(MONDAY_10_00);

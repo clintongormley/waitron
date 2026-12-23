@@ -1,7 +1,8 @@
 import { css, html, nothing } from "lit";
 import type { MenuState } from "../api/client.js";
 import type { RoleEquipment } from "../api/device-session-api.js";
-import { t } from "../i18n/t.js";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import { fill, t } from "../i18n/t.js";
 
 export const receiptStatusStyles = css`
   [data-receipt-status] {
@@ -30,20 +31,19 @@ export const servicePeriodStyles = css`
   }
 `;
 
-export const tableServicePeriodStyles = [servicePeriodStyles, receiptStatusStyles];
-
 export function servicePeriod(
   service: MenuState["service"] | null,
   departmentName: string,
   zoneName = "",
   receiptEquipment?: RoleEquipment["resolved"],
+  showClosure = true,
 ) {
   if (!service) return nothing;
   const closedLineNamesZone =
     !service.zoneOpen && (service.closedZoneName ?? zoneName) === zoneName;
   return html`<div class="service-period" data-table-order-service>
-    ${serviceStatus(service, departmentName, zoneName)}
-    ${zoneName && !closedLineNamesZone ? html`<span data-service-zone>${zoneName}</span>` : nothing}
+    ${showClosure || (service.open && service.zoneOpen) ? serviceStatus(service, departmentName, zoneName) : nothing}
+    ${zoneName && (!showClosure || !closedLineNamesZone) ? html`<span data-service-zone>${zoneName}</span>` : nothing}
     ${receiptStatus(receiptEquipment)}
   </div>`;
 }
@@ -96,4 +96,71 @@ export function zoneClosed(service: MenuState["service"] | null, zoneName = "") 
   return html`<p role="status" data-zone-closed>
     ${t("menu.zone_closed").replace("{zone}", () => service.closedZoneName ?? zoneName)}
   </p>`;
+}
+
+export const menuReasonStyles = [
+  emptyReadMessageStyles,
+  css`
+    .menu-reason wt-icon {
+      color: var(--wt-color-text-muted);
+    }
+    .menu-reason {
+      text-align: center;
+      padding-inline: var(--wt-space-3);
+    }
+  `,
+];
+
+export const tableServicePeriodStyles = [
+  servicePeriodStyles,
+  receiptStatusStyles,
+  menuReasonStyles,
+];
+
+export interface MenuEditor {
+  origin: string;
+  permissions: readonly string[];
+}
+
+function editorLink(service: MenuState["service"], editor?: MenuEditor) {
+  const unpublished = service.hasPublishedMenu === false;
+  if (
+    !editor ||
+    (!unpublished && service.open && service.zoneOpen) ||
+    !editor.permissions.includes(unpublished ? "menu.manage" : "venue.configure")
+  )
+    return nothing;
+  const label = t(unpublished ? "menu.manage" : "menu.hours");
+  const href = new URL(unpublished ? "/menus" : "/opening-hours/view/year", editor.origin).href;
+  return html`<wt-button
+    variant="secondary"
+    href=${href}
+    target="_blank"
+    aria-label=${fill(t("shell.dashboard_new_tab"), { label })}
+  >
+    ${label}<wt-icon name="open-in-new" size="lg" aria-hidden="true"></wt-icon>
+  </wt-button>`;
+}
+
+export function menuReason(
+  service: MenuState["service"] | null,
+  department: string,
+  zone: string,
+  editor?: MenuEditor,
+) {
+  if (!service) return nothing;
+  const time = service.nextPeriod?.startsAt;
+  let message: string;
+  if (service.hasPublishedMenu === false) message = t("menu.unpublished");
+  else if (!service.zoneOpen)
+    message = fill(t("menu.zone_closed"), { zone: service.closedZoneName ?? zone });
+  else if (!service.open && department)
+    message = time
+      ? fill(t("menu.opens"), { department, time })
+      : fill(t("menu.closed"), { department });
+  else if (service.hasPublishedMenu && service.open) message = t("menu.no_zone_menu");
+  else message = t("menu.last_orders_ended") + ".";
+  return html`<div class="menu-reason" ?data-last-orders-ended=${service.open}>
+    ${emptyReadMessage(message)}${editorLink(service, editor)}
+  </div>`;
 }

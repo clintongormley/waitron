@@ -236,9 +236,9 @@ function stubApi(overrides: Record<string, unknown> = {}) {
   } as Record<string, ReturnType<typeof vi.fn>>;
 }
 
-async function mountApp(overrides: Record<string, unknown> = {}) {
+async function mountApp(overrides: Record<string, unknown> = {}, smallScreen = false) {
   api = stubApi(overrides);
-  return mountWidget<TillApp>("till-app", { api: api as unknown as TillApi });
+  return mountWidget<TillApp>("till-app", { api: api as unknown as TillApi, smallScreen });
 }
 
 /** Settles awaited API promises (the real `setTimeout` is not faked) and Lit's render. */
@@ -264,9 +264,14 @@ const counter = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
 const selected = (el: TillApp) => counter(el).selectedMenuId;
 
-async function signIn(el: TillApp, personId = "p1", permissions: string[] = []): Promise<void> {
+async function signIn(
+  el: TillApp,
+  personId = "p1",
+  permissions: string[] = [],
+  dashboardEnrolled?: true,
+): Promise<void> {
   await flush(el);
-  emit(lock(el), "logged-in", { personId, displayName: "Ana", permissions });
+  emit(lock(el), "logged-in", { personId, displayName: "Ana", permissions, dashboardEnrolled });
   await flush(el);
   await startCounterBasket(el);
 }
@@ -719,7 +724,7 @@ describe("period service at the counter", () => {
     const grid = screen;
     expect(grid.shadowRoot!.querySelector("till-menu-browser")).toBeNull();
     expect(screen.shadowRoot!.querySelector("[data-last-orders-ended]")?.textContent?.trim()).toBe(
-      "Nothing can be ordered now",
+      "Nothing can be ordered now.",
     );
     expect(screen.store.lines[0]?.blocked).toBe("period_ended");
     const basket = grid.shadowRoot!.querySelector("till-basket")!;
@@ -732,6 +737,63 @@ describe("period service at the counter", () => {
     tiles[0]!.click();
     await flush(el);
     expect(screen.shadowRoot!.querySelector("till-custom-item-dialog")).not.toBeNull();
+  });
+
+  it.each([
+    [true, "venue.configure", true, "/opening-hours/view/year"],
+    [false, "menu.manage", true, "/menus"],
+    [true, "menu.manage", true, null],
+    [false, "venue.configure", true, null],
+    [true, "venue.configure", undefined, null],
+    [false, "menu.manage", undefined, null],
+  ] as const)(
+    "closed with publication %s, permission %s, enrolled %s",
+    async (published, permission, enrolled, path) => {
+      const empty = offers("zone-barra", [], "");
+      const closed = {
+        ...empty,
+        service: { ...empty.service, open: false, hasPublishedMenu: published },
+      };
+      const { el } = await mountApp({
+        listDefaultZoneOffers: vi.fn(async () => closed),
+        listZoneOffers: vi.fn(async () => closed),
+      });
+      await signIn(el, "p1", [permission], enrolled);
+      const reason = counter(el).shadowRoot!.querySelector(".menu-reason")!;
+      expect(reason.querySelector("p")?.textContent).toBe(
+        published ? "Restaurant: closed." : "No menu is published.",
+      );
+      const link = reason.querySelector("wt-button")?.shadowRoot?.querySelector("a");
+      if (path) {
+        expect(link?.href).toBe(new URL(path, location.origin).href);
+        expect(link?.target).toBe("_blank");
+      } else expect(reason.querySelector("wt-button")).toBeNull();
+    },
+  );
+
+  it("updates the empty zone when the first menu is published elsewhere", async () => {
+    const empty = offers("zone-barra", [], "");
+    const read = (hasPublishedMenu: boolean) => ({
+      ...empty,
+      service: { ...empty.service, hasPublishedMenu },
+    });
+    const { el } = await mountApp({
+      listDefaultZoneOffers: vi.fn(async () => read(false)),
+      listZoneOffers: vi.fn(async () => read(false)),
+    });
+    await signIn(el, "p1", ["venue.configure", "menu.manage"], true);
+    const reason = () => counter(el).shadowRoot!.querySelector(".empty-read-message")?.textContent;
+    expect(reason()).toBe("No menu is published.");
+    expect(
+      counter(el)
+        .shadowRoot!.querySelector(".menu-reason wt-button")
+        ?.shadowRoot?.querySelector("a")?.pathname,
+    ).toBe("/menus");
+    api.listZoneOffers.mockResolvedValue(read(true));
+    api.menuState.mockResolvedValue({ ...state([]), service: read(true).service });
+    await poll(el);
+    expect(reason()).toBe("No menu for this zone.");
+    expect(counter(el).shadowRoot!.querySelector(".menu-reason wt-button")).toBeNull();
   });
 
   it("names the newly selected counter department when it is closed", async () => {
@@ -759,7 +821,9 @@ describe("period service at the counter", () => {
     expect(menuBoxName(counter(el).shadowRoot!.querySelector("till-menu-switcher")!)).toBe(
       "No menu on",
     );
-    expect(counter(el).shadowRoot!.querySelector("[data-service-closed]")).toBeNull();
+    expect(counter(el).shadowRoot!.querySelector(".empty-read-message")?.textContent).toBe(
+      "Deli: closed.",
+    );
   });
 
   it("shows a failed offers read without claiming the department is closed", async () => {
@@ -801,10 +865,12 @@ describe("period service at the counter", () => {
   );
 
   it("shows the initial closed department and refuses additions while retaining offers", async () => {
+    await resizeTestWindow(390);
     const closed = {
       ...BAR_OFFERS,
       service: {
         open: false,
+        nextPeriod: { name: "Dinner", startsAt: "20:00", endsAt: "23:00" },
         zoneOpen: true,
         periodName: null,
         periodOccurrenceKey: null,
@@ -816,6 +882,9 @@ describe("period service at the counter", () => {
     };
     const { el } = await mountApp({ listDefaultZoneOffers: vi.fn(async () => closed) });
     await signIn(el);
+    expect(
+      counter(el).shadowRoot!.querySelector("[data-draft-pane] .empty-read-message")?.textContent,
+    ).toBe("Restaurant: closed, opens at 20:00.");
     add(el, BREAKFAST);
     await flush(el);
     const screen = counter(el);
@@ -828,6 +897,7 @@ describe("period service at the counter", () => {
   });
 
   it("closes and reopens at a poll without losing the pending basket", async () => {
+    await resizeTestWindow(390);
     const { el } = await mountApp();
     await signIn(el);
     add(el, BREAKFAST);
@@ -854,6 +924,8 @@ describe("period service at the counter", () => {
     await poll(el);
     expect(counter(el).service?.open).toBe(false);
     expect(counter(el).store.lineCount).toBe(1);
+    expect(counter(el).shadowRoot!.querySelector("[data-menu-sheet] .menu-reason")).not.toBeNull();
+    expect(counter(el).shadowRoot!.querySelector("[data-draft-pane] .menu-reason")).toBeNull();
     expect(selected(el)).toBe("breakfast");
     api.listZoneOffers.mockResolvedValue(BAR_OFFERS);
     api.menuState.mockResolvedValue(state([BREAKFAST, LUNCH], "breakfast"));
@@ -1264,8 +1336,9 @@ describe("an open table's order", () => {
   async function openRememberedTable(
     current: () => ZoneOffers,
     overrides: Record<string, unknown> = {},
+    editor?: { smallScreen: boolean },
   ) {
-    const { el } = await mountApp({
+    const apiOverrides = {
       listZoneOffers: vi.fn(async (id: string) => (id === "zone-comedor" ? current() : BAR_OFFERS)),
       getTablesState: vi.fn(async () => [table]),
       listZones: vi.fn(async () => [
@@ -1292,8 +1365,10 @@ describe("an open table's order", () => {
           : state([BREAKFAST, LUNCH]),
       ),
       ...overrides,
-    });
-    await signIn(el);
+    };
+    const { el } = await mountApp(apiOverrides, editor?.smallScreen);
+    if (editor) await signIn(el, "p1", ["venue.configure"], true);
+    else await signIn(el);
     emit(el.shadowRoot!.querySelector("till-shell")!, "screen-select", { screen: "floor" });
     await flush(el);
     emit(el.shadowRoot!.querySelector("till-floor-screen")!, "open-table", {
@@ -1303,6 +1378,28 @@ describe("an open table's order", () => {
     await flush(el);
     return el;
   }
+
+  it.each([true, false])(
+    "names the closed zone once and links its editor to hours with order tab %s",
+    async (smallScreen) => {
+      await resizeTestWindow(390);
+      const zone = offers("zone-comedor", [], "", "table_tab");
+      zone.service = {
+        ...zone.service,
+        zoneOpen: false,
+        closedZoneName: "Terrace",
+        hasPublishedMenu: true,
+      };
+      const el = await openRememberedTable(() => zone, {}, { smallScreen });
+      expect(tableScreen(el).embedded).toBe(smallScreen);
+      const sheet = tableScreen(el).shadowRoot!.querySelector("[data-menu-sheet]")!;
+      expect(sheet.querySelector(".menu-reason p")?.textContent).toBe("Terrace is closed.");
+      expect(sheet.querySelector("[data-zone-closed]")).toBeNull();
+      const link = sheet.querySelector(".menu-reason wt-button")?.shadowRoot?.querySelector("a");
+      expect(link?.pathname).toBe("/opening-hours/view/year");
+    },
+  );
+
   const runningTable = (occurrence = "table-lunch-1"): ZoneOffers => ({
     ...DINING_ROOM_OFFERS,
     service: {
@@ -1589,9 +1686,10 @@ describe("an open table's order", () => {
       seated: true,
     });
     await flush(el);
-    // At this width the table shows the phone's menu sheet, where the menu box says it is closed.
     expect(tableScreen(el).departmentName).toBe("Deli");
-    expect(tableScreen(el).shadowRoot!.querySelector("[data-service-closed]")).toBeNull();
+    expect(tableScreen(el).shadowRoot!.querySelector(".empty-read-message")?.textContent).toBe(
+      "Deli: closed.",
+    );
     const switcher = tableScreen(el).shadowRoot!.querySelector("till-menu-switcher")!;
     await switcher.updateComplete;
     expect(menuBoxName(switcher)).toBe("No menu on");
@@ -1782,7 +1880,7 @@ describe("an open table's order", () => {
     expect(tableScreen(el).shadowRoot!.querySelector("till-menu-browser")).toBeNull();
     expect(
       tableScreen(el).shadowRoot!.querySelector("[data-last-orders-ended]")?.textContent?.trim(),
-    ).toBe("Nothing can be ordered now");
+    ).toBe("Nothing can be ordered now.");
     browser.store.addProduct(menuOfferToTillProduct(offer(BREAKFAST), "v1"), "1");
     browser.store.setLineQuantity(0, "2");
     expect(browser.store.lines.map((line) => [line.product.productId, line.quantity])).toEqual([

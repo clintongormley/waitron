@@ -32,7 +32,7 @@ import {
 } from "./set-menus.js";
 import type { OrderLine, WorkingOrderStore } from "./working-order.js";
 import { ZoneMenuMemory, type ZoneMenuIdentity } from "./zone-menu-memory.js";
-import { menusMoved, ZoneOfferIndex } from "./zone-offer-index.js";
+import { defaultZoneMenu, menusMoved, ZoneOfferIndex } from "./zone-offer-index.js";
 
 export type CounterSetMenuBill = Pick<HeldOrder, "id" | "setMenus" | "setMenuCopies">;
 
@@ -76,6 +76,7 @@ interface TillMenuOffersHost {
   tableMenus(): TillZoneMenu[];
   setTableMenus(value: TillZoneMenu[]): void;
   counterService(): MenuStateAnswer["service"] | null;
+  setCounterDepartmentName(value: string): void;
   setCounterService(value: MenuStateAnswer["service"] | null): void;
   tableService(): MenuStateAnswer["service"] | null;
   setTableService(value: MenuStateAnswer["service"] | null): void;
@@ -288,10 +289,7 @@ export class TillMenuOffers {
       this.#counterGridOffers.load(zoneOffers, loaded);
       this.#counterShown.setMenus(zoneOffers.menus);
     }
-    this.#counterDefaultMenuId =
-      zoneOffers.defaultMenuId === undefined
-        ? (zoneOffers.menus.find((menu) => menu.isDefault)?.id ?? null)
-        : zoneOffers.defaultMenuId;
+    this.#counterDefaultMenuId = defaultZoneMenu(zoneOffers);
     if (changeMenu)
       this.selectMenu(
         this.resolveZoneMenu(
@@ -301,6 +299,7 @@ export class TillMenuOffers {
           this.#counterDefaultMenuId,
         ),
       );
+    this.host.setCounterDepartmentName(loaded ? (zoneOffers.context?.departmentName ?? "") : "");
     this.host.setCounterService(loaded ? zoneOffers.service : null);
     if (loaded && zoneOffers.context !== undefined)
       this.host.store().setDiningStart(zoneOffers.context.dining ?? null);
@@ -406,10 +405,7 @@ export class TillMenuOffers {
       this.#tableGridOffers.load(zoneOffers, loaded);
       this.#tableShown.setMenus(zoneOffers.menus);
     }
-    this.#tableDefaultMenuId =
-      zoneOffers.defaultMenuId === undefined
-        ? (zoneOffers.menus.find((menu) => menu.isDefault)?.id ?? null)
-        : zoneOffers.defaultMenuId;
+    this.#tableDefaultMenuId = defaultZoneMenu(zoneOffers);
     this.host.setTableService(loaded ? zoneOffers.service : null);
     this.host.setTableDepartmentName(loaded ? (zoneOffers.context?.departmentName ?? "") : "");
     if (loaded && zoneOffers.context !== undefined)

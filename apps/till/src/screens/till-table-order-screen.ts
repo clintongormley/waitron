@@ -334,6 +334,7 @@ export class TillTableOrderScreen extends LitElement {
   @property({ attribute: false }) draftActionsAllowed?: boolean;
   @property({ type: Boolean }) tablePayFirst = false;
   @property({ attribute: false }) productSelectable?: (product: TillProduct) => boolean;
+  @property({ attribute: false }) menuEditor?: import("../widgets/service-period.js").MenuEditor;
   @property() departmentName = "";
   @property({ attribute: false })
   receiptEquipment?: import("../api/device-session-api.js").RoleEquipment["resolved"];

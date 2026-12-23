@@ -1032,6 +1032,7 @@ export class TillApp extends TillStartup {
   @state() private tableProducts: TillProduct[] = [];
   @state() private tableMenus: TillZoneMenu[] = [];
   @state() private tableService: MenuStateAnswer["service"] | null = null;
+  @state() private counterDepartmentName = "";
   @state() private tableDepartmentName = "";
   #counterSetMenuBill?: CounterSetMenuBill;
   get #counterHasItems(): boolean {
@@ -1387,6 +1388,7 @@ export class TillApp extends TillStartup {
     setBasketRefresh: (value) => (this.basketRefresh = value),
     setProducts: (value) => (this.products = value),
     setTableProducts: (value) => (this.tableProducts = value),
+    setCounterDepartmentName: (value) => (this.counterDepartmentName = value),
     setTableDepartmentName: (value) => (this.tableDepartmentName = value),
     setBasketHeld: (value) => (this.basketHeld = value),
     setBasketStale: (value) => (this.basketStale = value),
@@ -5699,6 +5701,11 @@ export class TillApp extends TillStartup {
       staff: () => this.staff,
       stations: () => this.stations,
       tabGroups: () => this.tabGroups,
+      menuEditor: () =>
+        this.dashboardEnrolled
+          ? { origin: this.#serverOrigin(), permissions: this.permissions }
+          : undefined,
+      counterDepartmentName: () => this.counterDepartmentName,
       tableDepartmentName: () => this.tableDepartmentName,
       tableProducts: () => this.tableProducts,
       tableSelectedMenuId: () => this.tableSelectedMenuId,

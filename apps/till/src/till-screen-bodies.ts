@@ -109,6 +109,8 @@ export class TillScreenBodies {
         .store=${this.options.placement.store}
         .products=${this.options.placement.products()}
         .menus=${this.options.menus()}
+        .menuEditor=${this.options.menuEditor()}
+        .departmentName=${this.options.counterDepartmentName()}
         .service=${this.options.placement.counterService()}
         .zoneName=${(this.options.deviceZoneSelection()?.zones ?? this.options.profileServiceZones()).find((zone) => zone.id === this.options.bill.counterServiceZoneId)?.name ?? ""}
         .selectedMenuId=${this.options.selectedMenuId()}
@@ -296,6 +298,7 @@ export class TillScreenBodies {
       .products=${this.options.tableProducts()}
       .menus=${this.options.bill.tableMenus}
       .service=${this.options.tableService()}
+      .menuEditor=${this.options.menuEditor()}
       .departmentName=${this.options.tableDepartmentName()}
       .deviceEquipment=${this.options.bill.deviceEquipment}
       .zoneName=${this.options.zones().find((zone) => zone.id === this.options.openingHost.tableZoneId())?.name ?? ""}
@@ -431,6 +434,7 @@ export class TillScreenBodies {
           .products=${this.options.tableProducts()}
           .menus=${this.options.bill.tableMenus}
           .service=${this.options.tableService()}
+          .menuEditor=${this.options.menuEditor()}
           .departmentName=${this.options.tableDepartmentName()}
           .deviceEquipment=${this.options.bill.deviceEquipment}
           .zoneName=${this.options.zones().find((zone) => zone.id === this.options.openingHost.tableZoneId())?.name ?? ""}

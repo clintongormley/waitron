@@ -462,7 +462,9 @@ first so Enter in a password field selects it.
 ### Navigation with `wt-button`
 
 Set `href` to draw a button-styled native link. Both modes expose the `button` CSS part.
-The link opens with Enter and supports the browser's new-tab gestures. Enabled links use system
+The link opens with Enter and supports the browser's new-tab gestures. To open a new tab on a
+plain click, set `target="_blank"`. The link then carries `rel="noopener"`. Include the new tab
+in the accessible name. Enabled links use system
 button colours in forced-colours mode. Use `loading`, `unavailable`, `aria-description`, `aria-haspopup`,
 `aria-expanded` and `aria-invalid` on action buttons.
 

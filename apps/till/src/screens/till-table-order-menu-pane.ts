@@ -2,7 +2,6 @@ import { html, nothing, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { compareDecimal, decimal, type BillSetMenuState } from "@waitron/shared";
 import type { PartyBill } from "../api/floor-api.js";
-import { t } from "../i18n/t.js";
 import { billNumberLabel, shownBills } from "../state/bill-state.js";
 import { lastOrdersClosed, menusOffered } from "../state/ended-menus.js";
 import { LastOrdersRead } from "../state/last-orders-read.js";
@@ -12,7 +11,7 @@ import type { WorkingOrderStore } from "../state/working-order.js";
 import type { MenuPick } from "../widgets/menu-browser.js";
 import { menuSwitcher } from "../widgets/menu-switcher.js";
 import { OrderMenuBrowser } from "../widgets/order-menu-browser.js";
-import { servicePeriod, zoneClosed } from "../widgets/service-period.js";
+import { menuReason, servicePeriod, zoneClosed } from "../widgets/service-period.js";
 import {
   heldAsMenuSlides,
   menuSheetFoot,
@@ -59,14 +58,17 @@ export class TableOrderMenuPane {
   render(draft: WorkingOrderStore, onOrder: boolean): TemplateResult {
     const { screen, options } = this;
     const separate = !screen.wide;
+    const offered = menusOffered(screen.service, screen.menus);
     return tableMenuSheet({
       wide: !separate,
       hidden: onOrder,
       embedded: screen.embedded,
       header: separate
         ? html`${heldAsMenuSlides(onOrder ? nothing : menuSheetNotices(options.notices()))}
-            <div class="menu-sheet-service">${zoneClosed(screen.service, screen.zoneName)}</div>`
-        : this.#servicePeriod(),
+            <div class="menu-sheet-service">
+              ${offered ? zoneClosed(screen.service, screen.zoneName) : nothing}
+            </div>`
+        : this.#servicePeriod(offered),
       body: this.#gridBody(draft),
       footer: separate
         ? html`${onOrder ? nothing : options.draftDishes().undoBar("menu")}
@@ -136,13 +138,13 @@ export class TableOrderMenuPane {
     );
   }
 
-  #servicePeriod() {
+  #servicePeriod(offered: boolean) {
     const { screen } = this;
     const receipt =
       screen.receiptEquipment !== undefined
         ? screen.receiptEquipment
         : screen.deviceEquipment?.roles.find((role) => role.role === "receipt")?.resolved;
-    return servicePeriod(screen.service, screen.departmentName, screen.zoneName, receipt);
+    return servicePeriod(screen.service, screen.departmentName, screen.zoneName, receipt, offered);
   }
 
   #gridBody(draft: WorkingOrderStore): TemplateResult | typeof nothing {
@@ -151,7 +153,7 @@ export class TableOrderMenuPane {
     if (menusOffered(screen.service, screen.menus))
       return html`${keyed(screen.orderId, this.#menuBrowser(draft))}`;
     return html`${menuSwitcher(screen.menus, "", screen.service, false)}
-    ${screen.service.open ? html`<p role="status" data-last-orders-ended>${t("menu.last_orders_ended")}</p>` : nothing}
+    ${menuReason(screen.service, screen.departmentName, screen.zoneName, screen.menuEditor)}
     ${screen.service.open && screen.setMenuCopies.length > 0 ? keyed(screen.orderId, this.#menuBrowser(draft)) : nothing}`;
   }
 }

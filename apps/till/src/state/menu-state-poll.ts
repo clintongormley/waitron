@@ -34,6 +34,7 @@ export function menuServiceChanged(
 ): boolean {
   return (
     next.open !== current?.open ||
+    next.hasPublishedMenu !== current?.hasPublishedMenu ||
     next.zoneOpen !== current?.zoneOpen ||
     next.periodName !== current?.periodName ||
     next.periodOccurrenceKey !== current?.periodOccurrenceKey ||
