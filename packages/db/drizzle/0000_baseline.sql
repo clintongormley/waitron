@@ -569,6 +569,7 @@ CREATE TABLE `parties` (
 	`revision` integer DEFAULT 0 NOT NULL,
 	`last_bill_number` integer DEFAULT 0 NOT NULL,
 	`table_names` text,
+	`table_joins` text,
 	`allergy_answer` text,
 	`allergy_answered_by` text,
 	`allergy_answered_at` text,

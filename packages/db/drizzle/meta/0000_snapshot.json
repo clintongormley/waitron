@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "084c85e8-14f0-47de-95a5-1d174a0140c8",
+  "id": "48f780fe-cdea-4124-ac40-8227308860d5",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -3752,6 +3752,13 @@
         },
         "table_names": {
           "name": "table_names",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "table_joins": {
+          "name": "table_joins",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

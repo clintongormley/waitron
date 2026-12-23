@@ -45,6 +45,7 @@ export const parties = table(
     revision: count("revision").notNull().default(0),
     lastBillNumber: count("last_bill_number").notNull().default(0),
     tableNames: labelList("table_names"),
+    tableJoins: json<{ tableId: string; joinedAt: string }[]>("table_joins"),
     allergyAnswer: enumType(["none", "allergies"])("allergy_answer"),
     allergyAnsweredBy: id("allergy_answered_by"),
     allergyAnsweredAt: tsString("allergy_answered_at"),

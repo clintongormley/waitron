@@ -14,6 +14,7 @@ describe("PURPOSES", () => {
       "backup.stream",
       "email.smtp",
       "fiscal.aeat",
+      "ordering.table",
       "payments.stripe",
       "payments.sumup",
     ]);
