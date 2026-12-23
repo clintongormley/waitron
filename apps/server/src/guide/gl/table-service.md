@@ -865,11 +865,13 @@ en **Busca unha conta ou tícket** para continuar.
   devolución, dálle fin e conserva o importe xa devolto. Se se rexeita o rexistro e non tes
   **Remata**, a xanela impide facer novas devolucións mentres dure o rexeitamento. Escolle
   **Comproba de novo** para ver o estado actual.
-- Se a conta segue aberta, escolle **Comproba de novo** para ver se se emitiu o documento de devolución. Podes seguir devolvendo o importe pendente.
 - **Para aquí** aparece no seu lugar mentres queda diñeiro por devolver. Conserva o que xa se
   devolveu e non devolve máis. Despois dunha devolución con tarxeta, **Remata** e **Para aquí**
   só aparecen cando a xanela volveu ler a devolución. Se non puido facelo, escolle **Comproba de
   novo**.
+- Se a xanela indica que a conta segue aberta, non aparecen **Remata** nin **Para aquí**.
+  Escolle **Comproba de novo** para ver se se emitiu o documento de devolución. Podes seguir
+  devolvendo o importe pendente.
 - **Cancela esta devolución** pon fin a unha devolución na que aínda non se devolveu nada. Se xa
   se pagou outra parte da mesma devolución, esa parte mantense.
 

@@ -513,6 +513,7 @@ export const catalanCorrections = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianCorrections = {
+  "give_back.reopened_bill": "El compte continua obert. No s’ha emés el document de devolució.",
   "finish_table.unsent": "Sense enviar a cuina · trau-lo del compte",
   "invoice.email_note":
     "Vos enviarem el tiquet a esta adreça. Podeu demanar una còpia en paper en qualsevol moment.",

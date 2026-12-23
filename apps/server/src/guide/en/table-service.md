@@ -771,10 +771,12 @@ on:
   recorded, it ends the refund and keeps the money already refunded. If recording is refused and
   **Finish** is unavailable, the window disables new refunds while the refusal lasts. Choose
   **Check again** to read the latest status.
-- If the bill is still open, choose **Check again** to see whether the refund document has been issued. You can still refund any money left.
 - **Stop here**, offered instead while money is left, keeps what has already been refunded and
   refunds no more. After a card refund, **Finish** and **Stop here** appear only once the window
   has read the refund again: if it could not, choose **Check again**.
+- If the window says the bill is still open, it does not offer **Finish** or **Stop here**.
+  Choose **Check again** to see whether the refund document has been issued. You can still
+  refund any money left.
 - **Cancel this refund** ends one that has refunded nothing. If another part of the same refund has
   already been paid back, that part is kept.
 
