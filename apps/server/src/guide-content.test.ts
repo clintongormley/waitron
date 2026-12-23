@@ -184,6 +184,7 @@ describe("the user guides", () => {
     "opening-hours",
     "time-zone",
     "till-notices",
+    "going-live",
   ] as const) {
     for (const lang of GUIDE_LANGUAGES) if (lang !== "en") linkCases.push([page, lang]);
   }
@@ -220,6 +221,20 @@ describe("the user guides", () => {
       "error-reports",
       "cloud-owner-recovery",
       "cloud-emergency",
+    ]);
+  });
+
+  it.each(GUIDE_LANGUAGES)("the going live guide in %s registers its sections", (lang) => {
+    expect(GUIDE_PAGES).toContain("going-live");
+    const markdown = readGuide(root, lang, "going-live");
+    expect(markdown).toBeDefined();
+    expect(renderGuide(markdown!, GUIDE_PAGES).sections.map(({ id }) => id)).toEqual([
+      "before-you-start",
+      "export",
+      "set-up",
+      "connect-cloud",
+      "switch-off",
+      "before-first-sale",
     ]);
   });
 

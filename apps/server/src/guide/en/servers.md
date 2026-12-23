@@ -100,6 +100,8 @@ On a Preparation box, download a [configuration export](backups.md#configuration
 
 Type the word shown, choose **Reset this box** and sign in again if asked. The box keeps its certificate. Wait for Setup to open, then choose how you want to set up the box.
 
+To open the real restaurant with the setup you practised with, follow [Going live](going-live.md).
+
 ## Start here when the main box has failed {#emergency}
 
 Use a spare that has finished joining this venue. Switch off the old main box and keep it off,

@@ -1,0 +1,72 @@
+# Passa a vendes reals
+
+Un servidor de preparació no es converteix en un de real. Per obrir el restaurant de debò, exporta la configuració amb què has practicat, importa-la en un servidor buit i comença a vendre-hi. Fes-ho quan tinguis el local tancat.
+
+## Abans de començar {#before-you-start}
+
+Tingues a mà:
+
+- Un servidor buit. Si només en tens un, el pots [restablir](servers.md#reset-this-box) després de descarregar l’exportació. Aleshores se n’esborren les dades de pràctica i, si els clients en fan servir la carta en línia, la carta queda tancada fins que acabis de connectar-te de nou a Cloud.
+- El fitxer del certificat per a l’AEAT i la seva contrasenya. Consulta [Tria un certificat que puguis fer servir durant la configuració](aeat-certificate.md).
+- El nom, l’usuari i la contrasenya del teu servidor de correu. L’exportació no els inclou. Consulta [Configura un servidor de correu](email.md#set-up).
+
+Si **Còpies de seguretat** ofereix **Waitron Cloud** com a destinació al servidor de preparació, pot ser que Cloud rebutgi l’últim pas amb **Aquesta sol·licitud no està disponible.** Si ho fa, el local encara no es pot connectar, ni tan sols desactivant aquestes còpies, i les seves cartes en línia continuen al servidor de preparació. Si veus aquesta destinació, no restableixis el teu únic servidor.
+
+## Exporta la teva configuració {#export}
+
+Al servidor de preparació, acaba els canvis i descarrega una [exportació de la configuració](backups.md#configuration-export). El que canviïs després en aquest servidor no és al fitxer.
+
+Si el servidor està connectat a Waitron Cloud, descarrega l’exportació mentre encara ho estigui i abans de restablir-lo. Només així el fitxer conserva l’adreça web dels codis QR impresos de les teves cartes. Deixa engegat el servidor de preparació perquè les seves cartes continuïn obertes fins que connectis el nou.
+
+L’exportació no inclou les vendes, els dispositius vinculats i la impressora que fa servir cadascun, les dades del proveïdor de targetes i del servidor de correu, la connexió amb Cloud ni la configuració de les còpies de seguretat.
+
+## Configura el servidor nou {#set-up}
+
+Connecta el servidor nou a la xarxa del local i engega’l. Mentre el de preparació estigui engegat, `waitron.local` pot obrir aquell, així que fes servir l’adreça amb números que mostra la pantalla del nou, com ara `http://192.168.1.21/setup/trust`. Un servidor que has restablert es continua obrint a `waitron.local`.
+
+La pàgina del certificat pot dir-te que no l’instal·lis si el local ja té un servidor Waitron. Això es refereix a afegir un servidor de reserva. Aquí comences un restaurant nou: comprova que l’adreça és la del servidor nou, instal·la’n el certificat i continua.
+
+Tria **Inicia un restaurant nou**. Si la configuració ha trobat el servidor de preparació, ofereix primer **Uneix-te com a servidor de reserva**: no triïs aquesta opció. **Inicia un restaurant nou** és a sota, a **Altres opcions**. Activa **Entenc que no es pot desfer** i confirma-ho. Des d’aquell moment, aquest servidor envia totes les vendes a l’AEAT.
+
+A **Importa una configuració**, tria el fitxer, introdueix-ne la contrasenya i tria **Revisa la configuració**. Tria **Mateix NIF** si ha d’emetre les factures la mateixa empresa. Després omple el teu compte, comprova les dades del local, afegeix el certificat, introdueix el servidor de correu i tria **Envia un missatge de prova**. Revisa el resum, tria **Activa aquest servidor** i mantén la pàgina oberta fins que acabi.
+
+Desa el [paquet de recuperació](backups.md#recovery-pack) nou. El del servidor de preparació no obre les còpies del nou.
+
+## Si el servidor de preparació feia servir Waitron Cloud {#connect-cloud}
+
+Salta’t aquest apartat si no t’has connectat mai a Cloud.
+
+No canviïs les cartes importades fins que el servidor nou estigui connectat. En connectar-lo es publiquen les que estaven publicades al de preparació, i les que estaven en línia conserven els codis QR impresos.
+
+L’últim pas, **Connecta aquest local**, no es pot desfer. Quan el triïs:
+
+- El servidor de preparació perd l’accés a Cloud.
+- S’eliminen les seves còpies de seguretat a Waitron Cloud.
+- Els codis QR de les teves cartes deixen de funcionar uns minuts. Després obren les cartes del servidor nou.
+
+Al servidor nou, obre **Sistema → Serveis al núvol** i tria **Connecta’t a Cloud** o **Inicia sessió a Waitron Cloud**, segons el que aparegui. Inicia sessió amb el compte de Cloud propietari del local, comprova que Cloud mostra el local correcte i aprova’l. Si Cloud et demana que verifiquis la identitat, torna a aprovar-lo després.
+
+De nou al servidor, tria **Comprova la connexió**. Comprova el negoci i tria **Connecta aquest local**. Al cap d’uns minuts, escaneja un codi QR imprès amb un mòbil per veure que s’obre la carta. Pot ser que el servidor continuï dient una estona que l’adreça pública encara no està llesta.
+
+El servidor de preparació ofereix ara **Torna a connectar** a **Serveis al núvol**. No ho triïs: afegiria aquest servidor a Cloud com un local nou.
+
+Waitron encara no pot recuperar els codis QR impresos si perds el servidor nou i restaures una còpia en un altre.
+
+## Apaga el servidor de preparació {#switch-off}
+
+Salta’t aquest apartat si has restablert el teu únic servidor.
+
+Les caixes vinculades al servidor de preparació continuen cobrant vendes de pràctica, encara que el nou ja estigui en marxa. Les pantalles de comanda i de cobrament no ho indiquen; només el tiquet porta la marca de document de prova. No són vendes reals i no arriben a l’AEAT. Apaga aquest servidor abans de vincular cap caixa amb el nou i no el tornis a engegar. Al cap de pocs minuts, `waitron.local` obre el servidor nou.
+
+## Abans de la primera venda real {#before-first-sale}
+
+Repassa aquesta llista al tauler del servidor nou.
+
+- **Cartes:** les cartes importades arriben sense publicar, tret de les que s’hagin publicat en connectar amb Cloud. Obre-les una per una, tria **Revisa i publica** i després **Publica ara**.
+- **Horari:** obre **Calendari** i comprova l’horari de les quatre [temporades](opening-hours.md#seasons). Si no el vas canviar durant la preparació, és de dilluns a divendres, de 09:00 a 17:00. Fora del teu horari, la caixa no té carta.
+- **Impressores:** les impressores importades estan desactivades. [Torna a afegir-les una per una](printers.md#add-printer) i comprova a **Estacions de preparació** que cada estació té una impressora o una pantalla. Un plat enviat a una estació sense cap de les dues no arriba a la cuina.
+- **Dispositius:** a cada caixa, mòbil i tauleta, [instal·la el certificat del servidor nou](table-service.md#certificate-trust) i [vincula el dispositiu](devices.md#add-a-device). Després comprova a **Dispositius** quina impressora fa servir cada caixa. Si has restablert el mateix servidor, el certificat no ha canviat i només cal que els vinculis.
+- **Personal:** tret del teu, els comptes importats encara no poden iniciar sessió. A **Usuaris**, tria **Activa i envia una invitació** al menú **⋮** de cada persona. Consulta [Accés al compte](staff.md#account-access).
+- **Targetes:** [configura el teu proveïdor de targetes](modules.md#set-up) i afegeix els lectors.
+- **Hora:** si la caixa diu que els cobraments esperen l’hora del servidor, [confirma-la](box-status.md#clock-waiting).
+- **Còpies de seguretat:** obre **Còpies de seguretat** i comprova que [estan activades](backups.md#archives). Una còpia del servidor de preparació restaura un servidor de preparació, no el teu restaurant real.

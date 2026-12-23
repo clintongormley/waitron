@@ -24,6 +24,8 @@ To reuse your setup for a new venue, enter and confirm an export passphrase of a
 
 If you use Prepare with an active Cloud connection, you can export only when each published menu matches its draft. Open **Review and publish** to check the changes. You can publish them or edit the draft to match the live menu.
 
+To open the real restaurant with the setup you practised with, follow [Going live](going-live.md).
+
 ## Scheduled backups {#archives}
 
 If you choose **A folder on this box**, enter a full path. The example `/var/lib/waitron/backups` is the box's own backup folder. If its disk fails, a copy there goes with it. Choose off-box storage or Waitron Cloud to keep a copy off the box.

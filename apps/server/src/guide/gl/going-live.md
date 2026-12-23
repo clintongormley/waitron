@@ -1,0 +1,72 @@
+# Pasa a vendas reais
+
+Un servidor de preparación non se converte nun real. Para abrir o restaurante de verdade, exporta a configuración coa que practicaches, impórtaa nun servidor baleiro e comeza a vender alí. Faino cando teñas o local pechado.
+
+## Antes de comezar {#before-you-start}
+
+Ten a man:
+
+- Un servidor baleiro. Se só tes un, podes [restablecelo](servers.md#reset-this-box) despois de descargar a exportación. Bórranse entón os seus datos de práctica e, se os clientes usan a súa carta en liña, a carta queda pechada ata que remates de conectarte de novo a Cloud.
+- O ficheiro do certificado para a AEAT e o seu contrasinal. Consulta [Escolle un certificado que poidas usar na configuración](aeat-certificate.md).
+- O nome, o usuario e o contrasinal do teu servidor de correo. A exportación non os inclúe. Consulta [Configura un servidor de correo](email.md#set-up).
+
+Se **Copias de seguridade** ofrece **Waitron Cloud** como destino no servidor de preparación, pode que Cloud rexeite o último paso con **Esta solicitude non está dispoñible.** Se o fai, o local aínda non se pode conectar, nin sequera desactivando esas copias, e as súas cartas en liña seguen no servidor de preparación. Se ves ese destino, non restablezas o teu único servidor.
+
+## Exporta a túa configuración {#export}
+
+No servidor de preparación, remata os cambios e descarga unha [exportación da configuración](backups.md#configuration-export). O que cambies despois nese servidor non está no ficheiro.
+
+Se o servidor está conectado a Waitron Cloud, descarga a exportación mentres siga conectado e antes de restablecelo. Só así conserva o ficheiro o enderezo web dos códigos QR impresos das túas cartas. Deixa aceso o servidor de preparación para que as súas cartas sigan abertas ata que conectes o novo.
+
+A exportación non inclúe as vendas, os dispositivos vinculados e a impresora que usa cada un, os datos do provedor de tarxetas e do servidor de correo, a conexión con Cloud nin os axustes das copias de seguridade.
+
+## Configura o servidor novo {#set-up}
+
+Conecta o servidor novo á rede do local e acéndeo. Mentres o de preparación estea aceso, `waitron.local` pode abrir ese, así que usa o enderezo con números que amosa a pantalla do novo, como `http://192.168.1.21/setup/trust`. Un servidor que restableciches séguese abrindo en `waitron.local`.
+
+A páxina do certificado pode dicirche que non o instales se o local xa ten un servidor Waitron. Iso refírese a engadir un servidor de reserva. Aquí comezas un restaurante novo: comproba que o enderezo é o do servidor novo, instala o seu certificado e continúa.
+
+Escolle **Comeza un restaurante novo**. Se a configuración atopou o servidor de preparación, ofrece primeiro **Engade como reserva**: non escollas esa opción. **Comeza un restaurante novo** está debaixo, en **Outras opcións**. Activa **Entendo que non se pode desfacer** e confirma. Desde ese momento, este servidor envía todas as vendas á AEAT.
+
+En **Importa unha configuración**, escolle o ficheiro, introduce a súa frase de acceso e escolle **Revisa a configuración**. Escolle **Mismo NIF** se vai emitir as facturas a mesma empresa. Despois enche a túa conta, comproba os datos do local, engade o certificado, introduce o teu servidor de correo e escolle **Envía unha mensaxe de proba**. Revisa o resumo, escolle **Configura este servidor** e mantén a páxina aberta ata que remate.
+
+Garda o [paquete de recuperación](backups.md#recovery-pack) novo. O do servidor de preparación non abre as copias do novo.
+
+## Se o servidor de preparación usaba Waitron Cloud {#connect-cloud}
+
+Salta este apartado se nunca te conectaches a Cloud.
+
+Non cambies as cartas importadas ata que o servidor novo estea conectado. Ao conectalo publícanse as que estaban publicadas no de preparación, e as que estaban en liña conservan os seus códigos QR impresos.
+
+O último paso, **Conecta este local**, non se pode desfacer. Ao escollelo:
+
+- O servidor de preparación perde o acceso a Cloud.
+- Elimínanse as súas copias de seguridade en Waitron Cloud.
+- Os códigos QR das túas cartas deixan de funcionar uns minutos. Despois abren as cartas do servidor novo.
+
+No servidor novo, abre **Sistema → Servizos na nube** e escolle **Conecta con Cloud** ou **Inicia sesión en Waitron Cloud**, segundo o que apareza. Inicia sesión coa conta de Cloud propietaria do local, comproba que Cloud amosa o local correcto e apróbao. Se Cloud che pide verificar a túa identidade, volve aprobalo despois.
+
+De novo no servidor, escolle **Comproba a conexión**. Comproba o negocio e escolle **Conecta este local**. Pasados uns minutos, escanea un código QR impreso cun móbil para ver que se abre a carta. Pode que o servidor siga dicindo un anaco que o enderezo público aínda non está listo.
+
+O servidor de preparación ofrece agora **Volve conectar** en **Servizos na nube**. Non o escollas: engadiría ese servidor a Cloud como un local novo.
+
+Waitron aínda non pode recuperar os códigos QR impresos se perdes o servidor novo e restauras unha copia noutro.
+
+## Apaga o servidor de preparación {#switch-off}
+
+Salta este apartado se restableciches o teu único servidor.
+
+Os puntos de venda vinculados ao servidor de preparación seguen cobrando vendas de práctica, aínda que o novo xa estea en marcha. As pantallas de pedido e de cobro non o indican; só o tícket leva a marca de documento de proba. Non son vendas reais e non chegan á AEAT. Apaga ese servidor antes de vincular ningún punto de venda co novo e non volvas acendelo. Aos poucos minutos, `waitron.local` abre o servidor novo.
+
+## Antes da primeira venda real {#before-first-sale}
+
+Repasa esta lista no panel do servidor novo.
+
+- **Cartas:** as cartas importadas chegan sen publicar, agás as que se publicasen ao conectar con Cloud. Abre cada unha, escolle **Revisa e publica** e despois **Publica agora**.
+- **Horario:** abre **Calendario** e comproba o horario das catro [tempadas](opening-hours.md#seasons). Se non o cambiaches durante a preparación, é de luns a venres, de 09:00 a 17:00. Fóra do teu horario, o punto de venda non ten carta.
+- **Impresoras:** as impresoras importadas están desactivadas. [Volve engadir cada unha](printers.md#add-printer) e comproba en **Estacións de preparación** que cada estación ten unha impresora ou unha pantalla. Un prato enviado a unha estación sen ningunha das dúas non chega á cociña.
+- **Dispositivos:** en cada punto de venda, móbil e tableta, [instala o certificado do servidor novo](table-service.md#certificate-trust) e [vincula o dispositivo](devices.md#add-a-device). Despois comproba en **Dispositivos** que impresora usa cada punto de venda. Se restableciches o mesmo servidor, o seu certificado non cambiou e só tes que vinculalos.
+- **Persoal:** agás a túa, as contas importadas aínda non poden iniciar sesión. En **Usuarios**, escolle **Activa e envía unha invitación** no menú **⋮** de cada persoa. Consulta [Acceso á conta](staff.md#account-access).
+- **Tarxetas:** [configura o teu provedor de tarxetas](modules.md#set-up) e engade os teus lectores.
+- **Hora:** se o punto de venda di que os cobros agardan pola hora do servidor, [confírmaa](box-status.md#clock-waiting).
+- **Copias de seguridade:** abre **Copias de seguridade** e comproba que [están activadas](backups.md#archives). Unha copia do servidor de preparación restaura un servidor de preparación, non o teu restaurante real.

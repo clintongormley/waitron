@@ -112,6 +112,8 @@ En modo Preparación, descarga primero una [exportación de la configuración](b
 
 Escribe la palabra que aparece, elige **Restablecer este servidor** y vuelve a iniciar sesión si se te pide. El servidor conserva su certificado. Espera a que se abra la configuración inicial y elige cómo quieres configurar el servidor.
 
+Para abrir el restaurante de verdad con la configuración con la que has practicado, sigue [Pasar a ventas reales](going-live.md).
+
 ## Iniciar aquí si ha fallado el servidor principal {#emergency}
 
 Usa un servidor de reserva que haya terminado de unirse a este local. Apaga el servidor principal

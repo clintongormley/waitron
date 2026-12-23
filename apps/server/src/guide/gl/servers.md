@@ -59,6 +59,8 @@ Nun servidor en modo Preparación, descarga antes unha [exportación da configur
 
 Escribe a palabra que aparece, escolle **Restablece este servidor** e volve iniciar sesión se se che pide. O servidor conserva o certificado. Agarda a que se abra a configuración inicial e escolle como queres configuralo.
 
+Para abrir o restaurante de verdade coa configuración coa que practicaches, segue [Pasa a vendas reais](going-live.md).
+
 ## Comeza aquí se fallou o servidor principal {#emergency}
 
 Usa un servidor de reserva que rematase de incorporarse a este local. Apaga o servidor principal anterior e manteno apagado, porque dous servidores principais en marcha poderían cobrar e enviar facturas por separado. O cambio non se pode desfacer.

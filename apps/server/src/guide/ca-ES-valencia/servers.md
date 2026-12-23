@@ -116,6 +116,8 @@ Escriu la paraula indicada, tria **Restablix este servidor** i torna a iniciar s
 demana. Es conserva el certificat. Espera que s’òbriga la
 configuració inicial i tria com vols configurar el servidor.
 
+Per a obrir el restaurant de veritat amb la configuració amb què has practicat, seguix [Passa a vendes reals](going-live.md).
+
 ## Si falla el servidor principal, comença ací {#emergency}
 
 Fes servir un servidor de reserva que ja s’haja incorporat al local. Apaga el principal antic

@@ -24,6 +24,8 @@ Para reutilizar tu configuración en un local nuevo, introduce y confirma una co
 
 Si usas el modo de preparación con una conexión activa a Cloud, solo puedes exportar si cada carta publicada coincide con su borrador. Abre **Revisar y publicar** para ver los cambios. Puedes publicarlos o editar el borrador para que coincida con la carta publicada.
 
+Para abrir el restaurante de verdad con la configuración con la que has practicado, sigue [Pasar a ventas reales](going-live.md).
+
 ## Copias programadas {#archives}
 
 Para guardar copias en **Una carpeta de este servidor**, escribe una ruta completa. El ejemplo `/var/lib/waitron/backups` es la carpeta de copias del propio servidor. Si falla su disco, perderás la copia guardada allí. Elige almacenamiento fuera del servidor o Waitron Cloud para guardar una copia fuera del servidor.

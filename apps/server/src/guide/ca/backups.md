@@ -24,6 +24,8 @@ Per aprofitar la configuració en un local nou, escriu i confirma una contraseny
 
 Si fas servir el mode de preparació amb una connexió activa a Cloud, només pots exportar la configuració si cada carta publicada coincideix amb l’esborrany. Obre **Revisa i publica** per veure els canvis. Pots publicar-los o modificar l’esborrany perquè coincideixi amb la carta publicada.
 
+Per obrir el restaurant de debò amb la configuració amb què has practicat, segueix [Passa a vendes reals](going-live.md).
+
 ## Còpies de seguretat programades {#archives}
 
 Si tries **Una carpeta d’aquest servidor**, escriu el camí complet. La carpeta de l’exemple, `/var/lib/waitron/backups`, és al mateix servidor. Si falla el disc, també perdràs la còpia. Tria l’emmagatzematge fora del servidor o Waitron Cloud per tenir una còpia en un altre lloc.
