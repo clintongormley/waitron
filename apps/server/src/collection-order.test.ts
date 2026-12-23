@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
 import { type Transaction, collectionSchedule, withTransaction, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { createMenu, setTakeawayVatRate } from "@waitron/menu";
+import { createMenu, setTakeawayVatRate, updateProduct } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import {
   updateMenuPeriod,
@@ -16,7 +16,7 @@ import {
 import { provisionBillVenue } from "./testing/bill-venue.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { collectionPricing } from "./collection-pricing.js";
-import { createCollectionOrder } from "./collection-order.js";
+import { checkCollectionOrder, createCollectionOrder } from "./collection-order.js";
 import { setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
 import { parseSetMenuWireLines } from "./set-menu-wire-lines.js";
 import { issueMoment } from "./issue-moment.js";
@@ -147,5 +147,94 @@ it("prices an online-only dish at pickup but refuses preparation at last orders"
     expect(await tx.select().from(workingOrders)).toMatchObject([
       { id, source: "customer", deviceId: null, dining: "takeaway" },
     ]);
+  });
+});
+
+it("reports the same collection differences on preview and send, saving only a clean send", async () => {
+  const { venue, zoneId, read, at, wantedAt, guest } = await lunch();
+  await withTransaction(suite.db, async (tx) => {
+    const { offers } = (await read(tx, wantedAt))!;
+    const menuVersionId = offers.menus[0]!.versionId;
+    const dish = (key: string) => ({
+      key,
+      kind: "dish",
+      quantity: 1,
+      menuItemId: venue.offerFor(key),
+      variantId: null as string | null,
+      options: [],
+      extras: [],
+    });
+    const steak = dish("Steak");
+    const cake = dish("Tarta");
+    await updateProduct(tx, offers.offers.find((o) => o.id === cake.menuItemId)!.productId, {
+      available: false,
+    });
+    await setRoutingCell(
+      tx,
+      {
+        row: {
+          kind: "product",
+          productId: offers.offers.find((o) => o.id === steak.menuItemId)!.productId,
+        },
+        zoneId,
+      },
+      { kind: "no_preparation" },
+    );
+    const request = {
+      zoneId,
+      wantedAt,
+      preparationMinutes: 11,
+      now: false,
+      basket: { menuVersionId, dishes: [steak], expectedTotal: "25.00" },
+    };
+    const send = { orderId: randomUUID(), guest };
+    const check = (input: typeof request, place?: typeof send) =>
+      checkCollectionOrder(tx, venue.cfg, input, at("08:00"), place);
+    const changed = {
+      ...request,
+      preparationMinutes: 10,
+      basket: {
+        ...request.basket,
+        dishes: [
+          cake,
+          { ...dish("Tarta"), key: "missing", menuItemId: randomUUID() },
+          { ...dish("Octopus"), variantId: randomUUID() },
+          steak,
+        ],
+      },
+    };
+    const preview = await check(changed);
+    expect(preview.quote.differences).toEqual([
+      { key: "Tarta", what: "sold_out", now: null },
+      { key: "missing", what: "not_on_menu", now: null },
+      { key: "Octopus", what: "choice", now: null },
+      { key: "Steak", what: "time_closed", now: null },
+    ]);
+    expect(await check(changed, send)).toEqual(preview);
+    expect(
+      (await check({ ...request, wantedAt: at("11:30") }, send)).quote.differences,
+    ).toMatchObject([{ what: "time_closed" }]);
+    expect(
+      (
+        await check(
+          { ...request, basket: { ...request.basket, menuVersionId: randomUUID() } },
+          send,
+        )
+      ).quote.differences,
+    ).toMatchObject([{ what: "not_on_menu" }]);
+    expect(
+      (await check({ ...request, basket: { ...request.basket, expectedTotal: "20.00" } }, send))
+        .quote.differences,
+    ).toEqual([{ key: null, what: "price", now: "25.00" }]);
+    expect(await check(request)).toMatchObject({
+      quote: { total: "25.00", differences: [] },
+      order: null,
+    });
+    expect(await tx.select().from(workingOrders)).toEqual([]);
+    expect(await tx.select().from(collectionSchedule)).toEqual([]);
+    expect(await check(request, send)).toMatchObject({
+      order: { collection: guest, gross: { total: "25.00" } },
+    });
+    expect(await tx.select().from(collectionSchedule)).toMatchObject([{ orderId: send.orderId }]);
   });
 });

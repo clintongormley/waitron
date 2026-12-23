@@ -1,4 +1,4 @@
-import { newId, type Database } from "@waitron/db";
+import { newId, type Database, type Transaction } from "@waitron/db";
 import { readExtraSelections, readOptionSelections } from "@waitron/menu";
 import { takesExtras } from "@waitron/menu/src/unit-extras.js";
 import { AppError, centsToDecimal, fitSetMenus, setMenuOfferOf } from "@waitron/shared";
@@ -6,6 +6,7 @@ import { bodyId, invalid, nullOrUuid, object } from "./menu-request-fields.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { SET_MENU_DRAFT_LINE } from "./set-menu-bill.js";
 import type { TradingContext } from "./trading-context.js";
+import type { ParkOrderRequest } from "./working-order-open.js";
 import { routingOnce } from "./working-order-kitchen-fire.js";
 import { priceOrderLines } from "./working-order-pricing.js";
 
@@ -22,7 +23,7 @@ function pick(row: Record<string, unknown>) {
   };
 }
 
-function basket(value: unknown) {
+export function guestBasket(value: unknown) {
   const body = object(value, "basket");
   only(body, ["menuVersionId", "dishes", "expectedTotal"]);
   const menuVersionId = bodyId(body.menuVersionId, "menuVersionId");
@@ -68,7 +69,7 @@ function basket(value: unknown) {
   return { menuVersionId, expectedTotal, lines };
 }
 
-function refused(
+export function refused(
   what: "time_closed" | "not_on_menu" | "choice" | "sold_out",
   key: string | null = null,
 ) {
@@ -82,16 +83,33 @@ export async function checkGuestBasket(
   value: unknown,
   time?: Date,
 ) {
-  const { menuVersionId, expectedTotal, lines } = basket(value);
+  const input = guestBasket(value);
   return db.withReadTransaction(async (tx) => {
     const at = time ?? new Date();
     const menuId = await VENUE_SERVICE.resolveZoneMainMenu(tx, zoneId, at);
     if (menuId === null) return refused("time_closed");
     const offers = await VENUE_SERVICE.listZoneOffers(tx, zoneId, { at });
-    if (!offers.menus.some((m) => m.id === menuId && m.versionId === menuVersionId))
-      return refused("not_on_menu");
+    return (await quoteGuestBasket(tx, cfg, zoneId, input, menuId, offers, routingOnce(tx, at)))
+      .quote;
+  });
+}
 
-    const requested: Parameters<typeof priceOrderLines>[3] = [];
+export async function quoteGuestBasket(
+  tx: Transaction,
+  cfg: TradingContext,
+  zoneId: string,
+  input: ReturnType<typeof guestBasket>,
+  menuId: string,
+  offers: Awaited<ReturnType<typeof VENUE_SERVICE.listZoneOffers>>,
+  routing: ReturnType<typeof routingOnce>,
+  collectAll = false,
+) {
+  const { menuVersionId, expectedTotal, lines } = input;
+  const requested: ParkOrderRequest["lines"] = [];
+  if (!offers.menus.some((m) => m.id === menuId && m.versionId === menuVersionId))
+    return { quote: refused("not_on_menu"), requested };
+
+  async function price(lines: typeof input.lines, requested: ParkOrderRequest["lines"] = []) {
     const amounts = lines.map(() => 0);
     const parents: number[] = [];
     for (const [i, { key, quantity, setMenuId, picks }] of lines.entries()) {
@@ -165,7 +183,7 @@ export async function checkGuestBasket(
         "refuse",
         "added",
         undefined,
-        routingOnce(tx, at),
+        routing,
       );
       let parent = -1;
       for (const row of lineRows) {
@@ -222,5 +240,18 @@ export async function checkGuestBasket(
         total === expectedTotal ? [] : [{ key: null, what: "price" as const, now: total }],
       warnings: [],
     };
-  });
+  }
+
+  const quote = await price(lines, requested);
+  if (collectAll && lines.length > 1 && quote.differences.some((d) => d.what !== "price")) {
+    const differences: ReturnType<typeof refused>["differences"] = [];
+    for (const line of lines) {
+      const result = await price([line]);
+      for (const difference of result.differences) {
+        if (difference.what !== "price") differences.push(difference);
+      }
+    }
+    if (differences.length) return { quote: { ...quote, differences }, requested: [] };
+  }
+  return { quote, requested };
 }
