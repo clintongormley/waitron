@@ -444,13 +444,15 @@ export function takesOrdersOrPayment(device: DeviceBinding | null): boolean {
   );
 }
 
-/**
- * On the till's routes, emailing a sale's document needs a profile that takes orders or any
- * payment; it need not print. `label` is the refusal's `action` param; `null` (no device) passes.
- */
+/** Whether `device` may email a sale's document on the till's delivery routes (`/deliveries` and its
+ * retry): it takes orders or any payment, or prints receipts; `null` (no device) may. */
+export function mayEmailDocument(device: DeviceBinding | null): boolean {
+  return device === null || takesOrdersOrPayment(device) || profileAllows(device, "print-receipt");
+}
+
+/** Refuses a device {@link mayEmailDocument} does not allow, with `label` as the `action` param. */
 export function assertMayEmailDocument(device: DeviceBinding | null, label: string): void {
-  if (!takesOrdersOrPayment(device))
-    throw new AppError("device.forbidden_action", { action: label });
+  if (!mayEmailDocument(device)) throw new AppError("device.forbidden_action", { action: label });
 }
 
 /** Whether a reopen of a printed bill on this device may stop its unserved dishes: no device, or a

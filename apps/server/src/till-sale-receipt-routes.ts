@@ -6,7 +6,7 @@ import type { Hono } from "hono";
 import {
   assertDeviceCapability,
   assertMayEmailDocument,
-  takesOrdersOrPayment,
+  mayEmailDocument,
 } from "./device-session.js";
 import {
   requestPrintDelivery,
@@ -216,7 +216,7 @@ export function mountTillSaleReceiptRoutes(
       const receiptEmail = c.req.query("medium") === "email";
       const canDeliverInvoice = !receiptEmail && (await mayDeliverInvoice(deps, c, session));
       const read = async (tx: Transaction, saleId: string) => {
-        const transport = takesOrdersOrPayment(session.device) && (await readEmailTransport(tx));
+        const transport = mayEmailDocument(session.device) && (await readEmailTransport(tx));
         if (receiptEmail) {
           return readReceiptEmailDeliveries(tx, saleId, {
             emailAvailable: await canEmailInvoice(tx, { kind: "sale", saleId }, transport),

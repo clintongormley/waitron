@@ -694,9 +694,15 @@ const EXTERNAL_ACTION_ROUTES: readonly RouteGroup[] = [
   },
   {
     proof: "matching request (source)",
-    actions: ["take-orders", "take-cash", "hand-keyed-card-payment", "integrated-card-payment"],
+    actions: [
+      "print-receipt",
+      "take-orders",
+      "take-cash",
+      "hand-keyed-card-payment",
+      "integrated-card-payment",
+    ],
     basis:
-      'Take-orders or any payment action, and never print-receipt. This file: "refuses %s, an email, on a till that prints but takes neither payments nor orders" and "passes %s, an email, on a till with only %s, to the route\'s own checks"; the POST deliveries routes ask the same for an email and print-receipt for a print',
+      'Print-receipt, take-orders or any payment action. This file: "refuses %s, an email, on a till that neither prints receipts nor takes payments or orders" and "passes %s, an email, on a till with only %s, to the route\'s own checks"; the POST deliveries routes ask the same for an email and print-receipt for a print',
     routes: [
       "POST /api/sales/:id/deliveries/:deliveryId/retry",
       "POST /api/transactions/:saleId/deliveries/:deliveryId/retry",
@@ -1212,8 +1218,9 @@ describe("each till route checks the profile action it needs", () => {
   }
 });
 
-describe("emailing a document needs a till that takes payments or orders, not one that prints", () => {
+describe("emailing a document needs a till that prints receipts or takes payments or orders", () => {
   const emailing = [
+    "print-receipt",
     "take-orders",
     "take-cash",
     "integrated-card-payment",
@@ -1239,10 +1246,9 @@ describe("emailing a document needs a till that takes payments or orders, not on
   ] as const;
 
   it.each(EMAIL_ROUTES)(
-    "refuses %s, an email, on a till that prints but takes neither payments nor orders",
+    "refuses %s, an email, on a till that neither prints receipts nor takes payments or orders",
     async (path, body, action) => {
       const others = CAPABILITY_FLAGS.filter((flag) => !emailing.some((one) => one === flag));
-      expect(others).toContain("print-receipt");
       const answer = await send((await signIn(others)).cookie, "POST", path, body);
       expect({ status: answer.status, error: answer.body.error }).toEqual(forbidden(action));
     },
