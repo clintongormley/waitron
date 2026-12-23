@@ -20,6 +20,7 @@ describe("VENUE_SERVICE", () => {
       "assertProfileZone",
       "assertZoneTakesNewOrders",
       "closeStationForToday",
+      "closedOrderMenus",
       "closedZoneIdsAt",
       "copyOrderContext",
       "copyProfileKitchenScreens",
