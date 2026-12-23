@@ -55,8 +55,6 @@ Back on the box, choose **Check connection**. Check the business, then choose **
 
 The Preparation box now offers **Connect again** in **Cloud services**. Do not choose it: it would add that box to Cloud as a new venue.
 
-Waitron cannot yet bring the printed QR codes back if you lose the new box and restore a backup on another one.
-
 ## Switch off the Preparation box {#switch-off}
 
 Skip this section if you reset your only box.

@@ -55,8 +55,6 @@ De novo no servidor, escolle **Comproba a conexión**. Comproba o negocio e esco
 
 O servidor de preparación ofrece agora **Volve conectar** en **Servizos na nube**. Non o escollas: engadiría ese servidor a Cloud como un local novo.
 
-Waitron aínda non pode recuperar os códigos QR impresos se perdes o servidor novo e restauras unha copia noutro.
-
 ## Apaga o servidor de preparación {#switch-off}
 
 Salta este apartado se restableciches o teu único servidor.

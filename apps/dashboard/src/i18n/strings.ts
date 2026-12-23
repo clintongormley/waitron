@@ -853,7 +853,7 @@ export const en = {
   "cloud.replaced": "Another box has replaced this one in Waitron Cloud.",
   "cloud.connect_replaced": "Connect this box again?",
   "cloud.connect_replaced_help":
-    "If the Cloud owner approves, the other box loses its Cloud access. Remote access will be off on this box.",
+    "If the Cloud owner approves, the other box loses its Cloud access, and printed QR codes will not open the menu until remote access is turned on here.",
   "cloud.takeover_unconfirmed": "Cloud says another box took over; this box could not confirm it.",
   "cloud.ended_help": "Connect again to add this venue to Waitron Cloud as a new venue.",
   "cloud.ended_help_live": "Connect again to use the same venue in Waitron Cloud.",
@@ -6264,7 +6264,7 @@ export const es: Record<StringKey, string> = {
   "cloud.replaced": "Otro servidor ha sustituido a este en Waitron Cloud.",
   "cloud.connect_replaced": "¿Volver a conectar este servidor?",
   "cloud.connect_replaced_help":
-    "Si el propietario de Cloud lo aprueba, el otro servidor perderá su acceso a Cloud. El acceso remoto quedará desactivado en este servidor.",
+    "Si el propietario de Cloud lo aprueba, el otro servidor perderá su acceso a Cloud y los códigos QR impresos no abrirán la carta hasta que se active el acceso remoto en este servidor.",
   "cloud.takeover_unconfirmed":
     "Cloud indica que otro servidor tomó el control; este servidor no pudo confirmarlo.",
   "cloud.ended_help":

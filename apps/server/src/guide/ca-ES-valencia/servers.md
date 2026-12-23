@@ -504,8 +504,8 @@ encara que la còpia es fera amb el local connectat.
 
 Si algú atura l’accés a Cloud al servidor o elimina el local de Waitron Cloud, **Serveis al núvol**
 indica que l’accés ha acabat. Si un altre servidor ha substituït este,
-la pàgina ho indica, i **Torna a connectar** pregunta abans, perquè l’altre servidor perd l’accés a
-Cloud quan el propietari de Cloud ho aprova. Quan aparega l’opció de tornar a connectar al principal, esta opció
+la pàgina ho indica, i **Torna a connectar** pregunta abans, perquè l’altre servidor perdrà l’accés a
+Cloud quan este servidor quede connectat. Quan aparega l’opció de tornar a connectar al principal, esta opció
 demanarà a Waitron Cloud el mateix local. Tria **Obri Cloud** i demana al propietari de Cloud que hi aprove la sol·licitud.
 De tornada al servidor, tria **Comprova la connexió** i després **Connecta este local**.
 Si la pàgina indica llavors que el local pertany a una empresa diferent de la triada, el propietari

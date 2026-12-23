@@ -61,7 +61,7 @@ export const galicianCloudServices = {
   "cloud.replaced": "Outro servidor substituíu este en Waitron Cloud.",
   "cloud.connect_replaced": "Queres volver conectar este servidor?",
   "cloud.connect_replaced_help":
-    "Se a persoa propietaria en Cloud o aproba, o outro servidor perderá o seu acceso a Cloud. O acceso remoto quedará desactivado neste servidor.",
+    "Se a persoa propietaria en Cloud o aproba, o outro servidor perderá o seu acceso a Cloud e os códigos QR impresos non abrirán a carta ata que se active o acceso remoto neste servidor.",
   "cloud.takeover_unconfirmed":
     "Cloud indica que outro servidor tomou o relevo. Este servidor non puido confirmalo.",
   "cloud.ended_help": "Volve conectar para engadir este local a Waitron Cloud como un local novo.",

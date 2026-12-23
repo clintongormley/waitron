@@ -1646,16 +1646,20 @@ it("says another box has replaced this one, and Connect again asks before it sen
   expect([line.textContent?.trim(), modal.heading, modal.description]).toEqual([
     "Another box has replaced this one in Waitron Cloud.",
     "Connect this box again?",
-    "If the Cloud owner approves, the other box loses its Cloud access. Remote access will be off on this box.",
+    "If the Cloud owner approves, the other box loses its Cloud access, and printed QR codes will not open the menu until remote access is turned on here.",
   ]);
   for (const close of [() => cancel!.click(), () => userEvent.keyboard("{Escape}")]) {
     await userEvent.click(again()!);
     await expect.poll(() => root.activeElement).toBe(cancel);
     expect([modal.open, cancel!.slot, confirm!.variant]).toEqual([true, "cancel", "danger"]);
     await expectNoA11yViolations(el);
+    const closed = new Promise((resolve) =>
+      modal.addEventListener("wt-close", resolve, { once: true }),
+    );
     await close();
-    await expect.poll(() => root.activeElement).toBe(again());
+    await closed;
     expect(modal.open).toBe(false);
+    await expect.poll(() => root.activeElement).toBe(again());
   }
   expect(sent).toEqual([]);
   click(el, "connect-again");

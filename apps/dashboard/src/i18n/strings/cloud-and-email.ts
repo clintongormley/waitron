@@ -62,7 +62,7 @@ export const catalanCloudAndEmail = {
   "cloud.replaced": "Un altre servidor ha substituït aquest a Waitron Cloud.",
   "cloud.connect_replaced": "Vols tornar a connectar aquest servidor?",
   "cloud.connect_replaced_help":
-    "Si el propietari de Cloud ho aprova, l’altre servidor perdrà l’accés a Cloud. L’accés remot quedarà desactivat en aquest servidor.",
+    "Si el propietari de Cloud ho aprova, l’altre servidor perdrà l’accés a Cloud i els codis QR impresos no obriran la carta fins que s’activi l’accés remot en aquest servidor.",
   "cloud.takeover_unconfirmed":
     "Cloud indica que un altre servidor ha assumit el control. Aquest servidor no ho ha pogut confirmar.",
   "cloud.ended_help": "Torna a connectar el local per afegir-lo a Waitron Cloud com a local nou.",
@@ -334,7 +334,7 @@ export const valencianCloudAndEmail = {
   "cloud.replaced": "Un altre servidor ha substituït este a Waitron Cloud.",
   "cloud.connect_replaced": "Vols tornar a connectar este servidor?",
   "cloud.connect_replaced_help":
-    "Si el propietari de Cloud ho aprova, l’altre servidor perdrà l’accés a Cloud. L’accés remot quedarà desactivat en este servidor.",
+    "Si el propietari de Cloud ho aprova, l’altre servidor perdrà l’accés a Cloud i els codis QR impresos no obriran la carta fins que s’active l’accés remot en este servidor.",
   "cloud.takeover_unconfirmed":
     "Cloud indica que un altre servidor ha assumit el control. Este servidor no ho ha pogut confirmar.",
   "cloud.ended_help_live": "Torna a connectar per a usar el mateix local de Waitron Cloud.",

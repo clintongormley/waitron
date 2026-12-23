@@ -92,11 +92,14 @@ of pairing by code. Remote access stays off if it was off; on a production box i
 way.
 
 When another box has connected in a production box's place, Cloud answers the replaced box's
-`renew`, `configuration`, `report` and `revoke` requests with `403 revoked` and `wentLive: true`.
-The box saves that as `replaced`, and **Cloud services** and the bell say it. **Connect again** then
-opens a window first; only its red button sends the request, which the Cloud owner still has to
-approve. Cloud's other requests answer a plain `revoked`. After one of those, a production box only
-drops its lease, so its next `renew` learns whether its access ended and whether it was replaced.
+`renew`, `configuration`, `report` and `revoke` requests with `403 revoked` and `wentLive: true`,
+except that a repeated `revoke` gets the reply Cloud saved the first time, which does not say that
+the box was replaced. The box saves `wentLive` as `replaced`, and **Cloud services** and the bell say
+it. **Connect again** then opens a window first; only its red button sends the request, which the
+Cloud owner still has to approve. The other box keeps its Cloud access after the approval, and loses
+it when this box finishes connecting with **Connect this venue**. Cloud's other requests answer a
+plain `revoked`. After one of those, a production box only drops its lease, so its next `renew`
+learns whether its access ended and whether it was replaced.
 
 If the tunnel program does not answer within eight seconds, pairing goes ahead. The request for a
 fresh tunnel key stays in the control directory. Once the tunnel program has made the key, the box
