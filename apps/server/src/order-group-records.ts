@@ -10,7 +10,7 @@ import {
   workingOrders,
 } from "@waitron/db";
 import type { AllergyPatch } from "@waitron/module";
-import { AppError, partyTablesName } from "@waitron/shared";
+import { AppError, type OrderOrigin, partyTablesName } from "@waitron/shared";
 import { and, eq, sql, gte, ne, inArray, notExists, isNull, or } from "drizzle-orm";
 import type { AttendanceRecorder } from "./attendance-capture.js";
 import { readPartyTables } from "./orders-list.js";
@@ -28,19 +28,17 @@ export interface PartyFireArgs extends PartyCommandArgs {
 }
 /** Who fires a group: a person or a kitchen display. */
 export type Firer = { personId: string } | { deviceId: string };
-/**
- * A new group at the end of the party's sequence, fired or held, submitted by the operator. The
- * caller puts its lines in it and records its event.
- */
 export async function startGroup(
   tx: Transaction,
   partyId: string,
   release: GroupRelease,
-  operatorId: string,
+  sender: string | Extract<OrderOrigin, { source: "customer" }>,
   requestKind: OrderGroupRequestKind,
-  fired: { at: string; by: Firer } = { at: nowIso(), by: { personId: operatorId } },
+  fired?: { at: string; by: Firer },
 ): Promise<string> {
+  const operatorId = typeof sender === "string" ? sender : null;
   const fire = release === "fire";
+  const by = fired?.by ?? { personId: operatorId };
   const [group] = await tx
     .insert(orderGroups)
     .values({
@@ -49,10 +47,11 @@ export async function startGroup(
       displayNumber: await nextGroupNumber(tx, partyId),
       numberPartyId: partyId,
       state: fire ? "fired" : "held",
-      firedAt: fire ? fired.at : null,
-      firedBy: fire && "personId" in fired.by ? fired.by.personId : null,
-      firedByDeviceId: fire && "deviceId" in fired.by ? fired.by.deviceId : null,
+      firedAt: fire ? (fired?.at ?? nowIso()) : null,
+      firedBy: fire && "personId" in by ? by.personId : null,
+      firedByDeviceId: fire && "deviceId" in by ? by.deviceId : null,
       submittedBy: operatorId,
+      submittedByCustomer: typeof sender !== "string",
       requestKind,
     })
     .returning({ id: orderGroups.id });

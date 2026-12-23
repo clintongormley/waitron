@@ -265,6 +265,34 @@ describe("order_groups, order_events and working_order_lines.group_id", () => {
     expect(isRefusal(error, FOREIGN_KEY_VIOLATION)).toBe(true);
   });
 
+  it("requires either a named submitter or an explicit customer", async () => {
+    const partyId = await party();
+    await group({ partyId, submittedBy: null, submittedByCustomer: true });
+    for (const submittedBy of [null, OPERATOR]) {
+      const error = await captureError(() =>
+        group({ partyId, submittedBy, submittedByCustomer: submittedBy !== null }),
+      );
+      expect(checkFailed(error, "order_groups_submitter_ck")).toBe(true);
+    }
+  });
+
+  it("accepts a customer alone for submitting or joining a group, never for releasing it", async () => {
+    const partyId = await party();
+    const customer = { partyId, detail: { source: "customer" } };
+    for (const kind of ["group.submitted", "group.joined"] as const) {
+      await inTx((tx) => tx.insert(orderEvents).values({ ...customer, kind }));
+    }
+    for (const event of [
+      { partyId, kind: "group.submitted", detail: {} },
+      { ...customer, kind: "group.submitted", actorId: OPERATOR },
+      { ...customer, kind: "group.joined", actorDeviceId: deviceId },
+      { ...customer, kind: "group.fired" },
+    ] as const) {
+      const error = await captureError(() => inTx((tx) => tx.insert(orderEvents).values(event)));
+      expect(checkFailed(error, "order_events_group_ck")).toBe(true);
+    }
+  });
+
   it("accepts an event by a device alone, and refuses one by both or by neither", async () => {
     const partyId = await party();
     const event = { partyId, kind: "group.fired" as const, detail: {} };

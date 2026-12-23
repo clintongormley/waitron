@@ -3,7 +3,7 @@ import { inArray, eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { readCourseFireNowZones } from "./kitchen.js";
-import type { GroupRelease } from "./order-group-records.js";
+import { type GroupRelease, recordGroupEvent, startGroup } from "./order-group-records.js";
 import { submitGroups } from "./testing/group-submit-fixture.js";
 import {
   setupVenue,
@@ -33,6 +33,36 @@ import { fireDishesAtPayment } from "./till-sale.js";
 import { createOpenOrder } from "./working-order-open.js";
 
 describe("per-group submission destinations", () => {
+  it("credits only the waiter when a waiter joins a guest's group", async () => {
+    const { partyId } = await seated(await setupVenue());
+    const credited: string[] = [];
+    const customer = { source: "customer", deviceId: null } as const;
+    const groupId = await inTx(async (tx) => {
+      const id = await startGroup(tx, partyId, "fire", customer, "new_order");
+      const attendance = {
+        at: new Date().toISOString(),
+        recorder: async (_tx: unknown, fact: { personId: string }) => {
+          credited.push(fact.personId);
+        },
+      };
+      await recordGroupEvent(
+        tx,
+        { partyId, groupId: id, kind: "group.submitted", detail: customer },
+        attendance,
+      );
+      await recordGroupEvent(
+        tx,
+        { partyId, groupId: id, kind: "group.joined", actorId: MIA },
+        attendance,
+      );
+      return id;
+    });
+    expect(credited).toEqual([MIA]);
+    expect(await db.select().from(orderGroups).where(eq(orderGroups.id, groupId))).toMatchObject([
+      { submittedByCustomer: true, submittedBy: null, firedBy: null, firedByDeviceId: null },
+    ]);
+  });
+
   it("joins one table group from two bills and two owners without moving earlier charges", async () => {
     const v = await setupVenue();
     const s = await seated(v);

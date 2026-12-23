@@ -373,7 +373,12 @@ CREATE TABLE `order_events` (
         )
       )),
 	CONSTRAINT "order_events_group_ck" CHECK("order_events"."kind" not like 'group.%' or
-        ("order_events"."party_id" is not null and (("order_events"."actor_id" is null) <> ("order_events"."actor_device_id" is null)))),
+        ("order_events"."party_id" is not null and case
+          when json_extract("order_events"."detail", '$.source') is 'customer' then
+            "order_events"."kind" in ('group.submitted', 'group.joined')
+            and "order_events"."actor_id" is null and "order_events"."actor_device_id" is null
+          else ("order_events"."actor_id" is null) <> ("order_events"."actor_device_id" is null)
+        end)),
 	CONSTRAINT "order_events_draft_ck" CHECK("order_events"."kind" not like 'draft.%' or
         ("order_events"."draft_id" is not null and "order_events"."to_person" is not null and (
           "order_events"."actor_id" is not null or
@@ -634,7 +639,8 @@ CREATE TABLE `order_groups` (
 	`fired_at` text,
 	`fired_by` text,
 	`fired_by_device_id` text,
-	`submitted_by` text NOT NULL,
+	`submitted_by` text,
+	`submitted_by_customer` integer DEFAULT false NOT NULL,
 	`remind_at` text,
 	`hold_printed_at` text,
 	`request_kind` text DEFAULT 'new_order' NOT NULL,
@@ -644,6 +650,7 @@ CREATE TABLE `order_groups` (
 	FOREIGN KEY (`fired_by_device_id`) REFERENCES `devices`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`fired_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`submitted_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
+	CONSTRAINT "order_groups_submitter_ck" CHECK("order_groups"."submitted_by_customer" = ("order_groups"."submitted_by" is null)),
 	CONSTRAINT "order_groups_state_ck" CHECK("order_groups"."state" in ('held', 'fired', 'removed')),
 	CONSTRAINT "order_groups_fired_at_ck" CHECK(("order_groups"."state" = 'fired') = ("order_groups"."fired_at" is not null)),
 	CONSTRAINT "order_groups_firer_ck" CHECK("order_groups"."fired_by" is null or "order_groups"."fired_by_device_id" is null)

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "8816d95a-4de8-4be5-a04f-45208f945c9f",
+  "id": "4f736f5a-e474-4dcc-8458-11f6dffcb835",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -2523,7 +2523,7 @@
         },
         "order_events_group_ck": {
           "name": "order_events_group_ck",
-          "value": "\"order_events\".\"kind\" not like 'group.%' or\n        (\"order_events\".\"party_id\" is not null and ((\"order_events\".\"actor_id\" is null) <> (\"order_events\".\"actor_device_id\" is null)))"
+          "value": "\"order_events\".\"kind\" not like 'group.%' or\n        (\"order_events\".\"party_id\" is not null and case\n          when json_extract(\"order_events\".\"detail\", '$.source') is 'customer' then\n            \"order_events\".\"kind\" in ('group.submitted', 'group.joined')\n            and \"order_events\".\"actor_id\" is null and \"order_events\".\"actor_device_id\" is null\n          else (\"order_events\".\"actor_id\" is null) <> (\"order_events\".\"actor_device_id\" is null)\n        end)"
         },
         "order_events_draft_ck": {
           "name": "order_events_draft_ck",
@@ -4209,8 +4209,16 @@
           "name": "submitted_by",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
+        },
+        "submitted_by_customer": {
+          "name": "submitted_by_customer",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         },
         "remind_at": {
           "name": "remind_at",
@@ -4328,6 +4336,10 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {
+        "order_groups_submitter_ck": {
+          "name": "order_groups_submitter_ck",
+          "value": "\"order_groups\".\"submitted_by_customer\" = (\"order_groups\".\"submitted_by\" is null)"
+        },
         "order_groups_state_ck": {
           "name": "order_groups_state_ck",
           "value": "\"order_groups\".\"state\" in ('held', 'fired', 'removed')"
