@@ -1015,7 +1015,7 @@ async function collectionApp() {
     check: vi.fn(async (): Promise<object> => ({ total: "14.00" })),
     send: vi.fn(async (): Promise<object> => ({ orderKey: "key" })),
   };
-  const tableCheck = vi.fn(async () => ({ total: "9.00" }));
+  const tableCheck = vi.fn(async (): Promise<object> => ({ total: "9.00" }));
   let serving = true;
   const make = async (offered?: typeof collection) =>
     createCustomerMenuApp(
@@ -1127,11 +1127,12 @@ it("passes on what a collection check or order answers, and the live times for f
     stop();
     return { orderKey: "key" };
   });
-  expect((await post("orders", collected)).status).toBe(503);
+  const error = { code: "venue.unavailable", params: {} };
+  expect(await (await post("orders", collected)).json()).toEqual({ error });
 });
 
 it("works on two collection checks and two orders at once, and 300 of each a minute", async () => {
-  const { app, collection, post } = await collectionApp();
+  const { app, collection, tableCheck, pass, post } = await collectionApp();
   let time = performance.now();
   const clock = vi.spyOn(performance, "now").mockImplementation(() => time);
   let release!: () => void;
@@ -1140,7 +1141,9 @@ it("works on two collection checks and two orders at once, and 300 of each a min
     release();
     clock.mockRestore();
   });
-  const stalled = Array.from({ length: 2 }, () => post("orders", new ReadableStream()));
+  const stalled = [1, 2].map(() => post("orders", new ReadableStream()));
+  tableCheck.mockReturnValueOnce(held);
+  stalled.push(post("check", basket, { Authorization: "Bearer " + pass }));
   const refusedWith = async (reply: Response, seconds: string) => {
     expect(reply.status).toBe(429);
     expect(await reply.json()).toEqual({ error: { code: "limit.reached", params: {} } });
@@ -1155,8 +1158,10 @@ it("works on two collection checks and two orders at once, and 300 of each a min
     await vi.waitFor(() => expect(work).toHaveBeenCalledTimes(2));
     await refusedWith(await post(path, collected), "1");
     if (path === "check") expect((await ask(app, "/lunch/en")).status).toBe(200);
-    else release();
-    if (path === "orders") await Promise.all(busy);
+    else {
+      release();
+      await Promise.all(busy);
+    }
   }
   for (const path of ["check", "orders"]) {
     for (let i = 2; i < 300; i++) {
@@ -1171,7 +1176,7 @@ it("works on two collection checks and two orders at once, and 300 of each a min
   time += 55000;
   expect((await post("check", collected)).status).toBe(200);
   expect((await post("orders", collected)).status).toBe(200);
-  expect(await Promise.all(stalled)).toHaveLength(2);
+  await Promise.all(stalled);
 }, 15_000);
 
 it("reports only the area's live menu and availability without taking the write lock", async () => {
