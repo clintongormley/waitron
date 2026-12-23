@@ -96,7 +96,8 @@ function inPlaceOf<Lines extends { lines: TillSaleLine[] }>(
 }
 
 /** The lines of a sale that restates nothing: its own, or, for an invoice made from a receipt or
- * invoice after a reopened bill's close corrected it, the lines kept then. */
+ * invoice after a reopened bill's close corrected it, the lines kept then when {@link keptLines}
+ * finds they stand for it. */
 async function ownLines<Lines extends { lines: TillSaleLine[] }>(
   tx: Transaction,
   sale: Sale,
@@ -125,9 +126,9 @@ async function ownLines<Lines extends { lines: TillSaleLine[] }>(
 }
 
 /**
- * The goods lines to print for `invoice` as the corrections `filed` counts, and those of the sales
- * it was made from, leave it: the ones kept with the last of them this box wrote, never the latest
- * dated, as the box's clock can step back. Null, for the paper to be worked out from the filed rows
+ * The goods lines to print for `invoice` as the corrections {@link countedCorrections} selects leave
+ * it: the ones kept with the last of them this box wrote, never the latest dated, as the box's clock
+ * can step back. Null, for the paper to be worked out from the filed rows
  * instead, when that one kept none, kept them in a version not known here, or {@link standsFor}
  * refuses them.
  */
@@ -150,14 +151,16 @@ async function keptLines(tx: Transaction, invoice: Sale, filed: Filed): Promise<
 }
 
 /** The corrections in `versions`, and every one written before `invoice` of a sale it was made
- * from. */
+ * from; for a replacement, before the sale it replaces, which it repeats as issued. */
 const countedCorrections = (invoice: Sale, versions: readonly string[]) =>
   and(
     sql`${sales.id} in (${originalsOf(invoice.id)}
       select c.id from originals o join sales c on ${correctivesOf(sql`c`, sql`o.id`)})`,
     or(
       inArray(sales.id, [...versions]),
-      sql`${sales}.rowid < (select rowid from sales where id = ${invoice.id})`,
+      sql`${sales}.rowid < (select rowid from sales where id = ${
+        invoice.replacesOriginal ? invoice.correctsSaleId : invoice.id
+      })`,
     ),
   );
 

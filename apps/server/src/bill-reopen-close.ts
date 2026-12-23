@@ -163,19 +163,24 @@ export async function closeReopenedBill(
   // While the bill is still open, which is the only status whose revision moves.
   await bumpRevisionKeepingPayment(tx, [billId]);
   // The reopening first: the bill's trigger refuses its status while the reopening is open.
-  await tx
-    .update(billReopenings)
-    .set({
-      closedAt: deps.clock.now().instant.toISOString(),
-      closedBy: operator.personId,
-      closedHow: how,
-      correctiveSaleId,
-      printedLines:
-        change === null || correctiveSaleId === null
-          ? null
-          : await linesToKeep(tx, deps, billId, change, correctiveSaleId),
-    })
-    .where(eq(billReopenings.id, reopening.id));
+  const closed = {
+    closedAt: deps.clock.now().instant.toISOString(),
+    closedBy: operator.personId,
+    closedHow: how,
+    correctiveSaleId,
+  };
+  const close = async (printedLines: KeptBillLines | null) => {
+    await tx
+      .update(billReopenings)
+      .set({ ...closed, printedLines })
+      .where(eq(billReopenings.id, reopening.id));
+  };
+  if (
+    change === null ||
+    correctiveSaleId === null ||
+    !(await closeKeepingLines(tx, deps, billId, change, correctiveSaleId, close))
+  )
+    await close(null);
   await tx
     .update(workingOrders)
     .set({ status: reopening.statusBefore, settledAt: reopening.settledAtBefore })
@@ -527,30 +532,32 @@ export async function ownSaleOf(tx: Transaction, billId: string): Promise<string
   return own!.id;
 }
 
-/** The lines of `change` to keep for the paper of its correction `saleId`; null and logged when that
- * paper would not print them or when building or checking them fails, any writes of theirs undone: a
- * card may already have been charged. */
-async function linesToKeep(
+/** Runs `close` with the lines of `change`, kept beside its correction `saleId`, and answers whether
+ * it did. False, and logged, when {@link correctionPrints} refuses them or when building, checking
+ * or storing them fails, any writes undone: a card may already have been charged. */
+async function closeKeepingLines(
   tx: Transaction,
   deps: Pick<TillSaleDeps, "log">,
   billId: string,
   change: ReopenedBillChange,
   saleId: SaleId,
-): Promise<KeptBillLines | null> {
+  close: (lines: KeptBillLines) => Promise<void>,
+): Promise<boolean> {
   let failure: { error?: string } = {};
   const kept = await withRecoverableWrite(
     tx,
     async () => {
-      const built = await billLinesToKeep(tx, change);
-      return (await correctionPrints(tx, saleId, built)) ? built : null;
+      const lines = await billLinesToKeep(tx, change);
+      if (!(await correctionPrints(tx, saleId, lines))) return false;
+      await close(lines);
+      return true;
     },
     (error) => {
       failure = { error: String(error) };
-      return null;
+      return false;
     },
   );
-  if (kept === null)
-    warnOfClose(deps, "bill.receipt_lines_not_kept", { billId, saleId, ...failure });
+  if (!kept) warnOfClose(deps, "bill.receipt_lines_not_kept", { billId, saleId, ...failure });
   return kept;
 }
 

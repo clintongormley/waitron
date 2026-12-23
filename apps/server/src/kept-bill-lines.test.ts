@@ -112,6 +112,21 @@ async function paper(saleId: string) {
   ]);
 }
 
+/** Runs `act` while the database refuses to set `column` of a reopening. */
+async function refusing(column: "printed_lines" | "closed_at", act: () => Promise<unknown>) {
+  const { db } = corrected.venue;
+  db.run(
+    sql.raw(`create trigger refused_by_test before update on bill_reopenings
+      when new.${column} is not null
+      begin select raise(abort, 'refused by the test'); end`),
+  );
+  try {
+    await act();
+  } finally {
+    db.run(sql`drop trigger refused_by_test`);
+  }
+}
+
 describe("the lines a reopened bill keeps when it closes", () => {
   it("are the dishes still on the bill, each once, as a receipt and as a full invoice print them", async () => {
     const bill = await printed(["Soup", "Sirloin", "Water"]);
@@ -176,6 +191,23 @@ describe("the lines a reopened bill keeps when it closes", () => {
       ).toEqual([{ at: "Calle Fiscal 8, 28001 Madrid" }]);
     },
   );
+
+  it("are none, and logged, when the database refuses to store them after a card is charged, and the bill still closes", async () => {
+    const bill = await printed(["Cake", "Olives", "Coffee"]);
+    await refusing("printed_lines", () => payFor(bill, "Coffee", "reader"));
+
+    expect(await corrections(bill)).toEqual([{ corrects: bill.sale, total: -145, kept: null }]);
+    expect(corrected.logged).toEqual(["bill.receipt_lines_not_kept"]);
+    expect(steps.stateOf(bill)).toEqual({ settled: false, reopened: false });
+  });
+
+  it("do not hide a close the database refuses, which files nothing", async () => {
+    const bill = await printed(["Cake", "Olives", "Coffee"]);
+    await refusing("closed_at", () =>
+      expect(payFor(bill, "Coffee")).rejects.toThrow("refused by the test"),
+    );
+    expect(await corrections(bill)).toEqual([]);
+  });
 });
 
 describe("a corrected receipt prints the lines kept when the bill was closed", () => {
@@ -252,6 +284,55 @@ describe("a corrected receipt prints the lines kept when the bill was closed", (
       ["Cake", "4.95"],
       ["Olives", "3.35"],
     ]);
+  });
+
+  describe("when one of two Olives left the invoice and Figs of the same price joined", () => {
+    const asIssued = [
+      ["Cake", "4.95"],
+      ["Olives", "3.35"],
+      ["Olives", "3.35"],
+    ];
+    const asCorrected = [
+      ["Cake", "4.95"],
+      ["Olives", "3.35"],
+      ["Figs", "3.35"],
+    ];
+
+    async function swapped() {
+      const bill = await printed(["Cake", "Olives", "Olives"], "full");
+      await steps.reopen(bill);
+      await steps.order(bill, one("Figs"));
+      await payFor(bill, "Olives");
+      expect(await paper(await latest(bill))).toEqual(asCorrected);
+      return bill;
+    }
+
+    it("prints a replacement, and a correction of its customer's name, as the invoice was issued", async () => {
+      const bill = await swapped();
+      const replacement = await steps.replace(bill.sale);
+      expect(await paper(replacement)).toEqual(asIssued);
+      expect(await paper(await steps.fixCustomer(replacement))).toEqual(asIssued);
+    });
+
+    it("prints the invoice a changed customer is given after a replacement as corrected", async () => {
+      const bill = await swapped();
+      const invoice = await steps.changeCustomer(await steps.replace(bill.sale));
+      expect(await paper(invoice)).toEqual(asCorrected);
+      expect(await paper(await steps.replace(invoice))).toEqual(asCorrected);
+    });
+  });
+
+  it("prints a correction of a replacement, and the invoice made after it, from the lines kept with it", async () => {
+    const bill = await printed(["Cake", "Olives", "Coffee"], "full");
+    const replacement = await steps.replace(bill.sale);
+    await payFor(bill, "Coffee");
+    const rows = [
+      ["Cake", "4.95"],
+      ["Olives", "3.35"],
+    ];
+    expect(await paper(await latest(bill))).toEqual(rows);
+    expect(await paper(await steps.fixCustomer(replacement))).toEqual(rows);
+    expect(await paper(await steps.changeCustomer(replacement))).toEqual(rows);
   });
 
   it("prices a dish that joined a set menu at its supplement", async () => {
