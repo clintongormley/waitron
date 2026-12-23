@@ -752,19 +752,6 @@ describe("sumupClient sendRefund", () => {
     }
   }
 
-  it.each([
-    [400, { max_refundable_amount: 0 }, true],
-    [422, { errors: [{ reason: "amount_too_high", max_refundable_amount: 0 }] }, true],
-    [400, { max_refundable_amount: 1 }, false],
-    [422, { errors: [{ max_refundable_amount: null }] }, false],
-  ] as const)("distinguishes a zero refund limit in %i %j", async (httpStatus, body, zero) => {
-    const answer = await againstServer(
-      (_req, res) => res.writeHead(httpStatus).end(JSON.stringify(body)),
-      (client) => client.sendRefund({ transactionId: "t", amount: decimal("1.00") }),
-    );
-    expect(answer).toEqual({ httpStatus, ...(zero && { zeroRefundable: true }) });
-  });
-
   describe("temporary balance refusal", () => {
     const detail = "Not enough available balance to perform the operation at the moment";
 

@@ -352,6 +352,5 @@ it("updates each late refund separately on the same order and ignores repeated r
       await recordOnlineIssue(tx, sink, issue, SETTLED);
   });
   const rows = await incidentRows();
-  expect(rows).toHaveLength(3);
-  expect(openRows(rows).map((row) => row.params.payments)).toEqual([[second, returned]]);
+  expect(openRows(rows).map((row) => row.params.payments)).toEqual([[second]]);
 });

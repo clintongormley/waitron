@@ -50,7 +50,16 @@ export async function checkoutFailure(
         and(eq(payments.id, row.id), eq(payments.state, "initiated"), isNull(payments.externalRef)),
       )
       .returning({ id: payments.id });
-    if (saved)
+    if (!saved)
+      await saveLateCharge(
+        tx,
+        { raise: recordIncidentOnce, handle: markIncidentHandled },
+        row.provider,
+        row.paymentRef,
+        error,
+        now,
+      );
+    else
       await recordCaptureMismatch(
         tx,
         { raise: recordIncidentOnce, handle: markIncidentHandled },

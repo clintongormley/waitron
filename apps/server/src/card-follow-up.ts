@@ -28,6 +28,7 @@ export function cardFollowUpJob(
 ): JobDefinition {
   const { getRole, log } = deps;
   let online: Promise<void> | undefined;
+  let guest = new AbortController();
   const settle = async (signal: AbortSignal, kind: "local" | "online") => {
     const { errors, pending, checkoutPending, ...counts } = await steps.settle(signal, kind);
     if (counts.received + counts.failed > 0) log("info", "bill_payment.settled", counts);
@@ -103,7 +104,7 @@ export function cardFollowUpJob(
           const { pending, checkoutPending } = await settle(signal, "local");
           // A slow checkout must leave the runner free for the next reader capture.
           if (checkoutPending && !online && !signal.aborted && getRole() === "primary") {
-            online = settle(signal, "online")
+            online = settle(AbortSignal.any([signal, guest.signal]), "online")
               .then(
                 () => {},
                 (error: unknown) =>
@@ -161,6 +162,11 @@ export function cardFollowUpJob(
 
       if (failures.length > 0) throw new AggregateError(failures, "Card follow-up failed");
       return { nextDueAt };
+    },
+    async onPause() {
+      guest.abort();
+      await online;
+      guest = new AbortController();
     },
     async onStop() {
       await online;

@@ -1,3 +1,4 @@
+import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import {
   cancelItemHttp,
   compWholeBill,
@@ -22,6 +23,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import {
   claimAbandonedCapture,
+  recordFailedRefund,
   CheckoutAmountMismatch,
   payments,
   type PolledPaymentProvider,
@@ -1152,6 +1154,7 @@ it.each(["expired", "cancelled", "expired without retry"] as const)(
       reconcileRemediatedAt: null,
     });
     const other = (await rows()).filter((row) => row.paymentRef !== paymentRef);
+    expect(await claim({ ...verified, externalRef: randomUUID() })).toBeUndefined();
     expect(await claim({ ...verified, checkoutId: randomUUID() })).toBeUndefined();
     expect(await claim({ ...verified, amount: decimal("25.00") })).toBeUndefined();
     const claimed = await Promise.all([claim(), claim()]);
@@ -1176,5 +1179,36 @@ it.each(["expired", "cancelled", "expired without retry"] as const)(
       expect(await order()).toMatchObject([{ status: "abandoned" }]);
     }
     expect(fiscalRecordCount(venue, workingOrderId)).toBe(release === "expired" ? 1 : 0);
+    if (release === "expired") {
+      await inTx(venue, (tx) => recordFailedRefund(tx, verified));
+      const manager = await managementPayments(venue, now.toISOString());
+      const list = await manager("/management-api/payments/abandoned-refunds", undefined, "GET");
+      expect(list.json).toEqual([]);
+      expect((await reopenInPlace(venue, workingOrderId)).status).toBe(200);
+    }
   },
 );
+
+it("records the wrong amount on return after release", async () => {
+  const { reserve, deps, workingOrderId } = await customerOrder();
+  const { paymentRef } = await reserve();
+  const checkoutId = randomUUID();
+  const externalRef = randomUUID();
+  const lookup = vi
+    .fn()
+    .mockResolvedValueOnce({ state: "expired", checkoutId })
+    .mockRejectedValueOnce(
+      new CheckoutAmountMismatch(checkoutId, externalRef, decimal("30.00"), "EUR"),
+    );
+  const provider = { provider: "sumup", lookup, initiate: vi.fn(), cancel: vi.fn() };
+  const loop = { ...deps, cfg: venue.cfg };
+  const check = () => refreshOnlinePayment(loop, provider, workingOrderId, paymentRef, "return");
+  expect(await check()).toBe("cancelled");
+  expect(await check()).toBe("cancelled");
+  expect(
+    await venue.db.select().from(payments).where(eq(payments.paymentRef, paymentRef)),
+  ).toMatchObject([{ state: "failed", checkoutId, externalRef }]);
+  expect(
+    await venue.db.select().from(incidents).where(eq(incidents.code, "payment.capture_mismatch")),
+  ).toMatchObject([{ params: { payments: [{ paymentRef, externalRef }] } }]);
+});

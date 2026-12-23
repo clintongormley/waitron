@@ -1591,27 +1591,29 @@ export const ALERT_WORDS: Readonly<
         "gl-ES": "cobrouse tarde e devolvéronse os cartos.",
       },
       refused: {
-        en: "was charged late and SumUp refused the refund.",
-        es: "se cobró tarde y SumUp rechazó la devolución.",
-        "ca-ES": "es va cobrar tard i SumUp ha rebutjat la devolució.",
-        "ca-ES-valencia": "es va cobrar tard i SumUp ha rebutjat la devolució.",
-        "gl-ES": "cobrouse tarde e SumUp rexeitou a devolución.",
+        en: "needs a refund in SumUp for {amount:money} ({externalRef}).",
+        es: "requiere una devolución en SumUp de {amount:money} ({externalRef}).",
+        "ca-ES": "necessita una devolució a SumUp de {amount:money} ({externalRef}).",
+        "ca-ES-valencia": "necessita una devolució a SumUp de {amount:money} ({externalRef}).",
+        "gl-ES": "precisa unha devolución en SumUp de {amount:money} ({externalRef}).",
       },
       overdue: {
-        en: "has waited an hour for refund confirmation. Check SumUp.",
-        es: "lleva una hora sin confirmación de la devolución. Consulta SumUp.",
-        "ca-ES": "fa una hora que espera la confirmació de la devolució. Consulta SumUp.",
-        "ca-ES-valencia": "fa una hora que espera la confirmació de la devolució. Consulta SumUp.",
-        "gl-ES": "leva unha hora sen confirmación da devolución. Consulta SumUp.",
+        en: "has no refund confirmation after an hour. Check {amount:money} ({externalRef}) in SumUp.",
+        es: "lleva una hora sin confirmación de la devolución. Comprueba {amount:money} ({externalRef}) en SumUp.",
+        "ca-ES":
+          "fa una hora que espera la confirmació de la devolució. Comprova {amount:money} ({externalRef}) a SumUp.",
+        "ca-ES-valencia":
+          "fa una hora que espera la confirmació de la devolució. Comprova {amount:money} ({externalRef}) a SumUp.",
+        "gl-ES":
+          "leva unha hora sen confirmación da devolución. Comproba {amount:money} ({externalRef}) en SumUp.",
       },
       unconfirmed: {
-        en: "was charged late and the box keeps checking whether SumUp refunded the money.",
-        es: "se cobró tarde y el servidor sigue comprobando si SumUp ha devuelto el dinero.",
-        "ca-ES":
-          "es va cobrar tard i el servidor continua comprovant si SumUp ha tornat els diners.",
+        en: "was charged late. The box checks the refund at reconciliation.",
+        es: "se cobró tarde. El servidor comprueba la devolución al conciliar los pagos.",
+        "ca-ES": "es va cobrar tard. El servidor comprova la devolució en conciliar els pagaments.",
         "ca-ES-valencia":
-          "es va cobrar tard i el servidor continua comprovant si SumUp ha tornat els diners.",
-        "gl-ES": "cobrouse tarde e o servidor segue a comprobar se SumUp devolveu os cartos.",
+          "es va cobrar tard. El servidor comprova la devolució en conciliar els pagaments.",
+        "gl-ES": "cobrouse tarde. O servidor comproba a devolución ao conciliar os pagamentos.",
       },
     },
     otherwise: {

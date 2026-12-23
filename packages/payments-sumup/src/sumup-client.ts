@@ -123,7 +123,7 @@ const unpairFailed = (reason: string) =>
 async function refundRefusalReason(
   response: Response,
   controller: AbortController,
-): Promise<{ reason?: RefundRefusalReason; zeroRefundable?: true } | undefined> {
+): Promise<RefundRefusalReason | undefined> {
   const { signal } = controller;
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -138,9 +138,7 @@ async function refundRefusalReason(
       timer = setTimeout(() => controller.abort(), 2_000);
     });
     const owned = reader;
-    const read = async (): Promise<
-      { reason?: RefundRefusalReason; zeroRefundable?: true } | undefined
-    > => {
+    const read = async (): Promise<RefundRefusalReason | undefined> => {
       const decoder = new TextDecoder("utf-8", { fatal: true });
       let bytes = 0;
       let text = "";
@@ -153,20 +151,13 @@ async function refundRefusalReason(
       }
       text += decoder.decode();
       const problem: unknown = JSON.parse(text);
-      if (!problem || typeof problem !== "object" || Array.isArray(problem)) return;
-      if (response.status === 409)
-        return "detail" in problem &&
-          problem.detail === "Not enough available balance to perform the operation at the moment"
-          ? { reason: "provider_balance_unavailable" }
-          : undefined;
-      const errors = "errors" in problem ? problem.errors : undefined;
-      const limit =
-        "max_refundable_amount" in problem
-          ? problem.max_refundable_amount
-          : Array.isArray(errors) && errors.length === 1
-            ? errors[0]?.max_refundable_amount
-            : undefined;
-      return limit === 0 ? { zeroRefundable: true } : undefined;
+      return problem !== null &&
+        typeof problem === "object" &&
+        !Array.isArray(problem) &&
+        (problem as { detail?: unknown }).detail ===
+          "Not enough available balance to perform the operation at the moment"
+        ? "provider_balance_unavailable"
+        : undefined;
     };
     return await Promise.race([read(), stopped]);
   } catch {
@@ -379,13 +370,10 @@ export function sumupClient(
           { amount: toMinorUnits(p.amount) },
         );
         // Keep the known status if its optional explanation cannot be read.
-        if ([400, 409, 422].includes(response.status))
-          return {
-            httpStatus: response.status,
-            ...(await refundRefusalReason(response, controller)),
-          };
-        void response.body?.cancel().catch(() => undefined);
-        return { httpStatus: response.status };
+        const reason =
+          response.status === 409 ? await refundRefusalReason(response, controller) : undefined;
+        if (response.status !== 409) void response.body?.cancel().catch(() => undefined);
+        return { httpStatus: response.status, ...(reason === undefined ? {} : { reason }) };
       } finally {
         clearTimeout(timer);
       }

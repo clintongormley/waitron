@@ -1,8 +1,10 @@
+import { recordCaptureMismatch } from "./capture-mismatch.js";
+import { CheckoutAmountMismatch } from "./provider.js";
 import { incidents, workingOrders } from "@waitron/db";
 import { payments } from "./schema/payments.js";
 import { eq, and, isNull } from "drizzle-orm";
 import { readVenueClock, type Transaction } from "@waitron/db";
-import { AppError, businessDayAt, jobOrigin } from "@waitron/shared";
+import { AppError, businessDayAt, centsToDecimal, jobOrigin } from "@waitron/shared";
 import type { Origin } from "@waitron/shared";
 import "./errors.js";
 import { listOpenHolds } from "./holds.js";
@@ -129,9 +131,11 @@ export async function recordOnlineIssue(
   const open = rows.find((row) => row.acknowledgedAt === null);
   const payments = open ? entries(open).filter((item) => !sameIssue(item)) : [];
   if (open) await sink.handle(tx, { id: open.id, personId: null, handledAt: now });
+  if (issue.outcome !== "confirmed") payments.push(issue);
+  if (!payments.length) return;
   await sink.raise(tx, {
     origin: PAYMENT_CHECK,
-    error: new AppError(ONLINE, { payments: [...payments, issue] }),
+    error: new AppError(ONLINE, { payments }),
     severity: "error",
     detectedAt: now,
   });
@@ -160,8 +164,24 @@ export async function saveLateCharge(
         isNull(payments.externalRef),
       ),
     )
-    .returning({ workingOrderId: payments.workingOrderId });
+    .returning({ workingOrderId: payments.workingOrderId, requested: payments.amount });
   if (late) {
+    if (result instanceof CheckoutAmountMismatch) {
+      await recordCaptureMismatch(
+        tx,
+        sink,
+        {
+          provider,
+          paymentRef,
+          workingOrderId: late.workingOrderId,
+          externalRef: result.externalRef,
+          requestedAmount: centsToDecimal(late.requested),
+          reportedAmount: result.amount,
+        },
+        now,
+      );
+      return;
+    }
     const [order] = await tx
       .select({ orderNumber: workingOrders.orderNumber })
       .from(workingOrders)
@@ -169,7 +189,12 @@ export async function saveLateCharge(
     await recordOnlineIssue(
       tx,
       sink,
-      { ...late, orderNumber: order!.orderNumber, paymentRef, outcome: "unconfirmed" },
+      {
+        workingOrderId: late.workingOrderId,
+        orderNumber: order!.orderNumber,
+        paymentRef,
+        outcome: "unconfirmed",
+      },
       now,
     );
   }

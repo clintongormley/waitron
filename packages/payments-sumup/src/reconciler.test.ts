@@ -5,6 +5,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { decimal, deviceOrigin } from "@waitron/shared";
 import {
   PAYMENTS_MIGRATIONS,
+  CheckoutAmountMismatch,
   insertCapturedPayment,
   insertInitiated,
   insertFailedPayment,
@@ -1162,8 +1163,9 @@ it.each([
   "refused",
   "already returned",
   "lookup unavailable",
-  "three sends",
-  "zero remaining",
+  "wrong page amount",
+  "wrong foreign ID",
+  "partial",
   "crash before sending",
   "wrong checkout",
   "wrong transaction",
@@ -1198,10 +1200,13 @@ it.each([
       hosted: { lookup, initiate: vi.fn(), cancel: vi.fn(), provider: "sumup" },
     });
     const amount = decimal("10.00");
-    const timestamp = now.toISOString();
+    if (scenario === "lost reply")
+      await suite.db.execute(sql`update working_orders set status='abandoned'`);
+    const timestamp = period.from.toISOString();
     const returned = { id: "refund", status: "REFUNDED", amount, timestamp };
     const charge = {
       id: "charge",
+      ...(scenario === "wrong foreign ID" && { foreignTransactionId: "other" }),
       status: "SUCCESSFUL",
       amount: scenario === "wrong amount" ? decimal("11.00") : amount,
       currency: "EUR",
@@ -1236,44 +1241,37 @@ it.each([
       expect(alerts()).toEqual([{ outcome: "unconfirmed" }]);
       expect(client.sendRefundCalls).toEqual([]);
     }
+    if (scenario === "wrong page amount") {
+      lookup.mockRejectedValue(
+        new CheckoutAmountMismatch("page", "charge", decimal("12.00"), "EUR"),
+      );
+      await sweep();
+      expect(suite.db.all(sql`select external_ref from payments`)).toEqual([
+        { external_ref: "charge" },
+      ]);
+      expect(suite.db.all(sql`select code from incidents`)).toEqual([
+        { code: "payment.capture_mismatch" },
+      ]);
+    }
+    if (scenario === "partial") charge.refundEvents.push({ ...returned, amount: decimal("4.00") });
     if (scenario === "crash before sending") {
       await suite.db.execute(sql`update payments set state='captured', external_ref='charge',
-        settled_at=${timestamp}, updated_at=${timestamp}, reconcile_remediated_at=${timestamp}`);
-      await sweep(9);
+        settled_at=${timestamp}, reconcile_remediated_at=${now.toISOString()}`);
+      await sweep(59);
+      expect(alerts()).toEqual([]);
+      await sweep(60);
       expect(client.sendRefundCalls).toEqual([]);
-      await Promise.all([sweep(10), sweep(10)]);
-      expect(client.sendRefundCalls).toEqual([{ transactionId: "charge", amount }]);
+      expect(alerts()).toEqual([{ outcome: "overdue" }]);
       return;
     }
-    if (scenario === "three sends" || scenario === "zero remaining") {
-      const first = await sweep();
-      expect(first.resweepAfter).toEqual(new Date("2026-07-25T00:10:00Z"));
-      await sweep(9);
-      expect(client.sendRefundCalls).toHaveLength(1);
-      const send = vi.spyOn(client, "sendRefund");
-      if (scenario === "zero remaining") {
-        const exhausted = { httpStatus: 400, zeroRefundable: true };
-        send.mockResolvedValue(exhausted);
-        await sweep(10);
-        expect(send).toHaveBeenCalledOnce();
-      } else {
-        await Promise.all([sweep(10), sweep(10)]);
-        await sweep(19);
-        expect(send).toHaveBeenCalledOnce();
-        await sweep(60);
-        expect(alerts()).toEqual([{ outcome: "overdue" }]);
-        expect(send).toHaveBeenCalledTimes(2);
-        charge.refundEvents.push(returned);
-      }
-      await sweep(70);
-      expect(alerts()).toEqual([{ outcome: "confirmed" }]);
-      expect(suite.db.all(sql`select amount,state from payment_refunds`)).toEqual([
-        { amount: 1000, state: "succeeded" },
-      ]);
-      return;
-    }
-    await Promise.all([sweep(), sweep()]);
-    if (scenario.startsWith("wrong") || scenario === "paused") {
+    const results = await Promise.all([sweep(), sweep()]);
+    if (scenario === "lost reply")
+      expect(results.map((r) => r.resweepAfter)).toContainEqual(new Date("2026-07-25T01:00:00Z"));
+    const details = () =>
+      suite.db.all(sql`select json_extract(params,'$.payments[0].externalRef') as ref,
+      json_extract(params,'$.payments[0].amount') as amount from incidents where acknowledged_at is null`);
+    if (scenario === "partial") expect(details()).toEqual([{ ref: "charge", amount: "6.00" }]);
+    if (scenario.startsWith("wrong") || scenario === "paused" || scenario === "partial") {
       expect(lookup).toHaveBeenCalledWith({
         paymentRef: "guest",
         checkoutId: "page",
@@ -1286,26 +1284,37 @@ it.each([
     }
     const sends = scenario === "already returned" ? [] : [{ transactionId: "charge", amount }];
     expect(client.sendRefundCalls).toEqual(sends);
-    const outcome =
-      scenario === "refused"
-        ? "refused"
-        : scenario === "already returned"
-          ? "confirmed"
-          : "unconfirmed";
-    expect(alerts()).toEqual([{ outcome }]);
-    await sweep();
-    if (scenario === "refused") await sweep(60);
-    if (scenario === "lost reply" || scenario === "lookup unavailable")
-      charge.refundEvents.push(returned);
-    await sweep();
-    await sweep();
-    expect(client.sendRefundCalls).toEqual(sends);
-    expect(alerts()).toEqual([{ outcome: scenario === "refused" ? "refused" : "confirmed" }]);
-    expect(suite.db.all(sql`select state,external_ref from payments`)).toEqual([
-      { state: scenario === "refused" ? "captured" : "refunded", external_ref: "charge" },
-    ]);
-    expect(suite.db.all(sql`select amount from payment_refunds where state='succeeded'`)).toEqual(
-      scenario === "refused" ? [] : [{ amount: 1000 }],
+    expect(alerts()).toEqual(
+      scenario === "already returned"
+        ? []
+        : [{ outcome: scenario === "refused" ? "refused" : "unconfirmed" }],
     );
+    if (scenario === "lost reply") {
+      expect((await sweep(59)).orphan).toEqual([]);
+      expect(alerts()).toEqual([{ outcome: "unconfirmed" }]);
+      await sweep(60);
+      expect(alerts()).toEqual([{ outcome: "overdue" }]);
+    }
+    if (scenario === "refused") {
+      expect(details()).toEqual([{ ref: "charge", amount: "10.00" }]);
+      await sweep(60);
+      expect(alerts()).toEqual([{ outcome: "refused" }]);
+    }
+    if (scenario === "lookup unavailable") {
+      charge.refundEvents.push({ ...returned, id: "failed", status: "FAILED" });
+      await sweep(1);
+      expect(alerts()).toEqual([{ outcome: "refused" }]);
+    }
+    if (scenario !== "already returned") charge.refundEvents.push(returned);
+    await sweep(70);
+    await sweep(80);
+    expect(client.sendRefundCalls).toEqual(sends);
+    expect(alerts()).toEqual([]);
+    expect(suite.db.all(sql`select state,external_ref from payments`)).toEqual([
+      { state: "refunded", external_ref: "charge" },
+    ]);
+    expect(suite.db.all(sql`select amount from payment_refunds where state='succeeded'`)).toEqual([
+      { amount: 1000 },
+    ]);
   },
 );

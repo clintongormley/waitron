@@ -29,6 +29,7 @@ export interface JobDefinition {
   readonly backoff: { readonly firstMs: number; readonly maxMs: number };
   readonly firstPassAfterMs?: number;
   readonly ownFailureAlert?: string;
+  onPause?(): Promise<void>;
   onStop?(): Promise<void>;
 }
 export interface ServiceDefinition {
@@ -355,7 +356,11 @@ export function createJobRunner(deps: {
     pauseJobs(except = []) {
       paused = except;
       return {
-        settled: Promise.allSettled([...jobs.values()].map((job) => job.pass)).then(() => {}),
+        settled: Promise.allSettled(
+          [...jobs.values()].map((job) =>
+            Promise.resolve(job.pass).finally(() => job.definition.onPause?.()),
+          ),
+        ).then(() => {}),
         resume() {
           paused = null;
           for (const job of jobs.values()) job.role.abort();

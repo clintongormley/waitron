@@ -808,6 +808,7 @@ export async function listReconcilable(
       and(
         eq(payments.provider, provider),
         eq(payments.state, "captured"),
+        or(ne(payments.source, "customer"), isNull(payments.reconcileRemediatedAt)),
         gte(payments.settledAt, from),
         lt(payments.settledAt, to),
       ),
@@ -839,6 +840,7 @@ export async function listAbandonedRefundOutcomes(
   provider: string,
   paymentRef?: string,
   openOnly = false,
+  scope?: "orders",
 ) {
   const rows = await tx
     .selectDistinct({
@@ -861,6 +863,7 @@ export async function listAbandonedRefundOutcomes(
       and(
         eq(payments.provider, provider),
         isNotNull(payments.reconcileRemediatedAt),
+        scope === "orders" ? ne(payments.source, "customer") : undefined,
         paymentRef === undefined ? undefined : eq(payments.paymentRef, paymentRef),
         openOnly ? and(ne(payments.state, "refunded"), isNull(paymentRefunds.id)) : undefined,
       ),
@@ -1121,7 +1124,7 @@ export async function claimAbandonedCapture(
       externalRef: params.externalRef,
       settledAt: params.settledAt.toISOString(),
       reconcileRemediatedAt: params.at.toISOString(),
-      updatedAt: params.checkoutId ? params.at.toISOString() : nowIso(),
+      updatedAt: nowIso(),
     })
     .where(
       claimableAbandonedCapture(

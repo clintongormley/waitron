@@ -102,7 +102,7 @@ export interface SumUpClient {
   sendRefund(params: {
     transactionId: string;
     amount: Decimal;
-  }): Promise<{ httpStatus: number; reason?: RefundRefusalReason; zeroRefundable?: true }>;
+  }): Promise<{ httpStatus: number; reason?: RefundRefusalReason }>;
   /** Every reader paired to the merchant account. */
   listReaders(): Promise<(SumUpReader & { name: string })[]>;
   /** Completes pairing for a reader already showing a pairing code on its screen (Connections →

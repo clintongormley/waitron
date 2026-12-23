@@ -2331,17 +2331,19 @@ it("tells managers which late refunds went through and which the box is still ch
     {
       payments: [
         { orderNumber: 12, outcome: "confirmed" },
-        { orderNumber: 13, outcome: "refused" },
+        { orderNumber: 13, outcome: "refused", amount: "10.00", externalRef: "TX-15" },
         { orderNumber: 14, outcome: "unconfirmed" },
-        { orderNumber: 15, outcome: "overdue" },
+        { orderNumber: 15, outcome: "overdue", amount: "10.00", externalRef: "TX-15" },
       ],
     },
     "en",
   );
   expect(message).toContain("Order 12 was charged late and the money was refunded.");
-  expect(message).toContain("Order 13 was charged late and SumUp refused the refund.");
-  expect(message).toContain("Order 15 has waited an hour for refund confirmation. Check SumUp.");
+  expect(message).toContain("Order 13 needs a refund in SumUp for €10.00 (TX-15).");
   expect(message).toContain(
-    "Order 14 was charged late and the box keeps checking whether SumUp refunded the money.",
+    "Order 15 has no refund confirmation after an hour. Check €10.00 (TX-15) in SumUp.",
+  );
+  expect(message).toContain(
+    "Order 14 was charged late. The box checks the refund at reconciliation.",
   );
 });
