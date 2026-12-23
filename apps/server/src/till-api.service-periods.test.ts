@@ -33,6 +33,7 @@ import { computeDailyClose } from "@waitron/reporting";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedActivityActor } from "@waitron/db/testing/seed.js";
 import {
+  setProductVariants,
   addMember,
   addProducts,
   addProductToMenu,
@@ -456,6 +457,61 @@ describe("ordering uses period membership while browsing follows the timetable",
     expect(held.status).toBe(200);
     expect(await withTransaction(suite.db, (tx) => linesOf(tx, held.id))).toMatchObject([
       { menuName: "Midday menu", menuVersionId: v.versions["Midday menu"], unitPriceGross: 400 },
+    ]);
+  });
+
+  it("uses the main price only for sizes published on the main menu", async () => {
+    const v = await setupVenue({ timetable: true });
+    at(MONDAY_13_00);
+    const lines = await withTransaction(suite.db, async (tx) => {
+      const { id: productId } = await createProduct(tx, {
+        name: "Tea",
+        categoryId: null,
+        pricingUnit: "each",
+        unitPrice: "1.00",
+      });
+      const main = v.menus["Midday menu"];
+      const staff = v.menus["Coffee menu"];
+      const cup = {
+        name: "Cup",
+        customerName: null,
+        kitchenName: null,
+        image: null,
+        unitPrice: "3.00",
+        available: true,
+      };
+      await addProductToMenu(tx, { menuId: main, productId });
+      const [shared] = await setProductVariants(tx, productId, [cup], SIGNED_IN_TILL_LOCALE);
+      await publishWorkingMenu(tx, main);
+      const { id: menuItemId } = await addProductToMenu(tx, { menuId: staff, productId });
+      const sizes = await setProductVariants(
+        tx,
+        productId,
+        [
+          { ...cup, id: shared!.id, unitPrice: "2.00" },
+          { ...cup, name: "Pot", unitPrice: "5.00" },
+        ],
+        SIGNED_IN_TILL_LOCALE,
+      );
+      const menuVersionId = await publishWorkingMenu(tx, staff);
+      return sizes.map(({ id: variantId }) => ({
+        menuItemId,
+        menuVersionId,
+        variantId,
+        quantity: "1",
+      }));
+    });
+    const id = randomUUID();
+    const held = await sendAsTill(v, "POST", "/api/working-orders", {
+      id,
+      dining: "eat_in",
+      zoneId: v.barZone,
+      lines,
+    });
+    expect(held.status).toBe(200);
+    expect(await withTransaction(suite.db, (tx) => linesOf(tx, id))).toMatchObject([
+      { menuName: "Midday menu", unitPriceGross: 300 },
+      { menuName: "Coffee menu", unitPriceGross: 500 },
     ]);
   });
 
