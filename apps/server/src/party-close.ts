@@ -39,6 +39,11 @@ export async function leaveForClearing(
   at: string,
 ): Promise<void> {
   await leaveTables(tx, tableIds, at);
+  if (tableIds.length === 0) return;
+  await tx
+    .update(diningTables)
+    .set({ callingAt: null, onMyWayAt: null })
+    .where(inArray(diningTables.id, [...tableIds]));
   const clearing = await VENUE_SERVICE.readTablesNeedingClearing(tx, tableIds);
   if (clearing.size === 0) return;
   await tx

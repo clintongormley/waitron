@@ -1707,6 +1707,7 @@ it("exchanges a code and refreshes only the current party summary without taking
   expect(current.headers.get("cache-control")).toBe("no-store");
   expect(await current.json()).toEqual({
     ...table,
+    call: "none",
     ordering: { state: "outside_hours", bookedFor: null },
     askGuests: false,
     billRequested: true,
@@ -1809,12 +1810,20 @@ async function callFixture() {
       menuId: menu.id,
       staffMenuIds: [],
     });
+    const dinner = await saveMenuPeriod(tx, zone.departmentId, {
+      name: "Dinner",
+      menuId: (await createMenu(tx, { name: "Dinner" })).id,
+      staffMenuIds: [],
+    });
     await replaceMenuWeek(
       tx,
       zone.departmentId,
       Array.from({ length: 7 }, (_, weekday) => ({
         weekday,
-        slots: [{ periodId: id, startsAt: "11:00", endsAt: "15:00" }],
+        slots: [
+          { periodId: id, startsAt: "11:00", endsAt: "15:00" },
+          { periodId: dinner.id, startsAt: "17:00", endsAt: "19:00" },
+        ],
       })),
       at,
       1,
@@ -1857,6 +1866,7 @@ async function callFixture() {
   return {
     db,
     call,
+    zoneId: zone.id,
     start,
     origin,
     openedBy,
@@ -1931,6 +1941,39 @@ it("offers guest calls again two minutes after staff answer and stops outside ho
     table: { call: "not_offered" },
   });
   expect((await db.select().from(diningTables)).every((t) => t.callingAt === null)).toBe(true);
+});
+
+it("keeps calls and bill requests available after lunch only while the seated party's area is open", async () => {
+  const { db, call, start, openedBy, advance, zoneId } = await callFixture();
+  const partyId = "party";
+  await db.insert(parties).values({ id: partyId, openedBy });
+  await db
+    .insert(partyTables)
+    .values({ tableId: "Window", partyId, joinedAt: start.toISOString() });
+  await seedWorkingOrder(db, { id: "open", partyId, billNumber: 1 });
+  await withTransaction(db, (tx) =>
+    replaceZoneClosedWeek(
+      tx,
+      zoneId,
+      Array.from({ length: 7 }, (_, weekday) => ({
+        weekday,
+        ranges: [{ startsAt: "17:00", endsAt: "18:00" }],
+      })),
+      1,
+      start,
+    ),
+  );
+  advance(3 * 3600000);
+  expect(await (await call("waiter", "open")).json()).toMatchObject({
+    table: { call: "calling", ordering: { state: "outside_hours" } },
+  });
+  expect(await (await call("bill", "open")).json()).toMatchObject({
+    table: { billRequested: true },
+  });
+  advance(4 * 3600000);
+  expect(await (await call("waiter", "open")).json()).toMatchObject({
+    table: { call: "not_offered" },
+  });
 });
 
 it("guest calls request the bill once and still reach a waiter after payment", async () => {

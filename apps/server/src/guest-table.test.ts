@@ -29,6 +29,7 @@ beforeEach(async () => {
 
 it("keeps the menu available and distinguishes seating, service hours and clearing", async () => {
   const db = suite.db;
+  await seedVenue(db);
   expect(await read()).toMatchObject({
     place: "room",
     table: { name: "Window", area: "Dining room" },
