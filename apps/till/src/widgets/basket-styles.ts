@@ -295,8 +295,9 @@ export const basketStyles = [
       :host([line-details]) .option:has([data-cancel-extra]) .name {
         grid-column: 1;
       }
-      :host([line-details]) .option:has([data-cancel-extra]) .option-total {
+      :host([line-details]) .option [data-cancel-extra] {
         grid-column: 2;
+        grid-row: 1;
       }
       :host([line-details]) .line .qty {
         grid-column: 1 / 3;

@@ -616,6 +616,11 @@ describe("till-basket: a stored counter order", () => {
       const button = cross.getBoundingClientRect();
       expect(button.top, String(width)).toBeLessThan(name.bottom);
       expect(button.bottom).toBeGreaterThan(name.top);
+      const price = option.querySelector(".option-total")!.getBoundingClientRect();
+      expect(price.right).toBeCloseTo(
+        rows(el)[2]!.querySelector(".line-total")!.getBoundingClientRect().right,
+      );
+      expect(button.right <= price.left || price.right <= button.left).toBe(true);
     }
     cross.click();
 
