@@ -28,6 +28,20 @@ import { productMedia, productMediaFrame, productMediaStyles } from "./product-m
 import { swatchPartStyles } from "./swatch-styles.js";
 import { folderFrame, menuTreeCell, menuTreeStyles } from "./menu-tree-presentation.js";
 
+export function offerPrice(
+  offer: MenuDocument["offers"][string],
+  languages: ContentLanguages,
+  variant?: FrozenOfferVariant,
+) {
+  const item = variant ?? offer;
+  const locale = currentLocale();
+  const unit =
+    item.unit && item.unit.id !== EACH_UNIT_ID
+      ? unitPresentation(item.unit, locale, languages).abbreviation
+      : "";
+  return tilePrice(item.unitPrice, variant ? [] : offer.variants, unit, locale);
+}
+
 type Row = {
   key: string;
   parentKey: string | null;
@@ -310,21 +324,15 @@ export class MenuDocumentTree extends LitElement {
           editable: false,
           busy: false,
         });
-    const locale = currentLocale();
-    const item = variant ?? offer;
-    const unit =
-      item?.unit && item.unit.id !== EACH_UNIT_ID
-        ? unitPresentation(item.unit, locale, this.languages).abbreviation
-        : "";
     const disputed = this.clashes.some(
       ({ productId, variantId }) =>
         productId === offer?.productId && (variant === undefined || variantId === variant.id),
     );
     const price = disputed
       ? t("menu_preview.price_clash")
-      : item
-        ? tilePrice(item.unitPrice, variant ? [] : offer!.variants, unit, locale)
-        : set && formatMoney(set.terms.price, locale);
+      : offer
+        ? offerPrice(offer, this.languages, variant)
+        : set && formatMoney(set.terms.price, currentLocale());
     return html`<span part="preview-row"
       >${menuTreeCell(folder ? "section" : "product", media, stack)}
       ${price ? html`<span part=${disputed ? "preview-price price-clash" : "preview-price"} data-test="price">${price}</span>` : nothing}
