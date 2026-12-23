@@ -630,6 +630,7 @@ it("saves the invoice before Defer and keeps the invoice bar off An amount", asy
   payDialog.addEventListener("bill-pay-deferred", defer);
   await userEvent.click(segmentedButton(root, ways, "email")!);
   await userEvent.fill(address(root)!.shadowRoot!.querySelector("input")!, "guest@example.org");
+  pastEarlyPress();
   await userEvent.click(root.querySelector<HTMLElement>("[data-pay-deferred]")!);
   await vi.waitFor(() => expect(defer).toHaveBeenCalledOnce());
   expect(saveInvoice).toHaveBeenCalledWith("guest@example.org");
