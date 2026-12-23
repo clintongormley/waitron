@@ -62,10 +62,13 @@ export interface CloudInstallationState {
   pending?: Pending;
   unavailable: boolean;
   revoked: boolean;
+  /** Cloud's answer to a real box that another box has connected in its place. */
+  replaced?: true;
 }
 export interface CloudInstallationStatus {
   state: "pending" | "active" | "unavailable" | "revoked";
   emergencyChartUnconfirmed?: true;
+  replaced?: true;
   demoExpired?: true;
   revision: number;
   lastContactAt: string | null;
@@ -213,6 +216,8 @@ export function readCloudInstallation(
   const result: CloudInstallationState = { unavailable: value.unavailable, revoked: value.revoked };
   if (result.revoked && value.emergencyChartUnconfirmed === true)
     result.emergencyChartUnconfirmed = true;
+  if (result.revoked && state.environment === "production" && value.replaced === true)
+    result.replaced = true;
   if (value.tunnelConflict !== undefined) {
     if (value.tunnelConflict !== true) unavailable();
     result.tunnelConflict = true;
@@ -263,6 +268,7 @@ export function projectCloudInstallation(
               ? "unavailable"
               : "active",
     ...(c?.revoked && c.emergencyChartUnconfirmed ? { emergencyChartUnconfirmed: true } : {}),
+    ...(c?.replaced ? { replaced: true } : {}),
     ...(expired ? { demoExpired: true } : {}),
     revision: v?.revision ?? 0,
     lastContactAt: v?.lastContactAt ?? null,
@@ -466,11 +472,17 @@ export function installationClient<T extends CloudInstallationCredentials>(
           if (value.error === "permission_denied") throw new AppError("cloud.tunnel_refused", {});
         }
         if (response.status === 403 && object(value) && value.error === "revoked") {
+          if (state.environment === "production" && p.action === "tunnel-provision") {
+            // Only a lifecycle answer says whether another box took this one's place.
+            delete c.lease;
+            unavailable();
+          }
           if (state.environment === "test" && onEmergencyChart && "emergencyChart" in value) {
             // The retired lease is unusable while a failed local write awaits a retry.
             delete c.lease;
             if (!(await onEmergencyChart(value.emergencyChart))) c.emergencyChartUnconfirmed = true;
           }
+          if (state.environment === "production" && value.wentLive === true) c.replaced = true;
           markRevoked(c);
           await save(state);
           return;
