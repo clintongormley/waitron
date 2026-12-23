@@ -636,7 +636,8 @@ follows the page language. Set `readError` with the failure message and a retry
 callback that returns the read, so Try again stays busy and keyboard focus moves on as for
 `firstReadNotice`. Set `unreachable: true` when you know the box could not be reached. The notice floats over
 dimmed rows below their sortable headings, inside the table's frame, or takes the place of the empty message.
-With a `row-refusal` showing, the refusal comes first and the notice sits under it, 8 px apart.
+With rows, the notice sits 8 px below a `row-refusal`. Without rows, the refusal floats 8 px
+below the notice so you can still press Try again.
 Use `errorMessage` for a plain error that
 takes priority over `readError`. Use `emptyReadMessage` for the empty list sentence.
 
@@ -1227,8 +1228,9 @@ What each element sends, and what its code does not show at a glance:
   those open, the earliest opened first: a modal step sheet as the `wt-dialog` it draws, and an
   action menu drawn as a bottom sheet once.
 - `wt-data-table`: `wt-search-change` — `{ value }` from its built-in search. Put the floating refusal
-  in `row-refusal`; the table places it 4 px below its headings, or, with no
-  rows or no search matches, over the top of the empty message, moving nothing. `wt-selection-change` —
+  in `row-refusal`. It floats 4 px below the headings, over the top of the empty message or
+  loading placeholders, or 8 px below a plain error or a failed-load panel that replaces the rows.
+  With the box open, the waiting notice appears over the last placeholder. The table stays in place. `wt-selection-change` —
   `{ selected }`; `wt-filter-change` — `{ filters }` (not
   for a choice restored from storage); `wt-sort-change`; `wt-expand-change` — `{ key, expanded }`
   (not from `setExpanded`); `wt-columns-change` — `{ shown }`. In a tree with static headings,

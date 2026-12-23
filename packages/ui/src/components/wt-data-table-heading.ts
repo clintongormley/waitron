@@ -95,7 +95,7 @@ export const tableRefusalStyles = css`
     --wt-floating-refusal-min-size: auto;
   }
 
-  .table-rows:is([data-refusal], :has(> [data-first-read-failed])) {
+  .table-rows:is([data-refusal], :has(> :is(.message, [data-first-read-failed]))) {
     display: grid;
     flex-grow: 1;
     grid-template-columns: minmax(0, 1fr);
@@ -103,6 +103,7 @@ export const tableRefusalStyles = css`
   }
 
   .table-rows[data-refusal] > slot::slotted(*) {
+    grid-area: 1 / 1;
     align-self: start;
     padding-block-start: var(--wt-refusal-heading-size);
     --wt-floating-refusal-position: relative;
@@ -112,15 +113,23 @@ export const tableRefusalStyles = css`
     padding-block-start: calc(var(--wt-refusal-heading-size) + var(--wt-space-1));
   }
 
-  /* The panel shares the rows' grid cell without sitting inside their clipping box. */
-  .table-rows[data-refusal] > :is(.scroll, .empty),
-  .table-rows[data-refusal]:has(> :is(.scroll, .empty)) > slot::slotted(*) {
+  .table-rows[data-refusal] > :is(.scroll, .empty, .table-loading, .message, .inline) {
     grid-area: 1 / 1;
   }
 
-  /* A message taller than the empty table's sentence runs past the table instead of growing it. */
-  .table-rows[data-refusal]:has(> .empty) > slot::slotted(*) {
+  /* Without rows the box can extend beyond the table without moving what follows. */
+  .table-rows[data-refusal]:not(:has(> .scroll)) > slot::slotted(*) {
     block-size: 0;
+  }
+
+  .table-rows:has(> :is(.message, [data-first-read-failed].inline)) {
+    grid-template-rows: auto 1fr;
+  }
+
+  .table-rows[data-refusal]:has(> :is(.message, [data-first-read-failed].inline))
+    > slot::slotted(*) {
+    align-self: end;
+    margin-block-end: calc(-1 * var(--wt-space-2));
   }
 `;
 
