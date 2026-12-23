@@ -101,6 +101,7 @@ export function createCustomerMenuApp(
   const app = new Hono();
   const browsing = { active: 0, count: 0, windowUntil: 0 };
   const ordering = { ...browsing };
+  const scripts = { ...browsing };
   let pending: Promise<object> | undefined;
   app.all("*", async (c) => {
     const { method, url } = c.req.raw;
@@ -146,7 +147,12 @@ export function createCustomerMenuApp(
     const query = url.includes("?");
     if (query && !page && !table && !live && !orderMenu) return c.notFound();
 
-    const limits = live || orderMenu || table ? ordering : browsing;
+    const limits =
+      live || orderMenu || table
+        ? ordering
+        : view.ordering && asset?.endsWith(".js")
+          ? scripts
+          : browsing;
     const now = performance.now();
     if (now >= limits.windowUntil) {
       limits.windowUntil = now + 1000;

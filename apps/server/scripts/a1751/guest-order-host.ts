@@ -8,7 +8,7 @@ export function guestOrderHost(
 ): StartServerSeams {
   if (!isUuid(zoneId) || !/^[A-Za-z0-9_-]{22,43}$/.test(visitor.code) || !visitor.label)
     throw new Error("Expected a seeded area, table code and label");
-  return { guestOrderZoneId: zoneId, guestOrderVisitor: visitor };
+  return { guestOrder: { zoneId, visitor, now: () => new Date() } };
 }
 
 if (import.meta.main) {

@@ -962,6 +962,7 @@ it("shares an area's live read only after admission, apart from browsing traffic
   const pages = Array.from({ length: 8 }, () => ask(app, "/"));
   try {
     expect((await ask(app, "/")).status).toBe(429);
+    expect((await ask(app, "/_customer-menu/assets/menu-123.js")).status).toBe(200);
     const polls = [ask(app, path), app.request(path + "?ignored", { headers: { Origin: origin } })];
     await vi.waitFor(() => expect(read).toHaveBeenCalledOnce());
     releaseLive();
@@ -995,12 +996,24 @@ it("reports only the area's live menu and availability without taking the write 
       menuId: menu.id,
       staffMenuIds: [],
     });
+    const draft = await createMenu(tx, { name: "Dinner" });
+    const dinner = await saveMenuPeriod(tx, zone.departmentId, {
+      name: "Dinner",
+      menuId: draft.id,
+      staffMenuIds: [],
+    });
     await replaceMenuWeek(
       tx,
       zone.departmentId,
       Array.from({ length: 7 }, (_, weekday) => ({
         weekday,
-        slots: weekday === 4 ? [] : [{ periodId: id, startsAt: "11:00", endsAt: "15:00" }],
+        slots:
+          weekday === 4
+            ? []
+            : [
+                { periodId: id, startsAt: "11:00", endsAt: "15:00" },
+                { periodId: dinner.id, startsAt: "19:00", endsAt: "22:00" },
+              ],
       })),
       at,
       1,
@@ -1071,9 +1084,11 @@ it("reports only the area's live menu and availability without taking the write 
       ordering: { edition: body.menuVersionId, maxQuantity: 50 },
       members: [{ productId, menuItemId: expect.any(String) }],
     });
-    expect((await ask(app, snapshot.photoUrls[snapshot.menu.members[0].image].list)).status).toBe(
-      200,
-    );
+    const cold = createPublicMenuView(suite.db, "en", { zoneId: zone.id, now: () => at });
+    onTestFinished(() => cold.close());
+    const photo = snapshot.photoUrls[snapshot.menu.members[0].image].list;
+    expect.soft(await cold.readPhoto(photo)).not.toBeNull();
+    expect((await ask(app, photo)).status).toBe(200);
   }
   expect((await ask(app, "/")).status).toBe(404);
   expect((await ask(app, "/lunch/en")).status).toBe(404);
@@ -1086,11 +1101,13 @@ it("reports only the area's live menu and availability without taking the write 
     ordering: { state: "closed", opensAt: "2026-12-23T13:30:00.000Z" },
     menuVersionId: body.menuVersionId,
   });
-  at.setUTCHours(17);
-  expect(await (await live()).json()).toMatchObject({
-    ordering: { state: "closed", opensAt: "2026-12-25T10:00:00.000Z" },
-    menus: body.menus,
-    menuVersionId: body.menuVersionId,
-  });
+  for (const hour of [17, 19]) {
+    at.setUTCHours(hour);
+    expect.soft(await (await live()).json()).toMatchObject({
+      ordering: { state: "closed", opensAt: "2026-12-25T10:00:00.000Z" },
+      menus: body.menus,
+      menuVersionId: body.menuVersionId,
+    });
+  }
   expect(lock).not.toHaveBeenCalled();
 });

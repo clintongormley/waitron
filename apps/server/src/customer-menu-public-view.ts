@@ -19,6 +19,7 @@ import {
 import {
   customerMenuAppearanceFor,
   EACH_UNIT_ID,
+  liveVersions,
   nextQueuedMenuActivation,
   readContentLanguages,
   readCustomerMenuFont,
@@ -165,14 +166,21 @@ function readAvailability(db: Database, venueLocale: string, area: OrderingArea)
     const at = area.now();
     const running = await VENUE_SERVICE.resolveZoneMainMenu(tx, area.zoneId, at);
     const { departmentId } = await VENUE_SERVICE.resolveZoneContext(tx, area.zoneId);
+    const current = running && (await readLiveDocuments(tx, [running])).get(running);
     const open =
-      running !== null &&
-      !(await VENUE_SERVICE.closedZoneIdsAt(tx, at, [area.zoneId])).has(area.zoneId);
+      !!current && !(await VENUE_SERVICE.closedZoneIdsAt(tx, at, [area.zoneId])).has(area.zoneId);
     const next = open
       ? null
-      : await VENUE_SERVICE.resolveNextDepartmentMenu(tx, departmentId, at, area.zoneId);
-    const menuId = running ?? next?.menuId;
-    const edition = menuId ? (await readLiveDocuments(tx, [menuId])).get(menuId) : undefined;
+      : await VENUE_SERVICE.resolveNextDepartmentMenu(
+          tx,
+          departmentId,
+          at,
+          area.zoneId,
+          new Set((await liveVersions(tx, undefined, "metadata")).keys()),
+        );
+    const menuId = current ? running : next?.menuId;
+    const edition =
+      current || (menuId ? (await readLiveDocuments(tx, [menuId])).get(menuId) : undefined);
     const receipt = await VENUE_SERVICE.readDepartmentReceipt(
       tx,
       { receiptLanguages: [] },
@@ -240,10 +248,27 @@ export function createPublicMenuView(db: Database, venueLocale: string, area?: O
     return ready.view;
   }
 
+  async function orderView(requested?: string) {
+    if (!area) return;
+    for (;;) {
+      const building = revision;
+      const { menuId, live } = await readAvailability(db, venueLocale, area);
+      const edition = live.menuVersionId;
+      if (!menuId || !edition || (requested && requested !== edition)) return;
+      if (ordered?.edition !== edition) {
+        const { view } = await buildView(db, venueLocale, { menuId, edition });
+        if (building !== revision) continue;
+        ordered = { edition, view };
+      }
+      return { view: ordered.view, language: live.defaultLanguage };
+    }
+  }
+
+  const assets = async () => ordered?.view ?? (await orderView())?.view;
   const hasFont = async (hash: string) =>
-    ordered?.view.fonts.has(hash) || (await read()).fonts.has(hash);
+    (await assets())?.fonts.has(hash) || (await read()).fonts.has(hash);
   const photoFor = async (path: string) =>
-    ordered?.view.photos.get(path) ?? (await read()).photos.get(path);
+    (await assets())?.photos.get(path) ?? (await read()).photos.get(path);
 
   return {
     read,
@@ -253,17 +278,8 @@ export function createPublicMenuView(db: Database, venueLocale: string, area?: O
         visitor: area.visitor,
         read: async () => (await readAvailability(db, venueLocale, area)).live,
         async menu(edition?: string, language?: string) {
-          const { menuId, live } = await readAvailability(db, venueLocale, area);
-          if (!menuId || !live.menuVersionId || (edition && live.menuVersionId !== edition))
-            return undefined;
-          edition = live.menuVersionId;
-          if (ordered?.edition !== edition) {
-            const building = revision;
-            const { view } = await buildView(db, venueLocale, { menuId, edition });
-            if (building !== revision) return undefined;
-            ordered = { edition, view };
-          }
-          return ordered.view.menus.get("")?.get(language ?? live.defaultLanguage);
+          const result = await orderView(edition);
+          return result?.view.menus.get("")?.get(language ?? result.language);
         },
       },
     }),

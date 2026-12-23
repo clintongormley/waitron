@@ -399,6 +399,7 @@ export async function resolveNextDepartmentMenu(
   departmentId: string,
   at: Date,
   zoneId?: string,
+  published?: ReadonlySet<string>,
 ) {
   const clock = await readVenueClock(tx);
   const moment = serviceMomentAt(at, clock);
@@ -427,6 +428,8 @@ export async function resolveNextDepartmentMenu(
       ).ranges) {
         if (start >= end || (businessDay === moment.businessDay && start <= moment.minute))
           continue;
+        const menuId = periods.find((period) => period.id === periodId)!.menuId;
+        if (published && !published.has(menuId)) continue;
         const opens = serviceMinuteInstant(
           clock.timeZone,
           businessDay,
@@ -434,7 +437,6 @@ export async function resolveNextDepartmentMenu(
           start,
           at,
         );
-        const menuId = periods.find((period) => period.id === periodId)!.menuId;
         return { menuId, opensAt: opens.toISOString() };
       }
     }
