@@ -465,7 +465,9 @@ const tillPayKeys = [
 function tillTender(strings: Partial<Record<string, string>> = {}): Strings {
   return Object.fromEntries(
     Object.entries(tillPay(strings)).filter(([key]) =>
-      /^(tender|card|card_reader|other_card|reader_picker|label|split_equally)\./.test(key),
+      /^(bill_pay|tender|card|card_reader|other_card|reader_picker|label|split_equally)\./.test(
+        key,
+      ),
     ),
   );
 }
@@ -1592,7 +1594,7 @@ const topics: {
     base: tillFindBill(tillCatalogues["gl-ES"]),
   },
   {
-    name: "Basque till cash, cards and equal splits",
+    name: "Basque till bill payments, cash, cards and equal splits",
     english: tillTender(tillEnglish),
     base: tillTender(tillCatalogues["eu-ES"]),
   },
