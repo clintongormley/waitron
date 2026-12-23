@@ -231,10 +231,7 @@ async function readRefundSubject(
   const earlier = await findSubmission(tx, workingOrderId, req.submissionId);
   const parent = earlier.refund?.tenderId == null ? undefined : await refundParentOf(tx, paymentId);
   const advanceCorrectionId =
-    req.overpaid &&
-    found?.advanceSaleId != null &&
-    earlier.refund?.state === "completed" &&
-    earlier.refund.saleId === found.advanceSaleId
+    req.overpaid && found?.advanceSaleId != null && earlier.refund?.saleId === found.advanceSaleId
       ? await correctionOfLeg(tx, earlier.refund.id)
       : undefined;
   if (parent?.kind === "tender") {

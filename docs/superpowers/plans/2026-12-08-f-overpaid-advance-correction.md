@@ -52,6 +52,7 @@ Land-check:
 product: 390-480
 tests: 410-600
 files:
+- apps/server/src/find-bill-bills.ts
 - apps/server/src/till-api-errors.ts
 - apps/server/src/adjustments-apply.ts
 - apps/server/src/bill-discounts-give.ts

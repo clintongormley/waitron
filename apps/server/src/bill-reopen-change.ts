@@ -146,6 +146,10 @@ export async function changeSinceLastClose(
   const invoice = await priceForIssuance(tx, deps.clock, deps.backend, cfg, billId, {
     asked: true,
     advances,
+  }).catch((error: unknown) => {
+    if (isAppError(error) && error.code === "advance.exceeds_bill")
+      throw new AppError("bill.overpaid", { workingOrderId: billId });
+    throw error;
   });
   const closed = await readClosed(tx, correctsSaleId, ownId);
   const slots = slotsOf(closed, invoice);

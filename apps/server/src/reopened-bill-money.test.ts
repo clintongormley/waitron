@@ -1,3 +1,5 @@
+import { readFindBill } from "./find-bill-bills.js";
+import { splitBill } from "./testing/bill-action-fixture.js";
 import {
   chooseFullInvoice,
   CUSTOMER_TAX_ID,
@@ -468,6 +470,9 @@ describe("the money on a reopened bill", () => {
     ok(await refund(billId, cashId, "5.00", { overpaid: true }));
     const filed = fiscalRecordCount(venue());
     ok(await reopenInPlace(venue(), billId));
+    expect
+      .soft(await inTx(venue(), (tx) => readFindBill(tx, billId)))
+      .toMatchObject({ paid: "26.00" });
     ok(
       await send(
         venue().app,
@@ -483,14 +488,33 @@ describe("the money on a reopened bill", () => {
     expect(fiscalRecordCount(venue())).toBe(filed);
   });
 
+  const printReopened = async (billId: string) =>
+    send(venue().app, venue().cookie, "POST", `/api/working-orders/${billId}/close-reopened`, {
+      how: "print",
+      expectedRevision: await billRevisionOf(venue(), billId),
+    });
+
   it("refuses a separate filing and a cancellation that would strand another €5", async () => {
     const billId = await seated("Salad", "Small plate", "Soup bowl");
     const saleId = await advance(billId, "20.00");
     const cashId = await pay(billId, "cash", "5.00");
     ok(await reopenInPlace(venue(), billId));
+    const command = {
+      expectedPartyRevision: await partyRevisionOf(venue(), billId),
+      operatorId: venue().operatorId,
+    };
+    await expect(
+      inTx(venue(), (tx) => splitBill(tx, venue().cfg, billId, [{ lineNo: 3 }], command)),
+    ).rejects.toMatchObject({ code: "bill.below_advances" });
     await cancelDish(billId, 3);
+    expect(await printReopened(billId)).toMatchObject({
+      status: 409,
+      json: { code: "bill.overpaid" },
+    });
     const paymentId = (await balanceOf(billId)).payments.find((p) => p.saleId === saleId)!.id;
     ok(await refund(billId, paymentId, "4.00", { overpaid: true }));
+    const paid = () => inTx(venue(), (tx) => readFindBill(tx, billId));
+    expect.soft(await paid()).toMatchObject({ paid: "21.00" });
     const [request] = await correctionsOf(saleId);
     const { app, cookie, adminId, db } = venue();
     const override = { personId: adminId, pin: "1234" };
@@ -511,7 +535,31 @@ describe("the money on a reopened bill", () => {
       }),
     ).toMatchObject({ status: 409, json: { code: "invoice_correction.already_open" } });
     ok(await refund(billId, cashId, "5.00", { overpaid: true }));
+    expect(await balanceOf(billId)).toMatchObject({ received: "16.00", overpaid: "0.00" });
     expect(await statusOf(venue(), billId)).toBe("settled");
+  });
+
+  it("resumes a pending advance refund and replays its failure on the same request", async () => {
+    const billId = await seated("Salad", "Small plate", "Soup bowl");
+    const saleId = await cardDeposit(billId, "20.00", "reader");
+    await pay(billId, "cash", "5.00");
+    ok(await reopenInPlace(venue(), billId));
+    ok(await discountDish(billId, "Salad", "9.00"));
+    const paymentId = (await balanceOf(billId)).payments.find((p) => p.saleId === saleId)!.id;
+    venue().card.scriptNextRefund({
+      made: "failed",
+      answer: { kind: "uncertain", reason: "timeout" },
+    });
+    const request = { overpaid: true, submissionId: randomUUID() } as const;
+    const retry = () => refund(billId, paymentId, "4.00", request);
+    const first = await retry();
+    expect(first.json).toMatchObject({ refund: { state: "pending" } });
+    const id = (first.json.refund as { id: string }).id;
+    for (let n = 0; n < 2; n++)
+      expect(await retry()).toMatchObject({
+        status: 200,
+        json: { refund: { id, state: "failed" } },
+      });
   });
 
   it.each(["completed", "failed"] as const)(
@@ -529,6 +577,10 @@ describe("the money on a reopened bill", () => {
       card.scriptNextRefund({ made, answer: { kind: "uncertain", reason: "timeout" } });
       const asked = await refund(billId, paymentId, "4.00", { overpaid: true });
       expect(asked.json).toMatchObject({ refund: { state: "pending" } });
+      expect(await printReopened(billId)).toMatchObject({
+        status: 409,
+        json: { code: "invoice_correction.refund_pending" },
+      });
       await sweep();
       expect(fiscalRecordCount(venue())).toBe(filed);
       await recoverTenderRefunds({

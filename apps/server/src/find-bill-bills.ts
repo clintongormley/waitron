@@ -1,3 +1,4 @@
+import { waitingAdvanceRefundSql } from "./reopened-bill-money.js";
 import { and, eq, exists, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import {
   billPayments,
@@ -90,6 +91,9 @@ function findBillsRelation(
   // are each corrective's total with the deductions it reverses taken back out.
   const takenOffBy = deductedBySql;
   const takenOff = takenOffBy(sql`s.id`);
+  // Closing a reopening replaces the original deduction. Until close, the payout alone reduces paid.
+  const advanceChanges = sql`coalesce((select sum(${takenOffBy(sql`rb.corrective_sale_id`)})
+    from bill_reopenings rb where rb.working_order_id = wo.id and rb.corrective_sale_id is not null),0)`;
   const liveTotal = sql`((select coalesce(sum(l.line_total),0) from working_order_lines l where l.working_order_id = wo.id) - ${off.of(sql`wo.id`)})`;
   const reopened = sql`exists(select 1 from bill_reopenings r where r.working_order_id = wo.id and r.closed_at is null)`;
   // A received payment leaves a bill its guests left in collection, where Reopen bill is.
@@ -118,7 +122,8 @@ function findBillsRelation(
       case when ${reopened} then ${liveTotal} else coalesce(s.total + ${takenOff}, ${liveTotal}) end as total_cents,
       case when ${reopened} then 0 else coalesce((select sum(c.total + ${takenOffBy(sql`c.id`)}) from sales c where ${correctivesOf(sql`c`, sql`s.id`)}),0) end as corrections,
       case when exists(select 1 from sale_settlements settled where settled.sale_id = s.id) then
-        ${keptCentsSql(sql`s.id`, sql`wo.id`)} + ${takenOff} + case when ${reopened} then ${heldCentsSql(sql`wo.id`)} else ${usedCentsSql(sql`s.id`, sql`wo.id`)} end
+        ${keptCentsSql(sql`s.id`, sql`wo.id`)} + ${takenOff} + ${advanceChanges}
+        + case when ${reopened} then ${heldCentsSql(sql`wo.id`)} - ${waitingAdvanceRefundSql(sql`wo.id`)} else ${usedCentsSql(sql`s.id`, sql`wo.id`)} end
       else (select coalesce(sum(${paymentHolds}),0)
         from bill_payments bp
         left join bill_advances ba on ba.bill_payment_id = bp.id

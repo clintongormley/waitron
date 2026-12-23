@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import type { Transaction } from "@waitron/db";
 import { centsToDecimal, decimalToCents, subtractDecimal, type Decimal } from "@waitron/shared";
 import { readBillAdvances } from "./bill-advances.js";
@@ -20,6 +20,17 @@ type SaleMoney = {
   advanceReturned: number;
 };
 
+export function waitingAdvanceRefundSql(bill: SQL): SQL {
+  return sql`(select coalesce(sum(r.applied_amount), 0)
+          from bill_payments p
+          join bill_advances a on a.bill_payment_id = p.id
+          join invoice_corrections c on c.original_sale_id = a.advance_sale_id
+          join invoice_correction_refunds l on l.invoice_correction_id = c.id
+          join refunds r on r.id = l.tender_refund_id
+          where p.working_order_id = ${bill} and c.state = 'open'
+            and +r.state = 'completed')`;
+}
+
 /** What each of these bills that has issued a sale has kept on it, and given back off it, in
  * cents. */
 async function readOnSale(
@@ -32,14 +43,7 @@ async function readOnSale(
     sql`select s.working_order_id as bill,
         ${keptCentsSql(sql`s.id`, sql`s.working_order_id`)} + ${heldCentsSql(sql`s.working_order_id`)} as kept,
         ${givenBackCentsSql(sql`s.id`)} as "givenBack",
-        (select coalesce(sum(r.applied_amount), 0)
-          from bill_payments p
-          join bill_advances a on a.bill_payment_id = p.id
-          join invoice_corrections c on c.original_sale_id = a.advance_sale_id
-          join invoice_correction_refunds l on l.invoice_correction_id = c.id
-          join refunds r on r.id = l.tender_refund_id
-          where p.working_order_id = s.working_order_id and c.state = 'open'
-            and +r.state = 'completed') as "advanceReturned"
+        ${waitingAdvanceRefundSql(sql`s.working_order_id`)} as "advanceReturned"
       from sales s where s.working_order_id in (${sql.join(
         billIds.map((id) => sql`${id}`),
         sql`, `,
