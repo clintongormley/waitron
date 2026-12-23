@@ -125,7 +125,7 @@ describe("buildInvoiceCustomerFiles", () => {
       recipient,
     });
     const late = await withTransaction(suite.db, (tx) =>
-      reserveInvoiceDelivery(tx, p1, request("late@example.test")),
+      reserveInvoiceDelivery(tx, p1, request("office@puig-electrical.example.test")),
     );
     const newer = await withTransaction(suite.db, async (tx) => {
       await startInvoiceEmail(tx, late.id);
@@ -152,8 +152,12 @@ describe("buildInvoiceCustomerFiles", () => {
     const file = JSON.parse(invoicesText(built.files)) as {
       invoices: { emails: { to: string }[] }[];
     };
-    expect(file.invoices[0]!.emails.find((email) => email.to === "late@example.test")).toEqual({
-      to: "late@example.test",
+    expect(file.invoices[0]!.emails.map((email) => email.to)).toEqual([
+      "office@puig-electrical.example.test",
+      "office@puig-electrical.example.test",
+    ]);
+    expect(file.invoices[0]!.emails[1]).toEqual({
+      to: "office@puig-electrical.example.test",
       requestedAt: stored!.createdAt,
       status: "sent",
       sentAt: reportedAt.toISOString(),

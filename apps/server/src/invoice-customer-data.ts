@@ -75,6 +75,12 @@ function literal(text: string) {
   return '"' + text.replaceAll('"', '""') + '"';
 }
 
+const originalEmail = and(
+  eq(invoiceDeliveries.medium, "email"),
+  eq(invoiceDeliveries.designation, "original"),
+  eq(invoiceDeliveries.madeByRetry, false),
+);
+
 export async function findInvoiceCustomers(tx: Transaction, input: string) {
   const text = input.trim();
   const compact = text.replace(/\s/gu, "");
@@ -90,13 +96,7 @@ export async function findInvoiceCustomers(tx: Transaction, input: string) {
     ? await tx
         .select({ saleId: invoiceDeliveries.saleId })
         .from(invoiceDeliveries)
-        .where(
-          and(
-            inArray(invoiceDeliveries.id, selectedIds(deliveryIds)),
-            eq(invoiceDeliveries.designation, "original"),
-            eq(invoiceDeliveries.madeByRetry, false),
-          ),
-        )
+        .where(and(inArray(invoiceDeliveries.id, selectedIds(deliveryIds)), originalEmail))
     : [];
   const saleIds = [...ids("sale"), ...originals.map((row) => row.saleId)];
   const groups = saleIds.length ? await invoiceMatches(tx, saleIds) : [];
@@ -473,7 +473,17 @@ export async function buildInvoiceCustomerFiles(
             })
             .from(invoiceDeliveries)
             .where(
-              and(eq(invoiceDeliveries.saleId, sale.saleId), eq(invoiceDeliveries.medium, "email")),
+              and(
+                eq(invoiceDeliveries.saleId, sale.saleId),
+                eq(invoiceDeliveries.medium, "email"),
+                inArray(
+                  invoiceDeliveries.recipient,
+                  tx
+                    .select({ recipient: invoiceDeliveries.recipient })
+                    .from(invoiceDeliveries)
+                    .where(and(eq(invoiceDeliveries.saleId, sale.saleId), originalEmail)),
+                ),
+              ),
             )
             .orderBy(asc(invoiceDeliveries.createdAt), asc(invoiceDeliveries.id));
           return {
