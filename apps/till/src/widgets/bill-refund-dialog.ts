@@ -595,6 +595,7 @@ export class TillBillRefundDialog extends LitElement {
   }
 
   #refusalText(refusal: DialogRefusal): string {
+    if (refusal.text !== undefined) return refusal.text;
     if (refusal.code === "network") return t("bill_refund.unconfirmed");
     if (refusal.code === "approvers") return t("bill_refund.approvers_failed");
     return (

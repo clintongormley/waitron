@@ -1,3 +1,4 @@
+import type { CorrectionDue } from "./invoice-delivery-api.js";
 import type { CancelItemRequest, CancellationContext } from "./line-cancel-types.js";
 
 export interface UnservedDish {
@@ -37,6 +38,6 @@ export interface FinishTableCollect {
 
 export interface FinishTableAnswer {
   state: "closed";
-  /** Each bill reopened to remove dishes and the resulting overpayment. */
-  refunds?: { billId: string; overpaid: string }[];
+  /** Each bill reopened to remove dishes, its overpayment, and its correction if only listed. */
+  refunds?: { billId: string; overpaid: string; receiptListed?: CorrectionDue }[];
 }
