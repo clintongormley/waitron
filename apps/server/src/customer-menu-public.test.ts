@@ -10,6 +10,7 @@ import { checkServerIdentity } from "node:tls";
 import {
   CORE_CHANGE_SOURCES,
   CORE_MIGRATIONS,
+  billDepartures,
   customerMenuStyles,
   departments,
   diningTables,
@@ -1901,9 +1902,9 @@ it("routes guest calls to the current table and keeps the first request time", a
   await seedWorkingOrder(db, {
     id: billId,
     partyId: "Door",
-    movedFromPartyId: "Window",
     billNumber: 1,
   });
+  await db.insert(billDepartures).values({ billId, partyId: "Window" });
   expect(await (await call("waiter", billId)).json()).toMatchObject({
     table: { table: { name: "Door" }, movedAlone: true, call: "calling" },
   });
