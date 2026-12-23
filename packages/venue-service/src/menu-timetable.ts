@@ -103,20 +103,23 @@ export async function placeOpenPeriod(
   if (existing !== undefined) return;
   const language = staffLanguage ?? (await readStarterStaffLanguage(tx));
   const clockRevision = await readBusinessDayScheduleRevision(tx);
+  const at = new Date();
+  const dayStart = inForceClock(await readVenueClock(tx), at).dayCutover.slice(0, 5);
   const { id } = await saveMenuPeriod(tx, departmentId, {
     name: starterName(STARTER_PERIOD_NAMES, OPEN_PERIOD_NAME, language),
     menuId,
     staffMenuIds: [],
   });
+  // A range cannot cross the business-day start.
+  const cuts = dayStart > "10:00" ? ["10:00", dayStart, "00:00"] : ["10:00", "00:00"];
+  const slots = cuts
+    .slice(1)
+    .map((endsAt, index) => ({ periodId: id, startsAt: cuts[index]!, endsAt }));
   await replaceMenuWeek(
     tx,
     departmentId,
-    [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
-      weekday,
-      slots:
-        weekday >= 1 && weekday <= 5 ? [{ periodId: id, startsAt: "09:00", endsAt: "17:00" }] : [],
-    })),
-    new Date(),
+    [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, slots })),
+    at,
     clockRevision,
   );
 }

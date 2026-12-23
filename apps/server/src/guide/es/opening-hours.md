@@ -4,6 +4,8 @@
 
 Abre **Calendario** en **Configuración del local**.
 
+Un local nuevo empieza abierto de 10:00 a medianoche, todos los días. Para poner tu horario, pulsa cada temporada en **Calendario** y elige **Poner horario**.
+
 Usa **Año**, **Mes** o **Semana** para cambiar el nivel de detalle. Elige **Hoy** para volver a la fecha actual. La línea **Ahora** indica qué periodos están en curso y cuándo terminan. En Mes y Semana, la marca en las barras indica la hora actual. En Año, consulta los festivos y los días especiales debajo de las fechas de cada mes.
 
 Mes muestra los periodos de cada departamento con su propio color. En una pantalla ancha, lee los nombres de los departamentos el lunes y sigue sus barras a lo largo de la semana. Abre una fecha para consultar el horario de cada departamento y ver qué zonas abren más tarde o cierran antes.

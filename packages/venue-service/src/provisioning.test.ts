@@ -183,12 +183,12 @@ describe("VENUE_SERVICE_PROVISIONING", () => {
       );
     await seed();
     expect((await rows()).rows).toEqual(
-      [1, 2, 3, 4, 5].map((weekday) => ({
+      [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
         name: "Open",
         menu_id: menu!.id,
         weekday,
-        starts_at: "09:00:00",
-        ends_at: "17:00:00",
+        starts_at: "10:00:00",
+        ends_at: "00:00:00",
       })),
     );
     await db.execute(
@@ -196,11 +196,11 @@ describe("VENUE_SERVICE_PROVISIONING", () => {
     );
     await seed();
     expect((await rows()).rows).toEqual(
-      [1, 2, 3, 4, 5].map((weekday) => ({
+      [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
         name: "Open",
         menu_id: menu!.id,
         weekday,
-        starts_at: "09:00:00",
+        starts_at: "10:00:00",
         ends_at: "16:00:00",
       })),
     );

@@ -4,6 +4,8 @@
 
 Obre **Calendari** a **Configuració del local**.
 
+Un local nou comença obert de 10:00 a mitjanit, cada dia. Per definir el teu horari, tria cada temporada a **Calendari** i selecciona **Defineix l’horari**.
+
 Fes servir **Any**, **Mes** o **Setmana** per canviar el nivell de detall. Tria **Avui** per tornar a la data actual. La línia **Ara** indica quins períodes estan en curs i quan acaben. A Mes i Setmana, la marca de les barres indica l’hora actual. A Any, consulta els festius i els dies especials a sota de les dates de cada mes.
 
 Mes mostra els períodes de cada departament amb els seus colors. En una pantalla ampla, llegeix els noms dels departaments del dilluns i segueix-ne les barres al llarg de la setmana. Obre una data per consultar l’horari de cada departament i trobar les zones que obren més tard o tanquen abans.

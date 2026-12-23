@@ -4086,6 +4086,29 @@ for (const locale of ["en", "es"] as const) {
         takeawayRates.rows[id] = { id, product_id: product.id, starts_on: null, rate };
       }
       phases[phase]!.product_takeaway_vat_rates = Object.keys(takeawayRates.rows).length;
+      // Setup opens the venue 10:00 to 24:00 every day; the demo then paints its own weeks.
+      if (phase === "provisioned") {
+        const hours = expected.provisioned.tables.opening_hours!;
+        const starter = Object.values(hours.rows);
+        expect(starter).toHaveLength(20);
+        hours.rows = {};
+        for (const row of starter) {
+          expect([row.starts_at, row.ends_at]).toEqual(["09:00:00", "17:00:00"]);
+          for (const weekday of [0, 1, 2, 3, 4, 5, 6]) {
+            const id = `@opening_hours:${stable([
+              row.department_id,
+              row.zone_id,
+              row.season_id,
+              row.special_day_date_id,
+              weekday,
+              "10:00:00",
+            ])}`;
+            const ends = { starts_at: "10:00:00", ends_at: "00:00:00" };
+            hours.rows[id] = { ...row, id, weekday, ...ends };
+          }
+        }
+        phases.provisioned!.opening_hours = 28;
+      }
 
       phases[phase] = byName(phases[phase]!);
       expect(Object.keys(canonical[phase].tables)).toEqual(Object.keys(expected[phase].tables));

@@ -4,6 +4,8 @@
 
 Abre **Calendario** en **Configuración do local**.
 
+Un local novo comeza aberto de 10:00 a medianoite, todos os días. Para definir o teu horario, escolle cada temporada en **Calendario** e preme **Define o horario**.
+
 Escolle **Ano**, **Mes** ou **Semana** segundo o detalle que necesites. Preme **Hoxe** para volver á data actual. A liña **Agora** indica que períodos están en curso e cando rematan. En Mes e Semana, a marca nas barras sinala a hora actual. En Ano, busca os festivos e os días especiais debaixo das datas de cada mes.
 
 En Mes, os períodos de cada departamento aparecen coas súas cores. Nunha pantalla ampla, le os nomes dos departamentos no luns e segue as barras ao longo da semana. Abre unha data para consultar o horario de cada departamento e localizar as zonas que abren máis tarde ou pechan antes.

@@ -441,7 +441,7 @@ describe("new department service periods", () => {
     expect(periods.rows).toEqual([{ name: STARTER_PERIOD_NAMES.Open.ca, menu_id: menu.id }]);
   });
 
-  it("places the venue's menu in Open on weekdays", async () => {
+  it("places the venue's menu in Open from 10:00 to midnight every day", async () => {
     const menu = await scoped((tx) => createMenu(tx, { name: `Menu ${randomUUID()}` }));
     await seedFixtureVenue(`New ${randomUUID()}`);
     await scoped((tx) => setVenueDefaultMenu(tx, menu.id));
@@ -456,7 +456,11 @@ describe("new department service periods", () => {
       sql`select s.weekday, s.starts_at, s.ends_at from opening_hours s join seasons se on se.id = s.season_id and se.starts_on = '12-01' where s.department_id = ${department.id} order by s.weekday`,
     );
     expect(slots.rows).toEqual(
-      [1, 2, 3, 4, 5].map((weekday) => ({ weekday, starts_at: "09:00:00", ends_at: "17:00:00" })),
+      [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+        weekday,
+        starts_at: "10:00:00",
+        ends_at: "00:00:00",
+      })),
     );
   });
 
@@ -499,13 +503,13 @@ describe("new department service periods", () => {
           dayCutover: "21:00",
           timeZone: "Europe/Madrid",
           startsAt: "2026-11-04T20:00:00.000Z",
-          conflictCount: 5,
+          conflictCount: 7,
           conflicts: expect.arrayContaining([
             expect.objectContaining({
               departmentName: "Terrace",
-              startsAt: "09:00",
-              endsAt: "17:00",
-              reason: "endpoint_day",
+              startsAt: "10:00",
+              endsAt: "00:00",
+              reason: "range",
             }),
           ]),
         },
@@ -527,7 +531,11 @@ describe("new department service periods", () => {
         sql`select s.weekday, s.starts_at, s.ends_at from opening_hours s join seasons se on se.id = s.season_id and se.starts_on = '12-01' where s.department_id = ${department.id} order by s.weekday`,
       );
       expect(slots.rows).toEqual(
-        [1, 2, 3, 4, 5].map((weekday) => ({ weekday, starts_at: "09:00:00", ends_at: "17:00:00" })),
+        [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+          weekday,
+          starts_at: "10:00:00",
+          ends_at: "00:00:00",
+        })),
       );
     } finally {
       vi.useRealTimers();

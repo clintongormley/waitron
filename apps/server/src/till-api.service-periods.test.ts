@@ -21,12 +21,15 @@ import {
   workingOrders,
   withTransaction,
   devices,
+  floorZones,
+  readVenueClock,
   type Transaction,
   nextInvoiceNumberOf,
 } from "@waitron/db";
 import { loginWithPin, persons, registerModulePermissions } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { payments } from "@waitron/payments";
+import { computeDailyClose } from "@waitron/reporting";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedActivityActor } from "@waitron/db/testing/seed.js";
 import {
@@ -80,6 +83,7 @@ import {
   provisionSignedInTill,
   sendAsTill as rawSendAsTill,
   SIGNED_IN_TILL_LOCALE,
+  type SignedInTill,
 } from "./testing/signed-in-till.js";
 import { withoutRefundNeeds } from "./testing/refund-advice.js";
 import type { TradingContext } from "./trading-context.js";
@@ -228,7 +232,7 @@ async function setupVenue(options: {
   });
 }
 
-const park = (v: Venue, zoneId: string, menuItemId: string, menuVersionId?: string) => {
+const park = (v: SignedInTill, zoneId: string, menuItemId: string, menuVersionId?: string) => {
   const id = randomUUID();
   return sendAsTill(v, "POST", "/api/working-orders", {
     dining: "eat_in",
@@ -267,6 +271,98 @@ async function replacePeriodMembership(
       staffMenuIds: menuIds.filter((id) => id !== period.menuId),
     });
 }
+
+describe("the week a venue made by setup starts with", () => {
+  it.each([
+    ["Tuesday into Wednesday", "2026-10-06", "2026-10-07"],
+    ["Sunday into Monday", "2026-10-11", "2026-10-12"],
+  ])("sells from 10:00 until midnight, %s", async (_night, day, next) => {
+    const v = await provisionSignedInTill(suite.db, {
+      taxId: nextNif(),
+      dayCutover: "04:00",
+      seed: async (tx) => {
+        const [zone] = await tx
+          .select({ id: floorZones.id, departmentId: floorZones.departmentId })
+          .from(floorZones)
+          .where(eq(floorZones.isCounterDefault, true));
+        const [period] = await tx
+          .select({ menuId: menuPeriods.menuId })
+          .from(menuPeriods)
+          .where(eq(menuPeriods.departmentId, zone!.departmentId));
+        const { menuId } = period!;
+        const { id: productId } = await createProduct(tx, {
+          categoryId: null,
+          name: "Toast",
+          pricingUnit: "each",
+          unitPrice: "3.00",
+        });
+        const { id: menuItemId } = await addProductToMenu(tx, { menuId, productId });
+        const versionId = await publishWorkingMenu(tx, menuId);
+        const { departmentId } = zone!;
+        return { departmentId, startingZoneId: zone!.id, menuId, versionId, menuItemId };
+      },
+    });
+    const madrid = (date: string, time: string) => new Date(`${date}T${time}+02:00`);
+    const order = () => park(v, v.startingZoneId, v.menuItemId, v.versionId);
+    const readState = async () =>
+      (await sendAsTill(v, "GET", `/api/menu-state?zoneId=${v.startingZoneId}`)).body;
+    const soldOn = async (businessDay: string) =>
+      (
+        await withTransaction(suite.db, async (tx) =>
+          computeDailyClose(tx, {
+            nodeIds: [v.cfg.nodeId],
+            ...(await readVenueClock(tx)),
+            businessDay,
+          }),
+        )
+      ).vat.grossTotal;
+
+    at(madrid(day, "09:59:59"));
+    expect(await readState()).toMatchObject({ service: { open: false, periodName: null } });
+    expect(await order()).toMatchObject({
+      status: 400,
+      body: { error: { code: "menu_period.not_running" } },
+    });
+
+    let paidAtTheTable = "";
+    for (const time of ["10:00:00", "23:59:59"]) {
+      at(madrid(day, time));
+      expect(await readState(), time).toMatchObject({
+        defaultMenuId: v.menuId,
+        service: { open: true, zoneOpen: true, periodName: "Abierto" },
+        menus: [{ menuId: v.menuId, orderable: true, endedPeriodName: null }],
+      });
+      const held = await order();
+      expect(held.status, time).toBe(200);
+      paidAtTheTable = held.id;
+      if (time === "10:00:00")
+        expect((await payHeldCash(v, held.id, "3.00")).body).toMatchObject({
+          invoice: { total: "3.00" },
+        });
+    }
+
+    at(madrid(next, "00:00:00"));
+    expect(await readState()).toMatchObject({
+      service: { open: false, periodName: null },
+      menus: [{ menuId: v.menuId, orderable: false, endedPeriodName: "Abierto" }],
+    });
+    expect(await order()).toMatchObject({
+      status: 409,
+      body: { error: { code: "menu_period.ended" } },
+    });
+    // The order opened before midnight is still paid, and its sale belongs to the day that opened it.
+    expect((await payHeldCash(v, paidAtTheTable, "3.00")).body).toMatchObject({
+      invoice: { total: "3.00" },
+    });
+    expect([await soldOn(day), await soldOn(next)]).toEqual(["6.00", "0.00"]);
+
+    at(madrid(next, "10:00:00"));
+    expect((await payHeldCash(v, (await order()).id, "3.00")).body).toMatchObject({
+      invoice: { total: "3.00" },
+    });
+    expect([await soldOn(day), await soldOn(next)]).toEqual(["6.00", "3.00"]);
+  });
+});
 
 describe("ordering uses period membership while browsing follows the timetable", () => {
   it("serves a set-menu copy on the till and keeps its published course when the product's course changes", async () => {
@@ -3415,7 +3511,7 @@ const sendAsTill: typeof rawSendAsTill = async (till, method, path, body) =>
     )) as object | undefined,
   );
 
-async function payHeldCash(v: Venue, id: string, applied: string) {
+async function payHeldCash(v: SignedInTill, id: string, applied: string) {
   const path = `/api/working-orders/${id}/payments`;
   const body = await observedPaymentBody(suite.db, path, {
     dining: "eat_in",

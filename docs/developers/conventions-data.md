@@ -843,7 +843,10 @@ Pricing reads static period membership, without resolving ranges, dates or the c
 clock cannot be read, timetable resolution leaves the department's period menus orderable.
 
 Provisioning places the first department's starter period (named "Open" in the staff language)
-at 09:00–17:00 Monday to Friday when there is a menu and no existing period.
+at 10:00–24:00 every day, in all four seasons, when there is a menu and no existing period; a new
+department gets the same week (`placeOpenPeriod`, `packages/venue-service/src/menu-timetable.ts`;
+owner, 2026-12-23, A2301). Midnight is stored as `00:00:00`, as the Calendar saves it. A business-day
+start after 10:00 cuts each day into two ranges.
 
 ### Zone closed times
 

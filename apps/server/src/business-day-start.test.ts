@@ -897,7 +897,7 @@ describe("the preview chooses the changeover itself", () => {
     }
     it("a replacing 23:00 clashes with a 06:00 range, as a move from 05:00 would", async () => {
       const body = await conflictsFor("23:00");
-      expect(body.conflictCount).toBe(12);
+      expect(body.conflictCount).toBe(14);
       expect(body.conflicts).toContainEqual(
         expect.objectContaining({ departmentId, startsAt: "06:00", reason: "endpoint_day" }),
       );
@@ -911,7 +911,7 @@ describe("the preview chooses the changeover itself", () => {
     }
     it("previews an order inside Tuesday under both the stored and the new start", async () => {
       await orderOpenedAt("2026-10-21T10:00:00.000Z");
-      expect(await conflictsFor("23:00")).toMatchObject({ conflictCount: 12 });
+      expect(await conflictsFor("23:00")).toMatchObject({ conflictCount: 14 });
     });
     it("refuses an order opened between the stored 21:00 and the new 23:00", async () => {
       await orderOpenedAt("2026-10-21T19:30:00.000Z");
@@ -932,7 +932,7 @@ describe("the preview chooses the changeover itself", () => {
       expect(response.status).toBe(409);
       const body = await response.json();
       expect(body.error.code).toBe("venue.business_day_hours_conflict");
-      expect(body.error.params.conflictCount).toBe(12);
+      expect(body.error.params.conflictCount).toBe(14);
       expect(body.error.params.conflicts).toContainEqual(
         expect.objectContaining({ departmentId, startsAt: "06:00", reason: "endpoint_day" }),
       );
@@ -1054,7 +1054,7 @@ describe("a Save takes the next changeover", () => {
   describe("while tonight's 21:00 waits and the 05:00 changeover has passed (Wed 13:00)", () => {
     const wednesday = "2026-10-21T11:00:00Z";
     beforeEach(async () => {
-      // The fixture's weekday 09:00–17:00 would clash with every start these cases save.
+      // The fixture's own 10:00–24:00 would clash with every start these cases save.
       await inTx(async (tx) => {
         const departmentId = (
           await tx.execute<{ id: string }>(sql`select id from departments limit 1`)
