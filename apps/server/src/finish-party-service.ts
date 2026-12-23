@@ -91,7 +91,6 @@ export type FinishPartyArgs = Parameters<typeof finishTable>[1] & {
 export interface FinishRefund {
   billId: string;
   overpaid: string;
-  /** Set when the correction this Finish filed was neither printed nor emailed. */
   receiptListed?: { fullInvoice: boolean };
 }
 
