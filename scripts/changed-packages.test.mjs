@@ -598,7 +598,8 @@ describe("formatScope", () => {
       });
     }
     expect(scopeForPaths([readme, ".husky/pre-push"], members).kind).toBe("root");
-    expect(scopeForPaths([readme, "deploy/new.md"], members).kind).toBe("global");
+    for (const file of ["deploy/new.md", "bench/new/README.md"])
+      expect(scopeForPaths([readme, file], members).kind, file).toBe("global");
   });
 
   // The third outcome, which the hook reads to skip lint, typecheck and the tests while still

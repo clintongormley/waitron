@@ -5,12 +5,12 @@ import { readFileSync } from "node:fs";
 // (`isInertPath` and `classify`), and which gated jobs a resolved scope gives work to (`SCOPE_GATES`
 // and `gateOutputs`).
 //
-// The rule is an ALLOWLIST OF PATHS, never a file extension: a package-nested README can be a test
+// Outside the root and docs/, use explicit paths. A package README can be a test
 // fixture whose bytes a test asserts against, so treating it as inert by its extension would let an
 // edit to it skip the very test whose purpose is to catch that edit.
 
-// Match directories by prefix and individual files by exact path. A package can
-// read a file with the same name as one of these documents.
+// These paths skip package jobs. CI still checks formatting and lint, while the
+// documentation route in pre-push skips lint. Match folders by prefix and files exactly.
 const INERT_ROOT_PREFIXES = [".claude/rules/", ".codex/", ".vscode/", ".impeccable/"];
 const INERT_FILES = [
   ".gitignore",
