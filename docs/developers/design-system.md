@@ -3516,7 +3516,10 @@ Pass `check.allergy` to `till-late-send-dialog` for the **Allergies?** question.
 Use `guestAllergyQuestion` from `@waitron/ui/src/guest-allergy-question.js` for the pair of tiles.
 Supply the translated labels in `none` and `allergies` and the actions in `no` and `yes`.
 Pass `answer` to mark a choice and `returned` to mark Add allergies with `data-sheet-start`.
-Your sheet supplies the layout for the `.answers` wrapper.
+In `wt-step-sheet`, this gives the marked choice priority for initial focus when enabled.
+Your sheet supplies the layout for `.answers`. The tiles use `data-allergy-none` and
+`data-allergy-add`. In standalone mode they use `data-none` and `data-allergies` instead,
+and None carries the start marker. Leave `returned` unset in that mode.
 For the separate question use `standalone` for large tiles without ticks.
 Use `disableNone` and `disableAllergies` to block the actions separately.
 Keep one `till-party-allergy-dialog` in `check` mode for the order check and its allergy steps.
