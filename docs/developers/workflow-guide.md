@@ -81,6 +81,11 @@ before the merge:
    `pnpm exec vitest run <those files, relative to <dir>>` from `<dir>` in the same throwaway
    checkout; a red one sends the branch back. Read the run's `Tests` count: a run that shows none
    proved nothing.
+   **When `main` moves during a complete run that passed, the repeat for the same head runs only the
+   test files `main` changed since that run began** (owner, 2026-12-23: "Yes, only what is new"). A
+   package that run did not cover starts from the merge base, and checks 1 to 3 are always repeated
+   whole. Accepted cost: a test that passed the first time and fails only on the newest landing and
+   this branch together shows in the nightly run, not at the merge.
 
 The fourth check exists because a test sends its request body through `JSON.stringify`, which no
 typecheck compares with what the route requires. #3448
