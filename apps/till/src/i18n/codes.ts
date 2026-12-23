@@ -1771,6 +1771,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES": "Aquest motiu no serveix per a això.",
     "ca-ES-valencia": "Este motiu no servix per a això.",
     "gl-ES": "Este motivo non se pode usar para isto.",
+    "eu-ES": "Arrazoi hori ezin da honetarako erabili.",
   },
   "adjustment.note_required": {
     en: "This reason needs a note.",
@@ -1778,12 +1779,14 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES": "Aquest motiu requereix una nota.",
     "ca-ES-valencia": "Este motiu requerix una nota.",
     "gl-ES": "Este motivo require unha nota.",
+    "eu-ES": "Arrazoi honek ohar bat behar du.",
   },
   "adjustment.exceeds_amount": {
     en: "That discount is more than the amount it applies to.",
     es: "Ese descuento es mayor que el importe al que se aplica.",
     "ca-ES": "El descompte supera l’import al qual s’aplica.",
     "gl-ES": "O desconto supera o importe ao que se aplica.",
+    "eu-ES": "Deskontu hori dagokion zenbatekoa baino handiagoa da.",
   },
   "adjustment.approval_required": {
     en: "This needs the PIN of someone who can approve it.",
@@ -1791,6 +1794,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES": "Cal el PIN d’algú que ho pugui autoritzar.",
     "ca-ES-valencia": "Cal el PIN d’algú que ho puga autoritzar.",
     "gl-ES": "Fai falta o PIN de quen o poida autorizar.",
+    "eu-ES": "Hau onartzeko baimena duen norbaiten PINa behar da.",
   },
   "adjustment.free_not_allowed": {
     en: "This reason can't take everything off.",
@@ -1798,6 +1802,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES": "Aquest motiu no permet descomptar tot l’import.",
     "ca-ES-valencia": "Este motiu no permet descomptar tot l’import.",
     "gl-ES": "Este motivo non permite descontar todo o importe.",
+    "eu-ES": "Arrazoi honekin ezin da zenbateko osoa kendu.",
   },
   "adjustment.weighed_partial": {
     en: "Part of an item sold by weight or measure can't be discounted.",
@@ -1805,6 +1810,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES":
       "No es pot aplicar un descompte a una part d’un article que es ven a pes o per mesura.",
     "gl-ES": "Non se pode descontar unha parte dun artigo que se vende ao peso ou por medida.",
+    "eu-ES":
+      "Pisuaren edo neurriaren arabera saltzen den elementu baten zati bati ezin zaio deskonturik egin.",
   },
   "adjustment.quantity_invalid": {
     en: "That quantity cannot be used on this line. Extras can only be adjusted whole.",
@@ -1815,6 +1822,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
       "Esta quantitat no es pot aplicar a la línia. Els extres només es poden descomptar sencers.",
     "gl-ES":
       "Non se pode aplicar esa cantidade nesta liña. Os extras só se poden descontar enteiros.",
+    "eu-ES":
+      "Ezin da kopuru hori erabili lerro honetan. Gehigarriak osorik bakarrik doitu daitezke.",
   },
   "adjustment.no_reduction": {
     en: "That takes nothing off.",
@@ -1822,12 +1831,14 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES": "El descompte no redueix l’import.",
     "ca-ES-valencia": "El descompte no reduïx l’import.",
     "gl-ES": "O desconto non reduce o importe.",
+    "eu-ES": "Horrela ez da ezer kentzen.",
   },
   "adjustment.amount_on_changed_dish": {
     en: "This change would alter the price of a dish with a fixed-amount discount.",
     es: "Este cambio modificaría el precio de un plato con un descuento de importe fijo.",
     "ca-ES": "El canvi modificaria el preu d’un plat amb un descompte d’import fix.",
     "gl-ES": "Este cambio modificaría o prezo dun prato que ten un desconto de importe fixo.",
+    "eu-ES": "Aldaketa honek zenbateko finkoko deskontua duen plater baten prezioa aldatuko luke.",
   },
   "adjustment.no_longer_applies": {
     en: "A discount on this bill no longer applies.",
@@ -1835,6 +1846,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES": "Un descompte d’aquest compte ja no s’aplica.",
     "ca-ES-valencia": "Un descompte d’este compte ja no s’aplica.",
     "gl-ES": "Un desconto desta conta xa non se aplica.",
+    "eu-ES": "Kontu honetako deskontu bat jada ez dagokio.",
   },
   "adjustment_reason.not_found": {
     en: "That reason no longer exists.",
@@ -1842,6 +1854,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES": "Aquest motiu ja no existeix.",
     "ca-ES-valencia": "Este motiu ja no existix.",
     "gl-ES": "Ese motivo xa non existe.",
+    "eu-ES": "Arrazoi hori jada ez dago.",
   },
   "product.deleted": {
     "eu-ES": "Plater edo tamaina hau ezabatu da.",

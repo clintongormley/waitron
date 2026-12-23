@@ -1524,9 +1524,19 @@ const topics: {
     ),
   },
   {
+    name: "Basque till discounts",
+    english: tillDiscounts(tillEnglish),
+    base: tillDiscounts(tillCatalogues["eu-ES"]),
+  },
+  {
     name: "Galician till discounts",
     english: tillDiscounts(tillEnglish),
     base: tillDiscounts(tillCatalogues["gl-ES"]),
+  },
+  {
+    name: "Basque till discount refusals",
+    english: localizedCodeText(tillDiscountCodes, "en"),
+    base: localizedCodeText(tillDiscountCodes, "eu-ES"),
   },
   {
     name: "Galician till discount refusals",

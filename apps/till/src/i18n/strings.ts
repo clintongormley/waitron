@@ -16,7 +16,12 @@ import {
 import { offlineEnglish, offlineSpanish } from "./offline-strings.js";
 import { catalanCorrections, valencianCorrections } from "./strings/corrections.js";
 import { galicianCorrections } from "./strings/corrections-gl.js";
-import { catalanDiscounts, galicianDiscounts, valencianDiscounts } from "./strings/discounts.js";
+import {
+  basqueDiscounts,
+  catalanDiscounts,
+  galicianDiscounts,
+  valencianDiscounts,
+} from "./strings/discounts.js";
 import { catalanFindBill, valencianFindBill } from "./strings/find-bill.js";
 import { galicianFindBill } from "./strings/find-bill-gl.js";
 import { catalanFloor, galicianFloor, valencianFloor } from "./strings/floor.js";
@@ -6431,6 +6436,7 @@ export const catalogues: Record<string, Partial<Record<StringKey, string>>> = {
     ...basqueRecovery,
     ...basqueFloor,
     ...basqueOrderEntry,
+    ...basqueDiscounts,
     ...basqueKitchen,
     "server.none_answering": readStateCopy("eu-ES").unreachable,
     ...basqueTableAllergies,
