@@ -59,6 +59,7 @@ it("keeps only the named triggers for floor and kitchen tables", () => {
     "parties_last_bill_number_no_decrease",
     "party_allergy_guests_need_answer_insert",
     "party_allergy_guests_need_answer_update",
+    "party_tables_join_number",
     "ticket_items_index_bill_delete",
     "ticket_items_index_bill_insert",
     "working_order_lines_index_bill_delete",

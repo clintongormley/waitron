@@ -306,11 +306,13 @@ export async function combineParties(
     .where(and(eq(workingOrders.partyId, from), ne(workingOrders.status, "abandoned")))
     .orderBy(asc(workingOrders.billNumber), asc(workingOrders.id));
   const billIds = numbered.map((bill) => bill.id);
-  if (billIds.length > 0)
+  if (billIds.length > 0) {
+    await tx.insert(billDepartures).values(billIds.map((billId) => ({ billId, partyId: from })));
     await tx
       .update(workingOrders)
       .set({ billNumber: null })
       .where(and(inArray(workingOrders.id, billIds), isNotNull(workingOrders.billNumber)));
+  }
   const movingBills = await billsTaking(tx, from, ["open", "placed"]);
   for (const billId of movingBills) {
     // Whole groups travel with the party, so no bill leaves its group here.

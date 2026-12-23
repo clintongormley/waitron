@@ -456,6 +456,7 @@ const SET_MENU_TABLES = [
 ] as const;
 
 const ADDED_TABLES = [
+  "bill_departures",
   "collection_schedule",
   "bill_ordered_periods",
   "verifactu_history",
@@ -3392,6 +3393,34 @@ for (const locale of ["en", "es"] as const) {
       }
       for (const period of Object.values(expected[phase].tables.menu_periods!.rows))
         period.colour = "blue";
+      for (const [table, before, names, value] of [
+        ["dining_tables", "needs_clearing_since", ["join_count", "order_code_generation"], 0],
+        [
+          "dining_tables",
+          "needs_clearing_since",
+          ["order_code_hash", "calling_at", "on_my_way_at"],
+          null,
+        ],
+        ["floor_zones", "today_business_day", ["table_ordering"], "off"],
+        ["parties", "bill_requested_at", ["sat_down_at", "allergy_job_at"], null],
+        ["parties", "allergy_answer", ["table_joins"], null],
+        ["party_tables", "joined_at", ["join_number"], 0],
+        ["working_orders", "allergy_answer", ["merged_into_bill_id"], null],
+      ] as const) {
+        const { columns, rows } = expected[phase].tables[table]!;
+        columns.splice(
+          columns.findIndex((column) => column.name === before),
+          0,
+          ...names.map((name) => ({
+            name,
+            type: value === 0 ? "INTEGER" : "TEXT",
+            notnull: value === null ? 0 : 1,
+            dflt_value: value === "off" ? "'off'" : value === 0 ? "0" : null,
+            pk: 0,
+          })),
+        );
+        for (const row of Object.values(rows)) for (const name of names) row[name] = value;
+      }
       if (phase === "seeded") {
         const periods = madridWithPeriodChanges(expected.seeded, PERIOD_CHANGES[locale]);
         expected.seeded = periods.semantics;
@@ -4030,6 +4059,17 @@ for (const locale of ["en", "es"] as const) {
       }
       for (const key of retainedOrders.foreignKeys) if (key.id >= 3) key.id++;
       retainedOrders.foreignKeys.splice(3, 0, personKey("parked_by", 3));
+      for (const key of retainedOrders.foreignKeys) if (key.id >= 6) key.id++;
+      retainedOrders.foreignKeys.splice(6, 0, {
+        id: 6,
+        seq: 0,
+        table: "working_orders",
+        from: "merged_into_bill_id",
+        to: "id",
+        on_update: "NO ACTION",
+        on_delete: "NO ACTION",
+        match: "NONE",
+      });
       // Every top-level product has one takeaway rate from the beginning of time: the deli's cheeses
       // 4%, the drinks it lists 21%, and the rest the area's 10%.
       const takeawayRates = expected[phase].tables.product_takeaway_vat_rates!;
