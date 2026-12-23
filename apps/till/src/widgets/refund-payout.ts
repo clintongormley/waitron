@@ -6,12 +6,7 @@ import {
   type RefundAsk,
   type RefundSubmission,
 } from "../state/bill-payment.js";
-import { formatMoney } from "@waitron/shared";
-import { currentLocale, fill, t } from "../i18n/t.js";
-
-export function cashPayoutAmountText(amount: string) {
-  return fill(t("refund_payout.amount"), { amount: formatMoney(amount, currentLocale()) });
-}
+import { fill, t } from "../i18n/t.js";
 
 export function cashPayoutRefusal(code: string): string | undefined {
   return code === "drawer.no_printer" ? t("refund_payout.no_drawer") : undefined;

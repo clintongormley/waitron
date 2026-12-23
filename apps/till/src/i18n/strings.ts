@@ -392,7 +392,6 @@ export const en = {
   "give_back.uw_left": "{amount} left to refund.",
   "give_back.uw_cash_given": "Give the customer {amount} in cash.",
   "give_back.uw_no_cash": "This device cannot refund cash.",
-  "give_back.uw_card": "Refund {amount} to card {card}",
   "give_back.uw_card_unread": "The card's payment could not be read, so nothing was sent.",
   "give_back.uw_card_changed":
     "This card's payment has changed since it was shown, so nothing was sent.",
@@ -2994,9 +2993,6 @@ export const en = {
   "bill_pay.choose_refund_payment":
     "Ask the guests who gets it. One payment at a time: anything left over still shows on the bill.",
   "refund_payout.pin": "Enter a PIN with Give cash refunds permission",
-  "refund_payout.amount": "{amount} will be refunded in cash.",
-  "refund_payout.drawer":
-    "The cash drawer opens. The day's totals count it as a cash refund for a card payment.",
   "bill_refund.done_cash": "Refunded: {amount}. Hand it over in cash.",
   "bill_refund.done_card": "Refunded: {amount} to the card.",
   "bill_refund.done_terminal": "The refund of {amount} on the card terminal is recorded.",
@@ -3568,7 +3564,6 @@ export const es: Record<StringKey, string> = {
   "give_back.uw_left": "Quedan {amount} por devolver.",
   "give_back.uw_cash_given": "Da al cliente {amount} en efectivo.",
   "give_back.uw_no_cash": "Este dispositivo no puede devolver en efectivo.",
-  "give_back.uw_card": "Devolver {amount} a la tarjeta {card}",
   "give_back.uw_card_unread":
     "No se pudo cargar el pago con tarjeta, así que no se ha enviado nada.",
   "give_back.uw_card_changed":
@@ -6172,9 +6167,6 @@ export const es: Record<StringKey, string> = {
   "bill_pay.choose_refund_payment":
     "Pregunta a los clientes quién recibe la devolución. Devuelve un pago cada vez. Si sobra algo, seguirá apareciendo en la cuenta.",
   "refund_payout.pin": "Introduce un PIN con permiso para dar devoluciones en efectivo",
-  "refund_payout.amount": "Se devuelven {amount} en efectivo.",
-  "refund_payout.drawer":
-    "Se abre el cajón. Los totales del día lo cuentan como efectivo devuelto por un pago con tarjeta.",
   "bill_refund.done_cash": "Devuelto: {amount}. Entrégalo en efectivo.",
   "bill_refund.done_card": "Devuelto: {amount} a la tarjeta.",
   "bill_refund.done_terminal": "La devolución de {amount} en el datáfono queda registrada.",

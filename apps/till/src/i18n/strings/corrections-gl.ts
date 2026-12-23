@@ -331,7 +331,6 @@ export const galicianCorrections = {
   "give_back.uw_cancel": "Cancela esta devolución",
   "give_back.uw_cancel_hint": "Aínda non se devolveu nada.",
   "give_back.uw_cancel_rest_hint": "Mantense o que xa se devolveu. Non se devolve nada máis.",
-  "give_back.uw_card": "Devolve {amount} á tarxeta {card}",
   "give_back.uw_card_changed":
     "O pagamento con tarxeta cambiou desde que se mostrou. Non se enviou nada.",
   "give_back.uw_card_failed":
@@ -487,9 +486,6 @@ export const galicianCorrections = {
   "invoice.tax_id_invalid": "Introduce un identificador fiscal español válido.",
   "invoice_correction.split": "IVE {rate}\u00a0%: base {base}, IVE {tax}",
   "receipt.error": "Non se puido imprimir o tícket.",
-  "refund_payout.amount": "Devolveranse {amount} en efectivo.",
-  "refund_payout.drawer":
-    "Ábrese o caixón. Nos totais do día consta como unha devolución en efectivo dun pagamento con tarxeta.",
   "refund_payout.no_drawer": "Este dispositivo non ten ningún caixón asignado.",
   "refund_payout.pin": "Introduce un PIN con permiso para facer devolucións en efectivo",
   "refund.provider_balance_unavailable":

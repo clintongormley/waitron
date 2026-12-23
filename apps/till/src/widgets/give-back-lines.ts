@@ -202,7 +202,6 @@ export function wayLines(
   </fieldset>`;
 }
 
-/** One answer to "What is it for?"; why it must wait is the step's red line. */
 export function billExtraRow(
   bill: NonNullable<GiveBackView["billExtra"]>,
   refund: (id: string, excess: string) => void,
