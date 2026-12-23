@@ -63,7 +63,7 @@ Las cajas vinculadas al servidor de preparación siguen cobrando ventas de prác
 Repasa esta lista en el panel del servidor nuevo.
 
 - **Cartas:** las cartas importadas llegan sin publicar, salvo las que se hayan publicado al conectar con Cloud. Abre cada una que siga sin publicar, elige **Revisar y publicar** y después **Publicar ahora**.
-- **Horario:** abre **Calendario** y comprueba el horario de las cuatro [temporadas](opening-hours.md#seasons). Si no lo cambiaste durante la preparación, es de lunes a viernes, de 09:00 a 17:00. Fuera de tu horario, la caja no tiene carta.
+- **Horario:** abre **Calendario** y comprueba el horario de las cuatro [temporadas](opening-hours.md#seasons). Si no lo cambiaste durante la preparación, es de 10:00 a medianoche, todos los días. Fuera de tu horario, la caja no tiene carta.
 - **Impresoras:** las impresoras importadas están desactivadas. [Vuelve a añadir cada una](printers.md#add-printer) y comprueba en **Estaciones de preparación** que cada estación tiene una impresora o una pantalla. Un plato enviado a una estación sin ninguna de las dos no llega a la cocina.
 - **Dispositivos:** en cada caja, móvil y tableta, [instala el certificado del servidor nuevo](table-service.md#certificate-trust) y [vincula el dispositivo](devices.md#add-a-device). Después comprueba en **Dispositivos** qué impresora usa cada caja. Si has restablecido el mismo servidor, su certificado no ha cambiado y solo tienes que vincularlos.
 - **Personal:** salvo la tuya, las cuentas importadas todavía no pueden iniciar sesión. En **Usuarios**, elige **Habilitar y enviar invitación** en el menú **⋮** de cada persona. Consulta [Acceso a la cuenta](staff.md#account-access).

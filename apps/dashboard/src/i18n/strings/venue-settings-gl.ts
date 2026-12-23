@@ -29,6 +29,7 @@ export const galicianVenueSettings = {
   "business_day.conflict_range": "Atravesa o novo inicio da xornada",
   "business_day.conflict_overlap": "Intervalo incorrecto ou solapado",
   "business_day.conflict_endpoint": "Pasa a outro día",
+  "business_day.conflict_all_day": "O intervalo de día completo precisa outro horario",
   "business_day.conflict_strip": "O horario solápase co novo inicio",
   "business_day.conflict_in_season": "{season}: {line}",
   "business_day.conflict_on_special_day": "{name}: {line}",

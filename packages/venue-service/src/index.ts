@@ -117,7 +117,7 @@ export {
 } from "./business-day-schedule.js";
 
 export { serviceDayContext } from "./service-day-context.js";
-export { isWholeDay, serviceMomentAt } from "./service-day.js";
+export { serviceMomentAt } from "./service-day.js";
 
 export {
   readDayPlan,

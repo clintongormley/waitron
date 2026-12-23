@@ -16,7 +16,7 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedPerson, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import { targetSeasons } from "./season-weeks.js";
-import { replaceMenuWeek, resolveDepartmentService, saveMenuPeriod } from "./menu-timetable.js";
+import { replaceMenuWeek, saveMenuPeriod } from "./menu-timetable.js";
 import { configureZone, createDepartment } from "./operations.js";
 import {
   deleteSpecialDay,
@@ -73,7 +73,7 @@ type Venue = Awaited<ReturnType<typeof venue>>;
 
 const save = (id: string | null, input: unknown, at = AT, revision = 1) =>
   scoped((tx) => saveSpecialDay(tx, id, input, at, revision));
-const read = (id: string) => scoped((tx) => readSpecialDay(tx, id, AT));
+const read = (id: string) => scoped((tx) => readSpecialDay(tx, id));
 const refusal = async (promise: Promise<unknown>) => {
   try {
     await promise;
@@ -783,45 +783,6 @@ describe("saveSpecialDay", () => {
       expect(saved.paint).toHaveLength(1);
     });
 
-    it("saves a whole-day closure on a day whose 02:30 start the clocks skip, and closes that day", async () => {
-      const v = await venue();
-      await db
-        .insert(dayCutoverChanges)
-        .values({ effectiveBusinessDay: "2026-01-01", dayCutover: "02:30:00" });
-      const at = new Date("2026-01-10T10:00:00Z");
-      const whole = { startsAt: "02:30", endsAt: "02:30" };
-      const slots = [{ periodId: v.dinner, ...whole }];
-      await scoped((tx) =>
-        replaceMenuWeek(
-          tx,
-          v.restaurant,
-          [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, slots })),
-          at,
-          1,
-        ),
-      );
-      const date = "2026-03-29";
-      const paint = [{ departmentId: v.restaurant, date, ranges: [{ periodId: null, ...whole }] }];
-      const saved = await save(
-        null,
-        { name: "Repairs", repeatsYearly: false, dates: dates([date]), paint },
-        at,
-      );
-      expect((await scoped((tx) => readSpecialDay(tx, saved.id, at))).paint).toEqual(paint);
-      for (const [instant, open] of [
-        ["2026-03-29T01:29:59Z", true],
-        ["2026-03-29T01:30:00Z", false],
-        ["2026-03-29T12:00:00Z", false],
-        ["2026-03-30T00:29:59Z", false],
-        ["2026-03-30T00:30:00Z", true],
-      ] as const)
-        expect(
-          (await scoped((tx) => resolveDepartmentService(tx, v.restaurant, new Date(instant))))
-            .open,
-          instant,
-        ).toBe(open);
-    });
-
     const painted = (v: Venue, ranges: unknown[]) => ({
       name: "Clock change",
       repeatsYearly: false,
@@ -1184,53 +1145,6 @@ describe("saveSpecialDay", () => {
       expect(renamed.name).toBe("Renamed");
       expect(renamed.paint).toEqual(saved.paint);
     });
-  });
-
-  it("edits a whole-day closure, and switches it to and from Every year, while a later start waits and once it is in force", async () => {
-    const v = await venue();
-    const whole = (time: string) => ({ startsAt: time, endsAt: time });
-    const days = ["2030-10-08", "2030-12-24"];
-    const day = await save(null, {
-      name: "Works",
-      repeatsYearly: false,
-      dates: dates(days),
-      paint: days.map((date) => ({
-        departmentId: v.restaurant,
-        date,
-        ranges: [{ periodId: null, ...whole("06:00") }],
-      })),
-      zonePaint: days.map((date) => ({
-        zoneId: v.sala,
-        date,
-        ranges: [{ kind: "closed", ...whole("06:00") }],
-      })),
-    });
-    await db
-      .insert(dayCutoverChanges)
-      .values({ effectiveBusinessDay: "2030-10-10", dayCutover: "08:00:00" });
-    const edit = async (name: string, repeatsYearly: boolean, at: Date) => {
-      const { paint, zonePaint } = await save(
-        day.id,
-        { name, repeatsYearly, dates: dates(days) },
-        at,
-      );
-      const starts = paint.map(({ ranges }) => ranges[0]!.startsAt);
-      expect(paint.map(({ ranges }) => ranges)).toEqual(
-        starts.map((start) => [{ periodId: null, ...whole(start) }]),
-      );
-      expect(zonePaint.map(({ ranges }) => ranges)).toEqual(
-        starts.map((start) => [{ kind: "closed", ...whole(start) }]),
-      );
-      return starts;
-    };
-    const own = ["06:00", "08:00"];
-    expect(await edit("Repairs", false, AT)).toEqual(own);
-    expect(await edit("Repairs", true, AT)).toEqual(["06:00", "06:00"]);
-    expect(await edit("Repairs", false, AT)).toEqual(own);
-    const after = new Date("2030-10-14T10:00:00Z");
-    expect(await edit("Works", false, after)).toEqual(own);
-    expect(await edit("Works", true, after)).toEqual(["08:00", "08:00"]);
-    expect(await edit("Works", false, after)).toEqual(own);
   });
 
   describe("a retained changeover change (03:00 from 2031)", () => {

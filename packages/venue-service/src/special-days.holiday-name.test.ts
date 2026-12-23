@@ -188,7 +188,7 @@ describe("reading a special day gives each date's stored holiday name", () => {
       { date: "2026-04-03", closedAllDay: false, holidayName: "Holy Friday" },
       { date: "2026-04-04", closedAllDay: false },
     ];
-    expect((await scoped((tx) => readSpecialDay(tx, day.id, AT))).dates).toEqual(expected);
+    expect((await scoped((tx) => readSpecialDay(tx, day.id))).dates).toEqual(expected);
   });
 });
 

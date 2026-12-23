@@ -143,7 +143,7 @@ const expectedDetail = (r: Routed, id: string) => ({
 });
 
 const seeded = (r: Routed) => scoped((tx) => saveSpecialDay(tx, null, christmas(r), new Date(), 1));
-const stored = (id: string) => scoped((tx) => readSpecialDay(tx, id, new Date()));
+const stored = (id: string) => scoped((tx) => readSpecialDay(tx, id));
 const countDays = async () => (await db.select().from(specialDays)).length;
 
 async function answers(response: Response, status: number, error?: Record<string, unknown>) {

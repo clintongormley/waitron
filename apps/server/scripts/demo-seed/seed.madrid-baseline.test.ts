@@ -4046,7 +4046,7 @@ for (const locale of ["en", "es"] as const) {
         takeawayRates.rows[id] = { id, product_id: product.id, starts_on: null, rate };
       }
       phases[phase]!.product_takeaway_vat_rates = Object.keys(takeawayRates.rows).length;
-      // Setup opens the venue all day, every day; the demo then paints its own weeks.
+      // Setup opens the venue 10:00 to 24:00 every day; the demo then paints its own weeks.
       if (phase === "provisioned") {
         const hours = expected.provisioned.tables.opening_hours!;
         const starter = Object.values(hours.rows);
@@ -4061,9 +4061,9 @@ for (const locale of ["en", "es"] as const) {
               row.season_id,
               row.special_day_date_id,
               weekday,
-              "05:00:00",
+              "10:00:00",
             ])}`;
-            const ends = { starts_at: "05:00:00", ends_at: "05:00:00" };
+            const ends = { starts_at: "10:00:00", ends_at: "00:00:00" };
             hours.rows[id] = { ...row, id, weekday, ...ends };
           }
         }

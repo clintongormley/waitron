@@ -845,9 +845,10 @@ Pricing reads static period membership, without resolving ranges, dates or the c
 clock cannot be read, timetable resolution leaves the department's period menus orderable.
 
 Provisioning places the first department's starter period (named "Open" in the staff language)
-all day, every day, in all four seasons, when there is a menu and no existing period; a new
-department gets the same week (`placeOpenPeriod`, `packages/venue-service/src/menu-timetable.ts`).
-Each day is one range from the business-day start in force to the same time (2026-12-23, A2301).
+at 10:00–24:00 every day, in all four seasons, when there is a menu and no existing period; a new
+department gets the same week (`placeOpenPeriod`, `packages/venue-service/src/menu-timetable.ts`;
+owner, 2026-12-23, A2301). Midnight is stored as `00:00:00`, as the Calendar saves it. A business-day
+start after 10:00 cuts each day into two ranges.
 
 ### Zone closed times
 
@@ -995,7 +996,7 @@ export, finds the target holding the exported four, and asks `resolveDepartmentS
 `validateSeasonWeeks` (`packages/venue-service/src/configuration-transfer.ts`) refuses, among
 others: a season name that is blank, held by another season, or has spaces around it
 (`setup.request_invalid`, field `seasons.name`); a season start that is not a common year's date or is `02-29`; a range off the
-quarter-hour (an endpoint exactly at the changeover excepted, and equal start and end times, which are read as the whole day under the bundle's day start) or overlapping another on the same day; on a season day, a department range with no
+quarter-hour (an endpoint exactly at the changeover excepted) or overlapping another on the same day; on a season day, a department range with no
 period (Closed) and a zone range of any kind but `closed`. It accepts a season with fewer than
 seven day rows, and checks no skipped clock hour on a season day, as a season week has no date.
 A day row naming a special-day date the bundle does not hold is refused; special days themselves
@@ -1067,7 +1068,7 @@ cannot hide the hours of a future period. The same clock check covers the result
 
 A configuration transfer carries both tables (`VENUE_SERVICE_CONFIGURATION_TRANSFER`). The import refuses, as `setup.request_invalid` naming
 the field, a bundle the writer could not have stored: two special-day dates on one date; a
-special-day day row with a season or a weekday; paint off the quarter-hour (an endpoint exactly at the changeover excepted; equal start and end times are read as the whole day, as for a season week) or overlapping; paint, other than a whole day, at a time the clocks skip, a repeating date checked at its
+special-day day row with a season or a weekday; paint off the quarter-hour (an endpoint exactly at the changeover excepted) or overlapping; paint at a time the clocks skip, a repeating date checked at its
 next occurrence from the venue's date of the bundle's `createdAt`. Zone closure tails outside
 department hours are accepted and become effective only where the resolved hours overlap them. The cases are under "special days in a configuration bundle" in
 `packages/venue-service/src/configuration-transfer.test.ts` and "special days in a configuration
@@ -1608,12 +1609,7 @@ in the sweep below are retired. The booking writer remains; the account below re
   ranges (`assertWaitingChangeFits`, reached only through `writeHours` in `packages/venue-service/src/business-day-schedule.ts`; a new hours writer calls `writeHours` (zone and department deletion in `service-delete-settings.ts` remove hours without it), and nothing checks that it does; the cases under "a waiting change checks the hours written
   while it waits"). It checks the venue's hours as written, so a clash in another department refuses
   an unrelated write ("refuses a clean season week while another department holds a clash, naming
-  that department"). A range with equal start and end times means the whole business day, whenever
-  that day starts, so it clashes with no start; it is stored as the start it was saved under and
-  read from the start of the day it is read for (`isWholeDay` and `onDay`,
-  `packages/venue-service/src/service-range.ts`; 2026-12-23, A2301, the cases under "a week of
-  whole days when the day's start moves"). Saving equal times that are not that day's start is
-  still refused. A period rename is not checked ("accepts a period rename beside a stored range
+  that department"). A period rename is not checked ("accepts a period rename beside a stored range
   that clashes with the waiting start"), nor, together with its clock revision, is a special
   day's save that changes only its name ("accepts a rename" and "accepts a rename against a stale
   clock revision", under "a special day edit beside a stored range that clashes with the waiting
@@ -2325,7 +2321,7 @@ argument, `{ createdAt, timeZone, dayCutover }`, which `validateConfigurationBun
 `validate` before the import writes anything. Core, menu and media take only the tables.
 Venue-service's `validateSeasonWeeks` (`packages/venue-service/src/configuration-transfer.ts`)
 checks ranges against the exported day changeover, and uses the bundle's time zone to refuse
-special-day paint, other than a whole day, at a time the clocks skip, a repeating date at its next occurrence from the
+special-day paint at a time the clocks skip, a repeating date at its next occurrence from the
 bundle's `createdAt` (`refuseSkippedPaint`). The menu validator takes only the tables. The station-hours validator was removed in A366 slice 4.
 
 ### Service-period configuration

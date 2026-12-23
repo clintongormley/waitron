@@ -670,7 +670,7 @@ export interface BusinessDayClockConflict {
   date?: string;
   periodId?: string;
   rangeIndex: number;
-  reason: "range" | "overlap" | "endpoint_day" | "transition_strip";
+  reason: "range" | "overlap" | "endpoint_day" | "all_day" | "transition_strip";
 }
 
 export interface FloorPlanSetSummary {

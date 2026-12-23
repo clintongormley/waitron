@@ -63,7 +63,7 @@ Os puntos de venda vinculados ao servidor de preparación seguen cobrando vendas
 Repasa esta lista no panel do servidor novo.
 
 - **Cartas:** as cartas importadas chegan sen publicar, agás as que se publicasen ao conectar con Cloud. Abre cada unha que siga sen publicar, escolle **Revisa e publica** e despois **Publica agora**.
-- **Horario:** abre **Calendario** e comproba o horario das catro [tempadas](opening-hours.md#seasons). Se non o cambiaches durante a preparación, é de luns a venres, de 09:00 a 17:00. Fóra do teu horario, o punto de venda non ten carta.
+- **Horario:** abre **Calendario** e comproba o horario das catro [tempadas](opening-hours.md#seasons). Se non o cambiaches durante a preparación, é de 10:00 a medianoite, todos os días. Fóra do teu horario, o punto de venda non ten carta.
 - **Impresoras:** as impresoras importadas están desactivadas. [Volve engadir cada unha](printers.md#add-printer) e comproba en **Estacións de preparación** que cada estación ten unha impresora ou unha pantalla. Un prato enviado a unha estación sen ningunha das dúas non chega á cociña.
 - **Dispositivos:** en cada punto de venda, móbil e tableta, [instala o certificado do servidor novo](table-service.md#certificate-trust) e [vincula o dispositivo](devices.md#add-a-device). Despois comproba en **Dispositivos** que impresora usa cada punto de venda. Se restableciches o mesmo servidor, o seu certificado non cambiou e só tes que vinculalos.
 - **Persoal:** agás a túa, as contas importadas aínda non poden iniciar sesión. En **Usuarios**, escolle **Activa e envía unha invitación** no menú **⋮** de cada persoa. Consulta [Acceso á conta](staff.md#account-access).

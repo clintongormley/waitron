@@ -102,7 +102,7 @@ describe("zone closed times", () => {
         seasonWeeks: inEverySeason(week([])),
       },
     ]);
-    expect((await tx((db) => readSpecialDay(db, day.id, at))).zonePaint).toEqual([
+    expect((await tx((db) => readSpecialDay(db, day.id))).zonePaint).toEqual([
       { zoneId: v.terrace, date: "2030-12-25", ranges: [{ kind: "closed", ...night[0]! }] },
     ]);
   });
@@ -374,7 +374,7 @@ describe("zones closed at an instant", () => {
     expect([...(await closed("2030-10-08T00:30:00+02:00"))]).toEqual([v.terrace]);
     expect([...(await closed("2031-10-08T00:30:00+02:00"))]).toEqual([]);
     expect([...(await closed("2031-10-07T22:30:00+02:00"))]).toEqual([v.terrace]);
-    expect((await tx((db) => readSpecialDay(db, day.id, at))).zonePaint).toEqual(day.zonePaint);
+    expect((await tx((db) => readSpecialDay(db, day.id))).zonePaint).toEqual(day.zonePaint);
   });
 
   it("reads the clock, special days and closed times once for a batch", async () => {

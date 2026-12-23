@@ -5,19 +5,11 @@ import { addDays, weekdayOf } from "./hours-rules.js";
 import { localTimeOccurrences, offsetMinutes } from "./hours-occurrences.js";
 import { invalidTimetable } from "./menu-timetable-rules.js";
 import { serviceDayContext } from "./service-day-context.js";
-import {
-  clockMinutes,
-  isWholeDay,
-  minuteOfServiceDay,
-  rangeSpan,
-  type ServiceRange,
-} from "./service-range.js";
+import { clockMinutes, minuteOfServiceDay, rangeSpan, type ServiceRange } from "./service-range.js";
 import "./errors.js";
 
 export {
-  isWholeDay,
   minuteOfServiceDay,
-  onDay,
   rangeInForce,
   rangeSpan,
   rangeSpanInDay,
@@ -54,7 +46,7 @@ export function parseRanges<T extends ClosedRange>(
     if (typeof endsAt !== "string" || !CLOCK_TIME.test(endsAt)) invalid(`${at}.endsAt`);
     const range = { startsAt, endsAt };
     const span = rangeSpan(range, cutover);
-    if (isWholeDay(range) && startsAt !== cutover) invalid(field, "empty");
+    if (span.start === span.end) invalid(field, "empty");
     if (span.start > span.end) invalid(field, "order");
     if (
       (startsAt !== cutover && clockMinutes(startsAt) % SERVICE_STEP_MINUTES !== 0) ||

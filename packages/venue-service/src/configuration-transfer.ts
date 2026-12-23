@@ -20,7 +20,6 @@ import { parseSeasonStart } from "./season-rules.js";
 import { NO_HOLIDAY_DATES, sharedSpecialDate } from "./repeat-rules.js";
 import { firstSkippedEnd } from "./special-days.js";
 import {
-  onDay,
   parseClosedRanges,
   parseServiceDay,
   type ClosedRange,
@@ -260,16 +259,14 @@ function dayRows(
   return { seasonDays, specialDays };
 }
 
-function storedRange(
-  row: Row,
-  table: string,
-  cutover: string,
-): { startsAt: string; endsAt: string } {
+function storedRange(row: Row, table: string): { startsAt: string; endsAt: string } {
   for (const column of ["starts_at", "ends_at"])
     if (typeof row[column] !== "string" || !STORED_TIME.test(row[column]))
       refuse(`${table}.${column}`);
-  const startsAt = (row.starts_at as string).slice(0, 5);
-  return onDay({ startsAt, endsAt: (row.ends_at as string).slice(0, 5) }, cutover);
+  return {
+    startsAt: (row.starts_at as string).slice(0, 5),
+    endsAt: (row.ends_at as string).slice(0, 5),
+  };
 }
 
 type ImportClock = {
@@ -346,7 +343,7 @@ export function validateSeasonWeeks(tables: Tables, bundle?: ImportClock): void 
     )
       refuse("opening_hours.period_id");
     if (row.kind !== (row.period_id === null ? "closed" : "period")) refuse("opening_hours.kind");
-    const stored = storedRange(row, "opening_hours", bundle.dayCutover);
+    const stored = storedRange(row, "opening_hours");
     if (paint !== undefined) paint.push({ periodId: row.period_id as string | null, ...stored });
     else
       departmentWeeks
@@ -369,7 +366,7 @@ export function validateSeasonWeeks(tables: Tables, bundle?: ImportClock): void 
       row.kind !== "closed"
     )
       refuse("opening_hours.kind");
-    const stored = storedRange(row, "opening_hours", bundle.dayCutover);
+    const stored = storedRange(row, "opening_hours");
     (paint ?? zoneWeeks.get(dayId)!).push(stored);
   }
   for (const ranges of departmentWeeks.values())

@@ -412,7 +412,7 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   venue as open. Each listing follows the whole venue or one department; a closed season marks it
   "Temporarily closed". Waitron Cloud does everything that faces Google; a level 2 feature, not
   needed for go-live. Waits for Google to approve Waitron's Google project (owner's application).
-  Do not send a starter week nobody has changed: since A2301 it is open all day, every day.
+  Do not send a starter week nobody has changed: since A2301 it is 10:00–24:00 every day.
   [Design](superpowers/specs/2026-11-29-google-listing-hours-design.md)
 
 - **Try the Calendar's long press on real Android and iOS phones (A720).**
@@ -421,6 +421,10 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 
 - **`isLocalDate` reads years 0 to 99 as 1900 to 1999**
   [Detail](backlog/service-periods.md#islocaldate-reads-years-0-to-99-as-1900-to-1999)
+
+- **A painted whole day depends on the day start it was saved under** — an imported one can read as
+  closed, with no message (found in A2301).
+  [Detail](backlog/service-periods.md#a-painted-whole-day-depends-on-the-day-start-it-was-saved-under-found-in-a2301)
 
 - **Split an order's recorded service mode into two facts (owner, 2026-10-09) — future work.**
   [Detail](backlog/service-periods.md#split-an-orders-recorded-service-mode-into-two-facts)

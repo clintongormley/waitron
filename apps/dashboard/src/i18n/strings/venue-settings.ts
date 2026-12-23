@@ -25,6 +25,7 @@ export const catalanVenueSettings = {
   "business_day.conflict_range": "Travessa el nou inici de jornada",
   "business_day.conflict_overlap": "Franja no vàlida o solapada",
   "business_day.conflict_endpoint": "Passa a un altre dia",
+  "business_day.conflict_all_day": "La franja de tot el dia és incompatible",
   "business_day.conflict_strip": "L’horari se solapa amb el nou inici",
   "business_day.conflict_in_season": "{season}: {line}",
   "business_day.conflict_on_special_day": "{name}: {line}",

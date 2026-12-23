@@ -63,7 +63,7 @@ The tills paired with the Preparation box still take practice sales, even after 
 Work through this list in the new box’s dashboard.
 
 - **Menus:** imported menus arrive unpublished, unless connecting to Cloud published them. Open each unpublished one, choose **Review and publish**, then **Publish now**.
-- **Opening hours:** open **Calendar** and check the hours in all four [seasons](opening-hours.md#seasons). Unless you changed them in Preparation, they are Monday to Friday, 09:00 to 17:00. Outside your opening hours, the till has no menu.
+- **Opening hours:** open **Calendar** and check the hours in all four [seasons](opening-hours.md#seasons). Unless you changed them in Preparation, they are 10:00 to midnight, every day. Outside your opening hours, the till has no menu.
 - **Printers:** imported printers are switched off. [Add each one again](printers.md#add-printer), then check in **Prep stations** that every station has a printer or a screen. A dish sent to a station with neither does not reach the kitchen.
 - **Devices:** on every till, phone and tablet, [install the new box’s certificate](table-service.md#certificate-trust) and [pair it](devices.md#add-a-device). Then check in **Devices** which printer each till uses. If you reset the same box, its certificate has not changed, so you only need to pair them.
 - **Staff:** except for yours, imported accounts cannot sign in yet. In **Users**, choose **Enable and send invitation** from each person’s **⋮** menu. See [Account access](staff.md#account-access).

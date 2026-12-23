@@ -65,6 +65,7 @@ it.each([
   ["range", "Crosses the new start"],
   ["overlap", "Invalid or overlapping range"],
   ["endpoint_day", "Moves to another day"],
+  ["all_day", "All-day range needs new hours"],
 ])("words the %s reason", (reason, label) => {
   expect(clockChangeConflictText(conflict(reason))).toBe(
     `Restaurant · Friday · Dinner · 21:00–02:45 clashes with the new business-day start from Wed 21 Oct, 03:00: ${label}.`,

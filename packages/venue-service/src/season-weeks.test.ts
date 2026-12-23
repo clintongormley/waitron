@@ -12,7 +12,6 @@ import {
 } from "@waitron/menu";
 import {
   CORE_MIGRATIONS,
-  dayCutoverChanges,
   menuPeriods,
   readVenueClock,
   seasons,
@@ -988,46 +987,6 @@ describe("saveSeasonWeeks", () => {
       ),
     );
     expect(await stored()).toEqual(cleared);
-  });
-
-  it("saves one weekday sent alone after the day's start moved, keeping the other days whole", async () => {
-    const v = await venue();
-    const { dayCutover } = await scoped((tx) => readVenueClock(tx));
-    const whole = (time: string) => ({ startsAt: time, endsAt: time });
-    const weekdays = [0, 1, 2, 3, 4, 5, 6];
-    const slots = [{ periodId: v.lunch, ...whole(dayCutover) }];
-    const ranges = [whole(dayCutover)];
-    await scoped(async (tx) => {
-      const open = weekdays.map((weekday) => ({ weekday, slots }));
-      await replaceMenuWeek(tx, v.departmentId, open, AT, 1);
-      const closed = weekdays.map((weekday) => ({ weekday, ranges }));
-      await replaceZoneClosedWeek(tx, v.zoneId, closed, 1, AT);
-      await tx
-        .insert(dayCutoverChanges)
-        .values({ effectiveBusinessDay: "2030-10-08", dayCutover: "08:00:00" });
-    });
-    const winter = (await seasonIds()).Winter!;
-    const lunch = { periodId: v.lunch, startsAt: "13:00", endsAt: "16:00" };
-    const siesta = { startsAt: "16:00", endsAt: "18:00" };
-    const after = new Date("2030-10-14T10:00:00Z");
-    for (const week of [
-      { departments: [{ departmentId: v.departmentId, days: [{ weekday: 3, slots: [lunch] }] }] },
-      { zones: [{ zoneId: v.zoneId, days: [{ weekday: 3, ranges: [siesta] }] }] },
-    ])
-      await scoped((tx) => saveSeasonWeeks(tx, winter, week, after, 1));
-    const model = await scoped((tx) => readOpeningHoursModel(tx, after));
-    const saved = model.departments.find((department) => department.id === v.departmentId)!;
-    const inWinter = <T>(weeks: readonly { seasonId: string; week: T }[]) =>
-      weeks.find((entry) => entry.seasonId === winter)!.week;
-    expect(inWinter(saved.seasonWeeks)).toEqual(
-      weekdays.map((weekday) => ({
-        weekday,
-        slots: [weekday === 3 ? lunch : { periodId: v.lunch, ...whole("08:00") }],
-      })),
-    );
-    expect(inWinter(saved.zones[0]!.seasonWeeks)).toEqual(
-      weekdays.map((weekday) => ({ weekday, ranges: [weekday === 3 ? siesta : whole("08:00")] })),
-    );
   });
 
   it.each(["department", "zone"] as const)(

@@ -13,7 +13,7 @@ import type { MenuWeekDay } from "./menu-timetable-types.js";
 import { storedTime, wireTime } from "./operations.js";
 import type { Season } from "./season-rules.js";
 import { ensureDefaultSeasons } from "./seasons.js";
-import { onDay, rangeSpan, type ClosedRange, type ServiceRange } from "./service-day.js";
+import { rangeSpan, type ClosedRange, type ServiceRange } from "./service-day.js";
 import { inForceClock } from "./service-day-context.js";
 import { readServiceZones, stageZoneClosedWeek } from "./zone-closed-times.js";
 import "./errors.js";
@@ -142,8 +142,7 @@ export async function writeZoneSeasonWeeks(
   if (ranges.length > 0) await tx.insert(openingHours).values(ranges);
 }
 
-/** Each (owner, season) pair with a written week, its ranges sorted from the changeover and a whole
- *  day written from it. */
+/** Each (owner, season) pair with a written week, its ranges sorted from the changeover. */
 function groupWeeks<T extends { startsAt: string; endsAt: string }>(
   rows: readonly { ownerId: string; seasonId: string; weekday: number; range: T | null }[],
   cutover: string,
@@ -154,7 +153,7 @@ function groupWeeks<T extends { startsAt: string; endsAt: string }>(
     weeks.set(row.ownerId, owner);
     const week = owner.get(row.seasonId) ?? WEEKDAYS.map((): T[] => []);
     owner.set(row.seasonId, week);
-    if (row.range !== null) week[row.weekday]!.push(onDay(row.range, cutover));
+    if (row.range !== null) week[row.weekday]!.push(row.range);
   }
   for (const owner of weeks.values())
     for (const week of owner.values())
@@ -328,7 +327,7 @@ export async function saveSeasonWeeks(
   const departmentReads = await readDepartmentWeekReads(
     tx,
     departmentEntries.map((entry) => entry.departmentId),
-    inForce,
+    clock,
   );
   const departmentWeeks = [];
   for (const [index, entry] of departmentEntries.entries()) {
@@ -367,7 +366,7 @@ export async function saveSeasonWeeks(
   const zoneSeasonWeeks = await readZoneSeasonWeeks(
     tx,
     zoneEntries.map((entry) => entry.zoneId),
-    inForce.dayCutover,
+    clock.dayCutover,
   );
   const zoneWeeks = [];
   for (const [index, entry] of zoneEntries.entries()) {

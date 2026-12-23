@@ -33,6 +33,13 @@ which reads years 0–99 as 1900–1999, so it refuses every date in those years
 and `weekdayOf`). Changing it would change which dates the server accepts from outside (menu
 publication dates, imports), so it needs a decision.
 
+## A painted whole day depends on the day start it was saved under (found in A2301)
+
+A day painted from one business-day start to the next is stored as equal times, such as
+`04:00–04:00`. A venue file holding one, imported into a venue whose day starts at another time,
+reads as closed that day, with no message. Moving the venue's own day start is refused until the day
+is repainted. A new venue's 10:00–24:00 is not affected.
+
 ## Loose ends left by A720.
 
 - Try the Calendar's long press on a real phone. The long press that opens the special-day
@@ -46,15 +53,11 @@ publication dates, imports), so it needs a decision.
   price of a dish it lists, even when staff pick it from another menu. Moving tables keeps the
   prices of dishes already ordered. [Zone menus](../superpowers/plans/2026-12-22-g-a1523-zone-menu.md)
 
-- **A2301, 2026-12-23.** On the one night the business-day start moves later, a day open all day
-  stays open until the new start, but its shown end is the old start. After a zone closure that
-  night, the last end shown for a kitchen station is also the old start, though orders still reach
-  it until the new one. If a special day changes part of that date's hours, the department closes at
-  the old start and cannot sell until the new one. If it opens a zone closed all day for part of
-  that date, the zone's closure stops at the old start and the zone takes orders until the new one.
-  Until a venue sets its hours, seating a table warns about any booking later that day. In the
-  Calendar, a department's or zone's painted whole day is refused when **Every year** is turned on
-  or off, or the paint is copied to another date, if that gives it another start.
+- **A2301, owner 2026-12-23.** A new venue starts open 10:00–24:00, seven days a week. Moving its
+  business-day start to or from midnight is refused until those hours are changed, because they end
+  at 00:00 (`transition_strip` in `packages/venue-service/src/business-day-schedule.ts`), as for any
+  venue that closes at midnight. From 10:00, seating a table warns about any booking later that day,
+  until the venue sets its own hours.
 
 - **A876, watcher 2026-11-23.** When a later business-day start creates a day longer than 24 hours,
   Calendar cuts the season's opening hours and zone closures at hour 24 if the date has a special
@@ -377,8 +380,6 @@ the season painter continues saving through the season-week route._
   start takes effect at the next changeover, and opening hours stay editable while it waits; a write
   that clashes with the waiting start is refused `hours.clock_change_conflict`. See
   [the design](https://github.com/clintongormley/waitron/blob/ebd0cc11d3bb50e77f2ace2b2ed8cb764b65375f/docs/superpowers/specs/2026-10-18-a788-business-day-next-changeover-design.md).
-  2026-12-23, A2301: an all-day range no longer needs re-authoring. It means the whole business day,
-  whenever that day starts. A new venue or department starts open all day, every day.
 
 
 - **Hierarchy Delete is permanent (A435 step 6, 2026-10-11).** One complete impact is rechecked

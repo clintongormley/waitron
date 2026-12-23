@@ -22,7 +22,7 @@ import {
 } from "@waitron/shared";
 import type { BusinessDayClockConflict } from "@waitron/module";
 import { addDays } from "./hours-rules.js";
-import { isWholeDay, onDay, parseClosedRanges, rangeSpan } from "./service-day.js";
+import { parseClosedRanges, rangeSpan } from "./service-day.js";
 import "./errors.js";
 
 export type { BusinessDayClockConflict } from "@waitron/module";
@@ -207,9 +207,7 @@ export async function businessDayClockConflicts(
     const parsesUnder = (group: Placement[], cutover: string) => {
       try {
         parseClosedRanges(
-          group.map((p) =>
-            onDay({ startsAt: p.startsAt.slice(0, 5), endsAt: p.endsAt.slice(0, 5) }, cutover),
-          ),
+          group.map((p) => ({ startsAt: p.startsAt.slice(0, 5), endsAt: p.endsAt.slice(0, 5) })),
           "ranges",
           cutover,
         );
@@ -239,7 +237,8 @@ export async function businessDayClockConflicts(
       const ownership = (time: string, cutover: string, end: boolean) =>
         Number(time < cutover || (end && time === cutover));
       let reason: BusinessDayClockConflict["reason"] | null = null;
-      if (overlapping.has(p) || invalidBefore.has(p)) reason = "overlap";
+      if (startsAt === endsAt) reason = "all_day";
+      else if (overlapping.has(p) || invalidBefore.has(p)) reason = "overlap";
       else if (crossing.has(p)) {
         const span = rangeSpan({ startsAt, endsAt }, newCutover);
         reason =
@@ -248,8 +247,7 @@ export async function businessDayClockConflicts(
             : inStrip(minutes(startsAt)) || inStrip(minutes(endsAt))
               ? "transition_strip"
               : "overlap";
-      } else if (isWholeDay(p)) continue;
-      else if (
+      } else if (
         ownership(startsAt, oldCutover, false) !== ownership(startsAt, newCutover, false) ||
         ownership(endsAt, oldCutover, true) !== ownership(endsAt, newCutover, true)
       )

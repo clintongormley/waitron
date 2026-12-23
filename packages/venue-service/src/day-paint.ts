@@ -13,9 +13,8 @@ export interface ZonePaint {
   endsAt: string;
 }
 
-// Kept free of runtime imports so the dashboard can load it: the join mirrors `joinTouching`
-// (season-weeks.ts). Unlike `rangeSpan` (service-range.ts), `stepSpan` reads equal ends away from
-// the changeover as empty, so a typed 10:00-10:00 stays an error.
+// Kept free of runtime imports so the dashboard can load it: the arithmetic mirrors
+// `rangeSpan` (service-day.ts) and the join mirrors `joinTouching` (season-weeks.ts).
 // Minute by minute: a changeover or a range time may fall on any minute.
 const STEPS = 1440;
 

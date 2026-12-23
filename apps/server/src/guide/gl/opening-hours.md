@@ -4,7 +4,7 @@
 
 Abre **Calendario** en **Configuración do local**.
 
-Un local novo comeza aberto todo o día, todos os días. Para definir o teu horario, escolle cada temporada en **Calendario** e preme **Define o horario**.
+Un local novo comeza aberto de 10:00 a medianoite, todos os días. Para definir o teu horario, escolle cada temporada en **Calendario** e preme **Define o horario**.
 
 Escolle **Ano**, **Mes** ou **Semana** segundo o detalle que necesites. Preme **Hoxe** para volver á data actual. A liña **Agora** indica que períodos están en curso e cando rematan. En Mes e Semana, a marca nas barras sinala a hora actual. En Ano, busca os festivos e os días especiais debaixo das datas de cada mes.
 
@@ -33,6 +33,8 @@ No editor do día especial, escolle o departamento e marca **Pechado** debaixo d
 Para pechar todos os departamentos, marca **Pecha todo o local** debaixo desa data. Desmarca esta caixa para cambiar o peche dun só departamento.
 
 En **+ Engade datas…**, un cadrado verde azulado sinala cada data seleccionada. Antes de gardar, comproba cantas datas aparecen sobre **Garda**. No móbil, preme **Engade un nome** nun día novo ou toca o resumo sobre a cuadrícula para ver a lista completa ou cambiar o nome, as datas ou a opción **Cada ano**.
+
+Se un peche de día completo che impide cambiar o inicio da xornada comercial do local, desmarca os peches indicados e garda. Cambia a hora de inicio e volve pintar os peches.
 
 ## Pinta o peche dunha zona {#zone-closures}
 

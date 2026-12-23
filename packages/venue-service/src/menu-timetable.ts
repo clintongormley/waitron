@@ -29,6 +29,7 @@ import { occurrenceKey } from "./floor-layout-due.js";
 import {
   parseServiceDayWithPositions,
   rangeInForce,
+  rangeSpan,
   rangeSpanInDay,
   serviceMinuteInstant,
   serviceMomentAt,
@@ -109,13 +110,15 @@ export async function placeOpenPeriod(
     menuId,
     staffMenuIds: [],
   });
+  // A range cannot cross the business-day start.
+  const cuts = dayStart > "10:00" ? ["10:00", dayStart, "00:00"] : ["10:00", "00:00"];
+  const slots = cuts
+    .slice(1)
+    .map((endsAt, index) => ({ periodId: id, startsAt: cuts[index]!, endsAt }));
   await replaceMenuWeek(
     tx,
     departmentId,
-    [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
-      weekday,
-      slots: [{ periodId: id, startsAt: dayStart, endsAt: dayStart }],
-    })),
+    [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, slots })),
     at,
     clockRevision,
   );
@@ -317,8 +320,12 @@ export async function resolveDepartmentService(
   const orderableMenuIds = [
     ...new Set(
       runs.flatMap((range) => {
-        const { start, end } = rangeSpanInDay(range, context);
-        return start <= moment.minute && moment.minute < end ? menusOf(range.periodId) : [];
+        const span = rangeSpan(range, context.dayCutover);
+        const boundaryEnd = range.endsAt === context.dayCutover && context.endMinute === 1440;
+        return moment.minute >= span.start &&
+          (boundaryEnd || moment.minute < Math.min(span.end, context.endMinute))
+          ? menusOf(range.periodId)
+          : [];
       }),
     ),
   ];
