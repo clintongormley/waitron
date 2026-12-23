@@ -241,7 +241,9 @@ it("queues only a document on the selected active receipt printer for a deleted 
     expect.arrayContaining([
       "Bar drawer",
       "From 20/11/2026, 19:02",
+      "Cash at the start €3.00",
       "Cash in €12.00",
+      "Expected in drawer €13.00",
       "Counted €13.00",
       "Cash moved after the count +€2.00",
       "For the bank €11.00",

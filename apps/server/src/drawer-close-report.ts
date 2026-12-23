@@ -148,7 +148,11 @@ export async function readDrawerCloseForPrint(
     inArray(drawerEntries.nodeId, nodeIds),
   );
   const [previous] = await tx
-    .select({ at: drawerEntries.recordedAt, sequence: drawerEntries.sequence })
+    .select({
+      at: drawerEntries.recordedAt,
+      sequence: drawerEntries.sequence,
+      facts: drawerEntries.facts,
+    })
     .from(drawerEntries)
     .where(
       and(
@@ -192,6 +196,7 @@ export async function readDrawerCloseForPrint(
       [row.first.recordedAt, ...amounts.map((movement) => movement.firstAt)].sort()[0]!,
     finished: close.finished!,
     count: close.recount ?? close.first,
+    openingCash: (previous?.facts?.amountLeft as Decimal | undefined) ?? centsToDecimal(0),
     cashSales: total("cash_payment"),
     cashRefunds: total("cash_refund"),
     cashIn: total("cash_in"),
