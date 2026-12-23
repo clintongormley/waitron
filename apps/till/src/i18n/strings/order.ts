@@ -16,7 +16,7 @@ export const catalanOrderEntry = {
   "action.send": "Envia",
   "basket.blocked.extra": "Ha canviat un extra o una opció",
   "basket.blocked.not_sold_separately": "Només es ven com a extra",
-  "basket.blocked.period_ended": "Ja no es ven",
+  "basket.blocked.period_ended": "Ara no es ven",
   "basket.blocked.removed": "Ja no és a la carta",
   "basket.blocked.server": "Ara no està disponible",
   "basket.blocked.unavailable": "Exhaurit",

@@ -729,7 +729,7 @@ describe("period service at the counter", () => {
     );
     expect(screen.store.lines[0]?.blocked).toBe("period_ended");
     const basket = grid.shadowRoot!.querySelector("till-basket")!;
-    expect(basket.shadowRoot!.textContent).toContain("No longer on sale");
+    expect(basket.shadowRoot!.textContent).toContain("Not on sale now");
     emit(screen, "confirm-payment", { method: "cash", amount: "20" });
     await flush(el);
     expect(api.recordSale).not.toHaveBeenCalled();
@@ -2373,7 +2373,7 @@ describe("a dish whose period ended earlier today", () => {
     const el = await counterAt(BAR_OFFERS, null);
     expect(counter(el).store.lines[0]?.blocked).toBe("period_ended");
     expect(basketRoot(el).querySelector("[data-period-ended]")).toBeNull();
-    expect(basketRoot(el).textContent).toContain("No longer on sale");
+    expect(basketRoot(el).textContent).toContain("Not on sale now");
     expect(payHeld(el)).toBe(true);
   });
 

@@ -32,7 +32,7 @@ export const galicianOrderEntry = {
   "basket_refresh.unit_changed": "{name}: a cantidade xa non se axusta á unidade",
   "basket.blocked.extra": "Cambiou un extra ou unha opción",
   "basket.blocked.not_sold_separately": "Só se vende como extra",
-  "basket.blocked.period_ended": "Xa non está á venda",
+  "basket.blocked.period_ended": "Agora non está á venda",
   "basket.blocked.removed": "Xa non está na carta",
   "basket.blocked.server": "Agora non está dispoñible",
   "basket.blocked.unavailable": "Esgotado",

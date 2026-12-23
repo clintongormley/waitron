@@ -34,7 +34,7 @@ export const basqueOrderEntry = {
   "basket_refresh.unit_changed": "{name}: kantitatea ez dator bat unitatearekin jada",
   "basket.blocked.extra": "Gehigarri edo aukera bat aldatu egin da",
   "basket.blocked.not_sold_separately": "Gehigarri gisa soilik saltzen da",
-  "basket.blocked.period_ended": "Jada ez dago salgai",
+  "basket.blocked.period_ended": "Orain ez dago salgai",
   "basket.blocked.removed": "Jada ez dago kartan",
   "basket.blocked.server": "Orain ez dago erabilgarri",
   "basket.blocked.unavailable": "Agortuta",

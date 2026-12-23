@@ -474,7 +474,7 @@ If the till says **A dish's station has stopped taking orders.** without listing
 order and remove those dishes before sending again.
 
 A dish that the period now running also sells is not marked and is sent as usual. A dish added on
-an earlier business day and never parked or sent shows **No longer on sale** and cannot be sent: at
+an earlier business day and never parked or sent shows **Not on sale now** and cannot be sent: at
 a table, **Remove** takes it off and **Keep** leaves it in the order unsent, and at the counter you
 can take payment only once it is removed.
 

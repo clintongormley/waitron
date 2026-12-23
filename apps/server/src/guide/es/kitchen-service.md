@@ -517,7 +517,7 @@ Si la caja dice **La estación de un plato ya no admite pedidos.** sin mostrar u
 pedido y quita esos platos antes de volver a enviarlo.
 
 Un plato que también vende el periodo en curso no se marca y se envía como siempre. Un plato que
-se añadió en un día de servicio anterior y nunca se aparcó ni se envió muestra **Ya no está a la
+se añadió en un día de servicio anterior y nunca se aparcó ni se envió muestra **Ahora no está a la
 venta** y no se puede enviar: en una mesa, **Quitar** lo quita y **Dejar** lo deja en el pedido sin
 enviar, y en el mostrador solo puedes cobrar cuando lo has quitado.
 
