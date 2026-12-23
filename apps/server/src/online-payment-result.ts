@@ -14,6 +14,7 @@ import {
   CheckoutAmountMismatch,
   recordCaptureMismatch,
   recordOnlineIssue,
+  saveLateCharge,
   type CheckoutRequest,
   type CheckoutResult,
   type PolledPaymentProvider,
@@ -94,33 +95,14 @@ export async function saveCheckoutResult(
       .where(and(key, eq(payments.state, "initiated"), isNull(payments.externalRef)))
       .returning({ id: payments.billPaymentId });
     if (!changed && result.state === "paid") {
-      // Keep the release intact. Only reconciliation may act on this money.
-      const [late] = await tx
-        .update(payments)
-        .set({ externalRef: result.externalRef, updatedAt: now.toISOString() })
-        .where(
-          and(
-            key,
-            eq(payments.source, "customer"),
-            eq(payments.state, "failed"),
-            eq(payments.resolutionOutcome, "failed"),
-            eq(payments.checkoutId, result.checkoutId),
-            isNull(payments.externalRef),
-          ),
-        )
-        .returning({ workingOrderId: payments.workingOrderId });
-      if (late) {
-        const [order] = await tx
-          .select({ orderNumber: workingOrders.orderNumber })
-          .from(workingOrders)
-          .where(eq(workingOrders.id, late.workingOrderId));
-        await recordOnlineIssue(
-          tx,
-          { raise: recordIncidentOnce, handle: markIncidentHandled },
-          { ...late, orderNumber: order!.orderNumber, paymentRef, outcome: "unconfirmed" },
-          now,
-        );
-      }
+      await saveLateCharge(
+        tx,
+        { raise: recordIncidentOnce, handle: markIncidentHandled },
+        ONLINE_PAYMENT_PROVIDER,
+        paymentRef,
+        result,
+        now,
+      );
     }
     return changed;
   });

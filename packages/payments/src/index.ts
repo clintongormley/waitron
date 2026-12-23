@@ -80,7 +80,7 @@ export { carryProviderRows } from "./carry.js";
 export { countProviderCancelledResolutions, recordAttemptResolution } from "./resolutions.js";
 export { listOpenHolds, recordHold, recordHoldOutcome } from "./holds.js";
 export type { HoldOutcome, OpenHold } from "./holds.js";
-export { refreshHeldAlert, recordOnlineIssue } from "./held-alert.js";
+export { refreshHeldAlert, recordOnlineIssue, saveLateCharge } from "./held-alert.js";
 export type { HeldAlertSink } from "./held-alert.js";
 export {
   appendReaderToProfiles,

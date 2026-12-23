@@ -1,5 +1,6 @@
-import { incidents } from "@waitron/db";
-import { eq } from "drizzle-orm";
+import { incidents, workingOrders } from "@waitron/db";
+import { payments } from "./schema/payments.js";
+import { eq, and, isNull } from "drizzle-orm";
 import { readVenueClock, type Transaction } from "@waitron/db";
 import { AppError, businessDayAt, jobOrigin } from "@waitron/shared";
 import type { Origin } from "@waitron/shared";
@@ -134,4 +135,42 @@ export async function recordOnlineIssue(
     severity: "error",
     detectedAt: now,
   });
+}
+
+export async function saveLateCharge(
+  tx: Transaction,
+  sink: Pick<HeldAlertSink, "handle" | "raise">,
+  provider: string,
+  paymentRef: string,
+  result: { checkoutId: string; externalRef: string },
+  now: Date,
+) {
+  // Keep the release intact. Only reconciliation may act on this money.
+  const [late] = await tx
+    .update(payments)
+    .set({ externalRef: result.externalRef, updatedAt: now.toISOString() })
+    .where(
+      and(
+        eq(payments.provider, provider),
+        eq(payments.paymentRef, paymentRef),
+        eq(payments.source, "customer"),
+        eq(payments.state, "failed"),
+        eq(payments.resolutionOutcome, "failed"),
+        eq(payments.checkoutId, result.checkoutId),
+        isNull(payments.externalRef),
+      ),
+    )
+    .returning({ workingOrderId: payments.workingOrderId });
+  if (late) {
+    const [order] = await tx
+      .select({ orderNumber: workingOrders.orderNumber })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, late.workingOrderId));
+    await recordOnlineIssue(
+      tx,
+      sink,
+      { ...late, orderNumber: order!.orderNumber, paymentRef, outcome: "unconfirmed" },
+      now,
+    );
+  }
 }
