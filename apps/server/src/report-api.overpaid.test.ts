@@ -31,15 +31,17 @@ async function dailyReport(venue: BillVenue) {
     { db: venue.db, cfg: { nodeId: venue.cfg.nodeId }, venueLocale: "es-ES" },
     () => {},
   );
-  return async (day: string) => {
+  return async (day: string, to?: string) => {
     const response = await reports.request(
-      `/management-api/reports/daily-close?businessDay=${day}`,
+      `/management-api/reports/${to ? `period?from=${day}&to=${to}` : `daily-close?businessDay=${day}`}`,
       { headers: { cookie: `${MANAGEMENT_COOKIE}=${token}` } },
     );
     expect(response.status).toBe(200);
     return response.json();
   };
 }
+
+const settled = { count: 0, allIssued: true, rows: [], total: "0.00" };
 
 it.each(["cash", "card"] as const)(
   "reports the sale and extra from %s on the opening day and cash out on the refund day",
@@ -72,7 +74,12 @@ it.each(["cash", "card"] as const)(
     const report = await dailyReport(venue);
     const opening = await report("2026-11-22");
     expect(opening).toMatchObject({
-      heldToGiveBack: "5.00",
+      overpaid: {
+        count: 1,
+        allIssued: true,
+        rows: [{ day: "2026-11-22", billNumber: 1, tableName: expect.any(String), amount: "5.00" }],
+        total: "5.00",
+      },
       vat: { grossTotal: "30.00" },
       cash: { tenderTotal: "35.00" },
       closureSummary: { billsClosed: { count: 1, total: "30.00" } },
@@ -97,11 +104,18 @@ it.each(["cash", "card"] as const)(
       expect(answer.status).toBe(200);
     };
     await refund("2.00", "2026-11-23T12:00:00.000Z");
-    expect(await report("2026-11-22")).toEqual(opening);
+    expect(await report("2026-11-22")).toEqual({
+      ...opening,
+      overpaid: {
+        ...opening.overpaid,
+        rows: [{ ...opening.overpaid.rows[0], amount: "3.00" }],
+        total: "3.00",
+      },
+    });
     await refund("3.00", "2026-11-23T13:00:00.000Z");
-    expect(await report("2026-11-22")).toEqual(opening);
+    expect(await report("2026-11-22")).toEqual({ ...opening, overpaid: settled });
     expect(await report("2026-11-23")).toMatchObject({
-      heldToGiveBack: "0.00",
+      overpaid: settled,
       vat: { grossTotal: "0.00" },
       cash: {
         tenderTotal: "-5.00",
@@ -138,7 +152,7 @@ it.each(["keep", "refund"])("counts the mixed payment before a later %s", async 
   const report = await dailyReport(venue);
   const opening = await report("2026-11-22");
   expect(opening).toMatchObject({
-    heldToGiveBack: "10.00",
+    overpaid: { count: 1, total: "10.00" },
     vat: { grossTotal: "50.00" },
     cash: {
       tenderTotal: "60.00",
@@ -173,9 +187,9 @@ it.each(["keep", "refund"])("counts the mixed payment before a later %s", async 
       },
     );
     expect(refunded.status).toBe(200);
-    expect(await report("2026-11-22")).toEqual(opening);
+    expect(await report("2026-11-22")).toEqual({ ...opening, overpaid: settled });
     expect(await report("2026-11-23")).toMatchObject({
-      heldToGiveBack: "0.00",
+      overpaid: settled,
       cash: {
         tenderTotal: "-10.00",
         tipTotal: "0.00",
@@ -197,7 +211,7 @@ it.each(["keep", "refund"])("counts the mixed payment before a later %s", async 
     { submissionId: randomUUID(), overpaid: "10.00" },
   );
   expect(kept.status).toBe(200);
-  expect(await report("2026-11-22")).toEqual(opening);
+  expect(await report("2026-11-22")).toEqual({ ...opening, overpaid: settled });
   expect(await report("2026-11-23")).toMatchObject({
     cash: { tenderTotal: "0.00", tipTotal: "10.00" },
   });
@@ -217,7 +231,7 @@ it("leaves advances and underpaid bills out of the extra held at cutover", async
   expect((await closeBillOnNextDay(venue, unpaid.tabId)).outcome).toMatchObject({ kind: "issued" });
 
   const report = await dailyReport(venue);
-  expect(await report("2026-11-22")).toMatchObject({ heldToGiveBack: "6.00" });
+  expect(await report("2026-11-22")).toMatchObject({ overpaid: { total: "6.00" } });
   const kept = await send(
     venue.appAt(clockAtIso("2026-11-23T12:00:00.000Z")),
     venue.cookie,
@@ -226,5 +240,52 @@ it("leaves advances and underpaid bills out of the extra held at cutover", async
     { submissionId: randomUUID(), overpaid: "6.00" },
   );
   expect(kept.status, JSON.stringify(kept.json)).toBe(200);
-  expect(await report("2026-11-22")).toMatchObject({ heldToGiveBack: "6.00" });
+  expect(await report("2026-11-22")).toMatchObject({ overpaid: settled });
+});
+
+it("counts the whole venue but totals only the selected opening days after a partial refund", async () => {
+  vi.setSystemTime(new Date("2026-11-22T12:00:00Z"));
+  const venue = await provisionBillVenue(suite.db);
+  const close = async (amount: string) => {
+    const { tabId } = await seatedWith(venue, "Croquettes", "Red wine bottle");
+    const payment = await takeCashContribution(venue, tabId, amount);
+    expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, tabId, 2)).status).toBe(200);
+    expect((await closeBillOnNextDay(venue, tabId)).outcome.kind).toBe("issued");
+    return { tabId, payment };
+  };
+  const first = await close("20.00");
+  vi.setSystemTime(new Date("2026-11-23T12:00:00Z"));
+  await close("14.00");
+  const report = await dailyReport(venue);
+  expect(await report("2026-11-24")).toMatchObject({ overpaid: { ...settled, count: 2 } });
+  expect(await report("2026-11-23")).toMatchObject({
+    overpaid: { count: 2, rows: [{ day: "2026-11-23", amount: "4.00" }], total: "4.00" },
+  });
+  const range = () => report("2026-11-22", "2026-11-23");
+  expect(await range()).toMatchObject({ overpaid: { count: 2, total: "14.00" } });
+  const answer = await send(
+    venue.app,
+    venue.cookie,
+    "POST",
+    `/api/working-orders/${first.tabId}/payments/${first.payment}/refunds`,
+    {
+      submissionId: randomUUID(),
+      overpaid: true,
+      appliedAmount: "2.00",
+      tipAmount: "0.00",
+      reason: "Extra",
+      override: { personId: venue.adminId, pin: "1234" },
+    },
+  );
+  expect(answer.status).toBe(200);
+  expect(await range()).toMatchObject({
+    overpaid: {
+      count: 2,
+      rows: [
+        { day: "2026-11-22", amount: "8.00" },
+        { day: "2026-11-23", amount: "4.00" },
+      ],
+      total: "12.00",
+    },
+  });
 });

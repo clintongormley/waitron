@@ -1,3 +1,4 @@
+import { businessDayAt, centsToDecimal, type BusinessDayClock } from "@waitron/shared";
 import { reopenedBillMoney } from "./reopened-bill-money.js";
 import { undecidedCentsSql } from "./closed-bill-money.js";
 import { sql } from "drizzle-orm";
@@ -26,16 +27,50 @@ export function overpaidRelation(open: string) {
     left join bill_reopenings br on br.working_order_id = wo.id and br.closed_at is null`;
 }
 
+export const tableNames = sql`coalesce((select group_concat(j.value, ', ') from json_each(p.table_names) j),
+        (select group_concat(d.label, ', ') from party_tables pt join dining_tables d on d.id = pt.table_id
+          where pt.party_id = wo.party_id), dt.label, wo.delivery_table_label)`;
+
 export async function outstandingBills(tx: Transaction) {
   const open = await openExcess(tx);
   const { rows } = await tx.execute<{
     bill: string;
     opened: string;
+    tableName: string | null;
+    billName: string | null;
+    billNumber: number | null;
+    orderNumber: number;
     receipt: string | null;
     cents: number;
   }>(sql`
-    select b.bill, wo.trusted_opened_at as opened, b.receipt, b.cents
+    select b.bill, wo.trusted_opened_at as opened, b.receipt, b.cents,
+      coalesce(p.name, ${tableNames}) as tableName, coalesce(wo.bill_name, nullif(wo.label,'')) as billName,
+      wo.bill_number as billNumber, wo.order_number as orderNumber
     from (${overpaidRelation(open)}) b join working_orders wo on wo.id = b.bill
+    left join parties p on p.id = wo.party_id left join dining_tables dt on dt.id = wo.delivery_table_id
     where wo.before_restore = 0 and b.cents > 0 order by opened, b.bill`);
   return rows;
+}
+
+export async function overpaidReport(
+  tx: Transaction,
+  clock: BusinessDayClock,
+  from: string,
+  to = from,
+) {
+  const bills = await outstandingBills(tx);
+  let total = 0;
+  const rows = [];
+  for (const { opened, cents, tableName, billName, billNumber, orderNumber } of bills) {
+    const day = businessDayAt(clock, new Date(opened));
+    if (day < from || day > to) continue;
+    total += cents;
+    rows.push({ day, tableName, billName, billNumber, orderNumber, amount: centsToDecimal(cents) });
+  }
+  return {
+    count: bills.length,
+    allIssued: bills.every((b) => b.receipt !== null),
+    rows,
+    total: centsToDecimal(total),
+  };
 }

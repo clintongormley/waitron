@@ -26,6 +26,15 @@ const MENU_PUBLICATION_READS = [
   "units",
 ] as const;
 
+const OVERPAID_READS = [
+  "bill_payments",
+  "refunds",
+  "working_orders",
+  "working_order_lines",
+  "bill_kept_tips",
+  "bill_reopenings",
+] as const;
+
 const CURRENT_CLASSIFICATION_READS = ["products", "categories"] as const;
 
 /** Dependencies describe the read model, independently of which operation changes it. */
@@ -209,14 +218,13 @@ export const QUERY_DEPENDENCIES = {
     "sales",
     "sale_voids",
     "tenders",
-    "refunds",
-    "bill_payments",
-    "working_orders",
+    ...OVERPAID_READS,
     "sale_settlements",
     "devices",
     "day_cutover_changes",
   ],
   getSalesPeriod: [
+    ...OVERPAID_READS,
     "sale_reissues",
     "settings.business_day",
     "settings.venue",
@@ -476,7 +484,13 @@ export const QUERY_DEPENDENCIES = {
   // refreshes it; its sales, printer and reader rows wait for the timer too.
   getBoxHealth: [],
   getBoxNetwork: [],
-  listAlerts: ["incidents", "content_suggestion_jobs", "content_suggestions", ...TRANSLATION_READS],
+  listAlerts: [
+    ...OVERPAID_READS,
+    "incidents",
+    "content_suggestion_jobs",
+    "content_suggestions",
+    ...TRANSLATION_READS,
+  ],
   listHandledAlerts: ["incidents", "persons"],
   // The stop is process state no table reports, so the timer reads it; `incidents` holds the
   // deletion it names.

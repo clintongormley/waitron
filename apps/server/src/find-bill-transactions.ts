@@ -1,4 +1,4 @@
-import { openExcess, overpaidRelation } from "./overpaid-bills.js";
+import { openExcess, overpaidRelation, tableNames } from "./overpaid-bills.js";
 import { billStaffNames, keptTipShares } from "./kept-tip-shares.js";
 import { sql, type SQL } from "drizzle-orm";
 import { receivedBeforeTip, correctivesOf, readVenueClock, type Transaction } from "@waitron/db";
@@ -109,10 +109,6 @@ function givenThroughTicket(refund: SQL): SQL {
     join invoice_corrections ic on ic.id = icr.invoice_correction_id
     where icr.tender_refund_id = ${refund}.id)`;
 }
-
-const tableNames = sql`coalesce((select group_concat(j.value, ', ') from json_each(p.table_names) j),
-        (select group_concat(d.label, ', ') from party_tables pt join dining_tables d on d.id = pt.table_id
-          where pt.party_id = wo.party_id), dt.label, wo.delivery_table_label)`;
 
 export function keptTipRelation(inZones?: OrderZoneCondition, open = "[]"): SQL {
   return sql`with shares as (
