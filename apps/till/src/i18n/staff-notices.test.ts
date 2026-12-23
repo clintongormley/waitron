@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { staffNoticeText } from "./staff-notices.js";
+import { basqueRecovery } from "./strings/recovery.js";
 import { en, es } from "./strings.js";
 import { clockTime, setLocale } from "./t.js";
 
@@ -394,4 +395,12 @@ it("names the bill, unanswered card and actual amount still owed or overpaid", (
   expect(staffNoticeText({ code: "card.overpaid", params }).main).toBe(
     "S/101 · Overpaid by €20.00.",
   );
+});
+
+it("names the box in the Basque clock notice", () => {
+  setLocale("eu-ES");
+  expect(staffNoticeText({ code: "clock.check_time", params: {} })).toEqual({
+    main: basqueRecovery["staff_notice.clock.check_time"],
+    hint: "",
+  });
 });

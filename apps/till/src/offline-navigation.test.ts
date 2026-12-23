@@ -2,6 +2,7 @@ import { FALLBACK_LOCALE, matchLocale } from "@waitron/shared";
 import { expect, it } from "vitest";
 import { commands } from "vitest/browser";
 import type { WaitPage } from "../test/offline-navigation.js";
+import { offlineBasque } from "./i18n/offline-strings.js";
 import { es } from "./i18n/strings.js";
 import { buildOfflineWorker, buildRetiredOfflineWorker } from "./offline-worker.js";
 
@@ -92,13 +93,15 @@ it.each([
 );
 
 const releaseWorker = buildOfflineWorker("", {
-  offered: [...staged, "ca-ES", "ca-ES-valencia", "gl-ES"],
+  offered: [...staged, "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"],
   fallback: FALLBACK_LOCALE,
   matchLocale,
 });
 
 it.each([
   ["saved language", releaseWorker, "es-ES", "ca-ES-valencia", "ca-ES-valencia"],
+  ["saved Basque with a Spanish browser", releaseWorker, "es-ES", "eu-ES", "eu-ES"],
+  ["unavailable Basque", worker, "es-ES", "eu-ES", "es-ES"],
   ["saved Galician with a Spanish browser", releaseWorker, "es-ES", "gl-ES", "gl-ES"],
   ["Galician browser alias", releaseWorker, "gl", undefined, "gl-ES"],
   ["Galician still staged", worker, "es-MX", "gl-ES", "es-ES"],
@@ -116,6 +119,7 @@ it.each([
         "en-GB": "This device could not reach the box.",
         "es-ES": es["offline.title"],
         "ca-ES-valencia": "Este dispositiu no s’ha pogut connectar al servidor.",
+        "eu-ES": offlineBasque["offline.title"],
         "gl-ES": "Este dispositivo non se puido conectar ao servidor.",
       }[lang],
     });
