@@ -596,6 +596,10 @@ export async function priceOrderLines(
     ) {
       const main = period?.sourceMenuIds[0] ?? service.customerMenuId;
       offer = mainOffer(main, offer, line.variantId ?? null);
+      if (line.menuVersionId !== undefined && offer.id !== line.menuItemId)
+        throw new AppError("menu.version_changed", {
+          menus: [{ menuId: offer.menuId, liveVersionId: versionOf.get(offer.menuId)! }],
+        });
     }
     if (!offer.available) {
       throw new AppError("product.unavailable", { productId: offer.productId });

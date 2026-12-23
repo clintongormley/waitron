@@ -453,10 +453,20 @@ describe("ordering uses period membership while browsing follows the timetable",
     expect(wrong.body).toMatchObject({
       error: { code: "management.request_invalid", params: { field: "menuVersionId" } },
     });
-    const held = await park(v, v.barZone, v.toast.breakfast, v.versions["Breakfast menu"]);
+    const menuId = v.menus["Midday menu"];
+    const liveVersionId = await withTransaction(suite.db, (tx) => publishWorkingMenu(tx, menuId));
+    const stale = await park(v, v.barZone, v.toast.breakfast, v.versions["Breakfast menu"]);
+    expect(stale).toMatchObject({
+      status: 409,
+      body: {
+        error: { code: "menu.version_changed", params: { menus: [{ menuId, liveVersionId }] } },
+      },
+    });
+    expect(await withTransaction(suite.db, (tx) => linesOf(tx, stale.id))).toEqual([]);
+    const held = await park(v, v.barZone, v.toast.breakfast);
     expect(held.status).toBe(200);
     expect(await withTransaction(suite.db, (tx) => linesOf(tx, held.id))).toMatchObject([
-      { menuName: "Midday menu", menuVersionId: v.versions["Midday menu"], unitPriceGross: 400 },
+      { menuName: "Midday menu", menuVersionId: liveVersionId, unitPriceGross: 400 },
     ]);
   });
 
@@ -496,7 +506,7 @@ describe("ordering uses period membership while browsing follows the timetable",
       const menuVersionId = await publishWorkingMenu(tx, staff);
       return sizes.map(({ id: variantId }) => ({
         menuItemId,
-        menuVersionId,
+        ...(variantId === shared!.id ? {} : { menuVersionId }),
         variantId,
         quantity: "1",
       }));
