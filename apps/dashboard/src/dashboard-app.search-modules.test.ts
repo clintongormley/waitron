@@ -1,7 +1,7 @@
 // Dashboard search and navigation connect available modules to screens and browser history.
 import { deferred } from "./testing/backup-settings-evidence-fixture.js";
 import { page, userEvent } from "vitest/browser";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { LiveData, type DashboardRequest } from "@waitron/dashboard-kit";
 import { DASHBOARD_MODULES } from "@waitron/dashboard-modules";
 import { leaveCoordinatorFor, navigationGuardFor, type WtInput } from "@waitron/ui";
@@ -1222,9 +1222,25 @@ it("goes Back from a staffing day link to the same Month and area", async () => 
   expect(rota()?.querySelector("wt-banner")).toBeNull();
 });
 
+it("keeps collection out of navigation and direct links before online ordering opens", async () => {
+  const { el } = await mount({
+    path: "/ways-to-order/way/collection",
+    waitForScreen: "[data-test=nav-overview]",
+  });
+  const root = el.shadowRoot!;
+  expect(root.querySelector("[data-test=nav-ways-to-order]")).toBeNull();
+  expect(root.querySelector("dashboard-ways-to-order")).toBeNull();
+  expect(root.querySelector("dashboard-overview-screen")).toBeTruthy();
+});
+
 it.each([false, true])(
   "opens collection from its address only with edit rights (edit %s)",
   async (edit) => {
+    const collection = DASHBOARD_MODULES.find((m) => m.collection)!.collection!;
+    collection.available = true;
+    onTestFinished(() => {
+      collection.available = false;
+    });
     let view = {
       revision: 3,
       doc: { enabled: true, zoneId: "bar", preparationMinutes: 20, intervalMinutes: 15, limit: 6 },

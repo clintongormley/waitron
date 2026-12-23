@@ -245,6 +245,7 @@ interface DashboardContributionBase {
   calendarViews?: readonly DashboardCalendarView[];
   calendarPainter?: DashboardCalendarPainter;
   collection?: {
+    available: boolean;
     readPermission: string;
     editPermission: string;
     create(ctx: DashboardModuleContext): CollectionProvider;

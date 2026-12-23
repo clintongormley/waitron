@@ -1895,7 +1895,10 @@ export class DashboardApp extends LitElement {
         invoicePreviewHref: invoicePreviewHref(this.#canOpenScreen("invoices")),
       };
       this.#moduleContexts.set(c.module, ctx);
-      if (c.collection && this.#sessionPermissions.includes(c.collection.readPermission)) {
+      if (
+        c.collection?.available &&
+        this.#sessionPermissions.includes(c.collection.readPermission)
+      ) {
         this.#collection = {
           provider: c.collection.create(ctx),
           canEdit: this.#sessionPermissions.includes(c.collection.editPermission),
