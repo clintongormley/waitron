@@ -5235,6 +5235,43 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
     },
   );
 
+  it("starts a scheduled collection and refreshes the waiting list", async () => {
+    const startCollectionNow = vi.fn().mockResolvedValue(undefined);
+    const listCounterWaiting = vi
+      .fn()
+      .mockResolvedValueOnce([paidOrder])
+      .mockResolvedValue([sentOrder]);
+    const { el } = await counterWaiting({ listCounterWaiting, startCollectionNow });
+    emit(waitingList(el)!, "start-collection-now", { id: "wo-paid" });
+    await flush(el);
+    expect(startCollectionNow).toHaveBeenCalledWith("wo-paid", { signal: expect.any(AbortSignal) });
+    expect(waitingList(el)!.orders).toEqual([sentOrder]);
+  });
+
+  it("shows a scheduled collection start refusal and reads the list again", async () => {
+    const listCounterWaiting = vi.fn().mockResolvedValue([paidOrder]);
+    const { el } = await counterWaiting({
+      listCounterWaiting,
+      startCollectionNow: vi.fn().mockRejectedValue({ code: "storage.disk_full" }),
+    });
+    emit(waitingList(el)!, "start-collection-now", { id: "wo-paid" });
+    await flush(el);
+    expect(alert(el)?.textContent).toContain(codeMessage("storage.disk_full"));
+    expect(listCounterWaiting).toHaveBeenCalledTimes(2);
+  });
+
+  it("hands over a scheduled collection with only the confirmed unsent dishes", async () => {
+    const { el } = await counterWaiting({
+      listCounterWaiting: vi.fn().mockResolvedValue([paidOrder]),
+    });
+    emit(waitingList(el)!, "hand-over-order", { id: "wo-paid", confirmedUnsent: ["steak"] });
+    await flush(el);
+    expect(currentApi.markCollected).toHaveBeenCalledWith("wo-paid", expect.any(String), {
+      signal: expect.any(AbortSignal),
+      confirmedUnsent: ["steak"],
+    });
+  });
+
   it("Hand over sends a fresh submission id on each press, and the list is read again after each", async () => {
     const listCounterWaiting = vi
       .fn()
