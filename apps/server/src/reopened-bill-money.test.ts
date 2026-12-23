@@ -103,6 +103,7 @@ const {
   restId,
   sweep,
   correctionsOf,
+  readCorrection,
   correctivesAgainst,
   recordBreakdown,
   filedAs,
@@ -727,8 +728,31 @@ describe("the money on a reopened bill", () => {
           .where(eq(incidents.saleId, saleId)),
       )
       .toContainEqual({ code: "invoice_correction.filing_refused" });
+    const [request] = await correctionsOf(saleId);
+    expect
+      .soft((await readCorrection(request!.id)).json)
+      .toMatchObject({ fileNow: null, reopenedBill: true });
+    const open = () =>
+      db.$count(
+        incidents,
+        sql`sale_id = ${saleId} and code = 'invoice_correction.filing_refused' and acknowledged_at is null`,
+      );
+    const retry = vi
+      .spyOn(backend, "recordCorrection")
+      .mockImplementationOnce(record)
+      .mockRejectedValueOnce(new AppError("clock.unconfirmed", {}));
+    try {
+      await sweep();
+      expect(retry).toHaveBeenCalledTimes(2);
+    } finally {
+      retry.mockRestore();
+    }
+    expect(await open()).toBe(1);
+    expect(fiscalRecordCount(venue())).toBe(filed);
+    expect(await db.$count(refunds)).toBe(before + 2);
     await Promise.all([sweep(), sweep()]);
     await sweep();
+    expect.soft(await open()).toBe(0);
     expect(await statusOf(venue(), billId)).toBe("settled");
     expect(await correctionsOf(saleId)).toMatchObject([{ state: "filed" }]);
     expect(fiscalRecordCount(venue())).toBe(filed + 2);

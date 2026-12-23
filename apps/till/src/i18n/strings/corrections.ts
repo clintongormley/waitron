@@ -201,6 +201,7 @@ export const catalanCorrections = {
   "give_back.rest":
     "Queden pendents de retornar {amount} fins que respongui el proveïdor de la targeta.",
   "give_back.check_again": "Comprova-ho de nou",
+  "give_back.reopened_bill": "El compte continua obert. No s’ha emès el document de devolució.",
   "give_back.pending_unanswered": "El proveïdor de la targeta encara no ha respost.",
   "give_back.send_rest": "Retorna la resta",
   "give_back.rest_failed":

@@ -39,6 +39,7 @@ export interface InvoiceCorrectionView {
    * not read them. */
   receiptPrint?: CorrectionReceiptPrint;
   legs: TenderRefundView[];
+  reopenedBill?: true;
   fileNow:
     | { gross: string; vatBreakdown: CorrectionSplitLine[] }
     | { refusal: string; reason?: string; closable: boolean }

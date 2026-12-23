@@ -790,6 +790,7 @@ compte o tiquet** per a continuar:
   devolució, acaba la devolució i conserva els diners ja retornats. Si es rebutja el registre i
   **Acaba** no està disponible, la finestra desactiva les devolucions noves mentres dure el rebuig.
   Tria **Comprova-ho de nou** per a consultar l’estat més recent.
+- Si el compte continua obert, tria **Comprova-ho de nou** per a vore si s’ha emés el document de devolució. Pots continuar retornant l’import pendent.
 - **Para ací**, que s’oferix en lloc d’això mentres queden diners, conserva el que ja s’ha retornat
   i no en retorna més. Després d’una devolució a la targeta, **Acaba** i **Para ací** només
   apareixen quan la finestra ha tornat a llegir la devolució: si no ho ha pogut fer, tria

@@ -1,7 +1,7 @@
-import { and, eq, isNull, notExists, sql, type SQLWrapper } from "drizzle-orm";
+import { openAlert } from "./correction-incidents.js";
+import { and, eq, notExists, sql } from "drizzle-orm";
 import { recordIncidentOnce } from "@waitron/core";
 import {
-  incidents,
   invoiceCorrectionRefunds,
   invoiceCorrections,
   refunds,
@@ -33,23 +33,6 @@ import "./errors.js";
 
 const UNFINISHED_MS = 3_600_000;
 const ORIGIN = jobOrigin("payment_check");
-
-/** The payment check's open, unhandled alert of `code` on the ticket `saleId`: the rows
- * `recordIncidentOnce` finds already open, by `incidents_open_dedup`'s own key. */
-function openAlert(db: Transaction, code: string, saleId: string | SQLWrapper) {
-  return db
-    .select({ id: incidents.id })
-    .from(incidents)
-    .where(
-      and(
-        eq(incidents.source, ORIGIN.source),
-        sql`case when ${incidents.deviceId} is null then '' else ${incidents.deviceId} end = ''`,
-        eq(incidents.code, code),
-        eq(incidents.saleId, saleId),
-        isNull(incidents.acknowledgedAt),
-      ),
-    );
-}
 
 /** Open corrections whose earliest completed refund is before `cutoff` and whose ticket has no
  * unhandled unfinished alert yet, each with the money its completed refunds gave back, as raw

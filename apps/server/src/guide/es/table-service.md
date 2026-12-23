@@ -803,6 +803,7 @@ en **Buscar cuenta o ticket** y busca allí el ticket. Si no está, la devoluci�
   devolución, termina la devolución y conserva el dinero ya devuelto. Si no se puede registrar
   y **Terminar** no está disponible, la ventana bloquea nuevas devoluciones mientras dure el
   rechazo. Elige **Comprobar de nuevo** para consultar el estado actual.
+- Si la cuenta sigue abierta, elige **Comprobar de nuevo** para ver si se ha emitido el documento de devolución. Puedes seguir devolviendo el importe pendiente.
 - **Parar aquí**, que aparece en su lugar mientras queda dinero, se queda con lo ya devuelto y
   no devuelve más. Tras una devolución a tarjeta, **Terminar** y **Parar aquí** solo aparecen
   cuando la ventana ha vuelto a leer la devolución: si no ha podido, elige **Comprobar de nuevo**.

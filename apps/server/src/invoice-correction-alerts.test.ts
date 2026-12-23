@@ -23,7 +23,11 @@ import { takeBillPayment } from "./bill-payments.js";
 import { takeReaderBillPayment } from "./bill-reader-payment.js";
 import { sweepInvoiceCorrections } from "./invoice-correction-alerts.js";
 import { giveCorrectionCash, parseCorrectionCash } from "./invoice-correction-cash.js";
-import { fileInvoiceCorrectionNow, openInvoiceCorrection } from "./invoice-corrections.js";
+import {
+  fileInvoiceCorrectionNow,
+  openInvoiceCorrection,
+  readInvoiceCorrection,
+} from "./invoice-corrections.js";
 import { parseInvoiceCorrection } from "./testing/invoice-correction.js";
 import { replaceRefused } from "./testing/customer-fix.js";
 import {
@@ -495,8 +499,10 @@ describe("automatic filing of a correction whose money is all back", () => {
     ];
     expect(await alertsFor(t.saleId, FILING_REFUSED)).toEqual(raised);
 
+    const view = await inTx(v, (tx) => readInvoiceCorrection(tx, v.backend, v.cfg, correctionId));
+    expect(view.fileNow).toMatchObject({ gross: "10.00" });
     const checks = broken.counted.checks;
-    at(1);
+    at(61);
     await recoverTenderRefunds({ ...v.deps, backend: broken.backend });
     expect(broken.counted.checks).toBeGreaterThan(checks);
     expect(await alertsFor(t.saleId, FILING_REFUSED)).toEqual(raised);
@@ -505,8 +511,17 @@ describe("automatic filing of a correction whose money is all back", () => {
       await v.db.select({ state: refunds.state }).from(refunds).where(eq(refunds.id, leg.id)),
     ).toEqual([{ state: "completed" }]);
 
-    at(2);
+    const pendingAlerts = () =>
+      v.db
+        .select({ code: incidents.code })
+        .from(incidents)
+        .where(and(eq(incidents.saleId, t.saleId), sql`${incidents.acknowledgedAt} is null`));
+    expect(await pendingAlerts()).toEqual(
+      expect.arrayContaining([{ code: FILING_REFUSED }, { code: "invoice_correction.unfinished" }]),
+    );
+    at(62);
     await recoverTenderRefunds(v.deps);
+    expect.soft(await pendingAlerts()).toEqual([]);
     expect(salesCount()).toBe(before + 1);
     const filed = await correctionOf(correctionId);
     expect(filed).toMatchObject({ state: "filed", endedBy: null });

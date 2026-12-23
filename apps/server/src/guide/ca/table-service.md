@@ -764,6 +764,7 @@ continuar:
   devolució, l’acaba i conserva l’import ja retornat. Si es rebutja el registre i
   **Acaba** no està disponible, la finestra desactiva les devolucions noves mentre duri el rebuig. Tria
   **Comprova-ho de nou** per consultar l’estat més recent.
+- Si el compte continua obert, tria **Comprova-ho de nou** per veure si s’ha emès el document de devolució. Pots continuar retornant l’import pendent.
 - **Atura’t aquí**, disponible mentre queden diners per retornar, conserva el que ja has retornat i
   no retorna res més. Després d’una devolució amb targeta, **Acaba** i **Atura’t aquí** només apareixen quan la finestra
   ha tornat a consultar la devolució. Si no l’ha pogut consultar, tria **Comprova-ho de nou**.

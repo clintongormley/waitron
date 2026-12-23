@@ -1,4 +1,5 @@
-import { refuseReopenedBills } from "./reopened-party-guard.js";
+import { handleCorrectionAlerts } from "./correction-incidents.js";
+import { isReopenedIn, refuseReopenedBills } from "./reopened-party-guard.js";
 import { and, asc, eq, notExists, sql } from "drizzle-orm";
 import { findAdjustmentReason } from "@waitron/adjustments";
 import {
@@ -132,12 +133,9 @@ export interface InvoiceCorrectionView {
    * customer, or when reading them failed. */
   receiptPrint?: CorrectionReceiptPrint;
   legs: TenderRefundView[];
-  /** What /file would file now: `previewCorrectionAmounts` for the money back over the
-   * correction's lineIds, its split the change filed (`splitOf`), or the code it refused with, the refusal's `reason` when it gave one, and
-   * whether /close may end the correction keeping its refunds; on a full invoice whose filing
-   * could go ahead, `invoice_correction.chain_unsound`, not closable, while the box's invoice
-   * records need checking (`waitsForRecordsCheck`); null while a leg is pending, nothing is back,
-   * or the correction has ended. */
+  reopenedBill?: true;
+  /** Null when a refund is pending, nothing is back, the correction has ended,
+   * the advance no longer stands or its reopened bill must file both corrections together. */
   fileNow:
     | { gross: string; vatBreakdown: SplitLine[] }
     | { refusal: string; reason?: string; closable: boolean }
@@ -515,7 +513,6 @@ export async function readFiledCorrective(
   return corrective ?? null;
 }
 
-/** The correction `correctionId`, its refunds and what filing it would file now. */
 export async function readInvoiceCorrection(
   tx: Transaction,
   backend: FiscalBackend,
@@ -529,16 +526,12 @@ export async function readInvoiceCorrection(
     ...view,
     ...(corrective == null ? {} : { corrective }),
     ...(receiptPrint === undefined ? {} : { receiptPrint }),
-    fileNow:
-      row.state !== "open" || pending > 0 || back === 0
-        ? null
-        : await fileNowOf(tx, backend, cfg, row, back, completedRefundSales(view.legs)),
+    ...(row.state !== "open" || pending > 0 || back === 0
+      ? { fileNow: null }
+      : await fileNowOf(tx, backend, cfg, row, back, completedRefundSales(view.legs))),
   };
 }
 
-/** {@link fileNowFor} of `row` for `back` cents given back on the sales `refundSaleIds`; null when
- * one of them is an advance that no longer stands at its deduction line (`AdvanceNotStanding`),
- * which filing refuses. */
 async function fileNowOf(
   tx: Transaction,
   backend: FiscalBackend,
@@ -546,15 +539,18 @@ async function fileNowOf(
   row: InvoiceCorrectionRow,
   back: number,
   refundSaleIds: readonly string[],
-): Promise<InvoiceCorrectionView["fileNow"]> {
+): Promise<Pick<InvoiceCorrectionView, "fileNow" | "reopenedBill">> {
+  const advance = await billOfAdvance(tx, row.originalSaleId);
+  if (advance && (await isReopenedIn(tx, null, advance.workingOrderId)))
+    return { fileNow: null, reopenedBill: true };
   let selection: CorrectionSelection;
   try {
     selection = await correctionSelectionFor(tx, row, back, refundSaleIds);
   } catch (error) {
-    if (error instanceof AdvanceNotStanding) return null;
+    if (error instanceof AdvanceNotStanding) return { fileNow: null };
     throw error;
   }
-  return fileNowFor(tx, backend, cfg, row.originalSaleId, selection);
+  return { fileNow: await fileNowFor(tx, backend, cfg, row.originalSaleId, selection) };
 }
 
 async function summaryOf(tx: Transaction, correctionId: string) {
@@ -744,6 +740,7 @@ export async function fileCorrectionIn(
     .returning({ id: invoiceCorrections.id });
   if (filed.length !== 1)
     throw new AppError("invoice_correction.not_open", { correctionId, state: correction.state });
+  await handleCorrectionAlerts(tx, correction, clock.now().instant);
   if (fullInvoice)
     await linkCorrectionToCancels(tx, saleId, legs, {
       filed: { allocations: preview.allocations, openedAt: correction.createdAt },
