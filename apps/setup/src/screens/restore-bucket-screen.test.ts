@@ -270,6 +270,20 @@ describe("the backup location's page before", () => {
     expect(fieldMessages(el)).toEqual([]);
   });
 
+  it("says above Review backup that the location holds only backup files", async () => {
+    const { el, previewBucketRestore } = await mountFilled();
+    previewBucketRestore.mockRejectedValueOnce({
+      code: "restore.stream_only_backup_files",
+      params: {},
+    });
+    press(el);
+    await vi.waitFor(async () =>
+      expect(await bottomOf(el)).toBe("This location holds backup files, not a continuous copy."),
+    );
+    expect(fieldMessages(el)).toEqual([]);
+    expect(q<WtButton>(el, "[data-test=review]")!.disabled).toBe(false);
+  });
+
   it("shows the server's refusal above Review backup until the next press", async () => {
     const { el } = await mount({ errorMessage: "No copy was found here." });
     expect(await bottomOf(el)).toBe("No copy was found here.");
