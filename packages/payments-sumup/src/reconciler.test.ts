@@ -1207,7 +1207,7 @@ it.each([
     const returned = { id: "refund", status: "REFUNDED", amount, timestamp };
     const charge = {
       id: "charge",
-      transactionCode: "TPROOF",
+      ...(scenario !== "crash before sending" && { transactionCode: "TPROOF" }),
       ...(scenario === "wrong foreign ID" && { foreignTransactionId: "other" }),
       status: "SUCCESSFUL",
       amount: scenario === "wrong amount" ? decimal("11.00") : amount,
@@ -1263,6 +1263,10 @@ it.each([
       await sweep(60);
       expect(client.sendRefundCalls).toEqual([]);
       expect(alerts()).toEqual([{ outcome: "overdue" }]);
+      expect(
+        suite.db.all(sql`select json_extract(params,'$.payments[0].startedAt') as at
+        from incidents where acknowledged_at is null`),
+      ).toEqual(suite.db.all(sql`select created_at as at from payments`));
       return;
     }
     const results = await Promise.all([sweep(), sweep()]);

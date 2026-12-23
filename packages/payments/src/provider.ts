@@ -395,7 +395,7 @@ export class CheckoutAmountMismatch extends Error {
 export type CheckoutResult = { checkoutId: string } & (
   | { state: "pending"; url?: string; declined: boolean }
   | { state: "expired" }
-  | { state: "paid"; externalRef: string; transactionCode?: string; timestamp?: string }
+  | { state: "paid"; externalRef: string; transactionCode?: string }
 );
 
 /** The caller saves the reference before initiating. A lost reply can then be

@@ -139,14 +139,12 @@ export async function recordOnlineIssue(
   if (issue.outcome === "confirmed" && (!open || !entries(open).some(sameIssue))) return;
   const payments = open ? entries(open).filter((item) => !sameIssue(item)) : [];
   if (open) await sink.handle(tx, { id: open.id, personId: null, handledAt: now });
-  if (issue.outcome !== "received" && !issue.transactionCode) {
-    const prior = rows
-      .flatMap(entries)
-      .find((item) => sameIssue(item) && item.outcome !== "received" && item.transactionCode);
-    if (prior && prior.outcome !== "received")
-      issue = { ...issue, transactionCode: prior.transactionCode };
+  if (issue.outcome === "received") payments.push(issue);
+  else if (issue.outcome !== "confirmed") {
+    const prior = rows.flatMap(entries).find((item) => sameIssue(item) && item.transactionCode);
+    const code = issue.transactionCode ?? prior?.transactionCode;
+    payments.push({ ...issue, transactionCode: code, reference: code ? "code" : "start" } as const);
   }
-  if (issue.outcome !== "confirmed") payments.push(issue);
   if (!payments.length) return;
   await sink.raise(tx, {
     origin: PAYMENT_CHECK,
@@ -179,7 +177,11 @@ export async function saveLateCharge(
         isNull(payments.externalRef),
       ),
     )
-    .returning({ workingOrderId: payments.workingOrderId, requested: payments.amount });
+    .returning({
+      workingOrderId: payments.workingOrderId,
+      requested: payments.amount,
+      startedAt: payments.createdAt,
+    });
   if (late) {
     if (result instanceof CheckoutAmountMismatch) {
       await recordCaptureMismatch(
@@ -211,7 +213,7 @@ export async function saveLateCharge(
         outcome: "unconfirmed",
         amount: centsToDecimal(late.requested),
         transactionCode: result.transactionCode,
-        timestamp: result.timestamp,
+        startedAt: late.startedAt,
       },
       now,
     );

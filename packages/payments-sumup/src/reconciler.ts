@@ -133,7 +133,7 @@ export class SumUpReconciler implements PaymentReconciler {
           workingOrderId: payments.workingOrderId,
           orderNumber: workingOrders.orderNumber,
           claimed: payments.reconcileRemediatedAt,
-          settledAt: payments.settledAt,
+          startedAt: payments.createdAt,
         })
         .from(payments)
         .innerJoin(workingOrders, eq(workingOrders.id, payments.workingOrderId))
@@ -186,7 +186,7 @@ export class SumUpReconciler implements PaymentReconciler {
             amount: remaining,
             externalRef,
             transactionCode: proof?.transaction.transactionCode,
-            timestamp: proof?.transaction.timestamp ?? row.settledAt ?? undefined,
+            startedAt: row.startedAt,
           },
           now,
         );

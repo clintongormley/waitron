@@ -268,6 +268,7 @@ const UNMARKED_SLOTS: readonly string[] = [
   "dishes",
   "drawer",
   "externalRef",
+  "transactionCode",
   "hours",
   "invoice",
   "mensaje",
@@ -2310,11 +2311,11 @@ it("names a station with no output", () => {
 
 it("names the online order kept open by money already received", () => {
   for (const [locale, words] of Object.entries({
-    en: "Order 42 remains open",
-    es: "El pedido 42 sigue abierto",
-    "ca-ES": "La comanda 42 continua oberta",
-    "ca-ES-valencia": "La comanda 42 continua oberta",
-    "gl-ES": "O pedido 42 segue aberto",
+    en: "Order 42 stayed open",
+    es: "El pedido 42 quedó abierto",
+    "ca-ES": "La comanda 42 va quedar oberta",
+    "ca-ES-valencia": "La comanda 42 va quedar oberta",
+    "gl-ES": "O pedido 42 quedou aberto",
   }))
     expect(
       alertMessage(
@@ -2325,25 +2326,30 @@ it("names the online order kept open by money already received", () => {
     ).toContain(" — " + words);
 });
 
-it("tells managers which late refunds went through and which the box is still checking", () => {
-  const message = alertMessage(
-    "payment.online_attention",
-    {
-      payments: [
-        { orderNumber: 12, outcome: "confirmed" },
-        { orderNumber: 13, outcome: "refused", amount: "10.00", externalRef: "TX-15" },
-        { orderNumber: 14, outcome: "unconfirmed" },
-        { orderNumber: 15, outcome: "overdue", amount: "10.00", externalRef: "TX-15" },
-      ],
-    },
-    "en",
+it("identifies ended payments by code or start time and distinguishes refund outcomes", () => {
+  const startedAt = "2026-07-01T10:43:00.000Z";
+  const code = (transactionCode: string) => ({ reference: "code", transactionCode });
+  const payments = [
+    { orderNumber: 13, outcome: "refused", amount: "6.00", ...code("T13") },
+    { orderNumber: 14, outcome: "unconfirmed", amount: "10.00", reference: "start", startedAt },
+    { orderNumber: 15, outcome: "overdue", amount: "8.00", ...code("T15") },
+  ];
+  expect(alertMessage("payment.online_attention", { payments }, "es")).toContain(
+    "(inicio del pago · ",
   );
-  expect(message).toContain("Order 12 was charged late and the money was refunded.");
-  expect(message).toContain("Order 13 needs a refund in SumUp for €10.00 (TX-15).");
-  expect(message).toContain(
-    "Order 15 has no refund confirmation after an hour. If SumUp shows no refund for TX-15, refund €10.00 there.",
+  const message = alertMessage("payment.online_attention", { payments }, "en").replaceAll(
+    "\u00a0",
+    " ",
   );
   expect(message).toContain(
-    "Order 14 was charged late. The box checks the refund at reconciliation.",
+    "Order 13 (transaction T13) was charged by SumUp after the online payment ended. Refund the remaining €6.00 in SumUp.",
+  );
+  expect(message).toContain(
+    "Order 14 (payment started " +
+      formatRecentMinute(startedAt, "en-GB") +
+      ") was charged €10.00 by SumUp after the online payment ended. The box keeps checking for a refund.",
+  );
+  expect(message).toContain(
+    "Order 15 (transaction T15) was charged by SumUp after the online payment ended. The refund of €8.00 is still unconfirmed after an hour. If it is missing in SumUp, refund it there.",
   );
 });

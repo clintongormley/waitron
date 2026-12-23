@@ -989,11 +989,12 @@ export const ALERT_MESSAGES: Readonly<
     "gl-ES": "Pagamentos en liña —",
     items: {
       param: "payments",
-      en: "Order {orderNumber} {outcome:online_payment}",
-      es: "El pedido {orderNumber} {outcome:online_payment}",
-      "ca-ES": "La comanda {orderNumber} {outcome:online_payment}",
-      "ca-ES-valencia": "La comanda {orderNumber} {outcome:online_payment}",
-      "gl-ES": "O pedido {orderNumber} {outcome:online_payment}",
+      en: "Order {orderNumber}{reference:online_reference} {outcome:online_payment}",
+      es: "El pedido {orderNumber}{reference:online_reference} {outcome:online_payment}",
+      "ca-ES": "La comanda {orderNumber}{reference:online_reference} {outcome:online_payment}",
+      "ca-ES-valencia":
+        "La comanda {orderNumber}{reference:online_reference} {outcome:online_payment}",
+      "gl-ES": "O pedido {orderNumber}{reference:online_reference} {outcome:online_payment}",
     },
   },
   "payment.capture_mismatch": {
@@ -1574,53 +1575,72 @@ export const ALERT_WORDS: Readonly<
     }
   >
 > = {
+  online_reference: {
+    words: {
+      code: {
+        en: " (transaction {transactionCode})",
+        es: " (transacción {transactionCode})",
+        "ca-ES": " (transacció {transactionCode})",
+        "ca-ES-valencia": " (transacció {transactionCode})",
+        "gl-ES": " (transacción {transactionCode})",
+      },
+      start: {
+        en: " (payment started {startedAt:minute})",
+        es: " (inicio del pago · {startedAt:minute})",
+        "ca-ES": " (inici del pagament · {startedAt:minute})",
+        "ca-ES-valencia": " (inici del pagament · {startedAt:minute})",
+        "gl-ES": " (inicio do pagamento · {startedAt:minute})",
+      },
+    },
+    otherwise: { en: "", es: "", "ca-ES": "", "ca-ES-valencia": "", "gl-ES": "" },
+  },
   online_payment: {
     words: {
       received: {
-        en: "remains open because a payment was received.",
-        es: "sigue abierto porque se ha recibido un pago.",
-        "ca-ES": "continua oberta perquè s’ha rebut un pagament.",
-        "ca-ES-valencia": "continua oberta perquè s’ha rebut un pagament.",
-        "gl-ES": "segue aberto porque se recibiu un pagamento.",
-      },
-      confirmed: {
-        en: "was charged late and the money was refunded.",
-        es: "se cobró tarde y se devolvió el dinero.",
-        "ca-ES": "es va cobrar tard i s’han tornat els diners.",
-        "ca-ES-valencia": "es va cobrar tard i s’han tornat els diners.",
-        "gl-ES": "cobrouse tarde e devolvéronse os cartos.",
+        en: "stayed open when the online payment ended because a payment had already been received.",
+        es: "quedó abierto al terminar el pago en línea porque ya se había recibido un pago.",
+        "ca-ES":
+          "va quedar oberta en acabar el pagament en línia perquè ja s’havia rebut un pagament.",
+        "ca-ES-valencia":
+          "va quedar oberta en acabar el pagament en línia perquè ja s’havia rebut un pagament.",
+        "gl-ES": "quedou aberto ao rematar o pagamento en liña porque xa se recibira un pagamento.",
       },
       refused: {
-        en: "needs a refund in SumUp for {amount:money} ({externalRef}).",
-        es: "requiere una devolución en SumUp de {amount:money} ({externalRef}).",
-        "ca-ES": "necessita una devolució a SumUp de {amount:money} ({externalRef}).",
-        "ca-ES-valencia": "necessita una devolució a SumUp de {amount:money} ({externalRef}).",
-        "gl-ES": "precisa unha devolución en SumUp de {amount:money} ({externalRef}).",
+        en: "was charged by SumUp after the online payment ended. Refund the remaining {amount:money} in SumUp.",
+        es: "se cobró en SumUp cuando el pago en línea ya había terminado. Devuelve los {amount:money} pendientes en SumUp.",
+        "ca-ES":
+          "es va cobrar a SumUp quan el pagament en línia ja havia acabat. Torna els {amount:money} pendents a SumUp.",
+        "ca-ES-valencia":
+          "es va cobrar a SumUp quan el pagament en línia ja havia acabat. Torna els {amount:money} pendents a SumUp.",
+        "gl-ES":
+          "cobrouse en SumUp cando o pagamento en liña xa rematara. Devolve os {amount:money} pendentes en SumUp.",
       },
       overdue: {
-        en: "has no refund confirmation after an hour. If SumUp shows no refund for {externalRef}, refund {amount:money} there.",
-        es: "lleva una hora sin confirmación de la devolución. Si SumUp no muestra una devolución para {externalRef}, devuelve {amount:money} allí.",
+        en: "was charged by SumUp after the online payment ended. The refund of {amount:money} is still unconfirmed after an hour. If it is missing in SumUp, refund it there.",
+        es: "se cobró en SumUp cuando el pago en línea ya había terminado. Tras una hora sigue sin confirmarse la devolución de {amount:money}. Si no aparece en SumUp, hazla allí.",
         "ca-ES":
-          "fa una hora que espera la confirmació de la devolució. Si SumUp no mostra cap devolució per a {externalRef}, torna-hi {amount:money}.",
+          "es va cobrar a SumUp quan el pagament en línia ja havia acabat. Després d’una hora encara no s’ha confirmat la devolució de {amount:money}. Si no apareix a SumUp, fes-la allà.",
         "ca-ES-valencia":
-          "fa una hora que espera la confirmació de la devolució. Si SumUp no mostra cap devolució per a {externalRef}, torna-hi {amount:money}.",
+          "es va cobrar a SumUp quan el pagament en línia ja havia acabat. Després d’una hora encara no s’ha confirmat la devolució de {amount:money}. Si no apareix a SumUp, fes-la allí.",
         "gl-ES":
-          "leva unha hora sen confirmación da devolución. Se SumUp non amosa unha devolución para {externalRef}, devolve alí {amount:money}.",
+          "cobrouse en SumUp cando o pagamento en liña xa rematara. Tras unha hora segue sen confirmarse a devolución de {amount:money}. Se non aparece en SumUp, faina alí.",
       },
       unconfirmed: {
-        en: "was charged late. The box checks the refund at reconciliation.",
-        es: "se cobró tarde. El servidor comprueba la devolución al conciliar los pagos.",
-        "ca-ES": "es va cobrar tard. El servidor comprova la devolució en conciliar els pagaments.",
+        en: "was charged {amount:money} by SumUp after the online payment ended. The box keeps checking for a refund.",
+        es: "se cobró en SumUp por {amount:money} cuando el pago en línea ya había terminado. El servidor sigue comprobando si se ha devuelto el dinero.",
+        "ca-ES":
+          "es va cobrar a SumUp per {amount:money} quan el pagament en línia ja havia acabat. El servidor continua comprovant si s’han tornat els diners.",
         "ca-ES-valencia":
-          "es va cobrar tard. El servidor comprova la devolució en conciliar els pagaments.",
-        "gl-ES": "cobrouse tarde. O servidor comproba a devolución ao conciliar os pagamentos.",
+          "es va cobrar a SumUp per {amount:money} quan el pagament en línia ja havia acabat. El servidor continua comprovant si s’han tornat els diners.",
+        "gl-ES":
+          "cobrouse en SumUp por {amount:money} cando o pagamento en liña xa rematara. O servidor segue comprobando se se devolveron os cartos.",
       },
     },
     otherwise: {
       en: "needs attention.",
       es: "requiere atención.",
       "ca-ES": "requereix atenció.",
-      "ca-ES-valencia": "requereix atenció.",
+      "ca-ES-valencia": "requerix atenció.",
       "gl-ES": "require atención.",
     },
   },

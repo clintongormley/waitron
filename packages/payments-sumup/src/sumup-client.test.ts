@@ -1301,14 +1301,13 @@ describe("SumUp hosted checkout", () => {
     return { hosted, fetch };
   }
 
-  it("keeps the successful transaction code and time separate from the refund ID", async () => {
+  it("keeps the successful transaction code separate from the refund ID", async () => {
     const timestamp = "2026-12-22T13:41:00.000Z";
     const transactions = [{ ...success, transaction_code: "TCODE456", timestamp }, declined];
     const { hosted } = setup(Response.json({ ...paid, transactions }));
     expect(await hosted.lookup(known)).toEqual({
       ...capture,
       transactionCode: "TCODE456",
-      timestamp,
     });
   });
 

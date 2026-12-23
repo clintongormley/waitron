@@ -82,13 +82,11 @@ function readCheckout(
         saved.currency,
       );
     }
-    const { timestamp } = transaction;
     return {
       checkoutId,
       state: "paid",
       externalRef: transaction.id,
       ...transactionCode(transaction.transaction_code),
-      ...(typeof timestamp === "string" && Number.isFinite(Date.parse(timestamp)) && { timestamp }),
     };
   }
   if (successful.length || page.amount !== amount) invalid();

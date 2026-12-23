@@ -22,13 +22,14 @@ declare module "@waitron/shared" {
   interface ErrorParams {
     "payment.online_attention": {
       payments: ({ workingOrderId: string; orderNumber: number } & (
-        | { outcome: "received"; paymentRef?: never }
+        | { outcome: "received"; paymentRef?: never; transactionCode?: never }
         | {
             outcome: "confirmed" | "refused" | "unconfirmed" | "overdue";
             paymentRef: string;
             amount?: string;
             transactionCode?: string | undefined;
-            timestamp?: string | undefined;
+            startedAt?: string;
+            reference?: "code" | "start";
             externalRef?: string;
           }
       ))[];
