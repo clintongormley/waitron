@@ -4,10 +4,12 @@ import { sql, type SQL } from "drizzle-orm";
 import { receivedBeforeTip, correctivesOf, readVenueClock, type Transaction } from "@waitron/db";
 import {
   businessDayAt,
+  businessDayBounds,
   centsToDecimal,
   AppError,
   rawCentsToDecimal,
   stringToCents,
+  type BusinessDayClock,
 } from "@waitron/shared";
 import { resolveFindBillDates } from "./find-bill-dates.js";
 import { latestVersionIdSql } from "./latest-version-sql.js";
@@ -217,10 +219,23 @@ export function findTransactionsRelation(inZones?: OrderZoneCondition, saleIds?:
   )`;
 }
 
-function filtered(query: TransactionsQuery, dates: DateWindow): SQL {
+const issuedWithin = (startAt: string, endAt: string) =>
+  sql`(r.issued_at >= ${startAt} and r.issued_at < ${endAt})`;
+
+function filtered(query: TransactionsQuery, dates: DateWindow, clock: BusinessDayClock): SQL {
   const clauses = [sql`r.search_rank is not null`];
-  if (dates !== null)
-    clauses.push(sql`r.issued_at >= ${dates.startAt} and r.issued_at < ${dates.endAt}`);
+  if (dates !== null) {
+    const within = issuedWithin(dates.startAt, dates.endAt);
+    // An overpaid row shows its business day; every other row, a kept tip included, its own time.
+    clauses.push(
+      query.type === "overpaid"
+        ? sql`case r.type when 'overpaid' then ${issuedWithin(
+            businessDayBounds(clock, dates.from).startAt,
+            businessDayBounds(clock, dates.to).endAt,
+          )} else ${within} end`
+        : within,
+    );
+  }
   if (query.type === "corrective")
     clauses.push(
       sql`r.type in ('correction', 'full-correction', 'cancellation', 'full-cancellation',
@@ -344,7 +359,7 @@ export async function readFindTransactions(
   const ranked = sql`${relation}${reversed}, matched as (
     select r.*, ${words} as word_rank, ${amountMatch} as amount_match from transactions r
   ), ranked as materialized (select m.*, ${rank} as search_rank from matched m)`;
-  const where = filtered(query, dates);
+  const where = filtered(query, dates, clock);
   const { rows: counts } = await tx.execute<{ total: number }>(
     sql`${ranked} select count(*) as total from ranked r where ${where}`,
   );

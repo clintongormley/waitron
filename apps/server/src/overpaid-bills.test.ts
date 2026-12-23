@@ -416,7 +416,7 @@ it("lists money the day close set aside once, before and after the bill is reope
         row.workingOrderId === billId ? [row.issuedAt] : [],
       ),
     );
-  // The last moment of the day it was opened, which Find a bill's date filters read.
+  // The last moment of the business day it was opened on.
   const dayEnd = ["2027-01-13T03:59:59.999Z"];
   expect(await listedAt()).toEqual(dayEnd);
   expectOk(await fixture.reopenInPlace(venue, billId, adminPin()));
@@ -431,6 +431,58 @@ it("says the day close closed a bill it issued no receipt for", async () => {
   await closeBillOnNextDay(venue, billId);
   nextDay();
   expect(await shown(billId)).toEqual(everywhere("5.00", true));
+});
+
+/** Those of `billIds` Find a bill's Overpaid list has for `dates`, in its order. */
+function listedFor(dates: Record<string, string>, ...billIds: string[]) {
+  const query = parseTransactionsQuery(new URLSearchParams({ type: "overpaid", ...dates }));
+  return inTx(venue, async (tx) =>
+    (await readFindTransactions(tx, query)).rows.flatMap(({ workingOrderId, type, businessDay }) =>
+      billIds.includes(workingOrderId!) ? [{ workingOrderId, type, businessDay }] : [],
+    ),
+  );
+}
+const custom = (from: string, to = from) => ({ preset: "custom", from, to });
+
+it("finds overpaid bills by the business day each row shows, newest first", async () => {
+  const { tabId: closed } = await seatedWith(venue, "Soup", "Hake");
+  await takeContribution(venue, closed, "20.00");
+  await cancelDish(closed, 1);
+  // 03:00 in Madrid, two hours before the venue's day turns.
+  at("2027-01-13T02:00:00.000Z");
+  const { billId: open } = await hakePaidApart();
+  // Sets the closed bill's extra aside at 04:59:59.999 on the 13th.
+  expect((await closeBillOnNextDay(venue, closed)).outcome.kind).toBe("issued");
+  nextDay();
+  const both = [closed, open].map((workingOrderId) => ({
+    workingOrderId,
+    type: "overpaid",
+    businessDay: OPENED,
+  }));
+  const listed = (dates: Record<string, string>) => listedFor(dates, closed, open);
+
+  expect(await listed({ preset: "any" })).toEqual(both);
+  expect(await listed(custom("2027-01-12"))).toEqual(both);
+  expect(await listed(custom("2027-01-11", "2027-01-12"))).toEqual(both);
+  expect(await listed(custom("2027-01-12", "2027-01-13"))).toEqual(both);
+  expect(await listed(custom("2027-01-11"))).toEqual([]);
+  expect(await listed(custom("2027-01-13"))).toEqual([]);
+  expect(await listed({ preset: "yesterday" })).toEqual(both);
+  expect(await listed({ preset: "last-7-days" })).toEqual(both);
+  expect(await listed({ preset: "today" })).toEqual([]);
+  expect(await listed({ preset: "business-day" })).toEqual([]);
+});
+
+it("finds a kept tip by the calendar day it was kept, before the business day turns", async () => {
+  at("2027-01-13T02:00:00.000Z");
+  const { billId } = await hakePaidApart();
+  expectOk(await keepAsTip(billId, "9.00"));
+  nextDay();
+  const tip = [{ workingOrderId: billId, type: "tip", businessDay: undefined }];
+  expect(await listedFor(custom("2027-01-12"), billId)).toEqual([]);
+  expect(await listedFor(custom("2027-01-13"), billId)).toEqual(tip);
+  expect(await listedFor({ preset: "today" }, billId)).toEqual(tip);
+  expect(await listedFor({ preset: "yesterday" }, billId)).toEqual([]);
 });
 
 it.each<[string, string[]]>([
