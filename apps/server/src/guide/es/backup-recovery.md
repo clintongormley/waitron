@@ -110,7 +110,7 @@ Apaga el servidor anterior y coordínate con los otros locales: solo una persona
 
 ## Elige tu copia {#source}
 
-En un servidor nuevo no hace falta instalar su certificado: acepta una vez el aviso del navegador
+En un servidor nuevo no hace falta instalar su certificado: acepta el aviso del navegador
 y elige **Unirse o recuperar** en la primera pantalla. En «Unirse a un restaurante existente o
 recuperarlo», elige **Restaurar desde una copia de
 seguridad** para un archivo de copia, o **Restaurar desde mi ubicación de la copia de seguridad** para la copia continua en tu
@@ -276,6 +276,11 @@ introduce la clave de la copia elegida y elige **Continuar**. Después la restau
 indica que no pudo terminar de arrancar, elige **Reintentar un arranque normal**, o
 **Descartar esta restauración** donde esa página lo ofrece y vuelve a restaurar.
 
+Si la página no encuentra el servidor después de restaurar, muestra **Panel** y **Punto de venta**.
+Abre uno de los dos. Puede que el navegador te avise otra vez sobre el certificado del servidor,
+porque la restauración lo cambia: acepta el aviso. Si la página sigue sin cargar, inténtalo de nuevo
+en unos minutos.
+
 Si la copia no tiene ningún administrador activo con contraseña, elige otra copia de seguridad.
 
 ## Si una recuperación se interrumpe {#resume}
@@ -295,12 +300,16 @@ mantengas abierta. El servidor guarda la solicitud y se reinicia. Si se detiene 
 solicitud, el siguiente arranque la ejecuta; si se detiene mientras escribe la copia en su sitio,
 cada arranque siguiente la vuelve a ejecutar.
 
-Deja abierta la página de configuración hasta que te diga que el servidor está listo o te indique qué hacer.
+Deja abierta la página de configuración hasta que te diga que el servidor está listo o te indique qué hacer,
+o hasta que se abra **Panel** o **Punto de venta**.
 
 ## Después de una recuperación {#after-recovery}
 
 Mantén el servidor antiguo apagado y desconectado de la red. Si vuelve a arrancar antes de
 verificar el servidor de sustitución, puede seguir vendiendo y emitiendo facturas.
+
+Las ventas posteriores a la copia no están en el servidor. Si no llegaron a la AEAT, tampoco pueden
+aparecer en **Remisión a la AEAT**. Conserva los tickets en papel y el dinero del cajón.
 
 Abre **Ventas e impuestos → Remisión a la AEAT** y mira
 [Historial que puede faltar](fiscal-filing.md#missing-history). En **Cambios de identidad sin

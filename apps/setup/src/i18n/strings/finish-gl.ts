@@ -1,3 +1,4 @@
+import { NEW_TAB_LINK_LABELS } from "@waitron/shared";
 import { SETUP_PACK_LEAD, SETUP_PACK_MODE } from "@waitron/recovery-pack/src/i18n/pack-words.js";
 import type { finishEn } from "./finish.js";
 
@@ -38,6 +39,11 @@ export const finishGl: Record<keyof typeof finishEn, string> = {
   "done.cloud_staff_email_link": "Abre Sistema → Correo",
   "done.heading_rebuilt": "Reconstruído desde a túa copia de seguridade",
   "done.heading_restored": "Restaurado desde a túa copia de seguridade",
+  "done.restored_open":
+    "Quizais o servidor xa estea listo. Ábreo desde aquí; o navegador pode volver avisarte. Se non se abre, téntao de novo nuns minutos.",
+  "done.restored_not_found":
+    "Esta páxina segue sen atopar o servidor. Ábreo desde aquí. Se non se abre, comproba que estea acendido e conectado á rede.",
+  "done.new_tab": NEW_TAB_LINK_LABELS.gl,
   "done.restarting":
     "O servidor estase a reiniciar. Esta páxina comproba se xa está dispoñible e amosará o Panel e o Punto de venda cando volva. Mantena aberta.",
   "provisioning.slow":
@@ -80,7 +86,6 @@ export const finishGl: Record<keyof typeof finishEn, string> = {
     "Os dispositivos TPV e as pantallas de estación que se abriron en https://waitron.local volven conectarse automaticamente.",
   "done.devices.ip":
     "Os que se abriron nun enderezo IP (por exemplo, escaneando un código QR) hai que volver abrilos: vai a {trust} neste servidor, escanea o seu código QR e volve configurar o dispositivo.",
-  "done.devices.trust_new_tab": "{address} (ábrese nunha pestana nova)",
   "done.devices.print_agent":
     "Un axente de impresión neste servidor volve conectarse automaticamente. Se está noutro ordenador e se lle deu un enderezo IP, cambia o enderezo do servidor na páxina do axente, no porto 9110 dese ordenador.",
   "done.pack.replace":

@@ -1085,6 +1085,9 @@ What each element sends, and what its code does not show at a glance:
   `wt-qr-unavailable` — `{ reason: "unsupported" | "refused" | "failed" }`.
 - `wt-choice-row`: only the last `wt-choice-row` in its parent (`:last-of-type`) draws a bottom line,
   and a hidden row still counts as first or last. `href` makes the row a native link.
+  `new-tab` opens that link in a new tab and draws `wt-icon` `open-in-new` in place of the arrow;
+  `new-tab-label` is that icon's spoken text, "(opens in a new tab)" in the caller's language:
+  `NEW_TAB_LINK_LABELS` with its `{label}` left empty and the space trimmed. Neither does anything without `href`.
 - `wt-toast`: `close-label` is required. `show()` restarts the countdown, which is how to re-announce
   an identical message. Pressing the `action` slot's control neither closes the toast nor fires
   `wt-activate`. A notice action sits beside the message while there is room for the text,

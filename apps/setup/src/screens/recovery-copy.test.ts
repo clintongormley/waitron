@@ -630,7 +630,7 @@ it.each([
   ["bucket", "", false],
   ["Cloud", undefined, true],
 ] as const)(
-  "a %s copy last written at %s says what will be missing only beside the date of its last sale",
+  "a %s copy last written at %s says what is not in it only beside the date of its last sale",
   async (source, locationWrittenAt, shown) => {
     const api = new SetupApi("", async () =>
       Response.json({ ...copy, ...(locationWrittenAt === undefined ? {} : { locationWrittenAt }) }),
@@ -651,8 +651,10 @@ it.each([
       expect(panel.querySelector("dl time")).toBeNull();
       expect(panel.textContent).toContain(t("restore.facts.may_be_missing"));
     }
-    expect(panel.textContent!.includes("Sales and changes made after this will be missing.")).toBe(
-      shown,
-    );
+    const after = localTime(locationWrittenAt || copy.createdAt, "absolute");
+    expect(
+      panel.textContent!.includes(`Sales and changes made after ${after} are not in this backup.`),
+    ).toBe(shown);
+    expect(panel.textContent!.includes("not in this backup")).toBe(shown);
   },
 );

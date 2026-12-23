@@ -1,3 +1,4 @@
+import { NEW_TAB_LINK_LABELS } from "@waitron/shared";
 import { SETUP_PACK_LEAD, SETUP_PACK_MODE } from "@waitron/recovery-pack/src/i18n/pack-words.js";
 // The provisioning, reset and done screens, and the mode pill they share with the review screen.
 
@@ -39,6 +40,11 @@ export const finishEn = {
   "done.cloud_staff_email_link": "Open System → Email",
   "done.heading_rebuilt": "Rebuilt from your backup",
   "done.heading_restored": "Restored from your backup",
+  "done.restored_open":
+    "The box may be ready now. Open it here; your browser may warn you again. If it does not open, try again in a few minutes.",
+  "done.restored_not_found":
+    "This page still cannot find the box. Open it here. If it does not open, check that it is switched on and connected to the network.",
+  "done.new_tab": NEW_TAB_LINK_LABELS.en,
   "done.restarting":
     "The box is restarting. This page is checking for it and will show Dashboard and Point of Sale here when it is back. Keep it open.",
   "provisioning.slow":
@@ -79,7 +85,6 @@ export const finishEn = {
     "POS devices and station screens that were opened at https://waitron.local reconnect by themselves.",
   "done.devices.ip":
     "Any that were opened at an IP address (for example by scanning a QR code) must be opened again: go to {trust} on this box, scan its QR code, and set the device up again.",
-  "done.devices.trust_new_tab": "{address} (opens in a new tab)",
   "done.devices.print_agent":
     "A print agent on this box reconnects by itself. If you gave an agent on another computer an IP address, change the box address on the agent’s page at port 9110 on that computer.",
   "done.pack.replace": "Use the password for {email} to make a new master key and recovery pack.",
@@ -170,6 +175,11 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "done.cloud_staff_email_link": "Abrir Sistema → Correo",
   "done.heading_rebuilt": "Reconstruido desde tu copia de seguridad",
   "done.heading_restored": "Restaurado desde tu copia de seguridad",
+  "done.restored_open":
+    "Puede que el servidor ya esté listo. Ábrelo desde aquí; el navegador puede volver a avisarte. Si no se abre, inténtalo de nuevo en unos minutos.",
+  "done.restored_not_found":
+    "Esta página sigue sin encontrar el servidor. Ábrelo desde aquí. Si no se abre, comprueba que esté encendido y conectado a la red.",
+  "done.new_tab": NEW_TAB_LINK_LABELS.es,
   "done.restarting":
     "El servidor se está reiniciando. Esta página lo está comprobando y mostrará aquí Panel y Punto de venta cuando vuelva. Mantenla abierta.",
   "provisioning.slow":
@@ -212,7 +222,6 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
     "Los dispositivos TPV y las pantallas de estación que se abrieron en https://waitron.local se vuelven a conectar solos.",
   "done.devices.ip":
     "Los que se abrieron en una dirección IP (por ejemplo, escaneando un código QR) hay que volver a abrirlos: ve a {trust} en este servidor, escanea su código QR y vuelve a configurar el dispositivo.",
-  "done.devices.trust_new_tab": "{address} (se abre en una pestaña nueva)",
   "done.devices.print_agent":
     "Un agente de impresión en este servidor se vuelve a conectar solo. Si está en otro ordenador y se le dio una dirección IP, cambia la dirección del servidor en la página del agente, en el puerto 9110 de ese ordenador.",
   "done.pack.replace":
@@ -307,6 +316,11 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "done.cloud_staff_email_link": "Obre Sistema → Correu",
   "done.heading_rebuilt": "Reconstruït des de la còpia de seguretat",
   "done.heading_restored": "Restaurat des de la còpia de seguretat",
+  "done.restored_open":
+    "Potser el servidor ja està a punt. Obre’l aquí; el navegador et pot tornar a avisar. Si no s’obre, torna-ho a provar d’aquí a uns minuts.",
+  "done.restored_not_found":
+    "Aquesta pàgina encara no troba el servidor. Obre’l aquí. Si no s’obre, comprova que estigui encès i connectat a la xarxa.",
+  "done.new_tab": NEW_TAB_LINK_LABELS.ca,
   "done.restarting":
     "El servidor es reinicia. Aquesta pàgina ho està comprovant i mostrarà aquí Tauler i Punt de venda quan torni a estar disponible. Mantén-la oberta.",
   "provisioning.slow":
@@ -352,7 +366,6 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
     "Els dispositius TPV i les pantalles de les estacions que es van obrir a https://waitron.local es reconnecten automàticament.",
   "done.devices.ip":
     "Els dispositius que es van obrir amb una adreça IP, per exemple amb un codi QR, s’han de tornar a obrir. Ves a {trust} en aquest servidor, escaneja el codi QR i torna a configurar el dispositiu.",
-  "done.devices.trust_new_tab": "{address} (s’obre en una pestanya nova)",
   "done.devices.print_agent":
     "L’agent d’impressió d’aquest servidor es reconnecta automàticament. Si un agent d’un altre ordinador es va configurar amb una adreça IP, canvia l’adreça del servidor a la pàgina de l’agent, al port 9110 d’aquell ordinador.",
   "done.pack.replace":
@@ -431,6 +444,11 @@ export const finishValencia = {
   "done.cloud_staff_email_unavailable":
     "No s’ha pogut confirmar el correu del personal de Waitron Cloud.",
   "done.cloud_staff_email_link": "Obri Sistema → Correu",
+  "done.restored_open":
+    "Potser el servidor ja està a punt. Obri’l ací; el navegador et pot tornar a avisar. Si no s’obri, torna-ho a provar d’ací a uns minuts.",
+  "done.restored_not_found":
+    "Esta pàgina encara no troba el servidor. Obri’l ací. Si no s’obri, comprova que estiga encés i connectat a la xarxa.",
+  "done.new_tab": NEW_TAB_LINK_LABELS.valencia,
   "done.restarting":
     "El servidor es reinicia. Esta pàgina ho està comprovant i mostrarà ací Tauler i Punt de venda quan torne a estar disponible. Mantín-la oberta.",
   "provisioning.slow":
@@ -461,7 +479,6 @@ export const finishValencia = {
   "done.devices.intro": "Com tornar a connectar els dispositius:",
   "done.devices.ip":
     "Els dispositius que es van obrir amb una adreça IP, per exemple amb un codi QR, s’han de tornar a obrir. Ves a {trust} en este servidor, escaneja el codi QR i torna a configurar el dispositiu.",
-  "done.devices.trust_new_tab": "{address} (s’obri en una pestanya nova)",
   "done.devices.print_agent":
     "L’agent d’impressió d’este servidor es reconnecta automàticament. Si un agent d’un altre ordinador es va configurar amb una adreça IP, canvia l’adreça del servidor en la pàgina de l’agent, en el port 9110 d’aquell ordinador.",
   "done.pack.lead": SETUP_PACK_LEAD["ca-ES-valencia"],

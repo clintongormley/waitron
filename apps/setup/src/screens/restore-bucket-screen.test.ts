@@ -98,7 +98,8 @@ const madeRow = (el: SetupRestoreBucketScreen) =>
     [...checkOf(el)!.shadowRoot!.querySelectorAll("dt")].find((dt) => text(dt) === "Backup made")!
       .nextElementSibling,
   );
-const LOSS = "Sales and changes made after this will be missing.";
+const LOSS = () =>
+  `Sales and changes made after ${localTime(LAST_WRITE, "absolute")} are not in this backup.The tax agency may not have those sales either. Keep the paper receipts and the cash in the drawer.`;
 /** The messages shown under the fields, in page order. */
 function fieldMessages(el: SetupRestoreBucketScreen): string[] {
   return [
@@ -575,7 +576,7 @@ describe("when the location was last written", () => {
     });
     press(el);
     await checkShown(el);
-    expect(madeRow(el)).toBe(`${localTime(LAST_WRITE, "absolute")}${LOSS}`);
+    expect(madeRow(el)).toBe(`${localTime(LAST_WRITE, "absolute")}${LOSS()}`);
     expect(text(checkOf(el)!.shadowRoot)).not.toContain(
       localTime(RESTORABLE_PREVIEW.createdAt, "absolute"),
     );
@@ -586,7 +587,7 @@ describe("when the location was last written", () => {
     await answer(el);
     press(el);
     await checkShown(el);
-    expect(madeRow(el)).toBe(`${localTime(LAST_WRITE, "absolute")}${LOSS}`);
+    expect(madeRow(el)).toBe(`${localTime(LAST_WRITE, "absolute")}${LOSS()}`);
   });
 
   it("uses Unknown when Review cannot date the location", async () => {

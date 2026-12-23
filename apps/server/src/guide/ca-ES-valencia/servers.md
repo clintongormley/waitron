@@ -36,7 +36,7 @@ obrir **Sistema → Servidors**.
 Connecta el servidor nou a la xarxa del local i encén-lo. No li cal internet.
 Com que `waitron.local` obri el principal, obri l’URL amb l’adreça IP que veus a la pantalla
 del servidor nou, per exemple `http://192.168.1.20/setup/trust`. No cal instal·lar-ne el certificat.
-Accepta l’avís del navegador una vegada, tria **Unix-te o recupera** a la primera pantalla
+Accepta l’avís del navegador, tria **Unix-te o recupera** a la primera pantalla
 i després **Afig un node rèplica**. Si tries **Continua amb la configuració**, la pantalla
 **Configura este servidor** t’avisa si detecta un altre servidor Waitron amb un restaurant
 a la xarxa. La primera opció, **Unix-te com a servidor de reserva**, obri la mateixa pàgina.

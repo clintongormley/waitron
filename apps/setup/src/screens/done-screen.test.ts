@@ -1928,6 +1928,328 @@ describe("setup-done-screen after a start that failed", () => {
   });
 });
 
+describe("setup-done-screen after a restore, when the box stops answering", () => {
+  const OPEN_EN =
+    "The box may be ready now. Open it here; your browser may warn you again. If it does not open, try again in a few minutes.";
+  const offline = () => Promise.reject(new TypeError("Failed to fetch"));
+  const statusText = (el: SetupDoneScreen) => q(el, "[data-test=status]")!.textContent!.trim();
+  const rows = (el: SetupDoneScreen) =>
+    [...q(el, "[data-test=links]")!.querySelectorAll("wt-choice-row")].map((row) => [
+      row.dataset.test,
+      row.href,
+      row.newTab,
+      row.newTabLabel,
+    ]);
+  const NEW_TAB_ROWS = [
+    ["link-dashboard", "/", true, "(opens in a new tab)"],
+    ["link-till", "/app/", true, "(opens in a new tab)"],
+  ];
+
+  function mountRestored(
+    getStatus: () => Promise<unknown>,
+    extra: Partial<SetupDoneScreen> = {},
+  ): Promise<SetupDoneScreen> {
+    return mountDone(getStatus, { restored: "archive", silentAfterMs: 0, ...extra });
+  }
+
+  it("says where to go after 20 seconds without an answer, not before, and keeps checking", async () => {
+    vi.useFakeTimers();
+    try {
+      const getStatus = vi.fn(offline);
+      const el = await mountDone(getStatus, { restored: "archive", pollIntervalMs: 1000 });
+      await vi.advanceTimersByTimeAsync(19_500);
+      expect(statusText(el)).toBe(RESTART_EN);
+      expect(rows(el)).toEqual([]);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(statusText(el)).toBe(OPEN_EN);
+      expect(q(el, "[data-test=status] wt-spinner")).toBeNull();
+      expect(rows(el)).toEqual(NEW_TAB_ROWS);
+      getStatus.mockImplementation(readySetupRoute);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(statusText(el)).toBe(READY_EN);
+      expect(rows(el)).toEqual([
+        ["link-dashboard", "/", false, "(opens in a new tab)"],
+        ["link-till", "/app/", false, "(opens in a new tab)"],
+      ]);
+    } finally {
+      cleanupWidgets();
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    ["still in setup", () => Promise.resolve({ provisioned: false })],
+    ["a server error", () => Promise.reject({ code: "server.internal", status: 502 })],
+  ])("counts the 20 seconds from the last answer, here %s", async (_, answer) => {
+    vi.useFakeTimers();
+    try {
+      const getStatus = vi.fn<() => Promise<unknown>>(answer);
+      const el = await mountDone(getStatus, { restored: "cloud", pollIntervalMs: 1000 });
+      await vi.advanceTimersByTimeAsync(30_500);
+      expect(statusText(el)).toBe(RESTART_EN);
+      getStatus.mockImplementation(offline);
+      await vi.advanceTimersByTimeAsync(19_000);
+      expect(statusText(el)).toBe(RESTART_EN);
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(statusText(el)).toBe(OPEN_EN);
+      getStatus.mockImplementation(answer);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(statusText(el)).toBe(RESTART_EN);
+      expect(rows(el)).toEqual([]);
+    } finally {
+      cleanupWidgets();
+      vi.useRealTimers();
+    }
+  });
+
+  it("counts a request the box never answers as no answer", async () => {
+    const fetchImpl = vi.fn(
+      (_: RequestInfo | URL, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init!.signal!.addEventListener("abort", () => reject(init!.signal!.reason), {
+            once: true,
+          });
+        }),
+    );
+    const el = await mountRestored(readySetupRoute, {
+      api: new SetupApi("", fetchImpl),
+      requestTimeoutMs: 20,
+    });
+    await vi.waitFor(() => expect(statusText(el)).toBe(OPEN_EN));
+  });
+
+  it("says nothing of it without a restore", async () => {
+    const getStatus = vi.fn(offline);
+    const el = await mountDone(getStatus, { silentAfterMs: 0 });
+    await vi.waitFor(() => expect(getStatus.mock.calls.length).toBeGreaterThan(2));
+    expect(statusText(el)).toBe(RESTART_EN);
+    expect(rows(el)).toEqual([]);
+  });
+
+  it("says to check the box after ten minutes of silence, counted from the last answer, and keeps the rows", async () => {
+    vi.useFakeTimers();
+    try {
+      const getStatus = vi.fn<() => Promise<unknown>>().mockResolvedValue({ provisioned: false });
+      const el = await mountDone(getStatus, { restored: "archive", pollIntervalMs: 5000 });
+      await vi.advanceTimersByTimeAsync(300_000);
+      getStatus.mockImplementation(offline);
+      await vi.advanceTimersByTimeAsync(590_000);
+      expect(statusText(el)).toBe(OPEN_EN);
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(statusText(el)).toBe(
+        "This page still cannot find the box. Open it here. If it does not open, check that it is switched on and connected to the network.",
+      );
+      expect(q(el, "[data-test=status] wt-spinner")).toBeNull();
+      expect(rows(el)).toEqual(NEW_TAB_ROWS);
+      getStatus.mockImplementation(readySetupRoute);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(statusText(el)).toBe(READY_EN);
+    } finally {
+      cleanupWidgets();
+      vi.useRealTimers();
+    }
+  });
+
+  it("links the trust address while it offers the rows", async () => {
+    const getStatus = vi.fn<() => Promise<unknown>>(offline);
+    const el = await mountRestored(getStatus);
+    await vi.waitFor(() => expect(statusText(el)).toBe(OPEN_EN));
+    const link = q(el, "[data-test=device-steps]")!.querySelector<HTMLAnchorElement>("a")!;
+    expect([link.getAttribute("href"), link.target]).toEqual(["/setup/trust", "_blank"]);
+    getStatus.mockResolvedValue({ provisioned: false });
+    await vi.waitFor(() => expect(statusText(el)).toBe(RESTART_EN));
+    expect(q(el, "[data-test=device-steps] a")).toBeNull();
+  });
+
+  it("replaces the time question once the box that asked stops answering, and compares afresh if it asks again", async () => {
+    const clock = clockApi();
+    const getStatus = vi.fn<() => Promise<unknown>>().mockRejectedValue(WAITING);
+    const el = await mountRestored(getStatus, {
+      api: clockApiWith(clock, getStatus),
+      nodeRecoveryKey: "node-key-secret",
+    });
+    await vi.waitFor(() =>
+      expect(q(el, "[data-test=clock-server]")?.textContent).toBe(SERVER_LABEL),
+    );
+    expect(statusText(el)).toBe(WAITING_EN);
+    getStatus.mockImplementation(offline);
+    await vi.waitFor(() => expect(statusText(el)).toBe(OPEN_EN));
+    expect(rows(el)).toEqual(NEW_TAB_ROWS);
+    expect(q(el, "[data-test=clock-step]")).toBeNull();
+    getStatus.mockRejectedValue(WAITING);
+    await vi.waitFor(() => expect(statusText(el)).toBe(WAITING_EN));
+    expect(rows(el)).toEqual([]);
+    await vi.waitFor(() =>
+      expect(clock.sent.filter((call) => call.route === "compare")).toHaveLength(2),
+    );
+  });
+
+  /** A clock API whose first request to `route` settles only when its signal aborts it. */
+  function silentOnce(route: string) {
+    const clock = clockApi();
+    let hung = false;
+    const restoreClock = vi.fn(
+      (asked: string, body: Record<string, unknown>, signal?: AbortSignal) => {
+        if (asked !== route || hung) return clock.restoreClock(asked, body);
+        hung = true;
+        return new Promise((_, reject) => {
+          signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
+        });
+      },
+    );
+    return { clock, restoreClock };
+  }
+
+  it.each(["challenge", "compare"])(
+    "says where to go when the box asks for its time and goes silent with the %s unanswered",
+    async (route) => {
+      const { restoreClock } = silentOnce(route);
+      const getStatus = vi.fn(offline).mockRejectedValueOnce(WAITING);
+      const el = await mountRestored(getStatus, {
+        api: apiWith(getStatus, { restoreClock }),
+        nodeRecoveryKey: "node-key-secret",
+        requestTimeoutMs: 20,
+      });
+      await vi.waitFor(() => expect(restoreClock.mock.lastCall?.[0]).toBe(route));
+      await vi.waitFor(() => expect(statusText(el)).toBe(OPEN_EN));
+      expect(rows(el)).toEqual(NEW_TAB_ROWS);
+    },
+  );
+
+  it("compares again after a comparison the box never answered", async () => {
+    const { clock, restoreClock } = silentOnce("compare");
+    const getStatus = vi.fn<() => Promise<unknown>>().mockRejectedValue(WAITING);
+    const el = await mountRestored(getStatus, {
+      api: apiWith(getStatus, { restoreClock }),
+      nodeRecoveryKey: "node-key-secret",
+      requestTimeoutMs: 20,
+    });
+    await vi.waitFor(() =>
+      expect(q(el, "[data-test=clock-server]")?.textContent).toBe(SERVER_LABEL),
+    );
+    expect(clock.sent.map((call) => call.route)).toEqual(["challenge", "challenge", "compare"]);
+  });
+
+  /** A box that asks for its time and holds every confirm until the test answers it. */
+  async function mountHoldingConfirms() {
+    const clock = clockApi();
+    const confirms: ((failure?: Error) => void)[] = [];
+    const restoreClock = vi.fn((route: string, body: Record<string, unknown>) =>
+      route === "confirm"
+        ? new Promise((resolve, reject) => {
+            confirms.push((failure) =>
+              failure ? reject(failure) : resolve({ result: "confirmed" }),
+            );
+          })
+        : clock.restoreClock(route, body),
+    );
+    const getStatus = vi.fn<() => Promise<unknown>>().mockRejectedValue(WAITING);
+    const el = await mountRestored(getStatus, {
+      api: apiWith(getStatus, { restoreClock }),
+      nodeRecoveryKey: "node-key-secret",
+    });
+    const button = () => q(el, "[data-test=clock-confirm]") as HTMLElement & { loading: boolean };
+    const pressConfirm = async () => {
+      await vi.waitFor(() =>
+        expect(q(el, "[data-test=clock-server]")?.textContent).toBe(SERVER_LABEL),
+      );
+      const sent = confirms.length;
+      button().click();
+      await vi.waitFor(() => expect(confirms).toHaveLength(sent + 1));
+    };
+    const goSilentAndAskAgain = async () => {
+      getStatus.mockImplementation(offline);
+      await vi.waitFor(() => expect(statusText(el)).toBe(OPEN_EN));
+      getStatus.mockRejectedValue(WAITING);
+      await vi.waitFor(() => expect(statusText(el)).toBe(WAITING_EN));
+    };
+    /** Leaves the next poll unanswered, so what the page shows comes from the replies alone. */
+    const holdPolls = async () => {
+      let held = false;
+      getStatus.mockImplementation(() => {
+        held = true;
+        return new Promise(() => {});
+      });
+      await vi.waitFor(() => expect(held).toBe(true));
+    };
+    return { el, confirms, button, pressConfirm, goSilentAndAskAgain, holdPolls };
+  }
+
+  it("takes a fresh Confirm press after the box went silent on an earlier one", async () => {
+    const { el, confirms, pressConfirm, goSilentAndAskAgain, holdPolls } =
+      await mountHoldingConfirms();
+    await pressConfirm();
+    await goSilentAndAskAgain();
+    await pressConfirm();
+    await holdPolls();
+    confirms[1]!();
+    await vi.waitFor(() => expect(statusText(el)).toBe(CONFIRMED_EN));
+  });
+
+  it.each([
+    ["reply", undefined],
+    ["failure", new TypeError("Failed to fetch")],
+  ])("ignores an abandoned press's late %s while a newer press is pending", async (_, failure) => {
+    const { el, confirms, button, pressConfirm, goSilentAndAskAgain, holdPolls } =
+      await mountHoldingConfirms();
+    await pressConfirm();
+    await goSilentAndAskAgain();
+    await pressConfirm();
+    await holdPolls();
+    confirms[0]!(failure);
+    await afterATimerTurn(el);
+    expect(statusText(el)).toBe(WAITING_EN);
+    expect(q(el, "[data-test=clock-note]")).toBeNull();
+    expect(q(el, "[data-test=clock-server]")?.textContent).toBe(SERVER_LABEL);
+    expect(button().loading).toBe(true);
+    confirms[1]!();
+    await vi.waitFor(() => expect(statusText(el)).toBe(CONFIRMED_EN));
+  });
+
+  it("drops a pending press when it leaves the page", async () => {
+    const { el, button, pressConfirm } = await mountHoldingConfirms();
+    await pressConfirm();
+    await el.updateComplete;
+    expect(button().loading).toBe(true);
+    el.remove();
+    await el.updateComplete;
+    expect(button().loading).toBe(false);
+  });
+
+  it("replaces Time confirmed once the box stops answering", async () => {
+    const getStatus = vi.fn<() => Promise<unknown>>().mockRejectedValue(WAITING_CONFIRMED);
+    const el = await mountRestored(getStatus);
+    await vi.waitFor(() => expect(statusText(el)).toBe(CONFIRMED_EN));
+    getStatus.mockImplementation(offline);
+    await vi.waitFor(() => expect(statusText(el)).toBe(OPEN_EN));
+    expect(rows(el)).toEqual(NEW_TAB_ROWS);
+  });
+
+  it("gives way to a box that cannot take sales yet", async () => {
+    const getStatus = vi.fn<() => Promise<unknown>>(offline);
+    const getBoxHealth = vi.fn().mockResolvedValue("needs-attention");
+    const el = await mountRestored(getStatus, { api: apiWith(getStatus, { getBoxHealth }) });
+    await vi.waitFor(() => expect(statusText(el)).toBe(OPEN_EN));
+    getStatus.mockImplementation(readySetupRoute);
+    await vi.waitFor(() => expect(statusText(el)).toContain("cannot take sales yet"));
+    expect(rows(el).map(([row]) => row)).toEqual(["link-server"]);
+  });
+
+  it("gives way to a start that failed, which keeps its words and its link when the box goes silent", async () => {
+    const getStatus = vi.fn<() => Promise<unknown>>(offline);
+    const getRecoveryStatus = async () => ({ failures: 3, level: "recovery" });
+    const el = await mountRestored(getStatus, { api: apiWith(getStatus, { getRecoveryStatus }) });
+    await vi.waitFor(() => expect(statusText(el)).toBe(OPEN_EN));
+    getStatus.mockImplementation(readySetupRoute);
+    await vi.waitFor(() => expect(statusText(el)).toBe("The box did not start."));
+    getStatus.mockImplementation(offline);
+    const polls = getStatus.mock.calls.length;
+    await vi.waitFor(() => expect(getStatus.mock.calls.length).toBeGreaterThan(polls + 2));
+    expect(statusText(el)).toBe("The box did not start.");
+    expect(rows(el).map(([row]) => row)).toEqual(["link-server"]);
+  });
+});
+
 describe("the joining page", () => {
   afterEach(() => {
     vi.restoreAllMocks();

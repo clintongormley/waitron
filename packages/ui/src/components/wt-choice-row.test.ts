@@ -331,3 +331,47 @@ test("a click on a link row reaches a listener on the element, and Enter on the 
     window.removeEventListener("click", stay, { capture: true });
   }
 });
+
+const NEW_TAB =
+  '<wt-choice-row heading="Till" href="/till" new-tab new-tab-label="(opens in a new tab)">Sell from this screen.</wt-choice-row>';
+
+test("new-tab opens the link in a new tab, says so to a screen reader and draws the new-tab icon in place of the arrow", async () => {
+  const el = (await mount(NEW_TAB)) as WtChoiceRow;
+  const link = anchor(el);
+  expect([link.target, link.rel]).toEqual(["_blank", "noopener"]);
+  await expect
+    .element(link)
+    .toHaveAccessibleName("Till Sell from this screen. (opens in a new tab)");
+  const arrows = el.shadowRoot!.querySelectorAll("[part=arrow]");
+  expect(arrows).toHaveLength(1);
+  expect(arrows[0]!.getAttribute("name")).toBe("open-in-new");
+  expect(arrows[0]!.shadowRoot!.querySelector("path")).not.toBeNull();
+});
+
+test("the new-tab icon is the arrow's size and colour", async () => {
+  const plain = (await mount(TILL)) as WtChoiceRow;
+  const arrow = plain.shadowRoot!.querySelector("[part=arrow]")!;
+  const { width, height } = arrow.getBoundingClientRect();
+  const el = (await mount(NEW_TAB)) as WtChoiceRow;
+  host.style.setProperty("--wt-color-text-muted", "rgb(7, 8, 9)");
+  const icon = el.shadowRoot!.querySelector("wt-icon[part=arrow]")!;
+  expect(getComputedStyle(icon).color).toBe("rgb(7, 8, 9)");
+  const box = icon.getBoundingClientRect();
+  expect([box.width, box.height]).toEqual([width, height]);
+});
+
+test("without new-tab a link row stays in this tab, keeps its arrow and takes its name from its words", async () => {
+  const el = (await mount(TILL)) as WtChoiceRow;
+  const link = anchor(el);
+  expect(link.getAttributeNames().sort()).toEqual(["class", "href"]);
+  expect(el.shadowRoot!.querySelector("wt-icon")).toBeNull();
+  expect(el.shadowRoot!.querySelector("svg[part=arrow]")).not.toBeNull();
+});
+
+test("new-tab on a row with no href leaves it a button with its arrow", async () => {
+  const el = (await mount(
+    '<wt-choice-row heading="Demo" new-tab new-tab-label="(opens in a new tab)">One</wt-choice-row>',
+  )) as WtChoiceRow;
+  expect(button(el).getAttributeNames().sort()).toEqual(["class", "type"]);
+  expect(el.shadowRoot!.querySelector("svg[part=arrow]")).not.toBeNull();
+});

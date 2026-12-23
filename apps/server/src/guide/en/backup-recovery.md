@@ -104,7 +104,7 @@ only one person should recover this taxpayer at a time.
 
 ## Choose your copy {#source}
 
-On a new box you do not need to install its certificate: accept your browser's warning once and
+On a new box you do not need to install its certificate: accept your browser's warning and
 choose **Join or recover** on the first screen. On "Join or recover an existing restaurant", choose **Restore from backup** for a backup file, or
 **Restore from my backup location** for the continuous copy in your own storage. For a Waitron Cloud
 copy, choose **Restore from backup** and then **Restore from Waitron Cloud**.
@@ -253,6 +253,10 @@ clock is right. When **Master key** opens, enter the selected backup's key and c
 **Continue**. The restore then carries on by itself. If the box cannot finish starting and offers a retry, choose
 **Retry a normal boot**, or **Throw this restore away** where that page offers it and restore again.
 
+If the page cannot find the box after the restore, it shows **Dashboard** and **Point of Sale**.
+Open one of them. Your browser may warn you about the box's certificate again, because a restore
+changes it: accept the warning. If the page still does not load, try again in a few minutes.
+
 If the backup has no active administrator with a password, choose another backup.
 
 ## If a recovery is interrupted {#resume}
@@ -272,12 +276,16 @@ Once the restore starts, the page says "Provisioning this box" and asks you to k
 open. The box saves the request and restarts. If it stops after saving the request, the next start
 runs it; if it stops while writing the backup into place, every later start runs it again.
 
-Keep Setup open until it tells you the box is ready or gives you a step to take.
+Keep Setup open until it tells you the box is ready or gives you a step to take, or until
+**Dashboard** or **Point of Sale** opens.
 
 ## After a recovery {#after-recovery}
 
 Keep the old box switched off and disconnected from the network. If it starts again before it can
 verify the replacement, it can still sell and issue invoices.
+
+Sales made after the backup are not on the box. If they never reached AEAT, **Fiscal filing** cannot
+list them either. Keep the paper receipts and the cash in the drawer.
 
 Open **Sales and tax → Fiscal filing** and look at
 [Possibly missing history](fiscal-filing.md#missing-history). Under **Identity changes without a
