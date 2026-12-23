@@ -1259,7 +1259,7 @@ export class DashboardApp extends LitElement {
 
   #venueNameRead = 0;
 
-  /** The displayed venue name; only the latest read is shown, and a failed read keeps the name it
+  /** The banner's name alone; only the latest read is shown, and a failed read keeps the name it
    *  shows. */
   async #rereadVenueName(): Promise<void> {
     const generation = this.sessionGeneration;
@@ -3856,7 +3856,6 @@ export class DashboardApp extends LitElement {
         ></dashboard-cloud-services-screen>`;
       case "backup":
         return html`<dashboard-backup-screen
-          .venueName=${this.venueName}
           .canManageMenus=${this.#sessionPermissions.includes("menu.manage")}
           .api=${this.api}
           .canManage=${this.#sessionPermissions.includes("system.manage")}

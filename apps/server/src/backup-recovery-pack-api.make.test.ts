@@ -1,3 +1,4 @@
+import { firstPageText } from "./testing/pack-first-page.js";
 import { storeArchivePart } from "./testing/backup-settings.js";
 import { nodeHandoverEvents } from "@waitron/node-db";
 import { withFoldedPersonChanges } from "@waitron/db";
@@ -148,6 +149,7 @@ function fixture(
   mountBackupRecoveryPackMakeApi(
     local,
     {
+      onboardingIntent: "prepare",
       cloud: options.cloud,
       db: suite.db,
       ring: RING,
@@ -228,20 +230,6 @@ async function pdfText(bytes: ArrayBuffer): Promise<string> {
       for (const item of content.items) if ("str" in item) words.push(item.str);
     }
     return words.join(" ").replace(/\s+/g, " ");
-  } finally {
-    await loading.destroy();
-  }
-}
-
-async function firstPageText(bytes: ArrayBuffer): Promise<string> {
-  const loading = getDocument({ data: new Uint8Array(bytes.slice(0)), useSystemFonts: false });
-  try {
-    const content = await (await (await loading.promise).getPage(1)).getTextContent();
-    return content.items
-      .flatMap((item) => ("str" in item ? [item.str] : []))
-      .join(" ")
-      .replace(/\s+/g, " ")
-      .trim();
   } finally {
     await loading.destroy();
   }
@@ -404,8 +392,8 @@ describe("a made pack", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("application/pdf");
     expect(response.headers.get("cache-control")).toBe("no-store");
-    expect(response.headers.get("content-disposition")).toBe(
-      'attachment; filename="waitron-recovery-pack-1.pdf"',
+    expect(response.headers.get("content-disposition")).toMatch(
+      /^attachment; filename="waitron-recovery-pack-Preparation-2026-10-01-[A-Z2-9]{4}-1[.]pdf"$/,
     );
     expect(response.headers.get("x-waitron-recovery-pack")).toBe("1");
     expect(response.headers.has("x-waitron-recovery-pack-key")).toBe(false);
@@ -597,7 +585,7 @@ describe("a made pack", () => {
       null,
     ]);
     expect(await firstPageText(bytes)).toBe(
-      `Waitron recovery pack · Sala Master key · ${shown.masterKeyName} ${shown.masterKey} Master key`,
+      `Waitron recovery pack · Preparation · Sala Master key · ${shown.masterKeyName} ${shown.masterKey} Master key`,
     );
   });
 
@@ -620,7 +608,7 @@ describe("a made pack", () => {
       null,
     ]);
     expect(await firstPageText(bytes)).toBe(
-      `Waitron recovery pack · Sala Master key · ${first.masterKeyName} ${first.masterKey} Master key`,
+      `Waitron recovery pack · Preparation · Sala Master key · ${first.masterKeyName} ${first.masterKey} Master key`,
     );
     expect(await storedMasterKeys()).toMatchObject([{ number: 1, name: first.masterKeyName }]);
     expect(await record()).toMatchObject({ number: 2, masterKeyPack: 1 });

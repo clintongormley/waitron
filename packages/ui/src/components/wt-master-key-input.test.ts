@@ -136,7 +136,7 @@ test.each([
   expect(message(el)).toBeUndefined();
 });
 
-test("upper-cases ASCII letters only, so a letter that upper-cases into a symbol is not whole", async () => {
+test("accepts lowercase ASCII but rejects a non-ASCII lookalike as a wrong key", async () => {
   const withS = Array.from({ length: 256 }, (_, i) =>
     encodeMasterKeyCode(new Uint8Array(16).fill(i)),
   ).find((key) => key.includes("S"))!;

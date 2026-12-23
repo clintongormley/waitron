@@ -15,6 +15,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-master-key-box.js";
 import "@waitron/ui/src/components/wt-spinner.js";
 import { helpLinkStyles, introStyles, statusStyles } from "../form-styles.js";
+import { recoveryPackFileName } from "@waitron/recovery-pack/src/i18n/pack-words.js";
 import { modePill } from "../mode-pill.js";
 import type { JoinCopyStage, SetupApi } from "../api/client.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
@@ -224,16 +225,13 @@ export class SetupDoneScreen extends LitElement {
   /** This box's own address, which its label opens; unset when setup's answer did not name it. */
   @property({ attribute: false }) contactUrl?: string;
 
-  /** Passed to the box's label; tests replace them. */
   @property({ attribute: false }) drawQr?: (page: string) => Promise<string>;
   @property({ attribute: false }) printFrame?: (view: Window) => void;
 
-  /** A pause before the first poll so the box has begun its restart. */
   @property({ type: Number }) startDelayMs = 800;
 
   @property({ type: Number }) pollIntervalMs = 1500;
 
-  /** How long a polling turn waits for the box’s answers. */
   @property({ type: Number }) requestTimeoutMs = 5000;
 
   /** When to say the restart is taking longer, or the joining page has lost the box. */
@@ -724,14 +722,6 @@ export class SetupDoneScreen extends LitElement {
   }
 
   #recoveryPackStep(key: string): TemplateResult {
-    const fileName =
-      [
-        "waitron-recovery-pack",
-        this.onboardingIntent && t(`mode_pill.${this.onboardingIntent}`),
-        this.masterKeyName?.replace(" · ", "-"),
-      ]
-        .filter(Boolean)
-        .join("-") + ".pdf";
     return html`
       <h1>${t("done.pack.heading")}</h1>
       <p data-test="pack-lead">${t("done.pack.lead")}</p>
@@ -740,7 +730,7 @@ export class SetupDoneScreen extends LitElement {
         data-test="master-key-box"
         .masterKey=${key}
         .keyName=${this.masterKeyName}
-        .fileName=${fileName}
+        .fileName=${recoveryPackFileName(this.onboardingIntent && t(`mode_pill.${this.onboardingIntent}`), this.masterKeyName)}
         .pdfUrl=${this.#recoveryPackUrl}
         .copy=${{
           name: (name: string) => format("done.pack.key_name", { name }),

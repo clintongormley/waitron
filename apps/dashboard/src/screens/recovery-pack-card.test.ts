@@ -208,9 +208,12 @@ function stubApi(at: RecoveryPackStatus = status()) {
     getProfile: vi.fn().mockResolvedValue(profile()),
     freshSignInPasskeyOptions: vi.fn(),
     reportSetupPackUse: vi.fn().mockResolvedValue(true),
-    makeRecoveryPack: vi
-      .fn<(body: unknown) => Promise<MadeRecoveryPack>>()
-      .mockResolvedValue({ pdf: pdf(), number: 4, madeAt: MADE_AT }),
+    makeRecoveryPack: vi.fn<(body: unknown) => Promise<MadeRecoveryPack>>().mockResolvedValue({
+      pdf: pdf(),
+      number: 4,
+      madeAt: MADE_AT,
+      fileName: "waitron-recovery-pack-Live-2026-11-23-QZJV-4.pdf",
+    }),
     markRecoveryPackReceived: vi
       .fn<(n: number, masterKey: string, signal?: AbortSignal) => Promise<void>>()
       .mockResolvedValue(undefined),
@@ -771,7 +774,9 @@ describe("making a pack", () => {
     const download = el.shadowRoot!.querySelector<HTMLAnchorElement>("[data-test=download-pack]")!;
     const print = el.shadowRoot!.querySelector<HTMLAnchorElement>("[data-test=print-pack]")!;
     expect(download.href).toMatch(/^blob:/);
-    expect(download.getAttribute("download")).toBe("waitron-recovery-pack-4.pdf");
+    expect(download.getAttribute("download")).toBe(
+      "waitron-recovery-pack-Live-2026-11-23-QZJV-4.pdf",
+    );
     expect(download.textContent!.trim()).toBe(t("recovery_pack.download"));
     expect(print.href).toBe(download.href);
     expect(api.reportSetupPackUse).not.toHaveBeenCalled();

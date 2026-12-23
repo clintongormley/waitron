@@ -22,7 +22,12 @@ import {
 import { authorizeManager, requireFreshManagementSignIn, persons } from "@waitron/identity";
 import type { ProvisionedNode } from "@waitron/module";
 import { makeNewMasterKey, type MadeMasterKey, type NewMasterKey } from "@waitron/provisioning";
-import { isPackCoverLocale, type PackCoverLocale } from "@waitron/recovery-pack";
+import {
+  isPackCoverLocale,
+  SETUP_PACK_MODE,
+  recoveryPackFileName,
+  type PackCoverLocale,
+} from "@waitron/recovery-pack";
 import {
   createErrorBoundary,
   readRawJsonBody,
@@ -74,6 +79,7 @@ export interface BackupRecoveryPackMakeDeps extends BackupKeyChangeDeps {
   readBoxEnv: () => Promise<Readonly<Record<string, string | undefined>>>;
   /** What the backup supervisor holds now; the key never leaves the server. */
   backups: () => Pick<BackupRuntimeStatus, "recoveryKey">;
+  onboardingIntent?: "live" | "prepare" | "demo" | undefined;
   loadFonts: () => Promise<{ regular: Uint8Array; mono: Uint8Array }>;
   now: () => Date;
   reloadBackups: () => Promise<void>;
@@ -206,7 +212,13 @@ async function makePack(
   tx: Transaction,
   deps: BackupRecoveryPackMakeDeps,
   input: MakeInput,
-): Promise<{ number: number; madeAt: string; pdf: Uint8Array<ArrayBuffer>; cloudQr: boolean }> {
+): Promise<{
+  fileName: string;
+  number: number;
+  madeAt: string;
+  pdf: Uint8Array<ArrayBuffer>;
+  cloudQr: boolean;
+}> {
   const { request, madeAt, newMasterKey } = input;
   await authorizeManager(tx, { managementSessionId: input.token, permission: "system.manage" });
   await requireFreshManagementSignIn(tx, input.token);
@@ -221,12 +233,14 @@ async function makePack(
     (await printedMasterKey(tx, (request as { masterKey: string }).masterKey));
   const venue = await readVenue(tx);
   const { number, record: previous, revision } = await nextPackNumber(tx);
+  const mode = deps.onboardingIntent && SETUP_PACK_MODE[request.locale][deps.onboardingIntent];
+  const fileName = recoveryPackFileName(mode, masterKey.masterKeyName, number);
   const { pdf, cloudQr } = await drawRecoveryPack(
     {
       locale: request.locale,
       timeZone: venue.timeZone,
       loadFonts: deps.loadFonts,
-      pack: { venueName: venue.name, madeAt, number },
+      pack: { venueName: mode ? `${mode} · ${venue.name}` : venue.name, madeAt, number },
     },
     { cloudAddress: deps.cloud?.isPrimary() ? input.cloudAddress : null, masterKey },
   );
@@ -242,7 +256,7 @@ async function makePack(
       },
       revision,
     );
-  return { number, madeAt, pdf, cloudQr };
+  return { fileName, number, madeAt, pdf, cloudQr };
 }
 
 export function mountBackupRecoveryPackMakeApi(
@@ -385,7 +399,7 @@ export function mountBackupRecoveryPackMakeApi(
       });
       return c.body(made.pdf, 200, {
         "Content-Type": "application/pdf",
-        "Content-Disposition": `attachment; filename="waitron-recovery-pack-${made.number}.pdf"`,
+        "Content-Disposition": `attachment; filename="${encodeURIComponent(made.fileName)}"`,
         "X-Waitron-Recovery-Pack": String(made.number),
         "X-Waitron-Recovery-Pack-Made-At": made.madeAt,
         ...(made.masterKey === undefined

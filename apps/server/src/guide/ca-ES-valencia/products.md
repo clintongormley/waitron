@@ -549,11 +549,11 @@ Tria **Carta** per continuar on eres.
 Per revisar o publicar els canvis, canvia a **Previsualització**.
 
 Quan **En línia** a **Cartes** mostra una adreça pública, obri-la des d’allà.
-A **Carta per als clients**, l’enllaç i el codi QR apareixen davall d’**Adreça** quan l’adreça està disponible. Al mòbil, obri **Configuració**.
+A **Carta per als clients**, l’enllaç i el codi QR apareixen sota **Adreça** quan l’adreça està disponible. Al mòbil, obri **Configuració**.
 Usa **Copia l’enllaç** per compartir l’adreça completa. Tria **Descarrega** per guardar el codi QR com a imatge,
 o **Imprimix** per posar el codi en un cartell. Per mostrar la carta al teu web, obri **Codi d’inserció**, tria
-**Copia el codi** i enganxa’l on vullgues que aparega la carta. Si **En línia** mostra un enllaç a **Serveis al núvol**,
-seguix-lo per comprovar l’ajust que indica el missatge.
+**Copia el codi** i enganxa’l on vullgues que aparega la carta. Si un missatge d’**En línia** indica un ajust del núvol,
+seguix l’enllaç a **Serveis al núvol** per comprovar-lo.
 
 Per compartir un plat, obri’l a la carta pública i copia l’adreça del navegador.
 Per compartir el mateix plat en un altre idioma, canvia d’idioma amb el plat obert i copia l’adreça nova.

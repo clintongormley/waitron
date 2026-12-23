@@ -587,7 +587,9 @@ describe("backup admin routes", () => {
     const cookie = await login(app);
     const res = await app.request("/api/backup/status", { headers: { cookie } });
     expect(res.status).toBe(200);
-    expect((await res.json()).stream).toEqual(stream);
+    const body = await res.json();
+    expect(body.stream).toEqual(stream);
+    expect(body.venueName).toBe("Sala principal");
     const without = buildApp(sup, sc.stateDir);
     const plain = await without.request("/api/backup/status", { headers: { cookie } });
     expect((await plain.json()).stream).toEqual({ state: "off" });

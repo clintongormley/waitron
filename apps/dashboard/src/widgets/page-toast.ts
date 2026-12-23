@@ -1,13 +1,14 @@
-import { css, html } from "lit";
+import { css, html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-toast.js";
 import { t } from "../i18n/t.js";
 
-export function pageToast(open: boolean, message: string, dismiss: () => void) {
+export function pageToast(open: boolean, message: string, dismiss: () => void, testId?: string) {
   return html`<wt-toast
     class="page-toast"
+    data-test=${testId ?? nothing}
     popover="manual"
     tone="info"
-    .held=${true}
+    .held=${open}
     .open=${open}
     .message=${message}
     close-label=${t("action.close")}

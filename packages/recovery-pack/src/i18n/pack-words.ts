@@ -14,6 +14,14 @@ export const SETUP_PACK_MODE = {
   "gl-ES": spanishModes,
 } satisfies Record<PackCoverLocale, Record<"demo" | "prepare" | "live", string>>;
 
+export function recoveryPackFileName(mode?: string, keyName?: string, number?: number): string {
+  return (
+    ["waitron-recovery-pack", mode, keyName?.replace(" · ", "-"), number]
+      .filter(Boolean)
+      .join("-") + ".pdf"
+  );
+}
+
 export const SETUP_PACK_LEAD: Record<PackCoverLocale, string> = {
   en: "Download, print or copy the master key, then keep it somewhere safe, away from this box.",
   es: "Descarga, imprime o copia la clave maestra y guárdala en un lugar seguro, lejos de este servidor.",

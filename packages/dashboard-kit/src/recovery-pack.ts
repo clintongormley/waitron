@@ -1,6 +1,7 @@
 import type { DashboardRequest, DownloadedFile } from "./request.js";
 export interface MadeRecoveryPack {
   pdf: Blob;
+  fileName?: string;
   number: number;
   /** The box's own time for the pack, the same instant its status read reports. */
   madeAt: string;
@@ -90,6 +91,7 @@ export async function makeRecoveryPack(
     throw { code: "recovery.pack_invalid" };
   return {
     pdf,
+    ...(file.fileName && { fileName: decodedName(file.fileName) ?? file.fileName }),
     number: Number(number),
     madeAt,
     ...(masterKey === undefined || masterKeyName === undefined

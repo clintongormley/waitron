@@ -342,7 +342,6 @@ export class BackupScreen extends LitElement {
   /** The stored policy is one the form cannot write, so the editor shows defaults in its place and
    * saving it as shown changes the box. */
   #policyReplaced = false;
-  @property() venueName = "";
   #leave?: LeaveCoordinator;
   #archiveScope?: DraftScope<ArchiveDraft>;
   #archiveMode?: ArchiveDraft["mode"];
@@ -954,7 +953,7 @@ export class BackupScreen extends LitElement {
     try {
       const artifact = await this.api.exportConfiguration(submitted.passphrase);
       if (generation !== this.#generation) return;
-      saveFile(artifact, exportFileName(this.venueName));
+      saveFile(artifact, exportFileName(this.status?.venueName ?? ""));
       if (this.configurationPassphrase === submitted.passphrase) this.configurationPassphrase = "";
       if (this.configurationConfirm === submitted.confirm) this.configurationConfirm = "";
       scope?.commit({ passphrase: "", confirm: "" });

@@ -21,7 +21,13 @@ import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import { BackupReadReport } from "./backup-read-group.js";
 
 type Status = RecoveryPackStatus;
-type MadePack = { reportUse: () => void; url: string; number: number; madeAt: string };
+type MadePack = {
+  fileName: string;
+  reportUse: () => void;
+  url: string;
+  number: number;
+  madeAt: string;
+};
 
 /** Fills `key`, with the master key's name in an element that does not wrap: staff match it against the printed pack. */
 function withKeyName(
@@ -271,6 +277,7 @@ export class RecoveryPackCard extends LitElement {
       this.#dropMade();
       this.made = {
         reportUse: made.reportUse,
+        fileName: made.fileName ?? `waitron-recovery-pack-${made.number}.pdf`,
         url: URL.createObjectURL(made.pdf),
         number: made.number,
         madeAt: made.madeAt,
@@ -511,7 +518,7 @@ export class RecoveryPackCard extends LitElement {
           data-test="download-pack"
           @click=${made.reportUse}
           href=${made.url}
-          download="waitron-recovery-pack-${made.number}.pdf"
+          download=${made.fileName}
           >${t("recovery_pack.download")}</a
         >
         <a

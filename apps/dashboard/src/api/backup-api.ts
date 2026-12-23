@@ -53,6 +53,7 @@ export type BackupDestinationView =
 /** Never carries the recovery key: the server strips it (`projectStatus`,
  * `apps/server/src/backup-api.ts`). */
 export interface BackupStatusView {
+  venueName?: string;
   enabled: boolean;
   isPrimary: boolean;
   revision: string | null;

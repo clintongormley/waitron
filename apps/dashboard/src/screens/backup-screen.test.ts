@@ -526,11 +526,14 @@ describe("backup-screen", () => {
   });
 
   it("exports prepared configuration under a confirmed passphrase", async () => {
-    const api = stubApi({
-      exportConfiguration: vi
-        .fn()
-        .mockResolvedValue(new Blob(["artifact"], { type: "application/octet-stream" })),
-    });
+    const api = stubApi(
+      {
+        exportConfiguration: vi
+          .fn()
+          .mockResolvedValue(new Blob(["artifact"], { type: "application/octet-stream" })),
+      },
+      { ...OFF, venueName: "Deli / East" },
+    );
     const createObjectURL = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:configuration");
     const names: string[] = [];
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
@@ -540,7 +543,6 @@ describe("backup-screen", () => {
     });
     const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
       api,
-      venueName: "Deli / East",
       onboardingIntent: "live",
     });
     await flush(el);
@@ -685,6 +687,11 @@ describe("backup-screen", () => {
     });
     await flush(el);
     const button = q(el, "[data-test=run-now]")!;
+    const toast = el.shadowRoot!.querySelector("wt-toast")!;
+    const held: boolean[] = [];
+    toast.addEventListener("beforetoggle", (event) => {
+      if ((event as ToggleEvent).newState === "open") held.push(toast.held);
+    });
     button.scrollIntoView({ block: "end" });
     button.click();
     const notice = page.getByText("Copia de seguridad solicitada");
@@ -692,6 +699,11 @@ describe("backup-screen", () => {
     request.resolve();
     await expect.element(notice).toBeVisible();
     expect(notice.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
+    toast.dispatchEvent(new CustomEvent("wt-close"));
+    await el.updateComplete;
+    button.click();
+    await expect.element(notice).toBeVisible();
+    expect(held).toEqual([true, true]);
   });
 
   it("starts one manual backup and follows live status to the destination result", async () => {
