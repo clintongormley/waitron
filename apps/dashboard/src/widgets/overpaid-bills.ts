@@ -5,7 +5,7 @@ import type { DataTableColumn } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-banner.js";
 import type { OverpaidReport } from "../api/reporting-api.js";
 import { overpaidNotice } from "../i18n/alerts.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import { renderMetric } from "./metric-row.js";
 
 export function renderOverpaidWarning(report?: Pick<OverpaidReport, "count" | "allIssued">) {
@@ -22,12 +22,11 @@ export function renderCashRefunds(amount?: string) {
   const value = formatMoney(amount, currentLocale());
   return html`<div class="cash-refunds">
     ${renderMetric(t("sales.cash_refunds"), value, "cash-refunds")}
-    <p class="muted">${fill("sales.cash_refunds_note", { amount: value })}</p>
   </div>`;
 }
 
 type Row = OverpaidReport["rows"][number];
-export function renderOverpaidBills(report: OverpaidReport, daily: boolean) {
+export function renderOverpaidBills(report: OverpaidReport) {
   if (!report.rows.length) return nothing;
   const locale = currentLocale();
   const title = t("sales.overpaid_title");
@@ -78,9 +77,5 @@ export function renderOverpaidBills(report: OverpaidReport, daily: boolean) {
       .columns=${columns}
       .rowKey=${(row: Row) => String(row.orderNumber)}
       .totalsRows=${[{ label: t("sales.total"), cells: { amount: formatMoney(report.total, locale) } }]}
-    ></wt-data-table>
-    <p class="muted">
-      ${daily ? t("sales.overpaid_paid") : nothing}
-      ${daily ? t("sales.overpaid_refund") : t("sales.overpaid_range_refund")}
-    </p>`;
+    ></wt-data-table>`;
 }

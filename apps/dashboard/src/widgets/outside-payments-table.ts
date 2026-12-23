@@ -75,7 +75,6 @@ export function renderOutsidePayments(rows: OutsidePaymentDto[], timeZone: strin
     },
   ];
   return html`<h2>${title}</h2>
-    <p class="muted">${t("sales.outside_current")}</p>
     <wt-data-table
       report
       data-test="outside-payments"

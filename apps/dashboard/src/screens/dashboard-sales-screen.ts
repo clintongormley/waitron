@@ -801,7 +801,7 @@ export class SalesScreen extends LitElement {
         ${renderDepartmentTakings(close.departmentTakings, "waitron.sales.departments")}
         ${this.#renderTender(close.cash, close.closureSummary)}
         ${renderCashRefunds(close.cash.cashGivenBackForCardPayments)}
-        ${renderOverpaidBills(close.overpaid, true)}
+        ${renderOverpaidBills(close.overpaid)}
         ${renderOutsidePayments(close.outsidePayments, close.timeZone)}
         ${this.#renderVat(close.vat)}
         <h2>${t("sales.counts_title")}</h2>
@@ -824,7 +824,7 @@ export class SalesScreen extends LitElement {
   #renderPeriod(period: SalesPeriodDto): TemplateResult {
     return html`
       <div data-test="period">
-        ${renderOverpaidBills(period.overpaid, false)} ${this.#renderVat(period.vat)}
+        ${renderOverpaidBills(period.overpaid)} ${this.#renderVat(period.vat)}
         <h2>${t("sales.top_sellers_title")}</h2>
         ${renderTopSellers(period.topSellers, this.#topSellerLabels())}
         <p class="muted" data-test="period-note">${t("sales.period_note")}</p>

@@ -283,6 +283,9 @@ describe("dashboard-sales-screen", () => {
       const root = el.shadowRoot!;
       const details = root.querySelector('wt-data-table[data-test="outside-payments"]')?.shadowRoot;
       expect(details).toBeDefined();
+      expect(
+        root.querySelector("[data-test=outside-payments]")?.previousElementSibling?.tagName,
+      ).toBe("H2");
       expect(details!.querySelector('[data-sort="time"]')!.textContent!.trim()).toBe(
         locale === "en-GB"
           ? "Paid at (Central European Time)"
@@ -667,7 +670,7 @@ describe("dashboard-sales-screen", () => {
     expect(root.querySelector("[data-test=period-note]")).toBeNull();
   });
 
-  it("keeps the venue warning outside the selected days and explains cash refunds once", async () => {
+  it("keeps the venue warning outside the selected days and shows only the cash refund amount", async () => {
     setLocale("en-GB");
     const api = stubApi({
       getDailyClose: vi.fn().mockResolvedValue({
@@ -690,7 +693,8 @@ describe("dashboard-sales-screen", () => {
     expect(warning?.querySelector("strong")?.textContent).toContain("Settle it in Find a bill");
     expect(root.querySelector("[data-test=overpaid-table]")).toBeNull();
     expect(root.textContent).toContain("Cash refunds for card payments");
-    expect(root.textContent).toContain("already €7.00 lower");
+    expect(root.querySelector("[data-test=cash-refunds]")?.textContent).toBe("€7.00");
+    expect(root.textContent).not.toContain("Cash from the drawer");
     expect(
       reportRoot(root, "tender").querySelector("[data-row-key=device-1-cash]")?.textContent,
     ).toContain("€80.00");
@@ -724,7 +728,7 @@ describe("dashboard-sales-screen", () => {
     expect(warning()).toBeNull();
   });
 
-  it("shows overpaid bills by day and period, with tender notes only on the day", async () => {
+  it("shows overpaid bills by day and period, without explanations under the figures", async () => {
     setLocale("en-GB");
     const table = {
       tableName: "Table 7",
@@ -755,7 +759,8 @@ describe("dashboard-sales-screen", () => {
     const root = el.shadowRoot!;
     expect(root.textContent).toContain("2 bills were overpaid");
     expect(root.textContent).toContain("Their receipts were issued");
-    expect(root.textContent).toContain("Cash and Card include this money on the day it was paid.");
+    expect.soft(root.textContent).not.toContain("Cash and Card include this money");
+    expect.soft(root.textContent).not.toContain("the day it is refunded");
     expect(root.textContent).not.toContain("Cash refunds for card payments");
     const daily = reportRoot(root, "overpaid");
     expect.soft(daily.querySelector(".columns-trigger")).not.toBeNull();
@@ -779,7 +784,7 @@ describe("dashboard-sales-screen", () => {
     expect(range.querySelector("tbody")?.textContent).toContain("Ana");
     expect(range.querySelector("tfoot")?.textContent).toContain("€14.00");
     expect(root.textContent).not.toContain("Cash and Card include this money");
-    expect(root.textContent).toContain("the day it is refunded");
+    expect(root.textContent).not.toContain("the day it is refunded");
     await userEvent.click(page.elementLocator(range.querySelector(".columns-trigger")!));
     await userEvent.click(
       page.elementLocator(range.querySelector('[data-column-row="day"] .eye-toggle')!),

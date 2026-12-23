@@ -8,8 +8,6 @@ export const catalanSales = {
   "sales.from": "Des de",
   "sales.to": "Fins a",
   "sales.outside_title": "Altres terminals de pagament",
-  "sales.outside_current":
-    "Estat actual dels pagaments i devolucions completades, amb els canvis posteriors a aquesta jornada.",
   "sales.outside_bill": "Compte / factura",
   "sales.outside_time": "Hora de cobrament ({zone})",
   "sales.outside_source": "Origen",
@@ -27,17 +25,10 @@ export const catalanSales = {
   "sales.outside_partially_refunded": "Retornat parcialment",
   "sales.outside_failed": "Ha fallat",
   "sales.cash_refunds": "Devolucions en efectiu de pagaments amb targeta",
-  "sales.cash_refunds_note":
-    "Efectiu del calaix utilitzat per retornar pagaments amb targeta. La fila d’Efectiu de més amunt ja mostra {amount} menys per aquest motiu.",
   "sales.overpaid_title": "Pagat de més, pendent de resoldre",
   "sales.bill": "Compte",
   "sales.day": "Dia",
   "sales.overpaid": "Pagat de més",
-  "sales.overpaid_paid": "Efectiu i Targeta inclouen aquests diners el dia que es van cobrar.",
-  "sales.overpaid_refund":
-    "Si es retornen més endavant, es descompten dels cobraments del dia de la devolució.",
-  "sales.overpaid_range_refund":
-    "Si aquests diners es retornen més endavant, es descompten dels cobraments del dia de la devolució.",
   "sales.tender_title": "Cobraments per dispositiu",
   "sales.device": "Dispositiu",
   "sales.method": "Mètode",
@@ -128,8 +119,6 @@ export const catalanSales = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianSales = {
-  "sales.outside_current":
-    "Estat actual dels pagaments i devolucions completades, amb els canvis posteriors a esta jornada.",
   "sales.outside_connected_account": "Este compte de SumUp",
   "sales.empty_sellers": "No hi ha vendes en este interval.",
   "sales.gross_incomplete":

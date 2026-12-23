@@ -3588,8 +3588,6 @@ export const en = {
   "sales.from": "From",
   "sales.to": "To",
   "sales.outside_title": "Other card machines",
-  "sales.outside_current":
-    "Current payment state and successful refunds, including changes after this day.",
   "sales.outside_bill": "Bill / invoice",
   "sales.outside_time": "Paid at ({zone})",
   "sales.outside_source": "Source",
@@ -3607,17 +3605,10 @@ export const en = {
   "sales.outside_partially_refunded": "Partially refunded",
   "sales.outside_failed": "Failed",
   "sales.cash_refunds": "Cash refunds for card payments",
-  "sales.cash_refunds_note":
-    "Cash from the drawer used to refund card payments. The Cash row above is already {amount} lower because of it.",
   "sales.overpaid_title": "Overpaid, not yet settled",
   "sales.bill": "Bill",
   "sales.day": "Day",
   "sales.overpaid": "Overpaid",
-  "sales.overpaid_paid": "Cash and Card include this money on the day it was paid.",
-  "sales.overpaid_refund":
-    "If it is refunded later, it comes off the takings of the day it is refunded.",
-  "sales.overpaid_range_refund":
-    "If this money is refunded later, it comes off the takings of the day it is refunded.",
   "sales.tender_title": "Tender by device",
   "sales.device": "Device",
   "sales.method": "Method",
@@ -9081,8 +9072,6 @@ export const es: Record<StringKey, string> = {
   "sales.from": "Desde",
   "sales.to": "Hasta",
   "sales.outside_title": "Otros terminales",
-  "sales.outside_current":
-    "Estado actual del pago y reembolsos completados, incluidos los cambios posteriores a este día.",
   "sales.outside_bill": "Cuenta / factura",
   "sales.outside_time": "Pagado el ({zone})",
   "sales.outside_source": "Origen",
@@ -9100,17 +9089,10 @@ export const es: Record<StringKey, string> = {
   "sales.outside_partially_refunded": "Reembolsado parcialmente",
   "sales.outside_failed": "Fallido",
   "sales.cash_refunds": "Devoluciones en efectivo de pagos con tarjeta",
-  "sales.cash_refunds_note":
-    "Efectivo del cajón usado para devolver pagos con tarjeta. La fila de Efectivo de arriba ya es {amount} más baja por ello.",
   "sales.overpaid_title": "Pagado de más, sin resolver",
   "sales.bill": "Cuenta",
   "sales.day": "Día",
   "sales.overpaid": "Pagado de más",
-  "sales.overpaid_paid": "Efectivo y Tarjeta incluyen este dinero el día en que se cobró.",
-  "sales.overpaid_refund":
-    "Si se devuelve más tarde, se descuenta de los cobros del día en que se devuelve.",
-  "sales.overpaid_range_refund":
-    "Si este dinero se devuelve más tarde, se descuenta de los cobros del día en que se devuelve.",
   "sales.tender_title": "Cobros por dispositivo",
   "sales.device": "Dispositivo",
   "sales.method": "Método",

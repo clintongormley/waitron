@@ -18,8 +18,6 @@ export const galicianSales = {
   "sales.from": "Desde",
   "sales.to": "Ata",
   "sales.outside_title": "Outros datáfonos",
-  "sales.outside_current":
-    "Estado actual dos pagamentos e das devolucións completadas, incluídos os cambios posteriores a esta data.",
   "sales.outside_bill": "Conta / factura",
   "sales.outside_time": "Hora do pagamento ({zone})",
   "sales.outside_source": "Orixe",
@@ -37,17 +35,10 @@ export const galicianSales = {
   "sales.outside_partially_refunded": "Devolto en parte",
   "sales.outside_failed": "Fallou",
   "sales.cash_refunds": "Devolucións en efectivo de pagamentos con tarxeta",
-  "sales.cash_refunds_note":
-    "Efectivo do caixón usado para devolver pagamentos con tarxeta. A fila de Efectivo de arriba xa mostra {amount} menos por este motivo.",
   "sales.overpaid_title": "Pagado de máis, sen resolver",
   "sales.bill": "Conta",
   "sales.day": "Día",
   "sales.overpaid": "Pagado de máis",
-  "sales.overpaid_paid": "Efectivo e Tarxeta inclúen estes cartos o día en que se cobraron.",
-  "sales.overpaid_refund":
-    "Se se devolven máis tarde, descóntanse dos cobramentos do día da devolución.",
-  "sales.overpaid_range_refund":
-    "Se estes cartos se devolven máis tarde, descóntanse dos cobramentos do día da devolución.",
   "sales.tender_title": "Cobramentos por dispositivo",
   "sales.device": "Dispositivo",
   "sales.method": "Forma de pagamento",
