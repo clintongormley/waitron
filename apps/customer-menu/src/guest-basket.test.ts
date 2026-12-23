@@ -318,6 +318,23 @@ async function openReportableMenu() {
 }
 const reportLink = page.getByRole("link", { name: "Report illegal content", exact: true });
 
+it("keeps View order at the foot of a short standalone menu", async () => {
+  const size = [innerWidth, innerHeight] as const;
+  try {
+    await page.viewport(1024, 1000);
+    customer.standalone = true;
+    customer.menu = { ...menu, ordering: { edition: "lunch", maxQuantity: 4 } };
+    customer.place = "Table 7";
+    document.body.append(customer);
+    await customer.updateComplete;
+    await button("Add Soup").click();
+    const bar = customer.shadowRoot!.querySelector(".order-bar")!.getBoundingClientRect();
+    expect(bar.bottom).toBe(innerHeight);
+  } finally {
+    await page.viewport(...size);
+  }
+});
+
 it("keeps the report link clear of the order bar at the end of the menu, a dish and a set menu", async () => {
   const size = [innerWidth, innerHeight] as const;
   try {
@@ -339,6 +356,7 @@ it("keeps the report link clear of the order bar at the end of the menu, a dish 
     await expect.element(button("View order (1) €4.15")).toBeVisible();
     const bar = customer.shadowRoot!.querySelector(".order-bar")!.getBoundingClientRect();
     expect(box.bottom).toBeLessThanOrEqual(bar.top);
+    expect(Math.abs(innerHeight - bar.bottom)).toBeLessThan(1);
 
     await page.getByRole("link", { name: "Soup 0", exact: true }).click();
     await expect.element(page.getByRole("heading", { level: 1, name: "Soup 0" })).toBeVisible();

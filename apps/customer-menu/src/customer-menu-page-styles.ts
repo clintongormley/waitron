@@ -241,6 +241,7 @@ export const customerMenuPageStyles = [
       margin-block-start: var(--wt-space-3);
     }
     .order-bar {
+      margin-block-start: auto;
       position: sticky;
       inset-block-end: 0;
       margin-inline: calc(-1 * var(--menu-padding));
@@ -449,16 +450,15 @@ export const customerMenuPageStyles = [
     .choices .description {
       grid-column: 1;
     }
-    :host([standalone]) article:has(.detail .order-bar) {
+    :host([standalone]) article:has(> div:not([hidden]) > .order-bar) {
       padding-block-end: 0;
     }
-    :host([standalone]) .detail:has(.order-bar) {
+    :host([standalone]) article > div:not([hidden]):has(> .order-bar) {
       display: flex;
       flex-direction: column;
       min-block-size: calc(100dvb - var(--menu-padding));
     }
     .detail .order-bar {
-      margin-block-start: auto;
       padding-block-start: var(--wt-space-4);
     }
     .order-bar wt-button[disabled] {
