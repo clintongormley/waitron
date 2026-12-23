@@ -28,13 +28,11 @@ it.each(["ca-ES", "ca-ES-valencia"])("keeps the measure example together in %s",
   expect(hint.textContent).toContain("250\u00a0g");
 });
 
-it("uses Valencian wording for where the unit names appear", async () => {
+it("shows the Valencian guest heading and omits the staff description", async () => {
   setLocale("ca-ES-valencia");
-  await mountWidget<UnitForm>("dashboard-unit-form", { open: true });
+  const { el } = await mountWidget<UnitForm>("dashboard-unit-form", { open: true });
   await expect.element(page.getByText("En els tiquets i en la carta dels clients")).toBeVisible();
-  await expect
-    .element(page.getByText("Es mostra en el punt de venda i en el tauler."))
-    .toBeVisible();
+  expect(el.shadowRoot!.querySelector("fieldset:first-of-type .hint")).toBeNull();
 });
 
 function change(el: UnitForm, testId: string, value: string): void {

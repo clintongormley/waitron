@@ -48,8 +48,6 @@ export const catalanSales = {
   "sales.quantity": catalanOverview["overview.quantity"],
   "sales.total": catalanOverview["overview.total"],
   "sales.empty_sellers": "No hi ha vendes en aquest interval.",
-  "sales.period_note":
-    "El detall dels cobraments per caixa i l’arqueig només es mostren quan l’informe és d’una sola jornada.",
   "sales.categories_at_time_of_sale": "Categories en el moment de la venda",
   "sales.categories_current": "Categories actuals",
   "sales.categories_mode": "Mostra les categories",

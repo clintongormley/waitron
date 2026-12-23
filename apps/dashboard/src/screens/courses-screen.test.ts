@@ -321,9 +321,7 @@ describe("dashboard-courses-screen", () => {
         const title = q(el, "h1")!.getBoundingClientRect();
         const add = headerAdd(el)!.getBoundingClientRect();
         expect(Math.abs(title.top + title.height / 2 - add.top - add.height / 2)).toBeLessThan(2);
-        expect(q(el, ".description")!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-          add.bottom,
-        );
+        expect(list(el).getBoundingClientRect().top).toBeGreaterThanOrEqual(add.bottom);
         const heading = q(el, ".heading")!.getBoundingClientRect();
         expect(
           list(el).parentElement!.getBoundingClientRect().top - heading.bottom,
@@ -345,7 +343,7 @@ describe("dashboard-courses-screen", () => {
       );
       expect(q(el, "h1")!.textContent!.trim()).toBe(strings["kitchen.courses_title"]);
       expect(headerAdd(el)!.textContent!.trim()).toBe(strings["kitchen.add_course"]);
-      expect(q(el, ".description")!.textContent!.trim()).toBe(strings["courses.description"]);
+      expect(q(el, ".heading p")).toBeNull();
       expect(
         list(el).shadowRoot!.querySelector("wt-help-tooltip")!.getAttribute("guide-href"),
       ).toContain("products#course");
@@ -398,7 +396,7 @@ describe("dashboard-courses-screen", () => {
   it("read-only: names and timing, with no edit controls", async () => {
     const { el } = await mount(true);
     expect(q(el, "[data-test=add-course]")).toBeNull();
-    expect(q(el, ".description")!.textContent!.trim()).toBe(t("courses.description"));
+    expect(q(el, ".heading p")).toBeNull();
     const courseList = list(el);
     expect(courseList.readOnly).toBe(true);
     expect(

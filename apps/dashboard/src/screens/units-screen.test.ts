@@ -274,7 +274,7 @@ describe("units-screen", () => {
     const el = await mount();
     const create = el.shadowRoot!.querySelector("[data-test=create]")!;
     expect(create.closest(".header-actions")).not.toBeNull();
-    expect(create.closest(".heading")).not.toBeNull();
+    expect(create.closest(".heading")?.nextElementSibling?.localName).toBe("wt-data-table");
     expect(el.shadowRoot!.querySelector(".toolbar")).toBeNull();
   });
 

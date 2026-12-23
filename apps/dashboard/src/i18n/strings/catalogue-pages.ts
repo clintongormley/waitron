@@ -4,8 +4,6 @@ export const catalanCataloguePages = {
   "courses.address_unavailable": "Aquest ordre de plat ja no està disponible.",
   "courses.address_forbidden": "No tens permís per editar els ordres de plat.",
   "courses.load_error": "No s’han pogut carregar els ordres de plat.",
-  "courses.description":
-    "L’ordre en què se serveixen els plats i quins esperen a taula fins que el personal de sala els envia a preparar.",
   "courses.fire_any_time": "Prepareu ara, en qualsevol moment",
   "courses.fire_now": "Prepareu ara",
   "courses.hold_group": "En espera fins que s’enviï, amb avís",
@@ -81,8 +79,6 @@ export const catalanCataloguePages = {
   "units.delete_refused": "Encara no es pot eliminar",
   "units.delete_retry": "Torna-ho a provar",
   "units.delete_unit": "Vols eliminar {name}?",
-  "units.description":
-    "Les unitats amb què veneu per pes, volum o racions. Si un producte no té unitat, es ven d’un en un.",
   "units.edit_named": "Edita «{name}»",
   "units.empty": "Encara no hi ha cap unitat.",
   "units.filter_precision_all": "Qualsevol",
@@ -119,8 +115,6 @@ export const valencianCataloguePages = {
   "courses.address_unavailable": "Este ordre de plat ja no està disponible.",
   "units.link_unavailable": "Esta unitat ja no està disponible.",
   "courses.address_forbidden": "No tens permís per a editar els ordres de plat.",
-  "courses.description":
-    "L’ordre en què se servixen els plats i quins esperen a taula fins que el personal de sala els envia a preparar.",
   "courses.hold_group": "En espera fins que s’envie, amb avís",
   "courses.timing_help":
     "«Prepareu ara» envia els plats amb la comanda. Els plats «En espera» també s’envien amb la comanda, excepte si queden plats anteriors de tipus «Prepareu ara» o «En espera» per servir, o si ja hi ha plats del mateix ordre de plat en espera. El personal de sala pot tocar «Envia ara» en el punt de venda per a enviar els plats en espera. «Prepareu ara, en qualsevol moment» envia els plats amb la comanda sense retardar els plats en espera ni els seus avisos.",

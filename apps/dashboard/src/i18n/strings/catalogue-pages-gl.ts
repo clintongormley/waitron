@@ -4,8 +4,6 @@ export const galicianCataloguePages = {
   "courses.address_unavailable": "Esta quenda de pratos xa non está dispoñible.",
   "courses.address_forbidden": "Non tes permiso para editar a orde dos pratos.",
   "courses.load_error": "Non se puideron cargar as quendas de pratos.",
-  "courses.description":
-    "A orde na que se serven os pratos e as quendas que agardan na mesa ata que o persoal as envía á cociña.",
   "courses.fire_any_time": "Envía agora, en calquera momento",
   "courses.fire_now": "Envía agora",
   "courses.hold_group": "Deixa en espera e avisa se non se envía",
@@ -82,8 +80,6 @@ export const galicianCataloguePages = {
   "units.delete_refused": "Aínda non se pode eliminar",
   "units.delete_retry": "Téntao de novo",
   "units.delete_unit": "Queres eliminar «{name}»?",
-  "units.description":
-    "As unidades que usas para vender por peso, volume ou racións. Os produtos sen unidade véndense dun en un.",
   "units.edit_named": "Edita «{name}»",
   "units.empty": "Aínda non hai unidades.",
   "units.filter_precision_all": "Calquera",

@@ -2203,8 +2203,6 @@ export const en = {
   "products.settings_load_error": "Menu settings could not be loaded.",
   "units.title": "Units",
   "units.link_unavailable": "This unit is no longer available.",
-  "units.description":
-    "The units you sell by weight, volume or portion. A product without one is sold each.",
   "units.help_label": "About units",
   "units.help":
     "Click a row to edit the unit. Open Products to move the products that use it before you delete it.",
@@ -2217,7 +2215,6 @@ export const en = {
   "units.staff_abbreviation_required": "Enter the staff abbreviation.",
   "units.abbreviation": "Abbreviation",
   "units.for_staff": "For staff",
-  "units.for_staff_hint": "Shown on the till and the dashboard.",
   "units.for_guests": "On receipts and the guest menu",
   "units.for_guests_hint": "Leave a language empty to use the staff name.",
   "units.selling": "Selling",
@@ -2344,8 +2341,6 @@ export const en = {
   "courses.help_label": "Set up courses",
   "courses.help_guide": "Courses guide",
   "courses.help": "Name courses and put them in serving order.",
-  "courses.description":
-    "The order dishes are served in, and which courses wait at a table until a waiter sends them.",
   "courses.when_at_table": "When ordered at a table",
   "courses.products": "Products",
   "courses.product_count": "{count} products",
@@ -3630,8 +3625,6 @@ export const en = {
   "sales.quantity": "Qty",
   "sales.total": "Total",
   "sales.empty_sellers": "No sales in this range.",
-  "sales.period_note":
-    "Per-cash-register tender detail is available for a single day only. Pick one day to see the cash-up.",
   "sales.categories_at_time_of_sale": "Categories at time of sale",
   "sales.categories_current": "Current categories",
   "sales.categories_mode": "Show categories",
@@ -7625,8 +7618,6 @@ export const es: Record<StringKey, string> = {
   "products.settings_load_error": "No se pudieron cargar los ajustes de la carta.",
   "units.title": "Unidades",
   "units.link_unavailable": "Esta unidad ya no está disponible.",
-  "units.description":
-    "Las unidades que usas para vender por peso, volumen o porciones. Los productos sin unidad se venden de uno en uno.",
   "units.help_label": "Acerca de las unidades",
   "units.help":
     "Pulsa una fila para editar la unidad. Abre Productos para mover los productos que la usan antes de eliminarla.",
@@ -7639,7 +7630,6 @@ export const es: Record<StringKey, string> = {
   "units.staff_abbreviation_required": "Introduce la abreviatura interna.",
   "units.abbreviation": "Abreviatura",
   "units.for_staff": "Para el personal",
-  "units.for_staff_hint": "Se muestran en el TPV y en el panel de gestión.",
   "units.for_guests": "En los tiques y la carta",
   "units.for_guests_hint": "Deja un idioma en blanco para usar el nombre interno.",
   "units.selling": "Venta",
@@ -7767,8 +7757,6 @@ export const es: Record<StringKey, string> = {
   "courses.help_label": "Configurar el orden de platos",
   "courses.help_guide": "Guía del orden de platos",
   "courses.help": "Pon nombre a los órdenes de plato y colócalos en la secuencia de servicio.",
-  "courses.description":
-    "El orden en que se sirven los platos y qué órdenes esperan en la mesa hasta que un camarero los marcha.",
   "courses.when_at_table": "Al pedirlo en mesa",
   "courses.products": "Productos",
   "courses.product_count": "{count} productos",
@@ -9094,8 +9082,6 @@ export const es: Record<StringKey, string> = {
   "sales.quantity": "Cant.",
   "sales.total": "Total",
   "sales.empty_sellers": "No hay ventas en este intervalo.",
-  "sales.period_note":
-    "El detalle de cobros por caja solo está disponible para un único día. Elige un día para ver el arqueo.",
   "sales.categories_at_time_of_sale": "Categorías en el momento de la venta",
   "sales.categories_current": "Categorías actuales",
   "sales.categories_mode": "Mostrar categorías",

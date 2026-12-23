@@ -106,10 +106,6 @@ export class UnitsScreen extends LitElement {
         gap: var(--wt-space-3);
         align-items: center;
       }
-      .description {
-        margin: 0 0 var(--wt-space-4);
-        color: var(--wt-color-text-muted);
-      }
       wt-data-table::part(decimal-example) {
         color: var(--wt-color-text-muted);
       }
@@ -771,7 +767,6 @@ export class UnitsScreen extends LitElement {
         </div>
         <div class="header-actions">${this.#renderCreate()}</div>
       </div>
-      <p class="description">${t("units.description")}</p>
       ${!list && failure ? html`<div class="read-failure">${firstReadNotice(failure.unreachable ? "unreachable" : { failed: failure.message }, readStateCopy(locale), this.#retry.start, true, this.#retry.out)}</div>` : nothing}
       <wt-data-table
         .readError=${list && failure && { ...failure, retry: this.#retry.start }}

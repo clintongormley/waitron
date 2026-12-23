@@ -489,7 +489,6 @@ export class UnitForm extends LitElement {
       >
         <fieldset>
           <legend>${t("units.for_staff")}</legend>
-          <p class="hint">${t("units.for_staff_hint")}</p>
           <div class="pair">
             ${(["staffName", "staffAbbreviation"] as const).map(
               (field) => html`

@@ -35,11 +35,6 @@ export class CoursesScreen extends LitElement {
       h1 {
         margin: 0;
       }
-      .description {
-        grid-column: 1 / -1;
-        margin-block: var(--wt-space-1) 0;
-        color: var(--wt-color-text-muted);
-      }
       .header-actions {
         display: flex;
         flex-wrap: wrap;
@@ -120,7 +115,6 @@ export class CoursesScreen extends LitElement {
                 >
               </div>`
         }
-        <p class="description">${t("courses.description")}</p>
       </div>
       <div class="card">
         <dashboard-course-list

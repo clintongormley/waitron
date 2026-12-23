@@ -96,7 +96,6 @@ export const galicianProductDialogs = {
   "units.for_guests": "Nos tíckets e na carta",
   "units.for_guests_hint": "Deixa un idioma en branco para usar o nome interno.",
   "units.for_staff": "Para o persoal",
-  "units.for_staff_hint": "Móstranse no punto de venda e no panel.",
   "units.measure": "Véndese por peso ou volume",
   "units.measure_hint":
     "O punto de venda pide a cantidade, por exemplo 250 {abbr}, e o produto non admite extras.",
