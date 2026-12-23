@@ -40,6 +40,8 @@ export const giveBackStyles = css`
   }
   [data-left][slot="above"],
   [data-remainder] {
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-md);
     margin: 0 0 var(--wt-space-2);
     text-align: center;
   }

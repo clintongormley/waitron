@@ -6,9 +6,7 @@ import {
   type RefundAsk,
   type RefundSubmission,
 } from "../state/bill-payment.js";
-import { compareDecimal, decimal, formatMoney, type Decimal } from "@waitron/shared";
-import type { GiveBackPurpose, GiveBackWay } from "../api/give-back-types.js";
-import type { StringKey } from "../i18n/strings.js";
+import { formatMoney } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
 
 export function cashPayoutAmountText(amount: string) {
@@ -19,33 +17,8 @@ export function cashPayoutRefusal(code: string): string | undefined {
   return code === "drawer.no_printer" ? t("refund_payout.no_drawer") : undefined;
 }
 
-export type RefundPayout = "card" | "cash";
-
-/** Where a refund of `amount` goes, named only when the one payment it takes from holds all of
- * it: a refund takes no more than its one payment holds. */
-function wholePayout(card: boolean, held: string, amount: Decimal): RefundPayout | undefined {
-  if (compareDecimal(decimal(held), amount) < 0) return undefined;
-  return card ? "card" : "cash";
-}
-
-export function extraPayout(
-  purpose: GiveBackPurpose | null,
-  way: GiveBackWay | undefined,
-  amount: Decimal | null,
-): RefundPayout | undefined {
-  if (purpose !== "extra" || way === undefined || amount === null) return undefined;
-  return wholePayout(way.way !== "cash", way.extraLeft, amount);
-}
-
-/** `plain` when where the money goes is not known. */
-export function refundText(amount: string, payout: RefundPayout | undefined, plain: StringKey) {
-  const key =
-    payout === undefined
-      ? plain
-      : payout === "card"
-        ? "give_back.uw_card_any"
-        : "give_back.uw_cash";
-  return fill(t(key), { amount });
+export function refundText(amount: string) {
+  return fill(t("give_back.submit"), { amount });
 }
 
 export function missingRefundRight(

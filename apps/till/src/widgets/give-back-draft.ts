@@ -143,22 +143,19 @@ export function exceedsOffer(amount: string | null, way: GiveBackWay | undefined
 export function refundLimit(
   purpose: GiveBackPurpose | null,
   view: GiveBackView,
-  way: GiveBackWay | undefined,
   draft: Draft,
-  extraOffers?: GiveBackWay[],
+  extraOffers: GiveBackWay[],
 ): { amount: string; forDishes: boolean } {
   if (purpose === "extra") {
     const amount = extraOffers
-      ? extraOffers
-          .filter(usable)
-          .reduce(
-            (largest, payment) =>
-              compareDecimal(decimal(payment.extraLeft), decimal(largest)) > 0
-                ? payment.extraLeft
-                : largest,
-            "0.00",
-          )
-      : (way?.extraLeft ?? "0.00");
+      .filter(usable)
+      .reduce(
+        (largest, payment) =>
+          compareDecimal(decimal(payment.extraLeft), decimal(largest)) > 0
+            ? payment.extraLeft
+            : largest,
+        "0.00",
+      );
     return { amount, forDishes: false };
   }
   const left = sumDecimals(view.ways.map((way) => decimal(way.moneyLeft)));

@@ -218,12 +218,10 @@ export const catalanCorrections = {
   "give_back.cancellation_number": "Factura d’anul·lació {number}",
   "give_back.uw_back": "S’han retornat {back} d’un total de {gross}.",
   "give_back.uw_left": "Queden {amount} per retornar.",
-  "give_back.uw_cash": "Retorna {amount} en efectiu",
   "give_back.uw_cash_hint": "S’obre el calaix.",
   "give_back.uw_cash_given": "Dona {amount} en efectiu al client.",
   "give_back.uw_no_cash": "Aquest dispositiu no pot fer devolucions en efectiu.",
   "give_back.uw_card": "Retorna {amount} a la targeta {card}",
-  "give_back.uw_card_any": "Retorna {amount} a la targeta",
   "give_back.uw_card_hint": "Es retorna amb el lector de targetes.",
   "give_back.uw_terminal_hint":
     "Fes la devolució a l’altre datàfon. Després, un responsable o encarregat autoritza que es registri amb el seu PIN.",

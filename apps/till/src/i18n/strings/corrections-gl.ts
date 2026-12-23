@@ -332,7 +332,6 @@ export const galicianCorrections = {
   "give_back.uw_cancel_hint": "Aínda non se devolveu nada.",
   "give_back.uw_cancel_rest_hint": "Mantense o que xa se devolveu. Non se devolve nada máis.",
   "give_back.uw_card": "Devolve {amount} á tarxeta {card}",
-  "give_back.uw_card_any": "Devolve {amount} á tarxeta",
   "give_back.uw_card_changed":
     "O pagamento con tarxeta cambiou desde que se mostrou. Non se enviou nada.",
   "give_back.uw_card_failed":
@@ -343,7 +342,6 @@ export const galicianCorrections = {
   "give_back.uw_card_unread": "Non se puido cargar o pagamento con tarxeta. Non se enviou nada.",
   "give_back.uw_card_waiting":
     "Unha devolución anterior á tarxeta deste tícket segue pendente de resposta. Non se enviou nada.",
-  "give_back.uw_cash": "Devolve {amount} en efectivo",
   "give_back.uw_cash_given": "Entrégalle {amount} en efectivo ao cliente.",
   "give_back.uw_cash_hint": "Ábrese o caixón.",
   "give_back.uw_close": "Pecha",

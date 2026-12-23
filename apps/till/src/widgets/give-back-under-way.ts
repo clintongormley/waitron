@@ -698,12 +698,12 @@ export class TillGiveBackUnderWay extends LitElement {
             ? html`<p data-way="cash">${selected.name} · ${selected.detail}</p>`
             : wayLines(rows, selected?.id ?? "", { busy: this.busy || barred })
       }
-      ${rest && positive(rest) ? html`<p class="muted" data-remainder>${t("give_back.uw_left").replace("{amount}", this.#money(rest))}</p>` : nothing}
+      ${rest && positive(rest) ? html`<p data-remainder>${t("give_back.uw_left").replace("{amount}", this.#money(rest))}</p>` : nothing}
       ${
         selected
           ? this.#choice(
               "refund",
-              refundText(this.#money(selected.most), undefined, "give_back.submit"),
+              refundText(this.#money(selected.most)),
               "",
               selected.send,
               this.lostCard === null ? "primary" : "secondary",

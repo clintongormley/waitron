@@ -1,6 +1,6 @@
 import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
-import { compareDecimal, decimal, sumDecimals } from "@waitron/shared";
+import { compareDecimal, decimal, subtractDecimal, sumDecimals } from "@waitron/shared";
 import {
   baseStyles,
   draftScopeFor,
@@ -32,9 +32,8 @@ import type {
   GiveBackWaitReason,
   GiveBackWay,
 } from "../api/give-back-types.js";
-import { billExtraRow, choiceRow, focusFirstControl } from "./give-back-lines.js";
+import { billExtraRow, choiceRow, focusFirstControl, refundMaximum } from "./give-back-lines.js";
 import { refundReadNotice } from "./give-back-read.js";
-import { extraPayout } from "./refund-payout.js";
 import {
   refundChoices,
   detailErrors,
@@ -275,9 +274,9 @@ export class TillGiveBackDialog extends LitElement {
     if (!this.purpose) return undefined;
     return this.#offered(this.purpose).find((way) => way.way === this.draft.way && usable(way));
   }
-  #limit(details = false) {
-    const extra = details && this.purpose === "extra" ? this.#offered("extra") : undefined;
-    return refundLimit(this.purpose, this.view!, this.#way(), this.draft, extra);
+  #limit() {
+    const extra = this.purpose === "extra" ? this.#offered("extra") : [];
+    return refundLimit(this.purpose, this.view!, this.draft, extra);
   }
   #extra(): string {
     const way = this.#way();
@@ -362,7 +361,6 @@ export class TillGiveBackDialog extends LitElement {
   #chooseWay(way: GiveBackWay): void {
     if (way.way === this.draft.way) return;
     const change: Partial<Draft> = { way: way.way };
-    if (this.purpose === "extra" && !this.amountTyped) change.amount = way.extraLeft;
     if (!positive(way.extraLeft)) change.extraOn = false;
     this.#set(change);
   }
@@ -374,7 +372,7 @@ export class TillGiveBackDialog extends LitElement {
   #errors(details = false): Map<Field, string> {
     const errors = details ? detailErrors(this.purpose, this.draft) : new Map<Field, string>();
     const amount = typedMoney(this.draft.amount);
-    const limit = this.#limit(details);
+    const limit = this.#limit();
     if (
       amount === null ||
       !positive(amount) ||
@@ -396,7 +394,9 @@ export class TillGiveBackDialog extends LitElement {
   #request(): GiveBackRequest | null {
     const { purpose, draft, fill, view } = this;
     if (purpose === null || !this.#chosen() || this.#errors().has("amount")) return null;
-    return refundRequest(purpose, draft, this.#extra(), fill, this.#filledLines, view!);
+    const request = refundRequest(purpose, draft, this.#extra(), fill, this.#filledLines, view!);
+    if (purpose === "extra") request.amount = refundMaximum(this.#way()!.extraLeft, request.amount);
+    return request;
   }
   async #preview(): Promise<void> {
     const request = this.#request();
@@ -718,7 +718,7 @@ export class TillGiveBackDialog extends LitElement {
     if (!this.choosingWay) void this.#feedback.focus(this.shadowRoot!);
   }
   #details(view: GiveBackView, purpose: GiveBackPurpose) {
-    const limit = this.#limit(true);
+    const limit = this.#limit();
     const own = this.#errors(true);
     const shownOwn = this.#feedback.attempted ? own : new Map<Field, string>();
     const errors = new Map<Field, string>(shownOwn);
@@ -766,12 +766,16 @@ export class TillGiveBackDialog extends LitElement {
     const refusal = this.#refusal();
     const sent = this.sendRefusal;
     const amount = typedMoney(this.draft.amount);
-    const left = answer && positive(answer.leftUnderWay) ? answer.leftUnderWay : null;
+    const paid = purpose === "extra" ? this.#request()?.amount : undefined;
+    const remainder =
+      paid && amount ? subtractDecimal(decimal(amount), decimal(paid)) : answer?.leftUnderWay;
+    const left = remainder && positive(remainder) ? remainder : null;
     const way = this.#way();
     const split = purpose !== "extra" && exceedsOffer(amount, way);
     const waiting = split && !answer && !refusal;
-    let total = amount === null || (split && !answer) ? null : moneyPlus(amount, this.#extra());
-    if (left && answer) total = sentNow({ expected: answer.parts, leftUnderWay: left });
+    let total =
+      amount === null || (split && !answer) ? null : moneyPlus(paid ?? amount, this.#extra());
+    if (left && answer && !paid) total = sentNow({ expected: answer.parts, leftUnderWay: left });
     const ownAmountError = this.#errors().get("amount");
     const invalidAmount = ownAmountError !== undefined || amountRefusal(refusal);
     const onCorrective = correctiveError(answer?.corrective, this.draft.corrective, sent);
@@ -812,7 +816,6 @@ export class TillGiveBackDialog extends LitElement {
         this.confirming || this.sending,
         waiting || !this.#chosen() || invalidAmount,
         () => void this.#confirm(),
-        extraPayout(purpose, way, total),
         left,
       ),
     };

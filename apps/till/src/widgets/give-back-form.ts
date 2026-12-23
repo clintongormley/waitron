@@ -25,7 +25,7 @@ import {
 import { helpBadge } from "./help-badge.js";
 import { amountEntry } from "./till-amount-entry.js";
 import { codeMessage } from "../i18n/codes.js";
-import { cashPayoutRefusal, refundText, type RefundPayout } from "./refund-payout.js";
+import { cashPayoutRefusal, refundText } from "./refund-payout.js";
 import { reasonPicker, type ReasonPicker } from "./reason-picker.js";
 import { ignoreEarlyPress } from "./reason-steps.js";
 
@@ -240,13 +240,12 @@ export function refundMethodActions(
   busy: boolean,
   disabled: boolean,
   submit: () => void,
-  payout: RefundPayout | undefined,
   left: string | null,
 ) {
   return html`<wt-form-actions .error=${error}>
       ${
         left
-          ? html`<p slot="above" class="muted" data-left>
+          ? html`<p slot="above" data-left>
               ${fill(t("give_back.uw_left"), { amount: formatMoney(left, currentLocale()) })}
             </p>`
           : nothing
@@ -260,7 +259,7 @@ export function refundMethodActions(
       .loading=${busy}
       .disabled=${busy || disabled}
       @click=${submit}
-      >${amount === null ? t("give_back.submit_any") : refundText(amount, payout, "give_back.submit")}</wt-button
+      >${amount === null ? t("give_back.submit_any") : refundText(amount)}</wt-button
     >`;
 }
 

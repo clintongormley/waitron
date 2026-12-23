@@ -1258,7 +1258,7 @@ describe("Refund method", () => {
     {
       purpose: "extra",
       amount: "5",
-      label: "Refund €5.00 to the card",
+      label: "Refund €5.00",
       first: { ...CARD, way: "card-2", last4: "1928", extraLeft: "2.00" },
     },
   ])(
@@ -1281,10 +1281,16 @@ describe("Refund method", () => {
       expect(next).not.toBeNull();
       await userEvent.click(page.elementLocator(next!));
       expect(submit(el)).not.toBeNull();
-      expect(submit(el).disabled).toBe(true);
-      const lines = bottom(el).split("\n");
-      expect(lines, "each thing refused on its own line").toHaveLength(2);
-      expect(lines[1]).toBe("This amount cannot be refunded this way.");
+      if (purpose === "extra") {
+        expect(submit(el).disabled).toBe(false);
+        expect(text(submit(el))).toBe("Refund €2.00");
+        expect(text(root(el).querySelector("[data-left]"))).toBe("€3.00 left to refund.");
+      } else {
+        expect(submit(el).disabled).toBe(true);
+        const lines = bottom(el).split("\n");
+        expect(lines, "each thing refused on its own line").toHaveLength(2);
+        expect(lines[1]).toBe("This amount cannot be refunded this way.");
+      }
       await userEvent.click(
         page.elementLocator(root(el).querySelector<HTMLElement>('[data-way="card-1"]')!),
       );
@@ -1314,6 +1320,7 @@ describe("Refund method", () => {
     pending.resolve(await preview(...api.previewGiveBack.mock.lastCall!));
     await vi.waitFor(() => expect(text(submit(el))).toBe("Refund €17.00"));
     expect(text(root(el).querySelector("[data-left]"))).toBe("€3.00 left to refund.");
+    expect(getComputedStyle(root(el).querySelector("[data-left]")!).fontSize).toBe("14px");
     way(el, "cash")!.click();
     await vi.waitFor(() => expect(text(submit(el))).toBe("Refund €20.00"));
     expect(root(el).querySelector("[data-left]")).toBeNull();
@@ -1636,6 +1643,13 @@ describe("the extra paid on top", () => {
       way: "cash",
       cashInstead: true,
     });
+    way(el, "card-1")!.click();
+    await vi.waitFor(() => expect(text(submit(el))).toBe("Refund €3.00"));
+    expect(text(root(el).querySelector("[data-left]"))).toBe("€2.00 left to refund.");
+    expect(api.previewGiveBack.mock.lastCall![1]).toMatchObject({ amount: "3.00", way: "card-1" });
+    submit(el).click();
+    await vi.waitFor(() => expect(api.giveBack).toHaveBeenCalledOnce());
+    expect(api.giveBack.mock.lastCall![1].request).toEqual(api.previewGiveBack.mock.lastCall![1]);
   });
 
   it("fills the extra in, offers only payments holding one, and previews it alone", async () => {
@@ -1673,16 +1687,16 @@ describe("the extra paid on top", () => {
   it("offers only a return to the card under a card, even with a cash alternative", async () => {
     const card = { ...CARD, extraLeft: "9.50", cashInstead: { available: true, reason: null } };
     const el = await extraWay([card, { ...CASH, extraLeft: "9.50" }], "card-1");
-    expect(text(submit(el))).toBe("Refund €9.50 to the card");
+    expect(text(submit(el))).toBe("Refund €9.50");
     expect(root(el).querySelector('input[name="refundPayout"]')).toBeNull();
     way(el, "cash")!.click();
     await el.updateComplete;
-    await vi.waitFor(() => expect(text(submit(el))).toBe("Refund €9.50 in cash"));
+    await vi.waitFor(() => expect(text(submit(el))).toBe("Refund €9.50"));
   });
 
-  it("names cash on Refund for the cash payments", async () => {
+  it("shows the amount alone on Refund for cash payments", async () => {
     const el = await extraWay([{ ...CASH, extraLeft: "9.50" }], "cash");
-    expect(text(submit(el))).toBe("Refund €9.50 in cash");
+    expect(text(submit(el))).toBe("Refund €9.50");
   });
 
   const cashHoldsLess = [
@@ -1694,12 +1708,30 @@ describe("the extra paid on top", () => {
     { ...CASH, moneyLeft: "20.00", extraLeft: "9.50" },
   ];
   it.each([
-    { chosen: "cash", locale: "en", label: "Refund €9.50", ways: cashHoldsLess },
-    { chosen: "card-1", locale: "en", label: "Refund €9.50", ways: cardHoldsLess },
-    { chosen: "cash", locale: "es", label: "Devolver 9,50 €", ways: cashHoldsLess },
+    {
+      chosen: "cash",
+      locale: "en",
+      label: "Refund €5.00",
+      left: "€4.50 left to refund.",
+      ways: cashHoldsLess,
+    },
+    {
+      chosen: "card-1",
+      locale: "en",
+      label: "Refund €4.50",
+      left: "€5.00 left to refund.",
+      ways: cardHoldsLess,
+    },
+    {
+      chosen: "cash",
+      locale: "es",
+      label: "Devolver 5,00 €",
+      left: "Quedan 4,50 € por devolver.",
+      ways: cashHoldsLess,
+    },
   ])(
-    "names no way on Refund when the $chosen payment holds less than the amount ($locale)",
-    async ({ chosen, locale, label, ways }) => {
+    "shows the remainder when the $chosen payment holds less than the amount ($locale)",
+    async ({ chosen, locale, label, left, ways }) => {
       setLocale(locale);
       const api = withView({ ways, extraPaid: "9.50" });
       const { el } = await mount(api);
@@ -1710,7 +1742,8 @@ describe("the extra paid on top", () => {
       way(el, chosen)!.click();
       await el.updateComplete;
       await vi.waitFor(() => expect(text(submit(el))).toBe(label));
-      expect(submit(el).disabled).toBe(true);
+      expect(submit(el).disabled).toBe(false);
+      expect(text(root(el).querySelector("[data-left]"))).toBe(left);
     },
   );
 });
@@ -2048,7 +2081,7 @@ describe("choosing and changing", () => {
     expect(wayText(el, "card-2")).toBe("Card · up to €5.00");
   });
 
-  it("refills the extra's amount per payment until one is typed", async () => {
+  it("keeps both suggested and typed extras when switching payments", async () => {
     const other = { ...CARD, way: "card-2", last4: null, moneyLeft: "5.00", extraLeft: "1.50" };
     const { el } = await mount(withView({ ways: [CASH, CARD, other] }));
     await choose(el, "extra");
@@ -2057,7 +2090,7 @@ describe("choosing and changing", () => {
     await openRefundMethod(el);
     way(el, "card-2")!.click();
     await backToDetails(el);
-    expect(amountField(el).value).toBe("1.50");
+    expect(amountField(el).value).toBe("3.00");
     await type(el, "1");
     await openRefundMethod(el);
     way(el, "card-1")!.click();
