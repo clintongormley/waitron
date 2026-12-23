@@ -1664,6 +1664,7 @@ describe("one step at a time, and what the till saved", () => {
 
   it("opens on Send again when a card part's answer was lost on an earlier visit", async () => {
     const api = fakeApi();
+    api.getRefundableTenders.mockResolvedValue([CARD_ROW]);
     api.refundTransaction.mockRejectedValueOnce(lost());
     const first = await mount(OPEN, api);
     press(first.el, "card");
@@ -1674,6 +1675,7 @@ describe("one step at a time, and what the till saved", () => {
 
     const { el } = await mount(OPEN, api);
     expect(foot(el).querySelector("[data-send-again]")).not.toBeNull();
+    expect(root(el).querySelector("[data-way=cash]")).toBeNull();
     expect(shown(el, "card")).toBe(false);
   });
 
@@ -1841,6 +1843,16 @@ describe("an approver is asked only once the box refuses the person", () => {
     expect(sent).not.toHaveProperty("override");
     expect(api.listApprovers).not.toHaveBeenCalled();
     expect(root(el).querySelector("till-supervisor-override-dialog")).toBeNull();
+  });
+
+  it("explains disabled Cash without a drawer on a card-only receipt", async () => {
+    const api = fakeApi();
+    api.getRefundableTenders.mockResolvedValue([{ ...CARD_ROW, cashInsteadBlocked: true }]);
+    const { el } = await mount(OPEN, api);
+    expect(root(el).querySelector("[data-way=cash]")).toMatchObject({ disabled: true });
+    expect(root(el).textContent).toContain(t("refund_payout.no_drawer"));
+    expect(root(el).querySelector("[data-way=card-1]")).toMatchObject({ selected: true });
+    expect(refundLabel(el)).toBe("Refund €6.05");
   });
 
   it("returns only the cash part without a drawer and keeps the card available", async () => {

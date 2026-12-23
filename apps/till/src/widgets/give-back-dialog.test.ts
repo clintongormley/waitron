@@ -1300,6 +1300,29 @@ describe("Refund method", () => {
     },
   );
 
+  it("offers only the card without cash capability", async () => {
+    const { el } = await mount(splitRefundApi());
+    el.capabilities = ["integrated-card-payment"];
+    await choose(el, "goodwill");
+    await reason(el, "complaint");
+    await type(el, "10");
+    await openRefundMethod(el);
+    expect(way(el, "cash")).toBeNull();
+    expect(text(way(el, "card-1"))).toContain("4242");
+  });
+
+  it("hides the tip while bill excess remains", async () => {
+    const bill = { workingOrderId: "wo-4", held: "5.00", overpaid: "5.00" };
+    const billExtra = { ...bill, pending: false, destinations: [] };
+    const { el } = await mount(withView({ billExtra, ways: [CARD] }));
+    await choose(el, "dishes");
+    await tick(el, "croquetas");
+    await reason(el, "complaint");
+    await openRefundMethod(el);
+    expect(text(submit(el))).toBe("Refund €8.00");
+    expect(root(el).querySelector("wt-switch[name=extra]")).toBeNull();
+  });
+
   it("shows only the money going back now and clears the remainder on returning to Cash", async () => {
     const api = splitRefundApi();
     const { el } = await mount(api);

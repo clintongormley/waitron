@@ -2972,8 +2972,9 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(sheet()!.querySelector("[data-keep-as-tip]")).toBeNull();
   });
 
-  it("offers the whole mixed overpayment for either action in Finish", async () => {
+  it.each(["open", "settled"] as const)("keeps the mixed excess in Finish (%s)", async (status) => {
     const balance = balanceOf({
+      status,
       total: "14.00",
       received: "19.00",
       outstanding: "-5.00",

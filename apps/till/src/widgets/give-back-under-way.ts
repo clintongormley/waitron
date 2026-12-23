@@ -625,14 +625,19 @@ export class TillGiveBackUnderWay extends LitElement {
   }
   @state() private selectedWay = "";
   #payout(left: string) {
-    const { now, held } = cashNow(this.tenders);
+    const { now, held: deferred } = cashNow(this.tenders);
+    let held = deferred;
     // Combined Cash can draw only on the receipt. Deposits use the plain cash route.
     const amounts = [decimal(now)];
     if (this.lostCard === null) {
       for (const row of this.tenders) {
         if (row.method !== "card" || row.saleId !== undefined || !positive(row.appliedRemaining))
           continue;
-        if (row.cashInsteadBlocked || row.pendingRefundId !== null || row.waiting) break;
+        if (row.cashInsteadBlocked) {
+          held = { amount: row.appliedRemaining, reason: { code: "drawer.no_printer" } };
+          break;
+        }
+        if (row.pendingRefundId !== null || row.waiting) break;
         amounts.push(decimal(row.appliedRemaining));
       }
     }
@@ -653,7 +658,8 @@ export class TillGiveBackUnderWay extends LitElement {
         detail: t("give_back.way_cash"),
         reason:
           amount === null
-            ? codeMessage(held!.reason.code, currentLocale(), held!.reason.params)
+            ? (cashPayoutRefusal(held!.reason.code) ??
+              codeMessage(held!.reason.code, currentLocale(), held!.reason.params))
             : undefined,
         choose: () => {
           this.selectedWay = "cash";
