@@ -20,7 +20,13 @@ import { modePill } from "../mode-pill.js";
 import type { JoinCopyStage, SetupApi } from "../api/client.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { markPackUsed, replacementPack } from "@waitron/dashboard-kit/src/replacement-pack.js";
-import { boxAnswered, isRecoveryAnswer, isServerError, waitingForClock } from "./done-answers.js";
+import {
+  askClock,
+  boxAnswered,
+  isRecoveryAnswer,
+  isServerError,
+  waitingForClock,
+} from "./done-answers.js";
 import type { ClockAnswer, ClockMiss, ClockNote } from "./done-answers.js";
 import { packErrors } from "./done-pack-errors.js";
 import { initialOwnerWords } from "../i18n/initial-owner-strings.js";
@@ -257,8 +263,8 @@ export class SetupDoneScreen extends LitElement {
   #compares = 0;
 
   /**
-   * Moves on when the screen leaves the page or the start fails, so clock work begun before then
-   * sends no keyed request and its answer is dropped.
+   * Moves on when the screen leaves the page, the start fails or the box goes silent, so clock work
+   * begun before then sends no further keyed request and its answer is dropped.
    */
   #life = 0;
 
@@ -301,6 +307,7 @@ export class SetupDoneScreen extends LitElement {
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.#life += 1;
+    this.clockPress = undefined;
     this.nodeRecoveryKey = undefined;
     this.#releaseRecoveryPack();
     this.#joinRequest?.abort();
@@ -460,6 +467,7 @@ export class SetupDoneScreen extends LitElement {
     this.clockTimes = undefined;
     this.confirmed = false;
     this.clockNote = undefined;
+    this.clockPress = undefined;
     this.#compareAgain = false;
   }
 
@@ -474,25 +482,13 @@ export class SetupDoneScreen extends LitElement {
     }
   }
 
-  /** This device's time against a fresh challenge. */
-  async #timed(route: "compare" | "confirm" | "set"): Promise<ClockAnswer | ClockMiss> {
+  #timed(
+    route: "compare" | "confirm" | "set",
+    signal?: AbortSignal,
+  ): Promise<ClockAnswer | ClockMiss> {
     const life = this.#life;
-    const key = this.nodeRecoveryKey;
-    try {
-      const { id } = await this.api.restoreClock<{ id: string }>("challenge", { key });
-      if (life !== this.#life) return "gone";
-      const answer = await this.api.restoreClock<ClockAnswer>(route, {
-        key,
-        challengeId: id,
-        instantMs: Date.now(),
-      });
-      return life === this.#life ? answer : "gone";
-    } catch (error) {
-      if (life !== this.#life) return "gone";
-      const refused =
-        typeof error === "object" && error !== null && "status" in error && error.status === 403;
-      return refused ? "key_refused" : "failed";
-    }
+    const current = () => life === this.#life;
+    return askClock(this.api, route, this.nodeRecoveryKey, current, signal);
   }
 
   /** Both times are hidden after a failure, which keeps Confirm and This device off. */
@@ -508,7 +504,7 @@ export class SetupDoneScreen extends LitElement {
 
   async #compare(): Promise<void> {
     const request = ++this.#compares;
-    const answer = await this.#timed("compare");
+    const answer = await this.#timed("compare", AbortSignal.timeout(this.requestTimeoutMs));
     if (answer === "gone" || request !== this.#compares) return;
     if (typeof answer === "string") {
       this.#missed(answer);
@@ -533,6 +529,7 @@ export class SetupDoneScreen extends LitElement {
     // The host still takes a click while its button is disabled.
     if (this.clockPress !== undefined || this.clockTimes === undefined) return;
     this.clockPress = press;
+    const life = this.#life;
     this.clockNote = undefined;
     try {
       const answer = await this.#timed(press);
@@ -554,7 +551,7 @@ export class SetupDoneScreen extends LitElement {
         await this.#compare();
       }
     } finally {
-      this.clockPress = undefined;
+      if (life === this.#life) this.clockPress = undefined;
     }
   }
 
@@ -885,7 +882,7 @@ export class SetupDoneScreen extends LitElement {
             href=${address}
             target="_blank"
             rel="noopener"
-            aria-label=${format("done.devices.trust_new_tab", { address })}
+            aria-label=${format("done.new_tab", { label: address })}
             >${address}</a
           >`
         : address;

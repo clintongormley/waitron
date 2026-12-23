@@ -1,3 +1,5 @@
+import type { SetupApi } from "../api/client.js";
+
 /** The waiting app's answer; its `confirmed` says whether it holds a confirmation the start has not refused. */
 export function waitingForClock(error: unknown): { confirmed: boolean } | undefined {
   if (typeof error !== "object" || error === null || !("code" in error)) return undefined;
@@ -41,3 +43,28 @@ export type ClockNote =
   | "done.clock.unanswered";
 /** No answer to show: the key was refused, the request failed, or the screen left the page. */
 export type ClockMiss = "key_refused" | "failed" | "gone";
+
+/**
+ * This device's time against a fresh challenge. Confirm and set act on the box, so they are sent
+ * without a `signal`: abandoning one would leave its outcome unknown.
+ */
+export async function askClock(
+  api: SetupApi,
+  route: "compare" | "confirm" | "set",
+  key: string | undefined,
+  current: () => boolean,
+  signal?: AbortSignal,
+): Promise<ClockAnswer | ClockMiss> {
+  try {
+    const { id } = await api.restoreClock<{ id: string }>("challenge", { key }, signal);
+    if (!current()) return "gone";
+    const body = { key, challengeId: id, instantMs: Date.now() };
+    const answer = await api.restoreClock<ClockAnswer>(route, body, signal);
+    return current() ? answer : "gone";
+  } catch (error) {
+    if (!current()) return "gone";
+    const refused =
+      typeof error === "object" && error !== null && "status" in error && error.status === 403;
+    return refused ? "key_refused" : "failed";
+  }
+}

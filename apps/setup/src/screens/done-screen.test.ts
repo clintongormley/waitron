@@ -2084,6 +2084,131 @@ describe("setup-done-screen after a restore, when the box stops answering", () =
     );
   });
 
+  /** A clock API whose first request to `route` settles only when its signal aborts it. */
+  function silentOnce(route: string) {
+    const clock = clockApi();
+    let hung = false;
+    const restoreClock = vi.fn(
+      (asked: string, body: Record<string, unknown>, signal?: AbortSignal) => {
+        if (asked !== route || hung) return clock.restoreClock(asked, body);
+        hung = true;
+        return new Promise((_, reject) => {
+          signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
+        });
+      },
+    );
+    return { clock, restoreClock };
+  }
+
+  it.each(["challenge", "compare"])(
+    "says where to go when the box asks for its time and goes silent with the %s unanswered",
+    async (route) => {
+      const { restoreClock } = silentOnce(route);
+      const getStatus = vi.fn(offline).mockRejectedValueOnce(WAITING);
+      const el = await mountRestored(getStatus, {
+        api: apiWith(getStatus, { restoreClock }),
+        nodeRecoveryKey: "node-key-secret",
+        requestTimeoutMs: 20,
+      });
+      await vi.waitFor(() => expect(restoreClock.mock.lastCall?.[0]).toBe(route));
+      await vi.waitFor(() => expect(statusText(el)).toBe(OPEN_EN));
+      expect(rows(el)).toEqual(NEW_TAB_ROWS);
+    },
+  );
+
+  it("compares again after a comparison the box never answered", async () => {
+    const { clock, restoreClock } = silentOnce("compare");
+    const getStatus = vi.fn<() => Promise<unknown>>().mockRejectedValue(WAITING);
+    const el = await mountRestored(getStatus, {
+      api: apiWith(getStatus, { restoreClock }),
+      nodeRecoveryKey: "node-key-secret",
+      requestTimeoutMs: 20,
+    });
+    await vi.waitFor(() =>
+      expect(q(el, "[data-test=clock-server]")?.textContent).toBe(SERVER_LABEL),
+    );
+    expect(clock.sent.map((call) => call.route)).toEqual(["challenge", "challenge", "compare"]);
+  });
+
+  /** A box that asks for its time and holds every confirm until the test answers it. */
+  async function mountHoldingConfirms() {
+    const clock = clockApi();
+    const confirms: (() => void)[] = [];
+    const restoreClock = vi.fn((route: string, body: Record<string, unknown>) =>
+      route === "confirm"
+        ? new Promise((resolve) => {
+            confirms.push(() => resolve({ result: "confirmed" }));
+          })
+        : clock.restoreClock(route, body),
+    );
+    const getStatus = vi.fn<() => Promise<unknown>>().mockRejectedValue(WAITING);
+    const el = await mountRestored(getStatus, {
+      api: apiWith(getStatus, { restoreClock }),
+      nodeRecoveryKey: "node-key-secret",
+    });
+    const button = () => q(el, "[data-test=clock-confirm]") as HTMLElement & { loading: boolean };
+    const pressConfirm = async () => {
+      await vi.waitFor(() =>
+        expect(q(el, "[data-test=clock-server]")?.textContent).toBe(SERVER_LABEL),
+      );
+      const sent = confirms.length;
+      button().click();
+      await vi.waitFor(() => expect(confirms).toHaveLength(sent + 1));
+    };
+    const goSilentAndAskAgain = async () => {
+      getStatus.mockImplementation(offline);
+      await vi.waitFor(() => expect(statusText(el)).toBe(OPEN_EN));
+      getStatus.mockRejectedValue(WAITING);
+      await vi.waitFor(() => expect(statusText(el)).toBe(WAITING_EN));
+    };
+    /** Leaves the next poll unanswered, so what the page shows comes from the replies alone. */
+    const holdPolls = async () => {
+      let held = false;
+      getStatus.mockImplementation(() => {
+        held = true;
+        return new Promise(() => {});
+      });
+      await vi.waitFor(() => expect(held).toBe(true));
+    };
+    return { el, confirms, button, pressConfirm, goSilentAndAskAgain, holdPolls };
+  }
+
+  it("takes a fresh Confirm press after the box went silent on an earlier one", async () => {
+    const { el, confirms, pressConfirm, goSilentAndAskAgain, holdPolls } =
+      await mountHoldingConfirms();
+    await pressConfirm();
+    await goSilentAndAskAgain();
+    await pressConfirm();
+    await holdPolls();
+    confirms[1]!();
+    await vi.waitFor(() => expect(statusText(el)).toBe(CONFIRMED_EN));
+  });
+
+  it("ignores an abandoned press's late reply while a newer press is pending", async () => {
+    const { el, confirms, button, pressConfirm, goSilentAndAskAgain, holdPolls } =
+      await mountHoldingConfirms();
+    await pressConfirm();
+    await goSilentAndAskAgain();
+    await pressConfirm();
+    await holdPolls();
+    confirms[0]!();
+    await afterATimerTurn(el);
+    expect(statusText(el)).toBe(WAITING_EN);
+    expect(button().loading).toBe(true);
+    confirms[1]!();
+    await vi.waitFor(() => expect(statusText(el)).toBe(CONFIRMED_EN));
+  });
+
+  it("drops a pending press when it leaves the page", async () => {
+    const { el, button, pressConfirm } = await mountHoldingConfirms();
+    await pressConfirm();
+    await el.updateComplete;
+    expect(button().loading).toBe(true);
+    el.remove();
+    await el.updateComplete;
+    expect(button().loading).toBe(false);
+  });
+
   it("replaces Time confirmed once the box stops answering", async () => {
     const getStatus = vi.fn<() => Promise<unknown>>().mockRejectedValue(WAITING_CONFIRMED);
     const el = await mountRestored(getStatus);
