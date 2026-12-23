@@ -2916,7 +2916,8 @@ function dashboardAlertTopic(codes: RegExp, baseLocale: "ca-ES" | "gl-ES" = "ca-
         ...Object.entries(words).map(([key, text]) => [`${list}.${key}`, text] as const),
       );
     }
-    if (list !== "bucket_copy_stop") entries.push([`${list}.otherwise`, otherwise]);
+    if (list !== "bucket_copy_stop" && list !== "online_reference")
+      entries.push([`${list}.otherwise`, otherwise]);
   }
   const localized = (locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings =>
     Object.fromEntries(
