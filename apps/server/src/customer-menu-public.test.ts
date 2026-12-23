@@ -988,6 +988,7 @@ it("reports only the area's live menu and availability without taking the write 
       .update(departments)
       .set({ receiptText: { phone: "922 123 456" } })
       .where(eq(departments.id, zone.departmentId));
+    await saveCustomerMenuOnlineSettings(tx, menu.id, { ...online, enabled: false, address: null });
     await tx.update(products).set({ available: false }).where(eq(products.id, productId!));
     const { id } = await saveMenuPeriod(tx, zone.departmentId, {
       name: "Lunch",
@@ -1046,6 +1047,27 @@ it("reports only the area's live menu and availability without taking the write 
     times: [],
     soldOut: { products: [productId], optionLabels: [] },
   });
+  const menuPath = "/_order/api/menu/" + body.menuVersionId;
+  for (const language of ["en", "es"]) {
+    const page = await ask(app, menuPath + "/" + language + (language === "es" ? "?ignored" : ""));
+    expect(page.status).toBe(200);
+    expect(page.headers.get("cache-control")).toBe("public, max-age=60");
+    const snapshot = await page.json();
+    expect(snapshot.menu).toMatchObject({
+      language,
+      ordering: { edition: body.menuVersionId, maxQuantity: 50 },
+      members: [{ productId, menuItemId: expect.any(String) }],
+    });
+    expect((await ask(app, snapshot.photoUrls[snapshot.menu.members[0].image].list)).status).toBe(
+      200,
+    );
+  }
+  expect((await ask(app, "/")).status).toBe(404);
+  expect((await ask(app, "/lunch/en")).status).toBe(404);
+  expect((await ask(app, menuPath + "/de")).status).toBe(404);
+  const stale = await ask(app, "/_order/api/menu/" + crypto.randomUUID() + "/en");
+  expect(stale.status).toBe(404);
+  expect(await stale.json()).toMatchObject({ error: { code: "menu.not_current" } });
   at.setUTCHours(13);
   expect(await (await live()).json()).toMatchObject({
     ordering: { state: "closed", opensAt: "2026-12-23T13:30:00.000Z" },

@@ -40,7 +40,11 @@ type PublicView = Pick<
   ReturnType<typeof createPublicMenuView>,
   "read" | "readPhoto" | "readFont"
 > & {
-  ordering?: { zoneId: string; read: () => Promise<object> };
+  ordering?: {
+    zoneId: string;
+    read: () => Promise<object>;
+    menu?: NonNullable<ReturnType<typeof createPublicMenuView>["ordering"]>["menu"];
+  };
 };
 
 function previewTags(
@@ -101,6 +105,10 @@ export function createCustomerMenuApp(
       method === "GET" && view.ordering && pathname === "/_order/api/live/" + view.ordering.zoneId
         ? view.ordering
         : undefined;
+    const orderMenu =
+      method === "GET" && view.ordering?.menu
+        ? /^\/_order\/api\/menu\/([a-f0-9-]{36})\/([a-zA-Z0-9-]{2,35})$/.exec(pathname)
+        : null;
     const asset = assets.get(pathname);
     const photo = pathname.startsWith(CUSTOMER_PHOTOS);
     const fontHash = pathname.slice(CUSTOMER_FONTS.length, -6);
@@ -123,11 +131,11 @@ export function createCustomerMenuApp(
         address !== undefined &&
         isCustomerMenuAddress(address) &&
         (language === undefined || /^[a-z0-9-]+$/i.test(language)));
-    if (!live && !page && asset === undefined && !photo && !font) return c.notFound();
+    if (!live && !orderMenu && !page && asset === undefined && !photo && !font) return c.notFound();
     const query = url.includes("?");
-    if (query && !page && !live) return c.notFound();
+    if (query && !page && !live && !orderMenu) return c.notFound();
 
-    const limits = live ? ordering : browsing;
+    const limits = live || orderMenu ? ordering : browsing;
     const now = performance.now();
     if (now >= limits.windowUntil) {
       limits.windowUntil = now + 1000;
@@ -157,11 +165,17 @@ export function createCustomerMenuApp(
     const send = async () => {
       if (!(await allowed(c.req.raw))) return c.notFound();
       if (!serving()) return c.body(null, 503);
-      if (live) {
+      if (live || orderMenu) {
         const origin = c.req.header("Origin");
         if (origin !== undefined && origin !== (await publicOrigin?.()))
           return c.json({ error: { code: "request.foreign", params: {} } }, 403);
-        pending ??= live.read().finally(() => {
+        if (orderMenu) {
+          const snapshot = await view.ordering!.menu!(orderMenu[1]!, orderMenu[2]!);
+          return snapshot
+            ? reply(JSON.stringify(snapshot), "application/json", SHORT_CACHE)
+            : c.json({ error: { code: "menu.not_current", params: {} } }, 404);
+        }
+        pending ??= live!.read().finally(() => {
           pending = undefined;
         });
         return reply(JSON.stringify(await pending), "application/json", "public, max-age=5");
