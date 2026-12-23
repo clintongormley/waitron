@@ -1178,6 +1178,38 @@ it("opens the details of a line whose only question was its variant on that vari
   expect(choiceSelected(variantTile(picker, "v-small"))).toBe(false);
 });
 
+it("keeps a finished staff menu’s Small off a running main menu’s Large", async () => {
+  const large = sizes[1]!;
+  const main = { ...coffee, menuId: "main", menuItemId: "all-day", variants: [large] };
+  const staff = { ...sizedCoffee, menuId: "staff", menuItemId: "drinks" };
+  const store = new WorkingOrderStore();
+  store.addProduct(productAsVariant(main, large), "1");
+  const zone = {
+    products: [staff, main],
+    menus: [
+      {
+        id: "main",
+        audience: "customer",
+        isDefault: true,
+        orderable: true,
+        endedPeriodName: null,
+        pricingMenuId: "main",
+      },
+      {
+        id: "staff",
+        audience: "staff",
+        isDefault: false,
+        orderable: false,
+        endedPeriodName: "Lunch",
+        pricingMenuId: "main",
+      },
+    ],
+  } as const;
+  const { el } = await mountWidget<TillBasket>("till-basket", { store, lineDetails: true, zone });
+  const picker = await reopenedPicker(el);
+  expect(variantTile(picker, "v-small")).toBeNull();
+});
+
 it.each([
   ["main", false],
   ["staff", false],

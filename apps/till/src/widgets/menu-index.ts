@@ -77,6 +77,7 @@ export function editableSizes(line: OrderLine, zone?: SizeZone): TillProduct {
   if (
     !zone ||
     !product.variantId ||
+    product.variants?.length === 0 ||
     line.setMenuId !== undefined ||
     line.workingOrderLineId !== undefined
   )
@@ -91,7 +92,8 @@ export function editableSizes(line: OrderLine, zone?: SizeZone): TillProduct {
       zone.menus.some(
         (menu) =>
           menu.id === row.menuId &&
-          (menu.orderable || menu.endedPeriodName !== null) &&
+          (menu.orderable ||
+            (source.endedPeriodName != null && menu.endedPeriodName === source.endedPeriodName)) &&
           pricingMenu(zone.menus, menu) === main,
       ),
   );

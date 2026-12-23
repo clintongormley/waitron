@@ -487,6 +487,7 @@ export async function priceOrderLines(
         menuItemId: line.menuItemId,
       });
     }
+    const requestedOffer = offer;
     const period = ended.get(line);
     const cutoff = cutoffs.get(line);
     if (cutoff !== undefined) {
@@ -568,7 +569,16 @@ export async function priceOrderLines(
     let sourceMenuIds = period?.sourceMenuIds ?? periodOf.get(offer.menuId)?.sourceMenuIds;
     if (sourceMenuIds !== undefined && cutoff?.run.menuIds.includes(offer.menuId))
       sourceMenuIds = cutoff.run.menuIds;
-    return { ...line, offer, setMenuOffer, holding: selected?.document, sourceMenuIds };
+    // A versioned line switching menus is refused above. A direct unversioned
+    // order keeps the choices published with the entry it named.
+    return {
+      ...line,
+      offer,
+      requestedOffer,
+      setMenuOffer,
+      holding: selected?.document,
+      sourceMenuIds,
+    };
   });
   const setMenuLinks: SetMenuLinks = {
     zoneId,
@@ -661,7 +671,7 @@ export async function priceOrderLines(
   const contentConfig = contentLanguagesOr(savedLanguages, cfg.locale);
 
   const modifiersByOffer = new Map<ZoneMenuOffer, OfferModifiers>();
-  for (const { offer } of lines) {
+  for (const { requestedOffer: offer } of lines) {
     if (!modifiersByOffer.has(offer)) {
       modifiersByOffer.set(offer, offerModifiers(offer, contentConfig));
     }
@@ -760,7 +770,7 @@ export async function priceOrderLines(
       }
     }
 
-    const modifiers = modifiersByOffer.get(offer)!;
+    const modifiers = modifiersByOffer.get(line.requestedOffer)!;
     const built = buildLineExtras(
       {
         extras:
