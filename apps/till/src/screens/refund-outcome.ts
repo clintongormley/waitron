@@ -20,7 +20,6 @@ export function refundNoticeOf(
 ): RefundNotice {
   return {
     emailedTo: emailedElsewhere(open, receipt),
-    fullInvoice: open.deliveryOptions?.correctionDue?.fullInvoice,
     state: refund.state,
     ...(refund.refusalReason === "provider_balance_unavailable"
       ? { refusalReason: refund.refusalReason }
@@ -33,13 +32,13 @@ export function refundNoticeOf(
 
 /** Whether staff have yet to be told that the box listed the correction as not delivered. */
 export function tellsUndelivered(
-  { receipt: chosen, deliveryOptions }: BillRefunding,
+  { receipt: chosen }: BillRefunding,
   did: BillRefundResult["receipt"],
   mayPrint: boolean,
 ): boolean {
   if (did?.way !== "listed" || chosen === "none") return false;
-  // A till that may not print is told so only when the box could not email either.
-  return mayPrint || chosen?.medium === "email" || deliveryOptions?.emailAvailable === false;
+  // A till that may not print is told unless the sheet offered it an address, left blank.
+  return mayPrint || chosen?.medium !== "print";
 }
 
 /** Why the box could not deliver the correction, `ticket` null when it could not be read. */
