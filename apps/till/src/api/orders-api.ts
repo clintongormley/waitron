@@ -69,6 +69,8 @@ export interface CounterPreparationTiming {
  * (`closedDeferred`) and still needs handing over.
  * `canHandOver` describes the order's eligibility for `TillApi.markCollected`. */
 export interface CounterWaitingOrder {
+  unsentLineIds?: string[];
+  collection?: { wantedAt: string; prepareAt: string; releasedAt: string | null };
   items: OrderPreviewItem[];
   id: string;
   orderNumber: number;

@@ -3,7 +3,7 @@ import { formatDayLength, formatMoney } from "@waitron/shared";
 import { counterPreparationAlert } from "../state/counter-ready.js";
 import { latenessJob } from "../state/floor-look.js";
 import type { CounterPreparationTiming } from "../api/orders-api.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { clockTime, currentLocale, t } from "../i18n/t.js";
 import type { OrderPreviewItem } from "../api/orders-api.js";
 import { dishQuantityText } from "./dish-format.js";
 import { orderNumber } from "./order-number.js";
@@ -19,6 +19,7 @@ interface CounterFloorRowOptions {
   label: string | null;
   open: () => void;
   amount?: string;
+  wantedAt?: string;
   outstanding?: string;
   action?: TemplateResult;
   detail?: TemplateResult;
@@ -92,10 +93,10 @@ export function counterFloorRow(order: RowOrder, now: number, options: CounterFl
       ${
         options.detail
           ? html`<span class="state">${options.detail}</span>`
-          : dishes === null && !hasMeta
+          : dishes === null && !hasMeta && !options.wantedAt
             ? nothing
             : html`<span class="state">
-                ${dishes === null ? nothing : html`<span class="dishes">${dishes.map((dish, index) => html`${index ? ", " : nothing}<span>${dish}</span>`)}</span>`}${
+                ${options.wantedAt ? html`<span>${t("counter.online")}${SEPARATOR}</span>` : nothing}${dishes === null ? nothing : html`<span class="dishes">${dishes.map((dish, index) => html`${index ? ", " : nothing}<span>${dish}</span>`)}</span>`}${
                   hasMeta
                     ? html`<span class="elapsed" data-preparation-alert=${alert ?? nothing}
                         >${dishes?.length ? SEPARATOR : nothing}${unpaidText === null ? nothing : html`<span><span class="unpaid">${unpaidText}</span>${notSent || minutes ? SEPARATOR : nothing}</span>`}${!notSent ? nothing : html`<span>${t("counter.floor_not_sent")}${minutes ? SEPARATOR : nothing}</span>`}${minutes === null ? nothing : lateness === undefined ? html`<span class="minutes">${minutes}</span>` : html`<span class="lateness">${lateness.text} <span class="minutes">${lateness.time}</span></span>`}</span
@@ -110,7 +111,7 @@ export function counterFloorRow(order: RowOrder, now: number, options: CounterFl
       (amount === undefined
         ? nothing
         : html`<span class="meta" id=${`amount-${order.id}`}>
-            ${formatMoney(amount, currentLocale())}${
+            ${options.wantedAt ? clockTime(Date.parse(options.wantedAt)) : formatMoney(amount, currentLocale())}${
               outstanding === undefined
                 ? nothing
                 : html`<span class="amount-due"> ${counterBalance(outstanding)} </span>`

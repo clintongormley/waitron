@@ -1465,13 +1465,22 @@ it("keeps a released drinks-only collection ready until handover without a kitch
   const waiting = async () =>
     (await listCounterWaiting({ db: venue.db })).find((order) => order.id === id);
   const collect = () => markCollected({ db: venue.db }, venue.cfg, id);
-  expect(await waiting()).toBeUndefined();
+  expect(await waiting()).toMatchObject({
+    canHandOver: false,
+    label: "Sam",
+    collection: {
+      wantedAt: new Date(+due + 600_000).toISOString(),
+      prepareAt: due.toISOString(),
+      releasedAt: null,
+    },
+  });
   await expect(collect()).rejects.toMatchObject({ code: "ticket.not_fired" });
   await inTx(venue, (tx) => releaseCollection(tx, venue.cfg, id, due));
   expect(tickets()).toEqual([]);
   expect(await waiting()).toMatchObject({
     canHandOver: true,
     readyAt: due.toISOString(),
+    collection: { releasedAt: due.toISOString() },
     counts: { ready: 1, unsent: 0 },
   });
   await collect();

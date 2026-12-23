@@ -5,7 +5,8 @@ import { heldTable } from "../../test/bill-pay-app.js";
 import type { CounterWaitingOrder, HeldOrderSummary } from "../api/orders-api.js";
 import { galicianKitchen } from "../i18n/strings/kitchen.js";
 import { catalanOrderEntry } from "../i18n/strings/order.js";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { clockTime, currentLocale, setLocale } from "../i18n/t.js";
+import { counterZoneSummaries } from "../state/counter-zone-summaries.js";
 import type { TillCounterWaiting } from "../widgets/counter-waiting.js";
 import { moveTitle, type TillHeldOrders } from "../widgets/held-orders.js";
 import {
@@ -522,3 +523,59 @@ it.each([
     }
   },
 );
+
+it("lists paid collections by wanted time only at their counter until release", async () => {
+  setLocale("en-GB");
+  const collection = {
+    wantedAt: "2030-07-01T10:30:00.000Z",
+    prepareAt: "2030-07-01T10:20:00.000Z",
+    releasedAt: null,
+  };
+  const later = {
+    ...open,
+    counts: { ...open.counts, unsent: 2, waiting: 0 },
+    canHandOver: false,
+    collection,
+  };
+  const first = {
+    ...later,
+    id: "first",
+    collection: { ...collection, wantedAt: "2030-07-01T10:25:00.000Z" },
+  };
+  const waiting = [later, first, { ...later, id: "other", zoneId: "other" }];
+  const zoneId = "zone-counter";
+  expect(counterZoneSummaries([{ id: zoneId, name: "Bar" }], waiting, [], "")[0]).toMatchObject({
+    preparing: 0,
+    ready: [],
+    parked: 0,
+  });
+  const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", { zoneId, waiting });
+  const groups = el.shadowRoot!.querySelector("till-counter-sections")!;
+  const ids = (kind: string) =>
+    [...groups.shadowRoot!.querySelectorAll<HTMLSlotElement>("#" + kind + " ~ slot")].map(
+      (slot) => slot.name,
+    );
+  await groups.updateComplete;
+  expect(groups.shadowRoot!.querySelector("#later")?.textContent?.trim()).toBe("Later 2");
+  expect(ids("later")).toEqual(["first", open.id]);
+  const row = (id: string) =>
+    groups.querySelector<TillCounterWaiting>(`[slot="${id}"]`)!.shadowRoot!;
+  const wanted = clockTime(Date.parse(collection.wantedAt));
+  expect(row(open.id).querySelector(".meta")?.textContent?.trim()).toBe(wanted);
+  expect(row(open.id).querySelector(".state")?.textContent?.replace(/\s+/g, " ").trim()).toBe(
+    "Online · Croquetas × 2",
+  );
+  const released = { ...collection, releasedAt: collection.prepareAt };
+  el.waiting = [
+    { ...open, collection: released },
+    { ...ready, collection: released },
+  ];
+  await el.updateComplete;
+  await groups.updateComplete;
+  expect(ids("later")).toEqual([]);
+  expect(ids("preparing")).toEqual([open.id]);
+  expect(ids("ready")).toEqual([ready.id]);
+  expect(row(open.id).querySelector(".meta")?.textContent?.trim()).toBe(wanted);
+  expect(row(ready.id).querySelector(".state")?.textContent?.trim()).toMatch(/^Online · Tortilla/);
+  expect(row(ready.id).querySelector("[data-waiting-hand-over]")).not.toBeNull();
+});

@@ -60,6 +60,8 @@ export const catalanOrderEntry = {
   "counter.floor_not_sent": "sense enviar",
   "counter.floor_parked_heading": "Aparcades",
   "counter.floor_preparing": "En preparació",
+  "counter.floor_later": "Més tard",
+  "counter.online": "En línia",
   "custom_item.approval_at_pay":
     "La comanda inclou un article fora de carta. Cal el PIN d’una persona que pugui afegir-ne.",
   "custom_item.approval_off_screen":

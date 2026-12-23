@@ -28,9 +28,11 @@ import { orderColumnWidth } from "./order-column-styles.js";
 import "../widgets/counter-waiting.js";
 import "../widgets/held-orders.js";
 
+const sectionOrder = ["ready", "preparing", "later", "parked"] as const;
 const headings = {
   ready: "counter.floor_ready",
   preparing: "counter.floor_preparing",
+  later: "counter.floor_later",
   parked: "counter.floor_parked_heading",
 } satisfies Record<CounterSection, StringKey>;
 
@@ -52,7 +54,8 @@ class TillCounterSections extends LitElement {
       }
       @media ${unsafeCSS(POS_WIDE)} {
         :host {
-          grid-template-columns: repeat(3, minmax(0, 1fr));
+          grid-auto-flow: column;
+          grid-auto-columns: minmax(0, 1fr);
           align-content: stretch;
         }
         section + section {
@@ -87,14 +90,16 @@ class TillCounterSections extends LitElement {
   @property({ attribute: false }) orders: Record<CounterSection, CounterFloorOrder[]> = {
     ready: [],
     preparing: [],
+    later: [],
     parked: [],
   };
   @property({ type: Boolean }) ordersUnread = false;
   @property({ type: Boolean }) showShapes = false;
 
   override render() {
-    return (["ready", "preparing", "parked"] as const).map((kind) => {
+    return sectionOrder.map((kind) => {
       const orders = this.orders[kind];
+      if (kind === "later" && !orders.length) return nothing;
       return html`<section aria-labelledby=${kind} ?data-empty=${orders.length === 0}>
         <h2 id=${kind}>
           ${t(headings[kind])}${this.ordersUnread ? nothing : html` <span>${orders.length}</span>`}
@@ -256,11 +261,11 @@ export class TillCounterFloor extends LitElement {
     const sections: Record<CounterSection, CounterFloorOrder[]> = {
       ready: [],
       preparing: [],
+      later: [],
       parked: [],
     };
     for (const { order, kind } of rows) sections[kind].push(order);
-    for (const kind of ["ready", "preparing", "parked"] as const)
-      sortCounterSection(sections[kind], kind);
+    for (const kind of sectionOrder) sortCounterSection(sections[kind], kind);
     // Moving a slot keeps the order's dialog and preview in the same connected widget.
     rows.sort((left, right) => left.order.id.localeCompare(right.order.id));
     const showShapes =

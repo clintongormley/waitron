@@ -8,6 +8,8 @@ export const basqueFloor = {
   "counter.floor_not_paid": "ordaindu gabe",
   "counter.floor_not_sent": "bidali gabe",
   "counter.floor_preparing": "Prestatzen",
+  "counter.floor_later": "Geroago",
+  "counter.online": "Linean",
   "counter.floor_parked_heading": "Aparkatuta",
   "find_page.order_number": "{number}. zk.",
   "order.was_numbers": "(lehen: {numbers})",

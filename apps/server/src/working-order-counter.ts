@@ -547,6 +547,7 @@ async function handOver(
 /** A counter order the counter is still waiting on: sent and neither paid nor left unpaid, or settled
  * and not handed over. */
 export interface CounterWaitingOrder {
+  collection?: { wantedAt: string; prepareAt: string; releasedAt: string | null };
   unsentLineIds?: string[];
   items: OrderPreviewItem[];
   counts: OrderStateCounts;
@@ -587,7 +588,7 @@ export interface CounterWaitingOrder {
 }
 /**
  * The venue's counter orders (no party) that are `placed` and not left unpaid, or `settled` with a
- * kitchen ticket or a released collection and no handover, oldest first.
+ * kitchen ticket or a scheduled collection and no handover, oldest first.
  */
 export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<CounterWaitingOrder[]> {
   return deps.db.withWriteLock(async () => {
@@ -605,7 +606,7 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
       union all
       select ${collectionSchedule.orderId} from ${collectionSchedule}
       cross join ${workingOrders} on ${workingOrders.id} = ${collectionSchedule.orderId}
-      where ${collectionSchedule.releasedAt} is not null and ${workingOrders.kitchenTicketed} = 0
+      where ${collectionSchedule.cancelledAt} is null and ${workingOrders.kitchenTicketed} = 0
         and ${workingOrders.collectedAt} is null and ${workingOrders.status} = 'settled' and ${atCounter}
     )`;
     const off = await readPendingOff(tx);
@@ -618,6 +619,9 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
         settledAt: workingOrders.settledAt,
         collectedAt: workingOrders.collectedAt,
         beforeRestore: workingOrders.beforeRestore,
+        wantedAt: collectionSchedule.wantedAt,
+        prepareAt: collectionSchedule.prepareAt,
+        guestName: collectionSchedule.name,
         releasedAt: collectionSchedule.releasedAt,
         readyAt: sql<
           string | null
@@ -707,7 +711,16 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
         counts,
         id: row.id,
         orderNumber: row.orderNumber,
-        label: place.billName,
+        label: row.guestName ?? place.billName,
+        ...(row.wantedAt !== null && row.prepareAt !== null
+          ? {
+              collection: {
+                wantedAt: row.wantedAt,
+                prepareAt: row.prepareAt,
+                releasedAt: row.releasedAt,
+              },
+            }
+          : {}),
         ...optional(
           "tableLabel",
           place.names.length === 0 ? undefined : partyTablesName(place.names),
