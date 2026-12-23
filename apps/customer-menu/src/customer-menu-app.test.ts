@@ -771,13 +771,17 @@ it("shows a slow availability reply while the next press is still waiting", asyn
   await expect.element(page.getByRole("button", { name: "Add Roast pepper" })).toBeVisible();
 });
 
-it("checks only on request, shows the box price and clears it on editing", async () => {
-  atPath("/_order/t/check");
+function startBasketCheck(table: string) {
+  atPath("/_order/t/" + table);
   const key = JSON.stringify(["guest-basket", location.pathname, "lunch"]);
   onTestFinished(() => {
     sessionStorage.removeItem(key);
     vi.restoreAllMocks();
   });
+}
+
+it("checks only on request, shows the box price and clears it on editing", async () => {
+  startBasketCheck("check");
   const lines = [{ key: "0", price: "7.00" }];
   const soldOut = { products: [], optionLabels: [] };
   const live = { menuVersionId: "lunch", ordering: { state: "open" }, soldOut };
@@ -813,6 +817,9 @@ it("checks only on request, shows the box price and clears it on editing", async
     JSON.parse(
       String(read.mock.calls.filter(([url]) => url === "/_order/api/check").at(-1)![1]?.body),
     );
+  quote = { lines: [], differences: [{ key: null, what: "choice" }], total: "0.00" };
+  await check.click();
+  expect(lastBody().expectedTotal).toBe("7.00");
   await check.click();
   expect(lastBody().expectedTotal).toBe("7.00");
   await page.getByRole("button", { name: "Roast pepper (1)" }).click();
@@ -827,6 +834,7 @@ it("checks only on request, shows the box price and clears it on editing", async
   await page.getByRole("button", { name: "Back to menu" }).click();
   await page.getByRole("button", { name: "Add Bread" }).click();
   await page.getByRole("button", { name: /View order/ }).click();
+  expect(root.querySelector(".order-line strong")?.textContent).toBe("Sold out");
   await check.click();
   quote = { lines: [{ key: "1", price: "6.50" }], differences: [], total: "6.50" };
   await check.click();
@@ -847,4 +855,41 @@ it("checks only on request, shows the box price and clears it on editing", async
     expect(root.textContent).toContain(words);
   }
   expect(check.query()).toBeNull();
+});
+
+it("keeps the checked prices but drops stale messages and sets late dishes aside", async () => {
+  startBasketCheck("late");
+  const members = ["Soup", "Bread", "Tea"].map((name) => ({
+    ...shareableDish,
+    counted: true,
+    name,
+    menuItemId: name,
+    productId: name,
+  }));
+  const lines = members.map((_, i) => ({ key: String(i), price: "7.00" }));
+  let quote: unknown = { lines, differences: [], total: "21.00" };
+  const soldOut = { products: [] as string[], optionLabels: [] };
+  const live = { menuVersionId: "lunch", ordering: { state: "open" }, soldOut };
+  vi.spyOn(window, "fetch").mockImplementation(async (url) =>
+    Response.json(url === "/_order/api/check" ? quote : live),
+  );
+  const order = { place: "garden", label: "Garden", pass: "visitor" };
+  const published = { ...menu, members, ordering: { edition: "lunch", maxQuantity: 4 } };
+  const main = openMenu("none", {}, published, undefined, undefined, { order });
+  const root = main.querySelector("customer-menu-page")!.shadowRoot!;
+  for (const dish of members) await page.getByRole("button", { name: "Add " + dish.name }).click();
+  await page.getByRole("button", { name: /View order/ }).click();
+  const check = page.getByRole("button", { name: "Check order" });
+  await check.click();
+  expect(root.textContent).toContain("Order checked");
+  live.soldOut.products = ["Soup"];
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.poll(() => root.textContent).toContain("€14.00");
+  expect.soft(root.textContent).not.toContain("Order checked");
+  live.soldOut.products = [];
+  quote = { lines: [], differences: ["0", "1"].map((key) => ({ what: "time_closed", key })) };
+  await check.click();
+  expect(root.querySelectorAll(".order-line[data-sold-out]")).toHaveLength(2);
+  expect(root.querySelector(".order-summary")?.textContent).toContain("€7.00");
+  expect(check.query()).toBeTruthy();
 });

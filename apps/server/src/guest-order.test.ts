@@ -224,9 +224,18 @@ it("refuses a finished service and an open kitchen past last orders", async () =
   await expect(
     check([dish()], "12.00", new Date("2026-11-19T16:00:00+01:00")),
   ).resolves.toMatchObject({ differences: [{ what: "time_closed" }] });
-  await expect(
-    check([dish()], "12.00", new Date("2026-11-19T14:50:00+01:00")),
-  ).resolves.toMatchObject({ differences: [{ what: "time_closed", key: "a" }] });
+  const time = new Date("2026-11-19T14:50:00+01:00");
+  await expect(check([dish()], "12.00", time)).resolves.toMatchObject({
+    differences: [{ what: "time_closed", key: "a" }],
+  });
+  const hake = { ...dish(), menuItemId: items.Hake, key: "c", quantity: 1 };
+  await expect(check([dish(), lunch(), hake], "42.00", time)).resolves.toMatchObject({
+    differences: [
+      { what: "time_closed", key: "a" },
+      { what: "time_closed", key: "b" },
+    ],
+  });
+  await expect(check([hake], "16.00", time)).resolves.toMatchObject({ total: "16.00" });
 });
 it("rejects stale menus, staff dishes, stale picks and incomplete sets", async () => {
   await expect(check([dish()], "12.00", at, crypto.randomUUID())).resolves.toMatchObject({

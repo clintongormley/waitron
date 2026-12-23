@@ -126,6 +126,7 @@ export class GuestBasket {
     const previousKey = this.storageKey;
     this.edition = edition;
     this.#selection = this.#draft = undefined;
+    this.#rejected.clear();
     this.#save(previousKey);
   }
 
@@ -133,11 +134,10 @@ export class GuestBasket {
   #check?: {
     what: string;
     key?: string | null;
-    total?: string;
     lines?: { key: string; price: string }[];
   };
 
-  async #verify(pass: string, body: unknown) {
+  async #verify(pass: string, ids: string[], body: unknown) {
     const current = (this.#check = { ...this.#check, what: "checking" });
     this.refresh();
     try {
@@ -149,25 +149,25 @@ export class GuestBasket {
       if (!response.ok) throw new Error();
       const quote = (await response.json()) as {
         differences: { what: string; key: string | null }[];
-        total: string;
         lines: { key: string; price: string }[];
       };
-      Object.assign(current, quote.differences[0] ?? { what: "checked", key: null }, {
-        total: quote.total,
-        lines: quote.lines,
-      });
+      if (this.#check !== current) return;
+      for (const { key, what } of quote.differences) {
+        const id = key === null ? undefined : ids[Number(key)];
+        if (id && ["sold_out", "choice", "not_on_menu", "time_closed"].includes(what))
+          this.#rejected.add(id);
+      }
+      Object.assign(current, quote.differences[0] ?? { what: "checked", key: null });
+      if (quote.lines.length) Object.assign(current, { lines: quote.lines });
     } catch {
       current.what = "failed";
     }
     if (this.#check !== current) return;
-    if (this.#check.key && ["sold_out", "choice", "not_on_menu"].includes(current.what))
-      this.#rejected.add(this.#check.key);
     this.refresh(false, this.#check.key ? undefined : current.what);
   }
 
   #save(previousKey?: string) {
     this.#check = undefined;
-    this.#rejected.clear();
     if (!this.storageKey) return;
     try {
       if (!this.#counts.size) sessionStorage.removeItem(this.storageKey);
@@ -186,6 +186,7 @@ export class GuestBasket {
   }
 
   #set(id: string, count: number, offer = id, picks: Picks = { answers: {}, extras: {} }) {
+    this.#rejected.delete(id);
     if (count) this.#counts.set(id, { offer, picks, count });
     else {
       this.#counts.delete(id);
@@ -295,18 +296,18 @@ export class GuestBasket {
     }
     const money = (amount: string) => formatMoney(amount, menu.language);
     const result = closed ? undefined : this.#check;
-    for (const key of this.#rejected) {
-      const row = lines[Number(key)];
-      if (row && !unavailableLines.has(row.id)) unavailableLines.set(row.id, []);
-    }
+    for (const id of this.#rejected) if (!unavailableLines.has(id)) unavailableLines.set(id, []);
     const availableLines = lines.filter(({ id }) => !unavailableLines.has(id));
     const prices = new Map(result?.lines?.map(({ key, price }) => [key, decimal(price)]));
     const price = (line: (typeof lines)[number]) =>
       prices.get(String(lines.indexOf(line))) ?? line.amount;
+    const sameBasket =
+      prices.size === availableLines.length &&
+      availableLines.every((line) => prices.has(String(lines.indexOf(line))));
     const expectedTotal = toScale(sumDecimals(availableLines.map(price)), 2);
     const total = money(expectedTotal);
     const message =
-      result?.what === "price"
+      sameBasket && result?.what === "price"
         ? text.priceChanged!.replace("{price}", total)
         : result?.what === "failed"
           ? text.checkFailed
@@ -717,19 +718,23 @@ export class GuestBasket {
         ${
           pass && !closed && availableLines.length
             ? html`<wt-foot-button-bar class="order-bar" lang=${language}>
-                ${result?.what === "checked" ? html`<wt-notice slot="message" duration="0">${text.orderChecked}</wt-notice>` : formMessage(message ?? "", "message")}
+                ${sameBasket && result?.what === "checked" ? html`<wt-notice slot="message" duration="0">${text.orderChecked}</wt-notice>` : formMessage(message ?? "", "message")}
                 <wt-button
                   variant="primary"
                   ?loading=${result?.what === "checking"}
                   @click=${() =>
-                    this.#verify(pass, {
-                      menuVersionId: this.edition,
-                      expectedTotal,
-                      dishes: availableLines.map((line) => ({
-                        ...line.selection,
-                        key: String(lines.indexOf(line)),
-                      })),
-                    })}
+                    this.#verify(
+                      pass,
+                      lines.map(({ id }) => id),
+                      {
+                        menuVersionId: this.edition,
+                        expectedTotal,
+                        dishes: availableLines.map((line) => ({
+                          ...line.selection,
+                          key: String(lines.indexOf(line)),
+                        })),
+                      },
+                    )}
                   >${text.checkOrder}</wt-button
                 >
               </wt-foot-button-bar>`

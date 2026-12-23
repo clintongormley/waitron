@@ -191,15 +191,19 @@ export async function checkGuestBasket(
         );
         const key =
           matching.length === 1 ? matching[0]!.key : lines.length === 1 ? lines[0]!.key : null;
-        if (
-          [
-            "service_zone.closed",
-            "menu_period.ended",
-            "menu_period.last_orders",
-            "menu_period.not_running",
-          ].includes(error.code)
-        )
-          return refused("time_closed", error.code === "service_zone.closed" ? null : key);
+        if (error.code === "service_zone.closed" || error.code === "menu_period.not_running")
+          return refused("time_closed");
+        if (error.code === "menu_period.ended" || error.code === "menu_period.last_orders") {
+          if (!matching.length) return refused("choice");
+          return {
+            ...refused("time_closed"),
+            differences: matching.map(({ key }) => ({
+              key,
+              what: "time_closed" as const,
+              now: null,
+            })),
+          };
+        }
         if (error.code === "product.unavailable") return refused("sold_out", key);
         if (
           error.code === "product.variant_required" ||
