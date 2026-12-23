@@ -127,7 +127,12 @@ function pageHits(tx: Transaction, query: SQL, page: number, email?: string) {
             select latest from (
               select counterparty_tax_id as number, counterparty_identifier_type as kind,
                 counterparty_identifier_country_code as country, max(issued_at) as latest
-              from sales where counterparty_tax_id is not null group by 1, 2, 3
+              from sales where counterparty_tax_id in (
+                select linked.counterparty_tax_id from customer_search f
+                join invoice_deliveries sent on sent.id=f.source_id
+                join sales linked on linked.id=sent.sale_id
+                where ${query} and f.kind='delivery' and f.email=${email} collate nocase
+              ) group by 1, 2, 3
             ) as customer where customer.number=s.counterparty_tax_id
               and customer.kind is s.counterparty_identifier_type
               and customer.country is s.counterparty_identifier_country_code
@@ -186,8 +191,8 @@ function customerQuery(text: string) {
   return sql`${candidates} and (
     not exists (select 1 from json_each(${JSON.stringify(short)}) word
       where waitron_search_rank(word.value, f.name) is null)
-    or exists (select 1 from customer_search where rowid=f.rowid
-      and customer_search match ${terms.join(" OR ")}))`;
+    or f.rowid in (select rowid from customer_search
+      where customer_search match ${terms.join(" OR ")}))`;
 }
 
 export async function customerPage(tx: Transaction, input: string, page = 0) {
