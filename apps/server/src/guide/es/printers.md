@@ -140,7 +140,7 @@ dispositivos e impresoras**. Al eliminar una impresora del local se quita esa el
 Un departamento puede tener su propia impresora de tickets. En **Departamentos y zonas**, abre el departamento,
 elige la pestaña **Recibos** y rellena **Impresora de tickets**. Si no tiene una propia, usa la del local.
 Waitron imprime ahí los tickets del departamento cuando emite una cuenta al terminar el día de trabajo, o
-cuando eliges **Cerrar sin cobrar** en un dispositivo que no puede imprimir tickets. **Aplazar el pago** no usa
+cuando eliges **Cerrar sin cobrar** o **Dar por pagado** en un dispositivo que no puede imprimir tickets. **Aplazar el pago** no usa
 esta impresora.
 
 ## Cola de impresión {#print-queue}

@@ -156,7 +156,7 @@ del local, esta tria es treu.
 Un departament pot tindre la seua pròpia impressora de tiquets. En **Departaments i zones**, obri el departament,
 tria la pestanya **Tiquets** i ompli **Impressora de tiquets**. Si no en té cap de pròpia, usa la del local.
 Waitron hi imprimix els tiquets del departament quan emet un compte al final de la jornada, o quan
-tries **Tanca sense cobrar** en un dispositiu que no pot imprimir tiquets. **Ajorna el pagament** no usa
+tries **Tanca sense cobrar** o **Dona per pagat** en un dispositiu que no pot imprimir tiquets. **Ajorna el pagament** no usa
 esta impressora.
 
 ## Cua d’impressió {#print-queue}

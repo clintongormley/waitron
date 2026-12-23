@@ -11,8 +11,7 @@ import { readTransactionReceipt } from "./transaction-receipt.js";
 import type { DevicePrinter, InvoicePrinter } from "./receipt-print.js";
 
 /**
- * Queues filed receipt `saleId`'s original on `printer`, the venue's or the one staff chose, which
- * never opens a drawer, the job waiting while it is switched off; records it as not delivered when
+ * Queues filed receipt `saleId`'s original on `printer`, which never opens a drawer, the job waiting while it is switched off; records it as not delivered when
  * there is none, or nothing was queued.
  */
 export async function printOnVenueReceiptPrinter(

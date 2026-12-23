@@ -131,7 +131,7 @@ Deleting a venue printer clears that choice.
 A department can have its own receipt printer. In **Departments and zones**, open the department, choose
 its **Receipts** tab and set **Receipt printer**. A department without one uses the venue's.
 Waitron prints a department's receipts there when it issues a bill at day end, or when you choose
-**Close without paying** on a device that cannot print receipts. **Defer payment** does not use this printer.
+**Close without paying** or **Count as paid** on a device that cannot print receipts. **Defer payment** does not use this printer.
 
 ## Print queue {#print-queue}
 

@@ -149,7 +149,7 @@ Precisas **Xestiona dispositivos e impresoras**. Se eliminas unha impresora do l
 Un departamento pode ter a súa propia impresora de tíckets. En **Departamentos e zonas**, abre o departamento,
 escolle a lapela **Tíckets** e enche **Impresora de tíckets**. Se non ten unha propia, usa a do local.
 Waitron imprime aí os tíckets do departamento cando emite unha conta ao rematar o día de actividade, ou
-cando escolles **Pecha sen cobrar** nun dispositivo que non pode imprimir tíckets. **Adía o pagamento** non usa
+cando escolles **Pecha sen cobrar** ou **Dar por pagado** nun dispositivo que non pode imprimir tíckets. **Adía o pagamento** non usa
 esta impresora.
 
 ## Cola de impresión {#print-queue}

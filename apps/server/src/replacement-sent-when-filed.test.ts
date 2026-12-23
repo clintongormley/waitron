@@ -655,7 +655,7 @@ describe("the printer a receipt's replacement prints on", () => {
     expect(await replace(saleId)).toEqual(listed);
   });
 
-  it("is none, so it is listed, when it is switched off and no till issued the receipt", async () => {
+  it("is none, so it is listed, when it is switched off, no till issued the receipt and its department has none", async () => {
     const saleId = await receipt();
     const x = await newPrinter();
     await printJob(saleId, x, "done");
