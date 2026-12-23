@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { readVenueClock, taxpayer } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { createProduct } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { payments } from "@waitron/payments";
+import { liftPaymentGuard } from "@waitron/payments/src/testing/lift-payment-guard.js";
 import { readBillBalance } from "./bill-balance.js";
 import { readBillEditState } from "./bill-editing.js";
 import { parseTransactionsQuery } from "./find-bill-query.js";
@@ -25,7 +27,7 @@ import {
 import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
 import { chooseFullInvoice } from "./testing/full-invoice-give-back.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
-import { closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
+import { closeBillOnNextDay, managementPayments } from "./testing/later-sale-date-fixture.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import * as fixture from "./testing/split-after-print-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -191,7 +193,7 @@ const overpaidRows = parseTransactionsQuery(
 
 /** What Find a bill, the alert and Sales & takings each say of the bill now, and the till's own
  * figure for it. */
-function shown(billId: string) {
+function shown(billId: string, day = OPENED) {
   return inTx(venue, async (tx) => {
     const now = new Date();
     const found = (await readFindTransactions(tx, overpaidRows)).rows.filter(
@@ -204,7 +206,7 @@ function shown(billId: string) {
     const [{ orderNumber }] = venue.db.all<{ orderNumber: number }>(
       sql`select order_number as orderNumber from working_orders where id = ${billId}`,
     );
-    const report = await overpaidReport(tx, await readVenueClock(tx), OPENED);
+    const report = await overpaidReport(tx, await readVenueClock(tx), day);
     return {
       findABill: found.map((row) => [row.amount, row.businessDay, row.dayClosed ?? false]),
       alerts: alerted.filter((id) => id === billId).length,
@@ -214,8 +216,8 @@ function shown(billId: string) {
   });
 }
 const nowhere = (till = "0.00") => ({ findABill: [], alerts: 0, sales: [], till });
-const everywhere = (amount: string, dayClosed = false) => ({
-  findABill: [[amount, OPENED, dayClosed]],
+const everywhere = (amount: string, dayClosed = false, day = OPENED) => ({
+  findABill: [[amount, day, dayClosed]],
   alerts: 1,
   sales: [amount],
   till: amount,
@@ -249,6 +251,76 @@ it.each<[string, () => Promise<PaidBill>, string, "refund" | "keep"]>([
     expect(await shown(billId)).toEqual(nowhere());
   },
 );
+
+/** The card with no answer that is paying for a dish of this bill apart. */
+function waitingCard(billId: string) {
+  const [card] = venue.db.all<{ id: string; itemsBill: string; submissionId: string }>(sql`
+    select bp.id, wo.id as itemsBill, bp.submission_id as submissionId from bill_payments bp
+    join working_orders wo on wo.id = bp.working_order_id
+    where wo.items_paid_from = ${billId} and bp.state = 'pending'`);
+  return card!;
+}
+
+it.each([
+  ["taken", { outcome: "captured" }, "received", everywhere("9.00")],
+  ["not taken", { outcome: "failed", cancelledAtProvider: true }, "not_charged", nowhere()],
+] as const)(
+  "lists nothing while the card paying for its dish apart has no answer, then as the card was %s",
+  async (_name, answer, outcome, after) => {
+    venue.card.stallNextCollect();
+    const { billId } = await hakePaidApart();
+    nextDay();
+    expect(await shown(billId)).toEqual(nowhere("9.00"));
+    const { id } = waitingCard(billId);
+    venue.card.scriptAbandonedAttempt(answer);
+    const manager = await managementPayments(venue, new Date().toISOString());
+    const resolved = await manager(`/management-api/payments/bill-payments/${id}/resolve`);
+    expect(resolved).toMatchObject({ status: 200, json: { outcome } });
+    expect(await shown(billId)).toEqual(after);
+  },
+);
+
+it("lists a bill once staff count the card paying for its dish apart as paid", async () => {
+  venue.card.stallNextCollect();
+  const { billId } = await hakePaidApart();
+  const { id, itemsBill, submissionId } = waitingCard(billId);
+  // The test reader is neither provider whose waiting card staff may count as paid.
+  await liftPaymentGuard(venue.db, () =>
+    venue.db
+      .update(payments)
+      .set({ provider: "sumup", readerDispatchedAt: new Date().toISOString() })
+      .where(eq(payments.billPaymentId, id)),
+  );
+  nextDay();
+  expect(await shown(billId)).toEqual(nowhere("9.00"));
+  const path = `/api/working-orders/${itemsBill}/payments/${submissionId}/count-paid`;
+  const counted = await send(venue.app, venue.cookie, "POST", path);
+  expect(counted).toMatchObject({ status: 200, json: { outcome: "count-paid" } });
+  expect(waitingCard(billId)).toMatchObject({ id });
+  expect(await shown(billId)).toEqual(everywhere("9.00"));
+});
+
+it("lists a bill opened exactly when the business day turns only from the next turn", async () => {
+  const turn = "2027-01-13T04:00:00.000Z";
+  at(turn);
+  const { billId } = await hakePaidApart();
+  expect(
+    venue.db.all(sql`select trusted_opened_at as opened from working_orders where id = ${billId}`),
+  ).toEqual([{ opened: turn }]);
+  nextDay();
+  expect(await shown(billId, "2027-01-13")).toEqual(nowhere("9.00"));
+  at("2027-01-14T04:00:00.000Z");
+  expect(await shown(billId, "2027-01-13")).toEqual(everywhere("9.00", false, "2027-01-13"));
+});
+
+it("dates a bill paid, reopened and overpaid on the next day by the day it was opened", async () => {
+  const { tabId: billId } = await seatedWith(venue, "Soup", "Hake");
+  nextDay();
+  await takeContribution(venue, billId, "21.00");
+  expectOk(await fixture.reopenInPlace(venue, billId));
+  await cancelDish(billId, 1);
+  expect(await shown(billId)).toEqual(everywhere("6.00"));
+});
 
 it("offers no more than the €9.00 extra across two payments, and lists what a part refund leaves", async () => {
   const { billId, payments } = await hakePaidApart({ amounts: ["10.00", "5.00"] });
@@ -303,8 +375,18 @@ it("lists money the day close set aside once, before and after the bill is reope
   expect(await shown(billId)).toEqual(everywhere("5.00", true));
   nextDay();
   expect(await shown(billId)).toEqual(everywhere("5.00", true));
+  const listedAt = () =>
+    inTx(venue, async (tx) =>
+      (await readFindTransactions(tx, overpaidRows)).rows.flatMap((row) =>
+        row.workingOrderId === billId ? [row.issuedAt] : [],
+      ),
+    );
+  // The last moment of the day it was opened, which Find a bill's date filters read.
+  const dayEnd = ["2027-01-13T03:59:59.999Z"];
+  expect(await listedAt()).toEqual(dayEnd);
   expectOk(await fixture.reopenInPlace(venue, billId, adminPin()));
   expect(await shown(billId)).toEqual(everywhere("5.00", true));
+  expect(await listedAt()).toEqual(dayEnd);
 });
 
 it("says the day close closed a bill it issued no receipt for", async () => {

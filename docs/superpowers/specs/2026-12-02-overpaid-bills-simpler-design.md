@@ -2,7 +2,7 @@
 
 > 22 December 2026 · The [A2256-BOX plan](../plans/2026-12-22-a2256-box.md) changes the newest-first allocation below for Keep and day close. The watcher chose the newest payment that can cover the whole amount, otherwise the largest payments first.
 
-> 23 December 2026 · Sections 6 and 9 describe the list, the alert and the report for bills the day close closed. They now also include a bill that has its receipt and is still open, from the business day after it was opened. Its row says only "Not decided", and its window does not say the day close issued the receipt.
+> 23 December 2026 · Sections 6 and 9 describe the list, the alert and the report for bills the day close closed. They now also include a bill that has its receipt and is still open, from the business day after it was opened, dated by the business day it was opened. A bill is left out while a card payment for one of its dishes, on a bill of its own, has no answer, unless staff counted that card as paid. An open bill's row says "Not decided" and its window "receipt" with the number, unless the day close issued its receipt: then the row says "Not decided, closed at the end of the day" and the window says the receipt was issued when the day closed, although the bill is open.
 
 Status: approved by the owner, 2 December 2026 ("Y", after reading it and the list of the writer's
 calls). It replaces parts of [the 24 November design](2026-11-24-overpaid-open-bills-design.md), as

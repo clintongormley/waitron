@@ -11,7 +11,8 @@ import { sql } from "drizzle-orm";
 import type { Transaction } from "@waitron/db";
 
 /** What each unsettled bill that has its receipt was paid over what it owes, in cents, from the
- * business day after the one it was opened on; money a day close set aside counts at once. */
+ * business day after the one it was opened on; money a day close set aside counts at once. Left out
+ * while a card pays for its dishes on another open bill: if that fails, they come back to this one. */
 export async function openExcess(tx: Transaction, clock: BusinessDayClock, now: Date) {
   const dayStartedAt = businessDayBounds(clock, businessDayAt(clock, now)).startAt;
   const { rows } = await tx.execute<{ bill: string }>(sql`
@@ -19,7 +20,10 @@ export async function openExcess(tx: Transaction, clock: BusinessDayClock, now: 
     where wo.status in ('open', 'placed') and wo.before_restore = 0
       and exists (select 1 from bill_payments bp
         where bp.working_order_id = wo.id and bp.state = 'received'
-          and (bp.held > 0 or wo.trusted_opened_at < ${dayStartedAt}))`);
+          and (bp.held > 0 or wo.trusted_opened_at < ${dayStartedAt}))
+      and not exists (select 1 from working_orders items
+        join bill_payments ip on ip.working_order_id = items.id and ip.state = 'pending'
+        where items.items_paid_from = wo.id and items.status = 'open')`);
   const money = await reopenedBillMoney(
     tx,
     rows.map(({ bill }) => bill),
@@ -29,7 +33,8 @@ export async function openExcess(tx: Transaction, clock: BusinessDayClock, now: 
 
 export function overpaidRelation(open: string) {
   return sql`
-    select wo.id as bill, coalesce(wo.settled_at, br.settled_at_before, wo.trusted_opened_at) as closed, s.source,
+    select wo.id as bill, coalesce(wo.settled_at, case when exists(select 1 from bill_payments
+        where working_order_id = wo.id and held > 0) then br.settled_at_before end, wo.trusted_opened_at) as closed, s.source,
       case when wo.status = 'settled' then ${undecidedCentsSql(sql`s.id`, sql`wo.id`)}
         else (select value ->> 'cents' from json_each(${open}) where value ->> 'id' = wo.id) end as cents
     from (select working_order_id from bill_payments where held > 0 and state = 'received'
