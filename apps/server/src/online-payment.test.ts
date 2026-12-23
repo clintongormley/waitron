@@ -1454,3 +1454,46 @@ it("lets a stopped collection retry and holds that unsettled payment at the orig
   await inTx(venue, (tx) => abandonExpiredOrders(tx, new Date(deadline)));
   expect(await orderState(workingOrderId)).toBe("open");
 });
+
+it("counts ten minutes from clock confirmation when the original clock was wrong", async () => {
+  const { deadline, workingOrderId } = await scheduledOrder();
+  const confirm = (at: string | null) =>
+    inTx(venue, (tx) =>
+      tx
+        .update(workingOrders)
+        .set({ trustedOpenedAt: at })
+        .where(eq(workingOrders.id, workingOrderId)),
+    );
+  const sweep = (at: number) => inTx(venue, (tx) => abandonExpiredOrders(tx, new Date(at)));
+  await confirm(null);
+  await sweep(deadline);
+  expect(await orderState(workingOrderId)).toBe("open");
+  await confirm(new Date(deadline).toISOString());
+  await sweep(deadline + 599999);
+  expect(await orderState(workingOrderId)).toBe("open");
+  await sweep(deadline + 600000);
+  expect(await orderState(workingOrderId)).toBe("abandoned");
+});
+
+it("keeps a copied collection unanswered when the original box may have taken payment", async () => {
+  const { deadline, workingOrderId } = await scheduledOrder();
+  await inTx(venue, (tx) =>
+    tx
+      .update(workingOrders)
+      .set({ beforeRestore: true })
+      .where(eq(workingOrders.id, workingOrderId)),
+  );
+  await inTx(venue, (tx) => abandonExpiredOrders(tx, new Date(deadline)));
+  expect(await orderState(workingOrderId)).toBe("open");
+});
+
+it("refuses a first payment when correcting a fast clock moved opening back ten minutes", async () => {
+  const { reserve, workingOrderId, deadline } = await scheduledOrder();
+  await inTx(venue, (tx) =>
+    tx
+      .update(workingOrders)
+      .set({ trustedOpenedAt: new Date(deadline - 1200000).toISOString() })
+      .where(eq(workingOrders.id, workingOrderId)),
+  );
+  await expect(reserve()).rejects.toMatchObject({ code: "working_order.not_open" });
+});

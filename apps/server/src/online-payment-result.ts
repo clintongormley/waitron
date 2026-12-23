@@ -129,14 +129,10 @@ function scheduled(db: Database | Transaction) {
   );
 }
 
-function holdCutoff(now: Date) {
-  return new Date(now.getTime() - HOLD_MS).toISOString();
-}
-
 function paymentDue(db: Database | Transaction, now: Date) {
-  const cutoff = holdCutoff(now);
+  const cutoff = new Date(now.getTime() - HOLD_MS).toISOString();
   return or(
-    and(lte(workingOrders.openedAt, cutoff), scheduled(db)),
+    and(lte(workingOrders.trustedOpenedAt, cutoff), scheduled(db)),
     and(
       not(scheduled(db)),
       exists(
@@ -289,10 +285,7 @@ export async function releaseCheckout(tx: Transaction, release: CheckoutRelease,
   if (failed.cancelRequestedAt)
     await abandonOrAlert(
       tx,
-      and(
-        eq(workingOrders.id, failed.workingOrderId),
-        or(not(scheduled(tx)), lte(workingOrders.openedAt, holdCutoff(now))),
-      )!,
+      and(eq(workingOrders.id, failed.workingOrderId), not(scheduled(tx)))!,
       now,
     );
 }
@@ -326,6 +319,7 @@ export async function abandonExpiredOrders(tx: Transaction, now: Date) {
   await abandonOrAlert(
     tx,
     and(
+      eq(workingOrders.beforeRestore, false),
       paymentDue(tx, now),
       notExists(
         tx

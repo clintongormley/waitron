@@ -290,6 +290,7 @@ by 30€, so the next person doesn't take the 20€ of tip and use it to pay the
 - **An unfinished payment is cancelled at SumUp after 10 minutes**, or when the customer goes back. Its time, dishes or bill are released only
   once SumUp has accepted the cancellation or says the page has expired. If it ever turns out that money arrived for something already released, it is refunded
   automatically and a manager is told.
+- **Collection clarification (23 December 2026, §5 and the ordering contract).** Once SumUp confirms cancellation, you can retry payment for the same collection time until the original ten minutes end.
 - **SumUp refuses to cancel while the customer is at their bank's check**, and that payment can still go through
   ([trial of 22 December](../../research/2026-12-22-sumup-hosted-checkout-trial.md)). So the hold can last longer than 10 minutes, and the box keeps asking until
   SumUp gives a final answer.
