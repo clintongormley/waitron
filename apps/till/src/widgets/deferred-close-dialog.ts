@@ -82,7 +82,7 @@ export class TillDeferredCloseDialog extends LitElement {
 
   /** A confirm has been sent and not yet answered: the app's `busy` may not have arrived yet. */
   #sent = false;
-  @property({ attribute: false }) offer?: { mayPrint: boolean; saved?: string; missing: boolean };
+  @property({ attribute: false }) offer?: { mayPrint: boolean; saved?: string };
   @state() private address?: string;
   @state() private email?: boolean;
   @state() private invalid = false;
@@ -116,7 +116,7 @@ export class TillDeferredCloseDialog extends LitElement {
         },
         onEmail: ({ detail }) => {
           this.address = detail.value;
-          this.invalid = false;
+          this.invalid &&= this.#invalidEmail;
         },
       })}
     </div>`;
@@ -135,10 +135,14 @@ export class TillDeferredCloseDialog extends LitElement {
     );
   }
 
+  get #invalidEmail() {
+    const email = this.deliveryEmail;
+    return email !== undefined && (email !== "" || !!this.offer?.mayPrint) && !isValidEmail(email);
+  }
+
   #confirm(): void {
     if (!this.open || this.busy || this.#sent || this.bill === null) return;
-    const email = this.deliveryEmail;
-    if (email !== undefined && (email || this.offer?.mayPrint) && !isValidEmail(email)) {
+    if (this.#invalidEmail) {
       this.invalid = true;
       this.shadowRoot?.querySelector("wt-input")?.focus();
       return;
@@ -200,11 +204,7 @@ export class TillDeferredCloseDialog extends LitElement {
         </p>
         ${this.#choice()}
       </div>
-      <wt-form-actions
-        slot="footer"
-        ?stacked=${this.#phone.matches}
-        .error=${this.refusal || (this.offer?.missing && this.deliveryEmail === undefined ? t("paid.receipt_no_printer") : "")}
-      >
+      <wt-form-actions slot="footer" ?stacked=${this.#phone.matches} .error=${this.refusal}>
         <wt-button
           slot="cancel"
           variant="secondary"
@@ -219,7 +219,7 @@ export class TillDeferredCloseDialog extends LitElement {
           data-deferred-close-confirm
           ${ignoreEarlyPress()}
           .loading=${this.busy}
-          .disabled=${this.busy}
+          .disabled=${this.busy || this.invalid}
           @click=${() => this.#confirm()}
         >
           ${t(bill?.issued === true ? "deferred_close.close" : "deferred_close.issue_and_close")}

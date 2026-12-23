@@ -294,10 +294,7 @@ it.each([true, false])(
       );
       return;
     }
-    expect(root.querySelector("wt-form-actions")).toHaveProperty(
-      "error",
-      t("paid.receipt_no_printer"),
-    );
+    expect(root.querySelector("wt-form-actions")).toHaveProperty("error", "");
     await userEvent.click(email!);
     await userEvent.fill(
       root.querySelector('wt-input[name="email"]')!.shadowRoot!.querySelector("input")!,

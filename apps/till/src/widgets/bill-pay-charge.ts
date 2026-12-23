@@ -749,7 +749,10 @@ export class BillPayCharge {
       collecting: this.pay.busy && waitsForCard && !readerStopPending(this.pay.readerStop),
       showTip: this.pay.tipsEnabled && cash === null,
       busy: this.pay.busy,
-      disabled: this.pay.busy || this.heldForEquipment(onReader),
+      disabled:
+        this.pay.busy ||
+        this.heldForEquipment(onReader) ||
+        (ownReceiptAsked && !this.pay.confirmationLocked && this.pay.delivery.blocked),
       returnToCollection: this.pay.confirmationLocked ? this.pay.returnToCollection : undefined,
       confirmationLocked: this.pay.confirmationLocked,
       declined: this.opts.shownRefusal()?.code === "declined",

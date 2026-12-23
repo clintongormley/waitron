@@ -340,7 +340,6 @@ export class TillDeferredClose {
       this.#offer = {
         printer,
         mayPrint: print.mayPrint || assigned,
-        missing: print.missing && !assigned,
         saved: saved?.medium === "email" ? saved.recipient : undefined,
       };
       this.options.redraw();

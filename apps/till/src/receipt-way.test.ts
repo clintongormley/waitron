@@ -889,6 +889,9 @@ it("checks an address chosen for a separate receipt at confirmation", async () =
   await userEvent.fill(address(root)!.shadowRoot!.querySelector("input")!, "guest-without-at");
   await press(el, "[data-pay-confirm]");
   expect(address(root)?.shadowRoot?.textContent).toContain("Enter an email address");
+  expect(inDialog(el, "[data-pay-confirm]")?.disabled).toBe(true);
+  await userEvent.fill(address(root)!.shadowRoot!.querySelector("input")!, "guest@example.org");
+  expect(inDialog(el, "[data-pay-confirm]")?.disabled).toBe(false);
   expect(takeBillPayment).not.toHaveBeenCalled();
 
   const sheet = dialog(el)!;

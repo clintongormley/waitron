@@ -1819,10 +1819,14 @@ it.each(["receipt", "invoice", "lost save"])(
     await userEvent.click(email!);
     await confirm(el);
     expect(api.closeDeferred).not.toHaveBeenCalled();
-    await userEvent.fill(
-      root.querySelector('wt-input[name="email"]')!.shadowRoot!.querySelector("input")!,
-      "ana@example.org",
-    );
+    const input = root.querySelector('wt-input[name="email"]')!;
+    const submit = root.querySelector("[data-deferred-close-confirm]");
+    expect(submit).toHaveProperty("disabled", true);
+    await userEvent.fill(input.shadowRoot!.querySelector("input")!, "ana");
+    expect(input).toHaveProperty("error", t("invoice.email_invalid"));
+    expect(submit).toHaveProperty("disabled", true);
+    await userEvent.fill(input.shadowRoot!.querySelector("input")!, "ana@example.org");
+    expect(submit).toHaveProperty("disabled", false);
     if (kind === "lost save") {
       const reads = vi.mocked(api.retrieveWorkingOrder).mock.calls.length;
       vi.mocked(api.setOrderInvoiceChoice).mockRejectedValueOnce(new TypeError("Failed to fetch"));
