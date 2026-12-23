@@ -36,6 +36,7 @@ export function settledBillSteps(venueOf: () => BillVenue) {
       tip?: string;
       overpaid?: true;
       withoutPin?: true;
+      receipt?: unknown;
       app?: BillVenue["app"];
     } = {},
   ) {

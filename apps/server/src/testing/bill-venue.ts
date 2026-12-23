@@ -542,6 +542,7 @@ export function refundAsManager(
     tip?: string;
     overpaid?: true;
     withoutPin?: true;
+    receipt?: unknown;
   } = {},
 ): Promise<Answer> {
   return send(
@@ -556,6 +557,7 @@ export function refundAsManager(
       reason: "Extra",
       ...(more.overpaid ? { overpaid: true } : {}),
       ...(more.withoutPin ? {} : { override: { personId: venue.adminId, pin: "1234" } }),
+      ...(more.receipt === undefined ? {} : { receipt: more.receipt }),
     },
   );
 }

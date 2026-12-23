@@ -10,6 +10,9 @@ export interface FiscalRuntimeContext {
 export interface RequestEffects {
   sendingDeviceId?: string;
   madeHereSink?: Set<string>;
+  /** How staff chose to send the corrected receipt closing `billId` files: the address, or null to
+   * print it. Another bill closed in the same request keeps its own way. */
+  receiptWay?: { billId: string; email: string | null };
 }
 
 export interface TradingContext extends NodeIdentityConfig, FiscalRuntimeContext, RequestEffects {

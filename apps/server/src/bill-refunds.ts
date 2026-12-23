@@ -39,6 +39,7 @@ import {
   resumeBillCardRefund,
   resumeTenderRefund,
 } from "./tender-refund-sends.js";
+import { readRefundReceipt, type RefundReceipt } from "./refund-receipt-way.js";
 import { refundParentOf, type RefundParent } from "./refund-parent.js";
 import { asBillRefundRefusal } from "./settled-bill-payable.js";
 import { carryNewTenderRefund } from "./tender-refund-completion.js";
@@ -89,6 +90,8 @@ export interface BillRefundRequest {
 export interface BillRefundResult {
   refund: BillRefundView;
   balance: BillBalance;
+  /** What was done with the corrected receipt, when this refund closed the reopened bill. */
+  receipt?: RefundReceipt;
 }
 
 /** The card provider a bill payment was charged through, by its `payments.provider`; undefined when
@@ -155,10 +158,12 @@ async function resultOf(
   { workingOrderId, paymentId }: { workingOrderId: string; paymentId: string },
   now: Date,
   originalMethod?: "cash" | "card",
-) {
+): Promise<BillRefundResult> {
+  const receipt = await readRefundReceipt(tx, workingOrderId, refund.completedAt);
   return {
     refund: toRefundView({ ...refund, paymentId }, originalMethod),
     balance: await readBillBalance(tx, workingOrderId, { now }),
+    ...(receipt === undefined ? {} : { receipt }),
   };
 }
 

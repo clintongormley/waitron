@@ -53,6 +53,7 @@ import {
   refundProvidersOf,
   refundTender,
 } from "./bill-refunds.js";
+import { parseRefundReceiptWay } from "./refund-receipt-way.js";
 import { keepOverpaidAsTip } from "./bill-overpaid.js";
 import { takeOffBookingAdvance } from "./booking-advance-take-off.js";
 import { overrideToCheck, withCheck, withPinCheckAhead } from "./pin-check-ahead.js";
@@ -962,7 +963,10 @@ export function mountBillPaymentsApi(
       assertTakesTender(session.device, body.cashInstead === true ? "cash" : refundTender(paid));
       await assertRequestDevice(deps, c, session);
       const refund = parseRefund(body);
-      const saleCfg = sendingCfg(cfg, c, session.device);
+      const saleCfg = {
+        ...sendingCfg(cfg, c, session.device),
+        ...parseRefundReceiptWay(id, body.receipt),
+      };
       return c.json(
         await refundPayment(
           {
