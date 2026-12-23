@@ -612,7 +612,7 @@ describe("till-app: Pay for items on a printed full invoice", () => {
     await flush(el);
     const warning = inDialog(el, "[data-pay-own-bill]");
     expect(text(warning)).toBe(
-      "This cancels the invoice to Example Trading SL and reopens the bill.",
+      "This corrects the invoice to Example Trading SL and reopens the bill.",
     );
     expect(warning!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
       inDialog(el, "[data-items-review]")!.getBoundingClientRect().bottom,
