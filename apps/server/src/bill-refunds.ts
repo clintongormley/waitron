@@ -41,6 +41,7 @@ import { completeRefundReservation, refuseUntilRefundable } from "./tender-refun
 import { billCardRefundRemaining } from "./tender-refund-balance.js";
 import {
   assertRefundReplay,
+  correctionOfLeg,
   insertRefundReservation,
   refundAmountsFit,
   refundPrint,
@@ -219,6 +220,13 @@ async function readRefundSubject(
   );
   const earlier = await findSubmission(tx, workingOrderId, req.submissionId);
   const parent = earlier.refund?.tenderId == null ? undefined : await refundParentOf(tx, paymentId);
+  const advanceCorrectionId =
+    req.overpaid &&
+    found?.advanceSaleId != null &&
+    earlier.refund?.state === "completed" &&
+    earlier.refund.saleId === found.advanceSaleId
+      ? await correctionOfLeg(tx, earlier.refund.id)
+      : undefined;
   if (parent?.kind === "tender") {
     const printWith = (reason: string) =>
       refundPrint({
@@ -227,6 +235,7 @@ async function readRefundSubject(
         appliedAmount: decimalToCents(decimal(req.appliedAmount)),
         tipAmount: decimalToCents(decimal(req.tipAmount)),
         reason: reason.trim(),
+        ...(advanceCorrectionId === undefined ? {} : { invoiceCorrectionId: advanceCorrectionId }),
         manualConfirmed: req.manualConfirmed === true,
         ...(cashInstead ? { cashInstead: true as const } : {}),
       });
@@ -250,7 +259,7 @@ async function readRefundSubject(
           payment.receivedAt !== null && (await receivedOnEarlierDay(tx, payment.receivedAt, at)),
           decimalToCents(decimal(req.tipAmount)) > 0,
         )[cashInstead || payment.method === "cash" ? "inCash" : "toCard"];
-  return { found, provided, print, earlier, permission };
+  return { found, provided, print, earlier, permission, advanceCorrectionId };
 }
 
 /**
@@ -305,14 +314,8 @@ export async function refundPayment(
           sessionId: operator.sessionId,
         });
         const reading = deps.clock.now();
-        const { found, provided, print, earlier, permission } = await readRefundSubject(
-          tx,
-          workingOrderId,
-          paymentId,
-          req,
-          reading.instant,
-          cfg.locale,
-        );
+        const { found, provided, print, earlier, permission, advanceCorrectionId } =
+          await readRefundSubject(tx, workingOrderId, paymentId, req, reading.instant, cfg.locale);
         if (found === undefined || permission === undefined)
           throw new AppError("bill.payment_not_found", { paymentId });
         const { payment, advanceSaleId } = found;
@@ -329,7 +332,7 @@ export async function refundPayment(
             );
         if (!movesMoney(payment.method))
           return refuseAdvanceRefund(tx, advanceSaleId!, "bill.refund_of_advance", { paymentId });
-        if (advanceSaleId !== null)
+        if (advanceSaleId !== null && advanceCorrectionId === undefined)
           await refuseAdvanceRefund(tx, advanceSaleId, "bill.refund_of_advance", { paymentId });
 
         if (earlier.refund !== undefined) {

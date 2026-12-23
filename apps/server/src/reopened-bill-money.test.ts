@@ -17,6 +17,7 @@ import { decimal } from "@waitron/shared";
 import { readBillBalance } from "./bill-balance.js";
 import { readBillEditState } from "./bill-editing.js";
 import { reopenedBillMoney } from "./reopened-bill-money.js";
+import { refundPrint } from "./tender-refund-reservation.js";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
 import {
   fiscalRecordCount,
@@ -407,7 +408,15 @@ describe("the money on a reopened bill", () => {
         saleId,
         tenderId,
         submissionId: randomUUID(),
-        fingerprint: "refund",
+        fingerprint: refundPrint({
+          saleId,
+          tenderId,
+          appliedAmount: 400,
+          tipAmount: 0,
+          reason: "Overpaid",
+          manualConfirmed: false,
+          invoiceCorrectionId: request!.id,
+        }),
         appliedAmount: 400,
         reason: "Overpaid",
         method: "cash",
@@ -421,6 +430,16 @@ describe("the money on a reopened bill", () => {
       requestId: randomUUID(),
     });
     const filed = fiscalRecordCount(venue());
+    const paymentId = (await balanceOf(billId)).payments.find((p) => p.saleId === saleId)!.id;
+    const retry = { submissionId: back!.submissionId, overpaid: true as const };
+    expect(await refund(billId, paymentId, "4.00", retry)).toMatchObject({
+      status: 200,
+      json: { refund: { id: back!.id, state: "completed", appliedAmount: "4.00" } },
+    });
+    expect(await refund(billId, paymentId, "5.00", retry)).toMatchObject({
+      status: 409,
+      json: { code: "submission.id_reused" },
+    });
     await sweep();
     expect.soft(fiscalRecordCount(venue())).toBe(filed);
     expect
