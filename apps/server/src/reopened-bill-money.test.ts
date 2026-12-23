@@ -76,8 +76,20 @@ useVenueDb({
 const venue = () => advanceVenue.venue;
 const { pay, refund, settledCardBill, reopenedWithDiscount, discountDish } =
   settledBillSteps(venue);
-const { stage, seated, cardDeposit, advance, giveBack, restId, sweep, correctionsOf } =
-  advanceBills(() => advanceVenue);
+const {
+  stage,
+  seated,
+  cardDeposit,
+  advance,
+  giveBack,
+  restId,
+  sweep,
+  correctionsOf,
+  correctivesAgainst,
+  recordBreakdown,
+  filedAs,
+  seatedTakeaway,
+} = advanceBills(() => advanceVenue);
 
 const ok = (answer: Answer) => expect(answer.status, JSON.stringify(answer.json)).toBe(200);
 
@@ -462,22 +474,24 @@ describe("the money on a reopened bill", () => {
       if (made === "failed") {
         expect(await correctionsOf(saleId)).toMatchObject([{ state: "discarded" }]);
         expect(await balanceOf(billId)).toMatchObject({ overpaid: "4.00" });
+        const url = `/api/working-orders/${billId}/payments/${paymentId}/refunds`;
+        const body = {
+          submissionId: randomUUID(),
+          appliedAmount: "4.00",
+          tipAmount: "0.00",
+          reason: "Extra",
+          overpaid: true,
+          cashInstead: true,
+        };
+        expect(await send(app, cookie, "POST", url, body)).toMatchObject({
+          status: 403,
+          json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
+        });
         ok(
-          await send(
-            app,
-            cookie,
-            "POST",
-            `/api/working-orders/${billId}/payments/${paymentId}/refunds`,
-            {
-              submissionId: randomUUID(),
-              appliedAmount: "4.00",
-              tipAmount: "0.00",
-              reason: "Extra",
-              overpaid: true,
-              cashInstead: true,
-              override: { personId: adminId, pin: "1234" },
-            },
-          ),
+          await send(app, cookie, "POST", url, {
+            ...body,
+            override: { personId: adminId, pin: "1234" },
+          }),
         );
       }
       expect(await statusOf(venue(), billId)).toBe("settled");
@@ -595,6 +609,97 @@ describe("the money on a reopened bill", () => {
       }
     },
   );
+
+  it("returns all €9 from the advance without a PIN and keeps the €5 cash", async () => {
+    const billId = await seated("Salad", "Small plate", "Soup bowl");
+    const saleId = await advance(billId, "20.00");
+    await pay(billId, "cash", "5.00");
+    ok(await reopenInPlace(venue(), billId));
+    ok(await discountDish(billId, "Salad", "9.00"));
+    const paymentId = (await balanceOf(billId)).payments.find((p) => p.saleId === saleId)!.id;
+    const request = { overpaid: true, withoutPin: true } as const;
+    expect(await refund(billId, paymentId, "9.01", request)).toMatchObject({
+      status: 409,
+      json: { code: "bill.overpaid_changed", params: { overpaid: "9.00" } },
+    });
+    ok(await refund(billId, paymentId, "9.00", request));
+    expect(await statusOf(venue(), billId)).toBe("settled");
+    const [credit] = await correctivesAgainst(saleId);
+    expect(await filedAs(credit!.id)).toMatchObject({ kind: "R5 S", total: "11.00" });
+    expect(recordBreakdown(credit!.id)).toEqual([["10.00", "10.00", "1.00"]]);
+    expect(
+      await venue()
+        .db.select({ sale: refunds.saleId, amount: refunds.appliedAmount })
+        .from(refunds)
+        .where(eq(refunds.saleId, saleId)),
+    ).toEqual([{ sale: saleId, amount: 900 }]);
+    expect(await moneyOf(billId)).toEqual({ due: 500, kept: 500, owed: 0 });
+  });
+
+  async function cancelDish(billId: string, line: number, closeConfirmed = false) {
+    ok(
+      await cancelItemHttp(venue().db, venue().app, venue().cookie, billId, line, undefined, {
+        closeConfirmed,
+        reasonId: await inTx(venue(), cancelReasonId),
+        approver: { personId: venue().adminId, pin: "1234" },
+      }),
+    );
+  }
+
+  it("corrects both receipts once after cancelling every dish", async () => {
+    const billId = await seated("Salad bowl", "Small plate");
+    const saleId = await advance(billId, "20.00");
+    const cashId = await pay(billId, "cash", "5.00");
+    const invoice = await restId(billId);
+    ok(await reopenInPlace(venue(), billId));
+    const paymentId = (await balanceOf(billId)).payments.find((p) => p.saleId === saleId)!.id;
+    for (const line of [2, 1]) await cancelDish(billId, line);
+    expect(await balanceOf(billId)).toMatchObject({ overpaid: "25.00" });
+    ok(await refund(billId, cashId, "5.00", { overpaid: true }));
+    ok(await refund(billId, paymentId, "20.00", { overpaid: true }));
+    await sweep();
+    expect(await statusOf(venue(), billId)).toBe("settled");
+    for (const original of [saleId, invoice])
+      expect(await correctivesAgainst(original)).toHaveLength(1);
+  });
+
+  it.each([
+    {
+      meal: "wine",
+      split: [
+        ["10.00", "3.64", "0.36"],
+        ["21.00", "-7.44", "-1.56"],
+      ],
+    },
+    { meal: "mixed rates", split: [["10.00", "-4.55", "-0.45"]] },
+    { meal: "advance only", split: [["10.00", "0.01", "-0.01"]] },
+  ])("keeps the filed advance split for a reduced bill ($meal)", async ({ meal, split }) => {
+    const billId =
+      meal === "mixed rates"
+        ? await seatedTakeaway("Small plate", "Snack", "Side", "Wine")
+        : meal === "advance only"
+          ? await seated("Salad bowl", "Small plate")
+          : await seatedTakeaway("Wine box");
+    const saleId = await advance(billId, "20.00");
+    const cashId = meal === "advance only" ? null : await pay(billId, "cash", "5.00");
+    if (!cashId) await cancelDish(billId, 2, true);
+    const invoice = await restId(billId);
+    ok(await reopenInPlace(venue(), billId));
+    if (meal === "mixed rates") {
+      await cancelDish(billId, 2);
+      await cancelDish(billId, 1);
+    } else if (cashId) ok(await discountDish(billId, "Wine box", "9.00"));
+    else ok(await discountDish(billId, "Salad bowl", "4.00"));
+    if (cashId) ok(await refund(billId, cashId, "5.00", { overpaid: true }));
+    const paymentId = (await balanceOf(billId)).payments.find((p) => p.saleId === saleId)!.id;
+    ok(await refund(billId, paymentId, "4.00", { overpaid: true }));
+    expect(await statusOf(venue(), billId)).toBe("settled");
+    const rows = await venue()
+      .db.select({ split: sales.vatBreakdown })
+      .from(sales)
+      .where(eq(sales.correctsSaleId, invoice));
+    expect(rows).toEqual([{ split: split.map(([rate, base, tax]) => ({ rate, base, tax })) }]);
+  });
 
   it("refuses to leave €6 to return from €5 cash, then files €4 and €5 together", async () => {
     const billId = await seated("Salad", "Small plate", "Soup bowl");
