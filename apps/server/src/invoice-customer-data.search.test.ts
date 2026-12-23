@@ -431,7 +431,16 @@ it("follows only the guest payment and its original recipient on a staff bill", 
   ]);
 });
 
-it("loads invoice details for only the current 50 distinct customers", async () => {
+it("reads the index once when continuing a whole email address with an exact match", async () => {
+  const { recording, statements } = recordingEveryStatement(suite.db);
+  const page = await suite.db.withWriteLock(() =>
+    customerPage(recording, "jordi@example.test", Number.MAX_SAFE_INTEGER),
+  );
+  expect(page.customers).toHaveLength(1);
+  expect(statements.filter(({ sql }) => sql.includes("from customer_search f"))).toHaveLength(1);
+});
+
+it("groups invoices within each page and continues a name search past 50 customers", async () => {
   const db = suite.db;
   const [template] = await db.select().from(sales).where(eq(sales.id, fixture.sales.j1));
   async function add(index: number, number: number) {

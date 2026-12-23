@@ -548,11 +548,11 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
     findings: 2,
   },
   "apps/server/src/customer-search-index.test.ts": { reason: ACCENTED_INPUTS, findings: 1 },
-  "apps/server/src/invoice-customer-data-api.test.ts": { reason: ACCENTED_INPUTS, findings: 3 },
   "apps/server/src/floor-today-name.test.ts": {
     reason: "checks case folding and normalization of accented table names",
     findings: 7,
   },
+  "apps/server/src/invoice-customer-data-api.test.ts": { reason: ACCENTED_INPUTS, findings: 3 },
   "apps/server/src/order-creation-zone.test.ts": {
     reason: VERIFACTU_NAMES,
     findings: 2,
