@@ -31,31 +31,34 @@ async function preparation(options: CloudConnectionOptions, checkMenus = true) {
 type AskStatus = (state: SavedCloudState, action: "status") => Promise<CloudPairingView>;
 type Save = (state: SavedCloudState) => Promise<void>;
 
-/** Whether Cloud still refuses the venue: the business that holds it may have approved since. */
-async function venueRefused(state: SavedCloudState, ask: AskStatus, save: Save): Promise<boolean> {
-  if (!state.view?.refusal) return false;
-  state.view = await ask(state, "status");
-  await save(state);
-  return state.view.refusal !== undefined;
-}
-
-/** False, with the pairing kept, unless it has ended or Cloud refuses the venue. The old pairing
- * stays saved throughout, so a press after any interruption starts again. */
+/** False, with the pairing kept, unless it has ended or, given `refusedRequest`, the pairing is that
+ * request and Cloud still refuses its venue. The old pairing stays saved throughout, so a press
+ * after any interruption starts again. */
 export async function leaveEndedPairing(
   options: CloudConnectionOptions,
   state: SavedCloudState,
   ask: AskStatus,
   save: Save,
   authorize: () => Promise<void>,
+  refusedRequest?: string,
 ): Promise<boolean> {
-  const refused = await venueRefused(state, ask, save);
-  if (!refused && (state.view?.state !== "complete" || !state.lifecycle?.revoked)) return false;
+  const refused = refusedRequest !== undefined;
+  // The business that holds the venue may have approved since.
+  const stillRefused = async () => {
+    if (state.requestId !== refusedRequest || !state.view?.refusal) return false;
+    state.view = await ask(state, "status");
+    await save(state);
+    return state.view.refusal !== undefined;
+  };
+  const ended = state.view?.state === "complete" && state.lifecycle?.revoked;
+  if (!(refused ? await stillRefused() : ended)) return false;
   await authorize();
   if (options.tunnelDir) {
     // Cloud keeps the ended installation's key and refuses it to another. Without an answer in
     // time the request stays on disk, and the old key is not offered while it does.
     await freshHandoverTunnelKey(options.tunnelDir, AbortSignal.timeout(8000));
-    // The wait can outlast the person's rights or this box's primary role.
+    if (refused && !(await stillRefused())) return false;
+    // The waits can outlast the person's rights or this box's primary role.
     await authorize();
   }
   // A real box asks for the same restaurant unless Cloud refuses it. Others forget it before the new

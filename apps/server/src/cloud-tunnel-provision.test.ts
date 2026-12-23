@@ -902,6 +902,49 @@ it.each(["test", "production"] as const)(
   },
 );
 
+it("keeps the venue number when a wrong-business refusal ends during the tunnel key wait, and remote access then uses the new key", async () => {
+  const f = await fixture("production");
+  try {
+    await f.client.revoke(async () => {});
+    f.acceptAgain();
+    const press = f.client.start(false, async () => {});
+    await publishFreshKey(f.directory);
+    const requestId = (await press).requestId!;
+    f.patchReply({ refusal: "venue_in_other_business" });
+    await f.client.check();
+    const warnedPress = async (meanwhile: () => void) => {
+      const settled = Promise.allSettled([f.client.start(false, async () => {}, requestId)]);
+      await vi.waitFor(() => stat(join(f.directory, "rotate-key")));
+      meanwhile();
+      const fresh = await publishFreshKey(f.directory);
+      const [result] = await settled;
+      expect(await f.options.readVenueId()).toBe(f.venueId);
+      return { fresh, result };
+    };
+    for (const [fail, recover, code] of [
+      [f.reject, f.accept, "cloud.unavailable"],
+      [f.unavailable, f.available, "cloud.request_unavailable"],
+    ] as const) {
+      expect((await warnedPress(fail)).result).toMatchObject({ reason: { code } });
+      recover();
+    }
+    const { fresh, result } = await warnedPress(() => {
+      f.patchReply({});
+      f.approve();
+    });
+    expect(result).toMatchObject({ value: { state: "awaiting_local", requestId } });
+    const { organisationId, legalBusinessId } = f;
+    await f.client.complete({ requestId, organisationId, legalBusinessId }, async () => {});
+    await f.client.setRemoteAccess(true, async () => {});
+    f.placement.peerPublicKey = fresh;
+    await f.client.refresh();
+    expect(f.submissions().map((v) => JSON.parse(String(v[7])).peerPublicKey)).toEqual([fresh]);
+    await stat(join(f.directory, "peer.json"));
+  } finally {
+    await f.close();
+  }
+});
+
 it("changes nothing saved when rights end while Connect again waits for the tunnel key, and a later press works", async () => {
   const f = await fixture();
   try {

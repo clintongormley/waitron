@@ -880,8 +880,8 @@ export function createCloudConnection(options: CloudConnectionOptions) {
         return project(state);
       });
     },
-    /** `reconnect` is Connect again: given, a new pairing replaces a revoked installation. */
-    async start(restart = false, reconnect?: () => Promise<void>) {
+    /** `reconnect` is Connect again; `refused` is the refused request its press warned about. */
+    async start(restart = false, reconnect?: () => Promise<void>, refused?: string) {
       return run(async () => {
         const saved = await readState();
         if (!saved && options.signIn?.demo) throw new AppError("cloud.not_configured", {});
@@ -892,7 +892,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
         let state = saved;
         if (reconnect && state) {
           if (isCloudDemo(state)) throw new AppError("cloud.binding_conflict", {});
-          if (!(await leaveEndedPairing(options, state, exchange, savePairing, reconnect)))
+          if (!(await leaveEndedPairing(options, state, exchange, savePairing, reconnect, refused)))
             return project(state);
           state = undefined;
         } else if (state?.view?.state === "complete") return project(state);

@@ -404,7 +404,9 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
         const keys =
           action === "complete"
             ? ["requestId", "organisationId", "legalBusinessId"]
-            : flags.filter((key) => Object.hasOwn(data, key));
+            : [...flags, ...(data.reconnect === true ? ["refusedRequestId"] : [])].filter((key) =>
+                Object.hasOwn(data, key),
+              );
         if (
           Object.keys(data).length !== keys.length ||
           keys
@@ -445,6 +447,7 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
                           await deps.replacement?.retire();
                         }
                       : undefined,
+                    data.refusedRequestId as string | undefined,
                   )
                 : action === "check"
                   ? await client.check()

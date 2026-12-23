@@ -1192,37 +1192,43 @@ async function refusedReconnection(f: Awaited<ReturnType<typeof fixture>>) {
   const box = await revokedConnection(f);
   const first = await box.client.start(false, async () => {});
   f.patchReply(OTHER_BUSINESS);
-  expect(await box.client.check()).toMatchObject({
+  const refused = await box.client.check();
+  expect(refused).toMatchObject({
     ...OTHER_BUSINESS,
     state: "awaiting_cloud",
     code: first.code,
     openCloudUrl: first.openCloudUrl,
   });
   f.requests.length = 0;
-  return { ...box, first };
+  return { ...box, first, refused };
 }
 const keptNumber = async (box: Awaited<ReturnType<typeof refusedReconnection>>) => {
   expect(box.forgetVenueId).not.toHaveBeenCalled();
   expect(await box.options.readVenueId()).toBe(box.old.venueId);
 };
 
-it("keeps a wrong-business refusal through a restart, and Connect again then asks as a new venue", async () => {
+it("keeps a wrong-business refusal through a restart, and only the warned Connect again asks as a new venue", async () => {
   const f = await fixture(undefined, "production");
   try {
     const box = await refusedReconnection(f);
     const restarted = createCloudConnection(box.options);
     expect(await restarted.status()).toMatchObject({ ...OTHER_BUSINESS, venueId: box.old.venueId });
-    await expect(
-      restarted.start(false, () => Promise.reject(new Error("Missing permission"))),
-    ).rejects.toThrow("Missing permission");
+    for (const otherRequest of [undefined, randomUUID()])
+      expect(await restarted.start(false, async () => {}, otherRequest)).toEqual(box.refused);
+    expect(f.requests).toEqual([]);
+    await keptNumber(box);
+    const { requestId } = box.first;
+    const noRights = () => Promise.reject(new Error("Missing permission"));
+    await expect(restarted.start(false, noRights, requestId)).rejects.toThrow("Missing permission");
     await keptNumber(box);
     f.requests.length = 0;
-    const next = await restarted.start(false, async () => f.patchReply({}));
+    const next = await restarted.start(false, async () => f.patchReply({}), requestId);
     expect(f.requests.map((r) => [r[2], r[5]])).toEqual([
       ["status", box.old.venueId],
       ["start", ""],
     ]);
-    expect(next.requestId).not.toBe(box.first.requestId);
+    expect(next.requestId).not.toBe(requestId);
+    expect(await restarted.start(false, async () => {}, requestId)).toEqual(next);
     expect(next).not.toHaveProperty("refusal");
     expect(box.forgetVenueId).toHaveBeenCalledOnce();
   } finally {
@@ -1235,6 +1241,7 @@ it("Connect again after a refusal keeps the venue number unless Cloud repeats th
   try {
     const box = await refusedReconnection(f);
     const refusedFile = await readFile(box.path);
+    const press = () => box.client.start(false, async () => {}, box.first.requestId);
     for (const state of ["awaiting_cloud", "awaiting_local"]) {
       f.patchReply(OTHER_BUSINESS);
       const refused = await box.client.check();
@@ -1245,12 +1252,12 @@ it("Connect again after a refusal keeps the venue number unless Cloud repeats th
         [f.unavailable, f.available, "cloud.request_unavailable"],
       ] as const) {
         fail();
-        await expect(box.client.start(false, async () => {})).rejects.toMatchObject({ code });
+        await expect(press()).rejects.toMatchObject({ code });
         expect(await box.client.status()).toEqual(refused);
         await keptNumber(box);
         recover();
       }
-      const after = await box.client.start(false, async () => {});
+      const after = await press();
       expect(after).toMatchObject({ state, requestId: box.first.requestId });
       expect(after).not.toHaveProperty("refusal");
       expect(await box.client.status()).toEqual(after);
