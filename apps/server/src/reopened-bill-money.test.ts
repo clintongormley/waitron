@@ -787,7 +787,11 @@ describe("the money on a reopened bill", () => {
       const latest = corrections[1]!.id;
       expect(await filedAs(latest)).toMatchObject({ kind: "R5 S", total: "10.00" });
       if (original === invoice) {
+        const first = await readTicket(corrections[0]!.id);
+        expect(first.lines.filter((line) => line.advance)).toMatchObject([{ gross: "-16.00" }]);
+        expect(first).not.toHaveProperty("reductions");
         const ticket = await readTicket(latest);
+        expect(ticket.lines.at(-1)?.advance).toBeDefined();
         expect(ticket.lines.filter((line) => line.advance)).toMatchObject([{ gross: "-10.00" }]);
       }
     }
