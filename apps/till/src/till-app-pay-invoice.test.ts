@@ -808,8 +808,32 @@ describe("Pay's Full invoice instead at a table", () => {
     );
   });
 
-  it("shows a missing invoice printer without blocking Cash", async () => {
+  it("reports a missing invoice printer only on Paid", async () => {
+    const takeBillPayment = vi
+      .fn()
+      .mockResolvedValue(
+        takenOf(
+          { applied: "120.00", tendered: "120.00", change: "0.00" },
+          { status: "settled", received: "120.00" },
+          { ...invoiceOf("120.00"), invoiceType: "F1" },
+        ),
+      );
     const { el } = await openTablePay({
+      takeBillPayment,
+      previewBillPayment: vi.fn().mockResolvedValue(cash("120.00", "0.00")),
+      getInvoiceDeliveries: vi.fn().mockResolvedValue({
+        current: null,
+        originalCompleted: false,
+        originalPrinterId: null,
+        history: [],
+        actions: {
+          print: null,
+          retryOriginal: null,
+          receiptInstead: null,
+          email: { designation: "original" },
+        },
+      }),
+      getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
       getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [] }),
       getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ printers: [], emailAvailable: true }),
       getPartyBills: vi
@@ -820,8 +844,18 @@ describe("Pay's Full invoice instead at a table", () => {
     await vi.waitFor(() =>
       expect(root.querySelector('wt-segmented-control[name="delivery"]')).not.toBeNull(),
     );
-    expect(root.textContent).toContain(t("document.no_receipt_printer_assigned_invoice"));
+    expect.soft(root.textContent).not.toContain(t("document.no_receipt_printer_assigned_invoice"));
     await vi.waitFor(() => expect(inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false));
+    await takeCash(el, { tendered: "120" });
+    await expect
+      .poll(
+        () =>
+          el
+            .shadowRoot!.querySelector("till-settlement-document-dialog")
+            ?.shadowRoot?.querySelector("[data-paid-delivery]")?.textContent,
+      )
+      .toContain(t("invoice.not_delivered"));
+    expect(takeBillPayment).toHaveBeenCalledOnce();
   });
 
   it("reads a printer the equipment does not list as A4", async () => {

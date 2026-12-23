@@ -320,7 +320,7 @@ escoller **Cobra** ou **Envía** ou ao tentar saír do pedido. Escolle alí **Fa
 introduce os datos do cliente e téntao de novo. A factura emítese ao cobrar todo o pedido.
 
 Para cobrar a conta completa, garda primeiro os datos do cliente. En **Cobra**, se podes enviar a
-factura por correo, escolle **Imprime factura** ou **Envía por correo**. Comproba o enderezo antes
+factura por correo, escolle **Imprime a factura** ou **Envía a factura**. Comproba o enderezo antes
 de cobrar. Se a conta xa está gardada para imprimir, abre **Lector e impresora** e escolle **Impresora de facturas**.
 
 Se aparece **Envía a factura** xunto aos datos do cliente, escolle aí como enviala.

@@ -148,6 +148,9 @@ const quietPanelStyles = css`
     .beside-receipt > :is(.receipt-way, .receipt-unavailable) {
       margin-block-start: 0;
     }
+    .beside-receipt .invoice-way wt-segmented-control::part(button) {
+      padding-inline: var(--wt-space-1);
+    }
     .beside-receipt + .quiet-pay-controls {
       grid-column: 2;
       grid-row: 1 / span 2;

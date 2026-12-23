@@ -278,7 +278,7 @@ lugar** en **Cobrar**. Si el pedido supera el límite de factura simplificada, v
 introduce los datos del cliente y vuelve a intentarlo. Al cobrar todo el pedido se emite la factura.
 
 Para cobrar toda la cuenta, guarda primero los datos del cliente. En **Cobrar**, si puedes enviar
-la factura por correo, elige **Imprimir factura** o **Enviar por correo**. Comprueba la dirección
+la factura por correo, elige **Imprimir factura** o **Enviar factura**. Comprueba la dirección
 antes de cobrar. Si la cuenta ya está guardada para imprimir, abre **Lector e impresora** y elige **Impresora de facturas**.
 
 Si aparece **Enviar la factura** junto a los datos del cliente, elige ahí cómo enviarla.

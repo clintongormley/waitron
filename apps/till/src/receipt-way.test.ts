@@ -648,3 +648,46 @@ it("does not describe an assigned printer as missing when this till may not prin
   expect(root.querySelector(".invoice-way")).not.toBeNull();
   expect(root.querySelector(".receipt-unavailable")).toBeNull();
 });
+
+it("allows Cash without saving an empty invoice address on an email-only device", async () => {
+  const saveInvoice = vi.fn();
+  const root = await pay({
+    receiptDelivery: { mayPrint: false, emailAvailable: true, invoicePrinter: false, saveInvoice },
+    invoice: { name: "Acme", receiptAllowed: true, delivery: { by: "print", printer: null } },
+  });
+  expect(root.querySelector(ways)).toBeNull();
+  expect(address(root)?.hasAttribute("required")).toBe(false);
+  await userEvent.click(root.querySelector<HTMLElement>("[data-quiet-pay-cash]")!);
+  await expect.poll(() => root.querySelector("[data-cash-pay]")).toBeTruthy();
+  expect(saveInvoice).not.toHaveBeenCalled();
+});
+
+it.each([true, false])(
+  "shows the entire sideways invoice address above the foot (saved %s)",
+  async (saved) => {
+    setLocale("ca-ES");
+    await page.viewport(saved ? 844 : 667, 390);
+    const root = await pay({
+      takesManualCard: true,
+      deferredOffered: { state: "offered" },
+      invoice: {
+        name: "Acme",
+        receiptAllowed: true,
+        delivery: saved
+          ? { by: "email", address: "ana@example.org" }
+          : { by: "print", printer: "Office" },
+      },
+    });
+    if (!saved) await userEvent.click(segmentedButton(root, ways, "email")!);
+    for (const way of ["print", "email"]) {
+      const label = document.createRange();
+      label.selectNodeContents(segmentedButton(root, ways, way)!);
+      expect.soft(label.getClientRects().length).toBe(1);
+    }
+    await expect
+      .poll(() => address(root)!.getBoundingClientRect().bottom)
+      .toBeLessThanOrEqual(
+        root.querySelector(".quiet-pay-footer")!.getBoundingClientRect().top + 1,
+      );
+  },
+);

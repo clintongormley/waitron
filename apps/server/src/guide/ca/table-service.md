@@ -282,7 +282,7 @@ triïs **Cobra** o **Envia**, o quan intentis sortir de la comanda. Tria-hi **Fa
 introdueix les dades del client i torna-ho a provar. Quan cobres tota la comanda, s’emet la factura.
 
 Per cobrar tot el compte, desa primer les dades del client. A **Cobra**, si pots enviar la factura
-per correu, tria **Imprimeix factura** o **Envia per correu**. Comprova l’adreça abans de cobrar.
+per correu, tria **Imprimeix la factura** o **Envia la factura**. Comprova l’adreça abans de cobrar.
 Si el compte ja està desat per imprimir, obre **Lector i impressora** i tria **Impressora de factures**.
 
 Si apareix **Envia la factura** al costat de les dades del client, tria allà com enviar-la.

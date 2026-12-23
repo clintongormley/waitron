@@ -4085,7 +4085,7 @@ export const es: Record<StringKey, string> = {
   "invoice.save_choice": "Usar factura completa",
   "payment.email_receipt": "Enviar por correo",
   "payment.print_invoice": "Imprimir factura",
-  "payment.email_invoice": "Enviar por correo",
+  "payment.email_invoice": "Enviar factura",
   "payment.invoice_address": "Correo para la factura",
   "payment.receipt_address": "Correo para el ticket",
   "payment.receipt_no_way": "El ticket no se puede imprimir ni enviar por correo.",

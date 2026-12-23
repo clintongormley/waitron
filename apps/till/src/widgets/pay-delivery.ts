@@ -1,6 +1,7 @@
 import { isValidEmail } from "@waitron/shared";
 import { deliveryChoice } from "@waitron/ui/src/components/wt-delivery-choice.js";
 import { html, nothing } from "lit";
+import { ref } from "lit/directives/ref.js";
 import { t } from "../i18n/t.js";
 import { payPrinterOf } from "../state/pay-equipment.js";
 import type { BillPayCharge } from "./bill-pay-charge.js";
@@ -46,20 +47,33 @@ export class PayDelivery {
       : null;
   }
 
+  get #emailOnly() {
+    const offer = this.pay.receiptDelivery;
+    return !!this.#full && !offer?.mayPrint && !offer?.invoicePrinter;
+  }
+
   get #address() {
     const saved = this.#full?.delivery;
     const email = saved?.by === "email" ? saved.address : undefined;
-    return (this.#invoiceChosen ?? email !== undefined)
+    return this.#emailOnly || (this.#invoiceChosen ?? email !== undefined)
       ? (this.#invoiceEmail ?? email ?? "")
       : undefined;
   }
 
+  readonly #revealAddress = (row?: Element) => {
+    if (row)
+      requestAnimationFrame(() =>
+        row.querySelector("wt-input")?.scrollIntoView({ block: "nearest" }),
+      );
+  };
+
   invoiceChoice() {
     if (!this.#full) return nothing;
-    const offer = this.pay.receiptDelivery!;
-    const missing =
-      this.#address === undefined && !offer.invoicePrinter && missingPrinter(this.pay.equipment);
-    return html`<div class="receipt-way invoice-way">
+    const email = this.#address;
+    return html`<div
+      class="receipt-way invoice-way"
+      ${ref(email === undefined ? undefined : this.#revealAddress)}
+    >
       ${deliveryChoice({
         labels: {
           sendHeading: t("invoice.send_heading"),
@@ -67,9 +81,10 @@ export class PayDelivery {
           sendEmail: t("payment.email_invoice"),
           email: t("payment.invoice_address"),
         },
-        medium: this.#address === undefined ? "print" : "email",
-        showWays: true,
-        email: this.#address ?? "",
+        medium: email === undefined ? "print" : "email",
+        showWays: !this.#emailOnly,
+        emailOptional: this.#emailOnly,
+        email: email ?? "",
         emailError: this.#invalid ? t("invoice.email_invalid") : "",
         onWay: ({ detail }) => {
           this.#invoiceChosen = detail.value === "email";
@@ -82,7 +97,6 @@ export class PayDelivery {
           this.pay.requestUpdate();
         },
       })}
-      ${missing ? html`<div class="receipt-unavailable">${t("document.no_receipt_printer_assigned_invoice")}</div>` : nothing}
     </div>`;
   }
 
@@ -122,7 +136,9 @@ export class PayDelivery {
   get #acceptable() {
     const address = this.#full ? this.#address?.trim() : this.recipient;
     return (
-      address === undefined || (address === "" && this.#mode === "email") || isValidEmail(address)
+      address === undefined ||
+      (address === "" && (this.#emailOnly || this.#mode === "email")) ||
+      isValidEmail(address)
     );
   }
 
@@ -131,7 +147,7 @@ export class PayDelivery {
     const invoice = this.#full;
     const save = this.pay.receiptDelivery?.saveInvoice;
     const saved = invoice?.delivery;
-    const address = this.#address?.trim();
+    const address = this.#address?.trim() || undefined;
     if (!invoice || !save || address === (saved?.by === "email" ? saved.address : undefined)) {
       action(false);
       return;
