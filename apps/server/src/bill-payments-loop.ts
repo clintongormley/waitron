@@ -56,7 +56,7 @@ export const CHARGED = new Set(["captured"]);
 export type SettledFromRow =
   | { settled: "received"; invoice: TillSaleResult | null }
   | { settled: "failed" }
-  | { settled: "left"; providerState: string; copied?: true };
+  | { settled: "left"; providerState: string; copied?: true; checkoutPending?: true };
 
 /**
  * Settle one pending card bill payment nothing in this process drives, from its provider's row
@@ -107,6 +107,8 @@ export async function settleFromProviderRow(
     return failed();
   }
   // An unaudited failure can be an uncertain charge (SumUp's not-found checkout).
+  if (provided.state === "initiated" && provided.externalRef === null)
+    return { settled: "left", providerState: provided.state, checkoutPending: true };
   if (!CHARGED.has(provided.state)) return { settled: "left", providerState: provided.state };
   const done = await completeBillPayment(
     tx,
@@ -188,7 +190,7 @@ export async function settlePendingBillPayments(
       );
       const { settled } = result;
       if (settled === "stopped") break;
-      if (settled === "left" && result.providerState === "initiated") pass.checkoutPending = true;
+      if (settled === "left" && result.checkoutPending) pass.checkoutPending = true;
       if (settled !== "left") pass[settled] += 1;
       if (settled === "received" || settled === "failed") pass.pending -= 1;
     } catch (error) {

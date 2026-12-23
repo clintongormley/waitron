@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { and, isNull, eq, sql } from "drizzle-orm";
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { incidents, billPayments, openVenueDatabase, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -28,19 +28,19 @@ import {
 import { gateSeatOnStartClock } from "./start-clock-gate.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { createDiskFullState } from "./disk-full-state.js";
+import { managementPayments } from "./testing/later-sale-date-fixture.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { seedCashWithTip } from "./testing/bill-payment-fixture.js";
 import { abandonExpiredOrders } from "./online-payment-result.js";
 import "./errors.js";
 
 let venue: BillVenue;
-useVenueDb({
-  resetPerTest: false,
+const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   timeoutMs: 60_000,
-  setup: async (db) => {
-    venue = await provisionBillVenue(db);
-  },
+});
+beforeEach(async () => {
+  venue = await provisionBillVenue(suite.db);
 });
 
 function paymentDisk() {
@@ -757,6 +757,18 @@ it.each(["start", "return"])(
     if (action === "return") expect(await refresh()).toBe("waiting");
     const rows = () => venue.db.select().from(payments).where(eq(payments.paymentRef, paymentRef));
     expect(await rows()).toMatchObject([{ checkoutId, externalRef, state: "initiated" }]);
+    const manager = await managementPayments(venue, venue.clock.now().instant.toISOString());
+    const waiting = await manager("/management-api/payments/bill-payments", undefined, "GET");
+    expect(waiting.json).toContainEqual(
+      expect.objectContaining({ billPaymentId: (await rows())[0]!.billPaymentId }),
+    );
+    const pass = await settlePendingBillPayments({
+      ...deps,
+      cfg: venue.cfg,
+      onlineProvider: async () => provider,
+    });
+    expect(pass.errors).toEqual([]);
+    expect(pass.checkoutPending).toBeUndefined();
     await refresh();
     expect(
       await venue.db
