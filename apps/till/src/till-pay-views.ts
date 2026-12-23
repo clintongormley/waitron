@@ -28,7 +28,7 @@ import { t } from "./i18n/t.js";
 import { compareDecimal, decimal } from "@waitron/shared";
 import { canFilm } from "@waitron/ui";
 import { type TemplateResult, html, nothing } from "lit";
-import type { BillBalance, BookingKeep } from "./api/payments-api.js";
+import type { BillBalance, BillPaymentView, BookingKeep } from "./api/payments-api.js";
 import type { PayEquipmentPick, PaymentSlipAction } from "./widgets/pay-equipment.js";
 import type { TillApp } from "./till-app.js";
 import { failedCard, counterFailedCard } from "./state/counter-owed.js";
@@ -55,13 +55,16 @@ export class TillPayViews {
     options?: Awaited<ReturnType<typeof readInvoiceDeliveryOptions>>;
   };
 
-  #receiptDelivery(open: BillPaying, full: boolean) {
+  #receiptDelivery(open: BillPaying, full: boolean, items: boolean) {
     const { mayPrintReceipt: mayPrint, deviceEquipment } = this.options.bill;
     if (
       !quietPayOf(open) ||
-      open.printed ||
+      (open.printed && !items) ||
       open.paymentsOnly ||
-      (!full && !needsReceiptChoice(mayPrint, deviceEquipment))
+      (!items &&
+        !full &&
+        open.ownInvoice?.invoiceType !== "F1" &&
+        !needsReceiptChoice(mayPrint, deviceEquipment))
     )
       return null;
     const { id, billId } = open;
@@ -77,20 +80,34 @@ export class TillPayViews {
       });
     }
     const options = this.#offer.options;
-    const customer = full ? payFullRecipient(open, this.options.payInvoiceFacts()) : null;
+    const customer =
+      open.itemsInvoice?.invoiceType === "F1"
+        ? open.itemsInvoice.recipient
+        : open.ownInvoice?.invoiceType === "F1"
+          ? open.ownInvoice.recipient
+          : full
+            ? payFullRecipient(open, this.options.payInvoiceFacts())
+            : null;
     return options
       ? {
+          itemsOnly: !!open.printed,
           customer: customer && JSON.stringify([customer.taxId, customer.legalName]),
           mayPrint,
           emailAvailable: options.emailAvailable,
           invoicePrinter: options.printers.length > 0,
-          saveInvoice: async (email: string | undefined) => {
+          saveInvoice: async (email: string | undefined, target?: "items" | "own") => {
             const now = this.options.bill.billPayingNow(id);
             if (!now || now.busy) return false;
             const delivery =
               email !== undefined
                 ? { medium: "email" as const, recipient: email }
                 : this.options.payPrinter().printDelivery(now, options);
+            if (target) {
+              const flow = target === "items" ? this.options.payItems() : this.options.payOwn();
+              if (!flow.chooseDelivery(now, delivery)) return false;
+              await this.options.app.updateComplete;
+              return this.options.bill.billPayingNow(id) !== null;
+            }
             const saving = this.options.payPrinter().saveDelivery(delivery, (refusal) => {
               const current = this.options.bill.billPayingNow(id);
               if (current) this.options.billPaying = { ...current, refusal };
@@ -108,15 +125,25 @@ export class TillPayViews {
   }
 
   #receipt(open: BillPaying, event: Event, deferred = false) {
-    const recipient = (event.currentTarget as TillBillPayDialog).delivery.recipient;
+    const { delivery } = event.currentTarget as TillBillPayDialog;
+    const recipient = delivery.recipient;
+    const separate = delivery.separate();
     const session = this.options.placement.operatorSession();
-    return () => {
+    let sent = false;
+    return (payment?: BillPaymentView, paidOn?: string, late = false) => {
       if (
         recipient &&
         (deferred || this.options.billPaying?.id === open.id) &&
         session === this.options.placement.operatorSession()
-      )
-        this.options.documentDelivery().payEmail.set(open.billId, recipient, session);
+      ) {
+        if (!separate)
+          this.options.documentDelivery().payEmail.set(paidOn ?? open.billId, recipient, session);
+        else if (payment?.saleId && !sent) {
+          // Check again and the balance refresh can both confirm the same payment.
+          sent = true;
+          delivery.sendSeparate(this.options.app.api, payment.id, payment.saleId, recipient, late);
+        }
+      }
     };
   }
 
@@ -149,6 +176,9 @@ export class TillPayViews {
     const stop = send?.dialogId === open.id ? send.readerStop : undefined;
     const reason = this.options.equipmentFlow().payReaderReason();
     const takesOrders = this.options.bill.capabilities.includes("take-orders");
+    const itemsInvoice = this.options
+      .payItems()
+      .lineFor(takesOrders ? open : withoutItemsInvoice(open));
     const choice = this.options.payInvoiceChoice(open);
     const guestFacts = {
       read: this.options.tableReads().linesRead,
@@ -258,7 +288,7 @@ export class TillPayViews {
         .tipRates=${this.options.tipRates()}
         .deferredOffered=${this.options.deferredClose().offerFor(open)}
         .ownReceiptOffered=${open.printed !== true}
-        .receiptDelivery=${this.#receiptDelivery(open, takesOrders && choice.invoice !== null)}
+        .receiptDelivery=${this.#receiptDelivery(open, takesOrders && choice.invoice !== null, takesOrders && !!itemsInvoice?.line)}
         .invoiceChoiceOffered=${takesOrders && choice.offered}
         .invoiceReadOnly=${!takesOrders}
         .invoice=${choice.invoice}
@@ -267,7 +297,7 @@ export class TillPayViews {
         .receiptLanguage=${this.options.receiptLanguage().payLanguage(open)}
         @pay-choose-receipt-language=${() => this.options.receiptLanguage().chooseFromPay(open)}
         @pay-receipt-instead=${() => void this.options.invoiceRecipient().receiptInstead(open)}
-        .itemsInvoice=${this.options.payItems().lineFor(takesOrders ? open : withoutItemsInvoice(open))}
+        .itemsInvoice=${itemsInvoice}
         .printedCustomer=${this.options.payItems().printedCustomer(open)}
         @pay-items-choose-invoice=${() => void this.options.payItems().change(open)}
         @pay-items-receipt-instead=${() => this.options.payItems().receiptInstead(open)}

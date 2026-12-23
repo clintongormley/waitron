@@ -156,7 +156,6 @@ export class TillBillPayDialog extends LitElement {
   @property({ type: Boolean }) invoiceReadOnly = false;
   @property({ attribute: false }) invoice: PayInvoice | null = null;
   @property({ attribute: false }) receiptDelivery: ReceiptDelivery | null = null;
-  readonly delivery = new PayDelivery(this, () => this.chosenWay === "whole");
   @property({ attribute: false }) savedInvoice: PayInvoice | null = null;
   @property({ attribute: false }) itemsInvoice: PayItemsInvoice | null = null;
   @property({ attribute: false }) ownInvoice: PayItemsInvoice | null = null;
@@ -168,7 +167,6 @@ export class TillBillPayDialog extends LitElement {
   @property({ type: Boolean }) confirmationLocked = false;
   @property({ attribute: false }) sentMachineName?: string;
   @property({ attribute: false }) itemsBarred: StringKey | null = null;
-  /** A Counter bill with no receipt; read with a `placed` balance. */
   @property({ type: Boolean }) sentWithoutReceipt = false;
   @property({ type: Boolean }) unpaidPark = false;
   @property({ type: Boolean }) foundBill = false;
@@ -262,8 +260,6 @@ export class TillBillPayDialog extends LitElement {
   @state() private quietTip = false;
   @state() private amountStep: "amount" | "amount-review" | null = null;
   @state() private scanning: false | "untracked" | "qr" = false;
-  /** After a payment that leaves money owing: a handheld's sheet offers the next guest in place of
-   * the form, and on a phone or a till a guest's equal share shows Paid. */
   @state() private nextOffered = false;
   @state() private splitShown: SplitOpening | null = null;
   @property({ attribute: false }) payHistory?: PayHistory;
@@ -412,6 +408,7 @@ export class TillBillPayDialog extends LitElement {
       this.typedAmountValue = value;
     },
   };
+  readonly delivery = new PayDelivery(this, this.#options);
   readonly #charge = new BillPayCharge(this, this.#options);
   readonly #payEntry = new BillPayEntry(this, this.#options, this.#charge);
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> => {
@@ -545,9 +542,9 @@ export class TillBillPayDialog extends LitElement {
     this.#changedDraft();
   }
 
-  /** Only a tip the waiter typed survives a change of way, and only to Whole bill, where it replaces
-   * the agreed one. */
+  /** Only a typed tip carries over to Whole bill, replacing the agreed tip. */
   #chooseWay(way: PayWay): void {
+    if (way === "items" && this.chosenWay !== way) this.delivery.clear();
     if (way !== this.chosenWay && (way !== "whole" || this.#guests.tippedOn !== null))
       [this.cardTip, this.quietTip] = ["", false];
     if (way === "whole" && way !== this.chosenWay && this.cardTip !== "")
@@ -589,6 +586,7 @@ export class TillBillPayDialog extends LitElement {
       this.#shownBill = bill;
       this.tableTip.showing(bill);
     }
+    if ((changed as Map<string, unknown>).has("ownReceipt")) this.delivery.clear();
     this.#askAgain();
     if (this.#guests.asking) {
       if (
@@ -1155,8 +1153,9 @@ export class TillBillPayDialog extends LitElement {
     const taken = this.taken;
     const part = this.#paidContribution;
     if (part === undefined && !(this.nextOffered && shareLeft)) return null;
+    const email = this.delivery.emailResult(taken?.paymentId);
     const paid = {
-      ...paidFeedback(this.paymentSlip, this.#shownRefusal, () => this.#messages.bottom()),
+      ...paidFeedback(this.paymentSlip, this.#shownRefusal, this.#messages.bottom(), email),
       balance,
       billName: this.billName,
       place: this.paidBack || this.openingBack || this.tableName || t("action.back"),
@@ -1331,6 +1330,7 @@ export class TillBillPayDialog extends LitElement {
     if (phase === "items" || phase === "items-review") {
       this.itemsReview = false;
       if (phase === "items-review") {
+        this.delivery.clear();
         void this.#focusButton("wt-top-bar");
         return;
       }

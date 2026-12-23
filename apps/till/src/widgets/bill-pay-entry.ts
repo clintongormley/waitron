@@ -345,9 +345,14 @@ export class BillPayEntry {
           ${this.#wayFields(errors, itemsUnpriced)}`,
         actions: itemsContinue(pickedCount, base, this.pay.busy || !quoted, review, line),
       });
-    const beside = this.opts.landscape().matches && this.pay.delivery.visible;
+    const choice = ownReceipt
+      ? this.charge.ownReceiptChoice(receipt.applied, this.pay.receiptLanguage)
+      : nothing;
+    const besideGuests = sharePay && ownReceipt && this.opts.landscape().matches;
+    const beside =
+      this.opts.landscape().matches && this.pay.delivery.visible && !this.pay.delivery.separate();
     return quietPay({
-      belowAmount: beside ? this.#invoiceLine(null) : nothing,
+      belowAmount: besideGuests ? choice : beside ? this.#invoiceLine(null) : nothing,
       crowded: this.opts.payFit().crowded,
       title: partItems
         ? itemsTitle(pickedCount)
@@ -396,7 +401,6 @@ export class BillPayEntry {
         tip: tip === null || base === null ? undefined : this.opts.money(tip),
         busy: this.pay.busy || itemsUnpriced || own.has("cardTip"),
         expanded: this.opts.quietTip(),
-        initialLabel: reviewingAmount ? "bill_pay.amount_add_tip" : undefined,
         edit: () => {
           if (!removeTip) {
             this.opts.setQuietTip(!this.opts.quietTip());
@@ -448,10 +452,10 @@ export class BillPayEntry {
             )
       }
       ${reviewItems ? this.#wayFields(errors, reviewUnpriced, true, reviewQuote) : nothing}
-      ${beside || sharePay || (ownReceipt && this.opts.ownReceipt() && this.pay.ownInvoice) ? nothing : this.#invoiceLine(partItems ? receipt : null)}
+      ${beside || (ownReceipt && this.opts.ownReceipt() && this.pay.ownInvoice) ? nothing : this.#invoiceLine(partItems ? receipt : null)}
       ${reviewItems || reviewingAmount ? nothing : this.#wayFields(errors, itemsUnpriced)}
-      ${receipt === null || partItems ? nothing : itemsReceiptWarning(receipt, this.pay)}
-      ${ownReceipt ? this.charge.ownReceiptChoice(receipt.applied, this.pay.receiptLanguage) : nothing}
+      ${receipt === null || (partItems && !beside) ? nothing : itemsReceiptWarning(receipt, this.pay)}
+      ${besideGuests ? nothing : choice}
       ${this.pay.deferredOffered.state === "off" ? this.#deferred() : nothing}
       ${pendingFirst ? nothing : sharePay && !holdsOtherPayments(this.pay.balance, this.opts.run()) ? pendingRows(this.pay, waiting?.submissionId) : this.payments(waiting?.submissionId)}
       ${!this.pay.takesCash && (card || manual) ? html`<p class="muted cash-at-till">${t("tender.cash_at_till")}</p>` : nothing}
@@ -549,6 +553,7 @@ export class BillPayEntry {
       feedback: this.#footLine(this.opts.messages().bottom()),
       back: () => this.opts.backFromChild("amount"),
       type: (value) => {
+        this.pay.delivery.clear();
         this.opts.setTypedAmountValue(value);
         this.opts.changedDraft();
         this.opts.changed("amount");
@@ -860,8 +865,12 @@ export class BillPayEntry {
   }
 
   #invoiceLine(receipt: AllocationPreview | null) {
+    if (this.opts.sharePay())
+      return this.pay.delivery.separate()
+        ? nothing
+        : html`${this.pay.delivery.render()}${this.pay.delivery.invoiceChoice()}`;
     const items = this.opts.chosenWay() === "items" && this.charge.choice().kind !== "whole";
     const warning = receipt === null ? nothing : itemsReceiptWarning(receipt, this.pay);
-    return html`${this.pay.delivery.render()}${renderPayInvoiceChoice(items, this.pay, warning, (name) => this.opts.emit(name))}`;
+    return html`${this.pay.delivery.separate() ? nothing : this.pay.delivery.render()}${renderPayInvoiceChoice(items, this.pay, warning, (name) => this.opts.emit(name))}`;
   }
 }

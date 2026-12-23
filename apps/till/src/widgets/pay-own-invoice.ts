@@ -9,6 +9,10 @@ import { renderPayInvoiceLine, type PayInvoice } from "./pay-invoice-line.js";
 import { ownChoiceLine } from "./pay-items-invoice-line.js";
 
 export interface OwnReceiptView {
+  delivery?: {
+    render(): TemplateResult | typeof nothing;
+    invoiceChoice(): TemplateResult | typeof nothing;
+  };
   busy: boolean;
   invoiceChoiceOffered: boolean;
   savedInvoice: PayInvoice | null;
@@ -16,14 +20,10 @@ export interface OwnReceiptView {
   simplifiedLimit: string | null;
 }
 
-/** The question's answer, the payment's amount, and the language its line names (null for none:
- * in the usual Pay window the payer's line takes the bill's place, language and all). `switched`
- * is an answer given on An amount, so Pay draws only the payer's line. */
 export interface OwnReceiptAnswer {
   answer: boolean | null;
   applied: string;
   receiptLanguage: string | null;
-  switched: boolean;
 }
 
 export type OwnInvoiceEvent = "pay-own-choose-invoice" | "pay-own-receipt-instead";
@@ -67,10 +67,17 @@ export function renderOwnReceiptChoice(
       ? ownChoiceLine(
           "own",
           (name) => raise(name, allowed),
-          renderPayInvoiceLine(offered, view.busy, line, asked.receiptLanguage),
+          renderPayInvoiceLine(
+            offered,
+            view.busy,
+            line,
+            asked.receiptLanguage,
+            false,
+            view.delivery?.invoiceChoice(),
+          ),
         )
       : nothing;
-  if (asked.switched) return ownLine;
+  const delivery = asked.answer ? view.delivery?.render() : nothing;
   const label = t("bill_pay.receipt_for_amount");
   const selected = asked.answer ? "separate" : "part";
   return html`<div class="choice" data-pay-own-receipt>
@@ -94,6 +101,6 @@ export function renderOwnReceiptChoice(
           (event.currentTarget as WtSegmentedControl).value = selected;
       }}
     ></wt-segmented-control>
-    ${ownLine}
+    ${delivery}${ownLine}
   </div>`;
 }

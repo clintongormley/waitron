@@ -46,6 +46,8 @@ import {
   paymentTaken,
   readPendingTicket,
   receivedContribution,
+  receivedPart,
+  recoveredPayment,
   settledTaken,
 } from "./items-paid.js";
 import type { TableTip } from "./agreed-tip.js";
@@ -239,7 +241,7 @@ export class BillPaymentResults {
       ) {
         // A timeout ends the equal split, so Pay shows a received share from its row without opening An amount’s Paid screen.
         const payment = receivedContribution(balance, taken);
-        if (payment) taken = settledTaken(payment, taken);
+        if (payment) taken = receivedPart(payment, taken);
       }
       this.app.billPaying = { ...now, balance, taken };
       this.#shownBalanceAt = Math.max(this.#shownBalanceAt, sentAt);
@@ -440,9 +442,8 @@ export class BillPaymentResults {
     } else await this.#rereadAfterPaid(open);
     this.#rereadWaitingFor(open);
   }
-
   async #onPendingEnded(
-    reread: Pick<PendingReread, "dialogId" | "billId">,
+    { dialogId, billId: paidOn }: Pick<PendingReread, "dialogId" | "billId">,
     taken: PayTaken,
     payment: BillPaymentView,
     balance: BillBalance,
@@ -451,11 +452,10 @@ export class BillPaymentResults {
     const dialog = () =>
       this.app.shadowRoot()!.querySelector<TillBillPayDialog>("till-bill-pay-dialog");
     const own = () => {
-      const now = this.app.billPayingNow(reread.dialogId);
+      const now = this.app.billPayingNow(dialogId);
       return now?.taken === taken && dialog()?.showsTaken !== false ? now : null;
     };
     const before = own();
-    const paidOn = reread.billId;
     const settled = payment.state === "received" && balance.status === "settled";
     if (
       settled &&
@@ -487,7 +487,7 @@ export class BillPaymentResults {
         preview: null,
         ...(payment.state === "received"
           ? {
-              taken: settledTaken(payment, taken),
+              taken: receivedPart(payment, taken),
               refusal: null,
             }
           : {
@@ -500,9 +500,10 @@ export class BillPaymentResults {
       };
       return true;
     }
-    const shown = this.app.billPayingNow(reread.dialogId);
+    const shown = this.app.billPayingNow(dialogId);
     if (shown === null) return true;
     if (shown.taken === taken) this.app.billPaying = { ...shown, taken: null };
+    if (payment.state === "received" && payment.saleId) taken.onReceipt?.(payment, undefined, true);
     this.app.sayLateCard(payment);
     dialog()?.cardEnded(taken, payment.state === "received");
     return true;
@@ -541,18 +542,17 @@ export class BillPaymentResults {
     this.app.unansweredPayments.delete(billId);
     const open = this.app.billPaying;
     if (open === null || open.billId !== billId) return true;
-    const pending = { change: null, paymentId: payment.id, pending: payment.applied };
-    if (payment.state === "pending") this.#startPendingReread(open.id, payment.id, pending);
-    const outcome: Pick<BillPaying, "taken" | "refusal"> =
-      payment.state === "received"
-        ? { taken: { change: payment.change, paymentId: payment.id }, refusal: null }
-        : payment.state === "pending"
-          ? { taken: pending, refusal: null }
-          : {
-              taken: null,
-              refusal: { code: payment.state === "declined" ? "declined" : "payment_failed" },
-            };
-    this.app.billPaying = { ...open, asked: null, preview: null, ...outcome };
+    const taken = recoveredPayment(payment, entry);
+    if (taken?.pending !== undefined) this.#startPendingReread(open.id, payment.id, taken);
+    this.app.billPaying = {
+      ...open,
+      asked: null,
+      preview: null,
+      taken,
+      refusal: taken
+        ? null
+        : { code: payment.state === "declined" ? "declined" : "payment_failed" },
+    };
     return true;
   }
 
@@ -696,7 +696,6 @@ export class BillPaymentResults {
     const now = id === undefined ? null : this.app.billPayingNow(id);
     if (now?.billId === to && credited !== null) this.app.billPaying = { ...now, credited };
   }
-
   #paymentSends = new Map<string, number>();
   async #showSettledTicket(
     billId: string,
@@ -762,7 +761,7 @@ export class BillPaymentResults {
     );
   }
 
-  async onBillPayConfirm(event: Event, onReceipt: () => void): Promise<void> {
+  async onBillPayConfirm(event: Event, onReceipt: NonNullable<PendingBillPayment["onReceipt"]>) {
     let open = this.app.billPaying!;
     if (open.busy) return;
     const { readerId, quote, manualCard, simulationOutcome, ...detail }: BillPayConfirmDetail =
@@ -906,7 +905,8 @@ export class BillPaymentResults {
         if (card && result.outcome === "pending") markUnknown("pending", result.balance);
         const cancelled = stoppedOnReader(stopOutcome, stripeReader, result);
         settle(undefined, result.payment.state === "pending");
-        if (result.invoice && result.payment.state === "received") onReceipt();
+        if (result.payment.state === "received" && (result.invoice || result.payment.hasTicket))
+          onReceipt(result.payment, result.paidOn);
         this.app.taken(open.billId, asked.choice.kind === "items", result);
         if (result.payment.state === "received" && asked.card?.entry === "manual")
           tillStorage.rememberOtherCardMachine(this.app.issuerNif(), asked.card.otherCardMachineId);
@@ -969,7 +969,7 @@ export class BillPaymentResults {
     context: PaidTicketContext,
   ): Promise<void> {
     const { paidOn } = context;
-    if (payment && open.taken?.paymentId === payment.id) open.taken.onReceipt?.();
+    if (payment && open.taken?.paymentId === payment.id) open.taken.onReceipt?.(payment, paidOn);
     const atCounter = payment !== null && this.#showCounterPaid(open, paidOn !== undefined);
     const split = atCounter && paidOn !== undefined;
     if (open.surface === "counter" && open.found === undefined && paidOn === undefined)

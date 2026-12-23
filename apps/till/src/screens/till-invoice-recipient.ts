@@ -252,6 +252,7 @@ export class TillInvoiceRecipient {
     this.#setReading(false);
     if (!this.host.isConnected || !stillAsked()) return;
     if (pay !== undefined && this.options.billPaying()?.id !== pay) return;
+    if (pay === undefined) this.#deliveryOnPay = this.#bill === undefined;
     this.#setDeliveryOptions(options);
     this.#savedDelivery = saved?.delivery;
     this.#savedRecipient = saved?.recipient ?? undefined;
@@ -469,7 +470,7 @@ export class TillInvoiceRecipient {
       billName: bill?.name ?? this.options.counterBillName() ?? this.options.store.label ?? "",
       panelInset: pay ? this.options.payPanelInset(this.options.billPaying()) : orderInset,
       overPay: pay,
-      deliveryOnPay: pay && this.#deliveryOnPay && this.#deliveryOptions?.emailAvailable === true,
+      deliveryOnPay: this.#deliveryOnPay && this.#deliveryOptions?.emailAvailable === true,
       deliveryOptions: this.#deliveryOptions,
       savedDelivery: this.#savedDelivery,
       staged:

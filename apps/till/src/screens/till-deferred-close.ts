@@ -1,3 +1,11 @@
+import type { PayEquipmentPick } from "../widgets/pay-equipment.js";
+import type { EquipmentCode } from "../state/equipment-nfc.js";
+import type { InvoiceDeliveryChoice, InvoiceDeliveryOptions } from "../api/invoice-delivery-api.js";
+import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
+import { definitelyRefused } from "../state/write-answer.js";
+import { invoiceRefusalOf, readInvoiceDeliveryOptions } from "./invoice-details-view.js";
+import type { TillDeferredCloseDialog } from "../widgets/deferred-close-dialog.js";
+import type { InvoiceRecipientDetail } from "../widgets/invoice-details-screen.js";
 import { owedReader } from "../state/counter-owed.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
@@ -46,6 +54,14 @@ import "../widgets/deferred-close-dialog.js";
 import type { HistoricalReceiptOpening } from "./till-document-delivery.js";
 
 interface DeferredCloseOptions {
+  devices(inset: number): TillDeferredCloseDialog["devices"];
+  pick: (event: CustomEvent<PayEquipmentPick>) => void;
+  sticker: (event: CustomEvent<EquipmentCode>) => void;
+  askNfc(): void;
+  invoicePrinter(options: InvoiceDeliveryOptions): InvoiceDeliveryChoice;
+  print(): { mayPrint: boolean; missing: boolean };
+  email(id: string, address: string, session: number): void;
+  saved(id: string, revision: number, invoice: InvoiceRecipientDetail): void;
   api(): TillApi;
   session(): number;
   connected(): boolean;
@@ -128,6 +144,10 @@ export class TillDeferredClose {
     this.options.redraw();
   }
 
+  get sheetKey() {
+    return this.#closing ? `deferred:${this.#closing.id}` : undefined;
+  }
+
   get isOpen(): boolean {
     return this.#closing !== null;
   }
@@ -161,13 +181,23 @@ export class TillDeferredClose {
     });
   }
 
+  #deliveryState: TillDeferredCloseDialog["deliveryState"];
+  #offer?: TillDeferredCloseDialog["offer"] & { printer: InvoiceDeliveryChoice };
+
   render(): TemplateResult | typeof nothing {
     const open = this.#closing;
     if (open === null) return nothing;
+    const inset = this.options.panelInset(open);
     return html`<till-deferred-close-dialog
-      .panelInset=${this.options.panelInset(open)}
+      .panelInset=${inset}
+      .devices=${this.options.devices(inset)}
+      @pay-equipment-pick=${this.options.pick}
+      @pay-equipment-sticker=${this.options.sticker}
+      @pay-equipment-nfc=${this.options.askNfc}
       .open=${true}
       .bill=${deferredView(open)}
+      .deliveryState=${this.#deliveryState}
+      .offer=${this.#offer}
       .busy=${open.busy}
       .refusal=${open.refusal}
       @deferred-close-confirm=${(event: Event) => void this.#onDeferredConfirm(event)}
@@ -303,7 +333,41 @@ export class TillDeferredClose {
   }
 
   #openDeferred(open: Omit<Parameters<typeof openedDeferred>[0], "id">): void {
-    this.#closing = openedDeferred({ ...open, id: ++this.#deferredCloses });
+    this.#deliveryState = undefined;
+    this.#offer = undefined;
+    const id = ++this.#deferredCloses;
+    this.#closing = openedDeferred({ ...open, id });
+    const { bill } = open;
+    if (open.onReceipt || bill.invoiceNumber !== undefined) return;
+    const print = this.options.print();
+    if (
+      bill.invoiceType === "F2"
+        ? !print.missing
+        : !this.options.capabilities().includes("take-orders") || open.from === "presented"
+    )
+      return;
+    this.#deliveryState = "reading";
+    void readInvoiceDeliveryOptions(this.options.api(), bill.workingOrderId).then((options) => {
+      if (!this.#deferredNow(id)) return;
+      this.#deliveryState = undefined;
+      if (!options?.emailAvailable) {
+        if (options && bill.invoiceType === "F2") this.#deliveryState = "unavailable";
+        return this.options.redraw();
+      }
+      const saved = bill.invoiceDelivery;
+      const printer = this.options.invoicePrinter(options);
+      const assigned =
+        bill.invoiceType === "F1" &&
+        (printer.medium === "a4" ||
+          saved?.medium === "a4" ||
+          (printer.medium === "receipt" && !!printer.printerId));
+      this.#offer = {
+        printer,
+        mayPrint: print.mayPrint || assigned,
+        saved: saved?.medium === "email" ? saved.recipient : undefined,
+      };
+      this.options.redraw();
+    });
   }
 
   #deferredNow(id: number): DeferredClosing | null {
@@ -342,8 +406,63 @@ export class TillDeferredClose {
       this.#closing = null;
       return;
     }
-    if (counter || asked.from === "found")
-      return await this.#sendDeferred(id, this.#counterDeferredRequest(asked), send);
+    const email = (event.currentTarget as TillDeferredCloseDialog).deliveryEmail || undefined;
+    if (this.#offer && asked.bill.invoiceType === "F2") {
+      const session = this.options.session();
+      open = {
+        ...asked,
+        onReceipt: email ? () => this.options.email(billId, email, session) : undefined,
+      };
+      this.#closing = open;
+    }
+    if (counter || asked.from === "found") {
+      const { recipient, invoiceDelivery, revision } = open.bill;
+      if (
+        this.#offer &&
+        recipient &&
+        email !== (invoiceDelivery?.medium === "email" ? invoiceDelivery.recipient : undefined)
+      ) {
+        const delivery = email
+          ? { medium: "email" as const, recipient: email }
+          : this.#offer.printer;
+        const invoice = { invoiceType: "F1" as const, recipient, delivery };
+        this.#closing = { ...open, busy: true, refusal: "" };
+        const limit = limited(TABLE_REQUEST_LIMIT_MS);
+        try {
+          const { expectedEdit } = this.#counterDeferredRequest(open);
+          const saved = await send.api.setOrderInvoiceChoice(
+            billId,
+            {
+              ...invoice,
+              revision,
+              expectedEdit,
+            },
+            { signal: limit.signal },
+          );
+          if (!send.live() || !this.#deferredNow(id)) return this.#dropDeferred(id);
+          if (counter) this.options.saved(billId, saved.revision, invoice);
+          open = {
+            ...open,
+            bill: { ...open.bill, revision: saved.revision, invoiceDelivery: delivery },
+          };
+          this.#closing = open;
+        } catch (error) {
+          if (!definitelyRefused(error)) {
+            this.#dropDeferred(id);
+            if (!send.live()) return;
+            if (counter) await this.#rereadCounterDeferred(open, send);
+            else await this.options.reopenFound(billId);
+            if (send.same()) this.options.say("bill_pay.invoice_unanswered");
+            return;
+          }
+          this.#setDeferred(id, { busy: false, refusal: invoiceRefusalOf(error).message });
+          return;
+        } finally {
+          limit.done();
+        }
+      }
+      return await this.#sendDeferred(id, this.#counterDeferredRequest(open), send);
+    }
     if (this.options.unsentOnScreen(billId)) {
       event.preventDefault();
       this.#closing = { ...open, refusal: billUnsentText() };

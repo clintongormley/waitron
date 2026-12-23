@@ -2003,7 +2003,7 @@ compte de taula imprés i cobrat en part. Comprova **Pendent després d’este p
 un document separat i veus **Pagament parcial**, tria l’opció del costat. Diu **Factura separada**
 quan el pagament té dades de factura completa i **Tiquet separat** en els altres casos. Prem **Cobra**
 amb l’import que es mostra i després tria efectiu o targeta.
-Per a una propina amb targeta en este pagament, tria **Afig una propina**.
+Per a una propina amb targeta en este pagament, tria **Indica la propina**.
 
 En **Plats**, revisa les opcions i els extres davall del nom del plat per a poder triar els plats
 correctes. Els imports dels extres són per a un plat. Pots vore `Olives × 2` o `Formatge 0,25 kg` encara
@@ -2084,13 +2084,15 @@ els altres casos. En **Un import**, tria abans de prémer **Cobra**.
 Si el document no es pot imprimir ni enviar per correu, apareix en **Avisos** del tauler: obri’l en **Busca
 un compte o tiquet** per a imprimir-lo.
 
+Per a enviar un **Tiquet separat**, tria **Envia per correu** si apareix i escriu l’adreça del client abans de cobrar. L’adreça només s’usa per a este cobrament.
+
 Després de triar l’opció separada, tria **Fes una factura completa** per a introduir les dades del
-client i com s’ha d’enviar la factura, i després tria **Fes servir per a este pagament**. **Fes una
+client i tria **Fes servir per a este pagament**. Quan tornes a **Cobra**, tria com enviar la factura. **Fes una
 factura completa**, **Canvia** i **Fes un tiquet** només apareixen en un dispositiu el perfil del qual
 té **Pren comandes**; en un altre dispositiu, el document propi del pagament seguix l’elecció del
-compte. En un compte configurat per a factura completa, el document propi del pagament comença com a
-factura completa al client del compte, enviada de la mateixa manera que s’ha configurat la factura
-del compte: tria **Canvia** per a indicar un altre client o enviar-la d’una altra manera. Tria **Fes un
+compte. Si el compte té factura completa, la factura d’este pagament porta les dades del client del compte.
+Tria **Canvia** per a indicar un altre client. Per a usar una altra adreça de correu, canvia-la en **Cobra**.
+També ho pots fer si només cobres alguns plats. Tria **Fes un
 tiquet** per a esborrar les dades de factura de qui paga i tornar l’elecció a **Tiquet separat**.
 L’elecció és només per a eixe pagament; el compte conserva la seua. Amb **Pagament parcial**, el
 pagament va al tiquet o la factura final del compte.
@@ -2271,7 +2273,7 @@ En un dispositiu de mà, si **Busca un compte o tiquet** obri **Cobra** directam
 **Taulell** aparcada, tria-hi **Ajorna el pagament**.
 En un compte de taula, obri **Cobra** i tria **Ajorna el pagament** (si s’oferix **Tot el compte**,
 tria’l primer).
-Comprova el compte, la factura i el total, i després confirma. Waitron emet la factura si encara no
+Comprova el compte i el total, i després confirma. Waitron emet la factura si encara no
 s’ha emés i tanca el compte definitivament. No registra cap altre pagament per al compte, ni ara ni
 més tard, i a partir d’eixe moment el compte mostra **Pagament ajornat**.
 Si la factura no es pot imprimir ni enviar per correu, apareix en **Avisos** del tauler: imprimix-la des de
@@ -2280,7 +2282,8 @@ Si el compte ja té un pagament, Waitron el conserva, i el total que es mostra �
 Per a un compte que espera el pagament, o un compte els clients del qual se n’han anat sense pagar,
 també el pots obrir en **Busca un compte o tiquet** i triar-hi **Ajorna el pagament**.
 
-Si has triat el correu en **Cobra**, Waitron envia el tiquet quan confirmes l’ajornament.
+Per a triar una impressora de tiquets abans de confirmar, prem el botó al costat de **Ajorna el pagament**.
+Si has triat el correu en **Cobra** o **Ajorna el pagament**, Waitron envia el tiquet quan confirmes l’ajornament.
 
 El perfil **Taulell** amb què comença un local nou permet **Ajorna el pagament**, i també un perfil que
 afiges com a **Caixa de taulell**. Si el perfil d’un dispositiu no ho permet, un responsable activa

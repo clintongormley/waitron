@@ -227,8 +227,9 @@ export class PayInvoicePrinter implements ReactiveController {
     }
   }
 
-  printDelivery(open: BillPaying, initial: InvoiceDeliveryOptions): InvoiceDeliveryChoice {
-    const options = (this.#read?.dialogId === open.id && this.#optionsOf(open.billId)) || initial;
+  printDelivery(open: BillPaying | null, initial: InvoiceDeliveryOptions): InvoiceDeliveryChoice {
+    const options =
+      (open && this.#read?.dialogId === open.id && this.#optionsOf(open.billId)) || initial;
     const picked = this.till.equipment()?.roles.find((role) => role.role === "invoice")
       ?.resolved?.id;
     const printer =

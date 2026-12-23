@@ -151,13 +151,12 @@ export const galicianCorrections = {
   "deferred_close.close": "Pecha a conta",
   "deferred_close.final":
     "O cliente pagará máis tarde. A conta péchase agora e Waitron non rexistrará o pagamento cando chegue.",
-  "deferred_close.invoice": "Factura",
   "deferred_close.issue_and_close": "Emite a factura e pecha",
+  "deferred_close.issue_receipt": "Emite o tícket e pecha",
   "deferred_close.payment_unconfirmed_on_bill":
     "Non se puido confirmar un pagamento de {bill}. Pode que se cobrase.",
   "deferred_close.payment_unconfirmed":
     "Non se puido confirmar un pagamento desta conta. Pode que se cobrase.",
-  "deferred_close.simplified": "Factura simplificada",
   "deferred_close.ticket_unread":
     "Pechouse a conta con pagamento aprazado. Non se puido cargar o tícket.",
   "deferred_close.unanswered": "O servidor non respondeu.",

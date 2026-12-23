@@ -1749,7 +1749,7 @@ describe("till-bill-pay-dialog: contributing and splitting equally", () => {
     await pick(el, "method", "card");
     await click(el, "[data-pay-continue]");
 
-    expect(scope(el)).toContain(money("25.50"));
+    expect(scope(el)).toBe(`Paying ${money("25.50")} of the bill`);
     expect(asked).toEqual([
       {
         choice: { kind: "contribution", amount: "25.50" },
@@ -4754,16 +4754,21 @@ describe("till-bill-pay-dialog: the payer's own receipt", () => {
   });
 
   it("Separate receipt sends ownReceipt, Part payment sends without it", async () => {
-    const el = await confirming({ kind: "contribution", amount: "30.00" });
+    const el = await confirming({ kind: "contribution", amount: "30.00" }, "30.00", {
+      amount: "30.00",
+    });
     const confirmed = capture<Record<string, unknown>>(el, "bill-pay-confirm");
 
     await pickReceipt(el, "separate");
+    expect(scope(el)).toBe("Paying part of the bill");
+    expect(text(root(el).querySelector("[data-pay-applied]"))).toContain(money("30.00"));
     expect(button(el, "[data-pay-confirm]").disabled).toBe(false);
     expect(
       root(el).querySelector<HTMLElementTagNameMap["wt-button"]>("[data-pay-confirm]")!.variant,
     ).toBe("primary");
     await click(el, "[data-pay-confirm]");
     await pickReceipt(el, "part");
+    expect(scope(el)).toBe("Paying part of the bill");
     await click(el, "[data-pay-confirm]");
 
     expect(confirmed[0]).toMatchObject({ ownReceipt: true });

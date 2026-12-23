@@ -1958,7 +1958,7 @@ teclado si vuelves a abrir una cuenta de mesa impresa y pagada en parte o si pas
 **Cobrar** en un pedido aparcado de mostrador sin pagar y eliges **Una cantidad**. Comprueba **Quedará por pagar**. Si el comensal quiere un documento por separado y ves
 **Pago parcial**, elige la opción que tiene al lado. Dice **Factura propia** si el cobro tiene datos
 de factura completa y **Ticket propio** si no los tiene. Pulsa **Cobrar** con el importe indicado
-y elige efectivo o tarjeta. Si paga con tarjeta y quiere dejar propina, elige **Añadir propina**.
+y elige efectivo o tarjeta. Si paga con tarjeta y quiere dejar propina, elige **Introducir propina**.
 
 En **Artículos**, fíjate en las opciones y los extras bajo el nombre del plato para elegir
 los platos correctos. La cantidad de cada extra corresponde a un plato. Puedes ver
@@ -2035,14 +2035,16 @@ completa y **Ticket propio** si no los tiene. En **Una cantidad**, haz la elecci
 **Cobrar**. Si el documento no se puede imprimir ni enviar por correo, aparece en **Avisos** del panel:
 ábrelo en **Buscar cuenta o ticket** para imprimirlo.
 
+Para enviar un **Ticket propio**, elige **Enviar por correo** si aparece y escribe la dirección del cliente antes de cobrar. La dirección solo se usa para ese cobro.
+
 Después de elegir la opción para un documento por separado, pulsa **Factura completa en su lugar**
-para indicar los datos del cliente y cómo enviar la factura. Luego elige **Usar en este cobro**.
+para indicar los datos del cliente. Elige **Usar en este cobro** y, ya en **Cobrar**, elige cómo enviar la factura.
 **Factura completa en su lugar**, **Cambiar** y
 **Ticket en su lugar** solo aparecen en un dispositivo cuyo perfil **Toma pedidos**; en otro
 dispositivo, el documento propio del pago sigue la elección de la cuenta. En una cuenta con factura
-completa, el documento propio del pago parte de una factura completa a nombre del cliente de la
-cuenta, enviada como la factura de la cuenta: elige **Cambiar** para indicar otro cliente u otra
-forma de envío. **Ticket en su lugar** borra los datos de factura de ese pago y la opción vuelve
+completa, la factura de este pago lleva los datos del cliente de la cuenta. Elige **Cambiar** para indicar otro cliente.
+Para usar otra dirección de correo, cámbiala en **Cobrar**. También puedes hacerlo si cobras solo algunos platos.
+**Ticket en su lugar** borra los datos de factura de ese pago y la opción vuelve
 a decir **Ticket propio**. La elección vale solo para ese pago; la
 cuenta conserva la suya. Con **Pago parcial**, el pago va en el ticket
 o la factura final de la cuenta.
@@ -2219,7 +2221,7 @@ cuando el dinero que la cuenta ya ha recibido cubre la comida.
 Si aún hay un pago sin confirmar en el pedido, el menú indica por qué no puedes aplazar el pago.
 Si **Buscar cuenta o ticket** abre **Cobrar** directamente para un pedido aparcado de mostrador en el móvil, elige **Aplazar el pago** allí.
 En una cuenta de mesa, abre **Cobrar** y elige **Aplazar el pago** (donde se ofrezca **Toda la cuenta**, elígela
-antes). Comprueba la cuenta, la factura y el total, y confirma. Waitron emite la factura si aún no se ha emitido y cierra la cuenta
+antes). Comprueba la cuenta y el total, y confirma. Waitron emite la factura si aún no se ha emitido y cierra la cuenta
 definitivamente. No registra ningún otro pago de la cuenta, ni ahora ni después, y la cuenta muestra
 **Pago aplazado** desde entonces.
 Si la factura no se puede imprimir ni enviar por correo, aparece en **Avisos** del panel: imprímela
@@ -2228,7 +2230,8 @@ Si la cuenta ya tiene un pago, Waitron lo conserva, y el total que se muestra es
 Una cuenta pendiente de pago, o una cuyos clientes se fueron sin pagar, también puedes abrirla en
 **Buscar cuenta o ticket** y elegir **Aplazar el pago** allí.
 
-Si elegiste el correo en **Cobrar**, Waitron envía el ticket al confirmar el aplazamiento.
+Para elegir una impresora de tickets antes de confirmar, pulsa el botón junto a **Aplazar el pago**.
+Si elegiste el correo en **Cobrar** o **Aplazar el pago**, Waitron envía el ticket al confirmar el aplazamiento.
 
 El perfil **Mostrador** con el que empieza un local nuevo permite aplazar el pago, y también un
 perfil que añadas como **Caja de mostrador**. Si el perfil de un dispositivo no lo permite, un

@@ -24,6 +24,7 @@ import {
   paymentOf,
   press,
   resetBillPayDrafts,
+  roleOf,
   reviewAmount,
   stubApi,
   takenOf,
@@ -160,8 +161,56 @@ const guestInvoice = {
 };
 
 describe("till-app: a part payer's own full invoice", () => {
+  async function separateWithEmail() {
+    const el = await separateChosen(fullInvoiceBill, {
+      getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [] }),
+      getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ printers: [], emailAvailable: true }),
+    });
+    const root = dialog(el)!.shadowRoot!;
+    const email = () => segmentedButton(root, 'wt-segmented-control[name="delivery"]', "email");
+    await expect.poll(email).toBeTruthy();
+    await userEvent.click(email()!);
+    await userEvent.fill(
+      root.querySelector("wt-input[name=email]")!.shadowRoot!.querySelector("input")!,
+      "ana@example.org",
+    );
+    return el;
+  }
+
+  it("clears payer delivery when the separate invoice changes customer", async () => {
+    const el = await separateWithEmail();
+    const root = dialog(el)!.shadowRoot!;
+    await chooseGuest(el, "[data-change-invoice]");
+    expect(root.querySelector("wt-input[name=email]")).toBeNull();
+    expect(
+      segmentedButton(root, 'wt-segmented-control[name="delivery"]', "print")?.getAttribute(
+        "aria-checked",
+      ),
+    ).toBe("true");
+  });
+
+  it("sends payer delivery only with the separate full invoice", async () => {
+    const el = await separateWithEmail();
+    await takeIt(el);
+    expect(sent()).toMatchObject([
+      {
+        ownReceipt: true,
+        invoice: {
+          invoiceType: "F1",
+          recipient: customer,
+          delivery: { medium: "email", recipient: "ana@example.org" },
+        },
+      },
+    ]);
+    expect(api.setOrderInvoiceChoice).not.toHaveBeenCalled();
+  });
+
   it("on a ticket bill, Separate receipt then Full invoice opens the customer screen; saving sends the payer's invoice and writes nothing to the bill", async () => {
-    const el = await mountApp(partPaymentApi());
+    const el = await mountApp({
+      ...partPaymentApi(),
+      getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [] }),
+      getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ printers: [], emailAvailable: true }),
+    });
     await toTake(el);
     expect(inDialog(el, "[data-amount-receipt] wt-segmented-control")).toHaveProperty(
       "label",
@@ -170,6 +219,7 @@ describe("till-app: a part payer's own full invoice", () => {
     await answerOwnReceipt(el, "yes");
     await reviewAmount(el);
     const form = await openScreen(el, "[data-full-invoice-instead]");
+    expect(form.shadowRoot!.querySelector("wt-invoice-recipient-fields")!.offerSend).toBe(false);
     expect(form.shadowRoot!.querySelector("wt-top-bar")!.backLabel).toBe(t("bill_pay.title"));
     await fill(form, SPANISH_CUSTOMER);
     await useFullInvoice(el, form);
@@ -465,27 +515,29 @@ describe("till-app: a part payer's own full invoice", () => {
     hasTicket: true,
   });
 
-  async function cardSeparateChosen(bill: Partial<PartyBill> = {}): Promise<TillApp> {
-    const reader = { id: "5b1c3a52-0000-4000-8000-000000000001", name: "Barra reader" };
+  const barReader = equipmentItem("5b1c3a52-0000-4000-8000-000000000001", "Barra reader", {
+    provider: "stripe",
+  });
+  async function cardSeparateChosen(
+    bill: Partial<PartyBill> = {},
+    overrides: Partial<TillApi> = {},
+  ) {
     const el = await mountApp({
       ...partPaymentApi(bill),
       getTill: vi.fn().mockResolvedValue({
         ...ordering,
         cardProvider: "stripe_terminal",
         capabilities: takesOrders(["print-receipt", "integrated-card-payment"]),
-        activeReaders: [{ ...reader, provider: "stripe_terminal" }],
-        defaultReaderId: reader.id,
+        activeReaders: [{ id: barReader.id, name: barReader.name, provider: "stripe_terminal" }],
+        defaultReaderId: barReader.id,
       }),
-      getDeviceEquipment: vi
-        .fn()
-        .mockResolvedValue(
-          equipmentWith(equipmentItem(reader.id, reader.name, { provider: "stripe" })),
-        ),
+      getDeviceEquipment: vi.fn().mockResolvedValue(equipmentWith(barReader)),
       previewBillPayment: vi
         .fn()
         .mockResolvedValue({ kind: "allocated", applied: "30.00", tip: "0.00", change: null }),
       takeBillPayment: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
       checkBillReaderPayment: vi.fn().mockResolvedValue(null),
+      ...overrides,
     });
     await openTable(el);
     await openDialog(el, "contribution");
@@ -495,9 +547,64 @@ describe("till-app: a part payer's own full invoice", () => {
     return el;
   }
 
+  function readerWithEmail(email: TillApi["emailTransactionInvoice"]) {
+    return {
+      getDeviceEquipment: vi
+        .fn()
+        .mockResolvedValue({ roles: [roleOf("card_terminal", barReader, [barReader])] }),
+      getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ printers: [], emailAvailable: true }),
+      emailTransactionInvoice: email,
+    };
+  }
+
+  async function emailAna(el: TillApp) {
+    const root = dialog(el)!.shadowRoot!;
+    const way = () => segmentedButton(root, 'wt-segmented-control[name="delivery"]', "email");
+    await expect.poll(way).toBeTruthy();
+    await userEvent.click(way()!);
+    await userEvent.fill(
+      root.querySelector("wt-input[name=email]")!.shadowRoot!.querySelector("input")!,
+      "ana@example.org",
+    );
+  }
+
+  it("emails a separate receipt once the reader confirms the pending payment", async () => {
+    const pending = { ...cardOwn, state: "pending" as const, receivedAt: null };
+    delete pending.hasTicket;
+    const held = takenOf(pending, { reserved: "30.00", outstanding: "90.00", payments: [pending] });
+    const paid = { ...cardOwn, saleId: "sale-ana" };
+    const email = vi.fn().mockResolvedValue({ medium: "email", status: "sent" });
+    let balance = balanceOf();
+    const el = await cardSeparateChosen(
+      {},
+      {
+        ...readerWithEmail(email),
+        getBillBalance: vi.fn(async () => balance),
+        takeBillPayment: vi.fn().mockImplementation(async () => {
+          balance = held.balance;
+          return { ...held, outcome: "timeout" };
+        }),
+      },
+    );
+    await emailAna(el);
+    const charge = await readyBillCharge(el);
+    await userEvent.click(charge);
+    await expect.poll(() => dialog(el)?.taken?.pending).toBe("30.00");
+    await flush(el);
+    expect(email).not.toHaveBeenCalled();
+    const lateAnswer = dialog(el)!.taken!.onReceipt!;
+    balance = balanceOf({ received: "30.00", outstanding: "90.00", payments: [paid] });
+    vi.mocked(api.checkBillReaderPayment).mockResolvedValueOnce(takenOf(paid, balance));
+    await press(el, "[data-check-pending]");
+    await expect.poll(() => dialog(el)?.taken?.settled).toBe(true);
+    lateAnswer(paid, undefined, true);
+    expect(email.mock.calls).toEqual([["sale-ana", "ana@example.org", expect.any(String)]]);
+    await expect.poll(() => paidScreen(el)?.receiptLine).toBe("Receipt sent by email.");
+  });
+
   /** Charges, waits for the till to say the payment could not be confirmed, then presses again on
    * the same Pay window and waits for its Paid screen. */
-  async function chargeUnansweredThenAgain(el: TillApp): Promise<void> {
+  async function chargeUnansweredThenAgain(el: TillApp, paid = cardOwn): Promise<void> {
     await userEvent.click(await readyBillCharge(el));
     await flush(el);
     await expect
@@ -505,12 +612,61 @@ describe("till-app: a part payer's own full invoice", () => {
       .toBe(t("bill_pay.unconfirmed"));
     expectReaderChecks(api, 1);
     vi.mocked(api.checkBillReaderPayment).mockResolvedValueOnce(
-      takenOf(cardOwn, { received: "30.00", outstanding: "90.00", payments: [cardOwn] }),
+      takenOf(paid, { received: "30.00", outstanding: "90.00", payments: [paid] }),
     );
     await press(el, "[data-pay-confirm]");
     expectReaderChecks(api, 2);
     await vi.waitFor(() => expect(paidScreen(el)).not.toBeNull());
   }
+
+  it.each(["pending", "received"])(
+    "emails once after a lost separate receipt reply when the balance first shows %s",
+    async (state) => {
+      const email = vi.fn().mockResolvedValue({ medium: "email", status: "sent" });
+      const el = await cardSeparateChosen({}, readerWithEmail(email));
+      await emailAna(el);
+      await userEvent.click(await readyBillCharge(el));
+      await expect
+        .poll(() => inDialog(el, "wt-form-actions")?.error ?? "", { timeout: 10_000 })
+        .toBe(t("bill_pay.unconfirmed"));
+      expect(email).not.toHaveBeenCalled();
+      const paid = { ...cardOwn, submissionId: sent()[0]!.submissionId, saleId: "sale-ana" };
+      if (state === "pending") {
+        const pending = {
+          ...cardOwn,
+          submissionId: paid.submissionId,
+          state: "pending" as const,
+          receivedAt: null,
+        };
+        delete pending.hasTicket;
+        vi.mocked(api.getBillBalance).mockResolvedValueOnce(
+          balanceOf({ reserved: "30.00", outstanding: "90.00", payments: [pending] }),
+        );
+        await dialog(el)!.keep!.reread();
+        await expect.poll(() => dialog(el)?.taken?.pending).toBe("30.00");
+        expect(email).not.toHaveBeenCalled();
+      }
+      vi.mocked(api.getBillBalance).mockResolvedValue(
+        balanceOf({ received: "30.00", outstanding: "90.00", payments: [paid] }),
+      );
+      await dialog(el)!.keep!.reread();
+      await dialog(el)!.keep!.reread();
+      await expect.poll(() => dialog(el)?.taken?.paymentId).toBe(paid.id);
+      expect(sent()).toHaveLength(1);
+      expect(email.mock.calls).toEqual([["sale-ana", "ana@example.org", expect.any(String)]]);
+      await expect.poll(() => paidScreen(el)?.receiptLine).toBe("Receipt sent by email.");
+    },
+  );
+
+  it("emails the separate receipt once when a second press confirms a lost reader answer", async () => {
+    const email = vi.fn().mockResolvedValue({ medium: "email", status: "sent" });
+    const el = await cardSeparateChosen({}, readerWithEmail(email));
+    await emailAna(el);
+    await chargeUnansweredThenAgain(el, { ...cardOwn, saleId: "sale-ana" });
+    expect(sent()).toHaveLength(1);
+    expect(email.mock.calls).toEqual([["sale-ana", "ana@example.org", expect.any(String)]]);
+    await expect.poll(() => paidScreen(el)?.receiptLine).toBe("Receipt sent by email.");
+  });
 
   it("a card payment with the payer's own full invoice that got no answer names that invoice on Paid once pressed again", async () => {
     const el = await cardSeparateChosen();
@@ -721,4 +877,96 @@ describe("till-app: a part payer's own full invoice", () => {
     expect(sent()[0]).toMatchObject({ ownReceipt: true });
     expect(sent()[0]).not.toHaveProperty("invoice");
   });
+});
+
+it.each([
+  ["sent", "Receipt sent by email."],
+  ["refused", "Receipt not sent"],
+])("emails a separate cash receipt only for the payer who chose it (%s)", async (answer, line) => {
+  const payment = paymentOf({
+    applied: "30.00",
+    tendered: "30.00",
+    hasTicket: true,
+    saleId: "sale-ana",
+  });
+  const result = takenOf(payment, { received: "30.00", outstanding: "90.00", payments: [payment] });
+  const second = { ...payment, id: "pay-2", submissionId: "sub-2", saleId: "sale-ben" };
+  const next = takenOf(second, {
+    received: "60.00",
+    outstanding: "60.00",
+    payments: [payment, second],
+  });
+  const email = vi.fn().mockResolvedValue({ medium: "email", status: "sent" });
+  if (answer === "refused") email.mockRejectedValueOnce({ code: "mail.address_refused" });
+  const el = await separateChosen(
+    {},
+    {
+      getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [] }),
+      getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ printers: [], emailAvailable: true }),
+      takeBillPayment: vi.fn().mockResolvedValueOnce(result).mockResolvedValueOnce(next),
+      getBillBalance: vi
+        .fn()
+        .mockImplementation(() =>
+          Promise.resolve([balanceOf(), result.balance, next.balance][sent().length]),
+        ),
+      emailTransactionInvoice: email,
+    },
+  );
+  const root = dialog(el)!.shadowRoot!;
+  const way = (value: string) =>
+    segmentedButton(root, 'wt-segmented-control[name="delivery"]', value);
+  await expect.poll(() => way("email")).toBeTruthy();
+  expect(
+    root.querySelector(".receipt-way")!.compareDocumentPosition(ownLine(el)!) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  await userEvent.click(way("email")!);
+  await userEvent.fill(
+    root.querySelector("wt-input[name=email]")!.shadowRoot!.querySelector("input")!,
+    "ana@example.org",
+  );
+  await backToAmount(el);
+  await answerOwnReceipt(el, "no");
+  await reviewAmount(el);
+  expect(way("email")).toBeNull();
+  await backToAmount(el);
+  await answerOwnReceipt(el, "yes");
+  await reviewAmount(el);
+  expect(way("print")?.getAttribute("aria-checked")).toBe("true");
+  await userEvent.click(way("email")!);
+  const input = root.querySelector("wt-input[name=email]")!.shadowRoot!.querySelector("input")!;
+  expect(input.value).toBe("");
+  await userEvent.fill(input, "ana@example.org");
+  await takeIt(el);
+  await expect
+    .poll(() => email.mock.calls)
+    .toEqual([["sale-ana", "ana@example.org", expect.any(String)]]);
+  expect(api.takeBillPayment).toHaveBeenCalledBefore(email);
+  expect(sent()).toMatchObject([{ ownReceipt: true }]);
+  expect(JSON.stringify(sent())).not.toContain("ana@example.org");
+  if (answer === "refused") {
+    await expect
+      .poll(() => paidScreen(el)?.shadowRoot?.querySelector('[role="alert"]')?.textContent?.trim())
+      .toBe(line);
+    expect(paidScreen(el)?.receiptLine).toBe("");
+  } else await expect.poll(() => paidScreen(el)?.receiptLine).toBe(line);
+  expect(api.takeBillPayment).toHaveBeenCalledOnce();
+  if (answer === "refused") return;
+  await toTakeAgain(el);
+  await answerOwnReceipt(el, "yes");
+  await reviewAmount(el);
+  expect(way("print")?.getAttribute("aria-checked")).toBe("true");
+  await userEvent.click(way("email")!);
+  const secondInput = root
+    .querySelector("wt-input[name=email]")!
+    .shadowRoot!.querySelector("input")!;
+  expect(secondInput.value).toBe("");
+  await userEvent.fill(secondInput, "ben@example.org");
+  await takeIt(el);
+  await expect
+    .poll(() => email.mock.calls)
+    .toEqual([
+      ["sale-ana", "ana@example.org", expect.any(String)],
+      ["sale-ben", "ben@example.org", expect.any(String)],
+    ]);
 });

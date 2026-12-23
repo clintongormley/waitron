@@ -1,3 +1,4 @@
+import { bottomMessage } from "@waitron/ui";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { ref } from "lit/directives/ref.js";
 import { compareDecimal, decimal, equalShare, formatMoney } from "@waitron/shared";
@@ -20,6 +21,7 @@ export const focusOnArrival = (element?: Element) =>
   void (element as TillPaidScreen | undefined)?.focusBack({ preserveFocus: true });
 
 export interface PaidContinuation {
+  readonly emailLine?: string;
   readonly balance: BillBalance;
   readonly billName: string;
   readonly place: string;
@@ -48,10 +50,12 @@ export interface SharePaid extends PaidContinuation {
 export function paidFeedback(
   slip: PaymentSlipAction | undefined,
   refusal: PayRefusal | null,
-  bottomMessage: () => string,
-): Pick<PaidContinuation, "slip" | "refusal"> {
-  const message = bottomMessage();
+  error: string,
+  email?: { line: string; refused: boolean },
+): Pick<PaidContinuation, "slip" | "refusal" | "emailLine"> {
+  const message = bottomMessage(error, email?.refused ? email.line : null);
   return {
+    emailLine: email?.refused ? "" : email?.line,
     slip: slip ?? null,
     refusal: message === "" ? nothing : html`${message} ${recoveryLink(refusal)}`,
   };
@@ -121,7 +125,7 @@ export function sharePaidScreen(paid: SharePaid): TemplateResult {
     .sentence=${fill(t(last.method === "card" ? "paid.by_card" : "paid.in_cash"), {
       amount: money(moneyPlus(last.amount, last.tip)),
     })}
-    .receiptLine=${receiptLine(last, paid.fullInvoice)}
+    .receiptLine=${paid.emailLine ?? receiptLine(last, paid.fullInvoice)}
     .extraLine=${
       paid.change === null || compareDecimal(decimal(paid.change), decimal("0")) <= 0
         ? null

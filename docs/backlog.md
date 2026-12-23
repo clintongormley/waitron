@@ -147,7 +147,7 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   [Detail](backlog/fiscal.md#checks-after-a-correction-or-a-move-to-the-counter)
 
 - **A2011: every receipt or invoice Waitron issues is printed or emailed** (fiscal, the owner lands
-  it). At a table and at the Counter, staff choose how to send a full invoice on Whole bill. **A2298** will add the choice to Pay in Find a bill. Until then, make the receipt a full invoice after payment. Split payments and separate receipts remain open. Left open by A2011
+  it). In **Find a bill**, make a full invoice from the receipt after payment until **A2298** adds the choice to Pay. Keep the delivery choice in the table menu until **Print the bill** offers it. Check the remaining final payments and delayed card answers. Left open by A2011
   parts 1, 2, 3a, 3b, 3f, 3l and 3m. Check delivery after **Back** during a card payment at a table,
   and after **Check again** at the Counter with and without **Back**.
   Cover a late receipt request that fails again on the next sign-in.

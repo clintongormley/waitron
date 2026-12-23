@@ -716,7 +716,6 @@ export class BillPayCharge {
         answer: this.opts.ownReceipt(),
         applied,
         receiptLanguage,
-        switched: this.opts.amountStep() !== null,
       },
       (separate) => {
         if (!this.pay.isConnected || !this.opts.active() || this.pay.busy) return false;
@@ -736,7 +735,10 @@ export class BillPayCharge {
     const waitsForCard =
       onReader && !this.pay.checkingReader && this.pay.cardReader !== "simulator";
     return billPayConfirmation({ ...asked, machineName: this.pay.sentMachineName }, preview, cash, {
-      scope: this.scope(),
+      scope:
+        ownReceiptAsked && asked.choice.kind === "contribution"
+          ? t("bill_pay.scope_contribution_empty")
+          : this.scope(),
       warning: itemsReceiptWarning(preview, this.pay),
       equipment: this.pay.cashUnanswered ? nothing : this.opts.equipmentRow(onReader),
       receipt: ownReceiptAsked ? this.ownReceiptChoice(preview.applied, null) : nothing,
@@ -746,12 +748,19 @@ export class BillPayCharge {
       collecting: this.pay.busy && waitsForCard && !readerStopPending(this.pay.readerStop),
       showTip: this.pay.tipsEnabled && cash === null,
       busy: this.pay.busy,
-      disabled: this.pay.busy || this.heldForEquipment(onReader),
+      disabled:
+        this.pay.busy ||
+        this.heldForEquipment(onReader) ||
+        (ownReceiptAsked && !this.pay.confirmationLocked && this.pay.delivery.blocked),
       returnToCollection: this.pay.confirmationLocked ? this.pay.returnToCollection : undefined,
       confirmationLocked: this.pay.confirmationLocked,
       declined: this.opts.shownRefusal()?.code === "declined",
       back: () => this.opts.backFromChild("confirm"),
-      take: () => void this.#take(asked, preview),
+      take: () => {
+        const take = () => void this.#take(asked, preview);
+        if (ownReceiptAsked && !this.pay.confirmationLocked) this.pay.delivery.proceed(this, take);
+        else take();
+      },
     });
   }
 

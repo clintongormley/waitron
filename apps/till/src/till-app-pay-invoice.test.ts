@@ -1,3 +1,4 @@
+import { holdNext } from "../test/clock-app.js";
 import { stalledBox } from "../test/stalled-read.js";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { appRefusal } from "../test/order-refusal.js";
@@ -23,6 +24,9 @@ import {
   press,
   readyBillCharge,
   choosePayMethod,
+  choosePayWay,
+  splitAmong,
+  paidScreen,
   resetBillPayDrafts,
   roleOf,
   shell,
@@ -569,6 +573,56 @@ describe("Pay's Full invoice instead at a table", () => {
         'wt-segmented-control[name="delivery"]',
       )?.value,
     ).toBe("email");
+  });
+
+  it("offers the bill invoice address only on the last equal share and saves it before Cash", async () => {
+    const before = fullBill({ invoiceDelivery: { medium: "email", recipient: "old@example.org" } });
+    const delivery = { medium: "email" as const, recipient: "new@example.org" };
+    const saved = billsUntilSaved(before, fullBill({ revision: 9, invoiceDelivery: delivery }));
+    const { el } = await openTablePay({
+      ...equipment,
+      ...saved,
+      getInvoiceDeliveryOptions: vi
+        .fn()
+        .mockResolvedValue({ printers: [OFFICE], emailAvailable: true }),
+      previewBillPayment: vi.fn().mockResolvedValue(cash("60.00", "0.00")),
+      takeBillPayment: vi.fn().mockResolvedValueOnce(
+        takenOf(
+          {
+            id: "first",
+            method: "cash",
+            entry: null,
+            applied: "60.00",
+            tendered: "60.00",
+            change: "0.00",
+          },
+          { received: "60.00", outstanding: "60.00" },
+        ),
+      ),
+    });
+    const root = dialog(el)!.shadowRoot!;
+    const input = () =>
+      root.querySelector('.invoice-way wt-input[name="email"]')?.shadowRoot?.querySelector("input");
+    await expect.poll(() => input()?.value).toBe("old@example.org");
+    await choosePayWay(el, "share");
+    await splitAmong(el, 2);
+    expect(root.querySelector(".invoice-way")).toBeNull();
+    await choosePayMethod(el, "cash");
+    await takeCash(el, { tendered: "60" });
+    await expect.poll(() => paidScreen(el)?.label).toBe("Guest 1 paid");
+    await press(el, "[data-pay-next]");
+    await expect.poll(() => input()?.value).toBe("old@example.org");
+    await userEvent.fill(input()!, delivery.recipient);
+    const saving = holdNext(saved.setOrderInvoiceChoice);
+    await choosePayMethod(el, "cash");
+    expect(saved.setOrderInvoiceChoice).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ recipient, delivery }),
+      expect.anything(),
+    );
+    expect(root.querySelector("[data-cash-pay]")).toBeNull();
+    saving.release();
+    await expect.poll(() => root.querySelector("[data-cash-pay]")).not.toBeNull();
   });
 
   it.each([false, true])(

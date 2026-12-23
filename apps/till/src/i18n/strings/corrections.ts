@@ -24,11 +24,10 @@ export const catalanCorrections = {
   "adjust.reason_required": "Tria un motiu",
   "adjust.reasons_error": "No s’han pogut carregar els motius.",
   "deferred_close.bill": "Compte",
-  "deferred_close.invoice": "Factura",
-  "deferred_close.simplified": "Factura simplificada",
   "deferred_close.final":
     "El client pagarà més endavant. El compte es tanca ara i Waitron no registrarà el pagament quan arribi.",
   "deferred_close.issue_and_close": "Emet factura i tanca",
+  "deferred_close.issue_receipt": "Emet tiquet i tanca",
   "deferred_close.close": "Tanca el compte",
   "deferred_close.payment_unconfirmed_on_bill":
     "No s’ha pogut confirmar un pagament de {bill}. Pot ser que s’hagi fet.",

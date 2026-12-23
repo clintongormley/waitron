@@ -2605,11 +2605,10 @@ export const en = {
   // The confirmation before closing a whole bill as a deferred payment.
   "deferred_close.title": "Defer payment",
   "deferred_close.bill": "Bill",
-  "deferred_close.invoice": "Invoice",
-  "deferred_close.simplified": "Simplified invoice",
   "deferred_close.final":
     "The customer will pay later. This closes the bill now, and Waitron will not record the payment when it arrives.",
   "deferred_close.issue_and_close": "Issue invoice and close",
+  "deferred_close.issue_receipt": "Issue receipt and close",
   "deferred_close.close": "Close bill",
   "deferred_close.payment_unconfirmed_on_bill":
     "A payment on {bill} could not be confirmed and may have gone through.",
@@ -2648,7 +2647,6 @@ export const en = {
   "bill_pay.amount_separate_invoice": "Separate invoice",
   "bill_pay.amount_separate_receipt": "Separate receipt",
   "bill_pay.amount_pay": "Pay {amount}",
-  "bill_pay.amount_add_tip": "Add a tip",
   "bill_pay.amount_subtitle": "{bill} · {amount} to pay",
   "bill_pay.way_share": "Split equally",
   "bill_pay.share_back": "Split equally",
@@ -2700,8 +2698,8 @@ export const en = {
   "bill_pay.scope_items": "Paying for {items}: {amount}",
   "bill_pay.scope_items_unpriced": "Paying for {items}",
   "bill_pay.scope_items_none": "Choose the items this guest is paying for",
-  "bill_pay.scope_contribution": "A contribution of {amount} towards the bill",
-  "bill_pay.scope_contribution_empty": "A contribution towards the bill",
+  "bill_pay.scope_contribution": "Paying {amount} of the bill",
+  "bill_pay.scope_contribution_empty": "Paying part of the bill",
   "bill_pay.scope_share": "One equal share of the {amount} still to pay, among {n} people",
   "bill_pay.scope_share_empty": "One equal share of the {amount} still to pay",
   "bill_pay.continue": "Continue",
@@ -5790,11 +5788,10 @@ export const es: Record<StringKey, string> = {
     "Algunos platos no están marcados como servidos, así que no se ha impreso la cuenta. Si devuelves el importe de un plato de una factura completa a nombre de un cliente, se emite una factura por la devolución.",
   "deferred_close.title": "Aplazar el pago",
   "deferred_close.bill": "Cuenta",
-  "deferred_close.invoice": "Factura",
-  "deferred_close.simplified": "Factura simplificada",
   "deferred_close.final":
     "El cliente pagará más tarde. Esto cierra la cuenta ahora y Waitron no registrará el pago cuando llegue.",
   "deferred_close.issue_and_close": "Emitir factura y cerrar",
+  "deferred_close.issue_receipt": "Emitir ticket y cerrar",
   "deferred_close.close": "Cerrar cuenta",
   "deferred_close.payment_unconfirmed_on_bill":
     "No se ha podido confirmar un pago de {bill} y puede que se haya cobrado.",
@@ -5831,7 +5828,6 @@ export const es: Record<StringKey, string> = {
   "bill_pay.amount_separate_invoice": "Factura propia",
   "bill_pay.amount_separate_receipt": "Ticket propio",
   "bill_pay.amount_pay": "Cobrar {amount}",
-  "bill_pay.amount_add_tip": "Añadir propina",
   "bill_pay.amount_subtitle": "{bill} · {amount} por pagar",
   "bill_pay.way_share": "Dividir a partes iguales",
   "bill_pay.share_back": "Dividir",
@@ -5883,8 +5879,8 @@ export const es: Record<StringKey, string> = {
   "bill_pay.scope_items": "Se paga {items}: {amount}",
   "bill_pay.scope_items_unpriced": "Se paga {items}",
   "bill_pay.scope_items_none": "Elige los artículos que paga este cliente",
-  "bill_pay.scope_contribution": "Una aportación de {amount} a la cuenta",
-  "bill_pay.scope_contribution_empty": "Una aportación a la cuenta",
+  "bill_pay.scope_contribution": "Se pagan {amount} de la cuenta",
+  "bill_pay.scope_contribution_empty": "Se paga parte de la cuenta",
   "bill_pay.scope_share":
     "Una parte igual de los {amount} que quedan por pagar, entre {n} personas",
   "bill_pay.scope_share_empty": "Una parte igual de los {amount} que quedan por pagar",

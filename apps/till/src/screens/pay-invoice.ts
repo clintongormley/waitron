@@ -2,7 +2,8 @@ import { nothing, type ReactiveControllerHost } from "lit";
 import type { TillApi } from "../api/client.js";
 import type { DeviceEquipment } from "../api/device-session-api.js";
 import type { PartyBill } from "../api/floor-api.js";
-import type { InvoiceDeliveryOptions } from "../api/invoice-delivery-api.js";
+import { quietPayOf } from "../state/table-pay-quote.js";
+import type { InvoiceDeliveryChoice, InvoiceDeliveryOptions } from "../api/invoice-delivery-api.js";
 import type { ItemsInvoice } from "../api/item-payment-types.js";
 import {
   itemsInvoiceChosen,
@@ -196,6 +197,17 @@ export class PayInvoiceFlow {
     this.#deps.setPaying(next);
   }
 
+  chooseDelivery(open: BillPaying, delivery: InvoiceDeliveryChoice): boolean {
+    const chosen = this.#chosen(open);
+    const full = chosen?.invoiceType === "F1" ? chosen : this.#mode.start(open);
+    if (!full || !withAddress(full.recipient)) return false;
+    this.#choose(
+      { payId: open.id, billId: open.billId },
+      { invoiceType: "F1", recipient: full.recipient, delivery },
+    );
+    return true;
+  }
+
   receiptInstead(open: BillPaying): void {
     if (open.busy || this.lineFor(open) === null) return;
     this.#asking = null;
@@ -248,6 +260,7 @@ export class PayInvoiceFlow {
       billName: open.billName,
       panelInset: this.#deps.panelInset(paying),
       overPay: true,
+      deliveryOnPay: quietPayOf(paying) && open.options?.emailAvailable === true,
       deliveryOptions: open.options,
       savedDelivery: full?.delivery,
       staged: full !== undefined,

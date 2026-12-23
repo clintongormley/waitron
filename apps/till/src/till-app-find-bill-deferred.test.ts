@@ -1,3 +1,6 @@
+import { userEvent } from "vitest/browser";
+import { SPANISH_CUSTOMER } from "../test/invoice-choice-requests-app.js";
+import type { FoundBillClose } from "./api/find-bill-api.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   emit,
@@ -12,7 +15,7 @@ import {
 import { billOptions, billRow, listPage, transactionRow } from "../test/find-bill-fixtures.js";
 import { expectRefusal } from "../test/order-refusal.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
-import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, segmentedButton } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import { catalanCorrections } from "./i18n/strings/corrections.js";
@@ -97,7 +100,10 @@ const closing = (el: TillApp) =>
 
 /** Opens the bill in Find a bill's collection window and presses Defer payment there,
  * waiting until the collection window has closed and Pay's history step has gone back. */
-type FoundRow = Omit<typeof left, "edit"> & { edit: typeof edit | null };
+type FoundRow = Omit<typeof left, "edit" | "close"> & {
+  close: FoundBillClose;
+  edit: typeof edit | null;
+};
 
 async function closeFromFindBill(over: Record<string, unknown> = {}, row: FoundRow = left) {
   const api = stubApi({
@@ -237,6 +243,75 @@ it("offers the close on a placed Counter bill not yet invoiced that a device wit
     expectedEdit: null,
   });
 });
+
+it.each([true, false])(
+  "Find a bill changes delivery only with order taking (%s)",
+  async (orders) => {
+    const recipient = { ...SPANISH_CUSTOMER, countryCode: "ES" };
+    const { el, api } = await closeFromFindBill(
+      {
+        getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture([], ["z1"])),
+        getTill: vi.fn().mockResolvedValue({
+          ...till,
+          capabilities: [
+            ...till.capabilities,
+            "close-deferred",
+            ...(orders ? ["take-orders"] : []),
+          ],
+        }),
+        getInvoiceDeliveryOptions: vi
+          .fn()
+          .mockResolvedValue({ printers: [], emailAvailable: true }),
+        getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [] }),
+        setOrderInvoiceChoice: vi.fn().mockResolvedValue({ revision: 9 }),
+      },
+      {
+        ...left,
+        ...billRow({
+          workingOrderId: "wo-9",
+          partyId: null,
+          orderStatus: "placed",
+          collectionStatus: null,
+          invoiceNumber: null,
+          saleId: undefined,
+          state: "unpaid",
+          paid: "0.00",
+          stillOwed: "120.00",
+          total: "120.00",
+        }),
+        edit: null,
+        close: { ...left.close, invoiceType: "F1", recipient },
+      },
+    );
+    const root = closing(el)!.shadowRoot!;
+    const email = segmentedButton(root, 'wt-segmented-control[name="delivery"]', "email");
+    if (!orders) {
+      expect(email).toBeNull();
+      await confirm(el);
+      expect(api.closeDeferred).toHaveBeenCalledWith(
+        "wo-9",
+        expect.objectContaining({ expectedRevision: 8, recipient }),
+      );
+      return;
+    }
+    expect(root.querySelector("wt-form-actions")).toHaveProperty("error", "");
+    await userEvent.click(email!);
+    await userEvent.fill(
+      root.querySelector('wt-input[name="email"]')!.shadowRoot!.querySelector("input")!,
+      "ana@example.org",
+    );
+    await confirm(el);
+    expect(api.setOrderInvoiceChoice).toHaveBeenCalledBefore(vi.mocked(api.closeDeferred));
+    expect(api.closeDeferred).toHaveBeenCalledWith(
+      "wo-9",
+      expect.objectContaining({
+        expectedRevision: 9,
+        recipient,
+        delivery: { medium: "email", recipient: "ana@example.org" },
+      }),
+    );
+  },
+);
 
 it("a confirm on a bill whose invoice has a newer version opens that version, not the bill's documents", async () => {
   const { el, api } = await closeFromFindBill({

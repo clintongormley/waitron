@@ -50,15 +50,18 @@ export function partPaidScreen(paid: PartPaid): TemplateResult | null {
             amount: money(payment.amount),
           })
     }
-    .receiptLine=${receiptLine(
-      {
-        ownReceipt: paid.payment.hasTicket,
-        printer: paid.printer,
-        state: "received",
-        invoice: paid.invoice,
-      },
-      paid.fullInvoice,
-    )}
+    .receiptLine=${
+      paid.emailLine ??
+      receiptLine(
+        {
+          ownReceipt: paid.payment.hasTicket,
+          printer: paid.printer,
+          state: "received",
+          invoice: paid.invoice,
+        },
+        paid.fullInvoice,
+      )
+    }
     .extraLine=${
       payment.change === null || payment.change === "0.00"
         ? null

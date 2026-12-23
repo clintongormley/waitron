@@ -309,6 +309,34 @@ async function printTheBill(bill: { billId: string; partyId: string }, cfg = ven
 const english = receiptLabelsFor("en-GB");
 
 describe("the rest's invoice takes the advances off", () => {
+  it("returns each payer's own ticket even when the first payment is retried after settlement", async () => {
+    const { billId } = await seated("Tasting menu");
+    const submissionId = randomUUID();
+    const first = await cash(billId, "30.00", { ownReceipt: true, submissionId });
+    const secondSubmissionId = randomUUID();
+    const second = await cash(billId, "20.00", {
+      ownReceipt: true,
+      submissionId: secondSubmissionId,
+    });
+    const last = await cash(billId, "70.00");
+    const replay = await cash(billId, "30.00", { ownReceipt: true, submissionId });
+
+    const rows = await paymentRows(venue, billId);
+    const one = rows.find((row) => row.submissionId === submissionId);
+    const two = rows.find((row) => row.submissionId === secondSubmissionId);
+    const receipts = await inTx(venue, (tx) =>
+      tx.select().from(billAdvances).where(eq(billAdvances.workingOrderId, billId)),
+    );
+    const firstId = receipts.find((row) => row.billPaymentId === one!.id)!.advanceSaleId;
+    const secondId = receipts.find((row) => row.billPaymentId === two!.id)!.advanceSaleId;
+    expect(secondId).not.toBe(firstId);
+    expect(first.json.payment).toMatchObject({ saleId: firstId });
+    expect(second.json.payment).toMatchObject({ saleId: secondId });
+    expect(last.json.invoice).toBeDefined();
+    expect(last.json.payment).not.toHaveProperty("saleId");
+    expect(replay.json.payment).toMatchObject({ saleId: firstId });
+  });
+
   it("example 1 by the last payment: the rest files 81.82 and 8.18, names A/12 on its deduction line, and lists only the €90", async () => {
     const bill = await seated("Tasting menu");
     const advanceId = await advance(bill.billId, "30.00");

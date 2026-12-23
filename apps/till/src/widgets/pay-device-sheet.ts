@@ -10,7 +10,7 @@ import type { EquipmentCode } from "../state/equipment-nfc.js";
 import { type FixedReader, payNeedsReader, payPrinterOf } from "../state/pay-equipment.js";
 
 /** The pay dialog's inputs the sheet shows, as the app passes them. */
-export interface PayDeviceSheetHost extends HTMLElement {
+export interface PayDeviceSheetInputs {
   readonly panelInset: number;
   readonly equipment: DeviceEquipment | null;
   readonly capabilities: readonly CapabilityFlag[];
@@ -26,7 +26,7 @@ export interface PayDeviceSheetHost extends HTMLElement {
 }
 
 export function offerReaderChoice(
-  host: PayDeviceSheetHost & { takesReaderCard: boolean },
+  host: PayDeviceSheetInputs & { takesReaderCard: boolean },
 ): boolean {
   return (
     payNeedsReader(host) &&
@@ -46,7 +46,16 @@ function emit<T>(host: HTMLElement, type: string, detail: T): void {
  * `pay-device-sheet-open`, and each closing as `pay-device-sheet-close`.
  */
 export function payDeviceSheet(
-  host: PayDeviceSheetHost,
+  host: HTMLElement & PayDeviceSheetInputs,
+  disabled: boolean,
+  toggled?: (open: boolean) => void,
+): TemplateResult {
+  return renderDeviceSheet(host, host, disabled, toggled);
+}
+
+export function renderDeviceSheet(
+  target: HTMLElement,
+  host: PayDeviceSheetInputs,
   disabled: boolean,
   toggled?: (open: boolean) => void,
 ): TemplateResult {
@@ -71,24 +80,24 @@ export function payDeviceSheet(
     .invoicePrinter=${host.invoicePrinter}
     @device-sheet-toggle=${(event: CustomEvent<{ open: boolean }>) => {
       toggled?.(event.detail.open);
-      if (!event.detail.open) emit(host, "pay-device-sheet-close", {});
-      else if (host.invoicePrinter !== null) emit(host, "pay-device-sheet-open", {});
+      if (!event.detail.open) emit(target, "pay-device-sheet-close", {});
+      else if (host.invoicePrinter !== null) emit(target, "pay-device-sheet-open", {});
     }}
     @device-sheet-invoice-pick=${(event: CustomEvent<{ value: string }>) => {
       event.stopPropagation();
-      emit(host, "pay-invoice-printer-pick", event.detail);
+      emit(target, "pay-invoice-printer-pick", event.detail);
     }}
     @device-sheet-nfc=${(event: Event) => {
       event.stopPropagation();
-      emit(host, "pay-equipment-nfc", {});
+      emit(target, "pay-equipment-nfc", {});
     }}
     @device-sheet-pick=${(event: CustomEvent<DeviceSheetPick>) => {
       event.stopPropagation();
       const pick = event.detail;
       if (pick.via === "scan")
-        emit<EquipmentCode>(host, "pay-equipment-sticker", { kind: pick.kind, id: pick.id });
+        emit<EquipmentCode>(target, "pay-equipment-sticker", { kind: pick.kind, id: pick.id });
       else
-        emit<PayEquipmentPick>(host, "pay-equipment-pick", {
+        emit<PayEquipmentPick>(target, "pay-equipment-pick", {
           role: pick.role,
           id: pick.id,
           takeOver: pick.takeOver,

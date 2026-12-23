@@ -2028,7 +2028,7 @@ Comproba **Por pagar despois deste pagamento**. Se o cliente quere un documento 
 **Pagamento parcial**, escolle a opción do lado. Di **Factura propia** se o pagamento ten datos
 de factura completa e **Tícket propio** nos demais casos. Preme **Cobra** co importe indicado
 e escolle efectivo ou tarxeta. Para engadir unha propina con tarxeta a este pagamento, escolle
-**Engade unha propina**.
+**Introduce a propina**.
 
 En **Pratos**, comproba as opcións e os extras debaixo do nome para escoller os pratos correctos.
 As cantidades dos extras corresponden a un só prato. Podes ver `Olivas × 2` ou `Queixo 0,25 kg`
@@ -2111,13 +2111,15 @@ propio** nos demais casos. En **Un importe**, escolle antes de premer **Cobra**.
 Se o documento non se pode imprimir nin enviar por correo, aparece en **Avisos** do panel de control.
 Ábreo en **Busca unha conta ou tícket** para imprimilo.
 
+Para enviar un **Tícket propio**, escolle **Envía por correo** se aparece e escribe o enderezo do cliente antes de cobrar. O enderezo só se usa para ese cobramento.
+
 Despois de escoller un documento propio, escolle **Usa unha factura completa** para introducir
-os datos do cliente e como enviar a factura. Logo escolle **Usa para este pagamento**.
+os datos do cliente e escolle **Usa para este pagamento**. Cando volvas a **Cobra**, escolle como enviar a factura.
 **Usa unha factura completa**, **Cambia** e **Usa un tícket** só aparecen nun dispositivo
 cuxo perfil **Toma pedidos**. Noutro dispositivo, o documento propio segue a elección da conta.
-Se a conta está configurada para unha factura completa, de entrada o pagamento leva unha factura
-completa a nome do cliente da conta e coa mesma forma de envío. Escolle **Cambia** para indicar
-outro cliente ou enviala doutro xeito. Escolle **Usa un tícket** para borrar os datos de
+Se a conta ten factura completa, a factura deste pagamento leva os datos do cliente da conta.
+Escolle **Cambia** para indicar outro cliente. Para usar outro enderezo de correo, cámbiao en **Cobra**.
+Tamén podes facelo se só cobras algúns pratos. Escolle **Usa un tícket** para borrar os datos de
 facturación de quen paga e volver a **Tícket propio**.
 
 A elección só se aplica a ese pagamento. A conta conserva a súa. Con **Pagamento parcial**,
@@ -2309,10 +2311,11 @@ sen confirmar no pedido, o menú indica por que non podes adialo. Nun dispositiv
 **Busca unha conta ou tícket** abre directamente **Cobra** para un pedido de mostrador aparcado,
 escolle aí **Adía o pagamento**.
 
-Se escolliches o correo en **Cobra**, Waitron envía o tícket cando confirmes o adiamento.
+Para escoller unha impresora de tíckets antes de confirmar, preme o botón ao lado de **Adía o pagamento**.
+Se escolliches o correo en **Cobra** ou **Adía o pagamento**, Waitron envía o tícket cando confirmes o adiamento.
 
 Nunha conta de mesa, abre **Cobra** e escolle **Adía o pagamento**. Se aparece **Conta enteira**,
-escóllea primeiro. Comproba a conta, a factura e o total e confirma. Waitron emite a factura
+escóllea primeiro. Comproba a conta e o total e confirma. Waitron emite a factura
 se aínda non se emitiu e pecha a conta definitivamente. Non rexistra máis pagamentos para a
 conta, nin agora nin máis tarde. Desde ese momento, na conta aparece **Pagamento aprazado**.
 Se a factura non se pode imprimir nin enviar por correo, aparece en **Avisos** do panel de control.

@@ -213,9 +213,15 @@ it.each([false, true])(
     await expect
       .poll(() => seen.at(-1)?.asked.choice)
       .toEqual({ kind: "contribution", amount: "20.25" });
-    expect(find(el, "[data-pay-own-receipt]")).toBeNull();
     await answer(el, seen.at(-1)!, { preview: cardFigure("20.25") });
-    expect(text(find(el, "[data-quiet-pay-tip]"))).toBe("Add a tip");
+    const review = "[data-pay-own-receipt] wt-segmented-control";
+    expect(find(el, review)).toHaveProperty("value", own ? "separate" : "part");
+    segmentedButton(el.shadowRoot!, review, own ? "part" : "separate")!.click();
+    await el.updateComplete;
+    expect(find(el, review)).toHaveProperty("value", own ? "part" : "separate");
+    segmentedButton(el.shadowRoot!, review, own ? "separate" : "part")!.click();
+    await el.updateComplete;
+    expect(text(find(el, "[data-quiet-pay-tip]"))).toBe("Enter tip");
     find(el, "[data-quiet-pay-tip]")!.click();
     await el.updateComplete;
     const tip = find(el, 'wt-price-input[name="cardTip"]')!.shadowRoot!.querySelector("input")!;
@@ -1802,6 +1808,7 @@ it("offers a newly needed separate receipt in confirmation, starting on Part pay
   el.asked = checks[0]!;
   el.preview = cashFigure("80.52", "9.48");
   await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("wt-dialog")!.heading).toBe("Pay · Table 4");
 
   expect(
     segmentedButton(

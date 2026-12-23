@@ -1854,7 +1854,7 @@ when you reopen a printed, part-paid table bill or go straight to **Pay** on an 
 Counter order and choose **An amount**. Check **Still to pay after this**. If the guest wants a separate document and you see **Part payment**,
 choose the option beside it. It reads **Separate invoice** when the payment has full invoice details
 and **Separate receipt** otherwise. Press **Pay** with the amount shown, then choose Cash or card.
-For a card tip on this payment, choose **Add a tip**.
+For a card tip on this payment, choose **Enter tip**.
 
 In **Items**, check the options and extras under the dish name so you can pick the right
 dishes. Extra amounts are for one dish. You might see `Olives × 2` or `Cheese 0.25 kg` even when
@@ -1927,13 +1927,15 @@ receipt** otherwise. In **An amount**, make the choice before pressing **Pay**.
 If the document cannot be printed or emailed, **Alerts** on the dashboard lists it: open it in **Find a
 bill or receipt** to print it.
 
+To email a **Separate receipt**, choose **Email receipt** when available and enter the guest’s address before taking payment. The address applies only to that payment.
+
 After choosing the separate option, choose **Full invoice instead** to enter the customer's details
-and how to send the invoice, then choose **Use for this payment**. **Full invoice instead**,
+and choose **Use for this payment**. Back in **Pay**, choose how to send the invoice. **Full invoice instead**,
 **Change** and **Receipt instead** appear
 only on a device whose profile **Takes orders**; on another device, the payment's own document
 follows the bill's choice. On a bill set for a full invoice, the payment's own document starts from
-a full invoice to the bill's customer, sent the way the bill's invoice is set to go: choose
-**Change** to name another customer or send it another way. Choose **Receipt instead** to clear
+the bill’s customer details. Choose **Change** to name another customer. For a different email
+address, edit it in **Pay**. This also works for selected dishes. Choose **Receipt instead** to clear
 the payer's invoice details and return the choice to **Separate receipt**.
 The choice is for that payment alone; the bill keeps its own. With **Part payment**, the
 payment goes on the bill's final receipt or invoice.
@@ -2101,7 +2103,7 @@ Use this when the customer will pay the bill later, outside Waitron. On a Counte
 If a payment on the order is still unconfirmed, the menu shows why you can’t defer payment.
 On a handheld, if **Find a bill or receipt** opens **Pay** directly for a parked Counter order, choose **Defer payment** there.
 On a table bill, open **Pay** and choose **Defer payment** (where **Whole bill** is offered, choose it first).
-Check the bill, the invoice and the total, then confirm. Waitron issues the invoice if it has not been issued yet and closes the bill for good. It
+Check the bill and the total, then confirm. Waitron issues the invoice if it has not been issued yet and closes the bill for good. It
 records no further payment for the bill, now or later, and the bill shows **Deferred payment** from then on.
 If the invoice cannot be printed or emailed, **Alerts** on the dashboard lists it: print it from
 **Orders** there.
@@ -2109,7 +2111,8 @@ If the bill already holds a payment, Waitron keeps it, and the total shown is wh
 For a bill waiting for payment, or one whose guests left without paying, you can also open it in
 **Find a bill or receipt** and choose **Defer payment** there.
 
-If you chose email in **Pay**, Waitron sends the receipt when you confirm the deferred payment.
+To choose a receipt printer before you confirm, use the button next to **Defer payment**.
+If you chose email in **Pay** or **Defer payment**, Waitron sends the receipt when you confirm the deferred payment.
 
 The **Counter** profile a new venue starts with allows **Defer payment**, and so does a profile you
 add as **Counter till**. Where a device's profile does not, a manager switches on **Can leave a bill

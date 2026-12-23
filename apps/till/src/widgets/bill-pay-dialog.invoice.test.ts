@@ -1,3 +1,4 @@
+import { pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
 import { payDishCheckbox } from "../../test/bill-pay-app.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -32,6 +33,7 @@ const surfaces = [
   ["on the Counter", { counter: true, openingBack: "Counter" }],
 ] as const;
 
+usePressClock();
 beforeEach(async () => {
   setLocale("en");
   await page.viewport(390, 844);
@@ -125,6 +127,40 @@ async function review(el: TillBillPayDialog, ...lineNos: number[]): Promise<Tabl
   await el.updateComplete;
   return request;
 }
+
+it.each([true, false])(
+  "uses invoice delivery for all dishes and receipt delivery for a subset (all %s)",
+  async (all) => {
+    const saveInvoice = vi.fn().mockResolvedValue(true);
+    const el = await mount({
+      way: "items",
+      lines: twoDishes,
+      tableName: "Table 4",
+      invoiceChoiceOffered: true,
+      invoice: office,
+      equipment: { roles: [] },
+      receiptDelivery: { mayPrint: true, emailAvailable: true, saveInvoice },
+    });
+    await review(el, ...(all ? [1, 2] : [1]));
+    if (!all) {
+      expect(el.shadowRoot!.querySelector(".invoice-way")).toBeNull();
+      expect(
+        segmentedButton(el.shadowRoot!, ".receipt-way wt-segmented-control", "email"),
+      ).toBeTruthy();
+      return;
+    }
+    const email = segmentedButton(el.shadowRoot!, ".invoice-way wt-segmented-control", "email");
+    expect(email).toBeTruthy();
+    await userEvent.click(email!);
+    const input = choice(el)!
+      .querySelector('wt-input[name="email"]')!
+      .shadowRoot!.querySelector("input")!;
+    await userEvent.fill(input, "guest@example.org");
+    pastEarlyPress();
+    await userEvent.click(el.shadowRoot!.querySelector("[data-quiet-pay-card]")!);
+    expect(saveInvoice).toHaveBeenCalledWith("guest@example.org");
+  },
+);
 
 it("keeps the usual Pay spacing after reviewing items from a long picker", async () => {
   const lines = Array.from({ length: 14 }, (_, index) => ({
@@ -526,7 +562,7 @@ describe("A part payer's own receipt", () => {
     const line = ownLine(el)!;
     expect(onlyLine(el)).toBe(line);
     expect(line.invoice).toEqual(acme);
-    expect(el.shadowRoot!.querySelector("[data-pay-own-receipt]")).toBeNull();
+    expect(el.shadowRoot!.querySelector(receiptBar)).toHaveProperty("value", "separate");
 
     el.addEventListener("pay-own-receipt-instead", () => {
       el.ownInvoice = { line: null, invoice: { invoiceType: "F2" } };

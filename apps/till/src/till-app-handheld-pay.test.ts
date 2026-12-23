@@ -1178,7 +1178,9 @@ describe("till-app: paying a table from a handheld", () => {
     await reviewAmount(el);
     const charge = () => inDialog(el, "[data-quiet-pay-card]");
     await expect.poll(() => text(charge())).toBe(`Charge ${money("40.00")}`);
-    expect(inDialog(el, "[data-pay-own-receipt]")).toBeNull();
+    await expect
+      .poll(() => inDialog(el, "[data-pay-own-receipt] wt-segmented-control"))
+      .toHaveProperty("value", "separate");
     expect(charge()?.disabled).toBe(false);
     expect(sent()).toEqual([]);
   });

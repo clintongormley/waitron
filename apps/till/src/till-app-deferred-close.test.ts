@@ -1,3 +1,4 @@
+import { BAR_PRINTER, receiptPrinterEquipment, roleOf } from "../test/pay-equipment-fixtures.js";
 import { BillPaymentChecks } from "./state/bill-payment-checks.js";
 import { invoiceScreen } from "../test/invoice-screen.js";
 import { appRefusal } from "../test/order-refusal.js";
@@ -177,11 +178,32 @@ it.each([
     await pageAt(width, 844);
     const row = window.shadowRoot!.querySelector("wt-form-actions")!;
     await vi.waitFor(
-      () => expectActions(row, [es["action.cancel"], es["deferred_close.issue_and_close"]]),
+      () => expectActions(row, [es["action.cancel"], es["deferred_close.issue_receipt"]]),
       5_000,
     );
   },
 );
+
+it("selects a receipt printer from the Defer payment title before closing", async () => {
+  const api = deferredApi({
+    getDeviceEquipment: vi
+      .fn()
+      .mockResolvedValue({ roles: [roleOf("receipt", null, [BAR_PRINTER])] }),
+    setDeviceEquipment: vi.fn().mockResolvedValue(receiptPrinterEquipment()),
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  const root = (await openClosing(el)).shadowRoot!;
+  const sheet = root.querySelector("till-device-sheet")?.shadowRoot;
+  expect(sheet?.querySelector("[data-printer-off]")).toBeTruthy();
+  const trigger = sheet!
+    .querySelector("wt-row-actions")!
+    .shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!;
+  await userEvent.click(trigger);
+  const printer = sheet!.querySelector('[data-device-sheet-row="receipt"] wt-combobox')!;
+  printer.dispatchEvent(new CustomEvent("wt-change", { detail: { value: BAR_PRINTER.id } }));
+  await expect.poll(() => sheet!.querySelector("[data-printer-off]")).toBeNull();
+  expect(closing(el)?.open).toBe(true);
+});
 
 it("closes the bill and opens the documents window for its receipt", async () => {
   const api = deferredApi();
@@ -1511,7 +1533,7 @@ it.each([false, true])(
     await flush(el);
     expect(closing(el)!.bill).toMatchObject({ total: "30.00", issued });
     expect(text(closing(el)!.shadowRoot!.querySelector("[data-deferred-close-confirm]"))).toBe(
-      t(issued ? "deferred_close.close" : "deferred_close.issue_and_close"),
+      t(issued ? "deferred_close.close" : "deferred_close.issue_receipt"),
     );
   },
 );
@@ -1773,4 +1795,153 @@ it("emails the receipt only after Defer payment from Pay succeeds", async () => 
     expect.any(String),
   );
   expect(api.closeDeferred).toHaveBeenCalledBefore(requestEmailDelivery);
+});
+
+it.each(["receipt", "invoice", "lost save"])(
+  "chooses email in Counter Defer for a new %s",
+  async (kind) => {
+    const full = kind !== "receipt";
+    const requestEmailDelivery = vi.fn().mockResolvedValue({});
+    const { api, el, id } = await counterOrder(
+      {
+        requestEmailDelivery,
+        getTill: vi.fn().mockResolvedValue({
+          ...till,
+          fullInvoices: true,
+          receiptLanguages: ["es", "en"],
+          capabilities: [...till.capabilities, "take-orders", "close-deferred"],
+        }),
+        getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [] }),
+        getInvoiceDeliveryOptions: vi
+          .fn()
+          .mockResolvedValue({ printers: [], emailAvailable: true }),
+        setOrderInvoiceChoice: vi
+          .fn()
+          .mockResolvedValueOnce({ revision: 1 })
+          .mockResolvedValue({ revision: 2 }),
+      },
+      full
+        ? async (app) => {
+            emit(app.shadowRoot!.querySelector("till-counter-screen")!, "choose-invoice");
+            await flush(app);
+            expect(invoiceScreen(app)!.shadowRoot!.querySelector("[name=delivery]")).toBeNull();
+            emit(invoiceScreen(app)!, "invoice-recipient-confirm", {
+              invoiceType: "F1",
+              recipient: TALLERES,
+            });
+            await flush(app);
+          }
+        : undefined,
+    );
+    deferredButton(el)!.click();
+    await flush(el);
+    const root = closing(el)!.shadowRoot!;
+    const email = segmentedButton(root, 'wt-segmented-control[name="delivery"]', "email");
+    expect(email).toBeTruthy();
+    await userEvent.click(email!);
+    await confirm(el);
+    expect(api.closeDeferred).not.toHaveBeenCalled();
+    const input = root.querySelector('wt-input[name="email"]')!;
+    const submit = root.querySelector("[data-deferred-close-confirm]");
+    expect(submit).toHaveProperty("disabled", true);
+    await userEvent.fill(input.shadowRoot!.querySelector("input")!, "ana");
+    expect(input).toHaveProperty("error", t("invoice.email_invalid"));
+    expect(submit).toHaveProperty("disabled", true);
+    await userEvent.fill(input.shadowRoot!.querySelector("input")!, "ana@example.org");
+    expect(submit).toHaveProperty("disabled", false);
+    if (kind === "lost save") {
+      const reads = vi.mocked(api.retrieveWorkingOrder).mock.calls.length;
+      vi.mocked(api.setOrderInvoiceChoice).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      await confirm(el);
+      await expect
+        .poll(() => vi.mocked(api.retrieveWorkingOrder).mock.calls.length)
+        .toBeGreaterThan(reads);
+      expect(api.closeDeferred).not.toHaveBeenCalled();
+      expect(closing(el)).toBeNull();
+      return;
+    }
+    await confirm(el);
+    await expect.poll(() => documents(el)).toBeTruthy();
+    if (full) {
+      const delivery = { medium: "email", recipient: "ana@example.org" };
+      expect(vi.mocked(api.setOrderInvoiceChoice).mock.calls.at(-1)?.[1]).toMatchObject({
+        delivery,
+        revision: 1,
+      });
+      expect(api.closeDeferred).toHaveBeenCalledExactlyOnceWith(
+        id(),
+        expect.objectContaining({ delivery, expectedRevision: 2 }),
+      );
+    } else {
+      expect(requestEmailDelivery).toHaveBeenCalledExactlyOnceWith(
+        id(),
+        "ana@example.org",
+        expect.any(String),
+      );
+      expect(api.closeDeferred).toHaveBeenCalledBefore(requestEmailDelivery);
+    }
+  },
+);
+
+it("prints a deferred invoice on the office printer when staff switch from email", async () => {
+  const { el, api } = await storedCounterOrder(
+    "F1",
+    {
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        capabilities: [...till.capabilities, "take-orders", "close-deferred"],
+      }),
+      getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [] }),
+      getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({
+        printers: [{ kind: "a4", id: "a4-1", name: "Office", own: "invoice" }],
+        emailAvailable: true,
+      }),
+      setOrderInvoiceChoice: vi.fn().mockResolvedValue({ revision: 3 }),
+    },
+    false,
+    { invoiceDelivery: { medium: "email", recipient: "ana@example.org" } },
+  );
+  deferredButton(el)!.click();
+  await flush(el);
+  const root = closing(el)!.shadowRoot!;
+  expect(root.querySelector('wt-input[name="email"]')).toHaveProperty("value", "ana@example.org");
+  await userEvent.click(segmentedButton(root, 'wt-segmented-control[name="delivery"]', "print")!);
+  expect.soft(root.querySelector("wt-form-actions")).toHaveProperty("error", "");
+  await confirm(el);
+  expect(api.closeDeferred).toHaveBeenCalledWith(
+    "wo-9",
+    expect.objectContaining({
+      delivery: { medium: "a4", pagePrinterId: "a4-1" },
+      expectedRevision: 3,
+    }),
+  );
+  expect(vi.mocked(api.setOrderInvoiceChoice).mock.calls[0]?.[2]?.signal).toBeInstanceOf(
+    AbortSignal,
+  );
+});
+
+it("waits for receipt options then allows closing without a printer or email", async () => {
+  let answer!: (options: { printers: never[]; emailAvailable: boolean }) => void;
+  const { api, el } = await counterOrder({
+    getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [] }),
+    getInvoiceDeliveryOptions: vi.fn(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    ),
+  });
+  deferredButton(el)!.click();
+  await flush(el);
+  const root = closing(el)!.shadowRoot!;
+  const submit = root.querySelector("[data-deferred-close-confirm]");
+  expect(submit).toHaveProperty("disabled", true);
+  await confirm(el);
+  expect(api.closeDeferred).not.toHaveBeenCalled();
+  answer({ printers: [], emailAvailable: false });
+  await flush(el);
+  expect(root.textContent).toContain(t("payment.receipt_no_way"));
+  expect(submit).toHaveProperty("disabled", false);
+  await confirm(el);
+  expect(api.closeDeferred).toHaveBeenCalledOnce();
 });
