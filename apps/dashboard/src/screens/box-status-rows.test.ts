@@ -377,6 +377,16 @@ describe("boxStatusRows", () => {
     );
   });
 
+  it("flags an unconfigured continuous copy when the box warns that backups are disabled", () => {
+    const health = quietHealth({ stream: { state: "off" } });
+    const warning = alert("backup.disabled", "backup");
+    expect(row(boxStatusRows(health, []).rows, "bucket").state).toBe("ok");
+    expect(row(boxStatusRows(health, [warning]).rows, "bucket")).toMatchObject({
+      state: "attention",
+      line: t("box_status.bucket.off"),
+    });
+  });
+
   it("words the parts a box does not have", () => {
     const { rows } = boxStatusRows(
       quietHealth({ filing: false, printers: [], readers: [], stream: { state: "off" } }),

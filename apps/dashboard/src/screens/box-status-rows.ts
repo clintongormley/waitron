@@ -190,6 +190,8 @@ export function boxStatusRows(
   }
   const blocked = identityChangeBlocked(alerts);
   const bucketFailure = streamFailureMessage(health.stream);
+  const backupsDisabled =
+    health.stream.state === "off" && alerts.some((alert) => alert.code === "backup.disabled");
   const rows = parts.map((id) => {
     const notices = noticesOn.get(id)!;
     const rowAlerts = alertsOn.get(id)!;
@@ -201,7 +203,7 @@ export function boxStatusRows(
             rowAlerts.length > 0 ||
             (id === "spare" && spareNeedsAttention(health.spare!)) ||
             clockOff(id, health) ||
-            (id === "bucket" && bucketFailure !== undefined)
+            (id === "bucket" && (bucketFailure !== undefined || backupsDisabled))
           ? "attention"
           : "ok";
     return {
