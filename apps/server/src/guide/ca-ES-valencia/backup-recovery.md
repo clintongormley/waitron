@@ -245,7 +245,8 @@ claus de xifratge i els fitxers de les còpies.
 Si la còpia contínua indica que no s’han pogut fer servir els ajustos amb seguretat, tria **Canvia la ubicació de la
 còpia de seguretat** a **Còpies de seguretat**. Corregix els camps marcats. **Prova** comprova l’accés, l’escriptura segura i el xifratge sense canviar els ajustos.
 Llig un fitxer de prova amb la clau correcta i comprova que no es puga llegir amb una clau incorrecta ni sense clau.
-Si el proveïdor bloqueja les claus del client, **Prova** indica que el xifratge no està disponible.
+Si el proveïdor permet llegir el fitxer sense la clau correcta, tria un altre proveïdor.
+**Prova** també indica si els ajustos del proveïdor bloquegen les claus de xifratge proporcionades pel client.
 **Guarda i activa** pot habilitar estes claus i repetix les comprovacions. El canvi en els ajustos del proveïdor es manté encara que falle una comprovació posterior. **Cancel·la** conserva els ajustos guardats. El formulari no pot
 diagnosticar un error de configuració del servidor mateix. Si el problema continua, conserva les claus de xifratge i
 les còpies que ja tens.

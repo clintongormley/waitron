@@ -58,21 +58,23 @@ vi.mock("@hono/node-server", async () => {
 
 const { startServer, httpPort } = ephemeralServerFixture();
 
-const streamCheck = vi.hoisted(() => ({ refuse: false }));
+const streamCheck = vi.hoisted(() => ({ refuse: false, encryption: vi.fn() }));
 vi.mock("@waitron/stream", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@waitron/stream")>();
   return {
     ...actual,
     probeBucket: (...args: Parameters<typeof actual.probeBucket>) =>
       streamCheck.refuse ? Promise.resolve({ ok: true as const }) : actual.probeBucket(...args),
-    prepareBucketEncryption: (...args: Parameters<typeof actual.prepareBucketEncryption>) =>
-      streamCheck.refuse
+    prepareBucketEncryption: (...args: Parameters<typeof actual.prepareBucketEncryption>) => {
+      streamCheck.encryption(args[2]?.mode);
+      return streamCheck.refuse
         ? Promise.resolve({
             ok: false as const,
             reason: "encryption_ignored" as const,
             detail: "keys ignored",
           })
-        : actual.prepareBucketEncryption(...args),
+        : actual.prepareBucketEncryption(...args);
+    },
   };
 });
 
@@ -684,9 +686,8 @@ describe("stream encryption checks at the real trading boot", () => {
         return {};
       },
       async (_lines, { base, via }) => {
-        const response = await fetch(`${base}/api/backup/stream`, {
+        const request = {
           ...via,
-          method: "PUT",
           headers: { cookie, "content-type": "application/json" },
           body: JSON.stringify({
             endpoint: "https://s3.example.test",
@@ -696,7 +697,13 @@ describe("stream encryption checks at the real trading boot", () => {
             accessKeyId: "test-access-key",
             secretAccessKey: "not-a-real-secret",
           }),
-        });
+        };
+        streamCheck.encryption.mockClear();
+        const test = await fetch(`${base}/api/backup/stream/test`, { ...request, method: "POST" });
+        expect(test.status).toBe(422);
+        expect(streamCheck.encryption).toHaveBeenCalledExactlyOnceWith("test");
+        const response = await fetch(`${base}/api/backup/stream`, { ...request, method: "PUT" });
+        expect(streamCheck.encryption).toHaveBeenLastCalledWith("save");
         expect(response.status).toBe(422);
         expect(await response.json()).toMatchObject({
           error: { code: "backup.stream_test_failed", params: { reason: "encryption_ignored" } },

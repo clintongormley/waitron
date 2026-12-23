@@ -45,7 +45,7 @@ import "./errors.js";
 export interface StreamApiDeps {
   db: Database;
   node: NodeDatabase;
-  /** This box; Save is refused while its pair link exists. */
+  /** Test and Save are refused while this box has a pair link. */
   nodeId: string;
   ring: KeyRing;
   stream: Pick<StreamHost, "reload" | "status">;

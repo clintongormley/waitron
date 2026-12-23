@@ -175,6 +175,8 @@ export const catalanBackups = {
   "stream.turn_off": "Desactiva",
   "stream.restart": "Torna a iniciar la còpia",
   "stream.turn_off_confirm": "Vols desactivar aquesta còpia?",
+  "stream.probe.encryption_blocked":
+    "Els seus ajustos bloquegen les claus de xifratge proporcionades pel client.",
   "stream.probe.encryption_unavailable":
     "La ubicació de la còpia de seguretat ha rebutjat la comprovació del xifratge.",
   "stream.probe.encryption_ignored":
@@ -306,6 +308,8 @@ export const valencianBackups = {
   "stream.error.recovery_key_too_short":
     "La clau de les còpies d’este servidor és massa curta i la còpia contínua no la pot fer servir.",
   "stream.turn_off_confirm": "Vols desactivar esta còpia?",
+  "stream.probe.encryption_blocked":
+    "Els seus ajustos bloquegen les claus de xifratge proporcionades pel client.",
   "stream.probe.encryption_unavailable":
     "La ubicació de la còpia de seguretat ha rebutjat la comprovació del xifratge.",
   "stream.probe.encryption_ignored":

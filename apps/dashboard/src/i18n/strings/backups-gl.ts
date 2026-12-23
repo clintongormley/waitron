@@ -204,6 +204,7 @@ export const galicianBackups = {
   "stream.turn_off": "Desactiva",
   "stream.restart": "Volve iniciar a copia",
   "stream.turn_off_confirm": "Queres desactivar esta copia?",
+  "stream.probe.encryption_blocked": "A súa configuración bloquea as chaves de cifrado propias.",
   "stream.probe.encryption_unavailable":
     "A localización das copias de seguridade rexeitou a comprobación de cifrado.",
   "stream.probe.encryption_ignored":

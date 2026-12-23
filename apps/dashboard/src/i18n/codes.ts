@@ -2542,14 +2542,14 @@ export const CODE_MESSAGES: Readonly<
       "É posible que outro servidor estea a escribir a copia. Este servidor rexeitou volver tentalo.",
   },
   "backup.spare_stream_active": {
-    en: "This venue already has a spare box for its continuous copy. The venue can copy its data to only one place at a time, so nothing was saved.",
-    es: "Este local ya tiene un servidor de reserva para su copia continua. Solo se pueden copiar los datos a un sitio a la vez, así que no se ha guardado nada.",
+    en: "This venue already has a spare box for its continuous copy. The venue can copy its data to only one place at a time.",
+    es: "Este local ya tiene un servidor de reserva para su copia continua. Solo se pueden copiar los datos a un sitio a la vez.",
     "ca-ES":
-      "Aquest local ja té un servidor de reserva per a la còpia contínua. Com que només es poden copiar les dades a un lloc alhora, no s’ha desat res.",
+      "Aquest local ja té un servidor de reserva per a la còpia contínua. Només es poden copiar les dades a un lloc alhora.",
     "ca-ES-valencia":
-      "Este local ja té un servidor de reserva per a la còpia contínua. Com que només es poden copiar les dades en un lloc alhora, no s’ha guardat res.",
+      "Este local ja té un servidor de reserva per a la còpia contínua. Només es poden copiar les dades en un lloc alhora.",
     "gl-ES":
-      "O local xa ten un servidor de reserva para a copia continua. Só se poden copiar os datos nun sitio á vez. Non se gardou nada.",
+      "O local xa ten un servidor de reserva para a copia continua. Só se poden copiar os datos nun sitio á vez.",
   },
   "backup.stream_config_unsafe": {
     en: "The continuous copy cannot use one of these settings as written.",

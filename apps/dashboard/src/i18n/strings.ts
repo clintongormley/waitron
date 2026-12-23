@@ -3161,6 +3161,7 @@ export const en = {
   "stream.turn_off": "Turn off",
   "stream.restart": "Start the copy again",
   "stream.turn_off_confirm": "Turn off this copy?",
+  "stream.probe.encryption_blocked": "Its settings block customer-supplied encryption keys.",
   "stream.probe.encryption_unavailable": "Your backup location refused the encryption check.",
   "stream.probe.encryption_ignored":
     "This provider lets a file be read without its encryption key.",
@@ -8650,6 +8651,8 @@ export const es: Record<StringKey, string> = {
   "stream.turn_off": "Desactivar",
   "stream.restart": "Volver a iniciar la copia",
   "stream.turn_off_confirm": "¿Desactivar esta copia?",
+  "stream.probe.encryption_blocked":
+    "Sus ajustes bloquean las claves de cifrado proporcionadas por el cliente.",
   "stream.probe.encryption_unavailable":
     "La ubicación de la copia de seguridad ha rechazado la comprobación de cifrado.",
   "stream.probe.encryption_ignored":

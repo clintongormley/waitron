@@ -239,7 +239,8 @@ copia completa con un marcador nuevo; las cajas dejan de vender durante el reini
 Si la copia continua indica que no se han podido usar sus ajustes de forma segura, elige
 **Cambiar la ubicación de la copia de seguridad** en **Copias de seguridad**. Corrige los campos señalados. **Probar** comprueba el acceso, la escritura segura y el cifrado sin cambiar los ajustes.
 Lee un archivo de prueba con la clave correcta y comprueba que no se pueda leer con una clave incorrecta ni sin clave.
-Si el proveedor bloquea las claves del cliente, **Probar** indica que el cifrado no está disponible.
+Si el proveedor permite leer el archivo sin la clave correcta, elige otro proveedor.
+**Probar** también indica si los ajustes del proveedor bloquean las claves de cifrado proporcionadas por el cliente.
 **Guardar y activar** puede habilitar esas claves y repite las comprobaciones. El cambio en los ajustes del proveedor se mantiene si falla una comprobación posterior. **Cancelar** deja los ajustes
 guardados como estaban. Este formulario no puede diagnosticar un fallo de configuración del propio
 servidor. Conserva las claves de cifrado de copias y las copias existentes si el rechazo persiste.

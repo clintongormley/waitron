@@ -598,9 +598,10 @@ describe("stream settings routes", () => {
     },
   );
 
-  it("Test leaves bucket encryption settings alone", async () => {
+  it("Test uses the probe deadline in test mode without a fresh sign-in", async () => {
     const { app, deps } = harness();
     const cookie = await login(app);
+    await withTransaction(suite.db, (tx) => setFreshManagementSignIn(tx, cookie, false));
     const res = await app.request("/api/backup/stream/test", {
       method: "POST",
       ...json(cookie, BODY),

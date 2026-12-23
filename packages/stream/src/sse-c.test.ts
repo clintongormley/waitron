@@ -168,9 +168,9 @@ describe("Test checks customer keys without changing provider settings", () => {
     const { bucket, seen } = await provider();
     expect(await prepareBucketEncryption(bucket, undefined, { mode: "test" })).toMatchObject({
       ok: false,
-      reason: "encryption_unavailable",
+      reason: "encryption_blocked",
     });
-    expect(seen.some(({ url }) => url.includes("?encryption"))).toBe(false);
+    expect(seen.map(({ method }) => method)).toEqual(["GET"]);
     expect(await prepareBucketEncryption(bucket)).toEqual({ ok: true });
   });
 
@@ -183,13 +183,13 @@ describe("Test checks customer keys without changing provider settings", () => {
     expect(objects.size).toBe(0);
   });
 
-  it("reads the file with its own key and removes it", async () => {
-    const { bucket, seen, objects } = await provider({ alreadyEnabled: true });
+  it("still checks the file when permission to read settings is missing", async () => {
+    const { bucket, seen, objects } = await provider({ alreadyEnabled: true, getSetting: 403 });
     expect(await prepareBucketEncryption(bucket, undefined, { mode: "test" })).toEqual({
       ok: true,
     });
-    expect(seen.map(({ method }) => method)).toEqual(["PUT", "GET", "GET", "GET", "DELETE"]);
-    expect(seen[1]!.key).toBe(seen[0]!.key);
+    expect(seen.map(({ method }) => method)).toEqual(["GET", "PUT", "GET", "GET", "GET", "DELETE"]);
+    expect(seen[2]!.key).toBe(seen[1]!.key);
     expect(objects.size).toBe(0);
   });
 });
