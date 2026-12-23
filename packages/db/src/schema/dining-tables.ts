@@ -22,6 +22,7 @@ export const diningTables = table(
     shortNameKey: label("short_name_key"),
     zoneId: id("zone_id").notNull(),
     createdAt: tsString("created_at").notNull().$defaultFn(nowIso),
+    joinCount: count("join_count").notNull().default(0),
     orderCodeGeneration: count("order_code_generation").notNull().default(0),
     orderCodeHash: label("order_code_hash"),
     callingAt: tsString("calling_at"),

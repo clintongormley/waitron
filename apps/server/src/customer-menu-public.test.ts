@@ -1383,6 +1383,21 @@ it("admits a table code exchange only as bounded JSON from the public origin", a
   expect((await app.request(url, { method: "OPTIONS" })).status).toBe(405);
   expect((await app.request("/api/staff", { method: "POST" })).status).toBe(404);
   expect(visit).not.toHaveBeenCalled();
+  const cancel = vi.fn();
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const stalled = app.request(url, {
+      method: "POST",
+      headers: { Origin: origin, "Content-Type": "application/json", "Content-Length": "50" },
+      body: new ReadableStream({ cancel }),
+      duplex: "half",
+    } as RequestInit);
+    await vi.advanceTimersByTimeAsync(4001);
+    expect((await stalled).status).toBe(503);
+    expect(cancel).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
   const answer = await post(origin, full);
   expect(answer.status).toBe(200);
   expect(answer.headers.get("cache-control")).toBe("no-store");

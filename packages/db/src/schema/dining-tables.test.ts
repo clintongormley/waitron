@@ -124,6 +124,7 @@ describe("dining_tables columns", () => {
       "calling_at",
       "created_at",
       "id",
+      "join_count",
       "label",
       "merge_before_rotation",
       "merge_before_x",

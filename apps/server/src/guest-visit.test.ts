@@ -93,6 +93,7 @@ it("binds a seated scan to one phone and party for twelve hours despite code rep
     partyId,
     openedAt: now,
     phoneId: first.phoneId,
+    joinCount: 1,
   });
   expect(await check(first.pass, end)).toEqual({ status: 410, error: "visit.ended" });
   for (const bad of [
@@ -103,12 +104,57 @@ it("binds a seated scan to one phone and party for twelve hours despite code rep
   ]) {
     expect(await check(bad)).toEqual({ status: 401, error: "pass.invalid" });
   }
+  await db.delete(partyTables).where(eq(partyTables.partyId, partyId));
+  await db.delete(parties).where(eq(parties.id, partyId));
+  expect(await resolveVisit(db, ring, first.pass, now)).toEqual({
+    status: 410,
+    error: "visit.ended",
+  });
 });
 
 it("refuses a pass before any codes have been made", async () => {
   expect(await verifyVisit(suite.db, ring, "madeup.invalidpass", now)).toEqual({
     status: 401,
     error: "pass.invalid",
+  });
+});
+
+it("follows seating order when the clock goes back after a free scan", async () => {
+  const db = suite.db;
+  const openedBy = await seedPerson(db);
+  const tableId = "inside";
+  const code = (await print(db)).get(tableId)!;
+  const at = (minute: number) => new Date(now + minute * 60000).toISOString();
+  for (const [id, minute] of [
+    ["prior", 15],
+    ["first", 2],
+    ["next", 12],
+  ] as const) {
+    await db.insert(parties).values({ id, openedBy, openedAt: at(minute) });
+  }
+  const seat = (partyId: string, minute: number) =>
+    db.insert(partyTables).values({ tableId, partyId, joinedAt: at(minute) });
+  const finish = (id: string, minute: number) =>
+    withTransaction(db, async (tx) => {
+      await tx
+        .update(parties)
+        .set({ state: "closed", closedAt: at(minute) })
+        .where(eq(parties.id, id));
+      await closePartyTables(tx, id);
+    });
+  await seat("prior", 15);
+  await finish("prior", 16);
+  const scan = await openVisit(db, ring, code, Date.parse(at(10)));
+  if ("error" in scan) throw new Error(scan.error);
+  await seat("first", 2);
+  expect(await resolveVisit(db, ring, scan.pass, Date.parse(at(3)))).toMatchObject({
+    partyId: "first",
+  });
+  await finish("first", 8);
+  await seat("next", 12);
+  expect(await resolveVisit(db, ring, scan.pass, Date.parse(at(13)))).toEqual({
+    status: 410,
+    error: "visit.ended",
   });
 });
 

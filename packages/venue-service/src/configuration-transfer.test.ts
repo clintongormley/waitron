@@ -951,6 +951,19 @@ describe("service-period configuration", () => {
 });
 
 describe("configuration order starts", () => {
+  it("imports table ordering only for compatible payment settings", () => {
+    const read = (table_ordering: string, table_pay_first: number) =>
+      VENUE_SERVICE_CONFIGURATION_TRANSFER.validate({
+        departments: [{ id: RESTAURANT, order_start: "table" }],
+        floor_zones: [
+          { id: "seating", department_id: RESTAURANT, table_ordering, table_pay_first },
+        ],
+      });
+    expect(() => read("off", 1)).not.toThrow();
+    expect(() => read("once_seated", 0)).not.toThrow();
+    expect(() => read("on_their_own", 1)).toThrowError(refusal("floor_zones.table_ordering"));
+    expect(() => read("unknown", 0)).toThrowError(refusal("floor_zones.table_ordering"));
+  });
   it("accepts a stored zero or one for table payment timing and refuses other kinds", () => {
     const tables = (value: unknown) => ({
       departments: [{ id: RESTAURANT, order_start: "table" }],

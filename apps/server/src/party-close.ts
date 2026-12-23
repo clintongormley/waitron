@@ -169,7 +169,11 @@ export async function closePartyTables(tx: Transaction, partyId: string): Promis
   const tableNames = (await readPartyTables(tx, [partyId])).get(partyId) ?? [];
   // A phone that scanned before seating still belongs to the first group after the scan.
   const tableJoins = await tx
-    .select({ tableId: partyTables.tableId, joinedAt: partyTables.joinedAt })
+    .select({
+      tableId: partyTables.tableId,
+      joinedAt: partyTables.joinedAt,
+      joinNumber: partyTables.joinNumber,
+    })
     .from(partyTables)
     .where(eq(partyTables.partyId, partyId));
   await tx.update(parties).set({ tableNames, tableJoins }).where(eq(parties.id, partyId));

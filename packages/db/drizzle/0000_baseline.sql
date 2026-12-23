@@ -393,6 +393,7 @@ CREATE TABLE `dining_tables` (
 	`short_name_key` text,
 	`zone_id` text NOT NULL,
 	`created_at` text NOT NULL,
+	`join_count` integer DEFAULT 0 NOT NULL,
 	`order_code_generation` integer DEFAULT 0 NOT NULL,
 	`order_code_hash` text,
 	`calling_at` text,
@@ -590,6 +591,7 @@ CREATE TABLE `party_tables` (
 	`id` text PRIMARY KEY NOT NULL,
 	`party_id` text NOT NULL,
 	`table_id` text NOT NULL,
+	`join_number` integer DEFAULT 0 NOT NULL,
 	`joined_at` text NOT NULL,
 	`left_at` text,
 	FOREIGN KEY (`party_id`) REFERENCES `parties`(`id`) ON UPDATE no action ON DELETE no action,
@@ -3247,6 +3249,15 @@ CREATE UNIQUE INDEX `outgoing_mail_key_uq` ON `outgoing_mail` (`dedupe_key`);-->
 CREATE UNIQUE INDEX `outgoing_mail_seq_uq` ON `outgoing_mail` (`seq`);--> statement-breakpoint
 CREATE INDEX `outgoing_mail_claim_token_idx` ON `outgoing_mail` (`claim_token`);--> statement-breakpoint
 CREATE INDEX `outgoing_mail_due_idx` ON `outgoing_mail` (`status`,`next_attempt_at`,`queued_at`,`seq`);
+--> statement-breakpoint
+-- A seating can commit after a scan even when its timestamp is earlier.
+CREATE TRIGGER party_tables_join_number
+AFTER INSERT ON party_tables
+BEGIN
+  UPDATE dining_tables SET join_count = join_count + 1 WHERE id = new.table_id;
+  UPDATE party_tables SET join_number = (SELECT join_count FROM dining_tables WHERE id = new.table_id)
+    WHERE id = new.id;
+END;
 --> statement-breakpoint
 CREATE TRIGGER invoice_deliveries_customer_insert
 BEFORE INSERT ON invoice_deliveries

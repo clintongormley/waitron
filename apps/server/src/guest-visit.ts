@@ -45,6 +45,7 @@ interface Visit {
   partyId: string | null;
   phoneId: string;
   openedAt: number;
+  joinCount: number;
 }
 
 function signature(saved: Record<string, string>, body: string) {
@@ -55,7 +56,11 @@ function signature(saved: Record<string, string>, body: string) {
 
 export async function openVisit(tx: Transaction, ring: KeyRing, code: string, now: number) {
   const [table] = await tx
-    .select({ tableId: diningTables.id, partyId: partyTables.partyId })
+    .select({
+      tableId: diningTables.id,
+      partyId: partyTables.partyId,
+      joinCount: diningTables.joinCount,
+    })
     .from(diningTables)
     .leftJoin(
       partyTables,
@@ -90,23 +95,35 @@ export async function verifyVisit(tx: Transaction, ring: KeyRing, pass: string, 
 export async function resolveVisit(tx: Transaction, ring: KeyRing, pass: string, now: number) {
   const visit = await verifyVisit(tx, ring, pass, now);
   if ("error" in visit) return visit;
-  const opened = new Date(visit.openedAt).toISOString();
-  const first =
-    visit.partyId ??
-    tx.get<{ partyId: string }>(sql`
-    select partyId from (
-      select p.id as partyId, j.value ->> '$.joinedAt' as joined, 0 as archived
-      from parties p, json_each(p.table_joins) j
-      where p.closed_at >= ${opened} and j.value ->> '$.tableId' = ${visit.tableId}
+  let first = visit.partyId;
+  if (!first) {
+    const next = visit.joinCount + 1;
+    const table = tx.get<{ count: number }>(
+      sql`select join_count as count from dining_tables where id = ${visit.tableId}`,
+    );
+    if (table?.count === visit.joinCount) return visit;
+    first =
+      tx.get<{ partyId: string }>(sql`
+      select party_id as partyId from party_tables
+      where table_id = ${visit.tableId} and join_number = ${next}
       union all
-      select party_id, joined_at, 1 from party_tables where table_id = ${visit.tableId}
-    ) where joined >= ${opened} order by joined, archived limit 1`)?.partyId;
-  if (!first) return visit;
-  const partyId = await survivingParty(tx, first);
+      select p.id from parties p, json_each(p.table_joins) j
+      where p.merged_into_party_id is not null and j.value ->> '$.tableId' = ${visit.tableId}
+        and j.value ->> '$.joinNumber' = ${next}
+      limit 1`)?.partyId ?? null;
+    if (!first) return { status: 410, error: "visit.ended" } as const;
+  }
   const [party] = await tx
+    .select({ state: parties.state, merged: parties.mergedIntoPartyId })
+    .from(parties)
+    .where(eq(parties.id, first));
+  if (party?.state === "open") return { ...visit, partyId: first };
+  if (!party?.merged) return { status: 410, error: "visit.ended" } as const;
+  const partyId = await survivingParty(tx, party.merged);
+  const [survivor] = await tx
     .select({ state: parties.state })
     .from(parties)
     .where(eq(parties.id, partyId));
-  if (party?.state !== "open") return { status: 410, error: "visit.ended" } as const;
+  if (survivor?.state !== "open") return { status: 410, error: "visit.ended" } as const;
   return { ...visit, partyId };
 }

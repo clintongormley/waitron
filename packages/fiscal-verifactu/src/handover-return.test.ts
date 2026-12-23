@@ -1830,6 +1830,10 @@ const cleared = (...columns: string[]) =>
 
 it.each(
   [
+    { kind: "moved", holds: [], changed: cleared("moved_from_party_id") },
+    { kind: "moved", holds: ["moved_from_party_id"], changed: {} },
+    { kind: "merged", holds: [], changed: cleared("merged_into_bill_id") },
+    { kind: "merged", holds: ["merged_into_bill_id"], changed: {} },
     { kind: "table", holds: [], changed: cleared("party_id", "bill_number") },
     { kind: "table", holds: ["party_id"], changed: {} },
     {
@@ -1879,7 +1883,12 @@ it.each(
       (await suite.db.insert(parties).values({ openedBy: "manager" }).returning())[0]!.id;
     let order: { id: string };
     if (kind === "counter") order = await seedWorkingOrder(suite.db, settled);
-    else if (kind === "table")
+    else if (kind === "moved")
+      order = await seedWorkingOrder(suite.db, { ...settled, movedFromPartyId: await party() });
+    else if (kind === "merged") {
+      const target = await seedWorkingOrder(suite.db, { nodeId: source.nodeId });
+      order = await seedWorkingOrder(suite.db, { ...settled, mergedIntoBillId: target.id });
+    } else if (kind === "table")
       order = await seedWorkingOrder(suite.db, {
         ...settled,
         partyId: await party(),
@@ -1969,6 +1978,9 @@ it.each(
     for (const column of [...holds, ...Object.keys(changed)])
       expect(stored![column]).not.toBeNull();
     const hold: Record<string, (id: string) => Promise<unknown>> = {
+      moved_from_party_id: (id) => receiver.db.insert(parties).values({ id, openedBy: "manager" }),
+      merged_into_bill_id: (id) =>
+        seedWorkingOrder(receiver.db, { id, nodeId: source.nodeId, status: "placed" }),
       party_id: (id) => receiver.db.insert(parties).values({ id, openedBy: "manager" }),
       reopened_from: (id) =>
         seedWorkingOrder(receiver.db, { id, nodeId: source.nodeId, status: "placed" }),

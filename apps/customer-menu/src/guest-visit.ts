@@ -15,7 +15,10 @@ async function scan() {
   const navigation = performance.getEntriesByType("navigation")[0] as
     PerformanceNavigationTiming | undefined;
   // Only a new navigation can join another party. An expired pass still belongs to this tab.
-  if (navigation && navigation.type !== "navigate") return sessionStorage.getItem(key);
+  if (navigation && navigation.type !== "navigate") {
+    const saved = sessionStorage.getItem(key);
+    if (saved || navigation.type !== "reload") return saved;
+  }
   sessionStorage.removeItem(key);
   const response = await fetch("/_order/api/visits", {
     method: "POST",

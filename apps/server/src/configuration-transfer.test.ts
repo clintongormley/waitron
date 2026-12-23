@@ -4197,6 +4197,7 @@ it("leaves a table's clearing state behind", async () => {
     expect(row).not.toHaveProperty("needs_clearing_since");
     expect(row).not.toHaveProperty("order_code_generation");
     expect(row).not.toHaveProperty("order_code_hash");
+    expect(row).not.toHaveProperty("join_count");
     expect(row).not.toHaveProperty("calling_at");
     expect(row).not.toHaveProperty("on_my_way_at");
   }

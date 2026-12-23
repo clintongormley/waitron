@@ -519,6 +519,7 @@ describe("CORE_CONFIGURATION_TRANSFER", () => {
         "on_my_way_at",
         "order_code_generation",
         "order_code_hash",
+        "join_count",
         "short_name_key",
         "on_floor",
         "today_seats",

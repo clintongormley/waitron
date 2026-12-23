@@ -1,3 +1,12 @@
+-- A seating can commit after a scan even when its timestamp is earlier.
+CREATE TRIGGER party_tables_join_number
+AFTER INSERT ON party_tables
+BEGIN
+  UPDATE dining_tables SET join_count = join_count + 1 WHERE id = new.table_id;
+  UPDATE party_tables SET join_number = (SELECT join_count FROM dining_tables WHERE id = new.table_id)
+    WHERE id = new.id;
+END;
+--> statement-breakpoint
 CREATE TRIGGER invoice_deliveries_customer_insert
 BEFORE INSERT ON invoice_deliveries
 WHEN new.medium = 'email' AND new.person_id IS NULL

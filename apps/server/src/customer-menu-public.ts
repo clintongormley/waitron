@@ -5,7 +5,6 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { TLSSocket } from "node:tls";
 import { Hono } from "hono";
-import { bodyLimit } from "hono/body-limit";
 import { getMimeType } from "hono/utils/mime";
 import {
   AppError,
@@ -159,17 +158,6 @@ export function createCustomerMenuApp(
   const app = new Hono();
   const presses = new Map<string, number>();
   let resetAt = 0;
-  if (view.ordering?.visit)
-    app.post(
-      VISITS,
-      bodyLimit({
-        maxSize: 65536,
-        onError: (c) =>
-          c.json({ error: { code: "request.too_large", params: {} } }, 413, {
-            "Cache-Control": "no-store",
-          }),
-      }),
-    );
   const browsing = { active: 0, count: 0, windowUntil: 0 };
   const ordering = { ...browsing };
   const scripts = { ...browsing };
@@ -371,17 +359,22 @@ export function createCustomerMenuApp(
         if (!payment) return c.json({ error: { code: "payment.unknown", params: {} } }, 404);
         return c.json({ version: 1, state: payment.state, declined: payment.declined });
       }
-      if (check) {
+      if (check || visit) {
         const origin = c.req.header("Origin");
         if (!origin || origin !== (await publicOrigin?.()))
           return c.json({ error: { code: "request.foreign", params: {} } }, 403);
-        if (c.req.header("Authorization") !== "Bearer " + pass)
+        if (check && c.req.header("Authorization") !== "Bearer " + pass)
           return c.json({ error: { code: "pass.invalid", params: {} } }, 401);
         const invalid = (field: string) =>
           c.json({ error: { code: "request.invalid", params: { field } } }, 400);
-        if (c.req.header("Content-Type") !== "application/json") return invalid("body");
-        if (checks.count >= 20) return busy();
-        checks.count++;
+        const type = c.req.header("Content-Type");
+        if (check) {
+          if (type !== "application/json") return invalid("body");
+          if (checks.count >= 20) return busy();
+          checks.count++;
+        } else if (type?.split(";")[0]?.trim().toLowerCase() !== "application/json") {
+          return invalid("Content-Type");
+        }
         const reader = c.req.raw.body?.getReader();
         if (!reader) return invalid("body");
         const chunks: Uint8Array[] = [];
@@ -406,6 +399,14 @@ export function createCustomerMenuApp(
         } catch {
           return invalid("body");
         }
+        if (!check) {
+          const code = (body as { tableCode?: unknown } | null)?.tableCode;
+          if (typeof code !== "string" || !TABLE_CODE.test(code)) return invalid("tableCode");
+          const result = await visit!(code);
+          return result
+            ? reply(JSON.stringify(result), "application/json", "no-store")
+            : c.json({ error: { code: "table.code_unknown", params: {} } }, 404);
+        }
         try {
           return reply(JSON.stringify(await check(body)), "application/json", "no-store");
         } catch (error) {
@@ -419,25 +420,10 @@ export function createCustomerMenuApp(
           throw error;
         }
       }
-      if (visit || live || orderMenu || table) {
+      if (live || orderMenu || table) {
         const origin = c.req.header("Origin");
-        if ((visit && !origin) || (origin !== undefined && origin !== (await publicOrigin?.())))
+        if (origin !== undefined && origin !== (await publicOrigin?.()))
           return c.json({ error: { code: "request.foreign", params: {} } }, 403);
-        if (visit) {
-          const invalid = (field: string) =>
-            c.json({ error: { code: "request.invalid", params: { field } } }, 400);
-          if (
-            c.req.header("Content-Type")?.split(";")[0]?.trim().toLowerCase() !== "application/json"
-          )
-            return invalid("Content-Type");
-          const body = await c.req.json<{ tableCode?: unknown }>().catch(() => null);
-          if (typeof body?.tableCode !== "string" || !TABLE_CODE.test(body.tableCode))
-            return invalid("tableCode");
-          const result = await visit(body.tableCode);
-          return result
-            ? reply(JSON.stringify(result), "application/json", "no-store")
-            : c.json({ error: { code: "table.code_unknown", params: {} } }, 404);
-        }
         if (table) {
           const snapshot = await table.menu?.();
           if (!snapshot) return c.notFound();
