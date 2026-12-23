@@ -427,7 +427,8 @@ it("prints the cash the drawer started with, so each close's lines add up to the
   expect(second).toContain("Expected in drawer €21.50");
 
   const third = await close("7.50", "0.00", "4.00");
-  expect(summed(third)).toBe(750 + 400);
+  expect(summed(third)).toBe(750);
+  expect(third).toContain("Cash in €0.00");
   expect(third).toContain("Cash at the start €7.50");
   expect(third).toContain("Expected in drawer €7.50");
   expect(third).toContain("Cash moved after the count +€4.00");
