@@ -11,6 +11,7 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   sessionStorage.removeItem("collection-pending");
+  sessionStorage.removeItem("collection-order-key");
 });
 
 it("resumes the exact unanswered order from this tab and forgets contact after success", async () => {
@@ -83,4 +84,17 @@ it("keeps an uncertain order through an outage or incomplete reply until a defin
   expect(await sendCollection()).toBeNull();
   expect(await sendCollection(basket)).toEqual(order);
   expect(post.mock.calls.at(-1)![1]!.body).not.toBe(post.mock.calls[0]![1]!.body);
+});
+
+it("keeps only the private key for checkout return and retries an unusable key", async () => {
+  const post = vi
+    .spyOn(window, "fetch")
+    .mockResolvedValueOnce(Response.json({ orderKey: true }))
+    .mockResolvedValueOnce(Response.json({ ...order, ...basket }));
+  await expect(sendCollection(basket)).rejects.toThrow();
+  expect(sessionStorage.getItem("collection-order-key")).toBeNull();
+  await sendCollection();
+  expect(post.mock.calls[1]![1]!.body).toBe(post.mock.calls[0]![1]!.body);
+  expect(sessionStorage.getItem("collection-order-key")).toBe(order.orderKey);
+  expect(sessionStorage.getItem("collection-pending")).toBeNull();
 });

@@ -30,7 +30,8 @@ export async function sendCollection(basket?: object) {
       throw response;
     }
     const order = (await response.json()) as { workingOrderId: string; orderKey: string };
-    if (!order.orderKey) throw new Error("Missing order key");
+    if (typeof order.orderKey !== "string" || !order.orderKey) throw new Error("Missing order key");
+    sessionStorage.setItem("collection-order-key", order.orderKey);
     sessionStorage.removeItem(pending);
     return order;
   }
