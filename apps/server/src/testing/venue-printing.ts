@@ -22,8 +22,8 @@ type PrintingVenue = Pick<BillVenue, "db">;
 export async function receiptPrinter(
   venue: PrintingVenue,
   hasCashDrawer = false,
+  name = `Bar ${randomUUID().slice(0, 6)}`,
 ): Promise<{ id: string; name: string }> {
-  const name = `Bar ${randomUUID().slice(0, 6)}`;
   const { id } = await withTransaction(venue.db, (tx) =>
     createPrinter(tx, {
       name,
