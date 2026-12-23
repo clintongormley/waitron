@@ -112,7 +112,6 @@ export const galicianVenueSettings = {
   "venue_settings.card.business_day": "Xornada comercial",
   "venue_settings.card.defaults": "Produtos novos",
   "venue_settings.takeaway_vat_note": "Cada produto novo comeza con este tipo de IVE.",
-  "venue_details.business_intro": "As facturas e os rexistros fiscais levan estes datos.",
   "venue_details.business_help":
     "Cambia o nome ou razón social só despois de rexistrar o cambio na Axencia Tributaria. As facturas xa emitidas conservan os seus datos.",
   "venue_details.business_guide": "Datos do negocio nas facturas",

@@ -125,6 +125,9 @@ it("compares each set in a column with zone and period row headers", async () =>
   expect(root.querySelector("h1 + wt-help-tooltip")?.getAttribute("guide-href")).toBe(
     "/help/en/table-service#floor-plan-sets",
   );
+  expect(root.querySelector(".lead")?.textContent?.trim()).toBe(
+    "Each period uses its department's default set unless you choose another for it on Periods.",
+  );
   expect(root.querySelector('a[href="/periods"]')?.textContent).toBe("Periods");
   expect(root.querySelector("wt-data-table")).toBeNull();
 });

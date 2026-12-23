@@ -1006,7 +1006,7 @@ const en = {
   "floor_plans.one_zone": "1 zone",
   "floor_plans.zone_count": "{n} zones",
   "floor_plans.lead":
-    "A floor plan set is one way of arranging a department's tables, such as a summer layout with the terrace open. Each period uses its department's default set unless you choose another for it on {periods}.",
+    "Each period uses its department's default set unless you choose another for it on {periods}.",
   "floor_plans.help":
     "Each cell is one zone in one set. Open it to place that zone's tables. Every set shares the same tables. A table a set does not place is spare.",
   "floor_plans.guide": "Read more in the guide",
@@ -2093,7 +2093,7 @@ const es: Record<keyof typeof en, string> = {
   "floor_plans.one_zone": "1 zona",
   "floor_plans.zone_count": "{n} zonas",
   "floor_plans.lead":
-    "Un conjunto de planos es una forma de colocar las mesas de un departamento, como una distribución de verano con la terraza abierta. Cada periodo usa el conjunto predeterminado de su departamento, salvo que elijas otro para él en {periods}.",
+    "Cada periodo usa el conjunto predeterminado de su departamento, salvo que elijas otro para él en {periods}.",
   "floor_plans.help":
     "Cada celda es una zona en un conjunto. Ábrela para colocar las mesas de esa zona. Todos los conjuntos comparten las mismas mesas. Una mesa que un conjunto no coloca queda de reserva.",
   "floor_plans.guide": "Más información en la guía",
@@ -2386,7 +2386,7 @@ const ca = {
   "floor_plans.one_zone": "1 zona",
   "floor_plans.zone_count": "{n} zones",
   "floor_plans.lead":
-    "Un conjunt de plànols és una manera de distribuir les taules d’un departament, per exemple a l’estiu amb la terrassa oberta. Cada període fa servir el conjunt predeterminat del departament, tret que en triïs un altre a {periods}.",
+    "Cada període fa servir el conjunt predeterminat del departament, tret que en triïs un altre a {periods}.",
   "floor_plans.help":
     "Cada cel·la representa una zona d’un conjunt. Obre-la per col·locar-hi les taules de la zona. Tots els conjunts comparteixen les mateixes taules. Les taules que no es col·loquen en un conjunt hi queden de reserva.",
   "floor_plans.guide": "Més informació a la guia",
@@ -3327,7 +3327,7 @@ const valencian = {
   "venue.combobox_search": "Busca",
   "floor_plans.add_set": "Afig un conjunt",
   "floor_plans.lead":
-    "Un conjunt de plànols és una manera de distribuir les taules d’un departament, per exemple a l’estiu amb la terrassa oberta. Cada període fa servir el conjunt predeterminat del departament, tret que en tries un altre a {periods}.",
+    "Cada període fa servir el conjunt predeterminat del departament, tret que en tries un altre a {periods}.",
   "floor_plans.help":
     "Cada cel·la representa una zona d’un conjunt. Obri-la per col·locar-hi les taules de la zona. Tots els conjunts compartixen les mateixes taules. Les taules que no es col·loquen en un conjunt hi queden de reserva.",
   "floor_plans.add_first_set":
@@ -4384,7 +4384,7 @@ const gl = {
   "floor_plans.one_zone": "1 zona",
   "floor_plans.zone_count": "{n} zonas",
   "floor_plans.lead":
-    "Un conxunto de planos é unha forma de distribuír as mesas dun departamento, por exemplo, no verán coa terraza aberta. Cada período usa o conxunto predeterminado do seu departamento, agás se escolles outro en {periods}.",
+    "Cada período usa o conxunto predeterminado do seu departamento, agás se escolles outro en {periods}.",
   "floor_plans.help":
     "Cada cela corresponde a unha zona dun conxunto. Ábrea para colocar as mesas desa zona. Todos os conxuntos comparten as mesas. As que non coloques nun conxunto quedan de reserva.",
   "floor_plans.guide": "Le máis na guía",

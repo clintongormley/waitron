@@ -1725,7 +1725,6 @@ export const en = {
   "venue_settings.card.business_day": "Business day",
   "venue_settings.card.defaults": "New products",
   "venue_settings.takeaway_vat_note": "Each new product starts with this rate.",
-  "venue_details.business_intro": "Invoices and tax records carry these details.",
   "venue_details.business_help":
     "Change the legal name only after registering it with the tax agency. Invoices already issued keep their details.",
   "venue_details.business_guide": "Business details on invoices",
@@ -4516,7 +4515,6 @@ export const en = {
   "customer_menu.print_qr": "Print QR code",
   "customer_menu.embed": "Embed code",
   "customer_menu.embed_summary": "Show this menu inside your own website.",
-  "customer_menu.embed_hint": "Paste this into your website where the menu should appear.",
   "customer_menu.copy_embed": "Copy code",
   "customer_menu.offline": "Customers cannot open this menu while it is offline.",
   "customer_menu.share_on_save": "The link and QR code change when you save.",
@@ -7054,7 +7052,6 @@ export const es: Record<StringKey, string> = {
   "venue_settings.card.business_day": "Día de trabajo",
   "venue_settings.card.defaults": "Productos nuevos",
   "venue_settings.takeaway_vat_note": "Cada producto nuevo empieza con este tipo.",
-  "venue_details.business_intro": "Estos datos figuran en las facturas y los registros fiscales.",
   "venue_details.business_help":
     "Cambia la razón social solo después de inscribirla en la Agencia Tributaria. Las facturas ya emitidas conservan sus datos.",
   "venue_details.business_guide": "Datos del negocio en las facturas",
@@ -9977,7 +9974,6 @@ export const es: Record<StringKey, string> = {
   "customer_menu.print_qr": "Imprimir código QR",
   "customer_menu.embed": "Código para insertar",
   "customer_menu.embed_summary": "Muestra esta carta en tu sitio web.",
-  "customer_menu.embed_hint": "Pega este código en tu sitio web donde quieras mostrar la carta.",
   "customer_menu.copy_embed": "Copiar código",
   "customer_menu.offline": "Los clientes no pueden abrir esta carta mientras esté fuera de línea.",
   "customer_menu.share_on_save": "El enlace y el código QR cambian al guardar.",

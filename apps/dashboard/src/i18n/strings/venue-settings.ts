@@ -110,7 +110,6 @@ export const catalanVenueSettings = {
   "venue_details.changed": "Aquest valor ha canviat en una altra sessió.",
   "venue_details.invalid": "El valor no és vàlid.",
   "venue_details.read_only": "Aquest valor és només de lectura.",
-  "venue_details.business_intro": "Aquestes dades consten a les factures i als registres fiscals.",
   "venue_details.business_help":
     "Canvia el nom o la raó social només després de registrar el nou nom a l’Agència Tributària. Les factures ja emeses conserven les seves dades.",
   "venue_details.business_guide": "Dades del negoci a les factures",
@@ -188,7 +187,6 @@ export const valencianVenueSettings = {
   "venue_details.geography_context": "La ubicació no es pot canviar ací.",
   "venue_details.changed": "Este valor ha canviat en una altra sessió.",
   "venue_details.read_only": "Este valor és només de lectura.",
-  "venue_details.business_intro": "Estes dades consten en les factures i en els registres fiscals.",
   "venue_details.business_help":
     "Canvia el nom o la raó social només després de registrar el nou nom en l’Agència Tributària. Les factures ja emeses conserven les seues dades.",
   "venue_details.business_guide": "Dades del negoci en les factures",

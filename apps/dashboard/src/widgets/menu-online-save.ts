@@ -125,8 +125,7 @@ export const menuOnlineStyles = css`
     clip-path: inset(50%);
   }
   .online-availability,
-  .online-draft-hint,
-  .online-embed-hint {
+  .online-draft-hint {
     color: var(--wt-color-text-muted);
   }
   .online-draft-hint {
@@ -819,7 +818,6 @@ export class MenuOnlineSave implements ReactiveController {
         summary=${t("customer_menu.embed_summary")}
       >
         <div class="online-embed">
-          <p class="online-embed-hint">${t("customer_menu.embed_hint")}</p>
           <pre><code>${embed}</code></pre>
           ${this.#copyButton(url, "embed", embed)} ${this.#copyStatus("embed")}
         </div>

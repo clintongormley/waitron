@@ -190,7 +190,6 @@ export const galicianMenuEditor = {
   "customer_menu.print_qr": "Imprime o código QR",
   "customer_menu.embed": "Código para inserir",
   "customer_menu.embed_summary": "Amosa esta carta na túa web.",
-  "customer_menu.embed_hint": "Pega este código na túa web onde queiras que apareza a carta.",
   "customer_menu.copy_embed": "Copia o código",
   "customer_menu.offline": "A clientela non pode abrir esta carta mentres estea fóra de liña.",
   "customer_menu.share_on_save": "A ligazón e o código QR cambiarán cando gardes.",

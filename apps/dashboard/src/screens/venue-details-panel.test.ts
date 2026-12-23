@@ -630,7 +630,7 @@ it("draws Business and Venue cards headed by h2s, with Business actions beside t
     "Time zone",
   ]);
   expect(business!.querySelector("header wt-button")).toBeNull();
-  expect(business!.textContent).toContain("Invoices and tax records carry these details.");
+  expect(business!.textContent).not.toContain("Invoices and tax records carry these details.");
   expect(
     [...business!.querySelectorAll("dt")].map((label) => {
       const action = label.parentElement!.querySelector("wt-button");
