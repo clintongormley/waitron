@@ -1,10 +1,14 @@
+import { groupBy } from "./group-by.js";
 import { readPaymentsSettings } from "@waitron/payments";
 import { readBillBalance } from "./bill-balance.js";
 import { eq, sql } from "drizzle-orm";
 import { diningTables, parties, floorZones, tableMerges, type Transaction } from "@waitron/db";
 import type { FloorAnnotator } from "@waitron/module";
-import { AppError } from "@waitron/shared";
-import { readLiveDocuments } from "@waitron/menu";
+import { AppError, grossOf, sumDecimals, resolveSnapshotText } from "@waitron/shared";
+import { readBillLines, type TabLine } from "./stored-order-lines.js";
+import { readBillSetMenus } from "./set-menu-bill.js";
+import { SCREEN_DARK_MS, stationScreenSightings } from "./station-outputs-down.js";
+import { readLiveDocuments, readReceiptLanguage } from "@waitron/menu";
 import { VENUE_SERVICE } from "./modules.js";
 import { tableCondition } from "./working-order-table-state.js";
 
@@ -97,6 +101,12 @@ export async function guestBillBalance(
     billId,
     number,
     name,
+    ...(await guestCourses(
+      tx,
+      billId,
+      now,
+      Number(outstanding) > 0 ? "owed" : Number(reserved) > 0 ? "being_paid" : "paid",
+    )),
     total,
     paid: received,
     waiting: reserved,
@@ -105,4 +115,74 @@ export async function guestBillBalance(
     split: null,
     payments: [],
   };
+}
+
+async function guestCourses(
+  tx: Transaction,
+  billId: string,
+  now: Date,
+  money: "owed" | "being_paid" | "paid",
+) {
+  const { locale } = await readReceiptLanguage(tx);
+  const lines = await readBillLines(tx, billId, locale);
+  if (!lines.length) return { courses: [], setMenus: [] };
+  const sets = await readBillSetMenus(tx, billId);
+  const byId = new Map(lines.map((line) => [line.id, line]));
+  const setFor = new Map(sets.dishes.map((d) => [d.lineId, d.setMenuLineId]));
+  const menuIds = new Set(sets.setMenus.map((m) => m.lineId));
+  const price = (line: TabLine) => grossOf(line.unitPriceGross, line.quantity, line.priceQuantity);
+  const setMenus = sets.setMenus.map(({ lineId: id }) => {
+    const line = byId.get(id)!;
+    return { id, name: line.customerName, price: price(line) };
+  });
+  const seen = await stationScreenSightings(tx);
+  const darkBefore = new Date(now.getTime() - SCREEN_DARK_MS).toISOString();
+  const extras = groupBy(
+    lines.filter((l) => l.parentLineNo !== null),
+    (l) => l.parentLineNo,
+  );
+  const dishes = lines
+    .filter((l) => l.parentLineNo === null && !menuIds.has(l.id))
+    .sort((a, b) => (a.course?.displayOrder ?? 0) - (b.course?.displayOrder ?? 0));
+  const groups = [...groupBy(dishes, (l) => l.courseId).values()];
+  const courses = groups.map((group, i) => ({
+    courseId: group[0]!.courseId,
+    name: group[0]!.course?.name ?? "",
+    after: group.every((l) => l.waitsInHeldGroup)
+      ? (groups[i - 1]?.[0]?.course?.name ?? null)
+      : null,
+    dishes: group.map((line) => {
+      const children = extras.get(line.lineNo) ?? [];
+      const choices = (line.optionSnapshots ?? []).map((o) =>
+        resolveSnapshotText(o.labelCustomerName ?? o.labelName, locale, locale),
+      );
+      const state = line.servedAt
+        ? "served"
+        : line.waitsInHeldGroup
+          ? "held"
+          : line.state === "ready" || line.state === "preparing"
+            ? line.state
+            : line.stationId && (seen.get(line.stationId) ?? "") >= darkBefore
+              ? "not_started"
+              : "sent";
+      return {
+        lineId: line.id,
+        name: line.customerName,
+        choices: [...choices, ...children.map((c) => c.customerName)],
+        quantity: Number(line.quantity),
+        price: sumDecimals([price(line), ...children.map(price)]),
+        state,
+        mine: false,
+        canChange: false,
+        moveTo: [],
+        money,
+        setMenu: setFor.get(line.id) ?? null,
+        menuItemId: line.menuItemId,
+        variantId: line.parentProductId ? line.productId : null,
+        options: [],
+        extras: [],
+      };
+    }),
+  }));
+  return { courses, setMenus };
 }

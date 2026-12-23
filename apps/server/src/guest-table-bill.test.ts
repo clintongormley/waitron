@@ -1,7 +1,14 @@
+import { setMenuBill, setupSetMenuReaders } from "./testing/set-menu-readers-fixture.js";
 import { expect, it } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { provisionBillVenue, seatedWith, takeCashContribution } from "./testing/bill-venue.js";
+import {
+  customerNameOf,
+  provisionBillVenue,
+  seatedHeldWith,
+  seatedWith,
+  takeCashContribution,
+} from "./testing/bill-venue.js";
 import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
 import { setTipsForTest } from "./testing/payment-settings.js";
 import { guestBillBalance } from "./guest-table.js";
@@ -21,6 +28,33 @@ it("shows only the guest balance, separating money taken from money awaiting a c
   const bill = { billId, number: 1, name: null };
   expect(await db.withReadTransaction((tx) => guestBillBalance(tx, bill, new Date()))).toEqual({
     ...bill,
+    setMenus: [],
+    courses: [
+      {
+        courseId: null,
+        name: "",
+        after: null,
+        dishes: [
+          {
+            lineId: expect.any(String),
+            name: customerNameOf("Octopus"),
+            choices: [],
+            quantity: 1,
+            price: "20.00",
+            state: "sent",
+            mine: false,
+            canChange: false,
+            moveTo: [],
+            money: "owed",
+            setMenu: null,
+            menuItemId: venue.offerFor("Octopus"),
+            variantId: null,
+            options: [],
+            extras: [],
+          },
+        ],
+      },
+    ],
     total: "20.00",
     paid: "3.50",
     waiting: "0.01",
@@ -28,5 +62,27 @@ it("shows only the guest balance, separating money taken from money awaiting a c
     tips: { percents: [5, 10, 15] },
     split: null,
     payments: [],
+  });
+});
+
+it("keeps a held dish separate from dishes sent without a kitchen screen", async () => {
+  const venue = await provisionBillVenue(suite.db);
+  const { tabId: billId } = await seatedHeldWith(venue, "Small beer");
+  const bill = { billId, number: 1, name: null };
+  expect(
+    await suite.db.withReadTransaction((tx) => guestBillBalance(tx, bill, new Date())),
+  ).toMatchObject({
+    courses: [{ dishes: [{ state: "held", name: customerNameOf("Small beer") }] }],
+  });
+});
+
+it("shows the set price once and links its dish to that set", async () => {
+  const { billId, menuLineId, dishId } = await setMenuBill(await setupSetMenuReaders(suite.db));
+  const bill = { billId, number: 1, name: null };
+  expect(
+    await suite.db.withReadTransaction((tx) => guestBillBalance(tx, bill, new Date())),
+  ).toMatchObject({
+    setMenus: [{ id: menuLineId, name: "Daily menu", price: "14.00" }],
+    courses: [{ dishes: [{ lineId: dishId, setMenu: menuLineId, price: "0.00" }] }],
   });
 });
