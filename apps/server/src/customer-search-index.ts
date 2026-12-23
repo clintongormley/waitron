@@ -56,6 +56,24 @@ export async function buildCustomerSearch(db: Database) {
       db.run(sql`${trigger("delete")} delete on main.${name} begin ${remove} end`);
     }
   });
+  try {
+    await copyRecords(db);
+  } catch (error) {
+    // A failed index must no longer participate in sales.
+    await db.withWriteLock(async () => {
+      for (const { table } of sources) {
+        for (const event of ["insert", "update", "delete"]) {
+          const trigger = sql.identifier("customer_search_" + table + "_" + event);
+          db.run(sql`drop trigger if exists temp.${trigger}`);
+        }
+      }
+      db.run(sql`drop table if exists temp.customer_search`);
+    });
+    throw error;
+  }
+}
+
+async function copyRecords(db: Database) {
   for (const { table, slot, fields, include } of sources) {
     const name = sql.identifier(table);
     let cursor = 0;

@@ -38,16 +38,14 @@ it("rebuilds the writer's private index from an archive and rolls back a new inv
   const [original] = await db.select().from(sales).where(eq(sales.id, j1));
   await expect(
     db.withWriteLock(async () => {
-      await db
-        .insert(sales)
-        .values({
-          ...original!,
-          id: "rolled",
-          workingOrderId: null,
-          invoiceNumber: 900003,
-          counterpartyLegalName: "Álex Reed",
-          counterpartyTaxId: "AB 1234",
-        });
+      await db.insert(sales).values({
+        ...original!,
+        id: "rolled",
+        workingOrderId: null,
+        invoiceNumber: 900003,
+        counterpartyLegalName: "Álex Reed",
+        counterpartyTaxId: "AB 1234",
+      });
       expect(matches(db, "alex")).toEqual(["rolled"]);
       expect(matches(db, "ab12")).toEqual(["rolled"]);
       throw new Error("cancel sale");
@@ -107,4 +105,35 @@ it("tracks new and corrected collection details, payer address release and deliv
   expect(matches(db, "Chris")).toEqual([order]);
   db.run(sql`delete from collection_schedule where order_id=${order}`);
   expect(matches(db, "Chris")).toEqual([]);
+});
+
+const failed = useVenueDb({
+  migrations: migrationOptionsFor(manifestSets(), null),
+  resetPerTest: false,
+});
+
+it("still commits an invoice when the search table disappears before the first batch", async () => {
+  const db = failed.db;
+  const {
+    sales: { j1 },
+  } = await provisionInvoiceCustomerVenue(db);
+  const [original] = await db.select().from(sales).where(eq(sales.id, j1));
+  const rebuilding = buildCustomerSearch(db);
+  await db.withWriteLock(async () => {
+    db.run(sql`drop table temp.customer_search`);
+  });
+  await expect(rebuilding).rejects.toMatchObject({
+    cause: { message: expect.stringContaining("no such table: customer_search") },
+  });
+  await db.withWriteLock(async () => {
+    await db.insert(sales).values({
+      ...original!,
+      id: "after-failure",
+      workingOrderId: null,
+      invoiceNumber: 900004,
+    });
+  });
+  expect(
+    await db.select({ id: sales.id }).from(sales).where(eq(sales.id, "after-failure")),
+  ).toEqual([{ id: "after-failure" }]);
 });
