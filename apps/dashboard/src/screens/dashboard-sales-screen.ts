@@ -1,5 +1,6 @@
 import {
   renderOverpaidWarning,
+  OverpaidBills,
   renderOverpaidBills,
   renderCashRefunds,
 } from "../widgets/overpaid-bills.js";
@@ -219,6 +220,7 @@ export class SalesScreen extends LitElement {
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) reportDay: string | null = null;
   @property({ attribute: false }) canViewReport = false;
+  @property({ attribute: false }) canInspectInvoices = false;
   @property({ attribute: false }) canExport = false;
   @property({ attribute: false }) canManagePrinters = false;
   readonly #queries = new DashboardQueries(
@@ -283,6 +285,7 @@ export class SalesScreen extends LitElement {
   readonly #reportRead = new FirstListRead(this, () => this.#reportPending());
   readonly #printerRead = new FirstListRead(this, () => this.#printerPending());
   readonly #categoryRead = new FirstListRead(this, () => this.#categoryPending());
+  readonly #overpaid = new OverpaidBills(this);
   #rangeChosen = false;
   /** Bumped on every new category question, so a print sent for an earlier one reports nothing. */
   #categoryGeneration = 0;
@@ -592,6 +595,7 @@ export class SalesScreen extends LitElement {
         >${!this.customDates && this.businessDay ? html`<span class="muted">${formatAbsoluteDate(this.businessDay, currentLocale())}</span>` : nothing}</wt-date-range-filter
       >
       ${(this.#exportsDailyReport() ? this.canViewReport : this.canExport) ? this.#renderExport() : nothing}
+      ${this.#overpaid.dialog()}
       ${this.handoverRetry ? handoverOutage(() => this.#retryOutage()) : outage && !sharedReport ? dashboardReadNotice(outage.error, () => this.#retryOutage()) : nothing}
       ${keptRead(
         this.errorKey && !(this.handoverRetry && sharedReport)
@@ -801,7 +805,7 @@ export class SalesScreen extends LitElement {
         ${renderDepartmentTakings(close.departmentTakings, "waitron.sales.departments")}
         ${this.#renderTender(close.cash, close.closureSummary)}
         ${renderCashRefunds(close.cash.cashGivenBackForCardPayments)}
-        ${renderOverpaidBills(close.overpaid)}
+        ${renderOverpaidBills(this.#overpaid, close.overpaid)}
         ${renderOutsidePayments(close.outsidePayments, close.timeZone)}
         ${this.#renderVat(close.vat)}
         <h2>${t("sales.counts_title")}</h2>
@@ -824,7 +828,7 @@ export class SalesScreen extends LitElement {
   #renderPeriod(period: SalesPeriodDto): TemplateResult {
     return html`
       <div data-test="period">
-        ${renderOverpaidBills(period.overpaid)} ${this.#renderVat(period.vat)}
+        ${renderOverpaidBills(this.#overpaid, period.overpaid)} ${this.#renderVat(period.vat)}
         <h2>${t("sales.top_sellers_title")}</h2>
         ${renderTopSellers(period.topSellers, this.#topSellerLabels())}
       </div>

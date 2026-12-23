@@ -9,7 +9,6 @@ import {
   TableRequestController,
   baseStyles,
   belongsToComposition,
-  encodePathSegment,
   navigationGuardFor,
   pageTitleStyles,
   itemEditLink,
@@ -51,7 +50,7 @@ import {
 import { codeOf } from "../i18n/codes.js";
 import { currentLocale, fill, pageRangeLabel, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
-import { dashboardPath } from "../navigation.js";
+import { dashboardPath, orderDetailPath } from "../navigation.js";
 import {
   DEFAULT_ORDERS_FILTER,
   readOrdersFilter,
@@ -382,11 +381,7 @@ export class OrdersScreen extends LitElement {
   }
 
   #orderPath(id: string | null): string {
-    const pairs = Object.entries(dashboardPath.children.orders!).flatMap(([key, label]) => {
-      const value = key === "order" ? id : this.#url.read(key);
-      return value === null ? [] : [label, encodePathSegment(value)];
-    });
-    return [`${dashboardPath.basePath}/orders`, ...pairs].join("/");
+    return orderDetailPath(this.#url, "orders", id);
   }
 
   async #openDetails(id: string, opener: HTMLElement): Promise<void> {

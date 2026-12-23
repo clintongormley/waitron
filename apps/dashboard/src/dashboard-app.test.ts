@@ -12763,12 +12763,17 @@ it("signs out through the leave coordinator when the staff screen asks for an ad
 
 const ordersScreen = (el: DashboardApp) => el.shadowRoot!.querySelector("dashboard-orders-screen");
 
-it.each([false, true])(
-  "shows the invoice link in Order details only with invoice access (%s)",
-  async (canInspect) => {
+it.each([
+  ["orders", false],
+  ["orders", true],
+  ["sales/daily-report/2026-09-30", false],
+  ["sales/daily-report/2026-09-30", true],
+] as const)(
+  "shows the invoice link in Order details only with invoice access (%s, %s)",
+  async (screen, canInspect) => {
     const orderId = "e518d75c-cecf-41c3-9919-48e1dc522d0d";
     const saleId = "00000000-0000-4000-8000-000000000012";
-    history.replaceState(null, "", `/orders/order/${orderId}`);
+    history.replaceState(null, "", `/${screen}/order/${orderId}`);
     const viewer = venueViewer(canInspect ? ["report.view", "invoice.inspect"] : ["report.view"]);
     const api = stubApi({
       getMe: vi.fn().mockResolvedValue(viewer),
@@ -12819,11 +12824,18 @@ it.each([false, true])(
     });
     const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
     const dialog = () =>
-      ordersScreen(el)?.shadowRoot?.querySelector("dashboard-order-detail-dialog");
+      (screen === "orders" ? ordersScreen(el) : sales(el))?.shadowRoot?.querySelector(
+        "dashboard-order-detail-dialog",
+      );
     await expect.poll(() => dialog()?.shadowRoot?.textContent).toContain("A/12");
     expect(dialog()!.shadowRoot!.querySelector("a")?.getAttribute("href") ?? null).toBe(
       canInspect ? `/invoices/from/2026-09-30/to/2026-09-30/invoice/${saleId}` : null,
     );
+    if (screen !== "orders") {
+      dialog()!.shadowRoot!.querySelector<HTMLElement>('wt-button[slot="cancel"]')!.click();
+      await expect.poll(() => location.pathname).toBe(`/${screen}`);
+      await expect.poll(() => dialog()?.orderId).toBeNull();
+    }
   },
 );
 

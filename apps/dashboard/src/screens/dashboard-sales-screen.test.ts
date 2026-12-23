@@ -1,5 +1,5 @@
 import { formatVenueZone, LiveData } from "@waitron/dashboard-kit";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
   cleanupWidgets,
@@ -734,6 +734,7 @@ describe("dashboard-sales-screen", () => {
         tableName: null,
         billName: null,
         billNumber: null,
+        billId: "counter-23",
         orderNumber: 23,
         day: close.businessDay,
         amount: "4.00",
@@ -750,7 +751,11 @@ describe("dashboard-sales-screen", () => {
 
   it("shows overpaid bills by day and period, without explanations under the figures", async () => {
     setLocale("en-GB");
+    const before = location.href;
+    history.replaceState(null, "", "/sales");
+    onTestFinished(() => history.replaceState(null, "", before));
     const table = {
+      billId: "table-seven",
       tableName: "Table 7",
       billName: null,
       billNumber: 1,
@@ -759,6 +764,7 @@ describe("dashboard-sales-screen", () => {
       amount: "10.00",
     };
     const counter = {
+      billId: "counter-id",
       tableName: null,
       billName: "Ana’s birthday dinner on the terrace",
       billNumber: null,
@@ -768,6 +774,7 @@ describe("dashboard-sales-screen", () => {
     };
     const overpaid = { count: 2, allIssued: true, rows: [table], total: "10.00" };
     const api = stubApi({
+      getOrder: vi.fn().mockRejectedValue({ code: "working_order.not_found" }),
       getDailyClose: vi.fn().mockResolvedValue({ ...close, overpaid }),
       getSalesPeriod: vi.fn().mockResolvedValue({
         ...period,
@@ -788,6 +795,9 @@ describe("dashboard-sales-screen", () => {
       .soft(getComputedStyle(root.querySelector("wt-banner[tone=warning]")!).borderRadius)
       .not.toBe("0px");
     expect(daily.querySelector("tbody")?.textContent).toContain("Table 7 · Bill 1");
+    expect(daily.querySelector<HTMLAnchorElement>("tbody a[href]")?.pathname).toBe(
+      "/sales/order/table-seven",
+    );
     expect(daily.querySelector("tfoot")?.textContent).toContain("€10.00");
     await setDate(el, "to", "2030-06-15");
     await flush(el);
@@ -805,6 +815,17 @@ describe("dashboard-sales-screen", () => {
     expect(range.querySelector("tfoot")?.textContent).toContain("€14.00");
     expect(root.textContent).not.toContain("Cash and Card include this money");
     expect(root.textContent).not.toContain("the day it is refunded");
+    const link = range.querySelector<HTMLAnchorElement>("tbody a[href]")!;
+    expect(link.pathname).toBe("/sales/order/counter-id");
+    await userEvent.click(page.elementLocator(link));
+    await expect.poll(() => location.pathname).toBe(link.pathname);
+    expect(api.getOrder).toHaveBeenCalledWith("counter-id");
+    const detail = root.querySelector("dashboard-order-detail-dialog")!;
+    await userEvent.click(
+      page.elementLocator(detail.shadowRoot!.querySelector('wt-button[slot="cancel"]')!),
+    );
+    await expect.poll(() => location.pathname).toBe("/sales");
+    expect(dateFilterField(el, "to").value).toBe("2030-06-15");
     await userEvent.click(page.elementLocator(range.querySelector(".columns-trigger")!));
     await userEvent.click(
       page.elementLocator(range.querySelector('[data-column-row="day"] .eye-toggle')!),
