@@ -17,6 +17,7 @@ import {
   findGuestPayments,
   guestAddress,
   findInvoiceCustomerSales,
+  findInvoiceCustomers,
   type InvoiceCustomerFilesDeps,
 } from "./invoice-customer-data.js";
 import { requiredInvoiceTaxId } from "./invoice-customer-tax-id.js";
@@ -89,17 +90,35 @@ export function mountInvoiceCustomerDataApi(
       refuseOnMirror();
       const token = requireManagementSession(c);
       const input = oversized ? null : await readJsonBody<unknown>(c);
-      const payments = await tx.withWriteLock(async () => {
+      const result = await tx.withWriteLock(async () => {
         await authorize(token);
         if (new URL(c.req.url).search)
           throw new AppError("management.request_invalid", { field: "query" });
-        if (typeof input !== "string" || !isValidEmail(guestAddress(input)))
+        if (
+          typeof input !== "string" ||
+          !input.trim() ||
+          (input.includes("@") && !isValidEmail(guestAddress(input)))
+        )
           throw new AppError("management.request_invalid", { field: "email" });
         const { timeZone } = await resolveVenueClock(tx, deps.tradingContext.nodeId);
-        return findGuestPayments(tx, input, timeZone);
+        if (input.includes("@")) return { payments: await findGuestPayments(tx, input, timeZone) };
+        const groups = await findInvoiceCustomers(tx, input);
+        return {
+          customers: groups.map(({ identity, sales }) => ({
+            ...identity,
+            invoices: sales.map(({ invoice, saleId, issuedAt, name, total }) => ({
+              invoice,
+              saleId,
+              issueDay: calendarDateKey(issuedAt, timeZone),
+              issuedAt,
+              name,
+              total,
+            })),
+          })),
+        };
       });
       c.header("Cache-Control", "no-store");
-      return c.json({ payments });
+      return c.json(result);
     });
 
   app.post(SEARCH_PATH, bodyLimit({ maxSize: 4096, onError: (c) => lookup(c, true) }), (c) =>
