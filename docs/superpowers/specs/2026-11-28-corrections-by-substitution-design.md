@@ -39,9 +39,10 @@ _2026-12-02: the paper keeps every invoiced line, a served dish given back showi
 to 100 % (the owner's rule, relayed by the watcher at 18:20; built as A1642 Task 8a). The documents'
 totals below are unchanged; "2 chips, 6 €" reads as the bill with the beer discounted in full._
 
-_2026-12-23 (A1950): replaces "keeps every invoiced line". The paper now lists the dishes that
-were on the bill when its last correction was filed, each once, and not one that had moved to another bill;
-a dish given back still shows its discount._
+_2026-12-23 (A1950): replaces "keeps every invoiced line" for a bill corrected by reopening it. The paper
+lists the dishes that were on the bill when its last correction was filed, not one moved to another bill or
+cancelled by then; a dish left on the bill at 100 % off still prints. A paper that counts money given back,
+or whose correction kept no lines, still keeps every invoiced line, with what was given back as a discount._
 
 | Case | Documents | Record notes |
 |---|---|---|

@@ -1854,6 +1854,11 @@ main's, which lists a dish that left at 100% off. The next pull request keeps th
 correction and prints those on every copy (`docs/backlog.md`, "A corrected receipt still lists the dishes
 that left").
 
+_2026-12-23: built. The box keeps the lines in `bill_reopenings.printed_lines` when a reopened bill closes
+with a correction, and the corrected paper prints them (`apps/server/src/restated-receipt-lines.ts`). The
+backlog entry named above is finished and gone. This also replaces "still main's" under "What a person sees"
+and "The corrected receipt's printing is main's" under "As built"._
+
 **The two report-only differences: both fixed by fix 1** (measured). `:654`: the new bill's 10% record names the
 printed one again. `:701`: the report counts 2, as for a bill never printed (it counts only the last record of a
 chain, `reports.ts:181`).
