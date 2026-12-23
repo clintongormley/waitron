@@ -1,3 +1,4 @@
+import type { CounterPlacementOptions } from "../screens/till-counter-placement.js";
 import type { BillReaderStop } from "./bill-reader-stop.js";
 import type { FailedReadView } from "./first-read.js";
 import type { MergeInvoiceQuestion } from "./merge-invoice.js";
@@ -210,6 +211,18 @@ export interface WholePayment {
   closeZeroOnReader?: true;
   shownInvoice: ShownInvoice;
 }
+
+export type CounterPaymentPlacement = Pick<
+  CounterPlacementOptions,
+  | "store"
+  | "operatorSession"
+  | "stage"
+  | "say"
+  | "setResult"
+  | "showTicket"
+  | "hasLeftCounterOrder"
+  | "refreshListsAfterWrite"
+>;
 
 export interface BillPaymentInFlight {
   dialogId: number;

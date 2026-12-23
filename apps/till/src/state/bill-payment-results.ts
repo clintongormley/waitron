@@ -1,5 +1,4 @@
 import { countedPaid } from "../widgets/bill-payments-list.js";
-import type { CounterPlacementOptions } from "../screens/till-counter-placement.js";
 import type { CounterListRefresh } from "../screens/counter-list-refresh.js";
 import type { TillBoxConnection } from "../till-box-connection.js";
 import type { TillInfo, DeviceEquipment } from "../api/device-session-api.js";
@@ -77,6 +76,7 @@ import type {
 import { readRefundBalance } from "../screens/till-bill-refund.js";
 import type {
   BillPaymentInFlight,
+  CounterPaymentPlacement,
   PendingBillPayment,
   PendingReread,
   PaidTicketContext,
@@ -103,17 +103,7 @@ export interface PaymentHost {
   switchToBill(id: string): Promise<boolean>;
   hasLeftOrder(id: string, visit: number): boolean;
   rereadPayingOrder(order: PayingOrder, balance?: BillBalance): Promise<void>;
-  placement(): Pick<
-    CounterPlacementOptions,
-    | "store"
-    | "operatorSession"
-    | "stage"
-    | "say"
-    | "setResult"
-    | "showTicket"
-    | "hasLeftCounterOrder"
-    | "refreshListsAfterWrite"
-  >;
+  placement(): CounterPaymentPlacement;
   box: TillBoxConnection;
   paymentChecks(): BillPaymentChecks;
   billRevisions: TableActionChecks["billRevisions"];
