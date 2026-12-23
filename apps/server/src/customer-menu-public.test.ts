@@ -36,7 +36,7 @@ import {
 } from "@waitron/menu";
 import * as menuPackage from "@waitron/menu";
 import { AppError, guestMenuWords, type CustomerMenuPhotoSize } from "@waitron/shared";
-import { replaceMenuWeek, saveMenuPeriod } from "@waitron/venue-service";
+import { replaceZoneClosedWeek, replaceMenuWeek, saveMenuPeriod } from "@waitron/venue-service";
 import { eq } from "drizzle-orm";
 import { chromium } from "playwright";
 import sharp from "sharp";
@@ -1004,6 +1004,16 @@ it("reports only the area's live menu and availability without taking the write 
       at,
       1,
     );
+    await replaceZoneClosedWeek(
+      tx,
+      zone.id,
+      Array.from({ length: 7 }, (_, weekday) => ({
+        weekday,
+        ranges: [{ startsAt: "14:00", endsAt: "14:30" }],
+      })),
+      1,
+      at,
+    );
   });
   const view = createPublicMenuView(suite.db, "en", { zoneId: zone.id, now: () => at });
   onTestFinished(() => view.close());
@@ -1035,6 +1045,11 @@ it("reports only the area's live menu and availability without taking the write 
     now: null,
     times: [],
     soldOut: { products: [productId], optionLabels: [] },
+  });
+  at.setUTCHours(13);
+  expect(await (await live()).json()).toMatchObject({
+    ordering: { state: "closed", opensAt: "2026-12-23T13:30:00.000Z" },
+    menuVersionId: body.menuVersionId,
   });
   at.setUTCHours(17);
   expect(await (await live()).json()).toMatchObject({

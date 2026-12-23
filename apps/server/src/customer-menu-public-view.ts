@@ -152,8 +152,12 @@ function readAvailability(db: Database, venueLocale: string, area: OrderingArea)
     const at = area.now();
     const running = await VENUE_SERVICE.resolveZoneMainMenu(tx, area.zoneId, at);
     const { departmentId } = await VENUE_SERVICE.resolveZoneContext(tx, area.zoneId);
-    const next =
-      running === null ? await VENUE_SERVICE.resolveNextDepartmentMenu(tx, departmentId, at) : null;
+    const open =
+      running !== null &&
+      !(await VENUE_SERVICE.closedZoneIdsAt(tx, at, [area.zoneId])).has(area.zoneId);
+    const next = open
+      ? null
+      : await VENUE_SERVICE.resolveNextDepartmentMenu(tx, departmentId, at, area.zoneId);
     const menuId = running ?? next?.menuId;
     const edition = menuId ? (await readLiveDocuments(tx, [menuId])).get(menuId) : undefined;
     const receipt = await VENUE_SERVICE.readDepartmentReceipt(
@@ -173,7 +177,7 @@ function readAvailability(db: Database, venueLocale: string, area: OrderingArea)
       languages,
       defaultLanguage,
       ordering:
-        running && edition
+        open && edition
           ? { state: "open" }
           : { state: "closed", opensAt: edition ? (next?.opensAt ?? null) : null },
       menus: edition

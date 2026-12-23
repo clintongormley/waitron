@@ -53,7 +53,13 @@ import type {
 } from "./menu-timetable-types.js";
 import { assertDepartment, resolveZoneContext } from "./operations.js";
 import { readZoneClosedTimes } from "./zone-closed-times.js";
-import { readDayPlan, resolveDepartmentDays, type DayPlan } from "./day-resolver.js";
+import { zoneOwnHours } from "./zone-own-hours.js";
+import {
+  readDayPlan,
+  resolveZoneClosedDays,
+  resolveDepartmentDays,
+  type DayPlan,
+} from "./day-resolver.js";
 import {
   joinTouching,
   readDepartmentSeasonWeeks,
@@ -388,7 +394,12 @@ export async function resolveZoneMainMenu(
   return (await zoneService(tx, zoneId, at)).customerMenuId;
 }
 
-export async function resolveNextDepartmentMenu(tx: Transaction, departmentId: string, at: Date) {
+export async function resolveNextDepartmentMenu(
+  tx: Transaction,
+  departmentId: string,
+  at: Date,
+  zoneId?: string,
+) {
   const clock = await readVenueClock(tx);
   const moment = serviceMomentAt(at, clock);
   if (!moment) return null;
@@ -401,12 +412,19 @@ export async function resolveNextDepartmentMenu(tx: Transaction, departmentId: s
     [8, HOURS_RANGE_MAX_DAYS - 8],
   ] as const) {
     const dates = Array.from({ length: count }, (_, i) => addDays(moment.businessDay, offset + i));
-    const days = await resolveDepartmentDays(tx, departmentId, dates, clock);
+    const plan = await readDayPlan(tx, dates);
+    const days = await resolveDepartmentDays(tx, departmentId, dates, clock, plan);
+    const closures = zoneId
+      ? (await resolveZoneClosedDays(tx, [zoneId], dates, clock, plan)).get(zoneId)
+      : undefined;
     for (const { businessDay, ranges } of days.values()) {
       if (!ranges.length) continue;
       const context = serviceDayContext(clock, businessDay);
-      for (const range of ranges) {
-        const { start, end } = rangeSpanInDay(range, context);
+      for (const { start, end, periodId } of zoneOwnHours(
+        ranges,
+        closures?.get(businessDay) ?? [],
+        context,
+      ).ranges) {
         if (start >= end || (businessDay === moment.businessDay && start <= moment.minute))
           continue;
         const opens = serviceMinuteInstant(
@@ -416,7 +434,7 @@ export async function resolveNextDepartmentMenu(tx: Transaction, departmentId: s
           start,
           at,
         );
-        const menuId = periods.find((period) => period.id === range.periodId)!.menuId;
+        const menuId = periods.find((period) => period.id === periodId)!.menuId;
         return { menuId, opensAt: opens.toISOString() };
       }
     }

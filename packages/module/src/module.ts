@@ -863,6 +863,7 @@ export interface VenueServiceContribution {
     tx: Transaction,
     departmentId: string,
     at: Date,
+    zoneId?: string,
   ): Promise<{ menuId: string; opensAt: string } | null>;
   resolveZoneContext(tx: Transaction, zoneId: string): Promise<OrderServiceContext>;
   closedZoneIdsAt(

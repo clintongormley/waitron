@@ -147,7 +147,15 @@ it("omits the certificate callback in production without a guest socket", async 
   await expectGuestBoot("production", false);
 }, 60_000);
 
-async function expectGuestBoot(environment: (typeof deployments)[number], guestConfigured = true) {
+it("serves live availability over HTTPS for the seeded ordering area", async () => {
+  await expectGuestBoot("preproduction", true, true);
+}, 60_000);
+
+async function expectGuestBoot(
+  environment: (typeof deployments)[number],
+  guestConfigured = true,
+  ordering = false,
+) {
   const production = environment === "production";
   const hostname = "staff.waitron.local";
   let state: "ready" | "unconfigured" = "ready";
@@ -218,7 +226,7 @@ async function expectGuestBoot(environment: (typeof deployments)[number], guestC
       WAITRON_CUSTOMER_MENU_SOCKET: guestConfigured ? guest : "",
       WAITRON_STAFF_SOCKET: staff,
     };
-    running = await startServer(env, env);
+    running = await startServer(env, env, ordering ? { guestOrderZoneId: zone.id } : {});
     expect(worker).toBeDefined();
     const onCertificate = worker?.onStaffCertificate;
     if (!guestConfigured) {
@@ -269,7 +277,11 @@ async function expectGuestBoot(environment: (typeof deployments)[number], guestC
     expect(published.body).toContain(`"cloudOrigin":"${f.options.origin}"`);
     expect(published.body).toContain("Coffee");
     expect(published.body).not.toContain('"ordering":');
-    expect((await read("/_order/api/live/" + zone.id)).status).toBe(404);
+    const availability = await read("/_order/api/live/" + zone.id);
+    if (ordering) {
+      expect(availability.status).toBe(200);
+      expect(JSON.parse(availability.body).ordering.state).toBe("closed");
+    } else expect(availability.status).toBe(404);
     expect((await read("/_order/api/check", "POST")).status).toBe(404);
     expect((await read("/management-api/session/me")).status).toBe(404);
     if (production) await expect(stat(staff)).rejects.toMatchObject({ code: "ENOENT" });
