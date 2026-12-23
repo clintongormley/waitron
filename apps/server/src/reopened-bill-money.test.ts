@@ -84,6 +84,7 @@ const {
   cardDeposit,
   advance,
   giveBack,
+  readTicket,
   restId,
   sweep,
   correctionsOf,
@@ -765,6 +766,32 @@ describe("the money on a reopened bill", () => {
       }),
     );
   }
+
+  it("files both corrections on a second refund from the same advance", async () => {
+    const billId = await seated("Salad bowl", "Side", "Soup bowl");
+    const saleId = await advance(billId, "20.00");
+    const cashId = await pay(billId, "cash", "15.00");
+    const invoice = await restId(billId);
+    ok(await reopenInPlace(venue(), billId));
+    await cancelDish(billId, 3);
+    const paymentId = (await balanceOf(billId)).payments.find((p) => p.saleId === saleId)!.id;
+    ok(await refund(billId, cashId, "5.00", { overpaid: true }));
+    ok(await refund(billId, paymentId, "4.00", { overpaid: true }));
+    ok(await reopenInPlace(venue(), billId));
+    await cancelDish(billId, 2);
+    ok(await refund(billId, paymentId, "6.00", { overpaid: true }));
+    expect(await statusOf(venue(), billId)).toBe("settled");
+    for (const original of [saleId, invoice]) {
+      const corrections = await correctivesAgainst(original);
+      expect(corrections).toHaveLength(2);
+      const latest = corrections[1]!.id;
+      expect(await filedAs(latest)).toMatchObject({ kind: "R5 S", total: "10.00" });
+      if (original === invoice) {
+        const ticket = await readTicket(latest);
+        expect(ticket.lines.filter((line) => line.advance)).toMatchObject([{ gross: "-10.00" }]);
+      }
+    }
+  });
 
   it("corrects both receipts once after cancelling every dish", async () => {
     const billId = await seated("Salad bowl", "Small plate");

@@ -48,10 +48,14 @@ The discount and removal callers distinguish cancellations and discounts from di
 
 **Watcher, F questions.md, 23 Dec 07:47 and 07:57.** After €4 from an advance and €5 cash on a €35 bill reduced by €9, check zero owed and zero extra on the settled bill. Refuse a second till’s €4. Reopen again and close unchanged without another filing. Refuse filing the advance alone. Refuse a cancellation that would strand a further €5 while that advance refund is open. The database fixes the request amount and core checks one matching payout (packages/db/triggers/core.sql:532 and packages/core/src/correction-reopen.ts:83–125). Check Print while overpaid or waiting for the card.
 
+**Watcher, F questions.md, 23 Dec 08:42.** On €35, reopen again, cancel the €6 Side and refund €6 from the same advance. Follow the replacement deduction through both corrections in the receipt reader. Check that the bill settles, both corrections file and the receipt deducts €10. Leave the reversal’s printed VAT and the removal explanation to Reprint.
+
 Land-check:
-product: 390-480
-tests: 410-600
+product: 415-535
+tests: 435-630
 files:
+- apps/server/src/restated-invoice.ts
+- apps/server/src/restated-receipt-lines.ts
 - apps/server/src/booking-advance-take-off.test.ts
 - apps/server/src/find-bill-bills.ts
 - apps/server/src/till-api-errors.ts

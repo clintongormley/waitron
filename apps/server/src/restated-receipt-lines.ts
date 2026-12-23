@@ -50,11 +50,11 @@ export async function readVersionLines<Lines extends { lines: TillSaleLine[] }>(
     vatBreakdown: restated.vatBreakdown,
     lines: {
       ...printed.lines,
-      // The added lines go before the advances, which follow the dishes.
       lines: [
         ...lines.slice(0, printed.dishes.length),
-        ...added,
+        ...added.filter((line) => !line.advance),
         ...lines.slice(printed.dishes.length),
+        ...added.filter((line) => line.advance),
       ],
       ...(restated.reductions.length === 0 ? {} : { reductions: restated.reductions }),
     },
@@ -71,7 +71,9 @@ async function addedLines(
     sale: Sale,
   ) => Promise<{ dishes: readonly InvoiceRow[]; lines: { lines: TillSaleLine[] } }>,
 ): Promise<TillSaleLine[]> {
-  const rows = restated.rows.filter((row) => row.line.saleId !== invoiceId);
+  const rows = restated.rows.filter(
+    ({ line }) => line.saleId !== invoiceId && !restated.backedOut.includes(line.id),
+  );
   if (rows.length === 0) return [];
   const versions = await tx
     .select()
@@ -80,6 +82,9 @@ async function addedLines(
   const printedById = new Map<string, TillSaleLine>();
   for (const version of versions) {
     const printed = await linesOf(version);
+    restated.deductionIds
+      .get(version.id)!
+      .forEach((id, i) => printedById.set(id, printed.lines.lines[printed.dishes.length + i]!));
     printed.dishes.forEach((dish, i) => printedById.set(dish.id, printed.lines.lines[i]!));
   }
   return rows.map((row) => withDiscount(printedById.get(row.line.id)!, row, ZERO));

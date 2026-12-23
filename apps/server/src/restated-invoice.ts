@@ -41,6 +41,8 @@ export interface RestatedInvoice {
   /** The deduction lines a version reversed whole, which the corrected bill no longer takes off;
    * their rows stay in `rows`, with nothing given back. */
   backedOut: string[];
+  /** Each version prints its advances after the dishes, including reversals. */
+  deductionIds: Map<string, string[]>;
   total: Decimal;
   vatBreakdown: VatBreakdownLine[];
 }
@@ -166,6 +168,7 @@ export async function readRestatedInvoice(
   const deductions = new Set(
     lines.filter((line) => line.advanceRole === "deduction").map((line) => line.id),
   );
+  const deductionIds = new Map<string, string[]>();
   const reversed = new Map<string, { rate: number; gross: number; base: number }[]>();
   const taken = new Map<string, { sold: number; part: number; base: number }>();
   const reduced = new Map<number, { gross: number; base: number }>();
@@ -200,10 +203,22 @@ export async function readRestatedInvoice(
         { rate: row.vatRate, gross, base: row.lineTotal },
       ]);
     }
-    // A line naming no row that adds a dish prints as a row; any other stays in the reduction as
-    // goodwill.
-    for (const row of own) {
+    // A later version reverses the replacement by its own line id.
+    const advances = own.filter((row) => row.advanceRole === "deduction");
+    deductionIds.set(
+      corrective.id,
+      advances.map((row) => row.id),
+    );
+    for (const row of advances) {
       if (row.correctsLineId !== null) continue;
+      const gross = grosses.get(row.id)!;
+      reduce(row.vatRate, decimalToCents(gross), row.lineTotal);
+      deductions.add(row.id);
+      lines.push(row);
+      grossOf.set(row.id, gross);
+    }
+    for (const row of own) {
+      if (row.correctsLineId !== null || row.advanceRole === "deduction") continue;
       const gross = decimalToCents(grosses.get(row.id)!);
       if (row.quantity <= 0 || gross < 0) {
         if (linkedToDish.has(row.id)) unusable();
@@ -294,6 +309,7 @@ export async function readRestatedInvoice(
     rows,
     reductions,
     backedOut,
+    deductionIds,
     total: centsToDecimal(sale.restatedTotal),
     vatBreakdown: sale.restatedVatBreakdown.map((group) => ({
       rate: decimal(group.rate),
