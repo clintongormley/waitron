@@ -16,6 +16,7 @@ it("keeps one collection time and guest per existing order until release or canc
   const order = await seedWorkingOrder(db);
   const guest = {
     wantedAt: "2026-12-23T12:30:00.000Z",
+    countedAt: "2026-12-23T12:30:00.000Z",
     prepareAt: "2026-12-23T12:10:00.000Z",
     name: "Sam",
     email: "sam@example.org",

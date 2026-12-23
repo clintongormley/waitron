@@ -544,6 +544,7 @@ export const collectionSchedule = table(
       .primaryKey()
       .references(() => workingOrders.id),
     wantedAt: tsString("wanted_at").notNull(),
+    countedAt: tsString("counted_at").notNull(),
     prepareAt: tsString("prepare_at").notNull(),
     releasedAt: tsString("released_at"),
     cancelledAt: tsString("cancelled_at"),

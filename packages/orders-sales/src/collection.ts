@@ -25,7 +25,7 @@ export function collectionTimes(
 export async function saveCollection(
   tx: Transaction,
   orderId: string,
-  pricing: CollectionTimes,
+  pricing: CollectionTimes & { countedAt: string },
   collection: CollectionGuest,
 ) {
   await tx.insert(collectionSchedule).values({
@@ -34,6 +34,7 @@ export async function saveCollection(
     email: collection.email,
     language: collection.language,
     wantedAt: pricing.wantedAt.toISOString(),
+    countedAt: pricing.countedAt,
     prepareAt: pricing.lastOrdersAt.toISOString(),
   });
 }

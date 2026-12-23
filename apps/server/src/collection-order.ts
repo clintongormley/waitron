@@ -13,7 +13,7 @@ export async function createCollectionOrder(
   orderId: string,
   zoneId: string,
   lines: ParkOrderRequest["lines"],
-  pricing: CollectionPricing,
+  pricing: CollectionPricing & { countedAt: string },
   collection: CollectionGuest,
 ) {
   const { orderNumber, billNumber } = await createOpenOrder(

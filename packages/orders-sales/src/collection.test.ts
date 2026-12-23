@@ -34,16 +34,45 @@ it("keeps the preparation and pickup instants distinct in the repeated hour", as
       },
       new Date("2026-10-25T01:00:00+02:00"),
     )!;
-    await saveCollection(tx, order.id, times, {
-      name: "Sam",
-      email: "sam@example.org",
-      language: "en",
-    });
+    await saveCollection(
+      tx,
+      order.id,
+      { ...times, countedAt: times.wantedAt.toISOString() },
+      {
+        name: "Sam",
+        email: "sam@example.org",
+        language: "en",
+      },
+    );
     expect(await tx.select().from(collectionSchedule)).toMatchObject([
       {
         orderId: order.id,
         prepareAt: "2026-10-25T00:50:00.000Z",
         wantedAt: "2026-10-25T01:10:00.000Z",
+      },
+    ]);
+  });
+});
+
+it("counts Now against the nearest slot while keeping the actual estimate and immediate start", async () => {
+  await seedVenue(suite.db, { name: "Dining room", invoiceLocales: ["es"] });
+  await withTransaction(suite.db, async (tx) => {
+    const order = await seedWorkingOrder(tx);
+    const times = collectionTimes(
+      { wantedAt: new Date("2026-12-23T12:32Z"), preparationMinutes: 20, now: true },
+      new Date("2026-12-23T12:12Z"),
+    )!;
+    await saveCollection(
+      tx,
+      order.id,
+      { ...times, countedAt: "2026-12-23T12:30:00.000Z" },
+      { name: "Sam", email: "sam@example.org", language: "en" },
+    );
+    expect(await tx.select().from(collectionSchedule)).toMatchObject([
+      {
+        prepareAt: "2026-12-23T12:12:00.000Z",
+        wantedAt: "2026-12-23T12:32:00.000Z",
+        countedAt: "2026-12-23T12:30:00.000Z",
       },
     ]);
   });

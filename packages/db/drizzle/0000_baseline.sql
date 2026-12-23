@@ -87,6 +87,7 @@ CREATE TABLE `bill_ordered_periods` (
 CREATE TABLE `collection_schedule` (
 	`order_id` text PRIMARY KEY NOT NULL,
 	`wanted_at` text NOT NULL,
+	`counted_at` text NOT NULL,
 	`prepare_at` text NOT NULL,
 	`released_at` text,
 	`cancelled_at` text,
@@ -3242,7 +3243,7 @@ CREATE TABLE `outgoing_mail` (
 	`failure_code` text,
 	FOREIGN KEY (`person_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`requested_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
-	CONSTRAINT "outgoing_mail_kind_ck" CHECK("outgoing_mail"."kind" in ('invoice', 'attendance_question', 'certificate_reminder', 'box_alert', 'account_action', 'role_membership_changed', 'email_changed', 'security_change', 'daily_report', 'monthly_hours_reminder')),
+	CONSTRAINT "outgoing_mail_kind_ck" CHECK("outgoing_mail"."kind" in ('invoice', 'collection_ready', 'attendance_question', 'certificate_reminder', 'box_alert', 'account_action', 'role_membership_changed', 'email_changed', 'security_change', 'daily_report', 'monthly_hours_reminder')),
 	CONSTRAINT "outgoing_mail_status_ck" CHECK("outgoing_mail"."status" in ('pending', 'sending', 'sent', 'rejected', 'unknown', 'expired', 'cancelled')),
 	CONSTRAINT "outgoing_mail_failure_ck" CHECK("outgoing_mail"."failure_code" in ('email.test_host_not_found', 'email.test_connection_refused', 'email.test_starttls_refused', 'email.test_tls_refused', 'email.test_certificate_untrusted', 'email.test_login_refused', 'email.test_login_required', 'email.test_timeout', 'email.test_refused', 'mail.compose_failed', 'mail.claim_failed', 'mail.claim_abandoned', 'mail.relay_refused', 'mail.relay_unknown', 'mail.address_refused', 'mail.relay_allowance_exhausted')),
 	CONSTRAINT "outgoing_mail_attempts_ck" CHECK("outgoing_mail"."attempts" >= 0),
@@ -3250,7 +3251,7 @@ CREATE TABLE `outgoing_mail` (
 	CONSTRAINT "outgoing_mail_claim_ck" CHECK(("outgoing_mail"."claim_token" is null) = ("outgoing_mail"."claimed_at" is null)),
 	CONSTRAINT "outgoing_mail_sending_ck" CHECK("outgoing_mail"."status" <> 'sending' or ("outgoing_mail"."claim_token" is not null and "outgoing_mail"."recipient" is not null)),
 	CONSTRAINT "outgoing_mail_finished_ck" CHECK("outgoing_mail"."status" = 'rejected' or ("outgoing_mail"."status" in ('pending', 'sending') and "outgoing_mail"."finished_at" is null) or ("outgoing_mail"."status" in ('sent', 'unknown', 'expired', 'cancelled') and "outgoing_mail"."finished_at" is not null)),
-	CONSTRAINT "outgoing_mail_person_ck" CHECK("outgoing_mail"."person_id" is not null or "outgoing_mail"."kind" = 'invoice')
+	CONSTRAINT "outgoing_mail_person_ck" CHECK("outgoing_mail"."person_id" is not null or "outgoing_mail"."kind" in ('invoice', 'collection_ready'))
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `outgoing_mail_key_uq` ON `outgoing_mail` (`dedupe_key`);--> statement-breakpoint

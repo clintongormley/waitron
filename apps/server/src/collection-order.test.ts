@@ -93,7 +93,7 @@ it("charges the online Lunch set price and takeaway rate when ordered before ope
           quantity: "1",
         },
       ]),
-      (await read(tx, wantedAt))!,
+      { ...(await read(tx, wantedAt))!, countedAt: wantedAt.toISOString() },
       guest,
     );
     const { gross } = await priceStoredOrderForIssuance(tx, id);
@@ -142,7 +142,7 @@ it("prices an online-only dish at pickup but refuses preparation at last orders"
         orderId,
         zoneId,
         [{ menuItemId, quantity: "1" }],
-        pricing,
+        { ...pricing, countedAt: wantedAt.toISOString() },
         guest,
       );
     await expect(place((await read(tx, wantedAt, at("08:00"), 10))!)).rejects.toMatchObject({
@@ -155,6 +155,7 @@ it("prices an online-only dish at pickup but refuses preparation at last orders"
         orderId: id,
         ...guest,
         wantedAt: "2026-10-05T12:55:00.000Z",
+        countedAt: "2026-10-05T12:55:00.000Z",
         prepareAt: "2026-10-05T12:44:00.000Z",
         releasedAt: null,
         cancelledAt: null,
