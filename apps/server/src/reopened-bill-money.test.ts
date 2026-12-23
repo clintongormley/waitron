@@ -91,6 +91,10 @@ const {
   stage,
   seated,
   cardDeposit,
+  tenderOf,
+  refundsOf,
+  depositCardRefund,
+  backOutFiled,
   advance,
   giveBack,
   caption,
@@ -470,6 +474,59 @@ describe("the money on a reopened bill", () => {
       json: { code: "bill.overpaid_changed", params: { overpaid: "0.00" } },
     });
   });
+
+  it.each([
+    ["cash", "12.00"],
+    ["card", "12.00"],
+    ["cash", "10.00"],
+  ] as const)(
+    "gives goodwill by %s for €%s after a partial advance refund",
+    async (method, amount) => {
+      const bill = await seated("Salad bowl", ["Small plate", "3"]);
+      const deposit =
+        method === "cash"
+          ? await advance(bill, "20.00")
+          : await cardDeposit(bill, "20.00", "reader");
+      const later = await pay(bill, method, "15.00");
+      const invoice = await restId(bill);
+      ok(await reopenInPlace(venue(), bill));
+      ok(await discountDish(bill, "Salad bowl", "9.00"));
+      const first = (await balanceOf(bill)).payments.find((p) => p.saleId === deposit)!.id;
+      ok(await refund(bill, later, "5.00", { overpaid: true }));
+      ok(await refund(bill, first, "4.00", { overpaid: true }));
+      expect(await statusOf(venue(), bill)).toBe("settled");
+
+      const given = await giveBack(
+        invoice,
+        amount,
+        method === "cash" ? "cash" : await tenderOf(invoice),
+      );
+      if (method === "card") {
+        expect(given.json).toMatchObject({ underWay: { left: "2.00", moneyBack: "10.00" } });
+        await depositCardRefund(invoice, deposit, "2.00");
+      }
+      await sweep();
+      const completed = (appliedAmount: number) => ({ appliedAmount, state: "completed" });
+      const amounts = async (id: string) =>
+        (await refundsOf(id)).sort((a, b) => a.appliedAmount - b.appliedAmount);
+      expect(await amounts(invoice)).toEqual([completed(500), completed(1000)]);
+      const crosses = amount === "12.00";
+      expect(await amounts(deposit)).toEqual(
+        crosses ? [completed(200), completed(400)] : [completed(400)],
+      );
+      expect(await backOutFiled(invoice, [deposit])).toMatchObject({
+        table: [
+          { kind: "R5 S", total: "10.00" },
+          crosses ? { kind: "R5 S", total: "14.00" } : { kind: "R5 I", total: "-10.00" },
+        ],
+        advances: [
+          crosses
+            ? [{ kind: "R5 S", total: "16.00" }, { total: "-16.00" }]
+            : [{ kind: "R5 S", total: "16.00" }],
+        ],
+      });
+    },
+  );
 
   it("closes unchanged on the next reopening after a €4 advance reversal", async () => {
     const billId = await seated("Salad bowl", ["Small plate", "3"]);

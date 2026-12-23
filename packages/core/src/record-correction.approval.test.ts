@@ -310,7 +310,7 @@ it("refuses crediting an advance whose deduction line a corrective of the correc
     correctsSaleId: otherSaleId,
     total: "65.00",
   });
-  await suite.db.insert(saleLines).values({
+  const reversal = {
     saleId: corrective,
     lineNo: 1,
     name: "Payment on account",
@@ -323,6 +323,31 @@ it("refuses crediting an advance whose deduction line a corrective of the correc
     advanceRole: "deduction",
     deductsSaleId: input.correctsSaleId,
     correctsLineId: deductionLineId,
+  } as const;
+  await suite.db.insert(saleLines).values(reversal);
+  await expectRefusedToZero(correctionId, "backed_out");
+
+  const [replacement] = await suite.db
+    .insert(saleLines)
+    .values({
+      ...reversal,
+      lineNo: 2,
+      quantity: 1000,
+      lineTotal: -5372,
+      lineGross: -6500,
+      correctsLineId: null,
+    })
+    .returning({ id: saleLines.id });
+  await expectRefused(correctionId, approvalInvalid(correctionId, "not_to_zero"));
+  const next = await seedBareSale(suite.db, seed, {
+    invoiceNumber: 5,
+    correctsSaleId: otherSaleId,
+    total: "65.00",
+  });
+  await suite.db.insert(saleLines).values({
+    ...reversal,
+    saleId: next,
+    correctsLineId: replacement!.id,
   });
   await expectRefusedToZero(correctionId, "backed_out");
 });

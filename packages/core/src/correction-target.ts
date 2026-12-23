@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, gte, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import { correctivesOf, saleLines, saleReissues, sales } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { saleId as brandSaleId } from "@waitron/shared";
@@ -252,4 +252,36 @@ export async function latestVersionOf(tx: Transaction, targetId: SaleId): Promis
     throw new Error(`sales: the restatements of ${targetId} never reach one nothing restates`);
   }
   return brandSaleId(latest.id);
+}
+
+export async function deductionLinesOf(
+  tx: Transaction,
+  saleId: string,
+): Promise<{ id: string; advanceId: string; gross: number | null }[]> {
+  const lines = await tx
+    .select({ id: saleLines.id, advanceId: saleLines.deductsSaleId, gross: saleLines.lineGross })
+    .from(saleLines)
+    .where(
+      and(
+        eq(saleLines.saleId, saleId),
+        eq(saleLines.advanceRole, "deduction"),
+        isNotNull(saleLines.deductsSaleId),
+      ),
+    )
+    .orderBy(asc(saleLines.lineNo));
+  return lines.map((line) => ({ ...line, advanceId: line.advanceId! }));
+}
+
+export async function correctionDeductions(
+  tx: Transaction,
+  target: SaleId,
+  original?: Awaited<ReturnType<typeof deductionLinesOf>>,
+) {
+  const own = original ?? (await deductionLinesOf(tx, target));
+  const earlier = await earlierCorrectionsOf(tx, target);
+  const reversed = new Set(earlier.lines.map((line) => line.correctsLineId));
+  const added = (await rowsAddedBy(tx, earlier))
+    .filter((line) => line.advanceRole === "deduction" && line.deductsSaleId !== null)
+    .map((line) => ({ id: line.id, advanceId: line.deductsSaleId!, gross: line.lineGross }));
+  return [...own, ...added].map((line) => ({ ...line, reversed: reversed.has(line.id) }));
 }
