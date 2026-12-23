@@ -30,7 +30,7 @@ export async function createCollectionOrder(
       zoneId,
       keepDining: "takeaway",
       collection: pricing,
-      ...(receiptLocale && { receiptLocale }),
+      receiptLocale,
     },
   );
   await saveCollection(tx, orderId, pricing, collection);
@@ -100,7 +100,7 @@ export async function checkCollectionAt(
 ) {
   const { zoneId, preparationMinutes, times, full, menus } = day;
   const chosen = ({ now, wantedAt }: (typeof times)[number]) =>
-    input.wantedAt === null ? now : !now && wantedAt === input.wantedAt;
+    input.wantedAt === null ? now : wantedAt === input.wantedAt;
   const offered = times.find(chosen);
   const taken = full.find(chosen);
   const menuId = menus.find(({ versionId }) => versionId === input.basket.menuVersionId)?.menuId;

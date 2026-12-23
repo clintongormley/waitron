@@ -9,7 +9,7 @@ import { VENUE_SERVICE } from "./modules.js";
 import { SET_MENU_DRAFT_LINE } from "./set-menu-bill.js";
 import type { TradingContext } from "./trading-context.js";
 import type { ParkOrderRequest } from "./working-order-open.js";
-import { routingOnce } from "./working-order-kitchen-fire.js";
+import { routingOnce, type PricingRouting } from "./working-order-kitchen-fire.js";
 import { priceOrderLines } from "./working-order-pricing.js";
 
 export function only(row: Record<string, unknown>, fields: string[]) {
@@ -25,7 +25,7 @@ function pick(row: Record<string, unknown>) {
   };
 }
 
-/** Every guest order's repeat is looked up here; it names no real bill. */
+/** The scope every guest's send is looked up and recorded under; it names no real bill. */
 export const GUEST_ORDER_SCOPE = {
   kind: "bill",
   workingOrderId: "00000000-0000-8000-8000-000000000001",
@@ -109,7 +109,7 @@ export async function quoteGuestBasket(
   input: ReturnType<typeof guestBasket>,
   menuId: string,
   offers: Awaited<ReturnType<typeof VENUE_SERVICE.listZoneOffers>>,
-  routing: ReturnType<typeof routingOnce>,
+  routing: PricingRouting,
   collection = false,
 ) {
   const { menuVersionId, expectedTotal, lines } = input;

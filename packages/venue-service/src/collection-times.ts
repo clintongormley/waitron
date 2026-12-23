@@ -1,6 +1,6 @@
 import { and, count, eq, gte, isNull, ne } from "drizzle-orm";
 import { collectionSchedule, workingOrders, type Transaction } from "@waitron/db";
-import { documentOffers, documentSetMenuOffers } from "@waitron/menu";
+import { documentOffers, documentSetMenuOffers, readLiveState } from "@waitron/menu";
 import { isCollectionCounter } from "./collection-management.js";
 import { readCollectionSettings } from "./collection-settings.js";
 import { routingAt } from "./routing-store.js";
@@ -112,7 +112,12 @@ export function collectionTimes(
   return times;
 }
 
-/** With `live`, leaves out the times too late for every dish a guest can order. */
+/**
+ * With `live`, leaves out the times past last orders for every dish on their menu that a guest may
+ * order; today, dishes inactive or sold out, whole or in every size, are skipped while any other is
+ * left. Without `live`, `menu` and `menus` are empty while collection is off, and no later day is
+ * read while today has a time, even a full one.
+ */
 export async function readCollectionTimes(
   tx: Transaction,
   at: Date,
@@ -124,7 +129,8 @@ export async function readCollectionTimes(
   const enabled = settings.enabled && counter;
   const full: CollectionTime[] = [];
   const base = { enabled, zoneId, preparationMinutes, full };
-  if (!counter) return { ...base, times: [], menu: null, menus: [], reopensAt: null };
+  if (!counter || (!enabled && !live))
+    return { ...base, times: [], menu: null, menus: [], reopensAt: null };
   const today = await collectionDay(tx, zoneId, at);
   const earliest = today.service ? lastOrdersInstant(today.service, 0) : at.toISOString();
   const slots = await tx
@@ -148,10 +154,13 @@ export async function readCollectionTimes(
     const routes = new Map<string, (PreparationRoute | null)[]>();
     if (live) {
       let resolver;
+      let soldOut: Set<string> | undefined;
       for (const run of service.runs) {
         if (routes.has(run.periodId) || !run.offsets.some(({ minutes }) => minutes < 0)) continue;
         resolver ??= await routingAt(tx, when, { runningPeriod: async () => null });
-        const productIds = guestProductIds(menus, run.menuIds[0]);
+        const documents = day === today ? menus.map(({ document }) => document) : [];
+        soldOut ??= new Set((await readLiveState(tx, documents, true)).unavailable.products);
+        const productIds = guestProductIds(menus, run.menuIds[0], soldOut);
         const makers = await resolver.makers(zoneId, productIds, run.periodId);
         const distinct = new Map<string | undefined, PreparationRoute | null>();
         for (const maker of makers.values()) {
@@ -169,7 +178,7 @@ export async function readCollectionTimes(
   let { menu } = first;
   let next = endAt;
   let reopensAt: string | null = null;
-  if (!times.length) {
+  if (!times.length && (live || !full.length)) {
     for (let i = 0; i < 7 && next && !(enabled ? reopensAt : menu); i++) {
       const when = new Date(next);
       const later = await read(when, await collectionDay(tx, zoneId, when));
@@ -181,12 +190,21 @@ export async function readCollectionTimes(
   return { ...base, times, menu, menus, reopensAt };
 }
 
-function guestProductIds(menus: CollectionMenu[], menuId: string | undefined) {
+function guestProductIds(
+  menus: CollectionMenu[],
+  menuId: string | undefined,
+  soldOut: Set<string>,
+) {
   const offers = menus
     .filter((menu) => menu.menuId === menuId)
     .flatMap(({ document }) => [
       ...documentOffers(document).filter(({ ordering }) => ordering !== "not_sold_separately"),
       ...documentSetMenuOffers(document),
-    ]);
-  return offers.flatMap((o) => (o.ordering === "staff_only" ? [] : [o.productId]));
+    ])
+    .filter(({ ordering }) => ordering !== "staff_only");
+  const left = offers.filter(
+    ({ productId, variants }) =>
+      !soldOut.has(productId) && !(variants.length && variants.every(({ id }) => soldOut.has(id))),
+  );
+  return (left.length ? left : offers).map(({ productId }) => productId);
 }

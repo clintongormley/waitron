@@ -196,6 +196,8 @@ it("offers the saved counter's interval and limit only while collection is on", 
     expect((await read()).times[0]?.wantedAt).toBe(slot);
     await reserve("settled");
     const result = await read();
+    expect(result).toMatchObject({ enabled: true, zoneId: v.zoneId, preparationMinutes: 20 });
+    expect(result.full.map((t) => t.wantedAt)).toEqual([slot]);
     expect(result.times).toHaveLength(5);
     expect(result.times[0]).toMatchObject({
       wantedAt: "2026-10-05T18:30:00.000Z",
@@ -226,39 +228,6 @@ it("reports full times apart from the times still offered, leaving out closed an
     },
   ]);
 });
-
-it("returns a booked-up time as full, with the settings and menus it was worked out from", () =>
-  withTransaction(suite.db, async (tx) => {
-    const v = await setMenuFixture(tx);
-    const [zone] = await tx.update(floorZones).set({ orderStart: "counter" }).returning();
-    await saveCollectionSettings(tx, {
-      personId: v.publisher,
-      expectedRevision: 0,
-      doc: { enabled: true, zoneId: v.zoneId, ...settings, limit: 1 },
-    });
-    const slot = "2026-10-05T18:00:00.000Z";
-    const order = await seedWorkingOrder(tx, {
-      source: "customer",
-      status: "open",
-      zoneId: v.zoneId,
-      departmentId: zone!.departmentId,
-      serviceMode: "prepay",
-      dining: "takeaway",
-    });
-    await tx.insert(collectionSchedule).values({
-      orderId: order.id,
-      countedAt: slot,
-      prepareAt: "2026-10-05T17:45:00.000Z",
-      wantedAt: slot,
-      name: "Sam",
-      email: "sam@example.org",
-      language: "en",
-    });
-    const day = await readCollectionTimes(tx, v.midday, { live: false });
-    expect(day.full.map((t) => t.wantedAt)).toEqual([slot]);
-    expect(day.times[0]?.wantedAt).toBe("2026-10-05T18:15:00.000Z");
-    expect(day).toMatchObject({ enabled: true, zoneId: v.zoneId, preparationMinutes: 15 });
-  }));
 
 it("names the menu to read while collection is off, and offers no time", () =>
   withTransaction(suite.db, async (tx) => {
@@ -330,9 +299,29 @@ it("keeps a live time while any station making the menu's guest dishes still tak
     });
     // No station makes the bravas, so they last until the period ends.
     expect(await last()).toBe("2026-10-05T20:45:00.000Z");
+    // Its only size is sold out, so no guest can order it.
+    await updateProduct(tx, v.largeBravas!, { available: false });
+    expect(await last()).toBe("2026-10-05T20:30:00.000Z");
+    await updateProduct(tx, v.largeBravas!, { available: true });
     await route(v.bravas, grill!.id);
     expect(await last()).toBe("2026-10-05T20:30:00.000Z");
+    await updateProduct(tx, v.soup, { available: false });
+    expect(await last()).toBe("2026-10-05T20:00:00.000Z");
+    await updateProduct(tx, v.soup, { available: true });
     await updateProduct(tx, v.soup, { ordering: "staff_only" });
     await v.publish(v.dinner);
     expect(await last()).toBe("2026-10-05T20:00:00.000Z");
+    for (const id of [v.sirloin, v.bravas]) await updateProduct(tx, id, { available: false });
+    expect(await last()).toBe("2026-10-05T20:00:00.000Z");
+    // Only the soup and toast can be made for the start of lunch; both are sold out today.
+    const [lunch] = await tx.select().from(menuPeriods).where(eq(menuPeriods.menuId, v.lunch));
+    await updateMenuPeriod(tx, lunch!.id, {
+      lastOrders: [{ kind: "station", stationId: grill!.id, minutes: -200 }],
+    });
+    await updateProduct(tx, v.sirloin, { available: true });
+    for (const id of [v.soup, toast!.id]) await updateProduct(tx, id, { available: false });
+    const closed = new Date("2026-10-05T21:15:00Z");
+    expect((await readCollectionTimes(tx, closed, { live: true })).reopensAt).toBe(
+      "2026-10-06T10:00:00.000Z",
+    );
   }));

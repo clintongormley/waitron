@@ -9,18 +9,19 @@ import {
   workingOrders,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { writeContentLanguages } from "@waitron/menu";
+import { menuItems, writeContentLanguages } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { payments, type PolledPaymentProvider } from "@waitron/payments";
 import { AppError, decimal } from "@waitron/shared";
-import { COLLECTION_SETTINGS } from "@waitron/venue-service";
+import { COLLECTION_SETTINGS, readCollectionTimes } from "@waitron/venue-service";
 import { verifyOrderKey } from "./collection-key.js";
 import { checkCollection, placeCollectionOrder } from "./collection-send.js";
 import { GUEST_ORDER_SCOPE } from "./guest-order.js";
 import { refreshOnlinePayment, startOnlinePayment } from "./online-payment.js";
 import { abandonExpiredOrders } from "./online-payment-result.js";
 import { runServiceCommand } from "./parties.js";
-import { collectionLunch } from "./testing/collection-lunch.js";
+import { at, collectionLunch } from "./testing/collection-lunch.js";
+import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 
 const suite = useVenueDb({
@@ -28,9 +29,9 @@ const suite = useVenueDb({
   timeoutMs: 60_000,
 });
 const ring = { current: { version: 1, key: Buffer.alloc(32, 7) } };
-const at = (time: string) => new Date(`2026-10-05T${time}:00+02:00`);
 const checkoutId = randomUUID();
 const one = at("13:00").toISOString();
+const quarterTo = at("12:45").toISOString();
 const change = (what: string, now: string | null = null) => ({ key: null, what, now });
 const changed = (...differences: ReturnType<typeof change>[]) => ({
   status: 409,
@@ -187,15 +188,17 @@ it("saves the order for the time asked and answers with its key", async () => {
 });
 
 it.each([
-  ["Now", null, at("12:45").toISOString()],
-  ["a listed time", at("12:45").toISOString(), null],
-])("gives the last place to one of two buyers when %s is sent first", async (_, first, second) => {
+  ["Now is sent first", "12:30", null, quarterTo, at("12:41").toISOString()],
+  ["a listed time is sent first", "12:30", quarterTo, null, quarterTo],
+  ["the time is the one Now gives", "12:34", quarterTo, quarterTo, quarterTo],
+])("gives the last place to one of two buyers when %s", async (_, now, first, second, wantedAt) => {
+  vi.setSystemTime(at(now));
   const [winner, loser] = await Promise.all([send(order(first)), send(order(second))]);
   expect(winner).toHaveProperty("orderKey");
   expect(loser).toMatchObject(changed(change("time_full")));
   const { orders, times, commands } = await saved();
   expect([orders.length, times.length, commands.length]).toEqual([1, 1, 1]);
-  expect(times[0]!.countedAt).toBe(at("12:45").toISOString());
+  expect(times[0]).toMatchObject({ wantedAt, countedAt: quarterTo });
 });
 
 it("answers a repeat with the same key after the place fills, the invoice limit drops, Now moves on and collection stops", async () => {
@@ -287,6 +290,25 @@ it("reports a false total and saves nothing", async () => {
   expect(await send({ ...body, expectedTotal: "25.00" })).toHaveProperty("orderKey");
 });
 
+it("refuses a basket that costs nothing, unless a dish in it is refused", async () => {
+  const { menuId, venue } = lunch;
+  await withTransaction(suite.db, async (tx) => {
+    const steak = eq(menuItems.id, venue.offerFor("Steak"));
+    await tx.update(menuItems).set({ grossPrice: 0 }).where(steak);
+    menuVersionId = await publishWorkingMenu(tx, menuId);
+  });
+  const free = { ...order(), expectedTotal: "0.00" };
+  const refusal = { status: 400, error: { code: "request.invalid", params: { field: "dishes" } } };
+  expect(await checkCollection(deps, free)).toEqual(refusal);
+  expect(await send(free)).toEqual(refusal);
+  expect(await send({ ...free, expectedTotal: "25.00" })).toEqual(refusal);
+  const gone = { ...free, dishes: [{ ...free.dishes[0]!, menuItemId: randomUUID() }] };
+  const differences = [{ key: "steak", what: "not_on_menu", now: null }];
+  expect(await checkCollection(deps, gone)).toMatchObject({ total: "0.00", differences });
+  expect(await send(gone)).toMatchObject({ status: 409, error: { params: { differences } } });
+  expect(await saved()).toEqual(nothing);
+});
+
 it("frees the place for another guest at ten minutes when payment never started", async () => {
   await placed(order(one));
   vi.setSystemTime(at("12:40").getTime() - 1);
@@ -361,7 +383,7 @@ it("refuses a send that was waiting for the lock when the box stopped serving", 
 
 it("refuses a time that became too soon while the send waited for the lock", async () => {
   vi.setSystemTime(at("12:33"));
-  const body = order(at("12:45").toISOString());
+  const body = order(quarterTo);
   expect(await checkCollection(deps, body)).toMatchObject({ differences: [] });
   const later = () => vi.setSystemTime(at("12:35"));
   expect(await whileLocked(later, body)).toMatchObject(changed(change("time_closed")));
@@ -394,7 +416,7 @@ it("names the field of a request that is not in the agreed shape or is over the 
   for (const [bad, field] of [
     [{ ...body, submissionId: "5B0E6C1E-6D0A-4F6E-9F0C-2F4A5B8F3C11" }, "submissionId"],
     [{ ...body, submissionId: undefined }, "submissionId"],
-    [guest({ name: "a".repeat(81) }), "name"],
+    [guest({ name: "𠮷".repeat(81) }), "name"],
     [guest({ name: "  " }), "name"],
     [guest({ name: undefined }), "name"],
     [guest({ email: "sam" }), "email"],
@@ -433,7 +455,7 @@ it("names the field of a request that is not in the agreed shape or is over the 
   expect(await saved()).toEqual(nothing);
   await placed(
     guest({
-      name: ` ${"a".repeat(80)} `,
+      name: ` ${"𠮷".repeat(80)} `,
       email: `${"a".repeat(308)}@example.org`,
       language: "a".repeat(35),
     }),
@@ -454,16 +476,19 @@ it("says collection is off or closed, but calls a fully booked day full", async 
     { differences: [change("time_full")] },
     changed(change("time_full")),
   ]);
+  const opensAt = "2026-10-06T10:00:00.000Z";
+  const shown = await withTransaction(suite.db, (tx) =>
+    readCollectionTimes(tx, new Date(), { live: true }),
+  );
+  expect(shown).toMatchObject({ times: [], full: [{ now: true }], reopensAt: opensAt });
   vi.setSystemTime(at("15:30"));
-  const tomorrow = refusal("closed", "2026-10-06T10:00:00.000Z");
+  const tomorrow = refusal("closed", opensAt);
   expect(await both()).toEqual([tomorrow, tomorrow]);
 });
 
 it("checks a basket without a name, email or id, and saves nothing", async () => {
-  const { submissionId, collection, ...basket } = order();
-  const { at: wanted, language } = collection;
-  expect(submissionId).toBeTruthy();
-  expect(await checkCollection(deps, { ...basket, collection: { at: wanted, language } })).toEqual({
+  const body = order(null, { name: undefined, email: undefined });
+  expect(await checkCollection(deps, { ...body, submissionId: undefined })).toEqual({
     total: "25.00",
     lines: [{ key: "steak", price: "25.00" }],
     differences: [],

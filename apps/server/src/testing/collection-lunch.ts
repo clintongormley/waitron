@@ -12,6 +12,8 @@ import { collectionPricing } from "../collection-pricing.js";
 import { provisionBillVenue } from "./bill-venue.js";
 import { offerProducts } from "./zone-offers.js";
 
+export const at = (time: string) => new Date(`2026-10-05T${time}:00+02:00`);
+
 /** A counter with an online Lunch menu, noon to 15:00 every day from 5 October 2026. */
 export async function collectionLunch(db: Database) {
   const venue = await provisionBillVenue(db);
@@ -31,7 +33,6 @@ export async function collectionLunch(db: Database) {
       staffMenuIds: [],
       lastOrders: [{ kind: "no_preparation", minutes: -15 }],
     });
-    const at = (time: string) => new Date(`2026-10-05T${time}:00+02:00`);
     const wantedAt = at("14:55");
     await replaceMenuWeek(
       tx,

@@ -68,7 +68,7 @@ function parse(value: unknown, sending: boolean) {
   if (wantedAt !== null && !isIsoTime(wantedAt)) invalid("at");
   const trimmed = (text: unknown) => (typeof text === "string" ? text.trim() : "");
   const guest = { name: trimmed(name), email: trimmed(email) };
-  if (needed(name) && (!guest.name || guest.name.length > 80)) invalid("name");
+  if (needed(name) && (!guest.name || [...guest.name].length > 80)) invalid("name");
   if (needed(email) && (guest.email.length > 320 || !isValidEmail(guest.email))) invalid("email");
   if (typeof language !== "string" || !/^[a-zA-Z0-9-]{2,35}$/.test(language)) invalid("language");
   return {
@@ -92,7 +92,11 @@ async function quote(
       state: day.enabled ? "closed" : "off",
       opensAt: day.reopensAt,
     });
-  return checkCollectionAt(tx, cfg, day, input, at, send);
+  const checked = await checkCollectionAt(tx, cfg, day, input, at, send);
+  const { total, differences } = checked.quote;
+  // Online payment refuses a bill of nothing, so its place would be held for no one.
+  if (total === "0.00" && differences.every((d) => d.what === "price")) invalid("dishes");
+  return checked;
 }
 
 export function checkCollection(deps: CollectionDeps, value: unknown) {
