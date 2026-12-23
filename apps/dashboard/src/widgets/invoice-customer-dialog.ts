@@ -70,7 +70,7 @@ function delivery({ status, sentAt }: Delivery) {
     : t(`orders.detail.outcome_${status === "sending" ? "queued" : status}`);
 }
 type Refusal =
-  | { code: string; action: "find" }
+  | { code: string; action: "find" | "more"; message?: string }
   | { code: string; action: "download"; group: InvoiceCustomerSearchDto };
 
 @customElement("dashboard-invoice-customer-dialog")
@@ -106,6 +106,12 @@ export class InvoiceCustomerDialog extends LitElement {
         margin: 0;
         font-size: inherit;
         overflow-wrap: anywhere;
+      }
+      .more-results {
+        margin-block-start: var(--wt-space-3);
+      }
+      .more-results .refusal {
+        margin-block-start: var(--wt-space-4);
       }
       .more {
         margin-block: var(--wt-space-2);
@@ -212,7 +218,7 @@ export class InvoiceCustomerDialog extends LitElement {
       ? t("invoice_customer.document_number_invalid")
       : "";
   }
-  async #find(): Promise<void> {
+  async #find(page?: number): Promise<void> {
     if (this.searching || this.downloading || this.#awaitingInput()) return;
     this.#feedback.press();
     if (this.#ownProblem() !== "") {
@@ -221,20 +227,39 @@ export class InvoiceCustomerDialog extends LitElement {
     }
     const generation = ++this.#generation;
     this.searching = true;
-    this.found = null;
-    this.expanded = new Set();
+    const previous =
+      page !== undefined && this.found && "customers" in this.found ? this.found.customers : null;
+    if (!previous) {
+      this.found = null;
+      this.expanded = new Set();
+    }
     this.fieldRefusal = "";
     this.refusal = null;
     const sent = this.searchText;
     try {
-      const found = await this.api.findCustomers(sent);
+      const found =
+        page === undefined
+          ? await this.api.findCustomers(sent)
+          : await this.api.findCustomers(sent, page);
       if (generation !== this.#generation) return;
-      this.found = found;
       this.#scope?.commit(sent);
+      if (previous && "customers" in found) {
+        this.found = { ...found, customers: [...previous, ...found.customers] };
+        await this.updateComplete;
+        const heading = this.shadowRoot!.querySelectorAll("h3")[previous.length];
+        if (heading && generation === this.#generation) focusAsHeading(heading);
+      } else if (previous && "state" in found) {
+        this.refusal = {
+          action: "more",
+          code: "",
+          message: t(`invoice_customer.search_${found.state}`),
+        };
+      } else this.found = found;
     } catch (error) {
       if (generation !== this.#generation) return;
       const field = (error as { params?: { field?: string } } | null)?.params?.field;
-      if (codeOf(error) === "management.request_invalid" && field === "taxId") {
+      if (previous) this.refusal = { code: codeOf(error), action: "more" };
+      else if (codeOf(error) === "management.request_invalid" && field === "taxId") {
         this.fieldRefusal = t("invoice_customer.document_number_invalid");
       } else this.refusal = { code: codeOf(error), action: "find" };
     } finally {
@@ -395,6 +420,7 @@ export class InvoiceCustomerDialog extends LitElement {
   #renderFound() {
     const result = this.found;
     if (!result) return nothing;
+    if ("state" in result && result.state === "failed") return nothing;
     if ("state" in result)
       return html`<p role="status">${t(`invoice_customer.search_${result.state}`)}</p>`;
     if (!result.customers.length)
@@ -493,7 +519,21 @@ export class InvoiceCustomerDialog extends LitElement {
             : nothing
         }
       </section>`;
-    })}`;
+    })}${
+      result.nextPage === undefined
+        ? nothing
+        : html`<div class="more-results">
+            <wt-button
+              data-test="more-customers"
+              ?loading=${this.searching}
+              ?disabled=${this.downloading !== null}
+              @click=${() => void this.#find(result.nextPage)}
+            >
+              ${t("invoice_customer.more_results")}
+            </wt-button>
+            ${this.refusal?.action === "more" ? html`<div class="refusal">${formMessage(this.refusal.message ?? this.#refusalText(this.refusal))} ${this.#renderSignIn(this.refusal)}</div>` : nothing}
+          </div>`
+    }`;
   }
 
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> =>
@@ -509,7 +549,12 @@ export class InvoiceCustomerDialog extends LitElement {
   override render() {
     const ownProblem = this.#feedback.attempted && !this.#awaitingInput() ? this.#ownProblem() : "";
     const ready = !this.#awaitingInput() && ownProblem === "" && !this.downloading;
-    const findRefusal = this.refusal?.action === "find" ? this.#refusalText(this.refusal) : "";
+    const findRefusal =
+      this.found && "state" in this.found && this.found.state === "failed"
+        ? t("invoice_customer.search_failed")
+        : this.refusal?.action === "find"
+          ? this.#refusalText(this.refusal)
+          : "";
     const dialog = () => this.shadowRoot!.querySelector<WtDialog>("wt-dialog");
     return html`<wt-dialog
       .open=${this.open}
@@ -560,8 +605,8 @@ export class InvoiceCustomerDialog extends LitElement {
         <wt-button
           data-test="find"
           variant=${ready || this.searching ? "primary" : "secondary"}
-          ?loading=${this.searching}
-          ?disabled=${!ready}
+          ?loading=${this.searching && !this.found}
+          ?disabled=${!ready || this.searching}
           @click=${() => void this.#find()}
           >${t("invoice_customer.find")}</wt-button
         >

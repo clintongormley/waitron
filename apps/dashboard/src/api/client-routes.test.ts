@@ -2664,6 +2664,15 @@ it("downloads another person's personal data by id with the server's file name",
   expect(new Headers(init.headers).has("x-waitron-live")).toBe(false);
 });
 
+it("posts the next customer page with the original search", async () => {
+  const fetchImpl = vi.fn().mockResolvedValue(Response.json({ customers: [] }));
+  await new DashboardApi("", fetchImpl).findCustomers("guest@", 1);
+  expect(fetchImpl).toHaveBeenCalledWith(
+    "/management-api/invoice-customers/personal-data",
+    expect.objectContaining({ method: "POST", body: JSON.stringify({ text: "guest@", page: 1 }) }),
+  );
+});
+
 it.each([[" Ab& /xy ", { customers: [] }]] as const)(
   "keeps the customer search %s out of the URL",
   async (input, answer) => {

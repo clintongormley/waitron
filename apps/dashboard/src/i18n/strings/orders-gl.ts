@@ -173,7 +173,7 @@ export const galicianOrders = {
   "invoice_customer.too_short": "A busca require polo menos 3 caracteres sen contar os espazos.",
   "invoice_customer.search_preparing": "Preparando a busca de clientes…",
   "invoice_customer.search_failed": "A busca de clientes non está dispoñible.",
-  "invoice_customer.search_too_many": "Hai máis de 50 clientes que coinciden. Acouta a busca.",
+  "invoice_customer.search_too_many": "Máis de 50 resultados.",
   "invoice_customer.tax_id": "Nome, NIF, número de documento, correo electrónico ou teléfono",
   "invoice_customer.tax_id_hint": "Polo menos 3 caracteres",
   "invoice_customer.heading": "Busca un cliente",
@@ -200,8 +200,8 @@ export const galicianOrders = {
   "invoice_customer.preparing": "Preparando unha copia dos datos do cliente…",
   "invoice_customer.not_permitted":
     "Esta conta xa non pode buscar nin descargar os datos do cliente.",
-  "invoice_customer.vanished":
-    "O servidor amosou estas facturas hai un momento e agora non atopa ningunha. É un erro de Waitron.",
+  "invoice_customer.more_results": "Amosa máis resultados",
+  "invoice_customer.vanished": "Os datos deste cliente cambiaron desde a busca.",
   "invoice_customer.read_only":
     "A busca de clientes non está dispoñible nesta copia de só lectura do servidor.",
   "hours.back": galicianSignInAndShell["action.back"],

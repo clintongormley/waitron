@@ -205,7 +205,8 @@ For the one-month answer time and the venue's other duties, see
 
 When a customer asks for a copy of their data, open **Orders** as an admin and press **Find a customer**.
 Enter part of their name, tax ID, document number or email address and press **Find**. Use at least
-three characters, excluding spaces. If more than 50 results match, enter more of the same detail.
+three characters, excluding spaces. If more than 50 results match a fragment, you’ll see **More than 50 results**.
+For a full email address, choose **Show more results** to see the next 50 results.
 
 Two people can share an email address. Check each result against the request. For invoices, check
 the document type, issuing country and name too. Press **Download their data** separately for
