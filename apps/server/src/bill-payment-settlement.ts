@@ -91,6 +91,7 @@ import {
 import {
   type TillSaleResult,
   settleIssuedOrder,
+  recordTableSettlement,
   readSettledTicket,
   fireDishesAtPayment,
   releasePaidTableRound,
@@ -354,6 +355,7 @@ export async function settleEmptyBill(
     .update(workingOrders)
     .set({ status: "settled", unplaced: false, settledAt: settledAt })
     .where(eq(workingOrders.id, workingOrderId));
+  await recordTableSettlement(tx, workingOrderId);
   await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [workingOrderId]);
   await clearBillRequestIfPaid(tx, workingOrderId, log, {
     at: settledAt,
@@ -551,6 +553,7 @@ async function issueOrSettleWhenFullyPaid(
     .update(workingOrders)
     .set({ label: receiptOrder.orderLabel, status: "settled", unplaced: false, settledAt })
     .where(eq(workingOrders.id, workingOrderId));
+  await recordTableSettlement(tx, workingOrderId);
   await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [workingOrderId]);
   await clearBillRequestIfPaid(tx, workingOrderId, deps.log, {
     at: settledAt,

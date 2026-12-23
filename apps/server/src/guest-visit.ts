@@ -59,10 +59,17 @@ function signature(saved: Record<string, string>, body: string) {
   return createHmac("sha256", key).update(body).digest("base64url");
 }
 
-async function paidAndServed(tx: Transaction, partyId: string, phoneId: string) {
+async function freeForScan(tx: Transaction, partyId: string, phoneId: string) {
   const bills = await readFamilyBills(tx, await partyFamily(tx, partyId));
-  if (!bills.some((bill) => bill.status === "settled")) return false;
-  if (bills.some((bill) => bill.status !== "settled" && bill.status !== "abandoned")) return false;
+  const lastMoved = tx.get(
+    sql`select 1 from bill_departures where party_id = ${partyId} and kind = 'last_move'`,
+  );
+  if (
+    !lastMoved &&
+    (!bills.some((bill) => bill.status === "settled") ||
+      bills.some((bill) => bill.status !== "settled" && bill.status !== "abandoned"))
+  )
+    return false;
   const expectedEdits = [];
   for (const id of bills.map((bill) => bill.id).sort()) {
     expectedEdits.push(await readBillEditState(tx, id));
@@ -92,8 +99,7 @@ export async function openVisit(tx: Transaction, ring: KeyRing, code: string, no
     .where(eq(diningTables.orderCodeHash, sha256Hex(code)));
   if (!table) return { status: 404, error: "table.code_unknown" } as const;
   const visit: Visit = { ...table, phoneId: randomUUID(), openedAt: now };
-  if (visit.partyId && (await paidAndServed(tx, visit.partyId, visit.phoneId)))
-    visit.partyId = null;
+  if (visit.partyId && (await freeForScan(tx, visit.partyId, visit.phoneId))) visit.partyId = null;
   const body = Buffer.from(JSON.stringify(visit)).toString("base64url");
   return {
     ...visit,
@@ -153,6 +159,9 @@ export async function resolveVisit(
     .where(eq(parties.id, first));
   if (!party) return ended;
   const partyId = party.merged ? await survivingParty(tx, party.merged) : first;
+  const last = tx.get<{ number: number }>(sql`
+    select number from bill_departures where party_id = ${first}
+    and kind = 'last_move' and number > ${visit.departureNumber} order by number limit 1`);
   if (billId !== undefined) {
     // Check the requested id as well as its successor. An unrelated bill may
     // have merged into the same bill as the phone's own.
@@ -171,19 +180,25 @@ export async function resolveVisit(
       )
       select w.id, w.party_id as partyId, w.status
       from working_orders w join successors s on w.id = s.id where w.merged_into_bill_id is null
-        and ((w.party_id = ${partyId} and exists (
+        and ((${last ? 0 : 1} and w.party_id = ${partyId} and exists (
           select 1 from working_orders where id = ${billId} and party_id = ${partyId}
         )) or exists (
           select 1 from bill_departures where bill_id in inputs
-            and party_id = ${first} and number > ${visit.departureNumber}
+            and kind <> 'settlement' and party_id = ${first} and number > ${visit.departureNumber}
+            and number <= ${last?.number ?? Number.MAX_SAFE_INTEGER}
         ))`);
     if (!bill) return invalid;
     if (!bill.partyId) return ended;
     if (bill.status === "abandoned") return { status: 409, error: "bill.closed", billId } as const;
     const table = await currentTable(tx, bill.partyId, visit.tableId);
     if (!table) return ended;
-    const movedAlone = bill.partyId !== partyId;
-    const bills = await guestBills(tx, bill.partyId, movedAlone ? bill.id : undefined);
+    const movedAlone = !!last || bill.partyId !== partyId;
+    const bills = await guestBills(
+      tx,
+      bill.partyId,
+      visit.departureNumber,
+      movedAlone ? bill.id : undefined,
+    );
     if (!bills.some((entry) => entry.billId === bill.id)) return invalid;
     return {
       ...visit,
@@ -194,6 +209,7 @@ export async function resolveVisit(
       tableId: table.tableId,
     };
   }
+  if (last) return ended;
   const table = await currentTable(tx, partyId, visit.tableId);
   return table
     ? {
@@ -201,12 +217,17 @@ export async function resolveVisit(
         partyId,
         tableId: table.tableId,
         movedAlone: false,
-        bills: await guestBills(tx, partyId),
+        bills: await guestBills(tx, partyId, visit.departureNumber),
       }
     : ended;
 }
 
-async function guestBills(tx: Transaction, partyId: string, onlyBill?: string) {
+async function guestBills(
+  tx: Transaction,
+  partyId: string,
+  departureNumber: number,
+  onlyBill?: string,
+) {
   return tx
     .select({
       billId: workingOrders.id,
@@ -220,6 +241,8 @@ async function guestBills(tx: Transaction, partyId: string, onlyBill?: string) {
         eq(workingOrders.partyId, partyId),
         onlyBill === undefined ? undefined : eq(workingOrders.id, onlyBill),
         ne(workingOrders.status, "abandoned"),
+        sql`not exists (select 1 from bill_departures where bill_id = ${workingOrders.id}
+          and kind = 'settlement' and number <= ${departureNumber})`,
         sql`(${workingOrders.itemsPaidFrom} is null or (
           ${workingOrders.status} <> 'settled' and not exists (
             select 1 from bill_payments p

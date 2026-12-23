@@ -431,6 +431,20 @@ describe("what a move refuses, changing nothing", () => {
     return { anna, lewis, annaTable, lewisTable, second };
   }
 
+  it("hides the replacement bill after the last bill moves", async () => {
+    const table = await v.table("Departing");
+    const anna = await seat(v, table);
+    await order(v, anna.tabId, "Burger");
+    const read = await scanTable(v.db, table);
+    await move(anna.tabId, { tableId: await v.table("Destination") });
+    expect(await (await scanTable(v.db, table))()).toMatchObject({ partyId: null, bills: [] });
+    const { tabId } = await orderForParty(v, anna.partyId, ["Flan"]);
+    expect(await read()).toMatchObject({ status: 410 });
+    expect(await read(tabId)).toMatchObject({ status: 400 });
+    expect(await read(anna.tabId)).toMatchObject({ bills: [{ billId: anna.tabId }] });
+    expect(await (await scanTable(v.db, table))(tabId)).toMatchObject({ billId: tabId });
+  });
+
   it("keeps a phone with its bill through two moves", async () => {
     const p = await twoParties("Two moves");
     const read = await scanTable(v.db, p.annaTable);

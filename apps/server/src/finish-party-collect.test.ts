@@ -53,7 +53,7 @@ import { listCounterWaiting } from "./working-order-counter.js";
 import { listStationQueue } from "./working-order-station-queue.js";
 import { advanceTicketItem } from "./working-order-kitchen-service.js";
 import { markServed } from "./working-order-serving.js";
-import { partyFamily, setPartyGuestCount, setPartyName } from "./parties.js";
+import { partyFamily, seatTable, setPartyGuestCount, setPartyName } from "./parties.js";
 import { readFamilyBills } from "./party-close.js";
 import { fireGroup } from "./order-group-release.js";
 import { recordHeldPaper } from "./order-group-hold-paper.js";
@@ -297,8 +297,13 @@ describe("finishing a table by sending the food still to come to the counter", (
       label: before.bills[0]!.label,
     });
     expect(
-      venue.db.all(sql`select party_id from bill_departures where bill_id = ${after.bills[0]!.id}`),
-    ).toEqual([{ party_id: t.partyId }]);
+      venue.db.all(
+        sql`select party_id, kind from bill_departures where bill_id = ${after.bills[0]!.id} order by number`,
+      ),
+    ).toEqual([
+      { party_id: t.partyId, kind: "settlement" },
+      { party_id: t.partyId, kind: "move" },
+    ]);
     expect(after.adjustments).toEqual(before.adjustments);
     expect(after.cancellations).toEqual(before.cancellations);
     expect(after.sales).toEqual(before.sales);
@@ -1256,12 +1261,23 @@ describe("a finished table's paid bills are collected (A1344)", () => {
     const scan = () => scanTable(venue.db, tableId);
     const original = await scan();
     await pay(bill, "12.00");
-    expect(await (await scan())()).toMatchObject({ partyId: t.partyId });
+    const waiting = await scan();
+    expect(await waiting()).toMatchObject({ partyId: t.partyId, bills: [] });
+    expect(await waiting(bill)).toMatchObject({ status: 400, field: "billId" });
     await serveAll(t, bill);
     const fresh = await scan();
     expect(await fresh()).toMatchObject({ partyId: null, bills: [] });
     expect(await fresh(bill)).toMatchObject({ status: 400, field: "billId" });
     expect(await original(bill)).toMatchObject({ billId: bill, bills: [{ paid: true }] });
+    expect(await post(t.partyId, await bodyFor(t))).toMatchObject({ status: 200 });
+    const next = await inTx(venue, (tx) =>
+      seatTable(tx, venue.cfg, { tableId, guestCount: null, operatorId: venue.staffId }),
+    );
+    expect(await fresh(next.tabId)).toMatchObject({ billId: next.tabId });
+    for (const earlier of [original, waiting]) {
+      expect(await earlier()).toMatchObject({ status: 410 });
+      expect(await earlier(next.tabId)).toMatchObject({ status: 400 });
+    }
   });
 
   it("a served, paid bill's card is off the station once served, and the bill is collected when the table finishes", async () => {

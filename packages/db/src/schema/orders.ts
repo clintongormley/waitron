@@ -257,6 +257,7 @@ export const workingOrders = table(
 export const billDepartures = table(
   "bill_departures",
   {
+    kind: enumType(["move", "last_move", "settlement"])("kind").notNull().default("move"),
     number: count("number").primaryKey(),
     billId: id("bill_id")
       .notNull()
@@ -265,7 +266,10 @@ export const billDepartures = table(
       .notNull()
       .references(() => parties.id),
   },
-  (t) => [index("bill_departures_party_idx").on(t.partyId, t.number)],
+  (t) => [
+    index("bill_departures_party_idx").on(t.partyId, t.number),
+    check("bill_departures_kind_ck", enumCheck(t.kind)),
+  ],
 );
 
 export const billOrderedPeriods = table(

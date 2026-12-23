@@ -595,7 +595,6 @@ async function moveBillOnce(
     result = { partyId, billId };
   }
 
-  if (source !== null) await tx.insert(billDepartures).values({ billId, partyId: source.id });
   await refreshSharedWarnings(
     tx,
     cfg,
@@ -603,7 +602,12 @@ async function moveBillOnce(
   );
   if (result.partyId !== null && expectedEdit.draftId !== null)
     await keepDraftPlaces(tx, expectedEdit.draftId, result.partyId);
-  if (source !== null) await ensureFamilyBill(tx, cfg, source.id);
+  if (source !== null) {
+    const last = await ensureFamilyBill(tx, cfg, source.id);
+    await tx
+      .insert(billDepartures)
+      .values({ billId, partyId: source.id, kind: last ? "last_move" : "move" });
+  }
   await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [billId]);
 
   await printHoldTickets(tx, cfg, held);
