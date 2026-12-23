@@ -1447,13 +1447,7 @@ describe("the corrected receipt's print or email choice", () => {
     ["may not print, known address", barred, ana, { address }, toAna],
     ["printer, no email", { equipment: printer, ...noEmail }, ana, nothing, undefined],
     ["no printer, no email", noEmail, ana, line, undefined],
-    [
-      "may not print, no email",
-      { ...barred, equipment: printer, ...noEmail },
-      ana,
-      line,
-      undefined,
-    ],
+    ["may do neither", { ...barred, equipment: printer, ...noEmail }, ana, line, undefined],
   ] as const)("draws and sends what the till can do: %s", async (_, offer, due, shown, receipt) => {
     const { el, sent } = await correcting(offer, due);
     expect(drawn(el)).toEqual(shown);
@@ -1492,8 +1486,8 @@ describe("the corrected receipt's print or email choice", () => {
     expect(sent.map(({ receipt }) => receipt)).toEqual([{ medium: "print" }]);
   });
 
-  it("marks a wrong address and sends nothing until it is right", async () => {
-    const { el, sent } = await correcting({ mayPrint: false });
+  it("marks a wrong address and sends nothing until it is right or Print is chosen", async () => {
+    const { el, sent } = await correcting({}, ana);
     await type(el, "email", "ana");
     expect(field(el, "email")?.error).toBe("");
     await click(el, "[data-refund-continue]");
@@ -1507,13 +1501,10 @@ describe("the corrected receipt's print or email choice", () => {
     expect(field(el, "email")?.error).toBe("");
     await click(el, "[data-refund-continue]");
     expect(sent.map(({ receipt }) => receipt)).toEqual([byEmail("ana@example.org")]);
-  });
-
-  it("ignores a wrong address once Print is chosen", async () => {
-    const { el, sent } = await correcting({}, ana);
     await type(el, "email", "ana");
     segmentedButton(root(el), ways, "print")!.click();
     await click(el, "[data-refund-continue]");
-    expect(sent.map(({ receipt }) => receipt)).toEqual([{ medium: "print" }]);
+    expect(sent.at(-1)!.receipt).toEqual(print);
+    expect(sent).toHaveLength(2);
   });
 });
