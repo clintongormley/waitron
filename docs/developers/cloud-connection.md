@@ -67,8 +67,9 @@ refusal appears when you open **Cloud services** and tells you to start the venu
 Waitron Cloud Billing. After that, choose **Refresh status** to try again immediately.
 
 You can still choose **Stop Cloud access**. This revokes the current registration; it does not
-repair the conflicting placement or replace the container key. A bad public-key file is reported
-separately from an unreadable saved Cloud connection.
+repair the conflicting placement or replace the container key. **Connect again** afterwards asks the
+tunnel program for a fresh key, even when the old key file cannot be read. A bad public-key file is
+reported separately from an unreadable saved Cloud connection.
 
 ## Refresh or stop Cloud access
 
@@ -82,10 +83,19 @@ Pending requests are saved before sending, so a restart can recover a renewal or
 request whose response was lost. Outside a Cloud Demo, a revoked installation gets a new identity
 only when someone chooses **Connect again** on the primary. That
 rechecks the person's permission, the primary role and the sign-in confirmation, sets aside a
-completed reconnection record, forgets the venue's Cloud venue id, and pairs with a new key and a
-start request naming no venue, so Cloud adds the box as a new venue. A Prepare box that can
-sign in makes the new key and waits for **Sign in to Waitron Cloud** instead of pairing by code.
-Remote access stays off if it was off.
+completed reconnection record, asks the tunnel program for a fresh tunnel key, and checks again. It
+then pairs with a new key and request. A production box keeps its Cloud venue id and names it in the
+request. A test or Demo box forgets the id and names no venue, so Cloud adds the box as a new venue.
+A Prepare box that can sign in makes the new key and waits for **Sign in to Waitron Cloud** instead
+of pairing by code. Remote access stays off if it was off; on a production box it starts off either
+way.
+
+If the tunnel program does not answer within eight seconds, pairing goes ahead. The request for a
+fresh tunnel key stays in the control directory. Once the tunnel program has made the key, the box
+is connected and remote access is on, the minute's refresh offers it.
+
+Cloud refuses a business that does not own the named venue when a person approves the request in
+the Cloud portal. The box is not told: its request stays unapproved until it expires.
 
 When a Cloud Demo has received its expiry date, Cloud Services shows **Cloud demo expired** at
 that time, even if the box starts offline. The next installation refresh retires the connection

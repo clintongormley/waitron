@@ -482,6 +482,48 @@ it("a box that forgot its Cloud venue before saving the new pairing reads as not
     await f.close();
   }
 });
+it("a real box asks for the same Cloud venue with a new key on Connect again, through a lost reply and a new code", async () => {
+  const f = await fixture(undefined, "production");
+  try {
+    const { client, options, forgetVenueId, old } = await revokedConnection(f);
+    const sent = f.requests.length;
+    const reconnect = vi.fn(async () => {});
+    f.reject();
+    await expect(client.start(false, reconnect)).rejects.toMatchObject({
+      code: "cloud.unavailable",
+    });
+    expect(reconnect).toHaveBeenCalledOnce();
+    f.accept();
+    const restarted = createCloudConnection(options);
+    expect((await restarted.start()).venueId).toBe(old.venueId);
+    f.unavailable();
+    await expect(restarted.start(true)).rejects.toMatchObject({
+      code: "cloud.request_unavailable",
+    });
+    f.available();
+    const begun = await restarted.start();
+    f.approve();
+    await restarted.check();
+    const complete = await restarted.complete(
+      {
+        requestId: begun.requestId!,
+        organisationId: f.organisationId,
+        legalBusinessId: f.legalBusinessId,
+      },
+      async () => {},
+    );
+    expect(complete.registration?.venueId).toBe(old.venueId);
+    const asked = f.requests.slice(sent);
+    expect(asked[1]!.slice(3, 6)).toEqual(asked[0]!.slice(3, 6));
+    expect(new Set(asked.map((r) => r[5]))).toEqual(new Set([old.venueId]));
+    expect(asked.map((r) => r[4])).not.toContain(old.publicKey);
+    expect(asked.map((r) => r[3])).not.toContain(old.requestId);
+    expect(forgetVenueId).not.toHaveBeenCalled();
+    expect(await options.readVenueId()).toBe(old.venueId);
+  } finally {
+    await f.close();
+  }
+});
 it("Connect again keeps remote access off through a lost reply and the new pairing", async () => {
   const f = await fixture();
   try {

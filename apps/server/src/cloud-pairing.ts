@@ -24,6 +24,24 @@ async function preparation(options: CloudConnectionOptions, checkMenus = true) {
   return source;
 }
 
+/** The ended connection stays saved throughout, so a press after any interruption starts again. */
+export async function leaveEndedPairing(
+  options: CloudConnectionOptions,
+  authorize: () => Promise<void>,
+): Promise<void> {
+  await authorize();
+  if (options.tunnelDir) {
+    // Cloud keeps the ended installation's key and refuses it to another. Without an answer in
+    // time the request stays on disk, and the old key is not offered while it does.
+    await freshHandoverTunnelKey(options.tunnelDir, AbortSignal.timeout(8000));
+    // The wait can outlast the person's rights or this box's primary role.
+    await authorize();
+  }
+  // A real box asks for the same restaurant. Others forget it before the new file is saved: a file
+  // naming a venue id the database no longer holds reads as not connected.
+  if (options.environment !== "production") await options.forgetVenueId();
+}
+
 export async function newPairing(
   options: CloudConnectionOptions,
   remoteAccessOff: boolean,

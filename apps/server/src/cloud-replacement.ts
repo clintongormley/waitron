@@ -393,7 +393,7 @@ export function createCloudReplacement(options: ReplacementOptions) {
       });
     },
     /** Connect again: a completed replacement left in place would be imported by a start's resume
-     * if the box stops before the new pairing is saved, bringing back the forgotten Cloud venue.
+     * if the box stops before the new pairing is saved, bringing back the old connection.
      * Resume imports neither an unfinished nor an unreadable one, so those stay. */
     async retire(): Promise<void> {
       await locked(async () => {

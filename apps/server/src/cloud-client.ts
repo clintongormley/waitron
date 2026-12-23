@@ -11,7 +11,7 @@ import { createCloudClientSignIn } from "./cloud-client-sign-in.js";
 import { readCloudResponseBytes, signCloudPayload } from "./cloud-signed-request.js";
 import { mkdirDurable, writeFileDurable } from "@waitron/provisioning";
 import { CLOUD_DIR, CLOUD_CONNECTION_FILE } from "@waitron/store";
-import { newPairing, pairingBytes, resumeGoLive } from "./cloud-pairing.js";
+import { leaveEndedPairing, newPairing, pairingBytes, resumeGoLive } from "./cloud-pairing.js";
 import {
   reserveCloudCapture,
   publishCloudCapture,
@@ -878,7 +878,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
         return project(state);
       });
     },
-    /** `reconnect` is Connect again: given, a revoked installation is forgotten. */
+    /** `reconnect` is Connect again: given, a new pairing replaces a revoked installation. */
     async start(restart = false, reconnect?: () => Promise<void>) {
       return run(async () => {
         const saved = await readState();
@@ -891,10 +891,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
         if (reconnect && state) {
           if (isCloudDemo(state)) throw new AppError("cloud.binding_conflict", {});
           if (state.view?.state !== "complete" || !state.lifecycle?.revoked) return project(state);
-          await reconnect();
-          // Forgotten before the new file is saved: read() takes a file naming a venue id the
-          // database no longer holds as not connected.
-          await options.forgetVenueId();
+          await leaveEndedPairing(options, reconnect);
           state = undefined;
         } else if (state?.view?.state === "complete") return project(state);
         if (state && restart) {

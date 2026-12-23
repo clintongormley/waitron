@@ -60,6 +60,7 @@ export const catalanCloudAndEmail = {
   "cloud.takeover_unconfirmed":
     "Cloud indica que un altre servidor ha assumit el control. Aquest servidor no ho ha pogut confirmar.",
   "cloud.ended_help": "Torna a connectar el local per afegir-lo a Waitron Cloud com a local nou.",
+  "cloud.ended_help_live": "Torna a connectar per fer servir el mateix local de Waitron Cloud.",
   "cloud.connect_again": "Torna a connectar",
   "cloud.snapshots": "Instantànies",
   "cloud.translation": "Tradueix-ho tot",
@@ -79,6 +80,8 @@ export const catalanCloudAndEmail = {
     "Això posa fi definitivament a l’accés a Cloud d’aquesta demostració. Pots continuar fent servir la demostració al servidor.",
   "cloud.stop_help":
     "S’acaba la connexió actual d’aquest servidor a Cloud, inclosos l’accés remot i les còpies noves. Les vendes locals continuen. Les còpies desades i les subscripcions es mantenen al local de Waitron Cloud i la facturació continua. Si tornes a connectar el servidor, s’afegirà a Waitron Cloud com a local nou.",
+  "cloud.stop_help_live":
+    "S’acaba la connexió actual d’aquest servidor a Cloud, inclosos l’accés remot i les còpies noves. Les vendes locals continuen. Les còpies desades i les subscripcions es mantenen al local de Waitron Cloud i la facturació continua. Si tornes a connectar el servidor, farà servir el mateix local de Waitron Cloud.",
   "cloud.state_unconfigured": "Sense configurar",
   "cloud.state_provisioning": "En configuració",
   "cloud.state_ready": "Configurat",
@@ -318,11 +321,14 @@ export const valencianCloudAndEmail = {
   "cloud.ended": "S’ha acabat l’accés a Cloud d’este servidor. S’ha aturat ací o a Waitron Cloud.",
   "cloud.takeover_unconfirmed":
     "Cloud indica que un altre servidor ha assumit el control. Este servidor no ho ha pogut confirmar.",
+  "cloud.ended_help_live": "Torna a connectar per a usar el mateix local de Waitron Cloud.",
   "cloud.translation": "Traduïx-ho tot",
   "cloud.demo_stop_help":
     "Això posa fi definitivament a l’accés a Cloud d’esta demostració. Pots continuar usant la demostració al servidor.",
   "cloud.stop_help":
     "S’acaba la connexió actual d’este servidor a Cloud, inclosos l’accés remot i les còpies noves. Les vendes locals continuen. Les còpies guardades i les subscripcions es mantenen al local de Waitron Cloud i la facturació continua. Si tornes a connectar el servidor, s’afegirà a Waitron Cloud com a local nou.",
+  "cloud.stop_help_live":
+    "S’acaba la connexió actual d’este servidor a Cloud, inclosos l’accés remot i les còpies noves. Les vendes locals continuen. Les còpies guardades i les subscripcions es mantenen al local de Waitron Cloud i la facturació continua. Si tornes a connectar el servidor, usarà el mateix local de Waitron Cloud.",
   "cloud.remote_local": "Accés remot en este servidor",
   "cloud.error_reports_help":
     "Ajuda a millorar Waitron enviant els codis d’error, els orígens, la versió de Waitron, les hores i els recomptes. Els informes es vinculen al registre d’este servidor a Cloud.",

@@ -460,7 +460,7 @@ choose **Check connection**.
 
 After you restore a backup, [connect the box to Cloud](backup-recovery.md#after-recovery), even if the backup was made while the venue was connected.
 
-If someone stops Cloud access on the box or removes the venue in Waitron Cloud, **Cloud services** says access has ended. When **Connect again** appears on the main box, it adds the venue to Waitron Cloud as a new venue. If **Sign in to Waitron Cloud** then appears, choose it to finish.
+If someone stops Cloud access on the box or removes the venue in Waitron Cloud, **Cloud services** says access has ended. When **Connect again** appears on the main box, it asks Waitron Cloud for the same venue. Choose **Open Cloud** and ask the Cloud owner to approve the request there. Back on the box, choose **Check connection**, then **Connect this venue**. If remote access is off, choose **Turn on remote access**. On a Demo or Preparation box, **Connect again** adds the venue to Waitron Cloud as a new venue instead. If **Sign in to Waitron Cloud** then appears, choose it to finish.
 
 If **Cloud services** says **Cloud demo expired**, you can still use the Demo on the box.
 
