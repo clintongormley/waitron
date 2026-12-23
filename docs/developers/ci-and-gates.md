@@ -43,7 +43,8 @@ Check the event and `changes` outputs before treating a green run as evidence ab
 On ordinary main pushes, `code`, `scope` and `packages` still describe changed code, but every named
 package gate is false. PRs keep their package gates and mutation floors. When a PR has packages scope and selects the till without the
 server, `test-till-readers` runs four server suites. Handover-controlled loads the router,
-order-group-submission and order-groups.fire-now-course load draft-place, and till-reroute-e2e
+order-group-submission and order-groups.fire-now-course load the shared placement function
+through the till’s draft-place export, and till-reroute-e2e
 reads the node-probe fixture. The final `ci` check requires this job to succeed when selected.
 An independent server selection keeps the full server tests, including the stream job.
 

@@ -3515,7 +3515,8 @@ another screen that might draw its own dish list instead of these widgets.
 Pass `check.allergy` to `till-late-send-dialog` for the **Allergies?** question. Saved guests skip the tiles.
 Use `guestAllergyQuestion` from `@waitron/ui/src/guest-allergy-question.js` for the pair of tiles.
 Supply the translated labels in `none` and `allergies` and the actions in `no` and `yes`.
-Pass `answer` to mark a choice and `returned` to focus Add allergies on return.
+Pass `answer` to mark a choice and `returned` to mark Add allergies with `data-sheet-start`.
+Your sheet supplies the layout for the `.answers` wrapper.
 For the separate question use `standalone` for large tiles without ticks.
 Use `disableNone` and `disableAllergies` to block the actions separately.
 Keep one `till-party-allergy-dialog` in `check` mode for the order check and its allergy steps.

@@ -1,5 +1,5 @@
 import { render } from "lit";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi, onTestFinished } from "vitest";
 import { guestAllergyQuestion } from "./guest-allergy-question.js";
 
 it("marks only the chosen answer and keeps the two actions separate", () => {
@@ -24,4 +24,35 @@ it("marks only the chosen answer and keeps the two actions separate", () => {
   expect(yes).toHaveBeenCalledOnce();
   draw("allergies");
   expect(tiles().map((tile) => tile.selected)).toEqual([false, true]);
+});
+
+it("marks where to return and disables each standalone action independently", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  onTestFinished(() => host.remove());
+  const actions = { none: "None", allergies: "Add", no: vi.fn(), yes: vi.fn() };
+  render(guestAllergyQuestion({ ...actions, returned: true }), host);
+  expect(host.querySelector("[data-allergy-add][data-sheet-start]")).not.toBeNull();
+  for (const disableNone of [true, false]) {
+    render(
+      guestAllergyQuestion({
+        ...actions,
+        standalone: true,
+        disableNone,
+        disableAllergies: !disableNone,
+      }),
+      host,
+    );
+    const tiles = [...host.querySelectorAll("wt-choice-tile")];
+    expect(tiles.map((tile) => tile.disabled)).toEqual([disableNone, !disableNone]);
+    expect(host.querySelector("[data-sheet-start]")).toBe(tiles[0]);
+    for (const tile of tiles) {
+      expect(tile.size).toBe("large");
+      expect(tile.checkPosition).toBe("none");
+      await tile.updateComplete;
+      tile.shadowRoot!.querySelector("button")!.click();
+    }
+    expect(actions.no).toHaveBeenCalledTimes(disableNone ? 0 : 1);
+    expect(actions.yes).toHaveBeenCalledOnce();
+  }
 });
