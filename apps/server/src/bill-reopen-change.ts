@@ -67,6 +67,8 @@ export interface ReopenedBillChange {
   /** Whether every line takes from a row whose dish lines are all on bills other than this one
    * now; a dish cancelled but kept on the bill counts as on it. */
   onlyMovedOff: boolean;
+  /** The bill priced now. */
+  invoice: PricedInvoice;
 }
 
 /** Money in cents of one row, as charged: its gross, its base and the divided set menu's part its
@@ -223,6 +225,7 @@ export async function changeSinceLastClose(
     lineGross: centsToDecimal(draft.gross),
   }));
   return {
+    invoice,
     correctsSaleId,
     total,
     lines,

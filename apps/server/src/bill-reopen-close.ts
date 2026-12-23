@@ -54,6 +54,7 @@ import { productKey } from "./added-rows.js";
 import { requestEmailDelivery } from "./invoice-delivery-actions.js";
 import { deliversAsFullInvoice } from "./invoice-selection.js";
 import { optionalDocument } from "./optional-document.js";
+import { billLinesToKeep, type KeptBillLines } from "./kept-bill-lines.js";
 import { linkSaleDishes } from "./order-portions.js";
 import { correctiveReceiptPrints, deliverPartialCorrective } from "./partial-corrective.js";
 import { bumpPartyRevision } from "./parties.js";
@@ -168,6 +169,10 @@ export async function closeReopenedBill(
       closedBy: operator.personId,
       closedHow: how,
       correctiveSaleId,
+      printedLines:
+        change === null || correctiveSaleId === null
+          ? null
+          : await linesToKeep(tx, deps, billId, change, correctiveSaleId),
     })
     .where(eq(billReopenings.id, reopening.id));
   await tx
@@ -519,6 +524,25 @@ export async function ownSaleOf(tx: Transaction, billId: string): Promise<string
     .from(sales)
     .where(eq(sales.workingOrderId, billId));
   return own!.id;
+}
+
+/** The lines of `change` to keep for the paper of its correction `saleId`; null and logged, its
+ * writes undone, when building them fails: a card may already have been charged. */
+async function linesToKeep(
+  tx: Transaction,
+  deps: Pick<TillSaleDeps, "log">,
+  billId: string,
+  change: ReopenedBillChange,
+  saleId: SaleId,
+): Promise<KeptBillLines | null> {
+  return withRecoverableWrite(
+    tx,
+    () => billLinesToKeep(tx, change),
+    (error) => {
+      warnOfClose(deps, "bill.receipt_lines_not_kept", { billId, saleId, error: String(error) });
+      return null;
+    },
+  );
 }
 
 async function openReopeningOf(tx: Transaction, billId: string) {

@@ -219,6 +219,54 @@ export function addSpecDishesToFullMenu(spec: SpecVenue): Promise<Record<SpecDis
   });
 }
 
+/** Creates `name`, cooked and filed as the Hake is, and puts it on the full menu, and on the Daily
+ * menu when `supplement`, in cents, is given; the full menu's offer of it. */
+export async function addSpecDish(
+  spec: SpecVenue,
+  name: string,
+  unitPrice: string,
+  supplement?: number,
+): Promise<string> {
+  const { venue } = spec;
+  const productId = await inTx(venue, async (tx) => {
+    const [hake] = await tx
+      .select({ courseId: products.courseId, categoryId: products.categoryId })
+      .from(products)
+      .where(eq(products.id, spec.productIds.Hake));
+    const { id } = await createProduct(tx, {
+      categoryId: hake!.categoryId,
+      name,
+      pricingUnit: "each",
+      unitPrice,
+    });
+    await tx.update(products).set({ courseId: hake!.courseId }).where(eq(products.id, id));
+    if (supplement === undefined) return id;
+    const { menuId } = spec.daily;
+    await addSetMenuDishes(tx, menuId, [{ productId: id, excludedVariantIds: [] }]);
+    await tx
+      .update(menuItems)
+      .set({ grossPrice: supplement })
+      .where(and(eq(menuItems.menuId, menuId), eq(menuItems.productId, id)));
+    return id;
+  });
+  return offerOnFullMenu(spec, productId);
+}
+
+/** Puts the product on the full menu and publishes it again, every set menu of `spec` carrying the
+ * new version; the full menu's offer of it. */
+export function offerOnFullMenu(spec: SpecVenue, productId: string): Promise<string> {
+  const { menuId } = spec.venue.tables;
+  return inTx(spec.venue, async (tx) => {
+    await addProducts(tx, await requireMenuRoot(tx, menuId), [productId]);
+    spec.daily.versionId = spec.special.versionId = await publishWorkingMenu(tx, menuId);
+    const [offer] = await tx
+      .select({ id: menuItems.id })
+      .from(menuItems)
+      .where(and(eq(menuItems.menuId, menuId), eq(menuItems.productId, productId)));
+    return offer!.id;
+  });
+}
+
 export type LunchDish = "Soup" | "Hake" | "Lemonade";
 
 export interface SpecLunch {

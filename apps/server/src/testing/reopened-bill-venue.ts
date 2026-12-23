@@ -255,10 +255,10 @@ export function reopenBills(current: () => ReopenVenue) {
   }
 
   /** The change as the close will read it, its lines shown. */
-  async function change(
-    billId: string,
-  ): Promise<
-    Omit<ReopenedBillChange, "lines" | "identities" | "onlyMovedOff"> & { lines: ShownLine[] }
+  async function change(billId: string): Promise<
+    Omit<ReopenedBillChange, "lines" | "identities" | "onlyMovedOff" | "invoice"> & {
+      lines: ShownLine[];
+    }
   > {
     return run(async (tx) => {
       const { lines, identities, correctsSaleId, total, split, changed } =

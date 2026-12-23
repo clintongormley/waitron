@@ -3,7 +3,6 @@ import { and, eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { recordCustomerReissue, recordReissue, recordReplacement } from "@waitron/core";
 import {
-  products,
   readLiveSeriesIdTx,
   saleLines,
   sales,
@@ -15,13 +14,6 @@ import {
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { refusedByAeat } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
-import {
-  addProducts,
-  addSetMenuDishes,
-  createProduct,
-  menuItems,
-  requireMenuRoot,
-} from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { SimulatorPaymentProvider } from "@waitron/payments";
 import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
@@ -43,8 +35,8 @@ import { takeBillPayment } from "./testing/bill-payment-fixture.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
 import { setOrderInvoiceChoice } from "./testing/order-writer-fixture.js";
 import { commandFor, inTx, seatWithNoAllergies, type PartyVenue } from "./testing/party-venue.js";
-import { publishWorkingMenu } from "./testing/publish-menu.js";
 import {
+  addSpecDish,
   addSpecDishesToFullMenu,
   compSpecLine,
   discountSpecLine,
@@ -78,41 +70,10 @@ useVenueDb({
     spec = await setupSetMenuSpecVenue(db);
     venue = spec.venue;
     ordinary = await addSpecDishesToFullMenu(spec);
-    ham = await addHam();
+    ham = await addSpecDish(spec, "Ham", "12.00", 300);
     await db.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, 28001 Madrid" });
   },
 });
-
-/** Adds Ham to the full menu at 12.00, and to the Daily menu at a 3.00 supplement; its full menu item. */
-function addHam(): Promise<string> {
-  return inTx(venue, async (tx) => {
-    const [hake] = await tx
-      .select({ courseId: products.courseId, categoryId: products.categoryId })
-      .from(products)
-      .where(eq(products.id, spec.productIds.Hake));
-    const { id: productId } = await createProduct(tx, {
-      categoryId: hake!.categoryId,
-      name: "Ham",
-      pricingUnit: "each",
-      unitPrice: "12.00",
-    });
-    await tx.update(products).set({ courseId: hake!.courseId }).where(eq(products.id, productId));
-    const { menuId } = spec.daily;
-    await addSetMenuDishes(tx, menuId, [{ productId, excludedVariantIds: [] }]);
-    await tx
-      .update(menuItems)
-      .set({ grossPrice: 300 })
-      .where(and(eq(menuItems.menuId, menuId), eq(menuItems.productId, productId)));
-    const fullMenuId = venue.tables.menuId;
-    await addProducts(tx, await requireMenuRoot(tx, fullMenuId), [productId]);
-    spec.daily.versionId = spec.special.versionId = await publishWorkingMenu(tx, fullMenuId);
-    const [offer] = await tx
-      .select({ id: menuItems.id })
-      .from(menuItems)
-      .where(and(eq(menuItems.menuId, fullMenuId), eq(menuItems.productId, productId)));
-    return offer!.id;
-  });
-}
 
 type Bill = { partyId: string; tabId: string };
 
