@@ -13,6 +13,7 @@ describe("the public surface", () => {
       "SumUpCloudProvider",
       "fromMajorUnits",
       "sumupClient",
+      "sumupClientForVenue",
       "toMinorUnits",
     ]);
   });
