@@ -11,6 +11,7 @@ import { createLogger, type Logger } from "./logger.js";
 import type { MdnsResponder } from "./mdns.js";
 import { buildServeOptions, watchTlsFiles } from "./tls.js";
 import { resolveTradingTls } from "./trading-tls.js";
+import "./errors.js";
 
 /** The mode-specific half of `close()` (see `makeStartedServer`). */
 export interface BootTeardown {

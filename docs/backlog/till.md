@@ -630,7 +630,8 @@ cuts the work into pull requests. Every point below is the owner's unless marked
   unencrypted, where anyone reading that traffic could copy it and act as the device while it is
   enabled: that is the wider exposure, and a second lasting proof would not close it. One function
   decides HTTPS or plain HTTP for both the tills' listener and these cookies (`resolveTradingTls`,
-  `apps/server/src/trading-tls.ts:10`, read at `apps/server/src/boot.ts:917` and `:2443`): the
+  `apps/server/src/trading-tls.ts`, called by `startTradingListener` in
+  `apps/server/src/boot-listener.ts` and for `secureCookies` in `apps/server/src/boot.ts`): the
   certificate and key named in `WAITRON_TLS_CERT_FILE` and `WAITRON_TLS_KEY_FILE`
   (`apps/server/src/config.ts:425`), else the box's own certificate in its state folder
   (`mintedBoxLeaf`, `apps/server/src/box-secrets.ts:70`); with neither, plain HTTP. Whether a
