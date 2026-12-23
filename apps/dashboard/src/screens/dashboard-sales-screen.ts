@@ -827,7 +827,6 @@ export class SalesScreen extends LitElement {
         ${renderOverpaidBills(period.overpaid)} ${this.#renderVat(period.vat)}
         <h2>${t("sales.top_sellers_title")}</h2>
         ${renderTopSellers(period.topSellers, this.#topSellerLabels())}
-        <p class="muted" data-test="period-note">${t("sales.period_note")}</p>
       </div>
     `;
   }

@@ -666,7 +666,6 @@ describe("dashboard-sales-screen", () => {
       variant0.querySelector<HTMLElement>('[part="seller-context"]')!.offsetWidth,
     ).toBeLessThanOrEqual(1);
 
-    // No per-day note in single-day mode.
     expect(root.querySelector("[data-test=period-note]")).toBeNull();
   });
 
@@ -1052,6 +1051,7 @@ describe("dashboard-sales-screen", () => {
   });
 
   it("switches to a period roll-up when `to` is a later date, calling getSalesPeriod(from, to)", async () => {
+    setLocale("es-ES");
     const api = stubApi();
     const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
     await flush(el);
@@ -1063,12 +1063,11 @@ describe("dashboard-sales-screen", () => {
       "2030-06-15",
     );
     const root = el.shadowRoot!;
-    // Period mode: VAT + top sellers + the per-day note, and NO tender table.
     expect(root.querySelector("[data-test=vat-table]")).not.toBeNull();
     expect(root.querySelector("[data-test=vat-gross-total]")!.textContent).toContain(
       "1210,00\u00a0€",
     );
-    expect(root.querySelector("[data-test=period-note]")).not.toBeNull();
+    expect(root.querySelector("[data-test=period-note]")).toBeNull();
     expect(root.querySelector("[data-test=tender-table]")).toBeNull();
     expect(root.querySelector("[data-test=top-sellers-table]")).not.toBeNull();
     const names = [
@@ -1078,6 +1077,7 @@ describe("dashboard-sales-screen", () => {
   });
 
   it("switches to a period roll-up when `from` is an earlier date", async () => {
+    setLocale("es-ES");
     const api = stubApi();
     const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
     await flush(el);

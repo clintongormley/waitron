@@ -15,7 +15,6 @@ export function resetConfirmation({
   reset,
   boxPage = false,
   beforeInput,
-  afterInput,
 }: {
   t: (key: keyof typeof RESET_BOX.en) => string;
   word: string;
@@ -26,7 +25,6 @@ export function resetConfirmation({
   reset: () => void;
   boxPage?: boolean;
   beforeInput?: unknown;
-  afterInput?: unknown;
 }) {
   const expected = t("servers.self_reset_word");
   const label = t("servers.self_reset_confirm").replace("{word}", expected);
@@ -52,7 +50,6 @@ export function resetConfirmation({
         if (!busy) stop();
       }}
     ></wt-input>
-    ${afterInput}
     <wt-form-actions slot="footer" .error=${error}>
       <wt-button slot="cancel" variant="secondary" autofocus ?disabled=${busy} @click=${stop}
         >${t("servers.handover_stop")}</wt-button

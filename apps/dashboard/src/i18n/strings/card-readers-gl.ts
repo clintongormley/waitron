@@ -12,10 +12,9 @@ export const galicianCardReaders = {
   "payments.add_reader": "Engade un lector de tarxetas",
   "payments.choose_provider": "Escolle un provedor de pagamentos con tarxeta",
   "payments.readers_empty": "Aínda non hai lectores de tarxetas.",
-  "payments.readers_empty_hint": "Preme «Engade un lector de tarxetas» para emparellar o primeiro.",
   "payments.connect_provider_title": "Conecta primeiro o teu provedor de pagamentos con tarxeta",
   "payments.connect_provider_body":
-    "Os lectores permiten cobrar con tarxeta no punto de venda. Conecta a túa conta de SumUp ou Stripe e volve aquí para engadir os lectores.",
+    "Conecta a túa conta de SumUp ou Stripe e volve aquí para engadir os lectores.",
   "payments.connect_provider": "Conecta un provedor de pagamentos con tarxeta",
   "payments.reader_retained":
     "Eliminado ou desactivado. Ao engadilo, recupéranse o nome e a opción de impresión do xustificante.",
@@ -66,7 +65,6 @@ export const galicianCardReaders = {
   "payments.already_added": "Xa está en Waitron",
   "payments.reader_not_in_waitron": "aínda non está en Waitron",
   "payments.reader_serial": "n.º de serie {serial}",
-  "payments.pair_hint": "Non aparece na lista? Preme «Emparella un lector novo».",
   "payments.pair_new": "Emparella un lector novo",
   "payments.name_required": "O lector non ten nome.",
   "payments.connection": "Conexión",
@@ -98,8 +96,6 @@ export const galicianCardReaders = {
   "payments.reader_pairing_processing": "Emparellando…",
   "payments.reader_holder": "Lévao",
   "other_card_machines.heading": "Outros datáfonos",
-  "other_card_machines.intro":
-    "Datáfonos que non se conectan a Waitron. O persoal rexistra os pagamentos á man no punto de venda.",
   "other_card_machines.load_failed": "Non se puideron cargar os outros datáfonos.",
   "other_card_machines.empty": "Aínda non hai outros datáfonos.",
   "other_card_machines.new_machine": "Novo datáfono",

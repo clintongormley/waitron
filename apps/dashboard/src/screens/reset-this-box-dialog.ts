@@ -37,9 +37,6 @@ export class ResetThisBoxDialog extends LitElement {
       a {
         color: var(--wt-color-primary-text);
       }
-      .note {
-        color: var(--wt-color-text-muted);
-      }
     `,
   ];
 
@@ -143,7 +140,6 @@ export class ResetThisBoxDialog extends LitElement {
                     <a href="/backup">${t("nav.backup")}</a>.
                   </p>`
                 : nothing,
-              afterInput: html`<p class="note">${t("servers.self_reset_sign_in")}</p>`,
             })
       }
     </wt-dialog>`;

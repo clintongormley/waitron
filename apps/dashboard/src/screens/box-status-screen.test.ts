@@ -785,7 +785,7 @@ describe("dashboard-box-status-screen", () => {
           "only after a new backup succeeds, or before a backup that is short of room",
         );
         expect(guidance).toContain("cannot free a full disk now");
-        expect(guidance).toContain("Leave without changes to stop");
+        expect(guidance).not.toContain("Leave without changes to stop");
         expect(guidance).toContain("database, backup encryption key and saved backups");
         expect(guidance).not.toMatch(/installer|installed|support/i);
       } else {
@@ -793,7 +793,7 @@ describe("dashboard-box-status-screen", () => {
         expect(guidance).toContain("solo se borran después de guardar una nueva");
         expect(guidance).toContain("o antes de una copia si falta sitio");
         expect(guidance).toContain("no libera espacio de inmediato en un disco lleno");
-        expect(guidance).toContain("Sal sin hacer cambios para parar");
+        expect(guidance).not.toContain("Sal sin hacer cambios para parar");
         expect(guidance).toContain(
           "Conserva la base de datos, la clave de cifrado de copias y las copias guardadas",
         );

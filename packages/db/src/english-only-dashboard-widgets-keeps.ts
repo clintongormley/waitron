@@ -128,7 +128,7 @@ export const DASHBOARD_WIDGET_KEEPS = {
   "apps/dashboard/src/widgets/receipt-language.test.ts": { reason: DASHBOARD_WORDING, findings: 2 },
   "apps/dashboard/src/widgets/recovery-pack-dialog.test.ts": {
     reason: DASHBOARD_WORDING,
-    findings: 14,
+    findings: 13,
   },
   "apps/dashboard/src/widgets/section-add-products.test.ts": {
     reason: "checks translated labels and accented names in search or sorting",

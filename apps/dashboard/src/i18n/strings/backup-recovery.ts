@@ -27,8 +27,7 @@ export const catalanBackupRecovery = {
   "master_key_shown.print_failed": "El navegador ha blocat la impressió.",
   "master_key_shown.continue": "Continua",
   "backup_check.heading": "Comprova una còpia de seguretat",
-  "backup_check.intro":
-    "Escriu la clau mestra per comprovar la còpia més recent. No es restaura res.",
+  "backup_check.intro": "No es restaura res.",
   "backup_check.submit": "Comprova la còpia",
   "backup_check.working": "S’està comprovant la còpia…",
   "backup_check.success": "La còpia del {date} s’obre amb la clau mestra.",
@@ -46,8 +45,6 @@ export const catalanBackupRecovery = {
     "S’ha desat la clau de les còpies número {number}, però el servidor no ha pogut confirmar que les còpies la facin servir.",
   "master_key_refusal.no_master_key": "Aquest local encara no té cap clau mestra.",
   "recovery_pack_dialog.heading": "Imprimeix el paquet de recuperació",
-  "recovery_pack_dialog.intro":
-    "Escriu la clau mestra per imprimir una còpia nova del paquet de recuperació.",
   "recovery_pack_dialog.make": "Imprimeix el paquet de recuperació",
   "recovery_pack_dialog.limited":
     "Hi ha massa sol·licituds de recuperació en curs o rebudes fa poc.",
@@ -163,8 +160,7 @@ export const valencianBackupRecovery = {
     "El servidor ha adoptat la clau mestra nova, però les còpies encara fan servir la clau de les còpies antiga.",
   "master_key_shown.print": "Imprimix",
   "master_key_shown.copy_failed": "No s’ha pogut copiar.",
-  "backup_check.intro":
-    "Escriu la clau mestra per a comprovar la còpia més recent. No es restaura res.",
+  "backup_check.intro": "No es restaura res.",
   "backup_check.success": "La còpia del {date} s’obri amb la clau mestra.",
   "backup_check.older_key": "La còpia més recent necessita la clau mestra amb data {keyName}.",
   "backup_check.wrong_key": "La còpia no s’ha obert amb esta clau mestra.",
@@ -176,8 +172,6 @@ export const valencianBackupRecovery = {
     "S’ha guardat la clau de les còpies número {number}, però el servidor no ha pogut confirmar que les còpies la facen servir.",
   "master_key_refusal.no_master_key": "Este local encara no té cap clau mestra.",
   "recovery_pack_dialog.heading": "Imprimix el paquet de recuperació",
-  "recovery_pack_dialog.intro":
-    "Escriu la clau mestra per a imprimir una còpia nova del paquet de recuperació.",
   "recovery_pack_dialog.make": "Imprimix el paquet de recuperació",
   "recovery_pack_dialog.lost_new_key":
     "La clau mestra nova no ha arribat a este navegador. El servidor ha conservat la clau actual.",

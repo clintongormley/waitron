@@ -21,7 +21,6 @@ export const galicianServers = {
   ...RESET_BOX.gl,
   "servers.handover_sent":
     "Enviouse a solicitude. Pechar esta xanela non a cancela. Comproba o progreso antes de iniciar outro traspaso.",
-  "servers.intro": "Os servidores que fan funcionar este local.",
   "servers.server": "Servidor",
   "servers.actions": "Accións",
   "servers.loading": "Cargando os servidores…",
@@ -78,8 +77,6 @@ export const galicianServers = {
   "servers.abandon_confirm":
     "Deixa de agardar polos seus rexistros de facturación e as horas traballadas",
   "servers.self_reset_export": "Exporta primeiro a configuración desde",
-  "servers.self_reset_sign_in":
-    "Se se che pide, volve iniciar sesión para autorizar o restablecemento.",
   "servers.self_reset_pending": "Xa hai un restablecemento en curso.",
   "servers.reset_spare": "Borra e retira",
   "servers.reset_asked":

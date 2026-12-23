@@ -117,7 +117,7 @@ describe("Card readers tools", () => {
     expect(style.fontWeight).toBe(getComputedStyle(probe).fontWeight);
     probe.remove();
     expect(box.querySelector("p")?.textContent?.trim()).toBe(
-      "Card readers take card payments at the till. Connect your SumUp or Stripe account, then come back here to add your readers.",
+      "Connect your SumUp or Stripe account, then come back here to add your readers.",
     );
     const connect = box.querySelector<HTMLElement>("[data-test=connect-provider]")!;
     expect(connect.getAttribute("variant")).toBe("primary");
@@ -361,7 +361,7 @@ describe("Card readers tools", () => {
       ),
     );
     const hint = table.querySelector("[slot=empty-action]");
-    expect(hint?.textContent?.trim()).toBe("Press Add a card reader to pair your first one.");
+    expect(hint).toBeNull();
     expect(root.querySelector("[data-test=card-provider-needed]")).toBeNull();
     expect(root.querySelector("[data-test=connect-provider]")).toBeNull();
   });

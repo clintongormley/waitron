@@ -25,7 +25,6 @@ import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
-import { switchHintStyles, switchWithHint } from "../widgets/switch-hint.js";
 
 import { FirstListRead } from "../widgets/first-list-read.js";
 import { settingsCard, settingsCardStyles } from "../widgets/settings-card.js";
@@ -41,7 +40,6 @@ export class VenuePaymentsPanel extends LitElement {
   static override styles = [
     baseStyles,
     settingsCardStyles,
-    switchHintStyles,
     dashboardReadNoticeStyles,
     FirstListRead.styles,
     fieldFeedbackStyles,
@@ -256,20 +254,6 @@ export class VenuePaymentsPanel extends LitElement {
       : nothing;
   }
 
-  private renderSwitch(label: string, hint: string) {
-    return switchWithHint(
-      html`<wt-switch
-        name="tipsEnabled"
-        label=${label}
-        description=${hint}
-        .checked=${this.draft!.tipsEnabled}
-        ?disabled=${this.saving}
-        @wt-change=${(event: CustomEvent<{ checked: boolean }>) => this.#change({ ...this.draft!, tipsEnabled: event.detail.checked })}
-      ></wt-switch>`,
-      hint,
-    );
-  }
-
   private renderRates(draft: TipsDraft) {
     const error = this.fieldError;
     return html`<div
@@ -349,7 +333,13 @@ export class VenuePaymentsPanel extends LitElement {
             action: nothing,
             editing: this.dirty,
             body: html`<div class="body">
-              ${this.renderSwitch(t("venue_settings.tips_label"), t("venue_settings.tips_hint"))}
+              <wt-switch
+                name="tipsEnabled"
+                label=${t("venue_settings.tips_label")}
+                .checked=${this.draft.tipsEnabled}
+                ?disabled=${this.saving}
+                @wt-change=${(event: CustomEvent<{ checked: boolean }>) => this.#change({ ...this.draft!, tipsEnabled: event.detail.checked })}
+              ></wt-switch>
               ${this.draft.tipsEnabled ? this.renderRates(this.draft) : nothing}
               ${this.renderActions()}
             </div>`,

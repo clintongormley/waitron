@@ -796,8 +796,7 @@ export const en = {
   "folders.close_named": "Close {name}",
 
   "nav.cloud": "Cloud services",
-  "cloud.intro":
-    "Connect this venue to your Waitron Cloud account. After restoring a backup, connect the venue again.",
+  "cloud.intro": "After restoring a backup, connect the venue again.",
   "cloud.replacement_intro": "Reconnect this restored test box to its existing Cloud venue.",
   "cloud.replacement_request": "Request reconnection",
   "cloud.replacement_reissue": "Get a fresh reconnection request",
@@ -1166,8 +1165,7 @@ export const en = {
   "content_languages.title": "Translations",
   "content_languages.load_error": "Languages could not be loaded.",
   "content_languages.retry": "Try again",
-  "content_languages.help":
-    "The names customers see, in each language you offer. A blank name shows in {main}, your main language.",
+  "content_languages.help": "A blank name shows in {main}, your main language.",
   "content_languages.default": "Main language",
   "content_languages.enabled": "Enabled languages",
   "content_languages.inherits": "Blank names use {language}",
@@ -1316,7 +1314,6 @@ export const en = {
   "delete.deleted": "deleted",
   "action.add": "Add",
   "printers.add_agent": "Add an agent",
-  "printers.agents_intro": "Print agents connect Waitron to your printers.",
   "printers.agents_help":
     "A print agent sends print jobs from Waitron to your printers. The main box and any spare box already have one, so most venues never add one. Add one only if a printer is connected to another computer or tablet. A USB or Bluetooth printer uses the agent on the computer or tablet it connects to. Any agent can reach a network receipt printer. An office printer uses the agent you picked when you added it.",
   "printers.agent_runs_on": "Runs on",
@@ -1392,7 +1389,6 @@ export const en = {
   "printers.details_help":
     "Choose Edit to change the printer’s name, paper settings, cash drawer or portability. For a network printer, you can also change its address. Use Calibrate printer to measure the paper or test the drawer.",
   "printers.connection_direct": "Direct (no agent)",
-  "printers.jobs_limit": "Tickets and receipts waiting to print, and recent ones.",
   "printers.move_one": "Print on another printer",
   "printers.move_print": "Print",
   "printers.move_stuck_one": "1 {printouts} is stuck on {printer}.",
@@ -1440,10 +1436,7 @@ export const en = {
   "printers.purpose_still_looking": "Still looking…",
   "printers.purpose_receipts": "Receipts and payment slips",
   "printers.purpose_kitchen": "Kitchen tickets",
-  "printers.purpose_profiles_hint": "On the tills you choose.",
   "printers.used_by_stations": "Prep stations",
-  "printers.purpose_kitchen_hint": "For the prep stations you choose.",
-  "printers.purpose_calibration": "Next: calibrate it, which prints a test page.",
   "printers.probe_title": "Add one by its network address",
   "printers.probe_host": "IP address",
   "printers.probe_host_invalid": "Enter an IPv4 or IPv6 address without a URL, port or zone suffix",
@@ -1479,7 +1472,6 @@ export const en = {
   "printers.preview_graphics_omitted": "Some images could not be shown.",
   "printers.preview_incomplete": "Some content could not be previewed.",
   "printers.preview_empty": "This job has no printable content.",
-  "printers.discovery_hint": "Printers Waitron found on your network or over USB or Bluetooth.",
   "printers.bluetooth_unavailable": "{agent}: {reason}",
   "printers.bluetooth_unavailable.no_controller": "No Bluetooth adapter found.",
   "printers.bluetooth_unavailable.not_enabled": "Bluetooth not enabled.",
@@ -1734,14 +1726,12 @@ export const en = {
   "venue_settings.card.business_day": "Business day",
   "venue_settings.card.defaults": "New products",
   "venue_settings.takeaway_vat_note": "Each new product starts with this rate.",
-  "venue_details.business_intro": "Invoices and tax records carry these details.",
   "venue_details.business_help":
     "Change the legal name only after registering it with the tax agency. Invoices already issued keep their details.",
   "venue_details.business_guide": "Business details on invoices",
   "venue_settings.card.privacy": "Privacy",
   "venue_settings.card.payments": "Payments",
   "venue_settings.tips_label": "Offer tips at the till",
-  "venue_settings.tips_hint": "Staff can add a tip when taking a payment at the till.",
   "venue_settings.tip_rates_label": "Suggested tips",
   "venue_settings.tip_rate": "Suggested tip {number}",
   "venue_settings.tip_rate_invalid":
@@ -1810,7 +1800,6 @@ export const en = {
   "nav.servers": "Servers",
   "nav.email_inbox": "Email inbox",
   "demo_printer.title": "Demo printer",
-  "demo_printer.explanation": "Printed receipts, station tickets and drawer openings appear here.",
   "demo_printer.refresh": "Refresh printed jobs",
   "demo_printer.empty": "Nothing has printed yet.",
   "demo_printer.load_failed": "Printed jobs could not be loaded.",
@@ -2015,7 +2004,6 @@ export const en = {
   "fresh_sign_in.no_way_in": "Your account has no password or passkey.",
   "fresh_sign_in.profile_failed": "Your sign-in details could not be loaded.",
   "recovery_pack_dialog.heading": "Print the recovery pack",
-  "recovery_pack_dialog.intro": "Type your master key to print a new copy of the recovery pack.",
   "recovery_pack_dialog.make": "Print the recovery pack",
   "recovery_pack_dialog.limited":
     "Too many recovery requests are running or have arrived recently.",
@@ -2059,7 +2047,7 @@ export const en = {
   "recovery_pack.backup_key_old_master_key":
     "Backups still use a backup key from the old master key.",
   "backup_check.heading": "Check a backup",
-  "backup_check.intro": "Type the master key to check the newest backup. Nothing is restored.",
+  "backup_check.intro": "Nothing is restored.",
   "backup_check.submit": "Check the backup",
   "backup_check.working": "Checking the backup…",
   "backup_check.success": "The backup made on {date} opens with the master key.",
@@ -2116,7 +2104,6 @@ export const en = {
   "profile.passkey_last_used": "Last used {time}",
   "profile.passkey_never_used": "Never used",
   "profile.data_copy": "Copy of your data",
-  "profile.data_copy_hint": "A ZIP file with your data and what it is used for.",
   "profile.data_copy_download": "Download a copy of your data",
   "profile.data_copy_busy": "Preparing…",
   "profile.data_copy_help_label": "What the copy holds",
@@ -2124,7 +2111,6 @@ export const en = {
     "Your profile and sign-in details, plus any work records kept here and some actions you took or approved. A README.txt explains the files and your rights.",
   "profile.data_copy_help_guide": "More about your data",
   "account.offer_passkey": "Set up a passkey?",
-  "account.passkey_optional": "A passkey lets you log in using your device or security key.",
   "account.skip_passkey": "Skip for now",
   "login.heading": "Please log in to continue",
   "login.google_heading": "Log in with Google",
@@ -2150,8 +2136,6 @@ export const en = {
   "login.reload": "Reload",
   "login.powered_by": "Powered by",
   "login.or": "or",
-  "login.google_hint": "Use a Google account you have already linked in your profile.",
-  "login.passkey_hint": "Use a passkey saved on this device or another nearby device.",
   "login.passkey_unknown": "This passkey is no longer registered with Waitron.",
   "login.passkey_forgotten":
     "This passkey is no longer registered with Waitron, so this browser has been asked to remove it.",
@@ -2233,8 +2217,6 @@ export const en = {
   "products.settings_load_error": "Menu settings could not be loaded.",
   "units.title": "Units",
   "units.link_unavailable": "This unit is no longer available.",
-  "units.description":
-    "The units you sell by weight, volume or portion. A product without one is sold each.",
   "units.help_label": "About units",
   "units.help":
     "Click a row to edit the unit. Open Products to move the products that use it before you delete it.",
@@ -2247,7 +2229,6 @@ export const en = {
   "units.staff_abbreviation_required": "Enter the staff abbreviation.",
   "units.abbreviation": "Abbreviation",
   "units.for_staff": "For staff",
-  "units.for_staff_hint": "Shown on the till and the dashboard.",
   "units.for_guests": "On receipts and the guest menu",
   "units.for_guests_hint": "Leave a language empty to use the staff name.",
   "units.selling": "Selling",
@@ -2374,8 +2355,6 @@ export const en = {
   "courses.help_label": "Set up courses",
   "courses.help_guide": "Courses guide",
   "courses.help": "Name courses and put them in serving order.",
-  "courses.description":
-    "The order dishes are served in, and which courses wait at a table until a waiter sends them.",
   "courses.when_at_table": "When ordered at a table",
   "courses.products": "Products",
   "courses.product_count": "{count} products",
@@ -2543,8 +2522,6 @@ export const en = {
   "printers.delete_agent_heading": "Delete {name}?",
   "printers.delete_agent_hint":
     "Printers reached only through this agent cannot print until you add it again. They stay listed. Adding this same agent again may print queued jobs.",
-  "printers.agent_setup_hint":
-    "Use a separate print agent to reach printers connected to another computer.",
   "printers.title": "Printers",
   "printers.agents_title": "Print agents",
   "printers.agents_tab": "Print agents",
@@ -2568,8 +2545,6 @@ export const en = {
   "printers.join_match_prompt": "Tap the number the print agent is showing.",
   "printers.join_choice_label": "Number {number}",
   "printers.list_title": "Printers",
-  "printers.list_lead":
-    "The printers your tills and prep stations print on, and whether each one is working.",
   "printers.list_last_printed": "Last printed",
   "printers.list_prints": "Prints",
   "printers.list_reached_through": "Reached through",
@@ -2711,10 +2686,7 @@ export const en = {
   "equipment_profiles.reader_paired": "{name} is paired",
   "equipment_profiles.reader_heading": "Which device profiles take card payments on it?",
   "equipment_profiles.printer_heading": "Which device profiles can use it?",
-  "equipment_profiles.receipt": "For receipts and payment slips.",
-  "equipment_profiles.office": "For invoices.",
   "equipment_profiles.reader_unavailable": "Card payments are off in this profile",
-  "equipment_profiles.reader_later": "You can change this later in Device profiles.",
   "equipment_profiles.add_another_reader": "Add another reader",
   "equipment_profiles.empty": "No device profiles available.",
   "equipment_profiles.leave": "Leave unassigned",
@@ -2867,7 +2839,6 @@ export const en = {
   ...RESET_BOX.en,
   "servers.handover_sent":
     "The request has been sent. Closing this window does not cancel it. Check progress before starting another handover.",
-  "servers.intro": "The boxes that run this venue.",
   "servers.server": "Box",
   "servers.actions": "Actions",
   "servers.loading": "Loading boxes…",
@@ -2918,7 +2889,6 @@ export const en = {
     "Choose this only if the old main box will not be switched on again with its data, for example because it has been wiped. The last handover stops waiting for its invoice records and working hours. Any it recorded after the copy this main box started from stay only on it; switched on again before you remove it, it still sends them. After a planned handover there are none: the copy was taken after it stopped selling.",
   "servers.abandon_confirm": "Stop waiting for its invoice records and working hours",
   "servers.self_reset_export": "Export your configuration first from",
-  "servers.self_reset_sign_in": "Sign in again if asked to authorise the reset.",
   "servers.self_reset_pending": "A reset is already in progress.",
   "servers.reset_spare": "Wipe and remove",
   "servers.reset_asked":
@@ -3075,9 +3045,6 @@ export const en = {
   "backup.destination.label": "Backup folder",
   "backup.destination.folder_help":
     "Enter a full path. Copies saved on this box’s disk are lost if that disk fails.",
-  "backup.destination.bucket_help":
-    "Keep a copy off the box. Enter the bucket name, region, access key ID and secret access key from your S3 provider. Add an endpoint or a folder inside the storage if needed.",
-  "backup.destination.cloud_help": "Uses this box’s Waitron Cloud connection.",
   "backup.destination.bucket": "Off-box storage",
   "backup.destination.bucket_none": "None",
   "backup.destination.nothing_chosen": "Choose a backup destination.",
@@ -3667,8 +3634,6 @@ export const en = {
   "sales.quantity": "Qty",
   "sales.total": "Total",
   "sales.empty_sellers": "No sales in this range.",
-  "sales.period_note":
-    "Per-cash-register tender detail is available for a single day only. Pick one day to see the cash-up.",
   "sales.categories_at_time_of_sale": "Categories at time of sale",
   "sales.categories_current": "Current categories",
   "sales.categories_mode": "Show categories",
@@ -3736,14 +3701,6 @@ export const en = {
   "device_profiles.purpose.waiter": "Waiter's phone or tablet",
   "device_profiles.purpose.station": "Kitchen station screen",
   "device_profiles.purpose.pass": "Pass screen",
-  "device_profiles.purpose_detail.counter":
-    "A fixed till at the bar or counter. Takes orders, cash and cards, prints receipts, opens the drawer.",
-  "device_profiles.purpose_detail.waiter":
-    "Carried around the floor. Takes orders at the table and payment by card.",
-  "device_profiles.purpose_detail.station":
-    "A screen at a cooking station. Shows that station's dishes to mark ready.",
-  "device_profiles.purpose_detail.pass":
-    "A screen at the pass. Shows every station's dishes to fire and send out.",
   "device_profiles.purpose_note":
     "You can't change this later. To make a kitchen version of a till profile, add a new one.",
   "device_profiles.purpose_next": "Next",
@@ -3810,8 +3767,6 @@ export const en = {
   "device_profiles.capability.close-deferred": "Closes bills as deferred payments",
   "device_profiles.printers_loading": "Loading printers…",
   "device_profiles.kitchen_question": "Which screen it shows",
-  "device_profiles.kitchen_hint.station":
-    "Shows the dishes for its stations; cooks mark them ready.",
   "device_profiles.kitchen_action.move": "Moves dishes to another station",
   "device_profiles.scope_no_kitchen_screen": "No screen",
   "device_profiles.kitchen_choice.station": "Station",
@@ -3836,7 +3791,7 @@ export const en = {
   "device_profiles.printer_default": "Default",
   "device_profiles.printer_make_default": "Make default",
   "device_profiles.printer_jobs_hint":
-    "Tick what each printer does for this till. Where two printers do the same job, the till uses the one marked Default and offers the other.",
+    "Where two printers do the same job, the till uses the one marked Default and offers the other.",
   "device_profiles.printer_invoice_only": "Invoices only",
   "device_profiles.err_printer_default_not_listed":
     "The default printer is not assigned to this job.",
@@ -3871,8 +3826,7 @@ export const en = {
   "device_profiles.till.pass_requires_ready": "Also needs Marks dishes ready.",
   "device_profiles.till.kitchen_question": "Which kitchen screen can this till open?",
   "device_profiles.till.kitchen_none": "None",
-  "device_profiles.till.kitchen_hint.station":
-    "Shows dishes for its stations. In service, it opens on a handheld.",
+  "device_profiles.till.kitchen_hint.station": "In service, it opens on a handheld.",
   "device_profiles.till.kitchen_hint.pass_monitor": "Shows the pass without Fire or Ready.",
   "device_profiles.till.stored_pass_actions": "Pass actions are still switched on.",
   "device_profiles.till.stored_opening": "The saved opening screen is unavailable.",
@@ -3983,10 +3937,9 @@ export const en = {
   "payments.add_reader": "Add a card reader",
   "payments.choose_provider": "Choose a card provider",
   "payments.readers_empty": "No card readers yet.",
-  "payments.readers_empty_hint": "Press Add a card reader to pair your first one.",
   "payments.connect_provider_title": "Connect your card provider first",
   "payments.connect_provider_body":
-    "Card readers take card payments at the till. Connect your SumUp or Stripe account, then come back here to add your readers.",
+    "Connect your SumUp or Stripe account, then come back here to add your readers.",
   "payments.connect_provider": "Connect a card provider",
   "payments.reader_unavailable": "Unavailable",
   "payments.reader_unpaired": "Unpaired",
@@ -4041,7 +3994,6 @@ export const en = {
   "payments.already_added": "Already in Waitron",
   "payments.reader_not_in_waitron": "not in Waitron yet",
   "payments.reader_serial": "serial {serial}",
-  "payments.pair_hint": "Not listed? Press Pair a new reader.",
   "payments.pair_new": "Pair a new reader",
   "payments.name_required": "The reader has no name.",
   "payments.connection": "Connection",
@@ -4120,7 +4072,6 @@ export const en = {
   "payments.abandoned.load_failed": "Abandoned-order refunds could not be loaded.",
   "payments.bill.refresh": "Refresh list",
   "payments.held.heading": "Held: paid out at a different amount",
-  "payments.held.intro": "Review these payments and record how you resolved each one.",
   "payments.held.amounts": "Charged {amount} · {provider} paid out {providerAmount}",
   "payments.held.record": "Record outcome",
   "payments.held.dialog_heading": "Record what was done",
@@ -4189,8 +4140,6 @@ export const en = {
   "payments.bill.completed": "Refund completed. The bill has been updated.",
   "payments.bill.failed": "Refund not made. The bill has been updated.",
   "other_card_machines.heading": "Other card machines",
-  "other_card_machines.intro":
-    "Card machines that don't connect to Waitron. Staff record their payments by hand at the till.",
   "other_card_machines.load_failed": "Other card machines could not be loaded.",
   "other_card_machines.empty": "No other card machines yet.",
   "other_card_machines.new_machine": "New machine",
@@ -4583,7 +4532,6 @@ export const en = {
   "customer_menu.print_qr": "Print QR code",
   "customer_menu.embed": "Embed code",
   "customer_menu.embed_summary": "Show this menu inside your own website.",
-  "customer_menu.embed_hint": "Paste this into your website where the menu should appear.",
   "customer_menu.copy_embed": "Copy code",
   "customer_menu.offline": "Customers cannot open this menu while it is offline.",
   "customer_menu.share_on_save": "The link and QR code change when you save.",
@@ -4863,8 +4811,7 @@ export const en = {
     "Version {number} of {menu} goes live at the date and time you choose, on the venue's clock ({zone}).",
   "menu_publications.move_action": "Change time",
   "add_to_menus.heading": "Add {name} to menus",
-  "add_to_menus.intro":
-    "{name} is saved. Choose where it goes on your menus, or skip this and add it later from Menus.",
+  "add_to_menus.intro": "{name} is saved.",
   "add_to_menus.top_level": "Top level",
   "add_to_menus.place_top_level": "Top level of {menu}",
   "add_to_menus.shared": "Also on {menus}",
@@ -4934,10 +4881,6 @@ export const en = {
   "equipment.nfc_sticker_dialog": "NFC sticker…",
   "equipment.qr_label_title": "QR label: {name}",
   "equipment.nfc_sticker_title": "NFC sticker: {name}",
-  "equipment.label_hint_printer":
-    "Stick it on the printer. Scanning it on a device picks the printer up.",
-  "equipment.label_hint_reader":
-    "Stick it on the card reader. Scanning it on a device picks the card reader up.",
   "equipment.label_qr_alt": "QR code to scan with a device",
   "equipment.print": "Print",
   "equipment.print_here": "This computer’s printer",
@@ -5051,14 +4994,12 @@ export const en = {
   "appearance.shows_tills": "Tills and handhelds",
   "appearance.shows_stations": "Station screens",
   "appearance.shows_print": "Receipts and invoices: the logo",
-  "appearance.screen_choice": "Each screen chooses Light, Dark or Device itself.",
   "appearance.customer_menus": "Customer menus have their own style.",
   "appearance.customer_menu_steps": "Open a menu on {menus}, go to Customer menu and choose Style.",
   "appearance.editing_in_use":
     "Theme in use: {name}. Saving changes every screen and updates the logo on the next receipt unless the department uses its own.",
   "appearance.editing_not_in_use": "Not in use. Saving changes no screen until you use it.",
   "appearance.preview": "Preview",
-  "appearance.preview_hint": "Every screen shows one of these, by its own Light or dark setting.",
   "appearance.preview_light": "Light screens",
   "appearance.preview_dark": "Dark screens",
   "appearance.use_waitron": "Use Waitron's look",
@@ -5502,7 +5443,7 @@ export const en = {
   "box_status.restart_help": "Use it when an alert says to. Tills stop selling until it is back.",
   "box_status.restart_help_guide": "More about restarting the box",
   "box_status.fillers":
-    "Choose how many archives to keep on Backups. Older archives are removed only after a new backup succeeds, or before a backup that is short of room; this cannot free a full disk now. Leave without changes to stop. Keep your database, backup encryption key and saved backups.",
+    "Choose how many archives to keep on Backups. Older archives are removed only after a new backup succeeds, or before a backup that is short of room; this cannot free a full disk now. Keep your database, backup encryption key and saved backups.",
   "box_status.checks_unavailable":
     "Some checks could not be made, so this page may not show every problem.",
   "box_status.other_alerts": "{count} other alerts",
@@ -6237,8 +6178,7 @@ export const es: Record<StringKey, string> = {
   "folders.close_named": "Cerrar {name}",
 
   "nav.cloud": "Servicios Cloud",
-  "cloud.intro":
-    "Conecta este local con tu cuenta de Waitron Cloud. Después de restaurar una copia, vuelve a conectarlo.",
+  "cloud.intro": "Después de restaurar una copia, vuelve a conectar el local.",
   "cloud.replacement_intro":
     "Vuelve a conectar este servidor de prueba restaurado con su local existente en Cloud.",
   "cloud.replacement_request": "Solicitar reconexión",
@@ -6622,8 +6562,7 @@ export const es: Record<StringKey, string> = {
   "content_languages.title": "Traducciones",
   "content_languages.load_error": "No se pudieron cargar los idiomas.",
   "content_languages.retry": "Reintentar",
-  "content_languages.help":
-    "Los nombres que ven los clientes en cada idioma que ofreces. Los nombres en blanco se muestran en {main}, tu idioma principal.",
+  "content_languages.help": "Los nombres en blanco se muestran en {main}, tu idioma principal.",
   "content_languages.default": "Idioma principal",
   "content_languages.enabled": "Idiomas disponibles",
   "content_languages.inherits": "Los nombres en blanco usan {language}",
@@ -6774,7 +6713,6 @@ export const es: Record<StringKey, string> = {
   "delete.deleted": "eliminado",
   "action.add": "Añadir",
   "printers.add_agent": "Añadir un agente",
-  "printers.agents_intro": "Los agentes de impresión conectan Waitron con tus impresoras.",
   "printers.agents_help":
     "Un agente de impresión lleva los trabajos de impresión de Waitron a tus impresoras. El servidor principal y el de reserva ya tienen uno, así que la mayoría de los locales nunca añaden ninguno. Añade uno solo si conectas una impresora a otro ordenador o tableta. Una impresora USB o Bluetooth usa el agente del ordenador o la tableta donde está conectada. Cualquier agente puede usar una impresora de tickets en red. Una impresora de oficina usa el agente que elegiste al añadirla.",
   "printers.agent_runs_on": "Se ejecuta en",
@@ -6851,7 +6789,6 @@ export const es: Record<StringKey, string> = {
   "printers.details_help":
     "Elige Editar para cambiar el nombre, el papel, el cajón o la portabilidad de la impresora. Si es de red, también puedes cambiar su dirección. Elige Calibrar impresora para medir el papel o probar el cajón.",
   "printers.connection_direct": "Directa (sin agente)",
-  "printers.jobs_limit": "Comandas y tickets pendientes de imprimir y los más recientes.",
   "printers.move_one": "Imprimir en otra impresora",
   "printers.move_print": "Imprimir",
   "printers.move_stuck_one": "Hay 1 {printouts} en {printer}.",
@@ -6900,10 +6837,7 @@ export const es: Record<StringKey, string> = {
   "printers.purpose_still_looking": "Sigue buscando…",
   "printers.purpose_receipts": "Tickets y justificantes de pago",
   "printers.purpose_kitchen": "Comandas de cocina",
-  "printers.purpose_profiles_hint": "En las cajas que elijas.",
   "printers.used_by_stations": "Estaciones de preparación",
-  "printers.purpose_kitchen_hint": "Para las estaciones de preparación que elijas.",
-  "printers.purpose_calibration": "Después, calibra la impresora con una página de prueba.",
   "printers.probe_title": "Añadir una por su dirección de red",
   "printers.probe_host": "Dirección IP",
   "printers.probe_host_invalid":
@@ -6941,8 +6875,6 @@ export const es: Record<StringKey, string> = {
   "printers.preview_graphics_omitted": "No se han podido mostrar algunas imágenes.",
   "printers.preview_incomplete": "No se ha podido mostrar parte del contenido.",
   "printers.preview_empty": "Este trabajo no contiene contenido imprimible.",
-  "printers.discovery_hint":
-    "Impresoras que Waitron ha encontrado en tu red o por USB o Bluetooth.",
   "printers.bluetooth_unavailable": "{agent}: {reason}",
   "printers.bluetooth_unavailable.no_controller": "No se ha encontrado ningún adaptador Bluetooth.",
   "printers.bluetooth_unavailable.not_enabled": "Bluetooth no activado.",
@@ -7137,14 +7069,12 @@ export const es: Record<StringKey, string> = {
   "venue_settings.card.business_day": "Día de trabajo",
   "venue_settings.card.defaults": "Productos nuevos",
   "venue_settings.takeaway_vat_note": "Cada producto nuevo empieza con este tipo.",
-  "venue_details.business_intro": "Estos datos figuran en las facturas y los registros fiscales.",
   "venue_details.business_help":
     "Cambia la razón social solo después de inscribirla en la Agencia Tributaria. Las facturas ya emitidas conservan sus datos.",
   "venue_details.business_guide": "Datos del negocio en las facturas",
   "venue_settings.card.privacy": "Privacidad",
   "venue_settings.card.payments": "Pagos",
   "venue_settings.tips_label": "Ofrecer propina en la caja",
-  "venue_settings.tips_hint": "El personal puede añadir una propina al cobrar en la caja.",
   "venue_settings.tip_rates_label": "Propinas sugeridas",
   "venue_settings.tip_rate": "Propina sugerida {number}",
   "venue_settings.tip_rate_invalid":
@@ -7272,8 +7202,6 @@ export const es: Record<StringKey, string> = {
   "nav.servers": "Servidores",
   "nav.email_inbox": "Bandeja de correo",
   "demo_printer.title": "Impresora de demostración",
-  "demo_printer.explanation":
-    "Aquí aparecen los recibos, comandas de estación y aperturas del cajón.",
   "demo_printer.refresh": "Actualizar trabajos impresos",
   "demo_printer.empty": "Todavía no se ha impreso nada.",
   "demo_printer.load_failed": "No se pudieron cargar los trabajos impresos.",
@@ -7488,8 +7416,6 @@ export const es: Record<StringKey, string> = {
   "fresh_sign_in.no_way_in": "Tu cuenta no tiene contraseña ni passkey.",
   "fresh_sign_in.profile_failed": "No se han podido cargar tus datos de inicio de sesión.",
   "recovery_pack_dialog.heading": "Imprimir el paquete de recuperación",
-  "recovery_pack_dialog.intro":
-    "Escribe tu clave maestra para imprimir una copia nueva del paquete de recuperación.",
   "recovery_pack_dialog.make": "Imprimir el paquete de recuperación",
   "recovery_pack_dialog.limited":
     "Hay demasiadas solicitudes de recuperación en curso o recientes.",
@@ -7535,8 +7461,7 @@ export const es: Record<StringKey, string> = {
   "recovery_pack.backup_key_old_master_key":
     "Las copias siguen usando la clave de las copias hecha con la clave maestra anterior.",
   "backup_check.heading": "Comprobar una copia",
-  "backup_check.intro":
-    "Escribe la clave maestra para comprobar la copia más reciente. No se restaura nada.",
+  "backup_check.intro": "No se restaura nada.",
   "backup_check.submit": "Comprobar la copia",
   "backup_check.working": "Comprobando la copia…",
   "backup_check.success": "La copia del {date} se abre con la clave maestra.",
@@ -7595,7 +7520,6 @@ export const es: Record<StringKey, string> = {
   "profile.passkey_last_used": "Último uso: {time}",
   "profile.passkey_never_used": "Nunca usada",
   "profile.data_copy": "Copia de tus datos",
-  "profile.data_copy_hint": "Un archivo ZIP con tus datos y para qué se usan.",
   "profile.data_copy_download": "Descargar una copia de tus datos",
   "profile.data_copy_busy": "Preparando…",
   "profile.data_copy_help_label": "Qué contiene la copia",
@@ -7603,8 +7527,6 @@ export const es: Record<StringKey, string> = {
     "Tus datos de perfil y de acceso, además de los datos de trabajo que se guarden aquí y algunas acciones que realizaste o autorizaste. Un README.txt explica los archivos y tus derechos.",
   "profile.data_copy_help_guide": "Más sobre tus datos",
   "account.offer_passkey": "¿Configurar una passkey?",
-  "account.passkey_optional":
-    "Una passkey te permite iniciar sesión con tu dispositivo o llave de seguridad.",
   "account.skip_passkey": "Ahora no",
   "login.heading": "Inicia sesión para continuar",
   "login.google_heading": "Iniciar sesión con Google",
@@ -7630,8 +7552,6 @@ export const es: Record<StringKey, string> = {
   "login.reload": "Recargar",
   "login.powered_by": "Con la tecnología de",
   "login.or": "o",
-  "login.google_hint": "Usa una cuenta de Google que ya hayas vinculado en tu perfil.",
-  "login.passkey_hint": "Usa una passkey guardada en este dispositivo o en otro cercano.",
   "login.passkey_unknown": "Esta passkey ya no está registrada en Waitron.",
   "login.passkey_forgotten":
     "Esta passkey ya no está registrada en Waitron, así que se ha pedido a este navegador que la elimine.",
@@ -7713,8 +7633,6 @@ export const es: Record<StringKey, string> = {
   "products.settings_load_error": "No se pudieron cargar los ajustes de la carta.",
   "units.title": "Unidades",
   "units.link_unavailable": "Esta unidad ya no está disponible.",
-  "units.description":
-    "Las unidades que usas para vender por peso, volumen o porciones. Los productos sin unidad se venden de uno en uno.",
   "units.help_label": "Acerca de las unidades",
   "units.help":
     "Pulsa una fila para editar la unidad. Abre Productos para mover los productos que la usan antes de eliminarla.",
@@ -7727,7 +7645,6 @@ export const es: Record<StringKey, string> = {
   "units.staff_abbreviation_required": "Introduce la abreviatura interna.",
   "units.abbreviation": "Abreviatura",
   "units.for_staff": "Para el personal",
-  "units.for_staff_hint": "Se muestran en el TPV y en el panel de gestión.",
   "units.for_guests": "En los tiques y la carta",
   "units.for_guests_hint": "Deja un idioma en blanco para usar el nombre interno.",
   "units.selling": "Venta",
@@ -7855,8 +7772,6 @@ export const es: Record<StringKey, string> = {
   "courses.help_label": "Configurar el orden de platos",
   "courses.help_guide": "Guía del orden de platos",
   "courses.help": "Pon nombre a los órdenes de plato y colócalos en la secuencia de servicio.",
-  "courses.description":
-    "El orden en que se sirven los platos y qué órdenes esperan en la mesa hasta que un camarero los marcha.",
   "courses.when_at_table": "Al pedirlo en mesa",
   "courses.products": "Productos",
   "courses.product_count": "{count} productos",
@@ -8027,8 +7942,6 @@ export const es: Record<StringKey, string> = {
   "printers.delete_agent_heading": "¿Eliminar {name}?",
   "printers.delete_agent_hint":
     "Las impresoras accesibles solo a través de este agente no pueden imprimir hasta que lo añadas de nuevo. Siguen en la lista. Al añadir este mismo agente de nuevo pueden imprimirse trabajos pendientes.",
-  "printers.agent_setup_hint":
-    "Usa otro agente de impresión para acceder a las impresoras conectadas a otro ordenador.",
   "printers.title": "Impresoras",
   "printers.agents_title": "Agentes de impresión",
   "printers.agents_tab": "Agentes",
@@ -8053,8 +7966,6 @@ export const es: Record<StringKey, string> = {
   "printers.join_match_prompt": "Pulsa el número que muestra el agente de impresión.",
   "printers.join_choice_label": "Número {number}",
   "printers.list_title": "Impresoras",
-  "printers.list_lead":
-    "Las impresoras que usan tus cajas y estaciones de preparación, y si funciona cada una.",
   "printers.list_last_printed": "Última impresión",
   "printers.list_prints": "Imprime",
   "printers.list_reached_through": "Conexión a través de",
@@ -8198,11 +8109,8 @@ export const es: Record<StringKey, string> = {
   "equipment_profiles.reader_paired": "Se ha emparejado {name}",
   "equipment_profiles.reader_heading": "¿Qué perfiles de dispositivo cobran con tarjeta en él?",
   "equipment_profiles.printer_heading": "¿Qué perfiles de dispositivo pueden usarla?",
-  "equipment_profiles.receipt": "Para recibos y justificantes de pago.",
-  "equipment_profiles.office": "Para facturas.",
   "equipment_profiles.reader_unavailable":
     "Los pagos con tarjeta están desactivados en este perfil",
-  "equipment_profiles.reader_later": "Puedes cambiarlo más adelante en Perfiles de dispositivo.",
   "equipment_profiles.add_another_reader": "Añadir otro lector",
   "equipment_profiles.empty": "No hay perfiles de dispositivo disponibles.",
   "equipment_profiles.leave": "Dejar sin asignar",
@@ -8361,7 +8269,6 @@ export const es: Record<StringKey, string> = {
   ...RESET_BOX.es,
   "servers.handover_sent":
     "La solicitud se ha enviado. Cerrar esta ventana no la cancela. Consulta el progreso antes de iniciar otro traspaso.",
-  "servers.intro": "Los servidores que hacen funcionar este local.",
   "servers.server": "Servidor",
   "servers.actions": "Acciones",
   "servers.loading": "Cargando servidores…",
@@ -8419,8 +8326,6 @@ export const es: Record<StringKey, string> = {
     "Elige esto solo si el servidor principal anterior no se va a volver a encender con sus datos, por ejemplo porque se ha borrado. El último traspaso deja de esperar sus registros de facturación y horas trabajadas. Los que hizo después de la copia con la que empezó este servidor principal se quedan solo en él; si se vuelve a encender antes de que lo retires, los sigue enviando. Tras un traspaso planificado no hay ninguno: la copia se hizo después de que dejara de vender.",
   "servers.abandon_confirm": "Dejar de esperar sus registros de facturación y horas trabajadas",
   "servers.self_reset_export": "Exporta la configuración primero desde",
-  "servers.self_reset_sign_in":
-    "Si se te pide, vuelve a iniciar sesión para autorizar el restablecimiento.",
   "servers.self_reset_pending": "Ya hay un restablecimiento en curso.",
   "servers.reset_spare": "Borrar y retirar",
   "servers.reset_asked":
@@ -8581,9 +8486,6 @@ export const es: Record<StringKey, string> = {
   "backup.destination.label": "Carpeta de copias",
   "backup.destination.folder_help":
     "Escribe una ruta completa. Si falla el disco del servidor, perderás las copias guardadas en ese disco.",
-  "backup.destination.bucket_help":
-    "Guarda una copia fuera del servidor. Introduce el nombre del bucket, la región, el ID de la clave de acceso y la clave de acceso secreta de tu proveedor S3. Si hace falta, añade un endpoint o una carpeta dentro del almacenamiento.",
-  "backup.destination.cloud_help": "Usa la conexión de este servidor con Waitron Cloud.",
   "backup.destination.bucket": "Almacenamiento fuera del servidor",
   "backup.destination.bucket_none": "Ninguno",
   "backup.destination.nothing_chosen": "Elige un destino para las copias.",
@@ -9189,8 +9091,6 @@ export const es: Record<StringKey, string> = {
   "sales.quantity": "Cant.",
   "sales.total": "Total",
   "sales.empty_sellers": "No hay ventas en este intervalo.",
-  "sales.period_note":
-    "El detalle de cobros por caja solo está disponible para un único día. Elige un día para ver el arqueo.",
   "sales.categories_at_time_of_sale": "Categorías en el momento de la venta",
   "sales.categories_current": "Categorías actuales",
   "sales.categories_mode": "Mostrar categorías",
@@ -9256,14 +9156,6 @@ export const es: Record<StringKey, string> = {
   "device_profiles.purpose.waiter": "Teléfono o tableta de camarero",
   "device_profiles.purpose.station": "Pantalla de estación de cocina",
   "device_profiles.purpose.pass": "Pantalla del pase",
-  "device_profiles.purpose_detail.counter":
-    "Una caja fija en la barra o el mostrador. Toma pedidos, cobra en efectivo y con tarjeta, imprime recibos y abre el cajón.",
-  "device_profiles.purpose_detail.waiter":
-    "Para llevar por el local. Toma pedidos en la mesa y cobra con tarjeta.",
-  "device_profiles.purpose_detail.station":
-    "Una pantalla en una estación de cocina. Muestra los platos de la estación para marcarlos como listos.",
-  "device_profiles.purpose_detail.pass":
-    "Una pantalla en el pase. Muestra los platos de todas las estaciones para mandar a preparar y dar salida.",
   "device_profiles.purpose_note":
     "No podrás cambiar el tipo más adelante. Para pasar de un perfil de caja a uno de cocina, añade un perfil nuevo.",
   "device_profiles.purpose_next": "Siguiente",
@@ -9330,8 +9222,6 @@ export const es: Record<StringKey, string> = {
   "device_profiles.capability.close-deferred": "Cierra cuentas como pago aplazado",
   "device_profiles.printers_loading": "Cargando impresoras…",
   "device_profiles.kitchen_question": "Qué pantalla muestra",
-  "device_profiles.kitchen_hint.station":
-    "Muestra los platos de sus estaciones para que el personal de cocina los marque como listos.",
   "device_profiles.kitchen_action.move": "Mueve platos a otra estación",
   "device_profiles.scope_no_kitchen_screen": "Sin pantalla",
   "device_profiles.kitchen_choice.station": "Estación",
@@ -9356,7 +9246,7 @@ export const es: Record<StringKey, string> = {
   "device_profiles.printer_default": "Predeterminada",
   "device_profiles.printer_make_default": "Hacer predeterminada",
   "device_profiles.printer_jobs_hint":
-    "Marca qué hace cada impresora para esta caja. Si dos impresoras hacen la misma tarea, la caja usa la marcada como Predeterminada y ofrece la otra.",
+    "Si dos impresoras hacen la misma tarea, la caja usa la marcada como Predeterminada y ofrece la otra.",
   "device_profiles.printer_invoice_only": "Solo facturas",
   "device_profiles.err_printer_default_not_listed":
     "La impresora predeterminada no está asignada a esta tarea.",
@@ -9393,7 +9283,7 @@ export const es: Record<StringKey, string> = {
   "device_profiles.till.kitchen_question": "¿Qué pantalla de cocina puede abrir esta caja?",
   "device_profiles.till.kitchen_none": "Ninguna",
   "device_profiles.till.kitchen_hint.station":
-    "Muestra los platos de sus estaciones. Durante el servicio, se abre en un dispositivo de mano.",
+    "Durante el servicio, se abre en un dispositivo de mano.",
   "device_profiles.till.kitchen_hint.pass_monitor":
     "Muestra el pase sin las acciones de dar salida o marcar como listo.",
   "device_profiles.till.stored_pass_actions": "Las acciones del pase siguen activadas.",
@@ -9511,10 +9401,9 @@ export const es: Record<StringKey, string> = {
   "payments.add_reader": "Añadir un lector de tarjetas",
   "payments.choose_provider": "Elige un proveedor de tarjetas",
   "payments.readers_empty": "Todavía no hay lectores de tarjetas.",
-  "payments.readers_empty_hint": "Pulsa Añadir un lector de tarjetas para emparejar el primero.",
   "payments.connect_provider_title": "Conecta primero tu proveedor de tarjetas",
   "payments.connect_provider_body":
-    "Los lectores de tarjetas cobran los pagos con tarjeta en la caja. Conecta tu cuenta de SumUp o Stripe y vuelve aquí para añadir tus lectores.",
+    "Conecta tu cuenta de SumUp o Stripe y vuelve aquí para añadir tus lectores.",
   "payments.connect_provider": "Conectar un proveedor de tarjetas",
   "payments.reader_unavailable": "No disponible",
   "payments.reader_unpaired": "Sin emparejar",
@@ -9571,7 +9460,6 @@ export const es: Record<StringKey, string> = {
   "payments.already_added": "Ya está en Waitron",
   "payments.reader_not_in_waitron": "aún no está en Waitron",
   "payments.reader_serial": "n.º de serie {serial}",
-  "payments.pair_hint": "¿No aparece? Pulsa Emparejar un lector nuevo.",
   "payments.pair_new": "Emparejar un lector nuevo",
   "payments.name_required": "El lector no tiene nombre.",
   "payments.connection": "Conexión",
@@ -9651,7 +9539,6 @@ export const es: Record<StringKey, string> = {
     "No se pudieron cargar las devoluciones de pedidos abandonados.",
   "payments.bill.refresh": "Actualizar lista",
   "payments.held.heading": "Retenidos: liquidados por otro importe",
-  "payments.held.intro": "Revisa estos pagos y registra cómo resolviste cada uno.",
   "payments.held.amounts": "Cobrado {amount} · {provider} liquidó {providerAmount}",
   "payments.held.record": "Registrar resultado",
   "payments.held.dialog_heading": "Registrar qué se hizo",
@@ -9720,8 +9607,6 @@ export const es: Record<StringKey, string> = {
   "payments.bill.completed": "Devolución completada. La cuenta se ha actualizado.",
   "payments.bill.failed": "Devolución no realizada. La cuenta se ha actualizado.",
   "other_card_machines.heading": "Otros datáfonos",
-  "other_card_machines.intro":
-    "Datáfonos que no se conectan a Waitron. El personal registra sus cobros a mano en la caja.",
   "other_card_machines.load_failed": "No se han podido cargar los otros datáfonos.",
   "other_card_machines.empty": "Todavía no hay otros datáfonos.",
   "other_card_machines.new_machine": "Datáfono nuevo",
@@ -10120,7 +10005,6 @@ export const es: Record<StringKey, string> = {
   "customer_menu.print_qr": "Imprimir código QR",
   "customer_menu.embed": "Código para insertar",
   "customer_menu.embed_summary": "Muestra esta carta en tu sitio web.",
-  "customer_menu.embed_hint": "Pega este código en tu sitio web donde quieras mostrar la carta.",
   "customer_menu.copy_embed": "Copiar código",
   "customer_menu.offline": "Los clientes no pueden abrir esta carta mientras esté fuera de línea.",
   "customer_menu.share_on_save": "El enlace y el código QR cambian al guardar.",
@@ -10412,8 +10296,7 @@ export const es: Record<StringKey, string> = {
     "La versión {number} de {menu} se publica en la fecha y la hora que elijas, según el reloj del local ({zone}).",
   "menu_publications.move_action": "Cambiar la hora",
   "add_to_menus.heading": "Añadir {name} a las cartas",
-  "add_to_menus.intro":
-    "{name} está guardado. Elige dónde va en tus cartas, u omite este paso y añádelo más tarde desde Cartas.",
+  "add_to_menus.intro": "{name} está guardado.",
   "add_to_menus.top_level": "Nivel principal",
   "add_to_menus.place_top_level": "Nivel principal de {menu}",
   "add_to_menus.shared": "También en {menus}",
@@ -10486,10 +10369,6 @@ export const es: Record<StringKey, string> = {
   "equipment.nfc_sticker_dialog": "Pegatina NFC…",
   "equipment.qr_label_title": "Etiqueta QR: {name}",
   "equipment.nfc_sticker_title": "Pegatina NFC: {name}",
-  "equipment.label_hint_printer":
-    "Pégala en la impresora. Al escanearla en un dispositivo, la impresora pasa a ese dispositivo.",
-  "equipment.label_hint_reader":
-    "Pégala en el lector de tarjetas. Al escanearla en un dispositivo, el lector pasa a ese dispositivo.",
   "equipment.label_qr_alt": "Código QR para escanear con un dispositivo",
   "equipment.print": "Imprimir",
   "equipment.print_here": "La impresora de este ordenador",
@@ -10606,7 +10485,6 @@ export const es: Record<StringKey, string> = {
   "appearance.shows_tills": "Cajas y terminales de camarero",
   "appearance.shows_stations": "Pantallas de estación",
   "appearance.shows_print": "Tickets y facturas: el logotipo",
-  "appearance.screen_choice": "Cada pantalla elige Claro, Oscuro o Dispositivo.",
   "appearance.customer_menus": "Las cartas para clientes tienen su propio estilo.",
   "appearance.customer_menu_steps":
     "Abre una carta en {menus}, entra en Carta para clientes y elige Estilo.",
@@ -10615,8 +10493,6 @@ export const es: Record<StringKey, string> = {
   "appearance.editing_not_in_use":
     "No está en uso. Al guardar no cambia ninguna pantalla hasta que lo uses.",
   "appearance.preview": "Vista previa",
-  "appearance.preview_hint":
-    "Cada pantalla muestra una de estas dos versiones según su ajuste de tema claro u oscuro.",
   "appearance.preview_light": "Pantallas claras",
   "appearance.preview_dark": "Pantallas oscuras",
   "appearance.use_waitron": "Usar el aspecto de Waitron",
@@ -11080,7 +10956,7 @@ export const es: Record<StringKey, string> = {
     "Úsalo cuando una alerta lo indique. Las cajas no pueden vender hasta que vuelva.",
   "box_status.restart_help_guide": "Más sobre reiniciar el servidor",
   "box_status.fillers":
-    "Elige cuántas copias conservar en Copias de seguridad. Las antiguas solo se borran después de guardar una nueva, o antes de una copia si falta sitio; esto no libera espacio de inmediato en un disco lleno. Sal sin hacer cambios para parar. Conserva la base de datos, la clave de cifrado de copias y las copias guardadas.",
+    "Elige cuántas copias conservar en Copias de seguridad. Las antiguas solo se borran después de guardar una nueva, o antes de una copia si falta sitio; esto no libera espacio de inmediato en un disco lleno. Conserva la base de datos, la clave de cifrado de copias y las copias guardadas.",
   "box_status.checks_unavailable":
     "Algunas comprobaciones no se han podido hacer, así que esta página puede no mostrar todos los problemas.",
   "box_status.other_alerts": "{count} avisos más",

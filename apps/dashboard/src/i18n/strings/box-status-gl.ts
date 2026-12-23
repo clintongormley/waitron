@@ -299,7 +299,7 @@ export const galicianBoxStatus = {
   "box_status.restart_help":
     "Reiníciao cando o indique un aviso. Os puntos de venda deixan de vender ata que o servidor volva estar listo.",
   "box_status.restart_help_guide": "Máis información sobre como reiniciar o servidor",
-  "box_status.fillers": `Escolle cantas copias queres conservar en «${galicianSignInAndShell["nav.backup"]}». As antigas só se eliminan despois de gardar unha nova ou antes dunha copia se falta espazo. Isto non libera espazo de inmediato se o disco está cheo. Sae sen cambios para deter a operación. Conserva a base de datos, a chave de cifrado e as copias gardadas.`,
+  "box_status.fillers": `Escolle cantas copias queres conservar en «${galicianSignInAndShell["nav.backup"]}». As antigas só se eliminan despois de gardar unha nova ou antes dunha copia se falta espazo. Isto non libera espazo de inmediato se o disco está cheo. Conserva a base de datos, a chave de cifrado e as copias gardadas.`,
   "box_status.checks_unavailable":
     "Non se puideron facer algunhas comprobacións. É posible que a páxina non amose todos os problemas.",
   "box_status.other_alerts": "{count} avisos máis",

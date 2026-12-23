@@ -2707,7 +2707,6 @@ function dashboardProductDialogs(strings: Strings): Strings {
     "units.for_guests",
     "units.for_guests_hint",
     "units.for_staff",
-    "units.for_staff_hint",
     "units.measure",
     "units.measure_hint",
     "units.measure_usage_unavailable",

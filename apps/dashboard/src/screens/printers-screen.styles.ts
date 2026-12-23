@@ -37,15 +37,6 @@ export const printersScreenStyles = css`
     max-width: var(--wt-field-max-width);
     --wt-form-actions-in-place: true;
   }
-  .printer-tab-help {
-    position: relative;
-  }
-  .printer-tab-help:has(> wt-help-tooltip[data-help-on]) {
-    padding-inline-end: var(--wt-help-badge-target);
-  }
-  .printer-tab-help > wt-help-tooltip {
-    inset-inline-end: calc(var(--wt-help-badge-target) / 2);
-  }
   .status-fields {
     display: grid;
     gap: var(--wt-space-4);

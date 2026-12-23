@@ -1522,12 +1522,11 @@ export class PaymentsScreen extends LitElement {
     const held = this.#renderCheckList(this.#heldPayments, {
       subject: "payments.held.load_failed",
       heading: html`<h3>${t("payments.held.heading")}</h3>`,
-      intro: html`<p>${t("payments.held.intro")}</p>
-        <p>
-          <a href=${guideHref("modules.resolve-held-payment")} target="_blank" rel="noopener"
-            >${t("payments.held.guide")}</a
-          >
-        </p>`,
+      intro: html`<p>
+        <a href=${guideHref("modules.resolve-held-payment")} target="_blank" rel="noopener"
+          >${t("payments.held.guide")}</a
+        >
+      </p>`,
       row: (row) => this.#renderHeldRow(row),
     });
     return html`<section
@@ -2238,7 +2237,6 @@ export class PaymentsScreen extends LitElement {
                       </div>`,
                   )
         }
-        <p class="discovery-note">${t("payments.pair_hint")}</p>
       </div>
       <wt-form-actions slot="footer" .error=${bottom}>
         <wt-button
@@ -2570,13 +2568,7 @@ export class PaymentsScreen extends LitElement {
         }
         .loadingMessage=${t("payments.readers_loading")}
         .readError=${readerListReadError(this.readersLoadError, this.#retryReaders)}
-        >${
-          this.readers?.length === 0 && this.#providersLoaded() && !this.#noProviderConnected()
-            ? html`<p slot="empty-action" class="readers-empty-hint">
-                ${t("payments.readers_empty_hint")}
-              </p>`
-            : nothing
-        }${refusal}</wt-data-table
+        >${refusal}</wt-data-table
       >
       ${readerListNote(this.readers ?? [])}
     </section>`;

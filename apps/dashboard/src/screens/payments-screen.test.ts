@@ -801,14 +801,14 @@ describe("reader discovery and status", () => {
     expect(q(el, "[data-test=reader-discovery]")).toBeNull();
   });
 
-  it("labels the list with the provider's account and hints at pairing under the rows", async () => {
+  it("labels the list with the provider's account and offers pairing without repeating the button", async () => {
     const { el } = await mount(
       stubApi({ availableReaders: vi.fn().mockResolvedValue(LISTED_READERS) }),
     );
     await openAdd(el);
     const dialog = q(el, "[data-test=reader-discovery]")!;
     expect(dialog.querySelector("p")!.textContent!.trim()).toBe("On your Acme Pay account");
-    expect(dialog.textContent).toContain("Not listed? Press Pair a new reader.");
+    expect(dialog.textContent).not.toContain("Not listed? Press Pair a new reader.");
     expect(variantOf(el, "pair-new-reader")).toBe("secondary");
   });
 

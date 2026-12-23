@@ -486,12 +486,8 @@ export class FiscalFilingScreen extends LitElement {
       p {
         margin: 0;
       }
-      .intro,
       .muted {
         color: var(--wt-color-text-muted);
-      }
-      .intro {
-        margin-bottom: var(--wt-space-4);
       }
       .first-content-read {
         margin-top: var(--wt-space-4);
@@ -1359,7 +1355,6 @@ export class FiscalFilingScreen extends LitElement {
     const failure = this.readError;
     const state = overview === null ? (this.loading ? "loading" : "failed") : "read";
     return html`<h1>${t("fiscal_filing.title")}</h1>
-      <p class="intro">${t("fiscal_filing.intro")}</p>
       ${failure ? firstReadNotice(failure.unreachable ? "unreachable" : { failed: failure.message }, readStateCopy(currentLocale()), () => this.#read(), true, this.loading) : nothing}
       ${formMessage(this.exportError)}
       <div class="actions" data-state=${state}>

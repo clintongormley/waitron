@@ -170,14 +170,6 @@ export class AddDatesCalendar extends LitElement {
           background: CanvasText;
         }
       }
-      .foot {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--wt-space-2);
-        margin-block-start: var(--wt-space-2);
-      }
-      .hint,
       .message,
       .legend,
       .held {
@@ -185,11 +177,14 @@ export class AddDatesCalendar extends LitElement {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
       }
+      .message:not(:empty),
+      .legend {
+        margin-block-start: var(--wt-space-2);
+      }
       .legend {
         display: flex;
         align-items: center;
         gap: var(--wt-space-2);
-        margin-block-start: var(--wt-space-2);
       }
       .mark {
         position: relative;
@@ -326,10 +321,7 @@ export class AddDatesCalendar extends LitElement {
           )}
         </tbody>
       </table>
-      <div class="foot">
-        <p class="hint" data-test="hint">${t("special.pick_hint")}</p>
-        <p class="message" data-test="message" role="status">${this.message}</p>
-      </div>
+      <p class="message" data-test="message" role="status">${this.message}</p>
       ${
         dates.some((date) => this.taken.has(date))
           ? html`<p class="legend" data-test="legend">

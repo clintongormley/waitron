@@ -70,7 +70,9 @@ it("shows keyboard instructions and keeps the longer painting explanation in hel
   expect(help!.mode).toBe("help-mode");
   expect(help!.checkVisibility()).toBe(false);
   expect(chip(painter, "hint")?.checkVisibility()).toBe(true);
-  expect(chip(painter, "hint")?.textContent).toContain("Keyboard:");
+  expect(chip(painter, "hint")?.textContent?.trim()).toMatch(
+    /^Drag over a block to replace it\. Keyboard:/,
+  );
   expect(chip(painter, "periods-link")).toBeNull();
   setHelpMode(true);
   await help!.updateComplete;

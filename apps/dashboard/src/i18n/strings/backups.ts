@@ -56,9 +56,6 @@ export const catalanBackups = {
   "backup.destination.label": "Carpeta de còpies de seguretat",
   "backup.destination.folder_help":
     "Escriu una ruta completa. Si falla el disc d’aquest servidor, es perdran les còpies que hi hagis desat.",
-  "backup.destination.bucket_help":
-    "Guarda una còpia fora del servidor. Omple «Nom del contenidor», «Regió», «Identificador de la clau d’accés» i «Clau d’accés secreta» amb les dades del teu proveïdor S3. Si cal, afegeix-hi una adreça d’emmagatzematge o una carpeta.",
-  "backup.destination.cloud_help": "Fa servir la connexió d’aquest servidor amb Waitron Cloud.",
   "backup.destination.bucket": "Emmagatzematge fora del servidor",
   "backup.destination.bucket_none": "Cap",
   "backup.destination.nothing_chosen": "Tria una destinació per a les còpies de seguretat.",
@@ -261,9 +258,6 @@ export const valencianBackups = {
   "backup.destination.title": "On guardar les còpies de seguretat",
   "backup.destination.folder_help":
     "Escriu una ruta completa. Si falla el disc d’este servidor, es perdran les còpies que hages guardat allí.",
-  "backup.destination.bucket_help":
-    "Guarda una còpia fora del servidor. Ompli «Nom del contenidor», «Regió», «Identificador de la clau d’accés» i «Clau d’accés secreta» amb les dades del teu proveïdor S3. Si cal, afig una adreça d’emmagatzematge o una carpeta.",
-  "backup.destination.cloud_help": "Fa servir la connexió d’este servidor amb Waitron Cloud.",
   "backup.destination.choice_local": "Una carpeta d’este servidor",
   "backup.destination.remove_cloud": "Trau Waitron Cloud",
   "backup.destination.prefix_hint":

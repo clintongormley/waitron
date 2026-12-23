@@ -72,7 +72,6 @@ import {
   printAgentEditLink,
   printAgentForm,
   printAgentRows,
-  printAgentsIntro,
   printAgentsStyles,
   printAgentAddButton,
   printAgentsTable,
@@ -154,7 +153,7 @@ import {
   movePrintoutColumn,
   printJobPhoneRow,
   printoutColumn,
-  printQueueIntro,
+  printQueueHelp,
   printQueuePagination,
   printerQueueStyles,
   queueJobDate,
@@ -2540,7 +2539,7 @@ export class PrintersScreen extends LitElement {
       rows.length === 0 ? "empty-action" : "toolbar-end",
     );
     return html`<section>
-      ${this.#renderTabRefreshError("agents", unread)}${printAgentsIntro()}
+      ${this.#renderTabRefreshError("agents", unread)}
       ${unread ? printAgentAddButton(this.#openAgentModal) : nothing}
       ${this.#tabTable("agents", unread, (readError) =>
         printAgentsTable(
@@ -2599,7 +2598,6 @@ export class PrintersScreen extends LitElement {
             </section>`
           : nothing
       }
-      <p class="hint">${t("printers.agent_setup_hint")}</p>
       <ol class="setup-steps">
         <li>${t("printers.agent_step_open")}</li>
         <li>
@@ -4038,22 +4036,21 @@ export class PrintersScreen extends LitElement {
       ${
         unread
           ? nothing
-          : html`<div class="printer-tab-help">${printQueueIntro()}</div>
-              ${renderMoveResult(this.moveResult)}
-              ${
-                this.canManage
-                  ? renderQueueMoves(this.jobs.moveOffers ?? [], this.jobs, (offer) => {
-                      this.#savedPrinterRefusals.clear();
-                      this.moveResult = null;
-                      this.moveOffer = offer;
-                    })
-                  : nothing
-              }
-              ${printQueuePagination(
-                this.jobs,
-                this.completedJobsPage,
-                (page) => void this.#showCompletedJobs(page),
-              )}`
+          : html`${renderMoveResult(this.moveResult)}
+            ${
+              this.canManage
+                ? renderQueueMoves(this.jobs.moveOffers ?? [], this.jobs, (offer) => {
+                    this.#savedPrinterRefusals.clear();
+                    this.moveResult = null;
+                    this.moveOffer = offer;
+                  })
+                : nothing
+            }
+            ${printQueuePagination(
+              this.jobs,
+              this.completedJobsPage,
+              (page) => void this.#showCompletedJobs(page),
+            )}`
       }
       ${this.#tabTable(
         "queue",
@@ -4099,7 +4096,7 @@ export class PrintersScreen extends LitElement {
               .loadingMessage=${t("printers.table_loading")}
               .emptyMessage=${t("printers.no_jobs")}
               .readError=${readError}
-              >${pageError ? this.#listRefusals.render(pageError, t("action.close"), "row-refusal") : this.#savedPrinterRefusals.render(this.#preview.refusal ?? linkRefusal, t("action.close"), "row-refusal")}</wt-data-table
+              >${unread ? nothing : printQueueHelp()}${pageError ? this.#listRefusals.render(pageError, t("action.close"), "row-refusal") : this.#savedPrinterRefusals.render(this.#preview.refusal ?? linkRefusal, t("action.close"), "row-refusal")}</wt-data-table
             >`,
           )}`,
       )}
@@ -4519,7 +4516,6 @@ export class PrintersScreen extends LitElement {
               })
             : nothing
         }
-        ${d.retainedName === undefined ? html`<p class="hint printer-calibration-hint">${t("printers.purpose_calibration")}</p>` : nothing}
       </div>
       <wt-form-actions slot="footer" .error=${bottomMessage(this.#bluetoothRefusal(this.errorKey))}>
         <wt-button
@@ -4853,7 +4849,6 @@ export class PrintersScreen extends LitElement {
       data-test="new-printer-modal"
       .blockStart=${this.#addPrinterBlockStart}
       heading=${t("printers.add_printer")}
-      description=${t("printers.discovery_hint")}
       .open=${this.namingPrinter === null && this.addingPagePrinter === null}
       .beforeClose=${this.#addressScope ? this.#beforeAddPrinterClose : this.#printerNameLeave ? this.#beforePrinterNameClose : undefined}
       @wt-close=${(event: Event) => {
@@ -5176,7 +5171,6 @@ export class PrintersScreen extends LitElement {
           <h1 class="title">${t("printers.title")}</h1>
           ${this.#renderAddPrinter()}
         </div>
-        <p class="page-lead">${t("printers.list_lead")}</p>
       </header>
       ${this.#renderBluetoothDeleteWarnings()}
       <wt-tabs

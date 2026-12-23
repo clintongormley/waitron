@@ -158,8 +158,6 @@ const en = {
   "nav.fiscal_filing": "Fiscal filing",
   "fiscal_filing.title": "Fiscal filing",
   "fiscal_filing.load_error": "The fiscal filing report could not be loaded.",
-  "fiscal_filing.intro":
-    "How this box's invoice records are being sent to AEAT, and which ones need a decision.",
   "fiscal_filing.read_at": "Last read: {time}",
   "fiscal_filing.refresh": "Refresh",
   "fiscal_filing.export": "Export these cases for your tax adviser",
@@ -587,8 +585,6 @@ const es: Record<AeatCertificateKey, string> = {
   "nav.fiscal_filing": "Remisión a la AEAT",
   "fiscal_filing.title": "Remisión a la AEAT",
   "fiscal_filing.load_error": "No se pudo cargar el informe de remisión a la AEAT.",
-  "fiscal_filing.intro":
-    "Cómo se envían a la AEAT los registros de facturación de este servidor y cuáles necesitan una decisión.",
   "fiscal_filing.read_at": "Leído: {time}",
   "fiscal_filing.refresh": "Actualizar",
   "fiscal_filing.export": "Exportar estos casos para tu asesor fiscal",

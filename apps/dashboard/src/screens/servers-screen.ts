@@ -129,11 +129,6 @@ export class ServersScreen extends LitElement {
         margin: 0 0 var(--wt-space-4);
         color: var(--wt-color-text);
       }
-      .intro {
-        max-width: 70ch;
-        margin: 0 0 var(--wt-space-4);
-        color: var(--wt-color-text-muted);
-      }
       wt-data-table::part(server-cell) {
         max-width: max(16ch, 45vw);
         overflow-wrap: anywhere;
@@ -1361,7 +1356,6 @@ export class ServersScreen extends LitElement {
     const readError = this.loadError;
     return html`
       <h1 class="title" tabindex="-1">${t("servers.title")}</h1>
-      <p class="intro">${t("servers.intro")}</p>
       ${
         // An empty list comes back whenever no chart is held, primary or not, so it says nothing.
         this.loading || readError !== null || this.servers.length === 0 || this.#onPrimary()

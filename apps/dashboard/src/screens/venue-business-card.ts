@@ -86,7 +86,6 @@ export function businessCard(model: VenueDetailsModel, actions?: BusinessActions
         >${t("venue_details.business_help")}</wt-help-tooltip
       >
     </header>
-    <p class="settings-note">${t("venue_details.business_intro")}</p>
     <dl class="business-rows">
       <div>
         <dt>${t("venue_details.legal_name")}</dt>

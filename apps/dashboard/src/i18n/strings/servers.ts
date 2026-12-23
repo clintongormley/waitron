@@ -20,7 +20,6 @@ export const catalanServers = {
   ...RESET_BOX.ca,
   "servers.handover_sent":
     "La sol·licitud s’ha enviat. Tancar aquesta finestra no la cancel·la. Consulta el progrés abans d’iniciar un altre traspàs.",
-  "servers.intro": "Els servidors que fan funcionar aquest local.",
   "servers.server": "Servidor",
   "servers.actions": "Accions",
   "servers.loading": "S’estan carregant els servidors…",
@@ -78,8 +77,6 @@ export const catalanServers = {
   "servers.abandon_confirm":
     "Deixa d’esperar els seus registres de facturació i les hores treballades",
   "servers.self_reset_export": "Exporta primer la configuració des de",
-  "servers.self_reset_sign_in":
-    "Si se’t demana, torna a iniciar sessió per autoritzar el restabliment.",
   "servers.self_reset_pending": "Ja hi ha un restabliment en curs.",
   "servers.reset_spare": "Esborra i treu del local",
   "servers.reset_asked":
@@ -128,7 +125,6 @@ export const valencianServers = {
   ...RESET_BOX.va,
   "servers.handover_sent":
     "La sol·licitud s’ha enviat. Tancar esta finestra no la cancel·la. Consulta el progrés abans d’iniciar un altre traspàs.",
-  "servers.intro": "Els servidors que fan funcionar este local.",
   "servers.empty": "Este servidor no té la llista de servidors del local.",
   "servers.join_started_again":
     "Este servidor s’ha reiniciat. Compara només el codi que mostra ara.",
@@ -161,8 +157,6 @@ export const valencianServers = {
     "S’està esperant que el servidor principal anterior retorne els seus registres de facturació i les hores treballades",
   "servers.abandon_explanation":
     "Tria esta opció només si el servidor principal anterior no es tornarà a encendre amb les seues dades, per exemple perquè ja s’ha esborrat. El darrer traspàs deixa d’esperar els seus registres de facturació i les hores treballades. Els que va registrar després de la còpia amb què es va posar en marxa este servidor principal només estan en el servidor anterior. Si es torna a encendre abans que el tragues del local, encara els enviarà. Després d’un traspàs planificat no n’hi ha cap, perquè la còpia es va fer després que deixara de fer vendes.",
-  "servers.self_reset_sign_in":
-    "Si se’t demana, torna a iniciar sessió per a autoritzar el restabliment.",
   "servers.self_reset_pending": "Ja hi ha un restabliment en curs.",
   "servers.reset_spare": "Esborra i trau del local",
   "servers.reset_asked":

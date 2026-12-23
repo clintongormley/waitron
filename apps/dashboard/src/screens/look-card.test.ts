@@ -145,8 +145,7 @@ describe("the read-only Look card", () => {
           (place.firstElementChild as (HTMLElement & { tone?: string }) | null)?.tone,
         ]),
       ).toEqual(Array(4).fill([1, "wt-lozenge", "neutral"]));
-      expect(text(shows)).toContain("Each screen chooses Light, Dark or Device itself.");
-      expect(text(shows.querySelector("[data-test=look-customer-menus]"))).toBe(
+      expect(text(shows.querySelector("ul + [data-test=look-customer-menus]"))).toBe(
         "Customer menus have their own style." +
           (menus ? " Open a menu on Menus, go to Customer menu and choose Style." : ""),
       );

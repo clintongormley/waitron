@@ -78,7 +78,6 @@ export const galicianProfile = {
   "profile.passkey_last_used": "Último uso: {time}",
   "profile.passkey_never_used": "Nunca se usou",
   "profile.data_copy": "Copia dos teus datos",
-  "profile.data_copy_hint": "Un ficheiro ZIP cos teus datos e para que se usan.",
   "profile.data_copy_busy": "Preparando…",
   "profile.data_copy_help_label": "Que contén a copia",
   "profile.data_copy_holds":

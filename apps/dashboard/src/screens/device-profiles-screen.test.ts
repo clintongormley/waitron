@@ -909,6 +909,13 @@ describe("device-profiles-screen editor form", () => {
     const api = stubApi();
     const el = await mount(api);
     expect(el.shadowRoot!.querySelector("[data-test=profile-purpose]")).not.toBeNull();
+    const tiles = el.shadowRoot!.querySelectorAll(".purpose-options wt-choice-tile");
+    expect(tiles).toHaveLength(4);
+    for (const tile of tiles) {
+      expect(tile.querySelector('[slot="detail"]')).toBeNull();
+      expect(tile.shadowRoot!.querySelector('[part="label"]')?.textContent?.trim()).toBeTruthy();
+    }
+    expect(el.shadowRoot!.textContent).toContain(t("device_profiles.purpose_note"));
     const back = page
       .getByRole("navigation", { name: t("device_profiles.title") })
       .getByRole("link", { name: t("device_profiles.title") });
@@ -2187,12 +2194,9 @@ describe("device-profiles-screen kitchen screens", () => {
       const bar = profileKitchenBar(el);
       expect(bar).not.toBeNull();
       expect(bar!.hasAttribute("scroll-overflow")).toBe(profile.formFactor === "pos");
-      const stationHint = t(
-        profile.formFactor === "kds"
-          ? "device_profiles.kitchen_hint.station"
-          : "device_profiles.till.kitchen_hint.station",
-      );
-      expect(bar!.shadowRoot!.querySelector(".hint")?.textContent).toBe(stationHint);
+      const hint = bar!.shadowRoot!.querySelector(".hint");
+      if (profile.formFactor === "kds") expect(hint).toBeNull();
+      else expect(hint?.textContent).toBe(t("device_profiles.till.kitchen_hint.station"));
       expect(sw(el, "profile-station-screen-every-station")?.checked).toBe(false);
       expect(sw(el, "profile-pass-screen-every-station")).toBeNull();
       const pass = bar!.shadowRoot!.querySelector<HTMLButtonElement>('button[value="pass"]')!;

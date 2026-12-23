@@ -533,7 +533,7 @@ describe("choosing where backups go", () => {
     expect(api.applyBackup).not.toHaveBeenCalled();
   });
 
-  it("explains the on-box folder and the separate S3 and Cloud choices", async () => {
+  it("warns about the disk without repeating the Cloud switch or S3 fields", async () => {
     const previousLocale = currentLocale();
     setLocale("en-GB");
     try {
@@ -542,9 +542,13 @@ describe("choosing where backups go", () => {
       expect(el.shadowRoot!.textContent).toContain(
         "Copies saved on this box’s disk are lost if that disk fails.",
       );
-      expect(el.shadowRoot!.textContent).toContain("Uses this box’s Waitron Cloud connection.");
+      expect(q(el, "[data-test=archive-cloud]")).not.toBeNull();
+      expect
+        .soft(el.shadowRoot!.textContent)
+        .not.toContain("Uses this box’s Waitron Cloud connection.");
       await choose(el, "custom-s3");
-      expect(el.shadowRoot!.textContent).toContain(
+      expect(customField(el, "region")).not.toBeNull();
+      expect(el.shadowRoot!.textContent).not.toContain(
         "Enter the bucket name, region, access key ID and secret access key from your S3 provider.",
       );
     } finally {

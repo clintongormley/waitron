@@ -167,7 +167,11 @@ function cell(grid: WtDataTable<PeriodRow>, rowId: string, column: string) {
 const keys = (grid: WtDataTable<PeriodRow>) => grid.rows.map((row) => `${row.kind}:${row.id}`);
 
 it("groups each active department's periods under it in one table, and leaves out inactive ones", async () => {
-  const grid = await loaded(await mount());
+  const el = await mount();
+  const grid = await loaded(el);
+  expect(el.shadowRoot!.querySelector(".intro")?.textContent?.trim()).toBe(
+    "You set when each period runs on the Calendar.",
+  );
   expect(keys(grid)).toEqual([
     "department:restaurant",
     "period:p1",

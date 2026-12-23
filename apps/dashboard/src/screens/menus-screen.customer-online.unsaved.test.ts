@@ -1133,6 +1133,9 @@ it("copies the saved address in the inline embed code", async () => {
     expect(copyCode.query()).toBeNull();
     await page.getByRole("button", { name: /Embed code/ }).click();
     await expect.element(copyCode).toBeVisible();
+    expect(
+      page.getByText("Paste this into your website where the menu should appear.").query(),
+    ).toBeNull();
     await address().fill("draft-address");
     copy.mockRejectedValueOnce(new Error("Clipboard denied"));
     await copyCode.click();

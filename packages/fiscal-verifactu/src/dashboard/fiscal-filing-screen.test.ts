@@ -143,6 +143,7 @@ describe("vf-fiscal-filing-screen", () => {
     vi.setSystemTime(new Date("2026-11-10T12:00:00Z"));
     const answer = overview();
     const { screen, request } = await mount(vi.fn(async () => answer));
+    expect(screen.shadowRoot!.querySelector("h1 + p")).toBeNull();
     expect(request).toHaveBeenCalledTimes(1);
     expect(request).toHaveBeenCalledWith("/management-api/fiscal-filing", "GET", undefined, {
       passive: true,

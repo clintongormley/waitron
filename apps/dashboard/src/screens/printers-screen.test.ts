@@ -1436,6 +1436,12 @@ describe("guided printer calibration", () => {
     expect(setup.getBoundingClientRect().width).toBeCloseTo(width);
     const nameField = q(el, "[data-test=name-printer-modal] wt-input[name=new-printer-name]")!;
     const choices = q(el, "[data-test=name-printer-modal] fieldset")!;
+    expect(
+      [...choices.querySelectorAll("label")].map((label) => label.textContent!.trim()),
+    ).toEqual([t("printers.purpose_receipts"), t("printers.purpose_kitchen")]);
+    expect(q(el, "[data-test=name-printer-modal]")!.textContent).not.toContain(
+      "Next: calibrate it",
+    );
     expect(nameField.getBoundingClientRect().right).toBeCloseTo(
       choices.getBoundingClientRect().right,
     );
@@ -2383,7 +2389,7 @@ describe("printers-screen", () => {
     },
   );
 
-  it("keeps the Print agents introduction short and opens the explanation through Help", async () => {
+  it("opens the explanation from the Print agents toolbar without an introduction", async () => {
     setLocale("en-GB");
     setHelpMode(false);
     onTestFinished(() => setHelpMode(false));
@@ -2392,11 +2398,17 @@ describe("printers-screen", () => {
     });
     await flush(el);
     await selectTab(el, "agents");
-    const intro = q(el, ".print-agents-intro")!;
-    const copy = intro.cloneNode(true) as Element;
-    copy.querySelector("wt-help-tooltip")?.remove();
-    expect(copy.textContent!.trim()).toBe("Print agents connect Waitron to your printers.");
-    const help = intro.querySelector("wt-help-tooltip")!;
+    expect(el.shadowRoot!.textContent).not.toContain(
+      "Print agents connect Waitron to your printers.",
+    );
+    expect(q(el, ".print-agents-intro")).toBeNull();
+    expect(
+      el.shadowRoot!.querySelector("wt-tabs")!.getBoundingClientRect().top -
+        el.shadowRoot!.querySelector(".page-heading")!.getBoundingClientRect().bottom,
+    ).toBeGreaterThan(0);
+    const help = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-help-tooltip"]>(
+      "#agents-table > wt-help-tooltip[slot=toolbar-start]",
+    )!;
     expect(getComputedStyle(help).display).toBe("none");
     setHelpMode(true);
     await help.updateComplete;
@@ -2414,35 +2426,36 @@ describe("printers-screen", () => {
   it.each([
     { width: 390, locale: "es-ES" },
     { width: 1280, locale: "en-GB" },
-  ])(
-    "keeps the Print agents introduction visible with Help at $width px",
-    async ({ width, locale }) => {
-      const { innerWidth, innerHeight } = window;
-      await page.viewport(width, 844);
-      onTestFinished(() => page.viewport(innerWidth, innerHeight));
-      setLocale(locale);
-      setHelpMode(true);
-      onTestFinished(() => setHelpMode(false));
-      const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
-        api: stubApi(),
-      });
-      el.style.marginInline = "var(--wt-space-4)";
-      await flush(el);
-      await selectTab(el, "agents");
-      const intro = q(el, ".print-agents-intro")!;
-      const label = intro.querySelector(".print-agents-intro-label")!.getBoundingClientRect();
-      const help = intro.querySelector("wt-help-tooltip")!;
-      await help.updateComplete;
-      const trigger = help.shadowRoot!.querySelector("button")!;
-      expect.soft(trigger.getBoundingClientRect().left).toBeGreaterThan(label.right);
-      await userEvent.click(trigger);
-      const popup = help.shadowRoot!.querySelector(":popover-open")!;
-      expect(popup.getBoundingClientRect().top).toBeGreaterThan(label.bottom);
-      if (locale === "es-ES") {
-        expect(help.textContent).toContain("del ordenador o la tableta donde está conectada");
-      }
-    },
-  );
+  ])("opens Help from the Print agents toolbar at $width px", async ({ width, locale }) => {
+    const { innerWidth, innerHeight } = window;
+    await page.viewport(width, 844);
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    setLocale(locale);
+    setHelpMode(true);
+    onTestFinished(() => setHelpMode(false));
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+      api: stubApi(),
+    });
+    el.style.marginInline = "var(--wt-space-4)";
+    await flush(el);
+    await selectTab(el, "agents");
+    const table = q(el, "#agents-table")!;
+    const help = table.querySelector("wt-help-tooltip")!;
+    await help.updateComplete;
+    const trigger = help.shadowRoot!.querySelector("button")!;
+    const badge = trigger.getBoundingClientRect();
+    const toolbar = table.shadowRoot!.querySelector("[part=toolbar]")!.getBoundingClientRect();
+    expect(badge.left).toBeGreaterThanOrEqual(toolbar.left);
+    expect(badge.right).toBeLessThanOrEqual(toolbar.right);
+    expect(badge.top).toBeGreaterThanOrEqual(toolbar.top);
+    expect(badge.bottom).toBeLessThanOrEqual(toolbar.bottom);
+    await userEvent.click(trigger);
+    const popup = help.shadowRoot!.querySelector(":popover-open")!;
+    expect(popup.getBoundingClientRect().top).toBeGreaterThan(badge.bottom);
+    if (locale === "es-ES") {
+      expect(help.textContent).toContain("del ordenador o la tableta donde está conectada");
+    }
+  });
 
   it("distinguishes agent and printer check-in labels", async () => {
     setLocale("en-GB");
@@ -2684,6 +2697,7 @@ describe("printers-screen", () => {
     await flush(el);
     q(el, "[data-test=open-add-agent]")!.click();
     await flush(el);
+    expect(q(el, ".setup-steps")!.previousElementSibling?.matches("p.hint")).not.toBe(true);
     expect(api.takePairingHold).toHaveBeenCalledOnce();
     expect(timeSentence(q(el, "[data-test=pairing-until]"))).toEqual({
       text: t("printers.pairing_closes", "es-ES"),
@@ -7133,7 +7147,7 @@ it.each(["usb", "bluetooth", "network_tcp"] as const)(
     expect(field.value).toBe("Saved kitchen name");
     expect(field.readonly).toBe(true);
     expect(q(el, "[data-test=name-printer-modal]")!.textContent).not.toContain(
-      t("printers.purpose_calibration"),
+      "Next: calibrate it",
     );
     expect(api.createPrinter).not.toHaveBeenCalled();
     q(el, "[data-test=confirm-add-printer]")!.click();
@@ -7660,6 +7674,10 @@ it("links from the Print queue help badge to its guide section", async () => {
   const help = q(el, 'wt-help-tooltip[data-test="queue-help"]');
   expect(help?.getAttribute("mode")).toBe("help-mode");
   expect(help?.getAttribute("guide-href")).toMatch(/#print-queue$/);
+  expect(help?.slot).toBe("toolbar-start");
+  expect(el.shadowRoot!.textContent).not.toContain(
+    "Tickets and receipts waiting to print, and recent ones.",
+  );
 });
 
 it.each(["en", "es-ES"] as const)(
@@ -10472,7 +10490,7 @@ describe("printers-screen tabs, tables and refresh edges", () => {
     },
   );
 
-  it("leaves out the hint about how many jobs are listed while the jobs could not be read", async () => {
+  it("shows queue Help only after the jobs can be read", async () => {
     const api = stubApi({
       listRecentJobs: vi
         .fn()
@@ -10483,7 +10501,7 @@ describe("printers-screen tabs, tables and refresh edges", () => {
     await flush(el);
     await selectTab(el, "queue");
     expect(panelWords(tablePanel(el, "jobs-table"))).toBe(tableUnreachable());
-    expect(timesShown(el, t("printers.jobs_limit"))).toBe(0);
+    expect(q(el, "[data-test=queue-help]")).toBeNull();
 
     q(el, "[data-test=jobs-table]")!
       .shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!
@@ -10493,7 +10511,7 @@ describe("printers-screen tabs, tables and refresh edges", () => {
     expect(q(el, "[data-test=jobs-table]")!.shadowRoot!.textContent).toContain(
       t("printers.no_jobs"),
     );
-    expect(timesShown(el, t("printers.jobs_limit"))).toBe(1);
+    expect(q(el, "[data-test=jobs-table] > [data-test=queue-help]")).not.toBeNull();
   });
 
   it("says the lists that did read are empty when only another list's read failed", async () => {
@@ -12807,9 +12825,7 @@ describe("printers-screen Bluetooth pairing", () => {
         ]);
         const modal = q(el, "[data-test=new-printer-modal]")!;
         const dialog = modal.shadowRoot!.querySelector("dialog")!;
-        expect(dialog.querySelector("[part=description]")?.textContent).toBe(
-          t("printers.discovery_hint"),
-        );
+        expect(dialog.querySelector("[part=description]")).toBeNull();
         expect(modal.querySelector("p.hint")?.getAttribute("data-test")).toBe(
           "bluetooth-unavailable-a1",
         );

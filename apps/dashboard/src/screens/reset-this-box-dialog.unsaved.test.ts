@@ -29,7 +29,8 @@ async function mount(sendsReset = vi.fn<DashboardApi["resetThisBox"]>()) {
 }
 
 it("keeps Reset disabled while the word differs and allows the exact word", async () => {
-  const { field, confirm } = await mount();
+  const { root, field, confirm } = await mount();
+  expect(root.textContent).not.toContain("Sign in again if asked to authorise the reset.");
   const input = page.elementLocator(field.shadowRoot!.querySelector("input")!);
   await input.fill("Reset");
   expect(confirm.disabled).toBe(true);

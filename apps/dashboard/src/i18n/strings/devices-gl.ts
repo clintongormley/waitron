@@ -99,11 +99,8 @@ export const galicianDevices = {
   "equipment_profiles.reader_paired": "Emparellouse {name}",
   "equipment_profiles.reader_heading": "Que perfís de dispositivo poden cobrar con este lector?",
   "equipment_profiles.printer_heading": "Que perfís de dispositivo poden usar esta impresora?",
-  "equipment_profiles.receipt": "Para tíckets e xustificantes de pagamento.",
-  "equipment_profiles.office": "Para facturas.",
   "equipment_profiles.reader_unavailable":
     "Os pagamentos con tarxeta están desactivados neste perfil",
-  "equipment_profiles.reader_later": "Podes cambialo máis adiante en «Perfís de dispositivo».",
   "equipment_profiles.add_another_reader": "Engade outro lector",
   "equipment_profiles.empty": "Non hai perfís de dispositivo dispoñibles.",
   "equipment_profiles.leave": "Deixa sen asignar",
@@ -117,14 +114,6 @@ export const galicianDevices = {
   "device_profiles.purpose.waiter": "Móbil ou tableta do persoal de sala",
   "device_profiles.purpose.station": "Pantalla da estación de cociña",
   "device_profiles.purpose.pass": "Pantalla do pase",
-  "device_profiles.purpose_detail.counter":
-    "Un punto de venda fixo na barra ou no mostrador. Toma pedidos, cobra en efectivo e con tarxeta, imprime tíckets e abre o caixón.",
-  "device_profiles.purpose_detail.waiter":
-    "Para levar pola sala. Toma pedidos na mesa e cobra con tarxeta.",
-  "device_profiles.purpose_detail.station":
-    "Unha pantalla nunha estación de cociña. Amosa os pratos da estación para marcalos como listos.",
-  "device_profiles.purpose_detail.pass":
-    "Unha pantalla no pase. Amosa os pratos de todas as estacións para mandalos preparar e entregalos.",
   "device_profiles.purpose_note":
     "Non poderás cambiar o tipo máis adiante. Para ter unha versión de cociña dun perfil de punto de venda, engade un perfil novo.",
   "device_profiles.purpose_next": "Seguinte",
@@ -190,8 +179,6 @@ export const galicianDevices = {
   "device_profiles.edit_load_failed": "Non se puido abrir o perfil de dispositivo.",
   "device_profiles.printers_loading": "Cargando impresoras…",
   "device_profiles.kitchen_question": "Que pantalla amosa",
-  "device_profiles.kitchen_hint.station":
-    "Amosa os pratos das súas estacións para que o persoal de cociña os marque como listos.",
   "device_profiles.kitchen_action.move": "Move pratos a outra estación",
   "device_profiles.scope_no_kitchen_screen": "Sen pantalla",
   "device_profiles.kitchen_choice.station": "Estación",
@@ -216,7 +203,7 @@ export const galicianDevices = {
   "device_profiles.printer_default": "Predeterminada",
   "device_profiles.printer_make_default": "Define como predeterminada",
   "device_profiles.printer_jobs_hint":
-    "Marca que fai cada impresora para este punto de venda. Se dúas fan a mesma tarefa, o punto de venda usa a marcada como «Predeterminada» e ofrece a outra como opción.",
+    "Se dúas impresoras fan a mesma tarefa, o punto de venda usa a marcada como «Predeterminada» e ofrece a outra como opción.",
   "device_profiles.printer_invoice_only": "Só facturas",
   "device_profiles.err_printer_default_not_listed":
     "A impresora predeterminada non está asignada a esta tarefa.",
@@ -254,8 +241,7 @@ export const galicianDevices = {
   "device_profiles.till.pass_requires_ready": "Tamén precisa «Marca pratos como listos».",
   "device_profiles.till.kitchen_question": "Que pantalla de cociña pode abrir este punto de venda?",
   "device_profiles.till.kitchen_none": "Ningunha",
-  "device_profiles.till.kitchen_hint.station":
-    "Amosa os pratos das súas estacións. Durante o servizo, ábrese nun dispositivo de man.",
+  "device_profiles.till.kitchen_hint.station": "Durante o servizo, ábrese nun dispositivo de man.",
   "device_profiles.till.kitchen_hint.pass_monitor":
     "Amosa o pase sen as accións «Envía agora» e «Listo».",
   "device_profiles.till.stored_pass_actions": "As accións do pase seguen activadas.",

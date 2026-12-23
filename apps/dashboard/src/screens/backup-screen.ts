@@ -1397,7 +1397,6 @@ export class BackupScreen extends LitElement {
                   this.cloudRefused = null;
                 }}
               ></wt-switch>
-              <p class="hint">${t("backup.destination.cloud_help")}</p>
               ${cloudMessage ? html`<div class="error">${cloudMessage}</div>` : nothing}
             </div>`
           : this.status?.cloud && this.cloudOn
@@ -1484,7 +1483,6 @@ export class BackupScreen extends LitElement {
   #renderCustomChoice(): TemplateResult {
     const bucket = this.custom.bucket.trim();
     return html`
-      <p class="hint">${t("backup.destination.bucket_help")}</p>
       ${BUCKET_FIELDS.map((f) => this.#renderCustomField(f))}
       ${
         bucket === "" || this.status === undefined

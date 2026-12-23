@@ -32,8 +32,7 @@ const en = {
   "calendar.selection_count_one": "1 day selected",
   "calendar.select_days": "Select days",
   "calendar.selecting_days": "Selecting days",
-  "calendar.selection_hint":
-    "Click days to tick them, or drag across several. The ticks stay while you move between Year, Month and Week.",
+  "calendar.selection_hint": "The ticks stay while you move between Year, Month and Week.",
   "calendar.selection_done": "Done",
   "calendar.selection_read_error": "Could not check the selected date.",
   "calendar.selection_limit": "Choose {limit} dates or fewer to make one special day.",
@@ -136,7 +135,6 @@ const en = {
   "special.leap": "Repeats only in leap years",
   "special.dates_required": "Add at least one date.",
   "special.range_long": "Choose at most 366 dates.",
-  "special.pick_hint": "Click a date to add or remove it. Drag, or shift-click, to add several.",
   "special.date_taken": "{name} already holds {date}.",
   "special.taken_legend": "Held by another special day",
   "special.taken_by": "{name} holds this date.",
@@ -292,7 +290,7 @@ const en = {
   "painter.paint": "Paint:",
   "painter.new_period": "Add period",
   "painter.edit_period": "Edit {name}",
-  "painter.hint": "Drag down a day to paint · drag over a block to replace it",
+  "painter.hint": "Drag over a block to replace it",
   "painter.keyboard_keys":
     "Keyboard: {Tab} to a day, {Enter} to add hours, {←}{→}{↑}{↓} between blocks, {Shift} + {↑}{↓} to move the end, {Delete} to remove.",
   "painter.help": "Help: Painting hours",
@@ -870,8 +868,7 @@ const en = {
   "period.every_day": "Every day",
   "period.open_in_season": "{period} in {season}",
   "period.open_on_day": "{period} on {day}",
-  "period.intro": "A period is one service, such as Lunch or Dinner: what is served and where.",
-  "period.calendar_before": "You set when it runs on the ",
+  "period.calendar_before": "You set when each period runs on the ",
   "period.calendar_link": "Calendar",
   "period.calendar_after": ".",
   "period.help": "About periods",
@@ -1025,7 +1022,7 @@ const en = {
   "floor_plans.one_zone": "1 zone",
   "floor_plans.zone_count": "{n} zones",
   "floor_plans.lead":
-    "A floor plan set is one way of arranging a department's tables, such as a summer layout with the terrace open. Each period uses its department's default set unless you choose another for it on {periods}.",
+    "Each period uses its department's default set unless you choose another for it on {periods}.",
   "floor_plans.help":
     "Each cell is one zone in one set. Open it to place that zone's tables. Every set shares the same tables. A table a set does not place is spare.",
   "floor_plans.guide": "Read more in the guide",
@@ -1104,8 +1101,7 @@ const es: Record<keyof typeof en, string> = {
   "calendar.selection_count_one": "1 día seleccionado",
   "calendar.select_days": "Seleccionar días",
   "calendar.selecting_days": "Seleccionando días",
-  "calendar.selection_hint":
-    "Marca días con un clic o arrastra para marcar varios. La selección se mantiene al cambiar entre Año, Mes y Semana.",
+  "calendar.selection_hint": "La selección se mantiene al cambiar entre Año, Mes y Semana.",
   "calendar.selection_done": "Listo",
   "calendar.selection_read_error": "No se pudo comprobar la fecha seleccionada.",
   "calendar.selection_limit": "Elige como máximo {limit} fechas para crear un día especial.",
@@ -1212,8 +1208,6 @@ const es: Record<keyof typeof en, string> = {
   "special.leap": "Se repite solo en años bisiestos",
   "special.dates_required": "Añade al menos una fecha.",
   "special.range_long": "Elige como máximo 366 fechas.",
-  "special.pick_hint":
-    "Haz clic en una fecha para añadirla o quitarla. Arrastra, o haz clic con Mayús, para añadir varias.",
   "special.date_taken": "{name} ya tiene el {date}.",
   "special.taken_legend": "Ocupada por otro día especial",
   "special.taken_by": "{name} ya tiene esta fecha.",
@@ -1373,8 +1367,7 @@ const es: Record<keyof typeof en, string> = {
   "painter.paint": "Pintar:",
   "painter.new_period": "Añadir periodo",
   "painter.edit_period": "Editar {name}",
-  "painter.hint":
-    "Arrastra hacia abajo en un día para pintar · arrastra sobre un bloque para sustituirlo",
+  "painter.hint": "Arrastra sobre un bloque para sustituirlo",
   "painter.keyboard_keys":
     "Teclado: {Tab} para ir a un día, {Intro} para añadir horas, {←}{→}{↑}{↓} para moverte entre bloques, {Mayús} + {↑}{↓} para mover el final y {Supr} para eliminar.",
   "painter.help": "Ayuda: Pintar horarios",
@@ -1969,9 +1962,7 @@ const es: Record<keyof typeof en, string> = {
   "period.every_day": "Todos los días",
   "period.open_in_season": "{period} en {season}",
   "period.open_on_day": "{period} en {day}",
-  "period.intro":
-    "Un periodo es un servicio, como la comida o la cena, que indica qué se sirve y dónde.",
-  "period.calendar_before": "Fija cuándo abre en el ",
+  "period.calendar_before": "Fija el horario de cada periodo en el ",
   "period.calendar_link": "Calendario",
   "period.calendar_after": ".",
   "period.help": "Sobre los periodos",
@@ -2131,7 +2122,7 @@ const es: Record<keyof typeof en, string> = {
   "floor_plans.one_zone": "1 zona",
   "floor_plans.zone_count": "{n} zonas",
   "floor_plans.lead":
-    "Un conjunto de planos es una forma de colocar las mesas de un departamento, como una distribución de verano con la terraza abierta. Cada periodo usa el conjunto predeterminado de su departamento, salvo que elijas otro para él en {periods}.",
+    "Cada periodo usa el conjunto predeterminado de su departamento, salvo que elijas otro para él en {periods}.",
   "floor_plans.help":
     "Cada celda es una zona en un conjunto. Ábrela para colocar las mesas de esa zona. Todos los conjuntos comparten las mismas mesas. Una mesa que un conjunto no coloca queda de reserva.",
   "floor_plans.guide": "Más información en la guía",
@@ -2443,7 +2434,7 @@ const ca = {
   "floor_plans.one_zone": "1 zona",
   "floor_plans.zone_count": "{n} zones",
   "floor_plans.lead":
-    "Un conjunt de plànols és una manera de distribuir les taules d’un departament, per exemple a l’estiu amb la terrassa oberta. Cada període fa servir el conjunt predeterminat del departament, tret que en triïs un altre a {periods}.",
+    "Cada període fa servir el conjunt predeterminat del departament, tret que en triïs un altre a {periods}.",
   "floor_plans.help":
     "Cada cel·la representa una zona d’un conjunt. Obre-la per col·locar-hi les taules de la zona. Tots els conjunts comparteixen les mateixes taules. Les taules que no es col·loquen en un conjunt hi queden de reserva.",
   "floor_plans.guide": "Més informació a la guia",
@@ -2503,8 +2494,7 @@ const ca = {
   "calendar.selection_count_one": "1 dia seleccionat",
   "calendar.select_days": "Selecciona dies",
   "calendar.selecting_days": "Selecció de dies",
-  "calendar.selection_hint":
-    "Fes clic als dies per marcar-los o arrossega el cursor per marcar-ne uns quants. Les marques es mantenen quan canvies entre Any, Mes i Setmana.",
+  "calendar.selection_hint": "Les marques es mantenen quan canvies entre Any, Mes i Setmana.",
   "calendar.selection_done": "Fet",
   "calendar.selection_read_error": "No s’ha pogut comprovar la data seleccionada.",
   "calendar.selection_limit": "Tria com a màxim {limit} dates per crear un sol dia especial.",
@@ -2536,8 +2526,6 @@ const ca = {
   "special.leap": "Només es repeteix els anys de traspàs",
   "special.dates_required": "Afegeix almenys una data.",
   "special.range_long": "Tria com a màxim 366 dates.",
-  "special.pick_hint":
-    "Fes clic en una data per afegir-la o treure-la. Arrossega el cursor o fes clic amb la tecla Maj premuda per afegir-ne unes quantes.",
   "special.date_taken": "La data {date} ja forma part de {name}.",
   "special.taken_legend": "Ja forma part d’un altre dia especial",
   "special.taken_by": "Aquesta data forma part de {name}.",
@@ -2696,8 +2684,7 @@ const ca = {
   "painter.paint": "Pinta:",
   "painter.new_period": "Afegeix un període",
   "painter.edit_period": "Edita {name}",
-  "painter.hint":
-    "Arrossega cap avall en un dia per pintar · arrossega sobre un bloc per substituir-lo",
+  "painter.hint": "Arrossega sobre un bloc per substituir-lo",
   "painter.keyboard_keys":
     "Teclat: {Tab} per anar a un dia, {Intro} per afegir horaris, {←}{→}{↑}{↓} per passar d’un bloc a l’altre, {Maj} + {↑}{↓} per moure el final i {Supr} per eliminar.",
   "painter.help": "Ajuda per pintar horaris",
@@ -2940,9 +2927,7 @@ const ca = {
   "period.every_day": "Cada dia",
   "period.open_in_season": "{period} a {season}",
   "period.open_on_day": "{period} el {day}",
-  "period.intro":
-    "Un període és un servei, com ara el dinar o el sopar, i indica què se serveix i on.",
-  "period.calendar_before": "En defineixes l’horari al ",
+  "period.calendar_before": "Defineix l’horari de cada període al ",
   "period.calendar_link": "Calendari",
   "period.calendar_after": ".",
   "period.help": "Sobre els períodes",
@@ -3403,7 +3388,7 @@ const valencian = {
   "venue.combobox_search": "Busca",
   "floor_plans.add_set": "Afig un conjunt",
   "floor_plans.lead":
-    "Un conjunt de plànols és una manera de distribuir les taules d’un departament, per exemple a l’estiu amb la terrassa oberta. Cada període fa servir el conjunt predeterminat del departament, tret que en tries un altre a {periods}.",
+    "Cada període fa servir el conjunt predeterminat del departament, tret que en tries un altre a {periods}.",
   "floor_plans.help":
     "Cada cel·la representa una zona d’un conjunt. Obri-la per col·locar-hi les taules de la zona. Tots els conjunts compartixen les mateixes taules. Les taules que no es col·loquen en un conjunt hi queden de reserva.",
   "floor_plans.add_first_set":
@@ -3440,8 +3425,6 @@ const valencian = {
     "Amb Cada any activat, si una data cau en festiu, es repetix el mateix festiu, siga quina siga la data de cada any.",
   "special.leap": "Només es repetix els anys de traspàs",
   "special.dates_required": "Afig almenys una data.",
-  "special.pick_hint":
-    "Fes clic en una data per afegir-la o traure-la. Arrossega el cursor o fes clic amb la tecla Maj premuda per afegir-ne unes quantes.",
   "special.taken_by": "Esta data forma part de {name}.",
   "special.field_refused": "Revisa este camp.",
   "special.date_meets": "La data {date} coincidix amb una altra d’estes dates.",
@@ -3554,9 +3537,7 @@ const valencian = {
   "period.set_hours": "Definix l’horari",
   "period.saved_in_week":
     "S’ha guardat {name}. Arrossega el cursor per la setmana per assignar-hi horaris i prem Guarda. Les altres temporades mantenen la seua setmana. Fes servir ‹ › per configurar-les també.",
-  "period.intro":
-    "Un període és un servei, com ara el dinar o el sopar, i indica què se servix i on.",
-  "period.calendar_before": "En definixes l’horari al ",
+  "period.calendar_before": "Definix l’horari de cada període al ",
   "period.explain":
     "Un període és un servei, com ara el dinar. Tria’n les cartes ací. Per definir-ne l’horari, pinta’l al Calendari a la setmana de cada temporada.",
   "period.last_orders_help":
@@ -3728,8 +3709,7 @@ const gl = {
   "painter.paint": "Pinta:",
   "painter.new_period": "Engade un período",
   "painter.edit_period": "Edita {name}",
-  "painter.hint":
-    "Arrastra cara abaixo nun día para pintar · arrastra sobre un bloque para substituílo",
+  "painter.hint": "Arrastra sobre un bloque para substituílo",
   "painter.keyboard_keys":
     "Teclado: {Tab} para ir a un día, {Intro} para engadir un horario, {←}{→}{↑}{↓} para pasar dun bloque a outro, {Maiús} + {↑}{↓} para mover o final e {Supr} para eliminar.",
   "painter.help": "Axuda para pintar horarios",
@@ -4079,8 +4059,7 @@ const gl = {
   "period.every_day": "Todos os días",
   "period.open_in_season": "{period} en {season}",
   "period.open_on_day": "{period} en {day}",
-  "period.intro": "Un período é un servizo, como o xantar ou a cea. Define que se serve e onde.",
-  "period.calendar_before": "Define o horario no ",
+  "period.calendar_before": "Define o horario de cada período no ",
   "period.calendar_link": "Calendario",
   "period.calendar_after": ".",
   "period.help": "Sobre os períodos",
@@ -4479,7 +4458,7 @@ const gl = {
   "floor_plans.one_zone": "1 zona",
   "floor_plans.zone_count": "{n} zonas",
   "floor_plans.lead":
-    "Un conxunto de planos é unha forma de distribuír as mesas dun departamento, por exemplo, no verán coa terraza aberta. Cada período usa o conxunto predeterminado do seu departamento, agás se escolles outro en {periods}.",
+    "Cada período usa o conxunto predeterminado do seu departamento, agás se escolles outro en {periods}.",
   "floor_plans.help":
     "Cada cela corresponde a unha zona dun conxunto. Ábrea para colocar as mesas desa zona. Todos os conxuntos comparten as mesas. As que non coloques nun conxunto quedan de reserva.",
   "floor_plans.guide": "Le máis na guía",
@@ -4550,8 +4529,6 @@ const gl = {
   "special.leap": "Repítese só nos anos bisestos",
   "special.dates_required": "Falta polo menos unha data.",
   "special.range_long": "O máximo é de 366 datas.",
-  "special.pick_hint":
-    "Preme nunha data para engadila ou retirala. Para engadir varias, arrastra ou mantén premida a tecla Maiús ao premer.",
   "special.date_taken": "{name} xa ocupa a data {date}.",
   "special.taken_legend": "Ocupada por outro día especial",
   "special.taken_by": "{name} ocupa esta data.",
@@ -4679,8 +4656,7 @@ const gl = {
   "calendar.selection_count_one": "1 día seleccionado",
   "calendar.select_days": "Selecciona días",
   "calendar.selecting_days": "Selección de días",
-  "calendar.selection_hint":
-    "Preme nos días para marcalos ou arrastra para marcar varios. As marcas mantéñense ao cambiar entre Ano, Mes e Semana.",
+  "calendar.selection_hint": "As marcas mantéñense ao cambiar entre Ano, Mes e Semana.",
   "calendar.selection_done": "Feito",
   "calendar.selection_read_error": "Non se puido comprobar a data seleccionada.",
   "calendar.selection_limit": "Escolle un máximo de {limit} datas para crear un día especial.",

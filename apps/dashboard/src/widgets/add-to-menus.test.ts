@@ -545,9 +545,7 @@ describe("names holding replacement patterns", () => {
     expect(root(el).querySelector("wt-modal")!.getAttribute("heading")).toBe(
       "Add Croquette $& to menus",
     );
-    expect(root(el).textContent).toContain(
-      "Croquette $& is saved. Choose where it goes on your menus",
-    );
+    expect(root(el).querySelector("p")!.textContent!.trim()).toBe("Croquette $& is saved.");
     expect(button(el, "shared")!.textContent!.trim()).toBe("Also on Dinner $& Menu");
   });
 

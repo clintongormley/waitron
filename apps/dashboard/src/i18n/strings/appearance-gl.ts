@@ -90,7 +90,6 @@ export const galicianAppearance = {
   "appearance.shows_tills": "Puntos de venda e dispositivos de man",
   "appearance.shows_stations": "Pantallas de estación",
   "appearance.shows_print": "Nos tíckets e nas facturas: o logotipo",
-  "appearance.screen_choice": "Cada pantalla escolle entre Claro, Escuro ou Segundo o dispositivo.",
   "appearance.customer_menus": "As cartas para a clientela teñen o seu propio estilo.",
   "appearance.customer_menu_steps":
     "Abre unha carta en {menus}, vai a «Carta para a clientela» e escolle «Estilo».",
@@ -99,8 +98,6 @@ export const galicianAppearance = {
   "appearance.editing_not_in_use":
     "Fóra de uso. Gardar non cambia ningunha pantalla ata que actives o tema.",
   "appearance.preview": "Vista previa",
-  "appearance.preview_hint":
-    "Cada pantalla amosa unha destas vistas segundo o seu axuste claro ou escuro.",
   "appearance.preview_light": "Pantallas claras",
   "appearance.preview_dark": "Pantallas escuras",
   "appearance.use_waitron": "Usa o deseño de Waitron",

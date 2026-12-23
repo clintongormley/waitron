@@ -124,11 +124,13 @@ it("uses Valencian purpose wording in the Units help", () => {
   expect(t("units.help", "ca-ES-valencia")).toContain("per a moure els productes");
 });
 
-it.each(["ca-ES", "ca-ES-valencia"])("calls the till caixa in Card readers in %s", (locale) => {
-  expect.soft(t("payments.connect_provider_body", locale)).toMatch(/\bcaixa\b/);
-  expect.soft(t("payments.prints_own_slip_hint", locale)).toMatch(/\bcaixa\b/);
-  expect.soft(t("other_card_machines.intro", locale)).toMatch(/\bcaixa\b/);
-});
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "starts with the connection step and calls the till caixa in Card readers in %s",
+  (locale) => {
+    expect.soft(t("payments.connect_provider_body", locale)).toMatch(/^Connecta /);
+    expect.soft(t("payments.prints_own_slip_hint", locale)).toMatch(/\bcaixa\b/);
+  },
+);
 
 it.each(["ca-ES", "ca-ES-valencia"])("uses the on-screen action labels in help in %s", (locale) => {
   expect(t("units.help", locale)).toContain(`«${t("units.products", locale)}»`);

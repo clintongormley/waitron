@@ -1275,7 +1275,6 @@ export class LookCard extends LitElement {
         <li><wt-lozenge tone="neutral">${t("appearance.shows_stations")}</wt-lozenge></li>
         <li><wt-lozenge tone="neutral">${t("appearance.shows_print")}</wt-lozenge></li>
       </ul>
-      <p>${t("appearance.screen_choice")}</p>
       <p data-test="look-customer-menus">
         ${t("appearance.customer_menus")}${
           this.canOpen("menus")

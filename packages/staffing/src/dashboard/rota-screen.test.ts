@@ -298,6 +298,7 @@ it.each(["roles", "holders", "paint"] as const)(
     host.style.width = "390px";
     const card = () => week(screen)?.renderRoot.querySelector("[data-test=rota-setup-steps]");
     await expect.poll(card).not.toBeFalsy();
+    expect(card()!.querySelector("h2 + p")).toBeNull();
     if (step !== "roles")
       expect(card()!.querySelector("[data-done] h3")?.textContent).toContain("Done");
     const current = card()!.querySelector('[aria-current="step"]')!;

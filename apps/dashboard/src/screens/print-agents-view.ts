@@ -32,22 +32,8 @@ import { BLUETOOTH_UNAVAILABLE_TEXT } from "./printer-bluetooth-commands.js";
 import { printerTime } from "./printer-list-presentation.js";
 
 export const printAgentsStyles = css`
-  .print-agents-intro {
-    background: var(--wt-color-surface);
-    border: var(--wt-field-line-width) solid var(--wt-color-border);
-    border-radius: var(--wt-radius-md);
-    padding: var(--wt-space-3) var(--wt-space-4);
-    margin-block-end: var(--wt-space-3);
-  }
   [data-test="open-add-agent"]:not([slot]) {
     margin-block-end: var(--wt-space-3);
-  }
-  .print-agents-intro p {
-    display: flex;
-    align-items: flex-end;
-    gap: var(--wt-space-2);
-    margin: 0;
-    line-height: var(--wt-space-5);
   }
   #agents-table[phone-rows]::part(agent-host) {
     display: inline-block;
@@ -78,22 +64,6 @@ export const printAgentsStyles = css`
     max-inline-size: calc(12 * var(--wt-space-6));
   }
 `;
-
-export function printAgentsIntro(): TemplateResult {
-  return html`<div class="print-agents-intro">
-    <p>
-      <span class="print-agents-intro-label">${t("printers.agents_intro")}</span>
-      <wt-help-tooltip
-        mode="help-mode"
-        placement="inline"
-        aria-label=${fill("help.badge_label", { part: t("printers.agents_title") })}
-        guide-href=${guideHref("printers.print-agents")}
-        guide-label=${t("help.guide_link")}
-        >${t("printers.agents_help")}</wt-help-tooltip
-      >
-    </p>
-  </div>`;
-}
 
 export function agentLocation(agent: PrintAgentRow): string | null {
   if (agent.onThisBox) return t("printers.agent_this_box");
@@ -309,7 +279,17 @@ export function printAgentsTable(
     .loadingMessage=${t("printers.table_loading")}
     .emptyMessage=${t("printers.no_agents")}
     .readError=${readError}
-    >${add}${refusal}</wt-data-table
+  >
+    <wt-help-tooltip
+      slot="toolbar-start"
+      mode="help-mode"
+      placement="inline"
+      aria-label=${fill("help.badge_label", { part: t("printers.agents_title") })}
+      guide-href=${guideHref("printers.print-agents")}
+      guide-label=${t("help.guide_link")}
+      >${t("printers.agents_help")}</wt-help-tooltip
+    >
+    ${add}${refusal}</wt-data-table
   >`;
 }
 

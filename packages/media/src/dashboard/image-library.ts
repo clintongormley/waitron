@@ -1294,14 +1294,7 @@ export class ImageLibrary extends LitElement {
       this.show === "all" &&
       images.length === 0;
     return html`<header class=${this.picker ? "picker-header" : "library-header"}>
-        ${
-          this.picker
-            ? nothing
-            : html`<div>
-                <h1>${t("nav.images")}</h1>
-                <p class="library-subtitle">${t("image.library_subtitle")}</p>
-              </div>`
-        }
+        ${this.picker ? nothing : html`<h1>${t("nav.images")}</h1>`}
         <div
           class=${empty ? "header-actions empty-library" : "header-actions"}
           data-test=${empty ? "empty-library" : nothing}

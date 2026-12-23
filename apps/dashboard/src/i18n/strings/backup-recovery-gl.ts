@@ -3,8 +3,6 @@ export const galicianBackupRecovery = {
   "action.increase": "Aumenta {label}",
   "problem_report.title": "Informa dun problema",
   "recovery_pack_dialog.heading": "Imprime o paquete de recuperación",
-  "recovery_pack_dialog.intro":
-    "Introduce a túa chave mestra para imprimir unha nova copia do paquete de recuperación.",
   "recovery_pack_dialog.make": "Imprime o paquete de recuperación",
   "recovery_pack_dialog.limited":
     "Hai demasiadas solicitudes de recuperación en curso ou recibidas hai pouco.",
@@ -23,8 +21,7 @@ export const galicianBackupRecovery = {
   "recovery_pack_dialog.try_again": "Téntao de novo",
   "recovery_pack_dialog.stop": "Detén",
   "backup_check.heading": "Comproba unha copia de seguridade",
-  "backup_check.intro":
-    "Introduce a chave mestra para comprobar a copia de seguridade máis recente. Non se restaura nada.",
+  "backup_check.intro": "Non se restaura nada.",
   "backup_check.submit": "Comproba a copia de seguridade",
   "backup_check.working": "Comprobando a copia de seguridade…",
   "backup_check.success": "A copia de seguridade do {date} ábrese coa chave mestra.",

@@ -778,7 +778,6 @@ export class ProfileScreen extends LitElement {
                   >${t("profile.data_copy_holds")}</wt-help-tooltip
                 ></span
               >
-              <span class="field-value">${t("profile.data_copy_hint")}</span>
             </div>
             ${this.downloadError ? html`<div data-test="download-data-copy-error">${formMessage(this.downloadError)}</div>` : nothing}
             <wt-button

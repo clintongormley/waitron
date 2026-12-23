@@ -157,7 +157,7 @@ describe("Add-dates calendar", () => {
     el.requestUpdate();
     await el.updateComplete;
     expect(text(testId(el, "month"))).toBe("Diciembre de 2026");
-    expect(text(testId(el, "hint"))).toBe(VENUE_SERVICE_STRINGS.es["special.pick_hint"]);
+    expect(testId(el, "hint")).toBeNull();
   });
 
   it("draws nothing until it has a month", async () => {
@@ -318,17 +318,15 @@ describe("Add-dates calendar", () => {
     expect(removed).toEqual([]);
   });
 
-  it("shows one hint line and no Range button, in English and Spanish", async () => {
+  it("shows neither a hint line nor a Range button, in English and Spanish", async () => {
     const el = await mount();
-    expect(root(el).querySelectorAll(".hint")).toHaveLength(1);
-    expect(text(testId(el, "hint"))).toBe(
-      "Click a date to add or remove it. Drag, or shift-click, to add several.",
-    );
+    expect(testId(el, "hint")).toBeNull();
+    expect(testId(el, "message").getBoundingClientRect().height).toBe(0);
     expect(root(el).querySelector('[data-test="range"]')).toBeNull();
     setLocale("es");
     el.requestUpdate();
     await el.updateComplete;
-    expect(text(testId(el, "hint"))).toBe(VENUE_SERVICE_STRINGS.es["special.pick_hint"]);
+    expect(testId(el, "hint")).toBeNull();
     expect(root(el).querySelector('[data-test="range"]')).toBeNull();
   });
 

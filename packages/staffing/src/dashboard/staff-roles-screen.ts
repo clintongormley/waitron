@@ -120,6 +120,7 @@ export class StaffRolesScreen extends LitElement {
       }
       .heading {
         display: flex;
+        margin-block-end: var(--wt-space-4);
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
@@ -130,9 +131,6 @@ export class StaffRolesScreen extends LitElement {
       }
       h1 {
         margin: 0;
-      }
-      .intro {
-        color: var(--wt-color-text-muted);
       }
       .load-alert {
         margin-block-end: var(--wt-space-3);
@@ -493,7 +491,6 @@ export class StaffRolesScreen extends LitElement {
               >`
         }
       </div>
-      <p class="intro">${t("staffing.role.intro")}</p>
       ${this.canOpenAccessRoles ? html`<p><a href="/access-roles">${t("staffing.role.access_roles")}</a></p>` : nothing}
       ${
         staffRoles && visible

@@ -57,9 +57,9 @@ describe("dashboard-equipment-qr-label", () => {
   it.each([
     ["printer", "Stick it on the printer. Scanning it on a device picks the printer up."],
     ["reader", "Stick it on the card reader. Scanning it on a device picks the card reader up."],
-  ] as const)("says where to stick a %s's label", async (kind, words) => {
+  ] as const)("shows the %s label without placement instructions", async (kind, words) => {
     const { el } = await mount(kind);
-    expect(el.shadowRoot!.querySelector(".hint")!.textContent!.trim()).toBe(words);
+    expect(el.shadowRoot!.textContent).not.toContain(words);
   });
 
   it("keeps the code and Copy code out of sight until Show code, and for each item anew", async () => {

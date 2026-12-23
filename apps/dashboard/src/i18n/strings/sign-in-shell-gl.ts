@@ -20,8 +20,6 @@ export const galicianSignInAndShell = {
   "zone_repair.guide": "Guía do fuso horario",
   "account.privacy_notice": "Aviso de privacidade",
   "account.offer_passkey": "Queres configurar unha chave de acceso?",
-  "account.passkey_optional":
-    "Unha chave de acceso permíteche iniciar sesión co dispositivo ou cunha chave de seguridade.",
   "account.skip_passkey": "Agora non",
   "account.setup_title": "Configura a túa conta",
   "account.new_password": "Novo contrasinal",
@@ -66,8 +64,6 @@ export const galicianSignInAndShell = {
   "login.reload": "Recarga",
   "login.powered_by": "Con tecnoloxía de",
   "login.or": "ou",
-  "login.google_hint": "Usa unha conta de Google que xa vinculaches ao teu perfil.",
-  "login.passkey_hint": "Usa unha chave de acceso gardada neste dispositivo ou noutro próximo.",
   "login.passkey_unknown": "Esta chave de acceso xa non está rexistrada en Waitron.",
   "login.passkey_forgotten":
     "Esta chave de acceso xa non está rexistrada en Waitron. Pediuse ao navegador que a elimine.",
