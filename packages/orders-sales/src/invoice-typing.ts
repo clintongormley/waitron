@@ -47,8 +47,8 @@ export interface DatedInvoice {
  */
 export type OneLine = "service" | "takeaway";
 
-/** A restatement's change parted into what came off the dishes and each advance it stopped taking
- * off (`+` its gross), named as the invoice's line taking it off named it. */
+/** A breakdown for whole removals only. A replacement would count the change in the
+ * retained advance as part of the reduction on the dishes. */
 export interface BacksOut {
   reduction: string;
   advances: { invoiceNumber: string; amount: string }[];
@@ -61,7 +61,7 @@ export interface InvoiceTyping {
    * names the version it replaces, a Q37 replacement the invoice, a correction by differences the
    * latest version. `inFull` when it replaces that version whole, with `rectificationAmount` its
    * change ("0.00" on a replacement, which is the only one marked `replacement`), parted in
-   * `backsOut` when the restatement stopped deducting an advance.
+   * `backsOut` only when all the deductions it reversed were removed in full.
    */
   corrects?: DatedInvoice & {
     inFull?: true;
@@ -292,16 +292,10 @@ async function backsOutIn(tx: Transaction, sale: TypedSale): Promise<{ backsOut?
     .leftJoin(saleReissues, eq(saleReissues.originalSaleId, saleLines.deductsSaleId))
     .where(and(eq(saleLines.saleId, sale.id), eq(saleLines.advanceRole, "deduction")))
     .orderBy(saleLines.lineNo);
-  const retained = new Set(
-    deductions.filter((row) => row.corrects === null).map((row) => row.advanceId),
-  );
-  const reversals = deductions.filter(
-    (row) => row.corrects !== null && !retained.has(row.advanceId),
-  );
-  if (reversals.length === 0) return {};
+  if (deductions.length === 0 || deductions.some((row) => row.corrects === null)) return {};
   const advances = [];
   let reduction = sale.total;
-  for (const { gross, advanceId, fullInvoiceId } of reversals) {
+  for (const { gross, advanceId, fullInvoiceId } of deductions) {
     const { invoiceNumber } = await namedInvoice(tx, fullInvoiceId ?? advanceId!);
     advances.push({ invoiceNumber, amount: centsToDecimal(gross!) });
     reduction -= gross!;
