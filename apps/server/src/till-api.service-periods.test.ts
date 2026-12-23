@@ -2520,6 +2520,39 @@ describe("a dish whose period ended earlier today", () => {
           .from(printJobs)
           .where(eq(printJobs.printerId, printerId))
       ).map((job) => decodeTicket(job.payload));
+    it.each(["13:00", "17:00"])(
+      "checks shared Drinks parked at %s against the right service",
+      async (time) => {
+        const { v, id, printerId } = await parkedAtLunch(time, async (venue) => {
+          const zoneId = venue.diningZone;
+          const read = await sendAsTill(venue, "GET", `/api/service-zones/${zoneId}/offers`);
+          const offers = read.body.offers as { id: string; menuId: string }[];
+          const water = offers.find((offer) => offer.menuId === venue.menus["Drinks menu"])!;
+          return {
+            lines: [{ menuItemId: water.id, quantity: "1" }],
+            ...(time === "17:00" && {
+              closedOrder: { zoneId, occurrenceKey: await closedServiceKey(venue, zoneId) },
+            }),
+          };
+        });
+        at(mondayAt("17:00"));
+        const zoneId = v.diningZone;
+        const closedOrder = { zoneId, occurrenceKey: await closedServiceKey(v, zoneId) };
+        const result = await place(v, id, { closedOrder });
+        if (time === "13:00") {
+          expect(result).toMatchObject({
+            status: 409,
+            body: { error: { code: "menu_period.ended" } },
+          });
+          expect(await printed(printerId)).toEqual([]);
+        } else {
+          expect(result.status).toBe(200);
+          expect(await marksOf(id)).toMatchObject([{ latePeriodName: null }]);
+          expect(await printed(printerId)).toHaveLength(1);
+        }
+      },
+    );
+
     it("still asks Kitchen after Dinner ends even with the current closed-order choice", async () => {
       const { v, id, printerId, stationId } = await parkedAtLunch("22:30", (venue) => ({
         lines: [{ menuItemId: venue.toast.breakfast, quantity: "1" }],

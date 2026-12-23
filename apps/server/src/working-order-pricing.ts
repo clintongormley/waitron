@@ -392,6 +392,12 @@ export async function priceOrderLines(
       closedZone = await once(closedZoneRefusal, tx, context.zoneId, at, zoneConfirmation);
     service = await routing.departmentService(context);
     closedMenus = await confirmedClosedMenus(tx, context.zoneId, at, zoneConfirmation);
+    const hours = service.lastOrders;
+    const early = hours?.runs.some(
+      (run) =>
+        run.occurrenceKey === zoneConfirmation?.closedOrder?.occurrenceKey &&
+        run.start > hours.minute,
+    );
     for (const menu of service.endedMenus) periodOf.set(menu.menuId, menu);
     const items: { productId: string; variantId: string | null }[] = [];
     type Candidate = Parameters<typeof lastOrderDishes<(typeof requestedLines)[number]>>[2][number];
@@ -402,6 +408,13 @@ export async function priceOrderLines(
         selected?.offer ??
         (line[SET_MENU_DRAFT_LINE] === undefined ? offerById.get(line.menuItemId) : undefined);
       if (offer === undefined) continue;
+      if (
+        early &&
+        closedMenus.includes(offer.menuId) &&
+        !line[ADDED_EXTRAS_ONLY] &&
+        !line[STORED_RISE]
+      )
+        continue;
       if (checked(line)) {
         const departmentId = line[STORED_DEPARTMENT] ?? context.departmentId;
         const group = candidates.get(departmentId) ?? [];

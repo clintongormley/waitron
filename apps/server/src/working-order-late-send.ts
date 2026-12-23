@@ -14,6 +14,7 @@ import { venueMomentAt } from "@waitron/reporting";
 import { AppError } from "@waitron/shared";
 import {
   lastOrderDishes,
+  lastOrdersInstant,
   offeredKey,
   stopInstant,
   stopInstants,
@@ -319,12 +320,41 @@ export async function judgeLateUnsent(
     }
   }
   let closedMenus: readonly string[] | undefined;
+  const hours = service.lastOrders;
+  const next =
+    service.periodOccurrenceKey === null &&
+    hours?.runs.find((run) => run.start > hours.minute && run.start < run.end);
+  let openedAt: string | undefined;
   const cutoffLate: LateUnsentDish[] = [];
   const ended: EndedDish[] = [];
   const unplaced: { line: (typeof pending)[number]; context: LineContext }[] = [];
   for (const line of pending) {
     const context = contextOf.get(line.lineId);
     if (context === undefined) continue;
+    if (
+      hours &&
+      next &&
+      context.departmentId === zone.departmentId &&
+      next.menuIds.includes(context.menuId) &&
+      periodOf.has(context.menuId) &&
+      (!confirmation?.closedOrder ||
+        (confirmation.closedOrder.zoneId === zone.zoneId &&
+          confirmation.closedOrder.occurrenceKey === next.occurrenceKey))
+    ) {
+      // A shared menu alone cannot distinguish a saved lunch from an early dinner.
+      const prior = [...hours.runs]
+        .reverse()
+        .find((run) => run.end <= hours.minute && run.menuIds.includes(context.menuId));
+      if (prior) {
+        openedAt ??= (
+          await tx
+            .select({ at: workingOrders.openedAt })
+            .from(workingOrders)
+            .where(eq(workingOrders.id, orderId))
+        )[0]!.at;
+        if (openedAt >= lastOrdersInstant(hours, prior.end)) continue;
+      }
+    }
     const decision = routed.get(line.lineId);
     if (decision !== undefined) {
       if (decision.stopped)
