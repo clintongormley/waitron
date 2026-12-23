@@ -903,6 +903,7 @@ it.each([null, "2026-12-23T12:00:00.000Z"])(
       vi.restoreAllMocks();
     });
     const live = {
+      timeZone: "Asia/Tokyo",
       menuVersionId: "lunch",
       ordering: { state: "open" },
       soldOut: { products: [], optionLabels: [] },
@@ -928,6 +929,9 @@ it.each([null, "2026-12-23T12:00:00.000Z"])(
       undefined,
       { order: { place: "collect", label: "Collection" } },
     );
+    const card = () =>
+      main.querySelector("customer-menu-page")!.shadowRoot!.querySelector(".place")?.textContent;
+    await expect.poll(card).toContain(at ? "Collect at 21:00" : "Now · ready about 20:45");
     await page.getByRole("button", { name: "Add Roast pepper" }).click();
     await page.getByRole("button", { name: /View order/ }).click();
     const check = page.getByRole("button", { name: "Check order" });
@@ -952,3 +956,32 @@ it.each([null, "2026-12-23T12:00:00.000Z"])(
     expect(root.textContent).not.toContain("Online orders are closed");
   },
 );
+
+it("keeps the menu readable and shows when collection reopens in venue time", async () => {
+  atPath("/_order/collect");
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+  });
+  vi.spyOn(window, "fetch").mockImplementation(async () =>
+    Response.json({
+      timeZone: "Asia/Tokyo",
+      menuVersionId: "lunch",
+      ordering: { state: "closed", opensAt: "2026-12-23T23:15:00.000Z" },
+      soldOut: { products: [], optionLabels: [] },
+      now: null,
+      times: [],
+    }),
+  );
+  const main = openMenu(
+    "none",
+    {},
+    { ...menu, members: [shareableDish], ordering: { edition: "lunch", maxQuantity: 4 } },
+    undefined,
+    undefined,
+    { order: { place: "collect", label: "Collection" } },
+  );
+  const root = main.querySelector("customer-menu-page")!.shadowRoot!;
+  await expect.poll(() => root.querySelector(".place")?.textContent).toMatch(/Opens .*24.*08:15/);
+  expect(root.textContent).toContain("Roast pepper");
+  expect(page.getByRole("button", { name: "Add Roast pepper" }).query()).toBeNull();
+});

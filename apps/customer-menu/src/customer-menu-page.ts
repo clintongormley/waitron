@@ -1,3 +1,4 @@
+import { orderPlace, type CollectionAvailability } from "./customer-menu-place.js";
 import "@waitron/ui/src/components/wt-notice.js";
 
 import { GuestBasket, basketRefresh } from "./guest-basket.js";
@@ -371,6 +372,7 @@ export class CustomerMenuPage extends LitElement {
   orderPass?: string;
   // Null means Now. Undefined means no collection time has been offered.
   collectionAt?: string | null;
+  collection?: CollectionAvailability;
   @property({ attribute: false }) place?: string;
   @property({ attribute: false }) area?: string;
   @property({ attribute: false }) orderState: "pending" | "open" | "closed" = "open";
@@ -754,15 +756,7 @@ export class CustomerMenuPage extends LitElement {
     const notice = this.menuChanged
       ? html`<wt-notice duration="0" lang=${words.language}>${words.text.menuChanged}</wt-notice>`
       : nothing;
-    const place = order
-      ? html`<div class="place" role="status" ?data-closed=${closed}>
-          <wt-icon name="menu-map" size="lg" aria-hidden="true"></wt-icon>
-          <div>
-            <strong>${closed ? words.text.ordersClosed : this.place}</strong
-            >${!closed && this.area ? html`<div>${this.area}</div>` : nothing}
-          </div>
-        </div>`
-      : nothing;
+    const place = order ? orderPlace(this, words) : nothing;
     const { entries: visible, dishes } = filterCustomerMenu(
       menu.members,
       this.query,

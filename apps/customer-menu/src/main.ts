@@ -138,7 +138,8 @@ function watchAvailability(
       if (!response.ok) return;
       const live = (await response.json()) as {
         menuVersionId: string | null;
-        ordering: { state: string };
+        ordering: { state: string; opensAt?: string | null };
+        timeZone: string;
         soldOut: MenuUnavailable;
         now?: { readyAt: string } | null;
         times?: { at: string }[];
@@ -167,8 +168,11 @@ function watchAvailability(
       const menu = page.menu;
       if (menu?.ordering) {
         applied = sequence;
-        if (place === "collect" && !page.orderPass && page.collectionAt === undefined)
-          page.collectionAt = live.now ? null : live.times?.[0]?.at;
+        if (place === "collect" && !page.orderPass) {
+          page.collection = live;
+          if (page.collectionAt === undefined)
+            page.collectionAt = live.now ? null : live.times?.[0]?.at;
+        }
         page.orderState = live.ordering.state === "open" && edition ? "open" : "closed";
         page.menu = {
           ...menu,
