@@ -1450,13 +1450,6 @@ describe("till-presented-pay-dialog: while a card payment is unconfirmed", () =>
       role.role === "card_terminal" ? { ...role, choices: [] } : role,
     ),
   };
-  it("printers alone leave the pending card warning in view", async () => {
-    const el = await mount({ readerOnly: true, equipment: noReader });
-    await new Promise(requestAnimationFrame);
-    expect(opened(el)).toBe(false);
-    expect(line(el)).toBe(`${said()} ${t("bill_pay.manager_finalises")}`);
-  });
-
   const busyReaders = {
     roles: equipmentWith(null).roles.map((role) =>
       role.role === "card_terminal"
@@ -1482,6 +1475,10 @@ describe("till-presented-pay-dialog: while a card payment is unconfirmed", () =>
     "asks for a manager alone, with no link, where the device $device, so Check again cannot be pressed",
     async ({ over }) => {
       const el = await mount({ readerOnly: true, ...over });
+      if (over.equipment === noReader) {
+        await new Promise(requestAnimationFrame);
+        expect(opened(el)).toBe(false);
+      }
 
       const card = tender(el, "card");
       expect(card === null || card.disabled).toBe(true);

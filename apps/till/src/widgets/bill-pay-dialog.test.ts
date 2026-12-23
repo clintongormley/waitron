@@ -5,6 +5,7 @@ import { setHelpMode, type WtButton } from "@waitron/ui";
 import {
   cleanupWidgets,
   measured,
+  menuOpen,
   expectNoA11yViolations,
   focusThroughTurns,
   loadPhoneFont,
@@ -5684,11 +5685,13 @@ it.each([false, true])(
     const el = await payWithPrinters(integrated);
     const sheet = root(el).querySelector("till-device-sheet")!;
     await new Promise(requestAnimationFrame);
-    expect(sheet.open).toBe(false);
+    expect(menuOpen(sheet.shadowRoot!.querySelector("wt-row-actions")!)).toBe(false);
     expect(button(el, "[data-quiet-pay-cash]").checkVisibility()).toBe(true);
     if (integrated) expect(button(el, "[data-quiet-pay-card]").disabled).toBe(true);
     el.openEquipmentRow();
-    await expect.poll(() => sheet.open).toBe(true);
+    await expect
+      .poll(() => menuOpen(sheet.shadowRoot!.querySelector("wt-row-actions")!))
+      .toBe(true);
   },
 );
 
@@ -5717,9 +5720,10 @@ it.each([
     if (!fresh) {
       el.equipment = equipmentWith(null);
       const devices = root(el).querySelector("till-device-sheet")!;
-      await expect.poll(() => devices.open).toBe(true);
+      const menu = devices.shadowRoot!.querySelector("wt-row-actions")!;
+      await expect.poll(() => menuOpen(menu)).toBe(true);
       devices.hide();
-      await expect.poll(() => devices.open).toBe(false);
+      await expect.poll(() => menuOpen(menu)).toBe(false);
     }
     await showCardQuote(el, "120.00");
     el.checkedQuote = { ...el.checkedQuote!, cash: el.checkedQuote!.preview };
@@ -5733,6 +5737,6 @@ it.each([
     await el.updateComplete;
     const sheet = root(el).querySelector("till-device-sheet")!;
     await new Promise(requestAnimationFrame);
-    expect(sheet.open).toBe(fresh);
+    expect(menuOpen(sheet.shadowRoot!.querySelector("wt-row-actions")!)).toBe(fresh);
   },
 );

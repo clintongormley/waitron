@@ -1,4 +1,4 @@
-import { fakeSessionActivity } from "../test/till-app-fixture.js";
+import { SessionActivity } from "./session-activity.js";
 import { navigate } from "../test/floor-navigation.js";
 import { TillNavigation } from "./till-navigation.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
@@ -1489,7 +1489,8 @@ async function sentWaitingOrder(
   });
   if (overpaid || entry === "new" || entry === "moved")
     api.retrieveWorkingOrder = api.retrievePlacedOrder;
-  const sessionActivity = fakeSessionActivity();
+  const sessionActivity = new SessionActivity();
+  const configure = vi.spyOn(sessionActivity, "configure");
   const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen, sessionActivity });
   await flush(el);
   emit(lock(el), "logged-in", {
@@ -1529,7 +1530,7 @@ async function sentWaitingOrder(
   } else emit(counter, "pay-waiting-order", { id });
   await flush(el, 6);
   counter = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
-  if (overpaid || additions || entry === "ready-printed") return { el, api, sessionActivity };
+  if (overpaid || additions || entry === "ready-printed") return { el, api, configure };
   if (entry !== "moved") {
     const tender = counter.shadowRoot!.querySelector("till-tender-pay")!;
     await tender.updateComplete;
@@ -1537,7 +1538,7 @@ async function sentWaitingOrder(
   }
   await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
   await flush(el);
-  return { el, api, sessionActivity };
+  return { el, api, configure };
 }
 
 it("offers Refund and Keep at Handed over for a closed overpaid order", async () => {
@@ -4111,7 +4112,7 @@ it.each([
     const zones = deviceZonesFixture(["terrace", "bar-de-abajo"], ["z1"], null);
     zones.zones[1]!.name = "Downstairs bar";
     let settled = false;
-    const { el, api, sessionActivity } = await sentWaitingOrder(
+    const { el, api, configure } = await sentWaitingOrder(
       () => (settled ? "whole" : "no"),
       {
         getDeviceZones: vi.fn().mockResolvedValue({ ...zones, startingZoneId: "z1" }),
@@ -4157,8 +4158,7 @@ it.each([
       const store = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!.store;
       const paidId = store.id;
       expect(store.lineCount).toBe(2);
-      if (leave === "idle")
-        (sessionActivity.configure.mock.calls.at(-1)![0] as { onIdle: () => void }).onIdle();
+      if (leave === "idle") configure.mock.calls.at(-1)![0].onIdle();
       else emit(shell(el), "logout");
       await expect.poll(() => lock(el)).not.toBeNull();
       await flush(el);
