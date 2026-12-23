@@ -1053,3 +1053,31 @@ describe("till-app: a box update while a station move still waits for the server
     expect(el.shadowRoot!.querySelector("wt-banner[data-test=update-bar]")).not.toBeNull();
   });
 });
+
+it("offers Start now until the kitchen has received every scheduled dish", async () => {
+  const collection = {
+    wantedAt: "2030-07-01T10:30:00.000Z",
+    prepareAt: "2030-07-01T10:10:00.000Z",
+    releasedAt: null,
+  };
+  const later = { ...paid, collection, canHandOver: false, movableDishes: [] };
+  const server = waitingServer([later]);
+  const startCollectionNow = vi.fn().mockResolvedValue(undefined);
+  const el = await signedIn({ ...server, startCollectionNow });
+  const root = counter(el).shadowRoot!;
+  const start = () => root.querySelector<HTMLButtonElement>('[data-action="start-now"]');
+  expect(start()?.querySelector("wt-menu-row")?.label).toBe("Start now");
+  expect(root.querySelector("[data-waiting-hand-over]")).toBeNull();
+  await userEvent.click(root.querySelector("wt-row-actions")!.shadowRoot!.querySelector("button")!);
+  await userEvent.click(start()!);
+  await flush(el);
+  expect(startCollectionNow).toHaveBeenCalledWith(paid.id, { signal: expect.any(AbortSignal) });
+
+  const released = { ...paid, collection: { ...collection, releasedAt: collection.prepareAt } };
+  listNow(el, [{ ...released, canHandOver: false, unsentLineIds: ["line-1"] }]);
+  await flush(el);
+  expect(start()).not.toBeNull();
+  listNow(el, [released]);
+  await flush(el);
+  expect(start()).toBeNull();
+});

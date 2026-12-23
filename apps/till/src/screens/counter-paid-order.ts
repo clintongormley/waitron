@@ -140,6 +140,15 @@ export class CounterPaidOrder {
     const send = (type: string) =>
       host.dispatchEvent(new CustomEvent(type, { bubbles: true, composed: true, detail: { id } }));
     const items = [
+      host.canEditKitchenNote &&
+      order.collection &&
+      (order.collection.releasedAt === null || order.unsentLineIds?.length)
+        ? billActionRow("counter.start_now", () => send("start-collection-now"), {
+            action: "start-now",
+            direct: true,
+            disabled: host.ordersUnreachable,
+          })
+        : nothing,
       saleId
         ? billActionRow(
             "invoice.full",

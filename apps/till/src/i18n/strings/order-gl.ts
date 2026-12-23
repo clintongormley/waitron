@@ -50,6 +50,7 @@ export const galicianOrderEntry = {
   "counter.floor_preparing": "En preparación",
   "counter.floor_later": "Máis tarde",
   "counter.online": "En liña",
+  "counter.start_now": "Comezar agora",
   "custom_item.approval_at_pay":
     "Este pedido inclúe un artigo fóra da carta. Fai falta o PIN dunha persoa que poida engadir estes artigos.",
   "custom_item.approval_off_screen": "Non se puido abrir a autorización do artigo fóra da carta.",

@@ -10,6 +10,7 @@ export const basqueFloor = {
   "counter.floor_preparing": "Prestatzen",
   "counter.floor_later": "Geroago",
   "counter.online": "Linean",
+  "counter.start_now": "Hasi orain",
   "counter.floor_parked_heading": "Aparkatuta",
   "find_page.order_number": "{number}. zk.",
   "order.was_numbers": "(lehen: {numbers})",
