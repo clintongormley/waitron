@@ -492,7 +492,14 @@ it("accepts one address after permission without echoing it", async () => {
   await refused(await post("", "", "", true), 403, { code: "node.read_only", params: {} });
   await refused(await post("", ""), 401, sessionRequired);
   await refused(await post([email], fixture.people.managerDashboard), 403, notPermitted);
-  for (const value of [" ", "guest@", [email], { email }, " ".repeat(4096) + email]) {
+  for (const value of [
+    " ",
+    "guest@",
+    email + ", other@example.org",
+    [email],
+    { email },
+    " ".repeat(4096) + email,
+  ]) {
     await refused(await post(value), 400, {
       code: "management.request_invalid",
       params: { field: "email" },
@@ -502,9 +509,22 @@ it("accepts one address after permission without echoing it", async () => {
     code: "management.request_invalid",
     params: { field: "query" },
   });
+  expect((await post(" Gü est @ex ample.org ")).status).toBe(200);
   const response = await post(" " + email + " ");
   expect(response.status).toBe(200);
   expect(response.headers.get("cache-control")).toBe("no-store");
   expect(await response.json()).toEqual({ payments: [] });
   expect(JSON.stringify(logger.mock.calls)).not.toContain(email);
+});
+
+it("refuses an oversized lookup after checking the session and permission", async () => {
+  const request = (cookie: string) =>
+    mounted({}).request(SEARCH, {
+      method: "POST",
+      headers: { cookie, "content-type": "application/json", "content-length": "4098" },
+      body: JSON.stringify("x".repeat(4096)),
+    });
+  await refused(await request(""), 401, sessionRequired);
+  await refused(await request(fixture.people.managerDashboard), 403, notPermitted);
+  expect((await request(fixture.venue.adminDashboard)).status).toBe(400);
 });
