@@ -34,7 +34,7 @@ import {
   setMenuLineDescriptions,
   type RecordedSetMenuVersion,
 } from "./set-menu-bill.js";
-import { automaticFree } from "./cancellation-refund-value.js";
+import { isFree } from "./cancellation-refund-value.js";
 import { keptCancelledAmong, receiptDishesAmong } from "./kept-cancelled-dishes.js";
 import { readGivenDiscountDishIds } from "./set-menu-freeze.js";
 import { readBillDiscountLines, targetOf } from "./bill-discounts-read.js";
@@ -174,7 +174,7 @@ export async function planGrouping(
   // Payment consumes the discount that kept a free dish at zero during regrouping.
   const free = await receiptDishesAmong(
     tx,
-    lines.filter(automaticFree).map(({ id }) => id),
+    lines.filter((line) => line.setMenuRole === null && isFree(line)).map(({ id }) => id),
   );
   return planBillGrouping(
     lines,

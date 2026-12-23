@@ -89,9 +89,6 @@ const NO_HOLDERS: { free: ShareHolder[]; paid: PaidDish[] } = { free: [], paid: 
 /** A dish line charged €0 whose menu price is above €0: given free. */
 export const isFree = (line: Pick<Stored, "parentLineId" | "lineTotal" | "listUnitPriceGross">) =>
   line.parentLineId === null && line.lineTotal === 0 && (line.listUnitPriceGross ?? 0) > 0;
-export function automaticFree(line: Parameters<typeof isFree>[0] & Pick<Stored, "setMenuRole">) {
-  return line.setMenuRole === null && isFree(line);
-}
 
 /**
  * A settled bill's free items holding a share of what its sale filed (plan 2026-11-19 §4.3.1), each
@@ -129,8 +126,14 @@ export async function shareHoldersIn(
     const dish = line.parentLineId ?? line.id;
     charged.set(dish, (charged.get(dish) ?? 0) + line.lineTotal);
   }
+  // The menu row is stored served. Only its dishes tell us what reached the table.
   const paid = filing.stored.filter(
-    (line) => line.parentLineId === null && !isFree(line) && charged.get(line.id)! > 0,
+    (line) =>
+      line.parentLineId === null &&
+      line.setMenuRole !== "set_menu" &&
+      !isFree(line) &&
+      (charged.get(line.id)! > 0 ||
+        (line.setMenuLineId !== null && (charged.get(line.setMenuLineId) ?? 0) > 0)),
   );
   const cancelled = await readLineCancellations(tx, [
     ...holding.map(({ line }) => line.id),

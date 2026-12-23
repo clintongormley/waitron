@@ -8,7 +8,8 @@ import { expect, it, vi } from "vitest";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { eq } from "drizzle-orm";
 import { computeTopSellers, resolveVenueClock } from "@waitron/reporting";
-import { sales } from "@waitron/db";
+import { setTakeawayVatRate } from "@waitron/menu";
+import { workingOrders, sales } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readBillEditState } from "./bill-editing.js";
@@ -43,6 +44,7 @@ const dbOf = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) 
 type OrderOptions = {
   allMissing?: boolean;
   onlyWaterServed?: boolean;
+  takeaway?: boolean;
   missingHake?: boolean;
   waters?: "1" | "2" | "group";
   bread?: boolean;
@@ -53,7 +55,14 @@ async function dailyBill(
   bill: string | number,
   paid: string | null,
   dish: string | number,
-  { allMissing, onlyWaterServed, waters = "1", bread = false, missingHake = false }: OrderOptions,
+  {
+    allMissing,
+    onlyWaterServed,
+    takeaway,
+    waters = "1",
+    bread = false,
+    missingHake = false,
+  }: OrderOptions,
 ) {
   const spec = await setupSetMenuSpecVenue(dbOf.db);
   const { venue } = spec;
@@ -61,6 +70,13 @@ async function dailyBill(
   const ordinary = await addSpecDishesToFullMenu(spec);
   const table = await seatWithNoAllergies(venue, await venue.table(randomUUID()));
   const { partyId, tabId } = table;
+  if (takeaway) {
+    await inTx(venue, (tx) => setTakeawayVatRate(tx, venue.productId("Water"), "21.00"));
+    await venue.db
+      .update(workingOrders)
+      .set({ dining: "takeaway" })
+      .where(eq(workingOrders.id, tabId));
+  }
   const draft = await saveSetMenuDraft(
     venue,
     table,
@@ -416,14 +432,18 @@ it("prices unserved menu dishes in selection order without changing the paid bil
   expect(await venue.db.select().from(sales)).toHaveLength(1);
 });
 
-async function menuQuote(daily: number, paid: string, dish: string | number, servedWater = false) {
-  const order = await dailyBill(
-    daily,
-    0,
-    paid,
-    dish,
-    servedWater ? { onlyWaterServed: true } : { allMissing: true },
-  );
+async function menuQuote(
+  daily: number,
+  paid: string,
+  dish: string | number,
+  servedWater = false,
+  takeaway = false,
+) {
+  const order = await dailyBill(daily, 0, paid, dish, {
+    takeaway,
+    onlyWaterServed: servedWater,
+    allMissing: !servedWater,
+  });
   const { venue, app, cookie, partyId, tabId, rows, spec } = order;
   const soup = rows.find((row) => row.productId === spec.productIds.Soup)!.id;
   const steak = rows.find((row) => row.productId === spec.productIds.Sirloin)!.id;
@@ -464,23 +484,30 @@ it("leaves an unpriceable discounted Soup out of the refund without losing Sirlo
 });
 
 it.each([
-  [false, "13.00", false],
-  [false, "13.00", true],
-  [true, "19.00", false],
-  [true, "19.00", true],
+  [false, "13.00", false, false, undefined],
+  [false, "13.00", true, false, undefined],
+  [false, "13.00", true, true, undefined],
+  [true, "19.00", false, false, undefined],
+  [true, "19.00", true, false, undefined],
+  [true, "19.00", true, true, "served"],
+  [true, "19.00", false, true, "not_listed"],
+  [true, "19.00", false, true, undefined],
 ] as const)(
-  "quotes and refunds Sirloin with free Water, returning everything %s for %s, served %s",
-  async (all, overpaid, servedWater) => {
+  "quotes and refunds Sirloin with free Water, both %s for %s, served %s, takeaway %s, refusal %s",
+  async (all, overpaid, servedWater, takeaway, reason) => {
     const { venue, app, cookie, partyId, tabId, water, soup, steak, body, quote } = await menuQuote(
       0,
       "19.00",
       "comp",
       servedWater,
+      takeaway,
     );
     expect.soft(await quote()).toMatchObject({ prices: { [steak]: "13.00", [soup]: "0.00" } });
     const missing = servedWater ? [soup, steak] : [soup, steak, water.id];
-    const selected = all ? missing : [steak];
-    expect.soft(await quote(...selected)).toMatchObject({ overpaid });
+    const selected = reason === "not_listed" ? [soup, steak] : all ? missing : [steak];
+    const refusal = { code: "tab.free_item_with_dish", params: { reason } };
+    if (reason) expect.soft(await quote(...selected)).toMatchObject(refusal);
+    else expect.soft(await quote(...selected)).toMatchObject({ overpaid });
     const reasonId = await inTx(venue, cancelReasonId);
     const cancellations = await Promise.all(
       missing.map(async (lineId) => ({
@@ -500,6 +527,7 @@ it.each([
       cancellations,
       expectedRefunds,
     });
-    expect(result.json).toEqual({ state: "closed", refunds: expectedRefunds });
+    if (reason) expect(result.json).toMatchObject(refusal);
+    else expect(result.json).toEqual({ state: "closed", refunds: expectedRefunds });
   },
 );

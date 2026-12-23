@@ -1211,3 +1211,27 @@ it("opens Other on its own step and keeps the kitchen answer and note on Back", 
   await reason(el, "other");
   expect(root(el).querySelector("wt-input")!.value).toBe("Guests left");
 });
+
+it("explains a served free dish and lets staff keep a charge", async () => {
+  const el = await mount({
+    defaultReasonId: "house",
+    menuBills: ["bill-flan"],
+    dishes: [dish("flan", "started")],
+    refunds: { flan: "0.00" },
+    preview: async (order) => {
+      if (order.length)
+        throw Object.assign(new Error(), { code: "tab.free_item_with_dish", reason: "served" });
+      return { prices: { flan: "19.00" }, expectedRefunds: [] };
+    },
+  });
+  await click(el, '[data-answer="cancel.started_no_charge"]');
+  expect(button(el).disabled).toBe(true);
+  const actions = root(el).querySelector<WtFormActions>(".finish-footer wt-form-actions")!;
+  expect((await formMessageOf(actions))?.textContent).toContain(
+    "A dish given free on this bill has been served",
+  );
+  expect(root(el).querySelector("[data-first-read-retry]")).toBeNull();
+  await click(el, '[data-answer="cancel.started_charge"]');
+  expect(button(el).disabled).toBe(false);
+  expect(await formMessageOf(actions)).toBeNull();
+});

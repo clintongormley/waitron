@@ -1,5 +1,4 @@
-import { inArray } from "drizzle-orm";
-import { lineServiceCancellations, type Transaction } from "@waitron/db";
+import type { Transaction } from "@waitron/db";
 import { requireBodyUuid } from "@waitron/server-kit";
 import { AppError, centsToDecimal, decimalToCents, thousandthsToDecimal } from "@waitron/shared";
 import { readRows } from "./adjustment-rows.js";
@@ -7,9 +6,7 @@ import { voidTargetOf } from "./adjustments-apply.js";
 import { invalid } from "./bill-allocation.js";
 import { billPaymentTotal, fundsOf, readHeld } from "./bill-payment-rows.js";
 import { previewReopenedBill } from "./bill-reopen.js";
-import { serviceCancellationFamilies, writeServiceCancellations } from "./line-service-cancel.js";
-import { automaticFree } from "./cancellation-refund-value.js";
-import { readFinishState } from "./finish-party-service.js";
+import { checkFreeItemPairing, readFinishState } from "./finish-party-service.js";
 import { hasBillSetMenuLines } from "./set-menu-bill.js";
 import type { TradingContext } from "./trading-context.js";
 import { withWriteUndone } from "./undone-write.js";
@@ -45,31 +42,17 @@ export async function previewFinish(
     pending.delete(dish.line.id);
     return dish;
   });
-  return previewReopenedBill(tx, billId, revision, args.operatorId, instant, async () => {
-    // Finish cancels kept dishes first. Regrouping freezes wholly cancelled free
-    // dishes at zero instead of restoring their ordinary price.
-    const kept = [...pending.values()].filter(
-      ({ line }) => line.setMenuRole === null && line.lineTotal === 0 && !line.servedQuantity,
+  if (selected.length)
+    await checkFreeItemPairing(
+      tx,
+      dishes.map(({ line, quantity }) => ({
+        billId,
+        lineId: line.id,
+        quantity: thousandthsToDecimal(quantity),
+      })),
+      new Set(selected.map(({ line }) => line.id)),
     );
-    if (kept.length) {
-      const rows = kept.map(({ line }) => line);
-      const priors = await tx
-        .select()
-        .from(lineServiceCancellations)
-        .where(
-          inArray(
-            lineServiceCancellations.lineId,
-            rows.map((row) => row.id),
-          ),
-        );
-      const taken = kept.map(({ line, quantity }) => ({ dish: line, off: quantity }));
-      await writeServiceCancellations(
-        tx,
-        serviceCancellationFamilies(rows, taken, priors),
-        args.operatorId,
-        false,
-      );
-    }
+  return previewReopenedBill(tx, billId, revision, args.operatorId, instant, async () => {
     const prices: Record<string, string | null> = {};
     const { held, advances } = await readHeld(tx, [billId]);
     let total = 0;
@@ -107,12 +90,8 @@ export async function previewFinish(
       prices[dish.line.id] = centsToDecimal(next - total);
       total = next;
     };
-    // Remove automatic returns before regrouping can restore their ordinary price.
-    for (const dish of selected) if (automaticFree(dish.line)) await apply(dish);
-    if (selected.length)
-      for (const dish of dishes) if (!automaticFree(dish.line)) await trial(dish);
-    for (const dish of selected)
-      if (!automaticFree(dish.line) && prices[dish.line.id] !== null) await apply(dish);
+    if (selected.length) for (const dish of dishes) await trial(dish);
+    for (const dish of selected) if (prices[dish.line.id] !== null) await apply(dish);
     for (const dish of pending.values()) if (prices[dish.line.id] !== null) await trial(dish);
     return { overpaid: centsToDecimal(total), prices };
   });

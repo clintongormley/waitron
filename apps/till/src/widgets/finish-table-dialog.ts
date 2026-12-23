@@ -1,3 +1,4 @@
+import { freeItemAtFinishMessage } from "../i18n/codes.js";
 import type { menuPricing } from "../screens/finish-table-pricing.js";
 import type { FinishingTable } from "../state/bill-windows.js";
 import { isPartyOutOfDate } from "../state/refusal-errors.js";
@@ -192,10 +193,11 @@ export class TillFinishTableDialog extends LitElement {
   @property({ attribute: false }) changedTable?: (error: unknown) => Promise<void>;
   @property({ attribute: false }) preview?: ReturnType<typeof menuPricing>;
   @state() private quote?: Awaited<ReturnType<NonNullable<typeof this.preview>>>;
+  @state() private priceRefusal?: string;
   @state() private priceFailure?: FailedReadView;
   readonly #priceRead = new FirstListRead(
     this,
-    () => !!this.preview && !this.quote && !this.priceFailure,
+    () => !!this.preview && !this.quote && !this.priceFailure && !this.priceRefusal,
     { locale: currentLocale },
   );
   #order: string[] = [];
@@ -248,6 +250,7 @@ export class TillFinishTableDialog extends LitElement {
   #reprice(reset = false, retry = false) {
     if (reset) this.#unavailable.clear();
     if (!this.preview) {
+      this.priceRefusal = undefined;
       this.#order = [];
       this.quote = undefined;
       this.priceFailure = undefined;
@@ -262,6 +265,7 @@ export class TillFinishTableDialog extends LitElement {
     this.#order = order;
     this.quote = undefined;
     this.priceFailure = undefined;
+    this.priceRefusal = undefined;
     return this.preview(order).then(
       (quote) => {
         if (this.#order !== order) return;
@@ -293,6 +297,10 @@ export class TillFinishTableDialog extends LitElement {
           (error as { code?: string } | null)?.code === "party.not_open"
         )
           return this.changedTable?.(error);
+        if ((error as { code?: string } | null)?.code === "tab.free_item_with_dish") {
+          this.priceRefusal = freeItemAtFinishMessage((error as { reason?: unknown }).reason);
+          return;
+        }
         this.#unavailable = new Set(
           this.dishes.filter((d) => this.#priced(d)).map((d) => d.lineId),
         );
@@ -634,7 +642,8 @@ export class TillFinishTableDialog extends LitElement {
               formatMoney(decimal(total), currentLocale()),
             )
           : t("table.cancel_line");
-    const message = serverField === null && !this.refusalCleared ? this.refusal : "";
+    const message =
+      this.priceRefusal ?? (serverField === null && !this.refusalCleared ? this.refusal : "");
     const locked = this.#busy() || this.confirmationLocked;
     const reasonError =
       serverField === "reason" ? this.refusal : invalidReason ? t("adjust.reason_required") : "";

@@ -30,7 +30,6 @@ import { enqueueServiceCancellation, serviceCancellationFamilies } from "./line-
 import {
   freeItemRefusal,
   freeItemsLeft,
-  automaticFree,
   lastPaidDishes,
   readShareHolders,
 } from "./cancellation-refund-value.js";
@@ -188,7 +187,11 @@ async function finish(
     )
       throw refused();
   }
-  await checkFreeItemPairing(tx, dishes, requested);
+  await checkFreeItemPairing(
+    tx,
+    dishes,
+    new Set(requested.filter((item) => item.refundHandoff).map((item) => item.lineId)),
+  );
   for (const dish of dishes) {
     const item = byLine.get(dish.lineId)!;
     if (
@@ -286,7 +289,6 @@ async function finish(
       );
       if (args.expectedRefunds?.some((q) => q.billId === billId)) {
         const rank = new Map(requested.map(({ lineId }, i) => [lineId, i]));
-        for (const { line } of remaining) if (automaticFree(line)) rank.set(line.id, -1);
         ticked.sort((a, b) => rank.get(a.lineId)! - rank.get(b.lineId)!);
       }
       for (const dish of ticked) await cancel(dish, "remove_charge");
@@ -318,13 +320,11 @@ function deviceReopening(cfg: OriginConfig, args: FinishPartyArgs) {
 
 /** Free dishes sharing the price must come off together with the last paid dishes of their bill.
  * A served portion prevents the whole group from coming off (plan 2026-11-19 §4.3.1). */
-async function checkFreeItemPairing(
+export async function checkFreeItemPairing(
   tx: Transaction,
-  dishes: readonly UnservedDish[],
-  requested: readonly FinishCancellation[],
+  dishes: readonly Pick<UnservedDish, "lineId" | "billId" | "quantity">[],
+  ticked: ReadonlySet<string>,
 ): Promise<void> {
-  const ticked = (lineId: string) =>
-    requested.find((item) => item.lineId === lineId)?.refundHandoff === true;
   for (const billId of new Set(dishes.map((dish) => dish.billId))) {
     const [sale] = await tx
       .select({ id: sales.id })
@@ -341,14 +341,16 @@ async function checkFreeItemPairing(
     const back = lastPaidDishes(paid);
     const returned =
       back.size > 0 &&
-      [...back].every(([lineId, quantity]) => listed.get(lineId) === quantity && ticked(lineId));
+      [...back].every(
+        ([lineId, quantity]) => listed.get(lineId) === quantity && ticked.has(lineId),
+      );
     const left = freeItemsLeft(free);
     if (returned && left.some(({ line }) => line.servedQuantity > 0))
       throw freeItemRefusal("served");
     for (const { line } of left) {
       if (!listed.has(line.id)) continue;
-      if (ticked(line.id) && !returned) throw freeItemRefusal("free_item");
-      if (!ticked(line.id) && returned) throw freeItemRefusal("not_listed");
+      if (ticked.has(line.id) && !returned) throw freeItemRefusal("free_item");
+      if (!ticked.has(line.id) && returned) throw freeItemRefusal("not_listed");
     }
   }
 }
