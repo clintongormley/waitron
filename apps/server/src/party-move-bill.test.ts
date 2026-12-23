@@ -347,6 +347,7 @@ describe("move a bill to another party (after Split a table, or guests joining)"
     expect((await linesOf(v, lewis.tabId)).map((l) => l.name)).toEqual(["Water"]);
     expect((await linesOf(v, checkId)).map((l) => l.name)).toEqual(["Red wine bottle"]);
     expect((await billRow(v, checkId)).status).toBe("open");
+    expect((await billRow(v, checkId)).movedFromPartyId).toBe(anna.partyId);
     expect((await billRow(v, checkId)).partyId).toBe(lewis.partyId);
     expect(await numbersOf(v, lewis.partyId)).toEqual([
       [lewis.tabId, 1, null],
@@ -488,6 +489,7 @@ describe("what a move refuses, changing nothing", () => {
     const p = await twoParties("Table abandoned");
     const command = await commandFor(v, p.anna.partyId);
     await inTx(v, (tx) => mergeBills(tx, v.cfg, p.anna.tabId, p.second, command));
+    expect((await billRow(v, p.second)).mergedIntoBillId).toBe(p.anna.tabId);
     const missing = randomUUID();
 
     const abandoned = await refused(p, [p.second], () => move(p.second, { tableId: p.lewisTable }));
@@ -921,6 +923,7 @@ describe("move a bill to a free table (A81, from a party)", () => {
     expect((await billRow(v, second)).status).toBe("open");
     expect(await activeTablesOf(v, result.partyId!)).toEqual([terrace]);
     expect(await partyAt(v, terrace)).toBe(result.partyId);
+    expect((await billRow(v, second)).movedFromPartyId).toBe(anna.partyId);
     expect((await billRow(v, second)).partyId).toBe(result.partyId);
     expect(await zoneOf(v, second)).toBe(terraceZone);
     expect(await activeTablesOf(v, anna.partyId)).toEqual([table]);

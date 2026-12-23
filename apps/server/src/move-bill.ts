@@ -524,6 +524,7 @@ async function moveBillOnce(
       await tx.delete(workingOrderLines).where(eq(workingOrderLines.workingOrderId, billId));
     }
     await takeIntoParty(tx, cfg, billId, partyId, destination.zoneId, {
+      movedFromPartyId: path.partyId,
       beforeSend: () => recordAllergy(partyId),
       zoneConfirmation: options.zoneConfirmation,
     });
@@ -574,6 +575,7 @@ async function moveBillOnce(
       await inheritKitchenNote(tx, cfg, noteScope, { partyId }, "combine", [billId]);
     await moveAllergies(partyId);
     await takeIntoParty(tx, cfg, billId, partyId, zoneId, {
+      movedFromPartyId: path.partyId,
       beforeSend: () => recordAllergy(partyId),
       zoneConfirmation: options.zoneConfirmation,
     });
@@ -803,6 +805,7 @@ export async function takeIntoParty(
   partyId: string,
   zoneId: string | null,
   options: {
+    movedFromPartyId?: string | null;
     beforeSend?: () => Promise<void>;
     zoneConfirmation?: ClosedZoneConfirmation;
     checkedZoneId?: string;
@@ -812,6 +815,7 @@ export async function takeIntoParty(
     .update(workingOrders)
     .set({
       partyId,
+      movedFromPartyId: options.movedFromPartyId,
       unplaced: sql`case when ${workingOrders.status} = 'open' then 0 else ${workingOrders.unplaced} end`,
       billNumber: sql`case when ${workingOrders.partyId} is ${partyId} then ${workingOrders.billNumber} else null end`,
       deliveryTableId: null,
