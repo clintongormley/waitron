@@ -125,17 +125,28 @@ export async function settleFromProviderRow(
 export async function settlePendingBillPayments(
   deps: BillPaymentsLoopDeps,
   stopSignal?: AbortSignal,
+  passKind?: "local" | "online",
 ): Promise<BillPaymentsPass> {
   deps.admission.require();
   const pending = await withTransaction(deps.db, async (tx) => {
-    if (deps.onlineProvider && !stopSignal?.aborted && !deps.clockUnconfirmed?.()) {
+    if (
+      passKind !== "online" &&
+      deps.onlineProvider &&
+      !stopSignal?.aborted &&
+      !deps.clockUnconfirmed?.()
+    ) {
       await requireEconomicWrite(tx, deps.cfg, deps.admission);
       await abandonExpiredOrders(tx, deps.clock.now().instant);
     }
     return tx
       .select({ id: billPayments.id, source: billPayments.source })
       .from(billPayments)
-      .where(eq(billPayments.state, "pending"))
+      .where(
+        and(
+          eq(billPayments.state, "pending"),
+          passKind === "online" ? eq(billPayments.source, "customer") : undefined,
+        ),
+      )
       .orderBy(
         sql`${billPayments.source} = 'customer'`,
         billPayments.createdAt,
@@ -155,7 +166,7 @@ export async function settlePendingBillPayments(
     const now = deps.clock.now().instant;
     try {
       let release: CheckoutRelease | undefined;
-      if (source === "customer" && deps.onlineProvider) {
+      if (passKind !== "local" && source === "customer" && deps.onlineProvider) {
         const [row] = await deps.db
           .select()
           .from(payments)
@@ -205,7 +216,7 @@ export async function settlePendingBillPayments(
     }
   }
   const stopped = () => deps.clockUnconfirmed?.() === true || stopSignal?.aborted === true;
-  const recovery = deps.counterReceipts;
+  const recovery = passKind === "online" ? undefined : deps.counterReceipts;
   if (recovery?.due && !stopped() && !clockUnusableAt(deps.backend, deps.clock.now())) {
     // Consume this wake before awaiting so a new clock release during the scan stays due.
     recovery.due = false;

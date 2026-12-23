@@ -4646,7 +4646,7 @@ async function bootServer(
               simulator: cardSimulator,
             }),
         owners: collectionOwners,
-        settle: (stopSignal) =>
+        settle: (...args) =>
           settlePendingBillPayments(
             {
               counterReceipts,
@@ -4660,7 +4660,7 @@ async function bootServer(
               invoiceEmailAvailable: paidMail.invoiceEmailAvailableIn,
               log,
             },
-            stopSignal,
+            ...args,
           ),
         recoverRefunds: (stopSignal) =>
           recoverTenderRefunds({

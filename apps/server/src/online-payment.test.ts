@@ -42,6 +42,7 @@ import { gateSeatOnStartClock } from "./start-clock-gate.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { createDiskFullState } from "./disk-full-state.js";
 import { managementPayments } from "./testing/later-sale-date-fixture.js";
+import { testCardFollowUp } from "./testing/card-follow-up.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { seedCashWithTip } from "./testing/bill-payment-fixture.js";
 import { abandonExpiredOrders } from "./online-payment-result.js";
@@ -242,6 +243,51 @@ it("keeps a verified charge when a clock hold prevents the receipt on replay", a
     received: 1,
     errors: [],
   });
+  expect(fiscalRecordCount(venue, workingOrderId)).toBe(1);
+});
+
+it("settles a new staff capture while the previous guest lookup still waits", async () => {
+  const { reserve, deps, workingOrderId } = await customerOrder();
+  await reserve();
+  let release!: () => void;
+  let entered!: () => void;
+  const waiting = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const lookup = vi.fn(async () => {
+    entered();
+    await held;
+    return { state: "paid" as const, checkoutId: randomUUID(), externalRef: randomUUID() };
+  });
+  const loop = {
+    ...deps,
+    cfg: venue.cfg,
+    onlineProvider: async () => ({ provider: "sumup", initiate: vi.fn(), lookup, cancel: vi.fn() }),
+  };
+  const job = testCardFollowUp({
+    settle: (...args) => settlePendingBillPayments(loop, ...args),
+  });
+  const ctx = { now: venue.clock.now().instant, signal: new AbortController().signal };
+  const first = job.pass(ctx);
+  try {
+    await waiting;
+    await expect(
+      Promise.race([first, new Promise((resolve) => setTimeout(resolve, 500, "blocked"))]),
+    ).resolves.toEqual({ nextDueAt: new Date(ctx.now.getTime() + 5000) });
+    const staff = await tabWith(venue, "Seafood rice");
+    await capturedPendingPayment(venue, staff, 3500);
+    await job.pass(ctx);
+    expect(fiscalRecordCount(venue, staff)).toBe(1);
+    expect(fiscalRecordCount(venue, workingOrderId)).toBe(0);
+    expect(lookup).toHaveBeenCalledOnce();
+  } finally {
+    release();
+    await first;
+    await job.onStop?.();
+  }
   expect(fiscalRecordCount(venue, workingOrderId)).toBe(1);
 });
 
@@ -877,42 +923,59 @@ it("neither Back nor later expiry abandons received cash", async () => {
   expect(await order()).toMatchObject([{ status: "open" }]);
 });
 
-it("keeps a released payment failed when a paid lookup returns late", async () => {
-  const { reserve, deps, workingOrderId } = await customerOrder();
-  const { paymentRef } = await reserve();
-  const checkoutId = randomUUID();
-  let started!: () => void;
-  const ready = new Promise<void>((resolve) => {
-    started = resolve;
-  });
-  let release!: () => void;
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  const lookup = vi
-    .fn<PolledPaymentProvider["lookup"]>()
-    .mockImplementationOnce(async () => {
-      started();
-      await held;
-      return { state: "paid", checkoutId, externalRef: randomUUID() };
-    })
-    .mockResolvedValueOnce({ state: "expired", checkoutId });
-  const provider = { provider: "sumup", initiate: vi.fn(), lookup, cancel: vi.fn() };
-  const refresh = (action: "back" | "return") =>
-    refreshOnlinePayment({ ...deps, cfg: venue.cfg }, provider, workingOrderId, paymentRef, action);
-  const late = refresh("return");
-  await ready;
-  try {
-    expect(await refresh("back")).toBe("cancelled");
-  } finally {
-    release();
-  }
-  expect(await late).toBe("cancelled");
-  expect(
-    await venue.db.select().from(payments).where(eq(payments.paymentRef, paymentRef)),
-  ).toMatchObject([{ state: "failed", externalRef: null }]);
-  expect(fiscalRecordCount(venue, workingOrderId)).toBe(0);
-});
+it.each([true, false])(
+  "keeps a released payment failed and saves late charges only for its checkout (matches %s)",
+  async (matches) => {
+    const { reserve, deps, workingOrderId } = await customerOrder();
+    const { paymentRef } = await reserve();
+    const checkoutId = randomUUID();
+    const externalRef = randomUUID();
+    let started!: () => void;
+    const ready = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const lookup = vi
+      .fn<PolledPaymentProvider["lookup"]>()
+      .mockImplementationOnce(async () => {
+        started();
+        await held;
+        return { state: "paid", checkoutId: matches ? checkoutId : randomUUID(), externalRef };
+      })
+      .mockResolvedValueOnce({ state: "expired", checkoutId });
+    const provider = { provider: "sumup", initiate: vi.fn(), lookup, cancel: vi.fn() };
+    const refresh = (action: "back" | "return") =>
+      refreshOnlinePayment(
+        { ...deps, cfg: venue.cfg },
+        provider,
+        workingOrderId,
+        paymentRef,
+        action,
+      );
+    const late = refresh("return");
+    await ready;
+    try {
+      expect(await refresh("back")).toBe("cancelled");
+    } finally {
+      release();
+    }
+    expect(await late).toBe("cancelled");
+    expect(
+      await venue.db.select().from(payments).where(eq(payments.paymentRef, paymentRef)),
+    ).toMatchObject([
+      {
+        state: "failed",
+        checkoutId,
+        externalRef: matches ? externalRef : null,
+        resolutionOutcome: "failed",
+      },
+    ]);
+    expect(fiscalRecordCount(venue, workingOrderId)).toBe(0);
+  },
+);
 
 it("blocks staff changes to an unpaid guest order through adjustments, cancellation and deferred close", async () => {
   const { workingOrderId: id } = await customerOrder();

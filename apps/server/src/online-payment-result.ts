@@ -78,8 +78,8 @@ export async function saveCheckoutResult(
     eq(payments.provider, ONLINE_PAYMENT_PROVIDER),
     eq(payments.paymentRef, paymentRef),
   );
-  const [changed] = await withTransaction(db, (tx) =>
-    tx
+  return withTransaction(db, async (tx) => {
+    const [changed] = await tx
       .update(payments)
       .set({
         checkoutId: result.checkoutId,
@@ -91,9 +91,25 @@ export async function saveCheckoutResult(
         }),
       })
       .where(and(key, eq(payments.state, "initiated"), isNull(payments.externalRef)))
-      .returning({ id: payments.billPaymentId }),
-  );
-  return changed;
+      .returning({ id: payments.billPaymentId });
+    if (!changed && result.state === "paid") {
+      // Keep the release intact. Only reconciliation may act on this money.
+      await tx
+        .update(payments)
+        .set({ externalRef: result.externalRef, updatedAt: now.toISOString() })
+        .where(
+          and(
+            key,
+            eq(payments.source, "customer"),
+            eq(payments.state, "failed"),
+            eq(payments.resolutionOutcome, "failed"),
+            eq(payments.checkoutId, result.checkoutId),
+            isNull(payments.externalRef),
+          ),
+        );
+    }
+    return changed;
+  });
 }
 
 const HOLD_MS = 600_000;
