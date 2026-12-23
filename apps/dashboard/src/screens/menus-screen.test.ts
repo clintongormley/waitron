@@ -6422,6 +6422,21 @@ describe("the Structure tree", () => {
           { productId: "p-chips", price: "8.80" },
         ]),
       );
+      const saved = structureWrite(client).prices;
+      const read = client.priceRows.getMockImplementation()!;
+      client.priceRows.mockImplementation(async (id: string) => {
+        const rows = await read(id);
+        if (id !== "menu-lunch") return rows;
+        return rows.map((row) => {
+          const price = saved.find(
+            (entry) => entry.productId === row.productId && !entry.variantId,
+          );
+          return price ? { ...row, override: price.price, effectivePrice: price.price } : row;
+        });
+      });
+      el.remove();
+      const reopened = await mountLunch(client);
+      expect(rowOf(reopened, "m-burger")!.querySelector("wt-price-input")!.value).toBe("13.50");
     });
 
     it("opens for browsing, and offers Edit product while keeping its rows fixed", async () => {
