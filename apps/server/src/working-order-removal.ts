@@ -1,6 +1,7 @@
 import "./errors.js";
 import {
   type Transaction,
+  billReopenings,
   workingOrderLines,
   lineServiceCancellations,
   nowIso,
@@ -25,7 +26,7 @@ import {
   addDecimal,
   perDishExtraPicks,
 } from "@waitron/shared";
-import { and, eq, or, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, eq, or, inArray, isNull, isNotNull, sql } from "drizzle-orm";
 import type { AttendanceRecorder } from "./attendance-capture.js";
 import { refuseBelowAdvances } from "./bill-advances.js";
 import { type DishKitchenItem, dishKitchenItems } from "./dish-kitchen.js";
@@ -191,6 +192,7 @@ export async function removeFromLine(
     );
   }
   await bumpRevision(tx, [tabId]);
+  const keepPrices = await preservesPaidMenus(tx, tabId, [target.id]);
   if (removed === null) {
     if (target.parentLineId === null) {
       await cancelPortions(
@@ -206,7 +208,7 @@ export async function removeFromLine(
       await tellKitchenOfCancelledExtra(tx, cfg, tabId, extra);
       await refreshKitchenAllergyClashes(tx, cfg, tabId, [dishId]);
     }
-    const regrouped = await regroupAfterRemoval(tx, tabId);
+    const regrouped = keepPrices ? 0 : await regroupAfterRemoval(tx, tabId);
     if (!allowBelowAdvances)
       await refuseBelowAdvances(tx, tabId, () => storedOrderTotal(tx, tabId));
     await partyAfterEdit(
@@ -230,7 +232,7 @@ export async function removeFromLine(
       ]),
     );
   await reduceLine(tx, target, removed, keptExtrasOf(children, target.quantity));
-  const regrouped = await regroupAfterRemoval(tx, tabId);
+  const regrouped = keepPrices ? 0 : await regroupAfterRemoval(tx, tabId);
   if (!allowBelowAdvances) await refuseBelowAdvances(tx, tabId, () => storedOrderTotal(tx, tabId));
   await partyAfterEdit(tx, tabId, [], operatorId, attendance);
   return regrouped;
@@ -381,13 +383,14 @@ export async function removePortions(
     operatorId ?? null,
     new Map(targets.map(({ id, quantity }) => [id, { voidedQuantity: quantity, ...recalled }])),
   );
+  const keepPrices = await preservesPaidMenus(tx, tabId, ids);
   await deleteDishes(
     tx,
     tabId,
     targets.map(({ id, state }) => ({ id, started: preparationStarted || isStarted(state) })),
     operatorId,
   );
-  const regrouped = await regroupAfterRemoval(tx, tabId);
+  const regrouped = keepPrices ? 0 : await regroupAfterRemoval(tx, tabId);
   if (!allowBelowAdvances) await refuseBelowAdvances(tx, tabId, () => storedOrderTotal(tx, tabId));
   await partyAfterEdit(tx, tabId, groupIds, operatorId, attendance);
   return regrouped;
@@ -415,6 +418,27 @@ export async function holdCancellations(
     ),
   );
 }
+// Payment folds discounts into stored prices. Regrouping an untouched menu would
+// restore its catalogue price. Read membership before deleteDishes clears it.
+async function preservesPaidMenus(tx: Transaction, tabId: string, ids: string[]) {
+  const rows = await tx
+    .select({ role: workingOrderLines.setMenuRole })
+    .from(billReopenings)
+    .innerJoin(
+      workingOrderLines,
+      eq(workingOrderLines.workingOrderId, billReopenings.workingOrderId),
+    )
+    .where(
+      and(
+        eq(billReopenings.workingOrderId, tabId),
+        isNull(billReopenings.closedAt),
+        eq(billReopenings.statusBefore, "settled"),
+        inArray(workingOrderLines.id, ids),
+      ),
+    );
+  return rows.length === ids.length && rows.every((row) => row.role === null);
+}
+
 /**
  * Works the bill's set menus out again after a removal's last line write, before its total checks
  * read the bill; answers, in cents, by how much that lowered the bill's total (D24).
@@ -545,8 +569,10 @@ export async function regroupDropOfRemoval(
   targets: readonly { id: string; quantity: number; unitPriceGross: number }[],
   removed: number | null,
 ): Promise<number> {
+  const ids = targets.map(({ id }) => id);
+  if (await preservesPaidMenus(tx, tabId, ids)) return 0;
   if (removed === null) {
-    const deleted = new Set(targets.map(({ id }) => id));
+    const deleted = new Set(ids);
     return regroupDropAfter(tx, tabId, { deleted, resized: new Map() });
   }
   const target = targets[0]!;
