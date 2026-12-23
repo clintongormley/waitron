@@ -310,6 +310,11 @@ in its own section at the product's €2.80, the prices disagree. Set Evening's 
 that disagreement before publishing. In **Structure**, the clash shows which prices disagree.
 Expand a dish with variants to set a price on the affected variant's row.
 
+To charge more on Terrace, include Lunch in Terrace. In **Structure**, open the actions on the
+Terrace row and choose **Raise all prices**. Enter an amount or percentage and choose **Apply**.
+You can change individual prices or **Undo** the increase before saving. Lunch keeps its prices.
+If you add a dish to Lunch later, set its Terrace price separately.
+
 ## Declare allergens and dietary suitability directly {#allergens}
 
 Choose them under **Allergens and diet**, in **Details**. Until someone has reviewed a product's

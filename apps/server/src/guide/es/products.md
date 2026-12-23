@@ -334,6 +334,12 @@ el precio de la cerveza en Noche para resolver ese desacuerdo antes de publicar.
 el conflicto muestra qué precios discrepan. Si el plato tiene variantes, despliégalo para fijar el
 precio en la fila de la variante afectada.
 
+Para cobrar más en Terraza, incluye la carta de Mediodía en Terraza. En **Estructura**, abre las
+acciones de la fila de Terraza y elige **Subir todos los precios**. Introduce un importe o un
+porcentaje y pulsa **Aplicar**. Antes de guardar puedes ajustar precios sueltos o pulsar **Deshacer**.
+Mediodía conserva sus precios. Si más adelante añades un plato a Mediodía, fija su precio en Terraza
+por separado.
+
 ## Declara los alérgenos y la aptitud dietética directamente {#allergens}
 
 Elígelos en **Alérgenos y dieta**, dentro de **Detalles**. Hasta que alguien revisa los alérgenos de
