@@ -95,7 +95,7 @@ export const tableRefusalStyles = css`
     --wt-floating-refusal-min-size: auto;
   }
 
-  .table-rows:is([data-refusal], :has(> [data-first-read-failed])) {
+  .table-rows:is([data-refusal], :has(> :is(.message, [data-first-read-failed]))) {
     display: grid;
     flex-grow: 1;
     grid-template-columns: minmax(0, 1fr);
@@ -122,10 +122,14 @@ export const tableRefusalStyles = css`
     block-size: 0;
   }
 
+  .table-rows:has(> :is(.message, [data-first-read-failed].inline)) {
+    grid-template-rows: auto 1fr;
+  }
+
   .table-rows[data-refusal]:has(> :is(.message, [data-first-read-failed].inline))
     > slot::slotted(*) {
     align-self: end;
-    translate: 0 var(--wt-space-2);
+    margin-block-end: calc(-1 * var(--wt-space-2));
   }
 `;
 

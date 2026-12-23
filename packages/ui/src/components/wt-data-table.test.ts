@@ -803,15 +803,20 @@ test.each([
 );
 
 test.each(
-  [390, 1280].flatMap((width) =>
+  [
+    { width: 390, side: false },
+    { width: 1280, side: false },
+    { width: 1280, side: true },
+  ].flatMap(({ width, side }) =>
     ["no rows", "no search matches", "loading", "plain error", "failed read"].map((shown) => ({
       width,
+      side,
       shown,
     })),
   ),
 )(
-  "floats a row refusal on a table with $shown at $width px and moves nothing",
-  async ({ shown, width }) => {
+  "floats a row refusal on a table with $shown at $width px and moves nothing (side filters $side)",
+  async ({ shown, width, side }) => {
     await inWindow(width, 844, async () => {
       const retry = vi.fn();
       const el = await table(
@@ -830,7 +835,20 @@ test.each(
                   : undefined,
             },
       );
-      el.insertAdjacentHTML("afterend", "<p>What follows</p>");
+      if (side) {
+        el.insertAdjacentHTML(
+          "beforeend",
+          '<div slot="filters-start" style="height:400px">Filters</div>',
+        );
+        el.requestUpdate();
+        await el.updateComplete;
+        await userEvent.click(el.shadowRoot!.querySelector(".filters-trigger")!);
+        await el.updateComplete;
+      }
+      el.insertAdjacentHTML(
+        "afterend",
+        '<div style="position:relative;height:100px">What follows</div>',
+      );
       await document.fonts.ready;
       const root = el.shadowRoot!;
       if (shown === "loading")
@@ -859,6 +877,8 @@ test.each(
       );
       const close = banner.shadowRoot!.querySelector("wt-icon-button")!;
       expect(places()).toEqual(before);
+      if (side && (shown === "plain error" || shown === "failed read"))
+        expect(content.height).toBeLessThan(100);
       const box = banner.getBoundingClientRect();
       expect([box.left, box.right, box.top]).toEqual([
         content.left,
