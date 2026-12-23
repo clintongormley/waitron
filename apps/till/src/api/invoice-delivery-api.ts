@@ -60,7 +60,7 @@ export interface InvoiceDeliveryOptions {
 }
 export interface CorrectionDue {
   fullInvoice: boolean;
-  /** Where the bill's latest document was emailed, when the person may see it. */
+  /** Where the box would email it with no choice; absent when this device may not see it. */
   emailedTo?: string;
 }
 /** A printer a full invoice can be sent to (`InvoicePrinterChoice`,

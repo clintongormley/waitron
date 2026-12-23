@@ -408,9 +408,8 @@ export function isTakePaymentRefusal(error: unknown): boolean {
   return refused?.code === "authorization.not_permitted" && refused.permission === "payment.take";
 }
 
-/** A refund as confirmed: without its submission id, and without the approver's PIN, which is
- * never kept. */
-/** The resend key is made of this, so the receipt choice stays out of it. */
+/** A refund as confirmed: without its submission id, without the approver's PIN, which is never
+ * kept, and without the receipt choice, since the resend key is made of this. */
 export type RefundAsk = Omit<BillRefundRequest, "submissionId" | "override" | "receipt">;
 
 /** What the refund window sends the app. */

@@ -572,8 +572,8 @@ Si una cuenta abierta muestra que se ha pagado de más, elige **Devolver** con e
 en esa cuenta. Si está disponible, **Efectivo** ya está seleccionado. Para devolver el dinero a una tarjeta, elígela y comprueba el importe de **Devolver** antes de pulsar el botón.
 
 Si esa devolución corrige un ticket y la ventana ofrece las dos opciones, elige **Imprimir ticket** o
-**Enviar por correo**. Si el ticket ya se envió por correo, la dirección aparece rellenada. Si el
-ticket corregido no se puede imprimir ni enviar, aparece en **Avisos** del panel.
+**Enviar por correo**. Si el último ticket se envió por correo y no se imprimió, la dirección aparece
+rellenada. Si el ticket corregido no se imprime ni se envía, aparece en **Avisos** del panel.
 
 Si un cambio dejara la cuenta por debajo del total de los pagos con ticket o factura propios, [devuelve
 la diferencia en esos documentos](table-service.md#give-money-back) antes de volver a intentarlo.

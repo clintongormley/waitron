@@ -152,6 +152,9 @@ refused (watcher-cleared, 14 and 15 Dec). Then:
   _2026-12-22 (A2011; owner, 17:38): Finish table's Cancel and refund (O17) no longer refuses when the
   corrected receipt can be neither printed nor emailed. It closes through `closeSettledReopenedBill`,
   so the correction is emailed, else printed, else listed as not delivered._
+  _2026-12-23 (A2011): on the Refund sheet staff may choose Print or an email address for the correction
+  their refund files; that replaces the known address for that bill only. A refund the recovery job
+  finishes uses the known address._
 - **Changing the customer** (Change customer, or Make it a full invoice for a receipt) on a reopened
   bill closes it at once, whatever its money, and issues the new invoice the way the person chose
   there. If dishes or discounts also changed in this reopening, Waitron first files their correction
@@ -397,6 +400,7 @@ The 2 December refund sheet (frame `2-refund`), with these changes only:
   Overpaid (frame 4), the bar is not shown.
 - **Reason: Overpaid** stays fixed when opened from Overpaid. Opened from a payment's ⋮ (frame 5b)
   on a bill that is not overpaid, the reason is chosen from the venue's refund reasons as today.
+  _2026-12-23 (A2011): the reason Overpaid is still sent, but its line is no longer drawn._
 - Title: "Refund €9.50 overpaid on Bill 1" from Overpaid; from a payment's ⋮, by the kind of
   payment: **Refund card payment**, **Refund cash payment**, **Refund payment made in advance**
   (owner 8 Dec: "really it is 'Refund card payment'").
