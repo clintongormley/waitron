@@ -13,8 +13,20 @@ import {
   seriesId as brandSeriesId,
   workingOrderId as brandWorkingOrderId,
 } from "@waitron/shared";
+import { findInvoiceCustomers } from "../invoice-customer-data.js";
 import { inTx } from "./bill-venue.js";
 import { parked, provisionOrderVenue, type OrderVenue } from "./order-venue.js";
+
+export function invoiceSalesForExport(db: Database, taxId: string) {
+  return db.withWriteLock(async () => {
+    const groups = await findInvoiceCustomers(db, taxId);
+    const group = groups?.find(
+      ({ identity }) => "taxId" in identity && !identity.identifierType && identity.taxId === taxId,
+    );
+    if (!group) throw new Error("Missing invoice customer " + taxId);
+    return [...group.sales].reverse();
+  });
+}
 
 export interface InvoiceCustomerSaleIds {
   j1: string;

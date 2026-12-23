@@ -6,7 +6,8 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { inTx, provisionBillVenue, send, type BillVenue } from "./testing/bill-venue.js";
 import { correctCustomer, replaceRefused } from "./testing/customer-fix.js";
 import { CUSTOMER_TAX_ID, fullInvoice } from "./testing/full-invoice-give-back.js";
-import { findInvoiceCustomerSales } from "./invoice-customer-data.js";
+import { buildCustomerSearch } from "./customer-search-index.js";
+import { findInvoiceCustomers } from "./invoice-customer-data.js";
 import { readOrderDetail } from "./orders-detail.js";
 import "./errors.js";
 
@@ -19,6 +20,7 @@ const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   setup: async (db) => {
     venue = await provisionBillVenue(db);
+    await buildCustomerSearch(db);
     await inTx(venue, (tx) =>
       tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" }),
     );
@@ -163,7 +165,11 @@ describe("a customer's invoice data after their details are corrected on a full 
       "4 Quay Street, 28013 Madrid, Madrid",
     );
 
-    const found = await inTx(venue, (tx) => findInvoiceCustomerSales(tx, CUSTOMER_TAX_ID));
+    const groups = await inTx(venue, (tx) => findInvoiceCustomers(tx, "Quayside Provisions"));
+    expect(groups?.map((group) => group.identity)).toEqual([{ taxId: CUSTOMER_TAX_ID }]);
+    const byNumber = await inTx(venue, (tx) => findInvoiceCustomers(tx, CUSTOMER_TAX_ID));
+    expect(byNumber).toEqual(groups);
+    const found = groups![0]!.sales;
 
     expect(found.find((row) => row.saleId === saleId)).toMatchObject({
       name: "Harbour Foods",

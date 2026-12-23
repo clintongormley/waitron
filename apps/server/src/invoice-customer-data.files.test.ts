@@ -1,3 +1,4 @@
+import { buildCustomerSearch } from "./customer-search-index.js";
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -9,7 +10,6 @@ import { eq } from "drizzle-orm";
 import {
   INVOICE_CUSTOMER_FILE,
   buildInvoiceCustomerFiles,
-  findInvoiceCustomerSales,
   type InvoiceCustomerFilesDeps,
 } from "./invoice-customer-data.js";
 import {
@@ -21,6 +21,7 @@ import {
 import type { Logger } from "./logger.js";
 import {
   expectedJordiFile,
+  invoiceSalesForExport,
   provisionInvoiceCustomerVenue,
   type InvoiceCustomerVenue,
 } from "./testing/invoice-customer-fixture.js";
@@ -32,6 +33,7 @@ const suite = useVenueDb({
   timeoutMs: 60_000,
   setup: async (db) => {
     fixture = await provisionInvoiceCustomerVenue(db);
+    await buildCustomerSearch(db);
   },
 });
 
@@ -39,7 +41,7 @@ const STUB_PDF = new TextEncoder().encode("%PDF-stub");
 const quiet: Logger = () => {};
 
 function jordi() {
-  return suite.db.withWriteLock(() => findInvoiceCustomerSales(suite.db, "12345678Z"));
+  return invoiceSalesForExport(suite.db, "12345678Z");
 }
 
 function deps(overrides: Partial<InvoiceCustomerFilesDeps> = {}): InvoiceCustomerFilesDeps {
@@ -145,9 +147,7 @@ describe("buildInvoiceCustomerFiles", () => {
       .from(invoiceDeliveries)
       .where(eq(invoiceDeliveries.id, late.id));
 
-    const sales = await suite.db.withWriteLock(() =>
-      findInvoiceCustomerSales(suite.db, "B76543214"),
-    );
+    const sales = await invoiceSalesForExport(suite.db, "B76543214");
     const built = await buildInvoiceCustomerFiles(deps(), "B76543214", sales);
     const file = JSON.parse(invoicesText(built.files)) as {
       invoices: { emails: { to: string }[] }[];

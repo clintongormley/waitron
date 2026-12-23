@@ -1,3 +1,4 @@
+import { buildCustomerSearch } from "./customer-search-index.js";
 import { seedInvoiceNumber } from "@waitron/db/testing/seed.js";
 import { unzipSync } from "fflate";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
@@ -18,12 +19,12 @@ import { readInvoiceDocument } from "./invoice-document.js";
 import {
   INVOICE_CUSTOMER_FILE,
   buildInvoiceCustomerFiles,
-  findInvoiceCustomerSales,
   type InvoiceCustomerFilesDeps,
 } from "./invoice-customer-data.js";
 import type { Logger } from "./logger.js";
 import { inTx } from "./testing/bill-venue.js";
 import {
+  invoiceSalesForExport,
   provisionInvoiceCustomerVenue,
   type InvoiceCustomerVenue,
 } from "./testing/invoice-customer-fixture.js";
@@ -37,13 +38,14 @@ const suite = useVenueDb({
   timeoutMs: 60_000,
   setup: async (db) => {
     fixture = await provisionInvoiceCustomerVenue(db);
+    await buildCustomerSearch(db);
   },
 });
 
 const quiet: Logger = () => {};
 
 function search(taxId: string) {
-  return suite.db.withWriteLock(() => findInvoiceCustomerSales(suite.db, taxId));
+  return invoiceSalesForExport(suite.db, taxId);
 }
 
 function deps(overrides: Partial<InvoiceCustomerFilesDeps> = {}): InvoiceCustomerFilesDeps {
