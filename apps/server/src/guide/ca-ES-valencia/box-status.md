@@ -87,6 +87,7 @@ Quan tot va bé, veuràs estes dades.
   principal no hi pot contactar.
 - **Impressores** indica **No s’ha detectat cap problema** i els noms de les impressores
   configurades.
+  Ací i a la campana veuràs el nom de l’estació si un plat de les últimes 24 hores no té el tiquet imprés i l’estació no té cap impressora ni pantalla d’estació en ús.
 - **Lectors de targetes** indica **No s’ha detectat cap problema** i els noms dels lectors
   configurats.
   Si el proveïdor indica que un lector no té connexió, ací en veuràs el nom. Amb la campana o

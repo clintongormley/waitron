@@ -59,6 +59,22 @@ export class SetupConfigurationPreviewScreen extends LitElement {
                 .join(", ")
         }
       </p>
+      ${
+        this.preview.stationsWithoutOutput.length === 0
+          ? null
+          : html`
+              <p>${t("config_preview.stations")}</p>
+              <ul data-test="stations">
+                ${this.preview.stationsWithoutOutput.map(({ name, printers, demo }) => {
+                  const previous = demo ? t("config_preview.demo") : printers.join(", ");
+                  const description = previous
+                    ? format("config_preview.previous", { station: name, printers: previous })
+                    : name;
+                  return html`<li>${description}</li>`;
+                })}
+              </ul>
+            `
+      }
       <h2 data-test="choice-heading">${t("config_preview.choice_heading")}</h2>
       <p>${t("config_preview.not_copied")}</p>
       <div class="choices">

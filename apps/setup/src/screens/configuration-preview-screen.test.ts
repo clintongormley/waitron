@@ -28,6 +28,7 @@ const preview: ConfigurationPreview = {
     fullCorrectiveSeriesCode: "FR",
   },
   modules: ["core", "identity", "menu", "adjustments"],
+  stationsWithoutOutput: [],
   reconnectModules: ["core"],
 };
 const terms = (el: SetupConfigurationPreviewScreen, selector: string) =>
@@ -72,7 +73,14 @@ describe("SetupConfigurationPreviewScreen", () => {
     const unknown = ["newer-part", "__proto__", "constructor", "toString"];
     const { el } = await mountWidget<SetupConfigurationPreviewScreen>(
       "setup-configuration-preview-screen",
-      { preview: { ...preview, modules: unknown, reconnectModules: unknown } },
+      {
+        preview: {
+          ...preview,
+          modules: unknown,
+          stationsWithoutOutput: [],
+          reconnectModules: unknown,
+        },
+      },
     );
     expect(terms(el, "li")).toEqual(unknown);
     expect(reconnectLine(el)).toBe("newer-part, __proto__, constructor, toString");
@@ -155,7 +163,7 @@ describe("SetupConfigurationPreviewScreen", () => {
   it("says so when no hardware needs reconnecting", async () => {
     const { el } = await mountWidget<SetupConfigurationPreviewScreen>(
       "setup-configuration-preview-screen",
-      { preview: { ...preview, reconnectModules: [] } },
+      { preview: { ...preview, stationsWithoutOutput: [], reconnectModules: [] } },
     );
     expect(reconnectLine(el)).toBe("No hardware reconnection is listed.");
   });
@@ -181,7 +189,7 @@ describe("SetupConfigurationPreviewScreen in Spanish", () => {
     setLocale("es-ES");
     const { el } = await mountWidget<SetupConfigurationPreviewScreen>(
       "setup-configuration-preview-screen",
-      { preview: { ...preview, reconnectModules: [] } },
+      { preview: { ...preview, stationsWithoutOutput: [], reconnectModules: [] } },
     );
     expect(el.shadowRoot!.querySelector("h1")?.textContent).toBe("Revisar la configuración");
     expect(el.shadowRoot!.textContent).toContain("No hay ningún hardware que reconectar.");
@@ -217,4 +225,27 @@ describe("SetupConfigurationPreviewScreen in Spanish", () => {
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("h1")?.textContent).toBe("Revisar la configuración");
   });
+});
+
+it("lists stations separately from the modules when reconnecting", async () => {
+  setLocale("en-GB");
+  const { el } = await mountWidget<SetupConfigurationPreviewScreen>(
+    "setup-configuration-preview-screen",
+    {
+      preview: {
+        ...preview,
+        stationsWithoutOutput: [
+          { name: "Bar", printers: ["Window"], demo: false },
+          { name: "Grill", printers: [], demo: true },
+          { name: "Cold", printers: [], demo: false },
+        ],
+      },
+    },
+  );
+  expect(terms(el, "[data-test=stations] li")).toEqual([
+    "Bar: used Window",
+    "Grill: used the demo printer, for practice only",
+    "Cold",
+  ]);
+  expect(el.shadowRoot!.textContent).toContain("Stations left without a printer or screen");
 });

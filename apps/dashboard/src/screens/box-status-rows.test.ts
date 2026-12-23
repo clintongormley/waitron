@@ -93,6 +93,7 @@ describe("partOfAlert", () => {
   it("puts each mapped kind of alert on its row", () => {
     expect(partOfAlert({ area: "printing", code: "printer.jobs_waiting" })).toBe("printers");
     expect(partOfAlert({ area: "printing", code: "agent.silent" })).toBe("printers");
+    expect(partOfAlert({ area: "kitchen", code: "station.no_output" })).toBe("printers");
     expect(partOfAlert({ area: "card_reader", code: "reader.battery_low" })).toBe("readers");
     expect(partOfAlert({ area: "backup", code: "backup.stream_behind" })).toBe("bucket");
     expect(partOfAlert({ area: "backup", code: "backup.stream_paused" })).toBe("bucket");

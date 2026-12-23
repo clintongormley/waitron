@@ -142,7 +142,7 @@ export function partOfAlert(
   alert: Pick<AlertView, "area" | "code">,
   streamState?: BoxHealth["stream"]["state"],
 ): PartId | null {
-  if (alert.area === "printing") return "printers";
+  if (alert.area === "printing" || alert.code === "station.no_output") return "printers";
   if (alert.area === "card_reader") return "readers";
   if (
     alert.code.startsWith("backup.stream_") ||

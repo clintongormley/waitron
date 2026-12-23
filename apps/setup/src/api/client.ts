@@ -330,6 +330,7 @@ export interface ConfigurationPreview {
   venue: Omit<VenueDraft, "admin" | PreviewNullableVenueField> &
     Record<PreviewNullableVenueField, string | null>;
   modules: string[];
+  stationsWithoutOutput: { name: string; printers: string[]; demo: boolean }[];
   reconnectModules: string[];
 }
 

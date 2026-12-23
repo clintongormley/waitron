@@ -789,6 +789,7 @@ describe("setup-app", () => {
         correctiveSeriesCode: "R",
       },
       modules: ["core"],
+      stationsWithoutOutput: [],
       reconnectModules: ["core"],
     };
     const stageConfiguration = vi.fn().mockResolvedValue(preview);
@@ -858,7 +859,7 @@ describe("setup-app", () => {
     ) {
       const stageConfiguration = vi
         .fn()
-        .mockResolvedValue({ venue, modules: [], reconnectModules: [] });
+        .mockResolvedValue({ venue, modules: [], stationsWithoutOutput: [], reconnectModules: [] });
       const el = await mountSetupApp(stubApi({ stageConfiguration, ...api }));
       patch(el, { mode: "live" });
       configurationRequest(el, new File(["encrypted"], "old.waitron-config"), "passphrase");
@@ -988,10 +989,16 @@ describe("setup-app", () => {
       const emptyAddress = { addressLine1: null, postalCode: null, city: null, province: null };
       const stageConfiguration = vi
         .fn()
-        .mockResolvedValueOnce({ venue: exported, modules: [], reconnectModules: [] })
+        .mockResolvedValueOnce({
+          venue: exported,
+          modules: [],
+          stationsWithoutOutput: [],
+          reconnectModules: [],
+        })
         .mockResolvedValueOnce({
           venue: { ...exported, ...emptyAddress },
           modules: [],
+          stationsWithoutOutput: [],
           reconnectModules: [],
         });
       const el = await staged({ stageConfiguration });
@@ -5742,6 +5749,7 @@ describe("an answer that arrives after the element is detached", () => {
   const preview = {
     venue: { legalName: "Prepared SL", name: "Prepared" },
     modules: [],
+    stationsWithoutOutput: [],
     reconnectModules: [],
   };
 

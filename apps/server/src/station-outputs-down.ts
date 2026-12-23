@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, isNull, lt, min, or, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lt, min, ne, gt, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
   deviceProfiles,
@@ -19,7 +19,8 @@ import { printJobInTrouble, printedOrResent, UNPRINTED_STATUSES } from "./print-
 import { compareStationNames } from "@waitron/shared";
 import { VENUE_SERVICE } from "./modules.js";
 import { firedPassDishes, passScopeOf, passSees } from "./pass-board.js";
-import { kitchenWork, queuedSinceFiredHere } from "./kitchen-ticket-state.js";
+import { printerMappings } from "./kitchen-ticket-printers.js";
+import { firedQuantity, kitchenWork, queuedSinceFiredHere } from "./kitchen-ticket-state.js";
 import {
   deviceBindingColumns,
   lastDeviceSighting,
@@ -113,6 +114,76 @@ export async function stationPrintersDown(
     .map((r) => ({ ...r, since: r.since! }));
 }
 
+function withoutPrintedPaper() {
+  return sql`not exists (select 1 from ${kitchenPrintJobLines}
+              join ${kitchenPrintJobs} on ${kitchenPrintJobs.printJobId} = ${kitchenPrintJobLines.printJobId}
+              join ${printJobs} on ${printJobs.id} = ${kitchenPrintJobLines.printJobId}
+              where ${kitchenPrintJobLines.workingOrderLineId} = ${ticketItems.workingOrderLineId}
+              and ${kitchenPrintJobs.stationId} = ${ticketItems.stationId}
+              and ${queuedSinceFiredHere()}
+              and ${printedOrResent(printJobs)})`;
+}
+
+export async function stationsWithoutOutput(tx: Transaction, now: Date) {
+  const stations = await tx
+    .select({ id: kitchenStations.id })
+    .from(kitchenStations)
+    .where(eq(kitchenStations.active, true));
+  const missing = new Set(stations.map((s) => s.id));
+  for (const pair of await printerMappings(tx, [...missing])) missing.delete(pair.stationId);
+  if (!missing.size) return [];
+  const since = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
+  const active = await tx
+    .select({
+      id: devices.id,
+      lastSeenAt: devices.lastSeenAt,
+      formFactor: deviceProfiles.formFactor,
+    })
+    .from(devices)
+    .innerJoin(deviceProfiles, eq(deviceProfiles.id, devices.deviceProfileId))
+    .where(eq(devices.active, true));
+  const screens = await VENUE_SERVICE.readDevicesKitchenScreens(
+    tx,
+    active
+      .filter(
+        (d) =>
+          d.formFactor === "kds" || (lastDeviceSighting(tx, d.id, d.lastSeenAt) ?? "") >= since,
+      )
+      .map((d) => d.id),
+  );
+  for (const views of screens.values()) {
+    for (const view of views) {
+      if (view.kind !== "station") continue;
+      for (const slot of view.stations) missing.delete(slot.id);
+    }
+  }
+  if (!missing.size) return [];
+  const rows = await tx
+    .select({
+      stationId: kitchenStations.id,
+      stationName: kitchenStations.name,
+      since: min(ticketItems.firedAt),
+    })
+    .from(kitchenStations)
+    .innerJoin(ticketItems, eq(ticketItems.stationId, kitchenStations.id))
+    .innerJoin(workingOrderLines, eq(workingOrderLines.id, ticketItems.workingOrderLineId))
+    .innerJoin(workingOrders, eq(workingOrders.id, workingOrderLines.workingOrderId))
+    .where(
+      and(
+        inArray(kitchenStations.id, [...missing]),
+        inArray(ticketItems.state, ["queued", "preparing", "ready"]),
+        gte(ticketItems.firedAt, since),
+        eq(ticketItems.madeHere, false),
+        ne(workingOrders.status, "abandoned"),
+        gt(firedQuantity, 0),
+        withoutPrintedPaper(),
+      ),
+    )
+    .groupBy(kitchenStations.id, kitchenStations.name)
+    .orderBy(kitchenStations.id);
+  return rows.sort((a, b) => compareStationNames(a.stationName, b.stationName));
+}
+
 export function waitingDishesQuery(
   tx: Transaction,
   now: Date,
@@ -132,15 +203,7 @@ export function waitingDishesQuery(
         inArray(ticketItems.state, ["queued", "preparing"]),
         gte(ticketItems.firedAt, since),
         kitchenWork(),
-        options.withoutPrintedPaper
-          ? sql`not exists (select 1 from ${kitchenPrintJobLines}
-              join ${kitchenPrintJobs} on ${kitchenPrintJobs.printJobId} = ${kitchenPrintJobLines.printJobId}
-              join ${printJobs} on ${printJobs.id} = ${kitchenPrintJobLines.printJobId}
-              where ${kitchenPrintJobLines.workingOrderLineId} = ${ticketItems.workingOrderLineId}
-              and ${kitchenPrintJobs.stationId} = ${ticketItems.stationId}
-              and ${queuedSinceFiredHere()}
-              and ${printedOrResent(printJobs)})`
-          : undefined,
+        options.withoutPrintedPaper ? withoutPrintedPaper() : undefined,
       ),
     );
 }

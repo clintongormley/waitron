@@ -78,6 +78,7 @@ When nothing is wrong, each row says:
   **Freshness unknown** means the main box cannot confirm its progress. Open the **Servers** page to check the pair.
   A switch first brings this spare's copy up to date. The bell warns above a minute of pending changes and after two minutes without reaching the spare.
 - **Printers**: **No problems reported**, and the names of the printers set up.
+  Here and in the bell, you’ll see the station name if a dish sent in the last 24 hours has no printed ticket and the station has no printer or station screen in use.
 - **Card readers**: **No problems reported**, and the names of the readers set up. A reader its
   card provider reports as offline shows here, as **“Bar” is offline.** While the bell or this page
   is open, the box asks the provider at most every five minutes, so it can show a few minutes late.

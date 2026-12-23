@@ -122,6 +122,8 @@ fallado y el servidor sigue intentándolo por sí solo. Las ventas están regist
 que puedes seguir vendiendo. Para revisar los registros apartados, abre
 [Remisión a la AEAT](fiscal-filing.md) en el panel y consulta **Apartados**.
 
+**Bar no tiene impresora ni pantalla de estación en uso** aparece en ámbar si algún plato enviado a Bar en las últimas 24 horas no tiene ticket impreso. El aviso desaparece cuando Bar tiene una impresora activa o una pantalla de estación. En una caja, la pantalla de estación solo cuenta si la caja se ha conectado al servidor en las últimas 24 horas. Si añades una impresora, debes volver a imprimir manualmente los tickets de los platos ya enviados.
+
 **Impresora «Cocina» no imprime · desde 21:16** es ámbar. Un trabajo enviado a esa impresora a
 las 21:16 lleva dos minutos o más sin imprimirse, o el servidor ha dejado de intentar enviarlo. El
 aviso de una impresora de estación aparece en todos los dispositivos TPV. El de cualquier otra

@@ -81,6 +81,7 @@ Cando todo vai ben, ves o seguinte.
   Abre **Servidores** para comprobar a parella. Antes do traspaso ponse ao día a copia da reserva.
   A campá avisa se hai máis dun minuto de cambios pendentes ou se pasan dous minutos sen contactar coa reserva.
 - **Impresoras** indica **Non se detectou ningún problema** e os nomes das impresoras configuradas.
+  Aquí e na campá verás o nome da estación se un prato enviado nas últimas 24 horas non ten tícket impreso e a estación non ten impresora nin pantalla de estación en uso.
 - **Lectores de tarxetas** indica **Non se detectou ningún problema** e os nomes dos lectores
   configurados. Se o provedor indica que un lector está sen conexión, verás, por exemplo,
   **«Bar» está sen conexión.** Mentres a campá ou esta páxina están abertas, o servidor consulta

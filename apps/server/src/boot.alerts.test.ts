@@ -254,6 +254,16 @@ describe("the running server's dark pass screen alert", () => {
     await withServer(venue, async (base) => {
       expect(await alertsIn(base, venue, "kitchen")).toEqual([
         {
+          key: `station.no_output:${venue.defaultStationId}`,
+          code: "station.no_output",
+          params: { station: expect.stringMatching(/\S/) },
+          severity: "error",
+          since: tenMinutesAgo,
+          screen: "prep-stations",
+          kind: "ongoing",
+          area: "kitchen",
+        },
+        {
           key: `kitchen_screen.pass_dark:${pass}`,
           code: "kitchen_screen.pass_dark",
           params: { device: "Pass" },

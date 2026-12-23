@@ -625,7 +625,7 @@ it("refuses a stage request while configuration staging is busy", async () => {
   });
   const stageConfiguration = vi.fn(async () => {
     await waiting;
-    return { venue: {} as never, modules: [], reconnectModules: [] };
+    return { venue: {} as never, modules: [], stationsWithoutOutput: [], reconnectModules: [] };
   });
   const { app } = fixture({ stageConfiguration, stageRecovery: async () => ({ stagedId }) });
   const first = app.request("/setup-api/configuration", {

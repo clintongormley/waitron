@@ -1,3 +1,5 @@
+import { configureDemoPrinter } from "./demo-printer.js";
+import { devicePrinterNoticeSources } from "./box-staff-notices.js";
 import {
   seedActivityActor,
   seedDeviceProfiles,
@@ -30,6 +32,7 @@ import { createStation } from "./kitchen.js";
 import { closeStationForToday } from "@waitron/venue-service";
 import { withStationDishes } from "./station-closing.js";
 import {
+  stationsWithoutOutput,
   stationPrintersDown,
   passScreensDark,
   stationPrintersDownQuery,
@@ -293,6 +296,20 @@ describe("station output status", () => {
       };
       return { ...f, printerId, firedAt, orderId, lineId: line!.id, screenId, paper };
     }
+
+    it.each(["printed", "resent"])(
+      "keeps a %s ticket quiet after both outputs are removed",
+      async (mode) => {
+        const f = await paperFixture();
+        await suite.db.update(devices).set({ active: false }).where(eq(devices.id, f.screenId));
+        await suite.db.update(printers).set({ active: false }).where(eq(printers.id, f.printerId));
+        expect(await missingOutputs()).toHaveLength(1);
+        const id = await f.paper({ status: mode === "printed" ? "done" : "failed" });
+        if (mode === "resent")
+          await job(await f.printer(f.bar, "Alternate"), { status: "done", resendOf: id });
+        expect(await missingOutputs()).toEqual([]);
+      },
+    );
 
     it("clears a dark-screen alert after same-millisecond linked paper prints, keeping waiting work", async () => {
       const f = await paperFixture();
@@ -1082,3 +1099,140 @@ it.each(["station", "pass", "pass_monitor"] as const)(
     ]);
   },
 );
+
+it("warns once after Send without outputs for 24 hours, until a printer or station screen is assigned", async () => {
+  const { venue, bar, printer } = await setup();
+  const source = stationOutputAlertSource({ stationStates: async () => new Map() });
+  const read = (hours = 0) =>
+    withTransaction(suite.db, async (tx) =>
+      (await source.read({ tx, now: new Date(at.getTime() + hours * 3600000) })).filter(
+        (a) => a.code === "station.no_output",
+      ),
+    );
+  expect(await read()).toEqual([]);
+  await waitingDish(suite.db, venue, bar, at.toISOString(), at);
+  const warning = [
+    {
+      key: `station.no_output:${bar}`,
+      code: "station.no_output",
+      params: { station: "Bar" },
+      severity: "error",
+      since: at.toISOString(),
+      screen: "prep-stations",
+    },
+  ];
+  expect(await read()).toEqual(warning);
+  let now = at;
+  const sources = devicePrinterNoticeSources({ now: () => now });
+  const notice = (device: string) =>
+    withTransaction(
+      suite.db,
+      (tx) =>
+        sources(device)
+          .find((s) => s.owner === "station-output")
+          ?.source.read({ tx, reading: { instant: now, offsetMinutes: 0 } }) ?? Promise.resolve([]),
+    );
+  expect(await notice("one")).toEqual([
+    {
+      code: "station.no_output",
+      key: `station.no_output:${bar}`,
+      params: { station: "Bar" },
+      severity: "warning",
+    },
+  ]);
+  expect(await read(23)).toEqual(warning);
+  expect(await read(25)).toEqual([]);
+  const id = await printer(bar, "Hot");
+  expect(await notice("two")).toHaveLength(1);
+  now = new Date(at.getTime() + 10000);
+  expect(await notice("two")).toEqual([]);
+  expect(await read()).toEqual([]);
+  await suite.db.update(printers).set({ active: false }).where(eq(printers.id, id));
+  expect(await read()).toEqual(warning);
+  await stationScreenDevice({
+    stationId: bar,
+    label: "Kitchen",
+    tokenHash: randomUUID(),
+    deviceProfileId: await controllingProfile(),
+  });
+  expect(await read()).toEqual([]);
+});
+
+function missingOutputs() {
+  return withTransaction(suite.db, (tx) => stationsWithoutOutput(tx, at));
+}
+
+it("warns after going live with only a pass, even after collection, until a till has a Station view", async () => {
+  const { venue, grill } = await setup();
+  await configureDemoPrinter(suite.db, true);
+  await configureDemoPrinter(suite.db, false);
+  const order = await waitingItem(venue, grill, at.toISOString());
+  await kitchenScreenDevice(
+    suite.db,
+    { label: "Pass", tokenHash: randomUUID(), deviceProfileId: await profile(suite.db, "kds") },
+    { kind: "pass", stationIds: [grill], zoneIds: null },
+  );
+  expect(await missingOutputs()).toMatchObject([{ stationId: grill }]);
+  await suite.db.execute(
+    sql`update working_order_lines set served_quantity = 1000, served_at = ${at.toISOString()} where working_order_id = ${order}`,
+  );
+  await suite.db.execute(
+    sql`update working_orders set collected_at = ${at.toISOString()} where id = ${order}`,
+  );
+  expect(await missingOutputs()).toMatchObject([{ stationId: grill }]);
+  const till = await stationScreenDevice({
+    stationId: grill,
+    label: "Till",
+    lastSeenAt: null,
+    tokenHash: randomUUID(),
+    deviceProfileId: await profile(suite.db, "pos"),
+  });
+  expect(await missingOutputs()).toMatchObject([{ stationId: grill }]);
+  const seen = (hours: number) =>
+    suite.db
+      .update(devices)
+      .set({ lastSeenAt: new Date(at.getTime() - hours * 3600000).toISOString() })
+      .where(eq(devices.id, till));
+  await seen(25);
+  expect(await missingOutputs()).toMatchObject([{ stationId: grill }]);
+  await seen(23);
+  expect(await missingOutputs()).toEqual([]);
+});
+
+it.each([
+  ["held", sql`fired_at = null, requested_at = null`],
+  ["made here", sql`made_here = 1`],
+  ["cancelled", sql`quantity = 0`],
+])("ignores a dish that is %s", async (_, change) => {
+  const { venue, bar } = await setup();
+  await waitingItem(venue, bar, at.toISOString());
+  expect(await missingOutputs()).toHaveLength(1);
+  await suite.db.execute(sql`update ticket_items set ${change} where station_id = ${bar}`);
+  expect(await missingOutputs()).toEqual([]);
+});
+
+it("clears the warning when the order is abandoned", async () => {
+  const { venue, bar } = await setup();
+  const id = await waitingItem(venue, bar, at.toISOString());
+  expect(await missingOutputs()).toHaveLength(1);
+  await suite.db.execute(sql`update working_orders set status='abandoned' where id = ${id}`);
+  expect(await missingOutputs()).toEqual([]);
+});
+
+it("lists ready dishes by station name until the station is switched off", async () => {
+  const { venue, bar, grill } = await setup();
+  await suite.db.update(kitchenStations).set({ name: "bakery" }).where(eq(kitchenStations.id, bar));
+  await suite.db
+    .update(kitchenStations)
+    .set({ name: "Grill" })
+    .where(eq(kitchenStations.id, grill));
+  await waitingItem(venue, bar, at.toISOString());
+  await waitingItem(venue, grill, at.toISOString());
+  await suite.db
+    .update(ticketItems)
+    .set({ state: "ready", readyAt: at.toISOString() })
+    .where(eq(ticketItems.stationId, bar));
+  expect((await missingOutputs()).map((s) => s.stationName)).toEqual(["bakery", "Grill"]);
+  await suite.db.update(kitchenStations).set({ active: false }).where(eq(kitchenStations.id, bar));
+  expect((await missingOutputs()).map((s) => s.stationName)).toEqual(["Grill"]);
+});

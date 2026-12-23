@@ -55,6 +55,7 @@ function wordedAsUnknown(codes: readonly string[]): string[] {
               difference: "20.00",
               count: 2,
               held: 0,
+              station: "Bar",
               printer: "Kitchen",
               since: "2026-10-23T19:16:00.000Z",
               agreed: 1,

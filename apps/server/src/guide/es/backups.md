@@ -22,6 +22,8 @@ Si la copia necesita una clave anterior, usa el paquete que contiene la clave in
 
 Para reutilizar tu configuración en un local nuevo, introduce y confirma una contraseña de exportación de al menos 12 caracteres y elige **Descargar configuración**. Guarda el archivo descargado y su contraseña en un lugar seguro. Si lo que necesitas es recuperar este local desde una copia, sigue [Recuperar desde una copia](backup-recovery.md#source).
 
+Al importar la configuración, verás las estaciones que se quedan sin impresora ni pantalla y las impresoras que tenían.
+
 Si usas el modo de preparación con una conexión activa a Cloud, solo puedes exportar si cada carta publicada coincide con su borrador. Abre **Revisar y publicar** para ver los cambios. Puedes publicarlos o editar el borrador para que coincida con la carta publicada.
 
 Para abrir el restaurante de verdad con la configuración con la que has practicado, sigue [Pasar a ventas reales](going-live.md).

@@ -2306,3 +2306,9 @@ it("names the document whose payment was over-refunded", () => {
   expect(message()).toContain("invoice A/12");
   expect(message(true)).toContain("receipt A/12");
 });
+
+it("names a station with no output", () => {
+  expect(alertMessage("station.no_output", { station: "Bar" }, "en")).toBe(
+    "Bar has no printer or station screen in use.",
+  );
+});

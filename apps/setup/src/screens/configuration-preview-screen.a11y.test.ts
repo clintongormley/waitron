@@ -28,6 +28,7 @@ const preview: ConfigurationPreview = {
     fullCorrectiveSeriesCode: "FR",
   },
   modules: ["core"],
+  stationsWithoutOutput: [],
   reconnectModules: ["core"],
 };
 
