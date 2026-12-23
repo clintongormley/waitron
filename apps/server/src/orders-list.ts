@@ -115,7 +115,7 @@ const LISTED_BILL = sql`(wo.status <> 'abandoned'
  * A void does not change the bill status, so it wins before Waiting for payment. A cancel settles
  * the invoice it credits, so an abandoned bill wins before Paid.
  */
-const BILL_STATUS = sql`case
+export const BILL_STATUS = sql`case
   when wo.status = 'open' then 'open'
   when sv.id is not null then 'voided'
   when wo.status = 'abandoned' then 'cancelled'
@@ -124,6 +124,13 @@ const BILL_STATUS = sql`case
   when tc.id is not null then 'deferred_payment'
   when wo.status = 'settled' or ss.id is not null then 'paid'
   else 'cancelled' end`;
+
+export const BILL_STATUS_JOINS = sql`
+  left join sales s on s.working_order_id = wo.id
+  left join sale_settlements ss on ss.sale_id = s.id
+  left join sale_voids sv on sv.sale_id = s.id
+  left join unpaid_departures ud on ud.working_order_id = wo.id
+  left join deferred_closures tc on tc.working_order_id = wo.id`;
 
 const CORRECTIONS = sql`cast(coalesce((select sum(c.total) from sales c where ${correctivesOf(sql`c`, sql`s.id`)}), 0) as text)`;
 const CREDITED = sql`exists (select 1 from sales c where ${correctivesOf(sql`c`, sql`r.sale_id`)})`;
@@ -178,12 +185,8 @@ function rowsSql(filter: OrderListFilter, off: PendingOff): SQL {
   from working_orders wo
   left join parties p on p.id = wo.party_id
   left join dining_tables dd on dd.id = wo.delivery_table_id
-  left join sales s on s.working_order_id = wo.id
+  ${BILL_STATUS_JOINS}
   left join invoice_series sr on sr.id = s.series_id
-  left join sale_settlements ss on ss.sale_id = s.id
-  left join sale_voids sv on sv.sale_id = s.id
-  left join unpaid_departures ud on ud.working_order_id = wo.id
-  left join deferred_closures tc on tc.working_order_id = wo.id
   where ${filter.includeEmptyBills === true ? sql`1` : LISTED_BILL}${billScope(filter)}
   union all
   select 'sale', s.id, s.issued_at, null, null, null, null, null, s.id, sr.code, s.invoice_number,

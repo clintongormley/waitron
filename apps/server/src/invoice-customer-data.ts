@@ -9,14 +9,7 @@ import {
 } from "@waitron/country-packs";
 import { refundsOfPayments } from "./closed-bill-money.js";
 import { payments } from "@waitron/payments";
-import {
-  billPayments,
-  collectionSchedule,
-  workingOrders,
-  invoiceDeliveries,
-  invoiceSeries,
-  sales,
-} from "@waitron/db";
+import { billPayments, workingOrders, invoiceDeliveries, invoiceSeries, sales } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { jsonFile, type PersonalDataFile } from "@waitron/module";
@@ -25,6 +18,7 @@ import { rowAttempt } from "./invoice-delivery-status.js";
 import { readInvoiceDocument } from "./invoice-document.js";
 import { renderInvoicePdf } from "./invoice-pdf.js";
 import { storedRecipientIdentifier } from "./invoice-selection.js";
+import { BILL_STATUS, BILL_STATUS_JOINS, type OrderStatus } from "./orders-list.js";
 import { invoicePdfFileName } from "./orders-invoice-pdf.js";
 import type { Logger } from "./logger.js";
 import { SALE_LOOKUP_CHUNK } from "./personal-data-actions.js";
@@ -183,7 +177,7 @@ export async function customerPage(tx: Transaction, input: string, page = 0) {
   const ids = (kind: string) => hits.filter((hit) => hit.kind === kind).map((hit) => hit.sourceId);
   const saleIds = hits.flatMap((hit) => (hit.taxId !== null ? [hit.saleId ?? hit.sourceId] : []));
   const groups = saleIds.length ? await invoiceMatches(tx, saleIds) : [];
-  const orders = await collectionMatches(tx, ids("collection"));
+  const orders = collectionMatches(tx, ids("collection"));
   const links = orders.length
     ? tx.all<{
         orderId: string;
@@ -319,21 +313,22 @@ function selectedIds(ids: string[]) {
   return sql`(select value from json_each(${JSON.stringify(ids)}))`;
 }
 
-async function collectionMatches(tx: Transaction, ids: string[]) {
+function collectionMatches(tx: Transaction, ids: string[]) {
   if (!ids.length) return [];
-  const rows = await tx
-    .select({
-      sourceId: collectionSchedule.orderId,
-      name: collectionSchedule.name,
-      email: collectionSchedule.email,
-      wantedAt: collectionSchedule.wantedAt,
-      orderNumber: workingOrders.orderNumber,
-      status: workingOrders.status,
-    })
-    .from(collectionSchedule)
-    .innerJoin(workingOrders, eq(workingOrders.id, collectionSchedule.orderId))
-    .where(inArray(collectionSchedule.orderId, selectedIds(ids)))
-    .orderBy(asc(workingOrders.orderNumber));
+  const rows = tx.all<{
+    sourceId: string;
+    name: string;
+    email: string;
+    wantedAt: string;
+    orderNumber: number;
+    status: OrderStatus;
+  }>(sql`
+    select c.order_id as sourceId, c.name, c.email, c.wanted_at as wantedAt,
+           wo.order_number as orderNumber, ${BILL_STATUS} as status
+    from collection_schedule c join working_orders wo on wo.id = c.order_id
+    ${BILL_STATUS_JOINS}
+    where c.order_id in ${selectedIds(ids)}
+    order by wo.order_number`);
   return rows.map(({ sourceId, name, email, ...order }) => ({
     sourceId,
     identity: { name, email },

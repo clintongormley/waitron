@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { billPayments, invoiceDeliveries, refunds, workingOrders, sales } from "@waitron/db";
-import { parked } from "./testing/order-venue.js";
+import { collect, parked } from "./testing/order-venue.js";
 import { settleSale } from "@waitron/core";
 import { saleId as brandSaleId } from "@waitron/shared";
 import { payments } from "@waitron/payments";
@@ -287,6 +287,22 @@ describe("foreign identity matching", () => {
       },
     ]);
   });
+});
+
+it("shows a paid collection as paid in Find a customer", async () => {
+  const { venue } = fixture;
+  const id = await parked(venue, "Small beer");
+  const wantedAt = new Date();
+  await saveCollection(
+    suite.db,
+    id,
+    { wantedAt, lastOrdersAt: wantedAt },
+    { name: "Blake", email: "blake@example.org", language: "en" },
+  );
+  expect((await collect(venue, id, "3.00")).status).toBe(200);
+  expect(await groups("blake@example.org")).toMatchObject([
+    { sourceId: id, orders: [{ status: "paid" }] },
+  ]);
 });
 
 it("follows only the guest payment and its original recipient on a staff bill", async () => {
