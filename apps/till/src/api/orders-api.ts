@@ -499,9 +499,11 @@ export class OrdersApi extends FloorApi {
     id: string,
     expectedEdit: BillEditExpected | null,
     lateSend?: LateSend,
+    closedOrder?: import("@waitron/module").ClosedZoneConfirmation["closedOrder"],
   ): Promise<PlaceOrderResult> {
     return this.#request<PlaceOrderResult>(`/api/working-orders/${id}/place`, "POST", {
       expectedEdit,
+      closedOrder,
       ...(lateSend === undefined ? {} : { lateSend }),
     });
   }

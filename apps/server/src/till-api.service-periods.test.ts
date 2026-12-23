@@ -2436,7 +2436,7 @@ describe("a dish whose period ended earlier today", () => {
     /** The Midday Toast parked at `parkedAt`, with every dish made at one station with its own printer. */
     const parkedAtLunch = async (
       parkedAt = "13:50",
-      extra: (v: Venue) => Record<string, unknown> = () => ({}),
+      extra: (v: Venue) => Record<string, unknown> | Promise<Record<string, unknown>> = () => ({}),
       weekdays: readonly number[] = [1],
       payAfterSend = false,
     ) => {
@@ -2459,7 +2459,7 @@ describe("a dish whose period ended earlier today", () => {
         );
         return { printerId: printer.id, stationId };
       });
-      const held = await parkWith(v, v.toast.midday, extra(v));
+      const held = await parkWith(v, v.toast.midday, await extra(v));
       expect(held.status).toBe(200);
       const [line] = await suite.db
         .select({ id: workingOrderLines.id })
@@ -2479,6 +2479,52 @@ describe("a dish whose period ended earlier today", () => {
           .from(printJobs)
           .where(eq(printJobs.printerId, printerId))
       ).map((job) => decodeTicket(job.payload));
+    it("still asks Kitchen after Dinner ends even with the current closed-order choice", async () => {
+      const { v, id, printerId, stationId } = await parkedAtLunch("22:30", (venue) => ({
+        lines: [{ menuItemId: venue.toast.breakfast, quantity: "1" }],
+      }));
+      at(mondayAt("23:10"));
+      const zoneId = v.diningZone;
+      const state = await sendAsTill(v, "GET", `/api/menu-state?zoneId=${zoneId}`);
+      const { occurrenceKey } = (
+        state.body as { service: { closedOrder: { occurrenceKey: string } } }
+      ).service.closedOrder;
+      const closedOrder = { zoneId, occurrenceKey };
+      expect(await place(v, id, { closedOrder })).toMatchObject({
+        status: 409,
+        body: { error: { code: "menu_period.ended", params: { stations: [{ stationId }] } } },
+      });
+      expect(await printed(printerId)).toEqual([]);
+      expect(
+        await place(v, id, { closedOrder, lateSend: { menuIds: [v.menus["Breakfast menu"]] } }),
+      ).toEqual({ status: 200, body: { id, status: "placed" } });
+      expect(await printed(printerId)).toEqual([expect.stringContaining(lunchMark)]);
+    });
+
+    it("places early Lunch once without a late mark only for the chosen service", async () => {
+      let closedOrder: { zoneId: string; occurrenceKey: string } | undefined;
+      const { v, id, printerId } = await parkedAtLunch("10:00", async (venue) => {
+        const zoneId = venue.diningZone;
+        const state = await sendAsTill(venue, "GET", `/api/menu-state?zoneId=${zoneId}`);
+        const { occurrenceKey } = (
+          state.body as { service: { closedOrder: { occurrenceKey: string } } }
+        ).service.closedOrder;
+        closedOrder = { zoneId, occurrenceKey };
+        return { closedOrder };
+      });
+      expect(
+        await place(v, id, { closedOrder: { zoneId: v.diningZone, occurrenceKey: "stale" } }),
+      ).toMatchObject({ status: 409, body: { error: { code: "menu_period.ended" } } });
+      expect(await printed(printerId)).toEqual([]);
+      expect(await place(v, id, { closedOrder })).toEqual({
+        status: 200,
+        body: { id, status: "placed" },
+      });
+      expect(await printed(printerId)).toHaveLength(1);
+      expect(await marksOf(id)).toEqual([
+        { unitPriceGross: 400, latePeriodName: null, lateConfirmedBy: null },
+      ]);
+    });
     const splitToastRoutes = async (v: Venue, stationId: string, printsFor: "lunch" | "base") => {
       const periodId = await lunchId(v);
       return withTransaction(suite.db, async (tx) => {

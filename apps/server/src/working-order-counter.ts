@@ -83,6 +83,7 @@ export async function placeOrder(
   operatorId: string,
   expectedEdit: OrderEditAuthority["expectedEdit"],
   lateSend?: LateSendConfirmation,
+  zoneConfirmation?: ClosedZoneConfirmation,
 ): Promise<PlaceOrderResult> {
   return withTransaction(deps.db, (tx) =>
     runServiceCommand(
@@ -113,7 +114,7 @@ export async function placeOrder(
           lines.map((line) => line.id),
         );
         const routing = routingOnce(tx, new Date());
-        await lateUnsentDishes(tx, id, lines, { ask: lateSend }, routing);
+        await lateUnsentDishes(tx, id, lines, { ask: lateSend, zoneConfirmation }, routing);
         // Placing commits the whole order, a course the kitchen holds included, so every line is sent.
         const stamped = await tx
           .update(workingOrderLines)

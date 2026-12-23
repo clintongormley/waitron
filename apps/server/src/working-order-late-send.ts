@@ -1,3 +1,5 @@
+import type { ClosedZoneConfirmation } from "@waitron/module";
+import { confirmedClosedMenus } from "./closed-zone-refusal.js";
 import "./errors.js";
 import {
   type Transaction,
@@ -170,7 +172,8 @@ export async function confirmLateDishes(
  * How a send treats a stored dish past last orders: `ask` refuses it unless
  * the request confirms it, `"mark"` marks it with no confirmer.
  */
-export type LateUnsentMode = { ask: LateSendConfirmation | undefined } | "mark";
+export type LateUnsentMode =
+  { ask: LateSendConfirmation | undefined; zoneConfirmation?: ClosedZoneConfirmation } | "mark";
 /**
  * Judge stored dishes about to fire as entry judges a new one, and mark the late ones before they
  * fire, so their tickets print the mark. A dish already marked was judged when it was entered or by
@@ -183,7 +186,13 @@ export async function lateUnsentDishes(
   mode: LateUnsentMode,
   routing = routingOnce(tx, new Date()),
 ): Promise<void> {
-  const judged = await judgeLateUnsent(tx, orderId, lines, routing);
+  const judged = await judgeLateUnsent(
+    tx,
+    orderId,
+    lines,
+    routing,
+    mode === "mark" ? undefined : mode.zoneConfirmation,
+  );
   if (judged === null) return;
   const { departmentId, late } = judged;
   const asking = late.filter(({ noPreparation }) => noPreparation !== true);
@@ -228,6 +237,7 @@ export async function judgeLateUnsent(
   orderId: string,
   lines: readonly Pick<FireableLine, "id" | "parentLineId">[],
   routing: ReturnType<typeof routingOnce>,
+  confirmation?: ClosedZoneConfirmation,
 ): Promise<{ departmentId: string; late: LateUnsentDish[] } | null> {
   if (lines.length === 0) return null;
   const order = await VENUE_SERVICE.findOrderContext(tx, orderId);
@@ -308,6 +318,7 @@ export async function judgeLateUnsent(
       for (const [id, decision] of decisions) routed.set(id, decision);
     }
   }
+  const closedMenus = await confirmedClosedMenus(tx, zone.zoneId, now, confirmation);
   const cutoffLate: LateUnsentDish[] = [];
   const ended: EndedDish[] = [];
   const unplaced: { line: (typeof pending)[number]; context: LineContext }[] = [];
@@ -331,8 +342,11 @@ export async function judgeLateUnsent(
     }
     if (service.orderableMenuIds.includes(context.menuId)) continue;
     const period = periodOf.get(context.menuId);
-    if (period === undefined) unplaced.push({ line, context });
-    else
+    if (period === undefined) {
+      if (context.departmentId === zone.departmentId && closedMenus.includes(context.menuId))
+        continue;
+      unplaced.push({ line, context });
+    } else
       ended.push({
         ...line,
         ...period,

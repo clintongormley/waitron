@@ -554,6 +554,7 @@ export function mountTillWorkingOrderRoutes(
       await gateZones(deps, session, [{ orderId: id }]);
       const body = await readJsonBody<{
         expectedEdit: BillEditExpected | null;
+        closedOrder?: unknown;
         lateSend?: unknown;
       }>(c);
       const lateSend = parseLateSend(body.lateSend);
@@ -572,6 +573,7 @@ export function mountTillWorkingOrderRoutes(
           personId,
           body.expectedEdit,
           late,
+          parseClosedZoneConfirmation(undefined, personId, body.closedOrder),
         ),
       );
       return c.json(result);

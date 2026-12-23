@@ -939,7 +939,7 @@ describe("period service at the counter", () => {
     ]);
   });
 
-  it.each(["clear", "park"])("ends the phone exception on %s", async (end) => {
+  it.each(["clear", "park", "place"])("ends the phone exception on %s", async (end) => {
     await resizeTestWindow(390);
     const closed = {
       ...BAR_OFFERS,
@@ -953,6 +953,7 @@ describe("period service at the counter", () => {
       menus: BAR_OFFERS.menus.map((menu) => ({ ...menu, orderable: false, isDefault: false })),
     };
     const { el } = await mountApp({
+      placeOrder: vi.fn().mockResolvedValue({ id: "wo-1", status: "placed" }),
       getTill: async () => ({ ...till, capabilities: [...till.capabilities, "take-orders"] }),
       listDefaultZoneOffers: vi.fn(async () => closed),
     });
@@ -973,7 +974,14 @@ describe("period service at the counter", () => {
     add(el, BREAKFAST);
     await flush(el);
     expect(screen.store.lines.map((line) => line.product.productId)).toEqual(["Toast"]);
-    if (end === "park") {
+    if (end === "place") {
+      emit(screen, "place-order");
+      await flush(el);
+      expect(api.placeOrder).toHaveBeenCalledWith(expect.any(String), null, undefined, {
+        zoneId: "zone-barra",
+        occurrenceKey: "today",
+      });
+    } else if (end === "park") {
       api.parkOrder.mockRejectedValueOnce({ code: "service_zone.closed" });
       emit(screen, "place-order");
       await flush(el);
@@ -990,7 +998,9 @@ describe("period service at the counter", () => {
     await flush(el);
     expect(screen.menus.some((m) => m.orderable)).toBe(false);
     add(el, BREAKFAST);
-    expect(screen.store.lines).toHaveLength(0);
+    if (end === "place")
+      expect(screen.store.lines.map((line) => line.product.productId)).toEqual(["Toast"]);
+    else expect(screen.store.lines).toHaveLength(0);
   });
 
   it("refreshes closed-order choices even when the published versions stay the same", async () => {

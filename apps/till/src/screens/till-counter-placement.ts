@@ -706,11 +706,13 @@ export class TillCounterPlacement {
           return;
         }
       } else {
-        await (lateSend === undefined
-          ? api.placeOrder(id, null)
-          : api.placeOrder(id, null, lateSend));
+        const { closedOrder } = options.menuOffers.closedCounter.confirmation;
+        if (closedOrder) await api.placeOrder(id, null, lateSend, closedOrder);
+        else if (lateSend) await api.placeOrder(id, null, lateSend);
+        else await api.placeOrder(id, null);
       }
       if (!current()) return;
+      options.menuOffers.closedCounter.clear();
       this.#releasePlaceEditLock();
       this.#unconfirmedPlace = undefined;
       if (!round && options.afterFirstSend()) {

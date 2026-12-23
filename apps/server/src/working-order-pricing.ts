@@ -47,7 +47,7 @@ import {
   type LastOrdersDecision,
 } from "@waitron/venue-service";
 import { and, inArray, eq } from "drizzle-orm";
-import { closedZoneRefusal } from "./closed-zone-refusal.js";
+import { closedZoneRefusal, confirmedClosedMenus } from "./closed-zone-refusal.js";
 import { countsAsCourses } from "./counts-as-courses.js";
 import { screenNote } from "./screen-note.js";
 import { requireCourse, requireLiveCourse } from "./kitchen.js";
@@ -391,14 +391,7 @@ export async function priceOrderLines(
     if (newService)
       closedZone = await once(closedZoneRefusal, tx, context.zoneId, at, zoneConfirmation);
     service = await routing.departmentService(context);
-    const choice = zoneConfirmation?.closedOrder;
-    if (
-      choice?.zoneId === context.zoneId &&
-      !(await VENUE_SERVICE.closedZoneIdsAt(tx, at, [context.zoneId])).has(context.zoneId)
-    ) {
-      const run = await VENUE_SERVICE.closedOrderMenus(tx, context.zoneId, at);
-      if (run?.occurrenceKey === choice.occurrenceKey) closedMenus = run.menuIds;
-    }
+    closedMenus = await confirmedClosedMenus(tx, context.zoneId, at, zoneConfirmation);
     for (const menu of service.endedMenus) periodOf.set(menu.menuId, menu);
     const items: { productId: string; variantId: string | null }[] = [];
     type Candidate = Parameters<typeof lastOrderDishes<(typeof requestedLines)[number]>>[2][number];

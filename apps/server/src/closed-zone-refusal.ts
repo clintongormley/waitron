@@ -28,3 +28,19 @@ export async function closedZoneRefusal(
     return error;
   }
 }
+
+export async function confirmedClosedMenus(
+  tx: Transaction,
+  zoneId: string,
+  at: Date,
+  confirmation?: ClosedZoneConfirmation,
+): Promise<readonly string[]> {
+  const choice = confirmation?.closedOrder;
+  if (
+    choice?.zoneId !== zoneId ||
+    (await VENUE_SERVICE.closedZoneIdsAt(tx, at, [zoneId])).has(zoneId)
+  )
+    return [];
+  const run = await VENUE_SERVICE.closedOrderMenus(tx, zoneId, at);
+  return run?.occurrenceKey === choice.occurrenceKey ? run.menuIds : [];
+}
