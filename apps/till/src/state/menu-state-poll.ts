@@ -39,6 +39,10 @@ export function menuServiceChanged(
     next.periodName !== current?.periodName ||
     next.periodOccurrenceKey !== current?.periodOccurrenceKey ||
     next.closedZoneName !== current?.closedZoneName ||
+    next.closedOrder?.occurrenceKey !== current.closedOrder?.occurrenceKey ||
+    next.closedOrder?.mainMenuId !== current.closedOrder?.mainMenuId ||
+    next.closedOrder?.menuIds.length !== current.closedOrder?.menuIds.length ||
+    next.closedOrder?.menuIds.some((id, i) => id !== current.closedOrder?.menuIds[i]) ||
     keepOpenMoved(next.keepOpen, current?.keepOpen) ||
     nextPeriodMoved(next.nextPeriod, current?.nextPeriod)
   );

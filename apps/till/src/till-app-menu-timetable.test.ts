@@ -937,6 +937,55 @@ describe("period service at the counter", () => {
     ]);
   });
 
+  it("refreshes closed-order choices even when the published versions stay the same", async () => {
+    const choice = { occurrenceKey: "today", mainMenuId: "breakfast", menuIds: ["breakfast"] };
+    const closed = (closedOrder?: typeof choice) => ({
+      ...BAR_OFFERS.service,
+      open: false,
+      periodOccurrenceKey: null,
+      ...(closedOrder && { closedOrder }),
+    });
+    let service = closed(choice);
+    const read = async () => ({
+      ...BAR_OFFERS,
+      service,
+      defaultMenuId: null,
+      menus: BAR_OFFERS.menus.map((menu) => ({ ...menu, orderable: false, isDefault: false })),
+    });
+    const base = state([BREAKFAST, LUNCH]);
+    const { el } = await mountApp({
+      listDefaultZoneOffers: read,
+      listZoneOffers: vi.fn(read),
+      menuState: async () => ({
+        ...base,
+        service,
+        menus: base.menus.map((menu) => ({ ...menu, orderable: false })),
+      }),
+    });
+    await signIn(el, "p1", ["take-orders"]);
+    const before = api.listZoneOffers.mock.calls.length;
+    service = closed({ ...choice, menuIds: ["breakfast"] });
+    await poll(el);
+    expect(api.listZoneOffers).toHaveBeenCalledTimes(before);
+    for (const next of [
+      { ...choice, occurrenceKey: "tomorrow" },
+      { ...choice, occurrenceKey: "tomorrow", menuIds: ["breakfast", "lunch"] },
+      {
+        ...choice,
+        occurrenceKey: "tomorrow",
+        mainMenuId: "dinner",
+        menuIds: ["breakfast", "lunch"],
+      },
+      { occurrenceKey: "tomorrow", mainMenuId: "dinner", menuIds: ["lunch"] },
+      { occurrenceKey: "tomorrow", mainMenuId: "dinner", menuIds: ["breakfast"] },
+      undefined,
+    ]) {
+      service = closed(next);
+      await poll(el);
+      expect(counter(el).service?.closedOrder).toEqual(next);
+    }
+  });
+
   it("reads the offers again when a poll changes only which period ended", async () => {
     const service = {
       open: false,
