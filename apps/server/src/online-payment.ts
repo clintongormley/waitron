@@ -1,7 +1,8 @@
+import { saveCheckoutResult } from "./online-payment-result.js";
 import { randomUUID } from "node:crypto";
 import { settleFromProviderRow } from "./bill-payments-loop.js";
 import { and, eq } from "drizzle-orm";
-import { billPayments, withTransaction, workingOrders } from "@waitron/db";
+import { billPayments, workingOrders } from "@waitron/db";
 import { SUMUP_PROVIDER } from "@waitron/payments-sumup";
 import type { PolledPaymentProvider } from "@waitron/payments";
 import { insertInitiated, payments, readPaymentsSettings } from "@waitron/payments";
@@ -155,24 +156,8 @@ export async function startOnlinePayment(
     ).catch(() => null);
     if (!result) return waiting;
 
-    // A verified charge must survive a refusal to issue the receipt. A late
-    // checkout link must never overwrite a capture or revive a released hold.
     const now = deps.clock.now().instant;
-    const [changed] = await withTransaction(deps.db, (tx) =>
-      tx
-        .update(payments)
-        .set({
-          checkoutId: result.checkoutId,
-          updatedAt: now.toISOString(),
-          ...(result.state === "paid" && {
-            state: "captured" as const,
-            externalRef: result.externalRef,
-            settledAt: now.toISOString(),
-          }),
-        })
-        .where(and(key, eq(payments.state, "initiated")))
-        .returning({ id: payments.billPaymentId }),
-    );
+    const changed = await saveCheckoutResult(deps.db, paymentRef, result, now);
     if (!changed) return waiting;
     if (result.state === "paid") {
       await withIssuanceTransaction(

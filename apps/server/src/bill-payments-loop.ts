@@ -6,8 +6,10 @@ import { billPayments, sales, withTransaction, workingOrders } from "@waitron/db
 import type { Transaction } from "@waitron/db";
 import { recordIncidentOnce } from "@waitron/core";
 import { codeOf } from "@waitron/server-kit";
-import { findPaymentByBillPayment } from "@waitron/payments";
-import { AppError, jobOrigin } from "@waitron/shared";
+import { saveCheckoutResult } from "./online-payment-result.js";
+import { SUMUP_PROVIDER } from "@waitron/payments-sumup";
+import { payments, type PolledPaymentProvider, findPaymentByBillPayment } from "@waitron/payments";
+import { centsToDecimal, AppError, jobOrigin } from "@waitron/shared";
 import { billPaymentIsLive } from "./bill-reader-payment.js";
 import { clockUnconfirmedRefusal } from "./bill-payment-failures.js";
 import { paymentStaffId, storedDeviceOrigin } from "./request-config.js";
@@ -22,6 +24,7 @@ import "./errors.js";
 export interface BillPaymentsLoopDeps extends BillPaymentDeps {
   /** The box's till configuration; an invoice is recorded on the bill payment's node. */
   cfg: TradingContext;
+  onlineProvider?: () => Promise<PolledPaymentProvider>;
   counterReceipts?: { due: boolean };
   /** True while the start clock gate holds. */
   clockUnconfirmed?: () => boolean;
@@ -126,7 +129,7 @@ export async function settlePendingBillPayments(
   deps.admission.require();
   const pending = await withTransaction(deps.db, (tx) =>
     tx
-      .select({ id: billPayments.id })
+      .select({ id: billPayments.id, source: billPayments.source })
       .from(billPayments)
       .where(eq(billPayments.state, "pending"))
       .orderBy(billPayments.createdAt, sql`${billPayments}.rowid`),
@@ -139,10 +142,37 @@ export async function settlePendingBillPayments(
   };
   // While the gate holds it refuses the invoice, which is no failure to alert on: each payment
   // stays pending until it lets go. It can start holding mid-pass, when a clock set begins.
-  for (const { id } of pending) {
+  for (const { id, source } of pending) {
     if (deps.clockUnconfirmed?.() === true || stopSignal?.aborted === true) break;
     const now = deps.clock.now().instant;
     try {
+      if (source === "customer" && deps.onlineProvider) {
+        const [row] = await deps.db
+          .select()
+          .from(payments)
+          .where(
+            and(
+              eq(payments.billPaymentId, id),
+              eq(payments.provider, SUMUP_PROVIDER),
+              eq(payments.state, "initiated"),
+            ),
+          );
+        if (row) {
+          const provider = await deps.onlineProvider();
+          if (stopSignal?.aborted || deps.clockUnconfirmed?.()) break;
+          const checkout = await provider
+            .lookup({
+              paymentRef: row.paymentRef,
+              amount: centsToDecimal(row.amount),
+              currency: "EUR",
+              ...(row.checkoutId && { checkoutId: row.checkoutId }),
+            })
+            .catch(() => null);
+          if (checkout && !stopSignal?.aborted)
+            await saveCheckoutResult(deps.db, row.paymentRef, checkout, deps.clock.now().instant);
+          if (deps.clockUnconfirmed?.()) break;
+        }
+      }
       const result = await withIssuanceTransaction(
         deps.db,
         // The stop can arrive while this waits for the write lock.
