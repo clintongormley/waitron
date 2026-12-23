@@ -260,10 +260,7 @@ export class PayInvoiceFlow {
       billName: open.billName,
       panelInset: this.#deps.panelInset(paying),
       overPay: true,
-      deliveryOnPay:
-        this.#mode.field === "ownInvoice" &&
-        quietPayOf(paying) &&
-        open.options?.emailAvailable === true,
+      deliveryOnPay: quietPayOf(paying) && open.options?.emailAvailable === true,
       deliveryOptions: open.options,
       savedDelivery: full?.delivery,
       staged: full !== undefined,

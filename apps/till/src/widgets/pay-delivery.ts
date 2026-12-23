@@ -17,7 +17,8 @@ export interface ReceiptDelivery {
   emailAvailable: boolean;
   invoicePrinter?: boolean;
   customer?: string | null;
-  saveInvoice?: (email: string | undefined, separate?: boolean) => Promise<boolean>;
+  itemsOnly?: boolean;
+  saveInvoice?: (email: string | undefined, target?: "items" | "own") => Promise<boolean>;
 }
 
 export function needsReceiptChoice(mayPrint: boolean, equipment: TillBillPayDialog["equipment"]) {
@@ -95,7 +96,19 @@ export class PayDelivery {
     return this.#sent && this.#sent.paymentId === paymentId ? this.#sent.line : undefined;
   }
 
+  get #target() {
+    if (this.options.chosenWay() === "items" && !this.whole()) return "items";
+    return this.separate() ? "own" : undefined;
+  }
+
   get #full() {
+    if (
+      this.#target === "items" &&
+      !this.pay.invoiceReadOnly &&
+      this.pay.receiptDelivery?.emailAvailable
+    )
+      return this.pay.itemsInvoice?.line ?? null;
+    if (this.pay.receiptDelivery?.itemsOnly) return null;
     if (this.separate() && !this.pay.invoiceReadOnly && this.pay.receiptDelivery?.emailAvailable)
       return this.pay.ownInvoice?.line ?? null;
     return this.whole() &&
@@ -162,7 +175,7 @@ export class PayDelivery {
 
   get #mode() {
     const offer = this.pay.receiptDelivery;
-    if (!offer) return "hidden";
+    if (!offer || offer.itemsOnly) return "hidden";
     if (this.options.chosenWay() === "items") {
       if (this.whole() ? this.pay.invoice || this.pay.savedInvoice : this.pay.itemsInvoice?.line)
         return "hidden";
@@ -219,11 +232,15 @@ export class PayDelivery {
       return;
     }
     charge.stopQuotes();
-    const separate = this.separate();
-    void (separate ? save(address, true) : save(address)).then(async (ok) => {
+    const target = this.#target;
+    void (target ? save(address, target) : save(address)).then(async (ok) => {
       if (!ok) return;
       await this.pay.updateComplete;
-      if (this.pay.isConnected && (separate ? this.separate() : this.whole()) && !this.pay.busy)
+      if (
+        this.pay.isConnected &&
+        (target ? this.#target === target : this.whole()) &&
+        !this.pay.busy
+      )
         action(true);
     });
   }

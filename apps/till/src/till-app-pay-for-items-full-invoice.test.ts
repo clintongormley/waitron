@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import {
+  dialog,
   balanceOf,
   billOf,
   choosePayMethod,
@@ -30,7 +32,7 @@ import {
   useFullInvoice,
 } from "../test/invoice-choice-requests-app.js";
 import { invoiceBack, invoiceScreen } from "../test/invoice-screen.js";
-import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, segmentedButton } from "./widgets/test-helpers.js";
 import { fill as fillIn, setLocale, t } from "./i18n/t.js";
 import "./till-app.js";
 import type { TillApp } from "./till-app.js";
@@ -574,6 +576,37 @@ describe("till-app: Pay for items on a printed full invoice", () => {
     });
   });
 
+  it("changes the inherited email for the selected dishes alone in Pay", async () => {
+    const { el, api } = await payForTarta(
+      [
+        billOf({
+          ...printedFullInvoice,
+          invoiceDelivery: { medium: "email", recipient: "accounts@example.com" },
+        }),
+      ],
+      {
+        getInvoiceDeliveryOptions: vi
+          .fn()
+          .mockResolvedValue({ printers: [], emailAvailable: true }),
+      },
+    );
+    const email = () =>
+      dialog(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
+        "wt-input[name=email]",
+      );
+    await expect.poll(() => email()?.value, { timeout: 1500 }).toBe("accounts@example.com");
+    await userEvent.fill(email()!.shadowRoot!.querySelector("input")!, "guest@example.org");
+    await payCash(el);
+    expect(vi.mocked(api.payForItems).mock.calls[0]![1]).toMatchObject({
+      invoice: {
+        invoiceType: "F1",
+        recipient: customer,
+        delivery: { medium: "email", recipient: "guest@example.org" },
+      },
+    });
+    expect(api.setOrderInvoiceChoice).not.toHaveBeenCalled();
+  });
+
   it("Change to another customer does not send their invoice to the printed invoice's email", async () => {
     const emailed = billOf({
       ...printedFullInvoice,
@@ -584,18 +617,18 @@ describe("till-app: Pay for items on a printed full invoice", () => {
         .fn()
         .mockResolvedValue({ printers: [], emailAvailable: true, emailNeedsReceiptContact: false }),
     });
-    const form = await openChange(el);
+    const root = dialog(el)!.shadowRoot!;
     const email = () =>
-      form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=email]")!;
-    expect(email().value).toBe("accounts@example.com");
+      root.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=email]");
+    await expect.poll(() => email()?.value).toBe("accounts@example.com");
+    const form = await openChange(el);
+    expect(form.shadowRoot!.querySelector("wt-invoice-recipient-fields")!.offerSend).toBe(false);
     await fill(form, SPANISH_CUSTOMER);
-    await form.updateComplete;
-    expect(email().value).toBe("");
-    await useFullInvoice(el, form);
-    expect(invoiceScreen(el)).not.toBeNull();
-    await fill(form, { email: "guest@example.org" });
     await useFullInvoice(el, form);
     await vi.waitFor(() => expect(invoiceScreen(el)).toBeNull());
+    expect(email()?.value ?? "").toBe("");
+    await userEvent.click(segmentedButton(root, 'wt-segmented-control[name="delivery"]', "email")!);
+    await userEvent.fill(email()!.shadowRoot!.querySelector("input")!, "guest@example.org");
     await payCash(el);
     expect(vi.mocked(api.payForItems).mock.calls[0]![1]).toMatchObject({
       invoice: {

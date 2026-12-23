@@ -61,7 +61,7 @@ export function renderPayInvoiceChoice(
   const own = view.itemsInvoice;
   if (own !== null)
     return html`${warning}
-    ${ownChoiceLine("items", raise, renderPayInvoiceLine(true, busy, own.line, receiptLanguage, invoiceReadOnly))}`;
+    ${ownChoiceLine("items", raise, renderPayInvoiceLine(true, busy, own.line, receiptLanguage, invoiceReadOnly, view.delivery.invoiceChoice?.()))}`;
   return html`${warning}
   ${renderPayInvoiceLine(false, busy, null, receiptLanguage, invoiceReadOnly)}`;
 }

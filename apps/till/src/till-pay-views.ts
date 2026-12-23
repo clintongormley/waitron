@@ -55,13 +55,14 @@ export class TillPayViews {
     options?: Awaited<ReturnType<typeof readInvoiceDeliveryOptions>>;
   };
 
-  #receiptDelivery(open: BillPaying, full: boolean) {
+  #receiptDelivery(open: BillPaying, full: boolean, items: boolean) {
     const { mayPrintReceipt: mayPrint, deviceEquipment } = this.options.bill;
     if (
       !quietPayOf(open) ||
-      open.printed ||
+      (open.printed && !items) ||
       open.paymentsOnly ||
-      (!full &&
+      (!items &&
+        !full &&
         open.ownInvoice?.invoiceType !== "F1" &&
         !needsReceiptChoice(mayPrint, deviceEquipment))
     )
@@ -80,26 +81,30 @@ export class TillPayViews {
     }
     const options = this.#offer.options;
     const customer =
-      open.ownInvoice?.invoiceType === "F1"
-        ? open.ownInvoice.recipient
-        : full
-          ? payFullRecipient(open, this.options.payInvoiceFacts())
-          : null;
+      open.itemsInvoice?.invoiceType === "F1"
+        ? open.itemsInvoice.recipient
+        : open.ownInvoice?.invoiceType === "F1"
+          ? open.ownInvoice.recipient
+          : full
+            ? payFullRecipient(open, this.options.payInvoiceFacts())
+            : null;
     return options
       ? {
+          itemsOnly: !!open.printed,
           customer: customer && JSON.stringify([customer.taxId, customer.legalName]),
           mayPrint,
           emailAvailable: options.emailAvailable,
           invoicePrinter: options.printers.length > 0,
-          saveInvoice: async (email: string | undefined, separate = false) => {
+          saveInvoice: async (email: string | undefined, target?: "items" | "own") => {
             const now = this.options.bill.billPayingNow(id);
             if (!now || now.busy) return false;
             const delivery =
               email !== undefined
                 ? { medium: "email" as const, recipient: email }
                 : this.options.payPrinter().printDelivery(now, options);
-            if (separate) {
-              if (!this.options.payOwn().chooseDelivery(now, delivery)) return false;
+            if (target) {
+              const flow = target === "items" ? this.options.payItems() : this.options.payOwn();
+              if (!flow.chooseDelivery(now, delivery)) return false;
               await this.options.app.updateComplete;
               return this.options.bill.billPayingNow(id) !== null;
             }
@@ -167,6 +172,9 @@ export class TillPayViews {
     const stop = send?.dialogId === open.id ? send.readerStop : undefined;
     const reason = this.options.equipmentFlow().payReaderReason();
     const takesOrders = this.options.bill.capabilities.includes("take-orders");
+    const itemsInvoice = this.options
+      .payItems()
+      .lineFor(takesOrders ? open : withoutItemsInvoice(open));
     const choice = this.options.payInvoiceChoice(open);
     const guestFacts = {
       read: this.options.tableReads().linesRead,
@@ -276,7 +284,7 @@ export class TillPayViews {
         .tipRates=${this.options.tipRates()}
         .deferredOffered=${this.options.deferredClose().offerFor(open)}
         .ownReceiptOffered=${open.printed !== true}
-        .receiptDelivery=${this.#receiptDelivery(open, takesOrders && choice.invoice !== null)}
+        .receiptDelivery=${this.#receiptDelivery(open, takesOrders && choice.invoice !== null, takesOrders && !!itemsInvoice?.line)}
         .invoiceChoiceOffered=${takesOrders && choice.offered}
         .invoiceReadOnly=${!takesOrders}
         .invoice=${choice.invoice}
@@ -285,7 +293,7 @@ export class TillPayViews {
         .receiptLanguage=${this.options.receiptLanguage().payLanguage(open)}
         @pay-choose-receipt-language=${() => this.options.receiptLanguage().chooseFromPay(open)}
         @pay-receipt-instead=${() => void this.options.invoiceRecipient().receiptInstead(open)}
-        .itemsInvoice=${this.options.payItems().lineFor(takesOrders ? open : withoutItemsInvoice(open))}
+        .itemsInvoice=${itemsInvoice}
         .printedCustomer=${this.options.payItems().printedCustomer(open)}
         @pay-items-choose-invoice=${() => void this.options.payItems().change(open)}
         @pay-items-receipt-instead=${() => this.options.payItems().receiptInstead(open)}
