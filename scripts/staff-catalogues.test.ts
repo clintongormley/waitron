@@ -854,6 +854,7 @@ it("distinguishes sending a dish from starting to cook it in Basque", () => {
   expect.soft(words["table.group_fired_ago"]).not.toContain(words["table.sent_started"]!);
   expect(words["pass.fire"]).not.toBe(words["station.start"]);
   expect(words["pass.station_closed_extra"]).toContain(`«${words["pass.fire"]}»`);
+  expect(words["pass.undo_fire_printer"]).toContain(`«${words["pass.fire"]}»`);
 });
 
 it("names the Basque order and kitchen controls in their help", () => {

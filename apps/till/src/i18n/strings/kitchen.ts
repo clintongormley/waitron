@@ -654,7 +654,7 @@ export const basqueKitchen = {
   "station.state.queued": "Ilaran",
   "pass.card_fired": "{card} martxan",
   "pass.undo_fire_printer":
-    "Ezin izan da «Hasi» ekintza desegin, eskaera jaso duen inprimagailu bat desaktibatuta edo ezabatuta dagoelako.",
+    "Ezin izan da «Bidali orain» ekintza desegin, eskaera jaso duen inprimagailu bat desaktibatuta edo ezabatuta dagoelako.",
   "station.card_moved": "{card} egoera honetara aldatu da: {state}",
   "station.order_changed": "Eskaera hau aldatu da.",
   "station.state.ready": "Prest",
