@@ -93,6 +93,7 @@ async function seed(
   await writeFile(join(stateDir, CLOUD_STAFF_KEY_FILE), material.serverKeyPem, { mode: 0o600 });
   await writeFile(join(stateDir, CLOUD_STAFF_CERT_FILE), material.serverCertPem);
 
+  const { personId, profileId, pin, cookies } = await enrolTills(envFile, ["Flood seller"]);
   const store = await openVenueDatabase(fromEnvFile(envFile, "WAITRON_VENUE_DIR"));
   let zoneId: string | undefined;
   let storedBytes = 0;
@@ -121,7 +122,7 @@ async function seed(
     await withTransaction(db, async (tx) => {
       await publishWorkingMenu(tx, menu.id);
       if (guest()) {
-        const counter = await resolveNewOrderZone(tx, {});
+        const counter = await resolveNewOrderZone(tx, { profileId });
         const { departmentId } = counter;
         zoneId = counter.zoneId;
         const { id: periodId } = await saveMenuPeriod(tx, departmentId, {
@@ -156,7 +157,6 @@ async function seed(
       `${Math.round(storedBytes / DISHES / 1000)} kB each as stored`,
   );
 
-  const { personId, pin, cookies } = await enrolTills(envFile, ["Flood seller"]);
   const seeded: Seeded = {
     ...(zoneId && { zoneId, visitor: { code: crypto.randomUUID(), label: "Garden" } }),
     personId,
@@ -277,13 +277,14 @@ async function customerMenu(socketPath: string, seeded: Seeded) {
     if (images.length !== seeded.dishes || dishes.length !== seeded.dishes)
       throw new Error(`the snapshot has ${dishes.length} dishes and ${images.length} photos`);
     let check: Check | undefined;
+    let menuItemId: string | undefined;
     if (seeded.visitor) {
       const table = await customer.get("/_order/t/" + seeded.visitor.code);
       const data = snapshotOf(table.body.toString("utf8")) as Snapshot & {
         order: { pass: string };
         menu: { ordering: { edition: string }; members: { menuItemId: string }[] };
       };
-      const menuItemId = data.menu.members[0]?.menuItemId;
+      menuItemId = data.menu.members[0]?.menuItemId;
       if (!menuItemId || !data.order.pass) throw new Error("Missing guest dish or visitor pass");
       check = {
         pass: data.order.pass,
@@ -304,7 +305,7 @@ async function customerMenu(socketPath: string, seeded: Seeded) {
         }),
       };
     }
-    return { pagePath, snapshot, images, dishes, check, zoneId: seeded.zoneId };
+    return { pagePath, snapshot, images, dishes, check, menuItemId, zoneId: seeded.zoneId };
   } finally {
     customer.close();
   }
@@ -389,6 +390,7 @@ async function windowStep(name: string, seededFile: string, socketPath: string, 
   const item: CounterSale = counterSale(
     await seller.request("GET", "/api/default-service-zone/offers"),
   );
+  if (menu.menuItemId) item.menuItemId = menu.menuItemId;
   const tillPictures = menu.images.map(
     (image) =>
       `/media/renditions/${menu.snapshot.photoUrls[image]!.detail.slice(CUSTOMER_PHOTOS.length)}`,
