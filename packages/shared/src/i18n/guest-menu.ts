@@ -17,6 +17,15 @@ nameRequired|Name is required.|Falta el nombre.|Falta el nom.|Falta o nome.
 invalidEmail|Invalid email address.|Correo electrónico no válido.|Correu electrònic no vàlid.|Correo electrónico non válido.
 tryAgain|Try again|Reintentar|Torna-ho a provar|Tentar de novo
 waitingForPayment|Waiting for payment|Esperando el pago|Esperant el pagament|Agardando polo pagamento
+readyAt|Ready at {time}|Listo a las {time}|A punt a les {time}|Listo ás {time}
+yourNumber|Your number|Tu número|El teu número|O teu número
+received|Received|Recibido|Rebuda|Recibido
+preparing|Preparing|En preparación|En preparació|En preparación
+ready|Ready|Listo|A punt|Listo
+map|Map|Mapa|Mapa|Mapa
+oneDish|1 dish|1 plato|1 plat|1 prato
+dishes|{count} dishes|{count} platos|{count} plats|{count} pratos
+paidTotal|{price} paid|{price} pagados|{price} pagats|{price} pagados
 payTotal|Pay {price}|Pagar {price}|Paga {price}|Pagar {price}
 chooseTime|Choose a time|Elige una hora|Tria una hora|Escolle unha hora
 collectNow|Now · ready about {time}|Ahora · listo sobre las {time}|Ara · a punt cap a les {time}|Agora · listo sobre as {time}

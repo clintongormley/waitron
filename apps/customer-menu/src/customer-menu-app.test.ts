@@ -1139,3 +1139,56 @@ it("switches the basket to the menu for the chosen collection time", async () =>
   await expect.poll(() => root.querySelector(".order-summary")?.textContent).toContain("€6.50");
   expect(page.getByRole("button", { name: "Check order" }).query()).toBeTruthy();
 });
+
+it("shows the paid order in venue time when payment clears after returning", async () => {
+  atPath("/_order/collect");
+  sessionStorage.setItem("collection-order-key", "private");
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  onTestFinished(() => {
+    sessionStorage.removeItem("collection-order-key");
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+  let paid = false;
+  const read = vi.spyOn(window, "fetch").mockImplementation(async (url) =>
+    Response.json(
+      url === "/_order/api/live/collect"
+        ? { timeZone: "Asia/Tokyo" }
+        : paid
+          ? {
+              state: "received",
+              number: 24,
+              readyAt: "2026-12-23T12:00:00Z",
+              venue: { name: "Cafe", address: "12 Hill & Park" },
+              dishes: [{ quantity: 2 }, { quantity: 1 }],
+              paid: "23.00",
+            }
+          : { state: "waiting_for_payment" },
+    ),
+  );
+  const main = openMenu(
+    "none",
+    {},
+    { ...menu, ordering: { edition: "lunch", maxQuantity: 4 } },
+    undefined,
+    undefined,
+    { order: { place: "collect", label: "Collection" } },
+  );
+  await vi.advanceTimersByTimeAsync(0);
+  expect(main.textContent).toContain("Waiting for payment");
+  expect(
+    new Headers(read.mock.calls.find(([url]) => url === "/_order/api/order")?.[1]?.headers).get(
+      "Authorization",
+    ),
+  ).toBe("Bearer private");
+  paid = true;
+  await vi.advanceTimersByTimeAsync(10000);
+  await expect.element(page.getByText("Ready at 21:00")).toBeVisible();
+  expect(page.getByText("24", { exact: true }).element()).toBeVisible();
+  expect(main.querySelector('[aria-current="step"]')?.textContent).toBe("Received");
+  expect(main.textContent).toMatch(/Preparing.*Ready/s);
+  expect(main.textContent).toContain("3 dishes");
+  expect(main.textContent).toMatch(/23[.,]00.*paid/);
+  expect(new URL(main.querySelector("a")!.href).searchParams.get("query")).toBe("12 Hill & Park");
+  expect(page.getByRole("button", { name: /Pay/ }).query()).toBeNull();
+});

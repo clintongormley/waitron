@@ -1,4 +1,4 @@
-import { collectionSheet, orderPlace, type CollectionAvailability } from "./customer-menu-place.js";
+import * as placeCard from "./customer-menu-place.js";
 import "@waitron/ui/src/components/wt-notice.js";
 
 import { GuestBasket, basketRefresh } from "./guest-basket.js";
@@ -373,7 +373,7 @@ export class CustomerMenuPage extends LitElement {
   onCollectionSent?: (state: "submitted" | "unanswered") => void;
   // Null means Now. Undefined means no collection time has been offered.
   collectionAt?: string | null;
-  collection?: CollectionAvailability;
+  collection?: placeCard.CollectionAvailability;
   @state() choosingTime = false;
   chooseTime?: (at: string | null) => void;
   @property({ attribute: false }) place?: string;
@@ -726,6 +726,7 @@ export class CustomerMenuPage extends LitElement {
   protected override render() {
     const menu = this.menu;
     if (!menu) return nothing;
+    if (this.querySelector(".collection-status")) return placeCard.statusPage(this);
     const detail = this.detail;
     const titleTag = this.standalone ? literal`h1` : literal`h2`;
     const subtitleTag = this.standalone ? literal`h2` : literal`h3`;
@@ -759,7 +760,7 @@ export class CustomerMenuPage extends LitElement {
     const notice = this.menuChanged
       ? html`<wt-notice duration="0" lang=${words.language}>${words.text.menuChanged}</wt-notice>`
       : nothing;
-    const place = order ? orderPlace(this, words) : nothing;
+    const place = order ? placeCard.orderPlace(this, words) : nothing;
     const { entries: visible, dishes } = filterCustomerMenu(
       menu.members,
       this.query,
@@ -978,7 +979,7 @@ export class CustomerMenuPage extends LitElement {
         ${members(visible, this.standalone ? 2 : 3)} ${legend(subtitleTag, words)}
         ${this.#reportLink(words)} ${this.#filterDialog(words)} ${order?.bar}
       </div>
-      ${collectionSheet(this, words)}
+      ${placeCard.collectionSheet(this, words)}
     </article>`;
   }
 }

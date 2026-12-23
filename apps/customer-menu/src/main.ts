@@ -1,5 +1,6 @@
 import { html, render } from "lit";
 import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
+import { receivedOrder, type OrderView } from "./collection-received.js";
 import { sendCollection } from "./collection-send.js";
 import type { CollectionAvailability } from "./customer-menu-place.js";
 import { type MenuUnavailable, contentLanguageDisplayName, guestMenuWords } from "@waitron/shared";
@@ -56,15 +57,38 @@ function showMenu(doc: Document, main: HTMLElement, snapshot: CustomerMenuSnapsh
       const { text, language } = guestMenuWords(menu.language, defaultLanguage);
       const panel = doc.createElement("section");
       panel.lang = language;
+      const key = sessionStorage.getItem("collection-order-key");
+      if (key) {
+        panel.className = "collection-status";
+        render(html`<p role="status">${text.waitingForPayment}</p>`, panel);
+        page.append(panel);
+        let zone: string | undefined;
+        watchPage(page, async (signal) => {
+          const response = await fetch("/_order/api/order", {
+            headers: { Authorization: "Bearer " + key },
+            cache: "no-store",
+            signal,
+          });
+          if (!response.ok) return;
+          const view = (await response.json()) as OrderView;
+          if (view.state !== "received") return;
+          if (!zone) {
+            const live = await fetch("/_order/api/live/collect", { signal, cache: "no-store" });
+            if (!live.ok) return;
+            zone = ((await live.json()) as CollectionAvailability).timeZone;
+          }
+          if (signal.aborted || !zone) return;
+          render(receivedOrder(view, zone, language, text), panel);
+        });
+      }
       const show = (state: "submitted" | "unanswered" | "sending") => {
+        if (state === "submitted") return showMenu(doc, main, snapshot);
         main.replaceChildren(panel);
         render(
-          state === "submitted"
-            ? html`<p role="status">${text.waitingForPayment}</p>`
-            : html`${state === "unanswered" ? formMessage(text.checkFailed!) : ""}
-                <wt-button variant="primary" ?loading=${state === "sending"} @click=${retry}
-                  >${text.tryAgain}</wt-button
-                >`,
+          html`${state === "unanswered" ? formMessage(text.checkFailed!) : ""}
+            <wt-button variant="primary" ?loading=${state === "sending"} @click=${retry}
+              >${text.tryAgain}</wt-button
+            >`,
           panel,
         );
       };
@@ -79,10 +103,10 @@ function showMenu(doc: Document, main: HTMLElement, snapshot: CustomerMenuSnapsh
         );
       };
       page.onCollectionSent = show;
-      if (sessionStorage.getItem("collection-order-key")) return show("submitted");
-      if (sessionStorage.getItem("collection-pending")) return retry();
+
+      if (!key && sessionStorage.getItem("collection-pending")) return retry();
     }
-    watchAvailability(page, order);
+    if (!page.querySelector(".collection-status")) watchAvailability(page, order);
     const changeLanguage = () => {
       const language = location.hash.slice(1).split("/")[0] || defaultLanguage;
       if (language !== menu.language) mountCustomerMenu(doc);
@@ -156,8 +180,7 @@ function watchAvailability(
   const doc = page.ownerDocument;
   page.place = label;
   page.orderState = "pending";
-  let timer: number | undefined;
-  let request: AbortController | undefined;
+  const refresh = watchPage(page, read);
   let issued = 0;
   let applied = 0;
   const collecting = place === "collect" && !page.orderPass;
@@ -169,70 +192,81 @@ function watchAvailability(
       page.orderState = "pending";
       void refresh();
     };
-  async function refresh() {
+  async function read(signal: AbortSignal) {
     const sequence = ++issued;
-    request ??= new AbortController();
-    const { signal } = request;
-    try {
-      const response = await fetch("/_order/api/live/" + encodeURIComponent(place), {
-        signal,
-        cache: "no-store",
-      });
-      if (!response.ok) return;
-      const live = (await response.json()) as CollectionAvailability & {
-        menuVersionId: string | null;
-        soldOut: MenuUnavailable;
-      };
-      const at =
-        collecting && chosen === undefined ? (live.now ? null : live.times?.[0]?.at) : chosen;
-      const slot =
-        collecting && (at === null ? live.now : live.times?.find((time) => time.at === at));
-      const lost = collecting && !slot && at !== undefined && live.ordering.state === "open";
-      const edition = lost
-        ? page.menu?.ordering?.edition
-        : slot
-          ? slot.menuVersionId
-          : live.menuVersionId;
+    const response = await fetch("/_order/api/live/" + encodeURIComponent(place), {
+      signal,
+      cache: "no-store",
+    });
+    if (!response.ok) return;
+    const live = (await response.json()) as CollectionAvailability & {
+      menuVersionId: string | null;
+      soldOut: MenuUnavailable;
+    };
+    const at =
+      collecting && chosen === undefined ? (live.now ? null : live.times?.[0]?.at) : chosen;
+    const slot =
+      collecting && (at === null ? live.now : live.times?.find((time) => time.at === at));
+    const lost = collecting && !slot && at !== undefined && live.ordering.state === "open";
+    const edition = lost
+      ? page.menu?.ordering?.edition
+      : slot
+        ? slot.menuVersionId
+        : live.menuVersionId;
+    if (signal.aborted || sequence <= applied) return;
+    if (edition && edition !== page.menu?.ordering?.edition) {
+      const response = await fetch(
+        "/_order/api/menu/" + edition + "/" + encodeURIComponent(page.menu!.language),
+        { signal, cache: "no-store" },
+      );
+      const next = response.ok ? ((await response.json()) as CustomerMenuSnapshot) : undefined;
       if (signal.aborted || sequence <= applied) return;
-      if (edition && edition !== page.menu?.ordering?.edition) {
-        const response = await fetch(
-          "/_order/api/menu/" + edition + "/" + encodeURIComponent(page.menu!.language),
-          { signal, cache: "no-store" },
-        );
-        const next = response.ok ? ((await response.json()) as CustomerMenuSnapshot) : undefined;
-        if (signal.aborted || sequence <= applied) return;
-        if (next?.menu.ordering?.edition !== edition) {
-          page.orderState = "pending";
-          applied = sequence;
-          return;
-        }
-        applySnapshot(page, next);
-        page.menuChanged = true;
-        doc.getElementById("customer-menu-data")!.textContent = JSON.stringify({
-          ...next,
-          order: { place, label, pass: page.orderPass },
-        });
-      }
-      const menu = page.menu;
-      if (menu?.ordering) {
+      if (next?.menu.ordering?.edition !== edition) {
+        page.orderState = "pending";
         applied = sequence;
-        if (collecting) {
-          page.collection = live;
-          chosen = at;
-          page.collectionAt = lost ? undefined : at;
-        }
-        page.orderState = live.ordering.state === "open" && edition ? "open" : "closed";
-        page.menu = {
-          ...menu,
-          ordering: {
-            ...menu.ordering,
-            soldOut: live.soldOut.products,
-            soldOutLabels: live.soldOut.optionLabels,
-          },
-        };
+        return;
       }
+      applySnapshot(page, next);
+      page.menuChanged = true;
+      doc.getElementById("customer-menu-data")!.textContent = JSON.stringify({
+        ...next,
+        order: { place, label, pass: page.orderPass },
+      });
+    }
+    const menu = page.menu;
+    if (menu?.ordering) {
+      applied = sequence;
+      if (collecting) {
+        page.collection = live;
+        chosen = at;
+        page.collectionAt = lost ? undefined : at;
+      }
+      page.orderState = live.ordering.state === "open" && edition ? "open" : "closed";
+      page.menu = {
+        ...menu,
+        ordering: {
+          ...menu.ordering,
+          soldOut: live.soldOut.products,
+          soldOutLabels: live.soldOut.optionLabels,
+        },
+      };
+    }
+  }
+}
+
+function watchPage(
+  page: HTMLElementTagNameMap["customer-menu-page"],
+  read: (signal: AbortSignal) => Promise<void>,
+) {
+  const doc = page.ownerDocument;
+  let timer: number | undefined;
+  let request: AbortController | undefined;
+  async function refresh() {
+    request ??= new AbortController();
+    try {
+      await read(request.signal);
     } catch {
-      // Keep the last availability until the next successful read.
+      // Keep the last view until the next successful read.
     }
   }
   function stop() {
@@ -263,6 +297,7 @@ function watchAvailability(
       stop();
     },
   });
+  return refresh;
 }
 
 mountCustomerMenu(document);

@@ -1,3 +1,4 @@
+import { styleMap } from "lit/directives/style-map.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import { html, nothing } from "lit";
@@ -88,4 +89,17 @@ export function collectionSheet(page: CustomerMenuPage, words: ReturnType<typeof
         : nothing;
     })}
   </wt-step-sheet>`;
+}
+
+export function statusPage(page: CustomerMenuPage) {
+  return html`<article
+    data-theme=${page.appearance?.scheme ?? "light"}
+    style=${styleMap(page.appearance?.tokens ?? {})}
+  >
+    <header class="title-row">
+      <h1 class="menu-title">${page.menu!.name}</h1>
+      <slot name="header-actions"></slot>
+    </header>
+    <slot></slot>
+  </article>`;
 }
