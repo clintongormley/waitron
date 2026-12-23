@@ -771,27 +771,28 @@ it("shows a slow availability reply while the next press is still waiting", asyn
   await expect.element(page.getByRole("button", { name: "Add Roast pepper" })).toBeVisible();
 });
 
-function startBasketCheck(table: string) {
+function startBasketCheck(table: string, reply: () => unknown) {
   atPath("/_order/t/" + table);
   const key = JSON.stringify(["guest-basket", location.pathname, "lunch"]);
   onTestFinished(() => {
     sessionStorage.removeItem(key);
     vi.restoreAllMocks();
   });
+  const soldOut = { products: [] as string[], optionLabels: [] };
+  const live = { menuVersionId: "lunch", ordering: { state: "open" }, soldOut };
+  const read = vi
+    .spyOn(window, "fetch")
+    .mockImplementation(async (url) => Response.json(url === "/_order/api/check" ? reply() : live));
+  const order = { place: "garden", label: "Garden", pass: "visitor" };
+  return { read, order, soldOut };
 }
 
 it("checks only on request, shows the box price and clears it on editing", async () => {
-  startBasketCheck("check");
   const lines = [{ key: "0", price: "7.00" }];
-  const soldOut = { products: [], optionLabels: [] };
-  const live = { menuVersionId: "lunch", ordering: { state: "open" }, soldOut };
   let quote: unknown = { lines, differences: [{ key: null, what: "price" }], total: "7.00" };
-  const read = vi
-    .spyOn(window, "fetch")
-    .mockImplementation(async (url) => Response.json(url === "/_order/api/check" ? quote : live));
+  const { read, order } = startBasketCheck("check", () => quote);
   const dish = { ...shareableDish, counted: true, productId: "pepper", menuItemId: "roast" };
   const limits = { edition: "lunch", maxQuantity: 4 };
-  const order = { place: "garden", label: "Garden", pass: "visitor" };
   const bread = { ...dish, name: "Bread", productId: "bread", menuItemId: "bun" };
   const publishedMenu = { ...menu, members: [dish, bread], ordering: limits };
   const main = openMenu("none", {}, publishedMenu, undefined, undefined, { order });
@@ -801,7 +802,8 @@ it("checks only on request, shows the box price and clears it on editing", async
   const check = page.getByRole("button", { name: "Check order" });
   expect(check.query()).toBeTruthy();
   await check.click();
-  const [, request] = read.mock.calls.find(([url]) => url === "/_order/api/check")!;
+  const lastRequest = () => read.mock.calls.findLast(([url]) => url === "/_order/api/check")![1];
+  const request = lastRequest();
   expect(request?.method).toBe("POST");
   expect(new Headers(request?.headers).get("Authorization")).toBe("Bearer visitor");
   const pick = { menuItemId: "roast", variantId: null, options: [], extras: [] };
@@ -813,10 +815,7 @@ it("checks only on request, shows the box price and clears it on editing", async
   await expect.element(page.getByRole("alert")).toHaveTextContent("€7.00");
   await page.getByRole("button", { name: "Back to menu" }).click();
   await page.getByRole("button", { name: "View order (1) €7.00" }).click();
-  const lastBody = () =>
-    JSON.parse(
-      String(read.mock.calls.filter(([url]) => url === "/_order/api/check").at(-1)![1]?.body),
-    );
+  const lastBody = () => JSON.parse(String(lastRequest()?.body));
   quote = { lines: [], differences: [{ key: null, what: "choice" }], total: "0.00" };
   await check.click();
   expect(lastBody().expectedTotal).toBe("7.00");
@@ -831,6 +830,8 @@ it("checks only on request, shows the box price and clears it on editing", async
   expect(root.querySelector(".guest-order")?.textContent).toContain("€0.00");
   expect(check.query()).toBeNull();
   expect(root.querySelector(".order-line strong")?.textContent).toBe("Sold out");
+  await page.getByRole("button", { name: "Decrease Roast pepper" }).click();
+  expect(check.query()).toBeNull();
   await page.getByRole("button", { name: "Back to menu" }).click();
   await page.getByRole("button", { name: "Add Bread" }).click();
   await page.getByRole("button", { name: /View order/ }).click();
@@ -858,7 +859,6 @@ it("checks only on request, shows the box price and clears it on editing", async
 });
 
 it("keeps the checked prices but drops stale messages and sets late dishes aside", async () => {
-  startBasketCheck("late");
   const members = ["Soup", "Bread", "Tea"].map((name) => ({
     ...shareableDish,
     counted: true,
@@ -868,12 +868,7 @@ it("keeps the checked prices but drops stale messages and sets late dishes aside
   }));
   const lines = members.map((_, i) => ({ key: String(i), price: "7.00" }));
   let quote: unknown = { lines, differences: [], total: "21.00" };
-  const soldOut = { products: [] as string[], optionLabels: [] };
-  const live = { menuVersionId: "lunch", ordering: { state: "open" }, soldOut };
-  vi.spyOn(window, "fetch").mockImplementation(async (url) =>
-    Response.json(url === "/_order/api/check" ? quote : live),
-  );
-  const order = { place: "garden", label: "Garden", pass: "visitor" };
+  const { order, soldOut } = startBasketCheck("late", () => quote);
   const published = { ...menu, members, ordering: { edition: "lunch", maxQuantity: 4 } };
   const main = openMenu("none", {}, published, undefined, undefined, { order });
   const root = main.querySelector("customer-menu-page")!.shadowRoot!;
@@ -882,14 +877,19 @@ it("keeps the checked prices but drops stale messages and sets late dishes aside
   const check = page.getByRole("button", { name: "Check order" });
   await check.click();
   expect(root.textContent).toContain("Order checked");
-  live.soldOut.products = ["Soup"];
+  soldOut.products = ["Soup"];
   document.dispatchEvent(new Event("visibilitychange"));
   await expect.poll(() => root.textContent).toContain("€14.00");
   expect.soft(root.textContent).not.toContain("Order checked");
-  live.soldOut.products = [];
+  soldOut.products = [];
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.poll(() => root.textContent).toContain("€21.00");
   quote = { lines: [], differences: ["0", "1"].map((key) => ({ what: "time_closed", key })) };
   await check.click();
   expect(root.querySelectorAll(".order-line[data-sold-out]")).toHaveLength(2);
   expect(root.querySelector(".order-summary")?.textContent).toContain("€7.00");
   expect(check.query()).toBeTruthy();
+  quote = { lines: [], differences: [{ what: "time_closed", key: null }] };
+  await check.click();
+  expect(root.querySelector(".order-summary")?.textContent).toContain("€7.00");
 });

@@ -186,9 +186,9 @@ export class GuestBasket {
   }
 
   #set(id: string, count: number, offer = id, picks: Picks = { answers: {}, extras: {} }) {
-    this.#rejected.delete(id);
     if (count) this.#counts.set(id, { offer, picks, count });
     else {
+      this.#rejected.delete(id);
       this.#counts.delete(id);
       this.#previous.delete(id);
       this.#editing = undefined;
@@ -298,7 +298,7 @@ export class GuestBasket {
     const result = closed ? undefined : this.#check;
     for (const id of this.#rejected) if (!unavailableLines.has(id)) unavailableLines.set(id, []);
     const availableLines = lines.filter(({ id }) => !unavailableLines.has(id));
-    const prices = new Map(result?.lines?.map(({ key, price }) => [key, decimal(price)]));
+    const prices = new Map(this.#check?.lines?.map(({ key, price }) => [key, decimal(price)]));
     const price = (line: (typeof lines)[number]) =>
       prices.get(String(lines.indexOf(line))) ?? line.amount;
     const sameBasket =
