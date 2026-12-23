@@ -155,15 +155,20 @@ async function captureStatus(db: BillPaymentDeps["db"], id: string) {
   return bill?.state === "received" ? ("paid" as const) : ("waiting" as const);
 }
 
+// A timed-out write may still commit. Only a saved request can answer "waiting".
+const SAVE_MS = 4000;
+
 export async function startOnlinePayment(
   deps: BillPaymentDeps,
   cfg: TradingContext,
   request: OnlinePayment,
   provider: PolledPaymentProvider,
-  redirectUrl: string,
+  publicOrigin: string,
 ) {
-  const deadline = performance.now() + 500;
-  const { paymentRef, created } = await reserveOnlinePayment(deps, cfg, request);
+  const reservation = await answerWithin(reserveOnlinePayment(deps, cfg, request), SAVE_MS, null);
+  if (!reservation) return null;
+  const { paymentRef, created } = reservation;
+  const redirectUrl = publicOrigin && new URL("/_order/back/" + paymentRef, publicOrigin).href;
   const waiting = { state: "waiting" } as const;
 
   async function checkout() {
@@ -214,7 +219,7 @@ export async function startOnlinePayment(
     return waiting;
   }
 
-  return answerWithin(checkout(), deadline - performance.now(), waiting);
+  return answerWithin(checkout(), 500, waiting);
 }
 
 async function answerWithin<T, W>(work: Promise<T>, ms: number, waiting: W) {
@@ -260,7 +265,11 @@ export async function refreshOnlinePayment(
   if (row.state !== "initiated") return "waiting";
   const now = deps.clock.now().instant;
   if (action === "back" && !row.cancelRequestedAt) {
-    await requestCheckoutCancellation(deps.db, row.id, now);
+    if (
+      (await answerWithin(requestCheckoutCancellation(deps.db, row.id, now), SAVE_MS, null)) ===
+      null
+    )
+      return null;
     row.cancelRequestedAt = now.toISOString();
   }
   if (deps.clockUnconfirmed?.()) return "waiting";

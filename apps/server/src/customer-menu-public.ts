@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { MONEY } from "./bill-allocation.js";
 import { readdirSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -37,10 +39,60 @@ const PREVIEW_CHOICE_MIN_WIDTH = 300;
 const REPORT_LINK_STYLE = `
 .report-link { display: flex; align-items: center; inline-size: fit-content; min-block-size: var(--wt-tap-min); margin-block-start: var(--wt-space-5); color: var(--wt-color-text-muted); font-size: var(--wt-font-size-sm); }
 `;
+type PaymentPress = { submissionId: string; expectedTotal: string } | { paymentId: string };
+type PaymentStatus = {
+  state: "starting" | "waiting" | "paid" | "stopped" | "refunded";
+  declined: boolean;
+};
+type PaymentReply =
+  | {
+      payment: PaymentStatus & {
+        paymentId: string;
+        payUrl: string | null;
+        amount: string;
+        toBill: string;
+        tip: string;
+        stopsAt: string | null;
+      };
+    }
+  | { status: 401 | 409 | 410; error: { code: string; params: Record<string, string> } };
+
+function object(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function collectionPress(body: unknown, stopId: string | undefined): PaymentPress | undefined {
+  if (!object(body)) return;
+  if (stopId) return Object.keys(body).length === 0 ? { paymentId: stopId } : undefined;
+  const { submissionId, collection } = body;
+  if (
+    Object.keys(body).length !== 2 ||
+    typeof submissionId !== "string" ||
+    submissionId !== submissionId.toLowerCase() ||
+    !isUuid(submissionId) ||
+    !object(collection) ||
+    Object.keys(collection).length !== 1
+  )
+    return;
+  const { expectedTotal } = collection;
+  if (
+    typeof expectedTotal === "string" &&
+    MONEY.test(expectedTotal) &&
+    expectedTotal.at(-3) === "."
+  )
+    return { submissionId, expectedTotal };
+}
+
 type PublicView = Pick<
   ReturnType<typeof createPublicMenuView>,
   "read" | "readPhoto" | "readFont"
 > & {
+  readPayment?: (paymentId: string) => Promise<PaymentStatus | null>;
+  writePayment?: (
+    pass: string,
+    press: PaymentPress,
+    origin: string,
+  ) => Promise<PaymentReply | null>;
   ordering?: {
     zoneId: string;
     visitor?: { code: string; label: string } | undefined;
@@ -101,6 +153,8 @@ export function createCustomerMenuApp(
       .replace("<title>Menu</title>", () => `<title>${escapeHtml(title)}</title>${tags}`)
       .replace(SLOT, () => SLOT + JSON.stringify(data).replaceAll("<", "\\u003c"));
   const app = new Hono();
+  const presses = new Map<string, number>();
+  let resetAt = 0;
   const browsing = { active: 0, count: 0, windowUntil: 0 };
   const ordering = { ...browsing };
   const scripts = { ...browsing };
@@ -111,10 +165,23 @@ export function createCustomerMenuApp(
     const { method, url } = c.req.raw;
     const { pathname } = new URL(url);
     c.header("Cache-Control", "no-store");
+    const paymentId =
+      view.readPayment && /^\/_order\/api\/payments\/([a-f0-9-]+)$/.exec(pathname)?.[1];
+    if (paymentId && !isUuid(paymentId)) return c.notFound();
+    const stopId =
+      view.writePayment && /^\/_order\/api\/payments\/([a-f0-9-]+)\/stop$/.exec(pathname)?.[1];
+    if (stopId && !isUuid(stopId)) return c.notFound();
+    const write = view.writePayment && (stopId || pathname === "/_order/api/payments");
+    const paymentRoute = paymentId || write;
+    const unavailable = () => {
+      if (!paymentRoute) return c.body(null, 503);
+      c.header("Retry-After", "1");
+      return c.json({ error: { code: "venue.unavailable", params: {} } }, 503);
+    };
     const check = pass && pathname === "/_order/api/check" ? view.ordering?.check : undefined;
     if (check && method !== "POST")
       return c.json({ error: { code: "request.method", params: {} } }, 405);
-    if (!check && method !== "GET" && method !== "HEAD") return c.notFound();
+    if (!paymentRoute && !check && method !== "GET" && method !== "HEAD") return c.notFound();
     const live =
       method === "GET" && view.ordering && pathname === "/_order/api/live/" + view.ordering.zoneId
         ? view.ordering
@@ -149,14 +216,25 @@ export function createCustomerMenuApp(
         address !== undefined &&
         isCustomerMenuAddress(address) &&
         (language === undefined || /^[a-z0-9-]+$/i.test(language)));
-    if (!check && !live && !orderMenu && !table && !page && asset === undefined && !photo && !font)
+    if (
+      !paymentRoute &&
+      !check &&
+      !live &&
+      !orderMenu &&
+      !table &&
+      !page &&
+      asset === undefined &&
+      !photo &&
+      !font
+    )
       return c.notFound();
     const query = url.includes("?");
-    if (query && !check && !page && !table && !live && !orderMenu) return c.notFound();
+    if (query && !paymentRoute && !check && !page && !table && !live && !orderMenu)
+      return c.notFound();
 
     const limits = check
       ? checks
-      : live || orderMenu || table
+      : paymentRoute || live || orderMenu || table
         ? ordering
         : view.ordering && asset?.endsWith(".js")
           ? scripts
@@ -170,7 +248,7 @@ export function createCustomerMenuApp(
       c.json({ error: { code: "limit.reached", params: {} } }, 429, { "Retry-After": "1" });
     if (check && checks.active) return busy();
     if (limits.active >= MAX_ACTIVE || limits.count >= MAX_PER_SECOND)
-      return c.body(null, 429, { "Retry-After": "1" });
+      return paymentRoute ? busy() : c.body(null, 429, { "Retry-After": "1" });
     if (!check) limits.count++;
     limits.active++;
 
@@ -195,9 +273,84 @@ export function createCustomerMenuApp(
         },
       });
     };
+    let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+    let expired = false;
+    const invalid = () =>
+      c.json({ error: { code: "request.invalid", params: { field: "body" } } }, 400);
+    const readOrderBody = async (maxBytes: number) => {
+      if (c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json")
+        return invalid();
+      if (expired) return unavailable();
+      const tooLarge = () => c.json({ error: { code: "request.too_large", params: {} } }, 413);
+      if (Number(c.req.header("content-length")) > maxBytes) return tooLarge();
+      reader = c.req.raw.body?.getReader();
+      if (!reader) return invalid();
+      const chunks: Uint8Array[] = [];
+      let size = 0;
+      try {
+        while (true) {
+          const part = await reader.read();
+          if (expired) return unavailable();
+          if (part.done) break;
+          size += part.value.byteLength;
+          if (size > maxBytes) {
+            void reader.cancel().catch(() => {});
+            return tooLarge();
+          }
+          chunks.push(part.value);
+        }
+      } finally {
+        reader.releaseLock();
+        reader = undefined;
+      }
+      try {
+        return { body: JSON.parse(Buffer.concat(chunks).toString()) as unknown };
+      } catch {
+        return invalid();
+      }
+    };
     const send = async () => {
       if (!(await allowed(c.req.raw))) return c.notFound();
-      if (!serving()) return c.body(null, 503);
+      if (!serving()) return unavailable();
+      if (write && view.writePayment) {
+        if (method !== "POST")
+          return c.json({ error: { code: "request.method", params: {} } }, 405);
+        const origin = await publicOrigin?.();
+        if (!origin || c.req.header("origin") !== origin)
+          return c.json({ error: { code: "request.foreign", params: {} } }, 403);
+        const pass = /^Bearer ([a-z0-9_.-]{16,512})$/i.exec(
+          c.req.header("authorization") ?? "",
+        )?.[1];
+        if (!pass) return c.json({ error: { code: "pass.invalid", params: {} } }, 401);
+        const resultBody = await readOrderBody(65536);
+        if (resultBody instanceof Response) return resultBody;
+        const press = collectionPress(resultBody.body, stopId);
+        if (!press) return invalid();
+        const at = performance.now();
+        if (at >= resetAt) {
+          presses.clear();
+          resetAt = at + 60000;
+        }
+        const key = createHash("sha256").update(pass).digest("hex");
+        const count = presses.get(key) ?? 0;
+        if (count >= 20) {
+          c.header("Retry-After", String(Math.ceil((resetAt - at) / 1000)));
+          return c.json({ error: { code: "limit.reached", params: {} } }, 429);
+        }
+        presses.set(key, count + 1);
+        if (!serving()) return unavailable();
+        const result = await view.writePayment(pass, press, origin);
+        if (!result || !serving()) return unavailable();
+        if ("error" in result) return c.json({ error: result.error }, result.status);
+        return c.json({ payment: result.payment });
+      }
+      if (paymentId && view.readPayment) {
+        if (method !== "GET") return c.json({ error: { code: "request.method", params: {} } }, 405);
+        const payment = await view.readPayment(paymentId);
+        if (!serving()) return unavailable();
+        if (!payment) return c.json({ error: { code: "payment.unknown", params: {} } }, 404);
+        return c.json({ version: 1, state: payment.state, declined: payment.declined });
+      }
       if (check) {
         const origin = c.req.header("Origin");
         if (!origin || origin !== (await publicOrigin?.()))
@@ -368,7 +521,7 @@ export function createCustomerMenuApp(
       .catch((error) => {
         if (codeOf(error) === "image.busy") return c.body(null, 429, { "Retry-After": "1" });
         log("warn", "server.customer_menu_read_failed", { errorCode: codeOf(error) });
-        return c.body(null, 503);
+        return unavailable();
       })
       .finally(() => {
         limits.active--;
@@ -378,8 +531,10 @@ export function createCustomerMenuApp(
         work,
         new Promise<Response>((resolve) => {
           timer = setTimeout(() => {
+            expired = true;
             cancelRead?.();
-            resolve(c.body(null, 503));
+            void reader?.cancel().catch(() => {});
+            resolve(unavailable());
           }, REQUEST_MS);
           timer.unref();
         }),

@@ -1,3 +1,11 @@
+import {
+  ephemeralServerFixture,
+  withTradingBootServer,
+  untilBoxAnswers,
+} from "./testing/ephemeral-server-fixture.js";
+import { TRADING_BOOT_KEY_ENV } from "./testing/boot-trading-fixture.js";
+import { loadKeyRing, putCredential } from "@waitron/credentials";
+import { synchronisedBoxHost } from "./testing/synchronised-box-host.js";
 import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import {
   cancelItemHttp,
@@ -110,10 +118,35 @@ async function customerOrder() {
       venue.cfg,
       request,
       provider,
-      "https://example.org/order",
+      "https://example.org",
     );
   return { request, reserve, workingOrderId, deps, checkout };
 }
+
+it.each(["back", "return"] as const)(
+  "refuses %s with another guest order's payment reference",
+  async (action) => {
+    const { workingOrderId, deps, reserve } = await customerOrder();
+    await reserve();
+    const other = await customerOrder();
+    const { paymentRef } = await other.reserve();
+    const provider = { provider: "sumup", initiate: vi.fn(), lookup: vi.fn(), cancel: vi.fn() };
+    await expect(
+      refreshOnlinePayment(
+        { ...deps, cfg: venue.cfg },
+        provider,
+        workingOrderId,
+        paymentRef,
+        action,
+      ),
+    ).rejects.toMatchObject({ code: "working_order.not_found" });
+    expect(provider.lookup).not.toHaveBeenCalled();
+    expect(provider.cancel).not.toHaveBeenCalled();
+    expect(
+      await venue.db.select().from(payments).where(eq(payments.paymentRef, paymentRef)),
+    ).toMatchObject([{ state: "initiated", cancelRequestedAt: null }]);
+  },
+);
 
 it("recovers a declined checkout from disk and issues once across repeated starts", async () => {
   const { request, deps, workingOrderId } = await customerOrder();
@@ -624,7 +657,6 @@ it.each([
   { name: "a slow checkout saves its id even if the phone closes", retry: false },
 ])("$name", async ({ retry }) => {
   const { checkout, workingOrderId } = await customerOrder();
-  const redirectUrl = "https://example.org/order";
   const checkoutId = randomUUID();
   const externalRef = randomUUID();
   let release!: () => void;
@@ -654,6 +686,7 @@ it.each([
     const saved = await rows();
     expect(saved).toMatchObject([{ state: "initiated", checkoutId: null }]);
     const paymentRef = saved[0]!.paymentRef;
+    const redirectUrl = "https://example.org/_order/back/" + paymentRef;
     expect(initiate.mock.calls).toEqual([
       [{ paymentRef, amount: "27", currency: "EUR", redirectUrl }],
     ]);
@@ -674,6 +707,86 @@ it.each([
     expect(fiscalRecordCount(venue, workingOrderId)).toBe(1);
   } finally {
     release();
+    vi.useRealTimers();
+  }
+});
+
+it.each(["start", "back"])(
+  "times out saving %s at four seconds and keeps the late write",
+  async (action) => {
+    const { reserve, deps, workingOrderId, checkout } = await customerOrder();
+    const prior = action === "back" ? await reserve() : undefined;
+    const initiate = vi.fn(async () => ({
+      state: "pending" as const,
+      checkoutId: randomUUID(),
+      declined: false,
+      url: "https://checkout.sumup.com/pay/c-recovered",
+    }));
+    const provider = { provider: "sumup", initiate, lookup: async () => null, cancel: vi.fn() };
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const writer = inTx(venue, () => new Promise<void>((resolve) => setTimeout(resolve, 4100)));
+      await vi.advanceTimersByTimeAsync(0);
+      const reply = prior
+        ? refreshOnlinePayment(
+            { ...deps, cfg: venue.cfg },
+            provider,
+            workingOrderId,
+            prior.paymentRef,
+            "back",
+          )
+        : checkout(provider)();
+      const read = () => Promise.race([reply, Promise.resolve("saving")]);
+      await vi.advanceTimersByTimeAsync(3999);
+      expect.soft(await read()).toBe("saving");
+      await vi.advanceTimersByTimeAsync(1);
+      expect.soft(await read()).toBeNull();
+      await vi.advanceTimersByTimeAsync(100);
+      await writer;
+      const rows = await venue.db
+        .select()
+        .from(payments)
+        .where(eq(payments.workingOrderId, workingOrderId));
+      expect(rows).toMatchObject([
+        { state: "initiated", cancelRequestedAt: prior ? expect.any(String) : null },
+      ]);
+      if (!prior) {
+        const paymentRef = rows[0]!.paymentRef;
+        expect(await checkout(provider)()).toMatchObject({ state: "pending" });
+        expect(initiate.mock.calls).toEqual([
+          [
+            {
+              paymentRef,
+              amount: "27",
+              currency: "EUR",
+              redirectUrl: "https://example.org/_order/back/" + paymentRef,
+            },
+          ],
+        ]);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);
+
+it("gives SumUp half a second after a slow reservation to return the payment page", async () => {
+  const { checkout } = await customerOrder();
+  const checkoutId = randomUUID();
+  const url = "https://checkout.sumup.com/pay/c-" + checkoutId;
+  const initiate = async () => {
+    await new Promise<void>((resolve) => setTimeout(resolve, 450));
+    return { state: "pending" as const, checkoutId, url, declined: false };
+  };
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+  try {
+    const writer = inTx(venue, () => new Promise<void>((resolve) => setTimeout(resolve, 600)));
+    await vi.advanceTimersByTimeAsync(0);
+    const start = checkout({ provider: "sumup", initiate, lookup: vi.fn(), cancel: vi.fn() })();
+    await vi.advanceTimersByTimeAsync(1050);
+    await writer;
+    expect(await start).toEqual({ state: "pending", url, declined: false });
+  } finally {
     vi.useRealTimers();
   }
 });
@@ -1212,3 +1325,60 @@ it("records the wrong amount on return after release", async () => {
     await venue.db.select().from(incidents).where(eq(incidents.code, "payment.capture_mismatch")),
   ).toMatchObject([{ params: { payments: [{ paymentRef, externalRef }] } }]);
 });
+
+vi.mock("@hono/node-server", async () => {
+  const { ephemeralHttpMock } = await import("./testing/ephemeral-listener.js");
+  return ephemeralHttpMock();
+});
+
+it("recovers a paid guest checkout on boot without either callback", async () => {
+  const fixture = ephemeralServerFixture();
+  fixture.beforeServerStarts();
+  const { reserve, workingOrderId } = await customerOrder();
+  const { paymentRef } = await reserve();
+  await inTx(venue, (tx) =>
+    putCredential(tx, loadKeyRing(TRADING_BOOT_KEY_ENV), {
+      personId: null,
+      purpose: "payments.sumup",
+      value: { apiKey: "synthetic", merchantCode: "MC" },
+    }),
+  );
+  const money = { merchant_code: "MC", amount: 27, currency: "EUR" };
+  const transaction = randomUUID();
+  const checkout = {
+    ...money,
+    id: randomUUID(),
+    checkout_reference: paymentRef,
+    status: "PAID",
+    transaction_id: transaction,
+    transactions: [{ ...money, id: transaction, status: "SUCCESSFUL" }],
+  };
+  const localFetch = globalThis.fetch;
+  vi.stubGlobal("fetch", async (url: string | URL | Request, init?: RequestInit) => {
+    if (String(url).startsWith("http://127.0.0.1:")) return localFetch(url, init);
+    if (String(url) === "https://api.sumup.com/v0.1/checkouts?checkout_reference=" + paymentRef)
+      return Response.json([checkout]);
+    return Response.json({ items: [], links: [] });
+  });
+  try {
+    await withTradingBootServer(
+      {
+        db: venue.db,
+        nodeId: venue.cfg.nodeId,
+        scratchPrefix: "guest-payment-",
+        start: (env) => fixture.startServer(env, env, { boxHost: synchronisedBoxHost() }),
+        httpPort: fixture.httpPort,
+      },
+      async () => {
+        await untilBoxAnswers(async () => {
+          expect(
+            await venue.db.select().from(payments).where(eq(payments.paymentRef, paymentRef)),
+          ).toMatchObject([{ externalRef: transaction, checkoutId: checkout.id }]);
+          expect(fiscalRecordCount(venue, workingOrderId)).toBe(1);
+        });
+      },
+    );
+  } finally {
+    vi.unstubAllGlobals();
+  }
+}, 60000);
