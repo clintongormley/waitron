@@ -1,5 +1,5 @@
 import { html, render } from "lit";
-import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
+import { formMessage, formMessageStyles } from "@waitron/ui-core/components/wt-form-actions";
 import { receivedOrder, type OrderView } from "./collection-received.js";
 import { sendCollection } from "./collection-send.js";
 import type { CollectionAvailability } from "./customer-menu-place.js";
@@ -40,7 +40,12 @@ export function mountCustomerMenu(doc: Document): void {
   showMenu(doc, main, snapshot);
 }
 
-function showMenu(doc: Document, main: HTMLElement, snapshot: CustomerMenuSnapshot) {
+function showMenu(
+  doc: Document,
+  main: HTMLElement,
+  snapshot: CustomerMenuSnapshot,
+  unanswered = false,
+) {
   const { address, order, menu, defaultLanguage, cloudOrigin } = snapshot;
   const page = doc.createElement("customer-menu-page");
   page.standalone = true;
@@ -120,30 +125,47 @@ function showMenu(doc: Document, main: HTMLElement, snapshot: CustomerMenuSnapsh
           }
         });
       }
-      const show = (state: "submitted" | "unanswered" | "sending") => {
-        if (state === "submitted") return showMenu(doc, main, snapshot);
-        main.replaceChildren(panel);
-        render(
-          html`${state === "unanswered" ? formMessage(text.checkFailed!) : ""}
-            <wt-button variant="primary" ?loading=${state === "sending"} @click=${retry}
-              >${text.tryAgain}</wt-button
-            >`,
-          panel,
-        );
-      };
-      const retry = () => {
-        show("sending");
-        void sendCollection().then(
-          () => show("submitted"),
-          () => {
-            if (sessionStorage.getItem("collection-pending")) show("unanswered");
-            else showMenu(doc, main, snapshot);
-          },
-        );
-      };
-      page.onCollectionSent = show;
-
-      if (!key && sessionStorage.getItem("collection-pending")) return retry();
+      page.onCollectionSent = (state) => showMenu(doc, main, snapshot, state === "unanswered");
+      if (!key && sessionStorage.getItem("collection-pending")) {
+        panel.className = "collection-status";
+        page.append(panel);
+        const saved = JSON.parse(sessionStorage.getItem("collection-contact") ?? "{}") as {
+          name: string;
+          email: string;
+          dishes?: string[];
+          total?: string;
+        };
+        const show = (sending: boolean) =>
+          render(
+            html`<style>
+                ${formMessageStyles.cssText}
+              </style>
+              <h2>${text.yourOrder}</h2>
+              ${saved.dishes?.map((dish) => html`<div>${dish}</div>`)}
+              <div>${text.orderTotal}<span>${saved.total}</span></div>
+              <wt-input readonly label=${text.collectionName!} .value=${saved.name}></wt-input>
+              <wt-input readonly label=${text.receiptEmail!} .value=${saved.email}></wt-input>
+              <wt-foot-button-bar>
+                ${sending ? "" : formMessage(text.checkFailed!, "message")}
+                <wt-button variant="primary" ?loading=${sending} @click=${retry}
+                  >${text.tryAgain}</wt-button
+                >
+              </wt-foot-button-bar>`,
+            panel,
+          );
+        const retry = () => {
+          show(true);
+          void sendCollection().then(
+            () => showMenu(doc, main, snapshot),
+            () => {
+              if (sessionStorage.getItem("collection-pending")) show(false);
+              else showMenu(doc, main, snapshot);
+            },
+          );
+        };
+        if (unanswered) show(false);
+        else retry();
+      }
     }
     if (!page.querySelector(".collection-status")) watchAvailability(page, order);
     const changeLanguage = () => {

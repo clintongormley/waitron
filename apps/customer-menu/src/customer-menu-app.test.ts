@@ -1069,10 +1069,31 @@ it("resumes a lost collection reply on remount and keeps Pay off the pending ord
   await page.getByRole("button", { name: /Pay.*6/ }).click();
   await expect.element(page.getByText("Request unsuccessful, please try again.")).toBeVisible();
   const retry = page.getByRole("button", { name: "Try again" });
+  const checkOrder = () => {
+    expect(page.getByRole("heading", { name: "Your order" }).query()).toBeTruthy();
+    expect(main.querySelector("[data-danger-icon]")!.getBoundingClientRect().width).toBeLessThan(
+      40,
+    );
+    expect(main.textContent).toContain("Roast pepper");
+    expect(main.textContent).toMatch(/6[.,]50/);
+    for (const [label, value] of [
+      ["Name", "Sam"],
+      ["Email", "sam@example.org"],
+    ] as const) {
+      const field = page
+        .getByRole("textbox", { name: new RegExp(label) })
+        .element() as HTMLInputElement;
+      expect(field.value).toBe(value);
+      expect(field.readOnly).toBe(true);
+    }
+    expect(page.getByRole("button", { name: /Pay/ }).query()).toBeNull();
+  };
+  checkOrder();
   expect(retry.query()).toBeTruthy();
   expect(page.getByRole("button", { name: "Check order" }).query()).toBeNull();
   mountCustomerMenu(document);
   await expect.element(retry).toBeVisible();
+  checkOrder();
   expect(bodies).toHaveLength(2);
   await retry.click();
   await expect

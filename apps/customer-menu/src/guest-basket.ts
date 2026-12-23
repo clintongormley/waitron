@@ -820,6 +820,20 @@ export class GuestBasket {
                       this.refresh();
                       return;
                     }
+                    if (pay && !sessionStorage.getItem("collection-pending")) {
+                      // A reload can bring back a different menu while this order still awaits a reply.
+                      sessionStorage.setItem(
+                        "collection-contact",
+                        JSON.stringify({
+                          name,
+                          email,
+                          total,
+                          dishes: availableLines.map(({ count, dish, description }) =>
+                            [count + " × " + dish.name, description].filter(Boolean).join(" · "),
+                          ),
+                        }),
+                      );
+                    }
                     void this.#verify(
                       pass,
                       lines.map(({ id }) => id),
