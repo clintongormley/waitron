@@ -245,6 +245,7 @@ export const galicianPrinters = {
   "printers.queue_help":
     "Busca un documento polo nome ou filtra por impresora. Abre o documento para ver o que se enviou.",
   "printers.list_no_agent_sees": "Ningún axente de impresión a detecta",
+  "printers.list_agent_silent": "O axente de impresión non responde",
   "printers.list_carried_by": "Lévaa {name}",
   "printers.list_attention_one": "1 impresora precisa atención.",
   "printers.list_attention_many": "{count} impresoras precisan atención.",

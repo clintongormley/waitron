@@ -13,6 +13,7 @@ import {
 import { AppError, steadyNow } from "@waitron/shared";
 import { desc, eq } from "drizzle-orm";
 import type { Hono } from "hono";
+import { AGENT_SILENT_MS } from "./alert-sources.js";
 import type { AgentBluetooth } from "./print-agent-reports.js";
 import type { PrintApiDeps, PrintPermissionGate } from "./print-api-deps.js";
 import { run } from "./print-api-errors.js";
@@ -63,6 +64,7 @@ export function mountPrintAgentManagementRoutes(
       });
       const address = deps.listIpv4?.()[0];
       const now = steadyNow();
+      const silentBefore = new Date(Date.now() - AGENT_SILENT_MS).toISOString();
       return c.json(
         rows.map(({ setupPort, ...row }) => {
           const onThisBox = row.nodeId !== null && row.nodeId === deps.cfg.nodeId;
@@ -79,6 +81,7 @@ export function mountPrintAgentManagementRoutes(
             spare:
               spare === undefined ? null : { address: URL.parse(spare.contactUrl)?.host || null },
             bluetooth: listedBluetooth(row.id, now),
+            answering: row.lastSeenAt !== null && row.lastSeenAt >= silentBefore,
             setupUrl:
               row.setupUrl ??
               (onThisBox && setupPort !== null && address !== undefined

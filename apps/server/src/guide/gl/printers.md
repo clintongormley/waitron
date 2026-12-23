@@ -83,6 +83,8 @@ dun perfil, departamento ou estación para comprobar a asignación. En **Conexi�
 
 Se non podes conectar cunha impresora de rede, comproba que estea acesa e teña conectado
 o cable de rede. Para unha impresora USB ou Bluetooth, comproba a conexión co seu axente.
+Se a liña baixo o estado di **O axente de impresión non responde**, abre **Axentes de impresión**
+para ver onde funciona. Comproba que ese dispositivo estea aceso e conectado á rede.
 
 Nunha impresora de tíckets, escolle **Edita** para cambiar o nome, a largura do papel,
 a resolución de impresión, o caixón ou o uso portátil. Nunha impresora de rede tamén podes
@@ -200,7 +202,8 @@ ofrecer menos impresoras. Os demais documentos só se reimprimen na súa propia 
 
 Podes volver imprimir un xustificante de devolución durante sete días.
 
-Podes mover un documento que agarda nunha impresora desactivada ou que ningún axente detecta.
+Podes mover un documento que agarda nunha impresora desactivada, ou nunha impresora USB
+ou Bluetooth que ningún axente detecta.
 Ao movelo, a cola cancela a impresión na primeira impresora. Escolle **Traballos máis antigos**
 para buscar un traballo anterior aos últimos 100.
 

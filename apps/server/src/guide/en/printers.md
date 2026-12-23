@@ -72,6 +72,8 @@ saved address or identifier.
 
 If a network printer can't be reached, check that it is switched on and its network cable is in.
 If a USB or Bluetooth printer can't be reached, check its connection to the agent that reaches it.
+If the line under the status says **The print agent isn’t answering**, open **Print agents** to see
+where the agent runs. Check that that device is switched on and connected to the network.
 
 For a receipt printer, choose **Edit** to change its name, paper width, print resolution,
 cash drawer or portability. For a network printer, you can also change the address and type the port number.
@@ -177,7 +179,8 @@ only on their own printer.
 
 You can reprint a refund receipt for seven days.
 
-You can move a printout waiting on a printer that is disabled or that no print agent sees.
+You can move a printout waiting on a disabled printer, or on a USB or Bluetooth printer that no
+print agent sees.
 The queue cancels the printout on the first printer when you move it. Choose **Older print jobs**
 to find a job past the latest 100.
 

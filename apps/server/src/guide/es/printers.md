@@ -78,6 +78,8 @@ dirección o el identificador guardado de la impresora de recibos.
 
 Si no hay conexión con una impresora de red, comprueba que esté encendida y que el cable de red
 esté conectado. Si es USB o Bluetooth, comprueba la conexión con su agente de impresión.
+Si la línea bajo el estado dice **El agente de impresión no responde**, abre **Agentes** para ver
+dónde se ejecuta. Comprueba que ese dispositivo esté encendido y conectado a la red.
 
 En una impresora de recibos, elige **Editar** para cambiar el nombre,
 el ancho del papel, la resolución de impresión, el cajón o la portabilidad. Si es de red,
@@ -190,7 +192,8 @@ en su impresora original.
 
 Puedes reimprimir un justificante de devolución durante siete días.
 
-Puedes trasladar una impresión en espera en una impresora deshabilitada o que ningún agente ve.
+Puedes trasladar una impresión en espera en una impresora deshabilitada, o en una impresora USB o
+Bluetooth que ningún agente ve.
 Al trasladarla, la cola cancela la impresión en la primera impresora. Elige **Trabajos de
 impresión anteriores** para encontrar un trabajo anterior a los últimos 100.
 

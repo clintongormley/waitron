@@ -115,6 +115,14 @@ The printers, tickets and agents in the frames are invented to show every state.
      `docs/backlog/printers.md` ("An agent takes a network printer's jobs only if it reached that
      printer recently"), not built. When it lands, it replaces the job-based rule for network
      printers. The owner accepted the job-based rule until then.
+   - _2026-12-23, A2306: a third source. When no active print agent that a printer can use has been
+     heard from in the last five minutes, the printer can't be reached, whether or not jobs wait. The
+     second line reads "The print agent isn't answering", or "No print agent can see it" when none of
+     its agents is active. An office printer counts only its own agent; the others count every agent.
+     A USB or Bluetooth printer that no agent sees follows this too, even if it is held or its last
+     try failed. Any other printer that is held, or whose last try failed, keeps that status and line.
+     Printers that are turned off, printers that fetch their own jobs and the demo printer are left
+     out._
 9. **"N printers need attention. Shown first."** sits above the table, with a **Show only these**
    link.
    - It appears only when at least one printer is red or amber.

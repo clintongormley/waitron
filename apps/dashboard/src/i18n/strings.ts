@@ -2583,6 +2583,7 @@ export const en = {
   "printers.queue_help":
     "Look for a printout by its name or filter by printer. Open a printout to see what was sent.",
   "printers.list_no_agent_sees": "No print agent can see it",
+  "printers.list_agent_silent": "The print agent isn’t answering",
   "printers.list_carried_by": "Carried by {name}",
   "printers.list_attention_one": "1 printer needs attention.",
   "printers.list_attention_many": "{count} printers need attention.",
@@ -8027,6 +8028,7 @@ export const es: Record<StringKey, string> = {
   "printers.queue_help":
     "Busca un documento por su nombre o filtra por impresora. Abre un documento para ver lo que se envió.",
   "printers.list_no_agent_sees": "Ningún agente de impresión la detecta",
+  "printers.list_agent_silent": "El agente de impresión no responde",
   "printers.list_carried_by": "La lleva {name}",
   "printers.list_attention_one": "1 impresora necesita atención.",
   "printers.list_attention_many": "{count} impresoras necesitan atención.",

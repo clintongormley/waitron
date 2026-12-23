@@ -1720,6 +1720,29 @@ describe("mountPrintApi — management: agents", () => {
     }
   });
 
+  it("says an agent answers until five minutes after it was last heard from", async () => {
+    const app = mountApp();
+    const { agentId } = await joinAndAccept(app);
+    const now = Date.now();
+    vi.useFakeTimers({ toFake: ["Date"], now });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    for (const [quietMs, answering] of [
+      [0, true],
+      [300_000, true],
+      [300_001, false],
+      [null, false],
+    ] as const) {
+      const lastSeenAt = quietMs === null ? null : new Date(now - quietMs).toISOString();
+      await suite.db.update(printAgents).set({ lastSeenAt }).where(eq(printAgents.id, agentId));
+      const rows = await (
+        await send(app, "GET", "/management-api/print-agents", { cookie: managerCookie })
+      ).json();
+      expect(rows).toContainEqual(expect.objectContaining({ id: agentId, lastSeenAt, answering }));
+    }
+  });
+
   describe("Bluetooth state an agent reports", () => {
     afterEach(() => {
       vi.useRealTimers();

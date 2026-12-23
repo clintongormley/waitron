@@ -472,6 +472,16 @@ not have. So:
 
 ### 7.5 The server's own print agent
 
+> **Pointer, 2026-12-23.** Since A2306 the box's own agent, whose server address is this machine
+> (`127.0.0.0/8`, `::1` or `localhost`), looks again after ten seconds, so slice 4 changes no wait.
+> An agent on another computer still waits an hour once it holds an authority, on purpose. Do not
+> build the one-minute re-fetch described below, in the "Opened by IP" row of the table, in slice
+> 4's list and in "Decided without asking". An agent now also keeps the authority it had before the
+> current one, two at most, and goes back to it at once when the server answers under it again
+> (`apps/print-agent/src/server-ca.ts`). The "once an hour" in §2.4 and the
+> "any non-empty 200 body" in §2.4 and §7.3 are historical: a body that is not an authority's
+> certificate is ignored.
+
 Measured by round 2's reviewer with the real `createServerTrustingFetch`: 10 minutes after its last
 fetch of the authority, a print after a certificate change failed
 (`UNABLE_TO_VERIFY_LEAF_SIGNATURE`); 61 minutes after, it worked. ✓ The code agrees:
@@ -653,7 +663,8 @@ New pre-name state (slice 2):
 4. **Rename, server side.** Route checking `mirror.create`; staging, the one chart write with its
    record step, the boot that finishes the swap (§7.2); the old name's handshake refused, its
    plain-HTTP pointer page and 404s (§7.3); `previous-name.json`; "accept in place of" on the
-   server (§7.4); the print agent's one-minute re-fetch after a verification error (§7.5); the
+   server (§7.4); the print agent's one-minute re-fetch after a verification error (§7.5; not to be
+   built: see the pointer there); the
    payment-in-progress refusal (§7.2); the operator-settings refusal (§8); what `waitron.sh reset`
    keeps (§8). Tests as listed in §7.2 (every crash point, each also followed by a reset).
 5. **Rename, screens.** Servers row action, the dialog with QR code and steps, the after-rename

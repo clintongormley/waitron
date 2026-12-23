@@ -83,6 +83,7 @@ export const catalanPrinters = {
   "printers.queue_help":
     "Cerca un document pel nom o filtra per impressora. Obre un document per veure què s’ha enviat.",
   "printers.list_no_agent_sees": "Cap agent d’impressió la detecta",
+  "printers.list_agent_silent": "L’agent d’impressió no respon",
   "printers.list_carried_by": "La porta {name}",
   "printers.list_attention_one": "1 impressora necessita atenció.",
   "printers.list_attention_many": "{count} impressores necessiten atenció.",

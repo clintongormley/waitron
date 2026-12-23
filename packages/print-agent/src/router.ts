@@ -41,9 +41,10 @@ function parseHttpOrigin(url: string): string | undefined {
   return parsed.origin;
 }
 
-/** Matches the hostname the URL parser prints: dotted decimal for any IPv4 spelling, lower case,
+/** Whether the address is a loopback one; this machine's own network address or name is not.
+ * Matches the hostname the URL parser prints: dotted decimal for any IPv4 spelling, lower case,
  * and an IPv4-mapped IPv6 address in hex (`[::ffff:127.0.0.1]` becomes `[::ffff:7f00:1]`). */
-function isLoopbackOrigin(origin: string): boolean {
+export function isLoopbackOrigin(origin: string): boolean {
   const host = new URL(origin).hostname;
   return (
     host === "localhost" ||

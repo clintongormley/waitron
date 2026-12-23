@@ -2,6 +2,7 @@ import { createFreshSignInGate } from "./fresh-sign-in.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FetchLike } from "@waitron/dashboard-kit";
 import { DashboardApi } from "./client.js";
+import type { PrintAgentRow } from "./printing-api.js";
 import { type ClockSetView } from "./servers-api.js";
 import { SUPPORTED_LOCALES, type DepartmentReceiptWrite } from "@waitron/shared";
 
@@ -2293,19 +2294,33 @@ describe("DashboardApi — devices, pairing mode and join requests", () => {
 });
 
 describe("DashboardApi — printing (agents + printers + jobs)", () => {
-  const agents = [
+  const agents: PrintAgentRow[] = [
     {
       id: "a1",
       name: "Kitchen agent",
+      host: "kitchen.local",
+      setupUrl: null,
       active: true,
+      nodeId: null,
+      onThisBox: false,
+      spare: null,
+      bluetooth: "available",
       lastSeenAt: "2026-08-25T14:30:00.000Z",
+      answering: true,
       enrolledAt: "2026-08-20T09:00:00.000Z",
     },
     {
       id: "a2",
       name: "Old agent",
+      host: null,
+      setupUrl: null,
       active: false,
+      nodeId: null,
+      onThisBox: false,
+      spare: null,
+      bluetooth: null,
       lastSeenAt: null,
+      answering: false,
       enrolledAt: "2026-08-19T09:00:00.000Z",
     },
   ];

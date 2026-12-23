@@ -5168,6 +5168,7 @@ export class PrintersScreen extends LitElement {
       this.pagePrinterSummaries,
       this.discovered,
       !this.loading && !this.#queries.failing("listDiscoveredPrinters"),
+      this.#agentsReady ? this.agents : undefined,
     );
     return html`<header>
         <div class="page-heading">
