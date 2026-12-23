@@ -4,6 +4,8 @@
 
 Open **Calendar** under **Venue setup**.
 
+A new venue starts open all day, every day. To set your own hours, choose each season in **Calendar** and select **Set hours**.
+
 Use **Year**, **Month** or **Week** to change the level of detail. Choose **Today** to return to the current date. The **Now** line shows which periods are running and when they end. In Month and Week, the mark on the bars shows the current time. Look below each month's dates in Year for holidays and special days.
 
 Month shows each department's periods in their own colours. On a wide screen, read the department names on Monday and follow their bars across the week. Open a date to check each department's hours and find zones that open later or close earlier.
@@ -31,8 +33,6 @@ In the special-day editor, choose the department and tick **Closed** under the d
 To close every department, use the separate **Close the whole venue** tick under that date. Untick it to change an individual department’s closure.
 
 In **Add dates**, a teal square marks a date you have selected. Before you save, check the date count above **Save**. On a phone, use **Add a name** on a new day, or tap the summary above the grid to see the full date list or change the name, dates or **Every year**.
-
-If an all-day closure blocks a change to the venue’s business-day start, untick the listed closures and save. Change the start time, then paint the closures again.
 
 ## Paint a zone closure {#zone-closures}
 

@@ -4,6 +4,8 @@
 
 Abre **Calendario** en **Configuración del local**.
 
+Un local nuevo empieza abierto todo el día, todos los días. Para poner tu horario, pulsa cada temporada en **Calendario** y elige **Poner horario**.
+
 Usa **Año**, **Mes** o **Semana** para cambiar el nivel de detalle. Elige **Hoy** para volver a la fecha actual. La línea **Ahora** indica qué periodos están en curso y cuándo terminan. En Mes y Semana, la marca en las barras indica la hora actual. En Año, consulta los festivos y los días especiales debajo de las fechas de cada mes.
 
 Mes muestra los periodos de cada departamento con su propio color. En una pantalla ancha, lee los nombres de los departamentos el lunes y sigue sus barras a lo largo de la semana. Abre una fecha para consultar el horario de cada departamento y ver qué zonas abren más tarde o cierran antes.
@@ -31,8 +33,6 @@ En el editor del día especial, elige el departamento y marca **Cerrado** bajo l
 Para cerrar todos los departamentos, usa la casilla separada **Cerrar todo el establecimiento** bajo esa fecha. Desmárcala para cambiar el cierre de un departamento.
 
 En **Añadir fechas**, un cuadro turquesa marca una fecha seleccionada. Antes de guardar, revisa el número de fechas encima de **Guardar**. En el móvil, usa **Añadir un nombre** en un día nuevo o pulsa el resumen encima de la cuadrícula para ver la lista completa o cambiar el nombre, las fechas o **Cada año**.
-
-Si un cierre de día completo impide cambiar la hora de inicio del día del establecimiento, desmarca los cierres indicados y guarda. Cambia la hora de inicio y vuelve a pintar los cierres.
 
 ## Pintar el cierre de una zona {#zone-closures}
 

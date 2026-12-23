@@ -439,7 +439,6 @@ export class BusinessDayStartEditor extends LitElement {
       {
         range: "business_day.conflict_range",
         endpoint_day: "business_day.conflict_endpoint",
-        all_day: "business_day.conflict_all_day",
         transition_strip: "business_day.conflict_strip",
         overlap: "business_day.conflict_overlap",
       } as const

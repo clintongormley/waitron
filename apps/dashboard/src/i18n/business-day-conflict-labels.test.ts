@@ -7,7 +7,6 @@ const SAME_REASON: readonly (readonly [StringKey, string])[] = [
   ["business_day.conflict_range", "hours.conflict.range"],
   ["business_day.conflict_overlap", "hours.conflict.overlap"],
   ["business_day.conflict_endpoint", "hours.conflict.endpoint_day"],
-  ["business_day.conflict_all_day", "hours.conflict.all_day"],
   ["business_day.conflict_strip", "hours.conflict.transition_strip"],
 ];
 

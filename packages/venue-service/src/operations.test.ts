@@ -67,7 +67,7 @@ import { AppError } from "@waitron/shared";
 
 import { resolveMakers, setRoutingCell } from "./routing-store.js";
 import { STARTER_PERIOD_NAMES } from "./starter-content.js";
-import { replaceMenuWeek, saveMenuPeriod } from "./menu-timetable.js";
+import { replaceMenuWeek, resolveDepartmentService, saveMenuPeriod } from "./menu-timetable.js";
 import { ensureDefaultSeasons } from "./seasons.js";
 import {
   type Department,
@@ -441,7 +441,7 @@ describe("new department service periods", () => {
     expect(periods.rows).toEqual([{ name: STARTER_PERIOD_NAMES.Open.ca, menu_id: menu.id }]);
   });
 
-  it("places the venue's menu in Open on weekdays", async () => {
+  it("places the venue's menu in Open all day, every day", async () => {
     const menu = await scoped((tx) => createMenu(tx, { name: `Menu ${randomUUID()}` }));
     await seedFixtureVenue(`New ${randomUUID()}`);
     await scoped((tx) => setVenueDefaultMenu(tx, menu.id));
@@ -456,7 +456,11 @@ describe("new department service periods", () => {
       sql`select s.weekday, s.starts_at, s.ends_at from opening_hours s join seasons se on se.id = s.season_id and se.starts_on = '12-01' where s.department_id = ${department.id} order by s.weekday`,
     );
     expect(slots.rows).toEqual(
-      [1, 2, 3, 4, 5].map((weekday) => ({ weekday, starts_at: "09:00:00", ends_at: "17:00:00" })),
+      [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+        weekday,
+        starts_at: "06:00:00",
+        ends_at: "06:00:00",
+      })),
     );
   });
 
@@ -470,10 +474,34 @@ describe("new department service periods", () => {
     ).toEqual([]);
   });
 
-  async function waitingVenue(dayCutover: string) {
+  async function waitingVenue(dayCutover: string, officeHours = false) {
     const menu = await scoped((tx) => createMenu(tx, { name: `Menu ${randomUUID()}` }));
     const id = await seedFixtureVenue(`Waiting ${randomUUID()}`);
     await scoped((tx) => setVenueDefaultMenu(tx, menu.id));
+    if (officeHours)
+      await scoped(async (tx) => {
+        const { id: departmentId } = await createDepartment(tx, {
+          name: "Office",
+          orderStart: "counter",
+        });
+        const [period] = await tx
+          .select({ id: menuPeriods.id })
+          .from(menuPeriods)
+          .where(eq(menuPeriods.departmentId, departmentId));
+        await replaceMenuWeek(
+          tx,
+          departmentId,
+          [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+            weekday,
+            slots:
+              weekday >= 1 && weekday <= 5
+                ? [{ periodId: period!.id, startsAt: "09:00", endsAt: "17:00" }]
+                : [],
+          })),
+          new Date(),
+          1,
+        );
+      });
     await db
       .update(businessDaySettingsTable)
       .set({ revision: 2 })
@@ -489,10 +517,10 @@ describe("new department service periods", () => {
   const createTerrace = () =>
     scoped((tx) => createDepartment(tx, { name: "Terrace", orderStart: "counter" }));
 
-  it("with a 21:00 start waiting, refuses a new department whose default week would clash with it", async () => {
+  it("with a 21:00 start waiting, refuses a new department while another's week clashes with it", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-02T12:00:00Z") });
     try {
-      await waitingVenue("21:00");
+      await waitingVenue("21:00", true);
       await expect(createTerrace()).rejects.toMatchObject({
         code: "hours.clock_change_conflict",
         params: {
@@ -502,7 +530,7 @@ describe("new department service periods", () => {
           conflictCount: 5,
           conflicts: expect.arrayContaining([
             expect.objectContaining({
-              departmentName: "Terrace",
+              departmentName: "Office",
               startsAt: "09:00",
               endsAt: "17:00",
               reason: "endpoint_day",
@@ -511,6 +539,25 @@ describe("new department service periods", () => {
         },
       });
       expect(await terraces()).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("with a 21:00 start waiting, adds a department that is open before and after the change", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-02T12:00:00Z") });
+    try {
+      await waitingVenue("21:00");
+      const { id } = await createTerrace();
+      const from = Date.parse("2026-11-02T12:00:00Z");
+      const shut: string[] = [];
+      for (let hour = 0; hour < 24 * 8; hour += 0.5) {
+        const moment = new Date(from + hour * 3_600_000);
+        const service = await scoped((tx) => resolveDepartmentService(tx, id, moment));
+        if (!service.open || service.periodName !== "Open" || service.orderableMenuIds.length !== 1)
+          shut.push(moment.toISOString());
+      }
+      expect(shut).toEqual([]);
     } finally {
       vi.useRealTimers();
     }
@@ -527,7 +574,11 @@ describe("new department service periods", () => {
         sql`select s.weekday, s.starts_at, s.ends_at from opening_hours s join seasons se on se.id = s.season_id and se.starts_on = '12-01' where s.department_id = ${department.id} order by s.weekday`,
       );
       expect(slots.rows).toEqual(
-        [1, 2, 3, 4, 5].map((weekday) => ({ weekday, starts_at: "09:00:00", ends_at: "17:00:00" })),
+        [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+          weekday,
+          starts_at: "06:00:00",
+          ends_at: "06:00:00",
+        })),
       );
     } finally {
       vi.useRealTimers();

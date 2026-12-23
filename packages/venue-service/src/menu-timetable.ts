@@ -102,6 +102,8 @@ export async function placeOpenPeriod(
   if (existing !== undefined) return;
   const language = staffLanguage ?? (await readStarterStaffLanguage(tx));
   const clockRevision = await readBusinessDayScheduleRevision(tx);
+  const at = new Date();
+  const dayStart = inForceClock(await readVenueClock(tx), at).dayCutover.slice(0, 5);
   const { id } = await saveMenuPeriod(tx, departmentId, {
     name: starterName(STARTER_PERIOD_NAMES, OPEN_PERIOD_NAME, language),
     menuId,
@@ -112,10 +114,9 @@ export async function placeOpenPeriod(
     departmentId,
     [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
       weekday,
-      slots:
-        weekday >= 1 && weekday <= 5 ? [{ periodId: id, startsAt: "09:00", endsAt: "17:00" }] : [],
+      slots: [{ periodId: id, startsAt: dayStart, endsAt: dayStart }],
     })),
-    new Date(),
+    at,
     clockRevision,
   );
 }

@@ -13,6 +13,7 @@ import { createServer } from "node:net";
 import { beforeAll, afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { eq, ne, sql } from "drizzle-orm";
 import {
+  dayCutoverChanges,
   nodes,
   openVenueDatabase,
   readTaxpayer,
@@ -164,6 +165,24 @@ it("enrols a real till and records a primary cash sale on the copy, continuing i
     expect(
       await withTransaction(source.db, (tx) => venue.backend.checkIntegrity(tx, venue.cfg.nodeId)),
     ).toMatchObject({ ok: true, checked: 1 });
+  } finally {
+    await f.close();
+  }
+});
+
+it("makes its sale after the day's start has changed", async () => {
+  const f = await fixture();
+  try {
+    const copy = await openVenueDatabase(f.config.venueDir);
+    try {
+      await copy.venue
+        .insert(dayCutoverChanges)
+        .values({ effectiveBusinessDay: "2001-01-01", dayCutover: "07:00:00" });
+    } finally {
+      await copy.close();
+    }
+    const result = await checkUpgradeSale(f.config, f.env, { socketPath: f.socketPath });
+    expect(result).toMatchObject({ total: "1.00", fiscalBackend: "verifactu", fiscalRecords: 2 });
   } finally {
     await f.close();
   }

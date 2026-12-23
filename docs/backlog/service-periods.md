@@ -367,6 +367,8 @@ the season painter continues saving through the season-week route._
   start takes effect at the next changeover, and opening hours stay editable while it waits; a write
   that clashes with the waiting start is refused `hours.clock_change_conflict`. See
   [the design](https://github.com/clintongormley/waitron/blob/ebd0cc11d3bb50e77f2ace2b2ed8cb764b65375f/docs/superpowers/specs/2026-10-18-a788-business-day-next-changeover-design.md).
+  2026-12-23, A2301: an all-day range no longer needs re-authoring. It means the whole business day,
+  whenever that day starts. A new venue or department starts open all day, every day.
 
 
 - **Hierarchy Delete is permanent (A435 step 6, 2026-10-11).** One complete impact is rechecked

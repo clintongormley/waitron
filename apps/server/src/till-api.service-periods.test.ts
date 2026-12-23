@@ -21,6 +21,7 @@ import {
   workingOrders,
   withTransaction,
   devices,
+  floorZones,
   type Transaction,
   nextInvoiceNumberOf,
 } from "@waitron/db";
@@ -80,6 +81,7 @@ import {
   provisionSignedInTill,
   sendAsTill as rawSendAsTill,
   SIGNED_IN_TILL_LOCALE,
+  type SignedInTill,
 } from "./testing/signed-in-till.js";
 import { withoutRefundNeeds } from "./testing/refund-advice.js";
 import type { TradingContext } from "./trading-context.js";
@@ -228,7 +230,7 @@ async function setupVenue(options: {
   });
 }
 
-const park = (v: Venue, zoneId: string, menuItemId: string, menuVersionId?: string) => {
+const park = (v: SignedInTill, zoneId: string, menuItemId: string, menuVersionId?: string) => {
   const id = randomUUID();
   return sendAsTill(v, "POST", "/api/working-orders", {
     dining: "eat_in",
@@ -267,6 +269,66 @@ async function replacePeriodMembership(
       staffMenuIds: menuIds.filter((id) => id !== period.menuId),
     });
 }
+
+describe("the week a venue made by setup starts with", () => {
+  it.each(["05:00", "04:00"])(
+    "sells one menu on Saturday night and on both sides of the %s day start",
+    async (dayCutover) => {
+      const v = await provisionSignedInTill(suite.db, {
+        taxId: nextNif(),
+        dayCutover,
+        seed: async (tx) => {
+          const [zone] = await tx
+            .select({ id: floorZones.id, departmentId: floorZones.departmentId })
+            .from(floorZones)
+            .where(eq(floorZones.isCounterDefault, true));
+          const [period] = await tx
+            .select({ menuId: menuPeriods.menuId })
+            .from(menuPeriods)
+            .where(eq(menuPeriods.departmentId, zone!.departmentId));
+          const { id: productId } = await createProduct(tx, {
+            categoryId: null,
+            name: "Toast",
+            pricingUnit: "each",
+            unitPrice: "3.00",
+          });
+          const { id: menuItemId } = await addProductToMenu(tx, {
+            menuId: period!.menuId,
+            productId,
+          });
+          const versionId = await publishWorkingMenu(tx, period!.menuId);
+          return {
+            departmentId: zone!.departmentId,
+            startingZoneId: zone!.id,
+            menuId: period!.menuId,
+            versionId,
+            menuItemId,
+          };
+        },
+      });
+      const start = new Date(`2026-10-11T${dayCutover}:00+02:00`);
+      for (const moment of [
+        new Date("2026-10-10T21:00:00+02:00"),
+        new Date(start.getTime() - 60_000),
+        start,
+      ]) {
+        at(moment);
+        const state = await sendAsTill(v, "GET", `/api/menu-state?zoneId=${v.startingZoneId}`);
+        expect(state.body, moment.toISOString()).toMatchObject({
+          defaultMenuId: v.menuId,
+          service: { open: true, zoneOpen: true, periodName: "Abierto" },
+        });
+        expect(state.body.menus, moment.toISOString()).toEqual([
+          { menuId: v.menuId, versionId: v.versionId, orderable: true, endedPeriodName: null },
+        ]);
+        const held = await park(v, v.startingZoneId, v.menuItemId, v.versionId);
+        expect(held.status, moment.toISOString()).toBe(200);
+        const paid = await payHeldCash(v, held.id, "3.00");
+        expect(paid.body, moment.toISOString()).toMatchObject({ invoice: { total: "3.00" } });
+      }
+    },
+  );
+});
 
 describe("ordering uses period membership while browsing follows the timetable", () => {
   it("serves a set-menu copy on the till and keeps its published course when the product's course changes", async () => {
@@ -3374,7 +3436,7 @@ const sendAsTill: typeof rawSendAsTill = async (till, method, path, body) =>
     )) as object | undefined,
   );
 
-async function payHeldCash(v: Venue, id: string, applied: string) {
+async function payHeldCash(v: SignedInTill, id: string, applied: string) {
   const path = `/api/working-orders/${id}/payments`;
   const body = await observedPaymentBody(suite.db, path, {
     dining: "eat_in",

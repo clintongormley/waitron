@@ -134,6 +134,7 @@ export {
 } from "./starter-content.js";
 export { seasonOn, type Season } from "./season-rules.js";
 export { readDepartmentSeasonWeeks } from "./season-weeks.js";
+export { inForceClock } from "./service-day-context.js";
 export { readCalendarMonthPlan } from "./opening-hours-calendar.js";
 
 export * from "./order-kitchen-notes.js";

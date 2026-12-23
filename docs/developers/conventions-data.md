@@ -845,7 +845,9 @@ Pricing reads static period membership, without resolving ranges, dates or the c
 clock cannot be read, timetable resolution leaves the department's period menus orderable.
 
 Provisioning places the first department's starter period (named "Open" in the staff language)
-at 09:00–17:00 Monday to Friday when there is a menu and no existing period.
+all day, every day, in all four seasons, when there is a menu and no existing period; a new
+department gets the same week (`placeOpenPeriod`, `packages/venue-service/src/menu-timetable.ts`).
+Each day is one range from the business-day start in force to the same time (2026-12-23, A2301).
 
 ### Zone closed times
 
@@ -1606,7 +1608,12 @@ in the sweep below are retired. The booking writer remains; the account below re
   ranges (`assertWaitingChangeFits`, reached only through `writeHours` in `packages/venue-service/src/business-day-schedule.ts`; a new hours writer calls `writeHours` (zone and department deletion in `service-delete-settings.ts` remove hours without it), and nothing checks that it does; the cases under "a waiting change checks the hours written
   while it waits"). It checks the venue's hours as written, so a clash in another department refuses
   an unrelated write ("refuses a clean season week while another department holds a clash, naming
-  that department"). A period rename is not checked ("accepts a period rename beside a stored range
+  that department"). A range with equal start and end times means the whole business day, whenever
+  that day starts, so it clashes with no start; it is stored as the start it was saved under and
+  read from the start of the day it is read for (`isWholeDay` and `onDay`,
+  `packages/venue-service/src/service-range.ts`; 2026-12-23, A2301, the cases under "a week of
+  whole days when the day's start moves"). Saving equal times that are not that day's start is
+  still refused. A period rename is not checked ("accepts a period rename beside a stored range
   that clashes with the waiting start"), nor, together with its clock revision, is a special
   day's save that changes only its name ("accepts a rename" and "accepts a rename against a stale
   clock revision", under "a special day edit beside a stored range that clashes with the waiting

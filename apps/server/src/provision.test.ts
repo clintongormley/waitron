@@ -281,7 +281,7 @@ describe("provisionVenue", () => {
           join seasons se on se.id = s.season_id and se.starts_on = '12-01'
           join departments d on d.id = s.department_id
           ) as slots`);
-    expect(defaults.rows[0]).toEqual({ menus: 1, periods: 1, slots: 5 });
+    expect(defaults.rows[0]).toEqual({ menus: 1, periods: 1, slots: 7 });
 
     expect(await readDeploymentEnvironment(db)).toBe("preproduction");
 
