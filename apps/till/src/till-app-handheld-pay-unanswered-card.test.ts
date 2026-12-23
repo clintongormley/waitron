@@ -69,6 +69,7 @@ import {
   mountApp,
   sent,
 } from "../test/handheld-pay-app.js";
+import { pastEarlyPress } from "./widgets/early-press.test-helpers.js";
 
 describe("till-app: a counter till's simulated card outcome", () => {
   it("sends the chosen declined outcome to the bill payment", async () => {
@@ -289,6 +290,7 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     const openQuestion = async () => {
       const record = () => inDialog(el, "[data-pay-continue]");
       await expect.poll(() => record()?.disabled).toBe(false);
+      pastEarlyPress();
       await userEvent.click(record()!);
       await expect.poll(question).not.toBeNull();
     };
@@ -312,6 +314,7 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     dialog(el)!.addEventListener("bill-pay-confirm", confirmation);
     const take = () => inDialog(el, "[data-pay-card-ask-take]");
     await expect.poll(() => take()?.disabled).toBe(false);
+    pastEarlyPress();
     await userEvent.click(take()!);
     await expect.poll(() => confirmation.mock.calls.length).toBe(1);
     expect(question()).toBeNull();

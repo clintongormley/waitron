@@ -13,7 +13,7 @@ import { LANDSCAPE_PHONE } from "./chooser-styles.js";
  * Whether the phone is on its side, where a foot bar puts its buttons in a row with the main one
  * last. Turning the phone draws a moved button afresh, so focus on a foot button, matched by its
  * attribute starting with `prefix`, goes back to its new copy if the update left nothing in the host
- * focused.
+ * focused; a disabled copy waits until it is enabled, unless the person focuses something else first.
  */
 export class SidewaysFoot implements ReactiveController {
   readonly #host: ReactiveControllerHost & HTMLElement;
@@ -34,7 +34,11 @@ export class SidewaysFoot implements ReactiveController {
 
   hostUpdate(): void {
     const focused = this.#host.shadowRoot!.activeElement;
-    const key = focused?.matches("wt-foot-button-bar > wt-button")
+    if (!focused) {
+      if (document.activeElement !== document.body) this.#refocus = null;
+      return;
+    }
+    const key = focused.matches("wt-foot-button-bar > wt-button")
       ? focused.getAttributeNames().find((name) => name.startsWith(this.#prefix))
       : undefined;
     this.#refocus = key ? `wt-foot-button-bar > wt-button[${key}]` : null;
@@ -43,9 +47,10 @@ export class SidewaysFoot implements ReactiveController {
   hostUpdated(): void {
     const selector = this.#refocus;
     if (!selector) return;
-    this.#refocus = null;
     const root = this.#host.shadowRoot!;
-    const target = root.querySelector<LitElement>(selector);
+    const target = root.querySelector<LitElement & { disabled: boolean }>(selector);
+    if (target?.disabled) return;
+    this.#refocus = null;
     // A new button hands focus on only once it has drawn the control inside it.
     void target?.updateComplete.then(() => {
       if (!root.activeElement) target.focus();

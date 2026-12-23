@@ -3338,6 +3338,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       await expect.poll(refund).not.toBeNull();
       const refundPath = `${orderPath}/payment/refund`;
       expect(location.pathname).toBe(refundPath);
+      pastEarlyPress();
       await userEvent.click(refund()!.shadowRoot!.querySelector("[data-refund-continue]")!);
       await expect.poll(() => refund()?.busy).toBe(true);
       const traversed = new Promise((resolve) =>

@@ -36,6 +36,9 @@ import {
   pressCashFoot,
   pressCashKeys,
 } from "../../test/cash-pay.js";
+import { pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
+
+usePressClock();
 
 afterEach(cleanupWidgets);
 beforeEach(() => setLocale("es"));
@@ -438,6 +441,7 @@ describe("till-presented-pay-dialog: in cash and on another machine", () => {
     await pick(el, "cash");
     await expect.poll(deepActive).toBe(cashKeypad(el));
     const enter = async () => {
+      pastEarlyPress();
       await userEvent.keyboard("{Enter}");
       await el.updateComplete;
     };
@@ -505,8 +509,10 @@ describe("till-presented-pay-dialog: Other card machine is the shared screen", (
     const el = await openOther();
     const paid = capture<PresentedPayDetail>(el, "presented-pay");
     expect(picker(el)!.value).toBe(bbva.id);
+    pastEarlyPress();
     await userEvent.click(root(el).querySelector("[data-pay-continue]")!);
     await type(el, "externalRef", " 4821 ");
+    pastEarlyPress();
     await userEvent.click(root(el).querySelector("[data-pay-continue]")!);
     expect(paid).toEqual([
       { method: "manual", otherCardMachineId: bbva.id },
@@ -523,6 +529,7 @@ describe("till-presented-pay-dialog: Other card machine is the shared screen", (
       const el = await mount({ sumUpConnected });
       await pick(el, "manual");
       const paid = capture<PresentedPayDetail>(el, "presented-pay");
+      pastEarlyPress();
       await userEvent.click(root(el).querySelector("[data-pay-continue]")!);
       expect(paid).toEqual([{ method: "manual", externalProvider }]);
     },

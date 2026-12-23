@@ -36,6 +36,7 @@ import {
 } from "./till-amount-entry.js";
 import { PanelKeysFit, compactKeys } from "./compact-keys.js";
 import { focusIn } from "./focus-in.js";
+import { ignoreEarlyPress } from "./reason-steps.js";
 
 /** The panel and content `PanelKeysFit` fits for Cash, wherever Cash is shown. */
 export const CASH_PANEL = { panel: "[data-cash-pay]", content: ".cash-pay" };
@@ -488,6 +489,7 @@ export function cashPay(screen: CashScreen): TemplateResult {
         ${screen.warnings}${footLine(screen.refusal, screen.recovery)}
         <wt-button
           data-pay-continue
+          ${ignoreEarlyPress()}
           variant=${enabled || screen.busy ? "primary" : "secondary"}
           .loading=${screen.busy}
           .disabled=${!enabled || screen.busy}

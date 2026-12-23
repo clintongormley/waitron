@@ -27,8 +27,8 @@ export function holdPressClock(): void {
   held = performance.now() - ahead;
 }
 
-/** A person presses a sheet's last button well after it is drawn; a press begun sooner is ignored
- * (`goStep`). */
+/** A person presses a newly drawn button well after it appears; a press begun sooner is ignored
+ * (`ignoreEarlyPress`). */
 export function pastEarlyPress(): void {
   if (clock === undefined) throw new Error("call usePressClock() in the test file first");
   ahead += EARLY_PRESS_MS;

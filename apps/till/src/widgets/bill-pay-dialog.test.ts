@@ -41,6 +41,9 @@ import type { PayLine, PayRequest, TillBillPayDialog } from "./bill-pay-dialog.j
 import { readTablePayQuote, type TablePayQuoteRequest } from "../state/table-pay-quote.js";
 import { TillApi } from "../api/client.js";
 import type { AllocationPreview, BillBalance, BillPaymentView } from "../api/payments-api.js";
+import { pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
+
+usePressClock();
 
 afterEach(cleanupWidgets);
 beforeEach(() => setLocale("en"));
@@ -114,6 +117,7 @@ async function showCardQuote(el: TillBillPayDialog, amount: string): Promise<Tab
     revisions: {},
   };
   await el.updateComplete;
+  pastEarlyPress();
   return request;
 }
 
@@ -148,6 +152,7 @@ it("starts full-screen Pay and charges the amount checked before the press", asy
     .toBe("16px");
   expect(getComputedStyle(charge.shadowRoot!.querySelector("button")!).fontSize).toBe("16px");
   expect(text(charge)).toBe(`Charge ${money("117.00")}`);
+  pastEarlyPress();
   await userEvent.click(charge);
   expect(previews).toEqual([]);
   expect(payments).toEqual([]);
@@ -867,6 +872,7 @@ it("checks the amount again after Remove tip before starting Charge", async () =
   const untippedQuote = { ...el.checkedQuote!, request, preview: withoutTip };
   el.checkedQuote = untippedQuote;
   await el.updateComplete;
+  pastEarlyPress();
   await userEvent.click(charge);
   await click(el, "[data-demo-reader-captured]");
   expect(previews).toEqual([]);

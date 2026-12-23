@@ -63,6 +63,9 @@ import {
 import { currentLocale, setLocale } from "./i18n/t.js";
 import type { TillApp } from "./till-app.js";
 import "./till-app.js";
+import { usePressClock } from "./widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 beforeEach(() => {
   setLocale("en");

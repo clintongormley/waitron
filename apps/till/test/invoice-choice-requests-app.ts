@@ -9,6 +9,7 @@ import type { TillApp } from "../src/till-app.js";
 import type { TillApi } from "../src/api/client.js";
 import { chooseInvoiceFromTableMenu } from "../src/screens/till-table-order-screen.bill-switcher.test-helpers.js";
 import type { TillCounterScreen } from "../src/screens/till-counter-screen.js";
+import { pastFootChange } from "../src/widgets/early-press.test-helpers.js";
 import type { TillProduct } from "../src/api/menu-api.js";
 import {
   balanceOf,
@@ -193,6 +194,7 @@ export async function openCounterSaleInvoice(
 export async function tenderTap(el: TillApp, selector: string): Promise<void> {
   const tender = counter(el).shadowRoot!.querySelector("till-tender-pay")!;
   await tender.updateComplete;
+  pastFootChange();
   await userEvent.click(tender.shadowRoot!.querySelector<HTMLElement>(selector)!);
   await tender.updateComplete;
 }

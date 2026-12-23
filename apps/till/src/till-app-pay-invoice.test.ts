@@ -66,6 +66,9 @@ import { codeMessage } from "./i18n/codes.js";
 import type { TillApp } from "./till-app.js";
 import type { PartyBill } from "./api/floor-api.js";
 import "./till-app.js";
+import { usePressClock } from "./widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 beforeEach(() => {
   setLocale("en");

@@ -37,6 +37,9 @@ import type { TillApp } from "./till-app.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import "./till-app.js";
 import { setLocale, t } from "./i18n/t.js";
+import { usePressClock } from "./widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 // What the till sends for a full invoice's choice. The screen cases pin the arguments the screens
 // pass to the API client; the last block pins the request bodies the client builds for a bill's

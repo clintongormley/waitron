@@ -25,6 +25,7 @@ import type { Tender } from "../api/payments-api.js";
 import { clockUnusableText, currentLocale, overLimitText, t } from "../i18n/t.js";
 import { tablesTitle } from "../state/floor-today.js";
 import { codeMessage } from "../i18n/codes.js";
+import { ignoreEarlyPress } from "./reason-steps.js";
 import { trackDialog } from "./track-dialog.js";
 import { PHONE_WIDTH } from "./chooser-styles.js";
 import { MediaQueryController } from "@waitron/ui";
@@ -571,6 +572,7 @@ export class TillFindBillDialog extends LitElement {
                 .loading=${this.busy}
                 .disabled=${this.busy}
                 @click=${() => this.#pay()}
+                ${ignoreEarlyPress()}
               >
                 ${this.cardUnanswered && !bill.restoredCards ? t("bill_pay.recheck") : t("bill_pay.amount_pay").replace("{amount}", amount)}</wt-button
               >`

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import {
   cleanupWidgets,
   loadPhoneFont,
@@ -10,6 +10,7 @@ import {
   textRects,
   tokenColour,
 } from "./test-helpers.js";
+import { holdPressClock, pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import "./find-bill-dialog.js";
@@ -43,6 +44,7 @@ async function click(el: TillFindBillDialog, selector: string) {
   await el.updateComplete;
 }
 
+usePressClock();
 beforeEach(() => setLocale("en"));
 afterEach(() => {
   cleanupWidgets();
@@ -620,6 +622,16 @@ describe("the window's one Pay button", () => {
       ]);
     },
   );
+
+  it("at €0.00 sends nothing on a press as soon as Pay is drawn, and pays once on a later one", async () => {
+    holdPressClock();
+    const { el, sent } = await mountTaking(takesBoth, { ...debt, stillOwed: "0.00" });
+    await userEvent.click(payButton(el)!);
+    expect(sent).toEqual([]);
+    pastEarlyPress();
+    await userEvent.click(payButton(el)!);
+    expect(sent.map(({ type }) => type)).toEqual(["find-bill-pay"]);
+  });
 
   it("at €0.00 a device that takes only the reader has no button and says its profile does not allow it", async () => {
     const { el } = await mountTaking({ takesReaderCard: true }, { ...debt, stillOwed: "0.00" });

@@ -35,6 +35,9 @@ import {
   pressPayDish,
   takenOf,
 } from "../test/bill-pay-app.js";
+import { usePressClock } from "./widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 const readerTill = {
   ...till,

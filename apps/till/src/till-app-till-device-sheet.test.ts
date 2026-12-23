@@ -51,6 +51,9 @@ import {
   wholeCard,
 } from "../test/bill-pay-app.js";
 import { takeCash } from "../test/cash-pay.js";
+import { usePressClock } from "./widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 const THIRD_READER = equipmentItem(READER_ID, "Lector 3", { portable: true, provider: "sumup" });
 const tillCapabilities = [

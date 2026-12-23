@@ -1,9 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
 import { render } from "lit";
 import { decimal, formatMoney } from "@waitron/shared";
 import type { BillBalance, BillRefundView } from "../api/payments-api.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { beingPaidNotice, billOrderTotals } from "./bill-money-notice.js";
+import {
+  holdPressClock,
+  pastEarlyPress,
+  usePressClock,
+} from "../widgets/early-press.test-helpers.js";
 import { cardPaymentOf, completedBillRefund, paymentOf } from "../../test/bill-pay-app.js";
 
 const money = (amount: string) => formatMoney(decimal(amount), currentLocale());
@@ -42,6 +48,8 @@ function balance(over: Partial<BillBalance> = {}): BillBalance {
     ...over,
   };
 }
+
+usePressClock();
 
 let host: HTMLDivElement;
 beforeEach(() => {
@@ -140,6 +148,16 @@ describe("bill money notices", () => {
     host.querySelector<HTMLElement>("[data-give-back]")!.click();
     host.querySelector<HTMLElement>("[data-keep-as-tip]")!.click();
     expect(asked).toEqual(["give back 5.00", "keep 5.00 as tip"]);
+  });
+
+  it("keeps no tip on a press as soon as the button is drawn, and keeps it once on a later one", async () => {
+    holdPressClock();
+    const asked = overpaid();
+    await userEvent.click(host.querySelector("[data-keep-as-tip]")!);
+    expect(asked).toEqual([]);
+    pastEarlyPress();
+    await userEvent.click(host.querySelector("[data-keep-as-tip]")!);
+    expect(asked).toEqual(["keep 5.00 as tip"]);
   });
 
   it("offers both actions on a bill paid over its total in cash only", () => {

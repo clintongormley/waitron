@@ -30,6 +30,9 @@ import {
   refundsOn,
   sentCorrective,
 } from "./give-back-dialog.test-helpers.js";
+import { pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
+
+usePressClock();
 
 type Api = ReturnType<typeof fakeGiveBackApi>;
 type Part = GiveBackOutcome["parts"][number];
@@ -1459,6 +1462,7 @@ describe("the result's look", () => {
     const el = await mount(api);
     await vi.waitFor(() => expect(find(el, "[data-choice=finish]")).not.toBeNull());
     find(el, "[data-choice=finish]")!.focus();
+    pastEarlyPress();
     await userEvent.keyboard("{Enter}");
     await shown(el);
     await vi.waitFor(() =>

@@ -11,6 +11,7 @@ import { payNotice, payRefusal, type PayNotice } from "./pay-equipment.js";
 import { quietPay } from "./quiet-pay.js";
 import { footLine } from "./recovery-refusal.js";
 import { mainLast } from "./sideways-foot.js";
+import { ignoreEarlyPress } from "./reason-steps.js";
 
 /** The machine Other card machine opens on: the venue's only one, or the one this device last
  * recorded a card on. */
@@ -226,6 +227,7 @@ export function otherCardPay(view: {
         html`<wt-button
           data-pay-continue
           data-quiet-pay-record
+          ${ignoreEarlyPress()}
           variant=${ready || busy ? "primary" : "secondary"}
           .disabled=${busy || !ready}
           .loading=${busy}

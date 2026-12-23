@@ -21,6 +21,7 @@ import type { BillReaderStopOutcome } from "../api/payments-api.js";
 import type { CollectCardDetail } from "./tender-pay.js";
 import { focusIn } from "./focus-in.js";
 import { mainLast, SidewaysFoot } from "./sideways-foot.js";
+import { ignoreEarlyPress } from "./reason-steps.js";
 
 export type SimulationOutcome = NonNullable<CollectCardDetail["simulationOutcome"]>;
 
@@ -40,7 +41,13 @@ export function secondCardQuestion(
       <wt-button variant="secondary" data-pay-card-ask-back .disabled=${busy} @click=${back}>
         ${t("action.back")}
       </wt-button>
-      <wt-button variant="primary" data-pay-card-ask-take .disabled=${busy} @click=${take}>
+      <wt-button
+        variant="primary"
+        data-pay-card-ask-take
+        ${ignoreEarlyPress()}
+        .disabled=${busy}
+        @click=${take}
+      >
         ${t("bill_pay.card_in_progress_take")}
       </wt-button>
     </div>

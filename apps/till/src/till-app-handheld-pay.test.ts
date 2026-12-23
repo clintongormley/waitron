@@ -98,6 +98,7 @@ import {
   mountApp,
   sent,
 } from "../test/handheld-pay-app.js";
+import { pastEarlyPress } from "./widgets/early-press.test-helpers.js";
 import { spanishGuestName, spanishBeer } from "../test/i18n/till-app-text.js";
 
 describe("till-app: paying a table from a handheld", () => {
@@ -1688,6 +1689,7 @@ describe("payment choices on an issued table bill", () => {
         takesOrders,
       );
       await expect.poll(() => inDialog(el, "[data-quiet-pay-card]")?.disabled).toBe(false);
+      pastEarlyPress();
       await userEvent.click(inDialog(el, "[data-quiet-pay-card]")!);
       await expect
         .poll(() => vi.mocked(api.takeBillPayment).mock.calls)

@@ -162,7 +162,7 @@ export interface GoStepView {
 export function goStep({ facts, mark, button, refusal }: GoStepView): TemplateResult {
   return staticHtml`${facts.map(
     (line) => staticHtml`<p data-sheet-message class="fact" ${mark}>${line}</p>`,
-  )}<div class="go" data-sheet-keep @keydown=${ignoreHeldKey} ${ignoreEarlyPress()}>
+  )}<div class="go" data-sheet-keep ${ignoreEarlyPress()}>
     ${formMessage(refusal)}${button}
   </div>`;
 }
@@ -175,7 +175,9 @@ const PRESS_KEYS = new Set(["Enter", " "]);
  * that one would press it. A press that began early is ignored even when its click lands later, as
  * a held Space's does on release. A press that ends without its click because the pointer was
  * cancelled (a touch that becomes a scroll) or focus left the button (a key let go elsewhere) is
- * forgotten, so a later click with no press of its own counts. */
+ * forgotten, so a later click with no press of its own counts. A new step can also put focus
+ * straight onto its button, so the repeats of an Enter still held from the press before are
+ * cancelled, however long it is held. */
 class IgnoreEarlyPress extends Directive {
   readonly #drawnAt = performance.now();
   #installed = false;
@@ -195,6 +197,8 @@ class IgnoreEarlyPress extends Directive {
     this.#installed = true;
     const early = () => performance.now() - this.#drawnAt < EARLY_PRESS_MS;
     const begin = (event: Event) => {
+      if (event instanceof KeyboardEvent && event.repeat && event.key === "Enter")
+        event.preventDefault();
       if (event instanceof KeyboardEvent && (event.repeat || !PRESS_KEYS.has(event.key))) return;
       this.#earlyPress = early();
     };
@@ -224,12 +228,6 @@ class IgnoreEarlyPress extends Directive {
 }
 
 export const ignoreEarlyPress = directive(IgnoreEarlyPress);
-
-/** A new step can put focus straight onto its button, so a held Enter from the press before would
- * otherwise press it again by auto-repeat. */
-function ignoreHeldKey(event: KeyboardEvent): void {
-  if (event.repeat && event.key === "Enter") event.preventDefault();
-}
 
 export const goStyles = css`
   ${formMessageStyles}

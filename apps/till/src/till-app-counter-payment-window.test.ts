@@ -168,6 +168,8 @@ async function openSetMenuPay({
   const tender = counter().shadowRoot!.querySelector("till-tender-pay")!;
   await userEvent.click(tender.shadowRoot!.querySelector("[data-counter-pay]")!);
   await expect.poll(() => dialog(el)?.balance?.workingOrderId).toBe(id);
+  await flush(el);
+  pastEarlyPress();
   const confirm = page.getByRole("button", { name: t("action.confirm_payment"), exact: true });
   return { api, el, confirm, id, closeZeroBill, receipt };
 }
@@ -1700,6 +1702,7 @@ it.each(["cash", "reader"] as const)(
       await pressCashKeys(tender, ["3", "5"]);
       await pressCashFoot(tender);
     } else {
+      pastEarlyPress();
       await userEvent.click(tender.shadowRoot!.querySelector<HTMLElement>(".pay-card")!);
       const approve = () =>
         tender.shadowRoot!.querySelector<HTMLElement>("[data-demo-reader-captured]");
@@ -4977,6 +4980,7 @@ it.each([
       value: cancelReason.id,
     });
     await flush(el);
+    pastEarlyPress();
     await userEvent.click(dialog.querySelector("[data-refund-continue]")!);
     await expect.poll(refund).toBeNull();
     expect(api.refundBillPayment).toHaveBeenCalledOnce();

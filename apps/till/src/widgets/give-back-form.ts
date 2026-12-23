@@ -15,6 +15,7 @@ import { helpBadge } from "./help-badge.js";
 import { amountEntry } from "./till-amount-entry.js";
 import { refundPayout, refundText, type RefundPayout } from "./refund-payout.js";
 import { reasonPicker, type ReasonPicker } from "./reason-picker.js";
+import { ignoreEarlyPress } from "./reason-steps.js";
 
 export function refundPanel(
   heading: string,
@@ -224,6 +225,7 @@ export function refundMethodActions(
   return html`<wt-form-actions .error=${error}>${recovery}</wt-form-actions>
     <wt-button
       data-submit
+      ${ignoreEarlyPress()}
       .variant=${ready ? "primary" : "secondary"}
       .loading=${busy}
       .disabled=${busy || disabled}

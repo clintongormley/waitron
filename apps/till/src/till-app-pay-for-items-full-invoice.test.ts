@@ -38,6 +38,9 @@ import type { TillApi } from "./api/client.js";
 import type { PartyBill } from "./api/floor-api.js";
 import type { ItemPaymentResult } from "./api/item-payment-types.js";
 import type { CapabilityFlag } from "./layout.js";
+import { usePressClock } from "./widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 beforeEach(() => {
   setLocale("en");

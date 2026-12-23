@@ -1,4 +1,5 @@
 import { css, html, nothing, unsafeCSS, type LitElement, type TemplateResult } from "lit";
+import { keyed } from "lit/directives/keyed.js";
 import { MediaQueryController, registerIcons, visuallyHiddenStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-amount-block.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
@@ -16,6 +17,7 @@ import { PanelKeysFit } from "./compact-keys.js";
 import { helpBadge } from "./help-badge.js";
 import { refusalText, type PayRefusal } from "./pay-refusal.js";
 import { footLine, recoveryLink } from "./recovery-refusal.js";
+import { ignoreEarlyPress } from "./reason-steps.js";
 
 registerIcons({
   "pay-card": "M2 3h12v10H2V3zm1.5 1.5v2h9v-2h-9zm0 3.5v3.5h9V8h-9z",
@@ -350,7 +352,12 @@ export function quietZeroPay(
           : refusalText(refusal, { checkTime: checkTimeOffered, billPayment: true }),
         recoveryLink(refusal),
       )}
-      <wt-button variant="primary" .loading=${busy} .disabled=${busy} @click=${() => void confirm()}
+      <wt-button
+        variant="primary"
+        .loading=${busy}
+        .disabled=${busy}
+        @click=${() => void confirm()}
+        ${ignoreEarlyPress()}
         >${t("action.confirm_payment")}</wt-button
       >
     </wt-foot-button-bar>`,
@@ -403,20 +410,24 @@ export function quietTenderActions(
   const main = html`${
     card === undefined
       ? nothing
-      : html`<wt-button
-          data-quiet-pay-card
-          variant="primary"
-          .loading=${busy}
-          .disabled=${busy || card.disabled === true}
-          @click=${card.run}
-          >${card.checkAgain ? nothing : cardIcon}${
-            card.retry
-              ? t("bill_pay.retry")
-              : card.checkAgain
-                ? t("bill_pay.recheck")
-                : fill(t("bill_pay.charge_on_reader"), { amount })
-          }</wt-button
-        >`
+      : keyed(
+          card.checkAgain === true,
+          html`<wt-button
+            data-quiet-pay-card
+            variant="primary"
+            ${ignoreEarlyPress()}
+            .loading=${busy}
+            .disabled=${busy || card.disabled === true}
+            @click=${card.run}
+            >${card.checkAgain ? nothing : cardIcon}${
+              card.retry
+                ? t("bill_pay.retry")
+                : card.checkAgain
+                  ? t("bill_pay.recheck")
+                  : fill(t("bill_pay.charge_on_reader"), { amount })
+            }</wt-button
+          >`,
+        )
   }${manual?.primary ? manualButton : nothing}`;
   const cashButton =
     cash === undefined

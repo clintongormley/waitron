@@ -8,6 +8,9 @@ import type { OrderFlow } from "../api/orders-api.js";
 import { sellingValuesOf, type TillProduct } from "../api/menu-api.js";
 import { page, userEvent } from "vitest/browser";
 import { cashFoot, cashScreen, pressCashFoot, pressCashKeys } from "../../test/cash-pay.js";
+import { pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
+
+usePressClock();
 
 const coffee: TillProduct = {
   id: "coffee",
@@ -2143,6 +2146,7 @@ describe("A803 table pay", () => {
       expect(button.hasAttribute("unavailable")).toBe(true);
       expect(button.hasAttribute("disabled")).toBe(false);
 
+      pastEarlyPress();
       await userEvent.click(button);
       await el.updateComplete;
 
@@ -2217,6 +2221,7 @@ describe("A803 table pay", () => {
         expect(button.hasAttribute("unavailable")).toBe(true);
         expect(button.hasAttribute("disabled")).toBe(false);
 
+        pastEarlyPress();
         await userEvent.click(button);
         await el.updateComplete;
 
@@ -2257,6 +2262,7 @@ describe("A803 table pay", () => {
     expect(confirm.getAttribute("variant")).toBe("primary");
     expect(confirm.hasAttribute("unavailable")).toBe(true);
     expect(confirm.hasAttribute("disabled")).toBe(false);
+    pastEarlyPress();
     await userEvent.click(confirm);
     await el.updateComplete;
 
@@ -2269,6 +2275,7 @@ describe("A803 table pay", () => {
     await el.updateComplete;
     expect(query(el, ".confirm")!.getAttribute("variant")).toBe("primary");
     expect(query(el, ".confirm")!.hasAttribute("unavailable")).toBe(false);
+    pastEarlyPress();
     await userEvent.click(query(el, ".confirm")!);
     expect(confirmed).toHaveBeenCalledOnce();
     expect((confirmed.mock.calls[0]![0] as CustomEvent).detail).toMatchObject({
@@ -2295,6 +2302,7 @@ describe("A803 table pay", () => {
     expect(foot.getAttribute("variant")).toBe("primary");
     expect(foot.hasAttribute("unavailable")).toBe(true);
     expect(foot.hasAttribute("disabled")).toBe(false);
+    pastEarlyPress();
     await userEvent.click(foot);
     await el.updateComplete;
 
@@ -2305,6 +2313,7 @@ describe("A803 table pay", () => {
     el.payQuiet = false;
     await el.updateComplete;
     expect(cashFoot(el).hasAttribute("unavailable")).toBe(false);
+    pastEarlyPress();
     await userEvent.click(cashFoot(el));
     expect(confirmed).toHaveBeenCalledOnce();
     expect((confirmed.mock.calls[0]![0] as CustomEvent).detail).toEqual({
@@ -2331,6 +2340,7 @@ describe("A803 table pay", () => {
     expect(retry.getAttribute("variant")).toBe("primary");
     expect(retry.hasAttribute("unavailable")).toBe(true);
     expect(retry.hasAttribute("disabled")).toBe(false);
+    pastEarlyPress();
     await userEvent.click(retry);
     await el.updateComplete;
 
@@ -2344,6 +2354,7 @@ describe("A803 table pay", () => {
     expect(query(el, ".retry")!.hasAttribute("unavailable")).toBe(false);
     const collected = vi.fn();
     el.addEventListener("collect-card", collected);
+    pastEarlyPress();
     await userEvent.click(query(el, ".retry")!);
     await el.updateComplete;
     expect(collected).not.toHaveBeenCalled();
@@ -2661,6 +2672,7 @@ describe("Counter card tip on the till keypad", () => {
       t("bill_pay.tip_invalid"),
     );
     expect((query(el, ".pay-card") as HTMLElement & { disabled: boolean }).disabled).toBe(true);
+    pastEarlyPress();
     await userEvent.keyboard("{Enter}");
     await el.updateComplete;
     expect(sent).toEqual([]);
@@ -2713,6 +2725,7 @@ describe("Counter card tip on the till keypad", () => {
     const sent: unknown[] = [];
     el.addEventListener("collect-card", (event) => sent.push((event as CustomEvent).detail));
     await type(el, "1");
+    pastEarlyPress();
     await userEvent.keyboard("{Enter}");
     await el.updateComplete;
     expect(sent).toEqual([]);
@@ -2725,6 +2738,7 @@ describe("Counter card tip on the till keypad", () => {
     click(el, ".pay-card");
     await el.updateComplete;
     expect(query(el, ".confirm")).not.toBeNull();
+    pastEarlyPress();
     await userEvent.keyboard("{Enter}");
     await el.updateComplete;
     expect(sent).toEqual([]);

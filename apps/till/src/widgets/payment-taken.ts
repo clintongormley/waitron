@@ -6,6 +6,7 @@ import { settledTaken, takenPayment, type PaidItems } from "../state/items-paid.
 import type { TillBillPayDialog } from "./bill-pay-dialog.js";
 import type { StringKey } from "../i18n/strings.js";
 import { paymentSlipButton, type PaymentSlipAction, type SheetView } from "./pay-equipment.js";
+import { ignoreEarlyPress } from "./reason-steps.js";
 
 /** What a refund just did: the amount given back, how, and whether it was keyed on a separate card
  * terminal; a card refund may still be waiting for its provider, or have failed. */
@@ -168,6 +169,7 @@ export function pendingCheck(
     class=${buttonClass ?? nothing}
     ?data-check-pending=${action === "check"}
     ?data-count-paid=${action === "count-paid"}
+    ${action === "count-paid" ? ignoreEarlyPress() : nothing}
     .disabled=${busy}
     @click=${runPendingCheck(check)}
     >${t(action === "check" ? "bill_pay.recheck" : "bill_pay.count_paid")}</wt-button

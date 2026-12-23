@@ -840,6 +840,7 @@ export async function readyBillCharge(el: TillApp): Promise<HTMLElementTagNameMa
       "[data-quiet-pay-card]",
     );
   await expect.poll(() => charge()?.disabled).toBe(false);
+  pastFootChange();
   return charge()!;
 }
 
