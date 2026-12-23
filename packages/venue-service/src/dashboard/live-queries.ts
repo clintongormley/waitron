@@ -149,8 +149,9 @@ export const QUERY_DEPENDENCIES = {
     "settings.venue",
     "day_cutover_changes",
   ],
-  "menu-period-usage": ["menu_periods", "departments", "menus"],
+  "menu-period-usage": ["settings.collection", "menu_periods", "departments", "menus"],
   "opening-hours": [
+    "settings.collection",
     "menu_periods",
     "departments",
     "menus",

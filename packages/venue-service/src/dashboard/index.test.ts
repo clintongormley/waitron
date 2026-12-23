@@ -498,7 +498,13 @@ describe("menu period usage", () => {
   const read = {
     ...model,
     departments: [
-      restaurant,
+      {
+        ...restaurant,
+        periods: [
+          restaurant.periods[0]!,
+          { ...restaurant.periods[1]!, onlineMenu: { menuId: null } },
+        ],
+      },
       {
         ...bar,
         periods: [
@@ -514,10 +520,14 @@ describe("menu period usage", () => {
     ],
   };
 
-  it.each([true, false])(
-    "lists active departments and disambiguates their names (edit: %s)",
-    async (canEdit) => {
-      const request = vi.fn().mockResolvedValue(read);
+  it.each([
+    [true, true],
+    [false, true],
+    [true, false],
+  ] as const)(
+    "lists active departments and disambiguates their names (edit: %s, collection: %s)",
+    async (canEdit, collectionAvailable) => {
+      const request = vi.fn().mockResolvedValue({ ...read, collectionAvailable });
       const publish = vi.fn();
       const stop = VENUE_SERVICE_DASHBOARD.menuPeriodUsage
         ?.create({ request }, canEdit)
@@ -530,6 +540,7 @@ describe("menu period usage", () => {
               periodId: "p1",
               label: "Restaurant: Lunch",
               menuId: "m1",
+              ...(collectionAvailable ? { onlineMenuId: "m1" } : {}),
               staffMenuIds: [],
               ...(canEdit ? { href: "/periods/period/p1" } : {}),
             },
@@ -544,7 +555,7 @@ describe("menu period usage", () => {
               periodId: "q1",
               label: "Bar: Lunch",
               menuId: "m1",
-              onlineMenuId: "pickup",
+              ...(collectionAvailable ? { onlineMenuId: "pickup" } : {}),
               staffMenuIds: ["evening"],
               ...(canEdit ? { href: "/periods/period/q1" } : {}),
             },
