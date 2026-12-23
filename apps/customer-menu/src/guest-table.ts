@@ -138,7 +138,7 @@ export function tableHeading(
       ${
         !bill || choosing
           ? html`<h2>${text.whichBill}</h2>
-              ${table.bills.map((item) => html`<wt-choice-tile size="row" .selected=${item.billId === bill?.billId} .label=${billLabel(item)} data-bill-id=${item.billId}>${item.name ? html`<span slot="detail">${item.name}</span>` : nothing}</wt-choice-tile>`)}`
+              ${table.bills.map((item) => html`<wt-choice-tile size="row" ?chevron=${!bill} check-position=${bill ? "end" : "none"} .selected=${item.billId === bill?.billId} .label=${billLabel(item)} data-bill-id=${item.billId}>${item.name ? html`<span slot="detail">${item.name}</span>` : nothing}</wt-choice-tile>`)}`
           : nothing
       }
     </div>`;

@@ -16,9 +16,11 @@ import {
   grossOf,
   sumDecimals,
   resolveSnapshotText,
+  newCustomerPresentation,
+  newCustomerText,
 } from "@waitron/shared";
 import { readBillLines, type TabLine } from "./stored-order-lines.js";
-import { readBillSetMenus } from "./set-menu-bill.js";
+import { readBillsSetMenus } from "./set-menu-bill.js";
 import { SCREEN_DARK_MS, stationScreenSightings } from "./station-outputs-down.js";
 import { asksNoNewAnswer } from "./modifier-selection.js";
 import { offerModifiers } from "./working-order-pricing.js";
@@ -146,11 +148,18 @@ async function guestCourses(
   language?: string,
   phoneId?: string,
 ) {
-  const { locale: fallback, invoiceLocales } = await readReceiptLanguage(tx);
-  const locale = matchLocale(parseAcceptLanguage(language), invoiceLocales, fallback);
-  const lines = await readBillLines(tx, billId, locale, phoneId, "guest");
+  const { locale: fallback } = await readReceiptLanguage(tx);
+  const languages = await readContentLanguages(tx, fallback);
+  const locale = matchLocale(
+    parseAcceptLanguage(language),
+    languages.languages,
+    languages.defaultLanguage,
+  );
+  const lines = await readBillLines(tx, billId, locale, phoneId, languages.defaultLanguage);
   if (!lines.length) return { courses: [], setMenus: [], discount: "0.00" };
-  const sets = await readBillSetMenus(tx, billId);
+  const { setMenus: sets, setMenuCopies } = (await readBillsSetMenus(tx, [billId], "recorded")).get(
+    billId,
+  )!;
   const byId = new Map(lines.map((line) => [line.id, line]));
   const setFor = new Map(sets.dishes.map((d) => [d.lineId, d.setMenuLineId]));
   const menuIds = new Set(sets.setMenus.map((m) => m.lineId));
@@ -174,9 +183,14 @@ async function guestCourses(
       net.get(line.id) ??
         decimalToCents(grossOf(line.unitPriceGross, line.quantity, line.priceQuantity)),
     );
-  const setMenus = sets.setMenus.map(({ lineId: id }) => {
+  const setMenus = sets.setMenus.map(({ lineId: id, copyId }) => {
     const line = byId.get(id)!;
-    return { id, name: line.customerName, price: price(line) };
+    const copy = setMenuCopies.find((c) => c.key === copyId)!;
+    return {
+      id,
+      name: newCustomerText(copy.terms.names, line.customerName, locale, languages),
+      price: price(line),
+    };
   });
   const seen = await stationScreenSightings(tx);
   const darkBefore = new Date(now.getTime() - SCREEN_DARK_MS).toISOString();
@@ -206,15 +220,13 @@ async function guestCourses(
     })
     .filter((line) => line.shownQuantity > 0)
     .sort((a, b) => (a.course?.displayOrder ?? 0) - (b.course?.displayOrder ?? 0));
-  const menuItemIds = dishes.flatMap((line) =>
-    line.menuItemId && line.optionSnapshots?.length ? [line.menuItemId] : [],
-  );
+  const menuItemIds = dishes.flatMap((line) => (line.menuItemId ? [line.menuItemId] : []));
   const offers = menuItemIds.length
     ? (await VENUE_SERVICE.listZoneOffers(tx, zoneId, { menuItemIds, withDefault: false })).offers
     : [];
-  const languages = offers.length ? await readContentLanguages(tx, locale) : null;
+  const byItem = new Map(offers.map((offer) => [offer.id, offer]));
   const lists = new Map(
-    offers.map((offer) => [offer.id, offerModifiers(offer, languages!).options]),
+    offers.map((offer) => [offer.id, offerModifiers(offer, languages).options]),
   );
   const groups = [...groupBy(dishes, (l) => l.courseId).values()];
   const courses = groups.map((group, i) => ({
@@ -225,9 +237,38 @@ async function guestCourses(
       : null,
     dishes: group.map((line) => {
       const { children, amount, setMenu, shownQuantity, cancelledQuantity } = line;
-      const choices = (line.optionSnapshots ?? []).map((o) =>
-        resolveSnapshotText(o.labelCustomerName ?? o.labelName, locale, locale),
-      );
+      const offer = line.menuItemId ? byItem.get(line.menuItemId) : undefined;
+      const variant = offer?.variants.find((v) => v.id === line.productId);
+      const name =
+        offer && (line.parentProductId ? variant : offer.productId === line.productId)
+          ? newCustomerPresentation(
+              {
+                ...offer,
+                variantName: variant?.name ?? null,
+                variantCustomerName: variant?.customerName ?? null,
+                variantKitchenName: variant?.kitchenName ?? null,
+              },
+              locale,
+              languages,
+            )
+          : line.customerName;
+      const options = offer ? lists.get(offer.id)! : [];
+      const choices = (line.optionSnapshots ?? []).map((o) => {
+        const list = options.find((l) => l.id === o.listId);
+        const label = list?.labels.find((candidate) =>
+          asksNoNewAnswer([list], [{ listId: list.id, labelId: candidate.id }], [o]),
+        );
+        const saved = resolveSnapshotText(o.labelCustomerName ?? o.labelName, locale, fallback);
+        return newCustomerText(label?.customerName ?? null, saved, locale, languages);
+      });
+      for (const child of children) {
+        const list = offer?.offeredModifiers.find((l) => l.id === child.listId);
+        const item =
+          list?.kind === "extras" && list.items.find((i) => i.productId === child.productId);
+        choices.push(
+          item ? newCustomerPresentation(item.presentation, locale, languages) : child.customerName,
+        );
+      }
       const state = line.servedAt
         ? "served"
         : line.waitsInHeldGroup
@@ -239,8 +280,8 @@ async function guestCourses(
               : "sent";
       return {
         lineId: line.id,
-        name: line.customerName,
-        choices: [...choices, ...children.map((c) => c.customerName)],
+        name,
+        choices,
         quantity: shownQuantity,
         ...(line.unitName && { unit: resolveSnapshotText(line.unitName, locale, fallback) }),
         cancelledQuantity,
@@ -254,7 +295,7 @@ async function guestCourses(
         setMenu,
         menuItemId: line.menuItemId,
         variantId: line.parentProductId ? line.productId : null,
-        options: (line.menuItemId ? (lists.get(line.menuItemId) ?? []) : []).flatMap((list) => {
+        options: options.flatMap((list) => {
           const label = list.labels.find(
             (candidate) =>
               candidate.available &&

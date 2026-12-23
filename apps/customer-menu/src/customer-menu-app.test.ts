@@ -1050,6 +1050,9 @@ it("chooses by number and name, reopens from the table and follows a moved bill 
   expect(page.getByRole("button", { name: /Patio/ }).query()).toBeNull();
   expect(reads).toEqual(["/_order/api/table"]);
   await expect.element(page.getByText("Bill 2")).toBeVisible();
+  const firstChoice = page.getByRole("button", { name: /Sam/ }).element();
+  expect(firstChoice).not.toHaveAttribute("aria-pressed");
+  expect(firstChoice.querySelector('[part="chevron"]')).not.toBeNull();
   await page.getByText("Sam", { exact: true }).click();
   await expect.poll(() => reads.at(-1)).toBe("/_order/api/table/b");
   await vi.advanceTimersByTimeAsync(10000);

@@ -508,7 +508,7 @@ export async function readBillLines(
   tabId: string,
   namesLocale: string,
   phoneId?: string,
-  courseNames: "staff" | "guest" = "staff",
+  guestDefaultLanguage?: string,
 ): Promise<TabLine[]> {
   const rows = await tx
     .select({
@@ -585,11 +585,11 @@ export async function readBillLines(
   );
   return rows.map((row) => {
     const course =
-      row.course && courseNames === "guest"
+      row.course && guestDefaultLanguage
         ? {
             ...row.course,
             name:
-              resolveContentText(row.courseNames ?? {}, namesLocale, namesLocale) ||
+              resolveContentText(row.courseNames ?? {}, namesLocale, guestDefaultLanguage) ||
               row.course.name,
           }
         : row.course;

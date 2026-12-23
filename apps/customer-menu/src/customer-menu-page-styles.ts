@@ -264,7 +264,6 @@ export const customerMenuPageStyles = [
       display: grid;
       justify-items: end;
       gap: var(--wt-space-1);
-      max-inline-size: 15ch;
     }
     wt-tabs {
       margin-block-start: var(--wt-space-3);
