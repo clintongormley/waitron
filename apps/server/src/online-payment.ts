@@ -55,6 +55,19 @@ type OnlinePayment = {
   receiptEmail: string;
 };
 
+function matchingPayment(
+  previous: Awaited<ReturnType<typeof findSubmission>>,
+  workingOrderId: string,
+  print: string,
+) {
+  const row = previous.payment;
+  return row?.source === "customer" &&
+    row.workingOrderId === workingOrderId &&
+    row.fingerprint === print
+    ? row
+    : undefined;
+}
+
 export async function reserveOnlinePayment(
   deps: BillPaymentDeps,
   cfg: TradingContext,
@@ -72,14 +85,8 @@ export async function reserveOnlinePayment(
       const print = fingerprint({ applied, tip, receiptEmail });
       const previous = await findSubmission(tx, workingOrderId, submissionId);
       if (previous.payment || previous.refund) {
-        const row = previous.payment;
-        if (
-          !row ||
-          row.source !== "customer" ||
-          row.workingOrderId !== workingOrderId ||
-          row.fingerprint !== print
-        )
-          throw new AppError("submission.id_reused", { submissionId });
+        const row = matchingPayment(previous, workingOrderId, print);
+        if (!row) throw new AppError("submission.id_reused", { submissionId });
         const [saved] = await tx
           .select({ paymentRef: payments.paymentRef })
           .from(payments)
@@ -421,41 +428,31 @@ export function collectionPaymentWriter(
         )
         .limit(1);
     const savedOnly = order.expired || order.copied;
-    if (savedOnly) {
-      const previous = start
-        ? (await findSubmission(deps.db, workingOrderId, press.submissionId)).payment
-        : null;
-      if (!previous) {
-        if (order.expired) return { status: 410, error: { code: "order.closed", params: {} } };
-        if (start) return { status: 409, error: { code: "copied_bill.unanswered", params: {} } };
-      } else if (
-        start &&
-        (previous.source !== "customer" ||
-          previous.workingOrderId !== workingOrderId ||
-          previous.fingerprint !==
-            fingerprint({ applied: decimal(press.expectedTotal), tip: decimal("0"), receiptEmail }))
-      ) {
-        return { status: 409, error: { code: "submission.id_reused", params: {} } };
-      }
-    }
+    if (!start && order.expired)
+      return { status: 410, error: { code: "order.closed", params: {} } };
     let result;
     try {
-      result =
-        start && !savedOnly
-          ? await startOnlinePayment(
-              deps,
-              deps.cfg,
-              {
-                workingOrderId,
-                receiptEmail,
-                submissionId: press.submissionId,
-                applied: decimal(press.expectedTotal),
-                tip: decimal("0"),
-              },
-              provider,
-              origin,
-            )
-          : undefined;
+      if (start) {
+        const request = {
+          workingOrderId,
+          receiptEmail,
+          submissionId: press.submissionId,
+          applied: decimal(press.expectedTotal),
+          tip: decimal("0"),
+        };
+        if (savedOnly) {
+          const previous = await findSubmission(deps.db, workingOrderId, press.submissionId);
+          if (!previous.payment && !previous.refund) {
+            if (order.expired) return { status: 410, error: { code: "order.closed", params: {} } };
+            return { status: 409, error: { code: "copied_bill.unanswered", params: {} } };
+          }
+          const { applied, tip } = request;
+          if (
+            !matchingPayment(previous, workingOrderId, fingerprint({ applied, tip, receiptEmail }))
+          )
+            return { status: 409, error: { code: "submission.id_reused", params: {} } };
+        } else result = await startOnlinePayment(deps, deps.cfg, request, provider, origin);
+      }
     } catch (error) {
       if (!(error instanceof AppError)) throw error;
       if (hasCode(error, "bill.allocation_changed")) {

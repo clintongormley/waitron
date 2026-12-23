@@ -1876,7 +1876,12 @@ it("checks SumUp on return and serves the saved answer without polling SumUp aga
     expect(lookup).toHaveBeenCalledTimes(2);
   } finally {
     release();
+    await app.request("/_order/back/" + paymentRef);
   }
+  deps.admission.requireRestart();
+  expect(await collectionPaymentReturn(service, provider)(paymentRef)).toMatchObject({
+    state: "waiting",
+  });
 });
 
 it("answers a copied Pay from storage and refuses a fresh press without retry", async () => {
@@ -1897,8 +1902,11 @@ it("answers a copied Pay from storage and refuses a fresh press without retry", 
     ring,
     { provider: "sumup", initiate, lookup, cancel: vi.fn() },
   );
-  const pay = (submissionId: string) =>
-    write(key, { submissionId, expectedTotal: "25.00" }, "https://example.org");
+  const pay = (submissionId: string, expectedTotal = "25.00") =>
+    write(key, { submissionId, expectedTotal }, "https://example.org");
+  expect(await pay(request.submissionId, "26.00")).toMatchObject({
+    error: { code: "submission.id_reused" },
+  });
   expect(await pay(request.submissionId)).toMatchObject({
     payment: { paymentId: paymentRef, payUrl: null },
   });
@@ -1926,6 +1934,8 @@ it("returns a definite refusal when email is unavailable or the bill has been pl
     status: 409,
     error: { code: "invoice_delivery.email_unavailable", params: {} },
   });
+  await seedCashWithTip(venue.db, workingOrderId, venue.operatorId);
+  expect(await pay()).toMatchObject({ status: 409, error: { code: "bill.payments_received" } });
   await inTx(venue, (tx) =>
     tx.update(workingOrders).set({ status: "placed" }).where(eq(workingOrders.id, workingOrderId)),
   );
