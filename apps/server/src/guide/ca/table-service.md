@@ -1175,7 +1175,7 @@ una caixa de pantalla ampla. La caixa obre un compte buit per a la tanda.
 Si encara no s’ha cobrat tot o queden plats per enviar, al peu hi ha **Cobra** i **Envia**. **Envia** és gris si no tens res per enviar.
 **Cobra** mostra el que queda per pagar d’aquest compte,
 inclosos els plats encara pendents d’enviar i descomptant els pagaments amb targeta que encara esperen resposta. Si no tens **Cobra pagaments**, l’import apareix a **Per pagar** en lloc de
-**Cobra**. Si més d’un compte té encara un import per pagar, cerca **Pendent de pagar en aquesta taula**. Inclou
+**Cobra**. Si més d’un compte encara té un import per pagar, cerca **Pendent de pagar en aquesta taula**. Inclou
 els plats que no has enviat de tots els comptes de la taula i descompta els pagaments amb targeta
 que encara esperen resposta. Si la comanda té botons, el saldo es queda
 damunt dels botons quan et desplaces. Obre **Cobra** per triar una llengua per al tiquet o una factura completa. Per introduir

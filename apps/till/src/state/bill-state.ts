@@ -175,8 +175,8 @@ export function amountToPay(outstanding: string): string {
     : outstanding;
 }
 
-/** What `bill` leaves to pay beside the money its waiting cards hold, never below zero. It counts
- * the saved unsent dishes the box sent an `unsentAmount` for. */
+/** What `bill` leaves to pay beside the money its waiting cards hold, never below zero, its
+ * `unsentAmount` counted when it carries one. */
 export function leftToPay(
   bill: Pick<PartyBill, "outstanding" | "stillOwed" | "unsentAmount" | "reserved">,
 ): string {

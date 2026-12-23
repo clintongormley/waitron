@@ -131,7 +131,7 @@ const opened = (opening: string, row: SentRow, unfolded: boolean, lands?: string
  * Which sent row is open in place, one at a time. A serve can join a portion to another row and
  * change which line a row starts with, so the open row is followed (`followRow`) by its portions as
  * it stood when opened or last served from. It closes when the bill or party changes, no row
- * qualifies, or once nothing is left to serve (`servedOut`). An open portion of an unfolded row
+ * qualifies, or once the last of it is served (`servedOut`). An open portion of an unfolded row
  * follows `keep`'s rules instead, and also closes once it is not drawn, as when its row folds.
  */
 export class OpenSentRow {
@@ -169,7 +169,7 @@ export class OpenSentRow {
 
   /** Follows the open row into `rows`, drawn under `opening`, or closes it. An open portion stays
    * open while `portions` holds it; one its serve marked served is followed only so that
-   * `servedOut` can close it. */
+   * `servedOut` can tell. */
   keep(
     opening: string,
     rows: readonly SentRow[],

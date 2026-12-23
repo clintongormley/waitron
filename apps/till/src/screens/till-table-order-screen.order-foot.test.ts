@@ -640,10 +640,10 @@ describe("the order foot's Pay", () => {
         bills: [{ ...footerBill, hasPayments: true, outstanding: "0.00", overpaid: "5.00" }],
         billBalance: {
           ...footerBalance,
-          received: "5.00",
-          reserved: "10.00",
-          outstanding: "-5.00",
-          overpaid: "5.00",
+          received: "15.00",
+          reserved: "4.00",
+          outstanding: "-9.00",
+          overpaid: "9.00",
         },
       });
       expect(heading(el)).toBe("Bill 1 · €5.00 overpaid");
