@@ -1159,13 +1159,14 @@ de prezos, toca o prato para escoller unha variante e ver o seu prezo.
 
 ## Buscar pratos na carta {#till-menu}
 
-Se alguén che pide un café antes de abrir, toca **Continúa igualmente** no aviso de peche.
-Escolle a carta e comproba o prezo antes de engadir o café. A excepción só vale para este pedido.
-
 Se non hai carta dispoñible, o punto de venda indícache o motivo. Se o departamento
 está pechado e volve abrir hoxe, verás a que hora. Se podes entrar no panel e cambiar
 o horario, **Horario de apertura** ábreo noutra lapela. Se non hai ningunha carta
 publicada e podes xestionar as cartas no panel, verás **Cartas**.
+
+Se alguén che pide un café antes de abrir, toca **Continúa igualmente** no aviso de peche.
+Ábrese a carta principal do seguinte servizo. Comproba o prezo antes de engadir o café. A
+excepción dura ata que envíes ou cobres o pedido. Nunha mesa, tamén remata se saes dela.
 
 Escribe o nome dun prato en **Busca na carta** para atopalo na carta da pantalla e nas demais
 cartas dispoñibles agora. Se non atopas ningún produto, cambia a busca ou bórraa para volver a onde estabas.

@@ -1091,13 +1091,14 @@ nombre de un plato, toca el plato para elegir una variante y ver su precio.
 
 ## Buscar platos en la carta {#till-menu}
 
-Si alguien te pide un café antes de abrir, pulsa **Continuar de todos modos** en el aviso de cierre.
-Elige la carta y comprueba el precio antes de añadir el café. La excepción solo vale para este pedido.
-
 Si no hay carta disponible, el punto de venta te indica el motivo. Si el departamento
 está cerrado y abre de nuevo hoy, verás a qué hora. Si puedes entrar en el panel y cambiar
 el horario, **Horario de apertura** lo abre en otra pestaña. Si no hay ninguna carta
 publicada y puedes gestionar las cartas en el panel, verás **Cartas**.
+
+Si alguien te pide un café antes de abrir, pulsa **Continuar de todos modos** en el aviso de cierre.
+Se abre la carta principal del próximo servicio. Comprueba el precio antes de añadir el café. La
+excepción dura hasta que envíes o cobres el pedido. En una mesa, también termina si sales de ella.
 
 Escribe el nombre de un plato en **Buscar en la carta** para encontrarlo en la carta en pantalla y
 en las demás cartas disponibles ahora. Si ningún producto coincide, cambia la búsqueda o bórrala

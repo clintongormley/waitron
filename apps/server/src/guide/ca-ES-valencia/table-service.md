@@ -1087,13 +1087,14 @@ d’un plat, toca el plat per a triar una variant i vore’n el preu.
 
 ## Busca plats en la carta {#till-menu}
 
-Si algú et demana un café abans d’obrir, toca **Continua igualment** en l’avís de tancament.
-Tria la carta i comprova el preu abans d’afegir el café. L’excepció només val per a esta comanda.
-
 Si no hi ha cap carta disponible, el punt de venda t’indica el motiu. Si el departament
 està tancat i torna a obrir hui, veuràs a quina hora. Si pots entrar al tauler i canviar
 l’horari, **Horari d’obertura** l’obri en una altra pestanya. Si no hi ha cap carta
 publicada i pots gestionar les cartes al tauler, veuràs **Cartes**.
+
+Si algú et demana un café abans d’obrir, toca **Continua igualment** en l’avís de tancament.
+S’obri la carta principal del servei següent. Comprova el preu abans d’afegir el café. L’excepció
+dura fins que envies o cobres la comanda. En una taula, també s’acaba si n’ixes.
 
 Escriu el nom d’un plat en **Busca en la carta** per a trobar-lo en la carta de la pantalla i en les
 altres cartes actives ara. Si cap producte coincidix, canvia la busca o esborra-la per a tornar on

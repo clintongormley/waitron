@@ -101,6 +101,11 @@ export function zoneClosed(service: MenuState["service"] | null, zoneName = "") 
 export const menuReasonStyles = [
   emptyReadMessageStyles,
   css`
+    .menu-reason wt-button + wt-button {
+      display: flex;
+      width: fit-content;
+      margin: var(--wt-space-2) auto 0;
+    }
     .menu-reason wt-icon {
       color: var(--wt-color-text-muted);
     }
@@ -142,6 +147,21 @@ function editorLink(service: MenuState["service"], editor?: MenuEditor) {
   </wt-button>`;
 }
 
+function continueFromNotice(event: Event, proceed: () => void) {
+  const root = (event.currentTarget as HTMLElement).getRootNode();
+  proceed();
+  if (!(root instanceof ShadowRoot)) return;
+  // The phone Counter moves focus to the sheet itself.
+  setTimeout(() => {
+    if (
+      root.host.localName === "till-counter-screen" &&
+      root.activeElement?.matches("[data-menu-sheet]")
+    )
+      return;
+    root.querySelector("till-menu-switcher")?.shadowRoot?.querySelector("wt-row-actions")?.focus();
+  });
+}
+
 export function menuReason(
   service: MenuState["service"] | null,
   department: string,
@@ -158,7 +178,9 @@ export function menuReason(
     message = fill(t("menu.zone_closed"), { zone: service.closedZoneName ?? zone });
   else if (!service.open && department) {
     if (continueOrder && service.closedOrder?.menuIds.length)
-      action = html`<wt-button variant="secondary" @click=${continueOrder}
+      action = html`<wt-button
+        variant="secondary"
+        @click=${(event: Event) => continueFromNotice(event, continueOrder)}
         >${t("service.continue_anyway")}</wt-button
       >`;
     message = time

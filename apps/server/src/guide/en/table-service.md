@@ -1031,8 +1031,8 @@ removes them. **Cancel** stops choosing. In a zone with **Pay before sending** o
 shows only the bin at the foot; untick it to see **Pay and send** again.
 
 Tap the menu's name at the top of the menu to see which period is on now and which comes next, and
-to switch menus. After **Continue anyway**, look for the next service’s menus. If there’s
-no more service today, look for the most recent service’s menus.
+to switch menus. After **Continue anyway**, the list shows the next service’s menus. If there’s
+no more service today, it shows the most recent service’s menus.
 
 If you already took an order at a table or the Counter during a period that has ended,
 its menus stay listed, such as "Lunch, until
@@ -1044,13 +1044,14 @@ name, tap the dish to choose a variant and see its price.
 
 ## Find dishes on the menu {#till-menu}
 
-If someone asks for a coffee before you open, tap **Continue anyway** in the closed notice.
-Choose the menu and check the price before adding the coffee. This applies to one order only.
-
 If no menu is available, the till tells you why. When the department is closed, you see
 when it opens next if another service starts today. If you can sign in to Dashboard and
 change the hours, **Opening hours** opens them in a new tab. If no menu is published
 and you can manage menus in Dashboard, you see **Menus** instead.
+
+If someone asks for a coffee before you open, tap **Continue anyway** in the closed notice.
+The next service’s main menu opens. Check the price before adding the coffee. This lasts until you
+send or pay for the order. At a table, it also ends when you leave the table.
 
 Type a dish's name in **Search the menu** to find it in the menu on screen and in the other menus
 on now. If no products match, change your search or clear it to go back to where you were.

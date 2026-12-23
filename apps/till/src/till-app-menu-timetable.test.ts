@@ -1022,7 +1022,42 @@ describe("period service at the counter", () => {
     },
   );
 
+  it("rechecks the unsent Counter dish after signing back in and continuing", async () => {
+    const read = async () => ({
+      ...BAR_OFFERS,
+      defaultMenuId: null,
+      service: {
+        ...BAR_OFFERS.service,
+        open: false,
+        periodOccurrenceKey: null,
+        closedOrder: { occurrenceKey: "today", mainMenuId: "breakfast", menuIds: ["breakfast"] },
+      },
+      menus: BAR_OFFERS.menus.map((menu) => ({ ...menu, orderable: false, isDefault: false })),
+    });
+    const { el } = await mountApp({
+      getTill: async () => ({ ...till, capabilities: [...till.capabilities, "take-orders"] }),
+      listDefaultZoneOffers: read,
+      listZoneOffers: read,
+      parkOrder: vi.fn().mockRejectedValue({ code: "service_zone.closed" }),
+    });
+    await signIn(el);
+    const proceed = () =>
+      counter(el).shadowRoot!.querySelector<HTMLElement>(".menu-reason wt-button")!.click();
+    proceed();
+    await flush(el);
+    add(el, BREAKFAST);
+    await flush(el);
+    await signInAgain(el);
+    await flush(el);
+    proceed();
+    await flush(el);
+    const { lines } = counter(el).store;
+    expect(lines.map((line) => line.product.productId)).toEqual(["Toast"]);
+    expect(lines[0]!.blocked).toBeUndefined();
+  });
+
   it("refreshes closed-order choices even when the published versions stay the same", async () => {
+    await resizeTestWindow(1280);
     const choice = { occurrenceKey: "today", mainMenuId: "breakfast", menuIds: ["breakfast"] };
     const closed = (closedOrder?: typeof choice) => ({
       ...BAR_OFFERS.service,
@@ -1049,10 +1084,17 @@ describe("period service at the counter", () => {
         menus: base.menus.map((menu) => ({ ...menu, orderable: false })),
       }),
     });
-    await signIn(el, "p1", ["take-orders"]);
-    counter(el).shadowRoot!.querySelector<HTMLElement>(".menu-reason wt-button")!.click();
+    await signIn(el, "p1", ["take-orders", "venue.configure"], true);
+    const root = counter(el).shadowRoot!;
+    const buttons = root.querySelectorAll<HTMLElement>(".menu-reason wt-button");
+    const first = buttons[0]!.getBoundingClientRect();
+    const second = buttons[1]!.getBoundingClientRect();
+    expect.soft(second.top - first.bottom).toBe(8);
+    expect.soft(second.left + second.right).toBeCloseTo(first.left + first.right, 0);
+    buttons[0]!.click();
     await flush(el);
     expect(selected(el)).toBe("breakfast");
+    expect.soft(root.querySelector("till-menu-switcher:focus-within")).not.toBeNull();
     const before = api.listZoneOffers.mock.calls.length;
     service = closed({ ...choice, menuIds: ["breakfast"] });
     await poll(el);
@@ -1657,6 +1699,12 @@ describe("an open table's order", () => {
         ?.textContent?.trim(),
     ).toBe("Toast");
     expect(zone.menus.some((m) => m.orderable)).toBe(false);
+    const basket = () =>
+      tableScreen(el).shadowRoot!.querySelector<
+        import("./widgets/menu-browser.js").TillMenuBrowser
+      >("till-menu-browser")!.store;
+    basket().addProduct(menuOfferToTillProduct(offer(BREAKFAST), "v1"), "1");
+    await flush(el);
     emit(tableScreen(el), "back-to-floor");
     await waitForTableExit(el);
     await flush(el);
@@ -1667,17 +1715,18 @@ describe("an open table's order", () => {
     await flush(el);
     expect(action()?.textContent?.trim()).toBe("Continue anyway");
     expect(tableScreen(el).menus.some((m) => m.orderable)).toBe(false);
+    tableScreen(el).openOrderMenu();
+    await flush(el);
+    expect(action()!.checkVisibility()).toBe(true);
     action()!.click();
     await flush(el);
     Object.assign(api, answeredPartyAllergy(el));
     const screen = tableScreen(el);
     expect(screen.closedOrder).toEqual({ zoneId: "zone-comedor", occurrenceKey: "today" });
-    const { store } =
-      screen.shadowRoot!.querySelector<import("./widgets/menu-browser.js").TillMenuBrowser>(
-        "till-menu-browser",
-      )!;
-    store.addProduct(menuOfferToTillProduct(offer(BREAKFAST), "v1"), "1");
-    await flush(el);
+    expect.soft(screen.shadowRoot!.querySelector("till-menu-switcher:focus-within")).not.toBeNull();
+    const store = basket();
+    expect(store.lines.map((line) => line.product.productId)).toEqual(["Toast"]);
+    expect(store.lines[0]!.blocked).toBeUndefined();
     emit(screen, "submit-draft", {
       groups: [{ release: "fire", lineIndexes: [0] }],
       store,
