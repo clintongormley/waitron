@@ -1,5 +1,5 @@
 import { setImmediate as nextTurn } from "node:timers/promises";
-import { type SQL, and, asc, eq, inArray, or, sql } from "drizzle-orm";
+import { type SQL, and, asc, eq, inArray, sql } from "drizzle-orm";
 import { formatInvoiceNumber } from "@waitron/core";
 import {
   invoiceTaxIdForSearch,
@@ -403,9 +403,9 @@ async function deliveryMatches(
     .where(
       and(
         eq(invoiceDeliveries.medium, "email"),
-        or(
-          inArray(invoiceDeliveries.saleId, selectedIds(selected.map((hit) => hit.saleId!))),
-          inArray(invoiceDeliveries.saleId, selectedIds(saleIds)),
+        inArray(
+          invoiceDeliveries.saleId,
+          selectedIds([...selected.map((hit) => hit.saleId!), ...saleIds]),
         ),
       ),
     )
@@ -488,17 +488,13 @@ function invoiceIdentity({
 
 async function invoiceMatches(tx: Transaction, ids: string[]) {
   // A name can change between invoices. Expand only the exact issuing country, kind and number.
-  const matches = tx.all<{ id: string }>(sql`
-    select id from sales where counterparty_tax_id is not null and
-      (counterparty_tax_id, ifnull(counterparty_identifier_type,''), ifnull(counterparty_identifier_country_code,'')) in (
+  const rows = await invoiceRows(tx, [
+    sql`sales.counterparty_tax_id is not null and
+      (sales.counterparty_tax_id, ifnull(sales.counterparty_identifier_type,''), ifnull(sales.counterparty_identifier_country_code,'')) in (
         select counterparty_tax_id, ifnull(counterparty_identifier_type,''), ifnull(counterparty_identifier_country_code,'')
-        from sales where id in (select value from json_each(${JSON.stringify(ids)}))
-      )`);
-  const rows = await invoiceRows(
-    tx,
-    matches.map((row) => row.id),
-    SALE_LOOKUP_CHUNK,
-  );
+        from sales where id in ${selectedIds(ids)}
+      )`,
+  ]);
   const groups = new Map<string, { identity: RecipientIdentifier; sales: InvoiceCustomerSale[] }>();
   for (const sale of rows.reverse()) {
     const identity = invoiceIdentity(sale);
@@ -528,12 +524,16 @@ async function matchingSales(
     sql`select id, counterparty_tax_id, counterparty_identifier_type, counterparty_identifier_country_code from sales where counterparty_tax_id is not null`,
   );
   const matched = named.filter(matches).map((row) => row.id);
-  return invoiceRows(tx, matched, chunk);
+  const filters = [];
+  for (let start = 0; start < matched.length; start += chunk) {
+    filters.push(inArray(sales.id, matched.slice(start, start + chunk)));
+  }
+  return invoiceRows(tx, filters);
 }
 
-async function invoiceRows(tx: Transaction, matched: string[], chunk: number) {
+async function invoiceRows(tx: Transaction, filters: SQL[]) {
   const found: InvoiceCustomerSale[] = [];
-  for (let start = 0; start < matched.length; start += chunk) {
+  for (const filter of filters) {
     const rows = await tx
       .select({
         id: sales.id,
@@ -550,7 +550,7 @@ async function invoiceRows(tx: Transaction, matched: string[], chunk: number) {
       })
       .from(sales)
       .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
-      .where(inArray(sales.id, matched.slice(start, start + chunk)));
+      .where(filter);
     for (const row of rows)
       found.push({
         saleId: row.id,
