@@ -1162,7 +1162,7 @@ export class CloudServicesScreen extends LitElement {
                                   : "cloud.ended",
                           )}
                         </p>
-                        ${s.demo ? nothing : html`<p>${t("cloud.ended_help")}</p>`}
+                        ${s.demo ? nothing : html`<p>${t(s.environment === "production" ? "cloud.ended_help_live" : "cloud.ended_help")}</p>`}
                         ${s.isPrimary && !s.demo ? button("connect-again", t("cloud.connect_again"), () => this.api.reconnectCloudConnection()) : nothing}`
                     : html`<p role="status">${t("cloud.connected")}</p>
                         ${s.skippedMenus?.map((menu) => html`<p><wt-notice duration="0">${fill("cloud.skipped_menu", { menu })}</wt-notice></p>`)}

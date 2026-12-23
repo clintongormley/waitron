@@ -60,6 +60,7 @@ export const catalanCloudAndEmail = {
   "cloud.takeover_unconfirmed":
     "Cloud indica que un altre servidor ha assumit el control. Aquest servidor no ho ha pogut confirmar.",
   "cloud.ended_help": "Torna a connectar el local per afegir-lo a Waitron Cloud com a local nou.",
+  "cloud.ended_help_live": "Torna a connectar per fer servir el mateix local de Waitron Cloud.",
   "cloud.connect_again": "Torna a connectar",
   "cloud.snapshots": "Instantànies",
   "cloud.translation": "Tradueix-ho tot",
@@ -292,6 +293,7 @@ export const catalanCloudAndEmail = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianCloudAndEmail = {
+  "cloud.ended_help_live": "Torna a connectar per a usar el mateix local de Waitron Cloud.",
   "cloud.intro":
     "Connecta este local al teu compte de Waitron Cloud. Després de restaurar una còpia, torna a connectar-lo.",
   "cloud.open": "Obri Cloud",

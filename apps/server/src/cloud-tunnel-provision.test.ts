@@ -7,6 +7,7 @@ import { AppError } from "@waitron/shared";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
 import { settleOrRelease } from "../test/settle-or-release.js";
 import { createCloudConnection } from "./cloud-client.js";
+import { readTunnelPublicKey } from "./cloud-tunnel.js";
 import { cloudConnectionJob } from "./cloud-worker.js";
 
 async function fixture(environment: "test" | "production" = "test") {
@@ -862,4 +863,87 @@ it("saves a renewed planned successor so reload can configure its tunnel, withou
     endpoint: "gateway.example.test:51820",
     gatewayPublicKey: f.placement.gatewayPublicKey,
   });
+});
+
+it.each(["test", "production"] as const)(
+  "offers a fresh tunnel key when a stopped %s box connects again, and a stale press keeps it",
+  async (environment) => {
+    const f = await fixture(environment);
+    try {
+      await f.client.setRemoteAccess(true, async () => {});
+      await f.client.refresh();
+      await f.client.revoke(async () => {});
+      f.acceptAgain();
+      const press = f.client.start(false, async () => {});
+      const fresh = await publishFreshKey(f.directory);
+      const begun = await press;
+      expect((await f.client.start(false, async () => {})).requestId).toBe(begun.requestId);
+      await expect(stat(join(f.directory, "rotate-key"))).rejects.toMatchObject({ code: "ENOENT" });
+
+      f.approve();
+      await f.client.check();
+      const choice = {
+        requestId: begun.requestId!,
+        organisationId: f.organisationId,
+        legalBusinessId: f.legalBusinessId,
+      };
+      await f.client.complete(choice, async () => {});
+      await f.client.setRemoteAccess(true, async () => {});
+      f.patch({});
+      f.placement.peerPublicKey = fresh;
+      await f.client.refresh();
+      expect(f.submissions().map((v) => JSON.parse(String(v[7])).peerPublicKey)).toEqual([
+        f.publicKey,
+        fresh,
+      ]);
+    } finally {
+      await f.close();
+    }
+  },
+);
+
+it("changes nothing saved when rights end while Connect again waits for the tunnel key, and a later press works", async () => {
+  const f = await fixture();
+  try {
+    await f.client.revoke(async () => {});
+    f.acceptAgain();
+    const saved = await f.saved();
+    let primary = true;
+    const refused = expect(
+      f.client.start(false, async () => {
+        if (!primary) throw new AppError("cloud.not_primary", {});
+      }),
+    ).rejects.toMatchObject({ code: "cloud.not_primary" });
+    await vi.waitFor(() => stat(join(f.directory, "rotate-key")));
+    primary = false;
+    await publishFreshKey(f.directory);
+    await refused;
+    expect(await f.saved()).toEqual(saved);
+    expect(await f.options.readVenueId()).toBe(f.venueId);
+
+    const press = f.client.start(false, async () => {});
+    await publishFreshKey(f.directory);
+    expect((await press).state).toBe("awaiting_cloud");
+  } finally {
+    await f.close();
+  }
+});
+
+it("connects again when the tunnel program does not answer, and never offers the old key", async () => {
+  const f = await fixture("production");
+  try {
+    await f.client.revoke(async () => {});
+    f.acceptAgain();
+    const limit = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(limit.signal);
+    onTestFinished(() => timeout.mockRestore());
+    const press = f.client.start(false, async () => {});
+    await vi.waitFor(() => stat(join(f.directory, "rotate-key")));
+    limit.abort();
+    expect((await press).state).toBe("awaiting_cloud");
+    expect(await readTunnelPublicKey(f.directory)).toBeUndefined();
+    await stat(join(f.directory, "rotate-key"));
+  } finally {
+    await f.close();
+  }
 });

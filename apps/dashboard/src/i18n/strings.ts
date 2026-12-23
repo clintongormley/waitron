@@ -840,6 +840,7 @@ export const en = {
   "cloud.ended": "Cloud access for this box has ended. It was stopped here or in Waitron Cloud.",
   "cloud.takeover_unconfirmed": "Cloud says another box took over; this box could not confirm it.",
   "cloud.ended_help": "Connect again to add this venue to Waitron Cloud as a new venue.",
+  "cloud.ended_help_live": "Connect again to use the same venue in Waitron Cloud.",
   "cloud.connect_again": "Connect again",
   "cloud.snapshots": "Snapshots",
   "cloud.translation": "Translate all",
@@ -6247,6 +6248,7 @@ export const es: Record<StringKey, string> = {
     "Cloud indica que otro servidor tomó el control; este servidor no pudo confirmarlo.",
   "cloud.ended_help":
     "Vuelve a conectar para añadir este local a Waitron Cloud como un local nuevo.",
+  "cloud.ended_help_live": "Vuelve a conectar para usar el mismo local en Waitron Cloud.",
   "cloud.connect_again": "Volver a conectar",
   "cloud.snapshots": "Instantáneas",
   "cloud.translation": "Traducir todo",

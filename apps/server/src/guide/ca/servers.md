@@ -507,8 +507,9 @@ encara que la còpia es fes amb el local connectat.
 
 Si algú atura l’accés a Cloud al servidor o elimina el local de Waitron Cloud, **Serveis al núvol**
 indica que l’accés ha acabat. Quan aparegui l’opció de tornar a connectar al principal, aquesta opció
-afegirà el local a Waitron Cloud com a local nou. Si després apareix **Inicia sessió a Waitron
-Cloud**, tria aquesta opció per acabar.
+demanarà a Waitron Cloud el mateix local. En un servidor de demostració o de preparació, afegirà el
+local a Waitron Cloud com a local nou. Si després apareix **Inicia sessió a Waitron Cloud**, tria
+aquesta opció per acabar.
 
 Si ha caducat la demostració de Cloud, encara pots fer servir la demostració al servidor.
 

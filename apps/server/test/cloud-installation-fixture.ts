@@ -257,6 +257,11 @@ export async function installationFixture(
       emergencyChart = chart;
     },
     isRevoked: () => revoked,
+    /** Cloud accepts another pairing after a stop. */
+    acceptAgain: () => {
+      revoked = false;
+      f.forgetPairings();
+    },
     patch: (v: Record<string, unknown>) => {
       patch = v;
     },

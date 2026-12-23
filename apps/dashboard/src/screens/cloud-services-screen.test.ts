@@ -1402,6 +1402,33 @@ it("says Cloud access has ended and connects again from the start on the primary
   ]);
   expect(el.shadowRoot!.textContent).not.toContain("has ended");
 });
+it("says a real box connects again to the same venue", async () => {
+  const previous = currentLocale();
+  onTestFinished(() => setLocale(previous));
+  setLocale("en");
+  const api = new DashboardApi("", async () =>
+    Response.json({
+      state: "complete",
+      configured: true,
+      isPrimary: true,
+      environment: "production",
+      code: "",
+      installation: {
+        state: "revoked",
+        revision: 2,
+        lastContactAt: null,
+        leaseExpiresAt: null,
+        services: [],
+      },
+    }),
+  );
+  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
+  await expect.poll(() => el.shadowRoot!.querySelector("#connect-again")).not.toBeNull();
+  expect(el.shadowRoot!.textContent).toContain(
+    "Connect again to use the same venue in Waitron Cloud.",
+  );
+  expect(el.shadowRoot!.textContent).not.toContain("as a new venue");
+});
 it("warns that stopping a Cloud Demo permanently ends its Cloud access", async () => {
   const previous = currentLocale();
   onTestFinished(() => setLocale(previous));
