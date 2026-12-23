@@ -7,7 +7,7 @@ import { failedReadPanel } from "./first-read-notice.js";
 import { deliveryWords } from "../screens/ticket-delivery.js";
 import { TillTicketView } from "../screens/till-ticket-view.js";
 import { clockTime, currentLocale, earlierCardDeclined, fill, t } from "../i18n/t.js";
-import { formatMoney } from "@waitron/shared";
+import { decimal, formatMoney, isZeroDecimal } from "@waitron/shared";
 import { shownRecipientAddress } from "@waitron/country-packs";
 import { paymentSlipButton, paymentSlipStyles, type PaymentSlipAction } from "./pay-equipment.js";
 import { overpaidOf, billLabel, leftToPay } from "../state/bill-state.js";
@@ -563,12 +563,13 @@ export class TillSettlementDocumentDialog extends TillTicketView {
         : next === undefined
           ? (this.paidTable?.backLabel ?? back)
           : fill(t("paid.pay_bill"), { bill: billLabel(next) });
+    const owedNext = next === undefined || continuingItems ? null : leftToPay(next);
     const tableBalance =
-      next === undefined || continuingItems
+      next === undefined || owedNext === null || isZeroDecimal(decimal(owedNext))
         ? nothing
         : html`<div>
             <dt>${fill(t("paid.owed_on_table"), { table })}</dt>
-            <dd>${billLabel(next)} ${money(leftToPay(next))}</dd>
+            <dd>${billLabel(next)} ${money(owedNext)}</dd>
           </div>`;
     const paidBy = t(payment.method === "cash" ? "tender.cash" : "tender.card");
     const screen = html`<till-paid-screen

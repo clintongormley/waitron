@@ -2284,7 +2284,7 @@ it.each([
   },
 );
 
-it("offers the next bill at what a card still waiting on it leaves to pay, its unsent dishes counted", async () => {
+it("offers the next bill at what a card still waiting on it leaves to pay, its unsent dishes counted, and at no amount when cards take all of it", async () => {
   const next = billOf({
     workingOrderId: "wo-5",
     billNumber: 2,
@@ -2300,10 +2300,22 @@ it("offers the next bill at what a card still waiting on it leaves to pay, its u
       paidTable: { table: "Table 4", bill: "Bill 1", checking: false, next },
     },
   );
-  const owed = [...el.shadowRoot!.querySelectorAll("dt")].find(
-    (term) => term.textContent === "Still to pay on Table 4",
-  );
-  expect(owed!.nextElementSibling!.textContent).toBe("Bill 2 €8.00");
+  const owed = () =>
+    [...el.shadowRoot!.querySelectorAll("dt")].find(
+      (term) => term.textContent === "Still to pay on Table 4",
+    )?.nextElementSibling?.textContent;
+  const payNext = () =>
+    el
+      .shadowRoot!.querySelector("till-paid-screen")!
+      .shadowRoot!.querySelector("[data-pay-next]")
+      ?.textContent?.trim();
+  expect(owed()).toBe("Bill 2 €8.00");
+  expect(payNext()).toBe("Pay Bill 2");
+
+  el.paidTable = { ...el.paidTable!, next: { ...next, reserved: "12.00" } };
+  await el.updateComplete;
+  expect(owed()).toBeUndefined();
+  expect(payNext()).toBe("Pay Bill 2");
 });
 
 it("sideways in Spanish at 640x360, Items Paid at a table with twenty dishes owed brings each one wholly into view as it scrolls", async () => {
