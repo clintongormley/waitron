@@ -3935,3 +3935,38 @@ describe("products a zone's listed menus offer", () => {
     });
   });
 });
+
+it("starts a seating area with table ordering off and allows payment before sending", async () => {
+  const zoneId = await seedZone("Garden");
+  const [zone] = await db.select().from(floorZones).where(eq(floorZones.id, zoneId));
+  expect(zone?.tableOrdering).toBe("off");
+  await scoped((tx) =>
+    settingsOperations.saveZoneServiceSettings(tx, zoneId, {
+      orderStart: "table",
+      paidWhen: null,
+      collectionNumber: null,
+      tablePayFirst: true,
+    }),
+  );
+  expect(
+    (await scoped((tx) => settingsOperations.resolveZoneContext(tx, zoneId))).tablePayFirst,
+  ).toBe(true);
+});
+
+it.each(["once_seated", "on_their_own"] as const)(
+  "refuses payment before sending with table ordering set to %s",
+  async (tableOrdering) => {
+    const zoneId = await seedZone("Garden");
+    await db.update(floorZones).set({ tableOrdering }).where(eq(floorZones.id, zoneId));
+    await expect(
+      scoped((tx) =>
+        settingsOperations.saveZoneServiceSettings(tx, zoneId, {
+          orderStart: "table",
+          paidWhen: null,
+          collectionNumber: null,
+          tablePayFirst: true,
+        }),
+      ),
+    ).rejects.toMatchObject({ code: "management.request_invalid" });
+  },
+);

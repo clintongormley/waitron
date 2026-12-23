@@ -1,5 +1,12 @@
 import { and, asc, eq, inArray, isNotNull, ne } from "drizzle-orm";
-import { diningTables, nowIso, parties, partyTables, workingOrders } from "@waitron/db";
+import {
+  billDepartures,
+  diningTables,
+  nowIso,
+  parties,
+  partyTables,
+  workingOrders,
+} from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { AppError, MAX_GUEST_COUNT } from "@waitron/shared";
 import {
@@ -299,11 +306,13 @@ export async function combineParties(
     .where(and(eq(workingOrders.partyId, from), ne(workingOrders.status, "abandoned")))
     .orderBy(asc(workingOrders.billNumber), asc(workingOrders.id));
   const billIds = numbered.map((bill) => bill.id);
-  if (billIds.length > 0)
+  if (billIds.length > 0) {
+    await tx.insert(billDepartures).values(billIds.map((billId) => ({ billId, partyId: from })));
     await tx
       .update(workingOrders)
       .set({ billNumber: null })
       .where(and(inArray(workingOrders.id, billIds), isNotNull(workingOrders.billNumber)));
+  }
   const movingBills = await billsTaking(tx, from, ["open", "placed"]);
   for (const billId of movingBills) {
     // Whole groups travel with the party, so no bill leaves its group here.
@@ -444,6 +453,7 @@ export async function splitTable(
   });
   await inheritKitchenNote(tx, cfg, { partyId }, { partyId: newParty }, "copy");
   for (const { billId } of leaving) {
+    await tx.insert(billDepartures).values({ billId, partyId });
     await takeIntoParty(tx, cfg, billId, newParty, table!.zoneId);
     await VENUE_SERVICE.allocateBillNumber(tx, billId, newParty);
   }

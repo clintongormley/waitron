@@ -1,7 +1,7 @@
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { getTableColumns, asc, eq, inArray } from "drizzle-orm";
+import { getTableColumns, asc, eq, inArray, sql } from "drizzle-orm";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { captureError, parties, workingOrders } from "@waitron/db";
@@ -623,6 +623,9 @@ describe("A803 bill numbers: tables", () => {
 
     const leaving = await inTx(v, (tx) => splitTable(tx, v.cfg, partyId, t1, third, command));
 
+    expect(v.db.all(sql`select party_id from bill_departures where bill_id = ${third}`)).toEqual([
+      { party_id: partyId },
+    ]);
     expect(leaving).toEqual({ partyId: leaving.partyId, billId: third });
     expect(await numbersOf(v, leaving.partyId)).toEqual([[third, 1, null]]);
     expect(await numbersOf(v, partyId)).toEqual([

@@ -100,6 +100,7 @@ export {
 export { invoiceSeries } from "./schema/series.js";
 export {
   collectionSchedule,
+  billDepartures,
   billOrderedPeriods,
   workingOrderLines,
   workingOrders,

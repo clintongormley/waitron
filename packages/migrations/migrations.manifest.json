@@ -24,6 +24,7 @@
       "copied_bill_answers",
       "returned_sale_bills",
       "sale_line_dishes",
+      "bill_departures",
       "order_amendments",
       "order_events",
       "master_keys",

@@ -598,6 +598,7 @@ export async function receiveReturnedOriginals(
               order_number: held(paymentTx, "working_orders", order.order_number, "order_number")
                 ? await allocateOrderNumber(paymentTx)
                 : order.order_number!,
+              merged_into_bill_id: kept(paymentTx, "working_orders", order.merged_into_bill_id),
               party_id: party,
               bill_number: party === null ? null : order.bill_number!,
               delivery_table_id: kept(paymentTx, "dining_tables", order.delivery_table_id),

@@ -4,6 +4,7 @@ import {
   count,
   day,
   enumCheck,
+  enumText,
   flag,
   id,
   label,
@@ -31,6 +32,9 @@ export const floorZones = table(
     paidWhen: paidWhen("paid_when"),
     collectionNumber: collectionNumber("collection_number"),
     tablePayFirst: flag("table_pay_first").notNull().default(false),
+    tableOrdering: enumText("table_ordering", ["off", "once_seated", "on_their_own"])
+      .notNull()
+      .default("off"),
     todayBusinessDay: day("today_business_day"),
     todayRevision: count("today_revision").notNull().default(0),
     todaySetId: id("today_set_id").references((): AnySQLiteColumn => floorPlanSets.id),
@@ -44,6 +48,7 @@ export const floorZones = table(
       name: "floor_zones_department_fk",
     }),
     check("floor_zones_order_start_ck", enumCheck(t.orderStart)),
+    check("floor_zones_table_ordering_ck", enumCheck(t.tableOrdering)),
     check("floor_zones_paid_when_ck", enumCheck(t.paidWhen)),
     check("floor_zones_collection_number_ck", enumCheck(t.collectionNumber)),
     uniqueIndex("floor_zones_one_counter_default_key")

@@ -9,6 +9,7 @@ import "./errors.js";
  */
 export const PURPOSES = {
   "email.smtp": ["url"],
+  "ordering.table": ["secret"],
   "payments.stripe": ["secretKey", "webhookSecret", "successUrl", "cancelUrl"],
   "payments.sumup": ["apiKey", "merchantCode"],
   /**

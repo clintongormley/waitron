@@ -80,7 +80,27 @@ describe("dining_tables columns", () => {
       label: "T-zoned",
       zoneId: expect.any(String),
       planTableId: null,
+      orderCodeGeneration: 0,
+      orderCodeHash: null,
+      callingAt: null,
+      onMyWayAt: null,
     });
+  });
+
+  it("resolves a printed code to only one table across zones", async () => {
+    const first = await seedTable("Patio");
+    const second = await seedTable("Bar");
+    const hash = "a".repeat(64);
+    const assign = (id: string) =>
+      inTx(async (tx) => {
+        await tx.update(diningTables).set({ orderCodeHash: hash }).where(eq(diningTables.id, id));
+      });
+    await assign(first);
+    const error = await captureError(() => assign(second));
+    expect(isRefusal(error, UNIQUE_VIOLATION)).toBe(true);
+    expect(engineErrorMessage(error)).toBe(
+      "UNIQUE constraint failed: dining_tables.order_code_hash",
+    );
   });
 
   it("refuses a dining table with no zone", async () => {
@@ -101,8 +121,10 @@ describe("dining_tables columns", () => {
       sql`select name from pragma_table_info('dining_tables')`,
     );
     expect(columns.map((column) => column.name).sort()).toEqual([
+      "calling_at",
       "created_at",
       "id",
+      "join_count",
       "label",
       "merge_before_rotation",
       "merge_before_x",
@@ -110,6 +132,9 @@ describe("dining_tables columns", () => {
       "merge_id",
       "needs_clearing_since",
       "on_floor",
+      "on_my_way_at",
+      "order_code_generation",
+      "order_code_hash",
       "plan_table_id",
       "short_name",
       "short_name_key",

@@ -66,6 +66,8 @@ describe("parties, party_tables and service_commands", () => {
       closedBy: null,
       mergedIntoPartyId: null,
       billRequestedAt: null,
+      satDownAt: null,
+      allergyJobAt: null,
       openedBy: OPERATOR,
     });
   });
@@ -256,6 +258,17 @@ describe("parties, party_tables and service_commands", () => {
     );
     expect(keys.filter((key) => key.from === "party_id")).toEqual([
       { table: "parties", from: "party_id", to: "id" },
+    ]);
+    expect(
+      suite.db.all(
+        sql`select "table", "from", "to" from pragma_foreign_key_list('bill_departures') order by "from"`,
+      ),
+    ).toEqual([
+      { table: "working_orders", from: "bill_id", to: "id" },
+      { table: "parties", from: "party_id", to: "id" },
+    ]);
+    expect(keys.filter((key) => key.from === "merged_into_bill_id")).toEqual([
+      { table: "working_orders", from: "merged_into_bill_id", to: "id" },
     ]);
   });
 

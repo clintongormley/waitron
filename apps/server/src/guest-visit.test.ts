@@ -1,0 +1,232 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { eq, sql } from "drizzle-orm";
+import { beforeEach, expect, it } from "vitest";
+import {
+  CORE_MIGRATIONS,
+  diningTables,
+  parties,
+  partyTables,
+  openVenueDatabase,
+  withTransaction,
+  type Database,
+} from "@waitron/db";
+import { seedNode, seedWorkingOrder, seedPerson, seedZone } from "@waitron/db/testing/seed.js";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { tableCodes, openVisit, verifyVisit, resolveVisit } from "./guest-visit.js";
+import { closePartyTables } from "./party-close.js";
+
+const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
+const ring = { current: { version: 1, key: Buffer.alloc(32, 7) } };
+const now = Date.parse("2026-12-23T12:00:00Z");
+const print = (db: Database, replace = false) =>
+  withTransaction(db, (tx) => tableCodes(tx, ring, replace));
+
+beforeEach(async () => {
+  for (const id of ["inside", "terrace"]) {
+    await seedZone(suite.db, { id, name: id });
+    await suite.db.insert(diningTables).values({ id, label: id, zoneId: id });
+  }
+});
+
+it("reprints the same table codes from a restored venue file", async () => {
+  const codes = await print(suite.db);
+  expect(codes.size).toBe(2);
+  expect(codes.get("inside")).toMatch(/^[a-zA-Z0-9_-]{22,43}$/);
+  expect(codes.get("terrace")).not.toBe(codes.get("inside"));
+  const dir = await mkdtemp(join(tmpdir(), "guest-visit-"));
+  try {
+    await suite.db.run(sql`vacuum into ${join(dir, "venue.db")}`);
+    const copy = await openVenueDatabase(dir);
+    try {
+      expect(await print(copy.venue)).toEqual(codes);
+    } finally {
+      await copy.close();
+    }
+  } finally {
+    await rm(dir, { recursive: true });
+  }
+});
+
+it("replaces codes in every area and rejects every old link", async () => {
+  const old = await print(suite.db);
+  const fresh = await print(suite.db, true);
+  for (const [tableId, code] of old) {
+    expect(await openVisit(suite.db, ring, code, now)).toEqual({
+      status: 404,
+      error: "table.code_unknown",
+    });
+    expect(await openVisit(suite.db, ring, fresh.get(tableId)!, now)).toMatchObject({
+      tableId,
+      partyId: null,
+    });
+  }
+});
+
+it("binds a seated scan to one phone and party for twelve hours despite code replacement", async () => {
+  const db = suite.db;
+  const tableId = "inside";
+  const partyId = "first";
+  const openedBy = await seedPerson(db);
+  await db.insert(parties).values({ id: partyId, openedBy });
+  await db.insert(partyTables).values({ partyId, tableId });
+  const code = (await print(db)).get(tableId)!;
+  const scan = async () => {
+    const visit = await openVisit(db, ring, code, now);
+    if ("error" in visit) throw new Error(visit.error);
+    return visit;
+  };
+  const writes = () => db.get(sql`select total_changes() as n`);
+  const before = writes();
+  const first = await scan();
+  const other = await scan();
+  expect(writes()).toEqual(before);
+  expect(first).toMatchObject({ tableId, partyId, endsAt: "2026-12-24T00:00:00.000Z" });
+  expect(first.pass).toMatch(/^[a-zA-Z0-9_.-]{16,512}$/);
+  expect(other.phoneId).not.toBe(first.phoneId);
+  await print(db, true);
+  const check = (pass: string, at = now) => verifyVisit(db, ring, pass, at);
+  const end = Date.parse(first.endsAt);
+  expect(await check(first.pass, end - 1)).toEqual({
+    tableId,
+    partyId,
+    openedAt: now,
+    phoneId: first.phoneId,
+    joinCount: 1,
+    departureNumber: 0,
+  });
+  expect(await check(first.pass, end)).toEqual({ status: 410, error: "visit.ended" });
+  for (const bad of [
+    code,
+    first.pass + ".",
+    first.pass.slice(1),
+    first.pass.split(".")[0] + "." + other.pass.split(".")[1],
+  ]) {
+    expect(await check(bad)).toEqual({ status: 401, error: "pass.invalid" });
+  }
+  await db.delete(partyTables).where(eq(partyTables.partyId, partyId));
+  await db.delete(parties).where(eq(parties.id, partyId));
+  expect(await resolveVisit(db, ring, first.pass, now)).toEqual({
+    status: 410,
+    error: "visit.ended",
+  });
+});
+
+it("signs the last departure at the scan even when the clock stands still", async () => {
+  const db = suite.db;
+  const code = (await print(db)).get("inside")!;
+  const openedBy = await seedPerson(db);
+  await db.insert(parties).values({ id: "group", openedBy });
+  const bill = await seedWorkingOrder(db, { nodeId: await seedNode(db) });
+  const scan = async () => {
+    const visit = await openVisit(db, ring, code, now);
+    if ("error" in visit) throw new Error(visit.error);
+    return visit.pass;
+  };
+  const first = await scan();
+  await db.run(sql`insert into bill_departures (bill_id, party_id) values (${bill.id}, 'group')`);
+  const second = await scan();
+  expect(await verifyVisit(db, ring, first, now)).toMatchObject({ departureNumber: 0 });
+  expect(await verifyVisit(db, ring, second, now)).toMatchObject({ departureNumber: 1 });
+});
+
+it("refuses a pass before any codes have been made", async () => {
+  expect(await verifyVisit(suite.db, ring, "madeup.invalidpass", now)).toEqual({
+    status: 401,
+    error: "pass.invalid",
+  });
+});
+
+it("follows seating order when the clock goes back after a free scan", async () => {
+  const db = suite.db;
+  const openedBy = await seedPerson(db);
+  const tableId = "inside";
+  const code = (await print(db)).get(tableId)!;
+  const at = (minute: number) => new Date(now + minute * 60000).toISOString();
+  for (const [id, minute] of [
+    ["prior", 15],
+    ["first", 2],
+    ["next", 12],
+  ] as const) {
+    await db.insert(parties).values({ id, openedBy, openedAt: at(minute) });
+  }
+  const seat = (partyId: string, minute: number) =>
+    db.insert(partyTables).values({ tableId, partyId, joinedAt: at(minute) });
+  const finish = (id: string, minute: number) =>
+    withTransaction(db, async (tx) => {
+      await tx
+        .update(parties)
+        .set({ state: "closed", closedAt: at(minute) })
+        .where(eq(parties.id, id));
+      await closePartyTables(tx, id);
+    });
+  await seat("prior", 15);
+  await finish("prior", 16);
+  const scan = await openVisit(db, ring, code, Date.parse(at(10)));
+  if ("error" in scan) throw new Error(scan.error);
+  await seat("first", 2);
+  expect(await resolveVisit(db, ring, scan.pass, Date.parse(at(3)))).toMatchObject({
+    partyId: "first",
+  });
+  await finish("first", 8);
+  await seat("next", 12);
+  expect(await resolveVisit(db, ring, scan.pass, Date.parse(at(13)))).toEqual({
+    status: 410,
+    error: "visit.ended",
+  });
+});
+
+it.each(["finished", "moved", "merged", "removed"])(
+  "never admits a free-table scan to a later group (%s)",
+  async (change) => {
+    const db = suite.db;
+    const openedBy = await seedPerson(db);
+    const tableId = "inside";
+    const code = (await print(db)).get(tableId)!;
+    const scan = await openVisit(db, ring, code, now);
+    if ("error" in scan) throw new Error(scan.error);
+    const at = (seconds: number) => new Date(now + seconds * 1000).toISOString();
+    const read = () => resolveVisit(db, ring, scan.pass, now + 10000);
+    expect(await read()).toMatchObject({ partyId: null });
+    const seat = async (id: string, table: string, time: number) => {
+      await db.insert(parties).values({ id, openedBy, openedAt: at(time) });
+      await db.insert(partyTables).values({ partyId: id, tableId: table, joinedAt: at(time) });
+    };
+    const finish = async (id: string, into: string | null = null) =>
+      withTransaction(db, async (tx) => {
+        await tx
+          .update(parties)
+          .set({ state: "closed", closedAt: at(5), mergedIntoPartyId: into })
+          .where(eq(parties.id, id));
+        await closePartyTables(tx, id);
+      });
+    await seat("first", tableId, 1);
+    expect(await read()).toMatchObject({ partyId: "first" });
+    if (change === "moved") {
+      await db
+        .update(partyTables)
+        .set({ leftAt: at(2) })
+        .where(eq(partyTables.partyId, "first"));
+      await db
+        .insert(partyTables)
+        .values({ partyId: "first", tableId: "terrace", joinedAt: at(2) });
+      await seat("next", tableId, 3);
+      expect(await read()).toMatchObject({ partyId: "first" });
+    }
+    if (change === "merged") {
+      await seat("joined", "terrace", 2);
+      await finish("first", "joined");
+      expect(await read()).toMatchObject({ partyId: "joined" });
+      await finish("joined");
+    } else await finish("first");
+    if (change === "removed") {
+      await db.delete(diningTables).where(eq(diningTables.id, tableId));
+      await db.insert(diningTables).values({ id: "replacement", zoneId: tableId, label: tableId });
+    }
+    if (change !== "moved") await seat("next", change === "removed" ? "replacement" : tableId, 6);
+    expect(await read()).toEqual({ status: 410, error: "visit.ended" });
+    if (change !== "removed")
+      expect(await openVisit(db, ring, code, now + 11000)).toMatchObject({ partyId: "next" });
+  },
+);

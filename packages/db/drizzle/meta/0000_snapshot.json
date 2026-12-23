@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "18b35fa4-664e-416c-910c-33a5316da432",
+  "id": "6ab38780-78b4-46f3-ab7a-60f9f1e07f9f",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -438,6 +438,73 @@
           "value": "\"invoice_series\".\"code\" <> ''"
         }
       }
+    },
+    "bill_departures": {
+      "name": "bill_departures",
+      "columns": {
+        "number": {
+          "name": "number",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "bill_id": {
+          "name": "bill_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "party_id": {
+          "name": "party_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "bill_departures_party_idx": {
+          "name": "bill_departures_party_idx",
+          "columns": [
+            "party_id",
+            "number"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "bill_departures_bill_id_working_orders_id_fk": {
+          "name": "bill_departures_bill_id_working_orders_id_fk",
+          "tableFrom": "bill_departures",
+          "tableTo": "working_orders",
+          "columnsFrom": [
+            "bill_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "bill_departures_party_id_parties_id_fk": {
+          "name": "bill_departures_party_id_parties_id_fk",
+          "tableFrom": "bill_departures",
+          "tableTo": "parties",
+          "columnsFrom": [
+            "party_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
     },
     "bill_ordered_periods": {
       "name": "bill_ordered_periods",
@@ -1492,6 +1559,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "merged_into_bill_id": {
+          "name": "merged_into_bill_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "allergy_answer": {
           "name": "allergy_answer",
           "type": "text",
@@ -1654,6 +1728,14 @@
           ],
           "isUnique": false
         },
+        "working_orders_merged_into_bill_idx": {
+          "name": "working_orders_merged_into_bill_idx",
+          "columns": [
+            "merged_into_bill_id"
+          ],
+          "isUnique": false,
+          "where": "\"working_orders\".\"merged_into_bill_id\" is not null"
+        },
         "working_orders_items_paid_from_idx": {
           "name": "working_orders_items_paid_from_idx",
           "columns": [
@@ -1729,6 +1811,19 @@
           "tableTo": "parties",
           "columnsFrom": [
             "party_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "working_orders_merged_into_bill_fk": {
+          "name": "working_orders_merged_into_bill_fk",
+          "tableFrom": "working_orders",
+          "tableTo": "working_orders",
+          "columnsFrom": [
+            "merged_into_bill_id"
           ],
           "columnsTo": [
             "id"
@@ -2535,6 +2630,43 @@
           "notNull": true,
           "autoincrement": false
         },
+        "join_count": {
+          "name": "join_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "order_code_generation": {
+          "name": "order_code_generation",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "order_code_hash": {
+          "name": "order_code_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "calling_at": {
+          "name": "calling_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "on_my_way_at": {
+          "name": "on_my_way_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "needs_clearing_since": {
           "name": "needs_clearing_since",
           "type": "text",
@@ -2672,6 +2804,13 @@
             "merge_id"
           ],
           "isUnique": false
+        },
+        "dining_tables_order_code_hash_uq": {
+          "name": "dining_tables_order_code_hash_uq",
+          "columns": [
+            "order_code_hash"
+          ],
+          "isUnique": true
         },
         "dining_tables_short_name_key_uq": {
           "name": "dining_tables_short_name_key_uq",
@@ -3602,6 +3741,20 @@
           "notNull": false,
           "autoincrement": false
         },
+        "sat_down_at": {
+          "name": "sat_down_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "allergy_job_at": {
+          "name": "allergy_job_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "bill_requested_at": {
           "name": "bill_requested_at",
           "type": "text",
@@ -3662,6 +3815,13 @@
         },
         "table_names": {
           "name": "table_names",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "table_joins": {
+          "name": "table_joins",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -3804,6 +3964,14 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "join_number": {
+          "name": "join_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
         },
         "joined_at": {
           "name": "joined_at",
@@ -4804,6 +4972,14 @@
           "autoincrement": false,
           "default": false
         },
+        "table_ordering": {
+          "name": "table_ordering",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'off'"
+        },
         "today_business_day": {
           "name": "today_business_day",
           "type": "text",
@@ -4894,6 +5070,10 @@
         "floor_zones_order_start_ck": {
           "name": "floor_zones_order_start_ck",
           "value": "\"floor_zones\".\"order_start\" in ('table', 'counter')"
+        },
+        "floor_zones_table_ordering_ck": {
+          "name": "floor_zones_table_ordering_ck",
+          "value": "\"floor_zones\".\"table_ordering\" in ('off', 'once_seated', 'on_their_own')"
         },
         "floor_zones_paid_when_ck": {
           "name": "floor_zones_paid_when_ck",

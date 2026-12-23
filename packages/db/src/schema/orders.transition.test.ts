@@ -1053,6 +1053,20 @@ describe("working_orders state machine (enforce_transition)", () => {
     expect(engineErrorMessage(error)).toBe(TRANSITION_REFUSAL);
   });
 
+  it("a presented bill cannot acquire a merge successor", async () => {
+    const id = await sentOrder("table_tab", await party());
+    const target = await open();
+    for (const change of [
+      { mergedIntoBillId: target },
+      { status: "abandoned", mergedIntoBillId: target },
+    ] as const) {
+      const refusal = await captureError(() =>
+        inTx((tx) => tx.update(workingOrders).set(change).where(eq(workingOrders.id, id))),
+      );
+      expect(engineErrorMessage(refusal)).toBe(TRANSITION_REFUSAL);
+    }
+  });
+
   it("a placed bill's identity columns change freely", async () => {
     const id = await open(),
       partyId = await party();

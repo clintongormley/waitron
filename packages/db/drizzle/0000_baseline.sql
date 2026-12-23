@@ -68,6 +68,15 @@ CREATE TABLE `invoice_series` (
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `invoice_series_node_code_key` ON `invoice_series` (`node_id`,`code`);--> statement-breakpoint
+CREATE TABLE `bill_departures` (
+	`number` integer PRIMARY KEY NOT NULL,
+	`bill_id` text NOT NULL,
+	`party_id` text NOT NULL,
+	FOREIGN KEY (`bill_id`) REFERENCES `working_orders`(`id`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`party_id`) REFERENCES `parties`(`id`) ON UPDATE no action ON DELETE no action
+);
+--> statement-breakpoint
+CREATE INDEX `bill_departures_party_idx` ON `bill_departures` (`party_id`,`number`);--> statement-breakpoint
 CREATE TABLE `bill_ordered_periods` (
 	`bill_id` text NOT NULL,
 	`occurrence_key` text NOT NULL,
@@ -235,6 +244,7 @@ CREATE TABLE `working_orders` (
 	`invoice_delivery` text,
 	`receipt_locale` text,
 	`party_id` text,
+	`merged_into_bill_id` text,
 	`allergy_answer` text,
 	`allergy_answered_by` text,
 	`allergy_answered_at` text,
@@ -255,6 +265,7 @@ CREATE TABLE `working_orders` (
 	FOREIGN KEY (`editor_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`node_id`) REFERENCES `nodes`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`party_id`) REFERENCES `parties`(`id`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`merged_into_bill_id`) REFERENCES `working_orders`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`items_paid_from`) REFERENCES `working_orders`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`reopened_from`) REFERENCES `working_orders`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`parked_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
@@ -284,6 +295,7 @@ CREATE INDEX `working_orders_status_idx` ON `working_orders` (`status`);--> stat
 CREATE INDEX `working_orders_opened_at_idx` ON `working_orders` (`opened_at`);--> statement-breakpoint
 CREATE INDEX `working_orders_trusted_opened_at_idx` ON `working_orders` (`trusted_opened_at`);--> statement-breakpoint
 CREATE INDEX `working_orders_party_idx` ON `working_orders` (`party_id`);--> statement-breakpoint
+CREATE INDEX `working_orders_merged_into_bill_idx` ON `working_orders` (`merged_into_bill_id`) WHERE "working_orders"."merged_into_bill_id" is not null;--> statement-breakpoint
 CREATE INDEX `working_orders_items_paid_from_idx` ON `working_orders` (`items_paid_from`);--> statement-breakpoint
 CREATE UNIQUE INDEX `working_orders_reopened_from_key` ON `working_orders` (`reopened_from`) WHERE "working_orders"."reopened_from" is not null;--> statement-breakpoint
 CREATE TABLE `bill_set_menu_copies` (
@@ -389,6 +401,11 @@ CREATE TABLE `dining_tables` (
 	`short_name_key` text,
 	`zone_id` text NOT NULL,
 	`created_at` text NOT NULL,
+	`join_count` integer DEFAULT 0 NOT NULL,
+	`order_code_generation` integer DEFAULT 0 NOT NULL,
+	`order_code_hash` text,
+	`calling_at` text,
+	`on_my_way_at` text,
 	`needs_clearing_since` text,
 	`plan_table_id` text,
 	`on_floor` integer DEFAULT false NOT NULL,
@@ -427,6 +444,7 @@ CREATE TABLE `dining_tables` (
 );
 --> statement-breakpoint
 CREATE INDEX `dining_tables_merge_idx` ON `dining_tables` (`merge_id`);--> statement-breakpoint
+CREATE UNIQUE INDEX `dining_tables_order_code_hash_uq` ON `dining_tables` (`order_code_hash`);--> statement-breakpoint
 CREATE UNIQUE INDEX `dining_tables_short_name_key_uq` ON `dining_tables` (`short_name_key`);--> statement-breakpoint
 CREATE UNIQUE INDEX `dining_tables_plan_table_key` ON `dining_tables` (`plan_table_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `dining_tables_label_key` ON `dining_tables` (`label`);--> statement-breakpoint
@@ -549,6 +567,8 @@ CREATE TABLE `parties` (
 	`closed_at` text,
 	`closed_by` text,
 	`merged_into_party_id` text,
+	`sat_down_at` text,
+	`allergy_job_at` text,
 	`bill_requested_at` text,
 	`no_order_snoozed_until` text,
 	`quiet_activity_at` text,
@@ -558,6 +578,7 @@ CREATE TABLE `parties` (
 	`revision` integer DEFAULT 0 NOT NULL,
 	`last_bill_number` integer DEFAULT 0 NOT NULL,
 	`table_names` text,
+	`table_joins` text,
 	`allergy_answer` text,
 	`allergy_answered_by` text,
 	`allergy_answered_at` text,
@@ -578,6 +599,7 @@ CREATE TABLE `party_tables` (
 	`id` text PRIMARY KEY NOT NULL,
 	`party_id` text NOT NULL,
 	`table_id` text NOT NULL,
+	`join_number` integer DEFAULT 0 NOT NULL,
 	`joined_at` text NOT NULL,
 	`left_at` text,
 	FOREIGN KEY (`party_id`) REFERENCES `parties`(`id`) ON UPDATE no action ON DELETE no action,
@@ -714,6 +736,7 @@ CREATE TABLE `floor_zones` (
 	`paid_when` text,
 	`collection_number` text,
 	`table_pay_first` integer DEFAULT false NOT NULL,
+	`table_ordering` text DEFAULT 'off' NOT NULL,
 	`today_business_day` text,
 	`today_revision` integer DEFAULT 0 NOT NULL,
 	`today_set_id` text,
@@ -722,6 +745,7 @@ CREATE TABLE `floor_zones` (
 	FOREIGN KEY (`today_set_id`) REFERENCES `floor_plan_sets`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`department_id`) REFERENCES `departments`(`id`) ON UPDATE no action ON DELETE no action,
 	CONSTRAINT "floor_zones_order_start_ck" CHECK("floor_zones"."order_start" in ('table', 'counter')),
+	CONSTRAINT "floor_zones_table_ordering_ck" CHECK("floor_zones"."table_ordering" in ('off', 'once_seated', 'on_their_own')),
 	CONSTRAINT "floor_zones_paid_when_ck" CHECK("floor_zones"."paid_when" in ('prepay', 'ticket_then_pay')),
 	CONSTRAINT "floor_zones_collection_number_ck" CHECK("floor_zones"."collection_number" in ('none', 'numbered'))
 );
@@ -3234,6 +3258,15 @@ CREATE UNIQUE INDEX `outgoing_mail_seq_uq` ON `outgoing_mail` (`seq`);--> statem
 CREATE INDEX `outgoing_mail_claim_token_idx` ON `outgoing_mail` (`claim_token`);--> statement-breakpoint
 CREATE INDEX `outgoing_mail_due_idx` ON `outgoing_mail` (`status`,`next_attempt_at`,`queued_at`,`seq`);
 --> statement-breakpoint
+-- A seating can commit after a scan even when its timestamp is earlier.
+CREATE TRIGGER party_tables_join_number
+AFTER INSERT ON party_tables
+BEGIN
+  UPDATE dining_tables SET join_count = join_count + 1 WHERE id = new.table_id;
+  UPDATE party_tables SET join_number = (SELECT join_count FROM dining_tables WHERE id = new.table_id)
+    WHERE id = new.id;
+END;
+--> statement-breakpoint
 CREATE TRIGGER invoice_deliveries_customer_insert
 BEFORE INSERT ON invoice_deliveries
 WHEN new.medium = 'email' AND new.person_id IS NULL
@@ -4231,6 +4264,7 @@ BEGIN
         AND new.recipient_identifier_country_code IS old.recipient_identifier_country_code
         AND new.invoice_delivery IS old.invoice_delivery
         AND new.receipt_locale IS old.receipt_locale
+        AND new.merged_into_bill_id IS old.merged_into_bill_id
         AND new.items_paid_from IS old.items_paid_from
         AND new.set_menus_exact IS old.set_menus_exact
         AND new.reopened_from IS old.reopened_from
@@ -4250,6 +4284,7 @@ BEGIN
         AND new.settled_at IS old.settled_at
         AND new.collected_at IS old.collected_at
         AND new.dining IS old.dining
+        AND new.merged_into_bill_id IS old.merged_into_bill_id
         AND new.items_paid_from IS old.items_paid_from
         AND new.set_menus_exact IS old.set_menus_exact
         AND new.reopened_from IS old.reopened_from
@@ -4313,6 +4348,7 @@ BEGIN
         AND new.zone_id IS old.zone_id
         AND new.department_id IS old.department_id
         AND new.service_mode IS old.service_mode
+        AND new.merged_into_bill_id IS old.merged_into_bill_id
         AND new.items_paid_from IS old.items_paid_from
         AND new.set_menus_exact IS old.set_menus_exact
         AND new.reopened_from IS old.reopened_from)
@@ -4349,6 +4385,7 @@ BEGIN
         AND new.recipient_identifier_country_code IS old.recipient_identifier_country_code
         AND new.invoice_delivery IS old.invoice_delivery
         AND new.receipt_locale IS old.receipt_locale
+        AND new.merged_into_bill_id IS old.merged_into_bill_id
         AND new.items_paid_from IS old.items_paid_from
         AND new.set_menus_exact IS old.set_menus_exact
         AND new.reopened_from IS old.reopened_from
@@ -4410,6 +4447,7 @@ BEGIN
         AND new.recipient_identifier_country_code IS old.recipient_identifier_country_code
         AND new.invoice_delivery IS old.invoice_delivery
         AND new.receipt_locale IS old.receipt_locale
+        AND new.merged_into_bill_id IS old.merged_into_bill_id
         AND new.items_paid_from IS old.items_paid_from
         AND new.set_menus_exact IS old.set_menus_exact
         AND new.reopened_from IS old.reopened_from
@@ -4440,6 +4478,7 @@ BEGIN
         AND new.recipient_identifier_country_code IS old.recipient_identifier_country_code
         AND new.invoice_delivery IS old.invoice_delivery
         AND new.receipt_locale IS old.receipt_locale
+        AND new.merged_into_bill_id IS old.merged_into_bill_id
         AND new.items_paid_from IS old.items_paid_from
         AND new.set_menus_exact IS old.set_menus_exact
         AND new.reopened_from IS old.reopened_from
@@ -4478,6 +4517,7 @@ BEGIN
         AND new.recipient_identifier_country_code IS old.recipient_identifier_country_code
         AND new.invoice_delivery IS old.invoice_delivery
         AND new.receipt_locale IS old.receipt_locale
+        AND new.merged_into_bill_id IS old.merged_into_bill_id
         AND new.items_paid_from IS old.items_paid_from
         AND new.set_menus_exact IS old.set_menus_exact
         AND new.reopened_from IS old.reopened_from
@@ -4515,6 +4555,7 @@ BEGIN
         AND new.recipient_identifier_country_code IS old.recipient_identifier_country_code
         AND new.invoice_delivery IS old.invoice_delivery
         AND new.receipt_locale IS old.receipt_locale
+        AND new.merged_into_bill_id IS old.merged_into_bill_id
         AND new.items_paid_from IS old.items_paid_from
         AND new.set_menus_exact IS old.set_menus_exact
         AND new.reopened_from IS old.reopened_from
@@ -4556,6 +4597,7 @@ BEGIN
         AND new.recipient_identifier_country_code IS old.recipient_identifier_country_code
         AND new.invoice_delivery IS old.invoice_delivery
         AND new.receipt_locale IS old.receipt_locale
+        AND new.merged_into_bill_id IS old.merged_into_bill_id
         AND new.items_paid_from IS old.items_paid_from
         AND new.set_menus_exact IS old.set_menus_exact
         AND new.reopened_from IS old.reopened_from

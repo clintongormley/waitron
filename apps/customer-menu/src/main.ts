@@ -1,4 +1,5 @@
 import { type MenuUnavailable, contentLanguageDisplayName, guestMenuWords } from "@waitron/shared";
+import { guestVisit } from "./guest-visit.js";
 import { addMenuFont } from "./customer-menu-page.js";
 import type { CustomerMenuSnapshot } from "./customer-menu-snapshot.js";
 
@@ -8,6 +9,7 @@ export function mountCustomerMenu(doc: Document): void {
   if (!data || !main) return;
   const snapshot = JSON.parse(data) as CustomerMenuSnapshot;
   const { order, menu } = snapshot;
+  if (order?.visit) void guestVisit(main);
   const language = location.hash.slice(1).split("/")[0];
   if (
     order &&

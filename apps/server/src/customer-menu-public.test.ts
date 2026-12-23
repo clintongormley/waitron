@@ -1105,6 +1105,25 @@ it("reports only the area's live menu and availability without taking the write 
   expect(html).not.toContain(visitor.code);
   expect((await app.request(table, { method: "HEAD" })).status).toBe(200);
   expect((await ask(app, "/_order/t/" + crypto.randomUUID())).status).toBe(404);
+  const visit = vi.fn(async () => null);
+  const scans = createCustomerMenuApp(
+    await guestBuild(),
+    {
+      ...view,
+      ordering: { ...view.ordering!, visit },
+    },
+    async () => true,
+    () => {},
+  );
+  const other = "/_order/t/" + "a".repeat(22);
+  const scanPage = await ask(scans, other + "?ignored");
+  expect(scanPage.status).toBe(200);
+  const sharedPage = await scanPage.text();
+  expect(sharedPage).toEqual(await (await ask(scans, table)).text());
+  expect(sharedPage).toContain('"visit":true');
+  expect((await scans.request(other, { method: "HEAD" })).status).toBe(200);
+  expect((await ask(scans, other + "/staff")).status).toBe(404);
+  expect(visit).not.toHaveBeenCalled();
   const menuPath = "/_order/api/menu/" + body.menuVersionId;
   for (const language of ["en", "es"]) {
     const page = await ask(app, menuPath + "/" + language + (language === "es" ? "?ignored" : ""));
@@ -1325,3 +1344,69 @@ it.each(["fixed", "chunked"])(
   },
   10000,
 );
+
+it("admits a table code exchange only as bounded JSON from the public origin", async () => {
+  const { view } = await fixture();
+  const origin = "https://guest.example";
+  const tableCode = "a".repeat(43);
+  const result = { pass: "private.visit.pass", endsAt: "2026-12-24T00:00:00Z", table: {} };
+  const visit = vi.fn(async (code: string) => (code === tableCode ? result : null));
+  const log = vi.fn();
+  const app = createCustomerMenuApp(
+    await guestBuild(),
+    {
+      ...view,
+      ordering: { zoneId: "garden", read: async () => ({}), visit },
+    },
+    async () => true,
+    log,
+    undefined,
+    async () => origin,
+  );
+  const url = "/_order/api/visits?ignored";
+  const post = (from: string, body = JSON.stringify({ tableCode }), type = "application/json") =>
+    app.request(url, {
+      method: "POST",
+      headers: { ...(from && { Origin: from }), "Content-Type": type },
+      body,
+    });
+  for (const from of ["", "null", origin + ".other"]) {
+    const reply = await post(from);
+    expect(reply.status).toBe(403);
+    expect(await reply.json()).toMatchObject({ error: { code: "request.foreign" } });
+  }
+  expect((await post(origin, "{}", "text/plain")).status).toBe(400);
+  expect((await post(origin, "{")).status).toBe(400);
+  expect((await post(origin, '{"tableCode":"short"}')).status).toBe(400);
+  const full = JSON.stringify({ tableCode }).padEnd(65536);
+  expect((await post(origin, full + " ")).status).toBe(413);
+  expect((await app.request(url, { method: "OPTIONS" })).status).toBe(405);
+  expect((await app.request("/api/staff", { method: "POST" })).status).toBe(404);
+  expect(visit).not.toHaveBeenCalled();
+  const cancel = vi.fn();
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const stalled = app.request(url, {
+      method: "POST",
+      headers: { Origin: origin, "Content-Type": "application/json", "Content-Length": "50" },
+      body: new ReadableStream({ cancel }),
+      duplex: "half",
+    } as RequestInit);
+    await vi.advanceTimersByTimeAsync(4001);
+    expect((await stalled).status).toBe(503);
+    expect(cancel).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
+  const answer = await post(origin, full);
+  expect(answer.status).toBe(200);
+  expect(answer.headers.get("cache-control")).toBe("no-store");
+  expect(await answer.json()).toEqual(result);
+  const unknown = await post(origin, JSON.stringify({ tableCode: "b".repeat(22) }));
+  expect(unknown.status).toBe(404);
+  expect(await unknown.json()).toMatchObject({ error: { code: "table.code_unknown" } });
+  visit.mockRejectedValueOnce(new Error(tableCode + result.pass));
+  expect((await post(origin)).status).toBe(503);
+  expect(JSON.stringify(log.mock.calls)).not.toContain(tableCode);
+  expect(JSON.stringify(log.mock.calls)).not.toContain(result.pass);
+});

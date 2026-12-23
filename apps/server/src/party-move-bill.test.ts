@@ -39,7 +39,7 @@ import { createCourse } from "./kitchen.js";
 import { bumpGroupReady } from "./order-group-readiness.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
 import { finishTable } from "./testing/party-close-fixture.js";
-import { moveGuests } from "./testing/table-action-fixture.js";
+import { combineParties, moveGuests } from "./testing/table-action-fixture.js";
 import { switchOff } from "./testing/live-table.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import { ensureOperator } from "./testing/cancel-line.js";
@@ -516,6 +516,42 @@ describe("what a move refuses, changing nothing", () => {
       expect(await activeTablesOf(v, p.anna.partyId)).toEqual([p.annaTable]);
     },
   );
+
+  it("keeps the original party when a combined bill moves again", async () => {
+    const { anna, lewis, second } = await twoParties("Combined");
+    await inTx(v, (tx) =>
+      combineParties(tx, v.cfg, {
+        from: anna.partyId,
+        into: lewis.partyId,
+        tables: "join",
+        operatorId: OPERATOR,
+      }),
+    );
+    await move(second, { counter: { zoneId: v.counter.zoneId } });
+    expect(
+      v.db.all(
+        sql`select bill_id, party_id from bill_departures where party_id in (${anna.partyId}, ${lewis.partyId}) order by number`,
+      ),
+    ).toEqual([
+      { bill_id: anna.tabId, party_id: anna.partyId },
+      { bill_id: second, party_id: anna.partyId },
+      { bill_id: second, party_id: lewis.partyId },
+    ]);
+  });
+
+  it("returns a presented bill from the counter to a table and keeps both departures", async () => {
+    const p = await twoParties("Table return");
+    const id = p.second;
+    await placeByHand(v, id);
+    await move(id, { counter: { zoneId: v.counter.zoneId } });
+    expect((await billRow(v, id)).partyId).toBeNull();
+    await move(id, { tableId: p.lewisTable });
+    expect((await billRow(v, id)).partyId).toBe(p.lewis.partyId);
+    await move(id, { tableId: p.annaTable });
+    expect(
+      v.db.all(sql`select party_id from bill_departures where bill_id = ${id} order by number`),
+    ).toEqual([{ party_id: p.anna.partyId }, { party_id: p.lewis.partyId }]);
+  });
 
   it("refuses a table the bill's own party holds", async () => {
     const p = await twoParties("Table own");

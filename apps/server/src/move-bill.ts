@@ -3,6 +3,7 @@ import { expandPortionRows } from "./order-portions.js";
 import { needsMoving, tableInService } from "@waitron/db";
 import { and, eq, exists, isNull, sql } from "drizzle-orm";
 import {
+  billDepartures,
   diningTables,
   nowIso,
   orderGroups,
@@ -594,6 +595,7 @@ async function moveBillOnce(
     result = { partyId, billId };
   }
 
+  if (source !== null) await tx.insert(billDepartures).values({ billId, partyId: source.id });
   await refreshSharedWarnings(
     tx,
     cfg,
@@ -634,6 +636,7 @@ export async function moveSettledBillToCounter(
   const before = await workStillToCome(tx, await readSentWork(tx, billId));
   await inheritKitchenNote(tx, cfg, from, { workingOrderId: billId }, "copy");
   await leaveParty(tx, billId, "refuse");
+  await tx.insert(billDepartures).values({ billId, partyId: bill.partyId });
   const source = await readSourceParty(tx, from.partyId);
   await VENUE_SERVICE.moveBillAllergies(
     tx,
