@@ -120,6 +120,7 @@ the first two in Valencian, which inherits them from Catalan. Check them with th
 - **The recovery page's Spanish has not been read by a native speaker.**
 - **The translations need a native or official check**, including Catalan, Valencian, Galician
   and Basque starter-course words.
+  For A2242, only a native speaker’s reading of the staff screens in each of Catalan, Valencian and Galician remains.
   [Detail](languages.md#the-translations-need-a-native-or-official-check)
 
 ## Bundle: Regional languages
