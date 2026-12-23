@@ -106,11 +106,6 @@ export class TillWaiterFloat extends LitElement {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
       }
-      #float-hint {
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-md);
-        text-align: center;
-      }
       ${centeredAmountColumnStyles(".typing", ".amount-entry")}
       @media ${unsafeCSS(NARROW_LANDSCAPE_PHONE)} {
         .quick {
@@ -367,14 +362,7 @@ export class TillWaiterFloat extends LitElement {
             </div>`
           : html`<p class="note">${t("waiter_float.count_note")}</p>`
       }
-      <div
-        class="amount-entry"
-        data-float-focus
-        tabindex="-1"
-        role="group"
-        aria-label=${label}
-        aria-describedby=${withdrawal ? nothing : "float-hint"}
-      >
+      <div class="amount-entry" data-float-focus tabindex="-1" role="group" aria-label=${label}>
         <div>
           ${entry.label} ${entry.field}
           ${
@@ -391,7 +379,7 @@ export class TillWaiterFloat extends LitElement {
                       ></wt-choice-tile>`,
                   )}
                 </div>`
-              : html`<p id="float-hint">${t("drawer_close.blind_note")}</p>`
+              : nothing
           }
         </div>
         ${entry.pad}

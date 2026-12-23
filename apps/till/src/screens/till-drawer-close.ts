@@ -120,7 +120,6 @@ export class TillDrawerClose extends LitElement {
       }
 
       dt small,
-      .blind-note,
       .left-hint {
         display: block;
         color: var(--wt-color-text-muted);
@@ -139,7 +138,6 @@ export class TillDrawerClose extends LitElement {
         font-size: var(--wt-font-size-md);
       }
 
-      .blind-note,
       .left-hint {
         text-align: center;
       }
@@ -505,18 +503,8 @@ export class TillDrawerClose extends LitElement {
     });
     return html`<div class="count">
       <p class="note">${t(this.manual ? "drawer_close.use_key" : "drawer_close.key_if_needed")}</p>
-      <div
-        class="amount-entry"
-        data-stage-focus
-        tabindex="-1"
-        role="group"
-        aria-label=${label}
-        aria-describedby="count-note"
-      >
-        <div>
-          ${entry.label} ${entry.field}
-          <p id="count-note" class="blind-note">${t("drawer_close.blind_note")}</p>
-        </div>
+      <div class="amount-entry" data-stage-focus tabindex="-1" role="group" aria-label=${label}>
+        <div>${entry.label} ${entry.field}</div>
         ${entry.pad}
       </div>
     </div>`;

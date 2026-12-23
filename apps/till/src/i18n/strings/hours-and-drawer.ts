@@ -67,7 +67,6 @@ export const catalanHoursAndDrawer = {
   "drawer_close.step_one": "pas 1 de 2",
   "drawer_close.step_two": "pas 2 de 2",
   "drawer_close.count_all": "Compta tot l’efectiu del calaix",
-  "drawer_close.blind_note": "Waitron mostra l’import esperat quan deses el recompte.",
   "drawer_close.counted": "Efectiu comptat",
   "drawer_close.you_counted": "Has comptat",
   "drawer_close.expected": "Waitron esperava",
@@ -161,7 +160,6 @@ export const valencianHoursAndDrawer = {
     "Per a tancar este calaix cal el permís «Obre els calaixos de la caixa».",
   "drawer_close.use_key": "Obri el calaix amb la clau.",
   "drawer_close.key_if_needed": "Si el calaix continua tancat, obri’l amb la clau.",
-  "drawer_close.blind_note": "Waitron mostra l’import esperat quan guardes el recompte.",
   "drawer_close.save_count": "Guarda el recompte",
   "drawer_close.recount_hint":
     "Pots tornar a comptar una vegada si creus que t’has deixat alguna cosa",
@@ -252,7 +250,6 @@ export const galicianHoursAndDrawer = {
   "drawer_close.step_one": "paso 1 de 2",
   "drawer_close.step_two": "paso 2 de 2",
   "drawer_close.count_all": "Conta todo o efectivo do caixón",
-  "drawer_close.blind_note": "Waitron mostra o importe esperado cando gardas o reconto.",
   "drawer_close.counted": "Efectivo contado",
   "drawer_close.you_counted": "Contaches",
   "drawer_close.expected": "Waitron esperaba",
