@@ -9,6 +9,7 @@ export const SUPPORTED_LOCALES = [
   { code: "en-GB", label: "English" },
   { code: "ca-ES", label: "Català" },
   { code: "ca-ES-valencia", label: "Valencià" },
+  { code: "gl-ES", label: "Galego" },
 ] as const;
 
 export type SupportedLocale = (typeof SUPPORTED_LOCALES)[number]["code"];

@@ -855,7 +855,7 @@ describe("PUT /api/session/locale (set your OWN UI locale)", () => {
           "content-type": "application/json",
           cookie: `${SESSION_COOKIE}=${token}; ${sessionDeviceCookie}`,
         },
-        body: JSON.stringify({ locale: "gl-ES" }),
+        body: JSON.stringify({ locale: "eu-ES" }),
       });
       expect(res.status).toBe(400);
       expect(await res.json()).toMatchObject({ error: { code: "locale.unsupported" } });

@@ -28,8 +28,8 @@ their full text.
   The [Galician guide previews](../superpowers/plans/2026-12-21-k-a2218-galician-guides.md)
   cover all pages. Check the till link to [Table service](../../apps/server/src/guide/gl/table-service.md)
   at `#pay-window` after reload in the release build. Check Setup’s
-  link to `email#test-results` when Galician is selectable. Match the Modules guide to the
-  recovery buttons when those have Galician wording.
+  link to `email#test-results`. Match the Modules guide to the
+  recovery buttons.
   Check Dashboard links to Servers, Backups and Backup recovery and the Products course link.
   Check Dashboard links to Sales, Invoices, Box status and the AEAT certificate guide.
   Check both Setup links to the AEAT certificate guide.
@@ -40,7 +40,7 @@ their full text.
   selected in the release build. An older box that does not recognise `gl-ES` can refuse
   the request for its workbook.
   Check that the signed emergency switch records Galician when you confirm the Galician statements.
-  Check certificate menu names on real devices, including Windows in Galician and Edge on Linux. Recheck the language choice in the table service guide when Galician is offered.
+  Check certificate menu names on real devices, including Windows in Galician and Edge on Linux. Recheck the language choice in the table service guide.
   Check regional language names
   and names outside the Spain pack’s Galician list in the release browsers.
 
@@ -71,7 +71,6 @@ their full text.
   For Galician recipients, local attendance, monthly hours and box alert emails still use Spanish at Spanish-language venues and English elsewhere. Cloud uses that venue fallback for those messages and daily reports in all three regional languages.
   Full invoice emails in Galician still show the data protection notice in Spanish when included.
   Check the built-in role notice in Access roles and both administrator-role refusals.
-  Offer Galician to staff after it reaches parity across the staff screens, public pages, guides, mail and exports.
   Add the Basque Built in qualifier with the role names in `packages/shared/src/i18n/person-list-labels.ts`.
 
 - **Basque content-language names (A419 review, 2026-10-08):** give Valencian its own Basque
@@ -138,10 +137,11 @@ the first two in Valencian, which inherits them from Catalan. Check them with th
 - The printed Basque date is the formatter's own pattern, «2026(e)ko urt. 15(a)», and on 58 mm
   paper it drops to its own line wherever it prints in words.
 
+Staff can also choose Galician in Setup, Dashboard and the till.
 Staff can choose Catalan and Valencian in [the first release](../superpowers/plans/2026-12-22-g-a2273-release.md).
 The Hours download accepts both choices. Keep the server’s supported-language check for
 languages still in preview. The offline custody tool still offers English and Spanish.
 Recheck the spare and shutdown steps after A1552. Check the signed emergency-switch wording
 against the final statements and review the wording version if the statement changes.
-Check the old box’s browser language sentence, the restore key prompt and the clock refusals
-when Galician becomes available. Check the print agent form and refusals then too.
+Check the old box’s browser language sentence, the restore key prompt and the clock refusals.
+Check the print agent form and refusals too.

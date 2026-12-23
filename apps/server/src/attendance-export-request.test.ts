@@ -1,16 +1,8 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   parseAttendanceExportQuery,
   parseAttendanceExportOptions,
 } from "./attendance-export-request.js";
-import { regionalLocales } from "./testing/regional-locales.js";
-
-vi.mock("@waitron/shared", async (importOriginal) =>
-  (await import("./testing/regional-locales.js")).withRegionalLocales(await importOriginal()),
-);
-afterEach(() => {
-  regionalLocales.supported = false;
-});
 
 const personId = "B1B2C3D4-1234-4234-9234-123456789ABC";
 const valid = () =>
@@ -52,7 +44,6 @@ describe("working-time export selection", () => {
   it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
     "accepts the regional language %s once the apps offer it",
     (locale) => {
-      regionalLocales.supported = true;
       const q = valid();
       q.set("locale", locale);
       expect(parseAttendanceExportQuery(q, "own").selection.locale).toBe(locale);
@@ -83,7 +74,7 @@ describe("working-time export selection", () => {
     ["audience", "all", "audience"],
     ["locale", "en-US", "locale"],
     ["locale", "ES", "locale"],
-    ["locale", "gl-ES", "locale"],
+    ["locale", "eu-ES", "locale"],
     ["locale", "ca", "locale"],
     ["locale", "ca-es", "locale"],
   ])("refuses %s=%s at %s", (key, value, field) => {

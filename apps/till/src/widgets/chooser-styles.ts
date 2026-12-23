@@ -30,11 +30,11 @@ export const chooserStyles = css`
   }
 
   @media ${unsafeCSS(PHONE_WIDTH)} {
-    wt-language-chooser::part(name) {
+    .language-corner wt-language-chooser::part(name) {
       display: none;
     }
 
-    wt-language-chooser::part(code) {
+    .language-corner wt-language-chooser::part(code) {
       display: inline;
     }
   }

@@ -472,7 +472,7 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
   },
   "packages/ui/src/components/wt-language-chooser.test.ts": {
     reason: "native and translated names in the language picker",
-    findings: 27,
+    findings: 22,
   },
   "packages/ui/src/components/wt-relative-time.test.ts": {
     reason: "Galician and Spanish relative time formats",

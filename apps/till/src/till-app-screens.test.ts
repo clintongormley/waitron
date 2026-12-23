@@ -2732,7 +2732,10 @@ describe("till-app", () => {
       await userEvent.click(
         chooser.closest("wt-row-actions")!.shadowRoot!.querySelector("button")!,
       );
-      await expect.element(page.getByRole("radio", { name: spanishLocaleLabel })).toBeVisible();
+      await page.getByRole("button", { name: "English" }).click();
+      await expect
+        .element(page.getByRole("menuitemradio", { name: spanishLocaleLabel, exact: true }))
+        .toBeVisible();
     });
 
     it("shows the browser language on the unenrolled device setup screen", async () => {
@@ -3101,26 +3104,16 @@ describe("till-app", () => {
       await page.getByRole("button", { name: t("action.back"), exact: true }).click();
       await openMore(el, "you");
       await page.getByRole("button", { name: /^Idioma/ }).click();
-      await expect.element(page.getByRole("radiogroup", { name: "Idioma" })).toBeVisible();
+      await expect
+        .element(
+          page.getByRole("button", {
+            name: `${t("shell.language")} ${spanishLocaleLabel}`,
+            exact: true,
+            expanded: false,
+          }),
+        )
+        .toBeVisible();
     });
-
-    /**
-     * Picks `code` as a person does: from the list a chooser with a trigger opens, or from the
-     * joined bar a chooser inside a menu draws instead.
-     */
-    async function pickLanguage(chooser: Element, code: string): Promise<void> {
-      const root = chooser.shadowRoot!;
-      const trigger = root.querySelector<HTMLElement>('[data-test="lang-trigger"]');
-      const option = () =>
-        trigger
-          ? root.querySelector<HTMLElement>(`[data-test="lang-${code}"]`)
-          : root
-              .querySelector("wt-segmented-control")
-              ?.shadowRoot?.querySelector<HTMLElement>(`[role="radio"][value="${code}"]`);
-      trigger?.click();
-      await vi.waitFor(() => expect(option()).toBeTruthy());
-      option()!.click();
-    }
 
     it("a pick from You saves the operator's language, then switches to it", async () => {
       const putLocale = vi.fn().mockResolvedValue(undefined);
@@ -3130,7 +3123,31 @@ describe("till-app", () => {
       await openCounterFloor(el);
       await openMore(el, "you");
       await page.getByRole("button", { name: /^Idioma/ }).click();
-      await page.getByRole("radio", { name: /English/ }).click();
+      await page
+        .getByRole("button", {
+          name: `${t("shell.language")} ${spanishLocaleLabel}`,
+          exact: true,
+          expanded: false,
+        })
+        .click();
+      const english = page.getByRole("menuitemradio", { name: /English/ });
+      await expect.element(english).toBeVisible();
+      const trigger = page
+        .getByRole("button", {
+          name: `${t("shell.language")} ${spanishLocaleLabel}`,
+          exact: true,
+          expanded: true,
+        })
+        .element();
+      const popup = english
+        .element()
+        .closest("wt-row-actions")!
+        .shadowRoot!.querySelector("[popover]")!;
+      expect(popup.getBoundingClientRect().left).toBeCloseTo(
+        trigger.getBoundingClientRect().left,
+        0,
+      );
+      await english.click();
       await flush(el);
       expect(putLocale).toHaveBeenCalledWith("en-GB");
       expect(currentLocale()).toBe("en-GB");
@@ -3143,7 +3160,10 @@ describe("till-app", () => {
       await userEvent.click(
         chooser.closest("wt-row-actions")!.shadowRoot!.querySelector("button")!,
       );
-      await pickLanguage(chooser, "en-GB");
+      await userEvent.click(
+        chooser.shadowRoot!.querySelector<HTMLElement>("[data-test=lang-trigger]")!,
+      );
+      await page.getByRole("menuitemradio", { name: "English" }).click();
       await flush(el);
       expect(currentLocale()).toBe("en-GB");
       expect(currentApi.putLocale).not.toHaveBeenCalled();

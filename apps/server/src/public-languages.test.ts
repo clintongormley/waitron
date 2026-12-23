@@ -34,13 +34,13 @@ const previewLocales = ["ca-ES", "ca-ES-valencia"] as const;
 
 vi.mock("@waitron/shared", async (original) => {
   const shared = await original<typeof import("@waitron/shared")>();
-  const extra = ["gl-ES", "eu-ES"];
+  const extra = ["eu-ES"];
   return {
     ...shared,
     SUPPORTED_LOCALE_CODES: [...shared.SUPPORTED_LOCALE_CODES, ...extra],
     SUPPORTED_LOCALES: [
       ...shared.SUPPORTED_LOCALES,
-      ...extra.map((code) => ({ code, label: code === "gl-ES" ? "Galego" : code })),
+      ...extra.map((code) => ({ code, label: code })),
     ],
   };
 });

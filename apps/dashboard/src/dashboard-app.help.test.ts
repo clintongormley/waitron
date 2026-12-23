@@ -636,7 +636,9 @@ it.each([1280, 390])(
       expect(login(el)).not.toBeNull();
       const choosers = el.shadowRoot!.querySelectorAll("wt-language-chooser");
       expect(choosers).toHaveLength(1);
-      expect(choosers[0]!.getAttribute("layout")).toBe("menu");
+      const chooser = choosers[0]!.shadowRoot!;
+      await userEvent.click(chooser.querySelector<HTMLElement>("[data-test=lang-trigger]")!);
+      await vi.waitFor(() => expect(chooser.querySelector('[role="menu"]')).toBeVisible());
       expect(choosers[0]!.parentElement!.classList.contains("banner-actions")).toBe(true);
     } finally {
       await page.viewport(before.width, before.height);

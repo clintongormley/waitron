@@ -3,11 +3,8 @@ import { customElement, property, query, state } from "lit/decorators.js";
 import { SUPPORTED_LOCALES } from "@waitron/shared";
 import { baseStyles, visuallyHiddenStyles } from "../base-styles.js";
 import { stagedLocaleLabels } from "../i18n/language-chooser.js";
-import { choiceGroupStyles } from "./choice-group-styles.js";
 import { actionChoiceCheck, actionChoiceStyles, type WtRowActions } from "./wt-row-actions.js";
-import type { WtSegmentedControl } from "./wt-segmented-control.js";
 import "./wt-button.js";
-import "./wt-segmented-control.js";
 import "./wt-icon.js";
 
 export interface WtLocaleOption {
@@ -26,20 +23,15 @@ export interface WtLocaleOption {
  * The options are NATIVE `<button role="menuitemradio">` elements as direct children of the
  * `role="menu"` container, so the role and `aria-checked` land on the element a screen reader
  * reaches (a `wt-button` does not forward a role or `aria-checked` to its inner button).
- *
- * `layout="group"` draws the languages as a labelled joined bar instead, for a menu that already
- * holds it; it loads them as soon as it joins the page, and shows only the active language until
- * they arrive. The arrow keys only move focus there, and a pick of the active language is sent
- * too, so the menu's owner, which closes it on `wt-locale-selected`, closes it once on every pick.
  */
 @customElement("wt-language-chooser")
 export class WtLanguageChooser extends LitElement {
   static override styles = [
     baseStyles,
     actionChoiceStyles,
-    choiceGroupStyles,
     css`
       :host {
+        --wt-sheet-row-divider-width: 0px;
         display: inline-block;
       }
 
@@ -54,46 +46,16 @@ export class WtLanguageChooser extends LitElement {
       .visually-hidden {
         ${visuallyHiddenStyles}
       }
-
-      :host([layout="group"]) {
-        display: block;
-      }
-
-      :host([layout="segmented"]) {
-        display: block;
-      }
-
-      :host([layout="segmented"]) .choice-group {
-        gap: var(--wt-space-1);
-        min-block-size: calc(var(--wt-tap-min) + var(--wt-space-2));
-        padding-inline: var(--wt-menu-row-padding-start) var(--wt-space-4);
-        border-block-end: 1px solid var(--wt-color-border);
-      }
-
-      :host([layout="segmented"]) .choice-group-label {
-        color: var(--wt-color-text);
-        font-size: var(--wt-menu-row-label-size);
-      }
-
-      wt-segmented-control[data-compact]::part(button) {
-        --wt-segmented-inline-padding: var(--wt-space-1);
-      }
-
-      :host([layout="segmented"]) wt-segmented-control::part(button) {
-        font-size: var(--wt-font-size-md);
-      }
     `,
   ];
 
   /** The code of the language the page is shown in. */
   @property() active = "";
 
-  /** Menu opens a pop-up. Group and segmented show the choices in a row. */
-  @property({ reflect: true }) layout: "menu" | "group" | "segmented" = "menu";
-
   @property({ type: Boolean, attribute: "below-only" }) belowOnly = false;
 
-  /** The group's visible name, in `group` and `segmented` layout. */
+  @property() align: "start" | "end" = "end";
+
   @property() label = "";
 
   @property({ attribute: false }) loadLocales: () => Promise<WtLocaleOption[]> = async () => [
@@ -107,31 +69,11 @@ export class WtLanguageChooser extends LitElement {
 
   #loading?: Promise<void>;
 
-  #groupLoading = false;
-
   /**
    * Set by a press while a load is pending; any close clears it, so an outside press or focus, or
    * Escape, stops the menu opening (and taking focus) when the load arrives.
    */
   #openWhenLoaded = false;
-
-  override connectedCallback(): void {
-    super.connectedCallback();
-    this.#loadGroup();
-  }
-
-  override willUpdate(changed: Map<PropertyKey, unknown>): void {
-    if (changed.has("layout")) this.#loadGroup();
-  }
-
-  #loadGroup(): void {
-    if (this.layout === "menu") return;
-    if (this.locales !== undefined || this.#groupLoading) return;
-    this.#groupLoading = true;
-    void this.#load().then(() => {
-      this.#groupLoading = false;
-    });
-  }
 
   #choose(code: string): void {
     this.dispatchEvent(
@@ -242,35 +184,16 @@ export class WtLanguageChooser extends LitElement {
     );
   }
 
-  #renderGroup() {
-    const choices = this.locales ?? [{ code: this.active, label: this.#label(this.active) }];
-    return html`<div class="choice-group">
-      <span class="choice-group-label" aria-hidden="true">${this.label}</span>
-      <wt-segmented-control
-        name="language"
-        ?data-compact=${choices.length >= 4}
-        label=${this.label}
-        hide-label
-        manual-activation
-        reselect
-        .value=${this.active}
-        .options=${choices.map((l) => ({ value: l.code, label: l.label }))}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => {
-          event.stopPropagation();
-          (event.currentTarget as WtSegmentedControl).value = this.active;
-          this.#choose(event.detail.value);
-        }}
-      ></wt-segmented-control>
-    </div>`;
-  }
-
   override render() {
-    if (this.layout !== "menu") return this.#renderGroup();
     const label = this.#label(this.active);
     // The full name sits inside the code part as visually hidden text, so it is read only while the
     // code is drawn and the drawn code stays in the name (WCAG 2.5.3).
     return html`
-      <wt-row-actions ?stays-below=${this.belowOnly} @wt-row-actions-toggle=${this.#onToggle}>
+      <wt-row-actions
+        .align=${this.align}
+        ?stays-below=${this.belowOnly}
+        @wt-row-actions-toggle=${this.#onToggle}
+      >
         <wt-button
           slot="opener"
           variant="secondary"
@@ -281,6 +204,7 @@ export class WtLanguageChooser extends LitElement {
           @click=${this.#toggle}
           @keydown=${this.#onKeydown}
         >
+          ${this.label ? html`<span class="visually-hidden">${this.label} </span>` : nothing}
           <span class="name" part="name">${label}</span>
           <span class="code" part="code"
             ><span class="code-text">${this.#shortCode(this.active)}</span

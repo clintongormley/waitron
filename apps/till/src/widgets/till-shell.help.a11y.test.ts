@@ -146,11 +146,20 @@ describe.each(looks)(
         const language = page.getByRole("button", { name: new RegExp(`^${t("shell.language")}`) });
         await language.click();
         await expect
-          .element(page.getByRole("radiogroup", { name: t("shell.language") }))
+          .element(
+            page.getByRole("button", {
+              name: new RegExp(`^${t("shell.language")} `),
+              expanded: false,
+            }),
+          )
           .toBeVisible();
         await userEvent.keyboard("{Escape}");
         await expect.element(language).toBeVisible();
         await language.click();
+        await page
+          .getByRole("button", { name: new RegExp(`^${t("shell.language")} `), expanded: false })
+          .click();
+        await expect.element(page.getByRole("menuitemradio").first()).toBeVisible();
         await expectNoA11yViolations(host);
       }));
   },

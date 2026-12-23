@@ -14,7 +14,6 @@ import {
   ThemeChoiceController,
   type WtRowActions,
 } from "@waitron/ui";
-import { languageDisplayName } from "@waitron/shared";
 import { registerIcons } from "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-banner.js";
 import "@waitron/ui/src/components/wt-language-chooser.js";
@@ -193,7 +192,7 @@ export class TillKitchenDeviceHeader extends LitElement {
   @property({ attribute: false }) board!: KitchenHeaderBoard;
   @property() counts = "";
   @state() private visiting = false;
-  @state() private choices?: "language" | "theme" | "size";
+  @state() private choices?: "theme" | "size";
   @query("wt-row-actions") private menu!: WtRowActions;
   @query("header") private header!: HTMLElement;
   @query("h1") private titleElement!: HTMLElement;
@@ -281,28 +280,14 @@ export class TillKitchenDeviceHeader extends LitElement {
               <hr />`
           : nothing
       }
-      <wt-menu-row
-        action
-        chevron
-        data-keep-open
-        data-kitchen-language
-        label=${t("shell.language")}
-        value=${languageDisplayName(locale, locale)}
-        @click=${() => (this.choices = this.choices === "language" ? undefined : "language")}
-      ></wt-menu-row>
-      ${
-        this.choices === "language"
-          ? html`<div class="choices" data-keep-open>
-              <wt-language-chooser
-                layout="group"
-                label=${t("shell.language")}
-                active=${locale}
-                .loadLocales=${this.board.controls.loadLocales}
-                @wt-locale-selected=${() => this.menu.hide({ restoreFocus: true })}
-              ></wt-language-chooser>
-            </div>`
-          : nothing
-      }
+      <wt-menu-row data-keep-open data-kitchen-language label=${t("shell.language")}>
+        <wt-language-chooser
+          label=${t("shell.language")}
+          active=${locale}
+          .loadLocales=${this.board.controls.loadLocales}
+          @wt-locale-selected=${() => this.menu.hide({ restoreFocus: true })}
+        ></wt-language-chooser>
+      </wt-menu-row>
       <wt-menu-row
         action
         chevron

@@ -1174,7 +1174,7 @@ describe("mountMeApi — set your own locale", () => {
     // `me` carries no preference and this rejects before any write, so the shared row is not mutated.
     const res = await send(mountApp(), "PUT", "/management-api/session/me/locale", {
       cookie: await cookieFor(me),
-      body: { locale: "gl-ES" },
+      body: { locale: "eu-ES" },
     });
     expect(res.status).toBe(400);
     expect((await res.json()) as { error: { code: string } }).toMatchObject({

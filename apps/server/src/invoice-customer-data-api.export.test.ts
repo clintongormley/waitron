@@ -25,11 +25,6 @@ import {
   provisionInvoiceCustomerVenue,
   type InvoiceCustomerVenue,
 } from "./testing/invoice-customer-fixture.js";
-import { regionalLocales } from "./testing/regional-locales.js";
-
-vi.mock("@waitron/shared", async (importOriginal) =>
-  (await import("./testing/regional-locales.js")).withRegionalLocales(await importOriginal()),
-);
 
 let fixture: InvoiceCustomerVenue;
 const suite = useVenueDb({
@@ -94,7 +89,6 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
-  regionalLocales.supported = false;
   logger.mockClear();
 });
 
@@ -135,7 +129,6 @@ describe("the invoice customer download, end to end", () => {
   it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
     "writes Jordi's README in the venue's %s once the apps offer it",
     async (language) => {
-      regionalLocales.supported = true;
       const files = await unzipped(await ask("12345678Z", { venueLocale: language }));
       const expected = await expectedJordiFile(fixture);
       expect(strFromU8(files["README.txt"]!)).toBe(

@@ -738,7 +738,8 @@ export class WtRowActions extends LitElement {
       if (!this.bottomSheet || event.key !== "Tab") return;
       const controls = this.sheetControls();
       const target = event.composedPath()[0] as HTMLElement;
-      const current = controls.indexOf(target);
+      // A nested list dismisses itself and focuses its trigger before Tab reaches the sheet.
+      const current = controls.findIndex((control) => control.matches(":focus"));
       if (current >= 0 && controls[current + (event.shiftKey ? -1 : 1)]) return;
       if (
         this.focusSheet &&

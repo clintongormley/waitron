@@ -31,6 +31,7 @@ export class RecoveryReset extends LitElement {
   }
 
   private get language() {
+    if (this.lang === "gl-ES") return "gl";
     if (this.lang === "ca-ES-valencia") return "va";
     if (this.lang === "ca-ES") return "ca";
     return this.lang === "es-ES" ? "es" : "en";

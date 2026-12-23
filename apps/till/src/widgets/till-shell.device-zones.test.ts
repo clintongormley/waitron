@@ -502,22 +502,24 @@ it("picks a language in You from the keyboard once and returns to the Language r
     await page.getByRole("button", { name: /^Ana/ }).click();
     const languageRow = page.getByRole("button", { name: /^Language/ });
     await languageRow.click();
-    const language = page.getByRole("radiogroup", { name: "Language", exact: true });
-    await vi.waitFor(() => expect(language.getByRole("radio").elements()).toHaveLength(2));
+    await page
+      .getByRole("button", { name: "Language English", exact: true, expanded: false })
+      .click();
+    const language = page.getByRole("menuitemradio");
+    await vi.waitFor(() => expect(language.elements()).toHaveLength(2));
     const picked = vi.fn();
     el.addEventListener("wt-locale-selected", picked);
-    language
-      .getByRole("radio", { name: /^English/ })
+    page
+      .getByRole("menuitemradio", { name: /^English/ })
       .element()
       .focus();
-    await userEvent.keyboard("{ArrowLeft}");
+    await userEvent.keyboard("{ArrowUp}");
     expect(
       language
-        .getByRole("radio")
         .elements()
         .find((radio) => radio.matches(":focus"))
-        ?.getAttribute("value"),
-    ).toBe("es-ES");
+        ?.getAttribute("data-test"),
+    ).toBe("lang-es-ES");
     expect(picked).not.toHaveBeenCalled();
     expect(open()).toBe(true);
     await userEvent.keyboard("{Enter}");
@@ -570,9 +572,12 @@ it.each(["a click", "Enter"] as const)(
       await page.getByRole("button", { name: /^Ana/ }).click();
       const languageRow = page.getByRole("button", { name: /^Language/ });
       await languageRow.click();
-      const language = page.getByRole("radiogroup", { name: "Language", exact: true });
-      await vi.waitFor(() => expect(language.getByRole("radio").elements()).toHaveLength(2));
-      const english = language.getByRole("radio", { name: /^English/ }).element();
+      await page
+        .getByRole("button", { name: "Language English", exact: true, expanded: false })
+        .click();
+      const language = page.getByRole("menuitemradio");
+      await vi.waitFor(() => expect(language.elements()).toHaveLength(2));
+      const english = page.getByRole("menuitemradio", { name: /^English/ }).element();
       expect(english.getAttribute("aria-checked")).toBe("true");
       await pick(english as HTMLElement);
       expect(picked).toHaveBeenCalledExactlyOnceWith(

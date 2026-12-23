@@ -83,6 +83,18 @@ export const RESET_BOX = {
     "servers.self_reset_confirm": "Escriu «{word}» per a confirmar-ho",
   },
   gl: {
+    "servers.self_reset_environment":
+      "Aquí só se poden restablecer servidores de Demostración ou Preparación.",
+    "servers.self_reset_local": "O servidor non se pode restablecer desde este enderezo.",
+    "servers.self_reset_joined":
+      "Este servidor incorporouse a outro e non se pode restablecer aquí.",
+    "servers.self_reset_other_boxes":
+      "O servidor non se pode restablecer na súa función actual nin mentres estea ligado a outros servidores.",
+    "servers.self_reset_wait":
+      "O servidor está a reiniciarse. A configuración inicial abrirase cando estea lista.",
+    "servers.self_reset_open": "Abre a configuración inicial",
+    "servers.self_reset_timeout":
+      "O servidor está a tardar máis do previsto. Abre a configuración inicial para comprobar se está lista.",
     "servers.handover_stop": "Detén",
     "servers.self_reset": "Restablece este servidor",
     "servers.self_reset_loss":
@@ -95,6 +107,10 @@ export const RESET_BOX = {
 } as const;
 
 export const RECOVERY_RESET = {
+  gl: {
+    full: "Non hai espazo suficiente no disco para restablecer este servidor.",
+    reset_pending: "Non se pode restablecer este servidor mentres haxa outra operación pendente.",
+  },
   ca: {
     full: "No hi ha prou espai al disc per restablir aquest servidor.",
     reset_pending: "No es pot restablir aquest servidor mentre hi hagi una altra operació pendent.",

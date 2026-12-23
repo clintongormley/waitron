@@ -1725,6 +1725,7 @@ e pechar a sesión.
 
 Abre **Máis** e logo **Este dispositivo** para acceder a **Equipamento** e **Tema**.
 Para escoller o idioma, abre **Máis**, escolle o teu nome e logo **Idioma**.
+Toca o idioma actual e escolle o teu na lista.
 
 ## Atender unha zona pechada {#closed-zone}
 

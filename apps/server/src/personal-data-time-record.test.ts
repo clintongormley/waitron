@@ -35,11 +35,6 @@ import { WORKFORCE_ES_MIGRATIONS } from "@waitron/workforce-es";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { mountAttendanceExportApi } from "./attendance-export-api.js";
 import { TIME_RECORD_FILES, timeRecordPersonalData } from "./personal-data-time-record.js";
-import { regionalLocales } from "./testing/regional-locales.js";
-
-vi.mock("@waitron/shared", async (importOriginal) =>
-  (await import("./testing/regional-locales.js")).withRegionalLocales(await importOriginal()),
-);
 
 registerModulePermissions(WORKFORCE_PERMISSIONS);
 
@@ -62,7 +57,6 @@ const logger = vi.fn();
 let marthaId: string, colleagueId: string, cookie: string;
 
 beforeEach(async () => {
-  regionalLocales.supported = false;
   await seedVenue(suite.db, {
     name: "Venue",
     invoiceLocales: ["es"],
@@ -134,7 +128,7 @@ const xlsxBytes = (list: readonly PersonalDataFile[]) => {
 };
 const text = (content: string | Uint8Array) =>
   typeof content === "string" ? content : new TextDecoder().decode(content);
-function existingExportRequest(from: string, before: string, locale: OutputLanguage) {
+function existingExportRequest(from: string, before: string, locale: string) {
   const app = new Hono();
   mountAttendanceExportApi(
     app,
@@ -181,7 +175,6 @@ describe("the server's working-time part", () => {
   });
 
   it("gives the same workbook parts as the existing own export, in each output language", async () => {
-    regionalLocales.supported = true;
     for (const language of ["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"] as const) {
       const built = await files({ language });
       expect(built.map((f) => f.name)).toEqual(["time-record.pdf", "time-record.xlsx"]);
@@ -194,7 +187,7 @@ describe("the server's working-time part", () => {
     }
   });
 
-  it.each(["gl-ES"] as const)(
+  it.each(["eu-ES"] as const)(
     "refuses the own export in %s while the apps do not offer it",
     async (language) => {
       const response = await existingExportRequest(START, END, language);

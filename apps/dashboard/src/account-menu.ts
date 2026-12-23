@@ -179,6 +179,7 @@ export function accountMenu(options: {
     <div class="choice-group" data-test="language-row">
       <span class="choice-group-label">${t("profile.language")}</span>
       <wt-language-chooser
+        label=${t("profile.language")}
         below-only
         data-keep-open
         data-test="language-chooser"

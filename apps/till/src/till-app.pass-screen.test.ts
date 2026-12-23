@@ -715,14 +715,17 @@ describe("A773 pass screen: app", () => {
     const { el } = await mountDisplay("pass", [], options);
     const menu = deviceHeader(el)!.shadowRoot!.querySelector("wt-row-actions")!;
     await userEvent.click(menu.shadowRoot!.querySelector("button")!);
-    await userEvent.click(
-      menu.querySelector("[data-kitchen-language]")!.shadowRoot!.querySelector("button")!,
-    );
     const chooser = menu.querySelector("wt-language-chooser")!;
-    await vi.waitFor(() =>
-      expect(segmentedButton(chooser.shadowRoot!, "wt-segmented-control", "en-GB")).not.toBeNull(),
+    expect(chooser).toBeVisible();
+    await userEvent.click(
+      chooser.shadowRoot!.querySelector<HTMLElement>("[data-test=lang-trigger]")!,
     );
-    await userEvent.click(segmentedButton(chooser.shadowRoot!, "wt-segmented-control", "en-GB")!);
+    await vi.waitFor(() =>
+      expect(chooser.shadowRoot!.querySelector("[data-test=lang-en-GB]")).toBeTruthy(),
+    );
+    await userEvent.click(
+      chooser.shadowRoot!.querySelector<HTMLElement>("[data-test=lang-en-GB]")!,
+    );
     expect(localStorage.getItem(key)).toBe("en-GB");
     el.remove();
     setLocale("es-ES");

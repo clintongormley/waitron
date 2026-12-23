@@ -961,7 +961,8 @@ describe("till-lock-screen", () => {
     const tillLanguage = vi.fn();
     el.addEventListener("wt-locale-selected", tillLanguage);
     await page.getByRole("button", { name: /^Language/ }).click();
-    await page.getByText("Spanish").click();
+    await page.getByRole("button", { name: "Language English", exact: true }).click();
+    await page.getByRole("menuitemradio", { name: "Spanish", exact: true }).click();
     await expect.element(page.getByRole("button", { name: "Cambiar PIN" })).toBeVisible();
     expect(requests).toContainEqual(["/api/session/locale", { locale: "es-ES" }]);
     expect(tillLanguage).not.toHaveBeenCalled();
@@ -1559,7 +1560,13 @@ describe("till-lock-screen", () => {
       expect(trigger.left).toBeGreaterThanOrEqual(heading.right);
       expect(trigger.top + trigger.height / 2).toBeCloseTo(heading.top + heading.height / 2, 0);
       await userEvent.click(menu.shadowRoot!.querySelector("button")!);
-      await expect.element(page.getByRole("radio", { name: "English" })).toBeVisible();
+      await userEvent.click(
+        menu
+          .querySelector("wt-language-chooser")!
+          .shadowRoot!.querySelector<HTMLElement>("[data-test=lang-trigger]")!,
+      );
+      await expect.element(page.getByRole("menuitemradio", { name: "English" })).toBeVisible();
+      await userEvent.keyboard("{Escape}");
       await expect.element(page.getByRole("radio", { name: "Dark" })).toBeVisible();
       await expect.element(page.getByRole("button", { name: t("about.title") })).toBeVisible();
       expect(menu.querySelector("[data-switch-device]")).toBeNull();
@@ -1621,12 +1628,42 @@ describe("till-lock-screen", () => {
   });
 
   it("feeds its language chooser from the venue's locale list", async () => {
+    const previous = { width: innerWidth, height: innerHeight, locale: currentLocale() };
+    onTestFinished(async () => {
+      setLocale(previous.locale);
+      await page.viewport(previous.width, previous.height);
+    });
+    setLocale("en-GB");
+    await page.viewport(390, 844);
     const api = stubApi();
     const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api });
     await flush(el);
     await userEvent.click(query(el, "wt-row-actions")!.shadowRoot!.querySelector("button")!);
-    await expect.element(page.getByRole("radio", { name: "English" })).toBeVisible();
+    expect(query(el, "wt-language-chooser")!.closest("wt-menu-row")).toHaveProperty(
+      "label",
+      t("shell.language"),
+    );
+    const opener = page.getByRole("button", { name: "Language English", exact: true });
+    await opener.click();
+    await expect.element(page.getByRole("menuitemradio", { name: "English" })).toBeVisible();
     expect(api.getLocales).toHaveBeenCalledTimes(1);
+    page.getByRole("menuitemradio", { name: "English" }).element().focus();
+    await userEvent.keyboard("{Tab}");
+    await expect
+      .element(page.getByRole("menuitemradio", { name: "English" }))
+      .not.toBeInTheDocument();
+    expect(page.getByRole("radio", { checked: true }).element().matches(":focus")).toBe(true);
+    await expect.element(page.getByRole("radio", { name: t("theme.dark") })).toBeVisible();
+    const menu = query(el, "wt-row-actions")!;
+    await userEvent.click(
+      menu
+        .querySelector("wt-language-chooser")!
+        .shadowRoot!.querySelector<HTMLElement>("[data-test=lang-trigger]")!,
+    );
+    await page.getByRole("menuitemradio", { name: "English" }).click();
+    await vi.waitFor(() =>
+      expect(menu.shadowRoot!.querySelector("button")!.matches(":focus")).toBe(true),
+    );
   });
 
   it("offers no device choice when the chooser is unavailable", async () => {

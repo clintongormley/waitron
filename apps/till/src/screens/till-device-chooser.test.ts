@@ -1,3 +1,4 @@
+import { SUPPORTED_LOCALES } from "@waitron/shared";
 import { chooseTheme, currentThemeChoice, THEME_STORAGE_KEY } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -108,6 +109,24 @@ describe("till-device-chooser", () => {
       const list = el.shadowRoot!.querySelector("ul")!.getBoundingClientRect();
       expect(list.left).toBe(host.getBoundingClientRect().left);
       expect(list.width).toBe(Math.min(416, width));
+    } finally {
+      await page.viewport(...before);
+    }
+  });
+
+  it("draws only one divider between languages in the phone sheet", async () => {
+    const before = [innerWidth, innerHeight] as const;
+    try {
+      await page.viewport(390, 844);
+      const { el } = await mountWidget<TillDeviceChooser>("till-device-chooser", {
+        api: stubApi({ getLocales: async () => ({ locales: SUPPORTED_LOCALES }) }),
+      });
+      el.shadowRoot!.querySelector("wt-row-actions")!.show();
+      await page.getByRole("button", { name: "Language English" }).click();
+      const last = page.getByRole("menuitemradio", { name: "Galego" });
+      await expect.element(last).toBeVisible();
+      expect(getComputedStyle(last.element()).borderTopWidth).toBe("1px");
+      expect(getComputedStyle(last.element()).borderBottomWidth).toBe("0px");
     } finally {
       await page.viewport(...before);
     }

@@ -13,7 +13,7 @@ import "./components/wt-segmented-control.js";
  * checked choice reaches `onPick` too, so such a menu closes on it.
  *
  * `buttons` puts the label above three icon buttons. `group` draws the label muted and small beside
- * the bar, as that chooser's `group` layout does, and needs the host to adopt `choiceGroupStyles`;
+ * the bar and needs the host to adopt `choiceGroupStyles`.
  * `segmented` is a `wt-menu-row` with its line under it.
  */
 export function themeChoices(options: {

@@ -69,6 +69,23 @@ afterEach(async () => {
 });
 
 describe("wt-language-chooser", () => {
+  it("announces the field and the current language when labelled", async () => {
+    const el = await mountChooser({ active: "en-GB", label: "Language" });
+    await expect
+      .element(page.elementLocator(innerTriggerOf(el)), { timeout: 1000 })
+      .toHaveAccessibleName("Language English");
+  });
+
+  it("can line up the list with the start of the trigger", async () => {
+    const el = await mountChooser({ active: "en-GB", align: "start" });
+    el.style.marginInlineStart = "100px";
+    await open(el);
+    expect(popupOf(el).getBoundingClientRect().left).toBeCloseTo(
+      innerTriggerOf(el).getBoundingClientRect().left,
+      0,
+    );
+  });
+
   it("registers as a custom element", () => {
     expect(customElements.get("wt-language-chooser")).toBe(WtLanguageChooser);
   });
@@ -285,12 +302,14 @@ describe("wt-language-chooser", () => {
       "lang-en-GB",
       "lang-ca-ES",
       "lang-ca-ES-valencia",
+      "lang-gl-ES",
     ]);
     expect(options.map((option) => option.textContent!.trim())).toEqual([
       "Español",
       "English",
       "Català",
       "Valencià",
+      "Galego",
     ]);
   });
 
@@ -481,6 +500,7 @@ describe("wt-language-chooser", () => {
       "English",
       "Català",
       "Valencià",
+      "Galego",
     ]);
     expect(nameOf(el)).toBe(label);
   });
@@ -1007,308 +1027,6 @@ describe("wt-language-chooser keyboard, dismissal and focus", () => {
     await settle(el);
     expect(menuOf(el)).not.toBeNull();
   });
-});
-
-describe('wt-language-chooser layout="group"', () => {
-  /** Properties are set before the element joins the page, as a Lit template sets them. */
-  async function mountGroup(
-    props: Partial<WtLanguageChooser> = {},
-    parent?: Node,
-  ): Promise<WtLanguageChooser> {
-    const el = document.createElement("wt-language-chooser");
-    el.setAttribute("layout", "group");
-    Object.assign(el, props);
-    if (parent) parent.appendChild(el);
-    else (await mount("<div></div>")).append(el);
-    await settle(el);
-    return el;
-  }
-
-  const barOf = (el: WtLanguageChooser) => el.shadowRoot!.querySelector("wt-segmented-control")!;
-  const groupOf = (el: WtLanguageChooser) =>
-    barOf(el).shadowRoot!.querySelector<HTMLElement>('[role="radiogroup"]')!;
-  const labelOf = (el: WtLanguageChooser) =>
-    el.shadowRoot!.querySelector<HTMLElement>(".choice-group-label")!;
-  const choicesOf = (el: WtLanguageChooser) => [
-    ...groupOf(el).querySelectorAll<HTMLButtonElement>('[role="radio"]'),
-  ];
-  const checkedOf = (el: WtLanguageChooser) =>
-    choicesOf(el).map((b) => b.getAttribute("aria-checked"));
-
-  function deferred<T>() {
-    let resolve!: (value: T) => void;
-    let reject!: (reason: unknown) => void;
-    const promise = new Promise<T>((res, rej) => {
-      resolve = res;
-      reject = rej;
-    });
-    return { promise, resolve, reject };
-  }
-
-  it("is a radio group named by its visible label, holding one radio per loaded language, with no trigger and no pop-up", async () => {
-    const loadLocales = vi.fn(twoLocales);
-    const el = await mountGroup({ active: "es-ES", label: "Idioma", loadLocales });
-
-    expect(loadLocales).toHaveBeenCalledOnce();
-    await expect.element(page.elementLocator(groupOf(el))).toHaveAccessibleName("Idioma");
-    expect(labelOf(el).textContent).toBe("Idioma");
-    expect(el.shadowRoot!.querySelector("[aria-pressed]")).toBeNull();
-    expect(choicesOf(el).map((b) => b.value)).toEqual(["es-ES", "en-GB"]);
-    expect(choicesOf(el).map((b) => b.textContent!.trim())).toEqual([
-      "Español (servidor)",
-      "English (server)",
-    ]);
-    expect(choicesOf(el).map((b) => b.type)).toEqual(["button", "button"]);
-    expect(triggerOf(el)).toBeNull();
-    expect(menuOf(el)).toBeNull();
-    expect(el.shadowRoot!.querySelector("[popover]")).toBeNull();
-  });
-
-  it("draws both choices in bold words in the segmented layout", async () => {
-    const el = await mountGroup({ active: "es-ES", loadLocales: twoLocales });
-    el.style.setProperty("--wt-menu-row-label-size", "14px");
-    el.layout = "segmented";
-    await el.updateComplete;
-    expect(getComputedStyle(el.shadowRoot!.querySelector(".choice-group-label")!).fontSize).toBe(
-      "14px",
-    );
-    const bold = getComputedStyle(host).getPropertyValue("--wt-font-weight-bold").trim();
-    expect(choicesOf(el).map((choice) => getComputedStyle(choice).fontWeight)).toEqual([
-      bold,
-      bold,
-    ]);
-  });
-
-  it.each([
-    ["group", "11px"],
-    ["segmented", "5px"],
-  ] as const)("in %s layout, keeps %s between its label and its bar", async (layout, gap) => {
-    const el = await mountGroup({ active: "es-ES", loadLocales: twoLocales });
-    host.style.setProperty("--wt-space-1", "5px");
-    host.style.setProperty("--wt-space-2", "11px");
-    el.layout = layout;
-    await el.updateComplete;
-    expect(getComputedStyle(labelOf(el).parentElement!).columnGap).toBe(gap);
-  });
-
-  it("checks the active language alone, and follows its parent when it changes", async () => {
-    const el = await mountGroup({ active: "es-ES", loadLocales: twoLocales });
-    expect(checkedOf(el)).toEqual(["true", "false"]);
-    el.active = "en-GB";
-    await settle(el);
-    expect(checkedOf(el)).toEqual(["false", "true"]);
-  });
-
-  it("a pick sends wt-locale-selected with the code, across a shadow root, and leaves the language to its parent", async () => {
-    const wrapper = await mountInShadowRoot("<span></span>");
-    const el = await mountGroup(
-      { active: "es-ES", loadLocales: twoLocales },
-      wrapper.getRootNode(),
-    );
-    const heard: CustomEvent<{ code: string }>[] = [];
-    const listener = (e: Event) => heard.push(e as CustomEvent<{ code: string }>);
-    const changes = vi.fn();
-    document.addEventListener("wt-locale-selected", listener);
-    document.addEventListener("wt-change", changes);
-    try {
-      choicesOf(el)[1]!.click();
-      await settle(el);
-    } finally {
-      document.removeEventListener("wt-locale-selected", listener);
-      document.removeEventListener("wt-change", changes);
-    }
-    expect(changes).not.toHaveBeenCalled();
-    expect(heard).toHaveLength(1);
-    expect(heard[0]!.bubbles).toBe(true);
-    expect(heard[0]!.composed).toBe(true);
-    expect(heard[0]!.detail).toEqual({ code: "en-GB" });
-    expect(el.active).toBe("es-ES");
-    expect(checkedOf(el)).toEqual(["true", "false"]);
-  });
-
-  it.each(["group", "segmented"] as const)(
-    "in %s layout, sends the active language again once on a click, on Enter and on Space, and nothing on an arrow",
-    async (layout) => {
-      const el = await mountGroup({ active: "es-ES", loadLocales: twoLocales });
-      el.layout = layout;
-      await settle(el);
-      const picked: string[] = [];
-      el.addEventListener("wt-locale-selected", (e) =>
-        picked.push((e as CustomEvent<{ code: string }>).detail.code),
-      );
-      choicesOf(el)[0]!.click();
-      expect(picked).toEqual(["es-ES"]);
-      choicesOf(el)[0]!.focus();
-      await userEvent.keyboard("{Enter}");
-      await userEvent.keyboard(" ");
-      expect(picked).toEqual(["es-ES", "es-ES", "es-ES"]);
-      await userEvent.keyboard("{ArrowRight}");
-      await userEvent.keyboard("{ArrowLeft}");
-      expect(picked).toHaveLength(3);
-      expect(checkedOf(el)).toEqual(["true", "false"]);
-    },
-  );
-
-  it("moves between languages with the arrow keys and sends one pick on Enter", async () => {
-    const el = await mountGroup({ active: "es-ES", loadLocales: twoLocales });
-    const picked = vi.fn();
-    el.addEventListener("wt-locale-selected", picked);
-    barOf(el).focus();
-    await userEvent.keyboard("{ArrowRight}");
-    expect(choicesOf(el)[1]!.matches(":focus")).toBe(true);
-    expect(picked).not.toHaveBeenCalled();
-    await userEvent.keyboard("{Enter}");
-    expect(picked).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ detail: { code: "en-GB" } }),
-    );
-  });
-
-  it("draws only the active language, pressed, until its languages arrive", async () => {
-    const load = deferred<{ code: string; label: string }[]>();
-    const el = await mountGroup({ active: "en-GB", loadLocales: () => load.promise });
-    expect(choicesOf(el).map((b) => b.value)).toEqual(["en-GB"]);
-    expect(choicesOf(el)[0]!.textContent!.trim()).toBe("English");
-    expect(checkedOf(el)).toEqual(["true"]);
-    load.resolve(await twoLocales());
-    await settle(el);
-    expect(choicesOf(el)).toHaveLength(2);
-  });
-
-  it("after a failed load draws only the active language, raises no unhandled rejection, and tries again when connected again", async () => {
-    const rejections: unknown[] = [];
-    const onRejection = (event: PromiseRejectionEvent): void => {
-      rejections.push(event.reason);
-      event.preventDefault();
-    };
-    window.addEventListener("unhandledrejection", onRejection);
-    try {
-      const loadLocales = vi.fn().mockRejectedValue({ code: "server.internal" });
-      const el = await mountGroup({ active: "es-ES", loadLocales });
-      await settle(el);
-      expect(loadLocales).toHaveBeenCalledOnce();
-      expect(choicesOf(el).map((b) => b.value)).toEqual(["es-ES"]);
-      expect(checkedOf(el)).toEqual(["true"]);
-      expect(rejections).toEqual([]);
-
-      loadLocales.mockImplementation(twoLocales);
-      const parent = el.parentElement!;
-      el.remove();
-      parent.append(el);
-      await settle(el);
-      expect(loadLocales).toHaveBeenCalledTimes(2);
-      expect(choicesOf(el)).toHaveLength(2);
-    } finally {
-      window.removeEventListener("unhandledrejection", onRejection);
-    }
-  });
-
-  it("loads once: connected again after a load that worked, it fetches nothing", async () => {
-    const loadLocales = vi.fn(twoLocales);
-    const el = await mountGroup({ active: "es-ES", loadLocales });
-    const parent = el.parentElement!;
-    el.remove();
-    parent.append(el);
-    await settle(el);
-    expect(loadLocales).toHaveBeenCalledOnce();
-    expect(choicesOf(el)).toHaveLength(2);
-  });
-
-  it("starts no second load while the first is pending, even when connected again", async () => {
-    const load = deferred<{ code: string; label: string }[]>();
-    const loadLocales = vi.fn(() => load.promise);
-    const el = await mountGroup({ active: "es-ES", loadLocales });
-    const parent = el.parentElement!;
-    el.remove();
-    parent.append(el);
-    await settle(el);
-    expect(loadLocales).toHaveBeenCalledOnce();
-    load.resolve(await twoLocales());
-    await settle(el);
-    expect(choicesOf(el)).toHaveLength(2);
-  });
-
-  it("switched to group layout while on the page, it loads its languages", async () => {
-    const loadLocales = vi.fn(twoLocales);
-    const el = await mountChooser({ active: "es-ES", loadLocales });
-    expect(loadLocales).not.toHaveBeenCalled();
-    el.layout = "group";
-    await settle(el);
-    expect(loadLocales).toHaveBeenCalledOnce();
-    expect(choicesOf(el)).toHaveLength(2);
-  });
-
-  it.each([
-    ["group", 320],
-    ["group", 390],
-    ["segmented", 320],
-    ["segmented", 390],
-  ] as const)("keeps all four language names in one %s row at %i px", async (layout, width) => {
-    const el = await mountGroup({ active: "ca-ES-valencia", label: "Idioma", layout });
-    host.style.width = width + "px";
-    await el.updateComplete;
-    const choices = choicesOf(el);
-    expect(choices.map((button) => button.textContent!.trim())).toEqual([
-      "Español",
-      "English",
-      "Català",
-      "Valencià",
-    ]);
-    const bounds = host.getBoundingClientRect();
-    const tap = parseFloat(getComputedStyle(host).getPropertyValue("--wt-tap-min"));
-    for (const button of choices) {
-      const box = button.getBoundingClientRect();
-      expect(box.top).toBe(choices[0]!.getBoundingClientRect().top);
-      expect(box.left).toBeGreaterThanOrEqual(bounds.left);
-      expect(box.right).toBeLessThanOrEqual(bounds.right);
-      expect(box.width).toBeGreaterThanOrEqual(tap);
-      expect(box.height).toBeGreaterThanOrEqual(tap);
-      expect(button.scrollWidth).toBeLessThanOrEqual(button.clientWidth);
-    }
-  });
-
-  it("with two languages, makes each choice at least a tap target, the label first and every choice on the label's row at 320 px", async () => {
-    const el = await mountGroup({
-      active: "es-ES",
-      label: "Language",
-      loadLocales: async () => [
-        { code: "es-ES", label: "Español" },
-        { code: "en-GB", label: "English" },
-      ],
-    });
-    host.style.width = "320px";
-    await el.updateComplete;
-    const tap = parseFloat(getComputedStyle(host).getPropertyValue("--wt-tap-min"));
-    expect(tap).toBeGreaterThan(0);
-    const label = labelOf(el).getBoundingClientRect();
-    for (const box of choicesOf(el).map((b) => b.getBoundingClientRect())) {
-      expect(box.width).toBeGreaterThanOrEqual(tap);
-      expect(box.height).toBeGreaterThanOrEqual(tap);
-      expect(box.left).toBeGreaterThanOrEqual(label.right);
-      expect(box.top).toBeLessThan(label.bottom);
-    }
-  });
-
-  it.each(["light", "dark"] as const)(
-    "fills the checked choice alone with the text colour, and draws its label muted and small, in the %s theme",
-    async (theme) => {
-      const el = await mountGroup({ active: "en-GB", label: "Language", loadLocales: twoLocales });
-      host.setAttribute("data-theme", theme);
-      const [spanish, english] = choicesOf(el);
-      const probe = document.createElement("span");
-      probe.style.background = "var(--wt-color-text)";
-      probe.style.color = "var(--wt-color-surface)";
-      probe.style.borderColor = "var(--wt-color-text-muted)";
-      probe.style.fontSize = "var(--wt-font-size-sm)";
-      host.append(probe);
-      const want = getComputedStyle(probe);
-      expect(getComputedStyle(english!).backgroundColor).toBe(want.backgroundColor);
-      expect(getComputedStyle(english!).color).toBe(want.color);
-      expect(getComputedStyle(spanish!).backgroundColor).toBe(want.color);
-      const label = getComputedStyle(labelOf(el));
-      expect(label.color).toBe(want.borderTopColor);
-      expect(label.fontSize).toBe(want.fontSize);
-    },
-  );
 });
 
 describe("wt-language-chooser opening below and picking by pointer", () => {
