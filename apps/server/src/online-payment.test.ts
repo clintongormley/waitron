@@ -12,6 +12,7 @@ import { decimal } from "@waitron/shared";
 import {
   send,
   cashPayment,
+  capturedPendingPayment,
   tabWith,
   fiscalRecordCount,
   inTx,
@@ -227,6 +228,8 @@ it("keeps a verified charge when a clock hold prevents the receipt on replay", a
 it("both tills finish cash sales while a guest lookup waits", async () => {
   const { reserve, deps, workingOrderId } = await customerOrder();
   await reserve();
+  const staff = await tabWith(venue, "Seafood rice");
+  await capturedPendingPayment(venue, staff, 3500);
   const bills = await Promise.all([tabWith(venue, "Steak"), tabWith(venue, "Steak")]);
   let release!: () => void;
   let entered!: () => void;
@@ -252,6 +255,7 @@ it("both tills finish cash sales while a guest lookup waits", async () => {
   });
   try {
     await waiting;
+    expect(fiscalRecordCount(venue, staff)).toBe(1);
     const answers = await Promise.all(
       [venue.cookie, venue.cookie2].map((cookie, i) =>
         cashPayment(venue, cookie, bills[i]!, "25.00"),
@@ -272,12 +276,19 @@ it.each(["clock", "stepdown"])("defers issuance when %s stops a lookup in flight
   const { paymentRef } = await reserve();
   const paid = { state: "paid" as const, checkoutId: randomUUID(), externalRef: randomUUID() };
   const controller = new AbortController();
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
   let holds = false;
   const lookup = vi
     .fn(async () => paid)
     .mockImplementationOnce(async () => {
       if (stop === "clock") holds = true;
-      else controller.abort();
+      else {
+        controller.abort();
+        await held;
+      }
       return paid;
     });
   const loop = {
@@ -286,7 +297,16 @@ it.each(["clock", "stepdown"])("defers issuance when %s stops a lookup in flight
     clockUnconfirmed: () => holds,
     onlineProvider: async () => ({ provider: "sumup", initiate: vi.fn(), lookup, cancel: vi.fn() }),
   };
-  await settlePendingBillPayments(loop, controller.signal);
+  const pass = settlePendingBillPayments(loop, controller.signal);
+  try {
+    await expect.poll(() => controller.signal.aborted || holds).toBe(true);
+    expect(
+      await Promise.race([pass, new Promise((resolve) => setTimeout(resolve, 500, "blocked"))]),
+    ).toMatchObject({ errors: [] });
+  } finally {
+    release();
+    await pass;
+  }
   expect(fiscalRecordCount(venue, workingOrderId)).toBe(0);
   expect(
     await venue.db.select().from(payments).where(eq(payments.paymentRef, paymentRef)),
@@ -366,6 +386,15 @@ it("issues a payment made while the box was off before trying to cancel it", asy
     vi.setSystemTime(started + 120000);
     expect(await pass()).toMatchObject({ pending: 1, errors: [] });
     vi.setSystemTime(started + 1800000);
+    const outage = await settlePendingBillPayments({
+      ...deps,
+      cfg: venue.cfg,
+      onlineProvider: async () => {
+        throw new Error("offline");
+      },
+    });
+    expect((await row()).cancelRequestedAt).toBe(new Date().toISOString());
+    expect(outage.checkoutPending).toBe(true);
     expect(await pass()).toMatchObject({ received: 1, errors: [] });
     expect(cancel).not.toHaveBeenCalled();
     expect(fiscalRecordCount(venue, workingOrderId)).toBe(1);
@@ -727,6 +756,20 @@ it.each(["start", "return"])(
 it("keeps an unpaid guest order out of staff search, payment and placing", async () => {
   const { workingOrderId: id } = await customerOrder();
   const get = (url: string) => send(venue.app, venue.cookie, "GET", url);
+  const url = "/api/working-orders/" + id;
+  for (const [action, fields] of Object.entries({
+    label: { label: "Staff" },
+    dining: { dining: "takeaway" },
+    "make-at": { lines: {} },
+    "invoice-choice": { invoiceType: "F2", recipient: null, delivery: { medium: "receipt" } },
+    "receipt-language": { language: "es-ES" },
+  })) {
+    const body = { revision: 0, expectedEdit: null, ...fields };
+    const reply = await send(venue.app, venue.cookie, "PUT", url + "/" + action, body);
+    expect.soft(reply.json.code, action).toBe("working_order.not_open");
+  }
+  const discard = await send(venue.app, venue.cookie, "DELETE", url, { expectedEdit: null });
+  expect.soft(discard.json.code).toBe("working_order.not_open");
   const list = await get("/api/bills?counter=true");
   expect(list.status).toBe(200);
   expect.soft(list.json.rows).not.toContainEqual(expect.objectContaining({ workingOrderId: id }));

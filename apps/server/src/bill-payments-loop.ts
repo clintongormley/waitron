@@ -119,14 +119,7 @@ export async function settleFromProviderRow(
   return { settled: "received", invoice: done.invoice };
 }
 
-/**
- * One pass: a pending card payment not live in this process whose provider row is charged for its
- * actual amount is completed as the live attempt's P3 would have (the invoice included); one with no
- * provider row (unless its bill came from a copy) or with an automatic confirmed noncharge is failed;
- * any other stays pending for a manager. Each payment has its own transaction. Once `stopSignal` is aborted the pass starts
- * settling no further payment: it checks before each payment and at the start of each payment's
- * transaction, and every payment it has not started settling stays pending.
- */
+/** Settle staff payments first so a guest's network lookup cannot delay their receipts. */
 export async function settlePendingBillPayments(
   deps: BillPaymentsLoopDeps,
   stopSignal?: AbortSignal,
@@ -141,7 +134,11 @@ export async function settlePendingBillPayments(
       .select({ id: billPayments.id, source: billPayments.source })
       .from(billPayments)
       .where(eq(billPayments.state, "pending"))
-      .orderBy(billPayments.createdAt, sql`${billPayments}.rowid`);
+      .orderBy(
+        sql`${billPayments.source} = 'customer'`,
+        billPayments.createdAt,
+        sql`${billPayments}.rowid`,
+      );
   });
   const pass: BillPaymentsPass = {
     received: 0,
@@ -168,16 +165,15 @@ export async function settlePendingBillPayments(
             ),
           );
         if (row) {
-          const provider = await deps.onlineProvider();
-          if (stopSignal?.aborted || deps.clockUnconfirmed?.()) break;
           release = await checkCheckout(
             deps,
             row,
-            provider,
+            deps.onlineProvider,
             now,
             () => stopSignal?.aborted === true,
+            stopSignal,
           );
-          if (deps.clockUnconfirmed?.()) break;
+          if (stopSignal?.aborted || deps.clockUnconfirmed?.()) break;
         }
       }
       const result = await withIssuanceTransaction(
@@ -197,6 +193,7 @@ export async function settlePendingBillPayments(
       if (settled === "received" || settled === "failed") pass.pending -= 1;
     } catch (error) {
       if (clockUnconfirmedRefusal(error)) break;
+      if (source === "customer") pass.checkoutPending = true;
       pass.errors.push({ billPaymentId: id, error: String(error) });
       if (!(error instanceof IssuanceRefusal)) {
         await raiseSettleFailed(deps, id, error, now).catch((alertError: unknown) => {

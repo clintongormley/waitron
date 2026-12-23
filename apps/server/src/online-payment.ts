@@ -254,7 +254,7 @@ export async function refreshOnlinePayment(
     const release = await checkCheckout(
       deps,
       row,
-      provider,
+      async () => provider,
       now,
       () => deps.admission.snapshot().state !== "ready",
     );

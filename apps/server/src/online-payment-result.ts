@@ -142,12 +142,29 @@ export async function recoverCheckout(
   return provider.initiate({ ...input, ...(redirectUrl && { redirectUrl }) });
 }
 
+// Only detach network waits. A late reply must not touch the database after stepdown.
+async function untilStop<T>(work: Promise<T>, signal?: AbortSignal) {
+  if (!signal) return work;
+  let stop!: () => void;
+  const stopped = new Promise<null>((resolve) => {
+    stop = () => resolve(null);
+    if (signal.aborted) stop();
+    else signal.addEventListener("abort", stop, { once: true });
+  });
+  try {
+    return await Promise.race([work, stopped]);
+  } finally {
+    signal.removeEventListener("abort", stop);
+  }
+}
+
 export async function checkCheckout(
   deps: CheckoutDeps & Pick<BillPaymentsLoopDeps, "clockUnconfirmed">,
   row: typeof payments.$inferSelect,
-  provider: PolledPaymentProvider,
+  getProvider: () => Promise<PolledPaymentProvider>,
   now: Date,
   stopped: () => boolean,
+  signal?: AbortSignal,
 ): Promise<CheckoutRelease | undefined> {
   if (row.externalRef !== null) return;
   const { db } = deps;
@@ -155,11 +172,16 @@ export async function checkCheckout(
     row.cancelRequestedAt !== null || (await onlinePaymentDue(db, row.workingOrderId, now));
   if (due && !row.cancelRequestedAt) await requestCheckoutCancellation(db, row.id, now);
   if (stopped()) return;
-  const checkout = await recoverCheckout(
-    provider,
-    { paymentRef: row.paymentRef, amount: centsToDecimal(row.amount), currency: "EUR" },
-    row.checkoutId,
-    () => stopped() || !!deps.clockUnconfirmed?.(),
+  const provider = await getProvider();
+  if (stopped() || deps.clockUnconfirmed?.()) return;
+  const checkout = await untilStop(
+    recoverCheckout(
+      provider,
+      { paymentRef: row.paymentRef, amount: centsToDecimal(row.amount), currency: "EUR" },
+      row.checkoutId,
+      () => stopped() || !!deps.clockUnconfirmed?.(),
+    ),
+    signal,
   ).catch((error: unknown) => (stopped() ? null : checkoutFailure(deps, row, error)));
   if (!checkout || stopped()) return;
   const changed = await saveCheckoutResult(db, row.paymentRef, checkout, deps.clock.now().instant);
@@ -170,10 +192,9 @@ export async function checkCheckout(
     due &&
     !stopped() &&
     !deps.clockUnconfirmed?.() &&
-    (await provider
-      .cancel(checkout.checkoutId)
-      .catch((error: unknown) => (stopped() ? null : checkoutFailure(deps, row, error)))) ===
-      "cancelled"
+    (await untilStop(provider.cancel(checkout.checkoutId), signal).catch((error: unknown) =>
+      stopped() ? null : checkoutFailure(deps, row, error),
+    )) === "cancelled"
   )
     return { ...key, cancelled: true };
 }
