@@ -3,7 +3,7 @@ import { menuItems } from "@waitron/menu";
 import { eq } from "drizzle-orm";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { randomUUID } from "node:crypto";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { collectionSchedule, saveSettings, withTransaction, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { createMenu, setTakeawayVatRate, updateProduct } from "@waitron/menu";
@@ -26,6 +26,7 @@ import {
   createCollectionOrder,
 } from "./collection-order.js";
 import { guestBasket } from "./guest-order.js";
+import { VENUE_SERVICE } from "./modules.js";
 import { setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
 import { parseSetMenuWireLines } from "./set-menu-wire-lines.js";
 import { issueMoment } from "./issue-moment.js";
@@ -463,6 +464,7 @@ it("prices the dishes left when several lines share the option that was refused"
     });
     const listId = randomUUID();
     const options = [{ listId, labelId: randomUUID() }];
+    using zoneChecks = vi.spyOn(VENUE_SERVICE, "assertZoneTakesNewOrders");
     const { quote } = await checkCollectionOrder(
       tx,
       venue.cfg,
@@ -479,6 +481,7 @@ it("prices the dishes left when several lines share the option that was refused"
       },
       at("08:00"),
     );
+    expect(zoneChecks).toHaveBeenCalledTimes(1);
     // The steak alone makes the set menu, as the send would charge it.
     expect(quote).toEqual({
       total: "14.00",

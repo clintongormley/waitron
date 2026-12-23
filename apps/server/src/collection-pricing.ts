@@ -2,7 +2,7 @@ import { collectionTimes, type CollectionTimes } from "@waitron/orders-sales/col
 import { venueMomentAt } from "@waitron/reporting";
 import { readVenueClock, type Transaction } from "@waitron/db";
 import { collectionOffers } from "@waitron/venue-service";
-import { routingOnce } from "./working-order-kitchen-fire.js";
+import { readOnce, routingOnce } from "./working-order-kitchen-fire.js";
 
 export type CollectionPricing = Awaited<ReturnType<typeof collectionOffers>> & CollectionTimes;
 
@@ -10,6 +10,7 @@ export function collectionRouting(tx: Transaction, pricing: CollectionPricing) {
   const routing = routingOnce(tx, pricing.wantedAt);
   return Object.assign(routing, {
     lastOrdersAt: pricing.lastOrdersAt,
+    once: readOnce(),
     departmentService: async () => pricing.service,
   });
 }
