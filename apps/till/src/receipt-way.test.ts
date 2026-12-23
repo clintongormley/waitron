@@ -21,6 +21,8 @@ import {
   choosePayMethod,
   choosePayWay,
   splitAmong,
+  reviewAmount,
+  type,
   paidScreen,
   inDialog,
   orderTakingTill,
@@ -132,7 +134,7 @@ it.each([true, false])(
   },
 );
 
-it.each(["sent", "lost", "refused", "print"])(
+it.each(["sent", "lost", "refused", "print", "final amount"])(
   "uses the receipt choice after Cash before Paid reads delivery, outside the payment (%s)",
   async (answer) => {
     const lost = answer === "lost";
@@ -166,15 +168,36 @@ it.each(["sent", "lost", "refused", "print"])(
       getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
       getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [] }),
       getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ printers: [], emailAvailable: true }),
-      previewBillPayment: vi.fn().mockResolvedValue(cash("120.00", "0.00")),
+      previewBillPayment: vi.fn(async (_id: string, ask: { amount?: string }) =>
+        cash(ask.amount === "119.99" ? "119.99" : "120.00", "0.00"),
+      ),
       takeBillPayment,
       requestEmailDelivery,
       getReceiptEmailDeliveries,
     });
     const root = dialog(el)!.shadowRoot!;
     await expect.poll(() => segmentedButton(root, ways, "email")).toBeTruthy();
+    if (answer === "final amount") {
+      await choosePayWay(el, "contribution");
+      await type(el, "amount", "119.99");
+      await userEvent.click(
+        segmentedButton(root, "[data-amount-receipt] wt-segmented-control", "separate")!,
+      );
+      await reviewAmount(el);
+      await expect.poll(() => segmentedButton(root, ways, "email")).toBeTruthy();
+      await userEvent.click(segmentedButton(root, ways, "email")!);
+      await userEvent.fill(address(root)!.shadowRoot!.querySelector("input")!, "first@example.org");
+      emit(inDialog(el, "[data-quiet-pay] wt-top-bar")!, "wt-back");
+      await expect.poll(() => inDialog(el, "[data-amount-continue]")).toBeTruthy();
+      await type(el, "amount", "120");
+      expect(root.querySelector("[data-amount-receipt] wt-segmented-control")).toBeNull();
+      await reviewAmount(el);
+      await expect.poll(() => segmentedButton(root, ways, "email")).toBeTruthy();
+      expect(address(root)).toBeNull();
+    }
     if (answer !== "print") {
       await userEvent.click(segmentedButton(root, ways, "email")!);
+      expect(address(root)).toHaveProperty("value", "");
       await userEvent.fill(address(root)!.shadowRoot!.querySelector("input")!, "ana@example.org");
     }
     await takeCash(el, { tendered: "120" });
@@ -695,6 +718,22 @@ it.each([true, false])(
       );
   },
 );
+
+it("asks nothing for an ordinary payment one cent short of the balance", async () => {
+  resetBillPayDrafts();
+  const { el } = await openTablePay({
+    getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [] }),
+    getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ printers: [], emailAvailable: true }),
+    previewBillPayment: vi.fn().mockResolvedValue(cash("119.99", "0.00")),
+  });
+  const root = dialog(el)!.shadowRoot!;
+  await expect.poll(() => segmentedButton(root, ways, "email")).toBeTruthy();
+  await choosePayWay(el, "contribution");
+  await type(el, "amount", "119.99");
+  await reviewAmount(el);
+  await expect.poll(() => root.querySelector("[data-quiet-pay-cash]")).toBeTruthy();
+  expect(root.querySelector(".receipt-way")).toBeNull();
+});
 
 it("emails the bill receipt only after the last equal share", async () => {
   resetBillPayDrafts();

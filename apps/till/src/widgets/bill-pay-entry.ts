@@ -550,6 +550,7 @@ export class BillPayEntry {
       feedback: this.#footLine(this.opts.messages().bottom()),
       back: () => this.opts.backFromChild("amount"),
       type: (value) => {
+        this.pay.delivery.clear();
         this.opts.setTypedAmountValue(value);
         this.opts.changedDraft();
         this.opts.changed("amount");

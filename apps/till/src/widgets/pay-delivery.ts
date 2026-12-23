@@ -3,7 +3,7 @@ import type { EntryOptions } from "./bill-pay-entry.js";
 import type { TillApi } from "../api/client.js";
 import { sendReceiptEmail } from "../state/pay-email.js";
 import { deliveryWords, invoiceDeliveryRefusalOf } from "../screens/ticket-delivery.js";
-import { isValidEmail } from "@waitron/shared";
+import { compareDecimal, decimal, isValidEmail } from "@waitron/shared";
 import { deliveryChoice } from "@waitron/ui/src/components/wt-delivery-choice.js";
 import { html, nothing } from "lit";
 import { ref } from "lit/directives/ref.js";
@@ -40,7 +40,10 @@ export class PayDelivery {
 
   constructor(
     private readonly pay: TillBillPayDialog,
-    private readonly options: Pick<EntryOptions, "chosenWay" | "ownReceipt" | "people" | "picks">,
+    private readonly options: Pick<
+      EntryOptions,
+      "chosenWay" | "ownReceipt" | "people" | "picks" | "quietAmount"
+    >,
   ) {}
 
   whole() {
@@ -51,8 +54,14 @@ export class PayDelivery {
     return this.options.chosenWay() === "share" && Number(this.options.people()) === 1;
   }
 
+  #finalAmount() {
+    if (this.options.chosenWay() !== "contribution" || !this.pay.balance) return false;
+    const amount = this.options.quietAmount();
+    return amount !== null && compareDecimal(amount, decimal(this.pay.balance.outstanding)) >= 0;
+  }
+
   separate() {
-    return this.options.ownReceipt() === true;
+    return this.options.ownReceipt() === true && !this.#finalAmount();
   }
 
   #sent?: { paymentId: string; line: string };
@@ -151,7 +160,11 @@ export class PayDelivery {
         return "hidden";
     } else if (this.separate()) {
       if (this.pay.ownInvoice ? this.pay.ownInvoice.line : this.pay.savedInvoice) return "hidden";
-    } else if ((!this.whole() && !this.#lastShare()) || this.pay.invoice || this.pay.savedInvoice)
+    } else if (
+      (!this.whole() && !this.#lastShare() && !this.#finalAmount()) ||
+      this.pay.invoice ||
+      this.pay.savedInvoice
+    )
       return "hidden";
     if (!needsReceiptChoice(offer.mayPrint, this.pay.equipment)) return "hidden";
     if (!offer.emailAvailable) return "none";
