@@ -209,7 +209,7 @@ three characters, excluding spaces. If more than 50 results match a fragment, yo
 For a full email address, choose **Show more results** to see the next 50 results.
 
 Two people can share an email address. Check each result against the request. For invoices, check
-the document type, issuing country and name too. Press **Download their data** separately for
+the document type, number, issuing country and name too. Press **Download their data** separately for
 each group that belongs to the customer.
 
 Each ZIP covers just that group, including rows behind **Show more**. Open `README.txt` for the
