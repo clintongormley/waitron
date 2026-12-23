@@ -1966,6 +1966,8 @@ On a handheld, on a bill already presented or on the confirmation, open **Reader
 **Charge** before pressing it.
 To use a separate machine, follow [Use another card machine](table-service.md#outside-card).
 
+On a handheld, if **Charge** is grey because no reader is ready, tap it to see why.
+
 If the venue takes tips, choose **Enter tip** in Pay before starting the reader or opening
 **Other card machine**. To take a tip off before starting the payment, whether you or the guest
 chose it, choose **Remove tip** beside it.

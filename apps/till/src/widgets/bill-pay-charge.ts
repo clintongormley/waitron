@@ -1,3 +1,4 @@
+import { offerReaderChoice } from "./pay-device-sheet.js";
 import type { TillBillPayDialog } from "./bill-pay-dialog.js";
 import { otherCardEntry, otherCardPay } from "./other-card-pay.js";
 import {
@@ -49,7 +50,6 @@ import { type ShareRun } from "../state/share-run.js";
 import { itemsChoiceOf, paysOnNewBill } from "../state/pay-for-items.js";
 import {
   heldForEquipment,
-  payNeedsReader,
   payRowWantsOpen,
   readyPayReader,
   type FixedReader,
@@ -256,7 +256,7 @@ export class BillPayCharge {
    * marks its button instead. */
   rowWantsOpen(): boolean {
     if (!this.pay.handheld || this.pay.autoPicking) return false;
-    if (this.opts.opening()) return payNeedsReader(this.pay);
+    if (this.opts.opening()) return offerReaderChoice(this.pay);
     return payRowWantsOpen(this.pay.equipment, this.pay.fixedReader);
   }
 

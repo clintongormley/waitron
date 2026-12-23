@@ -2127,6 +2127,8 @@ En un dispositiu de mà, en un compte ja presentat o en la confirmació, obri **
 fes servir **Canvia** o **QR**. Comprova l’import de **Cobra** abans de prémer-lo.
 Per a fer servir un datàfon separat, seguix [Usa un altre datàfon](table-service.md#outside-card).
 
+Si **Cobra** apareix en gris en el dispositiu de mà perquè no hi ha cap lector preparat, prem el botó per a vore el motiu.
+
 Si el local accepta propines, tria **Indica la propina** en **Cobra** abans d’iniciar el lector o
 d’obrir **Un altre datàfon**. Per a llevar una propina abans d’iniciar el pagament, tant si l’has
 triada tu com si l’ha triada el client, tria **Trau la propina** al seu costat.

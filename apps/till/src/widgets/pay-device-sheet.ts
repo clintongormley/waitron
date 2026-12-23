@@ -1,12 +1,13 @@
 import { html, type TemplateResult } from "lit";
 import type { WtRowActions } from "@waitron/ui";
 import "./device-sheet.js";
+import { listedRole } from "./equipment-dialog.js";
 import type { DeviceSheetPick, SheetInvoicePrinter, TillDeviceSheet } from "./device-sheet.js";
 import { type PayEquipmentPick, type PayNotice } from "./pay-equipment.js";
 import type { DeviceEquipment, EquipmentRole } from "../api/device-session-api.js";
 import type { CapabilityFlag } from "../layout.js";
 import type { EquipmentCode } from "../state/equipment-nfc.js";
-import { type FixedReader, payPrinterOf } from "../state/pay-equipment.js";
+import { type FixedReader, payNeedsReader, payPrinterOf } from "../state/pay-equipment.js";
 
 /** The pay dialog's inputs the sheet shows, as the app passes them. */
 export interface PayDeviceSheetHost extends HTMLElement {
@@ -22,6 +23,16 @@ export interface PayDeviceSheetHost extends HTMLElement {
   readonly readerHint: string | null;
   readonly fixedReader: FixedReader | null;
   readonly invoicePrinter: SheetInvoicePrinter | null;
+}
+
+export function offerReaderChoice(
+  host: PayDeviceSheetHost & { takesReaderCard: boolean },
+): boolean {
+  return (
+    payNeedsReader(host) &&
+    (host.readerReason !== null ||
+      listedRole(host.equipment, "card_terminal", host.capabilities) !== undefined)
+  );
 }
 
 function emit<T>(host: HTMLElement, type: string, detail: T): void {

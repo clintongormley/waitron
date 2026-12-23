@@ -5425,6 +5425,12 @@ export class TillApp extends TillStartup {
         ? this.#placementOptions
         : undefined,
     );
+    if (
+      this.settlementDocument?.surface === "counter" &&
+      !this.settlementDocument.keepsBasket &&
+      this.ticketWorkingOrderId !== undefined
+    )
+      this.#releaseCounterOrder(this.ticketWorkingOrderId);
     // Lock locally before the server request, which can fail or hang.
     this.tableToResume =
       this.#inShell() &&

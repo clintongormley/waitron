@@ -83,17 +83,17 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
     await expectNoA11yViolations(host);
   });
 
-  it("has no violations with no reader and the row opened", async () => {
+  it("has no violations with no reader and the row opened manually", async () => {
     const { el, host } = await mount({ equipment: { roles: [role("receipt", BAR_PRINTER)] } });
     const row = el.shadowRoot!.querySelector("till-device-sheet")!;
-    await expect
-      .poll(() =>
-        row.shadowRoot
-          ?.querySelector("wt-row-actions")
-          ?.shadowRoot?.querySelector('[part="trigger"]')
-          ?.getAttribute("aria-expanded"),
-      )
-      .toBe("true");
+    const trigger = row
+      .shadowRoot!.querySelector("wt-row-actions")!
+      .shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!;
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    await page
+      .getByRole("button", { name: trigger.getAttribute("aria-label")!, exact: true })
+      .click();
+    await expect.poll(() => trigger.getAttribute("aria-expanded")).toBe("true");
     await expectNoA11yViolations(host);
   });
 

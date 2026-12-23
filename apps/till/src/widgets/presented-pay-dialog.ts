@@ -18,7 +18,7 @@ import {
   type CashScreen,
 } from "./cash-pay.js";
 import { quietPay, quietPayFit, quietPayStyles, quietTenderActions } from "./quiet-pay.js";
-import { payDeviceSheet, showPayDeviceSheet } from "./pay-device-sheet.js";
+import { offerReaderChoice, payDeviceSheet, showPayDeviceSheet } from "./pay-device-sheet.js";
 import { SidewaysFoot } from "./sideways-foot.js";
 import { dockedPayPanelStyles } from "../screens/table-action-panel-placement.js";
 import type { CapabilityFlag } from "../layout.js";
@@ -58,6 +58,7 @@ import type { DeferredOffer } from "../state/deferred-close.js";
 import {
   heldForEquipment,
   payNeedsReader,
+  readerNotShown,
   readerChoices,
   readyPayReader,
   type FixedReader,
@@ -186,6 +187,8 @@ export class TillPresentedPayDialog extends LitElement {
   readonly invoicePrinter = null;
   /** An equipment change is out: nothing is taken until it is answered. */
   @property({ type: Boolean }) equipmentBusy = false;
+  @property({ attribute: false }) cardUnanswered = false;
+  @state() readerMissing = false;
   @property({ attribute: false }) fixedReader: FixedReader | null = null;
   @property({ attribute: false }) pendingSimulationOutcome?: SimulationOutcome;
   /** The phone is picking up a reader by itself; the row does not open for the missing reader
@@ -333,6 +336,8 @@ export class TillPresentedPayDialog extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
+    if (!this.open || this.busy || changed.has("equipment") || changed.has("fixedReader"))
+      this.readerMissing = false;
     if (!this.open || this.busy || changed.has("amount") || this.fixedReader === null)
       this.#demoReader.clear();
     if (changed.has("open") && this.open) {
@@ -375,7 +380,7 @@ export class TillPresentedPayDialog extends LitElement {
       void focusIn(this, "[data-quiet-pay-manual]");
     }
     if (!this.busy && !this.#cash.shown && !this.manualOpen && this.confirmation === undefined) {
-      const wanted = this.open && !this.autoPicking && payNeedsReader(this);
+      const wanted = this.open && !this.autoPicking && offerReaderChoice(this);
       if (wanted && !this.#rowWanted) this.openEquipmentRow();
       this.#rowWanted = wanted;
     }
@@ -618,6 +623,14 @@ export class TillPresentedPayDialog extends LitElement {
     const amount = this.#money(this.amount);
     const offered =
       this.takesReaderCard || (!this.readerOnly && (this.takesCash || this.takesManualCard));
+    const missing =
+      !this.readerOnly &&
+      !this.checkingReader &&
+      !this.busy &&
+      !this.equipmentBusy &&
+      payNeedsReader(this)
+        ? readerNotShown(this.cardUnanswered)
+        : undefined;
     const barred = this.readerOnly ? { unavailable: t(UNCONFIRMED) } : {};
     const noMethod = offered
       ? null
@@ -660,15 +673,22 @@ export class TillPresentedPayDialog extends LitElement {
         ${noMethod === null ? nothing : html`<p data-pay-no-method>${noMethod}</p>`}`,
       actions: quietTenderActions(amount, this.busy, this.#landscape.matches, {
         message: html`${payRefusal(this.notice, "message")}${footLine(
-          orManagerFinalises(this.#bottomMessage(), unavailable ? "unavailable" : null),
+          orManagerFinalises(
+            (this.readerMissing && missing) || this.#bottomMessage(),
+            unavailable ? "unavailable" : null,
+          ),
           recoveryLink(this.shownRefusal),
         )}`,
         card: this.takesReaderCard
           ? {
               retry: retry && !this.checkingReader,
               checkAgain: this.readerOnly || this.checkingReader,
-              disabled: this.#held("card"),
-              run: () => this.#take("card"),
+              unavailable: missing,
+              disabled: !missing && this.#held("card"),
+              run: () => {
+                if (missing) this.readerMissing = true;
+                else this.#take("card");
+              },
             }
           : undefined,
         cash: this.takesCash

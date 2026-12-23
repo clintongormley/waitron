@@ -5,6 +5,7 @@ import { setHelpMode, type WtButton } from "@waitron/ui";
 import {
   cleanupWidgets,
   measured,
+  menuOpen,
   expectNoA11yViolations,
   focusThroughTurns,
   loadPhoneFont,
@@ -33,6 +34,8 @@ import {
   splitAmong,
 } from "../../test/bill-pay-app.js";
 import {
+  BAR_PRINTER,
+  roleOf,
   SECOND_READER,
   THIRD_READER,
   twoReaderEquipment as equipmentWith,
@@ -5656,3 +5659,122 @@ it("a cash-only till checks the contribution before opening Cash", async () => {
   expect(field(el, "amount")!.error).toBe(t("amount.invalid"));
   expect(cash.disabled).toBe(true);
 });
+
+function payWithPrinters(integrated = true) {
+  return mount({
+    handheld: true,
+    quiet: true,
+    counter: true,
+    way: "whole",
+    takesCash: true,
+    takesReaderCard: integrated,
+    capabilities: integrated ? ["print-receipt", "integrated-card-payment"] : ["print-receipt"],
+    equipment: {
+      roles: [
+        roleOf("receipt", BAR_PRINTER, [BAR_PRINTER]),
+        roleOf("payment_slip", BAR_PRINTER, [BAR_PRINTER]),
+        roleOf("card_terminal", null, []),
+      ],
+    },
+  });
+}
+
+it.each([
+  [true, true],
+  [false, true],
+  [true, false],
+])(
+  "warns that the earlier card may have gone through with local uncertainty %s and a pending card on the bill %s",
+  async (local, pending) => {
+    const el = await payWithPrinters();
+    if (pending)
+      el.balance = balanceOf({
+        reserved: "40.00",
+        outstanding: "80.00",
+        payments: [{ ...pendingCard, applied: "40.00" }],
+      });
+    el.cardUnanswered = local;
+    await showCardQuote(el, pending ? "80.00" : "120.00");
+    const card = button(el, "[data-quiet-pay-card]");
+    await userEvent.click(card);
+    expect(actions(el).error).toBe(t("bill_pay.reader_not_shown_unknown"));
+    expect(card.getAttribute("aria-description")).toBe(actions(el).error);
+  },
+);
+
+it("explains Charge without sending a card when only printers are available", async () => {
+  const el = await payWithPrinters();
+  const paid = capture(el, "bill-pay-confirm");
+  await showCardQuote(el, "120.00");
+  const card = button(el, "[data-quiet-pay-card]");
+  expect(card.disabled).toBe(false);
+  expect(card).toHaveProperty("unavailable", true);
+  await userEvent.click(card);
+  expect(actions(el).error).toBe(t("bill_pay.reader_not_shown"));
+  expect(paid).toEqual([]);
+  el.equipment = equipmentWith(SECOND_READER);
+  await el.updateComplete;
+  expect(actions(el).error).toBe("");
+});
+
+it.each([false, true])(
+  "printers alone leave Cash visible with integrated cards %s",
+  async (integrated) => {
+    const el = await payWithPrinters(integrated);
+    const sheet = root(el).querySelector("till-device-sheet")!;
+    await new Promise(requestAnimationFrame);
+    expect(menuOpen(sheet.shadowRoot!.querySelector("wt-row-actions")!)).toBe(false);
+    expect(button(el, "[data-quiet-pay-cash]").checkVisibility()).toBe(true);
+    if (integrated) expect(button(el, "[data-quiet-pay-card]").disabled).toBe(true);
+    el.openEquipmentRow();
+    await expect
+      .poll(() => menuOpen(sheet.shadowRoot!.querySelector("wt-row-actions")!))
+      .toBe(true);
+  },
+);
+
+it("shows a sticker refusal on returning from an unanswered payment with printers alone", async () => {
+  const el = await payWithPrinters();
+  el.confirmationLocked = true;
+  await el.updateComplete;
+  el.confirmationLocked = false;
+  await el.updateComplete;
+  el.notice = { message: t("equipment.scan_not_available"), tone: "refusal" };
+  await el.updateComplete;
+  expect(text(root(el).querySelector("wt-foot-button-bar > .form-message[slot=message]"))).toBe(
+    t("equipment.scan_not_available"),
+  );
+});
+
+it.each([
+  ["cash", true],
+  ["manual", true],
+  ["cash", false],
+] as const)(
+  "returning from %s opens devices only for new reader choices (new %s)",
+  async (method, fresh) => {
+    const el = await payWithPrinters();
+    el.takesManualCard = true;
+    if (!fresh) {
+      el.equipment = equipmentWith(null);
+      const devices = root(el).querySelector("till-device-sheet")!;
+      const menu = devices.shadowRoot!.querySelector("wt-row-actions")!;
+      await expect.poll(() => menuOpen(menu)).toBe(true);
+      devices.hide();
+      await expect.poll(() => menuOpen(menu)).toBe(false);
+    }
+    await showCardQuote(el, "120.00");
+    el.checkedQuote = { ...el.checkedQuote!, cash: el.checkedQuote!.preview };
+    await el.updateComplete;
+    await click(el, `[data-quiet-pay-${method}]`);
+    const child = method === "cash" ? "[data-cash-pay]" : "[data-other-card-declined]";
+    expect(root(el).querySelector(child)).not.toBeNull();
+    if (fresh) el.equipment = equipmentWith(null);
+    await el.updateComplete;
+    root(el).querySelector("wt-top-bar")!.dispatchEvent(new CustomEvent("wt-back"));
+    await el.updateComplete;
+    const sheet = root(el).querySelector("till-device-sheet")!;
+    await new Promise(requestAnimationFrame);
+    expect(menuOpen(sheet.shadowRoot!.querySelector("wt-row-actions")!)).toBe(fresh);
+  },
+);

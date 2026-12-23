@@ -209,10 +209,11 @@ export class TillBillPayDialog extends LitElement {
   @property({ type: Boolean }) nfcUnavailable = false;
   @property({ attribute: false }) capabilities: readonly CapabilityFlag[] = [];
   @property({ type: Boolean }) equipmentBusy = false;
+  @property({ attribute: false }) cardUnanswered = false;
+  @state() readerMissing = false;
   @property({ attribute: false }) fixedReader: FixedReader | null = null;
   @property({ type: Boolean }) autoPicking = false;
   @property({ attribute: false }) deferredOffered: DeferredOffer = { state: "hidden" };
-
   @state() private chosenWay: PayWay = "whole";
   @state() private itemsReview = false;
   @state() private picks = new Map<number, number>();
@@ -270,8 +271,6 @@ export class TillBillPayDialog extends LitElement {
   @state() private shareWays = false;
   #rowWanted = false;
   #run = new ShareRun();
-  /** The app's own, so a tip agreed on a bill, and the language its guests last picked, outlast Pay
-   * closing. */
   @property({ attribute: false }) tableTip = new TableTip();
   readonly #guests = new ShareGuests(() => this.tableTip);
   /** The bill this Pay last showed: one the box has since replaced it with may already hold the
@@ -578,6 +577,8 @@ export class TillBillPayDialog extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
+    if (!this.#active || this.busy || changed.has("equipment") || changed.has("fixedReader"))
+      this.readerMissing = false;
     if (this.cardReader !== "simulator" || this.busy || this.confirmationLocked)
       this.#demoReader.clear();
     if (changed.has("preview") || changed.has("checkedQuote")) this.#demoReader.cancel();
@@ -727,7 +728,10 @@ export class TillBillPayDialog extends LitElement {
       this.#run.recorded(this.balance?.payments ?? []);
     if (changed.has("balance") && shareGivenBack(this.balance, this.#run)) this.#shareLost();
     if (changed.has("balance") && !this.#owing()) this.nextOffered = false;
-    const wanted = this.#charge.rowWantsOpen();
+    const wanted =
+      this.quiet && (!this.#opening || this.#cashScreen || this.#beforeManual)
+        ? this.#rowWanted
+        : this.#charge.rowWantsOpen();
     // The sheet asked for under a guest's screen was not drawn: it opens as Pay shows.
     const guestLeft = this.#guestUp;
     this.#guestUp = this.guestBill !== null || this.#guestShare() !== null;
@@ -772,8 +776,6 @@ export class TillBillPayDialog extends LitElement {
     );
   }
 
-  /** A card in progress, shown as `taken`, ended after the sheet moved on. Charged, the run no
-   * longer waits on it; not charged, the run loses that guest. */
   cardEnded(taken: PayTaken, charged: boolean): void {
     if (!this.#run.counts(taken)) return;
     this.requestUpdate();
@@ -1110,7 +1112,6 @@ export class TillBillPayDialog extends LitElement {
     if (!open) focusPayWay(this);
   }
 
-  /** `guests` counts the guests the record has paid, so the share is among the rest. */
   #startSplit(guests: number): void {
     this.#run.regroup(guests);
     this.people = String(guests - this.#run.paidCount);

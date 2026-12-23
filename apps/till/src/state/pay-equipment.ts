@@ -12,6 +12,10 @@ import type {
 import type { EquipmentCode } from "./equipment-nfc.js";
 import { roleChoices } from "./printer-order.js";
 
+export function readerNotShown(cardUnanswered: boolean): string {
+  return t(cardUnanswered ? "bill_pay.reader_not_shown_unknown" : "bill_pay.reader_not_shown");
+}
+
 /** No pay-sheet pick made yet of any role. */
 export const noEquipmentPicks = (): Record<EquipmentRole, number> => ({
   receipt: 0,

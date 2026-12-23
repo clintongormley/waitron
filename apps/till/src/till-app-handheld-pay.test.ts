@@ -3085,14 +3085,18 @@ describe("a parked counter bill from Find a bill", () => {
     expect(counterScreen(el)!.store.lines).toHaveLength(1);
   });
 
-  it("on a till with counter zones, paying a part-paid bill off keeps it in the basket until New sale", async () => {
+  it("on a till with counter zones, signing out clears a parked bill paid off in full", async () => {
     const el = await openRow(partPaid, {});
     await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
     await type(el, "amount", "4.90");
     await payCash(el, "4.90");
     await vi.waitFor(() => expect(documentChoice(el)).not.toBeNull());
     expect(api.takeBillPayment).toHaveBeenCalledTimes(1);
+    const store = counterScreen(el)!.store;
+    expect(store.id).toBe("wo-parked");
+    expect(store.lines).toHaveLength(1);
     await signInAgain(el);
-    expect(api.listZoneOffers).toHaveBeenCalledWith("z1", { signal: expect.any(AbortSignal) });
+    expect(store.lines).toHaveLength(0);
+    expect(api.listZoneOffers).not.toHaveBeenCalled();
   });
 });

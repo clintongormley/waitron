@@ -1961,6 +1961,8 @@ En un dispositiu de mà, en un compte ja presentat o a la confirmació, obre **L
 **Cobra** abans de prémer el botó.
 Per fer servir un terminal separat, segueix els passos de [Fes servir un altre terminal de pagament](table-service.md#outside-card).
 
+Si **Cobra** surt en gris al dispositiu de mà perquè no hi ha cap lector a punt, prem el botó per veure el motiu.
+
 Si el local accepta propines, tria **Indica la propina** a Cobra abans d’activar el lector o d’obrir
 **Un altre datàfon**. Per treure una propina abans d’iniciar el cobrament, tant si l’has triat tu com si l’ha triat el client,
 tria **Treu la propina** al costat.
