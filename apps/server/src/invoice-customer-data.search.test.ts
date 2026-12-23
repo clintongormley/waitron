@@ -1,3 +1,4 @@
+import { buildCustomerSearch } from "./customer-search-index.js";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -18,6 +19,7 @@ const suite = useVenueDb({
   timeoutMs: 60_000,
   setup: async (db) => {
     fixture = await provisionInvoiceCustomerVenue(db);
+    await buildCustomerSearch(db);
   },
 });
 
@@ -240,7 +242,7 @@ describe("foreign identity matching", () => {
         sales: [expect.objectContaining({ saleId: id })],
       });
     }
-    expect(await groups("Ab-0")).toEqual([]);
+    expect(await groups("Ab-0")).toEqual(matches);
     const domestic = {
       identity: { taxId: "12345678Z" },
       sales: (await search("12345678Z")).reverse(),

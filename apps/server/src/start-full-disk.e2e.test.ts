@@ -1,3 +1,4 @@
+import { buildCustomerSearch } from "./customer-search-index.js";
 import { runBoxEmailDuty } from "./testing/box-email-duty.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
@@ -602,9 +603,11 @@ describe("the Box status read and free-space deletion on a real full disk", () =
       },
       () => {},
     );
+    await buildCustomerSearch(db);
     mountInvoiceCustomerDataApi(
       app,
       {
+        searchState: () => "ready",
         db,
         backend: new FakeFiscalBackend(db),
         tradingContext: {
