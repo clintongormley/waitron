@@ -248,7 +248,18 @@ export class MenuDeleteDialog extends LitElement {
             </p>`;
           return this.choice(
             period.id,
-            fill(period.starting ? "menus.delete_starting" : "menus.delete_staff", { name }),
+            fill(
+              (
+                {
+                  starting: "menus.delete_starting",
+                  staff: "menus.delete_staff",
+                  online: "menus.delete_online",
+                  starting_online: "menus.delete_starting_online",
+                  staff_online: "menus.delete_staff_online",
+                } as const
+              )[period.replacement],
+              { name },
+            ),
             period.choices,
           );
         })}

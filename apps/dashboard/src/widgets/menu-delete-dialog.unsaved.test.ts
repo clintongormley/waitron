@@ -61,6 +61,34 @@ const impact: MenuDeleteImpact = {
   defaultChoices: [{ id: "spring", name: "Spring" }],
 };
 
+it.each([
+  ["online", "New online menu"],
+  ["starting_online", "New main and online menu"],
+  ["staff_online", "New staff and online menu"],
+] as const)("names the roles of the %s replacement", async (replacement, label) => {
+  const locale = currentLocale();
+  setLocale("en-GB");
+  onTestFinished(() => setLocale(locale));
+  await mountWidget<HTMLElementTagNameMap["dashboard-menu-delete-dialog"]>(
+    "dashboard-menu-delete-dialog",
+    {
+      menu: { id: "winter", name: "Winter", kind: "menu" },
+      api: {
+        deleteMenu: vi.fn(),
+        getMenuDeleteImpact: async (): Promise<MenuDeleteImpact> => ({
+          ...impact,
+          periods: [
+            { ...impact.periods[0]!, starting: replacement === "starting_online", replacement },
+          ],
+        }),
+      },
+    },
+  );
+  await expect
+    .element(page.getByText(label + " for Dining · Evening"), { timeout: 1500 })
+    .toBeVisible();
+});
+
 class DeleteLeaveApp extends LitElement {
   readonly leave = new LeaveController(this);
   readonly api = {

@@ -537,7 +537,10 @@ export async function updateMenuPeriod(
 
 async function menuDeleteChanges(tx: Transaction, menuId: string) {
   const periods = (await readActivePeriods(tx)).filter(
-    (period) => period.menuId === menuId || period.staffMenuIds.includes(menuId),
+    (period) =>
+      period.menuId === menuId ||
+      period.staffMenuIds.includes(menuId) ||
+      period.onlineMenu?.menuId === menuId,
   );
   if (periods.length === 0) return [];
   const departmentNames = new Map((await readActiveDepartments(tx)).map((d) => [d.id, d.name]));
@@ -560,15 +563,20 @@ async function menuDeleteChanges(tx: Transaction, menuId: string) {
   return periods.map((period) => {
     const starting = period.menuId === menuId;
     const staffMenuIds = period.staffMenuIds.filter((id) => id !== menuId);
+    const online = period.onlineMenu?.menuId === menuId;
     const losesLastChoice =
+      (starting || period.staffMenuIds.includes(menuId)) &&
       sellable(menuId) &&
       !(starting ? staffMenuIds : [period.menuId, ...staffMenuIds]).some(sellable);
+    let replacement: MenuDeletePeriod["replacement"] = online ? "online" : null;
+    if (starting) replacement = online ? "starting_online" : "starting";
+    else if (losesLastChoice) replacement = online ? "staff_online" : "staff";
     const impact: MenuDeletePeriod = {
       id: period.id,
       name: period.name,
       departmentName: departmentNames.get(period.departmentId)!,
       starting,
-      replacement: starting ? "starting" : losesLastChoice ? "staff" : null,
+      replacement,
       requiresSellable: losesLastChoice,
       choices: fullMenus.filter(({ id }) => id !== menuId && (!losesLastChoice || sellable(id))),
     };
@@ -597,10 +605,11 @@ export async function replaceDeletedPeriodMenus(
     if (impact.replacement !== null && !impact.choices.some((choice) => choice.id === selected))
       throw new AppError("menu_period.delete_replacement", { periodId: period.id });
     await updateMenuPeriod(tx, period.id, {
+      onlineMenu: period.onlineMenu?.menuId === menuId ? { menuId: selected! } : undefined,
       menuId: impact.starting ? selected : period.menuId,
       staffMenuIds: impact.starting
         ? staffMenuIds.filter((id) => id !== selected)
-        : selected === undefined
+        : selected === undefined || impact.replacement === "online"
           ? staffMenuIds
           : [...staffMenuIds, selected],
     });
