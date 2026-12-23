@@ -166,7 +166,7 @@ export function mountInvoiceCustomerDataApi(
                 readDocument: deps.readDocument,
               },
               identity.taxId,
-              sales.toReversed(),
+              [...sales].reverse(),
             )
           : { files: [], anyTaxRecord: false, anyEmail: false };
       const extra = "email" in identity || "receipts" in first.group;
