@@ -441,6 +441,7 @@ export async function ordersWithUnfiledPayment(
           and(
             inArray(payments.state, ["captured", "partially_refunded"]),
             isNull(payments.saleId),
+            or(ne(payments.source, "customer"), isNull(payments.reconcileRemediatedAt)),
             or(isNull(billPayments.id), ne(billPayments.state, "received")),
           ),
         ),

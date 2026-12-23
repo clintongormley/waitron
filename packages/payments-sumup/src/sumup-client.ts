@@ -13,6 +13,7 @@ import {
   refundOutcomeOf,
   SUMUP_PROVIDER,
   toMinorUnits,
+  transactionCode,
 } from "./client.js";
 import type {
   CreateCheckoutOutcome,
@@ -314,6 +315,7 @@ export function sumupClient(
         amount: number;
         currency?: string;
         timestamp?: string;
+        transaction_code?: string;
         foreign_transaction_id?: string;
         card?: { last_4_digits?: string; type?: string };
         entry_mode?: string;
@@ -333,6 +335,7 @@ export function sumupClient(
           : undefined;
       return {
         id: t.id,
+        ...transactionCode(t.transaction_code),
         status: t.status,
         amount: fromMajorUnits(t.amount),
         ...(t.currency === undefined ? {} : { currency: t.currency }),

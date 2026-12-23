@@ -1,7 +1,7 @@
 import type { BillPaymentsLoopDeps } from "./bill-payments-loop.js";
 import { markIncidentHandled, recordIncidentOnce } from "@waitron/core";
 import { centsToDecimal } from "@waitron/shared";
-import { and, eq, exists, isNull, lte, ne, notExists } from "drizzle-orm";
+import { and, eq, exists, isNull, lte, ne, not, notExists, type SQL } from "drizzle-orm";
 import {
   type Database,
   type Transaction,
@@ -13,6 +13,8 @@ import {
   payments,
   CheckoutAmountMismatch,
   recordCaptureMismatch,
+  recordOnlineIssue,
+  saveLateCharge,
   type CheckoutRequest,
   type CheckoutResult,
   type PolledPaymentProvider,
@@ -48,7 +50,16 @@ export async function checkoutFailure(
         and(eq(payments.id, row.id), eq(payments.state, "initiated"), isNull(payments.externalRef)),
       )
       .returning({ id: payments.id });
-    if (saved)
+    if (!saved)
+      await saveLateCharge(
+        tx,
+        { raise: recordIncidentOnce, handle: markIncidentHandled },
+        row.provider,
+        row.paymentRef,
+        error,
+        now,
+      );
+    else
       await recordCaptureMismatch(
         tx,
         { raise: recordIncidentOnce, handle: markIncidentHandled },
@@ -78,8 +89,8 @@ export async function saveCheckoutResult(
     eq(payments.provider, ONLINE_PAYMENT_PROVIDER),
     eq(payments.paymentRef, paymentRef),
   );
-  const [changed] = await withTransaction(db, (tx) =>
-    tx
+  return withTransaction(db, async (tx) => {
+    const [changed] = await tx
       .update(payments)
       .set({
         checkoutId: result.checkoutId,
@@ -91,9 +102,19 @@ export async function saveCheckoutResult(
         }),
       })
       .where(and(key, eq(payments.state, "initiated"), isNull(payments.externalRef)))
-      .returning({ id: payments.billPaymentId }),
-  );
-  return changed;
+      .returning({ id: payments.billPaymentId });
+    if (!changed && result.state === "paid") {
+      await saveLateCharge(
+        tx,
+        { raise: recordIncidentOnce, handle: markIncidentHandled },
+        ONLINE_PAYMENT_PROVIDER,
+        paymentRef,
+        result,
+        now,
+      );
+    }
+    return changed;
+  });
 }
 
 const HOLD_MS = 600_000;
@@ -232,16 +253,30 @@ export async function releaseCheckout(tx: Transaction, release: CheckoutRelease,
     resolvedAt: now,
   });
   if (failed.cancelRequestedAt)
-    await tx
-      .update(workingOrders)
-      .set({ status: "abandoned" })
-      .where(
-        and(
-          eq(workingOrders.id, failed.workingOrderId),
-          noReceivedPayment(tx),
-          eq(workingOrders.status, "open"),
-        ),
-      );
+    await abandonOrAlert(tx, eq(workingOrders.id, failed.workingOrderId), now);
+}
+
+async function abandonOrAlert(tx: Transaction, eligible: SQL, now: Date) {
+  const open = and(
+    eligible,
+    eq(workingOrders.status, "open"),
+    eq(workingOrders.source, "customer"),
+  );
+  await tx
+    .update(workingOrders)
+    .set({ status: "abandoned" })
+    .where(and(open, noReceivedPayment(tx)));
+  const blocked = await tx
+    .select({ workingOrderId: workingOrders.id, orderNumber: workingOrders.orderNumber })
+    .from(workingOrders)
+    .where(and(open, not(noReceivedPayment(tx))));
+  for (const order of blocked)
+    await recordOnlineIssue(
+      tx,
+      { raise: recordIncidentOnce, handle: markIncidentHandled },
+      { ...order, outcome: "received" },
+      now,
+    );
 }
 
 // Early expiry releases the payment immediately. The order can still be retried
@@ -249,28 +284,24 @@ export async function releaseCheckout(tx: Transaction, release: CheckoutRelease,
 export async function abandonExpiredOrders(tx: Transaction, now: Date) {
   const sameOrder = eq(payments.workingOrderId, workingOrders.id);
   const cutoff = new Date(now.getTime() - HOLD_MS).toISOString();
-  await tx
-    .update(workingOrders)
-    .set({ status: "abandoned" })
-    .where(
-      and(
-        eq(workingOrders.status, "open"),
-        eq(workingOrders.source, "customer"),
-        noReceivedPayment(tx),
-        exists(
-          tx
-            .select({ id: payments.id })
-            .from(payments)
-            .where(
-              and(sameOrder, eq(payments.source, "customer"), lte(payments.createdAt, cutoff)),
-            ),
-        ),
-        notExists(
-          tx
-            .select({ id: payments.id })
-            .from(payments)
-            .where(and(sameOrder, ne(payments.state, "failed"))),
-        ),
+  await abandonOrAlert(
+    tx,
+    and(
+      exists(
+        tx
+          .select({ id: payments.id })
+          .from(payments)
+          .where(and(sameOrder, eq(payments.source, "customer"), lte(payments.createdAt, cutoff))),
       ),
-    );
+      notExists(
+        tx
+          .select({ id: payments.id })
+          .from(payments)
+          .where(
+            and(sameOrder, ne(payments.state, "failed"), isNull(payments.reconcileRemediatedAt)),
+          ),
+      ),
+    )!,
+    now,
+  );
 }

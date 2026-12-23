@@ -8,7 +8,7 @@ import type { Logger } from "./logger.js";
 export interface CardFollowUpSteps {
   sweepProviders(): Promise<readonly PaymentProvider[]>;
   owners(): CollectionOwners;
-  settle(signal: AbortSignal): Promise<BillPaymentsPass>;
+  settle(signal: AbortSignal, passKind?: "local" | "online"): Promise<BillPaymentsPass>;
   recoverRefunds(signal: AbortSignal): Promise<{ pending: number; nextDueAt: Date | null }>;
   startRefundResolvers(): void;
   stopRefundResolvers(): Promise<string[]>;
@@ -27,6 +27,14 @@ export function cardFollowUpJob(
   },
 ): JobDefinition {
   const { getRole, log } = deps;
+  let online: Promise<void> | undefined;
+  let guest = new AbortController();
+  const settle = async (signal: AbortSignal, kind: "local" | "online") => {
+    const { errors, pending, checkoutPending, ...counts } = await steps.settle(signal, kind);
+    if (counts.received + counts.failed > 0) log("info", "bill_payment.settled", counts);
+    for (const failure of errors) log("warn", "bill_payment.settle_failed", failure);
+    return { pending, checkoutPending };
+  };
   let refundSignal: AbortSignal | undefined;
   let refundResolversStarted = false;
   let stopping: Promise<string[]> | undefined;
@@ -93,9 +101,19 @@ export function cardFollowUpJob(
 
       if (!signal.aborted && getRole() === "primary") {
         try {
-          const { errors, pending, checkoutPending, ...counts } = await steps.settle(signal);
-          if (counts.received + counts.failed > 0) log("info", "bill_payment.settled", counts);
-          for (const failure of errors) log("warn", "bill_payment.settle_failed", failure);
+          const { pending, checkoutPending } = await settle(signal, "local");
+          // A slow checkout must leave the runner free for the next reader capture.
+          if (checkoutPending && !online && !signal.aborted && getRole() === "primary") {
+            online = settle(AbortSignal.any([signal, guest.signal]), "online")
+              .then(
+                () => {},
+                (error: unknown) =>
+                  log("warn", "bill_payment.settle_failed", { error: String(error) }),
+              )
+              .finally(() => {
+                online = undefined;
+              });
+          }
           if (pending > 0) due(new Date(now.getTime() + (checkoutPending ? FLOOR_MS : CEILING_MS)));
         } catch (error) {
           failures.push(error);
@@ -145,7 +163,13 @@ export function cardFollowUpJob(
       if (failures.length > 0) throw new AggregateError(failures, "Card follow-up failed");
       return { nextDueAt };
     },
+    async onPause() {
+      guest.abort();
+      await online;
+      guest = new AbortController();
+    },
     async onStop() {
+      await online;
       if (refundSignal === undefined) return;
       refundSignal.removeEventListener("abort", stopRefunds);
       stopRefunds();

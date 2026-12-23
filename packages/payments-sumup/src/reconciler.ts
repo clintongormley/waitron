@@ -1,15 +1,28 @@
-import { withTransaction } from "@waitron/db";
+import { and, eq, gte, lt, isNotNull, isNull, or, inArray } from "drizzle-orm";
+import { workingOrders, withTransaction } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
-import { compareDecimal, decimal, sumDecimals } from "@waitron/shared";
+import {
+  centsToDecimal,
+  compareDecimal,
+  decimal,
+  subtractDecimal,
+  sumDecimals,
+} from "@waitron/shared";
 import {
   BACKUP_AUDIT_PADDING_MS,
   BACKUP_MATCH_WINDOW_MS,
   claimAbandonedCapture,
   isAbandonedCaptureClaimable,
   getPaymentByRef,
+  hasCaptureMismatch,
   listAbandonedRefundOutcomes,
   listReconcilable,
   recordRefund,
+  payments,
+  recordFailedRefund,
+  CheckoutAmountMismatch,
+  recordOnlineIssue,
+  saveLateCharge,
   existingReferences,
   listAuditCandidates,
   listBackupPayments,
@@ -23,6 +36,7 @@ import type {
   HeldAlertSink,
   IncidentSink,
   PaymentReconciler,
+  PolledPaymentProvider,
   ReconcilePeriod,
   ReconcileMoneyGates,
   SettlementRecord,
@@ -37,7 +51,7 @@ export class SumUpReconciler implements PaymentReconciler {
   constructor(
     private readonly deps: {
       db: Database;
-      resolveClient: () => Promise<SumUpClient>;
+      resolveClient: () => Promise<SumUpClient & { hosted?: PolledPaymentProvider }>;
       incidents: IncidentSink;
       heldAlerts: HeldAlertSink;
       reconcileMoney?: ReconcileMoneyGates;
@@ -45,13 +59,14 @@ export class SumUpReconciler implements PaymentReconciler {
   ) {}
   async reconcile(period: ReconcilePeriod, now: Date, signal?: AbortSignal) {
     const client = await this.deps.resolveClient();
-    const evidence = async (paymentRef: string, ref: string, amount: string) => {
+    const evidence = async (paymentRef: string, ref: string, amount: string, hosted = false) => {
       try {
         const t = await client.findTransaction({ id: ref });
         if (
           !t ||
           t.id !== ref ||
-          t.foreignTransactionId !== paymentRef ||
+          ((!hosted || t.foreignTransactionId !== undefined) &&
+            t.foreignTransactionId !== paymentRef) ||
           t.currency !== "EUR" ||
           compareDecimal(t.amount, decimal(amount)) !== 0 ||
           !t.timestamp ||
@@ -75,6 +90,7 @@ export class SumUpReconciler implements PaymentReconciler {
       ref: string,
       amount: string,
       supplied?: NonNullable<Awaited<ReturnType<typeof evidence>>>,
+      confirmed?: (tx: Transaction) => Promise<void>,
     ) => {
       if (await paused()) return false;
       const proof = supplied ?? (await evidence(paymentRef, ref, amount));
@@ -99,6 +115,7 @@ export class SumUpReconciler implements PaymentReconciler {
             at: new Date(refund.timestamp),
           });
         }
+        await confirmed?.(tx);
         return true;
       });
     };
@@ -106,9 +123,159 @@ export class SumUpReconciler implements PaymentReconciler {
     const marked = await withTransaction(this.deps.db, (tx) =>
       listAbandonedRefundOutcomes(tx, this.provider),
     );
+    const released = await withTransaction(this.deps.db, (tx) =>
+      tx
+        .select({
+          paymentRef: payments.paymentRef,
+          checkoutId: payments.checkoutId,
+          externalRef: payments.externalRef,
+          amount: payments.amount,
+          workingOrderId: payments.workingOrderId,
+          orderNumber: workingOrders.orderNumber,
+          claimed: payments.reconcileRemediatedAt,
+          startedAt: payments.createdAt,
+        })
+        .from(payments)
+        .innerJoin(workingOrders, eq(workingOrders.id, payments.workingOrderId))
+        .where(
+          and(
+            eq(payments.provider, this.provider),
+            eq(payments.source, "customer"),
+            eq(payments.resolutionOutcome, "failed"),
+            inArray(payments.state, ["failed", "captured"]),
+            isNull(payments.saleId),
+            isNotNull(payments.checkoutId),
+            or(
+              isNotNull(payments.externalRef),
+              and(
+                gte(payments.resolvedAt, period.from.toISOString()),
+                lt(payments.resolvedAt, period.to.toISOString()),
+              ),
+            ),
+          ),
+        ),
+    );
+    const online = new Set(released.map((row) => row.paymentRef));
     for (const row of marked)
-      if (row.outcome === "unconfirmed" && row.externalRef !== null)
+      if (!online.has(row.paymentRef) && row.outcome === "unconfirmed" && row.externalRef !== null)
         await confirm(row.paymentRef, row.externalRef, row.amount);
+    let retryOrphans = false;
+    let followUp = false;
+    for (const row of released) {
+      if (!client.hosted || signal?.aborted || (await paused())) {
+        retryOrphans = true;
+        break;
+      }
+      const { paymentRef, workingOrderId, orderNumber, checkoutId } = row;
+      if (!checkoutId) continue;
+      const amount = centsToDecimal(row.amount);
+      const key = { provider: this.provider, paymentRef, amount };
+      const issue = (
+        tx: Transaction,
+        outcome: "confirmed" | "overdue" | "refused",
+        remaining = amount,
+      ) =>
+        recordOnlineIssue(
+          tx,
+          this.deps.heldAlerts,
+          {
+            workingOrderId,
+            orderNumber,
+            paymentRef,
+            outcome,
+            amount: remaining,
+            externalRef,
+            transactionCode: proof?.transaction.transactionCode,
+            startedAt: row.startedAt,
+          },
+          now,
+        );
+      let ref = row.externalRef;
+      if (ref && (await withTransaction(this.deps.db, (tx) => hasCaptureMismatch(tx, key))))
+        continue;
+      if (!row.claimed) {
+        const page = await client.hosted
+          .lookup({ paymentRef, checkoutId, amount, currency: "EUR" })
+          .catch(async (error: unknown) => {
+            if (error instanceof CheckoutAmountMismatch) {
+              await withTransaction(this.deps.db, (tx) =>
+                saveLateCharge(tx, this.deps.heldAlerts, this.provider, paymentRef, error, now),
+              );
+              return null;
+            }
+            retryOrphans = true;
+            return null;
+          });
+        if (
+          page?.state !== "paid" ||
+          page.checkoutId !== checkoutId ||
+          (ref !== null && ref !== page.externalRef)
+        )
+          continue;
+        if (!ref)
+          await withTransaction(this.deps.db, (tx) =>
+            saveLateCharge(tx, this.deps.heldAlerts, this.provider, paymentRef, page, now),
+          );
+        ref = page.externalRef;
+      }
+      if (!ref) continue;
+      const externalRef = ref;
+      const proof = await evidence(paymentRef, externalRef, amount, true);
+      if (await paused()) continue;
+      if (row.claimed && (!proof || !proof.refunds.length)) {
+        const failed = proof?.transaction.refundEvents?.some((event) => event.status === "FAILED");
+        if (failed || now.getTime() - Date.parse(row.claimed) >= 3_600_000)
+          await withTransaction(this.deps.db, async (tx) => {
+            if (
+              !(await admit(tx)) ||
+              !(await listAbandonedRefundOutcomes(tx, this.provider, paymentRef, true)).length
+            )
+              return;
+            if (failed) await recordFailedRefund(tx, key);
+            await issue(tx, failed ? "refused" : "overdue");
+          });
+        continue;
+      }
+      if (!proof) continue;
+      const returned =
+        compareDecimal(sumDecimals(proof.refunds.map((r) => r.amount)), amount) === 0;
+      if (!returned && proof.transaction.refundEvents!.length) {
+        const remaining = subtractDecimal(amount, sumDecimals(proof.refunds.map((r) => r.amount)));
+        await withTransaction(this.deps.db, (tx) => issue(tx, "refused", remaining));
+        continue;
+      }
+      if (!row.claimed) {
+        const won = await withTransaction(this.deps.db, async (tx) => {
+          if (!(await admit(tx)) || signal?.aborted) return false;
+          const claim = await claimAbandonedCapture(tx, {
+            ...key,
+            checkoutId,
+            externalRef,
+            at: now,
+            settledAt: new Date(proof.transaction.timestamp!),
+          });
+          return Boolean(claim);
+        });
+        if (!won) continue;
+      }
+      if (returned) {
+        await confirm(paymentRef, externalRef, amount, proof, (tx) => issue(tx, "confirmed"));
+        continue;
+      }
+      // A restart cannot distinguish a lost reply from a crash just before the send.
+      if (row.claimed) continue;
+      followUp = true;
+      const answer = await client
+        .sendRefund({ transactionId: externalRef, amount })
+        .catch(() => null);
+      if (answer && DOCUMENTED_REFUND_REFUSALS.has(answer.httpStatus)) {
+        await withTransaction(this.deps.db, async (tx) => {
+          if (!(await admit(tx)) || (await getPaymentByRef(tx, key))?.state !== "captured") return;
+          await recordFailedRefund(tx, key);
+          await issue(tx, "refused");
+        });
+      }
+    }
     const prepared = new Map<string, { record: SettlementRecord; transaction: SumUpTransaction }>();
     const pad = (ms: number) => ({
       from: new Date(period.from.getTime() - ms),
@@ -164,7 +331,6 @@ export class SumUpReconciler implements PaymentReconciler {
     const source = sumupSettlementReport(client, nearbyCandidates);
     const originalCandidates = new Set(candidates.map((row) => row.paymentRef));
     const thisDb = this.deps.db;
-    let retryOrphans = false;
     const prepareEvidence = async (records: SettlementRecord[]) => {
       const barred = await paused();
       for (const record of records) {
@@ -369,11 +535,13 @@ export class SumUpReconciler implements PaymentReconciler {
       unlinkedCharges:
         unreadableUnlinked +
         result.missingLocal.filter((row) => row.workingOrderId === null).length,
-      ...(source.retryRefunds ||
-      retryOrphans ||
-      candidates.some((row) => row.state === "attempting")
-        ? { resweepAfter: new Date(now.getTime() + 86_400_000) }
-        : {}),
+      ...(followUp
+        ? { resweepAfter: new Date(now.getTime() + 3_600_000) }
+        : source.retryRefunds ||
+            retryOrphans ||
+            candidates.some((row) => row.state === "attempting")
+          ? { resweepAfter: new Date(now.getTime() + 86_400_000) }
+          : {}),
     };
   }
 }

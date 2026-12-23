@@ -278,3 +278,31 @@ describe("card follow-up on the job runner", () => {
     ).toEqual([["warn", "tender_refund.shutdown_pending", { refundIds: ["still-out"] }]]);
   });
 });
+
+it("pausing for backup stops a guest lookup and waits for its pass to finish", async () => {
+  let guest: AbortSignal | undefined;
+  runner.add(
+    testCardFollowUp({
+      settle: async (signal, kind) => {
+        if (kind === "online") {
+          guest = signal;
+          await new Promise((resolve) => setTimeout(resolve, 1));
+        }
+        return { ...settled, checkoutPending: true };
+      },
+    }),
+  );
+  await advance();
+  const keep = runner.pauseJobs(["card.follow_up"]);
+  await advance();
+  const keptRunning = !guest?.aborted;
+  keep.resume();
+  const drained = vi.fn();
+  const pause = runner.pauseJobs().settled.then(drained);
+  await advance();
+  expect(drained).not.toHaveBeenCalled();
+  await advance(1);
+  await pause;
+  expect(keptRunning).toBe(true);
+  expect(guest?.aborted).toBe(true);
+});

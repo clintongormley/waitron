@@ -20,7 +20,7 @@ export function mountPaymentsAbandonedRefundRoutes(
       const sessionId = requireManagementSession(c);
       const rows = await gated(
         sessionId,
-        (tx) => listAbandonedRefundOutcomes(tx, "sumup"),
+        (tx) => listAbandonedRefundOutcomes(tx, "sumup", undefined, false, "orders"),
         STUCK_REFUND_LIST,
       );
       return c.json(

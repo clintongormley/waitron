@@ -1045,6 +1045,7 @@ describe("sumupClient findTransaction refund events", () => {
       merchantCode: "MC",
       fetch: respondingWith({
         id: "54a5a753",
+        transaction_code: "TCODE123",
         status: "SUCCESSFUL",
         amount: 1.0,
         transaction_events: [
@@ -1071,6 +1072,7 @@ describe("sumupClient findTransaction refund events", () => {
 
     const t = await client.findTransaction({ id: "54a5a753" });
 
+    expect(t?.transactionCode).toBe("TCODE123");
     expect(t?.refundEvents).toEqual([
       {
         id: "11234017009",
@@ -1298,6 +1300,16 @@ describe("SumUp hosted checkout", () => {
     expect(hosted).toBeDefined();
     return { hosted, fetch };
   }
+
+  it("keeps the successful transaction code separate from the refund ID", async () => {
+    const timestamp = "2026-12-22T13:41:00.000Z";
+    const transactions = [{ ...success, transaction_code: "TCODE456", timestamp }, declined];
+    const { hosted } = setup(Response.json({ ...paid, transactions }));
+    expect(await hosted.lookup(known)).toEqual({
+      ...capture,
+      transactionCode: "TCODE456",
+    });
+  });
 
   it("opens SumUp's page with the saved reference and major units", async () => {
     const { hosted, fetch } = setup(Response.json(page, { status: 201 }));

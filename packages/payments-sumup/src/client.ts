@@ -27,6 +27,10 @@ export function refundOutcomeOf(status: string): RefundOutcome {
   return "pending";
 }
 
+export function transactionCode(value: unknown) {
+  return typeof value === "string" && /^[A-Z0-9]+$/.test(value) ? { transactionCode: value } : {};
+}
+
 export interface SumUpTransaction {
   /** SumUp's transaction id — what the refund endpoint addresses. */
   id: string;
@@ -34,6 +38,7 @@ export interface SumUpTransaction {
   amount: Decimal;
   currency?: string;
   timestamp?: string;
+  transactionCode?: string;
   foreignTransactionId?: string;
   /** Card facts SumUp returns on an in-person transaction; absent on some. */
   card?: { last4: string; type: string };

@@ -808,6 +808,7 @@ export async function listReconcilable(
       and(
         eq(payments.provider, provider),
         eq(payments.state, "captured"),
+        or(ne(payments.source, "customer"), isNull(payments.reconcileRemediatedAt)),
         gte(payments.settledAt, from),
         lt(payments.settledAt, to),
       ),
@@ -839,6 +840,7 @@ export async function listAbandonedRefundOutcomes(
   provider: string,
   paymentRef?: string,
   openOnly = false,
+  scope?: "orders",
 ) {
   const rows = await tx
     .selectDistinct({
@@ -861,6 +863,7 @@ export async function listAbandonedRefundOutcomes(
       and(
         eq(payments.provider, provider),
         isNotNull(payments.reconcileRemediatedAt),
+        scope === "orders" ? ne(payments.source, "customer") : undefined,
         paymentRef === undefined ? undefined : eq(payments.paymentRef, paymentRef),
         openOnly ? and(ne(payments.state, "refunded"), isNull(paymentRefunds.id)) : undefined,
       ),
@@ -1060,15 +1063,34 @@ export async function existingReferences(
   return found;
 }
 
-function claimableAbandonedCapture(params: Key & { amount: Decimal }) {
+function claimableAbandonedCapture(
+  params: Key & { amount: Decimal },
+  hosted?: { checkoutId: string; externalRef: string },
+) {
+  // A released checkout can be charged after a different payment settled the order.
+  const released = hosted
+    ? and(
+        eq(payments.source, "customer"),
+        eq(payments.state, "failed"),
+        eq(payments.resolutionOutcome, "failed"),
+        or(
+          eq(payments.resolutionCancelledAtProvider, true),
+          eq(payments.resolutionProviderStatus, "EXPIRED"),
+        ),
+        eq(payments.checkoutId, hosted.checkoutId),
+        or(isNull(payments.externalRef), eq(payments.externalRef, hosted.externalRef)),
+      )
+    : and(
+        inArray(payments.state, ["failed", "captured"]),
+        isNull(payments.billPaymentId),
+        sql`exists (select 1 from ${workingOrders} where ${workingOrders.id} = ${payments.workingOrderId} and ${workingOrders.status} = 'abandoned')`,
+      );
   return and(
     keyWhere(params),
-    inArray(payments.state, ["failed", "captured"]),
+    released,
     eq(payments.amount, decimalToCents(params.amount)),
     isNull(payments.saleId),
-    isNull(payments.billPaymentId),
     isNull(payments.reconcileRemediatedAt),
-    sql`exists (select 1 from ${workingOrders} where ${workingOrders.id} = ${payments.workingOrderId} and ${workingOrders.status} = 'abandoned')`,
     sql`not exists (select 1 from ${paymentRefunds} where ${paymentRefunds.paymentId} = ${payments.id})`,
     isNull(payments.heldAt),
   );
@@ -1087,7 +1109,13 @@ export async function isAbandonedCaptureClaimable(
 
 export async function claimAbandonedCapture(
   tx: Transaction,
-  params: Key & { amount: Decimal; externalRef: string; settledAt: Date; at: Date },
+  params: Key & {
+    amount: Decimal;
+    checkoutId?: string;
+    externalRef: string;
+    settledAt: Date;
+    at: Date;
+  },
 ): Promise<ReconcilableRow | undefined> {
   const [row] = await tx
     .update(payments)
@@ -1098,7 +1126,14 @@ export async function claimAbandonedCapture(
       reconcileRemediatedAt: params.at.toISOString(),
       updatedAt: nowIso(),
     })
-    .where(claimableAbandonedCapture(params))
+    .where(
+      claimableAbandonedCapture(
+        params,
+        params.checkoutId === undefined
+          ? undefined
+          : { checkoutId: params.checkoutId, externalRef: params.externalRef },
+      ),
+    )
     .returning({
       paymentId: payments.id,
       paymentRef: payments.paymentRef,
@@ -1111,15 +1146,18 @@ export async function claimAbandonedCapture(
       workingOrderId: payments.workingOrderId,
       reconcileRemediatedAt: payments.reconcileRemediatedAt,
     });
-  return row === undefined
-    ? undefined
-    : {
-        ...withDecimalAmount(row),
-        auditedAt: row.settledAt!,
-        workingOrderStatus: "abandoned",
-        held: false,
-        holdResolved: false,
-      };
+  if (!row) return undefined;
+  const [order] = await tx
+    .select({ status: workingOrders.status })
+    .from(workingOrders)
+    .where(eq(workingOrders.id, row.workingOrderId));
+  return {
+    ...withDecimalAmount(row),
+    auditedAt: row.settledAt!,
+    workingOrderStatus: order!.status,
+    held: false,
+    holdResolved: false,
+  };
 }
 
 /**

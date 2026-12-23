@@ -268,6 +268,7 @@ const UNMARKED_SLOTS: readonly string[] = [
   "dishes",
   "drawer",
   "externalRef",
+  "transactionCode",
   "hours",
   "invoice",
   "mensaje",
@@ -2305,5 +2306,54 @@ it("names the document whose payment was over-refunded", () => {
 it("names a station with no output", () => {
   expect(alertMessage("station.no_output", { station: "Bar" }, "en")).toBe(
     "Bar has no printer or station screen in use.",
+  );
+});
+
+it("names the online order kept open by money already received", () => {
+  for (const [locale, words] of Object.entries({
+    en: "Order 42 stayed open",
+    es: "El pedido 42 quedó abierto",
+    "ca-ES": "La comanda 42 va quedar oberta",
+    "ca-ES-valencia": "La comanda 42 va quedar oberta",
+    "gl-ES": "O pedido 42 quedou aberto",
+  }))
+    expect(
+      alertMessage(
+        "payment.online_attention",
+        { payments: [{ orderNumber: 42, outcome: "received" }] },
+        locale,
+      ),
+    ).toContain(" — " + words);
+});
+
+it("identifies ended payments by code or start time and distinguishes refund outcomes", () => {
+  const startedAt = "2026-07-01T10:43:00.000Z";
+  const code = (transactionCode: string) => ({ reference: "code", transactionCode });
+  const payments = [
+    { orderNumber: 13, outcome: "refused", amount: "6.00", ...code("T13") },
+    { orderNumber: 14, outcome: "unconfirmed", amount: "10.00", reference: "start", startedAt },
+    { orderNumber: 15, outcome: "overdue", amount: "8.00", ...code("T15") },
+  ];
+  for (const locale of ["ca-ES", "ca-ES-valencia"] as const)
+    expect(alertMessage("payment.online_attention", { payments }, locale)).toContain(
+      "pendents al tauler de SumUp.",
+    );
+  expect(alertMessage("payment.online_attention", { payments }, "es")).toContain(
+    "(inicio del pago · ",
+  );
+  const message = alertMessage("payment.online_attention", { payments }, "en").replaceAll(
+    "\u00a0",
+    " ",
+  );
+  expect(message).toContain(
+    "Order 13 (transaction T13) was charged by SumUp after the online payment ended. Refund the remaining €6.00 in SumUp.",
+  );
+  expect(message).toContain(
+    "Order 14 (payment started " +
+      formatRecentMinute(startedAt, "en-GB") +
+      ") was charged €10.00 by SumUp after the online payment ended. The box keeps checking for a refund.",
+  );
+  expect(message).toContain(
+    "Order 15 (transaction T15) was charged by SumUp after the online payment ended. The refund of €8.00 is still unconfirmed after an hour. If it is missing in SumUp, refund it there.",
   );
 });

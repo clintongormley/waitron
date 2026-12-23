@@ -8,7 +8,7 @@ import { currentIncidentsOf, markIncidentHandled, recordIncidentOnce } from "@wa
 import { PAYMENTS_MIGRATIONS } from "./migrations.js";
 import { getPaymentByRef, insertCapturedPayment } from "./store.js";
 import { listOpenHolds, recordHold, recordHoldOutcome } from "./holds.js";
-import { refreshHeldAlert } from "./held-alert.js";
+import { refreshHeldAlert, recordOnlineIssue } from "./held-alert.js";
 import type { HeldAlertSink } from "./held-alert.js";
 import { freshNif, seedWorkingOrder } from "../test/seed.js";
 
@@ -340,4 +340,20 @@ describe("refreshHeldAlert", () => {
     await refresh("2026-07-01T01:05:00.000Z");
     expect(await incidentRows()).toEqual([]);
   });
+});
+
+it("updates each late refund separately on the same order and ignores repeated replies", async () => {
+  const order = { workingOrderId: "order", orderNumber: 42 };
+  const first = { ...order, paymentRef: "first", outcome: "unconfirmed" } as const;
+  const second = { ...first, paymentRef: "second" };
+  const returned = { ...first, outcome: "confirmed" } as const;
+  await withTransaction(suite.db, async (tx) => {
+    for (const issue of [first, second, returned, returned])
+      await recordOnlineIssue(tx, sink, issue, SETTLED);
+  });
+  const rows = await incidentRows();
+  expect(rows).toHaveLength(3);
+  expect(openRows(rows).map((row) => row.params.payments)).toEqual([
+    [{ ...second, reference: "start" }],
+  ]);
 });
