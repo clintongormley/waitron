@@ -875,7 +875,8 @@ it.each(["Cancel", "×"])(
 
 it("stops cancelling sent Lunch if it disappeared while saving Tea", async () => {
   const { api, el, counter, basket } = await sentLunch();
-  vi.mocked(api.getTabLines).mockResolvedValue({ revision: 1, lines: [] });
+  const empty = { revision: 1, lines: [], receiptTradingName: null };
+  vi.mocked(api.getTabLines).mockResolvedValue(empty);
   counter.store.addProduct({ ...product, id: "tea", menuItemId: "tea", name: "Tea" }, "1");
   await flush(el);
   pastEarlyPress();
