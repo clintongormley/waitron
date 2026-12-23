@@ -162,6 +162,12 @@ export function mountTillKitchenCounterRoutes(app: Hono, deps: TillApiDeps, log:
       const id = requireUuidId(c.req.param("id"), "working_order.not_settled");
       const body = await readJsonBody<Record<string, unknown>>(c);
       const submissionId = body.submissionId === undefined ? undefined : submissionIdOf(body);
+      const { confirmedUnsent } = body;
+      if (
+        confirmedUnsent !== undefined &&
+        (!Array.isArray(confirmedUnsent) || !confirmedUnsent.every(isUuid))
+      )
+        throw new AppError("ticket.not_fired", { workingOrderId: id });
       await withTransaction(deps.db, async (tx) => {
         await checkKitchenOrderZone(tx, session, id);
         return handOverOrder(
@@ -172,6 +178,7 @@ export function mountTillKitchenCounterRoutes(app: Hono, deps: TillApiDeps, log:
           deps.attendance === undefined
             ? undefined
             : { recorder: deps.attendance, clock: deps.clock, personId: session.personId },
+          confirmedUnsent,
         );
       });
       return c.body(null, 200);

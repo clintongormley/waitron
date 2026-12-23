@@ -1589,15 +1589,34 @@ it("ignores a late Start now retry after staff handed over an unsent dish", asyn
   const due = new Date(Date.now() + 600_000);
   const { id, tickets } = await scheduledPayment(due);
   expect(await settle()).toMatchObject({ received: 1, errors: [] });
+  const [line] = venue.db.all<{ lineId: string }>(
+    sql`select id as lineId from working_order_lines where working_order_id=${id} and parent_line_id is null`,
+  );
+  const lineId = line!.lineId;
+  const submissionId = randomUUID();
+  const confirm = (confirmedUnsent: unknown) =>
+    send(venue.app, venue.cookie, "POST", `/api/orders/${id}/collect`, {
+      submissionId,
+      confirmedUnsent,
+    });
+  const refused = { status: 409, json: { code: "ticket.not_fired" } };
+  expect(await confirm([lineId])).toMatchObject(refused);
   venue.db.run(
     sql`update collection_schedule set released_at=${due.toISOString()} where order_id=${id}`,
   );
-  await inTx(venue, (tx) =>
-    tx
-      .update(workingOrders)
-      .set({ collectedAt: due.toISOString() })
-      .where(eq(workingOrders.id, id)),
-  );
+  const waiting = async () =>
+    (await listCounterWaiting({ db: venue.db })).find((order) => order.id === id);
+  expect(await waiting()).toMatchObject({ unsentLineIds: [lineId], canHandOver: false });
+  expect(await confirm([randomUUID()])).toMatchObject(refused);
+  expect(await confirm([lineId, lineId])).toMatchObject(refused);
+  expect(await confirm(lineId)).toMatchObject(refused);
+  expect(await confirm([lineId])).toMatchObject({ status: 200 });
+  expect(await confirm([lineId])).toMatchObject({ status: 200 });
+  expect(await confirm([randomUUID()])).toMatchObject({
+    status: 409,
+    json: { code: "submission.id_reused" },
+  });
+  expect(await waiting()).toBeUndefined();
   await inTx(venue, (tx) => releaseCollection(tx, venue.cfg, id, new Date(+due + 1000), "manual"));
   expect(tickets()).toEqual([]);
 });

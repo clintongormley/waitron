@@ -478,15 +478,16 @@ export function handOverOrder(
   id: string,
   submissionId?: string,
   attendance?: OrderAttendance & { personId: string },
+  confirmedUnsent?: readonly string[],
 ): Promise<void> {
-  if (submissionId === undefined) return handOver(tx, id, attendance);
+  if (submissionId === undefined) return handOver(tx, id, attendance, confirmedUnsent);
   return runServiceCommand(
     tx,
     { kind: "bill", workingOrderId: id },
     submissionId,
     "order.collect",
-    { workingOrderId: id },
-    () => handOver(tx, id, attendance),
+    { workingOrderId: id, ...optional("confirmedUnsent", confirmedUnsent?.slice().sort()) },
+    () => handOver(tx, id, attendance, confirmedUnsent),
     cfg.madeHereSink,
   );
 }
@@ -495,6 +496,7 @@ async function handOver(
   tx: Transaction,
   id: string,
   attendance?: OrderAttendance & { personId: string },
+  confirmedUnsent?: readonly string[],
 ): Promise<void> {
   const [order] = await tx
     .select({
@@ -519,11 +521,19 @@ async function handOver(
     .innerJoin(workingOrderLines, eq(workingOrderLines.id, ticketItems.workingOrderLineId))
     .where(eq(workingOrderLines.workingOrderId, id))
     .limit(1);
-  if (
-    order.releasedAt === null
-      ? fired === undefined
-      : (await readOrderProgress(tx, [id])).get(id)!.counts.unsent > 0
-  ) {
+  const progress =
+    order.releasedAt === null ? undefined : (await readOrderProgress(tx, [id])).get(id)!;
+  const unsent = progress?.unsentLineIds ?? [];
+  const confirmed = new Set(confirmedUnsent);
+  const canHandOver =
+    confirmedUnsent === undefined
+      ? progress
+        ? progress.counts.unsent === 0
+        : fired !== undefined
+      : unsent.length > 0 &&
+        unsent.length === confirmedUnsent.length &&
+        unsent.every((lineId) => confirmed.has(lineId));
+  if (!canHandOver) {
     throw new AppError("ticket.not_fired", { workingOrderId: id });
   }
 
@@ -537,6 +547,7 @@ async function handOver(
 /** A counter order the counter is still waiting on: sent and neither paid nor left unpaid, or settled
  * and not handed over. */
 export interface CounterWaitingOrder {
+  unsentLineIds?: string[];
   items: OrderPreviewItem[];
   counts: OrderStateCounts;
   id: string;
@@ -685,13 +696,14 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
       const placed = row.status === "placed";
       const place = places.get(row.id)!;
       const sale = issued.get(row.id);
-      const { counts, sentAt } = progress.get(row.id)!;
+      const { counts, sentAt, unsentLineIds } = progress.get(row.id)!;
       const eligible =
         !placed &&
         row.collectedAt === null &&
         (row.releasedAt === null ? Boolean(row.fired) : counts.unsent === 0);
       waiting.push({
         items: items.get(row.id)!,
+        ...(row.releasedAt !== null && unsentLineIds.length ? { unsentLineIds } : {}),
         counts,
         id: row.id,
         orderNumber: row.orderNumber,
