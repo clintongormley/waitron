@@ -1,8 +1,10 @@
+import { choiceControlRowStyles } from "@waitron/ui/src/choice-control-row.js";
 import { baseStyles } from "@waitron/ui/src/base-styles.js";
 import { css } from "lit";
 
 export const customerMenuPageStyles = [
   baseStyles,
+  choiceControlRowStyles,
   css`
     :host {
       display: block;
@@ -234,10 +236,6 @@ export const customerMenuPageStyles = [
       --wt-action-radius: var(--wt-radius-full);
       --wt-foot-content-max-width: var(--wt-dialog-max-width);
     }
-    .detail:has(.guest-order) {
-      margin-inline: auto;
-      max-inline-size: var(--wt-dialog-max-width);
-    }
     .guest-order {
       margin-block-start: var(--wt-space-4);
       display: grid;
@@ -381,6 +379,11 @@ export const customerMenuPageStyles = [
     .detail .set-price {
       margin: 0;
     }
+    .detail .subheading small {
+      display: inline-block;
+      font-size: var(--wt-font-size-sm);
+      font-weight: normal;
+    }
     .detail .subheading {
       margin: var(--wt-space-4) 0 var(--wt-space-2);
       color: var(--wt-menu-heading-color);
@@ -435,6 +438,96 @@ export const customerMenuPageStyles = [
     .choices .description {
       grid-column: 1;
     }
+    :host([standalone]) article:has(.detail .order-bar) {
+      padding-block-end: 0;
+    }
+    :host([standalone]) .detail:has(.order-bar) {
+      display: flex;
+      flex-direction: column;
+      min-block-size: calc(100dvb - var(--menu-padding));
+    }
+    .detail .order-bar {
+      margin-block-start: auto;
+      padding-block-start: var(--wt-space-4);
+    }
+    .order-bar wt-button[disabled] {
+      --wt-action-background: var(--wt-color-border);
+      --wt-action-text: var(--wt-color-text);
+    }
+    .order-bar wt-stepper {
+      align-self: center;
+    }
+    .order-bar wt-stepper::part(stepper) {
+      height: var(--wt-foot-action-height);
+      align-items: center;
+      border-radius: var(--wt-radius-full);
+    }
+    .order-bar wt-button {
+      flex: 1;
+    }
+    .order-line:has(.description) > span {
+      align-self: start;
+    }
+    .order-line .description {
+      font-size: var(--wt-font-size-md);
+      display: block;
+    }
+    .choices li:has(input, wt-stepper) {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      font-size: var(--wt-text-control-font-size);
+      scroll-margin-block-end: calc(2 * var(--wt-foot-action-height));
+      align-items: center;
+      min-block-size: var(--wt-tap-min);
+      position: relative;
+    }
+    .choices label:has(input, wt-stepper) {
+      display: contents;
+      cursor: pointer;
+    }
+    .choices li:has(wt-stepper) {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      padding-inline-start: calc(var(--wt-choice-mark-size) + var(--wt-space-3));
+    }
+    .choices wt-stepper {
+      order: 1;
+    }
+    .choices li:has(input:focus-visible) {
+      outline: var(--wt-focus-ring);
+    }
+    .choices li:has(input:disabled) {
+      color: var(--wt-color-text-muted);
+    }
+    @media (forced-colors: none) {
+      .choices label:has(input)::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+      }
+      .choices label:has(input) > span {
+        position: relative;
+      }
+      .choices input {
+        position: absolute;
+        z-index: 1;
+        width: var(--wt-choice-mark-size);
+        height: var(--wt-choice-mark-size);
+        opacity: 0;
+        margin: 0;
+        cursor: inherit;
+      }
+      .choices input[type="radio"]:checked + .choice-control-mark {
+        background: var(--wt-color-primary);
+      }
+      .choices input[type="radio"]:checked + .choice-control-mark::after {
+        background: var(--wt-color-on-primary);
+      }
+    }
+    .detail:has(.order-bar) .choices:has(+ .allergen-notice) li:last-child {
+      border: 0;
+    }
+    .choices li:has(input, wt-stepper) :is(.description, .choice-caution) {
+      grid-column: 2 / -1;
+    }
     .choice-price {
       text-align: end;
     }
@@ -464,6 +557,10 @@ export const customerMenuPageStyles = [
       font-size: var(--wt-font-size-sm);
     }
     @container (min-width: 640px) {
+      .detail:has(.guest-order, .order-bar) {
+        margin-inline: auto;
+        max-inline-size: var(--wt-dialog-max-width);
+      }
       article[data-dish-lines] .dish {
         border-block-end: 1px solid var(--wt-menu-dish-line);
         padding-block-end: var(--wt-space-3);

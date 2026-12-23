@@ -67,6 +67,9 @@ importers:
 
   apps/customer-menu:
     dependencies:
+      '@waitron/menu':
+        specifier: workspace:^
+        version: link:../../packages/menu
       '@waitron/shared':
         specifier: workspace:*
         version: link:../../packages/shared

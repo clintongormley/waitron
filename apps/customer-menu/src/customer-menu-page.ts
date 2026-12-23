@@ -6,6 +6,7 @@ import {
   ALLERGEN_CODES,
   DIETARY_LABELS,
   MEDIA_FILENAME,
+  choiceRuleText,
   findGuestDish,
   formatMoney,
   guestMenuWords,
@@ -92,7 +93,7 @@ function namedAllergenLabels(
   }));
 }
 
-function subheading(tag: StaticValue, text: string, language?: string) {
+function subheading(tag: StaticValue, text: string | ReturnType<typeof html>, language?: string) {
   return staticHtml`<${tag} class="subheading" lang=${language ?? nothing}>${text}</${tag}>`;
 }
 
@@ -125,22 +126,24 @@ function choiceRow(
   words: Words,
   excluded: readonly string[],
   showAllergenIcons = false,
+  control?: TemplateResult,
 ) {
   const { allergens, diets } = declarationLabels(value, words);
   const labels = (showAllergenIcons ? diets : [...allergens, ...diets]).map(({ label }) => label);
   const caution = choiceCaution(value, excluded);
-  return html`<li>
-    <span>
-      ${name}
-      ${
-        showAllergenIcons && allergens.length
-          ? html`<span class="declarations" lang=${words.language}>
-              ${allergens.map(({ icon: glyph, label }) => icon(glyph, label))}
-            </span>`
-          : nothing
-      }
-    </span>
-    ${price ? html`<span class="choice-price">${price}</span>` : nothing}
+  const caption = html`<span>
+    ${name}
+    ${
+      showAllergenIcons && allergens.length
+        ? html`<span class="declarations" lang=${words.language}>
+            ${allergens.map(({ icon: glyph, label }) => icon(glyph, label))}
+          </span>`
+        : nothing
+    }
+  </span>`;
+  const cost = price ? html`<span class="choice-price">${price}</span>` : nothing;
+  return html`<li role=${control ? "none" : nothing}>
+    ${control ? html`<label>${control}${caption}${cost}</label>` : html`${caption}${cost}`}
     ${
       labels.length
         ? html`<span class="description" lang=${words.language}>${labels.join(", ")}</span>`
@@ -157,8 +160,20 @@ function detailContent(
   language: string,
   excluded: readonly string[],
   filtered: boolean,
+  choices?: ReturnType<ReturnType<GuestBasket["view"]>["detail"]>,
 ) {
   const money = (value: string) => formatMoney(value, language);
+  const heading = (name: string, lang?: string, min?: number, max?: number | null) =>
+    subheading(
+      tag,
+      choices
+        ? html`${name}
+            <small lang=${words.language}
+              >${choiceRuleText((key) => words.text[key]!, min, max)}</small
+            >`
+        : name,
+      lang,
+    );
   if (member.kind === "set_menu") {
     const allergens = member.lines.flatMap(({ choices }) =>
       choices.flatMap((choice) => namedAllergenLabels(choice, words)),
@@ -199,8 +214,12 @@ function detailContent(
     ${member.description ? html`<p class="description">${member.description}</p>` : nothing}
     ${
       member.variants.length
-        ? html`${subheading(tag, words.text.variants!, words.language)}
-            <ul class="choices" role="list">
+        ? html`${heading(words.text.variants!, words.language)}
+            <ul
+              class="choices"
+              role=${choices ? "radiogroup" : "list"}
+              aria-label=${choices ? words.text.variants : nothing}
+            >
               ${member.variants.map((value) =>
                 choiceRow(
                   value.name,
@@ -208,6 +227,8 @@ function detailContent(
                   value,
                   words,
                   excluded,
+                  false,
+                  choices?.variant(value),
                 ),
               )}
             </ul>`
@@ -216,13 +237,34 @@ function detailContent(
     ${member.modifiers.map((group) => {
       if (group.kind === "options") {
         return group.labels.length
-          ? html`${subheading(tag, group.name)}
-              <p class="description">${group.labels.join(" · ")}</p>`
+          ? html`${heading(group.name)}
+            ${
+              choices
+                ? html`<ul
+                    class="choices"
+                    role="radiogroup"
+                    tabindex=${choices.missing === group ? -1 : nothing}
+                    aria-label=${group.name}
+                  >
+                    ${group.labels.map(
+                      (label, i) =>
+                        html`<li role="none">
+                          <label>${choices.option(group, i)}<span>${label}</span></label>
+                        </li>`,
+                    )}
+                  </ul>`
+                : html`<p class="description">${group.labels.join(" · ")}</p>`
+            }`
           : nothing;
       }
       return group.items.length
-        ? html`${subheading(tag, group.name)}
-            <ul class="choices" role="list">
+        ? html`${heading(group.name, undefined, group.minPicks, group.maxPicks)}
+            <ul
+              class="choices"
+              role=${choices ? "group" : "list"}
+              tabindex=${choices?.missing === group ? -1 : nothing}
+              aria-label=${choices ? group.name : nothing}
+            >
               ${group.items.map((value) => {
                 const amount = Number(value.portion);
                 let size = "";
@@ -238,6 +280,7 @@ function detailContent(
                   words,
                   excluded,
                   true,
+                  choices?.extra(group, value),
                 );
               })}
             </ul>`
@@ -620,6 +663,7 @@ export class CustomerMenuPage extends LitElement {
     const basket = this.#basket?.view(
       (event) =>
         this.#openDetail({ kind: "basket", name: words.text.yourOrder! }, event, undefined),
+      (dish, event) => this.#openDetail(dish, event, this.#dishPath(dish)),
       menu,
       words,
     );
@@ -720,6 +764,11 @@ export class CustomerMenuPage extends LitElement {
           }
         })}
       </div>`;
+    const choices = basket?.detail(
+      detail?.member.kind === "product" ? detail.member : undefined,
+      this.excluded,
+      () => this.#returnToMenu(detail!),
+    );
     const photo = detail?.member.kind === "product" ? detail.member.image : null;
     const detailImage = this.#photo(photo, "detail");
     const logoImage = this.appearance?.logoImage;
@@ -757,7 +806,8 @@ export class CustomerMenuPage extends LitElement {
                 ${detailImage ? html`<img src=${detailImage} alt="" />` : nothing}
               </div>
               ${staticHtml`<${titleTag} class="menu-title" tabindex="-1">${detail.member.name}</${titleTag}>`}
-              ${detail.member.kind === "basket" ? html`${place}${basket?.order}` : html`${detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered)}${this.#reportLink(words, detail.member)}`}
+              ${detail.member.kind === "basket" ? html`${place}${basket?.order}` : html`${detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered, choices)}${this.#reportLink(words, detail.member)}`}
+              ${choices?.foot}
             </div>`
           : nothing
       }

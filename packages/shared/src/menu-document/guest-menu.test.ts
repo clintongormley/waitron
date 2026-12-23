@@ -398,7 +398,14 @@ it("resolves parent and variant names independently and prices each variant", ()
       },
     ],
   };
+  const ordering = { edition: "lunch", maxQuantity: 4 };
+  expect(
+    prepareGuestMenu(document(dish), config, "en", eachUnitId, ordering).members[0],
+  ).toMatchObject({
+    variants: [{ variantId: "size" }, { variantId: "small" }],
+  });
   const item = project(dish).members[0]!;
+  expect(item).not.toHaveProperty("variants.0.variantId");
   expect(item).toMatchObject({
     name: "Soup ES",
     price: { min: "3.00", max: "6.00" },
@@ -523,6 +530,15 @@ it.each<{
       },
     ],
   };
+  const ordering = { edition: "lunch", maxQuantity: 4 };
+  expect(
+    prepareGuestMenu(document(dish), config, "en", eachUnitId, ordering).members[0],
+  ).toMatchObject({
+    modifiers: [
+      { listId: "list", minPicks: 0, maxPicks: 2, items: [{ productId: "extra", maxQuantity: 2 }] },
+      { listId: "option", labelIds: ["label"], defaultLabelId: "label" },
+    ],
+  });
   const item = project(dish).members[0]!;
   if (item.kind !== "product") throw new Error("Expected a dish");
   expect(item.modifiers).toEqual([

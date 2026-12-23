@@ -1,6 +1,11 @@
+import { choiceCaution } from "./customer-menu-filters.js";
+import { validateOptionSelections } from "@waitron/menu/src/option-contract.js";
+import { validateExtraSelections } from "@waitron/menu/src/extra-contract.js";
 import {
+  AppError,
   findGuestDish,
   formatMoney,
+  formatQuantityName,
   grossOf,
   sumDecimals,
   type GuestMember,
@@ -13,8 +18,114 @@ import { html, nothing } from "lit";
 
 type Dish = Extract<GuestMember, { kind: "product" }>;
 
+type Group = Dish["modifiers"][number];
+type Picks = { variant?: string; answers: Record<string, string>; extras: Record<string, number> };
+const pickKey = (group: Group, id: string) => group.listId + "/" + id;
+function defaults(dish: Dish, excluded: readonly string[]): Picks {
+  const picks: Picks = {
+    variant: dish.variants.find((v) => !choiceCaution(v, excluded))?.variantId,
+    answers: {},
+    extras: {},
+  };
+  for (const group of dish.modifiers) {
+    if (group.kind === "options") {
+      if (group.defaultLabelId) picks.answers[group.listId!] = group.defaultLabelId;
+    } else
+      for (const item of group.items)
+        if (item.preselected) picks.extras[pickKey(group, item.productId!)] = 1;
+  }
+  return picks;
+}
+
+function lineFor(dish: Dish, picks: Picks, count: number) {
+  const variant = dish.variants.find((v) => v.variantId === picks.variant);
+  const names = variant ? [variant.name] : [];
+  const amounts = [grossOf(variant?.price ?? dish.price.min, String(count))];
+  const options = [];
+  const extras = [];
+  let missing;
+  let excess;
+  for (const group of dish.modifiers) {
+    const id = group.listId!;
+    const list = { id, name: group.name, active: true, kitchenName: null, customerName: null };
+    try {
+      if (group.kind === "options") {
+        const labelId = picks.answers[id];
+        const labels = group.labelIds!.map((key, i) => ({
+          ...list,
+          id: key,
+          name: group.labels[i]!,
+          available: true,
+        }));
+        options.push(
+          ...validateOptionSelections(
+            [{ ...list, labels, defaultLabelId: group.defaultLabelId! }],
+            labelId ? [{ listId: id, labelId }] : [],
+          ),
+        );
+        names.push(group.labels[group.labelIds!.indexOf(labelId!)]!);
+      } else {
+        const items = group.items.map((item) => ({
+          ...item,
+          id: item.productId!,
+          productId: item.productId!,
+          maxQuantity: item.maxQuantity!,
+        }));
+        const selected = items.flatMap((item) => {
+          const quantity = picks.extras[pickKey(group, item.productId)];
+          if (!quantity) return [];
+          names.push(quantity === 1 ? item.name : formatQuantityName(String(quantity), item.name));
+          amounts.push(grossOf(item.price, String(quantity * count)));
+          return [{ productId: item.productId, quantity }];
+        });
+        if (
+          group.maxPicks != null &&
+          selected.reduce((sum, pick) => sum + pick.quantity, 0) > group.maxPicks
+        )
+          excess ??= group.maxPicks;
+        extras.push(
+          ...validateExtraSelections(
+            [{ ...list, items, minPicks: group.minPicks!, maxPicks: group.maxPicks! }],
+            [{ listId: id, picks: selected }],
+          ),
+        );
+      }
+    } catch (error) {
+      if (
+        !(error instanceof AppError) ||
+        (error.code !== "options.label_required" && error.code !== "extras.limit_exceeded")
+      )
+        throw error;
+      missing ??= group;
+    }
+  }
+  const id =
+    variant || dish.modifiers.length
+      ? JSON.stringify([dish.menuItemId, picks.variant, options, extras])
+      : dish.menuItemId!;
+  return {
+    id,
+    dish,
+    count,
+    amount: sumDecimals(amounts),
+    description: names.join(", "),
+    excess,
+    missing,
+  };
+}
+
+function orderable(dish: Dish) {
+  return (
+    dish.menuItemId &&
+    dish.counted &&
+    dish.variants.every((v) => v.variantId) &&
+    dish.modifiers.every((g) => g.listId)
+  );
+}
+
 export class GuestBasket {
-  readonly #counts = new Map<string, number>();
+  readonly #counts = new Map<string, { offer: string; count: number; picks: Picks }>();
+  #draft?: { dish: Dish; picks: Picks; count: number };
   #editing?: string;
   #inOrder = false;
 
@@ -23,8 +134,8 @@ export class GuestBasket {
     private readonly refresh: (empty?: boolean) => void,
   ) {}
 
-  #set(id: string, count: number) {
-    if (count) this.#counts.set(id, count);
+  #set(id: string, count: number, offer = id, picks: Picks = { answers: {}, extras: {} }) {
+    if (count) this.#counts.set(id, { ...(this.#counts.get(id) ?? { offer, picks }), count });
     else {
       this.#counts.delete(id);
       this.#editing = undefined;
@@ -34,25 +145,35 @@ export class GuestBasket {
 
   view(
     openOrder: (event: MouseEvent) => void,
+    openDish: (dish: Dish, event: MouseEvent) => void,
     menu: PublicGuestMenu,
     { text, language }: ReturnType<typeof guestMenuWords>,
   ) {
-    const lines = [...this.#counts].flatMap(([id, count]) => {
-      const dish = findGuestDish(menu.members, (d) => d.menuItemId === id);
-      return dish ? [{ id, count, dish, amount: grossOf(dish.price.min, String(count)) }] : [];
+    const lines = [...this.#counts].flatMap(([, { offer, count, picks }]) => {
+      const dish = findGuestDish(menu.members, (d) => d.menuItemId === offer);
+      return dish ? [lineFor(dish, picks, count)] : [];
     });
     const money = (amount: string) => formatMoney(amount, menu.language);
     const total = money(sumDecimals(lines.map((line) => line.amount)));
     const quantity = lines.reduce((n, line) => n + line.count, 0);
-    const stepper = (id: string, name: string, count: number) =>
+    const stepper = (
+      id: string,
+      name: string,
+      count: number,
+      change?: (n: number) => void,
+      min = 0,
+      max = menu.ordering!.maxQuantity,
+    ) =>
       html`<wt-stepper
-        .max=${menu.ordering!.maxQuantity}
+        .min=${min}
+        .max=${max}
         .label=${name}
         .value=${count}
         .decreaseLabel=${(label: string) => text.decreaseDish!.replace("{dish}", label)}
         .increaseLabel=${(label: string) => text.increaseDish!.replace("{dish}", label)}
         @wt-change=${(event: CustomEvent<{ value: number }>) => {
           event.stopPropagation();
+          if (change) return change(event.detail.value);
           const row = (event.currentTarget as HTMLElement).closest(".dish, .order-line");
           const order = row?.closest(".guest-order");
           this.#set(id, event.detail.value);
@@ -65,19 +186,23 @@ export class GuestBasket {
             );
         }}
       ></wt-stepper>`;
-    const control = (dish: Dish, inOrder = false) => {
-      const id = dish.menuItemId;
-      if (!id || dish.variants.length || dish.modifiers.length || !dish.counted) return nothing;
-      const count = this.#counts.get(id);
+    const control = (dish: Dish, lineId?: string, description?: string) => {
+      if (!orderable(dish)) return nothing;
+      const name = description ? dish.name + ", " + description : dish.name;
+      const inOrder = lineId !== undefined;
+      const id = lineId ?? dish.menuItemId!;
+      const count = this.#counts.get(id)?.count;
       if (count && id === this.#editing && inOrder === this.#inOrder)
-        return html`<span class="adjust">${stepper(id, dish.name, count)}</span>`;
+        return html`<span class="adjust">${stepper(id, name, count)}</span>`;
       return html`<wt-button
         class="add-dish"
         shape="round"
         icon=${count ? "" : "menu-add"}
         variant=${count && !inOrder ? "primary" : "secondary"}
-        aria-label=${count ? `${dish.name} (${count})` : text.addDish!.replace("{dish}", dish.name)}
+        aria-label=${count ? `${name} (${count})` : text.addDish!.replace("{dish}", dish.name)}
         @click=${(event: MouseEvent) => {
+          if (!inOrder && (dish.variants.length || dish.modifiers.length))
+            return openDish(dish, event);
           this.#inOrder = inOrder;
           this.#editing = count ? id : undefined;
           if (count) {
@@ -91,7 +216,140 @@ export class GuestBasket {
         >${count ?? nothing}</wt-button
       >`;
     };
+    const detail = (dish: Dish | undefined, excluded: readonly string[], close: () => void) => {
+      if (!dish || !orderable(dish)) {
+        this.#draft = undefined;
+        return;
+      }
+      if (this.#draft?.dish !== dish)
+        this.#draft = { dish, picks: defaults(dish, excluded), count: 1 };
+      const draft = this.#draft;
+      const { picks } = draft;
+      const line = lineFor(dish, picks, draft.count);
+      const current = this.#counts.get(line.id)?.count ?? 0;
+      const remaining = menu.ordering!.maxQuantity - current;
+      const blocked =
+        line.excess !== undefined ||
+        (!line.missing && draft.count > remaining) ||
+        (dish.variants.length > 0 && !picks.variant);
+      const prompt =
+        line.excess !== undefined
+          ? text.maximumDish!.replace("{count}", String(line.excess))
+          : line.missing
+            ? line.missing.name.trimEnd().endsWith("?")
+              ? line.missing.name
+              : text.chooseDish!.replace("{dish}", line.missing.name)
+            : draft.count > remaining
+              ? text.maximumDish!.replace("{count}", String(menu.ordering!.maxQuantity))
+              : undefined;
+      const radio = (
+        name: string,
+        label: string,
+        checked: boolean,
+        select: () => void,
+        disabled = false,
+      ) =>
+        html`<input
+            type="radio"
+            ?disabled=${disabled}
+            name=${name}
+            aria-label=${label || nothing}
+            .checked=${checked}
+            @change=${() => {
+              select();
+              this.refresh();
+            }}
+          /><span class="choice-control-mark" aria-hidden="true"></span>`;
+      return {
+        missing: line.missing,
+        variant: (item: Dish["variants"][number]) =>
+          radio(
+            "variant",
+            item.name,
+            picks.variant === item.variantId,
+            () => {
+              picks.variant = item.variantId;
+            },
+            !!choiceCaution(item, excluded),
+          ),
+        option: (group: Extract<Group, { kind: "options" }>, i: number) => {
+          const id = group.listId!,
+            answer = group.labelIds![i]!;
+          return radio(id, group.labels[i]!, picks.answers[id] === answer, () => {
+            picks.answers[id] = answer;
+          });
+        },
+        extra: (
+          group: Extract<Group, { kind: "extras" }>,
+          item: Extract<Group, { kind: "extras" }>["items"][number],
+        ) => {
+          const key = pickKey(group, item.productId!);
+          const cautioned = !!choiceCaution(item, excluded);
+          const n = picks.extras[key] ?? 0;
+          const used = group.items.reduce(
+            (sum, v) => sum + (picks.extras[pickKey(group, v.productId!)] ?? 0),
+            0,
+          );
+          const max = Math.min(
+            item.maxQuantity ?? Infinity,
+            group.maxPicks == null ? Infinity : group.maxPicks - used + n,
+          );
+          const update = (value: number) => {
+            if (value && group.maxPicks === 1)
+              for (const other of group.items)
+                delete picks.extras[pickKey(group, other.productId!)];
+            picks.extras[key] = value;
+            this.refresh();
+          };
+          if (group.maxPicks === 1 && group.minPicks === 1)
+            return radio(group.listId!, "", !!n, () => update(1), cautioned);
+          return group.maxPicks === 1 || item.maxQuantity === 1
+            ? html`<input
+                  type="checkbox"
+                  .checked=${!!n}
+                  ?disabled=${!n && (cautioned || (group.maxPicks !== 1 && max <= 0))}
+                  @change=${() => update(n ? 0 : 1)}
+                /><span class="choice-control-mark" aria-hidden="true"
+                  ><wt-icon name="choice-check"></wt-icon
+                ></span>`
+            : stepper(key, item.name, n, update, 0, cautioned ? 0 : max);
+        },
+        foot: html`<wt-foot-button-bar class="order-bar" layout="row" lang=${language}>
+          ${stepper(
+            line.id,
+            dish.name,
+            draft.count,
+            (n) => {
+              draft.count = n;
+              this.refresh();
+            },
+            1,
+            remaining,
+          )}
+          <wt-button
+            variant="primary"
+            ?disabled=${blocked}
+            @click=${(event: MouseEvent) => {
+              if (blocked) return;
+              if (line.missing) {
+                const group = (event.currentTarget as HTMLElement)
+                  .closest(".detail")!
+                  .querySelector<HTMLElement>(".choices[tabindex]")!;
+                group.focus({ preventScroll: true });
+                group.scrollIntoView({ block: "center" });
+                return;
+              }
+              this.#set(line.id, current + draft.count, dish.menuItemId, picks);
+              this.#draft = undefined;
+              close();
+            }}
+            >${prompt ?? html`<span class="order-summary"><span>${text.add}</span> <span>${money(line.amount)}</span></span>`}</wt-button
+          >
+        </wt-foot-button-bar>`,
+      };
+    };
     return {
+      detail,
       control,
       editing: (dish: Dish) =>
         !this.#inOrder && !!dish.menuItemId && dish.menuItemId === this.#editing,
@@ -111,9 +369,11 @@ export class GuestBasket {
         : nothing,
       order: html`<section class="guest-order">
         ${lines.map(
-          ({ dish, amount }) =>
+          ({ id, dish, amount, description }) =>
             html`<div class="order-line">
-              ${control(dish, true)}<span>${dish.name}</span><span>${money(amount)}</span>
+              ${control(dish, id, description)}<span
+                >${dish.name}${description ? html`<span class="description">${description}</span>` : nothing}</span
+              ><span>${money(amount)}</span>
             </div>`,
         )}
         <strong class="order-summary"

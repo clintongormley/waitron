@@ -26,6 +26,14 @@ function excludesDish(dish: Dish, excluded: readonly string[]) {
   if (!excluded.length) return false;
   if (extrasOf(dish).some((extra) => extra.preselected && choiceCaution(extra, excluded)))
     return true;
+  for (const group of dish.modifiers) {
+    if (group.kind !== "extras" || !group.minPicks) continue;
+    const available = group.items.reduce(
+      (sum, item) => sum + (choiceCaution(item, excluded) ? 0 : (item.maxQuantity ?? Infinity)),
+      0,
+    );
+    if (available < group.minPicks) return true;
+  }
   if (!dish.variants.length) return choiceCaution(dish, excluded) !== undefined;
   return (
     dish.allergens === null ||
