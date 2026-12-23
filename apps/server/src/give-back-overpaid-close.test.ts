@@ -1154,22 +1154,27 @@ it.each(["failed", "completed"] as const)(
   },
 );
 
-it("waits for clock confirmation before dating a tip after closing again", async () => {
-  const { tabId } = await closedOverpaid();
-  let waiting = true;
-  const holds = () => waiting;
-  const app = venue.appWith({
-    backend: gateSeatOnStartClock(venue.backend, holds),
-    clockUnconfirmed: holds,
-  });
-  const body = { submissionId: randomUUID(), overpaid: "9.50" };
-  const keep = () =>
-    send(app, venue.cookie, "POST", `/api/working-orders/${tabId}/overpaid/keep-as-tip`, body);
-  expect(await keep()).toMatchObject({ status: 409, json: { code: "clock.unconfirmed" } });
-  await settled.expectHeldOverpaid(tabId, "9.50");
-  waiting = false;
-  ok(await keep());
-});
+it.each([true, false])(
+  "waits for clock confirmation before dating a tip (closed again %s)",
+  async (printed) => {
+    const { tabId } = await discountedAfterClose("cash", ["15.00"], printed);
+    let waiting = true;
+    const holds = () => waiting;
+    const app = venue.appWith({
+      backend: gateSeatOnStartClock(venue.backend, holds),
+      clockUnconfirmed: holds,
+    });
+    const body = { submissionId: randomUUID(), overpaid: "7.00" };
+    const keep = () =>
+      send(app, venue.cookie, "POST", `/api/working-orders/${tabId}/overpaid/keep-as-tip`, body);
+    expect(await keep()).toMatchObject({ status: 409, json: { code: "clock.unconfirmed" } });
+    expect(
+      (await send(venue.app, venue.cookie, "GET", `/api/working-orders/${tabId}/payments`)).json,
+    ).toMatchObject({ overpaid: "7.00", tips: "0.00" });
+    waiting = false;
+    expect(await keep()).toMatchObject({ status: 200, json: { tips: "7.00", overpaid: "0.00" } });
+  },
+);
 
 it("keeps the €4 held on the second card and the €2 discount on the first while reopened", async () => {
   const { tabId } = await discountedAfterClose("card", ["9.00", "5.00"], false);
