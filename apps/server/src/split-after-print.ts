@@ -1,18 +1,17 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import {
   newId,
   insertInChunks,
   lineServiceCancellations,
   orderGroups,
-  removedLine,
   sales,
   workingOrderLines,
   workingOrders,
   type Transaction,
 } from "@waitron/db";
 import { correctionTargetFor, latestVersionOf, withIssuanceTransaction } from "@waitron/core";
-import { dishesOffPrintedBill, lineGross } from "@waitron/adjustments";
-import { AppError, decimalToCents, stringToThousandths, type SaleId } from "@waitron/shared";
+import { dishesOffPrintedBill } from "@waitron/adjustments";
+import { AppError, stringToThousandths, type SaleId } from "@waitron/shared";
 import type { ClosedZoneConfirmation } from "@waitron/module";
 import { refuseDiscountsCutDown } from "./bill-discounts-crystallise.js";
 import { readBillEditState } from "./bill-editing.js";
@@ -35,7 +34,7 @@ import { moveBill, type MoveTarget, type OtherPartyRead } from "./move-bill.js";
 import { bumpPartyRevision } from "./parties.js";
 import { carryBillSetMenuCopies } from "./set-menu-bill.js";
 import { carryOrderedPeriods } from "./ordered-periods.js";
-import { giveDiscountsAgain } from "./split-after-print-discounts.js";
+import { atListPrice, giveDiscountsAgain, removedLineIds } from "./split-after-print-discounts.js";
 import { carryReceivedPayments, refuseSplitMoney } from "./split-after-print-money.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import {
@@ -174,7 +173,7 @@ export async function reopenToSplitIn(
 
 /** When the meal of the bill that issued `saleId` ended: the sale's operation date when it has one,
  * otherwise the moment it was issued. */
-async function mealEndOf(tx: Transaction, saleId: SaleId): Promise<string> {
+export async function mealEndOf(tx: Transaction, saleId: SaleId): Promise<string> {
   const [sale] = await tx
     .select({
       issuedAt: sales.issuedAt,
@@ -497,7 +496,7 @@ async function openSplitBill(
 
 /**
  * Copies every line of `fromBillId` onto `toBillId`, which holds none, at its list price, except a
- * line taken off the bill (`removedLine`), copied as it stands at no charge with no list price, with
+ * line taken off the bill (`removedLineIds`), copied as it stands at no charge with no list price, with
  * whether its set menus were proven cheapest, holds the printed bill's comps and discounts on the
  * copies again ({@link giveDiscountsAgain}), but not on a line taken off, and answers each line's copy
  * by the original's id.
@@ -517,16 +516,7 @@ export async function copyBillDishes(
     .where(eq(workingOrderLines.workingOrderId, fromBillId))
     .orderBy(workingOrderLines.lineNo);
   const copyOf = new Map(rows.map((row) => [row.id, newId()]));
-  const removed = new Set(
-    (
-      await tx
-        .select({ id: workingOrderLines.id })
-        .from(workingOrderLines)
-        .where(
-          and(eq(workingOrderLines.workingOrderId, fromBillId), removedLine(workingOrderLines.id)),
-        )
-    ).map(({ id }) => id),
-  );
+  const removed = await removedLineIds(tx, fromBillId);
   // The originals keep their cohorts, and `(cohort_id, cohort_ordinal)` is unique.
   const cohorts = new Map<string, string>();
   const cohortFor = (cohortId: string): string => {
@@ -541,21 +531,9 @@ export async function copyBillDishes(
     lineNo: index + 1,
     parentLineId: row.parentLineId === null ? null : copyOf.get(row.parentLineId)!,
     setMenuLineId: row.setMenuLineId === null ? null : copyOf.get(row.setMenuLineId)!,
+    splitFrom: row.splitFrom === null ? null : (copyOf.get(row.splitFrom) ?? row.splitFrom),
     cohortId: row.cohortId === null ? null : cohortFor(row.cohortId),
-    ...(removed.has(row.id)
-      ? { listUnitPriceGross: null }
-      : row.listUnitPriceGross === null
-        ? {}
-        : {
-            unitPriceGross: row.listUnitPriceGross,
-            lineTotal: decimalToCents(
-              lineGross(
-                { unit: row.listUnitPriceGross, priceQuantity: row.priceQuantity },
-                row.quantity,
-              ),
-            ),
-            listUnitPriceGross: null,
-          }),
+    ...atListPrice(row, removed),
   }));
   // A long bill takes several statements, and a row's set menu or dish must already be stored: a set
   // menu's row can come after its dishes.

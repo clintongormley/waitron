@@ -2092,7 +2092,7 @@ mostrador, indica cantas persoas quedan por pagar, incluída esta.
 
 Nunha conta de mesa impresa, **Divide en partes iguais** e **Un importe** pídenche que confirmes
 que queres reabrir a conta antes de pasar ao pagamento. Se só escolles algúns pratos en **Pratos**,
-ao revisar verás un aviso de que o pagamento anula o tícket ou a factura completa que se imprimiu.
+ao revisar verás un aviso de que o pagamento corrixe o tícket ou a factura completa que se imprimiu.
 
 En **Cobra**, escolle **Un importe** e introduce o que paga o cliente. Usa o mesmo teclado cando
 cobres co lector do mostrador menos do que suma a conta. En **Busca unha conta ou tícket**
@@ -2139,8 +2139,8 @@ eses pratos.
 
 Nunha conta impresa, escolle **Conta enteira** para cobrar o importe impreso. Para **Divide en
 partes iguais** ou **Un importe**, confirma primeiro **Reabre a conta**. Con **Pratos**, a conta
-reábrese cando cobras os pratos escollidos. Ao reabrila anúlase o tícket ou a factura anterior.
-Para converter o tícket impreso en factura completa, escolle **Usa unha factura completa**.
+reábrese cando cobras os pratos escollidos. Con **Reabre a conta** anúlase o tícket ou a factura
+anterior; con **Pratos**, corríxese. Para converter o tícket impreso en factura completa, escolle **Usa unha factura completa**.
 
 Nun pedido de mostrador xa enviado á cociña e aínda sen tícket, **Pratos** pon os pratos
 escollidos nunha conta propia. En **Mostrador**, a súa fila amosa o número do pedido entre

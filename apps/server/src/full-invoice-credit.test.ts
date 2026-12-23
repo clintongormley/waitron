@@ -752,9 +752,13 @@ describe("Reopen bill on a printed full invoice", () => {
     expect(choiceOf(moved.json.billId as string)).toMatchObject({ type: "F2", taxId: null });
   });
 
-  it("Pay for items on a printed full invoice reopens it with an R4 to zero and gives the person paid out a full invoice for that customer", async () => {
+  it("Pay for items on a printed full invoice corrects it down by an R4 substitution and gives the person paid out a full invoice for that customer", async () => {
     const party = await printedFull("Tarta", "House salad");
     const invoice = await saleOf(party.tabId);
+    const salad = venue.db.get<{ id: string; quantity: number; gross: number; base: number }>(
+      sql`select id, quantity, line_gross as gross, line_total as base from sale_lines
+        where sale_id = ${invoice.id} and name = 'House salad'`,
+    )!;
 
     const paid = await payForItem(party, party.tabId, "House salad");
 
@@ -762,13 +766,26 @@ describe("Reopen bill on a printed full invoice", () => {
     expect(correctiveRecordsOf(venue.db, invoice.id)).toEqual([
       {
         type: "R4",
-        by: "differences",
+        by: "replacement",
         purpose: "full_corrective",
         customer: CUSTOMER_TAX_ID,
-        total: -invoice.total,
+        total: -salad.gross,
       },
     ]);
-    expect(await statusOf(venue, party.tabId)).toBe("abandoned");
+    const [corrective] = correctiveOf(invoice.id);
+    expect(
+      venue.db.get(sql`select restates_sale_id as restates, restated_total as restatedTotal
+        from sales where id = ${corrective!.id}`),
+    ).toEqual({ restates: invoice.id, restatedTotal: invoice.total - salad.gross });
+    expect(corrective!.reason).toBe("other");
+    expect(
+      venue.db.all(sql`select corrects_line_id as of, quantity, line_gross as gross,
+        line_total as base from sale_lines where sale_id = ${corrective!.id}`),
+    ).toEqual([
+      { of: salad.id, quantity: -salad.quantity, gross: -salad.gross, base: -salad.base },
+    ]);
+    // Reopened in place and closed by the split, not abandoned for a copy.
+    expect(await statusOf(venue, party.tabId)).toBe("placed");
     expect(choiceOf(paid.json.billId as string)).toEqual({ ...HARBOUR, ...PRINTED() });
     const sold = await saleOf(paid.json.billId as string);
     expect({

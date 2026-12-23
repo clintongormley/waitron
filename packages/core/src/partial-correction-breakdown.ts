@@ -27,6 +27,8 @@ export interface PartialCorrectionHistory {
   earlierBreakdowns: readonly (readonly { rate: string; base: string; tax: string }[])[];
   earlierLines: readonly {
     correctsLineId: string | null;
+    /** In thousandths, signed as filed. */
+    quantity: number;
     vatRate: number;
     lineTotal: number;
     lineGross: number | null;
@@ -59,7 +61,9 @@ interface Group {
  * zero and its base within nothing and that gross, a dish row as above, or a reopened bill’s
  * replacement deduction. The total is below zero unless the correction holds a reversal or a line
  * naming none. Only a correction closing a reopened bill may hold deductions reversed and nothing
- * else.
+ * else. With `closesReopening`, a line naming a line may also be 0.00, base and gross, but not a
+ * deduction (a dish that left a row charged 0.00, which `checkPartialCorrectionHistory` checks),
+ * and the total 0.00 when every line is one.
  */
 export function checkPartialCorrectionBreakdown(
   total: string,
@@ -72,6 +76,7 @@ export function checkPartialCorrectionBreakdown(
   let reverses = false;
   let unnamed = false;
   let dishes = closesReopening;
+  let allAtZero = true;
   const sources = new Set<string>();
   const numbers = new Set<number>();
   const lineGroups = new Map<number, { base: number; gross: number }>();
@@ -98,16 +103,21 @@ export function checkPartialCorrectionBreakdown(
     )
       refuse();
     const addition = raises && id === null;
+    const leftAtZero = gross === 0 && closesReopening && id !== null && !line.advanceRole;
     if (
       (raises
         ? base < 0 ||
           base > gross ||
           (addition ? cents(line.unitPrice) <= 0 : cents(line.unitPrice) > 0)
-        : base > 0 || gross === 0 || base < gross || (!deduction && cents(line.unitPrice) < 0)) ||
+        : base > 0 ||
+          (gross === 0 && !leftAtZero) ||
+          base < gross ||
+          (!deduction && cents(line.unitPrice) < 0)) ||
       (addition || deduction ? quantity <= 0 : quantity >= 0) ||
       (line.priceQuantity !== undefined && thousandths(line.priceQuantity) <= 0)
     )
       refuse();
+    allAtZero &&= leftAtZero;
     reverses ||= raises && id !== null;
     unnamed ||= id === null;
     dishes ||= !raises || addition;
@@ -135,7 +145,7 @@ export function checkPartialCorrectionBreakdown(
   });
   if (
     !dishes ||
-    (!reverses && !unnamed && cents(total) >= 0) ||
+    (!reverses && !unnamed && cents(total) >= 0 && !(allAtZero && cents(total) === 0)) ||
     lineGroups.size > 0 ||
     groups.reduce((sum, group) => sum + group.base + group.tax, 0) !== cents(total)
   )
@@ -202,7 +212,9 @@ export function checkDeductionReversals(
  * reopened bill, so does its split (`withAdded`), and they are no line of an earlier correction.
  * A replacement deduction must accompany a reversal of the same advance.
  * With `closesReopening`, for a correction closing a reopened bill, a deduction line takes nothing
- * from the meal and the dish rows' base is not compared with `correctionBaseAtRate`'s.
+ * from the meal and the dish rows' base is not compared with `correctionBaseAtRate`'s. A 0.00 dish
+ * row names an invoice line charged 0.00, and with the earlier 0.00 rows naming it takes no more
+ * than its quantity.
  */
 export function checkPartialCorrectionHistory(
   lines: readonly RecordSaleLine[],
@@ -253,6 +265,12 @@ export function checkPartialCorrectionHistory(
   for (const line of lines) {
     if (line.correctsLineId == null) unlinkedRates.add(basisPoints(line.vatRate));
   }
+  // Per invoice line, the quantity earlier 0.00 lines took: unlike an amount, a dish leaving counts.
+  const leftAtZero = new Map<string, number>();
+  for (const row of history.earlierLines) {
+    if (row.correctsLineId === null || row.lineGross !== 0) continue;
+    leftAtZero.set(row.correctsLineId, (leftAtZero.get(row.correctsLineId) ?? 0) - row.quantity);
+  }
   const dishes = lines.filter((line) => line.correctsLineId != null && !reversals.includes(line));
   for (const line of dishes) {
     const source = history.invoiceLines.get(line.correctsLineId!)!;
@@ -262,6 +280,12 @@ export function checkPartialCorrectionHistory(
     if (source.vatRate !== basisPoints(line.vatRate)) refuse();
     // Per correction, never cumulative: an amount correction's quantity is the scope shown, not units returned.
     if (-thousandths(line.quantity) > source.quantity) refuse();
+    if (
+      cents(line.lineGross!) === 0 &&
+      (source.lineGross !== 0 ||
+        (leftAtZero.get(line.correctsLineId!) ?? 0) - thousandths(line.quantity) > source.quantity)
+    )
+      refuse();
     if ((earlier ?? 0) - cents(line.lineGross!) > source.lineGross) refuse();
   }
   const invoice = new Map<number, Group[]>();

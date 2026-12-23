@@ -5193,8 +5193,8 @@ describe("till-bill-pay-dialog: items paid on a bill of their own", () => {
 
   it.each([
     ["open", "en", ""],
-    ["placed", "en", "This cancels the existing receipt and reopens the bill."],
-    ["placed", "es", "Esto anula el ticket y reabre la cuenta."],
+    ["placed", "en", "This corrects the existing receipt and reopens the bill."],
+    ["placed", "es", "Esto corrige el ticket y reabre la cuenta."],
   ] as const)(
     "shows the checked Items amount and the receipt warning for a %s bill in %s",
     async (status, locale, warning) => {
@@ -5221,7 +5221,7 @@ describe("till-bill-pay-dialog: items paid on a bill of their own", () => {
   );
 
   it.each([
-    ["placed", "This cancels the existing receipt and reopens the bill."],
+    ["placed", "This corrects the existing receipt and reopens the bill."],
     ["open", ""],
   ] as const)(
     "on the Cash screen, for items of a %s bill, shows the receipt warning only once its receipt is printed",
@@ -5288,14 +5288,14 @@ describe("till-bill-pay-dialog: items paid on a bill of their own", () => {
     }
   });
 
-  it("on a printed bill says only that this cancels the receipt and reopens the bill", async () => {
+  it("on a printed bill says only that this corrects the receipt and reopens the bill", async () => {
     const el = await mount({
       balance: balanceOf({ status: "placed", outstanding: "120.00" }),
       asked: itemsAsked,
       preview: ownBill("35.00"),
     });
     expect(text(root(el).querySelector("[data-pay-own-bill]"))).toBe(
-      "This cancels the existing receipt and reopens the bill.",
+      "This corrects the existing receipt and reopens the bill.",
     );
   });
 
@@ -5323,15 +5323,15 @@ describe("till-bill-pay-dialog: items paid on a bill of their own", () => {
       preview: ownBill("35.00"),
     });
     expect(text(root(el).querySelector("[data-pay-own-bill]"))).toBe(
-      "Esto anula el ticket y reabre la cuenta.",
+      "Esto corrige el ticket y reabre la cuenta.",
     );
   });
 
   it.each([
-    ["en", "This cancels the invoice to Example Trading SL and reopens the bill."],
-    ["es", "Esto anula la factura a Example Trading SL y reabre la cuenta."],
+    ["en", "This corrects the invoice to Example Trading SL and reopens the bill."],
+    ["es", "Esto corrige la factura a Example Trading SL y reabre la cuenta."],
   ] as const)(
-    "on a printed full invoice says in %s that a corrective invoice cancels it",
+    "on a printed full invoice says in %s that a corrective invoice corrects it",
     async (locale, warning) => {
       setLocale(locale);
       onTestFinished(() => setLocale("en"));

@@ -227,29 +227,45 @@ describe("a dish taken wholly off a reopened bill its receipt lists", () => {
 });
 
 describe("Pay for items on a reopened bill holding a dish taken wholly off", () => {
-  it("refuses paying for the bill's last live dish as reopened, as with no other dish", async () => {
+  it("refuses paying for the bill's last live dish as every dish, as with no other dish, filing nothing", async () => {
     const alone = await reopenedServed("Octopus");
     const octopus = await dish(alone.tabId, "Octopus");
     const expected = refusal(await payForItem(alone, octopus.id, "20.00"));
-    expect(expected).toMatchObject({ status: 409, code: "bill.reopened" });
+    expect(expected).toEqual({
+      status: 409,
+      code: "bill.all_items_chosen",
+      params: { workingOrderId: alone.tabId },
+    });
 
     const party = await reopenedServed("Tarta", "Octopus");
     ok(await cancelAll(party.tabId, "Tarta"));
+    const filed = filedNow(venue);
     const answer = await payForItem(party, (await dish(party.tabId, "Octopus")).id, "20.00");
 
     expect(refusal(answer)).toEqual({ ...expected, params: { workingOrderId: party.tabId } });
+    expect(filedNow(venue)).toEqual(filed);
+    expect((await dishesOf(venue, party.tabId)).map(({ name }) => name)).toEqual([
+      "Tarta",
+      "Octopus",
+    ]);
   });
 
-  it("refuses paying for the kept dish as reopened", async () => {
+  it("refuses paying for the kept dish as a dish no longer on the bill, filing nothing", async () => {
     const party = await reopenedServed("Tarta", "Octopus");
     ok(await cancelAll(party.tabId, "Tarta"));
     const tarta = await dish(party.tabId, "Tarta");
+    const filed = filedNow(venue);
 
     expect(refusal(await payForItem(party, tarta.id, "1.00"))).toEqual({
-      status: 409,
-      code: "bill.reopened",
-      params: { workingOrderId: party.tabId },
+      status: 400,
+      code: "tab.line_not_found",
+      params: { tabId: party.tabId, lineId: tarta.id },
     });
+    expect(filedNow(venue)).toEqual(filed);
+    expect((await dishesOf(venue, party.tabId)).map(({ name }) => name)).toEqual([
+      "Tarta",
+      "Octopus",
+    ]);
   });
 });
 

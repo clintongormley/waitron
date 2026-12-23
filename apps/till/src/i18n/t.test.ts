@@ -164,6 +164,18 @@ it.each(["ca-ES", "ca-ES-valencia"])(
   },
 );
 
+it.each([
+  ["ca-ES", "Es corregeix"],
+  ["ca-ES-valencia", "Es corregix"],
+])("says a printed receipt or invoice is corrected with its own verb in %s", (locale, verb) => {
+  expect(t("bill_pay.items_own_bill_printed", locale)).toBe(
+    `${verb} el tiquet i es torna a obrir el compte.`,
+  );
+  expect(t("bill_pay.items_own_bill_printed_full", locale)).toBe(
+    `${verb} la factura ({customer}) i es torna a obrir el compte.`,
+  );
+});
+
 it("uses the Valencian verb when asking staff to open the Dashboard", () => {
   expect(t("device.join_dashboard_title", "ca-ES-valencia")).toBe("Ara obri el tauler");
   expect(t("device.join_dashboard_hint", "ca-ES-valencia")).toMatch(/^Obri el tauler /);

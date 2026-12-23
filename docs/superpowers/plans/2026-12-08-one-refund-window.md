@@ -133,7 +133,7 @@ together with what replaces it, test-first, each flipped test named under "Chang
 | change customer | `customer-change.ts:110` (`standingRefusal`) | Change customer, read and press | goes, 2c-ii: closes, then changes |
 | make a full invoice | `full-invoice-reissue-api.ts:81` (`admit`) | Make it a full invoice | goes, 2c-ii: closes, then reissues |
 | walk-out, one bill | `unpaid-departure.ts:101` (`recordUnpaidDeparture`) | Record unpaid departure | goes, 2c-ii: closes, then records |
-| Pay for items | `pay-for-items.ts:490` (`itemsMove`) | dishes paid on a new bill | goes, Task 2b.2's pull request: needs Task 2b.1's split order |
+| Pay for items | `pay-for-items.ts:490` (`itemsMove`) | dishes paid on a new bill | goes, 2b-i-b: needs Task 2b.1's split order |
 | old refund window | `give-back.ts:450` (`giveBack`) | "What is the refund for?" | stays: files its own correction; deleted in 4c-ii |
 | merge | `bill-actions.ts:139` (`mergeBills`) | whole bill | stays |
 | move to a table | `move-bill.ts:226` (`moveBillOnce`) | whole bill | stays: the database pins a reopened bill's party |
@@ -517,7 +517,7 @@ in the task named.
 
 ## 5. Order and dependencies
 
-Landing order: 1-i, 1-ii, 2a-i, 2a-ii-a, 2a-ii-b, 2a-ii-c, 2a-iii, 4a-i, 2c-i, 2c-ii, 4a-ii, 2b-i, 2b-ii, the give-back
+Landing order: 1-i, 1-ii, 2a-i, 2a-ii-a, 2a-ii-b, 2a-ii-c, 2a-iii, 4a-i, 2c-i, 2c-ii, 4a-ii, 2b-i, 2b-i-b, 2b-ii, the give-back
 after a reopening (§0, the 3-i-a line; watcher, 16 Dec), 3-i-a,
 3-i-b, 3-ii, 4b-i, 4b-ii, 4b-iii, 4c-i, 4c-ii, 5. Lane F's overpaid PR 3 lands between 4a-i and 5.
 
@@ -528,7 +528,7 @@ builds it.
 
 Each id is one branch and one pull request (`feat/one-refund-<id>`, e.g. `feat/one-refund-2a-ii-a`).
 The owner lands every pull request that files a fiscal record or deletes a filing path; lane L lands
-the rest. One migration-changing branch is open at a time: 2a-ii-a, 4a-ii, 3-ii and (only if Task
+the rest. One migration-changing branch is open at a time: 2a-ii-a, 4a-ii, 2b-i-b, 3-ii and (only if Task
 4c.2 drops its trigger) 4c-ii each open after the one before has landed.
 
 Sizes are changed lines (added plus deleted), estimated from each task's file list and, for
@@ -550,8 +550,9 @@ payments set's).
 | 2c-ii | 2c.3 (§0) | Change customer, Make it a full invoice and a walk-out close a reopened bill first | 2c-i (two corrections accepted, owner 14 Dec) | no | ~150 | ~200 | 0 | owner (files) |
 | 4a-ii | 4a.3 | Move a whole payment | 4a-i, 2c-i | **yes** | ~500 | ~650 | ~150 | lane L |
 | 2b-i | 2b.1, 2b.5 | Split order; full invoices (O18). Task 2b.2 moved to its own pull request (watcher, 20 December 07:07) | 2a-iii, 2c-i | no | ~500 | ~850 | 0 | owner (files) |
+| 2b-i-b | 2b.2 and two fixes | Pay for items becomes reopen and move, and works on a reopened bill; a moved dish keeps its discount share and leaves the first receipt | 2b-i; verifactu cases (l), (m) run | **yes** | ~310 | ~1,010 | ~20 | owner (files; core's fiscal check) |
 | 2b-ii | 2b.3, 2b.4, 2b.6 | The day close closes reopened bills; Finish's Cancel and refund as one reopening (O17); no new dishes on an earlier day's bill | 2b-i, 4a-i (Finish's refund step refunds a settled bill); lane F's PR 5 if it landed first (rebase onto its day close) | no | ~400 | ~550 | 0 | owner (files) |
-| 3-i-a | 3.0–3.5 | Reopen on the till: the read-only pricing, the picker tags, frames 1, 1b, 2, 2b and 8 | 2b-ii, 2c-i, 4a-i (frame 8's Pay and the Refund on a settled bill that closed overpaid need 4a.2); lane P's redrawn frames 2 and 2b, approved by the owner | no | ~650 (Task 3.0 not yet sized) | ~750 | 0 | owner (Task 3.0 changes how the close works out what it files) |
+| 3-i-a | 3.0–3.5 | Reopen on the till: the read-only pricing, the picker tags, frames 1, 1b, 2, 2b and 8 | 2b-i-b, 2b-ii, 2c-i, 4a-i (frame 8's Pay and the Refund on a settled bill that closed overpaid need 4a.2); lane P's redrawn frames 2 and 2b, approved by the owner | no | ~650 (Task 3.0 not yet sized) | ~750 | 0 | owner (Task 3.0 changes how the close works out what it files) |
 | 3-i-b | 3.6, 3.7, 3.9 | Frame 7's Reopen bill row and an earlier day's bill on its own screen; Counter orders; guides | 3-i-a; lane P's frame for Task 3.6's own-screen header (the only PR that waits for it) | no | ~350 | ~350 | 0 | lane L |
 | 3-ii | 3.8 | Port A1914's entry onto `reopenBill`; delete today's reopen (box and till) and the receipt window's Dishes and An amount | 3-i-b | **yes** | ~1,500 (~1,300 deleted) | ~4,000 (~3,500 deleted) | ~100 | owner (deletes a filing path) |
 | 4b-i | 4b.1, 4b.4 | Frame 4, the refund window's pick-one bars; frame 3, closed again and overpaid | 3-ii | no | ~400 | ~450 | 0 | lane L |
@@ -1543,6 +1544,8 @@ then Close → `copied_bill.unanswered`, nothing filed; answered "normal" → Cl
 
 ### Task 2b.2: Pay for items on a printed bill becomes reopen and move
 
+Built in its own pull request, PR 2b-i-b below, which carries what this task leaves out.
+
 **Files:**
 - Modify: `apps/server/src/pay-for-items.ts:411-460` (`reopenIfPrinted` calls `reopenBill` and moves
   the chosen dishes to the new bill instead of `reopenToSplitIn`)
@@ -1709,9 +1712,9 @@ the receipt's last row, through the rows earlier corrections added, in order._
 **As built (20 December 2026, PR 2b-i), where it differs from the text above:**
 - The tests are in `apps/server/src/bill-reopen-full-invoice-close.test.ts` and
   `packages/core/src/record-correction.partial-other.test.ts`.
-- The shared "can this be restated" test is `canRestateCorrection`, beside `restatementFor`, in
-  `packages/core/src/correction-restatement.ts`. The `record-correction.ts` line numbers above
-  predate that move.
+- There is no separate "can this be restated" check: a close that only moved dishes off sends
+  `reason: "other_if_restated"`, and `recordCorrection` files an R4 by substitution when its own
+  `restatementFor` answer restates and an R1 (article 80) by differences otherwise.
 - A paid full invoice reopened, a dish discounted, then Change customer is still refused
   `bill.reopened`. The route that closes the reopening first is #6466 (PR 2c-ii); whichever of the
   two lands second adds this case's test.
@@ -1740,6 +1743,199 @@ golden huella and inmutabilidad tests pass unedited; full review wave with two C
 inmutabilidad tests pass unedited; full review wave.
 
 ---
+
+## PR 2b-i-b: Pay for items through the reopened bill, and moving dishes off a reopened bill
+
+Task 2b.2 as first built (branch `feat/one-refund-2b-pay-items`, worktree
+`waitron-feat-one-refund-2b-pay-items`), plus the two fixes the watcher named (20 Dec 07:07). Both defects
+are on `main` through the plain move off a reopened bill, so each fix goes where both routes pass: the move
+(`moveDishes`) and the close (`changeSinceLastClose`). Line numbers are as at the time of planning. "Measured" means
+run in a throwaway worktree with a scratch patch, removed afterwards.
+
+**Reuse search.** Searches: `git grep -n "bill_share"`; `git grep -n "rehome\|setMenusHeldWhole\|giveDiscountsAgain\|crystallis"`;
+`git grep -n "moveDishes(\|resolveMoveLines(\|checkCoveringPayment("`; `git grep -n "asked:"`; the regroup path of
+`bill-reopen-change.ts`; `packages/adjustments/src/reports.ts`; `restated-receipt-lines.ts`; Task 2b.1's tests;
+verifactu's `scripts/live-aeat.mjs` modes.
+- `homesOfShares` / `keepSharesOfRegroupedLines` (`set-menu-regroup.ts:201`, `:253`), the open bill's share move.
+  **Used as is**; it reads pending discounts only (`:259-260`).
+- `giveDiscountsAgain` (`split-after-print-discounts.ts:31`) and `copyBillDishes`' list-price restore
+  (`split-after-print.ts:545-558`): the copy route's way of turning a printed bill's discount records back into
+  pending discounts. **Extended:** the restore moves into one shared function, and `giveDiscountsAgain` takes only
+  the last record of each chain (`reports.ts:181`).
+- `moveDishes` (`bill-actions.ts:353`), called by both routes (`pay-for-items.ts:291`, `till-bill-move-routes.ts:123`).
+  **Extended:** one hook.
+- `checkCoveringPayment` (`bill-payments.ts:559-569`), `refuseDiscountsNotHolding` (`bill-discounts-crystallise.ts:130`),
+  `refuseGoodwillGivenAway` (`bill-reopen-change.ts:187`), and the source finder `nextSource` (`bill-reopen-split.ts:42`).
+  **Used**, for fix 1's check before money moves.
+- `draftsOf`'s "take off whole and charge again" path (`bill-reopen-change.ts:425-434`). **Not used:** measured,
+  it files Daily −14.00 / +14.00 and the corrected receipt prints "comp 14.00".
+- Core's `checkPartialCorrectionBreakdown` / `checkPartialCorrectionHistory` (`partial-correction-breakdown.ts:62`,
+  `:250-263`) and Task 2b.1's `liveReceiptsByDish`
+  (`bill-reopen-split.test.ts:104-141`, moved to `src/testing/`). **Extended.**
+- `readReducedDishIds` (`set-menu-freeze.ts`): deleted if the comped-Sirloin cases
+  (`pay-for-items.set-menus.test.ts:684`, `:695`) still pass without it (`readGivenDiscountDishIds` freezes a pending comp).
+
+**What a person sees.** On the till, the sentence before Pay for items on a printed bill says the receipt is corrected, not cancelled (on the copy route the correction takes it to zero), and the guides' two Pay passages say the same. The printed corrected receipt is still main's: it lists a dish that left at 100% off, until the next pull request
+("Printing (C5)" below); and on a printed bill staff can be asked about bill 1's discounts (fix 1).
+
+**What a person can do when it lands.** Pay for items on a printed receipt reopens it in place (no whole credit,
+no copied bill); paying the new bill files one substitution of the first receipt, then the new receipt. It works
+on a bill already reopened; an earlier day's bill takes a holder's PIN, and until 3-i-a someone without `sale.rectify` who brings no
+approver takes the copy route (watcher, 21 Dec 01:43); a bill left unpaid keeps the copy route
+until 3.8a. Discounts stay right when dishes move off a reopened bill, by either route, and a dish that moves off
+is taken off the first receipt even when the price does not change.
+
+**Fix 1: the whole-bill discount's share.**
+- **Cause.** Printing runs `crystalliseBillDiscounts` (`bill-discounts-crystallise.ts:434`). It writes each
+  discount into the line prices and deletes the pending rows. Reopening (`bill-reopen.ts:31-83`) does not put them
+  back. So when a move breaks the Lunch menu, `keepSharesOfRegroupedLines` returns at `:260` and the share is lost.
+- **Fix.** In `moveDishes`, before `resolveMoveLines` (`:381`), on each reopened bill of the move (the source and a
+  reopened destination): if any of its lines has `list_unit_price_gross` set, restore list prices and hold the
+  receipt's discounts again on the same bill. Crystallising sets that column and the restore clears it, so the
+  hook runs once per reopening.
+- **Ordering.** Held-again discounts take positions before any discount given during the reopening, as they were
+  given first. Two percentages combine in position order, as `workOutBillDiscounts` combines them on an open bill.
+- **Measured.** The plain move leaves €3.10, as a never-printed bill does (branch: €7.60); Pay for items matches
+  the never-printed bill. Over the 96 neighbouring files only `:720` (below) newly fails.
+- **Why at the move, not at reopen (C6), measured over the same files.** Holding again at reopen changed 8 tests,
+  7 of which move no dish, 4 of those in money or filing: a later unchanged reopening would file +2.28 (`bill-reopen-change.test.ts:1007`); "5.00 off the bill" after a
+  cancelled burger charged the wine 17.00, not 19.14 (`reopened-removed-dish.copy.test.ts`); a close was refused
+  `sale.correction_amount_invalid` (`reopened-removed-dish.test.ts:308`); an expected correction was not filed
+  ("charges back a discount taken off"). The rest were displays and refusals (order detail, Given free sheet,
+  `bill.receipt_not_reducible`). So it stays at the move.
+- **Ask before money moves (C3).** The owner's rule (spec 2026-11-27 §6.6: "we alert the waiter to this just
+  before creating the invoice …") refuses before any money moves, for "Pay for items, for the new bill" and any
+  payment completing a bill, cash or card (a card when it starts). Paying or printing bill 2 also makes bill 1's
+  corrected receipt (Task 2b.1's split close), so `checkCoveringPayment`, Print the bill and Pay for items' preview
+  and payment also check each reopened source the split close will close (`nextSource`), as moved:
+  `refuseDiscountsNotHolding` (`adjustment.no_longer_applies`, listing bill 1's discount) and
+  `refuseGoodwillGivenAway` (`bill.dish_holds_goodwill`). Only after a card was captured does the split close take
+  `asked: options.moneyMoved !== true && …` (`bill-payment-settlement.ts:481`), writing a discount that stopped
+  holding as it stood, with its activity entry; `changeSinceLastClose` takes `asked` from its caller instead of
+  `true` (`:136`). Measured today: `:720` ("takes a dish its Daily's discount reduced") refused
+  `adjustment.no_longer_applies` at the split close, after the cash was taken.
+
+**Fix 2: a set-menu dish leaving at an unchanged price.** Measured rows of the printed Daily: Soup at 0.00 (linked
+to the Soup), Hake at 0.00 (linked to the Hake), and "Daily menu" at 14.00 (linked to no dish).
+- **Cause.** `draftsOf` writes a line only where money comes off (`bill-reopen-change.ts:444`,
+  `if (off === 0) return []`). So the split is empty and `changed` is false (`:176`). Measured: the plain move
+  followed by Print closes "unchanged" and files nothing.
+- **Server.** A receipt row charged 0.00 that no correction has named, some of whose dish lines have left the bill,
+  gets a 0.00 line naming it. The line takes the quantity of the dishes that left (the whole quantity when all
+  left). The existing zero-group code (`:154-160`) then makes `changed` true.
+- **Core (C1).** Under `closesReopening`, core (today refused at `:104` and `:136`) accepts a 0.00 line only when
+  the invoice row it names was charged 0.00, earlier 0.00 lines plus this one take no more than the row's quantity
+  (checked in `checkPartialCorrectionHistory`), and it is not a deduction; a total of 0.00 only when the change has
+  nothing but such lines.
+- **Measured** with a looser version: both routes file a 0.00 substitution before the new receipt, and the 96
+  files are unchanged apart from the targets. A first attempt without "no correction has named it" changed two
+  cases: an unchanged later reopening filed again.
+- **What AEAT receives (C2).** An R5 "S" (R4 "S" for a full invoice, O18) whose `Desglose` and `ImporteTotal`
+  equal the version it replaces, with `ImporteRectificacion` equal to those same figures. `restate` drops the
+  0/0 group (`restatement-figures.ts:22-40`).
+  R4: verifactu `full-invoice-changes` case B2, an R4 "S" with identical figures and recipient, was `Correcto` in
+  runs 46304877213 and 46378840924 (waitron `docs/superpowers/plans/2026-11-28-substitution-2-full-invoice-changes.md:40-69`).
+  R5: no live run exists (`restatement-corrections` cases (a)–(k) have none; the 0.00-total corrections at
+  `bill-reopen-change.test.ts:425`, `:1007` each move a split). Before the owner lands, a verifactu PR adds case
+  (l), a receipt of 14.00 then an R5 "S" with the same figures; its result goes in the PR body (open point 3).
+- **By differences.** It is reachable when an earlier correction of the receipt is not a restatement of it
+  (`correction-restatement.ts:121-125`). Then the 0/0 group goes into the record's `Desglose`
+  (`fiscal-verifactu/src/backend.ts:713`), giving an R5 "I" of all zeros. Case (m) of the same verifactu PR sends
+  one. If AEAT refuses it, the move off such a bill is refused before anything is written.
+- **What changes in cases that file today.** With no move: nothing (both hooks need a dish to leave). After a move,
+  the substitution's money changes in fix 1's case: that is the fix. Where a 0.00 dish leaves while the price also
+  changes, the correction gains a 0.00 line, with its figures unchanged. The golden hash and immutability suites
+  run unedited as a gate. They cannot tell these apart, so they are not evidence of the record.
+
+**Printing (C5): not in this pull request (watcher, 22 December 2026 04:50).** The first build left out of the
+corrected receipt every row whose dishes had left the bill, by working its rows out backwards from the filed
+corrections. That was taken out again: some papers did not add up to their total. The corrected paper is
+main's, which lists a dish that left at 100% off. The next pull request keeps the lines the box has just priced with the
+correction and prints those on every copy (`docs/backlog.md`, "A corrected receipt still lists the dishes
+that left").
+
+**The two report-only differences: both fixed by fix 1** (measured). `:654`: the new bill's 10% record names the
+printed one again. `:701`: the report counts 2, as for a bill never printed (it counts only the last record of a
+chain, `reports.ts:181`).
+
+**Tests (failing first, both routes each time).**
+- `pay-for-items.preview-discounts.test.ts`: `:1060` and a plain-move case, each €3.10; two moves hold the 10%
+  once; moved off and back, then Close, files nothing; a 10% held again plus a 5% given while reopened equals the
+  never-printed bill; a dish moved onto a reopened bill under its printed whole-bill 10% takes it.
+- `pay-for-items.set-menus.test.ts`: `:760` and a plain-move case (a 0.00 substitution before the new receipt, no
+  dish on two live receipts); a comped dish moved off; two Dailies, one Soup
+  moved (1 of 2 taken off); `:720` by method, cash and reader card each refused `adjustment.no_longer_applies`
+  naming bill 1's 10%, nothing written, no card charged, then paid after Remove; the captured-card fallback (set up
+  by a fixture) written as it stood with its activity entry; a dish with a give-back refused
+  `bill.dish_holds_goodwill` before money moves.
+- Full invoice: a set-menu dish leaving at an unchanged price files an R4 "S" with identical figures.
+- The live-receipts query also counts a 0.00 row no correction has named. Today it counts only rows with money
+  left (`:130`), so it passes this defect unfixed.
+- Core: one refusal case each for a 0.00 line naming a charged row (the reader's experiment: the 14.00 Daily row),
+  a quantity past the row's, and a deduction. The zero-total and zero-gross refusals outside a reopening close
+  (`partial-correction-breakdown.test.ts:329`, `:331`) are unchanged.
+- `bill-reopen-change.test.ts`: the 0.00-line case, a later unchanged reopening filing nothing, and the
+  by-differences case.
+- **Changed test checks:** `:760`'s filed money goes from a −14.00 credit to a 0.00 substitution (O4, Task 2b.2: a
+  split files a substitution, not a whole credit); `:720` is now refused before the payment (§6.6); `:654` and
+  `:1060` read the corrected receipt instead of pending rows (the bill closed at the payment); `:701` drops its
+  copy lookup; the three refusal flips of Task 2b.2's first build stay.
+- The 8 full-invoice cases (`pay-for-items-full-invoice.test.ts`) pass once rebased onto 2b-i (Task 2b.5).
+
+**Size.** Measured over Task 2b.2's first build: 12 files, +506 / −168. Production is 6 files,
++115 / −26. Tests are 6 files, +391 / −142. Fixes, estimated: production about +150 / −20 (about −35 more if
+`readReducedDishIds` goes), tests about +420 / −60. PR about 310 production and 1,010 test lines changed. Plus one
+verifactu PR (cases (l), (m), about 60 lines) and its live run. **Landing:** the owner lands it (it files and
+touches core's fiscal check: per-task reviews and the full wave); after 2b-i and the verifactu run, before 3-i-a.
+
+**Open points for the watcher.**
+1. Another agent is editing `packages/core` now. Recommendation: rebase fix 2's core change onto theirs.
+2. Asking about bill 1's discounts before money moves (§6.6) means a printed bill can refuse where a never-printed
+   one pays. Recommendation: accept; it follows the owner's rule. Writing them as they stood everywhere would need
+   the owner, because it overrides §6.6.
+3. If AEAT refuses case (l), fix 2 has no filing to make. Recommendation: hold this PR's fix 2 and ask the owner.
+   Fix 1 and Task 2b.2 can land alone.
+4. The printing rule changes paper for moved dishes that were charged, too. Recommendation: include it; a moved
+   dish printing on bill 1 is on two receipts.
+
+**Watcher's clearance (20 Dec 08:04), folded in; these win over anything above.**
+1. **The discount check must not trap staff.** Pay for items reopens, moves and pays in one transaction
+   (`pay-for-items.ts:617-700`), so refusing over bill 1's discount would undo the reopen and leave the bill
+   printed, and Remove works only on an open, reopened, or placed-with-no-receipt bill
+   (`bill-discounts-api.ts:56-60`), which the till cannot reach before 3-i-a. So a printed bill whose move would
+   break one of its discounts keeps today's copy route (`reopenToSplitIn`) until 3-i-a, as a bill left unpaid keeps
+   it until 3.8a. Open point 1's "check before money moves" applies only where the bill is already reopened. Test it
+   through the till's own routes, from where a refusal would leave the bill.
+2. **The corrected receipt is paper a guest sees.** The PR carries, beside its `Design rule change:` line, lane
+   rule 5's two lists: **Current design:** the receipt as on main (no approved drawing exists); **Pieces used:**
+   `restated-receipt-lines.ts`. Lane P reads the before and after receipt pictures before READY FOR OWNER.
+Open point 2 (AEAT refuses case (l) → hold fix 2, ask the owner; fix 1 and 2b.2 land alone): yes. Open point 3: yes.
+
+**As built (21 December 2026, PR 2b-i-b), where it differs from the text above:**
+- A new column `working_order_lines.split_from`, with no foreign key, names the line a line was split
+  off; the core starting migration is rebuilt, and three clauses of the
+  `working_order_lines_require_open_parent_update` trigger (`packages/db/triggers/core.sql`) compare it with
+  the old value as they do the line's other columns (watcher, 20 Dec 16:13, A).
+- `nextSource` (`apps/server/src/bill-reopen-close.ts`) also finds a source bill by product where no
+  receipt row links a dish.
+- `withReceiptDiscountsHeldOnRefusal` (`split-after-print-discounts.ts`): when a payment is refused
+  `adjustment.no_longer_applies`, the receipt's discounts are held again in a transaction of their own and
+  the payment runs once more, so the refusal names discounts Remove can take.
+- Pay for items keeps the copy route (`reopenIfPrinted`, `pay-for-items.ts`) for a printed bill whose
+  move would break one of its discounts, found by a trial run that is undone (`breaksInPlace`), and for an
+  earlier day's printed bill paid by someone without `sale.rectify` who brings no approver
+  (`reopenWantsRectify`, `bill-reopen.ts`; watcher, 21 Dec 01:43).
+- The check before money moves (`refuseSourcesNotClosing`) follows source bills transitively, as the
+  close does.
+- The corrected receipt's printing is main's, so open point 4 and change 2 of the clearance above no longer
+  apply here (watcher, 22 December 2026 04:50).
+- A close made by moving dishes off sends its correction as other corrections go: a full invoice's the way
+  the invoice went, an A4 printer included; a receipt's emailed when the receipt was only emailed,
+  otherwise printed, else emailed, else listed as not delivered. No failure to send one undoes the payment (`closeAndDeliverReopenedBill`; 2026-12-23).
+- Task 2b.1's `liveReceiptsByDish` became `dishesChargedTwice` in `apps/server/src/testing/live-receipts.ts`.
+- The tests are in `reopened-set-menu-leaving.test.ts`, `reopened-move-discounts.test.ts`,
+  `reopened-sources-discounts.test.ts`, `pay-for-items.reopened.test.ts` and core's
+  `record-correction.reopening.test.ts`.
 
 ## PR 3: Reopen on the till (frames 1, 1b, 2, 2b, 8)
 
@@ -1860,6 +2056,46 @@ refused there: moving dishes into an existing bill keeps that bill's own invoice
 from a reopened full invoice can land on a receipt; Pay for items on a reopened full invoice issues
 to the company; Counter and Find a bill still offer "Paid on the old box" on a reopened bill, which
 the box refuses `bill.reopened`.
+
+- **Must fix before 3-i-a lands (watcher, 2026-12-20 23:17, approving both deferrals from PR 2b-i-b's
+  review). Each starts with its failing test.** On a paid bill, which Finish table's "Cancel and refund"
+  reaches from the till (#6496), the first is fixed for a dish outside the set menu (A2293, #6878,
+  2026-12-23); on a printed unpaid bill it is not.
+  - Cancelling a dish on a reopened bill that holds a Daily's 10% and a whole-bill discount answers
+    500 `server.internal` on `main` (`433a838108`, finding 8 of PR 2b-i-b's review). Steps: a Soup and
+    a Sirloin in a Daily with 10% off, and a Water; a second whole-bill discount added before printing
+    (7%, or 3.33 off); served, printed, reopened (`/reopen`); the Water cancelled. Without the second
+    discount the same cancel answers 200, but on a printed unpaid bill with only the Daily's 10% it takes
+    off 0.10 for a 2.00 Water (A2294).
+    The set menu is priced again without its filed discount (`removeFromLine` calling
+    `regroupBills`, `apps/server/src/working-order-removal.ts`).
+  - Printing one bill of a party closes another reopened bill of the party that a cancel, not a move,
+    left short of a product (`nextSource`, `apps/server/src/bill-reopen-close.ts`). Steps: 2 kg of ham
+    sold by weight and a Soup; Pay for items pays 1 kg and the Soup (bill B); B reopened and its ham
+    cancelled; the party's first bill printed. B's −30.00 correction is filed inside that print and B
+    ends settled; the amount is right but B should stay reopened until its own close.
+  - Remove the copy route Pay for items keeps for a printed bill whose move would break one of its
+    discounts (`breaksInPlace`, `apps/server/src/pay-for-items.ts`) once Remove reaches a reopened bill on
+    the till (watcher, 2026-12-20 08:04, change 1).
+  - Bring a holder's PIN to Pay for items on the till (the preview and the payment request) for an
+    earlier day's printed bill, and remove the earlier-day copy route (`reopenWantsRectify`) (watcher,
+    2026-12-21 01:43).
+  - A dish's discount is lost when a bill is reopened a second time (already on `main`; watcher, 2026-12-22
+    03:58). Steps: a Soup and a Water printed (8.00); reopened, 10% off the Soup (7.40), closed; reopened,
+    the Water given away. The bill is filed at 6.00 instead of 5.40.
+  - A dish whose price came off while its bill was reopened, but which stayed on the bill, can go onto a new
+    receipt first (review of PR 2b-i-b, 2026-12-22). Pay for items corrects the old receipt first; these
+    do not:
+    - Moving it by hand. Steps: Soup, Water and Tarta printed; reopened, a Ham moved on so Soup and Ham
+      become a Daily, closed; reopened, the Soup moved to a new bill, that bill printed. Only the new
+      6.00 receipt is filed, and the first bill stays reopened, 5.00 too high.
+    - A dish given away while reopened, before its receipt was made a full invoice, and then moved off:
+      no 0.00 line names it, so the invoice still lists it at 0.00 (`leaveOutEarlierLeft`,
+      `apps/server/src/bill-reopen-change.ts`). The amounts are right.
+  - Paying for the items of a bill whose card was declined closes the bill they came from, even when that
+    bill was closed and reopened again since (`nextSource`; review of PR 2b-i-b, 2026-12-22). The same
+    happens to a bill still reopened after a declined card: other edits under way on it are filed, and
+    sending a basket waiting there is then refused `bill.presented`. The amounts are right.
 
 **Files:**
 - Create: `apps/till/src/screens/reopened-bill.ts` (the notice and the foot), test

@@ -595,6 +595,10 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
     reason: ZONE_RECORD_NAMES,
     findings: 26,
   },
+  "apps/server/src/bill-reopen-change.test.ts": {
+    reason: VERIFACTU_NAMES,
+    findings: 7,
+  },
   "apps/server/src/bill-reopen-close-first.test.ts": {
     reason: VERIFACTU_NAMES,
     findings: 4,

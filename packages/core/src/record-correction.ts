@@ -140,9 +140,10 @@ export interface RecordCorrectionInput {
    * backend. A whole credit of a full invoice must state it; "other" on a receipt's corrective, and
    * any other value present (`null` included), is refused with `sale.correction_unsupported`, as is
    * "other" on a full invoice's corrective other than a whole credit that files no restatement.
-   * Absent, "article_80".
+   * "other_if_restated" files "other" when the corrective files a restatement and "article_80"
+   * otherwise, and is refused as "other" is on a receipt's corrective. Absent, "article_80".
    */
-  reason?: "article_80" | "other";
+  reason?: "article_80" | "other" | "other_if_restated";
   /** Checked by `recordCorrection` itself; the authorizer is recorded on `sales.authorized_by`.
    * A till or management session must hold `sale.rectify`, or a till session's override must. An
    * `invoiceCorrectionId` files on the approval given when that correction was opened, whose
@@ -175,12 +176,12 @@ export interface RecordCorrectionInput {
  * (a `wholeInvoice` credit never does), its lines with the versions before it take off each
  * invoice line between nothing and its price, and each deduction line nothing or all of it
  * (`restatesWithinLines`), which is all the restated bill can print, and its figures pass the
- * record checks a restatement must (`restatementFor`, which `canRestateCorrection` answers from);
- * otherwise it files by differences.
+ * record checks a restatement must (`restatementFor`); otherwise it files by differences.
  *
  * A credit as the sale to correct is refused (`sale.correction_not_admitted`, `credit`), then
- * a `reason` present but neither "article_80" nor "other", `fullInvoice` beside `wholeInvoice` with no
- * `reason`, or "other" without `fullInvoice`. The
+ * (`sale.correction_unsupported`) a `reason` present but none of "article_80", "other" and
+ * "other_if_restated", `fullInvoice` beside `wholeInvoice` with no `reason`, or "other" or
+ * "other_if_restated" without `fullInvoice`. The
  * authorization gate runs after the sale and series checks, so those still report their own
  * codes, and before the number is allocated, so a correction it refuses burns no number. A target
  * that is itself a corrective, other than a replacement, is refused with
@@ -227,7 +228,6 @@ export async function recordCorrection(
     input.reason,
     input.correctsSaleId,
   );
-  const reason = input.reason === undefined ? "article_80" : input.reason;
   const derived = correctionSplit(input);
   const partial = input.partialVatBreakdown === undefined ? undefined : derived;
 
@@ -480,6 +480,12 @@ export async function recordCorrection(
       { correctsSaleId, rectifiesSaleId, invoice: original, earlier },
       { totalCents, lines: input.lines, vatBreakdown },
     )) ?? undefined;
+  const reason =
+    input.reason === "other_if_restated"
+      ? restatement === undefined
+        ? "article_80"
+        : "other"
+      : (input.reason ?? "article_80");
   // An R4 for part of a full invoice is filed only by substitution, never by differences.
   if (fullInvoice && reason === "other" && input.wholeInvoice !== true && !restatement) {
     throw new AppError("sale.correction_unsupported", { saleId: correctsSaleId });

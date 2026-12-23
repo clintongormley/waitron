@@ -1921,7 +1921,7 @@ Per cobrar d’una altra manera o retornar un pagament, torna a **Divideix a par
 Taulell, indica quantes persones encara han de pagar, comptant-hi aquest client.
 En un compte de taula imprès, **Divideix a parts iguals** i **Un import** et demanen que confirmis que reobres el compte
 abans d’anar al pagament. Si selecciones només alguns plats a **Plats**, la revisió
-avisa que el pagament anul·larà el tiquet o la factura completa impresos.
+avisa que el pagament corregirà el tiquet o la factura completa impresos.
 
 A **Cobra**, tria **Un import** i introdueix l’import que paga el client. Fes servir el mateix teclat numèric quan el
 lector del Taulell cobri menys que l’import del compte o quan tornis a obrir un compte de taula imprès i pagat en part a
@@ -1958,7 +1958,8 @@ Mentre el pagament amb targeta encara estigui pendent, la caixa que l’ha
 iniciat mostra **S’està pagant a** i el número del compte. No tornis a cobrar aquells plats.
 En un compte imprès, tria **Tot el compte** per cobrar l’import tal com està imprès. Per a **Divideix a parts iguals**
 o **Un import**, confirma primer **Reobre el compte**. Si cobres amb **Plats**, el compte es reobre quan
-cobres els plats seleccionats. Reobrir el compte anul·la l’antic tiquet o factura. Per convertir el tiquet imprès
+cobres els plats seleccionats. **Reobre el compte** anul·la l’antic tiquet o factura; si cobres amb
+**Plats**, es corregeix. Per convertir el tiquet imprès
 en una factura completa, tria **Fes una factura completa**.
 
 En una comanda del Taulell

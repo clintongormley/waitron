@@ -1920,7 +1920,7 @@ To pay another way or refund a payment, go back to **Split equally**, then back 
 Counter, enter how many people are still to pay, including this guest.
 On a printed table bill, **Split equally** and **An amount** ask you to confirm reopening the bill
 before they take you to the payment. When you select only some dishes in **Items**, the review
-warns that the payment cancels the printed receipt or full invoice.
+warns that the payment corrects the printed receipt or full invoice.
 
 In **Pay**, choose **An amount** and enter what the guest is paying. Use the same keypad when the
 Counter’s reader takes less than the bill. In **Find a bill or receipt**, you also get this keypad
@@ -1958,7 +1958,8 @@ While their card is still out, the till that
 took it shows **Being paid on** and the number of their bill; do not charge those dishes again.
 On a printed bill, choose **Whole bill** to collect the amount as printed. For **Split equally**
 or **An amount**, confirm **Reopen bill** first. When you pay with **Items**, the bill reopens as you
-collect for the selected dishes. Reopening cancels the old receipt or invoice. To make the printed
+collect for the selected dishes. **Reopen bill** cancels the old receipt or invoice; paying with
+**Items** corrects it. To make the printed
 receipt a full invoice, choose **Full invoice instead**.
 
 On a Counter order

@@ -914,6 +914,7 @@ describe("an invoice an earlier correction took more base or VAT from than it ho
     earlierBreakdowns: [[{ rate: "21.00", base, tax }]],
     earlierLines: Array.from({ length: 10 }, (_, index) => ({
       correctsLineId: `dish-${index}`,
+      quantity: -1000,
       vatRate: 2100,
       lineTotal: -99,
       lineGross: index === 9 ? -119 : -120,

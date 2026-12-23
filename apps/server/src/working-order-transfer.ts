@@ -622,6 +622,7 @@ async function carveLines(
         creditedTo: row.creditedTo,
         phoneId: row.phoneId,
         listUnitPriceGross: row.listUnitPriceGross,
+        splitFrom: row.id,
       });
       await splitLineServiceState(tx, row.id, splitRowId, movedThousandths, opts.portionState);
       await tx

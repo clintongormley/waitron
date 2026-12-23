@@ -230,7 +230,7 @@ describe("till-app: Pay for items on a printed full invoice", () => {
       splitAfterPrint,
     });
     expect(text(inDialog(el, "[data-pay-own-bill]"))).toBe(
-      "This cancels the invoice to Example Trading SL and reopens the bill.",
+      "This corrects the invoice to Example Trading SL and reopens the bill.",
     );
     const invoice = payInvoiceLine(el);
     expect(invoice).not.toBeNull();
@@ -683,7 +683,7 @@ describe("till-app: Pay for items on a printed full invoice", () => {
       expect(warning).not.toBe(t("bill_pay.items_own_bill_printed"));
       if (locale === "en")
         expect(warning).toBe(
-          "This cancels the invoice to Example Trading SL and reopens the bill.",
+          "This corrects the invoice to Example Trading SL and reopens the bill.",
         );
       expect(text(inDialog(el, "[data-pay-own-bill]"))).toBe(warning);
       await choosePayMethod(el, "cash");

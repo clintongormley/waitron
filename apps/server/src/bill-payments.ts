@@ -4,12 +4,18 @@ import { isUnansweredCopy } from "./copied-bill-mark.js";
 import { reopenedColumn } from "./reopened-party-guard.js";
 import { outsideCardDetails, resolveOtherCardMachine } from "./outside-card.js";
 import { withIssuanceTransaction } from "@waitron/core";
-import { prepareIssueClock, type TrustedReading } from "@waitron/fiscal";
+import {
+  prepareIssueClock,
+  type FiscalBackend,
+  type TrustedClock,
+  type TrustedReading,
+} from "@waitron/fiscal";
 import { requireEconomicWrite } from "./trading-admission.js";
 import { requireOrderBillEditor } from "./bill-editing.js";
 import { readSaleOperationDescription } from "./sale-operation-description.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import { selectOrderInvoice } from "./invoice-selection.js";
+import { refuseSourcesNotClosing } from "./bill-reopen-close.js";
 import { reopenedChainIds } from "./reopened-bills.js";
 import { reopenedOwed } from "./reopened-bill-money.js";
 import { hasInvoice } from "./sent-order-open.js";
@@ -233,7 +239,7 @@ export async function previewBillPayment(
     });
     // A hand-keyed card is charged before its payment is sent, so this is where it is asked.
     if (coversBill(payable, funds, preview.applied))
-      await checkCoveringPayment(tx, workingOrderId, advances, figures);
+      await checkCoveringPayment(tx, deps, cfg, workingOrderId, advances, figures);
     await checkPayingOffPrintedBill(tx, workingOrderId, payable, funds, preview.applied);
     return preview;
   });
@@ -564,16 +570,22 @@ export function coversBill(
   );
 }
 
-/** The fourth step of {@link checkTradingFor}'s four, for a payment that covers the bill. */
+/** The fourth step of {@link checkTradingFor}'s four, for a payment that covers the bill: also,
+ * what closing a reopened bill its dishes came from would refuse ({@link refuseSourcesNotClosing}),
+ * leaving out the discounts of `discountsUnheldOn`. */
 export async function checkCoveringPayment(
   tx: Transaction,
+  deps: { clock: TrustedClock; backend: FiscalBackend },
+  cfg: TradingContext,
   workingOrderId: string,
   advances: HeldMoney["advances"],
   figures: BillFigures,
+  discountsUnheldOn?: string,
 ): Promise<void> {
   if (advances.credits.has(workingOrderId))
     await refuseWhileAdvanceCorrectionOpen(tx, workingOrderId);
   await refuseDiscountsNotHolding(tx, workingOrderId, figures.discounts);
+  await refuseSourcesNotClosing(tx, deps, cfg, workingOrderId, discountsUnheldOn);
 }
 
 /** Refuses `advance.correction_open` for a payment that would pay off a printed bill. Asked by the
@@ -744,7 +756,7 @@ export async function beginBillPayment(
   );
   const covers = coversBill(payable, funds, allocation.applied);
   // Refused before any card is charged: the payment would issue the bill's invoice.
-  if (covers) await checkCoveringPayment(tx, workingOrderId, advances, figures);
+  if (covers) await checkCoveringPayment(tx, deps, cfg, workingOrderId, advances, figures);
   if (state === "pending")
     await checkPayingOffPrintedBill(tx, workingOrderId, payable, funds, allocation.applied);
   // Checked even when it covers the bill: money pending on another reader may yet be declined.

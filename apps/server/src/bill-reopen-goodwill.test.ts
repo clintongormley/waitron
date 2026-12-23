@@ -8,6 +8,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { decimal } from "@waitron/shared";
 import type { GiveBackView } from "./give-back-read.js";
 import { applyAdjustment } from "./adjustments-apply.js";
+import { moveDishes } from "./bill-actions.js";
 import { readBillBalance } from "./bill-balance.js";
 import { readBillEditState } from "./bill-editing.js";
 import { closedBillMoney } from "./closed-bill-money.js";
@@ -18,6 +19,7 @@ import {
   fiscalRecordCount,
   inTx,
   partyRevisionOf,
+  seatedWith,
   send,
   statusOf,
   takeContribution,
@@ -31,10 +33,17 @@ import {
 } from "./testing/cancel-line.js";
 import { clockAtIso } from "./testing/later-sale-date-fixture.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
-import { billRevisionOf, dishesOf, reopenInPlace } from "./testing/split-after-print-fixture.js";
+import {
+  billRevisionOf,
+  dishesOf,
+  printed,
+  reopenInPlace,
+  revisionOf,
+} from "./testing/split-after-print-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { readOrderRevision } from "./working-order-context.js";
+import { receiptDiscountsUnheld } from "./split-after-print-discounts.js";
 import "./errors.js";
 
 // A goodwill refund files its own correction; a later reopening's close counts it as part of the
@@ -663,6 +672,183 @@ describe("cutting a dish below its goodwill on a reopened bill with an advance",
     ok(await reopenInPlace(venue(), tabId));
 
     ok(await discountDish(tabId, "Wine", "1.00"));
+  });
+});
+
+// The move Pay for items makes is refused over the goodwill (`bill.dish_holds_goodwill`), so the same
+// refusal from the payment's check of the bill it closes (`refuseSourcesNotClosing`) is not reached.
+describe("Pay for items on a bill reopened after a goodwill refund", () => {
+  it.each([
+    ["cash", { method: "cash", tendered: "10.00" }],
+    ["a reader card", { method: "card", entry: "reader" }],
+  ] as const)(
+    "refuses the Croquettes, which hold goodwill, by %s before any money moves",
+    async (_, how) => {
+      const { tabId, partyId } = await reopenedAfterGoodwill();
+      // A Flan keeps the reopened bill owing more than it holds once the Croquettes leave.
+      await sendFlan(partyId, tabId);
+      const croquettes = (await dishesOf(venue(), tabId)).find((row) => row.name === "Croquettes")!;
+      const written = () =>
+        venue().db.all(sql`select
+          (select count(*) from sales) as sales,
+          (select count(*) from bill_payments) as payments,
+          (select count(*) from payments) as cards,
+          (select count(*) from working_orders) as bills,
+          (select group_concat(id || '@' || working_order_id) from working_order_lines) as lines`);
+      const before = written();
+
+      const paid = await send(
+        venue().app,
+        venue().cookie,
+        "POST",
+        `/api/working-orders/${tabId}/item-payments`,
+        {
+          submissionId: randomUUID(),
+          picks: [{ lineId: croquettes.id }],
+          partyId,
+          expectedPartyRevision: await partyRevisionOf(venue(), tabId),
+          expectedEdits: [await inTx(venue(), (tx) => readBillEditState(tx, tabId))],
+          tip: "0.00",
+          applied: "10.00",
+          ...how,
+        },
+      );
+
+      expect(refusal(paid)).toEqual({
+        status: 409,
+        code: "bill.dish_holds_goodwill",
+        params: { workingOrderId: tabId },
+      });
+      expect(written()).toEqual(before);
+      expect(await statusOf(venue(), tabId)).toBe("open");
+    },
+  );
+});
+
+describe("previewing Pay for items on a bill reopened after a goodwill refund, its receipt's discount not held again", () => {
+  it("refuses the Croquettes, which hold goodwill", async () => {
+    const { tabId, partyId } = await reopenedAfterGoodwill();
+    ok(await discountDish(tabId, "Octopus", "13.33"));
+    ok(await close(tabId, "print"));
+    ok(await reopenInPlace(venue(), tabId));
+    await sendFlan(partyId, tabId);
+    expect(await inTx(venue(), (tx) => receiptDiscountsUnheld(tx, tabId))).toBe(true);
+    const croquettes = (await dishesOf(venue(), tabId)).find((row) => row.name === "Croquettes")!;
+
+    const preview = await send(
+      venue().app,
+      venue().cookie,
+      "POST",
+      `/api/working-orders/${tabId}/item-payments/preview`,
+      { picks: [{ lineId: croquettes.id }], method: "cash", tendered: "100.00" },
+    );
+
+    expect(refusal(preview)).toEqual({
+      status: 409,
+      code: "bill.dish_holds_goodwill",
+      params: { workingOrderId: tabId },
+    });
+  });
+});
+
+describe("previewing Pay for items on a reopened bill holding a dish from another reopened bill", () => {
+  it("refuses for the other bill, which charges that dish less than its goodwill, also for a dish that never left this one, and the reader payment of it before any money moves", async () => {
+    const { partyId, tabId } = await seatedWith(venue(), "Octopus", "Croquettes");
+    await sendFlan(partyId, tabId);
+    await sendFlan(partyId, tabId);
+    const dishes = await dishesOf(venue(), tabId);
+    const croquettes = dishes.find((row) => row.name === "Croquettes")!;
+    const [, leaving] = dishes.filter((row) => row.name === "Flan");
+    const moved = await send(
+      venue().app,
+      venue().cookie,
+      "POST",
+      `/api/bills/${tabId}/move-dishes`,
+      {
+        partyId,
+        expectedPartyRevision: revisionOf(venue(), partyId),
+        lineIds: [croquettes.id],
+        toBillId: null,
+        expectedEdits: [await inTx(venue(), (tx) => readBillEditState(tx, tabId))],
+      },
+    );
+    ok(moved);
+    const paidFrom = moved.json.billId as string;
+    ok(await discountDish(paidFrom, "Croquettes", "1.00"));
+    await printed(venue(), { partyId, tabId: paidFrom });
+    const cardId = await takeContribution(venue(), tabId, "33.00", { method: "card" });
+    expect(await statusOf(venue(), tabId)).toBe("settled");
+    await giveBack(await ownSale(tabId), "10.00", (await tenderOf(cardId)).id);
+    for (const billId of [tabId, paidFrom]) ok(await reopenInPlace(venue(), billId));
+    // Straight onto the other bill, past the route's goodwill check: no till route is known to
+    // leave this. The first bill still charges, as last closed, the Flan that left it, which holds
+    // part of the goodwill.
+    await inTx(venue(), async (tx) =>
+      moveDishes(tx, venue().cfg, tabId, paidFrom, [leaving!.id], {
+        operatorId: venue().operatorId,
+        partyId,
+        expectedPartyRevision: revisionOf(venue(), partyId),
+        expectedEdits: [await readBillEditState(tx, tabId), await readBillEditState(tx, paidFrom)],
+        admission: testTradingAdmission(),
+      }),
+    );
+    expect(refusal(await close(tabId, "unchanged"))).toEqual({
+      status: 409,
+      code: "bill.dish_holds_goodwill",
+      params: { workingOrderId: tabId },
+    });
+
+    const preview = (lineId: string) =>
+      send(
+        venue().app,
+        venue().cookie,
+        "POST",
+        `/api/working-orders/${paidFrom}/item-payments/preview`,
+        { picks: [{ lineId }], method: "cash", tendered: "100.00" },
+      );
+
+    expect(refusal(await preview(leaving!.id))).toEqual({
+      status: 409,
+      code: "bill.dish_holds_goodwill",
+      params: { workingOrderId: tabId },
+    });
+    // Paying for the Croquettes closes this bill, which closes the first bill before it.
+    expect(refusal(await preview(croquettes.id))).toEqual({
+      status: 409,
+      code: "bill.dish_holds_goodwill",
+      params: { workingOrderId: tabId },
+    });
+    const written = () =>
+      venue().db.all(sql`select
+        (select count(*) from sales) as sales,
+        (select count(*) from bill_payments) as payments,
+        (select count(*) from payments) as cards,
+        (select group_concat(working_order_id || ':' || coalesce(closed_at, 'open'))
+          from bill_reopenings) as reopenings`);
+    const before = written();
+    const paid = await send(
+      venue().app,
+      venue().cookie,
+      "POST",
+      `/api/working-orders/${paidFrom}/item-payments`,
+      {
+        submissionId: randomUUID(),
+        picks: [{ lineId: croquettes.id }],
+        partyId,
+        expectedPartyRevision: await partyRevisionOf(venue(), paidFrom),
+        expectedEdits: [await inTx(venue(), (tx) => readBillEditState(tx, paidFrom))],
+        tip: "0.00",
+        applied: "9.00",
+        method: "card",
+        entry: "reader",
+      },
+    );
+    expect(refusal(paid)).toEqual({
+      status: 409,
+      code: "bill.dish_holds_goodwill",
+      params: { workingOrderId: tabId },
+    });
+    expect(written()).toEqual(before);
   });
 });
 

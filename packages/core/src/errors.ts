@@ -92,7 +92,8 @@ declare module "@waitron/shared" {
     /** The invoice cannot take the correction asked for. Without `fullInvoice`, the invoice names
      * a customer. With `fullInvoice`, the invoice names nobody, is not an F1 or the replacement
      * of one, or a whole-invoice credit states no `reason`. With or without it, a `reason` that is
-     * neither "article_80" nor "other", "other" on a receipt's correction, or "other" on a full
+     * none of "article_80", "other" and "other_if_restated"; "other" or "other_if_restated" on a
+     * receipt's correction; or "other" on a full
      * invoice's correction that is not a whole credit and files no restatement. From `recordCustomerCorrection`, the invoice names nobody or its latest version
      * stands at zero. */
     "sale.correction_unsupported": { saleId: string };

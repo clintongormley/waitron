@@ -2023,7 +2023,7 @@ devolver un pago, vuelve a **Dividir a partes iguales** y después a **Cobrar**.
 indica cuántas personas quedan por pagar, incluida esta.
 En una cuenta de mesa impresa, **Dividir a partes iguales** y **Una cantidad** te piden que
 confirmes la reapertura de la cuenta antes de pasar al cobro. Si seleccionas solo algunos platos
-en **Artículos**, la revisión avisa de que el cobro anula el ticket o la factura completa impresa.
+en **Artículos**, la revisión avisa de que el cobro corrige el ticket o la factura completa impresa.
 
 En **Cobrar**, elige **Una cantidad** e introduce lo que paga el comensal. Usa el mismo teclado si
 el lector del mostrador cobra menos de lo debido. En **Buscar cuenta o ticket**, también verás este
@@ -2063,8 +2063,8 @@ y el número de su cuenta; no vuelvas a cobrar esos platos.
 
 En una cuenta impresa, elige **Toda la cuenta** para cobrar el importe tal como se imprimió. Para
 **Dividir a partes iguales** o **Una cantidad**, confirma primero **Reabrir cuenta**. Con **Artículos**,
-la cuenta se reabre al cobrar los platos elegidos. Al reabrirla, se anula el ticket o la factura
-anterior. Para convertir el ticket impreso en una factura
+la cuenta se reabre al cobrar los platos elegidos. Con **Reabrir cuenta** se anula el ticket o la
+factura anterior; con **Artículos**, se corrige. Para convertir el ticket impreso en una factura
 completa, elige **Factura completa en su lugar**.
 
 En un pedido de mostrador ya enviado a cocina y aún sin

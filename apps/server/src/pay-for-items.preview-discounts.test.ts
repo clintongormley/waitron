@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   adjustments,
@@ -8,15 +8,19 @@ import {
   type NewPendingDiscount,
   type PendingDiscount,
 } from "@waitron/adjustments";
-import { departments, workingOrderLines, workingOrders } from "@waitron/db";
+import { departments, taxpayer, workingOrderLines, workingOrders } from "@waitron/db";
 import { SimulatorPaymentProvider } from "@waitron/payments";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { addProducts, menuItems, requireMenuRoot } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { currentBusinessDay, resolveVenueClock } from "@waitron/reporting";
 import { AppError, centsToDecimal, decimalToCents } from "@waitron/shared";
 import { discountViewsOf } from "./bill-discounts-list.js";
 import { readHeldBillDiscounts } from "./bill-discounts-read.js";
+import { reopenBill } from "./bill-reopen.js";
 import { insertPartyBill } from "./parties.js";
+import { readOrderRevision } from "./working-order-context.js";
+import { setOrderInvoiceChoice } from "./testing/order-writer-fixture.js";
 import {
   payForItems,
   previewPayForItems,
@@ -26,11 +30,14 @@ import {
 import { gateSeatOnStartClock, startClockGateHolds } from "./start-clock-gate.js";
 import { startClockState } from "./start-clock-check.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
+import { readTransactionReceipt } from "./transaction-receipt.js";
 import { TradingAdmission } from "./trading-admission.js";
 import { moveDishes } from "./testing/bill-action-fixture.js";
 import { takeBillPayment } from "./testing/bill-payment-fixture.js";
 import { holdDiscount } from "./testing/bill-discounts.js";
+import { expectCorrectedRowsAddUp } from "./testing/corrected-rows.js";
 import { COMP_BILL_REASON, cancelLine, reasonIdOf } from "./testing/cancel-line.js";
+import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { mockRowIdOrder } from "./testing/descending-ids.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
 import {
@@ -147,6 +154,17 @@ async function pay(bill: Bill, picks: ItemPick[], applied: string): Promise<stri
 
 function totalOf(billId: string) {
   return inTx(venue, (tx) => storedOrderTotal(tx, billId));
+}
+
+/** What the receipt `saleId`'s latest correction prints. */
+async function correctedReceipt(saleId: string) {
+  const [latest] = venue.db.all<{ id: string }>(
+    sql`select id from sales where corrects_sale_id = ${saleId} order by rowid desc limit 1`,
+  );
+  const ticket = await inTx(venue, (tx) =>
+    readTransactionReceipt(venue.backend, tx, venue.cfg, latest!.id),
+  );
+  return ticket;
 }
 
 /** The refusal `attempt` ends with: its code and its parameters. */
@@ -633,7 +651,7 @@ describe("A1621-F Pay for items' preview runs the payment's own move and undoes 
     expect(await everyRow()).toEqual(before);
   });
 
-  it("leaves every table as it was on a printed bill, whose reopen files a credit note", async () => {
+  it("leaves every table as it was on a printed bill", async () => {
     const { bill, picks } = await printedDailyHolding5Off();
     const before = await everyRow();
 
@@ -685,14 +703,11 @@ describe("A1621-F Pay for items' preview runs the payment's own move and undoes 
     expect(await records(newBill)).toEqual([
       { lineId: null, percentBp: 1000, id: expect.any(String), reapplies: printed!.id },
     ]);
-    const [reopened] = await venue.db
-      .select({ id: workingOrders.id })
-      .from(workingOrders)
-      .where(eq(workingOrders.reopenedFrom, bill.tabId));
-    const held = await inTx(venue, (tx) => readPendingDiscounts(tx, [reopened!.id]));
-    expect(
-      held.map((row) => [row.workingOrderId, row.percentBp, row.reappliesAdjustmentId]),
-    ).toEqual([[reopened!.id, 1000, printed!.id]]);
+    // The payment closes the reopened bill: its corrected receipt gives the 10% again.
+    expect(await records(bill.tabId)).toEqual([
+      printed,
+      { lineId: null, percentBp: 1000, id: expect.any(String), reapplies: printed!.id },
+    ]);
   });
 
   it.each([
@@ -713,7 +728,7 @@ describe("A1621-F Pay for items' preview runs the payment's own move and undoes 
           return { count: overall.count, reduction: overall.reduction };
         });
       /** The report's count and reduction for a bill holding `off`, printed first when `print`,
-       * whose Tarta is paid for alone and whose rest is then printed. */
+       * whose Tarta is paid for alone and whose rest is then printed or, reopened, closed. */
       const counted = async (print: boolean) => {
         const before = await report();
         const bill = await billWith([
@@ -726,11 +741,8 @@ describe("A1621-F Pay for items' preview runs the payment's own move and undoes 
         if (print) await printSpecBill(spec, bill.partyId, bill.tabId);
         const picks = [{ lineId: await specLineId(spec, bill.tabId, "Tarta") }];
         await pay(bill, picks, await preview(bill, picks));
-        const [reopened] = await venue.db
-          .select({ id: workingOrders.id })
-          .from(workingOrders)
-          .where(eq(workingOrders.reopenedFrom, bill.tabId));
-        await printSpecBill(spec, bill.partyId, print ? reopened!.id : bill.tabId);
+        // The payment closes a reopened bill.
+        if (!print) await printSpecBill(spec, bill.partyId, bill.tabId);
         const after = await report();
         return {
           count: after.count - before.count,
@@ -1060,7 +1072,8 @@ describe("Pay for items' preview moves a share of a bill as the regrouping moves
   it("moves a printed Lunch menu's share of a bill, given again on its reopened bill, as on the same bill never printed", async () => {
     /** Pays 14.00 for the Hake of a bill holding a Lunch menu's 8.40 share, printed first when
      * `print`; what the preview showed, the bill left and what it holds, by dish, each row saying
-     * whether it names the bill the share came from. */
+     * whether it names the bill the share came from: held on the bill never printed, and on the
+     * printed bill's corrected receipt, as the payment closes the reopened bill. */
     const payHake = async (print: boolean) => {
       const { bill, hake } = await lunchMovedOnto(6000);
       const [share] = await inTx(venue, (tx) => readPendingDiscounts(tx, [bill.tabId]));
@@ -1068,36 +1081,268 @@ describe("Pay for items' preview moves a share of a bill as the regrouping moves
         await serveSpecBill(spec, bill.partyId, bill.tabId);
         await printSpecBill(spec, bill.partyId, bill.tabId);
       }
+      const recorded = () =>
+        venue.db
+          .select({
+            id: adjustments.id,
+            lineId: adjustments.lineId,
+            amount: adjustments.reduction,
+            sharedFromBillName: adjustments.sharedFromBillName,
+          })
+          .from(adjustments)
+          .where(eq(adjustments.workingOrderId, bill.tabId));
+      const before = new Set((await recorded()).map(({ id }) => id));
       const picks = [{ lineId: hake }];
       const shown = await preview(bill, picks);
       await pay(bill, picks, "14.00");
-      const [reopened] = await venue.db
-        .select({ id: workingOrders.id })
-        .from(workingOrders)
-        .where(eq(workingOrders.reopenedFrom, bill.tabId));
-      const left = print ? reopened!.id : bill.tabId;
       const names = new Map(
         (
           await venue.db
             .select({ id: workingOrderLines.id, name: workingOrderLines.name })
             .from(workingOrderLines)
-            .where(eq(workingOrderLines.workingOrderId, left))
+            .where(eq(workingOrderLines.workingOrderId, bill.tabId))
         ).map(({ id, name }) => [id, name]),
       );
-      const held = (await inTx(venue, (tx) => readPendingDiscounts(tx, [left]))).map((row) => ({
-        on: names.get(row.lineId!) ?? null,
-        origin: row.origin,
-        amount: row.amount,
-        namesSource: row.sharedFromBillName === share!.sharedFromBillName,
-      }));
-      return { shown, total: await totalOf(left), held };
+      const rows = print
+        ? (await recorded()).filter(({ id }) => !before.has(id))
+        : await inTx(venue, (tx) => readPendingDiscounts(tx, [bill.tabId]));
+      const held = rows
+        .map((row) => ({
+          on: names.get(row.lineId!) ?? null,
+          amount: row.amount,
+          namesSource: row.sharedFromBillName === share!.sharedFromBillName,
+        }))
+        .sort((a, b) => String(a.on).localeCompare(String(b.on)));
+      if (print) expect(await expectCorrectedRowsAddUp(venue, bill.tabId)).toBe(1);
+      return { shown, total: await totalOf(bill.tabId), held };
     };
 
     const neverPrinted = await payHake(false);
     const printed = await payHake(true);
 
     expect(neverPrinted.total).toBe("3.10");
+    expect(neverPrinted.held).toEqual([
+      { on: "Lemonade", amount: 240, namesSource: true },
+      { on: "Soup", amount: 600, namesSource: true },
+    ]);
     expect(printed).toEqual(neverPrinted);
+  });
+
+  /** Reopens the closed bill in place, as Reopen does. */
+  async function reopen(bill: Bill) {
+    const [{ revision }] = await venue.db
+      .select({ revision: workingOrders.revision })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, bill.tabId));
+    await inTx(venue, (tx) =>
+      reopenBill(tx, specDeps(spec), venue.cfg, bill.tabId, revision, {
+        personId: venue.operator.personId,
+        sessionId: randomUUID(),
+      }),
+    );
+  }
+
+  /** A printed bill holding a Lunch menu's 8.40 share of a bill, reopened in place; its Hake. */
+  async function reopenedLunchShare() {
+    const { bill, hake } = await lunchMovedOnto(6000);
+    await serveSpecBill(spec, bill.partyId, bill.tabId);
+    await printSpecBill(spec, bill.partyId, bill.tabId);
+    await reopen(bill);
+    return { bill, hake };
+  }
+
+  it("moves a printed Lunch menu's share of a bill off its reopened bill by a plain move, leaving 3.10", async () => {
+    const { bill, hake } = await reopenedLunchShare();
+    const command = await commandFor(venue, bill.partyId);
+
+    await inTx(venue, (tx) => moveDishes(tx, venue.cfg, bill.tabId, null, [hake], command));
+
+    expect(await totalOf(bill.tabId)).toBe("3.10");
+  });
+
+  it.each(["Pay for items", "a plain move"] as const)(
+    "prints the receipt corrected to 3.10 when the Lunch's Hake leaves by %s, its rows adding up to it",
+    async (route) => {
+      const { bill, hake } = await lunchMovedOnto(6000);
+      await serveSpecBill(spec, bill.partyId, bill.tabId);
+      const { saleId } = await printSpecBill(spec, bill.partyId, bill.tabId);
+
+      if (route === "Pay for items") await pay(bill, [{ lineId: hake }], "14.00");
+      else {
+        await reopen(bill);
+        const command = await commandFor(venue, bill.partyId);
+        const { billId } = await inTx(venue, (tx) =>
+          moveDishes(tx, venue.cfg, bill.tabId, null, [hake], command),
+        );
+        await printSpecBill(spec, bill.partyId, billId);
+      }
+
+      const printed = await correctedReceipt(saleId);
+      expect(printed.total).toBe("3.10");
+      expect(await expectCorrectedRowsAddUp(venue, bill.tabId)).toBe(1);
+      expect(
+        printed.lines.map((row) => [
+          Object.values(row.descriptions)[0],
+          row.gross,
+          ...(row.adjustments ?? []).map(({ kind, amount }) => `${kind} ${amount}`),
+        ]),
+      ).toEqual([
+        ["Agua mineral", "0.54", "discount 1.46"],
+        ["Soup", "1.32"],
+        ["Hake", "3.51"],
+        ["Lemonade", "0.77"],
+        ["Lunch menu", "-3.51", "discount 8.40", "discount 3.51"],
+        ["Soup", "0.30"],
+        ["Lemonade", "0.17"],
+      ]);
+      expect(printed.vatBreakdown).toEqual([
+        { rate: "10.00", base: "1.96", tax: "0.20" },
+        { rate: "21.00", base: "0.78", tax: "0.16" },
+      ]);
+    },
+  );
+
+  it("prints the full invoice corrected to 3.10 when the Lunch's Hake is paid for, its rows adding up to it", async () => {
+    const { bill, hake } = await lunchMovedOnto(6000);
+    await serveSpecBill(spec, bill.partyId, bill.tabId);
+    await venue.db.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, 28001 Madrid" });
+    await setOrderInvoiceChoice(venue.db, venue.backend, venue.cfg, bill.tabId, {
+      revision: await inTx(venue, (tx) => readOrderRevision(tx, bill.tabId)),
+      invoiceType: "F1",
+      recipient: {
+        taxId: "B12345674",
+        legalName: "Harbour Foods",
+        address: "2 Main Street, 28013 Madrid, Madrid",
+        countryCode: "ES",
+      },
+    });
+    const { saleId } = await printSpecBill(spec, bill.partyId, bill.tabId);
+
+    await pay(bill, [{ lineId: hake }], "14.00");
+
+    const printed = await correctedReceipt(saleId);
+    expect(printed.total).toBe("3.10");
+    expect(await expectCorrectedRowsAddUp(venue, bill.tabId)).toBe(1);
+    expect(
+      printed.lines.map((row) => [
+        Object.values(row.descriptions)[0],
+        row.gross,
+        row.net?.base,
+        row.net?.unitPrice,
+        ...(row.adjustments ?? []).map(({ kind, amount }) => `${kind} ${amount}`),
+      ]),
+    ).toEqual([
+      ["Agua mineral", "0.54", "0.49", "1.82", "discount 1.46"],
+      ["Soup", "1.32", "1.20", "1.20"],
+      ["Hake", "0.00", "0.00", "3.19", "comp 3.51"],
+      ["Lemonade", "0.77", "0.64", "0.64"],
+      ["Lunch menu", "0.00", "0.00", "0.00", "discount 8.40"],
+      ["Soup", "0.30", "0.27", "0.27"],
+      ["Lemonade", "0.17", "0.14", "0.14"],
+    ]);
+    expect(printed.vatBreakdown).toEqual([
+      { rate: "10.00", base: "1.96", tax: "0.20" },
+      { rate: "21.00", base: "0.78", tax: "0.16" },
+    ]);
+  });
+
+  /** A printed takeaway bill holding two Lunch menus, each Soup, Hake and Lemonade; its receipt. */
+  async function twoLunchesPrinted() {
+    const bill = await lunchBill(spec, lunch, lunch.versionId, [
+      lunch.items.Soup,
+      lunch.items.Hake,
+      lunch.items.Lemonade,
+    ]);
+    await serveSpecBill(spec, bill.partyId, bill.tabId);
+    const { saleId } = await printSpecBill(spec, bill.partyId, bill.tabId);
+    return { bill, saleId };
+  }
+
+  /** The bill's dish lines of the Lunch menu that holds its first Hake. */
+  async function firstLunchOf(bill: Bill): Promise<string[]> {
+    const hake = await specLineId(spec, bill.tabId, "Hake");
+    const [{ menu }] = await venue.db
+      .select({ menu: workingOrderLines.setMenuLineId })
+      .from(workingOrderLines)
+      .where(eq(workingOrderLines.id, hake));
+    const dishes = await venue.db
+      .select({ id: workingOrderLines.id })
+      .from(workingOrderLines)
+      .where(eq(workingOrderLines.setMenuLineId, menu!));
+    return dishes.map(({ id }) => id);
+  }
+
+  /** What a corrected receipt prints, row by row: name, quantity, gross and adjustments. */
+  const rowsOf = (printed: Awaited<ReturnType<typeof correctedReceipt>>) =>
+    printed.lines.map((row) => [
+      Object.values(row.descriptions)[0],
+      row.quantity,
+      row.gross,
+      ...(row.adjustments ?? []).map(({ kind, amount }) => `${kind} ${amount}`),
+    ]);
+
+  it("corrects the receipt to 23.50 when one of two Lunches' Hake is paid for", async () => {
+    const { bill, saleId } = await twoLunchesPrinted();
+
+    await pay(bill, [{ lineId: await specLineId(spec, bill.tabId, "Hake") }], "14.00");
+
+    expect(await totalOf(bill.tabId)).toBe("23.50");
+    const printed = await correctedReceipt(saleId);
+    expect(printed.total).toBe("23.50");
+    expect(await expectCorrectedRowsAddUp(venue, bill.tabId)).toBe(1);
+    expect(rowsOf(printed)).toEqual([
+      ["Soup", "1", "3.29"],
+      ["Hake", "1", "8.79"],
+      ["Lemonade", "1", "1.92"],
+      ["Soup", "1", "3.29"],
+      ["Hake", "1", "8.79"],
+      ["Lemonade", "1", "1.92"],
+      ["Lunch menu", "1", "-4.40", "discount 4.40"],
+      ["Lunch menu", "1", "-4.39", "discount 4.39"],
+      ["Soup", "1", "2.71"],
+      ["Lemonade", "1", "1.58"],
+    ]);
+  });
+
+  it("prints a copy of the first correction as it was first printed, once the other Lunch's Hake is paid for too", async () => {
+    const { bill, saleId } = await twoLunchesPrinted();
+    const payHake = async () =>
+      pay(bill, [{ lineId: await specLineId(spec, bill.tabId, "Hake") }], "14.00");
+    await payHake();
+    const { id: first } = venue.db.get<{ id: string }>(
+      sql`select id from sales where corrects_sale_id = ${saleId}`,
+    )!;
+    const copy = () =>
+      inTx(venue, (tx) => readTransactionReceipt(venue.backend, tx, venue.cfg, first));
+    const asFiled = rowsOf(await copy());
+
+    await payHake();
+
+    expect(rowsOf(await copy())).toEqual(asFiled);
+    expect(await expectCorrectedRowsAddUp(venue, bill.tabId)).toBe(2);
+  });
+
+  it("corrects the receipt to 14.00 when one of two Lunches is paid for whole", async () => {
+    const { bill, saleId } = await twoLunchesPrinted();
+    const picks = (await firstLunchOf(bill)).map((lineId) => ({ lineId }));
+    expect(picks).toHaveLength(3);
+
+    await pay(bill, picks, "14.00");
+
+    expect(await totalOf(bill.tabId)).toBe("14.00");
+    const printed = await correctedReceipt(saleId);
+    expect(printed.total).toBe("14.00");
+    expect(await expectCorrectedRowsAddUp(venue, bill.tabId)).toBe(1);
+    expect(rowsOf(printed)).toEqual([
+      ["Soup", "1", "3.29"],
+      ["Hake", "1", "8.79"],
+      ["Lemonade", "1", "1.92"],
+      ["Soup", "1", "3.29"],
+      ["Hake", "1", "8.79"],
+      ["Lemonade", "1", "1.92"],
+      ["Lunch menu", "1", "-7.00", "discount 7.00"],
+      ["Lunch menu", "1", "-7.00", "discount 7.00"],
+    ]);
   });
 
   it("names the share it re-homes by the row held, where a home it gives part of the share cannot take it", async () => {
@@ -1170,5 +1415,52 @@ describe("Pay for items' preview moves a share of a bill as the regrouping moves
         ],
       },
     });
+  });
+
+  it("corrects the receipt to 23.50 when two Lunches were ordered as quantities of two and one Hake is paid for", async () => {
+    const bill = await seatWithNoAllergies(venue, await venue.table(randomUUID()));
+    await inTx(venue, async (tx) => {
+      await addProducts(tx, await requireMenuRoot(tx, venue.tables.menuId), [lunch.lemonadeId]);
+      await publishWorkingMenu(tx, venue.tables.menuId);
+      const [lemonade] = await tx
+        .select({ id: menuItems.id })
+        .from(menuItems)
+        .where(
+          and(eq(menuItems.menuId, venue.tables.menuId), eq(menuItems.productId, lunch.lemonadeId)),
+        );
+      await tx
+        .update(workingOrders)
+        .set({ dining: "takeaway" })
+        .where(eq(workingOrders.id, bill.tabId));
+      await placeGroups(tx, venue.cfg, bill.partyId, {
+        operatorId: venue.operator.personId,
+        billId: bill.tabId,
+        groups: [
+          {
+            lines: [ordinary.Soup, ordinary.Hake, lemonade!.id].map((menuItemId) => ({
+              menuItemId,
+              quantity: "2",
+            })),
+            release: "fire",
+          },
+        ],
+      });
+    });
+    await serveSpecBill(spec, bill.partyId, bill.tabId);
+    const { saleId } = await printSpecBill(spec, bill.partyId, bill.tabId);
+
+    await pay(bill, [{ lineId: await specLineId(spec, bill.tabId, "Hake") }], "14.00");
+
+    expect(await totalOf(bill.tabId)).toBe("23.50");
+    expect(await expectCorrectedRowsAddUp(venue, bill.tabId)).toBe(1);
+    expect(rowsOf(await correctedReceipt(saleId))).toEqual([
+      ["Soup", "2", "6.58"],
+      ["Hake", "2", "17.58"],
+      ["Lemonade", "2", "3.84"],
+      ["Lunch menu", "1", "-4.40", "discount 4.40"],
+      ["Lunch menu", "1", "-4.39", "discount 4.39"],
+      ["Soup", "1", "2.71"],
+      ["Lemonade", "1", "1.58"],
+    ]);
   });
 });

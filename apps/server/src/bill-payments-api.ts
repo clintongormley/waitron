@@ -42,6 +42,7 @@ import {
   payForItems,
   previewPayForItems,
   type ItemPick,
+  type ItemsOperator,
   type PayForItemsAsk,
   type PayForItemsRequest,
 } from "./pay-for-items.js";
@@ -666,12 +667,24 @@ export function mountBillPaymentsApi(
             : "hand-keyed-card",
       );
       const saleCfg = sendingCfg(requestCfg(deps.cfg, session), c, session.device);
-      const operator = { personId, sessionId };
-      const onFullDisk = <T>(work: () => Promise<T>) =>
-        itemsOnFullDisk(c.get("venueDiskFull"), work, () => deps.disk?.noteRefused());
+      const approver = parseOverrideField(body.approver, "approver");
+      const attempts = overridePinAttempts(pinThrottle, session.deviceId);
+      const toCheck = await overrideToCheck(
+        deps.db,
+        { sessionId, permission: "sale.rectify" },
+        approver,
+      );
+      const onFullDisk = <T>(work: (operator: ItemsOperator) => Promise<T>) =>
+        withPinCheckAhead(deps.db, toCheck, attempts, (checked) =>
+          itemsOnFullDisk(
+            c.get("venueDiskFull"),
+            () => work({ personId, sessionId, attempts, approver: withCheck(approver, checked) }),
+            () => deps.disk?.noteRefused(),
+          ),
+        );
       if (request.entry !== "reader")
         return c.json(
-          await onFullDisk(() =>
+          await onFullDisk((operator) =>
             payForItems(
               { ...fiscal, disk: deps.disk },
               saleCfg,
@@ -692,7 +705,7 @@ export function mountBillPaymentsApi(
         `${id}/${request.submissionId}`,
         parseReaderId(body),
       );
-      const paid = await onFullDisk(() =>
+      const paid = await onFullDisk((operator) =>
         payForItems(
           reading.deps,
           saleCfg,

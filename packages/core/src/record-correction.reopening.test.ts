@@ -1074,4 +1074,118 @@ describe("what closing a reopened bill may file that no other correction may (A1
       await closeWith(bill, added.addition, added.takeOff(["-0.36", "-0.08"]));
     });
   });
+
+  describe("a set-menu dish leaving a reopened bill at an unchanged price", () => {
+    /** A Daily menu row of 14.00 at 10% and its dishes at 0.00: two Soups in one row, a Hake. */
+    async function daily() {
+      const row = (lineNo: number, name: string, quantity: string, gross: string) => ({
+        lineNo,
+        name,
+        descriptions: { "es-ES": name },
+        quantity,
+        unitPrice: gross,
+        vatRate: "10.00",
+        lineTotal: gross === "0.00" ? "0.00" : "12.73",
+        lineGross: gross,
+      });
+      return sell(
+        [
+          row(1, "Daily menu", "1", "14.00"),
+          row(2, "Soup", "2", "0.00"),
+          row(3, "Hake", "1", "0.00"),
+        ],
+        "14.00",
+        [["10.00", "12.73", "1.27"]],
+      );
+    }
+
+    /** A correction of `bill` naming the row at `index` at 0.00 for `quantity` of it. */
+    function atZero(
+      bill: { saleId: SaleId; ids: string[] },
+      index: number,
+      quantity: string,
+      extra: Partial<RecordSaleLine> = {},
+    ): Omit<RecordCorrectionInput, "authz"> {
+      return {
+        ...draft(bill, [], ["0.00", "0.00"]),
+        lines: [
+          {
+            lineNo: 1,
+            name: "Soup",
+            descriptions: { "es-ES": "Soup" },
+            quantity: `-${quantity}`,
+            unitPrice: "0.00",
+            vatRate: "10.00",
+            lineTotal: "0.00",
+            lineGross: "0.00",
+            correctsLineId: bill.ids[index]!,
+            ...extra,
+          },
+        ],
+      };
+    }
+
+    async function closeAsPlaced(billId: string, reopeningId: string) {
+      await close(reopeningId);
+      await suite.db
+        .update(workingOrders)
+        .set({ status: "placed" })
+        .where(eq(workingOrders.id, billId));
+    }
+
+    async function fileAndClose(
+      bill: { billId: string },
+      versionId: SaleId,
+      input: Omit<RecordCorrectionInput, "authz">,
+    ) {
+      const reopeningId = await reopen(bill.billId, versionId);
+      const filed = await withTransaction(suite.db, (tx) =>
+        recordCorrection(tx, backend, { ...input, authz: { reopeningId } }),
+      );
+      await closeAsPlaced(bill.billId, reopeningId);
+      return filed.saleId;
+    }
+
+    it("files a 0.00 line naming a row charged 0.00 as a substitution with the receipt's own figures", async () => {
+      const bill = await daily();
+      const soupLeft = atZero(bill, 1, "1");
+      expect(await refusedFromTill(soupLeft)).toMatchObject(INVALID);
+
+      expect(await filedAsReopening(bill, soupLeft)).toMatchObject({
+        correctsSaleId: bill.saleId,
+        restatesSaleId: bill.saleId,
+        total: 0,
+        vatBreakdown: [{ rate: "10.00", base: "0.00", tax: "0.00" }],
+        restatedTotal: 1400,
+        restatedVatBreakdown: [{ rate: "10.00", base: "12.73", tax: "1.27" }],
+      });
+    });
+
+    it("takes the rest of a 0.00 row in a later reopening, and no more than the row holds", async () => {
+      const bill = await daily();
+      const first = await fileAndClose(bill, bill.saleId, atZero(bill, 1, "1"));
+      const reopeningId = await reopen(bill.billId, brandSaleId(first));
+      const past = await withTransaction(suite.db, (tx) =>
+        recordCorrection(tx, backend, { ...atZero(bill, 1, "2"), authz: { reopeningId } }),
+      ).then(
+        () => undefined,
+        (caught: unknown) => caught,
+      );
+      expect(past).toMatchObject(INVALID);
+      await closeAsPlaced(bill.billId, reopeningId);
+
+      await fileAndClose(bill, brandSaleId(first), atZero(bill, 1, "1"));
+    });
+
+    it.each([
+      ["names the 14.00 Daily row, which was charged", 0, {}],
+      ["takes more than the Hake row's quantity", 2, { quantity: "-2" }],
+      ["is a deduction", 1, { advanceRole: "deduction" as const }],
+    ])("refuses a 0.00 line that %s", async (_name, index, extra) => {
+      const bill = await daily();
+      expect(await refusedAsReopening(bill, atZero(bill, index, "1", extra))).toMatchObject(
+        INVALID,
+      );
+    });
+  });
 });

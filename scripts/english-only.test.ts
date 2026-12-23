@@ -425,6 +425,7 @@ describe("kept files", () => {
       "apps/server/src/bill-payments-api.test.ts",
       "apps/server/src/bill-payments.test.ts",
       "apps/server/src/bill-refunds.card.test.ts",
+      "apps/server/src/bill-reopen-change.test.ts",
       "apps/server/src/bill-reopen-close-first.test.ts",
       "apps/server/src/bill-reopen-full-invoice-close.test.ts",
       "apps/server/src/boot.backup-recovery-pack.test.ts",

@@ -458,8 +458,8 @@ export interface IssuedInvoice {
  * issued under. A placed order's label can change
  * only in the update that moves it to settled or abandoned (`working_orders_enforce_transition`).
  * Refuses a copied bill still awaiting staff's answer, which the old box may already have invoiced.
- * A reopened bill a dish on this one came from, while it still charges that dish, closes first
- * ({@link closeReopenedSourcesFirst}), dated by the invoice's own clock.
+ * Every reopened bill `nextSource` finds for it closes first ({@link closeReopenedSourcesFirst}),
+ * dated by the invoice's own clock.
  */
 export async function issueUnpaidInvoice(
   tx: Transaction,

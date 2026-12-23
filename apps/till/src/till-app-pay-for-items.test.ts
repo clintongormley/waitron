@@ -1228,7 +1228,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
     expect(el.shadowRoot!.querySelector("till-cancel-credit-dialog")).toBeNull();
     await type(el, "tendered", "50");
     expect(text(inDialog(el, "[data-pay-own-bill]"))).toBe(
-      "This cancels the existing receipt and reopens the bill.",
+      "This corrects the existing receipt and reopens the bill.",
     );
     await press(el, "[data-pay-continue]");
     expect(payForItems).toHaveBeenCalledOnce();

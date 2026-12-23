@@ -2071,7 +2071,7 @@ després a **Cobra**. En el **Taulell**, indica quantes persones queden per paga
 inclòs.
 En un compte de taula imprés, **Dividix a parts iguals** i **Un import** et demanen que confirmes
 que vols reobrir el compte abans de portar-te al cobrament. Quan selecciones només uns quants plats
-en **Plats**, la revisió avisa que el pagament anul·la el tiquet o la factura completa impresos.
+en **Plats**, la revisió avisa que el pagament corregix el tiquet o la factura completa impresos.
 
 En **Cobra**, tria **Un import** i introduïx el que paga el client. Fes servir el mateix teclat quan
 el lector del **Taulell** cobra menys que el compte, o quan reobris en **Busca un compte o tiquet** un
@@ -2114,8 +2114,8 @@ Mentre la targeta del client encara està en curs, la caixa que l’ha cobrada m
 i el número del seu compte; no tornes a cobrar eixos plats.
 En un compte imprés, tria **Tot el compte** per a cobrar l’import tal com està imprés. Per a
 **Dividix a parts iguals** o **Un import**, primer confirma **Reobri el compte**. Quan cobres amb
-**Plats**, el compte es reobri en cobrar els plats seleccionats. Reobrir-lo anul·la el tiquet o la
-factura anteriors. Per a convertir el tiquet imprés en una factura completa, tria **Fes una factura
+**Plats**, el compte es reobri en cobrar els plats seleccionats. **Reobri el compte** anul·la el tiquet o
+la factura anteriors; si cobres amb **Plats**, es corregix. Per a convertir el tiquet imprés en una factura completa, tria **Fes una factura
 completa**.
 
 En una comanda de **Taulell** que ja s’ha enviat a la cuina i que encara no té tiquet, **Plats** posa
