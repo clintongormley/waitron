@@ -1053,32 +1053,18 @@ describe("working_orders state machine (enforce_transition)", () => {
     expect(engineErrorMessage(error)).toBe(TRANSITION_REFUSAL);
   });
 
-  it("a presented bill can record only the party it leaves on a move", async () => {
-    const from = await party();
-    const to = await party();
-    const id = await sentOrder("table_tab", from);
-    const move = (movedFromPartyId: string) =>
-      inTx((tx) =>
-        tx
-          .update(workingOrders)
-          .set({ partyId: to, movedFromPartyId })
-          .where(eq(workingOrders.id, id)),
-      );
-    const error = await captureError(() => move(to));
-    expect(engineErrorMessage(error)).toBe(TRANSITION_REFUSAL);
+  it("a presented bill cannot acquire a merge successor", async () => {
+    const id = await sentOrder("table_tab", await party());
     const target = await open();
     for (const change of [
       { mergedIntoBillId: target },
       { status: "abandoned", mergedIntoBillId: target },
-      { status: "settled", settledAt: now(), movedFromPartyId: from },
     ] as const) {
       const refusal = await captureError(() =>
         inTx((tx) => tx.update(workingOrders).set(change).where(eq(workingOrders.id, id))),
       );
       expect(engineErrorMessage(refusal)).toBe(TRANSITION_REFUSAL);
     }
-    await move(from);
-    expect(await rowOf(id)).toMatchObject({ partyId: to, movedFromPartyId: from });
   });
 
   it("a placed bill's identity columns change freely", async () => {

@@ -10,6 +10,7 @@ import {
   partyTableLabels,
   unpaidDepartures,
   workingOrderLines,
+  billDepartures,
   workingOrders,
 } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
@@ -594,6 +595,8 @@ async function moveBillOnce(
     result = { partyId, billId };
   }
 
+  if (source !== null && result.billId === billId && result.partyId !== source.id)
+    await tx.insert(billDepartures).values({ billId, partyId: source.id });
   await refreshSharedWarnings(
     tx,
     cfg,
@@ -634,6 +637,7 @@ export async function moveSettledBillToCounter(
   const before = await workStillToCome(tx, await readSentWork(tx, billId));
   await inheritKitchenNote(tx, cfg, from, { workingOrderId: billId }, "copy");
   await leaveParty(tx, billId, "refuse");
+  await tx.insert(billDepartures).values({ billId, partyId: bill.partyId });
   const source = await readSourceParty(tx, from.partyId);
   await VENUE_SERVICE.moveBillAllergies(
     tx,

@@ -1,5 +1,12 @@
 import { and, asc, eq, inArray, isNotNull, ne } from "drizzle-orm";
-import { diningTables, nowIso, parties, partyTables, workingOrders } from "@waitron/db";
+import {
+  billDepartures,
+  diningTables,
+  nowIso,
+  parties,
+  partyTables,
+  workingOrders,
+} from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { AppError, MAX_GUEST_COUNT } from "@waitron/shared";
 import {
@@ -444,6 +451,7 @@ export async function splitTable(
   });
   await inheritKitchenNote(tx, cfg, { partyId }, { partyId: newParty }, "copy");
   for (const { billId } of leaving) {
+    await tx.insert(billDepartures).values({ billId, partyId });
     await takeIntoParty(tx, cfg, billId, newParty, table!.zoneId);
     await VENUE_SERVICE.allocateBillNumber(tx, billId, newParty);
   }

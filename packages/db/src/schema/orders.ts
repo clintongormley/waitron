@@ -124,7 +124,6 @@ export const workingOrders = table(
     receiptLocale: label("receipt_locale"),
     // The seated party this bill belongs to; a counter order has none.
     partyId: id("party_id"),
-    movedFromPartyId: id("moved_from_party_id"),
     mergedIntoBillId: id("merged_into_bill_id"),
     allergyAnswer: enumType(["none", "allergies"])("allergy_answer"),
     allergyAnsweredBy: id("allergy_answered_by"),
@@ -186,11 +185,6 @@ export const workingOrders = table(
       name: "working_orders_party_fk",
     }),
     index("working_orders_party_idx").on(t.partyId),
-    foreignKey({
-      columns: [t.movedFromPartyId],
-      foreignColumns: [parties.id],
-      name: "working_orders_moved_from_party_fk",
-    }),
     foreignKey({
       columns: [t.mergedIntoBillId],
       foreignColumns: [t.id],
@@ -255,6 +249,20 @@ export const workingOrders = table(
       sql`(${t.status} = 'settled') = (${t.settledAt} is not null)`,
     ),
   ],
+);
+
+export const billDepartures = table(
+  "bill_departures",
+  {
+    number: count("number").primaryKey(),
+    billId: id("bill_id")
+      .notNull()
+      .references(() => workingOrders.id),
+    partyId: id("party_id")
+      .notNull()
+      .references(() => parties.id),
+  },
+  (t) => [index("bill_departures_party_idx").on(t.partyId, t.number)],
 );
 
 export const billOrderedPeriods = table(

@@ -1005,7 +1005,6 @@ BEGIN
         AND new.invoice_delivery IS old.invoice_delivery
         AND new.receipt_locale IS old.receipt_locale
         AND new.merged_into_bill_id IS old.merged_into_bill_id
-        AND new.moved_from_party_id IS old.moved_from_party_id
         AND new.items_paid_from IS old.items_paid_from
         AND new.set_menus_exact IS old.set_menus_exact
         AND new.reopened_from IS old.reopened_from
@@ -1026,9 +1025,6 @@ BEGIN
         AND new.collected_at IS old.collected_at
         AND new.dining IS old.dining
         AND new.merged_into_bill_id IS old.merged_into_bill_id
-        AND (new.moved_from_party_id IS old.moved_from_party_id
-          OR (old.party_id IS NOT NULL AND new.party_id IS NOT old.party_id
-            AND new.moved_from_party_id IS old.party_id))
         AND new.items_paid_from IS old.items_paid_from
         AND new.set_menus_exact IS old.set_menus_exact
         AND new.reopened_from IS old.reopened_from
@@ -1093,7 +1089,6 @@ BEGIN
         AND new.department_id IS old.department_id
         AND new.service_mode IS old.service_mode
         AND new.merged_into_bill_id IS old.merged_into_bill_id
-        AND new.moved_from_party_id IS old.moved_from_party_id
         AND new.items_paid_from IS old.items_paid_from
         AND new.set_menus_exact IS old.set_menus_exact
         AND new.reopened_from IS old.reopened_from)
@@ -1131,7 +1126,6 @@ BEGIN
         AND new.invoice_delivery IS old.invoice_delivery
         AND new.receipt_locale IS old.receipt_locale
         AND new.merged_into_bill_id IS old.merged_into_bill_id
-        AND new.moved_from_party_id IS old.moved_from_party_id
         AND new.items_paid_from IS old.items_paid_from
         AND new.set_menus_exact IS old.set_menus_exact
         AND new.reopened_from IS old.reopened_from
@@ -1194,7 +1188,6 @@ BEGIN
         AND new.invoice_delivery IS old.invoice_delivery
         AND new.receipt_locale IS old.receipt_locale
         AND new.merged_into_bill_id IS old.merged_into_bill_id
-        AND new.moved_from_party_id IS old.moved_from_party_id
         AND new.items_paid_from IS old.items_paid_from
         AND new.set_menus_exact IS old.set_menus_exact
         AND new.reopened_from IS old.reopened_from
@@ -1226,7 +1219,6 @@ BEGIN
         AND new.invoice_delivery IS old.invoice_delivery
         AND new.receipt_locale IS old.receipt_locale
         AND new.merged_into_bill_id IS old.merged_into_bill_id
-        AND new.moved_from_party_id IS old.moved_from_party_id
         AND new.items_paid_from IS old.items_paid_from
         AND new.set_menus_exact IS old.set_menus_exact
         AND new.reopened_from IS old.reopened_from
@@ -1266,7 +1258,6 @@ BEGIN
         AND new.invoice_delivery IS old.invoice_delivery
         AND new.receipt_locale IS old.receipt_locale
         AND new.merged_into_bill_id IS old.merged_into_bill_id
-        AND new.moved_from_party_id IS old.moved_from_party_id
         AND new.items_paid_from IS old.items_paid_from
         AND new.set_menus_exact IS old.set_menus_exact
         AND new.reopened_from IS old.reopened_from
@@ -1305,7 +1296,6 @@ BEGIN
         AND new.invoice_delivery IS old.invoice_delivery
         AND new.receipt_locale IS old.receipt_locale
         AND new.merged_into_bill_id IS old.merged_into_bill_id
-        AND new.moved_from_party_id IS old.moved_from_party_id
         AND new.items_paid_from IS old.items_paid_from
         AND new.set_menus_exact IS old.set_menus_exact
         AND new.reopened_from IS old.reopened_from
@@ -1348,7 +1338,6 @@ BEGIN
         AND new.invoice_delivery IS old.invoice_delivery
         AND new.receipt_locale IS old.receipt_locale
         AND new.merged_into_bill_id IS old.merged_into_bill_id
-        AND new.moved_from_party_id IS old.moved_from_party_id
         AND new.items_paid_from IS old.items_paid_from
         AND new.set_menus_exact IS old.set_menus_exact
         AND new.reopened_from IS old.reopened_from

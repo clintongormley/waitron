@@ -517,6 +517,20 @@ describe("what a move refuses, changing nothing", () => {
     },
   );
 
+  it("returns a presented bill from the counter to a table and keeps both departures", async () => {
+    const p = await twoParties("Table return");
+    const id = p.second;
+    await placeByHand(v, id);
+    await move(id, { counter: { zoneId: v.counter.zoneId } });
+    expect((await billRow(v, id)).partyId).toBeNull();
+    await move(id, { tableId: p.lewisTable });
+    expect((await billRow(v, id)).partyId).toBe(p.lewis.partyId);
+    await move(id, { tableId: p.annaTable });
+    expect(
+      v.db.all(sql`select party_id from bill_departures where bill_id = ${id} order by number`),
+    ).toEqual([{ party_id: p.anna.partyId }, { party_id: p.lewis.partyId }]);
+  });
+
   it("refuses a table the bill's own party holds", async () => {
     const p = await twoParties("Table own");
 

@@ -12,7 +12,7 @@ import {
   withTransaction,
   type Database,
 } from "@waitron/db";
-import { seedPerson, seedZone } from "@waitron/db/testing/seed.js";
+import { seedNode, seedWorkingOrder, seedPerson, seedZone } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { tableCodes, openVisit, verifyVisit, resolveVisit } from "./guest-visit.js";
 import { closePartyTables } from "./party-close.js";
@@ -94,6 +94,7 @@ it("binds a seated scan to one phone and party for twelve hours despite code rep
     openedAt: now,
     phoneId: first.phoneId,
     joinCount: 1,
+    departureNumber: 0,
   });
   expect(await check(first.pass, end)).toEqual({ status: 410, error: "visit.ended" });
   for (const bad of [
@@ -110,6 +111,24 @@ it("binds a seated scan to one phone and party for twelve hours despite code rep
     status: 410,
     error: "visit.ended",
   });
+});
+
+it("signs the last departure at the scan even when the clock stands still", async () => {
+  const db = suite.db;
+  const code = (await print(db)).get("inside")!;
+  const openedBy = await seedPerson(db);
+  await db.insert(parties).values({ id: "group", openedBy });
+  const bill = await seedWorkingOrder(db, { nodeId: await seedNode(db) });
+  const scan = async () => {
+    const visit = await openVisit(db, ring, code, now);
+    if ("error" in visit) throw new Error(visit.error);
+    return visit.pass;
+  };
+  const first = await scan();
+  await db.run(sql`insert into bill_departures (bill_id, party_id) values (${bill.id}, 'group')`);
+  const second = await scan();
+  expect(await verifyVisit(db, ring, first, now)).toMatchObject({ departureNumber: 0 });
+  expect(await verifyVisit(db, ring, second, now)).toMatchObject({ departureNumber: 1 });
 });
 
 it("refuses a pass before any codes have been made", async () => {

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "5e8bbec3-7a25-45af-95c1-db535f27877b",
+  "id": "97b14bd1-8cab-4536-b964-7d9a5d1959b8",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -438,6 +438,73 @@
           "value": "\"invoice_series\".\"code\" <> ''"
         }
       }
+    },
+    "bill_departures": {
+      "name": "bill_departures",
+      "columns": {
+        "number": {
+          "name": "number",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "bill_id": {
+          "name": "bill_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "party_id": {
+          "name": "party_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "bill_departures_party_idx": {
+          "name": "bill_departures_party_idx",
+          "columns": [
+            "party_id",
+            "number"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "bill_departures_bill_id_working_orders_id_fk": {
+          "name": "bill_departures_bill_id_working_orders_id_fk",
+          "tableFrom": "bill_departures",
+          "tableTo": "working_orders",
+          "columnsFrom": [
+            "bill_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "bill_departures_party_id_parties_id_fk": {
+          "name": "bill_departures_party_id_parties_id_fk",
+          "tableFrom": "bill_departures",
+          "tableTo": "parties",
+          "columnsFrom": [
+            "party_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
     },
     "bill_ordered_periods": {
       "name": "bill_ordered_periods",
@@ -1492,13 +1559,6 @@
           "notNull": false,
           "autoincrement": false
         },
-        "moved_from_party_id": {
-          "name": "moved_from_party_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "merged_into_bill_id": {
           "name": "merged_into_bill_id",
           "type": "text",
@@ -1743,19 +1803,6 @@
           "tableTo": "parties",
           "columnsFrom": [
             "party_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "working_orders_moved_from_party_fk": {
-          "name": "working_orders_moved_from_party_fk",
-          "tableFrom": "working_orders",
-          "tableTo": "parties",
-          "columnsFrom": [
-            "moved_from_party_id"
           ],
           "columnsTo": [
             "id"

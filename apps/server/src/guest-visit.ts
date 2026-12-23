@@ -46,6 +46,7 @@ interface Visit {
   phoneId: string;
   openedAt: number;
   joinCount: number;
+  departureNumber: number;
 }
 
 function signature(saved: Record<string, string>, body: string) {
@@ -60,6 +61,7 @@ export async function openVisit(tx: Transaction, ring: KeyRing, code: string, no
       tableId: diningTables.id,
       partyId: partyTables.partyId,
       joinCount: diningTables.joinCount,
+      departureNumber: sql<number>`(select coalesce(max(number), 0) from bill_departures)`,
     })
     .from(diningTables)
     .leftJoin(

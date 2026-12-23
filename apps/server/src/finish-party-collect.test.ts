@@ -293,6 +293,9 @@ describe("finishing a table by sending the food still to come to the counter", (
       revision: before.bills[0]!.revision,
       label: before.bills[0]!.label,
     });
+    expect(
+      venue.db.all(sql`select party_id from bill_departures where bill_id = ${after.bills[0]!.id}`),
+    ).toEqual([{ party_id: t.partyId }]);
     expect(after.adjustments).toEqual(before.adjustments);
     expect(after.cancellations).toEqual(before.cancellations);
     expect(after.sales).toEqual(before.sales);
