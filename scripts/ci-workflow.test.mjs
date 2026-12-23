@@ -9041,6 +9041,21 @@ describe("staff guide checks", () => {
       );
   });
 
+  it("deploy prose preserves image and guide checks", () => {
+    const readme = "deploy/README.md";
+    const prose = selection([readme]);
+    expect(prose.outputs.code).toBe("false");
+    expect(prose.enabled("image")).toBe(true);
+    const guides = selection([readme, page]);
+    expect(guides.enabled("test-guides")).toBe(true);
+    expect(guides.enabled("image")).toBe(true);
+    const mixed = selection([readme, page, "apps/server/src/boot.ts"]);
+    expect(mixed.outputs).toMatchObject({ scope: "packages", packages: "@waitron/server" });
+    expect(mixed.enabled("image")).toBe(true);
+    for (const id of ["test-guides", "test-till", "test-bookings", "mutation-shared"])
+      expect(mixed.enabled(id), id).toBe(false);
+  });
+
   it("runs guide suites and server typechecking without broad jobs for guide tests", () => {
     const { outputs, enabled } = selection([page, test, "docs/backlog.md"]);
     expect(outputs).toMatchObject({

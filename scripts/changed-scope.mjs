@@ -5,22 +5,27 @@ import { readFileSync } from "node:fs";
 // (`isInertPath` and `classify`), and which gated jobs a resolved scope gives work to (`SCOPE_GATES`
 // and `gateOutputs`).
 //
-// The rule is an ALLOWLIST OF PATHS, never a file extension: a package-nested README can be a test
+// Outside the root and docs/, use explicit paths. A package README can be a test
 // fixture whose bytes a test asserts against, so treating it as inert by its extension would let an
 // edit to it skip the very test whose purpose is to catch that edit.
 
-/**
- * Root directories and root files that no `code`-gated job reads — the typecheck, test, build and
- * mutation jobs the documentation route skips.
- *
- * NOT "no gate at all": `format:check` and `lint` read some of these, but CI runs both on EVERY push,
- * ungated. Only the LOCAL pre-push documentation route skips lint.
- *
- * ROOT-ONLY. The same names inside a package stay code — the conservative route, since the
- * classifier cannot read a package's config to prove it inert.
- */
+// These paths skip package jobs. CI still checks formatting and lint, while the
+// documentation route in pre-push skips lint. Match folders by prefix and files exactly.
 const INERT_ROOT_PREFIXES = [".claude/rules/", ".codex/", ".vscode/", ".impeccable/"];
-const INERT_ROOT_FILES = [".gitignore", ".editorconfig"];
+const INERT_FILES = [
+  ".gitignore",
+  ".editorconfig",
+  "bench/box-installer/README.md",
+  "bench/real-upgrade/README.md",
+  "deploy/README.md",
+  "deploy/tunnel/README.md",
+  "deploy/third-party/README.md",
+  "deploy/third-party/iosevka/README.md",
+  "deploy/third-party/iosevka/LICENSE.md",
+  "deploy/third-party/noto-sans/README.md",
+  "deploy/third-party/noto-sans-mono/README.md",
+  "deploy/third-party/unicode-cldr/README.md",
+];
 
 /**
  * The repository's own machinery. Code — a wrong classifier breaks every gating decision — but it
@@ -249,7 +254,7 @@ export function isImageInputPath(path) {
 export function isInertPath(path) {
   if (path.startsWith("docs/")) return true;
   if (INERT_ROOT_PREFIXES.some((prefix) => path.startsWith(prefix))) return true;
-  if (INERT_ROOT_FILES.includes(path)) return true;
+  if (INERT_FILES.includes(path)) return true;
   // No slash means repository root.
   if (path.endsWith(".md") && !path.includes("/")) return true;
   return false;
