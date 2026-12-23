@@ -34,7 +34,7 @@ const THREE: InvoiceCustomerSearchDto = {
 class InvoiceCustomerLeaveTest extends LitElement {
   readonly leave = new LeaveController(this);
   api = {
-    findInvoiceCustomer: vi.fn(async () => THREE),
+    findCustomers: vi.fn(async () => ({ customers: [THREE] })),
     downloadInvoiceCustomerData: vi.fn(async () => ({
       blob: new Blob(["zip"]),
       fileName: "invoice-customer-12345678Z.zip",
@@ -161,27 +161,17 @@ it("disconnect closes the dialog and clears the typed number, and a reopened dia
   expect(app.leave.coordinator.isDirty()).toBe(true);
 });
 
-it("tracks document kind and issuer after a successful search, and restores them on discard", async () => {
+it("tracks edits after a successful document search and discards them", async () => {
   const { app, form } = await fixture();
-  async function choose(field: string, value: string) {
-    form
-      .shadowRoot!.querySelector(`[name=${field}]`)!
-      .dispatchEvent(
-        new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
-      );
-    await form.updateComplete;
-  }
-  await choose("identifierType", "passport");
-  await choose("identifierCountryCode", "FR");
   await edit(form, "P123");
   form.shadowRoot!.querySelector<HTMLElement>("[data-test=find]")!.click();
   await expect.poll(() => form.shadowRoot!.querySelector("[data-test=count]")).not.toBeNull();
   expect(app.leave.coordinator.isDirty()).toBe(false);
-  await choose("identifierCountryCode", "GB");
+  await edit(form, "guest@example.org");
   expect(app.leave.coordinator.isDirty()).toBe(true);
-  await choose("identifierCountryCode", "FR");
+  await edit(form, "P123");
   expect(app.leave.coordinator.isDirty()).toBe(false);
-  await choose("identifierType", "other-document");
+  await edit(form, "P-123");
   expect(app.leave.coordinator.isDirty()).toBe(true);
   pressClose(form);
   const q = await warning(app);

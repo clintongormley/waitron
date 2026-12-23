@@ -138,6 +138,11 @@ const lookup = (
   });
 
 describe("the invoice customer search", () => {
+  it("no longer searches through a GET query", async () => {
+    expect((await ask(withTaxId(SEARCH, "12345678Z"), fixture.venue.adminDashboard)).status).toBe(
+      404,
+    );
+  });
   it("finds an administrator Jordi's three invoices however the number is typed", async () => {
     const response = await lookup("es 12345678z");
     expect(response.status).toBe(200);

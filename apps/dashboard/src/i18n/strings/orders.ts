@@ -166,29 +166,22 @@ export const catalanOrders = {
   "orders.refused.table": "El nom de la taula té més de 100 caràcters.",
   "orders.refused.search": "La cerca té més de 100 caràcters.",
   "invoice_customer.heading": "Cerca un client",
-  "invoice_customer.identifier_type": "Tipus d’identificador",
-  "invoice_customer.identifier_country": "País emissor",
-  "invoice_customer.document_number": "Número de document",
-  "invoice_customer.document_number_invalid":
-    "Introdueix el número tal com figura al document, amb un màxim de 20 caràcters.",
-  "invoice_customer.document_type_invalid":
-    "Tria un document vàlid per al país emissor. Espanya admet el passaport.",
-  "invoice_customer.document_country_required": "Tria el país que ha emès el document.",
   "invoice_customer.identifier.tax-number": "NIF espanyol",
   "invoice_customer.identifier.vat-number": "Número d’IVA",
   "invoice_customer.identifier.passport": "Passaport",
   "invoice_customer.identifier.residence-country-id": "Document d’identitat del país de residència",
   "invoice_customer.identifier.residence-certificate": "Certificat de residència",
   "invoice_customer.identifier.other-document": "Altre document",
-  "invoice_customer.tax_id": "NIF, NIE o CIF del client",
-  "invoice_customer.tax_id_hint": "p. ex., ES12345678Z",
-  "invoice_customer.tax_id_invalid": "Introdueix un identificador fiscal espanyol vàlid.",
+  "invoice_customer.tax_id": "NIF, número de document o correu electrònic",
+  "invoice_customer.tax_id_hint": "Número o adreça complets",
+  "invoice_customer.none": "No s’han trobat clients.",
+  "invoice_customer.count": "{count} factures completes",
+  "invoice_customer.count_one": "1 factura completa",
+  "invoice_customer.payments": "{count} pagaments en línia",
+  "invoice_customer.payments_one": "1 pagament en línia",
+  "invoice_customer.more": "Mostra més",
+  "invoice_customer.sent": "Enviat",
   "invoice_customer.find": "Cerca",
-  "invoice_customer.none_document":
-    "Cap factura completa no coincideix amb el tipus de document, el país emissor i el número exactes.",
-  "invoice_customer.none": "Cap factura completa no porta aquest NIF.",
-  "invoice_customer.count": "{count} factures completes inclouen aquest identificador.",
-  "invoice_customer.count_one": "1 factura completa inclou aquest identificador.",
   "invoice_customer.col.invoice": "Factura",
   "invoice_customer.col.issued": "Emissió",
   "invoice_customer.col.name": "Nom a la factura",
@@ -199,7 +192,7 @@ export const catalanOrders = {
   "invoice_customer.vanished":
     "El servidor ha mostrat aquestes factures fa un moment i ara no en troba cap. És un error de Waitron.",
   "invoice_customer.read_only":
-    "La cerca de clients per NIF no està disponible en aquesta còpia de només lectura del servidor.",
+    "La cerca de clients no està disponible en aquesta còpia de només lectura del servidor.",
   "hours.back": "Enrere",
   "receipts.invalid_email": "Introdueix una adreça com ara nom@example.com.",
   "reports.custom_dates": "Des de / Fins a",
@@ -233,23 +226,14 @@ export const valencianOrders = {
   "orders.refused.table": "El nom de la taula té més de 100 caràcters.",
   "orders.refused.search": "La busca té més de 100 caràcters.",
   "invoice_customer.heading": "Busca un client",
-  "invoice_customer.document_number_invalid":
-    "Introduïx el número tal com figura en el document, amb un màxim de 20 caràcters.",
-  "invoice_customer.document_country_required": "Tria el país que ha emés el document.",
-  "invoice_customer.tax_id_invalid": "Introduïx un identificador fiscal espanyol vàlid.",
   "invoice_customer.find": "Busca",
-  "invoice_customer.none_document":
-    "Cap factura completa coincidix amb el tipus de document, el país emissor i el número exactes.",
-  "invoice_customer.none": "Cap factura completa porta este NIF.",
-  "invoice_customer.count": "{count} factures completes inclouen este identificador.",
-  "invoice_customer.count_one": "1 factura completa inclou este identificador.",
   "invoice_customer.col.name": "Nom en la factura",
   "invoice_customer.not_permitted":
     "Este compte ja no té permís per a buscar ni descarregar les dades del client. Iniciar la sessió com a administrador tanca la sessió actual.",
   "invoice_customer.vanished":
     "El servidor ha mostrat estes factures fa un moment i ara no en troba cap. És un error de Waitron.",
   "invoice_customer.read_only":
-    "La busca de clients per NIF no està disponible en esta còpia de només lectura del servidor.",
+    "La busca de clients no està disponible en esta còpia de només lectura del servidor.",
   "receipts.invalid_email": "Introduïx una adreça com ara nom@example.com.",
   "reports.this_business_day": "Esta jornada",
 } satisfies Partial<Record<keyof typeof catalanOrders, string>>;

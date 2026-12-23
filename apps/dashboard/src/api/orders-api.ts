@@ -255,15 +255,6 @@ export class OrdersApi extends ReportingApi {
   findCustomers(input: string): Promise<CustomerSearchDto> {
     return this.#request("/management-api/invoice-customers/personal-data", "POST", input);
   }
-  findInvoiceCustomer(
-    taxId: string,
-    identity?: Pick<RecipientIdentifier, "identifierType" | "identifierCountryCode">,
-  ): Promise<InvoiceCustomerSearchDto> {
-    return this.#request<InvoiceCustomerSearchDto>(
-      `/management-api/invoice-customers/personal-data?taxId=${encodeURIComponent(taxId)}${identity === undefined ? "" : `&identifierType=${encodeURIComponent(identity.identifierType ?? "")}&identifierCountryCode=${encodeURIComponent(identity.identifierCountryCode ?? "")}`}`,
-      "GET",
-    );
-  }
   downloadInvoiceCustomerData(
     taxId: string,
     identity?: Pick<RecipientIdentifier, "identifierType" | "identifierCountryCode">,

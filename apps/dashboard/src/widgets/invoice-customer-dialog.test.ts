@@ -62,7 +62,10 @@ async function mountDialog(
   expect(load, "invoice customer dialog exists").toBeTypeOf("function");
   await load!();
   const api = {
-    findInvoiceCustomer: vi.fn(find),
+    findCustomers: vi.fn(async (value: string) => {
+      const result = await find(value);
+      return { customers: result.invoices.length ? [result] : [] };
+    }),
     downloadInvoiceCustomerData: vi.fn(download),
   } as unknown as DashboardApi;
   const mounted = await mountWidget<InvoiceCustomerDialog>(
@@ -73,7 +76,7 @@ async function mountDialog(
   await mounted.el.updateComplete;
   return {
     ...mounted,
-    find: vi.mocked(api.findInvoiceCustomer),
+    find: vi.mocked(api.findCustomers),
     download: vi.mocked(api.downloadInvoiceCustomerData),
   };
 }
@@ -223,13 +226,11 @@ describe.each([
     ).toEqual(["none", "off", "false"]);
   });
 
-  it("shows the number before the identifier type", async () => {
+  it("has just one search field", async () => {
     const { el } = await mount(async () => THREE);
+    await expect.poll(() => taxField(el).shadowRoot!.activeElement?.tagName).toBe("INPUT");
     const fields = el.shadowRoot!.querySelectorAll(".fields [name]");
-    expect(Array.from(fields, (field) => field.getAttribute("name"))).toEqual([
-      "taxId",
-      "identifierType",
-    ]);
+    expect(Array.from(fields, (field) => field.getAttribute("name"))).toEqual(["taxId"]);
   });
 
   it("keeps Find quiet and disabled while the field is empty, and primary once it has text", async () => {
@@ -238,14 +239,14 @@ describe.each([
     expect(findButton(el).variant).toBe("secondary");
     expect(findButton(el).textContent!.trim()).toBe(words["invoice_customer.find"]);
     expect(taxField(el).label).toBe(words["invoice_customer.tax_id"]);
-    expect(taxField(el).hint).toBe(words["invoice_customer.tax_id_hint"]);
+    expect(taxField(el).placeholder).toBe(words["invoice_customer.tax_id_hint"]);
     expect(taxField(el).required).toBe(true);
     await type(el, "12345678Z");
     expect(findButton(el).disabled).toBe(false);
     expect(findButton(el).variant).toBe("primary");
   });
 
-  it.each(["ES", "es", " "])(
+  it.each(["", " "])(
     "says nothing and keeps Find quiet while the field holds only %j",
     async (typed) => {
       const { el } = await mount(async () => THREE);
@@ -257,15 +258,15 @@ describe.each([
     },
   );
 
-  it("marks a bad check digit only once Find is pressed, sends nothing, and clears the mark once fixed", async () => {
+  it("marks a malformed email only once Find is pressed, sends nothing, and clears the mark once fixed", async () => {
     const { el, find } = await mount(async () => THREE);
-    await type(el, "B12345678");
+    await type(el, "alex@");
     expect(taxField(el).error).toBe("");
     expect(await bottomLine(el)).toBeNull();
     expect(findButton(el).disabled).toBe(false);
     expect(findButton(el).variant).toBe("primary");
     await press(el);
-    expect(taxField(el).error).toBe(words["invoice_customer.tax_id_invalid"]);
+    expect(taxField(el).error).toBe(words["receipts.invalid_email"]);
     expect(await bottomLine(el)).toBeNull();
     expect(find).not.toHaveBeenCalled();
     await expect.poll(() => taxField(el).shadowRoot!.activeElement?.tagName).toBe("INPUT");
@@ -276,8 +277,8 @@ describe.each([
     expect(await bottomLine(el)).toBeNull();
     expect(findButton(el).disabled).toBe(false);
     expect(findButton(el).variant).toBe("primary");
-    await type(el, "1234/");
-    expect(taxField(el).error).toBe(words["invoice_customer.tax_id_invalid"]);
+    await type(el, "alex@");
+    expect(taxField(el).error).toBe(words["receipts.invalid_email"]);
     expect(findButton(el).disabled).toBe(true);
   });
 
@@ -359,7 +360,7 @@ describe.each([
     }
     const download = el.shadowRoot!.querySelector<WtButton>("[data-test=download]");
     expect(download?.textContent?.trim()).toBe(words["person.download_data"]);
-    expect(download?.variant).toBe("primary");
+    expect(download?.variant).toBe("secondary");
   });
 
   it("counts one invoice with the singular words", async () => {
@@ -399,9 +400,9 @@ describe.each([
     expect(el.shadowRoot!.querySelector("wt-data-table")).toBeNull();
   });
 
-  it("shows the server's refusal of the tax number under the field", async () => {
+  it("shows the server's refusal of the email under the field", async () => {
     const { el } = await mount(() =>
-      Promise.reject({ code: "management.request_invalid", params: { field: "taxId" } }),
+      Promise.reject({ code: "management.request_invalid", params: { field: "email" } }),
     );
     await type(el, "12345678Z");
     const button = findButton(el);
@@ -409,7 +410,7 @@ describe.each([
     button.shadowRoot!.querySelector("button")!.focus();
     expect(el.shadowRoot!.activeElement).toBe(button);
     await press(el);
-    await expect.poll(() => taxField(el).error).toBe(words["invoice_customer.tax_id_invalid"]);
+    await expect.poll(() => taxField(el).error).toBe(words["receipts.invalid_email"]);
     const field = taxField(el);
     await expect
       .poll(() => field.shadowRoot!.activeElement)
@@ -418,7 +419,7 @@ describe.each([
     expect(findButton(el).disabled).toBe(false);
   });
 
-  it("downloads the number exactly as Find sent it, and saves it under the server's name", async () => {
+  it("downloads the stored number returned by Find, and saves it under the server's name", async () => {
     const saving = spyOnSaving();
     const answer = pending<DownloadedFile>();
     const { el, find, download } = await mount(
@@ -429,7 +430,7 @@ describe.each([
     expect(preparing(el)).toBeNull();
     await pressDownload(el);
     expect(find).toHaveBeenCalledExactlyOnceWith("es 12345678z");
-    expect(download).toHaveBeenCalledExactlyOnceWith("es 12345678z");
+    expect(download).toHaveBeenCalledExactlyOnceWith("12345678Z");
     expect(downloadButton(el)!.disabled).toBe(true);
     expect(preparing(el)?.textContent?.trim()).toBe(words["invoice_customer.preparing"]);
     await pressDownload(el);
@@ -703,15 +704,15 @@ describe.each([
 
   it("forgets the first press when the dialog is closed and reopened", async () => {
     const { el } = await mount(async () => THREE);
-    await type(el, "12/34");
+    await type(el, "alex@");
     await press(el);
-    expect(taxField(el).error).toBe(words["invoice_customer.tax_id_invalid"]);
+    expect(taxField(el).error).toBe(words["receipts.invalid_email"]);
     el.open = false;
     await el.updateComplete;
     el.open = true;
     await el.updateComplete;
     expect(taxField(el).value).toBe("");
-    await type(el, "12/34");
+    await type(el, "alex@");
     expect(taxField(el).error).toBe("");
     expect(await bottomLine(el)).toBeNull();
     expect(findButton(el).disabled).toBe(false);
