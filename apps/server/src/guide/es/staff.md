@@ -224,7 +224,7 @@ resultados para un fragmento, solo verás el aviso. Con el correo completo, puls
 **Mostrar más resultados** para ver los siguientes 50 resultados.
 
 Dos personas pueden compartir un correo electrónico. Contrasta cada resultado con la solicitud.
-En las facturas, comprueba también el tipo de documento, el país emisor y el nombre. Pulsa
+En las facturas, comprueba también el tipo y el número de documento, el país emisor y el nombre. Pulsa
 **Descargar sus datos** en cada grupo que corresponda al cliente.
 
 Cada ZIP incluye solo ese grupo, también las filas que aparecen al pulsar **Mostrar más**.

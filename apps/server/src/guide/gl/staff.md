@@ -117,7 +117,7 @@ resultados para un fragmento, só verás o aviso. Co correo completo, preme
 **Amosa máis resultados** para ver os seguintes 50 resultados.
 
 Dúas persoas poden compartir un enderezo de correo. Contrasta cada resultado coa solicitude.
-Nas facturas, comproba tamén o tipo de documento, o país emisor e o nome. Preme
+Nas facturas, comproba tamén o tipo e o número de documento, o país emisor e o nome. Preme
 **Descarga os seus datos** en cada grupo que lle corresponda ao cliente.
 
 Cada ZIP inclúe só ese grupo, tamén as filas que aparecen ao premer **Amosa máis**.

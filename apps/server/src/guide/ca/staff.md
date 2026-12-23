@@ -218,7 +218,7 @@ resultats per a un fragment, només veuràs l’avís. Amb el correu complet, pr
 **Mostra més resultats** per veure els 50 resultats següents.
 
 Dues persones poden compartir una adreça electrònica. Contrasta cada resultat amb la sol·licitud.
-A les factures, comprova també el tipus de document, el país emissor i el nom. Prem
+A les factures, comprova també el tipus i el número de document, el país emissor i el nom. Prem
 **Descarrega les seves dades** a cada grup que correspongui al client.
 
 Cada ZIP inclou només aquell grup, també les files que apareixen quan prems **Mostra més**.

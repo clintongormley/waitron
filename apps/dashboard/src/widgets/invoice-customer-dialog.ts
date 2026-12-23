@@ -480,17 +480,11 @@ export class InvoiceCustomerDialog extends LitElement {
           [row.email, delivery(row)].filter(Boolean).join(" · "),
         ]),
       );
-      const repeated = result.customers.some(
-        (other) =>
-          other !== found &&
-          other.identifierType === identifierType &&
-          other.identifierCountryCode === identifierCountryCode,
-      );
       const label = found.invoices.length
         ? [
             t(`invoice_customer.identifier.${identifierType ?? "tax-number"}`),
             identifierCountryCode && documentCountryNameFor(identifierCountryCode, currentLocale()),
-            repeated && found.taxId,
+            found.taxId,
           ]
             .filter(Boolean)
             .join(" · ")

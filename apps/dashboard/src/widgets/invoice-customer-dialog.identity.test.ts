@@ -164,6 +164,7 @@ it("shows the original recipient and delivery outcome on the matching invoice on
   await edit(el, "taxId", "guest");
   await press(el);
   await expect.poll(() => el.shadowRoot!.querySelector("wt-data-table")).toBeTruthy();
+  expect(el.shadowRoot!.querySelector("h3")!.textContent).toContain("Spanish tax ID · 12345678Z");
   const table = el.shadowRoot!.querySelector("wt-data-table")!;
   await table.updateComplete;
   const rows = [...table.shadowRoot!.querySelectorAll("tr[data-row-key]")];

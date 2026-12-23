@@ -218,12 +218,12 @@ resultats per a un fragment, només veuràs l’avís. Amb el correu complet, pr
 **Mostra més resultats** per a veure els 50 resultats següents.
 
 Dos persones poden compartir una adreça electrònica. Contrasta cada resultat amb la sol·licitud.
-A les factures, comprova també el tipus de document, el país emissor i el nom. Prem
+En les factures, comprova també el tipus i el número de document, el país emissor i el nom. Prem
 **Descarrega les seues dades** a cada grup que corresponga al client.
 
 Cada ZIP inclou només aquell grup, també les files que apareixen quan prems **Mostra més**.
-Obri `README.txt` per veure la llista de fitxers. A `customer.json` trobaràs les dades de
-comandes per arreplegar, pagaments en línia o enviaments per correu electrònic. Per a les factures
+Obri `README.txt` per a veure la llista de fitxers. A `customer.json` trobaràs les dades de
+comandes per recollir, pagaments en línia o enviaments per correu electrònic. Per a les factures
 completes, consulta `invoices.json` i el PDF de cada factura.
 
 Si tens accés a **Factures**, pots obrir una factura en una altra pestanya sense tancar la busca.
