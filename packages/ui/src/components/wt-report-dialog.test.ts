@@ -331,7 +331,7 @@ test("keeps a failed save editable and saves the revised report before offering 
   expect(sendButton(el)).not.toBeNull();
 });
 
-test("keeps Save inside the dialog and sends no report without its id", async () => {
+test("keeps Save inside the dialog and saves no report without its id", async () => {
   const { el } = await cloudReady();
   const save = vi.fn(async () => {}),
     click = vi.fn();
@@ -416,8 +416,12 @@ test.each(["sent", "queued"] as const)(
 );
 
 test("loads the Cloud preview once on opening and shows the Cloud copy around it", async () => {
+  const [width, height] = [window.innerWidth, window.innerHeight];
+  onTestFinished(() => page.viewport(width, height));
+  await page.viewport(1024, 768);
   const { el, cloud } = await cloudReady();
   expect(cloud.previewProblemReport).toHaveBeenCalledTimes(1);
+  expect(el.shadowRoot!.querySelector("wt-form-actions")!.hasAttribute("stacked")).toBe(false);
   const text = el.shadowRoot!.textContent!;
   expect(text).toContain(cloudCopy.local!.scope);
   expect(text).not.toContain(copy.scope);

@@ -1768,7 +1768,8 @@ ranges are packed separately. Use the db-calibrated `scripts/mutation-costs.mjs`
 then replay the layout with `node scripts/mutation-shard.mjs ui <job> <total>` for every job, where
 `<total>` is the length of the `mutation-ui` caller's `shards` list in
 `.github/workflows/mutation.yml`, and check that the two ranges of `navigation-guard.ts`
-each run alone. Check the time for `i18n/search.ts` before packing other files with it.
+each run alone. Keep the 6,618.2 weight for `i18n/search.ts` until you have a complete
+report from after #6780. Check its time before packing other files with it.
 
 ```js
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
