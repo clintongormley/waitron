@@ -682,7 +682,7 @@ it("the first receipt printer on a profile follows a kitchen printer and keeps i
 });
 
 it("keeps a switched-off default and does not refill a cleared choice on a repeat Add", async () => {
-  const { profileId } = await venue();
+  const { profileId, deviceId } = await venue();
   const old = await realPrinter("Previous");
   await withTransaction(suite.db, (tx) =>
     setProfilePrinterLists(tx, profileId, {
@@ -696,6 +696,9 @@ it("keeps a switched-off default and does not refill a cleared choice on a repea
   const add = () =>
     withTransaction(suite.db, (tx) => assignAddedPrinter(tx, counter, "receipt", [profileId]));
   await add();
+  expect(
+    await withTransaction(suite.db, (tx) => resolveDevicePrinterId(tx, deviceId, "receipt")),
+  ).toBe(old);
   const lists = await profileLists(profileId);
   expect(lists).toMatchObject({
     receiptPrinterDefaultId: old,

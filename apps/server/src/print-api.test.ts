@@ -7216,16 +7216,18 @@ it("sets only receipts and slips on selected profiles even with a drawer", async
     { name: "Terrace", formFactor: "pos" },
   ]);
   const app = mountApp();
-  const response = await send(app, "POST", "/management-api/printers", {
-    cookie: managerCookie,
-    body: {
-      name: "Bar",
-      transport: "usb",
-      localKey: "bar",
-      profileIds: [one!.id],
-      hasCashDrawer: true,
-    },
-  });
+  const add = () =>
+    send(app, "POST", "/management-api/printers", {
+      cookie: managerCookie,
+      body: {
+        name: "Bar",
+        transport: "usb",
+        localKey: "bar",
+        profileIds: [one!.id],
+        hasCashDrawer: true,
+      },
+    });
+  const response = await add();
   expect(response.status).toBe(201);
   const { id } = (await response.json()) as { id: string };
   const lists = (profileId: string) =>
@@ -7238,4 +7240,11 @@ it("sets only receipts and slips on selected profiles even with a drawer", async
     paymentSlipPrinterDefaultId: id,
   });
   expect(await lists(two!.id)).toEqual(emptyPrinterLists());
+  const selected = await lists(one!.id);
+  await withTransaction(suite.db, (tx) =>
+    setProfilePrinterLists(tx, one!.id, { ...selected, paymentSlipPrinterDefaultId: null }),
+  );
+  await suite.db.update(printers).set({ active: false }).where(eq(printers.id, id));
+  expect(await (await add()).json()).toMatchObject({ id, outcome: "enabled" });
+  expect((await lists(one!.id)).paymentSlipPrinterDefaultId).toBeNull();
 });
