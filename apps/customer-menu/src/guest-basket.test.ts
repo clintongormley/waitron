@@ -800,6 +800,13 @@ it("clears sold-out defaults and keeps the remaining choices usable", async () =
   await button("Increase Bread").click();
   await button("Add €6.50").click();
   await expect.element(button("View order (1) €6.50")).toBeVisible();
+  customer.menu = {
+    ...customer.menu!,
+    ordering: { ...customer.menu!.ordering!, soldOutLabels: ["cold"] },
+  };
+  await button("View order (0) €0.00").click();
+  const details = customer.shadowRoot!.querySelectorAll(".order-line .description");
+  expect([...details].map((line) => line.textContent)).toEqual(["Large, Bread", "Cold: Sold out"]);
 });
 
 it.each([

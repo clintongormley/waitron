@@ -503,3 +503,15 @@ it("restores a set's choices and keeps the next serving separate after reload", 
   await button("Lunch, Soup, Pasta (1)").click();
   await button("Decrease Lunch, Soup, Pasta").click();
 });
+
+it("explains why a set dish with no dressing left is disabled", async () => {
+  await open(1, [], true, [dressing]);
+  customer.menu = {
+    ...customer.menu!,
+    ordering: { ...customer.menu!.ordering!, soldOutLabels: ["oil", "lemon"] },
+  };
+  await customer.updateComplete;
+  expect(radio("Salad").element()).toBeDisabled();
+  expect(radio("Salad").element().closest("li")!.textContent).toContain("Sold out");
+  expect(radio("Pasta").element()).toBeEnabled();
+});

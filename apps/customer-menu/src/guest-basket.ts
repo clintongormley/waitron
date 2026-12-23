@@ -35,6 +35,7 @@ function lineFor(dish: Dish, picks: Picks, count: number) {
     dish,
     count,
     amount: sumDecimals(amounts),
+    names,
     description: names.join(", "),
     excess,
     missing,
@@ -226,6 +227,8 @@ export class GuestBasket {
           const names = unavailable(dish.modifiers, entry.picks);
           const variant = dish.variants.find((v) => v.variantId === entry.picks.variant);
           if (variant && soldOut(variant)) names.push(variant.name);
+          if (names.length)
+            current.description = current.names.filter((name) => !names.includes(name)).join(", ");
           if (soldOut(dish) || names.length) unavailableLines.set(id, names);
         }
       }
@@ -400,9 +403,9 @@ export class GuestBasket {
       },
     });
     type SetChoice = GuestSet["lines"][number]["choices"][number];
+    const choiceSoldOut = (item: SetChoice) => soldOut(item) || exhausted(item.modifiers ?? []);
     const available = (item: SetChoice, excluded: readonly string[]) =>
-      !soldOut(item) &&
-      !exhausted(item.modifiers ?? []) &&
+      !choiceSoldOut(item) &&
       !choiceCaution(item, excluded) &&
       !extraCaution({ modifiers: item.modifiers ?? [] }, excluded);
     const canChoose = (set: GuestSet, excluded: readonly string[]) =>
@@ -447,7 +450,7 @@ export class GuestBasket {
             ),
             missing: unanswered?.pick === pick ? unanswered.group : undefined,
           })),
-        soldOut,
+        soldOut: choiceSoldOut,
         possible,
         control: (index: number, item: GuestSet["lines"][number]["choices"][number]) => {
           const n = selection.portions(index, item);

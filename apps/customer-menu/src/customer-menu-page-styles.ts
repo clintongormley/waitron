@@ -392,6 +392,9 @@ export const customerMenuPageStyles = [
       font-size: calc(1.4 * var(--wt-font-size-xl));
       margin-block-end: var(--wt-space-1);
     }
+    .detail > :is(.place, wt-notice) {
+      margin-block-end: var(--wt-space-3);
+    }
     .detail .set-price {
       margin: 0;
     }
@@ -480,7 +483,7 @@ export const customerMenuPageStyles = [
     .order-bar wt-button {
       flex: 1;
     }
-    .order-line:has(.description) > span {
+    .order-line:has(.description) > :is(span, strong) {
       align-self: start;
     }
     .order-line .description {
@@ -529,6 +532,7 @@ export const customerMenuPageStyles = [
     }
     .order-line[data-sold-out],
     .order-line[data-sold-out] .add-dish::part(button),
+    .detail[data-sold-out] > .choice-caution,
     .detail[data-sold-out] .set-price,
     .set-menu:has(.choice-caution),
     .dish[data-sold-out],
@@ -634,6 +638,10 @@ export const customerMenuPageStyles = [
       header > .place {
         grid-column: 1;
         grid-row: 2;
+      }
+      header > wt-notice {
+        grid-column: 1;
+        grid-row: 3;
       }
       header > search {
         align-self: end;
