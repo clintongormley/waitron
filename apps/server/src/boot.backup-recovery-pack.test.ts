@@ -42,14 +42,11 @@ vi.mock("@hono/node-server", async () => {
   return ephemeralHttpMock();
 });
 
-/**
- * Which turn queue, by the order the start created it, each turn was handed to. The spare follow's
- * own queue is left out: its pass takes a turn every few seconds, whatever the requests do.
- */
+// Spare follow and report expiry take turns independently of the two backup requests.
 const turnsUsed = vi.hoisted(() => ({
   created: 0,
   handed: [] as number[],
-  inSpareFollow: false,
+  unrecorded: false,
 }));
 vi.mock("./backup-turns.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./backup-turns.js")>();
@@ -57,7 +54,7 @@ vi.mock("./backup-turns.js", async (importOriginal) => {
     ...actual,
     createTurns: (): Turns => {
       const turns = actual.createTurns();
-      if (turnsUsed.inSpareFollow) return turns;
+      if (turnsUsed.unrecorded) return turns;
       const queue = (turnsUsed.created += 1);
       return (body) => {
         turnsUsed.handed.push(queue);
@@ -71,11 +68,26 @@ vi.mock("./spare-follow.js", async (importOriginal) => {
   return {
     ...actual,
     startSpareFollow: (...args: Parameters<typeof actual.startSpareFollow>) => {
-      turnsUsed.inSpareFollow = true;
+      turnsUsed.unrecorded = true;
       try {
         return actual.startSpareFollow(...args);
       } finally {
-        turnsUsed.inSpareFollow = false;
+        turnsUsed.unrecorded = false;
+      }
+    },
+  };
+});
+
+vi.mock("./problem-report-store.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./problem-report-store.js")>();
+  return {
+    ...actual,
+    createProblemReportStore: (...args: Parameters<typeof actual.createProblemReportStore>) => {
+      turnsUsed.unrecorded = true;
+      try {
+        return actual.createProblemReportStore(...args);
+      } finally {
+        turnsUsed.unrecorded = false;
       }
     },
   };
