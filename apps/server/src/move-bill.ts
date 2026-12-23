@@ -3,6 +3,7 @@ import { expandPortionRows } from "./order-portions.js";
 import { needsMoving, tableInService } from "@waitron/db";
 import { and, eq, exists, isNull, sql } from "drizzle-orm";
 import {
+  billDepartures,
   diningTables,
   nowIso,
   orderGroups,
@@ -10,7 +11,6 @@ import {
   partyTableLabels,
   unpaidDepartures,
   workingOrderLines,
-  billDepartures,
   workingOrders,
 } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
@@ -595,8 +595,7 @@ async function moveBillOnce(
     result = { partyId, billId };
   }
 
-  if (source !== null && result.billId === billId && result.partyId !== source.id)
-    await tx.insert(billDepartures).values({ billId, partyId: source.id });
+  if (source !== null) await tx.insert(billDepartures).values({ billId, partyId: source.id });
   await refreshSharedWarnings(
     tx,
     cfg,
