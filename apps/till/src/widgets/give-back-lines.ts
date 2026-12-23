@@ -238,6 +238,16 @@ export async function focusFirstControl(root: ShadowRoot): Promise<void> {
   } else control?.focus();
 }
 
+/** A direct footer row hands its refusal to the dialog, above the refund notes. */
+export function refundFooter(actions: TemplateResult): TemplateResult {
+  return html`<div
+    slot="footer"
+    style="width: 100%; --wt-form-message-margin: 0 0 var(--wt-space-3)"
+  >
+    ${actions}
+  </div>`;
+}
+
 export function refundChoices(
   offers: readonly RefundDestination[],
   payments: readonly BillPaymentView[],

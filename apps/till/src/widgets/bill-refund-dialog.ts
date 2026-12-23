@@ -44,7 +44,7 @@ import { pressIfEnabled } from "../state/pad-keys.js";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { AdjustmentReason, BillPaymentView, RefundDestination } from "../api/payments-api.js";
-import { refundChoices } from "./give-back-lines.js";
+import { refundChoices, refundFooter } from "./give-back-lines.js";
 import { cashPayoutRefusal } from "./refund-payout.js";
 import { reasonPicker, voidReasons } from "./reason-picker.js";
 import {
@@ -120,7 +120,22 @@ export class TillBillRefundDialog extends LitElement {
 
       @media ${unsafeCSS(COMPACT_KEYS)} {
         wt-step-sheet .body[data-compact]:has([data-refund-reason]) {
-          gap: var(--wt-space-1);
+          gap: var(--refund-gap, var(--wt-space-1));
+        }
+        wt-step-sheet:has([data-pay-refunded]) {
+          --refund-gap: calc(var(--wt-space-1) / 2);
+          --wt-field-height: var(--wt-tap-min);
+          --wt-menu-sheet-handle-gap: var(--wt-space-1);
+        }
+        [slot="footer"]:has([data-pay-refunded]) {
+          margin-block: calc(-1 * var(--wt-space-2)) calc(-1 * var(--wt-space-1));
+        }
+        [slot="footer"]:has([data-pay-refunded]) [data-left] {
+          margin-bottom: var(--wt-space-1);
+        }
+        wt-step-sheet:has([data-pay-refunded]) wt-price-input::part(amount),
+        wt-step-sheet:has([data-pay-refunded]) wt-price-input::part(currency) {
+          padding-top: var(--wt-space-3);
         }
         wt-step-sheet:has([data-refund-reason]) .sheet-title {
           margin-block: 0;
@@ -827,7 +842,7 @@ export class TillBillRefundDialog extends LitElement {
     ${this.overpaid ? nothing : amount?.field}${amount?.pad}`;
     const noCash = this.overpaid?.destinations && !this.#offers().length;
     const actions = html`<wt-form-actions
-      slot="footer"
+      slot=${this.overpaid ? nothing : "footer"}
       .error=${noCash ? t("give_back.uw_no_cash") : this.#bottomMessage()}
     >
       ${this.overpaid && this.previous ? html`<div slot="above">${refundNotice(this.previous)}</div>` : nothing}
@@ -856,7 +871,7 @@ export class TillBillRefundDialog extends LitElement {
         }
       </wt-button>
     </wt-form-actions>`;
-    return { fields, actions };
+    return { fields, actions: this.overpaid ? refundFooter(actions) : actions };
   }
 
   #enter(event: KeyboardEvent): void {

@@ -1,4 +1,4 @@
-import { refundChoices } from "../widgets/give-back-lines.js";
+import { refundChoices, refundFooter } from "../widgets/give-back-lines.js";
 import { missingRefundRight, payoutParts, refundSubmissions } from "../widgets/refund-payout.js";
 import { overpaidActions } from "./bill-money-notice.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -479,16 +479,18 @@ export function tipSheet(
         <div class="tip-actions">
           ${refundChoices(offers, payments, selected.method === "cash" ? "cash" : selected.paymentId!, refund.busy, (o) => refund.choose(o))}
         </div>
-        <wt-form-actions slot="footer" .error=${refusal ?? ""}>
-          ${!isZeroDecimal(left) ? html`<p slot="above" data-left>${fill(t("give_back.uw_left"), { amount: money(left) })}</p>` : nothing}
-          <wt-button
-            variant="primary"
-            .loading=${refund.busy}
-            ?disabled=${refund.busy}
-            @click=${() => refund.start(payouts(row, balance, selected))}
-            >${fill(t("bill_refund.continue"), { amount: money(selected.maximum) })}</wt-button
-          >
-        </wt-form-actions></wt-step-sheet
+        ${refundFooter(
+          html`<wt-form-actions .error=${refusal ?? ""}>
+            ${!isZeroDecimal(left) ? html`<p slot="above" data-left>${fill(t("give_back.uw_left"), { amount: money(left) })}</p>` : nothing}
+            <wt-button
+              variant="primary"
+              .loading=${refund.busy}
+              ?disabled=${refund.busy}
+              @click=${() => refund.start(payouts(row, balance, selected))}
+              >${fill(t("bill_refund.continue"), { amount: money(selected.maximum) })}</wt-button
+            >
+          </wt-form-actions>`,
+        )} </wt-step-sheet
       >${refund.approvalView()}`;
   }
   const first = offers.find((o) => o.available);
