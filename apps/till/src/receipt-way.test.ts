@@ -19,6 +19,9 @@ import {
   paymentOf,
   cardPaymentOf,
   choosePayMethod,
+  choosePayWay,
+  splitAmong,
+  paidScreen,
   inDialog,
   orderTakingTill,
   press,
@@ -692,3 +695,57 @@ it.each([true, false])(
       );
   },
 );
+
+it("emails the bill receipt only after the last equal share", async () => {
+  resetBillPayDrafts();
+  const requestEmailDelivery = vi.fn().mockResolvedValue({});
+  const share = {
+    method: "cash" as const,
+    entry: null,
+    applied: "60.00",
+    tendered: "60.00",
+    change: "0.00",
+  };
+  const takeBillPayment = vi
+    .fn()
+    .mockResolvedValueOnce(
+      takenOf({ ...share, id: "first" }, { received: "60.00", outstanding: "60.00" }),
+    )
+    .mockResolvedValueOnce(
+      takenOf(
+        { ...share, id: "last" },
+        { status: "settled", received: "120.00", outstanding: "0.00" },
+        invoiceOf("120.00"),
+      ),
+    );
+  const { el } = await openTablePay({
+    getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [] }),
+    getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ printers: [], emailAvailable: true }),
+    previewBillPayment: vi.fn().mockResolvedValue(cash("60.00", "0.00")),
+    getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
+    takeBillPayment,
+    requestEmailDelivery,
+  });
+  const root = dialog(el)!.shadowRoot!;
+  const email = () => segmentedButton(root, ways, "email");
+  await expect.poll(email).toBeTruthy();
+  await choosePayWay(el, "share");
+  await splitAmong(el, 2);
+  expect(email()).toBeNull();
+  await choosePayMethod(el, "cash");
+  await takeCash(el, { tendered: "60" });
+  await expect.poll(() => paidScreen(el)?.label).toBe("Guest 1 paid");
+  await press(el, "[data-pay-next]");
+  await expect.poll(email).toBeTruthy();
+  await userEvent.click(email()!);
+  await userEvent.fill(address(root)!.shadowRoot!.querySelector("input")!, "ana@example.org");
+  await choosePayMethod(el, "cash");
+  await takeCash(el, { tendered: "60" });
+  await expect
+    .poll(() => requestEmailDelivery.mock.calls)
+    .toEqual([["wo-4", "ana@example.org", expect.any(String)]]);
+  expect(takeBillPayment).toHaveBeenCalledTimes(2);
+  expect(takeBillPayment.mock.invocationCallOrder[1]).toBeLessThan(
+    requestEmailDelivery.mock.invocationCallOrder[0]!,
+  );
+});

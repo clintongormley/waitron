@@ -39,11 +39,15 @@ export class PayDelivery {
 
   constructor(
     private readonly pay: TillBillPayDialog,
-    private readonly options: Pick<EntryOptions, "chosenWay" | "ownReceipt">,
+    private readonly options: Pick<EntryOptions, "chosenWay" | "ownReceipt" | "people">,
   ) {}
 
   whole() {
     return this.options.chosenWay() === "whole";
+  }
+
+  #lastShare() {
+    return this.options.chosenWay() === "share" && Number(this.options.people()) === 1;
   }
 
   separate() {
@@ -142,7 +146,8 @@ export class PayDelivery {
     if (!offer) return "hidden";
     if (this.separate()) {
       if (this.pay.ownInvoice ? this.pay.ownInvoice.line : this.pay.savedInvoice) return "hidden";
-    } else if (!this.whole() || this.pay.invoice || this.pay.savedInvoice) return "hidden";
+    } else if ((!this.whole() && !this.#lastShare()) || this.pay.invoice || this.pay.savedInvoice)
+      return "hidden";
     if (!needsReceiptChoice(offer.mayPrint, this.pay.equipment)) return "hidden";
     if (!offer.emailAvailable) return "none";
     return offer.mayPrint ? "both" : "email";
