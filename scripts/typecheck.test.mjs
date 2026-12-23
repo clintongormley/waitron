@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { open } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { tmpdir, totalmem } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
@@ -19,6 +19,8 @@ import { runTypecheck } from "./typecheck.mjs";
 import { workspaceMembers } from "./workspace-members.mjs";
 
 vi.mock("node:fs/promises", { spy: true });
+vi.mock("node:child_process", { spy: true });
+vi.mock("node:os", { spy: true });
 
 const root = resolve(import.meta.dirname, "..");
 const launcher = pathToFileURL(join(root, "scripts/typecheck.mjs")).href;
@@ -216,7 +218,7 @@ test.runIf(process.platform === "darwin")(
       ui = startCompiler(join(dir, "b"), lockFile, 2, false, "@waitron/ui");
       await vi.waitFor(() => expect(ui.stdout() + ui.stderr()).toMatch(/compiler:|Waiting/), wait);
       expect(ui.stdout()).toContain("compiler:");
-      shared = startCompiler(join(dir, "c"), lockFile, 3, false, "@waitron/shared");
+      shared = startCompiler(join(dir, "c"), lockFile, 3, false, "@waitron/shared", 24);
       await vi.waitFor(() => expect(shared.stderr()).toContain("Waiting for"), wait);
       ui.child.stdin.end();
       expect(await ui.closed).toEqual([2, null]);
@@ -236,6 +238,47 @@ test.runIf(process.platform === "darwin")(
   },
   25_000,
 );
+
+test("Server retries unavailable and low Mac readings before taking the extra slot", async () => {
+  const cwd = mkdtempSync(join(tmpdir(), "wt-typecheck-cli-"));
+  const lockFile = join(cwd, "slot");
+  const warning = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    compilerFixture(cwd, "#!/bin/sh\nexit 23\n");
+    writeFileSync(join(cwd, "package.json"), '{"name":"@waitron/server"}');
+    vi.mocked(totalmem).mockReturnValue(64 * 1024 ** 3);
+    const readings = [
+      [1, "System-wide memory free percentage: 80%"],
+      [0, "unknown"],
+      [0, "System-wide memory free percentage: 37%"],
+      [0, "System-wide memory free percentage: 38%"],
+    ];
+    const real = await vi.importActual("node:child_process");
+    vi.mocked(spawnSync).mockImplementation((command, args, options) => {
+      if (command !== "/usr/bin/memory_pressure") return real.spawnSync(command, args, options);
+      expect(args).toEqual(["-Q"]);
+      const [status, stdout] = readings.shift();
+      return { status, stdout };
+    });
+    for (let i = 0; i < readings.length; i++)
+      vi.mocked(open).mockRejectedValueOnce({ code: "EAGAIN" });
+    expect(await runTypecheck([], { cwd, platform: "darwin", lockFile })).toBe(23);
+    expect(vi.mocked(open).mock.calls.map(([file]) => file)).toEqual([
+      lockFile,
+      lockFile,
+      lockFile,
+      lockFile,
+      `${lockFile}.second`,
+    ]);
+    expect(warning).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("Waiting for"));
+  } finally {
+    vi.mocked(open).mockReset();
+    vi.mocked(totalmem).mockReset();
+    vi.mocked(spawnSync).mockReset();
+    warning.mockRestore();
+    rmSync(cwd, { recursive: true });
+  }
+}, 10_000);
 
 test("a denied second slot waits for the original Server lock", async () => {
   const cwd = mkdtempSync(join(tmpdir(), "wt-typecheck-cli-"));
