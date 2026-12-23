@@ -475,3 +475,36 @@ describe("foreign identity query", () => {
     expect(await response.json()).toEqual({ ...identity, invoices: [] });
   });
 });
+
+it("accepts one address after permission without echoing it", async () => {
+  const email = "guest@example.org";
+  const post = (
+    value: unknown,
+    cookie = fixture.venue.adminDashboard,
+    query = "",
+    mirror = false,
+  ) =>
+    mounted({ onMirror: () => mirror }).request(SEARCH + query, {
+      method: "POST",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify(value),
+    });
+  await refused(await post("", "", "", true), 403, { code: "node.read_only", params: {} });
+  await refused(await post("", ""), 401, sessionRequired);
+  await refused(await post([email], fixture.people.managerDashboard), 403, notPermitted);
+  for (const value of [" ", "guest@", [email], { email }, " ".repeat(4096) + email]) {
+    await refused(await post(value), 400, {
+      code: "management.request_invalid",
+      params: { field: "email" },
+    });
+  }
+  await refused(await post(email, undefined, "?extra=1"), 400, {
+    code: "management.request_invalid",
+    params: { field: "query" },
+  });
+  const response = await post(" " + email + " ");
+  expect(response.status).toBe(200);
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  expect(await response.json()).toEqual({ payments: [] });
+  expect(JSON.stringify(logger.mock.calls)).not.toContain(email);
+});
