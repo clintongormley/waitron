@@ -12,6 +12,7 @@ export interface InvoiceCorrectionCashRequest {
   submissionId: string;
   amount: string;
   tenderId?: string;
+  cashInstead?: true;
   override?: { personId: string; pin: string };
 }
 

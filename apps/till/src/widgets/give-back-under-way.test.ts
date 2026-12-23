@@ -867,6 +867,31 @@ describe("cash", () => {
     expect(api.giveInvoiceCorrectionCash).toHaveBeenCalledOnce();
   });
 
+  it.each(["cash", "check"])(
+    "replays combined Cash unchanged on %s after reopening",
+    async (action) => {
+      const api = fakeApi();
+      api.giveInvoiceCorrectionCash.mockRejectedValueOnce(lost());
+      const session = new InvoiceCorrectionSession(SCOPE, api);
+      await expect(
+        session.giveCash(OPEN.id, { amount: "6.05", cashInstead: true }),
+      ).rejects.toThrow();
+      const { el } = await mount(OPEN, api);
+      if (action === "check")
+        api.getInvoiceCorrection.mockResolvedValue({
+          ...OPEN,
+          state: "filed",
+          moneyBack: "6.05",
+          left: "0.00",
+        });
+      press(el, action);
+      await vi.waitFor(() => expect(api.giveInvoiceCorrectionCash).toHaveBeenCalledTimes(2));
+      expect(api.giveInvoiceCorrectionCash.mock.calls[1]).toEqual(
+        api.giveInvoiceCorrectionCash.mock.calls[0],
+      );
+    },
+  );
+
   it("after a cash answer is lost, gives that same amount again even when less is left", async () => {
     const api = fakeApi();
     api.giveInvoiceCorrectionCash.mockRejectedValueOnce(lost());

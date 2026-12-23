@@ -53,7 +53,7 @@ import type {
   InvoiceCorrectionView,
 } from "../api/invoice-correction-types.js";
 import type { RefundableTender, TenderRefundView } from "../api/tender-refund-types.js";
-import type { InvoiceCorrectionSession } from "../state/invoice-correction.js";
+import type { CashAsk, InvoiceCorrectionSession } from "../state/invoice-correction.js";
 import {
   TenderRefundAttemptError,
   refundMethodAllowed,
@@ -334,7 +334,7 @@ export class TillGiveBackUnderWay extends LitElement {
     // An ended correction never opens again, so the box pays nothing for this: it answers what the
     // lost press paid, or refuses. While that is still unknown, the refund stays shown as under way.
     if (lost !== null)
-      await this.#giveCash(lost.amount, lost.tenderId)().catch((error: unknown) => {
+      await this.#giveCash(lost)().catch((error: unknown) => {
         if (this.#savedCash() === null) return;
         this.#asked = true;
         throw error;
@@ -475,13 +475,10 @@ export class TillGiveBackUnderWay extends LitElement {
       return null;
     }
   }
-  #giveCash(amount: string, tenderId?: string): Step {
+  #giveCash(ask: CashAsk): Step {
+    const { amount } = ask;
     return async () => {
-      const given = await this.corrections.giveCash(
-        this.current.id,
-        { amount, ...(tenderId === undefined ? {} : { tenderId }) },
-        this.#override,
-      );
+      const given = await this.corrections.giveCash(this.current.id, ask, this.#override);
       this.cashGiven = amount;
       this.#cashTotal = sumOf([this.#cashTotal, amount]);
       this.#answered(given.correction);
@@ -643,7 +640,7 @@ export class TillGiveBackUnderWay extends LitElement {
           "cash-for-card",
           [t("refund_payout.cash"), refundCardDigits(last4)].filter(Boolean).join(" · "),
           [cashPayoutAmountText(amount), t("refund_payout.drawer")].join(" "),
-          () => void this.#run(this.#giveCash(amount, tenderId), "give_back.uw_unknown", true),
+          () => void this.#run(this.#giveCash({ amount, tenderId }), "give_back.uw_unknown", true),
           "secondary",
           saved === null && this.#barred(),
         )}
@@ -662,7 +659,12 @@ export class TillGiveBackUnderWay extends LitElement {
         "cash",
         t("give_back.uw_cash").replace("{amount}", () => this.#money(amount)),
         t("give_back.uw_cash_hint"),
-        () => void this.#run(this.#giveCash(amount), "give_back.uw_unknown"),
+        () =>
+          void this.#run(
+            this.#giveCash(saved ?? { amount }),
+            "give_back.uw_unknown",
+            saved?.cashInstead,
+          ),
         "secondary",
         saved === null && this.#barred(),
       );
