@@ -855,6 +855,7 @@ export const en = {
   "cloud.other_business":
     "In Waitron Cloud, this venue belongs to a different business from the one chosen.",
   "cloud.codes_lost": "QR codes already printed will not open the new venue’s menu.",
+  "cloud.connect_new_venue": "Connect again as a new venue?",
   "cloud.connect_again": "Connect again",
   "cloud.snapshots": "Snapshots",
   "cloud.translation": "Translate all",
@@ -6260,6 +6261,7 @@ export const es: Record<StringKey, string> = {
   "cloud.other_business":
     "En Waitron Cloud, este local pertenece a un negocio distinto del elegido.",
   "cloud.codes_lost": "Los códigos QR ya impresos no abrirán la carta del local nuevo.",
+  "cloud.connect_new_venue": "¿Volver a conectar como un local nuevo?",
   "cloud.connect_again": "Volver a conectar",
   "cloud.snapshots": "Instantáneas",
   "cloud.translation": "Traducir todo",

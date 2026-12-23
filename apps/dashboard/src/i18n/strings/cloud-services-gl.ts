@@ -62,8 +62,9 @@ export const galicianCloudServices = {
   "cloud.ended_help": "Volve conectar para engadir este local a Waitron Cloud como un local novo.",
   "cloud.ended_help_live": "Volve conectar para usar o mesmo local en Waitron Cloud.",
   "cloud.other_business":
-    "En Waitron Cloud, este local pertence a unha empresa distinta da elixida.",
+    "En Waitron Cloud, este local pertence a unha empresa distinta da escollida.",
   "cloud.codes_lost": "Os códigos QR xa impresos non abrirán a carta do local novo.",
+  "cloud.connect_new_venue": "Queres volver conectar como un local novo?",
   "cloud.connect_again": "Volve conectar",
   "cloud.snapshots": "Copias instantáneas",
   "cloud.translation": "Traduce todo",

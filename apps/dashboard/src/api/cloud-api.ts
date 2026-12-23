@@ -262,8 +262,9 @@ export class CloudApi extends OrdersApi {
   startCloudConnection(restart = false): Promise<CloudConnectionStatus> {
     return this.#request("/management-api/cloud/start", "POST", { restart });
   }
-  reconnectCloudConnection(): Promise<CloudConnectionStatus> {
-    return this.#request("/management-api/cloud/start", "POST", { reconnect: true });
+  reconnectCloudConnection(refusedRequestId?: string): Promise<CloudConnectionStatus> {
+    const body = { reconnect: true, refusedRequestId };
+    return this.#request("/management-api/cloud/start", "POST", body);
   }
   checkCloudConnection(): Promise<CloudConnectionStatus> {
     return this.#request("/management-api/cloud/check", "POST", {});

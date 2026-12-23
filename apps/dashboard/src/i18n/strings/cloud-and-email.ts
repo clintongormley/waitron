@@ -65,6 +65,7 @@ export const catalanCloudAndEmail = {
   "cloud.other_business":
     "A Waitron Cloud, aquest local pertany a una empresa diferent de la triada.",
   "cloud.codes_lost": "Els codis QR ja impresos no obriran la carta del local nou.",
+  "cloud.connect_new_venue": "Vols tornar a connectar com a local nou?",
   "cloud.connect_again": "Torna a connectar",
   "cloud.snapshots": "Instantànies",
   "cloud.translation": "Tradueix-ho tot",

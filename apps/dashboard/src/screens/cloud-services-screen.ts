@@ -1192,13 +1192,15 @@ export class CloudServicesScreen extends LitElement {
                                 <dd>${s.legalBusinessName}</dd>
                               </dl>`
                       }
-                      ${cloudEndingMenus(s)} ${cloudVenueRefused(s, this.requestUnavailable)} ${this.#errorLine(error)}
+                      ${cloudEndingMenus(s)}
+                      ${cloudVenueRefused(s, this.requestUnavailable || this.busy)}
+                      ${this.#errorLine(error)}
                       <wt-form-actions
                         >${button("check", t("cloud.check"), () => this.api.checkCloudConnection())}
                         ${s.state === "awaiting_local" && s.isPrimary ? html`<wt-button id="confirm" variant="primary" .disabled=${this.busy} @click=${() => this.#complete()}>${t("cloud.confirm")}</wt-button>` : nothing}
                       </wt-form-actions>
                       ${s.isPrimary && !s.expiresAt ? button("retry-start", t("cloud.retry_start"), () => this.api.startCloudConnection()) : nothing}
-                      ${cloudRequestAction(s, this.requestUnavailable, button, this.api)}
+                      ${cloudRequestAction(s, this.requestUnavailable, button, this.api, this.busy, (request) => this.#run(request))}
                     `
             }`
       }
