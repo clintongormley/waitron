@@ -592,12 +592,14 @@ Elige **Imprimir** para la primera copia. Puedes reimprimirla desde la **Cola de
 ## Cancela un plato de una cuenta guardada del mostrador {#counter-cancel-item}
 
 Toca el plato que aún no has enviado y pulsa **Quitar**. Si ves una × junto al plato, pulsa la × en su lugar.
-En un plato enviado, **Cancelar** abre la
-hoja **Cancelar**, con el nombre del plato en el título. Ofrece las mismas respuestas que en una
+Toca la × junto a un plato enviado para abrir la hoja **Cancelar**.
+El título de la hoja indica qué vas a cancelar. Ofrece las mismas respuestas que en una
 mesa, descritas en [Cancelar un plato enviado en una mesa](table-service.md#cancel-sent-dish). Sus
 respuestas no tienen **Atrás**: Esc o un toque fuera de la hoja la cierra y deja el plato como estaba. Tras
 cancelar, la cesta se actualiza desde la cuenta guardada.
 Si conservas el cobro de un plato cancelado, cobra la cuenta.
+
+Si un extra tiene su propia ×, tócala para cancelar solo ese extra.
 
 ## Mover un pedido aparcado a una mesa {#move-parked-order}
 

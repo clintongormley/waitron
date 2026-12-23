@@ -548,7 +548,7 @@ describe("a new dish's compact row", () => {
       const inside = px("--wt-space-3");
       const ring = px("--wt-space-1");
       const controls =
-        ".line-total, [data-line-detail], .remove, .remove-gap, .line-cancel, .line-actions wt-button";
+        ".line-total, [data-line-detail], .remove, .remove-gap, [data-cancel-line], .line-actions wt-button";
       const place = (entry: HTMLElement) => {
         const left = el.getBoundingClientRect().left;
         const ends = [...entry.querySelectorAll(controls)].map(
@@ -559,7 +559,8 @@ describe("a new dish's compact row", () => {
           ends,
         };
       };
-      const cancelOffered = (entry: HTMLElement) => entry.querySelector(".line-cancel") !== null;
+      const cancelOffered = (entry: HTMLElement) =>
+        entry.querySelector("[data-cancel-line]") !== null;
       expect(entries.map(cancelOffered), "Cancel offered").toEqual([true, true]);
       for (const width of [340, 360, 400, 560]) {
         el.cancellingLineId = undefined;

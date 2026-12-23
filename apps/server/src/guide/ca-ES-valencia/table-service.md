@@ -572,12 +572,14 @@ tauler durant set dies.
 ## Cancel·la un plat d’un compte guardat del Taulell {#counter-cancel-item}
 
 Toca el plat que encara no has enviat i tria **Trau**. Si veus una × al costat del plat, toca la ×.
-En un plat enviat, **Cancel·la** obri el full
-**Cancel·la**, amb el nom del plat en el títol. Oferix les mateixes respostes que en una taula,
+Toca la × al costat d’un plat enviat per a obrir el full **Cancel·la**.
+El títol del full indica què cancel·laràs. Oferix les mateixes respostes que en una taula,
 descrites en [Cancel·la un plat enviat en una taula](table-service.md#cancel-sent-dish). Les seues
 respostes no tenen **Arrere**: Esc o un toc fora del full el tanca i deixa el plat com estava.
 Després de cancel·lar, la cistella s’actualitza a partir del compte guardat.
 Si mantens el cobrament d’un plat cancel·lat, cobra el compte.
+
+Si un extra té una × pròpia, toca-la per a cancel·lar només eixe extra.
 
 ## Mou una comanda aparcada a una taula {#move-parked-order}
 

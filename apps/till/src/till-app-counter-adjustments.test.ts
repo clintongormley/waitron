@@ -3326,7 +3326,8 @@ describe("till-app: comping a stored counter order", () => {
               ".line > wt-button:last-child, .line-actions wt-button",
             ),
           ].map((control) => control.getBoundingClientRect().right);
-          expect(controls.length).toBeGreaterThanOrEqual(3);
+          expect(row.querySelector("[data-cancel-line]")?.textContent?.trim()).toBe("×");
+          expect(row.querySelector("[data-comp-line]")).not.toBeNull();
           const where = JSON.stringify({ frame, margin: box.marginRight, controls });
           expect(Math.max(...controls), where).toBeLessThanOrEqual(borderInnerEnd - gap);
 
@@ -4353,8 +4354,10 @@ describe("till-app: a counter save refused for a dish already sent", () => {
           ["l-1", "croquetas"],
           ["l-2", "cana"],
         ]);
-        expect(inBasket(el, '[data-cancel-line="1"]')!.textContent!.trim()).toBe(
-          language === "en" ? "Cancel" : "Cancelar",
+        const cancel = inBasket(el, '[data-cancel-line="1"]')!;
+        expect(cancel.textContent!.trim()).toBe("×");
+        expect(cancel.shadowRoot!.querySelector("button")!.getAttribute("aria-label")).toBe(
+          language === "en" ? "Cancel · Beer" : "Cancelar · Beer",
         );
       });
     },

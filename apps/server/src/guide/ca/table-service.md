@@ -562,12 +562,14 @@ Tria **Imprimeix** per a la primera còpia. La pots reimprimir des de la **Cua d
 ## Cancel·la un plat en un compte desat del Taulell {#counter-cancel-item}
 
 Toca el plat que encara no has enviat i tria **Treu**. Si veus una × al costat del plat, toca la ×.
-En un plat enviat, **Cancel·la** obre la finestra **Cancel·la**,
-amb el nom del plat a la capçalera. Ofereix les mateixes opcions que en una taula, descrites a
+Toca la × al costat d’un plat enviat per obrir la finestra **Cancel·la**.
+La capçalera indica què cancel·laràs. Ofereix les mateixes opcions que en una taula, descrites a
 [Cancel·la un plat enviat en una taula](table-service.md#cancel-sent-dish). A les opcions no hi ha cap botó **Enrere**.
 Prem Esc o toca fora de la finestra per tancar-la i deixar el plat com estava. Després d’una cancel·lació, la cistella s’actualitza
 amb el compte desat.
 Si mantens el cobrament d’un plat cancel·lat, cobra el compte.
+
+Si un extra té una × pròpia, toca-la per cancel·lar només aquest extra.
 
 ## Mou una comanda aparcada a una taula {#move-parked-order}
 

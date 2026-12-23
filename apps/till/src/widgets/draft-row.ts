@@ -161,7 +161,6 @@ export interface DraftRowView {
   disabled: boolean;
   cancelling?: boolean;
   remove?: TemplateResult;
-  actions?: TemplateResult | typeof nothing;
   discounts?: TemplateResult | typeof nothing;
   discountIds?: readonly string[];
   open: () => void;
@@ -299,7 +298,7 @@ export function draftRow(view: DraftRowView): TemplateResult {
           ? nothing
           : html`<slot class="draft-row-opened" name=${`opened-${index}`}></slot>`
       }
-      ${view.discounts ?? nothing} ${view.actions}
+      ${view.discounts ?? nothing}
       <div class="line-after draft-row-after">
         <slot name=${`after-${index}`}></slot>
       </div>
@@ -598,10 +597,6 @@ export const draftRowStyles = css`
   }
   :host([counter-round]) .order-lines > .draft-row[data-plain][data-narrow-end]:not([data-open]) {
     grid-template-columns: minmax(0, 1fr) var(--wt-space-4);
-  }
-  :host([counter-round]) .sent-row > .line-actions {
-    grid-column: 1 / -1;
-    padding-inline-end: var(--wt-space-4);
   }
   :host([counter-round]) .order-lines > .draft-row.sent-row {
     --draft-row-fill: var(--wt-color-bg);

@@ -16,7 +16,7 @@ import { dishesTarget, lineIdsOf, listedDishes } from "./basket-listed-lines.js"
 import type { StoredLines, TillBasket } from "./basket.js";
 import { CHOICES, dishSheetAction, type DishFactsView } from "./sent-dish-sheet.js";
 
-export function roundCancellation(
+export function dishCancellation(
   basket: TillBasket,
   line: OrderLine,
   index: number,
@@ -26,26 +26,14 @@ export function roundCancellation(
   const dishes = listedDishes(line, (id) => listing.lines.find((row) => row.id === id));
   if (!dishes) return undefined;
   const name = lineProductName(line.product);
-  const target = () => dishesTarget(dishes, listing, name);
-  return {
-    remove: removeDish(name, () => emitBasketAdjustment(basket, "cancel", target()), busy),
-    actions: adjustActions(
-      basket,
-      "line",
-      String(index),
-      name,
-      target,
-      null,
-      true,
-      dishes.map((dish) => dish.id),
-      null,
-      busy,
-    ),
-  };
+  return removeDish(
+    name,
+    () => emitBasketAdjustment(basket, "cancel", dishesTarget(dishes, listing, name)),
+    busy,
+    { line: String(index), ids: dishes.map((dish) => dish.id) },
+  );
 }
 
-/** Cancel on a dish the kitchen has, and Discount… on every dish, whose sheet also offers each of
- * its extras that still costs something and its discounts do not already take whole. */
 export function basketLineActions(
   basket: EventTarget,
   name: string,
@@ -62,14 +50,11 @@ export function basketLineActions(
   if (dishes === null) return nothing;
   return adjustActions(
     basket,
-    "line",
     String(index),
     name,
-    () => dishesTarget(dishes, listing, name),
     heldLinesFree(dishes, listing.lines, discounts)
       ? null
       : () => dishDiscountTarget(dishes, listing, name, line, discounts),
-    sent,
     dishes.map((dish) => dish.id),
     !lineDetails && sent && dishes.every((dish) => dish.movable)
       ? {
@@ -122,15 +107,15 @@ export function basketExtraActions(
   const dishes = listedDishes(line, byId);
   if (dishes === null || !sent || dishes.length !== 1) return nothing;
   const name = fill(t("table.extra_of"), { extra: extra.name, dish: dishName });
-  return adjustActions(
-    basket,
-    "extra",
-    place,
+  return removeDish(
     name,
-    () => ({ ...lineAdjustTarget(listedExtra, listing.lines, name), dishLineId: dishes[0]!.id }),
-    null,
-    true,
-    [listedExtra.id],
+    () =>
+      emitBasketAdjustment(basket, "cancel", {
+        ...lineAdjustTarget(listedExtra, listing.lines, name),
+        dishLineId: dishes[0]!.id,
+      }),
+    false,
+    { extra: place, ids: [listedExtra.id] },
   );
 }
 
@@ -197,12 +182,9 @@ export function savedDishView(
 
 function adjustActions(
   basket: EventTarget,
-  row: "line" | "extra",
   place: string,
   name: string,
-  target: () => AdjustTarget,
   discount: (() => AdjustTarget) | null,
-  sent: boolean,
   lineIds: readonly string[],
   move: {
     workingOrderId: string;
@@ -211,8 +193,8 @@ function adjustActions(
     name: string;
     stationId: string | null;
   } | null = null,
-  disabled = false,
 ) {
+  if (!move && !discount) return nothing;
   return html`<div class="line-actions">
     ${
       move === null
@@ -225,23 +207,6 @@ function adjustActions(
             @click=${() => basket.dispatchEvent(new CustomEvent("move-station", { detail: { ...move, counter: true }, bubbles: true, composed: true }))}
             >${t("table.move_station")}</wt-button
           >`
-    }
-    ${
-      sent
-        ? html`<wt-button
-            class="line-cancel"
-            ?disabled=${disabled}
-            size="sm"
-            variant="danger"
-            data-cancel-line=${row === "line" ? place : nothing}
-            data-cancel-extra=${row === "extra" ? place : nothing}
-            data-cancel-dish=${lineIds.join(" ")}
-            aria-label=${`${t("table.cancel_line")} · ${name}`}
-            @click=${() => emitBasketAdjustment(basket, "cancel", target())}
-          >
-            ${t("table.cancel_line")}
-          </wt-button>`
-        : nothing
     }
     ${
       discount !== null
