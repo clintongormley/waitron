@@ -439,6 +439,26 @@ describe("ordering uses period membership while browsing follows the timetable",
     expect(lines).toMatchObject([{ unitPriceGross: 250, menuName: "Breakfast menu" }]);
   });
 
+  it("charges the current main price even for a direct staff menu item", async () => {
+    const v = await setupVenue({ timetable: true });
+    at(MONDAY_13_00);
+    await withTransaction(suite.db, (tx) =>
+      replacePeriodMembership(tx, v.restaurant, [
+        v.menus["Breakfast menu"],
+        v.menus["Midday menu"],
+      ]),
+    );
+    const wrong = await park(v, v.barZone, v.toast.breakfast, v.versions["Midday menu"]);
+    expect(wrong.body).toMatchObject({
+      error: { code: "management.request_invalid", params: { field: "menuVersionId" } },
+    });
+    const held = await park(v, v.barZone, v.toast.breakfast, v.versions["Breakfast menu"]);
+    expect(held.status).toBe(200);
+    expect(await withTransaction(suite.db, (tx) => linesOf(tx, held.id))).toMatchObject([
+      { menuName: "Midday menu", menuVersionId: v.versions["Midday menu"], unitPriceGross: 400 },
+    ]);
+  });
+
   it("sells another department's menu in its own zones once it is in the department's periods, and only then", async () => {
     const v = await setupVenue({ timetable: true });
     at(MONDAY_13_00);
@@ -1558,6 +1578,36 @@ describe("a dish whose period ended earlier today", () => {
     }).then((answer) => ({ ...answer, id }));
   const orderRows = (id: string) =>
     suite.db.select({ id: workingOrders.id }).from(workingOrders).where(eq(workingOrders.id, id));
+
+  it("prices a confirmed Lunch staff item from Lunch during Dinner", async () => {
+    at(mondayAt("19:30"));
+    const v = await mealVenue();
+    const item = await withTransaction(suite.db, async (tx) => {
+      const [dinner] = await tx
+        .select()
+        .from(menuPeriods)
+        .where(eq(menuPeriods.menuId, v.menus["Breakfast menu"]));
+      await updateMenuPeriod(tx, dinner!.id, { staffMenuIds: [] });
+      const { id: productId } = await createProduct(tx, {
+        name: "Cake",
+        categoryId: null,
+        pricingUnit: "each",
+        unitPrice: "3.00",
+      });
+      const main = v.menus["Midday menu"];
+      const staff = v.menus["Coffee menu"];
+      await addProductToMenu(tx, { menuId: main, productId, grossPrice: "5.00" });
+      const entry = await addProductToMenu(tx, { menuId: staff, productId });
+      await publishWorkingMenu(tx, main);
+      await publishWorkingMenu(tx, staff);
+      return entry.id;
+    });
+    const held = await parkWith(v, item, { lateSend: { menuIds: [v.menus["Coffee menu"]] } });
+    expect(held.status).toBe(200);
+    expect(await marksOf(held.id)).toEqual([
+      { unitPriceGross: 500, latePeriodName: "Lunch", lateConfirmedBy: v.personId },
+    ]);
+  });
 
   it("is refused unconfirmed at 14:05 and writes no order", async () => {
     at(mondayAt("14:05"));

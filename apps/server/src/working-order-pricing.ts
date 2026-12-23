@@ -43,6 +43,7 @@ import {
 import { setMenuALaCartePrices } from "@waitron/orders-sales/a-la-carte-price.js";
 import {
   lastOrderDishes,
+  mainMenuOffers,
   offeredKey,
   stopInstants,
   type LastOrdersDecision,
@@ -237,6 +238,7 @@ export async function readBasketOffers(
   const named = menuItemIds.filter((id): id is string => typeof id === "string");
   const offers = await VENUE_SERVICE.listZoneOffers(tx, zoneId, {
     menuItemIds: named,
+    includeProductMatches: true,
     withDefault: false,
   });
   const live = new Set(offers.menus.map((menu) => menu.versionId));
@@ -250,6 +252,7 @@ export async function readBasketOffers(
   return VENUE_SERVICE.listZoneOffers(tx, zoneId, {
     asserted: [...menus].map(([versionId, menuId]) => ({ menuId, versionId })),
     menuItemIds: named,
+    includeProductMatches: true,
     withDefault: false,
   });
 }
@@ -389,6 +392,7 @@ export async function priceOrderLines(
       requestedLines,
       requestedLines.map((line) => line.menuItemId),
     ));
+  const mainOffer = mainMenuOffers(offers.offers);
   const offerById = new Map(offers.offers.map((offer) => [offer.id, offer]));
   const setMenuLines = requestedLines.flatMap((line) => {
     const draft = line[SET_MENU_DRAFT_LINE];
@@ -521,7 +525,7 @@ export async function priceOrderLines(
     const setMenu = line[SET_MENU_DRAFT_LINE];
     const selected = selectedSetMenu(line);
     const isSetMenu = setMenu !== undefined || line[STORED_SET_MENU_OFFER] !== undefined;
-    const offer = isSetMenu ? selected?.offer : offerById.get(line.menuItemId);
+    let offer = isSetMenu ? selected?.offer : offerById.get(line.menuItemId);
     if (offer === undefined) {
       throw new AppError("service_zone.offer_not_allowed", {
         zoneId: zoneId!,
@@ -583,6 +587,16 @@ export async function priceOrderLines(
     ) {
       throw new AppError("management.request_invalid", { field: "menuVersionId" });
     }
+    if (
+      service &&
+      !isSetMenu &&
+      !line[STORED_RISE] &&
+      !line[ADDED_EXTRAS_ONLY] &&
+      !line[STORED_ROUTE]
+    ) {
+      const main = period?.sourceMenuIds[0] ?? service.customerMenuId;
+      offer = mainOffer(main, offer, line.variantId ?? null);
+    }
     if (!offer.available) {
       throw new AppError("product.unavailable", { productId: offer.productId });
     }
@@ -596,7 +610,7 @@ export async function priceOrderLines(
     if (isSetMenu) assertSetMenuPortion(offer, line.variantId ?? null);
     const setMenuOffer =
       selected === undefined ? undefined : { offer, versionId: selected.copy.versionId };
-    let sourceMenuIds = periodOf.get(offer.menuId)?.sourceMenuIds;
+    let sourceMenuIds = period?.sourceMenuIds ?? periodOf.get(offer.menuId)?.sourceMenuIds;
     if (sourceMenuIds !== undefined && cutoff?.run.menuIds.includes(offer.menuId))
       sourceMenuIds = cutoff.run.menuIds;
     return { ...line, offer, setMenuOffer, holding: selected?.document, sourceMenuIds };
@@ -849,7 +863,7 @@ export async function priceOrderLines(
       ...(draft === undefined ? {} : { setMenuId: draft.setMenuId }),
       productId: selection.productId,
       ...(line.variantId == null ? {} : { variantId: line.variantId }),
-      menuItemId: line.menuItemId,
+      menuItemId: offer.id,
       courseId: line.courseId ?? product.courseId ?? null,
       note,
       makeAt: line.makeAt != null && activeStations.has(line.makeAt) ? line.makeAt : null,
@@ -876,7 +890,7 @@ export async function priceOrderLines(
         kind: "child",
         setMenuOffer: line.setMenuOffer,
         productId: child.productId,
-        menuItemId: line.menuItemId,
+        menuItemId: offer.id,
         extraListId: child.listId,
         unit: child.unitContext,
         ...(mark === undefined ? {} : { late: mark }),

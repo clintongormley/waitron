@@ -932,12 +932,29 @@ export interface ServiceZoneOffers extends ZoneOffers {
   })[];
 }
 
+export function mainMenuOffers(offers: ZoneOffers["offers"]) {
+  type Offer = ZoneOffers["offers"][number];
+  const byMenu = new Map<string, Map<string, Offer>>();
+  for (const offer of offers) {
+    const entries = byMenu.get(offer.menuId) ?? new Map<string, Offer>();
+    byMenu.set(offer.menuId, entries);
+    if (offer.variants.length === 0) entries.set(offeredKey(offer.productId, null), offer);
+    for (const variant of offer.variants)
+      entries.set(offeredKey(offer.productId, variant.id), offer);
+  }
+  return (menuId: string | null, offer: Offer, variantId: string | null) =>
+    menuId === null || menuId === offer.menuId
+      ? offer
+      : (byMenu.get(menuId)?.get(offeredKey(offer.productId, variantId)) ?? offer);
+}
+
 export async function listZoneOffers(
   tx: Transaction,
   zoneId: string,
   options: {
     asserted?: readonly { menuId: string; versionId: string }[];
     menuItemIds?: readonly string[];
+    includeProductMatches?: boolean;
     at?: Date;
     withDefault?: false;
   } = {},
@@ -952,7 +969,15 @@ export async function listZoneOffers(
     options.withDefault === false
       ? null
       : await zoneServiceState(tx, zoneId, context.departmentId, at);
-  return publishedOffers(tx, published, state, membership, options.menuItemIds);
+  const requested = options.menuItemIds === undefined ? undefined : new Set(options.menuItemIds);
+  if (requested && options.includeProductMatches) {
+    const entries = published.flatMap(({ document }) => documentOffers(document));
+    const products = new Set(
+      entries.filter((entry) => requested.has(entry.id)).map((entry) => entry.productId),
+    );
+    for (const entry of entries) if (products.has(entry.productId)) requested.add(entry.id);
+  }
+  return publishedOffers(tx, published, state, membership, requested);
 }
 
 export async function collectionDay(tx: Transaction, zoneId: string, at: Date) {
@@ -998,7 +1023,7 @@ async function publishedOffers(
   published: Awaited<ReturnType<typeof zoneLiveDocuments>>,
   state: Awaited<ReturnType<typeof zoneServiceState>> | null,
   membership?: Awaited<ReturnType<typeof zonePeriodMembership>>,
-  menuItemIds?: readonly string[],
+  menuItemIds?: Set<string>,
 ): Promise<ServiceZoneOffers> {
   const service = state?.service ?? null;
   const defaultMenuId = service?.open
@@ -1035,7 +1060,7 @@ async function publishedOffers(
   } = await applyLiveFields(
     tx,
     published.map((menu) => menu.document),
-    menuItemIds === undefined ? undefined : new Set(menuItemIds),
+    menuItemIds,
     [...copies.values()],
   );
   return {

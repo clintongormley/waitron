@@ -364,9 +364,10 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 - **A very long number is cut off in an extras list form.** [Detail](backlog/menu.md#what-1151-left-open-2026-10-03)
 
 - **A1523. Terrace prices (owner, 2026-12-22).** Let each zone choose a main menu for each
-  period. Charge its full price even when staff pick the same dish from another menu. Keep the
-  price of dishes already ordered when guests move. The watcher proposed the same price rule
-  at counters and raising all included prices together. Both await the owner’s review of the drawings.
+  period. The box now prices a new staff-menu dish from the period’s main menu when it lists
+  the same dish or size. Show that full price in every till menu and review price changes before
+  Send. Keep prices already ordered when guests move. The counter and bulk price drawings await
+  the owner’s review.
   [Zone menu plan](superpowers/plans/2026-12-22-g-a1523-zone-menu.md)
 
 - **A1517. Accepted allergen changes before go-live (owner, 2026-11-11): go-live.** The owner accepted

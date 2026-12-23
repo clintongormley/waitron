@@ -893,6 +893,7 @@ export interface VenueServiceContribution {
   ): Promise<{
     departmentId: string;
     periodOccurrenceKey: string | null;
+    customerMenuId: string | null;
     orderableMenuIds: readonly string[];
     endedMenus: readonly {
       menuId: string;
@@ -1034,7 +1035,8 @@ export interface VenueServiceContribution {
     actor: ActivityActor,
   ): Promise<void>;
   /** Refused `menu.version_changed` unless every `asserted` version is the live version of one of
-   *  the zone's active menus. A read for `menuItemIds` returns the ordinary offers it names and
+   *  the zone's active menus. A read for `menuItemIds` returns the named offers (and other offers of
+   *  those products with `includeProductMatches`) and
    *  an empty `setMenus` array. The default comes from the timetable at `at` (now when absent).
    *  Pricing passes `withDefault: false` to skip the timetable and receive a null `defaultMenuId`. */
   listZoneOffers(
@@ -1043,6 +1045,7 @@ export interface VenueServiceContribution {
     options?: {
       asserted?: readonly { menuId: string; versionId: string }[];
       menuItemIds?: readonly string[];
+      includeProductMatches?: boolean;
       at?: Date;
       withDefault?: false;
     },
