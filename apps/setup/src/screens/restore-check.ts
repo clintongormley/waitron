@@ -120,9 +120,6 @@ export class SetupRestoreCheck extends LitElement {
       wt-disclosure + .confirm-heading.before-restore {
         margin-block-start: var(--wt-space-2);
       }
-      .old-box-question time {
-        white-space: nowrap;
-      }
       .cannot-foot {
         --wt-form-actions-in-place: true;
         --wt-form-message-margin: 0 0 var(--wt-space-3);

@@ -342,6 +342,7 @@ describe("the old-box question on the page before", () => {
     const { el } = await mountAsked();
     expect(reasonOf(el)).not.toContain(LAST_WRITE);
     const time = q<HTMLTimeElement>(el, "[data-test=old-box-reason] time")!;
+    expect(getComputedStyle(time).whiteSpace).toBe("nowrap");
     expect(time.dateTime).toBe(LAST_WRITE);
     expect(time.textContent).toBe(localTime(LAST_WRITE, "absolute"));
   });
