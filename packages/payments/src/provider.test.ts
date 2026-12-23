@@ -100,6 +100,7 @@ describe("refundLookupOf", () => {
 it("keeps the charged amount and both provider references for a mismatched checkout", () => {
   const error = new CheckoutAmountMismatch("checkout-1", "charge-2", decimal("12.34"), "EUR");
   expect(error).toMatchObject({
+    name: "CheckoutAmountMismatch",
     checkoutId: "checkout-1",
     externalRef: "charge-2",
     amount: decimal("12.34"),

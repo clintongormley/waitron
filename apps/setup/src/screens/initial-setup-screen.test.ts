@@ -4,6 +4,7 @@ import { html, LitElement } from "lit";
 import { applyTokens } from "@waitron/ui";
 import { SetupApi, type ProvisionBody } from "../api/client.js";
 import { FirstSetupSession, FIRST_SETUP_SESSION_KEY } from "../first-setup-session.js";
+import * as words from "../i18n/initial-setup-strings.js";
 import "./initial-setup-screen.js";
 
 const venue = {
@@ -163,13 +164,19 @@ it("refuses separate activation without sending a confirmation", async () => {
 
 it("updates the missing module warning when the operator switches language", async () => {
   const { el } = await mount();
-  const warnings = new Set<string>();
-  for (const locale of ["en-GB", "ca-ES", "ca-ES-valencia", "es-ES", "gl-ES"]) {
+  const warning = async (locale: string) => {
     el.locale = locale;
     await el.updateComplete;
-    const warning = el.shadowRoot!.querySelector('[role="alert"]')!.textContent.trim();
-    expect(warning).not.toBe("");
-    expect(warnings.has(warning)).toBe(false);
-    warnings.add(warning);
-  }
+    return el.shadowRoot!.querySelector('[role="alert"]')!.textContent.trim();
+  };
+  const expected = {
+    "en-GB": words.initialSetupStrings.en.unavailable,
+    "es-ES": words.initialSetupStrings.es.unavailable,
+    "ca-ES": words.initialSetupCa.unavailable,
+    "ca-ES-valencia": words.initialSetupValencia.unavailable,
+  };
+  for (const [locale, text] of Object.entries(expected)) expect(await warning(locale)).toBe(text);
+  const galician = await warning("gl-ES");
+  expect(galician).not.toBe("");
+  expect(Object.values(expected)).not.toContain(galician);
 });
