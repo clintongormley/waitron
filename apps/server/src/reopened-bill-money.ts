@@ -14,24 +14,46 @@ export interface ReopenedBillMoney {
   owed: number;
 }
 
+type SaleMoney = {
+  kept: number;
+  givenBack: number;
+  advanceReturned: number;
+};
+
 /** What each of these bills that has issued a sale has kept on it, and given back off it, in
  * cents. */
 async function readOnSale(
   tx: Transaction,
   billIds: readonly string[],
-): Promise<Map<string, { kept: number; givenBack: number }>> {
+): Promise<Map<string, SaleMoney>> {
   if (billIds.length === 0) return new Map();
-  const { rows } = await tx.execute<{ bill: string; kept: number; givenBack: number }>(
+  // Once filed, the smaller advance deduction already accounts for this payout.
+  const { rows } = await tx.execute<SaleMoney & { bill: string }>(
     sql`select s.working_order_id as bill,
         ${keptCentsSql(sql`s.id`, sql`s.working_order_id`)} + ${heldCentsSql(sql`s.working_order_id`)} as kept,
-        ${givenBackCentsSql(sql`s.id`)} as "givenBack"
+        ${givenBackCentsSql(sql`s.id`)} as "givenBack",
+        (select coalesce(sum(r.applied_amount), 0)
+          from bill_payments p
+          join bill_advances a on a.bill_payment_id = p.id
+          join invoice_corrections c on c.original_sale_id = a.advance_sale_id
+          join invoice_correction_refunds l on l.invoice_correction_id = c.id
+          join refunds r on r.id = l.tender_refund_id
+          where p.working_order_id = s.working_order_id and c.state = 'open'
+            and +r.state = 'completed') as "advanceReturned"
       from sales s where s.working_order_id in (${sql.join(
         billIds.map((id) => sql`${id}`),
         sql`, `,
       )})`,
   );
   return new Map(
-    rows.map((row) => [row.bill, { kept: Number(row.kept), givenBack: Number(row.givenBack) }]),
+    rows.map((row) => [
+      row.bill,
+      {
+        kept: Number(row.kept),
+        givenBack: Number(row.givenBack),
+        advanceReturned: Number(row.advanceReturned),
+      },
+    ]),
   );
 }
 
@@ -65,9 +87,9 @@ export async function reopenedMoneyAt(
   tx: Transaction,
   billId: string,
   liveDue: Decimal,
-): Promise<ReopenedBillMoney | undefined> {
+): Promise<(ReopenedBillMoney & { givenBack: number }) | undefined> {
   const sale = (await readOnSale(tx, [billId])).get(billId);
-  return sale && moneyAt(liveDue, sale);
+  return sale && { ...moneyAt(liveDue, sale), givenBack: sale.givenBack };
 }
 
 /** What the reopened bill `billId` owes, in cents ({@link reopenedMoneyAt}). */
@@ -81,9 +103,9 @@ export async function reopenedOwed(
 
 function moneyAt(
   liveDue: Decimal,
-  { kept, givenBack }: { kept: number; givenBack: number },
+  { kept, givenBack, advanceReturned }: SaleMoney,
 ): ReopenedBillMoney {
-  const due = decimalToCents(liveDue) - givenBack;
+  const due = decimalToCents(liveDue) + advanceReturned - givenBack;
   return { due, kept, owed: due - kept };
 }
 
