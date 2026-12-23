@@ -267,6 +267,7 @@ describe.each([
     expect(findButton(el).variant).toBe("primary");
     await press(el);
     expect(taxField(el).error).toBe(words["invoice_customer.document_number_invalid"]);
+    expect(taxField(el).error).not.toContain("20");
     expect(await bottomLine(el)).toBeNull();
     expect(find).not.toHaveBeenCalled();
     await expect.poll(() => taxField(el).shadowRoot!.activeElement?.tagName).toBe("INPUT");

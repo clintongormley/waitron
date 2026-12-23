@@ -3223,8 +3223,7 @@ export const en = {
   "person.save_email": "Save email",
   "person.resend_invitation": "Send new invitation",
   "person.download_data": "Download their data",
-  "invoice_customer.document_number_invalid":
-    "Enter the document number as written, using at most 20 characters.",
+  "invoice_customer.document_number_invalid": "Enter a tax ID or document number.",
   "invoice_customer.heading": "Find a customer",
   "invoice_customer.identifier.tax-number": "Spanish tax ID",
   "invoice_customer.identifier.vat-number": "VAT number",
@@ -8709,8 +8708,7 @@ export const es: Record<StringKey, string> = {
   "person.save_email": "Guardar correo",
   "person.resend_invitation": "Enviar nueva invitación",
   "person.download_data": "Descargar sus datos",
-  "invoice_customer.document_number_invalid":
-    "Introduce el número tal como aparece en el documento, con un máximo de 20 caracteres.",
+  "invoice_customer.document_number_invalid": "Introduce un NIF o un número de documento.",
   "invoice_customer.heading": "Buscar un cliente",
   "invoice_customer.identifier.tax-number": "NIF español",
   "invoice_customer.identifier.vat-number": "Número de IVA",
