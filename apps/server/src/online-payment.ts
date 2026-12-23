@@ -384,16 +384,21 @@ export function collectionPaymentWriter(
             status: 409,
             error: { code: "payment.in_progress", params: { paymentId: pending.paymentId } },
           };
-        if (
-          error.code === "working_order.not_open" &&
-          payBy &&
-          Date.parse(payBy) <= deps.clock.now().instant.getTime()
-        ) {
+        if (error.code === "working_order.not_open") {
           const [current] = await deps.db
             .select({ status: workingOrders.status })
             .from(workingOrders)
             .where(eq(workingOrders.id, workingOrderId));
-          if (current?.status === "open" || current?.status === "abandoned")
+          if (current?.status === "settled")
+            return {
+              status: 409,
+              error: { code: "order.not_payable", params: { state: "paid" } },
+            };
+          if (
+            (current?.status === "open" || current?.status === "abandoned") &&
+            payBy &&
+            Date.parse(payBy) <= deps.clock.now().instant.getTime()
+          )
             return {
               status: 409,
               error: { code: "order.not_payable", params: { state: "expired" } },

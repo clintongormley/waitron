@@ -1658,3 +1658,28 @@ it("reports an expired collection at the payment deadline before and after the s
     vi.useRealTimers();
   }
 });
+
+it("refuses a new submission for an already paid collection but replays the original", async () => {
+  const { createOrderKey } = await import("./collection-key.js");
+  const ring = loadKeyRing(TRADING_BOOT_KEY_ENV);
+  const { workingOrderId, deps, reserve, request } = await scheduledOrder();
+  const key = await inTx(venue, (tx) => createOrderKey(tx, ring, workingOrderId));
+  await reserve({ ...request, applied: decimal("25.00"), tip: decimal("0") });
+  const paid = { state: "paid" as const, checkoutId: randomUUID(), externalRef: randomUUID() };
+  const initiate = vi.fn();
+  const write = collectionPaymentWriter(
+    { ...deps, cfg: venue.cfg, invoiceEmailAvailable: async () => true },
+    ring,
+    { provider: "sumup", initiate, lookup: async () => paid, cancel: vi.fn() },
+  );
+  const pay = (submissionId: string) =>
+    write(key, { submissionId, expectedTotal: "25.00" }, "https://example.org");
+  expect(await pay(request.submissionId)).toMatchObject({ payment: { state: "paid" } });
+  expect(await pay(randomUUID())).toEqual({
+    status: 409,
+    error: { code: "order.not_payable", params: { state: "paid" } },
+  });
+  expect(await pay(request.submissionId)).toMatchObject({ payment: { state: "paid" } });
+  expect(initiate).not.toHaveBeenCalled();
+  expect(fiscalRecordCount(venue, workingOrderId)).toBe(1);
+});
