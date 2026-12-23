@@ -34,6 +34,7 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf, paramsOf, refusedPermission } from "../i18n/codes.js";
 import { linkedCodeMessage } from "../passkey-errors.js";
 import { lastIncludedDay } from "./cloud-billing-day.js";
+import { cloudEndingMenus, cloudEndingMenusStyles } from "./cloud-ending-menus.js";
 import { cloudRefusalAction } from "./cloud-refusal-action.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import {
@@ -68,6 +69,7 @@ export class CloudServicesScreen extends LitElement {
     dashboardReadNoticeStyles,
     emptyReadMessageStyles,
     pageTitleStyles,
+    cloudEndingMenusStyles,
     css`
       :host {
         display: block;
@@ -1025,11 +1027,6 @@ export class CloudServicesScreen extends LitElement {
       </div>
       ${cloudRefusalAction(this.actionFailure, this.canManageMenus, this.permissionContinuation)}`;
   }
-  #endingMenus = (s: CloudConnectionStatus) =>
-    (s.isPrimary ? s.endingMenus : undefined)?.map(
-      (menu) =>
-        html`<p><wt-notice duration="0">${fill("cloud.menu_links_end", menu)}</wt-notice></p>`,
-    );
   override render() {
     // One heading for both views, so a successful Try again can still move focus to it.
     return html`<h1>${t("nav.cloud")}</h1>
@@ -1146,7 +1143,7 @@ export class CloudServicesScreen extends LitElement {
                               </p>`
                             : nothing
                         }
-                        ${this.#endingMenus(s)}
+                        ${cloudEndingMenus(s)}
                         ${s.isPrimary ? button("connect", t(s.sameTabSignIn ? "cloud.sign_in" : "cloud.connect"), () => this.#connect()) : nothing}
                         ${
                           s.signupUrl
@@ -1194,7 +1191,7 @@ export class CloudServicesScreen extends LitElement {
                                 <dd>${s.legalBusinessName}</dd>
                               </dl>`
                       }
-                      ${this.#endingMenus(s)} ${this.#errorLine(error)}
+                      ${cloudEndingMenus(s)} ${this.#errorLine(error)}
                       <wt-form-actions
                         >${button("check", t("cloud.check"), () => this.api.checkCloudConnection())}
                         ${s.state === "awaiting_local" && s.isPrimary ? html`<wt-button id="confirm" variant="primary" .disabled=${this.busy} @click=${() => this.#complete()}>${t("cloud.confirm")}</wt-button>` : nothing}

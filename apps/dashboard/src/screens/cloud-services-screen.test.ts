@@ -1851,23 +1851,37 @@ it.each([
     { menu: "Lunch", address: "lunch" },
     { menu: "Dinner", address: "evening" },
   ]);
-  const notices = [...el.shadowRoot!.querySelectorAll("wt-notice")];
-  expect(notices.map((notice) => notice.textContent)).toEqual([
+  const strips = [...el.shadowRoot!.querySelectorAll("wt-banner")];
+  expect(strips.map((strip) => strip.tone)).toEqual(["warning", "warning"]);
+  expect(strips.map((strip) => strip.textContent!.trim())).toEqual([
     "Lunch: links and printed QR codes for /lunch will stop working when you connect.",
     "Dinner: links and printed QR codes for /evening will stop working when you connect.",
   ]);
   const button = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(`#${id}`)!;
-  expect(notices[1]!.getBoundingClientRect().bottom).toBeLessThan(
-    button.getBoundingClientRect().top,
-  );
+  const [first, second] = strips.map((strip) => strip.getBoundingClientRect());
+  expect(second!.top - first!.bottom).toBeCloseTo(8, 1);
+  expect(second!.bottom).toBeLessThan(button.getBoundingClientRect().top);
   expect(button.disabled).toBe(false);
   click(el, id);
   await expect.poll(() => posts).toEqual([action]);
 });
 
+it("breaks a long menu address inside its strip", async () => {
+  const address = "a".repeat(63);
+  const { el } = await withEndingMenus("confirm", [{ menu: "Lunch", address }]);
+  el.style.width = "300px";
+  const strip = el.shadowRoot!.querySelector("wt-banner")!;
+  await expect
+    .poll(() => strip.querySelector("[slot=message]")!.getBoundingClientRect().width)
+    .toBeGreaterThan(0);
+  const words = strip.querySelector("[slot=message]")!.getBoundingClientRect();
+  const card = el.shadowRoot!.querySelector("wt-card")!.getBoundingClientRect();
+  expect(words.right).toBeLessThan(card.right);
+});
+
 it.each([[undefined], [[]]])("shows no warning when the reply names no menu (%j)", async (none) => {
   const { el } = await withEndingMenus("confirm", none);
-  expect(el.shadowRoot!.querySelector("wt-notice")).toBeNull();
+  expect(el.shadowRoot!.querySelector("wt-banner")).toBeNull();
 });
 
 it("shows no warning on a box that is not the main one", async () => {
@@ -1878,7 +1892,7 @@ it("shows no warning on a box that is not the main one", async () => {
   const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
   await expect.poll(() => el.shadowRoot!.querySelector("#check")).not.toBeNull();
   expect(el.shadowRoot!.querySelector("#confirm")).toBeNull();
-  expect(el.shadowRoot!.querySelector("wt-notice")).toBeNull();
+  expect(el.shadowRoot!.querySelector("wt-banner")).toBeNull();
 });
 
 it("offers sign-in to someone without Manage menus", async () => {
