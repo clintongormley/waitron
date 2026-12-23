@@ -1761,7 +1761,7 @@ declare module "@waitron/shared" {
     "backup.reload_in_progress": Record<string, never>;
     /** The bucket's copy marker changed or records a newer claim, so the existing copy cannot be retried. */
     "backup.stream_held_by_another_box": Record<string, never>;
-    /** Saving bucket settings was asked while this box holds a pair link: the venue copies to its
+    /** Test or Save found a pair link: the venue copies to its
      * standby. */
     "backup.spare_stream_active": Record<string, never>;
     /** WAITRON_BACKUP_RECOVERY_KEY is unset (or, for a join, too short to use) where one is
