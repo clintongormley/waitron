@@ -116,10 +116,11 @@ async function venue(tx: Transaction) {
     target: Awaited<ReturnType<typeof ticket>>,
     off: number,
     backOut: boolean,
+    retained?: { advance: Sale; amount: number },
   ): Promise<Sale> => {
     const reversed = backOut ? target.deductions : [];
     const back = reversed.reduce((sum, row) => sum - row.lineGross!, 0);
-    const restated = target.sale.total - off + back;
+    const restated = target.sale.total - off + back - (retained?.amount ?? 0);
     const sale = await insert({
       total: restated - target.sale.total,
       seriesId: corrective!.id,
@@ -139,6 +140,15 @@ async function venue(tx: Transaction) {
           correctsLineId: row.id,
         }),
       ),
+      ...(retained
+        ? [
+            line(sale.id, reversed.length + 2, -retained.amount, {
+              name: "Payment on account",
+              advanceRole: "deduction" as const,
+              deductsSaleId: retained.advance.id,
+            }),
+          ]
+        : []),
     ]);
     return sale;
   };
@@ -198,5 +208,16 @@ it("parts nothing on a restatement that reverses no deduction line", async () =>
     const corrects = (await readInvoiceTyping(tx, restatement)).corrects;
     expect(corrects).toMatchObject({ inFull: true, rectificationAmount: "-10.00" });
     expect(corrects).not.toHaveProperty("backsOut");
+  });
+});
+
+it("omits the breakdown when one advance is removed and another is reduced", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const { advance, ticket, restate } = await venue(tx);
+    const partial = await advance(2000);
+    const original = await ticket([partial, await advance(500)]);
+    const correction = await restate(original, 900, true, { advance: partial, amount: 1600 });
+    expect(correction.total).toBe(0);
+    expect(await backsOutOf(tx, correction)).toBeUndefined();
   });
 });
