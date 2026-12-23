@@ -158,6 +158,7 @@ export const en = {
   "allergy.unanswered": "An allergy answer is missing.",
   "allergy.stale": "The table changed.",
 
+  "finish_table.amounts_error": "The amounts could not be loaded.",
   "finish_table.unserved": "{n} dishes not served",
   "finish_table.unserved_one": "{n} dish not served",
   "finish_table.already_refunded": "{amount} already refunded",
@@ -3340,6 +3341,7 @@ export const es: Record<StringKey, string> = {
   "allergy.unanswered": "Falta una respuesta sobre alergias.",
   "allergy.stale": "La mesa ha cambiado.",
 
+  "finish_table.amounts_error": "No se pudieron cargar los importes.",
   "finish_table.unserved": "{n} platos sin servir",
   "finish_table.unserved_one": "{n} plato sin servir",
   "finish_table.already_refunded": "Ya se han devuelto {amount}",

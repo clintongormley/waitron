@@ -1,3 +1,4 @@
+import { withWriteUndone } from "./undone-write.js";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { correctionTargetFor, earlierCorrectionTotalsOf, latestVersionOf } from "@waitron/core";
 import {
@@ -70,6 +71,38 @@ export async function reopenBill(
   const now = deps.clock.now();
   // An unconfirmed clock could date an earlier day's bill as today's.
   await deps.backend.refuseUntilRecordable(tx, now);
+  const bill = await checkReopening(tx, billId, expectedRevision);
+  const earlier = await receivedOnEarlierDay(tx, bill.sale.issuedAt, now.instant);
+  if (!earlier && operator.sameDay !== undefined)
+    await authorize(tx, { sessionId: operator.sessionId, permission: operator.sameDay });
+  const authorizedBy = earlier
+    ? await approverOf(
+        tx,
+        { sessionId: operator.sessionId, permission: "sale.rectify", override: approver },
+        operator.attempts,
+      )
+    : null;
+
+  return openCheckedBill(tx, billId, bill, operator.personId, now.instant, authorizedBy);
+}
+
+export function previewReopenedBill<T>(
+  tx: Transaction,
+  billId: string,
+  expectedRevision: number,
+  personId: string,
+  instant: Date,
+  price: () => Promise<T>,
+) {
+  // A price must never leave a bill open without the operator's authority.
+  return withWriteUndone(tx, async () => {
+    const bill = await checkReopening(tx, billId, expectedRevision);
+    await openCheckedBill(tx, billId, bill, personId, instant, null);
+    return price();
+  });
+}
+
+async function checkReopening(tx: Transaction, billId: string, expectedRevision: number) {
   const bill = await refuseUnlessClosed(tx, billId);
   if (bill.revision !== expectedRevision)
     throw new AppError("working_order.out_of_date", {
@@ -83,22 +116,22 @@ export async function reopenBill(
   // A correction opens only on a settled sale (`checkCorrectionOpenable`), never on the full invoice
   // or replacement of the bill's own. Filed while reopened, it would postdate `reopenedVersionId`.
   await refuseWhileCorrectionOpen(tx, bill.sale.id);
-  const earlier = await receivedOnEarlierDay(tx, bill.sale.issuedAt, now.instant);
-  if (!earlier && operator.sameDay !== undefined)
-    await authorize(tx, { sessionId: operator.sessionId, permission: operator.sameDay });
-  const authorizedBy = earlier
-    ? await approverOf(
-        tx,
-        { sessionId: operator.sessionId, permission: "sale.rectify", override: approver },
-        operator.attempts,
-      )
-    : null;
+  return bill;
+}
 
+async function openCheckedBill(
+  tx: Transaction,
+  billId: string,
+  bill: ClosedBill,
+  personId: string,
+  instant: Date,
+  authorizedBy: string | null,
+) {
   const standing = await correctionTargetFor(tx, brandSaleId(bill.sale.id));
   await tx.insert(billReopenings).values({
     workingOrderId: billId,
-    reopenedAt: now.instant.toISOString(),
-    reopenedBy: operator.personId,
+    reopenedAt: instant.toISOString(),
+    reopenedBy: personId,
     authorizedBy,
     statusBefore: bill.status,
     settledAtBefore: bill.settledAt,

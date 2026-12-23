@@ -30,6 +30,7 @@ import { enqueueServiceCancellation, serviceCancellationFamilies } from "./line-
 import {
   freeItemRefusal,
   freeItemsLeft,
+  isFree,
   lastPaidDishes,
   readShareHolders,
 } from "./cancellation-refund-value.js";
@@ -80,6 +81,7 @@ export type FinishPartyArgs = Parameters<typeof finishTable>[1] & {
   admission: TradingAdmission;
   submissionId?: string;
   cancellations?: FinishCancellation[];
+  expectedRefunds?: { billId: string; overpaid: string }[];
   collect?: CounterCollection;
   approver?: CancelItemCommand["approver"];
   reopen?: { deps: TillSaleDeps; sessionId: string; sameDay: "payment.take" };
@@ -135,6 +137,10 @@ export async function finishPartyService(
     run,
     cfg.madeHereSink,
   );
+}
+
+export function automaticFree(line: typeof workingOrderLines.$inferSelect) {
+  return line.setMenuRole === null && isFree(line);
 }
 
 async function finish(
@@ -282,6 +288,11 @@ async function finish(
         { personId: args.operatorId, sessionId, sameDay, attempts: args.approver?.attempts },
         args.approver,
       );
+      if (args.expectedRefunds?.some((q) => q.billId === billId)) {
+        const rank = new Map(requested.map(({ lineId }, i) => [lineId, i]));
+        for (const { line } of remaining) if (automaticFree(line)) rank.set(line.id, -1);
+        ticked.sort((a, b) => rank.get(a.lineId)! - rank.get(b.lineId)!);
+      }
       for (const dish of ticked) await cancel(dish, "remove_charge");
       await closeSettledReopenedBill(tx, deps, deviceCfg, billId, args.operatorId);
     }
@@ -290,6 +301,10 @@ async function finish(
       const owed = money.get(billId)?.owed ?? 0;
       if (owed < 0) refunds.push({ billId, overpaid: centsToDecimal(-owed) });
     }
+  }
+  for (const quote of args.expectedRefunds ?? []) {
+    const actual = refunds.find(({ billId }) => billId === quote.billId)?.overpaid ?? "0.00";
+    if (!reopened.has(quote.billId) || actual !== quote.overpaid) throw refused();
   }
   const closed = await finishTable(
     tx,
@@ -392,7 +407,7 @@ type FinishStateArgs = Pick<
  * Explicit finish's refusals, in its order, then the family's bills and every paid dish's unserved
  * remainder. Reads only.
  */
-async function readFinishState(tx: Transaction, args: FinishStateArgs) {
+export async function readFinishState(tx: Transaction, args: FinishStateArgs) {
   await requireOpenParty(tx, args.partyId);
   const revision = await partyRevision(tx, args.partyId);
   if (revision !== args.expectedPartyRevision)

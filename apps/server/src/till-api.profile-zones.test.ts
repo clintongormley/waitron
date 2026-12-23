@@ -189,6 +189,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | POST /api/tables/:id/today/name                         | table                  | refuses POST /api/tables/:id/today/name              |
  * | POST /api/zones/:id/today/reset                         | path zone              | refuses POST /api/zones/:id/today/reset              |
  * | POST /api/zones/:id/today/update-layout                 | path zone              | refuses POST /api/zones/:id/today/update-layout      |
+ * | POST /api/parties/:id/finish/preview | party | refuses POST /api/parties/:id/finish/preview |
  * | POST /api/parties/:id/finish | party; each bill a counter collection names | refuses POST /api/parties/:id/finish; finish-party-collect.test.ts: "refuses a collection naming a bill outside the profile's zones" |
  * | POST /api/parties/:id/bill-request                      | party                  | refuses POST /api/parties/:id/bill-request           |
  * | PUT  /api/parties/:id/name                              | party                  | refuses PUT /api/parties/:id/name                    |
@@ -986,6 +987,13 @@ const ROUTES: readonly Row[] = [
     "POST /api/parties/:id/finish",
     "POST",
     (x) => `/api/parties/${x.deliParty}/finish`,
+    () => ({ expectedPartyRevision: 0 }),
+    deliTableZone,
+  ],
+  [
+    "POST /api/parties/:id/finish/preview",
+    "POST",
+    (x) => `/api/parties/${x.deliParty}/finish/preview`,
     () => ({ expectedPartyRevision: 0 }),
     deliTableZone,
   ],

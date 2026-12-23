@@ -1,3 +1,4 @@
+import { bill as setMenuBill } from "../test/set-menu-widgets.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { balanceOf, cardPaymentOf, paymentOf } from "../test/bill-pay-app.js";
 import type { FinishTableResolution } from "./api/finish-table-types.js";
@@ -1353,6 +1354,122 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     row.context.components[0]!.servedQuantity = "0.000";
     return row;
   }
+  async function mountMenuFinish(rows: Dish[], overrides: Record<string, unknown>) {
+    return mountFinish({
+      ...overrides,
+      getPartyBills: vi.fn().mockResolvedValue([
+        {
+          ...tabBill,
+          status: "settled",
+          outstanding: "0.00",
+          hasPayments: true,
+          setMenus: {
+            ...setMenuBill,
+            dishes: rows.map((row) => ({ ...setMenuBill.dishes[0]!, lineId: row.lineId })),
+          },
+        },
+      ]),
+      getCancellation: vi.fn(async (_p: string, id: string) => ({
+        ...consent(rows.find((row) => row.lineId === id)),
+        refundValue: { quantity: "1.000", gross: "0.00" },
+      })),
+      getBillBalance: balances({ "wo-4": "19.00" }),
+    });
+  }
+
+  it("closes untouched held dishes without discarding changes", async () => {
+    const rows = ["soup", "sirloin"].map(unserved);
+    const { el } = await mountMenuFinish(rows, {
+      finishTable: vi.fn().mockRejectedValue(refusal(rows)),
+      previewFinish: async () => ({ prices: { soup: null, sirloin: "11.10" }, overpaid: "11.10" }),
+    });
+    const root = (await openFinish(el))!.shadowRoot!;
+    expect(root.querySelector("[data-confirm]")!.textContent).toContain("11.10");
+    await userEvent.click(
+      root.querySelector("wt-step-sheet")!.shadowRoot!.querySelector("wt-icon-button")!,
+    );
+    await flush(el, 8);
+    expect(finishDialog(el)).toBeNull();
+  });
+
+  it("refreshes the table when menu prices are for an old revision", async () => {
+    const rows = ["soup", "sirloin"].map(unserved);
+    let changed = false;
+    const { el } = await mountMenuFinish(rows, {
+      finishTable: vi.fn().mockRejectedValue(refusal(rows)),
+      previewFinish: async () => {
+        changed = true;
+        throw { code: "party.out_of_date", partyId: "v1", revision: 4 };
+      },
+      getTablesState: async () =>
+        changed ? [seated({}, { revision: 4 }), table7, table9] : [table4, table7, table9],
+    });
+    await openFinish(el);
+    expect(finishDialog(el)).toBeNull();
+    expect(tableOrder(el)?.party?.revision).toBe(4);
+  });
+
+  it("prices menu removals in tap order and ignores the earlier price after retry", async () => {
+    const rows = ["soup", "sirloin"].map(unserved);
+    for (const row of rows) row.context.stage = "started";
+    const pending = held();
+    const both = { overpaid: "19.00", prices: { soup: "6.00", sirloin: "13.00" } };
+    const previewFinish = vi
+      .fn()
+      .mockResolvedValueOnce({ overpaid: "0.00", prices: { soup: "0.00", sirloin: "13.00" } })
+      .mockImplementationOnce(() => pending.call())
+      .mockRejectedValueOnce(new Error())
+      .mockResolvedValue(both);
+    const finishTable = vi
+      .fn()
+      .mockRejectedValueOnce(refusal(rows))
+      .mockResolvedValue(closedOverpaid(["wo-4", "19.00"]));
+    const { el } = await mountMenuFinish(rows, { finishTable, previewFinish });
+    const root = (await openFinish(el))!.shadowRoot!;
+    const remove = (id: string) =>
+      root.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
+        `[data-dish="${id}"] [data-answer="cancel.started_no_charge"]`,
+      )!;
+    expect(remove("soup")?.hint ?? "").toContain("€0.00");
+    await userEvent.click(remove("sirloin"));
+    await expect
+      .poll(() => remove("soup").shadowRoot!.querySelector("wt-placeholder"))
+      .not.toBeNull();
+    expect(root.querySelector("wt-button[data-confirm]")!.textContent).not.toContain("13.00");
+    await userEvent.click(remove("soup"));
+    await flush(el);
+    expect(root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-confirm]")!.disabled).toBe(
+      true,
+    );
+    expect(root.querySelector("[data-first-read-failed]")?.textContent).toContain(
+      "The amounts could not be loaded.",
+    );
+    expect(
+      root.querySelector("[data-first-read-failed]")!.getBoundingClientRect().bottom,
+    ).toBeLessThan(root.querySelector("[data-confirm]")!.getBoundingClientRect().top);
+    await userEvent.click(root.querySelector<HTMLElement>("[data-first-read-retry]")!);
+    await flush(el);
+    pending.answer.settle({ overpaid: "13.00", prices: { soup: "6.00", sirloin: "13.00" } });
+    await flush(el);
+    expect(remove("soup").selected).toBe(true);
+    expect(remove("soup").hint).toContain("€6.00");
+    expect(remove("sirloin").hint).toContain("€13.00");
+    expect(root.querySelector("[data-confirm]")!.textContent).toContain("€19.00");
+    expect(previewFinish.mock.calls.at(-1)![1].selected.map((row: Dish) => row.lineId)).toEqual([
+      "sirloin",
+      "soup",
+    ]);
+    await choose(el);
+    expect(finishTable.mock.calls[1]![3].cancellations.map((row: Dish) => row.lineId)).toEqual([
+      "sirloin",
+      "soup",
+    ]);
+    expect(finishTable.mock.calls[1]![3].expectedRefunds).toEqual([
+      { billId: "wo-4", overpaid: "19.00" },
+    ]);
+    expect(amount(el)).toBe("19.00");
+  });
+
   const freeWater = (row: Dish, comesBackWith: string[]): Consent => ({
     ...consent(row),
     refundValue: { quantity: "1.000", gross: "1.67" },
@@ -1471,9 +1588,11 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       refundHandoff: true,
     });
     expect(card("cancel.paid_still_charge")).not.toBeNull();
-    expect(card("cancel.paid_still_charge")!.textContent?.trim()).toBe(
-      fired ? "Not started yet" : "",
-    );
+    expect(card("cancel.paid_still_charge")!.textContent?.trim()).toBe("");
+    expect(card("cancel.paid_still_charge")).toMatchObject({
+      label: "Cancel, still charge",
+      hint: "€0.00",
+    });
     if (error.code !== "tab.free_item_with_dish") {
       const root = finishDialog(el)!.shadowRoot!;
       expect(root.querySelector("wt-menu-row")!.value).toBe(cancelReason.name);

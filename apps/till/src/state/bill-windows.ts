@@ -96,6 +96,7 @@ export interface FinishingTable {
   partyRevision: number;
   dishes: (UnservedDish & { alreadyRefunded?: string })[];
   refunds: Record<string, string>;
+  menuBills?: string[];
   /** The finish dialog's `freeItems`: each free item and the paid dishes it comes back with. */
   freeItems: Record<string, string[]>;
   allowKeepCharge?: boolean;

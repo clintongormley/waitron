@@ -55,6 +55,8 @@ type Dialog = LitElement & {
   table: string;
   dishes: FinishingTable["dishes"];
   refunds: Record<string, string>;
+  menuBills: string[];
+  preview: NonNullable<ReturnType<typeof import("../screens/finish-table-pricing.js").menuPricing>>;
   freeItems: Record<string, string[]>;
   refundAtTill: boolean;
   reasons: AdjustmentReason[] | null;
@@ -203,6 +205,132 @@ it("sends on Enter typed in the note", async () => {
   await userEvent.keyboard("{Enter}");
   expect(calls).toHaveLength(1);
 });
+it("keeps held Soup charged when only Sirloin has a price", async () => {
+  const el = await mount({
+    dishes: [dish("steak"), dish("soup")],
+    refunds: { soup: "0.00", steak: "0.00" },
+    menuBills: ["bill-soup", "bill-steak"],
+    defaultReasonId: "house",
+    preview: async () => ({
+      prices: { soup: null, steak: "11.10" },
+      expectedRefunds: [
+        { billId: "bill-soup", overpaid: "0.00" },
+        { billId: "bill-steak", overpaid: "11.10" },
+      ],
+    }),
+  });
+  const calls = collect(el);
+  await el.updateComplete;
+  await click(el, "[data-confirm]");
+  expect(calls[0]).toMatchObject({
+    expectedRefunds: [{ billId: "bill-steak", overpaid: "11.10" }],
+    cancellations: [{ lineId: "soup" }, { lineId: "steak", refundHandoff: true }],
+  });
+  expect(calls[0]).not.toHaveProperty("cancellations.0.refundHandoff");
+});
+
+it.each([true, false])(
+  "keeps sent Soup in place during a new read after failure %s",
+  async (failed) => {
+    let reads = 0;
+    const el = await mount({
+      dishes: [dish("soup", "fired"), { ...dish("steak", "fired"), billId: "bill-soup" }],
+      refunds: { soup: "0.00", steak: "0.00" },
+      menuBills: ["bill-soup"],
+      defaultReasonId: "house",
+      preview: async () => {
+        if (++reads > 1) return new Promise<never>(() => {});
+        if (failed) throw new Error();
+        return { prices: { soup: null, steak: "11.10" }, expectedRefunds: [] };
+      },
+    });
+    await el.updateComplete;
+    const keep = "[data-answer='cancel.paid_still_charge']";
+    await click(
+      el,
+      '[data-dish="steak"] ' + (failed ? keep : '[data-answer="cancel.started_no_charge"]'),
+    );
+    expect(root(el).querySelector('[data-dish="soup"] ' + keep)).not.toBeNull();
+    expect(
+      root(el).querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
+        '[data-dish="soup"] [data-answer="cancel.started_no_charge"]',
+      )!.disabled,
+    ).toBe(true);
+    expect(reads).toBe(failed ? 1 : 2);
+  },
+);
+
+it("keeps Still charge available when the box cannot price a held menu dish", async () => {
+  const el = await mount({
+    dishes: [dish("flan")],
+    menuBills: ["bill-flan"],
+    defaultReasonId: "house",
+    preview: async () => {
+      throw new Error();
+    },
+  });
+  await el.updateComplete;
+  expect(button(el).disabled).toBe(true);
+  expect(root(el).querySelector("[data-answer='cancel.paid_still_charge']")).not.toBeNull();
+  await click(el, "[data-answer='cancel.paid_still_charge']");
+  expect(button(el).disabled).toBe(false);
+  expect(button(el).textContent!.trim()).toBe("Cancel");
+  el.busy = true;
+  await el.updateComplete;
+  expect(root(el).querySelector("[data-first-read-retry]")).toBeNull();
+});
+
+it("keeps the charge for sent Soup that cannot be priced without saying it started", async () => {
+  const el = await mount({
+    dishes: [dish("soup", "fired")],
+    refunds: { soup: "0.00" },
+    menuBills: ["bill-soup"],
+    defaultReasonId: "house",
+    preview: async () => ({ prices: { soup: null }, expectedRefunds: [] }),
+  });
+  const calls = collect(el);
+  await el.updateComplete;
+  expect(root(el).querySelector("[data-answer='cancel.paid_still_charge']")).not.toBeNull();
+  await click(el, "[data-answer='cancel.paid_still_charge']");
+  await click(el, "[data-confirm]");
+  expect(calls).toMatchObject([{ cancellations: [{ lineId: "soup", preparationStarted: false }] }]);
+  expect(calls[0]).not.toHaveProperty("cancellations.0.refundHandoff");
+});
+
+it("shows the price after undo and reselection on approval", async () => {
+  const el = await mount({
+    table: "7",
+    defaultReasonId: "house",
+    menuBills: ["bill-flan"],
+    dishes: [dish("flan", "started"), { ...dish("croquetas", "started"), billId: "bill-flan" }],
+    refunds: { flan: "0.00", croquetas: "0.00" },
+    preview: async (order) => ({
+      prices:
+        order[0] === "flan"
+          ? { flan: "13.00", croquetas: "6.00" }
+          : { flan: "19.00", croquetas: "0.00" },
+      expectedRefunds: [],
+    }),
+  });
+  const take = (id: string) =>
+    click(el, `[data-dish="${id}"] [data-answer="cancel.started_no_charge"]`);
+  await take("flan");
+  await take("croquetas");
+  await click(el, '[data-dish="flan"] [data-answer="cancel.started_charge"]');
+  expect(button(el).textContent!.trim()).toBe("Cancel");
+  await take("flan");
+  expect(
+    root(el).querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
+      '[data-dish="flan"] [data-answer="cancel.started_no_charge"]',
+    )!.hint,
+  ).toContain("€19.00");
+  el.approval = { authorizers: [], error: null };
+  await el.updateComplete;
+  expect(root(el).querySelector("[data-approval-what]")!.textContent).toContain(
+    "Cancel and refund €19.00",
+  );
+});
+
 it("names the table, action and refund amount on the approval step", async () => {
   const el = await mount({ table: "4", defaultReasonId: "house" });
   el.approval = { authorizers: [], error: null };
@@ -990,6 +1118,7 @@ it("waits for both kitchen decisions before adding the unsent dessert to the ref
     getComputedStyle(root(el).querySelector(".name")!).fontWeight,
   );
   expect(cards.every((card) => !card.selected)).toBe(true);
+  expect(root(el).querySelector("wt-choice-tile [slot=detail]")).toBeNull();
   expect(cards[0]!.closest('[role="group"]')?.getAttribute("aria-label")).toBe(
     "Has the kitchen started it?",
   );

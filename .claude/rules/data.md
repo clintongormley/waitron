@@ -177,7 +177,8 @@ are relative to this file.
   no sale holding one** (owner, 2026-11-27: "changing a discount changes what is
   payed, which means we need to open/correct the original and issue a new one. so yes, we should be
   able to reopen it"). **A placed or settled bill holding its receipt goes back to `open` only
-  through `reopenBill` (`apps/server/src/bill-reopen.ts`), under an open `bill_reopenings` row, and
+  through `reopenBill` or the rolled-back price preview `previewReopenedBill`
+  (`apps/server/src/bill-reopen.ts`), under an open `bill_reopenings` row, and
   the database then lets it leave `open` only for the status and settled time that row recorded.**
   Guard: `scripts/sent-order-open.test.ts`, weaker than its name: it reads literals and named calls.
   [Limits](../../docs/developers/conventions-data.md#only-one-file-sets-a-placed-order-back-to-open).

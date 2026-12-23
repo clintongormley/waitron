@@ -1,11 +1,13 @@
+import type { menuPricing } from "../screens/finish-table-pricing.js";
 import type { FinishingTable } from "../state/bill-windows.js";
+import { isPartyOutOfDate } from "../state/refusal-errors.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { approvalStep, approvalStepStyles, leaveApproval } from "./approval-step.js";
 import { voidReasons } from "./reason-picker.js";
-import { fieldLoading, firstReadNoticeStyles } from "./first-read-notice.js";
-import type { FailedReadView } from "../state/first-read.js";
+import { firstReadNotice, fieldLoading, firstReadNoticeStyles } from "./first-read-notice.js";
+import { failedTillRead, type FailedReadView } from "../state/first-read.js";
 import { addDecimal, compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import {
   baseStyles,
@@ -45,6 +47,7 @@ type Choice = { lineId: string; preparationStarted: boolean | null; refund: bool
 type Draft = { choices: Choice[]; reasonId: string; note: string };
 export interface FinishTableChoice {
   cancellations: FinishCancellation[];
+  expectedRefunds?: { billId: string; overpaid: string }[];
 }
 
 @customElement("till-finish-table-dialog")
@@ -98,7 +101,13 @@ export class TillFinishTableDialog extends LitElement {
         flex-direction: column;
         gap: var(--wt-space-3);
       }
+      .finish-footer > .first-read-notice[data-stage="waiting"] {
+        inset-block-start: var(--wt-space-1);
+      }
       .finish-footer {
+        position: relative;
+        display: grid;
+        gap: var(--wt-space-2);
         width: 100%;
       }
       wt-foot-button-bar::part(footer) {
@@ -179,6 +188,17 @@ export class TillFinishTableDialog extends LitElement {
   @state() private active = true;
   @state() private sending = false;
   @state() private sentCollect = false;
+  @property({ attribute: false }) menuBills?: string[];
+  @property({ attribute: false }) changedTable?: (error: unknown) => Promise<void>;
+  @property({ attribute: false }) preview?: ReturnType<typeof menuPricing>;
+  @state() private quote?: Awaited<ReturnType<NonNullable<typeof this.preview>>>;
+  @state() private priceFailure?: FailedReadView;
+  readonly #priceRead = new FirstListRead(
+    this,
+    () => !!this.preview && !this.quote && !this.priceFailure,
+    { locale: currentLocale },
+  );
+  #order: string[] = [];
   #key?: string;
   #baseline?: Draft;
   #scope?: DraftScope<Draft>;
@@ -205,10 +225,11 @@ export class TillFinishTableDialog extends LitElement {
     return this.#busy() && (this.sending ? this.sentCollect : this.collectPending);
   }
   #currentKey(): string {
-    return JSON.stringify([this.dishes, this.refunds, this.freeItems]);
+    return JSON.stringify([this.dishes, this.refunds, this.freeItems, this.menuBills]);
   }
   /** A paid dish whose own refund is €0.00 can still bring back a free item that gives money back. */
   #canRefund(dish: UnservedDish): boolean {
+    if (this.#priced(dish)) return !this.#isFree(dish.lineId);
     const above = (lineId: string) =>
       compareDecimal(decimal(this.refunds[lineId] ?? "0"), decimal("0")) > 0;
     if (this.#isFree(dish.lineId)) return false;
@@ -218,6 +239,65 @@ export class TillFinishTableDialog extends LitElement {
         Object.entries(this.freeItems).some(
           ([free, paid]) => paid.includes(dish.lineId) && above(free),
         ))
+    );
+  }
+  #priced(dish: UnservedDish) {
+    return this.menuBills?.includes(dish.billId) && this.refunds[dish.lineId] !== undefined;
+  }
+  #unavailable = new Set<string>();
+  #reprice(reset = false, retry = false) {
+    if (reset) this.#unavailable.clear();
+    if (!this.preview) {
+      this.#order = [];
+      this.quote = undefined;
+      this.priceFailure = undefined;
+      return;
+    }
+    const ids = this.draft.choices
+      .filter((choice, i) => this.#priced(this.dishes[i]!) && this.#refunding(choice))
+      .map((c) => c.lineId);
+    const order = reset ? [] : this.#order.filter((id) => ids.includes(id));
+    order.push(...ids.filter((id) => !order.includes(id)));
+    if (!reset && !retry && JSON.stringify(order) === JSON.stringify(this.#order)) return;
+    this.#order = order;
+    this.quote = undefined;
+    this.priceFailure = undefined;
+    return this.preview(order).then(
+      (quote) => {
+        if (this.#order !== order) return;
+        this.quote = quote;
+        this.#unavailable = new Set(
+          Object.keys(quote.prices).filter((id) => quote.prices[id] === null),
+        );
+        if (order.some((id) => this.#unavailable.has(id))) {
+          const keepCharge = (choice: Choice) =>
+            this.#unavailable.has(choice.lineId) ? { ...choice, refund: false } : choice;
+          this.draft = { ...this.draft, choices: this.draft.choices.map(keepCharge) };
+          if (this.#baseline) {
+            this.#baseline.choices = this.#baseline.choices.map(keepCharge);
+            this.#scope?.commit(this.#baseline);
+          }
+          this.#order = order.filter((id) => !this.#unavailable.has(id));
+          this.quote = {
+            ...quote,
+            expectedRefunds: quote.expectedRefunds.filter(({ billId }) =>
+              this.dishes.some((d) => d.billId === billId && this.#order.includes(d.lineId)),
+            ),
+          };
+        }
+      },
+      (error: unknown) => {
+        if (this.#order !== order) return;
+        if (
+          isPartyOutOfDate(error) ||
+          (error as { code?: string } | null)?.code === "party.not_open"
+        )
+          return this.changedTable?.(error);
+        this.#unavailable = new Set(
+          this.dishes.filter((d) => this.#priced(d)).map((d) => d.lineId),
+        );
+        this.priceFailure = failedTillRead(error, "finish_table.amounts_error");
+      },
     );
   }
   #isFree(lineId: string): boolean {
@@ -246,6 +326,7 @@ export class TillFinishTableDialog extends LitElement {
   #valid(): boolean {
     return (
       this.dishes.length > 0 &&
+      (!this.preview || !!this.quote || (!!this.priceFailure && !this.#order.length)) &&
       this.draft.choices.every((choice) => choice.preparationStarted !== null) &&
       this.#reason() !== undefined &&
       !this.#noteInvalid()
@@ -281,6 +362,7 @@ export class TillFinishTableDialog extends LitElement {
           : "",
         note: "",
       };
+      this.#reprice(true);
       this.#baseline = structuredClone(this.draft);
       this.attempted = false;
       this.sending = false;
@@ -344,6 +426,7 @@ export class TillFinishTableDialog extends LitElement {
     )
       this.refusalCleared = true;
     this.draft = { ...this.draft, ...change };
+    if (change.choices) this.#reprice();
     this.#scope?.changed();
   }
   #dish(dish: FinishingTable["dishes"][number], choice: Choice) {
@@ -351,21 +434,20 @@ export class TillFinishTableDialog extends LitElement {
     const started = dish.context.stage === "started";
     const fired = dish.context.components.find((row) => row.firedAt !== null)?.firedAt;
     const canRefund = this.#canRefund(dish);
-    const amount = decimal(this.refunds[dish.lineId] ?? "0");
-    const tile = (
-      key: string,
-      preparationStarted: boolean,
-      refund: boolean,
-      detail?: string | null,
-      hint = "",
-    ) =>
+    const price = this.#priced(dish) ? this.quote?.prices[dish.lineId] : this.refunds[dish.lineId];
+    const amount = price == null ? undefined : decimal(price);
+    const loading =
+      this.#priced(dish) && price === undefined && this.#priceRead.view !== "quiet"
+        ? html`<wt-placeholder style="width: 6ch; height: 1em"></wt-placeholder>`
+        : undefined;
+    const tile = (key: string, preparationStarted: boolean, refund: boolean, hint = "") =>
       html`<wt-choice-tile
         size="row"
         round-check
         data-answer=${key}
         .label=${t(key as StringKey)}
-        .hint=${hint}
-        .disabled=${this.#busy() || this.confirmationLocked}
+        .hint=${refund ? (loading ?? hint) : hint}
+        .disabled=${this.#busy() || this.confirmationLocked || (refund && this.#unavailable.has(dish.lineId))}
         .selected=${choice.preparationStarted === preparationStarted && choice.refund === refund}
         @click=${() =>
           this.#set({
@@ -373,15 +455,19 @@ export class TillFinishTableDialog extends LitElement {
               row === choice ? { ...row, preparationStarted, refund } : row,
             ),
           })}
-        >${detail ? html`<span slot="detail">${t(detail as StringKey)}</span>` : nothing}</wt-choice-tile
-      >`;
-    const plain = canRefund && !asks && !started && !this.allowKeepCharge;
+      ></wt-choice-tile>`;
+    const keep =
+      this.allowKeepCharge ||
+      (this.#priced(dish) &&
+        (this.#unavailable.has(dish.lineId) ||
+          (choice.preparationStarted === false && !choice.refund)));
+    const plain = canRefund && !asks && !started && !keep;
     return html`<section class="dish" data-dish=${dish.lineId} aria-label=${dish.name}>
       <p class="name">${dishQuantityText(dish.name, dish.quantity, dish.unitName)}</p>
       ${
         plain
           ? html`<p data-removal>
-              <span class="amount">${answerAmount(amount, "remove_charge")}</span
+              <span class="amount">${loading ?? answerAmount(amount, "remove_charge")}</span
               >${t(dish.context.components.some((row) => row.id !== null) ? "cancel.off_bill" : "finish_table.unsent")}
             </p>`
           : html`
@@ -389,15 +475,15 @@ export class TillFinishTableDialog extends LitElement {
               ${
                 canRefund
                   ? html`<div role="group" aria-label=${asks ? t("table.change_ask") : dish.name}>
-                      ${dishAnswers(asks, started, false, amount).map((answer) => tile(answer.words, answer.preparationStarted!, answer.outcome === "remove_charge", answer.does, answerAmount(answer.amount, answer.outcome)))}
-                      ${this.allowKeepCharge && !started ? tile("cancel.paid_still_charge", false, false, asks ? "table.sent_not_started" : null) : nothing}
+                      ${dishAnswers(asks, started, false, amount).map((answer) => tile(answer.words, answer.preparationStarted!, answer.outcome === "remove_charge", answerAmount(answer.amount, answer.outcome)))}
+                      ${keep && !started ? tile("cancel.paid_still_charge", false, false, answerAmount(decimal("0.00"), "keep_charge")) : nothing}
                     </div>`
                   : html`
                       ${asks ? sentChangeQuestion(null, t("table.change_ask"), html`${tile("table.sent_not_started", false, false)}${tile("table.sent_started", true, false)}`, true) : nothing}
                       ${
                         this.#isFree(dish.lineId)
                           ? html`<p>
-                              ${this.#refunding(choice) && compareDecimal(amount, decimal("0")) > 0 ? html`<span class="amount">${answerAmount(amount, "remove_charge")}</span>` : nothing}
+                              ${this.#refunding(choice) && amount && compareDecimal(amount, decimal("0")) > 0 ? html`<span class="amount">${answerAmount(amount, "remove_charge")}</span>` : nothing}
                               <span data-free
                                 >${t(this.#refunding(choice) ? "finish_table.free_refunded" : "finish_table.free_kept")}</span
                               >
@@ -417,7 +503,10 @@ export class TillFinishTableDialog extends LitElement {
     return this.draft.choices.reduce(
       (total, choice) =>
         this.#refunding(choice)
-          ? addDecimal(total, decimal(this.refunds[choice.lineId] ?? "0"))
+          ? addDecimal(
+              total,
+              decimal(this.quote?.prices[choice.lineId] ?? this.refunds[choice.lineId] ?? "0"),
+            )
           : total,
       decimal("0"),
     );
@@ -437,11 +526,17 @@ export class TillFinishTableDialog extends LitElement {
     }
     this.sending = true;
     this.sentCollect = false;
+    const ordered = [...this.dishes].sort(
+      (a, b) => this.#order.indexOf(a.lineId) - this.#order.indexOf(b.lineId),
+    );
     this.dispatchEvent(
       new CustomEvent<FinishTableChoice>("finish-table-choice", {
         detail: {
-          cancellations: this.dishes.map((dish, index) => {
-            const choice = this.draft.choices[index]!;
+          ...(this.quote?.expectedRefunds.length
+            ? { expectedRefunds: this.quote.expectedRefunds }
+            : {}),
+          cancellations: ordered.map((dish) => {
+            const choice = this.draft.choices[this.dishes.indexOf(dish)]!;
             return {
               lineId: dish.lineId,
               quantity: dish.quantity,
@@ -530,7 +625,8 @@ export class TillFinishTableDialog extends LitElement {
       ? fill(t("table.finish_title"), { table: this.table })
       : t("table.finish");
     const action =
-      this.draft.choices.some((choice) => choice.preparationStarted === null) &&
+      ((this.preview && !this.quote && (!this.priceFailure || this.#order.length > 0)) ||
+        this.draft.choices.some((choice) => choice.preparationStarted === null)) &&
       this.dishes.some((dish) => this.#canRefund(dish))
         ? fill(t("cancel_item.refund"), { amount: "" }).trim()
         : compareDecimal(decimal(total), decimal("0")) > 0
@@ -559,7 +655,10 @@ export class TillFinishTableDialog extends LitElement {
       },
       retry: () => {
         if (this.isConnected && this.active && !locked && !this.reasonsLoading)
-          void this.retryReasons?.();
+          return Promise.all([
+            this.retryReasons?.(),
+            this.priceFailure && this.#reprice(false, true),
+          ]);
       },
     });
     const content = html`
@@ -622,6 +721,13 @@ export class TillFinishTableDialog extends LitElement {
         }
       </div>
       <div slot="footer" class="finish-footer" ${ignoreEarlyPress()}>
+        ${
+          this.priceFailure && !this.reasonsFailure && !locked
+            ? firstReadNotice(this.priceFailure, () => this.#reprice(false, true), true)
+            : this.#priceRead.view === "waiting" && this.#reasonRead.view !== "waiting"
+              ? firstReadNotice("waiting")
+              : nothing
+        }
         <wt-foot-button-bar>
           ${footLine(message)}
           <wt-button

@@ -2,12 +2,17 @@ import { requireBodyUuid } from "@waitron/server-kit";
 import { invalid } from "./bill-allocation.js";
 import { submissionIdOf } from "./bill-payments-api.js";
 import { parseCancellationContext } from "./line-cancel-input.js";
-import type { CounterCollection, FinishCancellation } from "./finish-party-service.js";
+import type {
+  CounterCollection,
+  FinishCancellation,
+  FinishPartyArgs,
+} from "./finish-party-service.js";
 import { requireRevision } from "./till-request-fields.js";
 
 export function parseFinishCancellations(body: Record<string, unknown>): {
   submissionId?: string;
   cancellations?: FinishCancellation[];
+  expectedRefunds?: FinishPartyArgs["expectedRefunds"];
   collect?: CounterCollection;
 } {
   if (body.collect !== undefined) {
@@ -42,7 +47,21 @@ export function parseFinishCancellations(body: Record<string, unknown>): {
       note: value.note as string | undefined,
     };
   });
-  return { submissionId: submissionIdOf(body), cancellations };
+  if (body.expectedRefunds === undefined)
+    return { submissionId: submissionIdOf(body), cancellations };
+  if (!Array.isArray(body.expectedRefunds)) throw invalid("expectedRefunds");
+  const expectedRefunds = body.expectedRefunds.map((raw: unknown) => {
+    if (
+      !raw ||
+      typeof raw !== "object" ||
+      !("billId" in raw) ||
+      !("overpaid" in raw) ||
+      typeof raw.overpaid !== "string"
+    )
+      throw invalid("expectedRefunds");
+    return { billId: requireBodyUuid(raw.billId, "billId").toLowerCase(), overpaid: raw.overpaid };
+  });
+  return { submissionId: submissionIdOf(body), cancellations, expectedRefunds };
 }
 
 function parseCollect(raw: unknown): CounterCollection {

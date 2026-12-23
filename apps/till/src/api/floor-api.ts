@@ -521,6 +521,18 @@ export class FloorApi extends InvoiceDeliveryApi {
       ...(closedZoneId === undefined ? {} : { closedZoneId }),
     });
   }
+  previewFinish(
+    partyId: string,
+    request: {
+      expectedPartyRevision: number;
+      expectedEdits: BillEditExpected[];
+      billId: string;
+      expectedBillRevision: number;
+      selected: { lineId: string; quantity: string }[];
+    },
+  ): Promise<{ prices: Record<string, string | null>; overpaid: string }> {
+    return this.#request(`/api/parties/${partyId}/finish/preview`, "POST", request);
+  }
   finishTable(
     partyId: string,
     expectedPartyRevision: number,

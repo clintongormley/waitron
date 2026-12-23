@@ -5,8 +5,8 @@
  * holding a held discount; the database then allows anything an open order allows. Only
  * `apps/server/src/sent-order-open.ts` takes those two: `withSentOrderOpen` and
  * `withPlacedOrderOpenForDiscounts` are each called only from the files `CALLERS` names. The third
- * is a placed or settled bill with an open `bill_reopenings` row, which only `reopenBill`
- * (`apps/server/src/bill-reopen.ts`) takes.
+ * is a placed or settled bill with an open `bill_reopenings` row, written before the status change
+ * in `openCheckedBill` for a reopening or a rolled-back price preview.
  *
  * Weaker than its name: it reads LITERALS. In every `.ts` file under `apps/` and `packages/` except
  * `.d.ts`, `*.test.ts` and files under `testing/`, it flags a `status` property (bare, quoted or a
@@ -14,7 +14,7 @@
  * `!` or parentheses) inside the arguments of a `.set(…)` call or inside a `set: {…}` object; and
  * `status = 'open'` after `update working_orders … set` and before any `where` in one string or
  * template literal. A status held in a variable, built by a call, spread from another object, or
- * interpolated into `sql` is unseen. The caller lists read calls by those two names: a call through
+ * interpolated into `sql` is unseen. The caller lists read calls by name: a call through
  * another name (an alias, a re-export, a function held in a variable), a call through a namespace
  * import, or the function passed without being called is unseen.
  */
@@ -153,25 +153,28 @@ function functionsHolding(source: string, lines: number[]): string[] {
   return [...new Set(lines.map((line) => holders.get(line) ?? OUTSIDE))].sort();
 }
 
+function directCalls(source: string, name: string): number[] {
+  if (!source.includes(name)) return [];
+  const file = ts.createSourceFile("x.ts", source, ts.ScriptTarget.Latest, true);
+  const lines: number[] = [];
+  const visit = (node: ts.Node) => {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === name
+    )
+      lines.push(file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1);
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return lines;
+}
+
 /** The product files that call `name` directly. */
 function filesCalling(files: string[], name: string): string[] {
-  return files.filter((path) => {
-    const source = readFileSync(join(ROOT, path), "utf8");
-    if (!source.includes(name)) return false;
-    const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
-    let calls = false;
-    const visit = (node: ts.Node) => {
-      if (
-        ts.isCallExpression(node) &&
-        ts.isIdentifier(node.expression) &&
-        node.expression.text === name
-      )
-        calls = true;
-      if (!calls) ts.forEachChild(node, visit);
-    };
-    visit(file);
-    return calls;
-  });
+  return files.filter(
+    (path) => directCalls(readFileSync(join(ROOT, path), "utf8"), name).length > 0,
+  );
 }
 
 describe("sent-order-open guard", () => {
@@ -233,9 +236,13 @@ describe("sent-order-open guard", () => {
     expect(found.sort()).toEqual([REOPEN, ALLOWED]);
   });
 
-  test("bill-reopen.ts writes the open status only inside reopenBill", () => {
+  test("only a reopening or its price preview calls the bill opening write", () => {
     const source = readFileSync(join(ROOT, REOPEN), "utf8");
-    expect(functionsHolding(source, openingWrites(source))).toEqual(["reopenBill"]);
+    expect(functionsHolding(source, openingWrites(source))).toEqual(["openCheckedBill"]);
+    expect(functionsHolding(source, directCalls(source, "openCheckedBill"))).toEqual([
+      "previewReopenedBill",
+      "reopenBill",
+    ]);
   });
 
   test("sent-order-open.ts writes the open status only inside its two reopens", () => {
