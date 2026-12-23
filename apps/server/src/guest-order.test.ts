@@ -1,0 +1,247 @@
+import { eq } from "drizzle-orm";
+import { expect, it, vi } from "vitest";
+import { workingOrders } from "@waitron/db";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import {
+  addProductToMenu,
+  createMenu,
+  menuItems,
+  updateMenuDetails,
+  updateProduct,
+} from "@waitron/menu";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import {
+  replaceMenuWeek,
+  resolveZoneContext,
+  saveMenuPeriod,
+  setRoutingCell,
+} from "@waitron/venue-service";
+import { createStation } from "./kitchen.js";
+import { publishWorkingMenu } from "./testing/publish-menu.js";
+import { inTx } from "./testing/party-venue.js";
+import {
+  addSpecDishesToFullMenu,
+  setupSetMenuSpecVenue,
+  type SpecVenue,
+} from "./testing/set-menu-spec-fixture.js";
+import { checkGuestBasket } from "./guest-order.js";
+
+let otherItem: string;
+let spec: SpecVenue;
+let items: Awaited<ReturnType<typeof addSpecDishesToFullMenu>>;
+const at = new Date("2026-11-19T13:00:00+01:00");
+const database = useVenueDb({
+  migrations: migrationOptionsFor(manifestSets(), null),
+  resetPerTest: false,
+  setup: async (db) => {
+    spec = await setupSetMenuSpecVenue(db);
+    const { venue, daily, special } = spec;
+    await inTx(venue, async (tx) => {
+      await updateProduct(tx, spec.productIds["Sea bass"], { ordering: "staff_only" });
+      await tx
+        .update(menuItems)
+        .set({ grossPrice: 400 })
+        .where(eq(menuItems.id, daily.items.Sirloin!));
+      await updateMenuDetails(tx, special.menuId, { setPrice: "14.00" });
+      await tx
+        .update(menuItems)
+        .set({ grossPrice: 150 })
+        .where(eq(menuItems.id, special.items.Soup!));
+      await tx
+        .update(menuItems)
+        .set({ grossPrice: 400 })
+        .where(eq(menuItems.id, special.items.Sirloin!));
+      const other = await createMenu(tx, { name: "Other menu" });
+      otherItem = (
+        await addProductToMenu(tx, {
+          menuId: other.id,
+          productId: spec.productIds.Soup,
+          grossPrice: "1.00",
+        })
+      ).id;
+      await publishWorkingMenu(tx, other.id);
+      const { departmentId } = await resolveZoneContext(tx, venue.tables.zoneId);
+      const station = await createStation(tx, { name: "Early close" });
+      const target = { kind: "station" as const, stationId: station.id };
+      await setRoutingCell(
+        tx,
+        { zoneId: venue.tables.zoneId, row: { kind: "product", productId: spec.productIds.Soup } },
+        target,
+        [],
+      );
+      const lunch = await saveMenuPeriod(tx, departmentId, {
+        name: "Lunch",
+        menuId: venue.tables.menuId,
+        staffMenuIds: [other.id],
+        lastOrders: [{ ...target, minutes: -15 }],
+      });
+      await replaceMenuWeek(
+        tx,
+        departmentId,
+        Array.from({ length: 7 }, (_, weekday) => ({
+          weekday,
+          slots: [{ periodId: lunch.id, startsAt: "12:00", endsAt: "15:00" }],
+        })),
+        at,
+        1,
+      );
+    });
+    items = await addSpecDishesToFullMenu(spec);
+  },
+});
+function pick(menuItemId: string) {
+  return { menuItemId, variantId: null, options: [], extras: [] };
+}
+function dish() {
+  return { key: "a", kind: "dish", quantity: 2, ...pick(items.Soup) };
+}
+function lunch(main: "Hake" | "Sirloin" = "Hake") {
+  const { daily } = spec;
+  return {
+    key: "b",
+    kind: "set_menu",
+    setMenuId: daily.menuId,
+    picks: [pick(daily.items.Soup!), pick(daily.items[main]!)],
+  };
+}
+function check(
+  dishes: unknown[],
+  expectedTotal = "14.00",
+  time = at,
+  menuVersionId = spec.daily.versionId,
+) {
+  const { venue } = spec;
+  return checkGuestBasket(
+    database.db,
+    venue.cfg,
+    venue.tables.zoneId,
+    { menuVersionId, dishes, expectedTotal },
+    time,
+  );
+}
+it("prices a repeated check from the menu without taking the write lock or creating an order", async () => {
+  const db = database.db;
+  const write = vi.spyOn(db, "withWriteLock");
+  try {
+    const quote = {
+      lines: [{ key: "a", price: "12.00" }],
+      total: "12.00",
+      differences: [{ key: null, what: "price", now: "12.00" }],
+      warnings: [],
+    };
+    const repeat = () => check([dish()], "0.01");
+    await expect(repeat()).resolves.toEqual(quote);
+    expect(await db.select().from(workingOrders)).toEqual([]);
+    await expect(repeat()).resolves.toEqual(quote);
+    expect(await db.select().from(workingOrders)).toEqual([]);
+    expect(write).not.toHaveBeenCalled();
+  } finally {
+    write.mockRestore();
+  }
+});
+it("counts each set, supplement and extra once", async () => {
+  const third = lunch("Sirloin");
+  await expect(
+    check(
+      [
+        lunch(),
+        lunch("Sirloin"),
+        {
+          ...third,
+
+          picks: [{ ...third.picks[0], extras: [spec.bread] }, third.picks[1]],
+        },
+      ].map((line, i) => ({ ...line, key: String(i) })),
+      "51.50",
+    ),
+  ).resolves.toEqual({
+    lines: [
+      { key: "0", price: "14.00" },
+      { key: "1", price: "18.00" },
+      { key: "2", price: "19.50" },
+    ],
+    total: "51.50",
+    differences: [],
+    warnings: [],
+  });
+});
+it("matches the phone for a set with two supplements", async () => {
+  const { special } = spec;
+  const set = {
+    ...lunch(),
+    setMenuId: special.menuId,
+    picks: [pick(special.items.Soup!), pick(special.items.Sirloin!)],
+  };
+  await expect(check([set], "19.50")).resolves.toMatchObject({ total: "19.50", differences: [] });
+});
+it("checks live availability again after a lost reply", async () => {
+  const { venue, productIds } = spec;
+  const available = (available: boolean) =>
+    inTx(venue, (tx) => updateProduct(tx, productIds.Soup, { available }));
+  await check([lunch()]);
+  try {
+    await available(false);
+    await expect(check([lunch()])).resolves.toMatchObject({
+      lines: [],
+      differences: [{ what: "sold_out", key: "b" }],
+    });
+    expect(await database.db.select().from(workingOrders)).toEqual([]);
+  } finally {
+    await available(true);
+  }
+});
+it("refuses a closed zone and an open kitchen past last orders", async () => {
+  await expect(
+    check([dish()], "12.00", new Date("2026-11-19T16:00:00+01:00")),
+  ).resolves.toMatchObject({ differences: [{ what: "time_closed" }] });
+  await expect(
+    check([dish()], "12.00", new Date("2026-11-19T14:50:00+01:00")),
+  ).resolves.toMatchObject({ differences: [{ what: "time_closed" }] });
+});
+it("rejects stale menus, staff dishes, stale picks and incomplete sets", async () => {
+  await expect(check([dish()], "12.00", at, crypto.randomUUID())).resolves.toMatchObject({
+    differences: [{ what: "not_on_menu" }],
+  });
+  for (const line of [
+    { ...dish(), menuItemId: otherItem },
+    { ...dish(), menuItemId: items["Sea bass"] },
+    { ...dish(), menuItemId: spec.daily.items.Soup },
+  ]) {
+    await expect(check([line])).resolves.toMatchObject({
+      lines: [],
+      differences: [{ key: "a", what: "not_on_menu" }],
+    });
+  }
+  for (const picks of [
+    [lunch().picks[0]],
+    [lunch().picks[0], pick(spec.special.items.Hake!)],
+    [lunch().picks[0], lunch().picks[0]],
+  ]) {
+    await expect(check([{ ...lunch(), picks }])).resolves.toMatchObject({
+      lines: [],
+      differences: [{ key: "b", what: "choice" }],
+    });
+  }
+});
+it("bounds lines, set picks and quantities and accepts only guest fields", async () => {
+  for (const extra of [
+    { price: "0.01" },
+    { courseId: null },
+    { note: "fast" },
+    { makeAt: null },
+    { quantity: 51 },
+    { quantity: 0 },
+    { quantity: 1.5 },
+  ]) {
+    await expect(check([{ ...dish(), ...extra }])).rejects.toMatchObject({
+      code: "management.request_invalid",
+    });
+  }
+  for (const lines of [
+    [],
+    Array.from({ length: 51 }, (_, i) => ({ ...dish(), key: String(i) })),
+    [{ ...lunch(), picks: Array(201).fill(lunch().picks[0]) }],
+  ]) {
+    await expect(check(lines)).rejects.toMatchObject({ code: "management.request_invalid" });
+  }
+});
