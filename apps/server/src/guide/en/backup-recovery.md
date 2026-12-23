@@ -118,6 +118,10 @@ For a backup file, plug the USB stick or drive that holds it into the box, then 
 **Backup file**, then type its master key in **Master key** or choose the
 recovery pack that holds it.
 
+If a scheduled backup is in your own storage, sign in to your storage provider on another computer.
+Open the folder you chose for scheduled backups and download the newest file whose name starts with
+`waitron-` to a USB stick. Then restore it as a backup file.
+
 For your backup location, enter the bucket name, region, folder and both access keys from your storage
 provider. Enter its storage address if you use a provider other than Amazon S3. Enter the backup’s
 **Master key** or choose its recovery pack.
@@ -167,7 +171,8 @@ question as early as **Review backup**.
 
 If you see "This box cannot restore this backup", **Choose another backup** takes you back
 to the file or location details. For Waitron Cloud, **Back to backup file** takes you to the
-file page.
+file page. If the page shows **Live backup** for a file, you can choose **Use the live backup
+instead**.
 
 Keep earlier recovery packs. You may need one of their master keys to open a backup.
 

@@ -62,6 +62,8 @@ Nun servidor novo podes aceptar o aviso do navegador e escoller **Incorpórate o
 
 Para restaurar un ficheiro, conecta ao servidor a memoria USB ou a unidade que o contén. Escólleo en **Ficheiro de copia de seguridade** e escribe a súa chave mestra en **Chave mestra** ou escolle o paquete de recuperación que a contén.
 
+Se tes unha copia programada no teu propio almacenamento, entra na conta do teu provedor desde outro ordenador. Abre o cartafol que escolliches para as copias programadas e descarga nunha memoria USB o ficheiro máis recente cuxo nome comece por `waitron-`. Despois, restáurao como ficheiro.
+
 Para restaurar desde a localización das copias de seguridade, cubre **Nome do depósito**, **Rexión**, **Cartafol**, **Identificador da chave de acceso** e **Chave de acceso secreta** cos datos do teu provedor. Se o provedor é distinto de Amazon S3, introduce tamén o **Enderezo de almacenamento**. Introduce a **Chave mestra** da copia ou escolle o seu paquete de recuperación. Se o cartafol indicado non contén ningunha copia, **Revisa a copia** busca nos cartafoles que hai directamente dentro del. Se atopa varias copias, escolle o cartafol que usaba o servidor anterior e volve revisar a copia.
 
 Para Waitron Cloud, escolle **Inicia a recuperación desde Cloud**, introduce o código que amosa a páxina na túa conta de Waitron Cloud (**Abre Waitron Cloud**) e aproba alí a solicitude. De volta no servidor, escolle **Comproba a aprobación**. O servidor selecciona a copia indicada na aprobación de Cloud ou a copia comprobada máis recente se a aprobación non indica ningunha. Comproba a data e a hora da copia seleccionada. Introduce a súa **Chave mestra** ou escolle o seu paquete de recuperación. Podes escoller outra copia antes de premer **Revisa a copia**, que fixa a túa elección. Para cambiala despois, escolle **Pecha o acceso de recuperación** en Waitron Cloud e inicia unha solicitude nova. Se Waitron Cloud aínda non ten unha copia comprobada, volve escoller **Comproba a aprobación** cando haxa unha dispoñible.
@@ -84,7 +86,7 @@ En **Antes de restaurar**, marca cada afirmación só cando saibas que se cumpre
 
 Escolle **Restaura a copia**. Se ves «É posible que o servidor anterior siga funcionando», comproba que está apagado definitivamente antes de marcar a caixa adicional. Se usas a localización das copias de seguridade, esta pregunta pode aparecer xa ao escoller **Revisa a copia**.
 
-Se ves «Este servidor non pode restaurar esta copia», **Escolle outra copia** lévate de volta ao ficheiro ou aos datos da localización. Para Waitron Cloud, **Volve ao ficheiro de copia de seguridade** lévate á páxina do ficheiro.
+Se ves «Este servidor non pode restaurar esta copia», **Escolle outra copia** lévate de volta ao ficheiro ou aos datos da localización. Para Waitron Cloud, **Volve ao ficheiro de copia de seguridade** lévate á páxina do ficheiro. Se a páxina dun ficheiro amosa **Copia en directo**, podes escoller **Usa a copia en directo**.
 
 Conserva os paquetes de recuperación anteriores. Pode que precises unha das súas chaves mestras para abrir unha copia.
 

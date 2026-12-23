@@ -127,6 +127,10 @@ Para un archivo de copia, conecta al servidor la memoria USB o el disco que lo c
 en **Archivo de copia de seguridad**, escribe su clave maestra en
 **Clave maestra** o elige el paquete de recuperación que la contiene.
 
+Si tienes una copia programada en tu propio almacenamiento, entra en la cuenta de tu proveedor desde
+otro ordenador. Abre la carpeta que elegiste para las copias programadas y descarga en una memoria USB
+el archivo más reciente cuyo nombre empiece por `waitron-`. Después, restáuralo como archivo de copia.
+
 Para tu ubicación de la copia de seguridad, introduce el nombre del bucket, la región, la carpeta y las dos claves de acceso que te indica
 el proveedor. Introduce la dirección de almacenamiento si usas un proveedor distinto de Amazon S3.
 Introduce la **Clave maestra** de la copia o elige su paquete de recuperación. Si la carpeta que indicas no tiene ninguna copia, al revisarla
@@ -180,7 +184,8 @@ ubicación de la copia de seguridad, esta pregunta puede aparecer ya al elegir *
 
 Si aparece «Este servidor no puede restaurar esta copia», **Elegir otra copia** te devuelve
 al archivo o a los datos de la ubicación. En Waitron Cloud, **Volver al archivo de copia de
-seguridad** te lleva a la página del archivo.
+seguridad** te lleva a la página del archivo. Si la página muestra **Copia en directo** para un archivo,
+puedes elegir **Usar la copia en directo**.
 
 Conserva los paquetes de recuperación anteriores. Puede que necesites una de sus claves
 maestras para abrir una copia.

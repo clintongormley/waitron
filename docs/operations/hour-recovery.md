@@ -76,7 +76,8 @@ prove the file is the newest copy: the box also shows none when it cannot read t
 `apps/server/src/recovery-backup-preview.test.ts`).
 
 If the box cannot use the copy, "This box cannot restore this backup" gives the reason.
-**Choose another backup** returns to the file or location details. For Cloud, **Back to backup
+**Choose another backup** returns to the file or location details. For a file, the page also shows
+the **Live backup** row and its button, under the same conditions as above. For Cloud, **Back to backup
 file** opens the file page (`restore-check.ts`, `restore.cannot.back_to_file`).
 
 Use the master key for the copy. Choose its recovery pack PDF, scan the pack or type the key.

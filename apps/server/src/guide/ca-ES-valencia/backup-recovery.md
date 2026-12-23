@@ -137,6 +137,10 @@ Per a un fitxer, tria **Restaura des d’una còpia de seguretat**. Connecta al 
 conté el fitxer. Tria’l a **Fitxer de còpia de seguretat**. Escriu la clau a **Clau mestra** o tria el paquet de
 recuperació que la conté.
 
+Si tens una còpia programada al teu emmagatzematge, entra al compte del proveïdor des d’un altre ordinador. Obri la
+carpeta que vas triar per a les còpies programades i baixa a una memòria USB el fitxer més recent amb un nom que
+comence per `waitron-`. Després, restaura’l com a fitxer.
+
 Per a la còpia contínua al teu emmagatzematge, tria **Restaura des de la meua ubicació de la còpia de seguretat**.
 Ompli **Nom del contenidor**, **Regió** i **Carpeta** i introduïx les dues claus d’accés del proveïdor. Si no fas
 servir Amazon S3, indica també l’adreça d’emmagatzematge. Escriu la **Clau mestra** de la còpia o tria el paquet de
@@ -192,7 +196,8 @@ pot ser que ja et demane esta confirmació en triar **Revisa la còpia**.
 
 Si veus «Este servidor no pot restaurar esta còpia», **Tria una altra còpia** et torna a la tria del fitxer
 o a les dades de la ubicació. A Waitron Cloud, **Torna al fitxer de còpia de seguretat** et porta a la pàgina
-de restauració des d’un fitxer.
+de restauració des d’un fitxer. Si la pàgina d’un fitxer mostra **Còpia en directe**, pots triar **Fes servir la
+còpia en directe**.
 
 Conserva els paquets de recuperació anteriors. Potser et caldrà una de les claus mestres per obrir una còpia.
 
