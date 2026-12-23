@@ -1,68 +1,106 @@
-# A2315 · A coffee before opening
+# A2315 · Take one order while closed
 
 ## Reuse search
 
-- Searched `packages/venue-service/src` for `readDayPlan`, `keepOpen`, `staffMenuIds`. Calendar’s dated exceptions (`day-resolver.ts:92,214`) also feed guests and collection (`menu-timetable.ts:266–285,404`). Keep them untouched. `keepOpen` describes a service (`:234–258`).
-- Reuse `zonePeriodMembership` and `listZoneOffers` unchanged for assignments across periods (`operations.ts:856–942`). Product `staff_only` excludes guests but supplies no menu. An ended menu can already remain available until last orders (`ended-menus.ts:38–41`).
-- [A1626](2026-11-27-a1626-closed-zone-confirmation.md) records the owner’s 27 Nov decision to keep hours in Calendar. Its question applies to zones. Reuse its wording. Resolve the service through Calendar (compare `resolveNextDepartmentMenu`, menu-timetable.ts:412–459, which looks forward only). **Open now** would reverse that decision.
+- Checked through main `114e13db8a` · searched `lastOrders`, `lateSend`, `closedZoneId`. `till-last-orders.ts:91–101` limits ended menus to prior orders. Include station stops for this order alone. Keep `lastOrderDishes → confirmLateDishes`. `late-send-prompts.ts` retries that send with agreed menus and stations. `withLateSendCheck` checks any required PIN. [Zone confirmation](2026-11-27-a1626-closed-zone-confirmation.md) stays separate.
+- Reuse `listZoneOffers` across periods (`operations.ts:930–950`). Skip shared Calendar exceptions, **Open now** and staff settings. Other tills, guests and online orders stay closed.
 
 ## Current design
 
-- `DESIGN.md` · Menus list `menus-list-tabs-desktop`, *The Menus page* (24 Nov), dropdown v2 §4 (27 Nov), order `b1` 1–3, `b6` 13 §§1, 10 and Counter `c2` §4 (9 Dec), Home `o3` 9 §5.2 (16 Dec).
-- A2302 `proposal-3.png` supersedes earlier notices (owner “yes build it”, 23 Dec 11:56, lane D `questions.md:491–492`, #6957). **A2315 awaits owner choice** on lane D’s local `receipts/a2315/comparison-4.png`. No code yet.
-
-## One coffee · recommend one order
-
-**Take this one order.** Any waiter who can take orders here taps **Continue anyway**. Offer the next service’s published menus at 08:40, the last at 23:10, and the most recent service’s on a day off (watcher 16:57). Apply its main prices. Keep the picker closed status, other tills, guest and online hours unchanged. The exception ends with this order. The extra tap exposes food too. As for Drinks, keep out-of-service routing and late approval. If chosen, plan this path before building.
-
-| Open now | Staff menu |
-|---|---|
-| **Dining room: closed, opens at 09:00.** A waiter taps **Open now**. Today’s next service starts on every Dining room till with its published menus, prices and usual finish. | **Menus → Drinks → ⋮ → Always available to staff**. A waiter taps **Menu → Drinks → Coffee** at the published Drinks price. The picker still shows **Now · Closed**. |
-| At 23:10 after closing, **Reopen until 23:40** restores the last service for up to 30 minutes, ending by business day end. On a day off there’s no service to start. Show **Dining room: closed.** | Works before, between and after services and on days off. During service keep the usual default. You must set it up first and staff get the whole menu wherever assigned. |
-| Anyone allowed to take orders there can open or undo it. Limit the dated exception to staff reads. Service routing could send tickets to Kitchen before cooks arrive. | **Manage menus** can turn it off for new items. Include all-day holiday closures. With #6967, coffee costs 2,00 € from either menu during Breakfast. Drinks sets 1,50 € only when the main menu lacks coffee or no service runs. Existing bills stand. |
+- [Drawings](../../../DESIGN.md#L1868) · dropdown v2 §4 (27 Nov), order `b1` 1–3, `b6` 13 §§1, 10 and Counter `c2` §4 (9 Dec), Home `o3` 9 §5.2 (16 Dec), A2302 `proposal-3.png` (23 Dec 2026, 11:56).
+- **23 Dec 2026, 18:12** · Owner chose “1, this one order (Recommended)” (lane D `questions.md:628–629`, `desk/done/20261223-1722-d-a2315-order-while-closed.md`). Earlier comparison in this file at `014d8e3a9d` and `~/waitron-campaign-d/receipts/a2315/comparison-4.png`, column 1.
 
 ## Pieces used
 
-- `menus-screen.ts` · `packages/ui/src/components/wt-{data-table,row-actions,menu-row,switch}.ts`, menu-size switch as in till `table-party-actions.ts:123`, `packages/ui/src/list-refusal-actions.ts`.
-- Till `widgets/service-period.ts` keeps A2302’s `empty-read-message.ts`, `wt-button.ts` and venue time. Reuse `menu-switcher.ts`, `state/menu-period.ts` and `menu-browser.ts`.
+- In `service-period.ts`’s `menuReason`, add an outlined `wt-button.ts` (`allergy.continue_anyway`, “Continuar de todos modos”) below `empty-read-message.ts`. Keep editor links. Reuse `table-menu-sheet.ts`, `menu-switcher.ts`, `menu-period.ts`, `menu-browser.ts` and `late-send-dialog.ts`.
+- At 08:40 the waiter taps **Continue anyway → Breakfast → Coffee**. Keep **Now · Closed** and **Next · Breakfast 09:00–12:00**. At 23:10 use Dinner. On days off use the most recent service. Food is included. Stations have no separate hours. **Any other time** may route to Kitchen. Respect manual closures and replacements.
 
-## Conditional build · only if the owner chooses the staff menu, after #6967 lands
+## One PR after plan review and watcher clearance
 
-Run each suite failing then passing with `pnpm exec vitest run <file> --maxWorkers=2` in its package.
+Run each case failing then passing, one file at a time in its package (`pnpm exec vitest run <file> --maxWorkers=2`). Use the two new `closed-order.ts` helpers below.
 
-- [ ] **Toggle Drinks** (`menus-screen.test.ts`, `menu-api.test.ts`). Extend `updateMenuDetails` PATCH under `menu.manage`. One immediate full-menu flag, default off. Rebuild core and run `.claude/rules/data.md:362–369` checks.
-- [ ] **Sell coffee while closed** (`till-api.service-periods.test.ts`). In `resolveDepartmentService` add flagged department menus to staff `orderableMenuIds` only. Keep publication, waiter, device, zone and stock checks. Check offers, refresh and sale agree on 2,00 € from both menus during Breakfast, 1,50 € while closed or absent from Breakfast (`working-order-pricing.ts:432–573,771`). Leave `open` unchanged, guest preview unchanged and guest and online orders closed (`customer-menu-public.test.ts`, `guest-order.test.ts`, `collection-order.test.ts`).
-- [ ] **Guest isolation**. Exclude collection. Keep Calendar as the sole source of hours. Refuse Drinks items while closed and during Breakfast when Drinks isn’t the customer menu (`guest-order.ts:91–133`). A flagged menu stays selectable past its period, without the ended label.
-- [ ] **Bar takes coffee** (`till-api.last-orders.test.ts`). Before opening there’s no late question. Use **Any other time** and normal replacements or default, which may be Kitchen. Stations have no separate hours. Keep manual closures and test a stopped dish after service still asks if the station agrees or requires a manager’s PIN (`routing.ts:195–233`, `last-orders.ts:82–159`).
-- [ ] **Refresh both tills** (`till-app-menu-timetable.test.ts`). Let `menusOffered` and the picker show eligible menus while closed. Preserve held menus and A2302 otherwise. Translate the Dashboard switch and guides in all staff languages. Reuse till words. Check table and Counter in both themes at 390 and 1280 px including Galician. Lane P checks pictures before landing request.
+- [ ] **Next, last, day off** (`menu-timetable.test.ts`). Add `closedOrderMenus(tx, zoneId, at)` beside `resolveDepartmentService`. Use Calendar’s next `serviceRuns` entry today, otherwise today’s last. Without either, search `resolveDepartmentDays` backwards including special days, using `resolveNextDepartmentMenu`’s 366-day limit. Both offers routes and menu-state add `service.closedOrder` with occurrence key, main ID and published main/staff IDs. Preserve open, default and orderable flags.
+- [ ] **Only this order** (`till-app-menu-timetable.test.ts`). Require `take-orders` here, A2302’s department notice, open zone and eligible menus. Call `openOrderMenu` on phone Counter. Apply choices locally to `menusOffered`, picker, grid, search, set menus and `ZoneOfferIndex` checks. Preserve held menus and caches. Bind to session, zone and Counter basket or table visit/bill through seating, autosave, partial sends and retries. Recheck on poll. Clear on opening, leaving, Park, discard, reset, final Send/Pay or identity change.
+- [ ] **Breakfast coffee costs 2,00 € from either menu** (`till-api.service-periods.test.ts`). This base prices the selected offer (`working-order-pricing.ts:759–772`). Reuse #6967’s `pricingMenuId`, `mainMenuOffers` and `basketPriceOffer` after it lands. Use Drinks’ 1,50 € only when the chosen main lacks that product or size. Compare tile, search, refresh, quote and stored total.
+- [ ] **Early coffee reaches Bar once** (`counter-bill-payments.test.ts`). Carry optional `closedOrder` (zone, occurrence key) separately from `lateSend` through station preview, Park/update, placement, rounds and cash/card baskets. Recheck destination prices. From `createOpenOrder` and held edits, resolve once in `priceOrderLines` at box time for the actual zone. Relax only `menu_period.not_running` for matching offers. Keep permissions, stock, versions, saved prices and real stops. At Place exclude matching early/day-off lines from `judgeLateUnsent`’s fallback (`working-order-late-send.ts:330–341`).
+- [ ] **Dinner still asks Kitchen** (`till-app-drafts-send.test.ts`, `till-api.service-periods.test.ts`). Pass `closedOrder` through both draft previews and `submitDraft → placeGroups → priceTabRound`. Verify absent/stale choices grant nothing, refusal writes nothing and agreement or PIN followed by retry sends once. Check the next order and second till stay closed. Run `{customer-menu-public,guest-order,collection-order}.test.ts` for guest isolation.
+- [ ] Update picker and `#till-menu` in all five guides. Check both screens and themes at 390/1280 px including Galician. Include `Design rule change:` in the PR. Get lane P’s pass before requesting landing.
 
-```
+<details>
+<summary>Land-check · estimated additions and files</summary>
+
+```text
 Land-check:
-product: 180-290
-tests: 230-380
+product: 360-550
+tests: 320-490
 files:
-- packages/db/src/schema/menus.ts
-- packages/db/drizzle/0000_baseline.sql
-- packages/db/drizzle/meta/*.json
-- packages/menu/src/operations.ts
-- packages/menu/src/configuration-transfer.ts
-- packages/venue-service/src/menu-timetable*.ts
-- packages/venue-service/src/operations.ts
-- apps/dashboard/src/api/menu-api.ts
-- apps/dashboard/src/screens/menus-screen*.ts
-- apps/dashboard/src/i18n/strings*.ts
-- apps/dashboard/src/i18n/strings/menu-structure*.ts
-- apps/server/src/menu-collection-routes.ts
-- apps/server/src/menu-api.test.ts
-- apps/server/src/till-api.*.test.ts
-- apps/server/src/working-order-pricing.ts
-- apps/server/src/customer-menu-public.test.ts
-- apps/server/src/guest-order.test.ts
-- apps/server/src/collection-order.test.ts
-- apps/server/src/guide/*/products.md
-- apps/server/src/guide/*/table-service.md
-- apps/till/src/state/ended-menus.ts
-- apps/till/src/widgets/menu-switcher.ts
-- apps/till/src/till-app-menu-timetable.test.ts
 - docs/superpowers/plans/2026-12-23-d-a2315-closed-orders.md
+- packages/shared/src/menu-document/menu-document-types.ts
+- packages/venue-service/src/menu-timetable.ts
+- packages/venue-service/src/menu-timetable.test.ts
+- packages/venue-service/src/index.ts
+- apps/server/src/closed-order.ts
+- apps/server/src/till-menu-routes.ts
+- apps/server/src/till-last-orders.ts
+- apps/server/src/till-request-fields.ts
+- apps/server/src/till-working-order-routes.ts
+- apps/server/src/working-order-open.ts
+- apps/server/src/working-order-pricing.ts
+- apps/server/src/working-order-counter.ts
+- apps/server/src/working-order-held-write.ts
+- apps/server/src/working-order-line-edit-plan.ts
+- apps/server/src/working-order-line-edits.ts
+- apps/server/src/working-order-edit-state.ts
+- apps/server/src/working-order-late-send.ts
+- apps/server/src/placement-lines.ts
+- apps/server/src/move-bill.ts
+- apps/server/src/bill-payment-types.ts
+- apps/server/src/bill-payments-api.ts
+- apps/server/src/bill-payments.ts
+- apps/server/src/till-draft-routes.ts
+- apps/server/src/set-menu-draft-preview.ts
+- apps/server/src/order-drafts.ts
+- apps/server/src/order-group-submission.ts
+- apps/server/src/till-api.service-periods.test.ts
+- apps/server/src/till-api.last-orders.test.ts
+- apps/server/src/counter-bill-payments.test.ts
+- apps/server/src/guide/en/table-service.md
+- apps/server/src/guide/es/table-service.md
+- apps/server/src/guide/ca/table-service.md
+- apps/server/src/guide/ca-ES-valencia/table-service.md
+- apps/server/src/guide/gl/table-service.md
+- apps/till/src/api/menu-api.ts
+- apps/till/src/api/client.ts
+- apps/till/src/api/orders-api.ts
+- apps/till/src/api/drafts-api.ts
+- apps/till/src/api/floor-api.ts
+- apps/till/src/till-screen-bodies.ts
+- apps/till/src/till-app.ts
+- apps/till/src/state/closed-order.ts
+- apps/till/src/state/till-menu-offers.ts
+- apps/till/src/state/menu-state-poll.ts
+- apps/till/src/state/zone-offer-index.ts
+- apps/till/src/state/ended-menus.ts
+- apps/till/src/state/last-orders-read.ts
+- apps/till/src/state/counter-round.ts
+- apps/till/src/state/till-table-opening.ts
+- apps/till/src/state/till-table-draft.ts
+- apps/till/src/state/table-draft-preview.ts
+- apps/till/src/screens/till-counter-screen.ts
+- apps/till/src/screens/till-counter-placement.ts
+- apps/till/src/screens/till-counter-tender.ts
+- apps/till/src/screens/till-counter-bill-pay.ts
+- apps/till/src/screens/park-counter-basket.ts
+- apps/till/src/screens/order-destination.ts
+- apps/till/src/screens/till-table-order-screen.ts
+- apps/till/src/screens/till-table-order-menu-pane.ts
+- apps/till/src/screens/till-table-order-set-menu-display.ts
+- apps/till/src/screens/table-draft-send.ts
+- apps/till/src/widgets/menu-switcher.ts
+- apps/till/src/widgets/service-period.ts
+- apps/till/src/till-app-menu-timetable.test.ts
+- apps/till/src/till-app-drafts-send.test.ts
+- apps/till/src/screens/service-periods.a11y.test.ts
 ```
+
+</details>
