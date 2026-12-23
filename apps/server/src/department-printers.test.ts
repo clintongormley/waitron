@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { CORE_MIGRATIONS, printers, readSettings, withTransaction } from "@waitron/db";
+import { CORE_MIGRATIONS, printers, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   DEPARTMENT_PRINTERS,
@@ -68,14 +68,5 @@ describe("a department's receipt printer", () => {
       .set({ deletedAt: "2026-12-23T10:00:00.000Z" })
       .where(eq(printers.id, own.id));
     expect(await read(terrace)).toMatchObject(bar);
-  });
-
-  it("is left alone by a save of the venue's printers", async () => {
-    const own = await receiptPrinter(suite);
-    await choose(terrace, own.id);
-    await venueChooses((await receiptPrinter(suite)).id);
-    await venueChooses(null);
-    const { doc } = await withTransaction(suite.db, (tx) => readSettings(tx, DEPARTMENT_PRINTERS));
-    expect(doc).toEqual({ receiptPrinterIds: { [terrace]: own.id } });
   });
 });

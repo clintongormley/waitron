@@ -59,16 +59,13 @@ async function replacementPrinter(tx: Transaction, saleId: string) {
   if (job?.active) return job;
   const { deviceId = null, paperOnly = false } = job ?? {};
   const department = await readSaleDepartmentPrinter(tx, saleId);
-  const [departmentOn] = await tx
-    .select({ id: printers.id })
-    .from(printers)
-    .where(
-      and(isReceiptPrinter(), eq(printers.active, true), eq(printers.id, department?.id ?? "")),
-    );
+  const departmentOn =
+    department !== undefined &&
+    (await tx.$count(printers, and(eq(printers.id, department.id), eq(printers.active, true)))) > 0;
   const own =
-    departmentOn === undefined && deviceId !== null
-      ? await resolveReceiptPrinter(tx, deviceOrigin(deviceId))
-      : undefined;
+    departmentOn || deviceId === null
+      ? undefined
+      : await resolveReceiptPrinter(tx, deviceOrigin(deviceId));
   const printer = own ?? department;
   return printer && { printerId: printer.id, paperOnly };
 }
