@@ -225,6 +225,7 @@ export const galicianCorrections = {
   "give_back.change_amount": "Non se pode devolver este importe deste xeito.",
   "give_back.changed_while_checking": "A devolución cambiou mentres se comprobaba.",
   "give_back.check_again": "Comproba de novo",
+  "give_back.reopened_bill": "A conta segue aberta. Non se emitiu o documento de devolución.",
   "give_back.corrective_change": "Cambia",
   "give_back.corrective_done_emailed":
     "Enviouse a {email} a corrección da factura para {customer} ({amount}).",

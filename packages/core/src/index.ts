@@ -23,6 +23,8 @@ export type {
 } from "./record-customer-correction.js";
 export { customerColumns, customerOfVersion, storedCounterparty } from "./counterparty.js";
 export {
+  correctionDeductions,
+  deductionLinesOf,
   correctionTargetFor,
   correctionTargetsFor,
   earlierCorrectionTotalsOf,

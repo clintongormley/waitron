@@ -870,6 +870,8 @@ en **Busca unha conta ou tícket** para continuar.
   devolveu e non devolve máis. Despois dunha devolución con tarxeta, **Remata** e **Para aquí**
   só aparecen cando a xanela volveu ler a devolución. Se non puido facelo, escolle **Comproba de
   novo**.
+- Se a xanela indica que a conta segue aberta, non aparecen **Remata** nin **Para aquí**.
+  Escolle **Comproba de novo** para ver se se emitiu o documento de devolución.
 - **Cancela esta devolución** pon fin a unha devolución na que aínda non se devolveu nada. Se xa
   se pagou outra parte da mesma devolución, esa parte mantense.
 

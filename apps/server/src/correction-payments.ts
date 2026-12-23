@@ -1,13 +1,13 @@
-import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import {
   correctionTargetFor,
-  earlierCorrectionsOf,
+  correctionDeductions,
+  deductionLinesOf,
   standsAtCents,
   type CorrectionSelection,
 } from "@waitron/core";
 import {
   invoiceCorrections,
-  saleLines,
   sales,
   saleSettlements,
   type InvoiceCorrectionAllocation,
@@ -33,7 +33,7 @@ import type { RefundableTender } from "./tender-refund-types.js";
 /** A sale whose payments a correction pays from. `standing`, on an advance the invoice took off,
  * says the invoice a correction is filed against (`correctionTargetFor`) holds a deduction line
  * for it that none of that invoice's correctives reverses, as core reads them
- * (`earlierCorrectionsOf`), so it is not yet backed out. */
+ * (`correctionDeductions`), so it is not yet backed out. */
 export interface PaymentSale {
   saleId: string;
   advance?: { standing: boolean };
@@ -59,12 +59,9 @@ export async function correctionPaymentSales(
   const deductions = await deductionLinesOf(tx, saleId);
   if (deductions.length === 0) return own;
   const target = await correctionTargetFor(tx, brandSaleId(saleId));
-  const reversed = new Set(
-    (await earlierCorrectionsOf(tx, target)).lines.map((line) => line.correctsLineId),
-  );
   const standingLines = (
-    target === saleId ? deductions : await deductionLinesOf(tx, target)
-  ).filter((line) => !reversed.has(line.id));
+    await correctionDeductions(tx, target, target === saleId ? deductions : undefined)
+  ).filter((line) => !line.reversed);
   const standing = new Set(standingLines.map((line) => line.advanceId));
   const takenOff = await advancesTakenOff(
     tx,
@@ -107,18 +104,6 @@ async function movedSinceTakenOff(
     )
     .limit(1);
   return open !== undefined;
-}
-
-async function deductionLinesOf(
-  tx: Transaction,
-  saleId: string,
-): Promise<{ id: string; advanceId: string; gross: number | null }[]> {
-  const lines = await tx
-    .select({ id: saleLines.id, advanceId: saleLines.deductsSaleId, gross: saleLines.lineGross })
-    .from(saleLines)
-    .where(and(eq(saleLines.saleId, saleId), isNotNull(saleLines.deductsSaleId)))
-    .orderBy(asc(saleLines.lineNo));
-  return lines.map((line) => ({ ...line, advanceId: line.advanceId! }));
 }
 
 /** The payments of each of {@link correctionPaymentSales}, in that order, each with its sale;

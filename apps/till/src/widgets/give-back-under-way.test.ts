@@ -370,6 +370,25 @@ describe("ending it", () => {
   const again = (el: TillGiveBackUnderWay) =>
     foot(el).querySelector<HTMLElementTagNameMap["wt-button"]>("[data-send-again]");
 
+  it.each(["en", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
+    "explains the reopened bill after all the money is back in %s",
+    async (locale) => {
+      setLocale(locale);
+      const { el, close } = await mount({ ...ALL_BACK, fileNow: null, reopenedBill: true });
+      const line = text(root(el).querySelector("[data-file-refusal]"));
+      expect(line).not.toBe("");
+      expect(line).toBe(t("give_back.reopened_bill"));
+      if (locale === "en")
+        expect(line).toBe("The bill is still open. The refund document has not been issued.");
+      for (const name of ["finish", "stop"]) expect(shown(el, name)).toBe(false);
+      expect(
+        root(el).querySelector<HTMLElementTagNameMap["wt-button"]>(selector("check"))!.disabled,
+      ).toBe(false);
+      foot(el).querySelector<HTMLElement>("[data-close]")!.click();
+      expect(close).toHaveBeenCalledOnce();
+    },
+  );
+
   it("draws Stop here as an outlined button, and Finish as the main one once all is back", async () => {
     expect(variant((await mount(FILING)).el, "stop")).toBe("secondary");
     expect(variant((await mount(ALL_BACK)).el, "finish")).toBe("primary");

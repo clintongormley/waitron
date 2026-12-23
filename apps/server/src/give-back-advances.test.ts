@@ -25,6 +25,7 @@ import {
   openedCorrection,
   previewedSplit,
 } from "./testing/invoice-correction.js";
+import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -743,7 +744,7 @@ describe("Filing a correction of the table's ticket that gave a deposit's money 
   });
 
   it("money Refund a payment gave back from the deposit while its Counter order's ticket was issued unpaid stays in the deposit's left after the back-out, and is given back once", async () => {
-    // A Counter order cannot be reopened, so its deposit's plain refund is still admitted.
+    // The unpaid Counter order admits a plain refund before settlement.
     const billId = randomUUID();
     const v = venue();
     const deps = {
@@ -797,6 +798,8 @@ describe("Filing a correction of the table's ticket that gave a deposit's money 
       left: "16.50",
       givenBack: "5.00",
     });
+    expect((await reopenInPlace(venue(), billId)).status).toBe(200);
+    expect(await payWindowOf(saleId)).toMatchObject({ outstanding: "0.00" });
   });
 
   it("refuses filing, with nothing filed, when the deposit no longer stands at its deduction line", async () => {

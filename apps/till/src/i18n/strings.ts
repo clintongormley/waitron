@@ -375,6 +375,7 @@ export const en = {
   "give_back.pending": "{amount} is waiting for the card company's answer.",
   "give_back.rest": "{amount} is not refunded yet: it follows when the card company answers.",
   "give_back.check_again": "Check again",
+  "give_back.reopened_bill": "The bill is still open. The refund document has not been issued.",
   "give_back.pending_unanswered": "The card company has not answered yet.",
   "give_back.send_rest": "Refund the rest",
   "give_back.rest_failed":
@@ -3562,6 +3563,8 @@ export const es: Record<StringKey, string> = {
   "give_back.rest":
     "{amount} aún no se han devuelto: se devuelven cuando responda la compañía de la tarjeta.",
   "give_back.check_again": "Comprobar de nuevo",
+  "give_back.reopened_bill":
+    "La cuenta sigue abierta. No se ha emitido el documento de devolución.",
   "give_back.pending_unanswered": "La compañía de la tarjeta aún no ha respondido.",
   "give_back.send_rest": "Devolver el resto",
   "give_back.rest_failed":

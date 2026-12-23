@@ -91,6 +91,10 @@ const {
   stage,
   seated,
   cardDeposit,
+  tenderOf,
+  refundsOf,
+  depositCardRefund,
+  backOutFiled,
   advance,
   giveBack,
   caption,
@@ -99,6 +103,7 @@ const {
   restId,
   sweep,
   correctionsOf,
+  readCorrection,
   correctivesAgainst,
   recordBreakdown,
   filedAs,
@@ -471,6 +476,61 @@ describe("the money on a reopened bill", () => {
     });
   });
 
+  async function partlyRefundedAdvance(method: "cash" | "card") {
+    const bill = await seated("Salad bowl", ["Small plate", "3"]);
+    const deposit =
+      method === "cash" ? await advance(bill, "20.00") : await cardDeposit(bill, "20.00", "reader");
+    const later = await pay(bill, method, "15.00");
+    const invoice = await restId(bill);
+    ok(await reopenInPlace(venue(), bill));
+    ok(await discountDish(bill, "Salad bowl", "9.00"));
+    const first = (await balanceOf(bill)).payments.find((p) => p.saleId === deposit)!.id;
+    ok(await refund(bill, later, "5.00", { overpaid: true }));
+    ok(await refund(bill, first, "4.00", { overpaid: true }));
+    expect(await statusOf(venue(), bill)).toBe("settled");
+    return { bill, deposit, invoice, first };
+  }
+
+  it.each([
+    ["cash", "12.00"],
+    ["card", "12.00"],
+    ["cash", "10.00"],
+  ] as const)(
+    "gives goodwill by %s for €%s after a partial advance refund",
+    async (method, amount) => {
+      const { deposit, invoice } = await partlyRefundedAdvance(method);
+      const given = await giveBack(
+        invoice,
+        amount,
+        method === "cash" ? "cash" : await tenderOf(invoice),
+      );
+      if (method === "card") {
+        expect(given.json).toMatchObject({ underWay: { left: "2.00", moneyBack: "10.00" } });
+        await depositCardRefund(invoice, deposit, "2.00");
+      }
+      await sweep();
+      const completed = (appliedAmount: number) => ({ appliedAmount, state: "completed" });
+      const amounts = async (id: string) =>
+        (await refundsOf(id)).sort((a, b) => a.appliedAmount - b.appliedAmount);
+      expect(await amounts(invoice)).toEqual([completed(500), completed(1000)]);
+      const crosses = amount === "12.00";
+      expect(await amounts(deposit)).toEqual(
+        crosses ? [completed(200), completed(400)] : [completed(400)],
+      );
+      expect(await backOutFiled(invoice, [deposit])).toMatchObject({
+        table: [
+          { kind: "R5 S", total: "10.00" },
+          crosses ? { kind: "R5 S", total: "14.00" } : { kind: "R5 I", total: "-10.00" },
+        ],
+        advances: [
+          crosses
+            ? [{ kind: "R5 S", total: "16.00" }, { total: "-16.00" }]
+            : [{ kind: "R5 S", total: "16.00" }],
+        ],
+      });
+    },
+  );
+
   it("closes unchanged on the next reopening after a €4 advance reversal", async () => {
     const billId = await seated("Salad bowl", ["Small plate", "3"]);
     const saleId = await advance(billId, "20.00");
@@ -505,6 +565,34 @@ describe("the money on a reopened bill", () => {
       how: "print",
       expectedRevision: await billRevisionOf(venue(), billId),
     });
+
+  it.each([
+    ["before", "cash"],
+    ["after", "cash"],
+    ["before", "card"],
+    ["after", "card"],
+  ] as const)("returns an excess after goodwill %s Print by %s", async (when, method) => {
+    const { bill, deposit, invoice, first } = await partlyRefundedAdvance(method);
+    await giveBack(invoice, "12.00", method === "cash" ? "cash" : await tenderOf(invoice));
+    if (method === "card") await depositCardRefund(invoice, deposit, "2.00");
+    await sweep();
+    ok(await reopenInPlace(venue(), bill));
+    ok(await discountDish(bill, "Small plate", "3.00"));
+    if (when === "after") ok(await printReopened(bill));
+    expect(await balanceOf(bill)).toMatchObject({ overpaid: "3.00" });
+    const filed = fiscalRecordCount(venue());
+    const request = { submissionId: randomUUID(), overpaid: true } as const;
+    ok(await refund(bill, first, "3.00", request));
+    ok(await refund(bill, first, "3.00", request));
+    expect(await balanceOf(bill)).toMatchObject({ overpaid: "0.00", received: "11.00" });
+    expect(fiscalRecordCount(venue())).toBe(filed + (when === "before" ? 1 : 0));
+    expect(await statusOf(venue(), bill)).toBe("settled");
+    expect(await refund(bill, first, "3.00", { overpaid: true })).toMatchObject({
+      status: 409,
+      json: { code: "bill.overpaid_changed", params: { overpaid: "0.00" } },
+    });
+    expect(await refundsOf(deposit)).toHaveLength(3);
+  });
 
   it("refuses a separate filing and a cancellation that would strand another €5", async () => {
     const billId = await seated("Salad", "Small plate", "Soup bowl");
@@ -670,8 +758,31 @@ describe("the money on a reopened bill", () => {
           .where(eq(incidents.saleId, saleId)),
       )
       .toContainEqual({ code: "invoice_correction.filing_refused" });
+    const [request] = await correctionsOf(saleId);
+    expect
+      .soft((await readCorrection(request!.id)).json)
+      .toMatchObject({ fileNow: null, reopenedBill: true });
+    const open = () =>
+      db.$count(
+        incidents,
+        sql`sale_id = ${saleId} and code = 'invoice_correction.filing_refused' and acknowledged_at is null`,
+      );
+    const retry = vi
+      .spyOn(backend, "recordCorrection")
+      .mockImplementationOnce(record)
+      .mockRejectedValueOnce(new AppError("clock.unconfirmed", {}));
+    try {
+      await sweep();
+      expect(retry).toHaveBeenCalledTimes(2);
+    } finally {
+      retry.mockRestore();
+    }
+    expect(await open()).toBe(1);
+    expect(fiscalRecordCount(venue())).toBe(filed);
+    expect(await db.$count(refunds)).toBe(before + 2);
     await Promise.all([sweep(), sweep()]);
     await sweep();
+    expect.soft(await open()).toBe(0);
     expect(await statusOf(venue(), billId)).toBe("settled");
     expect(await correctionsOf(saleId)).toMatchObject([{ state: "filed" }]);
     expect(fiscalRecordCount(venue())).toBe(filed + 2);

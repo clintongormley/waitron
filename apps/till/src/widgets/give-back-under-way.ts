@@ -740,6 +740,7 @@ export class TillGiveBackUnderWay extends LitElement {
           })
         : "";
     const lines = [
+      correction.reopenedBill ? t("give_back.reopened_bill") : "",
       // The red line above the foot's buttons already says it.
       waits === this.message ? "" : waits,
       finishes && closes ? t("give_back.uw_finish_unrecorded") : "",

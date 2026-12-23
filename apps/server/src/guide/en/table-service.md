@@ -775,6 +775,8 @@ on:
 - **Stop here**, offered instead while money is left, keeps what has already been refunded and
   refunds no more. After a card refund, **Finish** and **Stop here** appear only once the window
   has read the refund again: if it could not, choose **Check again**.
+- If the window says the bill is still open, it does not offer **Finish** or **Stop here**.
+  Choose **Check again** to see whether the refund document has been issued.
 - **Cancel this refund** ends one that has refunded nothing. If another part of the same refund has
   already been paid back, that part is kept.
 

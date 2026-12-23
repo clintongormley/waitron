@@ -1,18 +1,12 @@
 import "./errors.js";
-import { and, eq, inArray, isNotNull } from "drizzle-orm";
-import {
-  invoiceCorrectionRefunds,
-  invoiceCorrections,
-  refunds,
-  saleLines,
-  tenders,
-} from "@waitron/db";
+import { and, eq, inArray } from "drizzle-orm";
+import { invoiceCorrectionRefunds, invoiceCorrections, refunds, tenders } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { authorizeApproval, type Authorization } from "@waitron/identity";
 import {
   correctionTargetFor,
   correctionTargetsFor,
-  earlierCorrectionsOf,
+  correctionDeductions,
   standsAtCents,
 } from "./correction-target.js";
 import { AppError, stringToCents, type ErrorParams } from "@waitron/shared";
@@ -80,25 +74,15 @@ async function refuseUnlessBackOutCredit(
   credited: number,
   refuse: (reason: ApprovalRefusal) => AppError,
 ): Promise<void> {
-  const deductions = await tx
-    .select({ id: saleLines.id, advanceId: saleLines.deductsSaleId, gross: saleLines.lineGross })
-    .from(saleLines)
-    .where(
-      and(
-        eq(saleLines.saleId, target),
-        eq(saleLines.advanceRole, "deduction"),
-        isNotNull(saleLines.deductsSaleId),
-        isNotNull(saleLines.lineGross),
-      ),
-    );
+  const deductions = (await correctionDeductions(tx, target)).filter((row) => row.gross !== null);
   const targets = await correctionTargetsFor(
     tx,
     deductions.map((line) => line.advanceId as SaleId),
   );
-  const line = deductions.find((row) => targets.get(row.advanceId as SaleId) === advance);
-  if (line === undefined) throw refuse("other_sale");
-  if ((await earlierCorrectionsOf(tx, target)).lines.some((row) => row.correctsLineId === line.id))
-    throw refuse("backed_out");
+  const matches = deductions.filter((row) => targets.get(row.advanceId as SaleId) === advance);
+  if (!matches.length) throw refuse("other_sale");
+  const line = matches.find((row) => !row.reversed);
+  if (!line) throw refuse("backed_out");
   const [fromAdvance] = await tx
     .select({ id: refunds.id })
     .from(invoiceCorrectionRefunds)
@@ -110,7 +94,7 @@ async function refuseUnlessBackOutCredit(
         eq(refunds.state, "completed"),
         inArray(
           tenders.saleId,
-          deductions.map((row) => row.advanceId!),
+          deductions.map((row) => row.advanceId),
         ),
       ),
     )

@@ -794,6 +794,8 @@ compte o tiquet** per a continuar:
   i no en retorna més. Després d’una devolució a la targeta, **Acaba** i **Para ací** només
   apareixen quan la finestra ha tornat a llegir la devolució: si no ho ha pogut fer, tria
   **Comprova-ho de nou**.
+- Si la finestra indica que el compte continua obert, no hi apareixen **Acaba** ni **Para ací**.
+  Tria **Comprova-ho de nou** per a vore si s’ha emés el document de devolució.
 - **Cancel·la esta devolució** acaba una devolució que no ha retornat res. Si una altra part de la
   mateixa devolució ja s’ha retornat, eixa part es manté.
 
