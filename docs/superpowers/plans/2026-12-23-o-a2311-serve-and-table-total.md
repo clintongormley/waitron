@@ -1,6 +1,6 @@
 # A2311: the order can be used at once after Serve 1, and a table's total leaves out a waiting card
 
-One pull request, built on #6926 (A2303). No new look, no new words. The box's answer for a table's
+One pull request, built on #6926 (A2303). No new look. The box's answer for a table's
 bills gains one field; no money rule and no filing changes.
 
 ## Reuse search
@@ -77,13 +77,13 @@ so that the bills add up alike.
   It is used by the table's total (`billsOwed`), whether that total shows, the amount on another bill's row, and
   the next bill offered after paying (`settlement-document-dialog.ts:571`, the shown amount only). The shown
   bill's part is Pay's own figure (`#payEstimate`); correct the comments this makes false.
-- *Changed 2026-12-23, after the design review: its row says "Card payment in progress" in the amount's
-  place, and the Paid screen offers the next bill that still has an amount to pay before it.*
-- When waiting cards take all of a bill, its row shows no amount, as Pay does, and it does not count towards
-  whether "Still to pay at this table" shows. It is still open and unpaid everywhere else.
+- When waiting cards take all of a bill, its row says "Card payment in progress" in the amount's place
+  (nothing, while the bill holds unsent dishes with no price yet), it does not count towards whether "Still to
+  pay at this table" shows, and the Paid screen offers it only when no other bill has an amount to pay (changed
+  2026-12-23, after the design review). It is still open and unpaid everywhere else.
 - *Changed 2026-12-23, after the design review: the box sends `unsentAmount` whenever the table has another
-  bill, paid or not, not only with two unpaid; `nextPaidBill` below does change, as above.*
-- `stillOwed`, `outstanding`, `owesPayment`, `nextPaidBill`, `billsSeen` and `outstandingAmountsSeen` stay as
+  bill, paid or not, that was not abandoned, not only with two unpaid.*
+- `stillOwed`, `outstanding`, `owesPayment`, `billsSeen` and `outstandingAmountsSeen` stay as
   they are: closing, deferring, refunds, Pay and the floor plan must still count money that has not arrived.
   A second till needs no change: a change to `bill_payments` already makes it read the bills again.
 

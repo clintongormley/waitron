@@ -1242,9 +1242,9 @@ puxeches un nome á conta, verás ese nome.
 
 Toca o título para ver as contas por orde de número. A que tes na pantalla leva unha marca.
 Cada fila indica canto queda por pagar, canto se pagou de máis ou **Pagada**. Se aprazaches o
-pagamento, verás **Pago aprazado**. Mentres un pagamento con tarxeta en espera cobre todo o que queda, a fila di
-**Pagamento con tarxeta en curso**. Os pratos da conta actual están no propio pedido. Nas demais
-contas, a lista indica quen ten pratos por enviar. Se son teus, verás **Sen enviar**.
+pagamento, verás **Pago aprazado**. Mentres un pagamento con tarxeta pendente cobre todo o que
+queda por pagar, a fila di **Pagamento con tarxeta en curso**. Os pratos da conta actual están no
+propio pedido. Nas demais contas, a lista indica quen ten pratos por enviar. Se son teus, verás **Sen enviar**.
 Escolle unha conta para abrir o pedido. Para abrir outra, escolle **Conta nova** ao final da
 lista ou en **⋮**. Podes poñerlle un nome a unha conta pagada. Se ten tícket, podes imprimir
 unha copia ou abrilo con **Factura completa**. Anota os pratos novos noutra conta.
