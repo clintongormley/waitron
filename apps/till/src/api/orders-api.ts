@@ -526,18 +526,27 @@ export class OrdersApi extends FloorApi {
    * `collected_at`, which drops the order off the station queue. `collectOrder` takes the payment.
    * An unpaid or absent order rejects `working_order.not_settled`, a collected order
    * `working_order.already_collected`, and one without a ticket `ticket.not_fired`. A released collection
-   * needs no ticket, but an unsent dish still refuses handover with `ticket.not_fired`.
+   * needs no ticket, but staff must confirm the exact set of unsent dishes.
    * With a `submissionId`, a repeat of it is answered as the first was, and the
    * same id on a different command of the order is `submission.id_reused`.
    */
-  async markCollected(id: string, submissionId?: string, options: ReadOptions = {}): Promise<void> {
+  async markCollected(
+    id: string,
+    submissionId?: string,
+    options: ReadOptions & { confirmedUnsent?: readonly string[] } = {},
+  ): Promise<void> {
     await this.#request<void>(
       `/api/orders/${id}/collect`,
       "POST",
-      submissionId === undefined ? {} : { submissionId },
+      { submissionId, confirmedUnsent: options.confirmedUnsent },
       options.signal,
     );
   }
+
+  async startCollectionNow(id: string, options: ReadOptions = {}): Promise<void> {
+    await this.#request<void>(`/api/orders/${id}/start-now`, "POST", {}, options.signal);
+  }
+
   /** `GET /api/orders/counter-waiting`, oldest first. */
   listCounterWaiting(options: ReadOptions = {}): Promise<CounterWaitingOrder[]> {
     return this.#request<CounterWaitingOrder[]>(
