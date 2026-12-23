@@ -31,7 +31,8 @@ and deliver both receipts. Give money back still needs one Cash choice (A2256). 
 keeps one results list with an Overpaid filter (owner, 7 December 2026).
 Owner, 20 December 2026: The Overpaid filter lists kept tips as Tip rows.
 The owner can refund a tip in cash or to the card from there the next morning, and a cash refund of a kept tip needs Give cash refunds
-whatever the day. See [§13](../superpowers/specs/2026-12-02-overpaid-bills-simpler-design.md#13-keep-as-tip-on-every-bill-20-december-2026).
+whatever the day. The bill, Finish and Handed over still need the Keep as tip button
+when a bill closes again overpaid (A2118, A2256). See [§13](../superpowers/specs/2026-12-02-overpaid-bills-simpler-design.md#13-keep-as-tip-on-every-bill-20-december-2026).
 Remove the last-dish and below-advance refusals. PR 4c
 (#4998) is set aside. The party bills read measures a bill's `overpaid` against its total, even
 on a printed bill a correction has changed since: the till's bill heading and switcher then show
