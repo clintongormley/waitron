@@ -1952,7 +1952,7 @@ describe("dashboard Orders", () => {
     expect(table.shadowRoot!.textContent).toContain("Left without paying (");
   });
 
-  describe("finding a customer by tax number", () => {
+  describe("finding a customer by document number or email", () => {
     const findButton = (el: OrdersScreen) =>
       el.shadowRoot!.querySelector<HTMLElement>("[data-test=find-invoice-customer]");
     const dialog = (el: OrdersScreen) =>
@@ -1969,7 +1969,7 @@ describe("dashboard Orders", () => {
       el.canExportPersonalData = true;
       await el.updateComplete;
       const button = findButton(el)!;
-      expect(button.textContent).toBe("Find an invoice customer");
+      expect(button.textContent).toBe("Find a customer");
       expect(dialog(el).open).toBe(false);
 
       button.click();

@@ -165,7 +165,7 @@ export const catalanOrders = {
   "orders.refused.staff": "La persona no és a la llista.",
   "orders.refused.table": "El nom de la taula té més de 100 caràcters.",
   "orders.refused.search": "La cerca té més de 100 caràcters.",
-  "invoice_customer.heading": "Cerca un client d’una factura",
+  "invoice_customer.heading": "Cerca un client",
   "invoice_customer.identifier_type": "Tipus d’identificador",
   "invoice_customer.identifier_country": "País emissor",
   "invoice_customer.document_number": "Número de document",
@@ -232,7 +232,7 @@ export const valencianOrders = {
   "orders.detail_unavailable": "Esta comanda ja no està disponible.",
   "orders.refused.table": "El nom de la taula té més de 100 caràcters.",
   "orders.refused.search": "La busca té més de 100 caràcters.",
-  "invoice_customer.heading": "Busca un client d’una factura",
+  "invoice_customer.heading": "Busca un client",
   "invoice_customer.document_number_invalid":
     "Introduïx el número tal com figura en el document, amb un màxim de 20 caràcters.",
   "invoice_customer.document_country_required": "Tria el país que ha emés el document.",

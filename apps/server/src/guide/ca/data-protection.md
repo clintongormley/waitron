@@ -42,9 +42,9 @@ Waitron t’ajuda a respondre les peticions de les persones.
   que ha creat. Consulta [Descarrega les teves dades](staff.md#own-data).
 - A **Usuaris**, un administrador pot triar **Descarrega les seves dades** al menú de la fila d’una
   altra persona. Consulta [Descarrega les dades d’una altra persona](staff.md#person-data).
-- A **Comandes**, un administrador pot cercar per NIF les factures completes d’un client i
-  descarregar-les. Consulta [Descarrega les dades d’un client
-  d’una factura](staff.md#invoice-customer-data).
+- A **Comandes**, un administrador pot descarregar factures completes per número de document o
+  consultar pagaments en línia per correu electrònic. Consulta [Cerca les factures o els pagaments
+  en línia d’un client](staff.md#invoice-customer-data).
 - A **Usuaris**, un encarregat pot corregir els noms i el telèfon amb **Edita**. Un administrador
   també pot canviar el correu, el rol i l’estat. Consulta [Noms i dades de
   contacte](staff.md#staff-details).

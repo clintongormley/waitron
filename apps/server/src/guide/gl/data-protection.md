@@ -16,7 +16,9 @@ Waitron axúdache a atender as solicitudes destas maneiras:
 
 - Quen inicia sesión no panel pode descargar unha copia dos seus datos en **Configuración da conta**, **Os teus datos**, **Copia dos teus datos**. Inclúe os movementos de efectivo e peches de caixa rexistrados ao seu nome, a súa participación nos pagamentos de contas, as reimpresións de tíckets que pediu e as decisións que tomou sobre pagamentos retidos. Con Pagamentos activado, a copia enumera os pagamentos con tarxeta que solicitou ou resolveu e as devolucións que autorizou ou confirmou. Tamén recolle os pratos axustados que se lle atribúen. En cada pedido do Mostrador, só a última persoa que o deixou aparcado ve esa acción. A copia inclúe as edicións da carta que publicou, programou ou cancelou e, con Reservas activado, as reservas que creou. Consulta [Descarga os teus datos](staff.md#own-data).
 - Un administrador pode descargar a copia doutra persoa en **Usuarios**, con **Descarga os seus datos** no menú da fila desa persoa. Consulta [Descarga os datos doutra persoa](staff.md#person-data).
-- Un administrador pode buscar en **Pedidos** as facturas completas dun cliente polo número fiscal e descargalas. Consulta [Descarga os datos dun cliente dunha factura](staff.md#invoice-customer-data).
+- En **Pedidos**, un administrador pode descargar facturas completas por número de documento ou
+  consultar pagamentos en liña por correo electrónico. Consulta [Busca as facturas ou os pagamentos
+  en liña dun cliente](staff.md#invoice-customer-data).
 - Un responsable pode corrixir os nomes e o teléfono dunha persoa con **Edita** en **Usuarios**. Un administrador tamén pode cambiar o correo, o rol e o estado. Consulta [Nomes e datos de contacto](staff.md#staff-details).
 - Cando un administrador desactiva unha conta, Waitron borra o PIN, o contrasinal, as chaves de acceso, a configuración do segundo factor, os códigos de recuperación e a vinculación con Google desa persoa. Consulta [Acceso á conta](staff.md#account-access).
 

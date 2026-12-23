@@ -45,9 +45,9 @@ Waitron te ayuda con las solicitudes de las personas de estas formas:
 - Un administrador puede descargar la copia de otra persona desde **Usuarios**, con **Descargar sus
   datos** en el menú de la fila de la persona. Consulta
   [Descargar los datos de otra persona](staff.md#person-data).
-- Un administrador puede buscar por NIF las facturas completas de un cliente de factura en
-  **Pedidos** y descargarlas. Consulta
-  [Descargar los datos de un cliente de factura](staff.md#invoice-customer-data).
+- En **Pedidos**, un administrador puede descargar facturas completas por número de documento o
+  consultar pagos en línea por correo electrónico. Consulta [Buscar las facturas o los pagos en
+  línea de un cliente](staff.md#invoice-customer-data).
 - Un encargado puede corregir los nombres y el teléfono de una persona con **Editar** en **Usuarios**,
   y un administrador también puede cambiar su correo, su rol y su estado. Consulta
   [Nombres y datos de contacto](staff.md#staff-details).

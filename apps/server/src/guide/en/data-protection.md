@@ -39,8 +39,9 @@ Waitron helps with requests from people in these ways:
   [Download your data](staff.md#own-data).
 - An admin can download another person's copy from **Users**, with **Download their data** in
   the person's row menu. See [Download another person's data](staff.md#person-data).
-- An admin can find an invoice customer's full invoices by tax number on **Orders** and download
-  them. See [Download an invoice customer's data](staff.md#invoice-customer-data).
+- On **Orders**, an admin can download full invoices by document number or look up online payments
+  by email address. See [Find a customer's invoices or online
+  payments](staff.md#invoice-customer-data).
 - A manager can correct a person's names and telephone with **Edit** on **Users**, and an admin
   can also change their email, role and status. See
   [Names and contact details](staff.md#staff-details).

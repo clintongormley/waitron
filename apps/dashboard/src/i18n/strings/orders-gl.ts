@@ -169,7 +169,7 @@ export const galicianOrders = {
   "orders.refused.staff": "A persoa non figura na lista.",
   "orders.refused.table": "O nome da mesa ten máis de 100 caracteres.",
   "orders.refused.search": "A busca ten máis de 100 caracteres.",
-  "invoice_customer.heading": "Busca un cliente dunha factura",
+  "invoice_customer.heading": "Busca un cliente",
   "invoice_customer.identifier_type": "Tipo de identificador",
   "invoice_customer.identifier_country": "País emisor",
   "invoice_customer.document_number": "Número de documento",
