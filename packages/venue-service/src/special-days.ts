@@ -99,7 +99,7 @@ function specialDatesStandingIn<T extends SpecialDayDateRule>(
   );
 }
 
-/** The first range end the clocks skip on a special-day date's business day, or null; a repeating
+/** The first timed range end the clocks skip on a special-day date's business day, or null; a repeating
  *  date is checked at its next occurrence from `from`. */
 export function firstSkippedEnd<T extends ClosedRange>(
   clock: BusinessDayClock,

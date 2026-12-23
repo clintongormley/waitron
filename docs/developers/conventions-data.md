@@ -1067,7 +1067,7 @@ cannot hide the hours of a future period. The same clock check covers the result
 
 A configuration transfer carries both tables (`VENUE_SERVICE_CONFIGURATION_TRANSFER`). The import refuses, as `setup.request_invalid` naming
 the field, a bundle the writer could not have stored: two special-day dates on one date; a
-special-day day row with a season or a weekday; paint off the quarter-hour (an endpoint exactly at the changeover excepted; equal start and end times are read as the whole day, as for a season week) or overlapping; paint at a time the clocks skip, a repeating date checked at its
+special-day day row with a season or a weekday; paint off the quarter-hour (an endpoint exactly at the changeover excepted; equal start and end times are read as the whole day, as for a season week) or overlapping; paint, other than a whole day, at a time the clocks skip, a repeating date checked at its
 next occurrence from the venue's date of the bundle's `createdAt`. Zone closure tails outside
 department hours are accepted and become effective only where the resolved hours overlap them. The cases are under "special days in a configuration bundle" in
 `packages/venue-service/src/configuration-transfer.test.ts` and "special days in a configuration
@@ -2325,7 +2325,7 @@ argument, `{ createdAt, timeZone, dayCutover }`, which `validateConfigurationBun
 `validate` before the import writes anything. Core, menu and media take only the tables.
 Venue-service's `validateSeasonWeeks` (`packages/venue-service/src/configuration-transfer.ts`)
 checks ranges against the exported day changeover, and uses the bundle's time zone to refuse
-special-day paint at a time the clocks skip, a repeating date at its next occurrence from the
+special-day paint, other than a whole day, at a time the clocks skip, a repeating date at its next occurrence from the
 bundle's `createdAt` (`refuseSkippedPaint`). The menu validator takes only the tables. The station-hours validator was removed in A366 slice 4.
 
 ### Service-period configuration

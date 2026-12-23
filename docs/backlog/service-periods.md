@@ -47,12 +47,14 @@ publication dates, imports), so it needs a decision.
   prices of dishes already ordered. [Zone menus](../superpowers/plans/2026-12-22-g-a1523-zone-menu.md)
 
 - **A2301, 2026-12-23.** On the one night the business-day start moves later, a day open all day
-  stays open until the new start, but its shown end is the old start, and so is the last end shown
-  for a kitchen station after a zone closure that night. If that date has a partly painted special
-  day, or a zone closed all day is opened for part of it, those hours or that closure end at the old
-  start. Until a venue sets its hours, seating a table warns about any booking later that day. In
-  the Calendar, turning on **Every year** for a whole-day closure is refused when its date has
-  another start than the yearly one.
+  stays open until the new start, but its shown end is the old start. After a zone closure that
+  night, the last end shown for a kitchen station is also the old start, though orders still reach
+  it until the new one. If a special day changes part of that date's hours, the department closes at
+  the old start and cannot sell until the new one. If it opens a zone closed all day for part of
+  that date, the zone's closure stops at the old start and the zone takes orders until the new one.
+  Until a venue sets its hours, seating a table warns about any booking later that day. In the
+  Calendar, a department's or zone's painted whole day is refused when **Every year** is turned on
+  or off, or the paint is copied to another date, if that gives it another start.
 
 - **A876, watcher 2026-11-23.** When a later business-day start creates a day longer than 24 hours,
   Calendar cuts the season's opening hours and zone closures at hour 24 if the date has a special
