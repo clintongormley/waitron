@@ -243,8 +243,10 @@ it("follows a moved bill through a merge without admitting the phone to its neig
   const scan = await openVisit(db, ring, codes.get("inside")!, now);
   if ("error" in scan) throw new Error(scan.error);
   const read = (id: string) => resolveVisit(db, ring, scan.pass, now, id);
-  const former = { movedFromPartyId: "inside" };
-  await seedWorkingOrder(db, { id: "counter", ...former });
+  const left = (id: string) =>
+    db.run(sql`insert into bill_departures (bill_id, party_id) values (${id}, 'inside')`);
+  await seedWorkingOrder(db, { id: "counter" });
+  await left("counter");
   await seedWorkingOrder(db, { id: "gone", partyId: "inside", status: "abandoned" });
   expect(await read("counter")).toEqual({ status: 410, error: "visit.ended" });
   expect(await read("gone")).toEqual({ status: 409, error: "bill.closed", billId: "gone" });
@@ -267,10 +269,10 @@ it("follows a moved bill through a merge without admitting the phone to its neig
   await seedWorkingOrder(db, {
     id: "moved",
     partyId,
-    ...former,
     status: "abandoned",
     mergedIntoBillId: "combined",
   });
+  await left("moved");
   await db
     .update(parties)
     .set({ state: "closed", closedAt: new Date(now).toISOString() })

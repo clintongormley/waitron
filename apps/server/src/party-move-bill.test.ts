@@ -1,3 +1,4 @@
+import { scanTable } from "./testing/guest-scan.js";
 import { parseSetMenuWireLines } from "./set-menu-wire-lines.js";
 import { setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
 import { addExtraList } from "./testing/working-order.test-support.js";
@@ -347,7 +348,6 @@ describe("move a bill to another party (after Split a table, or guests joining)"
     expect((await linesOf(v, lewis.tabId)).map((l) => l.name)).toEqual(["Water"]);
     expect((await linesOf(v, checkId)).map((l) => l.name)).toEqual(["Red wine bottle"]);
     expect((await billRow(v, checkId)).status).toBe("open");
-    expect((await billRow(v, checkId)).movedFromPartyId).toBe(anna.partyId);
     expect((await billRow(v, checkId)).partyId).toBe(lewis.partyId);
     expect(await numbersOf(v, lewis.partyId)).toEqual([
       [lewis.tabId, 1, null],
@@ -430,6 +430,35 @@ describe("what a move refuses, changing nothing", () => {
     const second = await splitOff(anna.partyId, anna.tabId, [2]);
     return { anna, lewis, annaTable, lewisTable, second };
   }
+
+  it("keeps a phone with its bill through two moves", async () => {
+    const p = await twoParties("Two moves");
+    const read = await scanTable(v.db, p.annaTable);
+    await move(p.second, { tableId: p.lewisTable });
+    const third = await v.table("Third stop");
+    await move(p.second, { tableId: third });
+    expect(await read(p.second)).toMatchObject({ tableId: third, bills: [{ billId: p.second }] });
+  });
+
+  it("refuses a moved bill to a phone that scanned after it left", async () => {
+    const p = await twoParties("Late scan");
+    await move(p.second, { tableId: p.lewisTable });
+    const read = await scanTable(v.db, p.annaTable);
+    expect(await read(p.second)).toMatchObject({ status: 400, field: "billId" });
+  });
+
+  it("follows a presented bill back from the counter", async () => {
+    const p = await twoParties("Via counter");
+    const read = await scanTable(v.db, p.annaTable);
+    await placeByHand(v, p.second);
+    await move(p.second, { counter: { zoneId: null } });
+    expect(await read(p.second)).toEqual({ status: 410, error: "visit.ended" });
+    await move(p.second, { tableId: p.lewisTable });
+    expect(await read(p.second)).toMatchObject({
+      tableId: p.lewisTable,
+      bills: [{ billId: p.second }],
+    });
+  });
 
   async function refused(
     parties: {
@@ -514,7 +543,6 @@ describe("what a move refuses, changing nothing", () => {
 
       expect(result).toEqual({ partyId: null, billId: p.anna.tabId });
       expect((await billRow(v, p.anna.tabId)).partyId).toBeNull();
-      expect((await billRow(v, p.anna.tabId)).movedFromPartyId).toBe(p.anna.partyId);
       expect(await billRow(v, p.second)).toEqual(secondBefore);
       expect(await activeTablesOf(v, p.anna.partyId)).toEqual([p.annaTable]);
     },
@@ -924,7 +952,6 @@ describe("move a bill to a free table (A81, from a party)", () => {
     expect((await billRow(v, second)).status).toBe("open");
     expect(await activeTablesOf(v, result.partyId!)).toEqual([terrace]);
     expect(await partyAt(v, terrace)).toBe(result.partyId);
-    expect((await billRow(v, second)).movedFromPartyId).toBe(anna.partyId);
     expect((await billRow(v, second)).partyId).toBe(result.partyId);
     expect(await zoneOf(v, second)).toBe(terraceZone);
     expect(await activeTablesOf(v, anna.partyId)).toEqual([table]);

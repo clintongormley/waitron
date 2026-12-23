@@ -131,7 +131,7 @@ export async function resolveVisit(
   if (!party) return ended;
   const partyId = party.merged ? await survivingParty(tx, party.merged) : first;
   if (billId !== undefined) {
-    // Check the requested id before following its successor. An unrelated bill may
+    // Check the requested id as well as its successor. An unrelated bill may
     // have merged into the same bill as the phone's own.
     const bill = tx.get<{
       id: string;
@@ -139,21 +139,21 @@ export async function resolveVisit(
       status: string;
     }>(sql`
       with recursive
-      origins(id) as (
-        select ${partyId} union select p.id from parties p join origins o on p.merged_into_party_id = o.id
-      ),
       inputs(id) as (
         select ${billId} union select w.id from working_orders w join inputs i on w.merged_into_bill_id = i.id
       ),
       successors(id) as (
-        select ${billId} where exists (
-          select 1 from working_orders w join inputs i on w.id = i.id
-          where w.party_id in origins or w.moved_from_party_id in origins
-        )
+        select ${billId}
         union select w.merged_into_bill_id from working_orders w join successors s on w.id = s.id
       )
       select w.id, w.party_id as partyId, w.status
-      from working_orders w join successors s on w.id = s.id where w.merged_into_bill_id is null`);
+      from working_orders w join successors s on w.id = s.id where w.merged_into_bill_id is null
+        and ((w.party_id = ${partyId} and exists (
+          select 1 from working_orders where id = ${billId} and party_id = ${partyId}
+        )) or exists (
+          select 1 from bill_departures where bill_id in inputs
+            and party_id = ${first} and number > ${visit.departureNumber}
+        ))`);
     if (!bill) return invalid;
     if (!bill.partyId) return ended;
     if (bill.status === "abandoned") return { status: 409, error: "bill.closed", billId } as const;

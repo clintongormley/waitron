@@ -1,3 +1,4 @@
+import { scanTable } from "./testing/guest-scan.js";
 import { cashPayment } from "./testing/bill-venue.js";
 import { ticketItemsWithBill } from "./testing/ticket-items-with-bill.js";
 import { clearPartyAllergyForTest, seedDeviceProfiles } from "@waitron/db/testing/seed.js";
@@ -283,8 +284,10 @@ describe("finishing a table by sending the food still to come to the counter", (
     const body = await collect(t.partyId, await bodyFor(t));
     const before = await snapshot(t);
 
+    const read = await scanTable(venue.db, before.tables[0]!.tableId);
     expect(await post(t.partyId, body)).toEqual({ status: 200, body: { state: "closed" } });
 
+    expect(await read(t.billIds[0]!)).toEqual({ status: 410, error: "visit.ended" });
     const after = await snapshot(t);
     expect(after.party[0]?.state).toBe("closed");
     expect(after.tables.every((row) => row.leftAt !== null)).toBe(true);
