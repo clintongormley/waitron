@@ -251,6 +251,7 @@ describe("foreign identity matching", () => {
     const domestic = {
       identity: { taxId: "12345678Z" },
       sales: (await search("12345678Z")).reverse(),
+      receipts: expect.arrayContaining([expect.objectContaining({ email: "jordi@example.test" })]),
     };
     expect(await groups("es 12.345.678-z")).toEqual([domestic]);
     const both = await groups("12345678 z");
