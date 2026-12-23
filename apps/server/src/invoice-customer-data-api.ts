@@ -2,17 +2,19 @@ import { recipientIdentifierResult } from "@waitron/country-packs";
 import type { RecipientIdentifier } from "@waitron/country-packs";
 import "./errors.js";
 import { setImmediate as nextTurn } from "node:timers/promises";
+import { bodyLimit } from "hono/body-limit";
 import type { Context, Hono } from "hono";
 import { readTaxpayer, type Database } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { authorizeManager } from "@waitron/identity";
 import { readPrivacyContact } from "@waitron/provisioning";
 import { civilDateOf, resolveVenueClock } from "@waitron/reporting";
-import { AppError, calendarDateKey, resolveActiveLocale } from "@waitron/shared";
-import { requireManagementSession } from "@waitron/server-kit";
+import { AppError, calendarDateKey, isValidEmail, resolveActiveLocale } from "@waitron/shared";
+import { readJsonBody, requireManagementSession } from "@waitron/server-kit";
 import { archiveFileName, zipArchiveInTurns } from "./download-archive.js";
 import {
   buildInvoiceCustomerFiles,
+  findGuestPayments,
   findInvoiceCustomerSales,
   type InvoiceCustomerFilesDeps,
 } from "./invoice-customer-data.js";
@@ -31,7 +33,7 @@ export interface InvoiceCustomerDataDeps {
   now?: () => Date;
   render?: InvoiceCustomerFilesDeps["render"];
   readDocument?: InvoiceCustomerFilesDeps["readDocument"];
-  /** Read per request; true refuses both routes (decision 14). */
+  /** Read per request; true refuses all routes (decision 14). */
   onMirror: () => boolean;
 }
 
@@ -80,6 +82,32 @@ export function mountInvoiceCustomerDataApi(
   const refuseOnMirror = () => {
     if (deps.onMirror()) throw new AppError("node.read_only", {});
   };
+
+  app.post(
+    SEARCH_PATH,
+    bodyLimit({
+      maxSize: 4096,
+      onError: (c) =>
+        c.json({ error: { code: "management.request_invalid", params: { field: "email" } } }, 400),
+    }),
+    (c) =>
+      withPersonalDataErrors(c, log, async () => {
+        refuseOnMirror();
+        const token = requireManagementSession(c);
+        const input = await readJsonBody<unknown>(c);
+        const payments = await tx.withWriteLock(async () => {
+          await authorize(token);
+          if (new URL(c.req.url).search)
+            throw new AppError("management.request_invalid", { field: "query" });
+          if (typeof input !== "string" || !isValidEmail(input.trim()))
+            throw new AppError("management.request_invalid", { field: "email" });
+          const { timeZone } = await resolveVenueClock(tx, deps.tradingContext.nodeId);
+          return findGuestPayments(tx, input, timeZone);
+        });
+        c.header("Cache-Control", "no-store");
+        return c.json({ payments });
+      }),
+  );
 
   app.get(SEARCH_PATH, (c) =>
     withPersonalDataErrors(c, log, async () => {
