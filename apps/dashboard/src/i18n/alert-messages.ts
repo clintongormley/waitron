@@ -1609,9 +1609,9 @@ export const ALERT_WORDS: Readonly<
         en: "was charged by SumUp after the online payment ended. Refund the remaining {amount:money} in SumUp.",
         es: "se cobró en SumUp cuando el pago en línea ya había terminado. Devuelve los {amount:money} pendientes en SumUp.",
         "ca-ES":
-          "es va cobrar a SumUp quan el pagament en línia ja havia acabat. Torna els {amount:money} pendents a SumUp.",
+          "es va cobrar a SumUp quan el pagament en línia ja havia acabat. Fes la devolució dels {amount:money} pendents al tauler de SumUp.",
         "ca-ES-valencia":
-          "es va cobrar a SumUp quan el pagament en línia ja havia acabat. Torna els {amount:money} pendents a SumUp.",
+          "es va cobrar a SumUp quan el pagament en línia ja havia acabat. Fes la devolució dels {amount:money} pendents al tauler de SumUp.",
         "gl-ES":
           "cobrouse en SumUp cando o pagamento en liña xa rematara. Devolve os {amount:money} pendentes en SumUp.",
       },

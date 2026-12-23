@@ -2334,6 +2334,10 @@ it("identifies ended payments by code or start time and distinguishes refund out
     { orderNumber: 14, outcome: "unconfirmed", amount: "10.00", reference: "start", startedAt },
     { orderNumber: 15, outcome: "overdue", amount: "8.00", ...code("T15") },
   ];
+  for (const locale of ["ca-ES", "ca-ES-valencia"] as const)
+    expect(alertMessage("payment.online_attention", { payments }, locale)).toContain(
+      "pendents al tauler de SumUp.",
+    );
   expect(alertMessage("payment.online_attention", { payments }, "es")).toContain(
     "(inicio del pago · ",
   );
