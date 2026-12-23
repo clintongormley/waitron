@@ -547,7 +547,7 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
     reason: "imports and seeds the Spanish workforce module’s convenioConfig table",
     findings: 2,
   },
-  "apps/server/src/customer-search-index.test.ts": { reason: ACCENTED_INPUTS, findings: 1 },
+  "apps/server/src/customer-search-index.test.ts": { reason: ACCENTED_INPUTS, findings: 2 },
   "apps/server/src/floor-today-name.test.ts": {
     reason: "checks case folding and normalization of accented table names",
     findings: 7,

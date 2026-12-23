@@ -7,7 +7,7 @@ import { customerBookings } from "./index.js";
 
 const suite = useVenueDb({ migrations: BOOKINGS_TEST_MIGRATIONS });
 
-it("returns only the selected booking without requiring a payment or exposing staff notes", async () => {
+it("returns only the selected booking without requiring a payment and labels the staff notes", async () => {
   const { db } = suite;
   const createdBy = await seedPerson(db);
   const guest = {
@@ -21,5 +21,7 @@ it("returns only the selected booking without requiring a payment or exposing st
   await db
     .insert(bookings)
     .values(["selected", "other"].map((id) => ({ ...guest, id, createdBy, notes: "Staff only" })));
-  expect(await customerBookings(db, ["selected"])).toEqual([{ ...guest, id: "selected" }]);
+  expect(await customerBookings(db, ["selected"])).toEqual([
+    { ...guest, id: "selected", staffNotes: "Staff only" },
+  ]);
 });

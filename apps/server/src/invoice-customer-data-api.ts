@@ -198,6 +198,7 @@ export function mountInvoiceCustomerDataApi(
         ? [
             jsonFile("customer.json", {
               ...details(first.group, first.place.timeZone),
+              ...("staffNotes" in first.group ? { staffNotes: first.group.staffNotes } : {}),
               invoices: sales.map((sale) => sale.invoice),
             }),
             ...built.files,

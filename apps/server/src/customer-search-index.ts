@@ -36,7 +36,7 @@ const allSources = [
   {
     table: "bookings",
     slot: sql`4`,
-    fields: sql`'booking',id,contact_name,null,null,replace(contact_phone,' ',''),null`,
+    fields: sql`'booking',id,contact_name,null,null,replace(replace(replace(replace(replace(contact_phone,' ',''),'.',''),'-',''),'(',''),')',''),null`,
     include: sql`1`,
     columns: sql`id,contact_name,contact_phone`,
   },

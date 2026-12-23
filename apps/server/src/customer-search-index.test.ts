@@ -155,7 +155,7 @@ it("replaces a booking's contact details and removes them when the booking goes"
   await db.insert(bookings).values({
     id: "guest-booking",
     contactName: "Álex Reed",
-    contactPhone: "600 111 222",
+    contactPhone: "(600) 11-1.222",
     bookingDate: "2025-03-01",
     bookingTime: "19:30",
     partySize: 4,

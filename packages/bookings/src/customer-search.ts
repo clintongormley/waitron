@@ -37,6 +37,7 @@ export async function customerBookings(tx: Transaction, ids: string[]) {
       partySize: bookings.partySize,
       contactName: bookings.contactName,
       contactPhone: bookings.contactPhone,
+      staffNotes: bookings.notes,
       status: bookings.status,
     })
     .from(bookings)

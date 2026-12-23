@@ -144,7 +144,9 @@ function customerQuery(text: string) {
   const compact = text.replace(/\s/gu, "");
   const taxId = invoiceTaxIdForSearch(compact);
   const terms = [literal(text)];
-  if (compact !== text) terms.push("{document phone}:" + literal(compact));
+  if (compact !== text) terms.push("document:" + literal(compact));
+  const phone = compact.replace(/[.()-]/gu, "");
+  if (phone !== text && phone.length >= 3) terms.push("phone:" + literal(phone));
   if (taxId && taxId !== compact) terms.push("tax:" + literal(taxId));
   const words = text.split(/\s+/u);
   const fragments = words.filter((word) => [...word].length >= 3);
@@ -259,10 +261,11 @@ export async function customerPage(tx: Transaction, input: string, page = 0) {
   const readBookings = ALL_MODULES.find((module) => module.customerBookings)?.customerBookings;
   const visits = bookingIds.length && readBookings ? await readBookings(tx, bookingIds) : [];
   const customers = [
-    ...visits.map(({ id, contactName, contactPhone, ...visit }) => ({
+    ...visits.map(({ id, contactName, contactPhone, staffNotes, ...visit }) => ({
       at: visit.bookingDate + "T" + visit.bookingTime,
       group: {
         sourceId: id,
+        staffNotes,
         identity: { name: contactName, phone: contactPhone },
         sales: [],
         bookings: [visit],

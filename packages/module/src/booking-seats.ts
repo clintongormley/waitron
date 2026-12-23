@@ -170,6 +170,7 @@ export interface CustomerBooking {
   id: string;
   contactName: string;
   contactPhone: string | null;
+  staffNotes: string | null;
   bookingDate: string;
   bookingTime: string;
   partySize: number;
@@ -180,7 +181,9 @@ export interface BookingReads {
   readonly advanceBookings?: (
     tx: Transaction,
     saleIds: string[],
-  ) => Promise<(Omit<CustomerBooking, "contactName" | "contactPhone"> & { saleId: string })[]>;
+  ) => Promise<
+    (Omit<CustomerBooking, "contactName" | "contactPhone" | "staffNotes"> & { saleId: string })[]
+  >;
   readonly customerBookings?: (tx: Transaction, ids: string[]) => Promise<CustomerBooking[]>;
 }
 
