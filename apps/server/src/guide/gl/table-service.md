@@ -761,11 +761,10 @@ este dispositivo non admite, a xanela indica **Este dispositivo non pode devolve
 Ao pechar a mesa, Waitron retira os pratos que escolliches devolver de cada conta pagada. Se o último
 tícket se enviou por correo e non se imprimiu, e o servidor pode enviar correos, envía o tícket
 rectificativo por correo; se non, imprímeo. Se non pode saír de ningunha das dúas formas, aparece en
-**Avisos** do panel de control ata que se imprime desde **Busca unha conta ou tícket** nun punto de
+**Avisos** do panel de control ata que se envía desde a xanela **Devolución** ou se imprime desde **Busca unha conta ou tícket** nun punto de
 venda con impresora de tíckets.
 En **Devolución**, escolle unha conta cun importe pagado de máis para devolver a diferenza.
 Se só hai unha, a xanela de devolución ábrese directamente.
-Se o tícket rectificativo non se imprimiu nin se enviou e a xanela ofrece as dúas opcións, escolle nela **Imprime o tícket** ou **Envía por correo**.
 
 Se os clientes van agardar e recoller a comida no mostrador, escolle **Recollerano no mostrador**.
 Tes esta opción se polo menos un prato ten comanda na estación. Non se cancela nin se devolve nada.

@@ -12,7 +12,6 @@ export class PayEmail {
     if (this.#pending?.id === id) this.#pending = undefined;
   }
 
-  /** Resolves to whether the box took the email. */
   send(api: TillApi, id: string, session: number): Promise<boolean> | undefined {
     const pending = this.#pending;
     if (pending?.id !== id) return;

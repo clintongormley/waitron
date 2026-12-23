@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import type { TillApi } from "../api/client.js";
 import type { CorrectionDue } from "../api/invoice-delivery-api.js";
 import type {
@@ -8,6 +8,7 @@ import type {
   BillRefundResult,
   BillRefundView,
 } from "../api/payments-api.js";
+import { READ_LIMIT_MS } from "../api/till-request.js";
 import { setLocale } from "../i18n/t.js";
 import type { TillApp } from "../till-app.js";
 import "../till-app.js";
@@ -576,6 +577,13 @@ const customer = { taxId: "B12345678", legalName: "Ana SL" };
 const fullInvoice = answers([{ ...overpaidBill(), invoiceType: "F1", recipient: customer }]);
 it.each([
   ["holds a full invoice", { getPartyBills: fullInvoice }],
+  [
+    "holds a full invoice the box emails",
+    {
+      getPartyBills: fullInvoice,
+      refundBillPayment: answering({ way: "emailed", recipient: ana }),
+    },
+  ],
   ["has no dish left", { getBillBalance: answers({ ...noReceipt(), total: "0.00" }) }],
 ])("asks nothing about the receipt of a bill that %s", async (_, over) => {
   const requestEmailDelivery = answers({});
@@ -592,6 +600,8 @@ it.each([
   await expect.poll(() => sheet(el)).toBeNull();
   expect(receipts()).toEqual([undefined]);
   expect(requestEmailDelivery).not.toHaveBeenCalled();
+  const notice = () => tableOrder(el).shadowRoot!.querySelector("[data-refund-outcome]");
+  await expect.poll(() => text(notice())).toBe(done);
 });
 
 it("holds the Counter's new sale while a first receipt whose email failed is on screen", async () => {
@@ -607,6 +617,26 @@ it("holds the Counter's new sale while a first receipt whose email failed is on 
   expect(counter(el).store.id).toBe("wo-4");
   inWindow(el, "[data-settlement-done]")!.click();
   await expect.poll(() => counter(el).store.id).not.toBe("wo-4");
+});
+
+it("holds the Counter's new sale only so long for an email that gets no answer", async () => {
+  onTestFinished(() => void vi.useRealTimers());
+  const requestEmailDelivery = vi.fn(() => new Promise(() => {}));
+  const el = await refundAtCounter(undefined, {
+    getInvoiceDeliveryOptions: answers(due()),
+    getBillBalance: answers(noReceipt()),
+    requestEmailDelivery,
+    refundBillPayment: (request: BillRefundRequest, paymentId: string) => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+      return refunded(request, paymentId);
+    },
+  });
+  await expect.poll(() => requestEmailDelivery).toHaveBeenCalledOnce();
+  expect(documentWindow(el)).toBeNull();
+  await vi.advanceTimersByTimeAsync(READ_LIMIT_MS);
+  vi.useRealTimers();
+  await expect.poll(() => documentWindow(el)).not.toBeNull();
+  expect(requestEmailDelivery).toHaveBeenCalledOnce();
 });
 
 const reader = cardPaymentOf({ applied: "130.00" });
@@ -652,8 +682,10 @@ it("emails a receipt Finish only listed once its refund is made, not after a fai
   const { el, api } = await finishTable(
     { "wo-4": { fullInvoice: false } },
     {
-      refundBillPayment: (request: BillRefundRequest, id: string) =>
-        cardRefund(states[sent.length - 1]!)(request, id),
+      refundBillPayment: (request: BillRefundRequest, id: string) => ({
+        ...cardRefund(states[sent.length - 1]!)(request, id),
+        balance: over([reader], [{ ...cardOffer, paymentId: reader.id, maximum: "4.00" }], "4.00"),
+      }),
     },
   );
   await expect.poll(() => inSheet(el, ".receipt-way")).not.toBeNull();
@@ -665,6 +697,7 @@ it("emails a receipt Finish only listed once its refund is made, not after a fai
     .toBe("The card refund of €10.00 did not go through, so nothing was refunded.");
   expect(emailed(api)).toEqual([]);
   expect(address(el)!.value).toBe(eva);
+  expect(text(inSheet(el, "[data-refund-continue]"))).toContain("€4.00");
   await pressRefund(el);
   await expect.poll(() => sheet(el)).toBeNull();
   await flush(el, 6);

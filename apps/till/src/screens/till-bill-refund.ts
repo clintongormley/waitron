@@ -808,7 +808,7 @@ export class BillRefunds {
         const now = this.#billRefundingNow(open.id);
         if (!result || !now) return;
         if (result.refund.state !== "completed" || parts.length === 1) {
-          await this.#onRefunded(open, result, returned);
+          await this.#onRefunded(open, now, result, returned);
           return;
         }
         returned = moneyPlus(returned, result.refund.appliedAmount);
@@ -892,16 +892,16 @@ export class BillRefunds {
 
   async #onRefunded(
     open: BillRefunding,
+    now: BillRefunding,
     result: BillRefundResult,
     returned: string,
   ): Promise<void> {
-    const now = this.#billRefundingNow(open.id);
-    if (now === null) return;
     if (open.found?.receiptListed && result.refund.state === "failed") {
       this.closeRefundApprovers();
       this.app.navigation.retirePayChild("refund-approval");
       const text = refundedText(refundNoticeOf(open, result));
-      this.app.billRefunding = { ...now, refusal: { code: "failed", text }, busy: false };
+      const live = now.live && { ...now.live, balance: result.balance };
+      this.app.billRefunding = { ...now, live, refusal: { code: "failed", text }, busy: false };
       return;
     }
     await this.app.element.shadowRoot!.querySelector("till-bill-refund-dialog")!.closeSaved();
@@ -911,7 +911,7 @@ export class BillRefunds {
     const paying = open.payId === undefined ? null : this.app.billPayingNow(open.payId);
     const prior = paying?.balance ?? open.live?.balance;
     const delivered = deliverAfterRefund(open, prior, result, this.app, this.actions);
-    const refunded = refundNoticeOf(open, result);
+    const refunded = refundNoticeOf(open, result, prior);
     const sayEmailed = () => refunded.emailedTo && this.app.say(refundedText(refunded));
     if (refunded.method === "cash" && returned !== "0.00" && refunded.state === "completed")
       refunded.amount = moneyPlus(returned, refunded.amount);

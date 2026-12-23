@@ -564,7 +564,8 @@ export type RefundReceiptChoice = { medium: "print" } | { medium: "email"; recip
 export interface BillRefundResult {
   refund: BillRefundView;
   balance: BillBalance;
-  /** What the box did with the correction this refund filed; `listed` is under Alerts. */
+  /** What the box did with the corrected or first receipt this refund issued; `listed` is under
+   * Alerts. */
   receipt?: { way: "emailed"; recipient: string } | { way: "printed" } | { way: "listed" };
 }
 /** The till's Pay result, mapped from the bill payment response. */

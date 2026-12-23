@@ -1,8 +1,10 @@
 import type { DeviceEquipment } from "../api/device-session-api.js";
 import type { BillBalance, BillRefundResult, TillSaleResult } from "../api/payments-api.js";
+import { READ_LIMIT_MS } from "../api/till-request.js";
 import { fill, t } from "../i18n/t.js";
 import { moneyPlus } from "../state/bill-payment.js";
 import type { BillRefunding } from "../state/till-app-types.js";
+import { withinLimit } from "../state/write-answer.js";
 import { refundedText, type RefundNotice } from "../widgets/payment-taken.js";
 import { receiptPrinterFault } from "./receipt-printer-note.js";
 import { deliversAsFullInvoice } from "./ticket-delivery.js";
@@ -24,8 +26,7 @@ export function refundReceiptRequest({ receipt, deliveryOptions }: BillRefunding
 
 export type Delivered = Promise<BillRefundResult["receipt"]>;
 
-/** Emails or prints what the refund leaves due and the box did not send. Resolves, once an email
- * is answered, to what became of the document. */
+/** Sends what the refund leaves due and the box did not; resolves to what became of the document. */
 export async function deliverAfterRefund(
   open: BillRefunding,
   prior: BillBalance | null | undefined,
@@ -40,7 +41,8 @@ export async function deliverAfterRefund(
   const recipient = correctionDue ? undefined : chosenAddress(open);
   if (recipient && (settled || listed)) {
     documentDelivery.payEmail.set(open.billId, recipient, operatorSession);
-    return (await documentDelivery.printOwedReceipt(open.billId)) ? undefined : { way: "listed" };
+    const send = async () => documentDelivery.printOwedReceipt(open.billId);
+    return (await withinLimit(send, READ_LIMIT_MS)) ? undefined : { way: "listed" };
   }
   if (settled) void documentDelivery.printOwedReceipt(open.billId);
   return listed ?? did;
@@ -49,9 +51,10 @@ export async function deliverAfterRefund(
 export function refundNoticeOf(
   open: BillRefunding,
   { refund, receipt }: Pick<BillRefundResult, "refund" | "receipt">,
+  prior?: BillBalance | null,
 ): RefundNotice {
   return {
-    emailedTo: emailedElsewhere(open, receipt),
+    emailedTo: prior?.saleId ? emailedElsewhere(open, receipt) : undefined,
     state: refund.state,
     ...(refund.refusalReason === "provider_balance_unavailable"
       ? { refusalReason: refund.refusalReason }
