@@ -1,4 +1,4 @@
-import { exportFieldError, exportRefusal } from "./configuration-export.js";
+import { exportFileName, exportFieldError, exportRefusal } from "./configuration-export.js";
 import { guideHref } from "../help-guide.js";
 import {
   BUCKET_FIELDS,
@@ -341,7 +341,7 @@ export class BackupScreen extends LitElement {
   /** The stored policy is one the form cannot write, so the editor shows defaults in its place and
    * saving it as shown changes the box. */
   #policyReplaced = false;
-  readonly #fileStamp = new Date().toISOString().replace(/[:.]/g, "-");
+  @property() venueName = "";
   #leave?: LeaveCoordinator;
   #archiveScope?: DraftScope<ArchiveDraft>;
   #archiveMode?: ArchiveDraft["mode"];
@@ -955,7 +955,7 @@ export class BackupScreen extends LitElement {
     try {
       const artifact = await this.api.exportConfiguration(submitted.passphrase);
       if (generation !== this.#generation) return;
-      saveFile(artifact, `waitron-configuration-${this.#fileStamp}.enc`);
+      saveFile(artifact, exportFileName(this.venueName));
       if (this.configurationPassphrase === submitted.passphrase) this.configurationPassphrase = "";
       if (this.configurationConfirm === submitted.confirm) this.configurationConfirm = "";
       scope?.commit({ passphrase: "", confirm: "" });

@@ -29,3 +29,13 @@ export function exportRefusal(error: unknown): { message: string; review?: strin
   }
   return { message: t("backup.configuration.request_error") };
 }
+
+export function exportFileName(venueName: string): string {
+  const venue = Array.from(venueName.normalize())
+    .slice(0, 48)
+    .join("")
+    .replace(/[^\p{L}\p{N}\p{M}]+/gu, "-")
+    .replace(/^-|-$/g, "");
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  return `waitron-configuration-${venue ? venue + "-" : ""}${stamp}.enc`;
+}

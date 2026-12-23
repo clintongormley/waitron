@@ -532,16 +532,32 @@ describe("backup-screen", () => {
         .mockResolvedValue(new Blob(["artifact"], { type: "application/octet-stream" })),
     });
     const createObjectURL = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:configuration");
-    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const names: string[] = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      names.push(this.download);
+    });
     const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
       api,
+      venueName: "Deli / East",
       onboardingIntent: "live",
     });
     await flush(el);
-    setInput(el, "[data-test=configuration-passphrase]", "a strong passphrase");
-    setInput(el, "[data-test=configuration-confirm]", "a strong passphrase");
-    (q(el, "[data-test=configuration-export]") as HTMLElement).click();
-    await flush(el);
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    for (const minute of ["04", "05"]) {
+      vi.setSystemTime(new Date(`2026-12-23T12:${minute}:00Z`));
+      setInput(el, "[data-test=configuration-passphrase]", "a strong passphrase");
+      setInput(el, "[data-test=configuration-confirm]", "a strong passphrase");
+      (q(el, "[data-test=configuration-export]") as HTMLElement).click();
+      await flush(el);
+    }
+    expect(names).toEqual([
+      "waitron-configuration-Deli-East-2026-12-23T12-04-00-000Z.enc",
+      "waitron-configuration-Deli-East-2026-12-23T12-05-00-000Z.enc",
+    ]);
     expect(api.exportConfiguration).toHaveBeenCalledWith("a strong passphrase");
     expect(createObjectURL).toHaveBeenCalled();
     expect(click).toHaveBeenCalled();
