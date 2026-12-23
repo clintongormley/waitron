@@ -134,7 +134,7 @@ Waitron prints a department's receipts there when it issues a bill at day end, o
 **Close without paying** or **Count as paid** on a device that cannot print receipts. **Defer payment** does not use this printer.
 
 For online collections, the counter department’s receipt printer prints a slip for the bag when
-the order goes to the kitchen. Match the order number, name, pickup time and dishes before you hand it over.
+the order goes to the kitchen. Before you hand the order over, check its number, name, pickup time and dishes.
 
 ## Print queue {#print-queue}
 

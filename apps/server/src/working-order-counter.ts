@@ -519,7 +519,11 @@ async function handOver(
     .innerJoin(workingOrderLines, eq(workingOrderLines.id, ticketItems.workingOrderLineId))
     .where(eq(workingOrderLines.workingOrderId, id))
     .limit(1);
-  if (fired === undefined && order.releasedAt === null) {
+  if (
+    order.releasedAt === null
+      ? fired === undefined
+      : (await readOrderProgress(tx, [id])).get(id)!.counts.unsent > 0
+  ) {
     throw new AppError("ticket.not_fired", { workingOrderId: id });
   }
 
@@ -589,7 +593,7 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
         and ${workingOrders.kitchenTicketed} = 1
       union all
       select ${collectionSchedule.orderId} from ${collectionSchedule}
-      join ${workingOrders} on ${workingOrders.id} = ${collectionSchedule.orderId}
+      cross join ${workingOrders} on ${workingOrders.id} = ${collectionSchedule.orderId}
       where ${collectionSchedule.releasedAt} is not null and ${workingOrders.kitchenTicketed} = 0
         and ${workingOrders.collectedAt} is null and ${workingOrders.status} = 'settled' and ${atCounter}
     )`;
@@ -681,9 +685,11 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
       const placed = row.status === "placed";
       const place = places.get(row.id)!;
       const sale = issued.get(row.id);
-      const eligible =
-        !placed && (Boolean(row.fired) || row.releasedAt !== null) && row.collectedAt === null;
       const { counts, sentAt } = progress.get(row.id)!;
+      const eligible =
+        !placed &&
+        row.collectedAt === null &&
+        (row.releasedAt === null ? Boolean(row.fired) : counts.unsent === 0);
       waiting.push({
         items: items.get(row.id)!,
         counts,
@@ -698,7 +704,8 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
         status: row.status as CounterWaitingOrder["status"],
         openedAt: row.openedAt,
         settledAt: row.settledAt,
-        readyAt: row.fired ? row.readyAt : row.releasedAt,
+        readyAt:
+          row.releasedAt !== null && !eligible ? null : row.fired ? row.readyAt : row.releasedAt,
         sentAt,
         ...optional("preparationTiming", preparation.get(row.id)),
         collectedAt: row.collectedAt,

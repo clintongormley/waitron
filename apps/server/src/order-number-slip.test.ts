@@ -66,19 +66,29 @@ it.each(["58mm", "80mm"] as const)(
       orderNumber: 213,
       language: "en",
       bag: {
+        language: "en",
         name: "Sam",
         wantedAt: "2026-03-29T01:15:00Z",
         timeZone: "Europe/Madrid",
-        dishes: ["2 × Glass of lager", "1 × Roast chicken"],
+        dishes: [
+          { qty: "2.000", name: "Glass of lager" },
+          { qty: "1.000", name: "Roast chicken" },
+        ],
       },
     };
     const printer = { paperWidth, resolution: "203dpi" } as const;
     const bytes = formatOrderNumberSlip(input, printer);
+    expect(
+      printedCommands(bytes)
+        .filter((line) => ["Sam", "03:15"].includes(line.text?.trim() ?? ""))
+        .map((line) => line.heightDots),
+    ).toEqual([60, 60]);
     expect(printedLines(bytes).map((line) => line.trim())).toEqual([
       kitchenTicketWords("en").collectionOrder,
       "213",
       "Sam",
       "03:15",
+      expect.stringMatching(/^-+$/),
       "2 × Glass of lager",
       "1 × Roast chicken",
       "",

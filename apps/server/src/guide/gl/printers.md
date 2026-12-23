@@ -153,7 +153,7 @@ cando escolles **Pecha sen cobrar** ou **Dar por pagado** nun dispositivo que no
 esta impresora.
 
 Nos pedidos en liña para recoller, a impresora de tíckets do departamento do mostrador imprime
-unha nota para a bolsa cando o pedido pasa á cociña. Antes de entregalo, comproba o número do pedido,
+un resgardo para a bolsa cando o pedido pasa á cociña. Antes de entregalo, comproba o número do pedido,
 o nome, a hora de recollida e os pratos.
 
 ## Cola de impresión {#print-queue}

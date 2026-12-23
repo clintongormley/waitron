@@ -88,7 +88,7 @@ export async function queueCollectionNumber(
   joinSale?: string,
   bag?: CollectionBag,
 ) {
-  const language = await readKitchenLanguage(tx);
+  const language = bag?.language ?? (await readKitchenLanguage(tx));
   const input = { orderNumber, language, ...(bag && { bag }) };
   const reprintDocument: PrintJobDocument = { version: 1, builder: "collection_ticket", input };
   const bytes = formatOrderNumberSlip(input, printer);

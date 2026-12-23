@@ -1,6 +1,8 @@
 import { readSaleDepartmentPrinter } from "./department-printers.js";
 import { queueCollectionNumber } from "./joined-receipt.js";
-import { readTabLines } from "./stored-order-lines.js";
+import { customerOptionSnapshotLabels, readReceiptLanguage, type LockedLine } from "@waitron/menu";
+import { extraLabel } from "./kitchen-ticket-items.js";
+import { readLockedLines } from "./stored-order-lines.js";
 import {
   collectionSchedule,
   sales,
@@ -9,7 +11,12 @@ import {
   readVenueClock,
   type Transaction,
 } from "@waitron/db";
-import { beforeCurrentBusinessDay, formatQuantityName } from "@waitron/shared";
+import {
+  beforeCurrentBusinessDay,
+  decimal,
+  joinCustomerPresentationText,
+  resolveSnapshotText,
+} from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import { raiseDishesNotSent } from "./dish-not-sent-alert.js";
 import type { Logger } from "./logger.js";
@@ -46,7 +53,7 @@ export async function releaseCollection(
   if (
     !schedule.paid ||
     (!("customerPayment" in cfg) && schedule.status !== "settled") ||
-    schedule.releasedAt !== null ||
+    (schedule.releasedAt !== null && mode !== "manual") ||
     schedule.cancelledAt !== null ||
     cfg.clockUnconfirmed?.()
   )
@@ -60,10 +67,14 @@ export async function releaseCollection(
     return null;
 
   const unsent = await unsentDishLines(tx, orderId);
+  if (schedule.releasedAt !== null && !unsent.length) return null;
   const unrouted = await fireLines(tx, { ...cfg, sendingDeviceId: undefined }, orderId, unsent, {
     unroutable: "skip",
-    routing: routingOnce(tx, now, new Date(wantedAt)),
+    routing: Object.assign(routingOnce(tx, now, new Date(wantedAt)), {
+      lastOrdersAt: new Date(prepareAt),
+    }),
   });
+  if (schedule.releasedAt !== null) return null;
   await tx
     .update(collectionSchedule)
     .set({ releasedAt })
@@ -71,12 +82,52 @@ export async function releaseCollection(
   const printer = await readSaleDepartmentPrinter(tx, schedule.paid);
   if (printer) {
     const { timeZone } = await readVenueClock(tx);
-    const lines = await readTabLines(tx, orderId);
+    const { locale } = await readReceiptLanguage(tx);
+    const lines = await readLockedLines(tx, orderId);
+    const nameOf = (line: LockedLine) =>
+      resolveSnapshotText(
+        joinCustomerPresentationText(
+          line.descriptions,
+          line.variantDescriptions ?? null,
+          line.variantName ?? null,
+        ),
+        locale,
+        locale,
+      );
+    const extras = new Map<number, string[]>();
+    for (const { locked: line } of lines) {
+      const parent = line.parentLineNo;
+      if (parent == null) continue;
+      const labels = extras.get(parent) ?? [];
+      labels.push(
+        extraLabel(
+          nameOf(line),
+          decimal(line.quantity),
+          decimal(lines[parent - 1]!.locked.quantity),
+          locale,
+        ),
+      );
+      extras.set(parent, labels);
+    }
     await queueCollectionNumber(tx, printer, schedule.orderNumber, undefined, {
       name: schedule.name,
       wantedAt,
       timeZone,
-      dishes: lines.map((line) => formatQuantityName(line.quantity, line.customerName)),
+      language: locale,
+      dishes: lines.flatMap(({ locked: line }, index) =>
+        line.parentLineNo != null || line.setMenuRole === "set_menu"
+          ? []
+          : [
+              {
+                qty: line.quantity,
+                name: nameOf(line),
+                modifiers: [
+                  ...customerOptionSnapshotLabels(line.optionSnapshots ?? [], locale),
+                  ...(extras.get(index + 1) ?? []),
+                ],
+              },
+            ],
+      ),
     });
   }
   if (!unrouted.length) return null;

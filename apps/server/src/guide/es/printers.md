@@ -144,7 +144,7 @@ cuando eliges **Cerrar sin cobrar** o **Dar por pagado** en un dispositivo que n
 esta impresora.
 
 En los pedidos en línea para recoger, la impresora de tickets del departamento del mostrador imprime
-una nota para la bolsa cuando el pedido pasa a cocina. Antes de entregarlo, comprueba el número de pedido,
+un resguardo para la bolsa cuando el pedido pasa a cocina. Antes de entregarlo, comprueba el número de pedido,
 el nombre, la hora de recogida y los platos.
 
 ## Cola de impresión {#print-queue}

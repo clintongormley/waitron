@@ -85,6 +85,7 @@ export type FireableLine = {
 
 export type RoutingOnce = (() => Promise<MakerResolver>) & {
   readonly at: Date;
+  readonly lastOrdersAt?: Date;
   readonly opened: () => Promise<MakerResolver> | undefined;
   readonly departmentService: (
     context: OrderServiceContext,
@@ -150,6 +151,7 @@ export async function makersByLine(
     customItemKey?: string | null;
     makeAtStationId?: string | null;
   }[],
+  lastOrdersAt?: Date,
 ): Promise<ReadonlyMap<string, MakerOutcome>> {
   const outcomes = new Map<string, MakerOutcome>();
   for (const { id, customItemKey, makeAtStationId } of lines)
@@ -192,6 +194,7 @@ export async function makersByLine(
         zoneId,
         dishes,
         async () => resolver,
+        lastOrdersAt,
       )) {
         if (!decision.stopped || decision.route.kind === "no_preparation")
           outcomes.set(id, { kind: "made", route: decision.route });
@@ -558,6 +561,7 @@ export async function fireLines(
         id,
         productId,
       })),
+    routing.lastOrdersAt,
   );
   const keepStates = options.keepStations?.size ? await VENUE_SERVICE.stationStates(tx, now) : null;
   const stationFor = (line: FireableLine): string | null => {

@@ -1,5 +1,7 @@
 import { chooseVenuePrinters, receiptPrinter as newPrinter } from "./testing/venue-printing.js";
-import { createProduct } from "@waitron/menu";
+import { parseSetMenuWireLines } from "./set-menu-wire-lines.js";
+import { setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
+import { createOptionList, writeProductModifiers, createProduct } from "@waitron/menu";
 import { createStation } from "./kitchen.js";
 import { addExtras } from "./testing/split-extras-venue.js";
 import { offerProducts } from "./testing/zone-offers.js";
@@ -1497,7 +1499,7 @@ it("prints one bag slip on the inherited receipt printer only at release", async
     const text = decodeTicket(slips[0]!.payload);
     expect(text).toContain("Sam");
     expect(text).toContain("12:30");
-    expect(text).toContain("Glass of lager");
+    expect(text.split("\n")).toContain("1 × Glass of lager");
     expect(text).not.toContain("Small beer");
   } finally {
     await chooseVenuePrinters(venue, { receiptPrinterId: null, invoicePrinterId: null });
@@ -1554,6 +1556,7 @@ it("rolls back a failed send, sends the next collection and retries only the fir
   );
   try {
     await expect(pass()).rejects.toThrow("release");
+    expect(job.backoff.maxMs).toBeLessThanOrEqual(job.maxSleepMs);
     expect(first.tickets()).toEqual([]);
     expect(second.tickets()).toHaveLength(1);
   } finally {
@@ -1585,33 +1588,64 @@ it("alerts staff once when a paid collection has no kitchen station at release",
   const now = new Date(Date.now() + 600_000);
   const { id, tickets } = await scheduledPayment(now);
   expect(await settle()).toMatchObject({ received: 1, errors: [] });
-  const closed = await inTx(venue, (tx) =>
-    tx
-      .update(kitchenStations)
-      .set({ active: false })
-      .where(eq(kitchenStations.active, true))
-      .returning({ id: kitchenStations.id }),
-  );
+  const printer = await newPrinter(venue);
+  await chooseVenuePrinters(venue, { receiptPrinterId: printer.id, invoicePrinterId: null });
   try {
-    const job = collectionReleaseJob({
-      db: venue.db,
-      cfg: venue.cfg,
-      isPrimary: () => true,
-      now: () => now,
-    });
-    const pass = () => job.pass({ now, signal: new AbortController().signal });
-    await pass();
-    await pass();
-    expect(tickets()).toEqual([]);
-    expect(
-      venue.db.all(sql`select json_extract(params,'$.dishes') as dishes from incidents
+    const closed = await inTx(venue, (tx) =>
+      tx
+        .update(kitchenStations)
+        .set({ active: false })
+        .where(eq(kitchenStations.active, true))
+        .returning({ id: kitchenStations.id }),
+    );
+    try {
+      const job = collectionReleaseJob({
+        db: venue.db,
+        cfg: venue.cfg,
+        isPrimary: () => true,
+        now: () => now,
+      });
+      const pass = () => job.pass({ now, signal: new AbortController().signal });
+      await pass();
+      await pass();
+      expect(tickets()).toEqual([]);
+      expect(
+        venue.db.all(sql`select json_extract(params,'$.dishes') as dishes from incidents
       where code = 'route.dish_not_sent' and json_extract(params,'$.workingOrderId') = ${id}`),
-    ).toEqual([{ dishes: "Steak" }]);
+      ).toEqual([{ dishes: "Steak" }]);
+      expect
+        .soft((await listCounterWaiting({ db: venue.db })).find((order) => order.id === id))
+        .toMatchObject({
+          canHandOver: false,
+          readyAt: null,
+          counts: { unsent: 1 },
+        });
+      await expect(markCollected({ db: venue.db }, venue.cfg, id)).rejects.toMatchObject({
+        code: "ticket.not_fired",
+      });
+    } finally {
+      for (const station of closed)
+        await inTx(venue, (tx) =>
+          tx
+            .update(kitchenStations)
+            .set({ active: true })
+            .where(eq(kitchenStations.id, station.id)),
+        );
+    }
+    const later = new Date(+now + 60_000);
+    await inTx(venue, (tx) => releaseCollection(tx, venue.cfg, id, later));
+    expect(tickets()).toEqual([]);
+    for (let i = 0; i < 2; i++)
+      await inTx(venue, (tx) => releaseCollection(tx, venue.cfg, id, later, "manual"));
+    expect(tickets()).toEqual([{ queued_at: later.toISOString() }]);
+    expect(
+      venue.db.all(sql`select released_at from collection_schedule where order_id=${id}`),
+    ).toEqual([{ released_at: now.toISOString() }]);
+    expect(
+      await venue.db.select().from(printJobs).where(eq(printJobs.printerId, printer.id)),
+    ).toHaveLength(1);
   } finally {
-    for (const station of closed)
-      await inTx(venue, (tx) =>
-        tx.update(kitchenStations).set({ active: true }).where(eq(kitchenStations.id, station.id)),
-      );
+    await chooseVenuePrinters(venue, { receiptPrinterId: null, invoicePrinterId: null });
   }
 });
 
@@ -1788,12 +1822,18 @@ it.each([
     expect(await stateOf(late.paymentId)).toBe("received");
     const expected = send ? [{ queued_at: now.toISOString() }] : [];
     expect(late.tickets()).toEqual(expected);
-    await collectionReleaseJob({
-      db: venue.db,
-      cfg: venue.cfg,
-      isPrimary: () => true,
-      now: () => now,
-    }).pass({ now, signal: new AbortController().signal });
+    const writes = vi.spyOn(venue.db, "withWriteLock");
+    try {
+      await collectionReleaseJob({
+        db: venue.db,
+        cfg: venue.cfg,
+        isPrimary: () => true,
+        now: () => now,
+      }).pass({ now, signal: new AbortController().signal });
+      if (!send) expect(writes).not.toHaveBeenCalled();
+    } finally {
+      writes.mockRestore();
+    }
     expect(restart.tickets()).toEqual(expected);
     expect(late.tickets()).toEqual(expected);
   } finally {
@@ -1808,7 +1848,7 @@ it("routes the dish and extra by pickup period but stamps both at release", asyn
   const stations = await inTx(venue, async (tx) => {
     const dish = await createProduct(tx, {
       name: "Burger",
-      customerName: { es: "Beef burger" },
+      customerName: { es: "Beef burger with caramelised onions and mustard" },
       kitchenName: "BURG",
       categoryId: null,
       pricingUnit: "each",
@@ -1820,10 +1860,38 @@ it("routes the dish and extra by pickup period but stamps both at release", asyn
     } = await addExtras(tx, venue.cfg, dish.id, [
       { name: "Chips", customerName: "Hand-cut fries", kitchenName: "FRIES" },
     ]);
+    const prep = await createOptionList(
+      tx,
+      {
+        name: "Cook",
+        customerName: { es: "Preparation" },
+        kitchenName: "TEMP",
+        defaultLabelId: null,
+        active: true,
+        labels: [
+          { name: "Pink", customerName: { es: "Medium" }, kitchenName: "MED", available: true },
+          { name: "Done", customerName: { es: "Well done" }, kitchenName: "WELL", available: true },
+        ],
+      },
+      venue.cfg.locale,
+    );
+    await writeProductModifiers(tx, dish.id, [
+      { kind: "extras", id: listId },
+      { kind: "options", id: prep.id },
+    ]);
     const { zoneId, menuId, offerFor } = await offerProducts(tx);
+    const rice = tx.all<{ id: string }>(sql`select id from products where name='Seafood rice'`)[0]!;
+    const set = await setMenuOnFullMenu(tx, menuId, rice.id);
+    await setRoutingCell(
+      tx,
+      { zoneId, row: { kind: "product", productId: rice.id } },
+      { kind: "no_preparation" },
+    );
     const { departmentId } = await resolveZoneContext(tx, zoneId);
+    const grill = (await createStation(tx, { name: "Afternoon grill" })).id;
     const period = await saveMenuPeriod(tx, departmentId, {
       name: "Afternoon",
+      lastOrders: [{ kind: "station", stationId: grill, minutes: -30 }],
       menuId,
       staffMenuIds: [],
     });
@@ -1832,13 +1900,13 @@ it("routes the dish and extra by pickup period but stamps both at release", asyn
       departmentId,
       Array.from({ length: 7 }, (_, weekday) => ({
         weekday,
-        slots: [{ periodId: period.id, startsAt: "14:00", endsAt: "16:00" }],
+        slots: [{ periodId: period.id, startsAt: "14:00", endsAt: "14:30" }],
       })),
       wantedAt,
       await readBusinessDayScheduleRevision(tx),
     );
     const route = async (productId: string, name: string) => {
-      const { id: stationId } = await createStation(tx, { name });
+      const stationId = productId === dish.id ? grill : (await createStation(tx, { name })).id;
       await setRoutingCell(
         tx,
         { zoneId, row: { kind: "product", productId } },
@@ -1847,7 +1915,7 @@ it("routes the dish and extra by pickup period but stamps both at release", asyn
       );
       return stationId;
     };
-    const grill = await route(dish.id, "Afternoon grill");
+    await route(dish.id, "Afternoon grill");
     const fryer = await route(chips!, "Afternoon fryer");
     const pricing = await collectionPricing(
       tx,
@@ -1863,28 +1931,55 @@ it("routes the dish and extra by pickup period but stamps both at release", asyn
       [
         {
           menuItemId: offerFor(dish.id),
-          quantity: "1",
+          quantity: "2",
+          options: [{ listId: prep.id, labelId: prep.labels[0]!.id }],
           extras: [{ listId, picks: [{ productId: chips!, quantity: 1 }] }],
         },
+        ...parseSetMenuWireLines([
+          {
+            menuItemId: set.menuItemId,
+            menuVersionId: set.versionId,
+            setMenuId: set.menuId,
+            quantity: "1",
+          },
+        ]),
       ],
       pricing!,
       { name: "Sam", email: "customer@example.org", language: "en" },
     );
-    return [grill, fryer];
+    return [grill, grill, fryer, fryer];
   });
-  const { paymentId } = await customerPayment(id, "captured", 1050, 1050);
-  await settle();
-  expect(await stateOf(paymentId)).toBe("received");
-  await inTx(venue, (tx) => releaseCollection(tx, venue.cfg, id, now));
-  expect(
-    venue.db.all(sql`select t.station_id, t.queued_at, t.fired_at from ticket_items t
+  const printer = await newPrinter(venue);
+  await chooseVenuePrinters(venue, { receiptPrinterId: printer.id, invoicePrinterId: null });
+  try {
+    const { paymentId } = await customerPayment(id, "captured", 3500, 3500);
+    await settle();
+    expect(await stateOf(paymentId)).toBe("received");
+    await inTx(venue, (tx) => releaseCollection(tx, venue.cfg, id, now));
+    expect(
+      venue.db.all(sql`select t.station_id, t.queued_at, t.fired_at from ticket_items t
     join working_order_lines l on l.id=t.working_order_line_id where l.working_order_id=${id}
     order by l.parent_line_id is not null`),
-  ).toEqual(
-    stations.map((station_id) => ({
-      station_id,
-      queued_at: now.toISOString(),
-      fired_at: now.toISOString(),
-    })),
-  );
+    ).toEqual(
+      stations.map((station_id) => ({
+        station_id,
+        queued_at: now.toISOString(),
+        fired_at: now.toISOString(),
+      })),
+    );
+    const [job] = await venue.db
+      .select()
+      .from(printJobs)
+      .where(eq(printJobs.printerId, printer.id));
+    expect(decodeTicket(job!.payload).split("\n").slice(-6)).toEqual([
+      "2 × Beef burger with caramelised onions",
+      "    and mustard",
+      "  + Preparation: Medium",
+      "  + Hand-cut fries",
+      "1 × Valencian rice",
+      "",
+    ]);
+  } finally {
+    await chooseVenuePrinters(venue, { receiptPrinterId: null, invoicePrinterId: null });
+  }
 });

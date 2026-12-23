@@ -1,8 +1,15 @@
 import { codeOf } from "@waitron/server-kit";
 import type { Logger } from "./logger.js";
-import { and, eq, isNull, lte } from "drizzle-orm";
+import { and, eq, gte, isNull, lte } from "drizzle-orm";
 import { releaseCollection } from "./collection-release.js";
-import { collectionSchedule, workingOrders, withTransaction, type Database } from "@waitron/db";
+import { businessDayAt, businessDayBounds } from "@waitron/shared";
+import {
+  readVenueClock,
+  collectionSchedule,
+  workingOrders,
+  withTransaction,
+  type Database,
+} from "@waitron/db";
 import type { JobDefinition } from "./job-runner.js";
 import type { TradingContext } from "./trading-context.js";
 
@@ -13,25 +20,31 @@ export function collectionReleaseJob(deps: {
   isPrimary: () => boolean;
   now: () => Date;
 }): JobDefinition {
+  const maxSleepMs = 10_000;
   return {
     name: "collection.release",
     applies: deps.isPrimary,
     minSleepMs: 500,
-    maxSleepMs: 10_000,
-    backoff: { firstMs: 5000, maxMs: 60000 },
+    maxSleepMs,
+    backoff: { firstMs: 5000, maxMs: maxSleepMs },
     async pass({ signal }) {
       const stopped = () => signal.aborted || !deps.isPrimary() || deps.cfg.clockUnconfirmed?.();
       if (stopped()) return { nextDueAt: null };
+      const now = deps.now();
+      const clock = await readVenueClock(deps.db);
+      const { startAt } = businessDayBounds(clock, businessDayAt(clock, now));
       const due = await deps.db
         .select({ id: collectionSchedule.orderId })
         .from(collectionSchedule)
-        .innerJoin(workingOrders, eq(workingOrders.id, collectionSchedule.orderId))
+        .crossJoin(workingOrders)
         .where(
           and(
+            eq(workingOrders.id, collectionSchedule.orderId),
             eq(workingOrders.status, "settled"),
             isNull(collectionSchedule.cancelledAt),
             isNull(collectionSchedule.releasedAt),
-            lte(collectionSchedule.prepareAt, deps.now().toISOString()),
+            gte(collectionSchedule.prepareAt, startAt),
+            lte(collectionSchedule.prepareAt, now.toISOString()),
           ),
         )
         .orderBy(collectionSchedule.prepareAt);

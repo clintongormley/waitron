@@ -1,3 +1,4 @@
+import { emitItem, type KitchenTicketItem } from "./kitchen-ticket.js";
 import { formatClockTime } from "@waitron/shared";
 import {
   collectionNumberRaster,
@@ -12,7 +13,8 @@ export interface CollectionBag {
   name: string;
   wantedAt: string;
   timeZone: string;
-  dishes: string[];
+  language: string;
+  dishes: Pick<KitchenTicketItem, "qty" | "name" | "modifiers">[];
 }
 
 export function formatOrderNumberSlip(
@@ -29,13 +31,11 @@ export function formatOrderNumberSlip(
     .bitmap(collectionNumberRaster(input.orderNumber, builder.grid.widthDots));
   if (input.bag) {
     const { name, wantedAt, timeZone, dishes } = input.bag;
-    const print = (text: string) => {
-      for (const line of wrapText(prepareText(text), builder.grid.columns)) builder.line(line);
-    };
-    print(name);
-    print(formatClockTime(wantedAt, timeZone));
-    builder.align("left");
-    for (const dish of dishes) print(dish);
+    const heading = { bold: true, double: true };
+    for (const line of wrapText(prepareText(name), Math.floor(builder.grid.columns / 2)))
+      builder.line(line, heading);
+    builder.line(formatClockTime(wantedAt, timeZone), heading).rule().align("left");
+    for (const dish of dishes) emitItem(builder, dish, builder.grid.columns, input.language);
   }
   return builder.feedAndCut(cut).bytes();
 }

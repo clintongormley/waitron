@@ -4517,6 +4517,9 @@ async function bootServer(
   const server = startTradingListener(config, app, now, log);
   undoOnFailure.push(() => closeListener(server));
 
+  // The change feed is in-process: the transaction that wrote the change hands it over once it has
+  // committed (`@waitron/db`'s `withTransaction`). Nothing connects, so nothing can drop and there
+  // is no batch of changes to miss, which is why no snapshot refresh is broadcast on startup.
   const unsubscribeFromChanges = subscribeToChanges(changeSubscriber(liveEvents, log));
   undoOnFailure.push(async () => liveEvents.close());
   undoOnFailure.push(async () => unsubscribeFromChanges());

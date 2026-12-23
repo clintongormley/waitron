@@ -1844,10 +1844,10 @@ export const ALERT_WORDS: Readonly<
       },
       "collection.release": {
         en: "sending collection orders to the kitchen",
-        es: "el envío de pedidos para recoger a la cocina",
-        "ca-ES": "l’enviament de comandes per recollir a la cuina",
-        "ca-ES-valencia": "l’enviament de comandes per a arreplegar a la cuina",
-        "gl-ES": "o envío de pedidos para recoller á cociña",
+        es: "el envío a cocina de los pedidos para recoger",
+        "ca-ES": "enviament a la cuina de les comandes per recollir",
+        "ca-ES-valencia": "enviament a la cuina de les comandes per a arreplegar",
+        "gl-ES": "o envío á cociña dos pedidos para recoller",
       },
       "bills.close_of_day": {
         en: "issuing the receipts of bills left open at the end of the business day",

@@ -522,10 +522,11 @@ export class OrdersApi extends FloorApi {
     return this.#request(`/api/working-orders/${id}/rounds`, "POST", request);
   }
   /**
-   * Hand a settled, fired order to the customer → `POST /api/orders/:id/collect`. This stamps
+   * Hand a settled order to the customer → `POST /api/orders/:id/collect`. This stamps
    * `collected_at`, which drops the order off the station queue. `collectOrder` takes the payment.
    * An unpaid or absent order rejects `working_order.not_settled`, a collected order
-   * `working_order.already_collected`, and one without a ticket `ticket.not_fired`.
+   * `working_order.already_collected`, and one without a ticket `ticket.not_fired`. A released collection
+   * needs no ticket, but an unsent dish still refuses handover with `ticket.not_fired`.
    * With a `submissionId`, a repeat of it is answered as the first was, and the
    * same id on a different command of the order is `submission.id_reused`.
    */
