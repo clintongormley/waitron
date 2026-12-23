@@ -757,16 +757,31 @@ it("keeps an unpaid guest order out of staff search, payment and placing", async
   const { workingOrderId: id } = await customerOrder();
   const get = (url: string) => send(venue.app, venue.cookie, "GET", url);
   const url = "/api/working-orders/" + id;
-  for (const [action, fields] of Object.entries({
-    label: { label: "Staff" },
-    dining: { dining: "takeaway" },
-    "make-at": { lines: {} },
-    "invoice-choice": { invoiceType: "F2", recipient: null, delivery: { medium: "receipt" } },
-    "receipt-language": { language: "es-ES" },
-  })) {
+  const lines = [{ menuItemId: venue.offerFor("Steak"), quantity: "2" }];
+  for (const [method, action, fields, refusal = "working_order.not_open"] of [
+    ["PUT", "", { lines, dining: "takeaway" }],
+    ["PUT", "/lines/1", { quantity: "2", portionLineNos: [] }],
+    ["PATCH", "/lines/1/course", { courseId: null }, "tab.not_open"],
+    ["POST", "/lines/send", { lineNos: [1] }, "tab.not_open"],
+    ["POST", "/rounds", { submissionId: randomUUID(), lines }, "working_order.not_placed"],
+    [
+      "POST",
+      "/lines/move-station",
+      { submissionId: randomUUID(), lineIds: [randomUUID()], stationId: randomUUID() },
+    ],
+    ["PUT", "/label", { label: "Staff" }],
+    ["PUT", "/dining", { dining: "takeaway" }],
+    ["PUT", "/make-at", { lines: {} }],
+    [
+      "PUT",
+      "/invoice-choice",
+      { invoiceType: "F2", recipient: null, delivery: { medium: "receipt" } },
+    ],
+    ["PUT", "/receipt-language", { language: "es-ES" }],
+  ] as const) {
     const body = { revision: 0, expectedEdit: null, ...fields };
-    const reply = await send(venue.app, venue.cookie, "PUT", url + "/" + action, body);
-    expect.soft(reply.json.code, action).toBe("working_order.not_open");
+    const reply = await send(venue.app, venue.cookie, method, url + action, body);
+    expect.soft(reply.json.code, action).toBe(refusal);
   }
   const discard = await send(venue.app, venue.cookie, "DELETE", url, { expectedEdit: null });
   expect.soft(discard.json.code).toBe("working_order.not_open");
@@ -805,4 +820,41 @@ it("neither Back nor later expiry abandons received cash", async () => {
     abandonExpiredOrders(tx, new Date(venue.clock.now().instant.getTime() + 600001)),
   );
   expect(await order()).toMatchObject([{ status: "open" }]);
+});
+
+it("keeps a released payment failed when a paid lookup returns late", async () => {
+  const { reserve, deps, workingOrderId } = await customerOrder();
+  const { paymentRef } = await reserve();
+  const checkoutId = randomUUID();
+  let started!: () => void;
+  const ready = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const lookup = vi
+    .fn<PolledPaymentProvider["lookup"]>()
+    .mockImplementationOnce(async () => {
+      started();
+      await held;
+      return { state: "paid", checkoutId, externalRef: randomUUID() };
+    })
+    .mockResolvedValueOnce({ state: "expired", checkoutId });
+  const provider = { provider: "sumup", initiate: vi.fn(), lookup, cancel: vi.fn() };
+  const refresh = (action: "back" | "return") =>
+    refreshOnlinePayment({ ...deps, cfg: venue.cfg }, provider, workingOrderId, paymentRef, action);
+  const late = refresh("return");
+  await ready;
+  try {
+    expect(await refresh("back")).toBe("cancelled");
+  } finally {
+    release();
+  }
+  expect(await late).toBe("cancelled");
+  expect(
+    await venue.db.select().from(payments).where(eq(payments.paymentRef, paymentRef)),
+  ).toMatchObject([{ state: "failed", externalRef: null }]);
+  expect(fiscalRecordCount(venue, workingOrderId)).toBe(0);
 });
