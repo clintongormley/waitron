@@ -36,6 +36,16 @@ test("focuses and follows a real link with Enter", async () => {
   }
 });
 
+test("opens a link in a new tab only when requested", async () => {
+  const el = await mount('<wt-button href="/menus" target="_blank">Menus</wt-button>');
+  const anchor = el.shadowRoot!.querySelector("a")!;
+  expect(anchor.target).toBe("_blank");
+  expect(anchor.relList.contains("noopener")).toBe(true);
+  el.removeAttribute("target");
+  await expect.poll(() => anchor.hasAttribute("target")).toBe(false);
+  expect(anchor.hasAttribute("rel")).toBe(false);
+});
+
 test("a disabled link announces its state and offers no address or click", async () => {
   const el = await mount('<wt-button href="#account" disabled>Account</wt-button>');
   const link = page.getByRole("link", { name: "Account" });

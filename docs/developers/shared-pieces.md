@@ -7,7 +7,7 @@ see [Primitives](design-system.md#primitives).
 
 ## Actions and choices
 
-- `wt-button` draws a text action with optional icon, a busy state, and an unavailable state that looks disabled but still answers a tap so the screen can say why. Set `href` for navigation and `aria-current="page"` for the current page. Style either mode through the `button` part. See **Pay**, **Searching…**, the greyed-out **Pay** and **Charge** beside it, and **Dialog examples**.
+- `wt-button` draws a text action with optional icon, a busy state, and an unavailable state that looks disabled but still answers a tap so the screen can say why. Set `href` for navigation and `aria-current="page"` for the current page. Add `target="_blank"` to open a new tab. Style either mode through the `button` part. See **Pay**, **Searching…**, the greyed-out **Pay** and **Charge** beside it, and **Dialog examples**.
 - `wt-icon-button` draws an icon-only action with an accessible label. See **Add** and **Select basket** beside the button examples. `--wt-icon-tooltip-above: 1` opens its label above it; `--wt-icon-tooltip-end: 1` ends the label where the button ends.
 - `wt-icon` draws a registered icon. See the cart beside **Basket**, the two-person icon on the bill menu’s table link and the Guests row, and `open-in-new` at the end of the till’s **Dashboard** row.
 - `pairedHeadingTick` draws the green check beside a paired device or card reader’s name in Dashboard. [Source](../../packages/ui/src/paired-heading.ts)

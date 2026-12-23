@@ -206,6 +206,7 @@ export class WtButton extends LitElement {
   ];
 
   @property() href?: string;
+  @property() target?: "_blank";
   @property() icon = "";
   @property({ reflect: true }) variant: WtButtonVariant = "secondary";
   @property({ reflect: true }) size: WtButtonSize = "md";
@@ -252,11 +253,14 @@ export class WtButton extends LitElement {
   override render() {
     const icon = this.icon ? html`<wt-icon name=${this.icon} size="lg"></wt-icon>` : nothing;
     if (this.href != null) {
+      const newTab = this.target === "_blank";
       return html`
         <a
           class="control"
           part="button"
           href=${this.disabled ? nothing : this.href}
+          target=${newTab ? "_blank" : nothing}
+          rel=${newTab ? "noopener" : nothing}
           role=${this.disabled ? "link" : nothing}
           aria-disabled=${this.disabled ? "true" : nothing}
           aria-label=${this.ariaLabel ?? nothing}
