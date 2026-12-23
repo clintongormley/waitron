@@ -1,5 +1,25 @@
-import { css, unsafeCSS } from "lit";
+import { css, unsafeCSS, type CSSResult } from "lit";
+import { UPRIGHT_PHONE } from "./chooser-styles.js";
 import { COMPACT_KEYS } from "./compact-keys.js";
+
+/** The tightest spacing, for a sheet that also holds `extra`. */
+const tighterWith = (extra: CSSResult) => css`
+  wt-step-sheet:has(${extra}) {
+    --refund-gap: calc(var(--wt-space-1) / 2);
+    --wt-field-height: var(--wt-tap-min);
+    --wt-menu-sheet-handle-gap: var(--wt-space-1);
+  }
+  wt-step-sheet:has(${extra}) div[slot="footer"] {
+    margin-block: calc(-1 * var(--wt-space-2)) calc(-1 * var(--wt-space-1));
+  }
+  wt-step-sheet:has(${extra}) [data-left] {
+    margin-bottom: var(--wt-space-1);
+  }
+  wt-step-sheet:has(${extra}) wt-price-input::part(amount),
+  wt-step-sheet:has(${extra}) wt-price-input::part(currency) {
+    padding-top: var(--wt-space-3);
+  }
+`;
 
 /** The overpaid refund sheet on a screen too short for full-size keys. */
 export const billRefundCompactStyles = css`
@@ -7,21 +27,7 @@ export const billRefundCompactStyles = css`
     wt-step-sheet .body[data-compact][data-overpaid] {
       gap: var(--refund-gap, var(--wt-space-1));
     }
-    wt-step-sheet:has([data-pay-refunded]) {
-      --refund-gap: calc(var(--wt-space-1) / 2);
-      --wt-field-height: var(--wt-tap-min);
-      --wt-menu-sheet-handle-gap: var(--wt-space-1);
-    }
-    [slot="footer"]:has([data-pay-refunded]) {
-      margin-block: calc(-1 * var(--wt-space-2)) calc(-1 * var(--wt-space-1));
-    }
-    [slot="footer"]:has([data-pay-refunded]) [data-left] {
-      margin-bottom: var(--wt-space-1);
-    }
-    wt-step-sheet:has([data-pay-refunded]) wt-price-input::part(amount),
-    wt-step-sheet:has([data-pay-refunded]) wt-price-input::part(currency) {
-      padding-top: var(--wt-space-3);
-    }
+    ${tighterWith(css`[data-pay-refunded]`)}
     wt-step-sheet:has([data-overpaid]) .sheet-title {
       margin-block: 0;
     }
@@ -35,5 +41,8 @@ export const billRefundCompactStyles = css`
       --wt-till-keypad-row-height: var(--wt-tap-min);
       --wt-till-keypad-gap: calc(var(--wt-space-1) / 2);
     }
+  }
+  @media ${unsafeCSS(COMPACT_KEYS)} and ${unsafeCSS(UPRIGHT_PHONE)} {
+    ${tighterWith(css`.receipt-way wt-input`)}
   }
 `;

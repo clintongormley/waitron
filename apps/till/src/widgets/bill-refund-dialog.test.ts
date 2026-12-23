@@ -1348,12 +1348,10 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
       suggested: "10.00",
       overpaid: { excess: "10.00", bill: "Bill 1", payments: [payment] },
     });
-    await settled(el);
     const gap = () => getComputedStyle(root(el).querySelector(".body")!).rowGap;
-    expect(gap()).toBe("4px");
+    await expect.poll(gap).toBe("4px");
     await type(el, "amount", "10.01");
-    await settled(el);
-    expect(gap()).toBe("12px");
+    await expect.poll(gap).toBe("12px");
   });
 
   it("measures the keys again from full size when the window grows", async () => {
@@ -1398,6 +1396,7 @@ it("shows the PIN step for a full cash refund with a kept tip but not a meal-onl
 });
 
 describe("the corrected receipt's print or email choice", () => {
+  afterEach(resetPage);
   const ways = 'wt-segmented-control[name="delivery"]';
   const printer = { roles: [roleOf("receipt", BAR_PRINTER, [])] };
   const ana = { emailedTo: "ana@example.com" };
@@ -1409,11 +1408,13 @@ describe("the corrected receipt's print or email choice", () => {
   ) {
     const payment = paymentOf();
     const cash = { method: "cash", maximum: "10.00", available: true, reason: null } as const;
+    const payments = [payment, { ...cardWithTip, id: "card" }];
+    const destinations = [cash, { ...cash, method: "card", paymentId: "card" } as const];
     const el = await mount({
       payment,
       takesCash: true,
       suggested: "10.00",
-      overpaid: { excess: "10.00", bill: "Bill 1", payments: [payment], destinations: [cash] },
+      overpaid: { excess: "10.00", bill: "Bill 1", payments, destinations },
       receiptOffer: {
         extra: "10.00",
         mayPrint: true,
@@ -1425,6 +1426,12 @@ describe("the corrected receipt's print or email choice", () => {
     });
     return { el, sent: capture<{ receipt?: unknown }>(el, "bill-refund-continue") };
   }
+  const inView = (el: TillBillRefundDialog, part: string) => {
+    const sheet = root(el).querySelector("wt-step-sheet")!.shadowRoot!;
+    const rows = sheet.querySelector("[part=rows]")!.getBoundingClientRect();
+    const { top, bottom } = root(el).querySelector(part)!.getBoundingClientRect();
+    return top >= rows.top && bottom <= rows.bottom;
+  };
   const drawn = (el: TillBillRefundDialog) => ({
     way: ["print", "email"].find(
       (way) => segmentedButton(root(el), ways, way)?.getAttribute("aria-checked") === "true",
@@ -1433,7 +1440,6 @@ describe("the corrected receipt's print or email choice", () => {
     line: root(el).querySelector(".body .receipt-unavailable")?.textContent.trim(),
   });
 
-  const nothing = {};
   const line = { line: "The receipt cannot be printed or emailed." };
   const invoiceLine = { line: t("customer_change.correction_unsendable", "en") };
   const print = { medium: "print" };
@@ -1441,27 +1447,26 @@ describe("the corrected receipt's print or email choice", () => {
   const [address, noEmail] = [ana.emailedTo, { emailAvailable: false }];
   const barred = { mayPrint: false };
   it.each([
-    ["printer, no address", { equipment: printer }, {}, nothing, undefined],
+    ["printer, no address", { equipment: printer }, {}, {}, undefined],
     ["printer, known address", { equipment: printer }, ana, { way: "email", address }, toAna],
     ["no printer, no address", {}, {}, { way: "print" }, print],
     ["no printer, known address", {}, ana, { way: "email", address }, toAna],
     ["may not print", barred, {}, { address: "" }, print],
     ["may not print, known address", barred, ana, { address }, toAna],
-    ["printer, no email", { equipment: printer, ...noEmail }, ana, nothing, undefined],
+    ["printer, no email", { equipment: printer, ...noEmail }, ana, {}, undefined],
     ["no printer, no email", noEmail, { ...ana, fullInvoice: true }, invoiceLine, "none"],
     ["may do neither", { ...barred, equipment: printer, ...noEmail }, ana, line, "none"],
   ] as const)("draws and sends what the till can do: %s", async (_, offer, due, shown, receipt) => {
     const { el, sent } = await correcting(offer, due);
     expect(drawn(el)).toEqual(shown);
     await click(el, "[data-refund-continue]");
-    expect(sent).toHaveLength(1);
-    expect(sent[0]!.receipt).toEqual(receipt);
+    expect(sent.map((ask) => ask.receipt)).toEqual([receipt]);
   });
 
   it("asks only while the whole extra is refunded", async () => {
     const { el, sent } = await correcting({}, ana);
     await type(el, "amount", "9.99");
-    expect(drawn(el)).toEqual(nothing);
+    expect(drawn(el)).toEqual({});
     await click(el, "[data-refund-continue]");
     expect(sent).toEqual([
       { appliedAmount: "9.99", tipAmount: "0.00", reason: "Overpaid", overpaid: true },
@@ -1489,17 +1494,24 @@ describe("the corrected receipt's print or email choice", () => {
     expect(field(el, "email")?.error).toBe(mayPrint ? t("invoice.email_invalid") : "");
   });
 
+  it.each(["en", "es"])("fits amount, address and keys on a short phone in %s", async (lang) => {
+    setLocale(lang);
+    await usePhoneFont();
+    await pageAt(390, 640);
+    const { el } = await correcting({}, ana);
+    sizeActionsAsTheTill(el);
+    const parts = ["wt-price-input", ".receipt-way", "till-numeric-pad"];
+    await expect.poll(() => parts.filter((part) => inView(el, part))).toEqual(parts);
+  });
+
   it("marks a wrong address and sends nothing until it is right or Print is chosen", async () => {
     await pageAt(844, 390);
-    onTestFinished(resetPage);
     const reveal = vi.spyOn(Element.prototype, "scrollIntoView");
     const { el, sent } = await correcting({}, ana);
     const reveals = () => reveal.mock.contexts.filter((on) => on === field(el, "email")).length;
     await expect.poll(reveals).toBe(1);
     await new Promise((resolve) => setTimeout(resolve, 100));
-    const rows = root(el).querySelector("wt-step-sheet")!.shadowRoot!.querySelector("[part=rows]")!;
-    const top = (of: Element) => of.getBoundingClientRect().top;
-    expect(top(field(el, "email")!) - top(rows)).toBeGreaterThanOrEqual(0);
+    expect(inView(el, 'wt-input[name="email"]')).toBe(true);
     await type(el, "email", "ana");
     await type(el, "amount", "9");
     await type(el, "amount", "10");
@@ -1515,12 +1527,10 @@ describe("the corrected receipt's print or email choice", () => {
     await type(el, "email", " ana@example.org ");
     expect(field(el, "email")?.error).toBe("");
     await click(el, "[data-refund-continue]");
-    expect(sent.map(({ receipt }) => receipt)).toEqual([byEmail("ana@example.org")]);
     await type(el, "email", "ana");
     segmentedButton(root(el), ways, "print")!.click();
     await click(el, "[data-refund-continue]");
-    expect(sent.at(-1)!.receipt).toEqual(print);
-    expect(sent).toHaveLength(2);
+    expect(sent.map(({ receipt }) => receipt)).toEqual([byEmail("ana@example.org"), print]);
     reveal.mockClear();
     segmentedButton(root(el), ways, "email")!.click();
     await expect.poll(reveals).toBe(1);

@@ -86,6 +86,7 @@ const due = (correctionDue?: CorrectionDue) => ({
 });
 const ana = "ana@example.com";
 const eva = "eva@example.com";
+const toEva = { medium: "email", recipient: eva };
 const known = due({ fullInvoice: false, emailedTo: ana });
 
 let sent: { paymentId: string; request: BillRefundRequest }[];
@@ -103,9 +104,8 @@ async function openApp(overrides: Record<string, unknown> = {}, permissions?: st
     refundBillPayment: vi.fn(
       async (_bill: string, paymentId: string, request: BillRefundRequest) => {
         sent.push({ paymentId, request });
-        const answer = overrides.refundBillPayment as
-          ((request: BillRefundRequest, paymentId: string) => unknown) | undefined;
-        return answer ? answer(request, paymentId) : refunded(request, paymentId);
+        const answer = (overrides.refundBillPayment ?? refunded) as typeof refunded;
+        return answer(request, paymentId);
       },
     ),
   });
@@ -153,7 +153,7 @@ it("reads where the correction goes again after a failed read, and sends what st
   expect(getInvoiceDeliveryOptions).toHaveBeenCalledTimes(2);
   await typeAddress(el, eva);
   await pressRefund(el);
-  expect(receipts()).toEqual([{ medium: "email", recipient: eva }]);
+  expect(receipts()).toEqual([toEva]);
   expect(sent[0]!.request).toMatchObject({ reason: "Overpaid", overpaid: true });
 });
 
@@ -173,9 +173,7 @@ it("sends the address with an approver's PIN", async () => {
   override.shadowRoot!.querySelector<HTMLElement>(".authorize")!.click();
   await expect
     .poll(() => sent.map(({ request }) => request))
-    .toMatchObject([
-      { receipt: { medium: "email", recipient: eva }, override: { personId: "m-1", pin: "1234" } },
-    ]);
+    .toMatchObject([{ receipt: toEva, override: { personId: "m-1", pin: "1234" } }]);
 });
 
 it.each(["shown", "late"])(
@@ -196,9 +194,7 @@ it.each(["shown", "late"])(
     await flush(el);
     await pressRefund(el, "[data-refund-terminal-done]");
     expect(sent.map(({ request }) => request)).toMatchObject([{ manualConfirmed: true }]);
-    expect(receipts()).toEqual([
-      when === "shown" ? { medium: "email", recipient: eva } : undefined,
-    ]);
+    expect(receipts()).toEqual([when === "shown" ? toEva : undefined]);
   },
 );
 
@@ -224,7 +220,7 @@ it("sends the same choice with every part of a Cash refund", async () => {
   await pressRefund(el);
   await expect.poll(() => sent).toHaveLength(2);
   expect(new Set(sent.map(({ paymentId }) => paymentId)).size).toBe(2);
-  expect(receipts()).toEqual(Array(2).fill({ medium: "email", recipient: eva }));
+  expect(receipts()).toEqual(Array(2).fill(toEva));
 });
 
 it("resends the same refund under a corrected address after a lost answer", async () => {
@@ -244,9 +240,7 @@ it("resends the same refund under a corrected address after a lost answer", asyn
   offline = false;
   await typeAddress(el, eva);
   await pressRefund(el);
-  await expect
-    .poll(() => sent.at(-1)!.request)
-    .toEqual({ ...lost, receipt: { medium: "email", recipient: eva } });
+  await expect.poll(() => sent.at(-1)!.request).toEqual({ ...lost, receipt: toEva });
 });
 
 it.each(["another bill", "sign-out"])(
@@ -450,10 +444,7 @@ it.each([
   await expect.poll(() => text(notice())).toBe(says);
 });
 
-const counter = (el: TillApp) =>
-  el.shadowRoot!.querySelector<HTMLElementTagNameMap["till-counter-screen"]>(
-    "till-counter-screen",
-  )!;
+const counter = (el: TillApp) => el.shadowRoot!.querySelector("till-counter-screen")!;
 
 async function refundAtCounter(receipt: BillRefundResult["receipt"]) {
   const held = { id: "wo-4", zoneId: null, orderNumber: 5, label: "Ana", hasPayments: true };
@@ -495,6 +486,5 @@ it("still says where the box emailed it after the Counter's new sale starts", as
   await expect.poll(() => counter(el).store.id).not.toBe("wo-4");
   const toast = () =>
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>("[data-nfc-notice]")!;
-  await expect.poll(() => toast().open).toBe(true);
-  expect(toast().message).toBe(`${done} ${anna}`);
+  await expect.poll(() => [toast().open, toast().message]).toEqual([true, `${done} ${anna}`]);
 });
