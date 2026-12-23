@@ -181,6 +181,7 @@ function detailContent(
   const modifierRows = (
     groups: Extract<GuestMember, { kind: "product" }>["modifiers"],
     answers?: Pick<NonNullable<typeof choices>, "option" | "extra" | "missing">,
+    portion?: string,
   ) =>
     groups.map((group) => {
       if (group.kind === "options") {
@@ -192,7 +193,7 @@ function detailContent(
                     class="choices"
                     role="radiogroup"
                     tabindex=${answers.missing === group ? -1 : nothing}
-                    aria-label=${group.name}
+                    aria-label=${portion ? portion + " · " + group.name : group.name}
                   >
                     ${group.labels.map(
                       (label, i) =>
@@ -211,7 +212,7 @@ function detailContent(
               class="choices"
               role=${answers ? "group" : "list"}
               tabindex=${answers?.missing === group ? -1 : nothing}
-              aria-label=${answers ? group.name : nothing}
+              aria-label=${answers ? (portion ? portion + " · " + group.name : group.name) : nothing}
             >
               ${group.items.map((value) => {
                 const amount = Number(value.portion);
@@ -234,9 +235,18 @@ function detailContent(
             </ul>`
         : nothing;
     });
+  const extraAllergens = (groups: Extract<GuestMember, { kind: "product" }>["modifiers"]) =>
+    groups.flatMap((group) =>
+      group.kind === "extras"
+        ? group.items.flatMap((item) => namedAllergenLabels(item, words))
+        : [],
+    );
   if (member.kind === "set_menu") {
     const allergens = member.lines.flatMap(({ choices }) =>
-      choices.flatMap((choice) => namedAllergenLabels(choice, words)),
+      choices.flatMap((choice) => [
+        ...namedAllergenLabels(choice, words),
+        ...extraAllergens(choice.modifiers ?? []),
+      ]),
     );
     return html`<p class="set-price" lang=${words.language}>
         ${words.text.perPerson!.replace("{price}", money(member.price))}
@@ -271,7 +281,7 @@ function detailContent(
                                 html`<li class="portion" role="none">
                                   <div>
                                     ${line.count === 1 ? nothing : subheading(tag, choice.name + " · " + (i + 1))}
-                                    ${modifierRows(choice.modifiers!, answers)}
+                                    ${modifierRows(choice.modifiers!, answers, line.count === 1 ? choice.name : choice.name + " · " + (i + 1))}
                                   </div>
                                 </li>`,
                             )
@@ -285,9 +295,6 @@ function detailContent(
       ${detailDeclarations(tag, words.text.allergens!, allergens, words.language)}`;
   }
   const { allergens, diets } = declarationLabels(member, words);
-  const extraAllergens = member.modifiers.flatMap((group) =>
-    group.kind === "extras" ? group.items.flatMap((item) => namedAllergenLabels(item, words)) : [],
-  );
   return html`
     <p class="set-price"><strong>${dishPrice(member, language)}</strong></p>
     ${member.description ? html`<p class="description">${member.description}</p>` : nothing}
@@ -314,7 +321,7 @@ function detailContent(
         : nothing
     }
     ${modifierRows(member.modifiers, choices)}
-    ${detailDeclarations(tag, words.text.allergens!, [...allergens, ...extraAllergens], words.language)}
+    ${detailDeclarations(tag, words.text.allergens!, [...allergens, ...extraAllergens(member.modifiers)], words.language)}
     ${detailDeclarations(tag, words.text.diet!, diets, words.language)}
     <p class="description allergen-notice" lang=${words.language}>
       ${words.text.askAboutAllergens}

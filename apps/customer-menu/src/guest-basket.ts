@@ -1,6 +1,6 @@
 import { findSet, SetSelection, type GuestSet } from "./guest-set-menu.js";
 import { courseLabel } from "./customer-menu-dish.js";
-import { choiceCaution } from "./customer-menu-filters.js";
+import { choiceCaution, excludesExtras } from "./customer-menu-filters.js";
 import { defaults, pickKey, evaluate, type Picks, type Group } from "./guest-modifiers.js";
 import {
   findGuestDish,
@@ -249,7 +249,9 @@ export class GuestBasket {
     const soldOut = (item: SetChoice) =>
       !!menu.ordering!.soldOut?.some((id) => id === item.productId || id === item.variantId);
     const available = (item: SetChoice, excluded: readonly string[]) =>
-      !soldOut(item) && !choiceCaution(item, excluded);
+      !soldOut(item) &&
+      !choiceCaution(item, excluded) &&
+      !excludesExtras({ modifiers: item.modifiers ?? [] }, excluded);
     const canChoose = (set: GuestSet, excluded: readonly string[]) =>
       !!set.setMenuId &&
       set.lines.every((line) => line.choices.some((item) => available(item, excluded)));
@@ -331,7 +333,7 @@ export class GuestBasket {
               )}
               <wt-button
                 variant="primary"
-                ?disabled=${!remaining || (!line && !missing && !unanswered)}
+                ?disabled=${!remaining || unanswered?.excess !== undefined || (!line && !missing && !unanswered)}
                 @click=${(event: MouseEvent) => {
                   if (!remaining) return;
                   if (missing || unanswered) return jump(event);
@@ -349,16 +351,18 @@ export class GuestBasket {
                     ? text.maximumDish!.replace("{count}", String(menu.ordering!.maxQuantity))
                     : missing
                       ? text.chooseDish!.replace("{dish}", courseLabel(missing, menu.language))
-                      : unanswered
-                        ? unanswered.group.name.trimEnd().endsWith("?")
-                          ? unanswered.group.name
-                          : text.chooseDish!.replace("{dish}", unanswered.group.name)
-                        : html`<span class="order-summary"
-                            ><span>${text.add}</span>
-                            <span
-                              >${line && money(grossOf(line.amount, String(selection.quantity)))}</span
-                            ></span
-                          >`
+                      : unanswered?.excess !== undefined
+                        ? text.maximumDish!.replace("{count}", String(unanswered.excess))
+                        : unanswered
+                          ? unanswered.group.name.trimEnd().endsWith("?")
+                            ? unanswered.group.name
+                            : text.chooseDish!.replace("{dish}", unanswered.group.name)
+                          : html`<span class="order-summary"
+                              ><span>${text.add}</span>
+                              <span
+                                >${line && money(grossOf(line.amount, String(selection.quantity)))}</span
+                              ></span
+                            >`
                 }</wt-button
               >
             </wt-foot-button-bar>`,

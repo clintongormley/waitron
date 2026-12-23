@@ -66,8 +66,8 @@ export class SetSelection {
       for (const item of line.choices) {
         if (!item.modifiers?.length) continue;
         for (const pick of this.forItem(index, item)) {
-          const { missing } = evaluate(item.modifiers, pick.answers);
-          if (missing) return { pick, group: missing };
+          const { missing, excess } = evaluate(item.modifiers, pick.answers);
+          if (missing) return { pick, group: missing, excess };
         }
       }
     }
@@ -80,7 +80,7 @@ export class SetSelection {
   line(menu: GuestSet) {
     if (this.missing()) return;
     const amounts = [decimal(menu.price)];
-    const counts = new Map<Choice, number>();
+    const counts = new Map<string, { name: string; count: number }>();
     for (const [lineIndex, picks] of this.picks.entries()) {
       for (const pick of picks) {
         const choice = menu.lines[lineIndex]?.choices.find((item) => samePick(pick, item));
@@ -88,17 +88,21 @@ export class SetSelection {
         const { names, amounts: extras, missing } = evaluate(choice.modifiers ?? [], pick.answers);
         if (missing) return;
         amounts.push(decimal(choice.price), ...extras);
-        const entry = names.length
-          ? { ...choice, name: choice.name + " (" + names.join(", ") + ")" }
-          : choice;
-        counts.set(entry, (counts.get(entry) ?? 0) + 1);
+        const key = JSON.stringify([choice.menuItemId, choice.variantId, names]);
+        const entry = counts.get(key);
+        if (entry) entry.count++;
+        else
+          counts.set(key, {
+            name: names.length ? choice.name + " (" + names.join(", ") + ")" : choice.name,
+            count: 1,
+          });
       }
     }
     return {
       dish: menu,
       count: 1,
-      description: [...counts]
-        .map(([choice, n]) => (n === 1 ? choice.name : formatQuantityName(String(n), choice.name)))
+      description: [...counts.values()]
+        .map(({ name, count }) => (count === 1 ? name : formatQuantityName(String(count), name)))
         .join(", "),
       amount: sumDecimals(amounts),
     };

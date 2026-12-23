@@ -323,13 +323,18 @@ it("asks separately for each serving and adds each serving’s extras once", asy
   await button("Increase Salad").click();
   await button("Increase Salad").click();
   expect(radio("Oil").all()).toHaveLength(2);
+  const portions = customer.shadowRoot!.querySelectorAll(".portion");
+  expect(portions[0]!.textContent).toContain("Salad · 1");
+  expect(portions[1]!.textContent).toContain("Salad · 2");
   await radio("Oil").first().click();
   await button("Increase Nuts").first().click();
   await button("Choose Dressing").click();
   expect(customer.shadowRoot!.activeElement?.textContent).toContain("Lemon");
+  expect(customer.shadowRoot!.activeElement?.closest(".portion")).toBe(portions[1]);
   await radio("Lemon").last().click();
   await button("Choose Toppings").click();
   expect(customer.shadowRoot!.activeElement?.textContent).toContain("Nuts");
+  expect(customer.shadowRoot!.activeElement?.closest(".portion")).toBe(portions[1]);
   await button("Increase Nuts").last().click();
   await button("Increase Nuts").last().click();
   await expect.element(button("Increase Nuts").last()).toBeDisabled();
@@ -368,4 +373,53 @@ it("takes the guest to the course named on the button even with an unanswered st
   await radio("Pasta").click();
   await button("Choose Dressing").click();
   expect(customer.shadowRoot!.activeElement?.textContent).toContain("Oil");
+});
+
+it.each([true, false])(
+  "excludes a starter with a conflicting extra (preselected %s)",
+  async (preselected) => {
+    await open(1, [], true, [
+      {
+        ...toppings,
+        minPicks: preselected ? 0 : 1,
+        items: [{ ...toppings.items[0]!, name: "Anchovies", allergens: { fish: {} }, preselected }],
+      },
+    ]);
+    expect.soft(customer.shadowRoot!.textContent).toContain("Anchovies: Fish");
+    await button("Back to menu").click();
+    await excludeFish();
+    await button("Add Lunch").click();
+    expect((radio("Salad").element() as HTMLInputElement).disabled).toBe(true);
+  },
+);
+
+it("shows the maximum until excess defaults are removed", async () => {
+  const nuts = { ...toppings.items[0]!, preselected: true, maxQuantity: 1 };
+  await open(1, [], true, [
+    {
+      ...toppings,
+      minPicks: 0,
+      maxPicks: 1,
+      items: [nuts, { ...nuts, name: "Rice", productId: "rice" }],
+    },
+  ]);
+  await radio("Salad").click();
+  await radio("Pasta").click();
+  expect(button("Maximum 1").query()).not.toBeNull();
+  await expect.element(button("Maximum 1")).toBeDisabled();
+  await page.getByRole("checkbox", { name: /Rice/ }).click();
+  await button("Add €15.25").click();
+});
+
+it("names each portion’s question and counts identical answers together", async () => {
+  await open(2, [], true, [{ ...dressing, defaultLabelId: "oil" }]);
+  await button("Increase Salad").click();
+  await button("Increase Salad").click();
+  expect.soft(page.getByRole("radiogroup", { name: /Salad · 2.*Dressing/ }).query()).not.toBeNull();
+  await radio("Pasta").click();
+  await button("Add €14.00").click();
+  await button("View order (1) €14.00").click();
+  expect(customer.shadowRoot!.querySelector(".order-line")!.textContent).toContain(
+    "2 × Salad (Oil), Pasta",
+  );
 });

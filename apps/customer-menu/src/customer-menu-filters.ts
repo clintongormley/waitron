@@ -14,7 +14,7 @@ export function choiceCaution({ allergens }: GuestDeclarations, excluded: readon
   if (excluded.some((code) => Object.hasOwn(allergens, code))) return "selectedAllergen";
 }
 
-function extrasOf({ modifiers }: Dish) {
+function extrasOf({ modifiers }: Pick<Dish, "modifiers">) {
   return modifiers.flatMap((group) => (group.kind === "extras" ? group.items : []));
 }
 
@@ -22,7 +22,7 @@ export function hasCautionedChoice(dish: Dish, excluded: readonly string[]) {
   return [...dish.variants, ...extrasOf(dish)].some((choice) => choiceCaution(choice, excluded));
 }
 
-function excludesDish(dish: Dish, excluded: readonly string[]) {
+export function excludesExtras(dish: Pick<Dish, "modifiers">, excluded: readonly string[]) {
   if (!excluded.length) return false;
   if (extrasOf(dish).some((extra) => extra.preselected && choiceCaution(extra, excluded)))
     return true;
@@ -34,6 +34,12 @@ function excludesDish(dish: Dish, excluded: readonly string[]) {
     );
     if (available < group.minPicks) return true;
   }
+  return false;
+}
+
+function excludesDish(dish: Dish, excluded: readonly string[]) {
+  if (!excluded.length) return false;
+  if (excludesExtras(dish, excluded)) return true;
   if (!dish.variants.length) return choiceCaution(dish, excluded) !== undefined;
   return (
     dish.allergens === null ||
