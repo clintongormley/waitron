@@ -202,6 +202,9 @@ counts towards what they order next.
 
 ### 2.5 Advances (O10)
 
+> 23 December 2026. The owner chose “Advance first (Recommended)” on 17 December at 09:45.
+> For refunds, [correct the advance first, then the bill in the same step](../plans/2026-12-08-f-overpaid-advance-correction.md#3a-i-server-2026-12-23). This supersedes the order below.
+
 An advance is a payment with its own receipt, for an amount rather than dishes. Added to a later
 bill, it lowers what is owed. Staff see it as one more payment ("Paid in advance", its receipt
 number) and refund it like any other; it is never moved (2.2). Waitron does the paperwork itself:

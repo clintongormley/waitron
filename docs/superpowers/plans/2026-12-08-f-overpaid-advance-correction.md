@@ -22,24 +22,26 @@ Watcher clearance, 16 Dec · 3 hours to open each PR · product / test lines. [O
 
 **Owner, 17 Dec 09:45, “Advance first (Recommended)”** (`desk/done/20261216-1855-f-advance-order.md`, Lane F `questions.md` 23 Dec 01:26). Correct the advance receipt first, then the bill, in one transaction. This replaces the order in [Refund §2.5](../specs/2026-12-08-one-refund-window-design.md#25-advances-o10). A reprint reads only earlier corrections (`advance-own-groups.ts:22–25`).
 
-**Reuse search** · `rg` in `apps/server/src` and `packages/core/src` found `refundPayment` and `settleReopenedBill` to extend. Reuse `excessShares` and #6247’s `authorizeAdvanceRefund`. Skip `creditStandingAdvances` (clears all advances) and #6831’s combined Cash split (receipt’s own payments only).
+**Reuse search** · `rg` in `apps/server/src` and `packages/core/src` found `refundPayment` and `settleReopenedBill` to extend. Keep advances outside `excessShares` (`bill-balance.ts:234–248`). Reuse its ordinary split and #6247’s `authorizeAdvanceRefund`. Skip `creditStandingAdvances` (clears all advances) and #6831’s combined Cash split (receipt’s own payments only).
 
 **Scope** · One server PR for overpaid bills reopened in place. Leave first issue, tips, day close and Sales & takings separate. Land before 3a-ii, which waits for L’s Reopen button.
 
 **Files and named tests** · In `apps/server/src`, run each case failing first, then passing.
 
-- [ ] `advance-corrections.test.ts` **€5 cash, then €4 from the advance**. In `bill-advances.ts` allow cancelling €9 from €25 paid €20 ahead and €5 later. File nothing on edit. In `bill-balance.ts` and `bill-refunds.ts` count day-close money once (#6787). Keep it on its payment and prefer one ordinary payment that fits (#6820). After refunding €5 cash, another till sees €4 left. Cap each refund at the lesser of payment left and excess. Check §2.6 rights or PIN per payment.
-- [ ] **Lost reply**. Extend `openInvoiceCorrection` and `reserveTenderRefund` only for the reopened bill’s overpaid, non-booking advance. Link its payment with reason Overpaid. Use separate submission IDs. In `readRefundSubject` recover the correction ID via `correctionOfLeg` even after close. Reject changed requests. Preserve cash matching after a switch (#6871) and the block on fresh refunds against a copied refund.
-- [ ] `invoice-correction-alerts.test.ts` **late card, second filing refused**. Immediate filing and `fileCorrectionAutomatically` recheck the reopening and exact completed refund. Use `{ advanceCorrectionId, billPaymentId }` without `sale.rectify` for that refund alone. Mark the request filed and close under `reopeningId`. If the bill fails to close, undo both filings. Keep the completed refund, leaving the request and bill open. Sequential and concurrent retries must yield one filed request, two corrections and no repeat payout or drawer opening.
+- [ ] `advance-corrections.test.ts` **€5 cash, then €4 from the advance**. In `bill-advances.ts` allow cancelling €9 from €25 paid €20 ahead and €5 later. File nothing on edit. In `bill-balance.ts` and `bill-refunds.ts` count day-close money once (#6787). Keep it on its payment and prefer one ordinary payment that fits (#6820). Suggest cash, newest card, then advances. Assert the €20 advance never takes the whole €9 by default. After refunding €5 cash, another till sees €4 left. Cap each refund at the lesser of payment left and excess. Check §2.6 rights or PIN per payment.
+- [ ] **Lost reply**. Bypass `refuseAdvanceRefund` at `bill-refunds.ts:332–333` and only the taken-off advance refusals in `openInvoiceCorrection` and `reserveTenderRefund` for this reopened bill’s non-booking advance refund against excess. Keep the booking refusal at 330–331. Link the eligible payment with reason Overpaid. Use separate submission IDs. In `readRefundSubject` recover the correction ID via `correctionOfLeg` even after close. Reject changed requests. Preserve cash matching after a switch (#6871) and the block on fresh refunds against a copied refund.
+- [ ] **Staff choice** ([§7](../specs/2026-12-02-overpaid-bills-simpler-design.md#7-money-paid-with-its-own-receipt-advances)). Test €4 from the advance first. Keep its correction open until €5 cash closes the bill and files both in order. Choosing all €9 from the advance leaves €11 deducted and €5 cash paid. Correct each receipt once.
+- [ ] `invoice-correction-alerts.test.ts` **late card, second filing refused**. Immediate filing and `fileCorrectionAutomatically` recheck the reopening and exact completed refund. Use `{ advanceCorrectionId, billPaymentId }` without `sale.rectify` for that refund alone. Mark the request filed and close under `reopeningId`. If closing fails, roll back the transaction before either correction commits. Assert a local filing refusal raises `invoice_correction.filing_refused`. Keep the completed refund, leaving the request and bill open. Sequential and concurrent retries must yield one filed request, two corrections and no repeat payout or drawer opening.
 - [ ] **Delivery** in both suites. Queue print or email once each through `deliverPartialCorrective` and `closeSettledReopenedBill`. Follow the full invoice’s last method or default to print. With neither route, assert both appear as undelivered (#6862).
-- [ ] `bill-reopen-change.test.ts` **€16 meal at 10% and 21%**. Preserve the advance’s operation date. Reverse its €20 deduction, deduct the corrected advance’s filed €14.54 base and €1.46 VAT, and cancel €9 in one bill correction by differences (−€5). At 10% the meal is €14.55 + €1.45, leaving +€0.01 base and −€0.01 VAT, net zero. AEAT acceptance of negative VAT remains unverified.
-- [ ] `{closed-bill-money.advance,reopened-bill-money,restated-invoice}.test.ts` **reopen again**. Assert zero owed and zero extra. Keep the advance out of #6828’s single Discount sum. Reprint €20 on the original and €16 as an advance on the correction. Preview and close again using the replacement deduction once.
+- [ ] `bill-reopen-change.test.ts` **€16 meal at 10% and 21%**. Preserve the advance’s operation date. Reverse its €20 deduction, deduct the corrected advance’s filed €14.54 base and €1.46 VAT, and cancel €9 in one bill correction by differences (−€5). At 10% the meal is €14.55 + €1.45, leaving +€0.01 base and −€0.01 VAT, net zero. At 21% assert €13.22 + €2.78 against the same 10% advance. AEAT acceptance of negative VAT remains unverified.
+- [ ] `{closed-bill-money.advance,reopened-bill-money,restated-invoice}.test.ts` **reopen again**. Assert zero owed and zero extra. Keep the advance out of #6828’s single Discount sum. Reprint €20 on the original and €16 deducted on the corrected bill in the €5 then €4 example. Preview and close again using the replacement deduction once.
 
 Land-check:
 product: 250-400
 tests: 320-500
 files:
 - apps/server/src/advance-corrections*.ts
+- apps/server/src/advance-taken-off.ts
 - apps/server/src/bill-advances.ts
 - apps/server/src/bill-balance.ts
 - apps/server/src/bill-refunds*.ts
@@ -48,6 +50,7 @@ files:
 - apps/server/src/closed-bill-money*.ts
 - apps/server/src/correction-payments.ts
 - apps/server/src/invoice-correction*.ts
+- apps/server/src/partial-corrective.ts
 - apps/server/src/reopened-bill-money*.ts
 - apps/server/src/reopened-bill-settle.ts
 - apps/server/src/restated-invoice*.ts
