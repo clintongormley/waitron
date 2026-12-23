@@ -17,7 +17,6 @@ import { persons } from "./identity/persons.js";
 
 export const outgoingMailKinds = [
   "invoice",
-  "collection_ready",
   "attendance_question",
   "certificate_reminder",
   "box_alert",
@@ -100,10 +99,7 @@ export const outgoingMail = table(
       "outgoing_mail_finished_ck",
       sql`${t.status} = 'rejected' or (${t.status} in ('pending', 'sending') and ${t.finishedAt} is null) or (${t.status} in ('sent', 'unknown', 'expired', 'cancelled') and ${t.finishedAt} is not null)`,
     ),
-    check(
-      "outgoing_mail_person_ck",
-      sql`${t.personId} is not null or ${t.kind} in ('invoice', 'collection_ready')`,
-    ),
+    check("outgoing_mail_person_ck", sql`${t.personId} is not null or ${t.kind} = 'invoice'`),
   ],
 );
 export type OutgoingMail = typeof outgoingMail.$inferSelect;

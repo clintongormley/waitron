@@ -540,7 +540,6 @@ describe("menu period usage", () => {
               periodId: "p1",
               label: "Restaurant: Lunch",
               menuId: "m1",
-              ...(collectionAvailable ? { onlineMenuId: "m1" } : {}),
               staffMenuIds: [],
               ...(canEdit ? { href: "/periods/period/p1" } : {}),
             },

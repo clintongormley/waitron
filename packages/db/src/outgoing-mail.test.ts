@@ -22,17 +22,6 @@ const request = (dedupeKey = "invoice:one") => ({
 });
 describe("mail queue API", () => {
   const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
-  it("queues a Ready notice for a collection order without a staff account", async () => {
-    await withTransaction(suite.db, async (tx) => {
-      const key = "collection_ready:one";
-      await enqueueMail(tx, { ...request(key), kind: "collection_ready", subjectId: "one" });
-      expect(await readMail(tx, key)).toMatchObject({
-        kind: "collection_ready",
-        subjectId: "one",
-        personId: null,
-      });
-    });
-  });
   it("queues due now without an address or claim and numbers in queue order", async () => {
     await withTransaction(suite.db, async (tx) => {
       const a = await enqueueMail(tx, request());
