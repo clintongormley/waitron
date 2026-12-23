@@ -556,7 +556,7 @@ export const basqueKitchen = {
   "pass.column.ready": "Prest",
   "pass.column.to_fire": "Hasteko",
   "pass.columns_held_to_fire": "Zain + Hasteko",
-  "pass.fire": "Hasi",
+  "pass.fire": "Bidali orain",
   "pass.other_pass": "{station}: bere pasearen zain",
   "pass.station_closed_dish": "{station} gaurkoz itxita dago: ezin da plater hau bidali",
   "pass.station_closed_extra":

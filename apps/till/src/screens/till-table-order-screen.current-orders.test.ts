@@ -186,7 +186,7 @@ describe("Current orders and Sent service", () => {
     expect(sq(el, '[data-fired-line="l-croq"]')).toBeNull();
   });
 
-  it.each(["en", "es", "gl-ES"] as const)(
+  it.each(["en", "es", "gl-ES", "eu-ES"] as const)(
     "shows send time and who took the order (%s)",
     async (locale) => {
       setLocale(locale);

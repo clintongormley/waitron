@@ -445,7 +445,7 @@ function tillLateSend(strings: Partial<Record<string, string>> = {}): Strings {
 
 const tillOrderCodes = Object.fromEntries(
   Object.entries(tillCodeTables.CODE_MESSAGES).filter(([code]) =>
-    /^(draft|ticket|product|set_menu|kitchen_note)\.|^(sale\.empty_basket|bill\.unsent_dishes|tab\.cancel_context_changed)$|^working_order\.(out_of_date|not_open|already_collected)$|^tab\.(line_not_found|not_open|portions_too_many|serve_quantity_invalid)$|^(menu\.version_changed|options\.not_found)$|^order\.(payment_in_flight|dining_fixed|dining_locked|dining_differs|custom_item_rate_required)$/.test(
+    /^(draft|ticket|product|set_menu|kitchen_note|menu_period)\.|^(sale\.empty_basket|bill\.(unsent_dishes|payments_received|pay_before_send)|tab\.cancel_context_changed)$|^working_order\.(out_of_date|not_open|already_collected)$|^tab\.(line_not_found|not_open|portions_too_many|serve_quantity_invalid)$|^(menu\.version_changed|options\.not_found)$|^order\.(payment_in_flight|dining_fixed|dining_locked|dining_differs|custom_item_rate_required)$/.test(
       code,
     ),
   ),
@@ -848,11 +848,22 @@ it("translates the amount due and dish details shown while taking a Basque order
   }
 });
 
+it("distinguishes sending a dish from starting to cook it in Basque", () => {
+  const words = tillCatalogues["eu-ES"];
+  expect.soft(words["table.group_fired"]).not.toBe(words["table.sent_started"]);
+  expect.soft(words["table.group_fired_ago"]).not.toContain(words["table.sent_started"]!);
+  expect(words["pass.fire"]).not.toBe(words["station.start"]);
+});
+
 it("names the Basque order and kitchen controls in their help", () => {
   const words = tillCatalogues["eu-ES"];
+  expect(tillHelpText("help.kitchen.card", "eu-ES")).toContain(words["station.back_to_preparing"]!);
   for (const [topic, actions] of [
     ["help.order.send", ["action.send", "table.group_fire"]],
     ["help.kitchen.card", ["station.start", "station.state.ready", "expo.undo"]],
+    ["help.kitchen.notices", ["station.notice.acknowledge"]],
+    ["help.kitchen.columns", ["station.columns"]],
+    ["help.kitchen.merge", ["station.view_tabs", "station.view_merged"]],
     ["help.pass.card", ["pass.fire", "pass.waiting_for_pass"]],
   ] as const) {
     for (const action of actions) {

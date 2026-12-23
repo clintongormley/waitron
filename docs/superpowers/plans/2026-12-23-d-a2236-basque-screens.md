@@ -113,6 +113,9 @@ Keep [Formats](../../../DESIGN.md#formats) and [Patterns](../../../DESIGN.md#pat
     product: 865-1325
     tests: 55-145
     files:
+    - apps/till/src/i18n/strings/floor-eu.ts
+    - apps/till/src/i18n/strings/table-allergies.ts
+    - apps/till/src/i18n/strings/recovery.ts
     - docs/superpowers/plans/2026-12-23-d-a2236-basque-screens.md
     - apps/till/src/screens/till-station-board.ts
     - apps/till/src/screens/till-station-screen.test.ts
