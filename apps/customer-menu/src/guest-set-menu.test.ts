@@ -1,5 +1,5 @@
 import { excludeFish } from "../test/exclude-fish.js";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, onTestFinished } from "vitest";
 import { page } from "vitest/browser";
 import type { GuestMember } from "@waitron/shared";
 import { published } from "../test/published-menu.js";
@@ -51,8 +51,10 @@ async function open(
   soldOut: string[] = [],
   orderable = true,
   modifiers: Extract<GuestMember, { kind: "product" }>["modifiers"] = [],
+  standalone = false,
 ) {
   customer = document.createElement("customer-menu-page");
+  customer.standalone = standalone;
   customer.menu = {
     ...published().menu,
     ordering: { edition: "day", maxQuantity: 5, soldOut },
@@ -429,4 +431,34 @@ it("names each portion’s question and counts identical answers together", asyn
   expect(customer.shadowRoot!.querySelector(".order-line")!.textContent).toContain(
     "2 × Salad (Oil), Pasta",
   );
+});
+
+it("restores a set's choices and keeps the next serving separate after reload", async () => {
+  const url = location.href;
+  const state = history.state;
+  onTestFinished(() => history.replaceState(state, "", url));
+  history.replaceState(null, "", "/_order/collect");
+  await open(1, [], true, [], true);
+  await radio("Salad").click();
+  await radio("Steak +€4.00").click();
+  await button("Add €18.00").click();
+  const menu = customer.menu;
+  customer.remove();
+  customer = document.createElement("customer-menu-page");
+  customer.standalone = true;
+  customer.menu = menu;
+  customer.place = "Garden";
+  document.body.append(customer);
+  await customer.updateComplete;
+  expect(button("View order (1) €18.00").query()).not.toBeNull();
+  await button("Lunch").click();
+  await soup().click();
+  await radio("Pasta").click();
+  await button("Add €14.00").click();
+  await button("View order (2) €32.00").click();
+  expect(button("Lunch, Salad, Steak (1)").query()).not.toBeNull();
+  await button("Lunch, Salad, Steak (1)").click();
+  await button("Decrease Lunch, Salad, Steak").click();
+  await button("Lunch, Soup, Pasta (1)").click();
+  await button("Decrease Lunch, Soup, Pasta").click();
 });

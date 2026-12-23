@@ -706,10 +706,21 @@ export class CustomerMenuPage extends LitElement {
     const words = guestMenuWords(menu.language, this.defaultLanguage);
     if (!this.place || !menu.ordering) this.#basket = undefined;
     else if (this.#basket?.edition !== menu.ordering.edition) {
-      this.#basket = new GuestBasket(menu.ordering.edition, (empty) => {
-        if (empty && this.detail?.member.kind === "basket") this.#returnToMenu(this.detail);
-        this.requestUpdate();
-      });
+      this.#basket = new GuestBasket(
+        menu.ordering.edition,
+        (empty) => {
+          if (empty && this.detail?.member.kind === "basket") this.#returnToMenu(this.detail);
+          this.requestUpdate();
+        },
+        menu,
+        this.standalone && location.pathname.startsWith("/_order/")
+          ? JSON.stringify([
+              "guest-basket",
+              location.pathname.split("/dish/")[0],
+              menu.ordering.edition,
+            ])
+          : undefined,
+      );
     }
     const basket = this.#basket?.view(
       (event) =>

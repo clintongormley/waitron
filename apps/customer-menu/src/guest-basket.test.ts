@@ -738,3 +738,34 @@ it("marks a dish sold out in the menu and an existing order, still allowing remo
   await expect.element(button("Add Soup")).toBeVisible();
   expect(customer.shadowRoot!.textContent).not.toContain("Sold out");
 });
+
+it("restores this tab's dishes only for the same ordering address and menu edition", async () => {
+  const original = location.href;
+  const state = history.state;
+  const mount = async (address = "/_order/t/first", edition = "lunch") => {
+    customer.remove();
+    history.replaceState(null, "", address);
+    customer = document.createElement("customer-menu-page");
+    customer.standalone = true;
+    customer.menu = { ...menu, ordering: { edition, maxQuantity: 5 } };
+    customer.place = "Garden";
+    document.body.append(customer);
+    await customer.updateComplete;
+  };
+  try {
+    await mount();
+    await button("Add Soup").click();
+    await mount("/_order/t/second");
+    expect(button("Add Soup").query()).not.toBeNull();
+    await mount(undefined, "evening");
+    expect(button("Add Soup").query()).not.toBeNull();
+    await mount("/_order/t/first/dish/soup");
+    expect(button("Soup (1)").query()).not.toBeNull();
+    await button("Soup (1)").click();
+    await button("Decrease Soup").click();
+    await mount();
+    expect(button("Add Soup").query()).not.toBeNull();
+  } finally {
+    history.replaceState(state, "", original);
+  }
+});

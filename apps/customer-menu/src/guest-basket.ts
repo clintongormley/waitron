@@ -50,11 +50,11 @@ function orderable(dish: Dish) {
   );
 }
 
+type DishEntry = { offer: string; count: number; picks: Picks };
+type SavedEntry = DishEntry | { set: string; picks: SetSelection["picks"] };
+
 export class GuestBasket {
-  readonly #counts = new Map<
-    string,
-    { offer: string; count: number; picks: Picks } | SetSelection
-  >();
+  readonly #counts = new Map<string, DishEntry | SetSelection>();
   #nextSet = 0;
   #selection?: SetSelection;
   #draft?: { dish: Dish; picks: Picks; count: number };
@@ -64,7 +64,52 @@ export class GuestBasket {
   constructor(
     readonly edition: string,
     private readonly refresh: (empty?: boolean) => void,
-  ) {}
+    menu: PublicGuestMenu,
+    private readonly storageKey?: string,
+  ) {
+    if (!storageKey) return;
+    try {
+      const entries = JSON.parse(sessionStorage.getItem(storageKey) ?? "[]") as SavedEntry[];
+      for (const entry of entries) {
+        if ("set" in entry) {
+          const set = findSet(menu.members, entry.set);
+          if (!set) continue;
+          const serving = new SetSelection(set, entry.picks);
+          if (serving.line(set)) this.#counts.set("set-" + ++this.#nextSet, serving);
+        } else {
+          const dish = findGuestDish(menu.members, (item) => item.menuItemId === entry.offer);
+          if (
+            dish &&
+            Number.isInteger(entry.count) &&
+            entry.count > 0 &&
+            entry.count <= menu.ordering!.maxQuantity
+          ) {
+            const line = lineFor(dish, entry.picks, entry.count);
+            if (!line.missing) this.#counts.set(line.id, entry);
+          }
+        }
+      }
+    } catch {
+      this.#counts.clear();
+    }
+  }
+
+  #save() {
+    if (!this.storageKey) return;
+    try {
+      if (!this.#counts.size) sessionStorage.removeItem(this.storageKey);
+      else {
+        const entries = [...this.#counts.values()].map((entry): SavedEntry =>
+          entry instanceof SetSelection
+            ? { set: entry.menu.setMenuId!, picks: entry.picks }
+            : entry,
+        );
+        sessionStorage.setItem(this.storageKey, JSON.stringify(entries));
+      }
+    } catch {
+      // Browsers can deny storage. Keep the order in memory for this page.
+    }
+  }
 
   #set(id: string, count: number, offer = id, picks: Picks = { answers: {}, extras: {} }) {
     if (count) this.#counts.set(id, { offer, picks, count });
@@ -72,6 +117,7 @@ export class GuestBasket {
       this.#counts.delete(id);
       this.#editing = undefined;
     }
+    this.#save();
     this.refresh(this.#counts.size === 0);
   }
 
@@ -342,6 +388,7 @@ export class GuestBasket {
                     const serving = new SetSelection(set, selection.picks);
                     this.#counts.set("set-" + ++this.#nextSet, serving);
                   }
+                  this.#save();
                   this.#selection = undefined;
                   this.refresh();
                   close();
