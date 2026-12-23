@@ -2822,7 +2822,11 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
 
 - **Customer menu (the guest's phone):** `shots/guest-menu-mock-18.png`; its plain list page
   `mockups/2026-12-02-built-twice/pB-recovery-*`. Spec: `2026-11-24-customer-menu-design.md`;
-  one-of-each round 13. Approved 24 Nov; 2 Dec.
+  one-of-each round 13. Approved 24 Nov; 2 Dec. On a box with a Cloud address, "Report illegal
+  content" («Denunciar contenido ilegal») is the last line of the menu, of each dish or set menu
+  and of the list of menus: small, muted and underlined, at the left edge, with a 44 px tap height
+  (owner, 22 Dec 2026, D747; built in #6857). When the menu has an order bar, the link sits just
+  above it. **Your order**, the Dashboard's preview and the printed menu leave it out.
   **Ordering:** `mockups/2026-12-22-online-ordering/` `b1` 1, `c1` 3–4, `s1` 2, `s2` 2. Spec:
   `2026-12-22-online-ordering-design.md` §4. Approved 22 Dec. Built in #6840 for dishes with nothing
   to choose, on a test page only; no guest can order yet. The place is an outlined card under the
