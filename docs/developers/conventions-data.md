@@ -3257,6 +3257,7 @@ full disk", all in `apps/server/src/start-full-disk.e2e.test.ts`. This is a stat
 one `withTransaction` per route.
 
 Send the search text in the body of `POST /management-api/invoice-customers/personal-data`.
+If the response includes `nextPage`, send `{ text, page: nextPage }` to the same route for the next 50 results.
 To download a ZIP, send the same text and the selected result’s `groupId` in the body of
 `POST /management-api/invoice-customers/personal-data/export`. The server repeats the search
 before building the ZIP and before sending it. A changed or missing group returns

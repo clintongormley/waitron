@@ -3224,7 +3224,7 @@ export const en = {
   "invoice_customer.too_short": "The search needs at least 3 characters excluding spaces.",
   "invoice_customer.search_preparing": "Preparing customer search…",
   "invoice_customer.search_failed": "Customer search is unavailable.",
-  "invoice_customer.search_too_many": "More than 50 customers match. Narrow your search.",
+  "invoice_customer.search_too_many": "More than 50 results.",
   "invoice_customer.tax_id": "Name, tax ID, document number, email or phone",
   "invoice_customer.tax_id_hint": "At least 3 characters",
   "invoice_customer.heading": "Find a customer",
@@ -3250,8 +3250,8 @@ export const en = {
   "invoice_customer.preparing": "Preparing a copy of the customer's data…",
   "invoice_customer.not_permitted":
     "Only an administrator can find and download a customer's data, and this account can no longer do it. Signing in as an administrator signs you out here first.",
-  "invoice_customer.vanished":
-    "The box listed these invoices a moment ago and now finds none. That is a fault in Waitron.",
+  "invoice_customer.more_results": "Show more results",
+  "invoice_customer.vanished": "This customer’s data has changed since the search.",
   "invoice_customer.read_only":
     "This is a read-only copy of the box, so finding a customer is switched off here.",
   "editor.name": "Name",
@@ -8696,7 +8696,7 @@ export const es: Record<StringKey, string> = {
     "La búsqueda requiere al menos 3 caracteres sin contar los espacios.",
   "invoice_customer.search_preparing": "Preparando la búsqueda de clientes…",
   "invoice_customer.search_failed": "La búsqueda de clientes no está disponible.",
-  "invoice_customer.search_too_many": "Hay más de 50 clientes que coinciden. Acota la búsqueda.",
+  "invoice_customer.search_too_many": "Más de 50 resultados.",
   "invoice_customer.tax_id": "Nombre, NIF, número de documento, correo electrónico o teléfono",
   "invoice_customer.tax_id_hint": "Al menos 3 caracteres",
   "invoice_customer.heading": "Buscar un cliente",
@@ -8723,8 +8723,8 @@ export const es: Record<StringKey, string> = {
   "invoice_customer.preparing": "Preparando una copia de los datos del cliente…",
   "invoice_customer.not_permitted":
     "Solo un administrador puede buscar y descargar los datos de un cliente, y esta cuenta ya no puede hacerlo. Al iniciar sesión como administrador, se cierra primero tu sesión actual.",
-  "invoice_customer.vanished":
-    "El servidor mostró estas facturas hace un momento y ahora no encuentra ninguna. Es un fallo de Waitron.",
+  "invoice_customer.more_results": "Mostrar más resultados",
+  "invoice_customer.vanished": "Los datos de este cliente han cambiado desde la búsqueda.",
   "invoice_customer.read_only":
     "Esta es una copia de solo lectura del servidor, así que aquí no se puede buscar a un cliente.",
   "editor.name": "Nombre",

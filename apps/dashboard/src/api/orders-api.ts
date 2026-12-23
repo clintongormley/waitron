@@ -8,7 +8,8 @@ import type { AllergenDeclaration as AllergenEntry, PendingDiscountView } from "
 import { ReportingApi } from "./reporting-api.js";
 
 export type CustomerSearchDto =
-  { state: "preparing" | "failed" | "too_many" } | { customers: InvoiceCustomerSearchDto[] };
+  | { state: "preparing" | "failed" | "too_many" }
+  | { customers: InvoiceCustomerSearchDto[]; nextPage?: number };
 export interface InvoiceCustomerSearchDto {
   groupId: string;
   taxId?: string;
@@ -258,10 +259,15 @@ export class OrdersApi extends ReportingApi {
     super(request);
     this.#request = request;
   }
-  findCustomers(input: string): Promise<CustomerSearchDto> {
-    return this.#request("/management-api/invoice-customers/personal-data", "POST", input, {
-      timeLimitMs: READ_TIME_LIMIT_MS,
-    });
+  findCustomers(input: string, page?: number): Promise<CustomerSearchDto> {
+    return this.#request(
+      "/management-api/invoice-customers/personal-data",
+      "POST",
+      page === undefined ? input : { text: input, page },
+      {
+        timeLimitMs: READ_TIME_LIMIT_MS,
+      },
+    );
   }
   downloadInvoiceCustomerData(text: string, groupId: string): Promise<DownloadedFile> {
     return this.#request<DownloadedFile>(

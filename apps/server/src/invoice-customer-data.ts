@@ -20,7 +20,7 @@ import {
 import type { Database, Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { jsonFile, type PersonalDataFile } from "@waitron/module";
-import { centsToDecimal, saleId as brandSaleId } from "@waitron/shared";
+import { centsToDecimal, isValidEmail, saleId as brandSaleId } from "@waitron/shared";
 import { rowAttempt } from "./invoice-delivery-status.js";
 import { readInvoiceDocument } from "./invoice-document.js";
 import { renderInvoicePdf } from "./invoice-pdf.js";
@@ -83,30 +83,90 @@ const originalEmail = and(
 
 const CUSTOMER_LIMIT = 50;
 
-/** Null means the search is too broad to display or export. */
-export async function findInvoiceCustomers(tx: Transaction, input: string) {
+type Hit = {
+  cursor: number;
+  kind: string;
+  sourceId: string;
+  saleId: string | null;
+  recipient: string | null;
+  taxId: string | null;
+  identifierType: RecipientIdentifierType | null;
+  country: string | null;
+};
+
+// A page counts people and separate recipients, not individual invoice or retry rows.
+function pageHits(tx: Transaction, query: string, page: number, email?: string) {
+  const seen = new Set<string>();
+  const hits: Hit[] = [];
+  let cursor = 0;
+  for (;;) {
+    const rows = tx.all<Hit>(sql`
+      select f.rowid as cursor, f.kind, f.source_id as sourceId,
+        d.sale_id as saleId, d.recipient, s.counterparty_tax_id as taxId,
+        s.counterparty_identifier_type as identifierType, s.counterparty_identifier_country_code as country
+      from customer_search f
+      left join invoice_deliveries d on f.kind='delivery' and d.id=f.source_id
+      left join sales s on s.id=case when f.kind='sale' then f.source_id
+        when d.designation='original' and not d.made_by_retry then d.sale_id end
+      where customer_search match ${query} and f.rowid > ${cursor}
+        ${email === undefined ? sql`` : sql`and f.email = ${email} collate nocase`}
+        and (d.id is null or (d.designation='original' and not d.made_by_retry) or not exists (
+          select 1 from invoice_deliveries original where original.sale_id=d.sale_id
+            and original.recipient=d.recipient and original.designation='original'
+            and not original.made_by_retry))
+        and (f.kind!='payment' or exists (
+          select 1 from bill_payments b join ${payments} p on p.bill_payment_id=b.id
+          where b.id=f.source_id and p.working_order_id=b.working_order_id and p.sale_id is null))
+      order by f.rowid limit 128`);
+    for (const row of rows) {
+      cursor = row.cursor;
+      const key =
+        row.taxId !== null
+          ? JSON.stringify(
+              invoiceIdentity({
+                taxId: row.taxId,
+                ...storedRecipientIdentifier(row.identifierType, row.country),
+              }),
+            )
+          : row.saleId
+            ? JSON.stringify([row.saleId, row.recipient])
+            : row.kind + ":" + row.sourceId;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (seen.size <= page * CUSTOMER_LIMIT) continue;
+      if (hits.length === CUSTOMER_LIMIT) return { hits, nextPage: page + 1 };
+      hits.push(row);
+    }
+    if (rows.length < 128) return { hits };
+  }
+}
+
+export async function findInvoiceCustomers(tx: Transaction, input: string, page = 0) {
+  return (await customerPage(tx, input, page))?.customers ?? null;
+}
+
+export async function customerPage(tx: Transaction, input: string, page = 0) {
   const text = input.trim();
   const compact = text.replace(/\s/gu, "");
   const taxId = invoiceTaxIdForSearch(compact);
   const terms = [literal(text)];
   if (compact !== text) terms.push("document:" + literal(compact));
   if (taxId && taxId !== compact) terms.push("tax:" + literal(taxId));
-  const hits = tx.all<{ kind: string; source_id: string }>(sql`
-    select kind,source_id from customer_search where customer_search match ${terms.join(" OR ")}`);
-  const ids = (kind: string) => hits.filter((hit) => hit.kind === kind).map((hit) => hit.source_id);
-  const deliveryIds = ids("delivery");
-  const originals = deliveryIds.length
-    ? await tx
-        .select({ saleId: invoiceDeliveries.saleId })
-        .from(invoiceDeliveries)
-        .where(and(inArray(invoiceDeliveries.id, selectedIds(deliveryIds)), originalEmail))
-    : [];
-  const saleIds = [...ids("sale"), ...originals.map((row) => row.saleId)];
+  const query = terms.join(" OR ");
+  let matches = pageHits(tx, query, 0);
+  // Broad fragments can hold up sales even when one page contains only 50 groups.
+  if (matches.nextPage !== undefined) {
+    if (!isValidEmail(text)) return null;
+    matches = pageHits(tx, query, page, text);
+    if (!matches.hits.length) return null;
+  } else if (page !== 0) return null;
+  const { hits, nextPage } = matches;
+  const ids = (kind: string) => hits.filter((hit) => hit.kind === kind).map((hit) => hit.sourceId);
+  const saleIds = hits.flatMap((hit) => (hit.taxId !== null ? [hit.saleId ?? hit.sourceId] : []));
   const groups = saleIds.length ? await invoiceMatches(tx, saleIds) : [];
-  if (!groups) return null;
   const { recipients, namedReceipts } = await deliveryMatches(
     tx,
-    deliveryIds,
+    hits.filter((hit) => hit.kind === "delivery" && hit.taxId === null),
     groups.flatMap((group) => group.sales.map((sale) => sale.saleId)),
   );
   const invoices = groups.map((group) => {
@@ -121,7 +181,7 @@ export async function findInvoiceCustomers(tx: Transaction, input: string) {
       : [],
   );
   const customers = [...invoices, ...recipients, ...orders, ...payers];
-  return customers.length > CUSTOMER_LIMIT ? null : customers;
+  return { customers, nextPage };
 }
 
 async function paymentMatches(tx: Transaction, ids: string[]) {
@@ -218,10 +278,10 @@ type Receipt = {
   sentAt: string | null;
 };
 
-async function deliveryMatches(tx: Transaction, ids: string[], saleIds: string[]) {
+async function deliveryMatches(tx: Transaction, selected: Hit[], saleIds: string[]) {
   const namedReceipts = new Map<string, (Receipt & { email: string })[]>();
-  if (!ids.length && !saleIds.length) return { recipients: [], namedReceipts };
-  const hits = new Set(ids);
+  if (!selected.length && !saleIds.length) return { recipients: [], namedReceipts };
+  const hits = new Set(selected.map((hit) => JSON.stringify([hit.saleId, hit.recipient])));
   const deliveries = await tx
     .select({
       delivery: invoiceDeliveries,
@@ -237,7 +297,7 @@ async function deliveryMatches(tx: Transaction, ids: string[], saleIds: string[]
       and(
         eq(invoiceDeliveries.medium, "email"),
         or(
-          inArray(invoiceDeliveries.id, selectedIds(ids)),
+          inArray(invoiceDeliveries.saleId, selectedIds(selected.map((hit) => hit.saleId!))),
           inArray(invoiceDeliveries.saleId, selectedIds(saleIds)),
         ),
       ),
@@ -270,7 +330,7 @@ async function deliveryMatches(tx: Transaction, ids: string[], saleIds: string[]
     const named =
       prior?.named ||
       (taxId !== null && delivery.designation === "original" && !delivery.madeByRetry);
-    if (!named && !hits.has(delivery.id)) continue;
+    if (!named && !hits.has(key)) continue;
     const attempt = rowAttempt(delivery);
     const sentAt = attempt.lateSuccess
       ? delivery.reportedAt
@@ -320,17 +380,6 @@ function invoiceIdentity({
 }
 
 async function invoiceMatches(tx: Transaction, ids: string[]) {
-  // A common fragment can hold up sales while we load thousands of invoices.
-  // Distinct spellings may still name one customer, so only reject on a proven lower bound.
-  if (ids.length > CUSTOMER_LIMIT) {
-    const sample = tx.all<RecipientIdentifier>(sql`
-      select distinct counterparty_tax_id as taxId, counterparty_identifier_type as identifierType,
-        counterparty_identifier_country_code as identifierCountryCode
-      from sales where id in ${selectedIds(ids)} and counterparty_tax_id is not null
-      limit ${CUSTOMER_LIMIT + 1}`);
-    if (new Set(sample.map((row) => JSON.stringify(invoiceIdentity(row)))).size > CUSTOMER_LIMIT)
-      return null;
-  }
   // A name can change between invoices. Expand only the exact issuing country, kind and number.
   const matches = tx.all<{ id: string }>(sql`
     select id from sales where counterparty_tax_id is not null and

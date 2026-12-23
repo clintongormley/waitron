@@ -169,7 +169,7 @@ export const catalanOrders = {
   "invoice_customer.too_short": "La cerca requereix almenys 3 caràcters sense comptar els espais.",
   "invoice_customer.search_preparing": "S’està preparant la cerca de clients…",
   "invoice_customer.search_failed": "La cerca de clients no està disponible.",
-  "invoice_customer.search_too_many": "Hi ha més de 50 clients que coincideixen. Acota la cerca.",
+  "invoice_customer.search_too_many": "Més de 50 resultats.",
   "invoice_customer.tax_id": "Nom, NIF, número de document, correu electrònic o telèfon",
   "invoice_customer.tax_id_hint": "Almenys 3 caràcters",
   "invoice_customer.heading": "Cerca un client",
@@ -195,8 +195,8 @@ export const catalanOrders = {
   "invoice_customer.preparing": "S’està preparant una còpia de les dades del client…",
   "invoice_customer.not_permitted":
     "Aquest compte ja no té permís per cercar ni descarregar les dades del client. Iniciar la sessió com a administrador tanca la sessió actual.",
-  "invoice_customer.vanished":
-    "El servidor ha mostrat aquestes factures fa un moment i ara no en troba cap. És un error de Waitron.",
+  "invoice_customer.more_results": "Mostra més resultats",
+  "invoice_customer.vanished": "Les dades d’aquest client han canviat des de la cerca.",
   "invoice_customer.read_only":
     "La cerca de clients no està disponible en aquesta còpia de només lectura del servidor.",
   "hours.back": "Enrere",
@@ -235,14 +235,14 @@ export const valencianOrders = {
   "invoice_customer.too_short": "La busca requerix almenys 3 caràcters sense comptar els espais.",
   "invoice_customer.search_preparing": "S’està preparant la busca de clients…",
   "invoice_customer.search_failed": "La busca de clients no està disponible.",
-  "invoice_customer.search_too_many": "Hi ha més de 50 clients que coincidixen. Acota la busca.",
+  "invoice_customer.search_too_many": "Més de 50 resultats.",
   "invoice_customer.heading": "Busca un client",
   "invoice_customer.find": "Busca",
   "invoice_customer.col.name": "Nom en la factura",
   "invoice_customer.not_permitted":
     "Este compte ja no té permís per a buscar ni descarregar les dades del client. Iniciar la sessió com a administrador tanca la sessió actual.",
-  "invoice_customer.vanished":
-    "El servidor ha mostrat estes factures fa un moment i ara no en troba cap. És un error de Waitron.",
+  "invoice_customer.more_results": "Mostra més resultats",
+  "invoice_customer.vanished": "Les dades d’este client han canviat des de la busca.",
   "invoice_customer.read_only":
     "La busca de clients no està disponible en esta còpia de només lectura del servidor.",
   "receipts.invalid_email": "Introduïx una adreça com ara nom@example.com.",

@@ -14,6 +14,7 @@ import { readJsonBody, requireManagementSession } from "@waitron/server-kit";
 import { archiveFileName, zipArchiveInTurns } from "./download-archive.js";
 import {
   buildInvoiceCustomerFiles,
+  customerPage,
   findInvoiceCustomers,
   type InvoiceCustomerFilesDeps,
 } from "./invoice-customer-data.js";
@@ -39,8 +40,11 @@ export interface InvoiceCustomerDataDeps {
 const SEARCH_PATH = "/management-api/invoice-customers/personal-data";
 const DOWNLOAD_PATH = "/management-api/invoice-customers/personal-data/export";
 
-function groupId(group: NonNullable<Awaited<ReturnType<typeof findInvoiceCustomers>>>[number]) {
-  return createHash("sha256").update(JSON.stringify(group)).digest("hex");
+function groupId(
+  page: number,
+  group: NonNullable<Awaited<ReturnType<typeof findInvoiceCustomers>>>[number],
+) {
+  return page + "." + createHash("sha256").update(JSON.stringify(group)).digest("hex");
 }
 
 function validText(input: unknown): input is string {
@@ -84,20 +88,32 @@ export function mountInvoiceCustomerDataApi(
     withPersonalDataErrors(c, log, async () => {
       refuseOnMirror();
       const token = requireManagementSession(c);
-      const input = oversized ? null : await readJsonBody<unknown>(c);
+      const body = oversized
+        ? null
+        : await readJsonBody<{ text?: unknown; page?: unknown } | string>(c);
       const result = await tx.withWriteLock(async () => {
         await authorize(token);
         if (new URL(c.req.url).search)
           throw new AppError("management.request_invalid", { field: "query" });
-        if (!validText(input)) throw new AppError("management.request_invalid", { field: "taxId" });
+        const input = typeof body === "string" ? body : body?.text;
+        const page = typeof body === "string" ? 0 : body?.page;
+        if (
+          !validText(input) ||
+          typeof page !== "number" ||
+          !Number.isSafeInteger(page) ||
+          page < 0
+        )
+          throw new AppError("management.request_invalid", { field: "taxId" });
         const state = deps.searchState();
         if (state !== "ready") return { state };
         const { timeZone } = await resolveVenueClock(tx, deps.tradingContext.nodeId);
-        const groups = await findInvoiceCustomers(tx, input);
-        if (!groups) return { state: "too_many" };
+        const matches = await customerPage(tx, input, page);
+        if (!matches) return { state: "too_many" };
+        const { customers: groups, nextPage } = matches;
         return {
+          nextPage,
           customers: groups.map((group) => ({
-            groupId: groupId(group),
+            groupId: groupId(page, group),
             ...details(group),
             invoices: group.sales.map(({ invoice, saleId, issuedAt, name, total }) => ({
               invoice,
@@ -131,9 +147,12 @@ export function mountInvoiceCustomerDataApi(
           Object.keys(input).length !== 2
         )
           throw new AppError("management.request_invalid", { field: "query" });
+        const page = Number(input.groupId.split(".")[0]);
         const groups =
-          deps.searchState() === "ready" ? await findInvoiceCustomers(tx, input.text) : [];
-        const group = groups?.find((row) => groupId(row) === input.groupId);
+          deps.searchState() === "ready" && Number.isSafeInteger(page) && page >= 0
+            ? await findInvoiceCustomers(tx, input.text, page)
+            : [];
+        const group = groups?.find((row) => groupId(page, row) === input.groupId);
         if (!group) throw new AppError("invoice_customer.not_found", {});
         return group;
       };

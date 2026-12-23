@@ -295,6 +295,34 @@ describe.each([
     expect(find).toHaveBeenCalledTimes(1);
   });
 
+  it("appends the next page without replacing earlier downloads", async () => {
+    const { el, find, download } = await mount(async () => THREE);
+    const later = { ...THREE, groupId: "second-page" };
+    find
+      .mockResolvedValueOnce({ customers: [THREE], nextPage: 1 })
+      .mockRejectedValueOnce({ code: "node.read_only" })
+      .mockResolvedValueOnce({ customers: [later] });
+    await type(el, "guest@site.test");
+    await press(el);
+    await expect.poll(() => downloadButton(el)).not.toBeNull();
+    const more = () => el.shadowRoot!.querySelector<WtButton>("[data-test=more-customers]");
+    expect.soft(more()?.textContent?.trim()).toBe(words["invoice_customer.more_results"]);
+    more()!.click();
+    await expect
+      .poll(() => more()?.parentElement?.querySelector("[role=alert]")?.textContent?.trim())
+      .toBe(words["invoice_customer.read_only"]);
+    expect(downloadButton(el)).not.toBeNull();
+    more()!.click();
+    const buttons = () => el.shadowRoot!.querySelectorAll<WtButton>("[data-test=download]");
+    await expect.poll(() => buttons().length).toBe(2);
+    expect(find).toHaveBeenLastCalledWith("guest@site.test", 1);
+    expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelectorAll("h3")[1]);
+    expect(more()).toBeNull();
+    spyOnSaving();
+    buttons()[1]!.click();
+    await expect.poll(() => download.mock.calls).toEqual([["guest@site.test", "second-page"]]);
+  });
+
   it.each(["preparing", "failed", "too_many"] as const)(
     "explains %s and lets staff search again",
     async (state) => {
@@ -302,9 +330,12 @@ describe.each([
       find.mockResolvedValueOnce({ state });
       await type(el, "Reed");
       await press(el);
-      await expect
-        .poll(() => el.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim())
-        .toBe(words[`invoice_customer.search_${state}`]);
+      if (state === "failed")
+        await expect.poll(() => bottomText(el)).toBe(words["invoice_customer.search_failed"]);
+      else
+        await expect
+          .poll(() => el.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim())
+          .toBe(words[`invoice_customer.search_${state}`]);
       expect(el.shadowRoot!.querySelector("[data-test=none]")).toBeNull();
       expect(downloadButton(el)).toBeNull();
       await press(el);

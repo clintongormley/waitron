@@ -11,6 +11,7 @@ import { parked } from "./testing/order-venue.js";
 import { saveCollection } from "@waitron/orders-sales/collection.js";
 import { payments } from "@waitron/payments";
 import {
+  sales,
   workingOrders,
   billPayments,
   invoiceDeliveries,
@@ -794,4 +795,56 @@ it("keeps a resend apart from the named customer and counts recipients, not atte
     .toHaveLength(50);
   await add(54, "copy51@copies.test");
   expect(await (await lookup("copies")).json()).toEqual({ state: "too_many" });
+  await add(55, "jordi@example.test");
+  for (let i = 1; i <= 49; i++) await add(55 + i, i + "jordi@example.test");
+  const named = (await (await lookup("jordi@example.test")).json()) as { customers: unknown[] };
+  expect(named.customers).toHaveLength(50);
+});
+
+it("pages a whole address across receipt downloads while refusing a broad fragment", async () => {
+  const db = suite.db;
+  const [template] = await db.select().from(sales).where(eq(sales.id, fixture.sales.s1));
+  const text = "regular@site.test";
+  for (let i = 0; i < 52; i++) {
+    const saleId = "frequent-" + i;
+    await db
+      .insert(sales)
+      .values({ ...template!, id: saleId, workingOrderId: null, invoiceNumber: 910000 + i });
+    await db.insert(invoiceDeliveries).values({
+      saleId,
+      personId: fixture.venue.operatorId,
+      recipient: i === 0 ? "other" + text : text,
+      generation: 1,
+      requestKey: saleId,
+      medium: "email",
+      designation: "original",
+      status: "failed",
+    });
+  }
+  expect(await (await lookup("regular@site")).json()).toEqual({ state: "too_many" });
+  const first = (await (await lookup(text.toUpperCase())).json()) as {
+    customers: { email: string; groupId: string }[];
+    nextPage: number;
+  };
+  expect(first.nextPage).toBe(1);
+  expect(first.customers.map((row) => row.email)).toEqual(Array(50).fill(text));
+  const last = (await (await lookup({ text, page: first.nextPage })).json()) as {
+    customers: { email: string; groupId: string }[];
+  };
+  expect(last).toEqual({
+    customers: [
+      expect.objectContaining({
+        email: text,
+        receipts: [expect.objectContaining({ saleId: "frequent-51" })],
+      }),
+    ],
+  });
+  const zip = await postDownload({ text, groupId: last.customers[0]!.groupId });
+  expect(zip.status).toBe(200);
+  const contents = strFromU8(unzipSync(new Uint8Array(await zip.arrayBuffer()))["customer.json"]!);
+  expect(JSON.parse(contents)).toMatchObject({
+    email: text,
+    receipts: [{ saleId: "frequent-51" }],
+  });
+  expect(contents).not.toContain("frequent-1");
 });
