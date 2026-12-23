@@ -486,6 +486,7 @@ export function tipSheet(
               variant="primary"
               .loading=${refund.busy}
               ?disabled=${refund.busy}
+              ${ignoreEarlyPress()}
               @click=${() => refund.start(payouts(row, balance, selected))}
               >${fill(t("bill_refund.continue"), { amount: money(selected.maximum) })}</wt-button
             >
@@ -507,6 +508,7 @@ export function tipSheet(
       : html`<wt-button
           variant=${undecided ? "secondary" : "primary"}
           ?disabled=${busy}
+          ${ignoreEarlyPress()}
           @click=${() => refund.choose(first)}
           >${fill(t("bill_refund.continue"), { amount: money(total) })}</wt-button
         >`;

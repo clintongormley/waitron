@@ -27,7 +27,11 @@ import {
 } from "../../test/find-bill-fixtures.js";
 import type { TillApi } from "../api/client.js";
 import type { BillRow, BillState, TransactionRow } from "../api/find-bill-types.js";
-import { pastEarlyPress, usePressClock } from "../widgets/early-press.test-helpers.js";
+import {
+  holdPressClock,
+  pastEarlyPress,
+  usePressClock,
+} from "../widgets/early-press.test-helpers.js";
 
 usePressClock();
 const modules = import.meta.glob("./till-find-bill-screen.ts");
@@ -4051,9 +4055,11 @@ it.each(tipActionCases)(
       expect(sheet()?.querySelector("[data-check-again]")).toBeTruthy();
     }
     if (mode.startsWith("pending")) {
+      pastEarlyPress();
       await userEvent.click(actions()[0]!);
       await userEvent.click(sheet()!.querySelector<HTMLElement>('[data-way="first"]')!);
       expect(actions().map((b) => words(b))).toEqual(["Refund €1.00"]);
+      pastEarlyPress();
       await userEvent.click(actions()[0]!);
       await vi.waitFor(() => expect(words(sheet())).toContain("€1.00 still waiting"));
       expect(words(sheet())).not.toContain("Nothing was refunded");
@@ -4278,13 +4284,25 @@ it.each(tipRefundScenarios)(
     expect(
       sheet()!.querySelector<HTMLElement>("[slot=footer] [variant=primary]")!.offsetHeight,
     ).toBe(52);
+    holdPressClock();
+    pastEarlyPress();
     await userEvent.click(sheet()!.querySelector<HTMLElement>("[slot=footer] [variant=primary]")!);
     expect(words(sheet()?.querySelector("h2"))).toBe("Refund method");
     expect(words(sheet()?.querySelector("[slot=heading]"))).toContain("Refund · €5.00");
     if (mode === "card") {
+      await userEvent.click(
+        sheet()!.querySelector<HTMLElement>("[slot=footer] [variant=primary]")!,
+      );
+      expect(fetcher.mock.calls.filter(([url]) => String(url).endsWith("/refunds"))).toHaveLength(
+        0,
+      );
+      expect(words(sheet()?.querySelector("h2"))).toBe("Refund method");
+      pastEarlyPress();
+
       await userEvent.click(sheet()!.shadowRoot!.querySelector<HTMLElement>("[part=back]")!);
       await el.updateComplete;
       expect(words(sheet()?.querySelector("h2"))).toBe("T3");
+      pastEarlyPress();
       await userEvent.click(
         sheet()!.querySelector<HTMLElement>("[slot=footer] [variant=primary]")!,
       );
@@ -4302,6 +4320,7 @@ it.each(tipRefundScenarios)(
         : "Refund €2.00";
     expect(words(sheet())).toContain(label);
     expect(words(sheet()?.querySelector("[slot=footer]"))).toContain(label);
+    pastEarlyPress();
     await userEvent.click(
       [...sheet()!.querySelectorAll("wt-button")].find((b) => words(b) === label)!,
     );
@@ -4323,6 +4342,7 @@ it.each(tipRefundScenarios)(
       pastEarlyPress();
       await userEvent.click(sheet()!.querySelector<HTMLElement>("[data-check-again]")!);
       await vi.waitFor(() => expect(words(sheet())).toContain("Refund €5.00"));
+      pastEarlyPress();
       await userEvent.click(
         sheet()!.querySelector<HTMLElement>("[slot=footer] [variant=primary]")!,
       );
@@ -4415,6 +4435,7 @@ it.each(tipRefundScenarios)(
       expect(words(sheet()?.querySelector("[data-outcome]"))).toContain("€3.00 refunded in cash");
       pastEarlyPress();
       await userEvent.click(retry()!);
+      pastEarlyPress();
       await userEvent.click(retry()!);
     }
     await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(mode === "retry" ? 3 : 2));
@@ -4653,10 +4674,12 @@ it.each(decisionCases)(
     expect(words(sheet())).toContain("Refund €5.00");
     const keep = label.startsWith("Keep");
     if (!keep) {
+      pastEarlyPress();
       await userEvent.click(sheet()!.querySelector<HTMLElement>(".tip-actions wt-button")!);
       await userEvent.click(sheet()!.querySelector<HTMLElement>('[data-way="card"]')!);
       expect(words(sheet()!.querySelector("[slot=footer] [data-left]"))).toContain("€3.00");
     }
+    pastEarlyPress();
     await userEvent.click(
       [...sheet()!.querySelectorAll("wt-button")].find((b) => words(b) === label)!,
     );
