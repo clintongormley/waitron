@@ -1269,6 +1269,27 @@ describe("service periods gate only added dishes and added stored quantities", (
     expect(rows).toEqual([{ note: "No salt" }]);
   });
 
+  it("offers the last Dinner on a day off without opening the department", async () => {
+    at(new Date("2026-10-04T13:00:00+02:00"));
+    const v = await mealVenue();
+    const poll = () => sendAsTill(v, "GET", `/api/menu-state?zoneId=${v.barZone}`);
+    const first = await poll();
+    const expected = {
+      service: {
+        open: false,
+        closedOrder: {
+          mainMenuId: v.menus["Breakfast menu"],
+          occurrenceKey: expect.stringContaining('"2026-09-28"'),
+          menuIds: expect.arrayContaining([v.menus["Breakfast menu"]]),
+        },
+      },
+    };
+    expect(first.body).toMatchObject(expected);
+    expect(
+      (await sendAsTill(v, "GET", `/api/service-zones/${v.barZone}/offers`)).body,
+    ).toMatchObject(expected);
+  });
+
   it("refuses a new line on a business day when no period has run", async () => {
     at(new Date("2026-10-04T13:00:00+02:00"));
     const v = await mealVenue();

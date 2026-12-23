@@ -441,6 +441,64 @@ async function zoneService(tx: Transaction, zoneId: string, at: Date): Promise<D
   });
 }
 
+export async function closedOrderMenus(
+  tx: Transaction,
+  zoneId: string,
+  at: Date,
+  previous?: Map<string, { day: string; run: { periodId: string; occurrenceKey: string } | null }>,
+) {
+  const { departmentId } = await resolveZoneContext(tx, zoneId);
+  const clock = await readVenueClock(tx);
+  const moment = serviceMomentAt(at, clock);
+  if (!moment) return;
+  const day = await departmentDay(tx, departmentId, moment, clock);
+  const service = serviceForDay(departmentId, at, clock, moment, day);
+  if (service.open || !day.periods.length) return;
+  const runs = service.lastOrders!.runs.filter((run) => run.start < run.end);
+  const today = runs.find((run) => run.start > moment.minute) ?? runs.at(-1);
+  if (today) return { occurrenceKey: today.occurrenceKey, menuIds: today.menuIds };
+
+  // Keep only the previous service identity so menu edits remain visible on each poll.
+  const cached = previous?.get(departmentId);
+  let run = cached?.day === moment.businessDay ? cached.run : undefined;
+  if (run === undefined) {
+    run = null;
+    for (const [offset, count] of [
+      [1, 7],
+      [8, HOURS_RANGE_MAX_DAYS - 7],
+    ] as const) {
+      const dates = Array.from({ length: count }, (_, i) =>
+        addDays(moment.businessDay, -offset - i),
+      );
+      const days = await resolveDepartmentDays(tx, departmentId, dates, clock);
+      for (const date of dates) {
+        const context = serviceDayContext(clock, date);
+        const last = serviceRuns(days.get(date)!.ranges)
+          .reverse()
+          .find((range) => {
+            const { start, end } = rangeSpanInDay(range, context);
+            return start < end;
+          });
+        if (last) {
+          run = { periodId: last.periodId, occurrenceKey: occurrenceKey(departmentId, date, last) };
+          break;
+        }
+      }
+      if (run) break;
+    }
+    previous?.set(departmentId, { day: moment.businessDay, run });
+  }
+  const period = day.periods.find((p) => p.id === run?.periodId);
+  if (period && run)
+    return {
+      occurrenceKey: run.occurrenceKey,
+      menuIds: [
+        period.menuId,
+        ...day.staff.filter((s) => s.periodId === period.id).map((s) => s.menuId),
+      ],
+    };
+}
+
 export async function resolveZoneMainMenu(
   tx: Transaction,
   zoneId: string,

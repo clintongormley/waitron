@@ -12,10 +12,12 @@
 
 ## Pieces used
 
-- In `service-period.ts`’s `menuReason`, add a secondary `wt-button.ts` (variant="secondary") (`allergy.continue_anyway`, “Continuar de todos modos”) below `empty-read-message.ts`. Keep editor links. Reuse `table-menu-sheet.ts`, `menu-switcher.ts`, `menu-period.ts`, `menu-browser.ts` and `late-send-dialog.ts`.
+- In `service-period.ts`’s `menuReason`, add a secondary `wt-button.ts` (variant="secondary") (`service.continue_anyway`, “Continuar de todos modos”) below `empty-read-message.ts`. Keep editor links. Reuse `table-menu-sheet.ts`, `menu-switcher.ts`, `menu-period.ts`, `menu-browser.ts` and `late-send-dialog.ts`.
 - At 08:40 the waiter taps **Continue anyway → Breakfast → Coffee**. Keep **Now · Closed** and **Next · Breakfast 09:00–12:00**. At 23:10 use Dinner. On days off use the most recent service. Food is included. Stations have no separate hours. **Any other time** may route to Kitchen. Respect manual closures and replacements.
 
 ## One PR after plan review and watcher clearance
+
+Watcher conditions (23 Dec, 18:32 and 18:58) · Cap product additions at 450 lines and report the costliest path before exceeding it. Keep the day-off search result per department and business day across polls. Time menu-state before and after. Report any sale-path read change in the PR. Keep the choice inside the existing confirmation and leave pass-through files alone. No activity entry.
 
 Run each case failing then passing, one file at a time in its package (`pnpm exec vitest run <file> --maxWorkers=2`). Keep the till selection and box validation in their respective `closed-order.ts` helpers so capped files only delegate. Build on #6967 for its existing main prices.
 
@@ -31,7 +33,7 @@ Run each case failing then passing, one file at a time in its package (`pnpm exe
 
 ```text
 Land-check:
-product: 360-550
+product: 360-450
 tests: 320-490
 files:
 - docs/superpowers/plans/2026-12-23-d-a2315-closed-orders.md

@@ -59,15 +59,27 @@ import { checkZones } from "./zone-access.js";
 import type { Logger } from "./logger.js";
 import "./errors.js";
 
-async function withPublicationStatus<
-  T extends { menus: readonly unknown[]; service: MenuState["service"] },
->(tx: Transaction, result: T, at: Date) {
-  if (result.menus.length > 0) return result;
-  const hasPublishedMenu = (await liveVersions(tx, undefined, "metadata", at)).size > 0;
-  return { ...result, service: { ...result.service, hasPublishedMenu } };
-}
-
 export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): void {
+  const previous: NonNullable<Parameters<typeof VENUE_SERVICE.closedOrderMenus>[3]> = new Map();
+  async function withPublicationStatus<
+    T extends {
+      menus: readonly ({ id: string } | { menuId: string })[];
+      service: MenuState["service"];
+    },
+  >(tx: Transaction, zoneId: string, result: T, at: Date) {
+    if (!result.menus.length) {
+      const hasPublishedMenu = (await liveVersions(tx, undefined, "metadata", at)).size > 0;
+      return { ...result, service: { ...result.service, hasPublishedMenu } };
+    }
+    if (result.service.open || !result.service.zoneOpen) return result;
+    const run = await VENUE_SERVICE.closedOrderMenus(tx, zoneId, at, previous);
+    if (!run) return result;
+    const published = new Set(result.menus.map((menu) => ("id" in menu ? menu.id : menu.menuId)));
+    const menuIds = run.menuIds.filter((id) => published.has(id));
+    if (!menuIds.length) return result;
+    const closedOrder = { occurrenceKey: run.occurrenceKey, mainMenuId: run.menuIds[0]!, menuIds };
+    return { ...result, service: { ...result.service, closedOrder } };
+  }
   app.get("/api/default-service-zone/offers", (c) =>
     run(c, log, async () => {
       const session = await requireSession(deps, c);
@@ -102,6 +114,7 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
           ),
           ...(await withPublicationStatus(
             tx,
+            context.zoneId,
             await VENUE_SERVICE.listZoneOffers(tx, context.zoneId, { at }),
             at,
           )),
@@ -129,6 +142,7 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
           context: { ...context, dining: VENUE_SERVICE.diningStartOf(policy, takeawayVat) },
           ...(await withPublicationStatus(
             tx,
+            zoneId,
             await VENUE_SERVICE.listZoneOffers(tx, zoneId, { at }),
             at,
           )),
@@ -156,6 +170,7 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
         const at = new Date();
         const menuState = await withPublicationStatus(
           tx,
+          zone,
           await VENUE_SERVICE.menuState(tx, zone, at),
           at,
         );

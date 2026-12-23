@@ -657,6 +657,15 @@ export interface VenueServiceContribution {
     at: Date,
     zoneConfirmation?: ClosedZoneConfirmation,
   ): Promise<void>;
+  closedOrderMenus(
+    tx: Transaction,
+    zoneId: string,
+    at: Date,
+    previous?: Map<
+      string,
+      { day: string; run: { periodId: string; occurrenceKey: string } | null }
+    >,
+  ): Promise<{ occurrenceKey: string; menuIds: readonly string[] } | undefined>;
   resolveDepartmentService(
     tx: Transaction,
     departmentId: string,
