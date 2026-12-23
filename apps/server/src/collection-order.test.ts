@@ -1,6 +1,6 @@
 import { decimal } from "@waitron/shared";
 import { menuItems } from "@waitron/menu";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
@@ -43,7 +43,7 @@ async function lunch() {
     const [always] = await tx
       .select()
       .from(menuPeriods)
-      .where(eq(menuPeriods.departmentId, departmentId));
+      .where(and(eq(menuPeriods.departmentId, departmentId), eq(menuPeriods.menuId, menuId)));
     await updateMenuPeriod(tx, always!.id, { menuId: inPerson.id, staffMenuIds: [] });
     const period = await saveMenuPeriod(tx, departmentId, {
       name: "Lunch",
