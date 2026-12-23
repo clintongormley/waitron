@@ -1,3 +1,4 @@
+import { orderPreviewStyles } from "../widgets/order-preview.js";
 import { counterAddition } from "../state/counter-round.js";
 import { leaveCounterBasket, parksOnLeave } from "../till-tab-switch.js";
 import { orderRefusals, type RefusalFoot } from "../widgets/refusal-box.js";
@@ -123,7 +124,7 @@ export class TillCounterScreen extends LitElement {
   readonly #band: KeyboardBand;
   readonly #refusals: RefusalFoot;
 
-  static override styles = [counterScreenStyles, menuReasonStyles];
+  static override styles = [counterScreenStyles, menuReasonStyles, orderPreviewStyles];
 
   @property({ attribute: false }) api!: TillApi;
   @property({ attribute: false }) store!: WorkingOrderStore;

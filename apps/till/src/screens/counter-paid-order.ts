@@ -1,3 +1,5 @@
+import { orderPreview } from "../widgets/order-preview.js";
+import { trackDialog } from "../widgets/track-dialog.js";
 import { orderLabelFor } from "../state/counter-paid-settlement.js";
 import { formatMoney } from "@waitron/shared";
 import { billActionRow, orderBillSheet } from "./order-bill-sheet.js";
@@ -11,7 +13,7 @@ import { firstOrderRead, firstReadNotice } from "../widgets/first-read-notice.js
 import { html, nothing, type TemplateResult } from "lit";
 import type { TabLines } from "../api/kitchen-api.js";
 import type { CounterWaitingOrder } from "../api/orders-api.js";
-import { currentLocale } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import { readyToHandOver, watchCounterOrders } from "../state/counter-ready.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { counterHandOverButton, waitingScope } from "../widgets/counter-waiting.js";
@@ -23,6 +25,7 @@ import type { TillCounterScreen } from "./till-counter-screen.js";
 
 export class CounterPaidOrder {
   order: CounterWaitingOrder | undefined;
+  #confirming: string[] | undefined;
   #saleId: string | undefined;
   #tab: TabLines | undefined;
   #stage: FirstReadView = "quiet";
@@ -116,6 +119,7 @@ export class CounterPaidOrder {
     this.#read?.abort();
     this.#read = undefined;
     this.order = undefined;
+    this.#confirming = undefined;
     this.#tab = undefined;
     this.#saleId = undefined;
   }
@@ -175,7 +179,29 @@ export class CounterPaidOrder {
         : nothing,
     ] as const;
     const name = orderLabel(order);
-    const ready = readyToHandOver(order) && !host.ordersUnreachable;
+    const ids = order.unsentLineIds;
+    const unsent = order.items.filter((item) => ids?.includes(item.lineId));
+    const manual =
+      order.collection?.releasedAt &&
+      ids?.length &&
+      ids.length === unsent.length &&
+      order.counts.waiting === 0 &&
+      order.counts.held === 0 &&
+      order.collectedAt === null;
+    const ready = (readyToHandOver(order) || manual) && !host.ordersUnreachable;
+    const confirm = (selection?: string[]) => {
+      this.#confirming = selection;
+      host.requestUpdate();
+    };
+    const handOver = () => (manual ? confirm(ids) : send("hand-over-order"));
+    if (
+      !ready ||
+      !manual ||
+      this.#confirming?.length !== ids.length ||
+      !this.#confirming.every((line) => ids.includes(line))
+    )
+      this.#confirming = undefined;
+    const confirmedUnsent = this.#confirming;
     return orderColumn({
       wide: host.wide,
       menuOpen: false,
@@ -207,17 +233,42 @@ export class CounterPaidOrder {
             ? firstReadNotice(this.#stage, () => this.#load(id), true)
             : firstOrderRead(this.#stage)
       }`,
+      dialogs: confirmedUnsent
+        ? html`<wt-dialog
+            ${trackDialog()}
+            data-unsent
+            .open=${true}
+            .heading=${waitingScope(order)}
+            @wt-close=${() => confirm()}
+          >
+            <p>${t("counter.unsent_ready")}</p>
+            <div class="order-preview">${orderPreview(unsent)}</div>
+            <wt-form-actions slot="footer">
+              <wt-button slot="cancel" variant="secondary" @click=${() => confirm()}
+                >${t("action.back")}</wt-button
+              >
+              <wt-button
+                variant="primary"
+                @click=${() => {
+                  confirm();
+                  host.dispatchEvent(
+                    new CustomEvent("hand-over-order", {
+                      bubbles: true,
+                      composed: true,
+                      detail: { id, confirmedUnsent },
+                    }),
+                  );
+                }}
+                >${t("waiting.hand_over")}</wt-button
+              >
+            </wt-form-actions>
+          </wt-dialog>`
+        : nothing,
       foot: html`${
         ready || message !== nothing
           ? html`<wt-foot-button-bar data-order-foot-bar>
               ${message}
-              ${
-                ready
-                  ? counterHandOverButton(waitingScope(order), "primary", () =>
-                      send("hand-over-order"),
-                    )
-                  : nothing
-              }
+              ${ready ? counterHandOverButton(waitingScope(order), "primary", handOver) : nothing}
             </wt-foot-button-bar>`
           : nothing
       }`,

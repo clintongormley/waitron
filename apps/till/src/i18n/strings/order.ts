@@ -62,6 +62,7 @@ export const catalanOrderEntry = {
   "counter.floor_preparing": "En preparació",
   "counter.floor_later": "Més tard",
   "counter.online": "En línia",
+  "counter.unsent_ready": "Aquests plats no han arribat a la cuina. Estan a punt?",
   "counter.start_now": "Comença ara",
   "custom_item.approval_at_pay":
     "La comanda inclou un article fora de carta. Cal el PIN d’una persona que pugui afegir-ne.",

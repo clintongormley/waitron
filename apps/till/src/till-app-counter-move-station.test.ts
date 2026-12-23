@@ -1081,3 +1081,42 @@ it("offers Start now until the kitchen has received every scheduled dish", async
   await flush(el);
   expect(start()).toBeNull();
 });
+
+it("asks about only the dishes that missed the kitchen before handing over a collection", async () => {
+  const at = "2030-07-01T10:30:00.000Z";
+  const order = {
+    ...paid,
+    canHandOver: false,
+    collection: { wantedAt: at, prepareAt: at, releasedAt: at },
+    counts: { ...paid.counts, ordered: 2, unsent: 1, waiting: 1 },
+    unsentLineIds: ["soup"],
+    items: ["Fish", "Soup"].map((name) => ({
+      lineId: name.toLowerCase(),
+      name,
+      quantity: "1",
+      note: null,
+      extras: [],
+    })),
+  };
+  const server = waitingServer([order]);
+  const markCollected = vi.fn().mockResolvedValue(undefined);
+  const el = await signedIn({ ...server, markCollected });
+  const root = counter(el).shadowRoot!;
+  const handOver = () => root.querySelector<HTMLElement>("[data-waiting-hand-over]");
+  expect(handOver()).toBeNull();
+  listNow(el, [{ ...order, counts: { ...order.counts, waiting: 0, ready: 1 } }]);
+  await flush(el);
+  expect(handOver()).not.toBeNull();
+  await userEvent.click(handOver()!);
+  await flush(el);
+  const dialog = root.querySelector("wt-dialog[data-unsent]")!;
+  expect(dialog.textContent).toContain("Soup");
+  expect(dialog.textContent).not.toContain("Fish");
+  expect(markCollected).not.toHaveBeenCalled();
+  await userEvent.click(dialog.querySelector("wt-button[variant=primary]")!);
+  await flush(el);
+  expect(markCollected).toHaveBeenCalledWith(paid.id, expect.stringMatching(UUID), {
+    signal: expect.any(AbortSignal),
+    confirmedUnsent: ["soup"],
+  });
+});
