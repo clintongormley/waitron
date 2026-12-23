@@ -69,10 +69,15 @@ type DishEntry = { offer: string; count: number; picks: Picks };
 type SavedEntry = DishEntry | { set: string; picks: SetSelection["picks"] };
 
 export function basketRefresh(
-  page: Pick<CustomerMenuPage, "orderState" | "onCollectionSent" | "menuChanged" | "requestUpdate">,
+  page: Pick<
+    CustomerMenuPage,
+    "orderState" | "lostTime" | "onCollectionSent" | "menuChanged" | "requestUpdate"
+  >,
   onEmpty: () => void,
 ) {
   return (empty?: boolean, change?: string) => {
+    if (change === "timeUnavailable" || change === "time_full")
+      page.lostTime = change === "time_full" ? "full" : "closed";
     if (change === "time_closed") page.orderState = "closed";
     if (change === "not_on_menu") page.menuChanged = true;
     if (change === "submitted" || change === "unanswered") page.onCollectionSent?.(change);
@@ -203,8 +208,11 @@ export class GuestBasket {
           this.#rejected.add(id);
       }
       const first = quote.differences[0];
-      if (!pass && first?.key === null && ["time_closed", "time_full"].includes(first.what))
-        Object.assign(current, { what: "timeUnavailable", key: null });
+      if (!pass && first?.key === null && first.what === "time_closed")
+        Object.assign(current, {
+          what: "timeUnavailable",
+          key: null,
+        });
       else Object.assign(current, first ?? { what: "checked", key: null });
       if (quote.lines.length) Object.assign(current, { lines: quote.lines });
     } catch {
@@ -262,7 +270,7 @@ export class GuestBasket {
     if (collectionAt !== this.#collectionAt) {
       this.#collectionAt = collectionAt;
       this.#check = undefined;
-      this.#rejected.clear();
+      if (collectionAt !== undefined) this.#rejected.clear();
     }
     const soldOut = (item: { productId?: string; variantId?: string | null }) =>
       !!menu.ordering!.soldOut?.some((id) => id === item.productId || id === item.variantId);
@@ -781,7 +789,6 @@ export class GuestBasket {
           </wt-foot-button-bar>`
         : nothing,
       order: html`<section class="guest-order">
-          ${result?.what === "timeUnavailable" ? formMessage(text.collectionTimeUnavailable!) : nothing}
           ${lines.map((line, i) => {
             const { id, dish, description } = line;
             const missing = unavailableLines.get(id);

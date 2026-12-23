@@ -253,6 +253,7 @@ function watchAvailability(
     page.chooseTime = (at) => {
       applied = issued;
       chosen = at;
+      page.lostTime = undefined;
       page.orderState = "pending";
       void refresh();
     };
@@ -308,7 +309,8 @@ function watchAvailability(
         chosen = at;
         if (at !== undefined && slot)
           sessionStorage.setItem("collection-time", [at ?? "now", slot.menuVersionId].join("|"));
-        page.collectionAt = lost ? undefined : at;
+        if (lost) page.lostTime ??= "closed";
+        page.collectionAt = at;
       }
       page.orderState = live.ordering.state === "open" && edition ? "open" : "closed";
       page.menu = {

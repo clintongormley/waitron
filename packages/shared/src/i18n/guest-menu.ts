@@ -35,6 +35,8 @@ collectNow|Now · ready about {time}|Ahora · listo sobre las {time}|Ara · a pu
 collect|Collect|Recoger|Recollir|Recoller
 whenCollect|When will you collect?|¿Cuándo lo recoges?|Quan ho recolliràs?|Cando o recolles?
 collectionOpens|Opens {time}|Abre el {time}|Obre el {time}|Abre o {time}
+anotherTime|Choose another time|Elige otra hora|Tria una altra hora|Escolle outra hora
+timeFull|{time} is now full|Ya no quedan plazas para las {time}|Ja no queden places per a les {time}|Xa non quedan prazas para as {time}
 collectionTimeUnavailable|That collection time is no longer available.|Esa hora de recogida ya no está disponible.|Aquesta hora de recollida ja no està disponible.|Esa hora de recollida xa non está dispoñible.
 ordersClosed|Online orders are closed|Los pedidos en línea están cerrados|Les comandes en línia estan tancades|Os pedidos en liña están pechados
 soldOut|Sold out|Agotado|Esgotat|Esgotado

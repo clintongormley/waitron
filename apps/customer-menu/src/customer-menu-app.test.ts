@@ -969,7 +969,9 @@ it.each([null, "2026-12-23T12:00:00.000Z"])(
       expectedTotal: "13.00",
     });
     const root = main.querySelector("customer-menu-page")!.shadowRoot!;
-    expect.soft(root.textContent).toContain("That collection time is no longer available.");
+    expect
+      .soft(root.textContent)
+      .toContain(at ? "21:00 is now full" : "That collection time is no longer available.");
     expect(root.querySelector(".order-line strong")?.textContent).toBe("Sold out");
     expect(root.textContent).not.toContain("Online orders are closed");
   },
@@ -1015,7 +1017,13 @@ it("checks receipt details before Pay and shows all changes refused at submissio
     submissionId: expect.any(String),
   });
   const root = main.querySelector("customer-menu-page")!.shadowRoot!;
-  expect.soft(root.textContent).toContain("That collection time is no longer available.");
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect
+    .poll(() => read.mock.calls.filter(([url]) => url === "/_order/api/live/collect").length)
+    .toBeGreaterThan(1);
+  expect(root.textContent).toContain("21:00 is now full");
+  expect(root.querySelector(".place")?.textContent).toContain("Choose another time");
+  expect(pay.query()).toBeNull();
   expect(root.querySelector(".order-line strong")?.textContent).toBe("Sold out");
   expect(root.textContent).not.toContain("Online orders are closed");
 });
@@ -1227,7 +1235,8 @@ it("switches the basket to the menu for the chosen collection time", async () =>
   document.dispatchEvent(new Event("visibilitychange"));
   await expect
     .poll(() => root.querySelector(".place")?.textContent, { timeout: 1500 })
-    .toContain("That collection time is no longer available.");
+    .toContain("Choose another time");
+  expect(root.textContent).toContain("That collection time is no longer available.");
   expect(root.querySelector(".order-summary")?.textContent).toContain("€8.00");
   expect(root.textContent).not.toContain("Order checked");
   expect(page.getByRole("button", { name: /Pay/ }).query()).toBeNull();
@@ -1236,13 +1245,13 @@ it("switches the basket to the menu for the chosen collection time", async () =>
   root = main.querySelector("customer-menu-page")!.shadowRoot!;
   await expect
     .poll(() => root.querySelector(".place")?.textContent)
-    .toContain("That collection time is no longer available.");
+    .toContain("Choose another time");
   await expect
     .element(page.getByRole("button", { name: /View order/ }), { timeout: 1500 })
     .toBeVisible();
   await page.getByRole("button", { name: /View order/ }).click();
   expect(root.querySelector(".order-summary")?.textContent).toContain("€8.00");
-  await choose.click();
+  await page.getByRole("button", { name: "Choose a time" }).click();
   await page.getByRole("button", { name: "20:50" }).click();
   await expect.poll(() => root.querySelector(".order-summary")?.textContent).toContain("€6.50");
   expect(page.getByRole("button", { name: /Pay/ }).query()).toBeTruthy();

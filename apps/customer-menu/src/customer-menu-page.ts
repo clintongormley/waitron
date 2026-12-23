@@ -371,7 +371,7 @@ export class CustomerMenuPage extends LitElement {
 
   orderPass?: string;
   onCollectionSent?: (state: "submitted" | "unanswered") => void;
-  // Null means Now. Undefined means no collection time has been offered.
+  lostTime?: "full" | "closed";
   collectionAt?: string | null;
   collection?: placeCard.CollectionAvailability;
   @state() choosingTime = false;
@@ -754,7 +754,7 @@ export class CustomerMenuPage extends LitElement {
       words,
       this.orderState !== "open",
       this.orderPass,
-      this.collectionAt,
+      this.lostTime ? undefined : this.collectionAt,
     );
     const basket = this.orderState === "open" ? order : undefined;
     const hasQuery = this.query.trim() !== "";
@@ -913,7 +913,7 @@ export class CustomerMenuPage extends LitElement {
                 ${detailImage ? html`<img src=${detailImage} alt="" />` : nothing}
               </div>
               ${staticHtml`<${titleTag} class="menu-title" tabindex="-1">${detail.member.name}</${titleTag}>`}
-              ${detail.member.kind === "basket" ? html`${place}${notice}${order?.order}` : html`${closed ? place : nothing}${notice}${detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered, choices, detailSoldOut, setChoices)}${this.#reportLink(words, detail.member)}`}
+              ${detail.member.kind === "basket" ? html`${place}${notice}${order?.order}${placeCard.timeFoot(this, words)}` : html`${closed ? place : nothing}${notice}${detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered, choices, detailSoldOut, setChoices)}${this.#reportLink(words, detail.member)}`}
               ${choices?.foot ?? setChoices?.foot}
             </div>`
           : nothing

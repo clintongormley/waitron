@@ -1,3 +1,4 @@
+import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
 import { registerIcons } from "@waitron/ui/src/components/wt-icon.js";
 import { styleMap } from "lit/directives/style-map.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
@@ -33,23 +34,27 @@ export function orderPlace(page: CustomerMenuPage, words: ReturnType<typeof gues
     const time = ready && formatClockTime(ready, collection.timeZone, words.language);
     const label =
       time && (page.collectionAt === null ? words.text.collectNow!.replace("{time}", time) : time);
+    const warning =
+      page.lostTime === "full" && page.collectionAt && time
+        ? words.text.timeFull!.replace("{time}", time)
+        : words.text.collectionTimeUnavailable!;
     return html`<button
-      type="button"
-      class="place"
-      aria-haspopup="dialog"
-      @click=${() => {
-        page.choosingTime = true;
-      }}
-    >
-      <wt-icon name="bag" size="lg" aria-hidden="true"></wt-icon>
-      <span
-        ><strong>${words.text.collect}</strong>
-        <span
-          >${label ? label + " · " + (names ? menuName(page, names) : page.menu!.name) : words.text.collectionTimeUnavailable}</span
-        ></span
+        type="button"
+        class="place"
+        aria-haspopup="dialog"
+        @click=${() => {
+          page.choosingTime = true;
+        }}
       >
-      <wt-icon name="chevron-right" size="lg" aria-hidden="true"></wt-icon>
-    </button>`;
+        <wt-icon name="bag" size="lg" aria-hidden="true"></wt-icon>
+        <span
+          ><strong>${words.text.collect}</strong>
+          <span
+            >${!page.lostTime && label ? label + " · " + (names ? menuName(page, names) : page.menu!.name) : words.text.anotherTime}</span
+          ></span
+        >
+        <wt-icon name="chevron-right" size="lg" aria-hidden="true"></wt-icon></button
+      >${page.lostTime ? formMessage(warning) : nothing}`;
   }
   const timing =
     closed &&
@@ -69,6 +74,20 @@ export function orderPlace(page: CustomerMenuPage, words: ReturnType<typeof gues
   </div>`;
 }
 
+export function timeFoot(page: CustomerMenuPage, words: ReturnType<typeof guestMenuWords>) {
+  return page.lostTime && page.orderState === "open"
+    ? html`<wt-foot-button-bar class="order-bar"
+        ><wt-button
+          variant="primary"
+          @click=${() => {
+            page.choosingTime = true;
+          }}
+          >${words.text.chooseTime}</wt-button
+        ></wt-foot-button-bar
+      >`
+    : nothing;
+}
+
 export function collectionSheet(page: CustomerMenuPage, words: ReturnType<typeof guestMenuWords>) {
   const collection = page.collection;
   if (!collection || !page.choosingTime || page.orderState === "closed") return nothing;
@@ -76,7 +95,7 @@ export function collectionSheet(page: CustomerMenuPage, words: ReturnType<typeof
     html`<wt-choice-tile
       centered
       .label=${label}
-      .selected=${page.collectionAt === at}
+      .selected=${!page.lostTime && page.collectionAt === at}
       @click=${() => {
         page.choosingTime = false;
         page.chooseTime?.(at);
