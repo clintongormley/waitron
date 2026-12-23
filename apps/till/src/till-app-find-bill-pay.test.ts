@@ -2834,29 +2834,32 @@ it("printing the payment slip keeps the line saying the reader never answered, w
   expect((await windowRedLine(el)).textContent!.trim()).toBe(t("find_bill.reader_unanswered"));
 });
 
-it("Cash refused for unsent dishes on a bill named Lucy omits that name in Pay", async () => {
-  const { el } = await findBill(
-    [
-      refusal("bill.unsent_dishes", 409, {
-        billId: "wo-52",
-        owners: [{ personId: "ana", name: "Ana", quantity: "2.000" }],
-      }),
-    ],
-    {},
-    { getFindBill: vi.fn().mockResolvedValue({ ...found, label: "Lucy" }) },
-  );
-  const shown = await openCollectionPay(el);
+it.each(["cash", "manual"] as const)(
+  "%s refused for unsent dishes on a bill named Lucy omits that name in Pay",
+  async (method) => {
+    const { el } = await findBill(
+      [
+        refusal("bill.unsent_dishes", 409, {
+          billId: "wo-52",
+          owners: [{ personId: "ana", name: "Ana", quantity: "2.000" }],
+        }),
+      ],
+      {},
+      { getFindBill: vi.fn().mockResolvedValue({ ...found, label: "Lucy" }) },
+    );
+    const shown = await payWith(el, method);
 
-  await takeCash(el, { tendered: "60.00" });
-
-  await vi.waitFor(() =>
-    expect(inDialog(el, "wt-form-actions")?.error).toBe(
-      "This bill cannot be paid while it has unsent dishes.",
-    ),
-  );
-  expect(dialog(el)).toBe(shown);
-  expect(ticket(el)).toBeNull();
-});
+    await vi.waitFor(() =>
+      expect(inDialog(el, "wt-form-actions")?.error).toBe(
+        method === "manual"
+          ? "This bill cannot be paid while it has unsent dishes. Any charge made on the card terminal still stands."
+          : "This bill cannot be paid while it has unsent dishes.",
+      ),
+    );
+    expect(dialog(el)).toBe(shown);
+    expect(ticket(el)).toBeNull();
+  },
+);
 
 it("Other card machine taken remembers that machine for the next Other card machine", async () => {
   const key = `waitron.otherCardMachine.${till.nif}`;

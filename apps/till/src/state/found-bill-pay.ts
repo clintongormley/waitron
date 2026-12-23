@@ -4,7 +4,8 @@ import { t } from "../i18n/t.js";
 import type { BillPaymentView } from "../api/payments-api.js";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { BillLookupRow } from "../api/find-bill-api.js";
-import type { BillUnsent, ShownInvoice, Tender, TillSaleResult } from "../api/payments-api.js";
+import type { UnsentRefusal } from "./bill-unsent.js";
+import type { ShownInvoice, Tender, TillSaleResult } from "../api/payments-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { FindBillPayDetail } from "../widgets/find-bill-dialog.js";
@@ -71,7 +72,7 @@ type FoundBillRefusal =
   | StringKey
   | { overLimit: string }
   | { code: string }
-  | { unsentBill: BillUnsent }
+  | UnsentRefusal
   | { clockUnusable: { clockAt: string; offsetMinutes: number } };
 
 /** What Pay draws for a bill found in Find a bill: what it still owes, whole only. */

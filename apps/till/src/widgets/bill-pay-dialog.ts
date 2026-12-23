@@ -243,9 +243,14 @@ export class TillBillPayDialog extends LitElement {
   readonly #demoReader = new DemoReaderStep(this);
   get #shownRefusal(): PayRefusal | null {
     if (!this.#feedback.shows("refusal")) return null;
-    if (this.refusal !== null || !this.#opening || (this.quietEntry && !this.#beforeManual))
-      return this.refusal;
-    return this.#charge.openingQuote()?.refusal ?? null;
+    const refusal =
+      this.refusal ??
+      (this.#opening && (!this.quietEntry || this.#beforeManual)
+        ? this.#charge.openingQuote()?.refusal
+        : null);
+    return refusal?.unsent && this.#beforeManual
+      ? { ...refusal, manualCard: true }
+      : (refusal ?? null);
   }
   @state() private askingSecondCard = false;
   @state() private rowOpen = false;

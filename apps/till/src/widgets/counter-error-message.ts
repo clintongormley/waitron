@@ -36,7 +36,8 @@ export function errorText(
   checkTime = false,
   surface: "banner" | "panel" = "banner",
 ): string | TemplateResult {
-  if (typeof error === "object" && "unsentBill" in error) return billUnsentText(billLabel);
+  if (typeof error === "object" && "unsentBill" in error)
+    return billUnsentText(billLabel, error.manualCard);
   if (typeof error === "string") return t(error);
   if ("unprintedReceipt" in error) {
     const reason = error.unprintedReceipt;

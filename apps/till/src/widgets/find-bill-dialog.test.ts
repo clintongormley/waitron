@@ -485,6 +485,15 @@ describe("Find a bill", () => {
     ).toBe(sentence);
   });
 
+  it("keeps the bill name and terminal warning on a refused manual payment", async () => {
+    const el = await mount();
+    el.error = { unsentBill: { billId: debt.workingOrderId }, manualCard: true };
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
+      "Birthday. This bill cannot be paid while it has unsent dishes. Any charge made on the card terminal still stands.",
+    );
+  });
+
   it("keeps the collector readable at phone width", async () => {
     await page.viewport(390, 844);
     try {

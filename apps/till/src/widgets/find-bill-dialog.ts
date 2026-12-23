@@ -590,7 +590,7 @@ export class TillFindBillDialog extends LitElement {
         ? "code" in this.error
           ? codeMessage(this.error.code)
           : "unsentBill" in this.error
-            ? billUnsentText(bill.label ?? String(bill.orderNumber))
+            ? billUnsentText(bill.label ?? String(bill.orderNumber), this.error.manualCard)
             : "clockUnusable" in this.error
               ? clockUnusableText(
                   this.error.clockUnusable.clockAt,

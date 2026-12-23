@@ -104,7 +104,7 @@ function causeText(
   const recovery = recoveryRefusalText(refusal);
   if (recovery !== null) return recovery;
   if (refusal.text !== undefined) return refusal.text;
-  if (refusal.unsent !== undefined) return billUnsentText(refusal.billLabel);
+  if (refusal.unsent !== undefined) return billUnsentText(refusal.billLabel, refusal.manualCard);
   if (isTakePaymentRefusal(refusal)) return t("take_payment.not_permitted");
   switch (refusal.code) {
     case "network":
