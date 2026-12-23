@@ -20,6 +20,7 @@ import type { PolledPaymentProvider } from "@waitron/payments";
 import { insertInitiated, payments, readPaymentsSettings } from "@waitron/payments";
 import {
   AppError,
+  hasCode,
   decimal,
   centsToDecimal,
   addDecimal,
@@ -336,6 +337,20 @@ export function collectionPaymentWriter(
     if ("error" in order) return { status: order.status, error: { code: order.error, params: {} } };
     const { workingOrderId, receiptEmail, payBy } = order;
     const start = "submissionId" in press;
+    const saved = (condition: ReturnType<typeof eq>) =>
+      deps.db
+        .select({ paymentId: payments.paymentRef, amount: payments.amount })
+        .from(payments)
+        .innerJoin(billPayments, eq(payments.billPaymentId, billPayments.id))
+        .where(
+          and(
+            eq(payments.provider, ONLINE_PAYMENT_PROVIDER),
+            eq(payments.source, "customer"),
+            eq(payments.workingOrderId, workingOrderId),
+            condition,
+          ),
+        )
+        .limit(1);
     let result;
     try {
       result = start
@@ -354,25 +369,32 @@ export function collectionPaymentWriter(
           )
         : undefined;
     } catch (error) {
-      if (error instanceof AppError && error.code === "submission.id_reused")
+      if (!(error instanceof AppError)) throw error;
+      if (hasCode(error, "bill.allocation_changed")) {
+        const toBill = error.params.preview.applied;
+        return {
+          status: 409,
+          error: { code: "payment.amount_changed", params: { toBill, owed: toBill } },
+        };
+      }
+      if (error.code === "bill.payments_received") {
+        const [pending] = await saved(eq(billPayments.state, "pending"));
+        if (pending)
+          return {
+            status: 409,
+            error: { code: "payment.in_progress", params: { paymentId: pending.paymentId } },
+          };
+      }
+      if (error.code === "submission.id_reused")
         return { status: 409, error: { code: error.code, params: {} } };
       throw error;
     }
     if (result === null) return null;
-    const [row] = await deps.db
-      .select({ paymentId: payments.paymentRef, amount: payments.amount })
-      .from(payments)
-      .innerJoin(billPayments, eq(payments.billPaymentId, billPayments.id))
-      .where(
-        and(
-          eq(payments.provider, ONLINE_PAYMENT_PROVIDER),
-          eq(payments.source, "customer"),
-          eq(payments.workingOrderId, workingOrderId),
-          start
-            ? eq(billPayments.submissionId, press.submissionId)
-            : eq(payments.paymentRef, press.paymentId),
-        ),
-      );
+    const [row] = await saved(
+      start
+        ? eq(billPayments.submissionId, press.submissionId)
+        : eq(payments.paymentRef, press.paymentId),
+    );
     if (!row) return { status: 401, error: { code: "pass.invalid", params: {} } };
     const state = result
       ? result.state

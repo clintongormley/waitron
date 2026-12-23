@@ -1589,3 +1589,35 @@ it("binds Pay and Stop to the collection key even when two orders use the same s
   });
   expect(cancel).toHaveBeenCalledWith(page.checkoutId);
 });
+
+it("answers a collection press with the corrected total or the pending payment, without another checkout", async () => {
+  const { createOrderKey } = await import("./collection-key.js");
+  const ring = loadKeyRing(TRADING_BOOT_KEY_ENV);
+  const { workingOrderId, deps } = await scheduledOrder();
+  const key = await inTx(venue, (tx) => createOrderKey(tx, ring, workingOrderId));
+  const initiate = vi.fn().mockResolvedValue({
+    state: "pending",
+    checkoutId: randomUUID(),
+    declined: false,
+    url: "https://example.org/pay",
+  });
+  const write = collectionPaymentWriter(
+    { ...deps, cfg: venue.cfg, invoiceEmailAvailable: async () => true },
+    ring,
+    { provider: "sumup", initiate, lookup: vi.fn(), cancel: vi.fn() },
+  );
+  const pay = (expectedTotal: string) =>
+    write(key, { submissionId: randomUUID(), expectedTotal }, "https://example.org");
+  expect(await pay("24.00")).toEqual({
+    status: 409,
+    error: { code: "payment.amount_changed", params: { toBill: "25.00", owed: "25.00" } },
+  });
+  expect(initiate).not.toHaveBeenCalled();
+  const started = await pay("25.00");
+  if (!started || !("payment" in started)) throw new Error("Missing payment");
+  expect(await pay("25.00")).toEqual({
+    status: 409,
+    error: { code: "payment.in_progress", params: { paymentId: started.payment.paymentId } },
+  });
+  expect(initiate).toHaveBeenCalledTimes(1);
+});
