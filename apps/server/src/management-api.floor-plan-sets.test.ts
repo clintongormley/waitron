@@ -34,6 +34,8 @@ const suite = useVenueDb({
   timeoutMs: 60_000,
 });
 
+const customerMenuStatus =
+  vi.fn<() => Promise<import("./cloud-customer-menu.js").CustomerMenuCloudStatus>>();
 const noopLog: Logger = () => {};
 
 async function provisionVenue(): Promise<TradingContext> {
@@ -129,6 +131,7 @@ beforeAll(async () => {
       db: suite.db,
       cfg: { nodeId: cfg.nodeId },
       venueCfg: cfg,
+      tableCodeCloud: { isPrimary: () => true, status: customerMenuStatus },
       secureCookies: false,
       rpId: "localhost",
       origin: "http://localhost",
@@ -378,11 +381,17 @@ it("prints one area's table codes and replaces every area's codes with venue.con
     app.request("/management-api/" + part, { method: "POST", headers: { cookie } });
   const area = (id: string) => "zones/" + id + "/table-codes";
   const replace = "table-codes/replace";
+  customerMenuStatus.mockResolvedValue({ status: "ready", origin: "https://garden.example" });
   const sheet = async (id: string) => {
     const response = await post(area(id));
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toContain("no-store");
-    return (await response.json()) as { label: string; code: string }[];
+    const body = (await response.json()) as {
+      origin: string;
+      tables: { label: string; code: string }[];
+    };
+    expect(body.origin).toBe("https://garden.example");
+    return body.tables;
   };
   const first = await sheet(inside.zoneId);
   expect(first.map((row) => row.label)).toEqual(["Door", "Window"]);
@@ -390,6 +399,8 @@ it("prints one area's table codes and replaces every area's codes with venue.con
   expect(second.map((row) => row.label)).toEqual(["Garden"]);
   expect((await post(area(inside.zoneId), staffCookie)).status).toBe(403);
   expect((await post(replace, staffCookie)).status).toBe(403);
+  customerMenuStatus.mockResolvedValueOnce({ status: "waiting" });
+  expect(await (await post(area(inside.zoneId))).json()).toEqual({ origin: null, tables: [] });
   expect(await sheet(inside.zoneId)).toEqual(first);
   expect((await post(replace)).status).toBe(204);
   const old = [...first, ...second].map((row) => row.code);

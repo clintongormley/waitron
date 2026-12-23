@@ -125,6 +125,18 @@ export interface DepartmentTransfersView {
   profiles: NamedRow[];
 }
 
+export interface TableOrderingArea {
+  id: string;
+  name: string;
+  tablePayFirst: boolean;
+  mode: "off" | "once_seated";
+}
+export interface TableCodeSheet {
+  origin: string | null;
+  tables: { label: string; code: string }[];
+}
+
+const TABLE_ORDERING = "/management-api/venue-service/table-ordering";
 const FLOOR_PLAN_SETS = "/management-api/venue-service/floor-plan-sets";
 
 export class VenueServiceApi {
@@ -271,6 +283,22 @@ export class VenueServiceApi {
 
   get background(): VenueServiceApi {
     return new VenueServiceApi(this.request, this.liveData, true);
+  }
+
+  tableOrderingAreas(): Promise<TableOrderingArea[]> {
+    return this.request(TABLE_ORDERING, "GET", undefined, { passive: true });
+  }
+
+  saveTableOrdering(id: string, mode: TableOrderingArea["mode"]): Promise<void> {
+    return this.request(TABLE_ORDERING + "/" + encodeURIComponent(id), "PUT", { mode });
+  }
+
+  tableCodeSheet(id: string): Promise<TableCodeSheet> {
+    return this.request("/management-api/zones/" + encodeURIComponent(id) + "/table-codes", "POST");
+  }
+
+  replaceTableCodes(): Promise<void> {
+    return this.request("/management-api/table-codes/replace", "POST");
   }
 
   #read<T>(path: string): Promise<T> {

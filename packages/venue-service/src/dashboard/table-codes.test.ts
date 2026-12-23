@@ -1,0 +1,52 @@
+import { createRequest, setLocale } from "@waitron/dashboard-kit";
+import { expect, it, vi } from "vitest";
+import { VenueServiceApi } from "./client.js";
+import { qrPngDataUrl } from "@waitron/shared/src/qr.js";
+import { tableLabels } from "./table-codes-print.js";
+
+it("saves only the chosen area's mode and requests its sheet separately from replacing all codes", async () => {
+  const areas = [{ id: "room", name: "Dining room", mode: "off", tablePayFirst: false }];
+  const sheet = { origin: "https://garden.example", tables: [{ label: "Door", code: "D3" }] };
+  const empty = () => new Response(null, { status: 204 });
+  const fetchImpl = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json(areas))
+    .mockResolvedValueOnce(empty())
+    .mockResolvedValueOnce(Response.json(sheet))
+    .mockResolvedValueOnce(empty());
+  const api = new VenueServiceApi(createRequest({ fetchImpl }));
+  expect(await api.tableOrderingAreas()).toEqual(areas);
+  await api.saveTableOrdering("room", "once_seated");
+  expect(await api.tableCodeSheet("room")).toEqual(sheet);
+  await api.replaceTableCodes();
+  expect(
+    fetchImpl.mock.calls.map(([url, options]) => [url, options?.method, options?.body]),
+  ).toEqual([
+    ["/management-api/venue-service/table-ordering", "GET", undefined],
+    ["/management-api/venue-service/table-ordering/room", "PUT", '{"mode":"once_seated"}'],
+    ["/management-api/zones/room/table-codes", "POST", undefined],
+    ["/management-api/table-codes/replace", "POST", undefined],
+  ]);
+});
+
+it("pairs each table with its own public order link and leaves a missing address unprintable", async () => {
+  setLocale("en");
+  const tables = [
+    { label: "Door", code: "D3" },
+    { label: "Window", code: "A7" },
+  ];
+  expect(await tableLabels({ origin: null, tables })).toEqual([]);
+  const labels = await tableLabels({ origin: "https://garden.example", tables });
+  expect(labels).toEqual([
+    {
+      name: "Door",
+      code: "Order from your phone",
+      qr: await qrPngDataUrl("https://garden.example/_order/t/D3", 512),
+    },
+    {
+      name: "Window",
+      code: "Order from your phone",
+      qr: await qrPngDataUrl("https://garden.example/_order/t/A7", 512),
+    },
+  ]);
+});

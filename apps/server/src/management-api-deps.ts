@@ -1,3 +1,4 @@
+import type { CustomerMenuCloudStatus } from "./cloud-customer-menu.js";
 import type { KeyRing } from "@waitron/credentials";
 import type { Database, Transaction } from "@waitron/db";
 import type { TableRemoval } from "@waitron/module";
@@ -29,6 +30,7 @@ export interface ManagementApiDeps {
   origin: string;
   /** Venue default used when the recipient has not chosen their own UI language. */
   venueLocale?: string;
+  tableCodeCloud?: { isPrimary: () => boolean; status: () => Promise<CustomerMenuCloudStatus> };
   accountMailMode?: (tx: Transaction) => Promise<EmailDelivery["mode"] | "cloud">;
   assertAccountMailPrimary?: () => Promise<void>;
   passwordThrottle?: PasswordThrottle;

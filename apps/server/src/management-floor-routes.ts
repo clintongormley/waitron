@@ -191,7 +191,13 @@ export function mountManagementFloorRoutes(app: Hono, deps: ManagementApiDeps, l
           .map((table) => ({ label: table.label, code: codes.get(table.id)! }));
       });
       c.header("Cache-Control", "no-store");
-      return c.json(sheet);
+      const cloud = deps.tableCodeCloud;
+      const menu = cloud?.isPrimary() ? await cloud.status() : undefined;
+      return c.json(
+        menu?.status === "ready" && cloud?.isPrimary()
+          ? { origin: menu.origin, tables: sheet }
+          : { origin: null, tables: [] },
+      );
     }),
   );
 

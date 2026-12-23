@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "outDir": "dist", "types": ["vitest/globals", "node"] },
+  "compilerOptions": { "outDir": "dist", "types": ["vitest/globals", "node", "vite/client"] },
   "include": ["src", "test", "../ui/src/pointer-gestures.d.ts"]
 }
