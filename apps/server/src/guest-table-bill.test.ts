@@ -50,9 +50,7 @@ it("shows only the guest balance, separating money taken from money awaiting a c
   await seedPendingCardPayment(db, billId);
   await setTipsForTest(db, true);
   const bill = { billId, number: 1, name: null };
-  expect(
-    await db.withReadTransaction((tx) => guestBillBalance(tx, bill, new Date(), venue.zoneId)),
-  ).toEqual({
+  expect(await readBill(billId, venue.zoneId)).toEqual({
     ...bill,
     discount: "0.00",
     setMenus: [],

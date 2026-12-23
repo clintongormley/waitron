@@ -194,7 +194,6 @@ async function guestCourses(
       const quantity = (stringToThousandths(line.quantity) - (free ? cancelled : 0)) / 1000;
       return {
         ...line,
-
         children,
         amount,
         setMenu,

@@ -948,17 +948,21 @@ describe("A803 a moved paid bill is one of the table's bills", () => {
     expect(joined).toEqual({ partyId: lewis.partyId, billIds: [lewis.tabId, anna.tabId] });
   });
 
-  it("a phone sees the joined party’s bill only while it stays with that party", async () => {
-    const [a, b] = await tables("Join then split", 4, 7);
+  it.each(["joining", "staying"])("splits the %s party’s bill", async (from) => {
+    const [a, b] = await tables("Split " + from, 4, 7);
     const first = await seat(v, a);
     const other = await seat(v, b);
     const read = await scanTable(v.db, a);
+    const staying = await scanTable(v.db, b);
+    const bill = from === "joining" ? first.tabId : other.tabId;
     const joining = await opts(other.partyId, first.partyId);
     await act((tx) => joinTables(tx, v.cfg, other.partyId, a, joining));
-    expect(await read(other.tabId)).toMatchObject({ billId: other.tabId });
+    expect(await read(bill)).toMatchObject({ billId: bill });
     const splitting = await cmd(other.partyId);
-    await act((tx) => splitTable(tx, v.cfg, other.partyId, a, other.tabId, splitting));
-    expect(await read(other.tabId)).toMatchObject({ status: 400, field: "billId" });
+    await act((tx) => splitTable(tx, v.cfg, other.partyId, a, bill, splitting));
+    expect(await staying(bill)).toMatchObject({ billId: bill });
+    if (from === "joining") expect(await read(bill)).toMatchObject({ billId: bill });
+    else expect(await read(bill)).toMatchObject({ status: 400, field: "billId" });
   });
 
   it("Split a table taking the staying party's last bill of its own makes no new bill while that paid bill is still shown", async () => {

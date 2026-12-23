@@ -6,6 +6,7 @@ import { eq, sql } from "drizzle-orm";
 import { beforeEach, expect, it } from "vitest";
 import {
   CORE_MIGRATIONS,
+  billPayments,
   diningTables,
   parties,
   partyTables,
@@ -281,6 +282,11 @@ it("follows a moved bill through a merge without admitting the phone to its neig
   await seedWorkingOrder(db, { id: "items", partyId, billNumber: 3, itemsPaidFrom: "combined" });
   await seedPendingCardPayment(db, "items");
   await seedWorkingOrder(db, { id: "returned", partyId, billNumber: 4, itemsPaidFrom: "combined" });
+  const failed = await seedPendingCardPayment(db, "returned");
+  await db
+    .update(billPayments)
+    .set({ state: "failed", failedAt: new Date(now).toISOString() })
+    .where(eq(billPayments.id, failed));
   await seedWorkingOrder(db, {
     id: "paid-items",
     partyId,

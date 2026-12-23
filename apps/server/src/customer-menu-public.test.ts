@@ -51,6 +51,7 @@ import { expect, it, onTestFinished, vi } from "vitest";
 import { createCustomerMenuApp, startCustomerMenuListener } from "./customer-menu-public.js";
 import { customerMenuTestFont } from "./testing/customer-menu-font.js";
 import { mintSelfSignedServerCert } from "./self-signed-cert.js";
+import * as guestTable from "./guest-table.js";
 import { guestTableHeader } from "./guest-table.js";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
 
@@ -1533,7 +1534,9 @@ it("exchanges a code and refreshes only the current party summary without taking
   await seedWorkingOrder(db, { id: billId, partyId, billNumber: 1 });
   lock.mockClear();
   const choose = (id: string, token = pass) =>
-    app.request("/_order/api/table/" + id, { headers: { Authorization: "Bearer " + token } });
+    app.request("/_order/api/table/" + id, {
+      headers: { Authorization: "Bearer " + token, "Accept-Language": "en-GB" },
+    });
   expect(await (await read(pass)).json()).toEqual(table);
   expect((await choose(billId)).status).toBe(400);
   expect(lock).not.toHaveBeenCalled();
@@ -1557,7 +1560,12 @@ it("exchanges a code and refreshes only the current party summary without taking
   expect(await unknown.json()).toEqual({
     error: { code: "request.invalid", params: { field: "billId" } },
   });
+  const balance = vi.spyOn(guestTable, "guestBillBalance");
+  onTestFinished(() => {
+    balance.mockRestore();
+  });
   const selected = await choose(billId);
+  expect(balance.mock.calls[0]?.[4]).toBe("en-GB");
   expect(selected.headers.get("cache-control")).toBe("no-store");
   expect((await selected.json()).bill).toEqual({
     billId,
