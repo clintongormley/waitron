@@ -18,9 +18,11 @@ table.not_seated|This table has not been seated yet|Aún no se ha abierto esta m
 ourOrder|Our order|Nuestro pedido|La nostra comanda|O noso pedido
 afterCourse|After {course}|Después de {course}|Després de {course}|Despois de {course}
 discount|Discount|Descuento|Descompte|Desconto
-cancelled|Cancelled|Cancelado|Cancel·lat|Cancelado
-cancelledCount|{n} cancelled|Cancelados: {n}|Cancel·lats: {n}|Cancelados: {n}
-dish.held|Held|En espera|En espera|En espera
+emptyBill|Nothing ordered yet|Aún no se ha pedido nada|Encara no s’ha demanat res|Aínda non se pediu nada
+inSet|In {set}|En {set}|Dins de {set}|En {set}
+cancelled|Cancelled, charged|Cancelado, se cobra|Cancel·lat, es cobra|Cancelado, cóbrase
+cancelledCount|{n} cancelled, charged|Cancelaciones con cargo: {n}|Cancel·lacions amb càrrec: {n}|Cancelacións con cargo: {n}
+dish.held|Later|Más tarde|Més tard|Máis tarde
 dish.not_started|Not started|Sin empezar|Sense començar|Sen comezar
 dish.sent|Sent|Enviado|Enviat|Enviado
 dish.preparing|Being prepared|En preparación|En preparació|En preparación

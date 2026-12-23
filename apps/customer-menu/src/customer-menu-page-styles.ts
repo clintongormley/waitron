@@ -275,7 +275,25 @@ export const customerMenuPageStyles = [
       gap: var(--wt-space-3);
       font-variant-numeric: tabular-nums;
     }
-    .guest-order .order-summary {
+    [slot="order"] ul {
+      display: grid;
+      gap: var(--wt-space-3);
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+    [slot="order"] .order-line {
+      align-items: start;
+    }
+    [slot="order"] small {
+      color: var(--wt-color-text-muted);
+      font-weight: normal;
+    }
+    [slot="order"] div.order-summary {
+      font-size: var(--wt-text-control-font-size);
+    }
+    .guest-order strong.order-summary,
+    section.guest-order .order-summary {
       font-size: var(--wt-font-size-lg);
     }
     .order-line {
@@ -421,6 +439,7 @@ export const customerMenuPageStyles = [
       font-size: var(--wt-font-size-sm);
       font-weight: normal;
     }
+    [slot="order"] .subheading,
     .detail .subheading {
       margin: var(--wt-space-4) 0 var(--wt-space-2);
       color: var(--wt-menu-heading-color);
@@ -626,6 +645,7 @@ export const customerMenuPageStyles = [
       font-size: var(--wt-font-size-sm);
     }
     @container (min-width: 640px) {
+      .guest-order[slot="order"],
       .detail:has(.guest-order, .order-bar) {
         margin-inline: auto;
         max-inline-size: var(--wt-dialog-max-width);

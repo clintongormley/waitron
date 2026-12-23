@@ -1,6 +1,5 @@
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-tabs.js";
-import "@waitron/ui/src/components/wt-course-heading.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
 import { html, nothing, type TemplateResult } from "lit";
 import type { guestMenuWords } from "@waitron/shared";
@@ -145,6 +144,8 @@ export function tableTabs(
   money: (value: string) => string,
   menu: TemplateResult,
 ) {
+  const empty = !bill.setMenus.length && !bill.courses.some((course) => course.dishes.length);
+  const sets = new Map(bill.setMenus.map((set) => [set.id, set.name]));
   return html`<wt-tabs
     label=${tableName}
     lang=${language}
@@ -154,32 +155,39 @@ export function tableTabs(
     ]}
   >
     <div slot="menu">${menu}</div>
-    <div slot="order" class="guest-order">
+    <div slot="order" class="guest-order" lang=${language}>
       ${bill.courses.map(
         (course) => html`
-          ${course.name ? html`<wt-course-heading level="2" mark=${course.after ? "held" : ""} mark-label=${course.after ? text.afterCourse!.replace("{course}", course.after) : ""}>${course.name}</wt-course-heading>` : nothing}
-          ${course.dishes.map(
-            (dish) =>
-              html`<div class="order-line">
-                <strong>${dish.quantity}</strong>
-                <div>
-                  <span>${dish.name}</span
-                  >${dish.choices.length ? html`<span class="description">${dish.choices.join(", ")}</span>` : nothing}
-                </div>
-                <div class="dish-state">
-                  ${dish.setMenu === null || dish.price !== "0.00" ? html`<span>${money(dish.price)}</span>` : nothing}
-                  ${dish.cancelledQuantity > 0 ? html`<wt-lozenge wrap tone="neutral">${dish.cancelledQuantity === dish.quantity ? text.cancelled : text.cancelledCount!.replace("{n}", String(dish.cancelledQuantity))}</wt-lozenge>` : nothing}
-                  ${dish.cancelledQuantity === dish.quantity || (dish.state === "held" && course.after) ? nothing : html`<wt-lozenge wrap tone=${dish.state === "ready" ? "success" : dish.state === "preparing" ? "current" : "neutral"}>${text["dish." + dish.state]}</wt-lozenge>`}
-                </div>
-              </div>`,
-          )}
+          ${course.name ? html`<h2 class="subheading order-summary">${course.name} ${course.after ? html`<small>${text.afterCourse!.replace("{course}", course.after)}</small>` : nothing}</h2>` : nothing}
+          <ul role="list">
+            ${course.dishes.map(
+              (dish) =>
+                html`<li class="order-line">
+                  <strong>${dish.quantity}</strong>
+                  <div>
+                    <span>${dish.name}</span
+                    >${dish.choices.length ? html`<span class="description">${dish.choices.join(", ")}</span>` : nothing}
+                    ${dish.setMenu === null ? nothing : html`<span class="description">${text.inSet!.replace("{set}", () => sets.get(dish.setMenu!)!)}</span>`}
+                  </div>
+                  <div class="dish-state">
+                    ${dish.setMenu === null || dish.price !== "0.00" ? html`<span>${dish.setMenu === null ? "" : "+"}${money(dish.price)}</span>` : nothing}
+                    ${dish.cancelledQuantity > 0 ? html`<wt-lozenge wrap tone="neutral">${dish.cancelledQuantity === dish.quantity ? text.cancelled : text.cancelledCount!.replace("{n}", String(dish.cancelledQuantity))}</wt-lozenge>` : nothing}
+                    ${dish.cancelledQuantity === dish.quantity || (dish.state === "held" && course.after) ? nothing : html`<wt-lozenge wrap tone=${dish.state === "ready" ? "success" : dish.state === "preparing" ? "current" : "neutral"}>${text["dish." + dish.state]}</wt-lozenge>`}
+                  </div>
+                </li>`,
+            )}
+          </ul>
         `,
       )}
       ${bill.setMenus.map((set) => html`<div class="order-summary"><span>${set.name}</span><span>${money(set.price)}</span></div>`)}
       ${bill.discount !== "0.00" ? html`<div class="order-summary"><span>${text.discount}</span><span>${money("-" + bill.discount)}</span></div>` : nothing}
-      <strong class="order-summary"
-        ><span>${text.orderTotal}</span><span>${money(bill.total)}</span></strong
-      >
+      ${
+        empty
+          ? text.emptyBill
+          : html`<strong class="order-summary"
+              ><span>${text.orderTotal}</span><span>${money(bill.total)}</span></strong
+            >`
+      }
     </div>
   </wt-tabs>`;
 }

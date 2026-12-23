@@ -145,6 +145,11 @@ describe("Customer menu page", () => {
     expect(page.getByRole("tablist", { name: "Patio" }).query()).toBeVisible();
     await order.click();
     await expect.element(page.getByText("Salad", { exact: true })).toBeVisible();
+    const salad = page.getByText("Salad", { exact: true }).element();
+    const item = salad.closest("li");
+    expect(item?.parentElement?.tagName).toBe("UL");
+    expect(item).toHaveTextContent("In Lunch special");
+    expect(item?.closest("[lang]")).toHaveAttribute("lang", "en");
     for (const [name, state] of [
       ["Soup", "Not started"],
       ["Bread", "Sent"],
@@ -174,16 +179,31 @@ describe("Customer menu page", () => {
     const bill = customer.table.bill!;
     const dishes = [
       { ...dish, name: "Steak", price: "2.00", state: "ready" as const, cancelledQuantity: 1 },
-      { ...dish, name: "Soup", quantity: 2, cancelledQuantity: 1, state: "sent" as const },
+      {
+        ...dish,
+        name: "Soup",
+        setMenu: null,
+        price: "6.00",
+        quantity: 2,
+        cancelledQuantity: 1,
+        state: "sent" as const,
+      },
     ];
     const courses = [{ name: "", after: null, dishes }];
-    const updated = { ...bill, total: "13.00", discount: "3.00", courses };
+    const updated = { ...bill, total: "19.00", discount: "3.00", courses };
     customer.table = { ...customer.table, bill: updated };
     await customer.updateComplete;
-    const amounts = ["€2.00", "Discount", "−\u2060€3.00", "€13.00"];
-    for (const word of [...amounts, "Cancelled", "1 cancelled", "Sent"])
+    const amounts = ["+€2.00", "€6.00", "Discount", "−\u2060€3.00", "€19.00"];
+    for (const word of [...amounts, "Cancelled, charged", "1 cancelled, charged", "Sent"])
       await expect.element(page.getByText(word, { exact: true })).toBeVisible();
     expect(page.getByText("Ready", { exact: true }).query()).toBeNull();
+    customer.table = {
+      ...customer.table,
+      bill: { ...bill, courses: [], setMenus: [], total: "0.00" },
+    };
+    await customer.updateComplete;
+    await expect.element(page.getByText("Nothing ordered yet")).toBeVisible();
+    expect(page.getByText("€0.00").query()).toBeNull();
     await page.getByRole("tab", { name: "Menu" }).click();
     await expect.element(page.getByText("Roast pepper", { exact: true })).toBeVisible();
   });
