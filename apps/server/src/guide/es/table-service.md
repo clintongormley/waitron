@@ -434,6 +434,14 @@ un abono de un ticket no tiene botón: abre el documento en **Buscar cuenta o ti
 imprimirlo. Cada aviso desaparece cuando su documento se imprime o se envía por correo o, si esperaba a una impresora
 desactivada, cuando vuelves a activarla o lo envías a otra desde la Cola de impresión.
 
+También recibes un aviso si un ticket sigue sin poder imprimirse un día después de su emisión
+o si su impresora está desactivada o se ha eliminado.
+
+Si el correo ya no está configurado, recibes un aviso por cada ticket o factura en cola para
+enviarse por correo. Los mensajes esperan en cola hasta siete días. Vuelve a configurar el
+correo en [Sistema → Correo](email.md#set-up) antes de que venza ese plazo. Los avisos
+desaparecen en cuanto configuras el correo, incluso antes de que Waitron envíe los mensajes.
+
 Si usas **Dar por pagado** y el ticket no se puede imprimir ni enviar por correo, también recibes un
 aviso de entrega. Si la impresora está desactivada, el ticket queda en cola. El aviso desaparece
 cuando vuelves a activar la impresora.

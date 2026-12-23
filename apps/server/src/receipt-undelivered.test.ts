@@ -1,3 +1,4 @@
+import { readUndeliveredInvoices } from "./alert-sources.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -418,13 +419,16 @@ describe("a bill that closes", () => {
     expect(await alertsOf(venue, sale.id)).toEqual(["failed"]);
   });
 
-  it("waits for a switched-off receipt printer, and is not listed", async () => {
+  it("is listed while queued at a switched-off receipt printer", async () => {
     const sale = await closedBy(closings["a discount"]!, () => printerSwitched(false));
 
     expect(await deliveriesOf(sale.id)).toEqual([]);
     expect(await alertsOf(venue, sale.id)).toEqual([]);
     expect((await owedPass()).queued).toContain(sale.id);
     expect(await receiptsOf(sale.id)).toMatchObject([{ printerId, copy: false }]);
+    expect(await alertsOf(venue, sale.id)).toEqual(["failed"]);
+    await printerSwitched(true);
+    await jobPrinted((await receiptsOf(sale.id))[0]!.id);
     expect(await alertsOf(venue, sale.id)).toEqual([]);
   });
 
@@ -486,6 +490,32 @@ describe("a bill that closes", () => {
     await jobGaveUp((await receiptsOf(sale.id))[0]!.id);
 
     expect(await alertsOf(venue, sale.id)).toEqual([]);
+  });
+
+  it("lists two exhausted originals once after a day until an Orders copy prints", async () => {
+    const sale = await closedBy(closings["a discount"]!, () => Promise.resolve());
+    await owedPass();
+    await jobGaveUp((await receiptsOf(sale.id))[0]!.id);
+    const retry = await inTx(venue, (tx) =>
+      enqueuePrintJob(tx, printerId, new Uint8Array([27, 64]), null, {
+        saleId: sale.id,
+        receiptCopy: false,
+      }),
+    );
+    await jobGaveUp(retry.jobId);
+    const day = Date.parse(sale.issuedAt) + 86400000;
+    const listed = async (ms: number) =>
+      (
+        await inTx(venue, (tx) =>
+          readUndeliveredInvoices(tx, new Date(day + ms), { holdOn: () => null }),
+        )
+      ).filter((row) => row.sale.id === sale.id);
+    expect(await listed(0)).toEqual([]);
+    expect(await listed(1)).toMatchObject([
+      { sale: { number: sale.invoiceNumber }, found: { kind: "failed" } },
+    ]);
+    await jobPrinted(await copyFromOrders(sale));
+    expect(await listed(1)).toEqual([]);
   });
 
   it("is listed once when the till sends the same request again", async () => {

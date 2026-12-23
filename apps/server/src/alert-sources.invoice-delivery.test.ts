@@ -23,7 +23,12 @@ import {
   seedVenue,
   seedWorkingOrder,
 } from "@waitron/db/testing/seed.js";
-import { createPrinter, enqueuePrintJob, MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
+import {
+  createPrinter,
+  endMovedPrintJob,
+  enqueuePrintJob,
+  MAX_DELIVERY_ATTEMPTS,
+} from "@waitron/printing";
 import { seedVoid } from "@waitron/reporting/test/fixtures.js";
 import { saleId as brandSaleId } from "@waitron/shared";
 import { claimInvoiceReceipt } from "./invoice-print.js";
@@ -405,6 +410,50 @@ describe("invoiceDeliveryAlertSource", () => {
     expect(await alerts()).toEqual([]);
   });
 
+  it("lists a queued original only while email is unavailable and clears on delivery", async () => {
+    const v = await venue();
+    const sale = await invoice(v, false);
+    const mail = await attempt(v, sale.saleId, "email", "queued");
+    const read = (available: boolean) =>
+      withTransaction(suite.db, (tx) =>
+        invoiceDeliveryAlertSource({
+          testPages: createPageTestPages(() => LATER.getTime()),
+          invoiceEmailAvailable: async () => available,
+        }).read({ tx, now: LATER }),
+      );
+    expect(await read(true)).toEqual([]);
+    expect(await read(false)).toMatchObject([
+      {
+        key: `invoice_delivery.undelivered:${sale.saleId}`,
+        code: "invoice_delivery.failed",
+        params: { invoice: sale.number, receipt: true },
+      },
+    ]);
+    expect(await read(true)).toEqual([]);
+    await withTransaction(suite.db, async (tx) => {
+      await startInvoiceEmail(tx, mail.id);
+      await settleInvoiceEmail(tx, mail, 5, { status: "sent" }, REPORTED);
+    });
+    expect(await read(false)).toEqual([]);
+  });
+
+  it("keeps failed prints and lists blocked mail when mail settings cannot be read", async () => {
+    const v = await venue();
+    const print = await invoice(v);
+    const email = await invoice(v, false);
+    await attempt(v, print.saleId, "receipt", "failed");
+    await attempt(v, email.saleId, "email", "queued");
+    const rows = await withTransaction(suite.db, (tx) =>
+      invoiceDeliveryAlertSource({
+        testPages: createPageTestPages(() => LATER.getTime()),
+        invoiceEmailAvailable: () => Promise.reject(new Error("unreadable settings")),
+      }).read({ tx, now: LATER }),
+    );
+    expect(rows.map((row) => row.key).sort()).toEqual(
+      [email, print].map((sale) => `invoice_delivery.undelivered:${sale.saleId}`).sort(),
+    );
+  });
+
   it("clears once a later attempt is sent", async () => {
     const v = await venue();
     const sale = await invoice(v);
@@ -451,10 +500,14 @@ describe("invoiceDeliveryAlertSource", () => {
     expect(await alerts()).toEqual([]);
   });
 
-  it("raises nothing for a simplified invoice whose receipt failed", async () => {
+  it("raises nothing for a simplified invoice whose receipt failed during automatic retries", async () => {
     const v = await venue();
     const sale = await invoice(v, false);
-    await receiptJob(sale.saleId, { status: "failed", attempts: MAX_DELIVERY_ATTEMPTS });
+    await receiptJob(sale.saleId, {
+      status: "failed",
+      attempts: MAX_DELIVERY_ATTEMPTS,
+      claimedAt: START.toISOString(),
+    });
 
     expect(await alerts()).toEqual([]);
   });
@@ -664,15 +717,86 @@ describe("invoiceDeliveryAlertSource", () => {
       expect(await alerts()).toEqual([]);
     });
 
-    it("raises nothing for an ordinary receipt or full invoice waiting on a switched-off printer", async () => {
+    it("lists a receipt when its printer is deleted until printed elsewhere", async () => {
       const v = await venue();
-      const receipt = await receiptJob((await invoice(v, false)).saleId);
-      const untracked = await receiptJob((await invoice(v)).saleId);
-      const tracked = await attempt(v, (await invoice(v)).saleId, "receipt", "queued");
+      const sale = await invoice(v, false);
+      const printer = await printerOf(await receiptJob(sale.saleId));
+      await withTransaction(suite.db, (tx) => deletePrinter(tx, printer));
+      expect(await alerts()).toMatchObject([
+        {
+          key: `invoice_delivery.undelivered:${sale.saleId}`,
+          code: "invoice_delivery.failed",
+          params: { invoice: sale.number, receipt: true },
+        },
+      ]);
+      await receiptJob(sale.saleId, {
+        receiptCopy: true,
+        status: "done",
+        deliveredAt: REPORTED.toISOString(),
+      });
+      expect(await alerts()).toEqual([]);
+    });
+
+    it("waits for automatic retries at the new printer after a move", async () => {
+      const v = await venue();
+      const sale = await invoice(v, false);
+      const old = await receiptJob(sale.saleId);
+      await setPrinter(await printerOf(old), false);
+      expect(await withTransaction(suite.db, (tx) => endMovedPrintJob(tx, old))).toBe(true);
+      await receiptJob(sale.saleId, {
+        status: "failed",
+        attempts: MAX_DELIVERY_ATTEMPTS,
+        claimedAt: START.toISOString(),
+      });
+      expect(await alerts()).toEqual([]);
+    });
+
+    it("lists a receipt waiting between attempts only while its printer is off", async () => {
+      const v = await venue();
+      const sale = await invoice(v, false);
+      const printer = await printerOf(
+        await receiptJob(sale.saleId, {
+          status: "failed",
+          attempts: 1,
+          claimedAt: START.toISOString(),
+        }),
+      );
+      expect(await alerts()).toEqual([]);
+      await setPrinter(printer, false);
+      expect(await alerts()).toMatchObject([{ params: { invoice: sale.number } }]);
+      await setPrinter(printer, true);
+      expect(await alerts()).toEqual([]);
+    });
+
+    it("lists a receipt that could not be laid out before its first claim", async () => {
+      const v = await venue();
+      const sale = await invoice(v, false);
+      await receiptJob(sale.saleId, {
+        status: "failed",
+        attempts: MAX_DELIVERY_ATTEMPTS,
+        lastError: "receipt.out_of_date",
+      });
+      expect(await alerts()).toMatchObject([{ params: { invoice: sale.number } }]);
+    });
+
+    it("lists each ordinary receipt and full invoice waiting on a switched-off printer", async () => {
+      const v = await venue();
+      const sales = [await invoice(v, false), await invoice(v), await invoice(v)];
+      const receipt = await receiptJob(sales[0]!.saleId);
+      const untracked = await receiptJob(sales[1]!.saleId);
+      const tracked = await attempt(v, sales[2]!.saleId, "receipt", "queued");
       for (const job of [receipt, untracked, tracked.printJobId!])
         await setPrinter(await printerOf(job), false);
 
-      expect(await alerts()).toEqual([]);
+      const rows = await alerts();
+      expect(rows).toHaveLength(3);
+      for (const sale of sales)
+        expect(rows).toContainEqual(
+          expect.objectContaining({
+            key: `invoice_delivery.undelivered:${sale.saleId}`,
+            params: expect.objectContaining({ invoice: sale.number }),
+          }),
+        );
     });
   });
 
@@ -985,15 +1109,13 @@ describe("invoiceDeliveryAlertSource's database reads", () => {
   });
 
   it.each(["tracked", "untracked"] as const)(
-    "reads no more for an ordinary full invoice whose %s print waits on a switched-off printer than for none",
+    "reads no more for an ordinary full invoice whose %s print waits on an active printer than for none",
     async (print) => {
       const v = await venue();
       const none = await countedAlerts();
       const { saleId } = await invoice(v);
       if (print === "tracked") await attempt(v, saleId, "receipt", "queued");
       else await receiptJob(saleId);
-      await suite.db.update(printers).set({ active: false });
-
       expect(await countedAlerts()).toEqual(none);
     },
   );

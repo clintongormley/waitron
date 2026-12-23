@@ -416,6 +416,14 @@ a bill or receipt** on a till to print it. Each alert goes once its document
 is printed or emailed or, if it was waiting for a switched-off printer, once you switch that printer back on or move the
 print in Print queue.
 
+You also get an alert if a receipt still fails to print a day after issue, or if its printer
+is switched off or has been deleted.
+
+If email is no longer set up, you get an alert for each receipt or invoice waiting to go by
+email. Messages stay in the queue for up to seven days. Set email up again in
+[System → Email](email.md#set-up) before then. The alerts clear as soon as email is set up,
+even before Waitron sends the messages.
+
 If you use **Count as paid** and the receipt cannot print or go by email, you also get a delivery
 alert. If the printer is switched off, the receipt waits in the queue. The alert clears when you
 switch the printer back on.

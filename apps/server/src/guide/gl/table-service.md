@@ -479,9 +479,17 @@ nun punto de venda para imprimilo. Cada aviso desaparece cando o documento se im
 ou se envía por correo ou, se agardaba por unha impresora desactivada, cando volves activala ou o envías a outra desde a
 Cola de impresión.
 
+Tamén recibes un aviso se un día despois de emitir un tícket aínda non se pode imprimir ou se
+a súa impresora está desactivada ou se eliminou.
+
+Se o correo xa non está configurado, recibes un aviso por cada tícket ou factura que está na
+cola para enviarse por correo. As mensaxes agardan na cola ata sete días. Volve configurar
+o correo en [Sistema → Correo electrónico](email.md#set-up) antes de que remate ese prazo.
+Os avisos desaparecen en canto configuras o correo, mesmo antes de que Waitron envíe as mensaxes.
+
 Se escolles **Dar por pagado** e non se pode imprimir o tícket nin envialo por correo, tamén
-recibes un aviso de entrega. Se a impresora está apagada, o tícket queda na cola. O aviso
-desaparece cando a volves acender.
+recibes un aviso de entrega. Se a impresora está desactivada, o tícket queda na cola. O aviso
+desaparece cando volves activala.
 
 Para buscar unha conta anterior, escolle **Calquera data** ou un intervalo no selector de data
 **Apertura**. Abre **Filtros** para limitar os resultados por **Estado**, **Só con abono**,

@@ -51,6 +51,8 @@ import {
   previewCorrection,
   previewedSplit,
 } from "./testing/invoice-correction.js";
+import { invoiceDeliveryAlertSource } from "./alert-sources.js";
+import { MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
 import { offerProducts } from "./testing/zone-offers.js";
 import { markDelivered, setReceiptContact } from "./testing/full-invoice-give-back.js";
 import { alertsOf } from "./testing/undelivered-alerts.js";
@@ -1717,6 +1719,44 @@ describe("the corrective invoice's paper", () => {
     expect(papers(correction.correctiveSaleId)).toEqual([]);
     expect(await alertsOf(venue, correction.correctiveSaleId)).toEqual(["failed"]);
   });
+
+  it("lists an exhausted till correction until the reprint succeeds", () =>
+    printingReceipts(async () => {
+      const id = await opened(await sold(["10.00"]));
+      const { correctiveSaleId } = (
+        (await giveCash(id, cashBody())).json as {
+          correction: { correctiveSaleId: string };
+        }
+      ).correction;
+      const source = invoiceDeliveryAlertSource({ testPages: { holdOn: () => null } });
+      const readAlerts = async () =>
+        (await inTx(venue, (tx) => source.read({ tx, now: new Date() }))).filter(
+          (row) => row.key === `invoice_delivery.undelivered:${correctiveSaleId}`,
+        );
+      venue.db.run(sql`update print_jobs set status = 'failed', attempts = ${MAX_DELIVERY_ATTEMPTS},
+        claimed_at = ${new Date().toISOString()} where sale_id = ${correctiveSaleId}`);
+      const rows = await readAlerts();
+      expect(rows).toMatchObject([
+        {
+          code: "invoice_delivery.failed",
+          params: { invoice: numberOf(correctiveSaleId), receiptCorrection: true },
+        },
+      ]);
+      expect(rows[0]).not.toHaveProperty("screen");
+      expect(
+        await send(
+          venue.app,
+          venue.cookie,
+          "POST",
+          `/api/transactions/${correctiveSaleId}/reprint`,
+          {},
+        ),
+      ).toMatchObject({ status: 200 });
+      venue.db.run(
+        sql`update print_jobs set status = 'done' where sale_id = ${correctiveSaleId} and receipt_copy = 1`,
+      );
+      expect(await readAlerts()).toEqual([]);
+    }));
 
   it("reprints the corrective as a copy that opens no drawer", () =>
     printingReceipts(async () => {

@@ -31,6 +31,7 @@ import {
 import { listDevices } from "@waitron/layouts";
 import { isFencedStanding } from "@waitron/membership";
 import type { FiscalCertificateSeat } from "@waitron/fiscal";
+import { MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
 import type { AlertSource, OngoingAlert } from "@waitron/module";
 import {
   type CardProviderContribution,
@@ -54,8 +55,10 @@ import {
   leftUnpaid,
   listableDocument,
   neitherVoidedNorReissued,
-  noCompletedPrint,
+  noCompletedOriginal,
+  exhaustedReceipt,
 } from "./owed-receipts.js";
+import { emailTransportNow } from "./corrective-delivery.js";
 import { latestNextAttempt } from "./invoice-delivery.js";
 import { listedWithoutOrder } from "./orders-list.js";
 import { correctiveNames, type CorrectiveName } from "./corrective-to-zero.js";
@@ -552,10 +555,6 @@ export interface UndeliveredContext {
   testPages: Pick<PageTestPages, "holdOn">;
 }
 
-/**
- * Applies the same rules as the till's delivery status (`readInvoiceDeliveries`) about whether the
- * original is still owed, and says why.
- */
 export function undeliveredInvoice(
   status: InvoiceDeliveryStatus,
   now: Date,
@@ -625,36 +624,14 @@ async function readUndeliveredContext(
   };
 }
 
-const originalSent = alias(invoiceDeliveries, "undelivered_original_sent");
 const anyDelivery = alias(invoiceDeliveries, "undelivered_any_delivery");
-
-/** The `completed original` rule of `readInvoiceDeliveries` (and of `readOriginalReceiptPrint`,
- * whose receipt jobs are read with their printer), as a filter on `sales`, where a printed copy can
- * count too ({@link noCompletedPrint}). */
-function noCompletedOriginal(tx: Transaction) {
-  return and(
-    notExists(
-      tx
-        .select({ one: sql`1` })
-        .from(originalSent)
-        .where(
-          and(
-            eq(originalSent.saleId, sales.id),
-            eq(originalSent.designation, "original"),
-            eq(originalSent.status, "sent"),
-          ),
-        ),
-    ),
-    noCompletedPrint(tx),
-  );
-}
 
 /**
  * The sales whose current attempt could be one this source raises for, which
  * {@link readUndeliveredInvoices} decides, less the receipts {@link neitherVoidedNorReissued} excludes.
  */
-async function undeliveredCandidates(tx: Transaction) {
-  const warnWhileOff = or(
+async function undeliveredCandidates(tx: Transaction, now: Date, emailAvailable: boolean) {
+  const immediate = or(
     eq(sales.replacesOriginal, true),
     // Nobody at a till sees a dashboard sale's print fail.
     eq(sales.source, "dashboard"),
@@ -675,7 +652,7 @@ async function undeliveredCandidates(tx: Transaction) {
     workingOrderId: sales.workingOrderId,
     correctsSaleId: sales.correctsSaleId,
     creditsSaleId: sales.creditsSaleId,
-    warnWhileOff: warnWhileOff.mapWith(Boolean),
+    immediate: immediate.mapWith(Boolean),
     inOrders: or(isNotNull(sales.workingOrderId), listedWithoutOrder(sql`${sales}`))!.mapWith(
       Boolean,
     ),
@@ -695,8 +672,15 @@ async function undeliveredCandidates(tx: Transaction) {
         or(
           inArray(invoiceDeliveries.status, ["failed", "unknown"]),
           and(eq(invoiceDeliveries.status, "queued"), eq(invoiceDeliveries.medium, "a4")),
+          emailAvailable
+            ? undefined
+            : and(
+                eq(invoiceDeliveries.status, "queued"),
+                eq(invoiceDeliveries.medium, "email"),
+                eq(invoiceDeliveries.designation, "original"),
+              ),
           and(eq(invoiceDeliveries.status, "sending"), isNotNull(printJobs.printerHold)),
-          and(eq(invoiceDeliveries.status, "queued"), eq(printers.active, false), warnWhileOff),
+          and(eq(invoiceDeliveries.status, "queued"), eq(printers.active, false)),
         ),
         listableDocument(tx, sales.id),
         noCompletedOriginal(tx),
@@ -714,13 +698,21 @@ async function undeliveredCandidates(tx: Transaction) {
         isReceiptPrinter(),
         or(
           eq(printJobs.status, "failed"),
-          and(eq(printJobs.status, "queued"), eq(printers.active, false), warnWhileOff),
+          and(eq(printJobs.status, "queued"), eq(printers.active, false)),
         ),
         eq(printJobs.kind, "document"),
         eq(printJobs.receiptCopy, false),
         or(
           deliversAsFullInvoiceSql(),
-          and(or(leftUnpaid(tx, sales.id), warnWhileOff), neitherVoidedNorReissued(tx, sales.id)),
+          and(
+            or(
+              and(eq(printers.active, false), lt(printJobs.attempts, MAX_DELIVERY_ATTEMPTS)),
+              leftUnpaid(tx, sales.id),
+              immediate,
+              exhaustedReceipt(tx, now),
+            ),
+            neitherVoidedNorReissued(tx, sales.id),
+          ),
         ),
         notExists(
           tx
@@ -738,8 +730,9 @@ export async function readUndeliveredInvoices(
   tx: Transaction,
   now: Date,
   testPages: Pick<PageTestPages, "holdOn">,
+  emailAvailable = true,
 ) {
-  const candidates = await undeliveredCandidates(tx);
+  const candidates = await undeliveredCandidates(tx, now, emailAvailable);
   if (candidates.length === 0) return [];
   const ids = candidates.map((sale) => sale.id);
   const statuses = await readInvoiceDeliveriesFor(tx, ids, {
@@ -747,7 +740,10 @@ export async function readUndeliveredInvoices(
     includeSimplifiedEmail: true,
   });
   const context = await readUndeliveredContext(tx, ids, testPages);
-  const switchedOff = candidates.some((sale) => sale.warnWhileOff)
+  const switchedOff = candidates.some((sale) => {
+    const current = statuses.get(sale.id)?.current;
+    return sale.immediate || (current?.medium === "receipt" && current.status === "queued");
+  })
     ? await tx
         .select({ id: printers.id })
         .from(printers)
@@ -758,13 +754,15 @@ export async function readUndeliveredInvoices(
     const { current, originalPrinterId } = status;
     // No printer alert covers a switched-off printer.
     const waitsOnSwitchedOff =
-      sale.warnWhileOff &&
       current?.medium === "receipt" &&
       current.status === "queued" &&
       switchedOff.some((printer) => printer.id === originalPrinterId);
-    const found = waitsOnSwitchedOff
-      ? ({ kind: "failed", since: current.requestedAt } as const)
-      : undeliveredInvoice(status, now, context);
+    const blockedEmail =
+      !emailAvailable && current?.medium === "email" && current.status === "queued";
+    const found =
+      waitsOnSwitchedOff || blockedEmail
+        ? ({ kind: "failed", since: current.requestedAt } as const)
+        : undeliveredInvoice(status, now, context);
     if (found === null) return [];
     const attemptId = status.current?.id;
     const officePrinter = attemptId == null ? undefined : context.officePrinters.get(attemptId);
@@ -783,6 +781,7 @@ function correctiveVariant(full: boolean, name: CorrectiveName | undefined): str
 /** The alert names the invoice number, whether it is a receipt, and its Orders destination if it has
  * one or, for a corrective or a receipt's credit, which kind it is, without including customer details. */
 export function invoiceDeliveryAlertSource(deps: {
+  invoiceEmailAvailable?: (tx: Transaction) => Promise<boolean>;
   testPages: Pick<PageTestPages, "holdOn">;
 }): AlertSource {
   return {
@@ -790,7 +789,12 @@ export function invoiceDeliveryAlertSource(deps: {
     permission: "report.view",
     async read({ tx, now }): Promise<readonly OngoingAlert[]> {
       const alerts: OngoingAlert[] = [];
-      const undelivered = await readUndeliveredInvoices(tx, now, deps.testPages);
+      const undelivered = await readUndeliveredInvoices(
+        tx,
+        now,
+        deps.testPages,
+        deps.invoiceEmailAvailable === undefined || (await emailTransportNow(tx, deps)),
+      );
       const names = await correctiveNames(
         tx,
         undelivered.map(({ sale }) => sale.id),
