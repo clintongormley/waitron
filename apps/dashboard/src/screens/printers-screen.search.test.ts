@@ -527,7 +527,7 @@ it.each([
       expect(failed.bottom).toBeLessThanOrEqual(top);
       expect(refused.top).toBeGreaterThanOrEqual(top);
       expect(getComputedStyle(table()!.shadowRoot!.querySelector("tbody")!).opacity).toBe("1");
-    } else expect(failed.top).toBeGreaterThanOrEqual(refused.bottom);
+    } else expect(refused.top).toBeGreaterThanOrEqual(failed.bottom);
     expect(location.pathname).toBe("/printers/view/queue");
   },
 );
