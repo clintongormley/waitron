@@ -12,7 +12,7 @@ import { saleId as brandSaleId } from "@waitron/shared";
 import { payments } from "@waitron/payments";
 import { billRefundFields } from "./testing/bill-payment-fixture.js";
 import type { Transaction } from "@waitron/db";
-import { findInvoiceCustomers, findInvoiceCustomerSales } from "./invoice-customer-data.js";
+import { findInvoiceCustomers } from "./invoice-customer-data.js";
 import {
   provisionInvoiceCustomerVenue,
   type InvoiceCustomerVenue,
@@ -29,8 +29,12 @@ const suite = useVenueDb({
   },
 });
 
-function search(taxId: string, options?: Parameters<typeof findInvoiceCustomerSales>[2]) {
-  return suite.db.withWriteLock(() => findInvoiceCustomerSales(suite.db, taxId, options));
+function groups(text: string) {
+  return suite.db.withWriteLock(() => findInvoiceCustomers(suite.db, text));
+}
+
+async function search(text: string) {
+  return (await groups(text))!.flatMap((customer) => customer.sales);
 }
 
 async function issuedAt(saleId: string): Promise<string> {
@@ -45,21 +49,21 @@ async function ids(taxId: string): Promise<string[]> {
   return (await search(taxId)).map((sale) => sale.saleId);
 }
 
-describe("findInvoiceCustomerSales", () => {
-  it("finds Jordi's three invoices, oldest first, every field as stored", async () => {
+describe("findInvoiceCustomers", () => {
+  it("finds Jordi's three invoices, newest first, every field as stored", async () => {
     const { j1, j2, j3 } = fixture.sales;
     expect(await search("12345678Z")).toEqual([
       {
-        saleId: j1,
-        invoice: "FF/1",
+        saleId: j3,
+        invoice: "FF/6",
         code: "FF",
-        number: 1,
-        issuedAt: await issuedAt(j1),
-        name: "Jordi Puig",
+        number: 6,
+        issuedAt: await issuedAt(j3),
+        name: "Jordi Puig Electrician",
         taxId: "12345678Z",
         countryCode: "ES",
-        address: "12 Harbour Road, 46023 Valencia",
-        total: "48.35",
+        address: "3 Port Avenue, 46024 Valencia",
+        total: "23.95",
       },
       {
         saleId: j2,
@@ -74,16 +78,16 @@ describe("findInvoiceCustomerSales", () => {
         total: "112.40",
       },
       {
-        saleId: j3,
-        invoice: "FF/6",
+        saleId: j1,
+        invoice: "FF/1",
         code: "FF",
-        number: 6,
-        issuedAt: await issuedAt(j3),
-        name: "Jordi Puig Electrician",
+        number: 1,
+        issuedAt: await issuedAt(j1),
+        name: "Jordi Puig",
         taxId: "12345678Z",
         countryCode: "ES",
-        address: "3 Port Avenue, 46024 Valencia",
-        total: "23.95",
+        address: "12 Harbour Road, 46023 Valencia",
+        total: "48.35",
       },
     ]);
   });
@@ -94,9 +98,9 @@ describe("findInvoiceCustomerSales", () => {
     expect(await ids("E12345674")).toEqual([fixture.sales.c1]);
   });
 
-  it("matches no part of a number", async () => {
-    expect(await search("12345678")).toEqual([]);
-    expect(await search("2345678Z")).toEqual([]);
+  it("finds every invoice by either end of a number", async () => {
+    expect(await ids("12345678")).toEqual([fixture.sales.j3, fixture.sales.j2, fixture.sales.j1]);
+    expect(await ids("2345678Z")).toEqual([fixture.sales.j3, fixture.sales.j2, fixture.sales.j1]);
   });
 
   it("never returns the simplified sale, and finds nothing for a number nobody holds", async () => {
@@ -127,7 +131,7 @@ describe("findInvoiceCustomerSales", () => {
     expect(await ids("87654321X")).toEqual([raw]);
   });
 
-  it("takes the searched number as already normalised, and does not normalise it again", async () => {
+  it("strips one country prefix from a stored number and accepts one in the query", async () => {
     const [j1] = await suite.db.select().from(sales).where(eq(sales.id, fixture.sales.j1));
     const raw = randomUUID();
     await suite.db.withWriteLock(() =>
@@ -140,38 +144,38 @@ describe("findInvoiceCustomerSales", () => {
       }),
     );
     expect(await ids("ES55555555K")).toEqual([raw]);
-    expect(await search("ES12345678Z")).toEqual([]);
+    expect(await groups("ES55555555K")).toMatchObject([{ identity: { taxId: "ES55555555K" } }]);
+    expect(await ids("ES12345678Z")).toEqual([
+      fixture.sales.j3,
+      fixture.sales.j2,
+      fixture.sales.j1,
+    ]);
   });
 
-  describe("the statement", () => {
-    it("scans with no ORDER BY, then reads the matches by key in chunks", async () => {
-      const recorded = await suite.db.withWriteLock(async () => {
-        const { recording, statements } = recordingEveryStatement(suite.db);
-        const found = await findInvoiceCustomerSales(recording, "12345678Z", { chunk: 2 });
-        return { found: found.length, statements: statements.map((s) => s.sql) };
-      });
-      expect(recorded.found).toBe(3);
-      expect(recorded.statements).toHaveLength(3);
-      const [scan, ...lookups] = recorded.statements;
-      expect(scan!.toLowerCase()).toContain("from sales");
-      expect(scan!.toLowerCase()).not.toContain("order by");
-      expect(lookups.map(placeholders)).toEqual([2, 1]);
-    });
-
-    it("reads at most 500 ids a statement by default", async () => {
-      const recorded = await suite.db.withWriteLock(async () => {
-        const { recording, statements } = recordingEveryStatement(suite.db);
-        await findInvoiceCustomerSales(recording, "12345678Z");
-        return statements.map((s) => s.sql);
-      });
-      expect(recorded.slice(1).map(placeholders)).toEqual([3]);
+  it("loads more than 500 invoices for one customer with a bounded parameter count", async () => {
+    const [template] = await suite.db.select().from(sales).where(eq(sales.id, fixture.sales.j1));
+    const invoices = Array.from({ length: 501 }, (_, i) => ({
+      ...template!,
+      id: randomUUID(),
+      workingOrderId: null,
+      invoiceNumber: 940000 + i,
+      counterpartyLegalName: "Repeat visitor",
+      counterpartyTaxId: "98765432M",
+    }));
+    await suite.db.withWriteLock(async () => {
+      for (const invoice of invoices) await suite.db.insert(sales).values(invoice);
+      const { recording, statements } = recordingEveryStatement(suite.db);
+      const found = await findInvoiceCustomers(recording, "Repeat visitor");
+      expect(found).toHaveLength(1);
+      expect(found![0]!.sales.map((row) => row.saleId).sort()).toEqual(
+        invoices.map((row) => row.id).sort(),
+      );
+      const reads = statements.filter(({ sql }) => sql.includes("invoice_series"));
+      expect(reads.length).toBeGreaterThan(0);
+      for (const read of reads) expect(read.params.length).toBeLessThanOrEqual(500);
     });
   });
 });
-
-function placeholders(statement: string): number {
-  return (statement.match(/\?/g) ?? []).length;
-}
 
 interface CompiledStatement {
   sql: string;
@@ -184,7 +188,7 @@ interface DrizzleSession {
 
 /** `tx` with the SQL of every statement drizzle compiles on it recorded. */
 function recordingEveryStatement(tx: Transaction) {
-  const statements: { sql: string }[] = [];
+  const statements: CompiledStatement[] = [];
   const recording = new Proxy(tx, {
     get: (target, key, receiver) => {
       const value: unknown = Reflect.get(target, key, receiver);
@@ -194,7 +198,7 @@ function recordingEveryStatement(tx: Transaction) {
         get: (inner, innerKey, innerReceiver) =>
           innerKey === "prepareQuery"
             ? (query: CompiledStatement, ...rest: unknown[]) => {
-                statements.push({ sql: query.sql });
+                statements.push(query);
                 return inner.prepareQuery(query, ...rest);
               }
             : Reflect.get(inner, innerKey, innerReceiver),
@@ -236,8 +240,6 @@ describe("foreign identity matching", () => {
       });
       saved.push({ id, identity });
     }
-    const groups = (value: string) =>
-      suite.db.withWriteLock(() => findInvoiceCustomers(suite.db, value));
     const matches = await groups(" a B-0 9 ");
     expect(matches).toHaveLength(5);
     for (const { id, identity } of saved.filter(
@@ -251,7 +253,9 @@ describe("foreign identity matching", () => {
     expect(await groups("Ab-0")).toEqual(matches);
     const domestic = {
       identity: { taxId: "12345678Z" },
-      sales: (await search("12345678Z")).reverse(),
+      sales: [fixture.sales.j3, fixture.sales.j2, fixture.sales.j1].map((saleId) =>
+        expect.objectContaining({ saleId }),
+      ),
       receipts: expect.arrayContaining([expect.objectContaining({ email: "jordi@example.test" })]),
     };
     expect(await groups("es 12.345.678-z")).toEqual([domestic]);
@@ -264,18 +268,24 @@ describe("foreign identity matching", () => {
     });
 
     for (const { id, identity } of saved) {
-      const found = await search(identity.taxId, { ...identity, chunk: 1 });
-      expect(found.map((row) => row.saleId)).toEqual([id]);
-      expect(found[0]).toMatchObject({
-        ...identity,
-        countryCode: "ES",
-        address: " Saved, raw historical address ",
+      expect(await groups(identity.taxId)).toContainEqual({
+        identity,
+        sales: [
+          expect.objectContaining({
+            saleId: id,
+            ...identity,
+            countryCode: "ES",
+            address: " Saved, raw historical address ",
+          }),
+        ],
       });
     }
-    expect(await ids("12345678Z")).toEqual([fixture.sales.j1, fixture.sales.j2, fixture.sales.j3]);
-    expect(
-      await search("AB09", { identifierType: "passport", identifierCountryCode: "IE" }),
-    ).toEqual([]);
+    expect(await groups("AB09")).toEqual([
+      {
+        identity: identities[3],
+        sales: [expect.objectContaining({ saleId: saved[3]!.id })],
+      },
+    ]);
   });
 });
 
