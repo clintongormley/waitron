@@ -914,6 +914,7 @@ describe("the Box status read and free-space deletion on a real full disk", () =
     expect(await search.json()).toEqual({
       customers: [
         {
+          groupId: expect.any(String),
           taxId: "12345678Z",
           invoices: [
             {

@@ -111,8 +111,10 @@ export async function findInvoiceCustomers(tx: Transaction, input: string) {
   });
   const orders = await collectionMatches(tx, ids("collection"));
   const pending = await paymentMatches(tx, ids("payment"));
-  const payers = [...pending.values()].flatMap(({ email, saleId, payment }) =>
-    email && saleId === null ? [{ identity: { email }, sales: [], payments: [payment] }] : [],
+  const payers = [...pending].flatMap(([sourceId, { email, saleId, payment }]) =>
+    email && saleId === null
+      ? [{ sourceId, identity: { email }, sales: [], payments: [payment] }]
+      : [],
   );
   return [...invoices, ...recipients, ...orders, ...payers];
 }
@@ -185,6 +187,7 @@ async function collectionMatches(tx: Transaction, ids: string[]) {
   if (!ids.length) return [];
   const rows = await tx
     .select({
+      sourceId: collectionSchedule.orderId,
       name: collectionSchedule.name,
       email: collectionSchedule.email,
       wantedAt: collectionSchedule.wantedAt,
@@ -195,7 +198,8 @@ async function collectionMatches(tx: Transaction, ids: string[]) {
     .innerJoin(workingOrders, eq(workingOrders.id, collectionSchedule.orderId))
     .where(inArray(collectionSchedule.orderId, selectedIds(ids)))
     .orderBy(asc(workingOrders.orderNumber));
-  return rows.map(({ name, email, ...order }) => ({
+  return rows.map(({ sourceId, name, email, ...order }) => ({
+    sourceId,
     identity: { name, email },
     sales: [],
     orders: [order],

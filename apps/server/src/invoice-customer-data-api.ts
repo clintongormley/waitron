@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { recipientIdentifierResult } from "@waitron/country-packs";
 import type { RecipientIdentifier } from "@waitron/country-packs";
 import "./errors.js";
@@ -40,6 +41,10 @@ export interface InvoiceCustomerDataDeps {
 
 const SEARCH_PATH = "/management-api/invoice-customers/personal-data";
 const DOWNLOAD_PATH = "/management-api/invoice-customers/personal-data/export";
+
+function groupId(group: Awaited<ReturnType<typeof findInvoiceCustomers>>[number]) {
+  return createHash("sha256").update(JSON.stringify(group)).digest("hex");
+}
 
 function queriedIdentifier(c: Context): RecipientIdentifier {
   const query = new URL(c.req.url).searchParams;
@@ -107,6 +112,7 @@ export function mountInvoiceCustomerDataApi(
         if (groups.length > 50) return { state: "too_many" };
         return {
           customers: groups.map((group) => ({
+            groupId: groupId(group),
             ...group.identity,
             ...("payments" in group ? { payments: group.payments } : {}),
             ...("orders" in group ? { orders: group.orders } : {}),
