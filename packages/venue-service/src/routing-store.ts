@@ -1007,7 +1007,7 @@ export async function routingAt(
   };
   return {
     at,
-    async lastOrdersFor(departmentId) {
+    async lastOrdersFor(departmentId, zoneId) {
       if (moment === null) return undefined;
       activeDepartments ??= new Set(
         (
@@ -1018,12 +1018,17 @@ export async function routingAt(
         ).map(({ id }) => id),
       );
       if (!activeDepartments.has(departmentId)) return undefined;
-      if (!lastOrders.has(departmentId))
-        lastOrders.set(
-          departmentId,
-          (await resolveDepartmentService(tx, departmentId, at, { clock })).lastOrders,
-        );
-      return lastOrders.get(departmentId);
+      const key = `${departmentId}:${zoneId ?? ""}`;
+      if (!lastOrders.has(key)) {
+        const context = zoneId === undefined ? undefined : await resolveZoneContext(tx, zoneId);
+        const zone =
+          context?.departmentId === departmentId
+            ? { zoneId: context.zoneId, counter: context.serviceMode !== "table_tab" }
+            : undefined;
+        const service = await resolveDepartmentService(tx, departmentId, at, { clock, zone });
+        lastOrders.set(key, service.lastOrders);
+      }
+      return lastOrders.get(key);
     },
     async productsSoldIn(menuIds) {
       const sold = new Set<string>();
