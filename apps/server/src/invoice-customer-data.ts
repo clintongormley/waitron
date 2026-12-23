@@ -14,6 +14,7 @@ import type { Database, Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { jsonFile, type PersonalDataFile } from "@waitron/module";
 import { centsToDecimal, isValidEmail, saleId as brandSaleId } from "@waitron/shared";
+import { ALL_MODULES } from "./modules.js";
 import { rowAttempt } from "./invoice-delivery-status.js";
 import { readInvoiceDocument } from "./invoice-document.js";
 import { renderInvoicePdf } from "./invoice-pdf.js";
@@ -143,7 +144,7 @@ function customerQuery(text: string) {
   const compact = text.replace(/\s/gu, "");
   const taxId = invoiceTaxIdForSearch(compact);
   const terms = [literal(text)];
-  if (compact !== text) terms.push("document:" + literal(compact));
+  if (compact !== text) terms.push("{document phone}:" + literal(compact));
   if (taxId && taxId !== compact) terms.push("tax:" + literal(taxId));
   const words = text.split(/\s+/u);
   const fragments = words.filter((word) => [...word].length >= 3);
@@ -234,7 +235,20 @@ export async function customerPage(tx: Transaction, input: string, page = 0) {
   const requested = new Map(
     hits.map((hit) => [JSON.stringify([hit.saleId, hit.recipient]), hit.requestedAt]),
   );
+  const bookingIds = ids("booking");
+  // Turning off Bookings does not remove a guest's retained data.
+  const readBookings = ALL_MODULES.find((module) => module.customerBookings)?.customerBookings;
+  const visits = bookingIds.length && readBookings ? await readBookings(tx, bookingIds) : [];
   const customers = [
+    ...visits.map(({ id, contactName, contactPhone, ...visit }) => ({
+      at: visit.bookingDate + "T" + visit.bookingTime,
+      group: {
+        sourceId: id,
+        identity: { name: contactName, phone: contactPhone },
+        sales: [],
+        bookings: [visit],
+      },
+    })),
     ...invoices.map((group) => ({ group, at: group.sales[0]!.issuedAt })),
     ...[...separate].map((group) => ({
       group,

@@ -166,6 +166,16 @@ export interface WaitingBookingPayment {
   bookingDate: string;
 }
 
+export interface CustomerBooking {
+  id: string;
+  contactName: string;
+  contactPhone: string | null;
+  bookingDate: string;
+  bookingTime: string;
+  partySize: number;
+  status: "booked" | "seated" | "completed" | "no_show" | "cancelled";
+}
+
 export interface BookingPayments {
   /**
    * The payments of bookings dated the venue's day at `now` or the day before that are booked or

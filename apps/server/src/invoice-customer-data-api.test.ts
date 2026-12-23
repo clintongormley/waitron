@@ -1,3 +1,4 @@
+import { bookings } from "@waitron/bookings";
 import { buildCustomerSearch } from "./customer-search-index.js";
 import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { Hono } from "hono";
@@ -1005,4 +1006,41 @@ it("cuts pages by index row and keeps linked invoices and receipt attempts toget
     { receipts: [{ saleId: "boundary-1" }] },
     { invoices: { 0: { saleId: "boundary-52" } } },
   ]);
+});
+
+it("finds a retained booking by name or spaced phone and exports only that booking", async () => {
+  const { db } = suite;
+  const visit = {
+    bookingDate: "2020-05-04",
+    bookingTime: "21:30",
+    partySize: 3,
+    status: "completed" as const,
+  };
+  const contact = { contactName: "Morgan Reed", contactPhone: "600 111 222" };
+  await db.insert(bookings).values({
+    ...visit,
+    ...contact,
+    id: "guest-visit",
+    createdBy: fixture.venue.operatorId,
+    notes: "Private",
+  });
+  const expected = {
+    name: contact.contactName,
+    phone: contact.contactPhone,
+    bookings: [visit],
+    invoices: [],
+  };
+  const text = "600 111";
+  const result = (await (await lookup(text)).json()) as { customers: { groupId: string }[] };
+  expect.soft(result.customers).toEqual([{ ...expected, groupId: expect.any(String) }]);
+  expect(await (await lookup("morgan")).json()).toEqual({
+    customers: [{ ...expected, groupId: expect.any(String) }],
+  });
+  const request = { text, groupId: result.customers[0]!.groupId };
+  const zip = await postDownload(request);
+  expect(zip.status).toBe(200);
+  const files = unzipSync(new Uint8Array(await zip.arrayBuffer()));
+  expect(JSON.parse(strFromU8(files["customer.json"]!))).toEqual(expected);
+  await db.update(bookings).set({ contactPhone: null }).where(eq(bookings.id, "guest-visit"));
+  expect((await postDownload(request)).status).toBe(404);
 });

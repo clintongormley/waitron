@@ -62,6 +62,7 @@ function details(
 ) {
   return {
     ...group.identity,
+    ...("bookings" in group ? { bookings: group.bookings } : {}),
     ...("payments" in group ? { payments: group.payments } : {}),
     ...("orders" in group ? { orders: group.orders } : {}),
     ...("receipts" in group
@@ -175,11 +176,7 @@ export function mountInvoiceCustomerDataApi(
       });
       const { identity, sales } = first.group;
       const customer =
-        "email" in identity
-          ? "name" in identity
-            ? identity.name
-            : identity.email
-          : sales[0]!.name;
+        "name" in identity ? identity.name : "email" in identity ? identity.email : sales[0]!.name;
       await nextTurn();
       const built =
         "taxId" in identity
@@ -196,7 +193,7 @@ export function mountInvoiceCustomerDataApi(
               [...sales].reverse(),
             )
           : { files: [], anyTaxRecord: false, anyEmail: false };
-      const extra = "email" in identity || "receipts" in first.group;
+      const extra = "bookings" in first.group || "email" in identity || "receipts" in first.group;
       const files = extra
         ? [
             jsonFile("customer.json", {

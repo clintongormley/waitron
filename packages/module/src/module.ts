@@ -65,7 +65,7 @@ import type { StaffNoticeSource } from "./staff-notices.js";
 import type { BookingTableOffLayout, FloorAnnotator } from "./floor-annotations.js";
 import type { TableRemoval } from "./table-removal.js";
 import type { LastOrderService, MakerOutcome } from "./last-orders-types.js";
-import type { BookingAdvanceServices, BookingPayments } from "./booking-seats.js";
+import type { BookingAdvanceServices, BookingPayments, CustomerBooking } from "./booking-seats.js";
 import "./errors.js";
 
 export type {
@@ -1335,6 +1335,7 @@ export interface WaitronModule {
     shiftIds: readonly string[],
   ) => Promise<Map<string, string>>;
   readonly floorAnnotations?: FloorAnnotator;
+  readonly customerBookings?: (tx: Transaction, ids: string[]) => Promise<CustomerBooking[]>;
   readonly bookingPayments?: BookingPayments;
   readonly tableRemoval?: TableRemoval;
   readonly venueService?: VenueServiceContribution;
