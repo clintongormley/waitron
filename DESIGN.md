@@ -1236,7 +1236,7 @@ file alone is in `docs/superpowers/specs/`.
 ### Nothing here
 
 - **Use:** `emptyReadMessage` (`packages/ui/src/empty-read-message.ts`); `wt-data-table`'s `emptyMessage`. One muted sentence, body size, centred in the list's own frame with room above and below. No icon, and no Add button when the page already shows one. On Periods, "No periods" is left out while the periods' own read is failing, and "Nowhere yet" and "No hours yet." while the seasons and special days read is failing; a "Set hours" link already there stays. On the Adjustment report the first empty sentence is centred in a card under the All adjustments heading, above its zero totals; the second has its own card under By reason (#6373, lane P's reads 1 and 2, not an owner decision). The Rota's open-slots menu ("No open slots this day."), slot picker ("Nobody holds this staff role.", with the Everyone link kept under it) and Publish window ("No labour warnings.", only after the warnings loaded with none) use it, centred in the menu or window (lane P's reads 1 and 2, 18 Dec 2026, #6415; not an owner decision).
-- **Exception:** a section of the Counter's list with nothing in it has no sentence: on a till its column keeps its heading and stays blank; on a phone it is not shown. A Counter order with no dishes has no sentence either. On Hours and To approve, a request section with nothing in it is left out, heading and all. On Handover intervals, Payment differences is left out, heading and all, when there are none (A2270, #6891; not an owner decision).
+- **Exception:** a section of the Counter's list with nothing in it has no sentence: on a till its column keeps its heading and stays blank; on a phone it is not shown. A Counter order with no dishes has no sentence either, except on a phone when there is no menu to order from (Menu sheet and period dropdown). On Hours and To approve, a request section with nothing in it is left out, heading and all. On Handover intervals, Payment differences is left out, heading and all, when there are none (A2270, #6891; not an owner decision).
 - **Owner decision:** 2 Dec 2026, one-of-each spec, Round 2 decision 3; the exception, 9 Dec 2026, A1988 board `c1` (`docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md` §3, §4.1). Periods' words left out, lane P, 16 Dec 2026, #6252, not an owner decision. Hours' and To approve's empty request sections left out, the watcher, 17 Dec 2026, 20:50, #6383, not an owner decision.
 
 ### List rows
@@ -1727,6 +1727,11 @@ file alone is in `docs/superpowers/specs/`.
 - **Buttons on the box's plain pages:** at most one teal button on a page. On a failed-start page it is "Retry a normal boot", unless the page has another main action, such as Continue on Start again; then Retry is outlined. An action that throws data away or puts the venue's files aside is red, and does not count as the main action. A password form that offers a safe choice (Stop, Keep it stopped) puts it first and the action last, 12 px apart, so Enter in the password field sends the safe choice. Drawn by `BOX_BUTTON_STYLE` and `BOX_FORM_STYLE` (`apps/server/src/guide-pages.ts`). On a Demo or Preparation box's failed-start page, Reset this box is a red button alone under Retry. Pressing it opens the reset warning in place, never as a window: its heading, the two warning lines, then the field with its label above it, 'Type “reset” to confirm \*' (the word in the page's language, «restablecer» in Spanish), as wide as the page's other fields, then Stop and a red Reset this box together at the start of the row, 12 px apart. Stop has focus, and Enter in the field chooses Stop. A refusal is the red line between the field and the two buttons, and the typed word stays (`wt-reset-confirmation`, `packages/ui/src/components/wt-reset-confirmation.ts`; A2121, #6621, lane P's read, not an owner decision).
 - **Owner decision:** 2 Dec 2026, `docs/superpowers/specs/2026-12-02-one-drag-look-design.md`; one-of-each spec, Round 13; teal Retry, the same day's drawing (`pB-recovery-*`). The other button rules: lane P's read and the watcher, 15 Dec 2026 23:32 and 23:37, not an owner decision (A2074, #6160).
 
+### Join or recover (setup)
+
+- **Use:** `apps/setup/src/screens/role-screen.ts`. Three `wt-choice-row`s in this order: Restore from my backup location, Restore from backup, Add a mirror node. No paragraph above them. Each has one short line, kept because it prevents a wrong choice: which copy the first two restore, and that a mirror node needs a main box that still works. Back goes to Set up this box.
+- **Decision:** the live backup first, from the owner's "i would expect them to use the live backup first", 23 Dec 2026 13:57. The order of the rows is the watcher's from that answer, and the short lines are lane P's read; neither is an owner decision (A2309, #6960).
+
 ### Setup's restore pages: Review and the confirmations
 
 - **Use:** on all three pages before (backup file, backup location, Waitron Cloud), "Review backup" («Revisar copia») is the filled button of the foot row, with Back at the left, and it opens the check page in place of this one (next entry). The page has no confirmation tick and no "Before you restore". A refusal of a field is that field's own error; any other is the red line above the buttons. On the Waitron Cloud page the copies are listed in the same rows as the backup files (`backupChoiceStyles`, `apps/setup/src/form-styles.ts`), and the choice is locked after Review. The backup location page leaves out its first sentence, which asks for the details, while a backup file filled it in.
@@ -1740,8 +1745,8 @@ file alone is in `docs/superpowers/specs/`.
 - **A press with a tick missing** brings that tick and the error under it into view above the button row.
 - **After a refusal:** the page comes back with the reason, and the ticks are kept only for the same backup. For another backup the ticks are empty and the line says "The backup file changed after you reviewed it.", whatever the refusal was. When the box asks for another master key, the empty field shows its sentence in red, takes the cursor, and Restore backup is grey until it is filled. When the replacement box is not confirmed off, the page opens at that question, with the focus on its heading and the block clear of the buttons. Otherwise it opens on the title, or on the old-box question when that is what came back. A location or Cloud copy comes back here only for the old box, the replacement box, the invoice numbers or, on a location, another master key. Every other refusal goes to that source's first page, with its words above the buttons or under its field. A changed copy says "The backup changed after you reviewed it." («La copia ha cambiado después de revisarla.») there. Cloud asks for one master key, so a refused key is marked under that field, with "1 field is not valid." above the buttons: "Wrong master key." when the box can tell the typed key is not the backup's (adding "The expected key is dated …" when the backup names it), and "The master key was not accepted." only when it cannot (A1879, #6337).
 - **Waiting:** "Getting ready to restore", why it waits, the countdown, "Keep this page open.", the facts without the missing-sales lines or the Live backup row, and Cancel alone at the left. The restore starts by itself; Cancel goes back with the ticks kept.
-- **Cannot restore:** "This box cannot restore this backup", the facts without the Live backup row, the reason as the red line, and one filled button, "Choose another backup"; for Waitron Cloud the button is "Back to backup file", because the copy is fixed at Review (the plan, not an owner decision).
-- **Owner decision:** drawings `before-file-*`, `a-check-*`, `a-more-open-*`, `a-ticked-*`, `a-not-ticked-*`, `a-other-key-*`, `a-waiting-*` and `cannot-restore-*`, 13 Dec 2026 22:32; the built pages, 16 Dec 2026 09:34, "Yes, land it" (#6141); the grey button, "Required", 13 Dec 2026. Where the page opens after a refusal, and the file-changed line: lane P's reads of 15 Dec 2026, not an owner decision. The bold sentence with its time and the second line: 23 Dec 2026 11:58, "Land both when green (Recommended)" (A2309, #6912). A newer live backup: the words, and sending the storage keys only while the warning shows, 13 Dec 2026 16:09; drawings `a-live-newer-*`, 13 Dec 2026 22:32, "Build it (Recommended)"; the built page, 23 Dec 2026 11:58, "Land both when green (Recommended)"; the 2 minutes, the watcher, 23 Dec 2026 09:35, and the filled-in location page without its first sentence, lane P's read, 23 Dec 2026, not owner decisions (A2309, #6924).
+- **Cannot restore:** "This box cannot restore this backup", the facts without the Live backup row, the reason as the red line, and one filled button, "Choose another backup". For a file and for a backup location it opens Join or recover, with nothing kept of what was chosen or typed. For Waitron Cloud the button is "Back to backup file", because the copy is fixed at Review (the plan, not an owner decision).
+- **Owner decision:** drawings `before-file-*`, `a-check-*`, `a-more-open-*`, `a-ticked-*`, `a-not-ticked-*`, `a-other-key-*`, `a-waiting-*` and `cannot-restore-*`, 13 Dec 2026 22:32; the built pages, 16 Dec 2026 09:34, "Yes, land it" (#6141); the grey button, "Required", 13 Dec 2026. Where the page opens after a refusal, and the file-changed line: lane P's reads of 15 Dec 2026, not an owner decision. The bold sentence with its time and the second line: 23 Dec 2026 11:58, "Land both when green (Recommended)" (A2309, #6912). A newer live backup: the words, and sending the storage keys only while the warning shows, 13 Dec 2026 16:09; drawings `a-live-newer-*`, 13 Dec 2026 22:32, "Build it (Recommended)"; the built page, 23 Dec 2026 11:58, "Land both when green (Recommended)"; the 2 minutes, the watcher, 23 Dec 2026 09:35, and the filled-in location page without its first sentence, lane P's read, 23 Dec 2026, not owner decisions (A2309, #6924). Choose another backup opening Join or recover, with no live backup on that page: the owner, 23 Dec 2026 13:57, "perhaps we just send them back to the same screen where they can select live backup or from a list of older backups", then "Yes, land it when green (Recommended)" (A2309, #6960).
 
 ### The finish page after a restore (setup)
 
@@ -1883,6 +1888,23 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   `~/waitron-campaign-c/a1624-2-shots/round3/`. Spec: `2026-11-27-till-menu-period-dropdown-design.md`
   §4. Approved 27 Nov; veil 30 Nov. Set aside:
   `period-line-light.png`, `-dark.png`.
+  **When there is no menu to order from** (A2302, #6957): one `emptyReadMessage` sentence under the
+  menu box, at the Counter and at a table. On a phone's Counter it also shows in a new order with no
+  dishes; on a wide till the Counter's order column stays blank. It reads "Dining room: closed,
+  opens at 20:00." («Comedor: cerrado, abre a las 20:00.»), or "Dining room: closed." («Comedor:
+  cerrado.») after the business day's last service or on a day off; the closed zone's own sentence,
+  with no time ("Terrace is closed.", «Terraza está cerrada.»); "No menu is published." («No hay
+  ninguna carta publicada.»), which comes before the others; "No menu for this zone." («No hay carta
+  para esta zona.»); or, while a period runs but nothing can be ordered, "Nothing can be ordered
+  now." («Ahora no se puede pedir nada.»). Under a closed department or zone, a person with a
+  Dashboard sign-in who may change the hours has an outlined **Opening hours** («Horario de
+  apertura») button; under the no-menu-published sentence, one who may manage menus has **Menus**
+  («Cartas»). Each is the shared button at its normal height, with bold ink words, ends in the muted
+  new-tab icon and opens the Dashboard in a new tab. This is the one place the next opening shows
+  outside the open dropdown. A stopped station is unchanged: its line under the search box, and
+  faded tiles with the clock in the top left corner that can still be tapped. Owner, 23 Dec 2026
+  11:56, "yes build it", to `proposal-3.png`. "No menu is published." without "yet": the watcher, 23
+  Dec 2026 14:07, not an owner decision.
 - **Till menu, an open category and Home (table and Counter, A2115, #6465):**
   `mockups/2026-12-16-order-first/` `o2` frame 4 (an open category) and `o3` frame 9 (Home). Spec:
   `2026-12-16-a2084-order-first-and-till-bar-design.md` §5.2. Decided 16 Dec 2026 in the owner's
@@ -2387,8 +2409,9 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     Tables in the till's bar, #6636): the title
     is "New order" until the order has a number, ⋮ at the right, and nothing else above the
     dishes but the table's "New order" heading: no service, printer, dining or empty-basket line.
-    The heading sits directly above the unsent dishes, after any sent ones, and is not drawn when
-    there are none (`c2` frame 3, `c6` frame 11; the watcher, 15 Dec 2026 13:19); a later round
+    On a phone, a new order with no dishes and no menu to order from shows the reason (Menu sheet
+    and period dropdown). The heading sits directly above the unsent dishes, after any sent ones,
+    and is not drawn when there are none (`c2` frame 3, `c6` frame 11; the watcher, 15 Dec 2026 13:19); a later round
     keeps its own "Not sent" heading. An unsent dish has the table's grip and opens the table's
     dish sheet; with no courses, the bin is the only place to drop it. Custom items, set menus and
     sent dishes keep their own controls for now (the watcher, 15 Dec 2026 01:47). Built in #6138,
@@ -3150,6 +3173,8 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   rows (#6259). `a-live-newer-*` and `location-from-file-*` are built in #6924; the two lines about
   missing sales win over the single line they draw, and on `a-live-newer-old-box-*` the old box's
   sentence stands under its heading.
+- **Setup's Join or recover:** `~/waitron-campaign-c/receipts/a2309/built-4/`, `role-*`, as built in
+  #6960. Lane P's read, 23 Dec 2026, not an owner decision.
 - **Setup's restore check page, the lines under the date, and the finish page after a restore:**
   `~/waitron-campaign-c/receipts/a2309/built/`, `check-*` and `done-*`. Owner, 23 Dec 2026 11:58, on
   `check-en-390-light` and `done-open-en-390-light`; built in #6912. They win over `a-check-*` for
