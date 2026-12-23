@@ -47,11 +47,11 @@ files:
 
 Run changed suites including `append-only-triggers` and `alert-codes`, plus `classification-complete`, `schema-conformance`, `schema-constraints`, `append-only-migration-sets`, `composition`, `behavioural-triggers`, `starting-migrations`, `guide-content`, `errors-reachable`, `product-file-size` and unchanged `write-path.e2e` and `inmutabilidad`. Lane P checks English/Spanish at 390/1440px in both themes. Owner lands.
 
-Handwritten additions below exclude **95–125 generated lines** (batch table precedent, `git show --numstat 524fffc938`, 88) and roughly 400 product and 400 test deletions.
+Measured on 23 December against b4c8538d33. The additions below exclude 108 generated lines and documentation. The branch removes 590 product lines, 451 test lines, two test support lines and four generated lines.
 
 Land-check:
-product: 360-510
-tests: 310-470
+product: 697-697
+tests: 699-699
 files:
 - packages/db/src/schema/handover/payment-differences.ts
 - packages/db/src/schema/handover/index.ts

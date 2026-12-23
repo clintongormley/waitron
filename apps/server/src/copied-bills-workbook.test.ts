@@ -1,11 +1,10 @@
 import { unzipSync } from "fflate";
-import { sheetNamed } from "./testing/xlsx-rows.js";
 import { expect, it } from "vitest";
 import { decimal } from "@waitron/shared";
 import type { CopiedBillRow } from "./copied-bills-report.js";
 import { renderCopiedBillsWorkbook } from "./copied-bills-workbook.js";
 import { COPIED_BILLS_REPORT_WORDS } from "./i18n/copied-bills-report.js";
-import { row, worksheetRows, worksheetText } from "./testing/xlsx-rows.js";
+import { row, sheetNamed, worksheetRows, worksheetText } from "./testing/xlsx-rows.js";
 
 const base: CopiedBillRow = {
   billId: "b",

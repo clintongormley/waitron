@@ -934,7 +934,11 @@ it.each(["node", "series", "sif"])(
   },
 );
 
-it("inserts an earlier sale's settlement before its later corrective sale", async () => {
+it("inserts an earlier sale's settlement before its later corrective sale", () =>
+  earlierSettlement(false));
+it("keeps a settlement before a credit on an emergency return", () => earlierSettlement(true));
+
+async function earlierSettlement(emergency: boolean) {
   const node = await seedNode(suite.db, "Source");
   await copyBase();
   const parent = await appendOriginal(node, "Source", 1);
@@ -970,11 +974,27 @@ it("inserts an earlier sale's settlement before its later corrective sale", asyn
   const returned = await withTransaction(suite.db, (tx) => readReturnedOriginals(tx, node.nodeId));
   returned.sales.sort((a, b) => (a.id === correctionId ? -1 : b.id === correctionId ? 1 : 0));
 
+  const differences: unknown[] = [];
   expect(
     await withTransaction(receiver.db, (tx) =>
-      receiveReturnedOriginals(tx, node.nodeId, returned, new Date("2026-07-20T17:22:00.000Z")),
+      receiveReturnedOriginals(
+        tx,
+        node.nodeId,
+        returned,
+        new Date("2026-07-20T17:22:00.000Z"),
+        emergency
+          ? {
+              own: {
+                recordDifference: async (row) => {
+                  differences.push(row);
+                },
+              },
+            }
+          : undefined,
+      ),
     ),
   ).toEqual({ complete: true });
+  if (emergency) expect(differences).toEqual([]);
   expect(receiver.db.all<ReturnRow>(sql`select * from sale_settlements`)).toEqual(
     returned.settlements,
   );
@@ -982,7 +1002,7 @@ it("inserts an earlier sale's settlement before its later corrective sale", asyn
   expect(
     receiver.db.all<{ total: number }>(sql`select total from sales where id = ${correctionId}`),
   ).toEqual([{ total: -100 }]);
-});
+}
 
 async function billPayment(db: Database, id: string) {
   const order = await seedWorkingOrder(db);
@@ -3077,16 +3097,49 @@ it("reports a repeated cash refund only when both boxes requested a drawer openi
       expect(receiver.db.all(sql`select id from refunds`)).toEqual([{ id: "retry" }]);
     }
   }
-  await receiver.db
-    .insert(refunds)
-    .values({
-      ...refund,
-      id: "failed",
-      submissionId: "other",
-      state: "failed",
-      completedAt: null,
-      failedAt: later,
-    });
+  await suite.db.insert(tenders).values({
+    id: "card",
+    saleId: source.saleId,
+    method: "card",
+    amount: 100,
+    tipAmount: 0,
+    settledAt: later,
+  });
+  await suite.db.insert(refunds).values({
+    ...refund,
+    id: "pending",
+    submissionId: "pending",
+    method: "card",
+    tenderId: "card",
+    provider: "recorded-provider",
+    providerPaymentRef: "charge",
+    appliedAmount: 100,
+    tipAmount: 0,
+    keptTipAmount: 0,
+    state: "pending",
+    completedAt: null,
+  });
+  const pending = await read();
+  pending.refunds.find((row) => row.id === "kept")!.drawer_opened_at = refund.createdAt;
+  const reported: unknown[] = [];
+  await withTransaction(receiver.db, (tx) =>
+    receiveReturnedOriginals(tx, source.nodeId, pending, new Date(later), {
+      own: {
+        recordDifference: async (row) => {
+          reported.push(row);
+        },
+      },
+    }),
+  );
+  expect(reported).toMatchObject([{ differenceKey: "refund:kept" }]);
+  await receiver.db.insert(refunds).values({
+    ...refund,
+    id: "failed",
+    submissionId: "other",
+    state: "failed",
+    completedAt: null,
+    failedAt: later,
+  });
   const differences: unknown[] = [];
   expect(
     await withTransaction(receiver.db, (tx) =>
@@ -3157,7 +3210,7 @@ it.each(["failed", "completed"] as const)(
 );
 
 it("imports a compatible refund on a shared tender beside a rejected payment group", async () => {
-  const { source, refund, read, send } = await keptReturn(1000, "cash");
+  const { source, refund, read, send } = await keptReturn(1000);
   expect(await send(await read())).toEqual({ complete: true });
   for (const [db, amount] of [
     [suite.db, 200],
@@ -3176,6 +3229,9 @@ it("imports a compatible refund on a shared tender beside a rejected payment gro
   await receiver.db.insert(refunds).values({
     ...refund,
     id: "local",
+    method: "cash",
+    provider: null,
+    providerPaymentRef: null,
     submissionId: "local",
     tenderId: "extra",
     appliedAmount: 100,
