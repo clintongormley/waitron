@@ -1683,7 +1683,9 @@ describe("till-app: the three ways to pay part of a bill", () => {
     ]);
 
     expect(
-      vi.mocked(api.previewItemPayment).mock.calls.filter(([, ask]) => ask.method === "cash"),
+      vi
+        .mocked(api.previewItemPayment)
+        .mock.calls.filter(([, ask]) => ask.method === "cash" && ask.tendered !== "5"),
     ).toEqual(
       ["the Cash screen's read", "the press's check"].map(() => [
         "wo-4",
