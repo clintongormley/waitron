@@ -1,3 +1,4 @@
+import { buildCustomerSearch } from "./customer-search-index.js";
 import { createProblemReportStore } from "./problem-report-store.js";
 import type { MiddlewareHandler } from "hono";
 import { attachRequestReceiveLimits } from "./request-receive-limits.js";
@@ -3371,9 +3372,20 @@ async function bootServer(
     },
     log,
   );
+  let searchState: "preparing" | "ready" | "failed" = "preparing";
+  void buildCustomerSearch(db).then(
+    () => {
+      searchState = "ready";
+    },
+    (error: unknown) => {
+      searchState = "failed";
+      log("error", "customer_search.build_failed", { errorCode: codeOf(error) });
+    },
+  );
   mountInvoiceCustomerDataApi(
     app,
     {
+      searchState: () => searchState,
       db,
       backend: nodeBackend,
       tradingContext,

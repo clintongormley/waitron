@@ -27,6 +27,7 @@ import type { TradingContext } from "./trading-context.js";
 
 export interface InvoiceCustomerDataDeps {
   db: Database;
+  searchState: () => "preparing" | "ready" | "failed";
   backend: FiscalBackend;
   tradingContext: TradingContext;
   venueLocale: string;
@@ -92,8 +93,15 @@ export function mountInvoiceCustomerDataApi(
         await authorize(token);
         if (new URL(c.req.url).search)
           throw new AppError("management.request_invalid", { field: "query" });
-        if (typeof input !== "string" || !input.trim() || input.includes("@"))
+        if (
+          typeof input !== "string" ||
+          [...input.replace(/\s/gu, "")].length < 3 ||
+          input.includes("\0") ||
+          input.includes("@")
+        )
           throw new AppError("management.request_invalid", { field: "taxId" });
+        const state = deps.searchState();
+        if (state !== "ready") return { state };
         const { timeZone } = await resolveVenueClock(tx, deps.tradingContext.nodeId);
         const groups = await findInvoiceCustomers(tx, input);
         return {

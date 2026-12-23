@@ -61,19 +61,29 @@ export async function findInvoiceCustomerSales(
   );
 }
 
-function documentNumber(value: string) {
-  return value.replace(/\s/gu, "").toUpperCase();
+function literal(text: string) {
+  return '"' + text.replaceAll('"', '""') + '"';
 }
 
 export async function findInvoiceCustomers(tx: Transaction, input: string) {
-  const number = documentNumber(input);
-  const taxId = invoiceTaxIdForSearch(input.replace(/\s/gu, ""));
-  const rows = await matchingSales(tx, (row) =>
-    row.counterparty_identifier_type === null
-      ? row.counterparty_identifier_country_code === null &&
-        taxId !== undefined &&
-        normaliseInvoiceTaxId(row.counterparty_tax_id) === taxId
-      : documentNumber(row.counterparty_tax_id) === number,
+  const text = input.trim();
+  const compact = text.replace(/\s/gu, "");
+  const taxId = invoiceTaxIdForSearch(compact);
+  const terms = [literal(text)];
+  if (compact !== text) terms.push("document:" + literal(compact));
+  if (taxId && taxId !== compact) terms.push("tax:" + literal(taxId));
+  // A name can change between invoices. Expand only the exact issuing country, kind and number.
+  const matches = tx.all<{ id: string }>(sql`
+    select id from sales where counterparty_tax_id is not null and
+      (counterparty_tax_id, ifnull(counterparty_identifier_type,''), ifnull(counterparty_identifier_country_code,'')) in (
+        select counterparty_tax_id, ifnull(counterparty_identifier_type,''), ifnull(counterparty_identifier_country_code,'')
+        from customer_search join sales on sales.id=customer_search.source_id
+        where customer_search match ${terms.join(" OR ")} and customer_search.kind='sale'
+      )`);
+  const rows = await invoiceRows(
+    tx,
+    matches.map((row) => row.id),
+    SALE_LOOKUP_CHUNK,
   );
   const groups = new Map<string, { identity: RecipientIdentifier; sales: InvoiceCustomerSale[] }>();
   for (const sale of rows.reverse()) {
@@ -108,6 +118,10 @@ async function matchingSales(
     sql`select id, counterparty_tax_id, counterparty_identifier_type, counterparty_identifier_country_code from sales where counterparty_tax_id is not null`,
   );
   const matched = named.filter(matches).map((row) => row.id);
+  return invoiceRows(tx, matched, chunk);
+}
+
+async function invoiceRows(tx: Transaction, matched: string[], chunk: number) {
   const found: InvoiceCustomerSale[] = [];
   for (let start = 0; start < matched.length; start += chunk) {
     const rows = await tx

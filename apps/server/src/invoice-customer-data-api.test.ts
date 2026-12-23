@@ -1,3 +1,4 @@
+import { buildCustomerSearch } from "./customer-search-index.js";
 import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { Hono } from "hono";
 import { strFromU8, unzipSync } from "fflate";
@@ -51,6 +52,7 @@ const suite = useVenueDb({
   timeoutMs: 60_000,
   setup: async (db) => {
     fixture = await provisionInvoiceCustomerVenue(db, Date.parse("2026-01-15T22:56:00Z"));
+    await buildCustomerSearch(db);
   },
 });
 
@@ -67,6 +69,7 @@ function mounted(patch: Partial<InvoiceCustomerDataDeps> = {}) {
   mountInvoiceCustomerDataApi(
     app,
     {
+      searchState: () => "ready",
       db: suite.db,
       backend: fixture.venue.backend,
       tradingContext: fixture.venue.cfg,
@@ -138,6 +141,35 @@ const lookup = (
   });
 
 describe("the invoice customer search", () => {
+  it("finds separate customers by a shared name and all invoices by a fragment", async () => {
+    const { j1, j2, j3 } = fixture.sales;
+    const jordi = { taxId: "12345678Z", invoices: [j3, j2, j1].map((saleId) => ({ saleId })) };
+    for (const text of ["electrician", "67 8z", "órd"]) {
+      expect(await (await lookup(text)).json()).toMatchObject({ customers: [jordi] });
+    }
+    expect(await (await lookup("Puig")).json()).toMatchObject({
+      customers: [jordi, { taxId: "B76543214", invoices: [{ saleId: fixture.sales.p1 }] }],
+    });
+    for (const text of ['ord" OR "Ana', "Otto Admin"]) {
+      expect(await (await lookup(text)).json()).toEqual({ customers: [] });
+    }
+  });
+
+  it.each(["preparing", "failed"] as const)(
+    "keeps incomplete results private while %s",
+    async (state) => {
+      const patch = { searchState: () => state };
+      await refused(
+        await lookup("Puig", fixture.people.managerDashboard, "", patch),
+        403,
+        notPermitted,
+      );
+      const response = await lookup("Puig", undefined, "", patch);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(await response.json()).toEqual({ state });
+    },
+  );
+
   it("no longer searches through a GET query", async () => {
     expect((await ask(withTaxId(SEARCH, "12345678Z"), fixture.venue.adminDashboard)).status).toBe(
       404,
@@ -522,6 +554,7 @@ it("refuses non-document input after permission without echoing it", async () =>
   for (const value of [
     email,
     " ",
+    "a b",
     "guest@",
     email + ", other@example.org",
     [email],
