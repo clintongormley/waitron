@@ -1208,3 +1208,21 @@ it("clears the warning when the order is abandoned", async () => {
   await suite.db.execute(sql`update working_orders set status='abandoned' where id = ${id}`);
   expect(await missingOutputs()).toEqual([]);
 });
+
+it("lists ready dishes by station name until the station is switched off", async () => {
+  const { venue, bar, grill } = await setup();
+  await suite.db.update(kitchenStations).set({ name: "bakery" }).where(eq(kitchenStations.id, bar));
+  await suite.db
+    .update(kitchenStations)
+    .set({ name: "Grill" })
+    .where(eq(kitchenStations.id, grill));
+  await waitingItem(venue, bar, at.toISOString());
+  await waitingItem(venue, grill, at.toISOString());
+  await suite.db
+    .update(ticketItems)
+    .set({ state: "ready", readyAt: at.toISOString() })
+    .where(eq(ticketItems.stationId, bar));
+  expect((await missingOutputs()).map((s) => s.stationName)).toEqual(["bakery", "Grill"]);
+  await suite.db.update(kitchenStations).set({ active: false }).where(eq(kitchenStations.id, bar));
+  expect((await missingOutputs()).map((s) => s.stationName)).toEqual(["Grill"]);
+});

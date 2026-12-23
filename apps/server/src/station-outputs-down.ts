@@ -145,7 +145,7 @@ export async function stationsWithoutOutput(tx: Transaction, now: Date) {
   }
   if (!missing.size) return [];
   const since = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
-  return tx
+  const rows = await tx
     .select({
       stationId: kitchenStations.id,
       stationName: kitchenStations.name,
@@ -167,7 +167,8 @@ export async function stationsWithoutOutput(tx: Transaction, now: Date) {
       ),
     )
     .groupBy(kitchenStations.id, kitchenStations.name)
-    .orderBy(kitchenStations.name, kitchenStations.id);
+    .orderBy(kitchenStations.id);
+  return rows.sort((a, b) => compareStationNames(a.stationName, b.stationName));
 }
 
 export function waitingDishesQuery(
