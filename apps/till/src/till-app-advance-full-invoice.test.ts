@@ -592,10 +592,12 @@ describe("till-app: a part payer's own full invoice", () => {
     await expect.poll(() => dialog(el)?.taken?.pending).toBe("30.00");
     await flush(el);
     expect(email).not.toHaveBeenCalled();
+    const lateAnswer = dialog(el)!.taken!.onReceipt!;
     balance = balanceOf({ received: "30.00", outstanding: "90.00", payments: [paid] });
     vi.mocked(api.checkBillReaderPayment).mockResolvedValueOnce(takenOf(paid, balance));
     await press(el, "[data-check-pending]");
     await expect.poll(() => dialog(el)?.taken?.settled).toBe(true);
+    lateAnswer(paid, undefined, true);
     expect(email.mock.calls).toEqual([["sale-ana", "ana@example.org", expect.any(String)]]);
     await expect.poll(() => paidScreen(el)?.receiptLine).toBe("Receipt sent by email.");
   });
@@ -942,7 +944,12 @@ it.each([
   expect(api.takeBillPayment).toHaveBeenCalledBefore(email);
   expect(sent()).toMatchObject([{ ownReceipt: true }]);
   expect(JSON.stringify(sent())).not.toContain("ana@example.org");
-  await expect.poll(() => paidScreen(el)?.receiptLine).toBe(line);
+  if (answer === "refused") {
+    await expect
+      .poll(() => paidScreen(el)?.shadowRoot?.querySelector('[role="alert"]')?.textContent?.trim())
+      .toBe(line);
+    expect(paidScreen(el)?.receiptLine).toBe("");
+  } else await expect.poll(() => paidScreen(el)?.receiptLine).toBe(line);
   expect(api.takeBillPayment).toHaveBeenCalledOnce();
   if (answer === "refused") return;
   await toTakeAgain(el);

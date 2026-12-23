@@ -129,6 +129,7 @@ export class TillPayViews {
     const recipient = delivery.recipient;
     const separate = delivery.separate();
     const session = this.options.placement.operatorSession();
+    let sent = false;
     return (payment?: BillPaymentView, paidOn?: string, late = false) => {
       if (
         recipient &&
@@ -137,8 +138,11 @@ export class TillPayViews {
       ) {
         if (!separate)
           this.options.documentDelivery().payEmail.set(paidOn ?? open.billId, recipient, session);
-        else if (payment?.saleId)
+        else if (payment?.saleId && !sent) {
+          // Check again and the balance refresh can both confirm the same payment.
+          sent = true;
           delivery.sendSeparate(this.options.app.api, payment.id, payment.saleId, recipient, late);
+        }
       }
     };
   }

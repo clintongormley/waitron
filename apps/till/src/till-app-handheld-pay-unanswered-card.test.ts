@@ -922,9 +922,9 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
         emailTransactionInvoice: vi.fn().mockRejectedValue({ code: "mail.address_refused" }),
       });
       delivery.sendSeparate(secondApi, "second", "sale-two", "other@example.org");
-      await vi.waitFor(() => expect(delivery.sentLine("second")).toBe("Receipt not sent"));
+      await vi.waitFor(() => expect(delivery.emailResult("second")?.line).toBe("Receipt not sent"));
       await tick(el, 2);
-      expect(delivery.sentLine("second")).toBe("Receipt not sent");
+      expect(delivery.emailResult("second")?.line).toBe("Receipt not sent");
       expect(text(inDialog(el, "[data-pay-notice]"))).toBe(late("bill_pay.late_received"));
       expect(emailTransactionInvoice).toHaveBeenCalledExactlyOnceWith(
         "sale-ana",

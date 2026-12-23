@@ -854,7 +854,10 @@ it("keeps Guest 1 paid when their separate receipt email fails and clears it for
   await userEvent.fill(address(root)!.shadowRoot!.querySelector("input")!, "ana@example.org");
   await choosePayMethod(el, "cash");
   await takeCash(el, { tendered: "60" });
-  await expect.poll(() => paidScreen(el)?.receiptLine).toBe("Receipt not sent");
+  await expect
+    .poll(() => paidScreen(el)?.shadowRoot?.querySelector('[role="alert"]')?.textContent?.trim())
+    .toBe("Receipt not sent");
+  expect(paidScreen(el)?.receiptLine).toBe("");
   expect(paidScreen(el)?.label).toBe("Guest 1 paid");
   expect(emailTransactionInvoice.mock.calls).toEqual([
     ["sale-ana", "ana@example.org", expect.any(String)],

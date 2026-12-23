@@ -1155,9 +1155,9 @@ export class TillBillPayDialog extends LitElement {
     const taken = this.taken;
     const part = this.#paidContribution;
     if (part === undefined && !(this.nextOffered && shareLeft)) return null;
+    const email = this.delivery.emailResult(taken?.paymentId);
     const paid = {
-      emailLine: this.delivery.sentLine(taken?.paymentId),
-      ...paidFeedback(this.paymentSlip, this.#shownRefusal, () => this.#messages.bottom()),
+      ...paidFeedback(this.paymentSlip, this.#shownRefusal, this.#messages.bottom(), email),
       balance,
       billName: this.billName,
       place: this.paidBack || this.openingBack || this.tableName || t("action.back"),

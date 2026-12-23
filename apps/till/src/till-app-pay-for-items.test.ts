@@ -724,15 +724,48 @@ describe("till-app: Pay for items on a bill of their own", () => {
     ).toBe("true");
   });
 
-  it("emails the selected dishes on their new bill after taking cash", async () => {
+  it("emails the selected dishes on their new bill after taking cash for each guest", async () => {
     const requestEmailDelivery = vi.fn().mockResolvedValue({});
+    const remaining = { total: "90.00", outstanding: "90.00" };
+    const payForItems = vi
+      .fn()
+      .mockResolvedValueOnce(paidOnWo9({}, remaining))
+      .mockResolvedValueOnce({
+        billId: "wo-10",
+        payment: takenOf(
+          { id: "payment-2", applied: "40.00", tendered: "40.00" },
+          {
+            workingOrderId: "wo-10",
+            status: "settled",
+            total: "40.00",
+            received: "40.00",
+            outstanding: "0.00",
+          },
+          invoiceOf("40.00"),
+        ),
+        sourceBalance: balanceOf({ total: "50.00", outstanding: "50.00" }),
+      });
     const { el } = await mountApp({
       smallScreen: true,
       getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [] }),
       getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ printers: [], emailAvailable: true }),
       getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
-      previewItemPayment: vi.fn().mockResolvedValue(itemsPreview()),
-      payForItems: vi.fn().mockResolvedValue(paidOnWo9()),
+      getBillBalance: vi.fn(async () => balanceOf(payForItems.mock.calls.length ? remaining : {})),
+      getTabLines: vi.fn(async () => ({
+        lines: payForItems.mock.calls.length ? bill120.slice(0, 3) : bill120,
+        revision: 1,
+      })),
+      previewItemPayment: vi.fn(async () =>
+        payForItems.mock.calls.length
+          ? itemsPreview({
+              total: "40.00",
+              applied: "40.00",
+              change: "0.00",
+              bill: { ...itemsPreview().bill, lines: [paella] },
+            })
+          : itemsPreview(),
+      ),
+      payForItems,
       requestEmailDelivery,
     });
     await chooseItems(el, [4, 5]);
@@ -747,6 +780,29 @@ describe("till-app: Pay for items on a bill of their own", () => {
     expect(vi.mocked(api.payForItems).mock.invocationCallOrder[0]).toBeLessThan(
       requestEmailDelivery.mock.invocationCallOrder[0]!,
     );
+
+    const paid = el
+      .shadowRoot!.querySelector("till-settlement-document-dialog")!
+      .shadowRoot!.querySelector("till-paid-screen")!;
+    emit(paid, "paid-next");
+    await expect.poll(() => inDialog(el, "[data-items-continue]")).not.toBeNull();
+    await pressPayDish(el, 1);
+    await reviewItems(el);
+    const root = dialog(el)!.shadowRoot!;
+    const email = () => segmentedButton(root, 'wt-segmented-control[name="delivery"]', "email");
+    await expect.poll(email).toBeTruthy();
+    await userEvent.click(email()!);
+    const input = root.querySelector('wt-input[name="email"]')!.shadowRoot!.querySelector("input")!;
+    expect(input.value).toBe("");
+    await userEvent.fill(input, "ben@example.org");
+    await choosePayMethod(el, "cash");
+    await takeCash(el, { tendered: "40" });
+    await expect
+      .poll(() => requestEmailDelivery.mock.calls)
+      .toEqual([
+        ["wo-9", "ana@example.org", expect.any(String)],
+        ["wo-10", "ben@example.org", expect.any(String)],
+      ]);
   });
 
   it("Pay more items from the receipt opens a fresh Items step above Pay", async () => {

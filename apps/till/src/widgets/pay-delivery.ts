@@ -71,17 +71,19 @@ export class PayDelivery {
     return this.options.ownReceipt() === true && !this.#finalAmount();
   }
 
-  #sent?: { paymentId: string; line: string };
+  #sent?: { paymentId: string; line: string; refused: boolean };
 
   sendSeparate(api: TillApi, paymentId: string, id: string, recipient: string, late = false) {
-    const sent = { paymentId, line: t("paid.receipt_sending") };
+    const sent = { paymentId, line: t("paid.receipt_sending"), refused: false };
     if (!late) this.#sent = sent;
     void sendReceiptEmail(api, { id, transaction: true }, recipient).then(
       (attempt) => {
+        sent.refused = attempt.status === "failed" || attempt.status === "unknown";
         sent.line = deliveryWords(attempt, false, false, true) ?? t("paid.receipt_not_sent");
         this.pay.requestUpdate();
       },
       (error: unknown) => {
+        sent.refused = true;
         sent.line = t(
           invoiceDeliveryRefusalOf(error).code === "invoice_delivery.active"
             ? "paid.receipt_active"
@@ -92,8 +94,8 @@ export class PayDelivery {
     );
   }
 
-  sentLine(paymentId?: string) {
-    return this.#sent && this.#sent.paymentId === paymentId ? this.#sent.line : undefined;
+  emailResult(paymentId?: string) {
+    return this.#sent && this.#sent.paymentId === paymentId ? this.#sent : undefined;
   }
 
   get #target() {

@@ -1,3 +1,4 @@
+import { pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
 import { payDishCheckbox } from "../../test/bill-pay-app.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -32,6 +33,7 @@ const surfaces = [
   ["on the Counter", { counter: true, openingBack: "Counter" }],
 ] as const;
 
+usePressClock();
 beforeEach(async () => {
   setLocale("en");
   await page.viewport(390, 844);
@@ -154,6 +156,7 @@ it.each([true, false])(
       .querySelector('wt-input[name="email"]')!
       .shadowRoot!.querySelector("input")!;
     await userEvent.fill(input, "guest@example.org");
+    pastEarlyPress();
     await userEvent.click(el.shadowRoot!.querySelector("[data-quiet-pay-card]")!);
     expect(saveInvoice).toHaveBeenCalledWith("guest@example.org");
   },
