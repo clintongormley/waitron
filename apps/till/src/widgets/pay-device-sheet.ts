@@ -26,7 +26,7 @@ export interface PayDeviceSheetInputs {
 }
 
 export function offerReaderChoice(
-  host: PayDeviceSheetHost & { takesReaderCard: boolean },
+  host: PayDeviceSheetInputs & { takesReaderCard: boolean },
 ): boolean {
   return (
     payNeedsReader(host) &&
