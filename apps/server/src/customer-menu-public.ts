@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { TLSSocket } from "node:tls";
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { getMimeType } from "hono/utils/mime";
 import {
   AppError,
@@ -26,6 +27,8 @@ import { renderBoxPage } from "./guide-pages.js";
 import { escapeHtml } from "./html-page.js";
 import type { Logger } from "./logger.js";
 
+const VISITS = "/_order/api/visits";
+const TABLE_CODE = /^[A-Za-z0-9_-]{22,43}$/;
 const PREFIX = "/_customer-menu/";
 const SLOT = '<script type="application/json" id="customer-menu-data">';
 const ICONS = new Set(["favicon.ico", "favicon.svg", "apple-touch-icon.png"]);
@@ -95,6 +98,7 @@ type PublicView = Pick<
   ) => Promise<PaymentReply | null>;
   ordering?: {
     zoneId: string;
+    visit?: (code: string) => Promise<{ pass: string; endsAt: string; table: object } | null>;
     visitor?: { code: string; label: string } | undefined;
     read: () => Promise<object>;
     check?: ((body: unknown) => Promise<object>) | undefined;
@@ -155,6 +159,17 @@ export function createCustomerMenuApp(
   const app = new Hono();
   const presses = new Map<string, number>();
   let resetAt = 0;
+  if (view.ordering?.visit)
+    app.post(
+      VISITS,
+      bodyLimit({
+        maxSize: 65536,
+        onError: (c) =>
+          c.json({ error: { code: "request.too_large", params: {} } }, 413, {
+            "Cache-Control": "no-store",
+          }),
+      }),
+    );
   const browsing = { active: 0, count: 0, windowUntil: 0 };
   const ordering = { ...browsing };
   const scripts = { ...browsing };
@@ -179,9 +194,11 @@ export function createCustomerMenuApp(
       return c.json({ error: { code: "venue.unavailable", params: {} } }, 503);
     };
     const check = pass && pathname === "/_order/api/check" ? view.ordering?.check : undefined;
-    if (check && method !== "POST")
+    const visit = pathname === VISITS ? view.ordering?.visit : undefined;
+    const post = check || visit;
+    if (post && method !== "POST")
       return c.json({ error: { code: "request.method", params: {} } }, 405);
-    if (!paymentRoute && !check && method !== "GET" && method !== "HEAD") return c.notFound();
+    if (!paymentRoute && !post && method !== "GET" && method !== "HEAD") return c.notFound();
     const live =
       method === "GET" && view.ordering && pathname === "/_order/api/live/" + view.ordering.zoneId
         ? view.ordering
@@ -191,7 +208,10 @@ export function createCustomerMenuApp(
         ? /^\/_order\/api\/menu\/([a-f0-9-]{36})\/([a-zA-Z0-9-]{2,35})$/.exec(pathname)
         : null;
     const table =
-      view.ordering?.visitor && pathname === "/_order/t/" + view.ordering.visitor.code
+      view.ordering?.visitor &&
+      (view.ordering.visit
+        ? pathname.startsWith("/_order/t/") && TABLE_CODE.test(pathname.slice("/_order/t/".length))
+        : pathname === "/_order/t/" + view.ordering.visitor.code)
         ? view.ordering
         : undefined;
     const asset = assets.get(pathname);
@@ -218,7 +238,7 @@ export function createCustomerMenuApp(
         (language === undefined || /^[a-z0-9-]+$/i.test(language)));
     if (
       !paymentRoute &&
-      !check &&
+      !post &&
       !live &&
       !orderMenu &&
       !table &&
@@ -229,12 +249,12 @@ export function createCustomerMenuApp(
     )
       return c.notFound();
     const query = url.includes("?");
-    if (query && !paymentRoute && !check && !page && !table && !live && !orderMenu)
+    if (query && !paymentRoute && !post && !page && !table && !live && !orderMenu)
       return c.notFound();
 
     const limits = check
       ? checks
-      : paymentRoute || live || orderMenu || table
+      : paymentRoute || visit || live || orderMenu || table
         ? ordering
         : view.ordering && asset?.endsWith(".js")
           ? scripts
@@ -399,14 +419,34 @@ export function createCustomerMenuApp(
           throw error;
         }
       }
-      if (live || orderMenu || table) {
+      if (visit || live || orderMenu || table) {
         const origin = c.req.header("Origin");
-        if (origin !== undefined && origin !== (await publicOrigin?.()))
+        if ((visit && !origin) || (origin !== undefined && origin !== (await publicOrigin?.())))
           return c.json({ error: { code: "request.foreign", params: {} } }, 403);
+        if (visit) {
+          const invalid = (field: string) =>
+            c.json({ error: { code: "request.invalid", params: { field } } }, 400);
+          if (
+            c.req.header("Content-Type")?.split(";")[0]?.trim().toLowerCase() !== "application/json"
+          )
+            return invalid("Content-Type");
+          const body = await c.req.json<{ tableCode?: unknown }>().catch(() => null);
+          if (typeof body?.tableCode !== "string" || !TABLE_CODE.test(body.tableCode))
+            return invalid("tableCode");
+          const result = await visit(body.tableCode);
+          return result
+            ? reply(JSON.stringify(result), "application/json", "no-store")
+            : c.json({ error: { code: "table.code_unknown", params: {} } }, 404);
+        }
         if (table) {
           const snapshot = await table.menu?.();
           if (!snapshot) return c.notFound();
-          const order = { place: table.zoneId, label: table.visitor!.label, pass };
+          const order = {
+            place: table.zoneId,
+            label: table.visitor!.label,
+            pass,
+            visit: table.visit && true,
+          };
           return reply(
             renderMenu(snapshot.menu.language, snapshot.menu.name, "", { ...snapshot, order }),
             "text/html; charset=UTF-8",

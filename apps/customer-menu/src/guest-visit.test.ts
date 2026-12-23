@@ -1,0 +1,67 @@
+import { expect, it, onTestFinished, vi } from "vitest";
+import { guestVisit } from "./guest-visit.js";
+import { mountCustomerMenu } from "./main.js";
+
+it("keeps the original pass through reload, even after expiry, until a fresh scan", async () => {
+  const tableCode = crypto.randomUUID();
+  const url = location.href;
+  history.replaceState(null, "", "/_order/t/" + tableCode + "?ignored");
+  const key = "guest-visit:" + tableCode;
+  const data = document.createElement("script");
+  data.type = "application/json";
+  data.id = "customer-menu-data";
+  data.textContent = JSON.stringify({
+    menu: { name: "Lunch", language: "en", languages: ["en"], members: [] },
+    order: { place: "garden", label: "Garden", visit: true },
+    defaultLanguage: "en",
+    photos: "none",
+    photoUrls: {},
+  });
+  let main = document.createElement("main");
+  main.id = "customer-menu";
+  document.body.append(data, main);
+  const navigation = vi
+    .spyOn(PerformanceNavigationTiming.prototype, "type", "get")
+    .mockReturnValue("navigate");
+  const post = vi
+    .spyOn(window, "fetch")
+    .mockImplementation(async () =>
+      Response.json({ pass: "original.visit.pass", endsAt: "2000-01-01T00:00:00Z", table: {} }),
+    );
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+    sessionStorage.removeItem(key);
+    main.remove();
+    data.remove();
+    history.replaceState(null, "", url);
+  });
+  mountCustomerMenu(document);
+  await expect
+    .poll(() => sessionStorage.getItem(key), { timeout: 1000 })
+    .toBe("original.visit.pass");
+  expect(post).toHaveBeenCalledWith("/_order/api/visits", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ tableCode }),
+  });
+  mountCustomerMenu(document);
+  const reopen = () => {
+    main.remove();
+    main = document.createElement("main");
+    main.id = "customer-menu";
+    document.body.append(main);
+    mountCustomerMenu(document);
+  };
+  navigation.mockReturnValue("reload");
+  reopen();
+  expect(post).toHaveBeenCalledOnce();
+  expect(await guestVisit(main)).toBe("original.visit.pass");
+  navigation.mockReturnValue("navigate");
+  post.mockResolvedValueOnce(Response.json({ pass: "next.visit.pass" }));
+  reopen();
+  expect(await guestVisit(main)).toBe("next.visit.pass");
+  post.mockResolvedValueOnce(new Response(null, { status: 404 }));
+  reopen();
+  expect(await guestVisit(main)).toBeNull();
+  expect(sessionStorage.getItem(key)).toBeNull();
+});
