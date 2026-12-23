@@ -103,16 +103,49 @@ export function copyDraft(value: Draft): Draft {
   return { ...value, lineIds: [...value.lineIds], portionCounts: { ...value.portionCounts } };
 }
 
+export function offeredWays(
+  view: GiveBackView,
+  purpose: GiveBackPurpose,
+  takesCash: boolean,
+): GiveBackWay[] {
+  const destinations = view.refundDestinations;
+  if (!destinations)
+    return view.ways.filter((way) => positive(purpose === "extra" ? way.extraLeft : way.moneyLeft));
+  const offers = destinations[purpose];
+  const rows = offers
+    .filter((row) => takesCash || row.way !== "cash")
+    .map((offer) => {
+      const payment = view.ways.find((row) => row.way === offer.way);
+      const extra = destinations.extra.find((row) => row.way === offer.way && row.available);
+      return {
+        way: offer.way,
+        last4: payment?.last4 ?? null,
+        manual: payment?.manual ?? false,
+        pending: payment?.pending ?? false,
+        moneyLeft: offer.maximum,
+        extraLeft: purpose === "extra" ? offer.maximum : (extra?.maximum ?? "0.00"),
+        allowedHere: offer.available,
+        reason: offer.reason,
+      };
+    });
+  // Cash from an advance belongs to the earlier receipt and uses plain cash.
+  if (takesCash && purpose !== "extra" && !offers.some((row) => row.way === "cash")) {
+    const deposit = view.ways.find((row) => row.way === "cash" && positive(row.moneyLeft));
+    if (deposit) rows.unshift(deposit);
+  }
+  return rows;
+}
+
 export function refundLimit(
   purpose: GiveBackPurpose | null,
   view: GiveBackView,
   way: GiveBackWay | undefined,
   draft: Draft,
-  details: boolean,
+  extraOffers?: GiveBackWay[],
 ): { amount: string; forDishes: boolean } {
   if (purpose === "extra") {
-    const amount = details
-      ? view.ways
+    const amount = extraOffers
+      ? extraOffers
           .filter(payoutAvailable)
           .reduce(
             (largest, payment) =>
@@ -177,8 +210,11 @@ export function refundRequest(
   extra: string,
   fill: GiveBackFill | null,
   filledLines: readonly string[],
-  lines: readonly GiveBackLine[],
+  view: GiveBackView,
 ): GiveBackRequest {
+  const { lines, refundDestinations } = view;
+  const combined =
+    draft.way === "cash" && refundDestinations?.[purpose].some((row) => row.way === "cash");
   const portionCounts = refundsCancellationFirst(lines, draft.lineIds) ? {} : draft.portionCounts;
   const fromCancel =
     purpose === "dishes" &&
@@ -196,7 +232,7 @@ export function refundRequest(
     amount: typedMoney(draft.amount)!,
     extra,
     way: draft.way,
-    ...(draft.cashInstead && { cashInstead: true }),
+    ...((combined || draft.cashInstead) && { cashInstead: true }),
     ...(fromCancel === undefined ? {} : { fromCancel }),
   };
 }

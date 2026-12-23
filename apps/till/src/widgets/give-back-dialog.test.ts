@@ -1302,6 +1302,7 @@ describe("Refund method", () => {
     await type(el, "20");
     await openRefundMethod(el);
     expect(way(el, "cash")!.selected).toBe(true);
+    const wayLimit = wayText(el, "cash");
     expect(text(submit(el))).toBe("Refund €20.00");
     way(el, "card-1")!.click();
     await vi.waitFor(() => expect(text(submit(el))).toBe("Refund €17.00"));
@@ -1309,6 +1310,68 @@ describe("Refund method", () => {
     way(el, "cash")!.click();
     await vi.waitFor(() => expect(text(submit(el))).toBe("Refund €20.00"));
     expect(root(el).querySelector("[data-left]")).toBeNull();
+    submit(el).click();
+    await vi.waitFor(() => expect(api.giveBack).toHaveBeenCalledOnce());
+    const cash = {
+      purpose: "goodwill",
+      amount: "20.00",
+      extra: "0.00",
+      way: "cash",
+      cashInstead: true,
+    };
+    expect(api.previewGiveBack.mock.lastCall![1]).toEqual(cash);
+    expect(api.giveBack.mock.lastCall![1].request).toEqual(cash);
+    expect(wayLimit).toBe("Cash · up to €20.00");
+  });
+
+  it("offers Cash first even when only a card paid and respects the box's card refusal", async () => {
+    const api = withView({
+      ways: [{ ...CARD, cashInstead: { available: true, reason: null } }],
+      refundDestinations: {
+        goodwill: [
+          { way: "cash", maximum: "17.00", available: true, reason: null },
+          {
+            way: "card-1",
+            maximum: "17.00",
+            available: false,
+            reason: { code: "tender.refund_unavailable" },
+          },
+        ],
+        dishes: [],
+        extra: [],
+      },
+    });
+    const { el } = await mount(api);
+    await choose(el, "goodwill");
+    await reason(el, "complaint");
+    await type(el, "5");
+    await openRefundMethod(el);
+    expect(root(el).querySelector("[data-way]")).toBe(way(el, "cash"));
+    expect(way(el, "cash")!.selected).toBe(true);
+    expect(way(el, "card-1")!.disabled).toBe(true);
+    expect(root(el).querySelector('input[name="refundPayout"]')).toBeNull();
+    expect(api.previewGiveBack.mock.lastCall![1]).toMatchObject({ way: "cash", cashInstead: true });
+  });
+
+  it("uses plain cash for a deposit after the receipt payments are exhausted", async () => {
+    const api = withView({
+      ways: [CASH],
+      refundDestinations: { dishes: [], goodwill: [], extra: [] },
+    });
+    const { el } = await mount(api);
+    await choose(el, "goodwill");
+    await reason(el, "complaint");
+    await type(el, "5");
+    await openRefundMethod(el);
+    await vi.waitFor(() => expect(submit(el).disabled).toBe(false));
+    submit(el).click();
+    await vi.waitFor(() => expect(api.giveBack).toHaveBeenCalledOnce());
+    expect(api.giveBack.mock.lastCall![1].request).toEqual({
+      purpose: "goodwill",
+      amount: "5.00",
+      extra: "0.00",
+      way: "cash",
+    });
   });
 
   it("opens a cash-only card payment and sends it with a refund PIN", async () => {
@@ -1555,6 +1618,32 @@ describe("Refund method", () => {
 });
 
 describe("the extra paid on top", () => {
+  it("accepts the combined Cash offer for tips on two payments", async () => {
+    const { el, api } = await mount(
+      withView({
+        ways: [{ ...CASH, extraLeft: "2.00" }, CARD],
+        extraPaid: "5.00",
+        refundDestinations: {
+          dishes: [],
+          goodwill: [],
+          extra: [
+            { way: "cash", maximum: "5.00", available: true, reason: null },
+            { way: "card-1", maximum: "3.00", available: true, reason: null },
+          ],
+        },
+      }),
+    );
+    await choose(el, "extra");
+    await reason(el, "complaint");
+    await openRefundMethod(el);
+    expect(root(el).querySelector("[data-how]")).not.toBeNull();
+    expect(api.previewGiveBack.mock.lastCall![1]).toMatchObject({
+      amount: "5.00",
+      way: "cash",
+      cashInstead: true,
+    });
+  });
+
   it("fills the extra in, offers only payments holding one, and previews it alone", async () => {
     const { el, api } = await mount();
     await choose(el, "extra");

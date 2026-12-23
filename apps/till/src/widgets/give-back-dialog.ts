@@ -52,6 +52,7 @@ import {
   blank,
   comparable,
   copyDraft,
+  offeredWays,
   pickedTotal,
   refundLimit,
   refundRequest,
@@ -266,19 +267,19 @@ export class TillGiveBackDialog extends LitElement {
     this.reasonsLoading = false;
   }
   #offered(purpose: GiveBackPurpose): GiveBackWay[] {
-    return this.view!.ways.filter((way) =>
-      positive(purpose === "extra" ? way.extraLeft : way.moneyLeft),
-    );
+    return offeredWays(this.view!, purpose, this.capabilities.includes("take-cash"));
   }
   #way(): GiveBackWay | undefined {
-    return this.view!.ways.find(
+    if (!this.purpose) return undefined;
+    return this.#offered(this.purpose).find(
       (way) =>
         way.way === this.draft.way &&
         (this.draft.cashInstead ? way.cashInstead?.available : usable(way)),
     );
   }
   #limit(details = false) {
-    return refundLimit(this.purpose, this.view!, this.#way(), this.draft, details);
+    const extra = details && this.purpose === "extra" ? this.#offered("extra") : undefined;
+    return refundLimit(this.purpose, this.view!, this.#way(), this.draft, extra);
   }
   #extra(): string {
     const way = this.#way();
@@ -398,7 +399,7 @@ export class TillGiveBackDialog extends LitElement {
   #request(): GiveBackRequest | null {
     const { purpose, draft, fill, view } = this;
     if (purpose === null || !this.#chosen() || this.#errors().has("amount")) return null;
-    return refundRequest(purpose, draft, this.#extra(), fill, this.#filledLines, view!.lines);
+    return refundRequest(purpose, draft, this.#extra(), fill, this.#filledLines, view!);
   }
   async #preview(): Promise<void> {
     const request = this.#request();
