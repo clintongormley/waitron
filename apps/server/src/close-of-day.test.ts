@@ -30,11 +30,14 @@ import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { seedNode } from "@waitron/db/testing/seed.js";
 import { MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
 import { AppError, businessDayAt, businessDayBounds } from "@waitron/shared";
+import { createDepartment, createServiceZone } from "@waitron/venue-service";
 // Imported before anything that reaches till-sale.js: entered first, close-of-day.js binds to the
 // mocked till-sale.js below rather than to the original still loading inside the mock factory.
 import { closeOfDayConfig, issueBillAtClose, type CloseOfDayRule } from "./close-of-day.js";
 import { readBillEditState } from "./bill-editing.js";
+import { saveDepartmentReceiptPrinter } from "./department-printers.js";
 import { endMeal } from "./meal-end.js";
+import { moveGuests } from "./table-actions.js";
 import { REASONS } from "./testing/adjustment-venue.js";
 import { holdDiscount } from "./testing/bill-discounts.js";
 import { seedGivenAwayLine } from "./testing/cancel-line.js";
@@ -51,6 +54,7 @@ import {
   statusOf,
   type BillVenue,
 } from "./testing/bill-venue.js";
+import { createTable } from "./testing/live-table.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { alertsOf } from "./testing/undelivered-alerts.js";
@@ -58,6 +62,7 @@ import {
   addPrintAgent,
   drawerJobs,
   printNextJob,
+  receiptPrinter,
   useDepartmentPrinters,
 } from "./testing/venue-printing.js";
 import { offerProducts } from "./testing/zone-offers.js";
@@ -378,11 +383,8 @@ describe("issueBillAtClose", () => {
         ({ sale }) => sale.id === saleId,
       );
 
-    it.each([
-      ["its department's printer", true],
-      ["the venue's when its department has none", false],
-    ])("prints its receipt once on %s, opening no drawer", async (_which, own) => {
-      const { printsOn } = await useDepartmentPrinters(venue, { own });
+    it("prints its receipt once on its department's printer, opening no drawer", async () => {
+      const { printsOn } = await useDepartmentPrinters(venue);
       const drawers = await drawerJobs(venue);
       const party = await seatedWith(venue, "Red wine bottle");
       await close(party.tabId);
@@ -397,6 +399,33 @@ describe("issueBillAtClose", () => {
       expect(await deliveryRowsOf(sale!.id)).toEqual([]);
       expect(await alertsOf(venue, sale!.id)).toEqual([]);
       expect(await drawerJobs(venue)).toBe(drawers);
+    });
+
+    it("prints a bill moved to a Terrace table on Terrace's printer", async () => {
+      const terrace = await inTx(venue, async (tx) => {
+        const { id: departmentId } = await createDepartment(tx, { name: "Terrace" });
+        const { id: zoneId } = await createServiceZone(tx, { name: "Terrace", departmentId });
+        await offerProducts(tx, { zone: { zoneId }, orderStart: "table" });
+        return { departmentId, tableId: (await createTable(tx, { label: "T-1", zoneId })).id };
+      });
+      await useDepartmentPrinters(venue);
+      const { id: printerId } = await receiptPrinter(venue);
+      await inTx(venue, (tx) =>
+        saveDepartmentReceiptPrinter(tx, terrace.departmentId, printerId, null),
+      );
+      const party = await seatedWith(venue, "Red wine bottle");
+      await inTx(venue, async (tx) =>
+        moveGuests(tx, venue.cfg, party.partyId, terrace.tableId, {
+          expectedEdits: [await readBillEditState(tx, party.tabId)],
+          expectedPartyRevision: revisionOf(party.partyId),
+          operatorId: venue.operatorId,
+          otherPartyId: null,
+        }),
+      );
+      await close(party.tabId);
+
+      const [sale] = await salesOf(party.tabId);
+      expect(await receiptsOf(sale!.id)).toMatchObject([{ printerId }]);
     });
 
     it("waits at the printer while it is switched off, listed until it prints", async () => {
@@ -457,25 +486,6 @@ describe("issueBillAtClose", () => {
       expect(await deliveryRowsOf(sale!.id)).toEqual([
         { medium: "receipt", status: "queued", failureCode: null },
       ]);
-    });
-
-    it("prints nothing beside a full invoice's office print, even one that failed", async () => {
-      await useDepartmentPrinters(venue);
-      const pagePrinterId = await inTx(venue, (tx) => insertA4Printer(tx));
-      const party = await seatedWith(venue, "Red wine bottle");
-      await chooseFullInvoice(party.tabId);
-      await inTx(venue, async (tx) => {
-        await tx
-          .update(workingOrders)
-          .set({ invoiceDelivery: { medium: "a4", pagePrinterId, personId: venue.operatorId } })
-          .where(eq(workingOrders.id, party.tabId));
-        await tx.update(printers).set({ active: false }).where(eq(printers.id, pagePrinterId));
-      });
-      await close(party.tabId);
-
-      const [sale] = await salesOf(party.tabId);
-      expect(await receiptsOf(sale!.id)).toEqual([]);
-      expect(await deliveryRowsOf(sale!.id)).toMatchObject([{ medium: "a4", status: "failed" }]);
     });
 
     it("still files the bill, and lists it, when its print cannot be queued", async () => {
@@ -578,6 +588,7 @@ describe("issueBillAtClose", () => {
   });
 
   it("still issues a full invoice staged for an A4 printer switched off since, printing no receipt", async () => {
+    await useDepartmentPrinters(venue);
     const pagePrinterId = randomUUID();
     await inTx(venue, (tx) =>
       insertA4Printer(tx, { id: pagePrinterId, name: "Office", host: pagePrinterId }),

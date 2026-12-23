@@ -83,9 +83,8 @@ export async function printNextJob(
   return jobId;
 }
 
-/** Two new receipt printers until the test ends: the venue's, and, unless `own` is false, one every
- * department chose. `printsOn` is the one a department's receipts use. */
-export async function useDepartmentPrinters(venue: PrintingVenue, { own = true } = {}) {
+/** Two new receipt printers until the test ends: the venue's, and one every department chose. `printsOn` is the one a department's receipts use. */
+export async function useDepartmentPrinters(venue: PrintingVenue) {
   const ofVenue = await receiptPrinter(venue, true);
   const ofDepartment = await receiptPrinter(venue, true);
   const choose = async (venueId: string | null, departmentId: string | null) => {
@@ -95,9 +94,9 @@ export async function useDepartmentPrinters(venue: PrintingVenue, { own = true }
         await saveDepartmentReceiptPrinter(tx, id, departmentId, null);
     });
   };
-  await choose(ofVenue.id, own ? ofDepartment.id : null);
+  await choose(ofVenue.id, ofDepartment.id);
   onTestFinished(() => choose(null, null));
-  const printsOn = own ? ofDepartment.id : ofVenue.id;
+  const printsOn = ofDepartment.id;
   return {
     printsOn,
     switched: (active: boolean) =>

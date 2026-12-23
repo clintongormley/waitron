@@ -5,11 +5,10 @@ import type { InvoiceCorrectionDeps } from "./invoice-corrections.js";
 import { optionalDocument } from "./optional-document.js";
 import { enqueueOriginalReceipt } from "./receipt-print.js";
 import { recordReceiptUndelivered } from "./receipt-undelivered.js";
-import { receiptPrinterLookup } from "./staged-invoice-printer.js";
+import { receiptPrinterLookup, usedSaleInvoiceDelivery } from "./staged-invoice-printer.js";
 import type { OriginConfig } from "./trading-context.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
-import type { InvoicePrinter } from "./receipt-print.js";
-import type { VenueReceiptPrinter } from "./venue-printers.js";
+import type { DevicePrinter, InvoicePrinter } from "./receipt-print.js";
 
 /**
  * Queues filed receipt `saleId`'s original on `printer`, the venue's or the one staff chose, which
@@ -22,7 +21,7 @@ export async function printOnVenueReceiptPrinter(
   cfg: OriginConfig,
   saleId: string,
   personId: string,
-  printer: VenueReceiptPrinter | undefined,
+  printer: DevicePrinter | undefined,
 ): Promise<void> {
   const queued = await optionalDocument(tx, "printOnVenuePrinter", saleId, async () => {
     if (printer === undefined) return false;
@@ -42,8 +41,9 @@ export async function printOnVenueReceiptPrinter(
 }
 
 /**
- * {@link printOnVenueReceiptPrinter} on the receipt printer of the department `saleId`'s receipt is
- * headed with, or the venue's.
+ * {@link printOnVenueReceiptPrinter} on the receipt printer saved for full invoice `saleId`, while it
+ * is on and the device that saved it may still choose it; otherwise on the receipt printer of the
+ * department its receipt is headed with, or the venue's.
  */
 export async function printOnDepartmentReceiptPrinter(
   tx: Transaction,
@@ -52,9 +52,11 @@ export async function printOnDepartmentReceiptPrinter(
   saleId: string,
   personId: string,
 ): Promise<void> {
-  const printer = await optionalDocument(tx, "printOnVenuePrinter", saleId, () =>
-    readSaleDepartmentPrinter(tx, saleId),
-  );
+  const printer = await optionalDocument(tx, "printOnVenuePrinter", saleId, async () => {
+    const used = (await usedSaleInvoiceDelivery(tx, saleId, { asSaved: true }))?.used;
+    const saved = used?.medium === "receipt" ? used.printer : undefined;
+    return saved ?? readSaleDepartmentPrinter(tx, saleId);
+  });
   await printOnVenueReceiptPrinter(tx, deps, cfg, saleId, personId, printer);
 }
 

@@ -210,7 +210,7 @@ export function floorDeletionFor(removals: readonly TableRemoval[]): FloorDeleti
         floor.plans.map((plan) => plan.id),
       );
       await tx.delete(floorPlanTables).where(inArray(floorPlanTables.id, masterIds));
-      if (departmentId) await saveDepartmentReceiptPrinter(tx, departmentId, null, null);
+      if (departmentId !== null) await saveDepartmentReceiptPrinter(tx, departmentId, null, null);
     },
   };
 }

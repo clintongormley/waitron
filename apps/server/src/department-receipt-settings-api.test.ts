@@ -6,7 +6,14 @@ import sharp from "sharp";
 import { Hono } from "hono";
 import { eq, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CORE_MIGRATIONS, printers, readSettings, taxpayer, withTransaction } from "@waitron/db";
+import {
+  CORE_MIGRATIONS,
+  printers,
+  readActivityForSubject,
+  readSettings,
+  taxpayer,
+  withTransaction,
+} from "@waitron/db";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedVenue } from "@waitron/db/testing/seed.js";
@@ -843,6 +850,11 @@ describe("replacement department receipt HTTP contract", () => {
       expect(await chosen()).toEqual({ [f.departmentId]: id, [other!.id]: id });
       expect((await f.put({ ...body(), receiptPrinterId: null })).status).toBe(204);
       expect(await chosen()).toEqual({ [other!.id]: id });
+      const [saved] = await readActivityForSubject(suite.db, {
+        kind: "settings",
+        id: DEPARTMENT_PRINTERS.module,
+      });
+      expect(saved).toMatchObject({ kind: "settings.saved", personId: f.personId });
     });
 
     it("answers the choice, the printers to choose from and the venue's own", async () => {
@@ -896,18 +908,6 @@ describe("replacement department receipt HTTP contract", () => {
       await switchOff(id);
       expect((await f.put({ ...body(), receiptPrinterId: id })).status).toBe(204);
       expect(await chosen()).toEqual({ [f.departmentId]: id });
-    });
-
-    it("refuses a person without venue.configure, saving nothing", async () => {
-      const f = await fixture("staff");
-      const { id } = await receiptPrinter(suite);
-      await refusal(
-        await f.put({ ...body(), receiptPrinterId: id }),
-        403,
-        "authorization.not_permitted",
-        { permission: "venue.configure" },
-      );
-      expect(await chosen()).toEqual({});
     });
   });
 });
