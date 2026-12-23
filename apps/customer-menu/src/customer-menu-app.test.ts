@@ -53,7 +53,7 @@ function openMenu(
     cloudOrigin,
     defaultLanguage = "en",
   }: {
-    order?: { place: string; label: string; pass?: string };
+    order?: { place: string; label: string; pass?: string; visit?: boolean };
     address?: string;
     cloudOrigin?: string;
     defaultLanguage?: string;
@@ -892,4 +892,74 @@ it("keeps the checked prices but drops stale messages and sets late dishes aside
   quote = { lines: [], differences: [{ what: "time_closed", key: null }] };
   await check.click();
   expect(root.querySelector(".order-summary")?.textContent).toContain("€7.00");
+});
+
+it("opens the only bill and follows its move and merge through reload until the visit ends", async () => {
+  const code = crypto.randomUUID();
+  atPath("/_order/t/" + code);
+  const pass = crypto.randomUUID();
+  const navigation = vi
+    .spyOn(PerformanceNavigationTiming.prototype, "type", "get")
+    .mockReturnValue("navigate");
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    sessionStorage.removeItem("guest-visit:" + code);
+    sessionStorage.removeItem("guest-bill:" + code);
+  });
+  const reads: string[] = [];
+  let ended = false;
+  const read = vi.spyOn(window, "fetch").mockImplementation(async (url) => {
+    if (url === "/_order/api/visits") return Response.json({ pass });
+    if (url === "/_order/api/live/garden")
+      return Response.json({
+        menuVersionId: "lunch",
+        ordering: { state: "open" },
+        soldOut: { products: [], optionLabels: [] },
+      });
+    reads.push(String(url));
+    if (ended) return Response.json({ error: { code: "visit.ended" } }, { status: 410 });
+    const selected = url !== "/_order/api/table";
+    return Response.json({
+      table: { name: selected ? "Window" : "Patio", area: "Garden" },
+      ordering: { state: "open" },
+      place: "garden",
+      bills: [{ billId: "first" }],
+      ...(selected && { bill: { billId: "merged" } }),
+    });
+  });
+  const open = () =>
+    openMenu(
+      "none",
+      {},
+      { ...menu, ordering: { edition: "lunch", maxQuantity: 4 } },
+      undefined,
+      undefined,
+      { order: { place: "garden", label: "Original", visit: true } },
+    );
+  const main = open();
+  await vi.advanceTimersByTimeAsync(0);
+  await expect.poll(() => reads).toEqual(["/_order/api/table", "/_order/api/table/first"]);
+  expect(read).toHaveBeenCalledWith(
+    "/_order/api/table/first",
+    expect.objectContaining({
+      cache: "no-store",
+      headers: { Authorization: "Bearer " + pass },
+    }),
+  );
+  await expect.element(page.getByText("Window")).toBeVisible();
+  main.remove();
+  document.querySelector("#customer-menu-data")!.remove();
+  navigation.mockReturnValue("reload");
+  open();
+  await vi.advanceTimersByTimeAsync(0);
+  await expect.poll(() => reads.slice(2)).toEqual(["/_order/api/table/merged"]);
+  await expect.element(page.getByText("Window")).toBeVisible();
+  ended = true;
+  await vi.advanceTimersByTimeAsync(10000);
+  await expect.poll(() => page.getByText("Window").query()).toBeNull();
+  await vi.advanceTimersByTimeAsync(10000);
+  expect(reads).toHaveLength(4);
+  expect(read.mock.calls.filter(([url]) => url === "/_order/api/visits")).toHaveLength(1);
 });

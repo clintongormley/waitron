@@ -1,4 +1,5 @@
 import { type MenuUnavailable, contentLanguageDisplayName, guestMenuWords } from "@waitron/shared";
+import { followTable } from "./guest-table.js";
 import { guestVisit } from "./guest-visit.js";
 import { addMenuFont } from "./customer-menu-page.js";
 import type { CustomerMenuSnapshot } from "./customer-menu-snapshot.js";
@@ -48,7 +49,7 @@ function showMenu(doc: Document, main: HTMLElement, snapshot: CustomerMenuSnapsh
   applySnapshot(page, snapshot);
   if (order && menu.ordering && location.pathname.startsWith("/_order/")) {
     page.orderPass = order.pass;
-    watchAvailability(page, order);
+    watchAvailability(page, order, main);
     const changeLanguage = () => {
       const language = location.hash.slice(1).split("/")[0] || defaultLanguage;
       if (language !== menu.language) mountCustomerMenu(doc);
@@ -117,10 +118,18 @@ function applySnapshot(
 
 function watchAvailability(
   page: HTMLElementTagNameMap["customer-menu-page"],
-  { place, label }: NonNullable<CustomerMenuSnapshot["order"]>,
+  order: NonNullable<CustomerMenuSnapshot["order"]>,
+  main: HTMLElement,
 ) {
   const doc = page.ownerDocument;
+  const { place, label } = order;
   page.place = label;
+  const refreshTable = order.visit
+    ? followTable(guestVisit(main), (view) => {
+        page.place = view?.table.name ?? label;
+        page.area = view?.table.area;
+      })
+    : undefined;
   page.orderState = "pending";
   let timer: number | undefined;
   let request: AbortController | undefined;
@@ -130,6 +139,7 @@ function watchAvailability(
     const sequence = ++issued;
     request ??= new AbortController();
     const { signal } = request;
+    void refreshTable?.(signal);
     try {
       const response = await fetch("/_order/api/live/" + encodeURIComponent(place), {
         signal,
@@ -159,7 +169,7 @@ function watchAvailability(
         page.menuChanged = true;
         doc.getElementById("customer-menu-data")!.textContent = JSON.stringify({
           ...next,
-          order: { place, label, pass: page.orderPass },
+          order,
         });
       }
       const menu = page.menu;
