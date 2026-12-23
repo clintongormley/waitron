@@ -1,3 +1,5 @@
+import { readCollectionManagement, saveCollectionSettings } from "./collection-management.js";
+import type { CollectionSettings } from "./collection-settings.js";
 import { listDepartmentReceiptReadiness } from "./department-receipts.js";
 import { and, eq, max } from "drizzle-orm";
 import { readDepartmentDeleteImpact, deleteDepartment } from "./service-delete.js";
@@ -94,6 +96,8 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "management_session.expired": 401,
   "person.suspended": 403,
   "authorization.not_permitted": 403,
+  "settings.invalid": 400,
+  "settings.out_of_date": 409,
   "management.request_invalid": 400,
   "shared.invalid_id": 400,
   "department.name_taken": 409,
@@ -1004,6 +1008,37 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
         const input = requireTransferSettings(body);
         await gated(sessionId, (tx) => setDepartmentTransferSettings(tx, departmentId, input));
         return c.body(null, 204);
+      }),
+    );
+
+    app.get("/management-api/venue-service/collection", (c) =>
+      run(c, log, async () => {
+        const sessionId = requireManagementSession(c);
+        return c.json(await viewed(sessionId, (tx) => readCollectionManagement(tx, new Date())));
+      }),
+    );
+
+    app.put("/management-api/venue-service/collection", (c) =>
+      run(c, log, async () => {
+        const sessionId = requireManagementSession(c);
+        const body = await readJsonBody<Record<string, unknown>>(c);
+        onlyKeys(body, ["doc", "expectedRevision"]);
+        const { doc, expectedRevision } = body;
+        if (
+          typeof expectedRevision !== "number" ||
+          !Number.isSafeInteger(expectedRevision) ||
+          expectedRevision < 0
+        )
+          throw new AppError("management.request_invalid", { field: "expectedRevision" });
+        return c.json(
+          await gated(sessionId, (tx, personId) =>
+            saveCollectionSettings(tx, {
+              doc: doc as CollectionSettings,
+              expectedRevision,
+              personId,
+            }),
+          ),
+        );
       }),
     );
 

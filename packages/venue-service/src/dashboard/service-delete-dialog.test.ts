@@ -277,6 +277,7 @@ it.each(["department", "zone"] as const)(
           count: 3,
           targets: [{ id: "private", name: "Table without a today row" }],
         },
+        { key: "collection_off", count: 1, targets: [] },
         { key: "zones", count: 2, targets: [{ id: "zone", name: "Terrace" }] },
       ],
     };
@@ -294,6 +295,7 @@ it.each(["department", "zone"] as const)(
       (dialog.shadowRoot!.querySelector("wt-modal") as HTMLElement & { heading: string }).heading,
     ).toBe(`Delete ${impact.target.name}?`);
     expect(dialog.shadowRoot!.querySelector("[data-target]")).toBeNull();
+    expect(dialog.shadowRoot!.textContent).toContain("Turns off online orders for collection.");
     expect(dialog.shadowRoot!.textContent).toContain("Deletes 3 tables.");
     expect(dialog.shadowRoot!.textContent).toContain("Terrace");
     expect(dialog.shadowRoot!.textContent).toContain("This can't be undone.");

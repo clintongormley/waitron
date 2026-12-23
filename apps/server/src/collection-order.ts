@@ -13,7 +13,7 @@ export async function createCollectionOrder(
   orderId: string,
   zoneId: string,
   lines: ParkOrderRequest["lines"],
-  pricing: CollectionPricing,
+  pricing: CollectionPricing & { countedAt: string },
   collection: CollectionGuest,
 ) {
   const { orderNumber, billNumber } = await createOpenOrder(
@@ -38,7 +38,7 @@ export async function checkCollectionOrder(
   cfg: TradingContext,
   input: Parameters<typeof collectionPricing>[2] & { zoneId: string; basket: unknown },
   at: Date,
-  send?: { orderId: string; guest: CollectionGuest },
+  send?: { orderId: string; guest: CollectionGuest; countedAt: string },
 ) {
   const basket = guestBasket(input.basket);
   const { zoneId } = input;
@@ -57,7 +57,15 @@ export async function checkCollectionOrder(
   );
   const order =
     send && !quote.differences.length
-      ? await createCollectionOrder(tx, cfg, send.orderId, zoneId, requested, pricing, send.guest)
+      ? await createCollectionOrder(
+          tx,
+          cfg,
+          send.orderId,
+          zoneId,
+          requested,
+          { ...pricing, countedAt: send.countedAt },
+          send.guest,
+        )
       : null;
   return { quote, order };
 }

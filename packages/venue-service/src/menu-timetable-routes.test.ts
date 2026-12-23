@@ -180,6 +180,47 @@ async function answers(response: Response, status: number, error?: Record<string
   if (error !== undefined) expect(await response.json()).toEqual({ error });
 }
 
+it("shows collection settings to viewers and saves only for venue managers", async () => {
+  const r = await routed();
+  const doc = {
+    enabled: true,
+    zoneId: r.counterZone,
+    preparationMinutes: 30,
+    intervalMinutes: 10,
+    limit: 8,
+  };
+  const get = (cookie: string) => r.send("GET", "/collection", cookie);
+  const put = (cookie: string, values: unknown = doc, expectedRevision = 0) =>
+    r.send("PUT", "/collection", cookie, {
+      doc: values,
+      expectedRevision,
+      expectedClockRevision: undefined,
+    });
+  await answers(await get(r.staff), 403);
+  expect(await (await get(r.supervisor)).json()).toMatchObject({
+    revision: 0,
+    doc: { enabled: false, zoneId: null, preparationMinutes: 20, intervalMinutes: 15, limit: 6 },
+    periods: [],
+    counters: [{ id: r.counterZone, name: "Deli counter" }],
+  });
+  await answers(await put(r.supervisor), 403);
+  await answers(await put(r.manager, doc, -1), 400);
+  for (const invalid of [
+    null,
+    { ...doc, enabled: "yes" },
+    { ...doc, zoneId: null },
+    { ...doc, limit: 0 },
+    { ...doc, intervalMinutes: 1441 },
+    { ...doc, extra: true },
+  ])
+    await answers(await put(r.manager, invalid), 400);
+  await answers(await put(r.manager), 200);
+  await answers(await put(r.manager), 409);
+  expect(await (await get(r.supervisor)).json()).toMatchObject({ revision: 1, doc });
+  await answers(await put(r.manager, { ...doc, enabled: false, zoneId: null }, 1), 200);
+  expect((await r.model()).collectionAvailable).toBe(false);
+});
+
 describe("the opening-hours routes", () => {
   it("round trips a fixed online menu, disabled orders and inheritance", async () => {
     const r = await routed();

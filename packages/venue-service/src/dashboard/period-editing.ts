@@ -1,3 +1,4 @@
+import { collection } from "./collection.js";
 import { html, nothing, type ReactiveController, type ReactiveControllerHost } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import type { PeriodFloorPlans } from "../floor-plan-set-types.js";
@@ -264,7 +265,7 @@ export class PeriodEditing implements ReactiveController {
         .departmentName=${department?.name ?? ""}
         .colourUsers=${colours.colourUsers}
         .departments=${colours.departments}
-        .collectionAvailable=${model.collectionAvailable === true}
+        .collectionAvailable=${collection.available && model.collectionAvailable === true}
         .menus=${model.menus}
         .floorPlans=${this.#floorPlans?.departments}
         @last-order-read=${() => this.host.requestUpdate()}

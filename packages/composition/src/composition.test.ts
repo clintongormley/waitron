@@ -376,6 +376,7 @@ describe("ALL_MODULES vocabulary seat", () => {
 describe("ALL_MODULES provisioning and fiscal seats", () => {
   it("venue service declares its service, provisioning, route, and permission seats", () => {
     const venueService = ALL_MODULES.find((module) => module.name === "venue-service");
+    expect(venueService?.settings?.map((document) => document.module)).toContain("collection");
     expect(venueService?.venueService).toBe(VENUE_SERVICE);
     expect(venueService?.provisioning).toBe(VENUE_SERVICE_PROVISIONING);
     expect(venueService?.routes).toBe(VENUE_SERVICE_ROUTES);

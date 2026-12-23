@@ -1,3 +1,5 @@
+import { readCollectionSettings } from "./collection-settings.js";
+import { saveCollectionSettings } from "./collection-management.js";
 import { staffRoles } from "@waitron/db";
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
@@ -58,7 +60,22 @@ it("deleting the counter zone clears its rules and passes the mark to its replac
         collectionNumber: "numbered",
       })
       .where(eq(floorZones.id, gone.id));
+    const doc = {
+      enabled: true,
+      zoneId: gone.id,
+      preparationMinutes: 25,
+      intervalMinutes: 10,
+      limit: 8,
+    };
+    await saveCollectionSettings(tx, { doc, expectedRevision: 0, personId: null });
+    const preview = await serviceDelete.readZoneDeleteImpact(tx, noFloor, gone.id, NOW);
+    expect.soft(preview.removes).toContainEqual({ key: "collection_off", count: 1, targets: [] });
+    expect(await readCollectionSettings(tx)).toEqual({ doc, revision: 1 });
     await serviceDelete.deleteZone(tx, noFloor, gone.id, NOW);
+    expect(await readCollectionSettings(tx)).toEqual({
+      doc: { ...doc, enabled: false, zoneId: null },
+      revision: 2,
+    });
     const rows = await tx.select().from(floorZones);
     expect(rows.find((row) => row.id === gone.id)).toMatchObject({
       active: false,

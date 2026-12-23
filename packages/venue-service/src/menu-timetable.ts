@@ -1,3 +1,4 @@
+import { readCollectionSettings } from "./collection-settings.js";
 import { firstUnusedCalendarColour } from "@waitron/shared";
 import {
   writeHours,
@@ -276,8 +277,19 @@ export async function resolveDepartmentService(
   const clock = prepared?.clock ?? (await readVenueClock(tx));
   const moment = serviceMomentAt(at, clock);
   const day = await departmentDay(tx, departmentId, moment, clock, prepared?.plan);
-  const periods = prepared?.collection ? collectionPeriods(day) : day.periods;
-  const staff = prepared?.collection ? [] : day.staff;
+  return serviceForDay(departmentId, at, clock, moment, day, prepared?.collection);
+}
+
+export function serviceForDay(
+  departmentId: string,
+  at: Date,
+  clock: BusinessDayClock,
+  moment: ServiceMoment | null,
+  day: Awaited<ReturnType<typeof departmentDay>>,
+  collection = false,
+): DepartmentService {
+  const periods = collection ? collectionPeriods(day) : day.periods;
+  const staff = collection ? [] : day.staff;
   const menusOf = (periodId: string): string[] => {
     const period = periods.find((entry) => entry.id === periodId)!;
     return [
@@ -297,7 +309,7 @@ export async function resolveDepartmentService(
     endedMenus: [],
     keepOpen: null,
   };
-  if (moment === null && prepared?.collection) return closed;
+  if (moment === null && collection) return closed;
   if (moment === null)
     return {
       ...closed,
@@ -306,7 +318,7 @@ export async function resolveDepartmentService(
     };
 
   const context = serviceDayContext(clock, moment.businessDay);
-  const ranges = prepared?.collection
+  const ranges = collection
     ? day.ranges.filter((range) => periods.some((period) => period.id === range.periodId))
     : day.ranges;
   const runs = serviceRuns(ranges);
@@ -381,7 +393,7 @@ export async function resolveDepartmentService(
     customerMenuId: period?.menuId ?? null,
     orderableMenuIds,
     keepOpen: keepOpenSubject(ranges, day, moment, context.dayCutover, context),
-    endedMenus: prepared?.collection
+    endedMenus: collection
       ? []
       : [...endedPeriod]
           .filter(([menuId]) => !orderableMenuIds.includes(menuId))
@@ -611,9 +623,7 @@ export async function updateMenuPeriod(
   });
 }
 
-const collectionAvailable = false;
-
-async function menuDeleteChanges(tx: Transaction, menuId: string, collection: boolean) {
+async function menuDeleteChanges(tx: Transaction, menuId: string) {
   const periods = (await readActivePeriods(tx)).filter(
     (period) =>
       period.menuId === menuId ||
@@ -621,6 +631,7 @@ async function menuDeleteChanges(tx: Transaction, menuId: string, collection: bo
       period.onlineMenu?.menuId === menuId,
   );
   if (periods.length === 0) return [];
+  const collection = (await readCollectionSettings(tx)).doc.enabled;
   const departmentNames = new Map((await readActiveDepartments(tx)).map((d) => [d.id, d.name]));
   const fullMenus = await tx
     .select({ id: menus.id, name: menus.name })
@@ -668,18 +679,16 @@ async function menuDeleteChanges(tx: Transaction, menuId: string, collection: bo
 export async function readMenuDeletePeriods(
   tx: Transaction,
   menuId: string,
-  collection: boolean = collectionAvailable,
 ): Promise<MenuDeletePeriod[]> {
-  return (await menuDeleteChanges(tx, menuId, collection)).map(({ impact }) => impact);
+  return (await menuDeleteChanges(tx, menuId)).map(({ impact }) => impact);
 }
 
 export async function replaceDeletedPeriodMenus(
   tx: Transaction,
   menuId: string,
   replacements: Readonly<Record<string, string>>,
-  collection: boolean = collectionAvailable,
 ): Promise<void> {
-  const changes = await menuDeleteChanges(tx, menuId, collection);
+  const changes = await menuDeleteChanges(tx, menuId);
   for (const periodId of Object.keys(replacements))
     if (!changes.some(({ impact }) => impact.id === periodId && impact.replacement !== null))
       throw new AppError("menu_period.delete_replacement", { periodId });
@@ -834,7 +843,7 @@ export async function readOpeningHoursModel(tx: Transaction, at: Date): Promise<
   }
   return {
     ...status,
-    collectionAvailable,
+    collectionAvailable: (await readCollectionSettings(tx)).doc.enabled,
     timeZone: clock.timeZone,
     clockReadable: moment !== null,
     dayCutover: cutover,

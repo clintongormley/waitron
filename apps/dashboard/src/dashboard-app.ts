@@ -102,6 +102,7 @@ import {
   type DashboardFurtherScreen,
   type DashboardRequest,
   type DashboardModuleContext,
+  type CollectionProvider,
   type MenuPeriodUsageProvider,
   type DashboardSettingSearchDestination,
   type DashboardScreenHandle,
@@ -142,6 +143,7 @@ import { UnitsAddress } from "./screens/units-address.js";
 import "./screens/units-screen.js";
 import { CoursesAddress } from "./screens/courses-address.js";
 import { StaffAddress } from "./screens/staff-address.js";
+import "./screens/ways-to-order.js";
 import "./screens/courses-screen.js";
 import "./screens/department-receipt-editor.js";
 import "./screens/appearance-screen.js";
@@ -222,6 +224,7 @@ const CORE_SCREENS = [
   "options",
   "menus",
   "set-menus",
+  "ways-to-order",
   "courses",
   "units",
   "appearance",
@@ -282,6 +285,7 @@ const navPageKey = (page: NavPage) => navKey(page.screen, page.calendarView);
 const navKey = (screen: ScreenId, calendarView?: string): string =>
   calendarView === undefined ? screen : `${screen}-${calendarView}`;
 
+const ways: NavItem = { screen: "ways-to-order", labelKey: "nav.ways", order: 10 };
 const NAV_GROUPS: NavGroup[] = [
   {
     id: "overview",
@@ -356,6 +360,12 @@ const NAV_GROUPS: NavGroup[] = [
       { screen: "courses", labelKey: "nav.courses", order: 70, requiresPermission: "venue.view" },
       { screen: "units", labelKey: "nav.units", order: 80 },
     ],
+  },
+  {
+    id: "online",
+    headerKey: "nav.group.online",
+    icon: "section-service",
+    items: [ways],
   },
   {
     id: "operations",
@@ -787,6 +797,7 @@ export class DashboardApp extends LitElement {
   @state() private navSearch = "";
   #moduleContexts = new Map<string, DashboardModuleContext>();
   #coreSearchContext?: DashboardModuleContext;
+  #collection?: { provider: CollectionProvider; canEdit: boolean };
   #menuPeriodUsage?: { module: string; canEdit: boolean; provider: MenuPeriodUsageProvider };
   #coreSettingDestinations: readonly DashboardSettingSearchDestination[] = [];
   #settingSearchEpoch = 0;
@@ -1186,6 +1197,7 @@ export class DashboardApp extends LitElement {
     this.#saveLayout = undefined;
     this.#closeSettingSearch();
     this.#moduleContexts.clear();
+    this.#collection = undefined;
     this.#menuPeriodUsage = undefined;
     this.#coreSearchContext = undefined;
     this.#coreSettingDestinations = [];
@@ -1769,6 +1781,7 @@ export class DashboardApp extends LitElement {
     this.renderRoot.querySelector("dashboard-recovery-pack-dialog")?.dismiss();
     this.#closeSettingSearch();
     this.#moduleContexts.clear();
+    this.#collection = undefined;
     this.#menuPeriodUsage = undefined;
     this.#coreSearchContext = undefined;
     this.#coreSettingDestinations = [];
@@ -1816,6 +1829,7 @@ export class DashboardApp extends LitElement {
   #activate(enabled: readonly string[]): void {
     this.#moduleContexts.clear();
     const previousUsage = this.#menuPeriodUsage;
+    this.#collection = undefined;
     this.#menuPeriodUsage = undefined;
     let hasUsageProvider = false;
     this.#coreSearchContext = undefined;
@@ -1881,6 +1895,15 @@ export class DashboardApp extends LitElement {
         invoicePreviewHref: invoicePreviewHref(this.#canOpenScreen("invoices")),
       };
       this.#moduleContexts.set(c.module, ctx);
+      if (
+        c.collection?.available &&
+        this.#sessionPermissions.includes(c.collection.readPermission)
+      ) {
+        this.#collection = {
+          provider: c.collection.create(ctx),
+          canEdit: this.#sessionPermissions.includes(c.collection.editPermission),
+        };
+      }
       if (c.menuPeriodUsage) {
         if (hasUsageProvider) throw new Error("dashboard has two menu period usage providers");
         hasUsageProvider = true;
@@ -2805,6 +2828,7 @@ export class DashboardApp extends LitElement {
   }
 
   #mayOpen(item: AccessRule): boolean {
+    if (item === ways) return !!this.#collection;
     return mayOpenRule(this.#sessionPermissions, item);
   }
 
@@ -3055,6 +3079,7 @@ export class DashboardApp extends LitElement {
     this.#writeCurrentUrl(true);
     this.drawerOpen = false;
     this.#historyNavigationCount++;
+    if (this.screen === "ways-to-order") this.requestUpdate();
     diag.record("info", "nav", { screen: this.screen });
   };
 
@@ -3781,6 +3806,12 @@ export class DashboardApp extends LitElement {
           .api=${this.api}
           .address=${this.#unitsAddress}
         ></dashboard-units-screen>`;
+      case "ways-to-order":
+        return html`<dashboard-ways-to-order
+          .provider=${this.#collection?.provider}
+          .address=${this.#collection?.canEdit ? this.#url : undefined}
+          .selected=${this.#url.read("way") === "collection"}
+        ></dashboard-ways-to-order>`;
       case "courses":
         return html`<dashboard-courses-screen
           .api=${this.api}

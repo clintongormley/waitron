@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "6ab38780-78b4-46f3-ab7a-60f9f1e07f9f",
+  "id": "ffef09a3-8aca-4a36-844e-94ff7af6765e",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -564,6 +564,13 @@
         },
         "wanted_at": {
           "name": "wanted_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "counted_at": {
+          "name": "counted_at",
           "type": "text",
           "primaryKey": false,
           "notNull": true,

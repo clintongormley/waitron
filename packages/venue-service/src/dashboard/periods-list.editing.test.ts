@@ -1,3 +1,4 @@
+import { collection } from "./collection.js";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { LitElement, html } from "lit";
 import { page, userEvent } from "vitest/browser";
@@ -1367,7 +1368,20 @@ it("wraps a long single-word period heading within a phone's page", async () => 
   }
 });
 
+it("hides the online choice before ordering opens even with saved collection settings", async () => {
+  const el = await mount((async () => ({
+    ...model(),
+    collectionAvailable: true,
+  })) as DashboardRequest);
+  const dialog = await edit(el, "p1");
+  expect(dialog.shadowRoot!.querySelector('[name="onlineMenu"]')).toBeNull();
+});
+
 it("refreshes Last orders for a fixed online menu and drops it when disabled", async () => {
+  collection.available = true;
+  onTestFinished(() => {
+    collection.available = false;
+  });
   const reads: (string | null)[] = [];
   const el = await mount((async (url: string) => {
     if (!url.includes("/last-order-choices?")) return { ...model(), collectionAvailable: true };

@@ -1,3 +1,4 @@
+import { collection } from "./collection.js";
 import { createRef, ref } from "lit/directives/ref.js";
 import type { VenueOperationsScreen } from "./venue-operations-screen.js";
 import { html } from "lit";
@@ -76,6 +77,7 @@ export const VENUE_SERVICE_DASHBOARD: DashboardContribution & DashboardFurtherSc
         ></dashboard-venue-operations-screen>`,
     };
   },
+  collection,
   menuPeriodUsage: {
     readPermission: "venue.view",
     editPermission: "venue.configure",
@@ -88,7 +90,7 @@ export const VENUE_SERVICE_DASHBOARD: DashboardContribution & DashboardFurtherSc
             "venue-service:menu-period-usage",
             QUERY_DEPENDENCIES["menu-period-usage"],
             () => api.readOpeningHours(),
-            ({ departments }) => {
+            ({ departments, collectionAvailable }) => {
               const periods = departments
                 .filter((department) => department.active)
                 .flatMap(({ name, periods }) =>
@@ -104,7 +106,9 @@ export const VENUE_SERVICE_DASHBOARD: DashboardContribution & DashboardFurtherSc
                     counts.get(period.name) === 1 ? period.name : `${department}: ${period.name}`,
                   menuId: period.menuId,
                   staffMenuIds: period.staffMenuIds,
-                  ...(period.onlineMenu?.menuId ? { onlineMenuId: period.onlineMenu.menuId } : {}),
+                  ...(collectionAvailable && period.onlineMenu?.menuId
+                    ? { onlineMenuId: period.onlineMenu.menuId }
+                    : {}),
                   ...(canEdit ? { href: periodPath(period.id) } : {}),
                 })),
               );

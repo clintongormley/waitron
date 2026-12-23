@@ -349,6 +349,7 @@ describe("OpeningHoursApi", () => {
       await vi.waitFor(() => expect(apply).toHaveBeenCalledWith(model));
       expect(live.interests).toEqual(
         [
+          "settings.collection",
           "menu_periods",
           "departments",
           "menus",

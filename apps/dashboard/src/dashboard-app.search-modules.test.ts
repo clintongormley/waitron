@@ -1,7 +1,7 @@
 // Dashboard search and navigation connect available modules to screens and browser history.
 import { deferred } from "./testing/backup-settings-evidence-fixture.js";
 import { page, userEvent } from "vitest/browser";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { LiveData, type DashboardRequest } from "@waitron/dashboard-kit";
 import { DASHBOARD_MODULES } from "@waitron/dashboard-modules";
 import { leaveCoordinatorFor, navigationGuardFor, type WtInput } from "@waitron/ui";
@@ -1221,3 +1221,82 @@ it("goes Back from a staffing day link to the same Month and area", async () => 
   await new Promise(requestAnimationFrame);
   expect(rota()?.querySelector("wt-banner")).toBeNull();
 });
+
+it("keeps collection out of navigation and direct links before online ordering opens", async () => {
+  const { el } = await mount({
+    path: "/ways-to-order/way/collection",
+    waitForScreen: "[data-test=nav-overview]",
+  });
+  const root = el.shadowRoot!;
+  expect(root.querySelector("[data-test=nav-ways-to-order]")).toBeNull();
+  expect(root.querySelector("dashboard-ways-to-order")).toBeNull();
+  expect(root.querySelector("dashboard-overview-screen")).toBeTruthy();
+});
+
+it.each([false, true])(
+  "opens collection from its address only with edit rights (edit %s)",
+  async (edit) => {
+    const collection = DASHBOARD_MODULES.find((m) => m.collection)!.collection!;
+    collection.available = true;
+    onTestFinished(() => {
+      collection.available = false;
+    });
+    let view = {
+      revision: 3,
+      doc: { enabled: true, zoneId: "bar", preparationMinutes: 20, intervalMinutes: 15, limit: 6 },
+      counters: [{ id: "bar", name: "Bar", departmentName: "Deli" }],
+      periods: [],
+    };
+    const { el } = await mount({
+      path: "/ways-to-order/way/collection",
+      permissions: edit ? ["venue.view", "venue.configure"] : ["venue.view"],
+      request: (async (url, method, body, options) => {
+        if (!url.endsWith("/venue-service/collection")) return request(url, method, body, options);
+        if (method === "PUT") {
+          if ((body as { expectedRevision: number }).expectedRevision !== view.revision)
+            throw { code: "settings.out_of_date" };
+          view = { ...view, revision: 5, doc: (body as typeof view).doc };
+        }
+        return view;
+      }) as DashboardRequest,
+      waitForScreen: "dashboard-ways-to-order",
+    });
+    const root = el.shadowRoot!;
+    expect(root.querySelector("[data-test=nav-ways-to-order]")?.textContent).toContain(
+      "Ways to order",
+    );
+    const list = root.querySelector("dashboard-ways-to-order")!;
+    await expect.poll(() => list.view?.doc.zoneId).toBe("bar");
+    expect(!!list.edit).toBe(edit);
+    const editor = () =>
+      list
+        .shadowRoot!.querySelector("dashboard-collection-dialog")
+        ?.shadowRoot?.querySelector("wt-dialog");
+    if (!edit) {
+      expect(editor()).toBeFalsy();
+      return;
+    }
+    await expect.poll(() => editor()?.open).toBe(true);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => location.pathname).toBe("/ways-to-order");
+    const row = list.shadowRoot!.querySelector("wt-data-table")!.shadowRoot!.querySelector("a")!;
+    await userEvent.click(row);
+    await expect.poll(() => editor()?.open).toBe(true);
+    expect(location.pathname).toBe("/ways-to-order/way/collection");
+    const minutes = () => editor()!.querySelector("wt-number-stepper")!;
+    view = { ...view, revision: 4, doc: { ...view.doc, limit: 10 } };
+    await userEvent.fill(minutes().shadowRoot!.querySelector("input")!, "25");
+    await userEvent.click(editor()!.querySelector<HTMLElement>("[data-test=save]")!);
+    await expect.poll(() => editor()?.querySelectorAll("wt-number-stepper")[2]?.value).toBe("10");
+    await userEvent.click(editor()!.querySelector<HTMLElement>("[data-test=save]")!);
+    await expect.poll(() => list.view?.doc.preparationMinutes).toBe(25);
+    await expect.poll(() => location.pathname).toBe("/ways-to-order");
+    await userEvent.click(
+      list.shadowRoot!.querySelector("wt-data-table")!.shadowRoot!.querySelector("a")!,
+    );
+    await expect.poll(() => minutes()?.value).toBe("25");
+    history.back();
+    await expect.poll(() => location.pathname).toBe("/ways-to-order");
+    await expect.poll(editor).toBeFalsy();
+  },
+);

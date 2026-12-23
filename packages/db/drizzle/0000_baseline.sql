@@ -87,6 +87,7 @@ CREATE TABLE `bill_ordered_periods` (
 CREATE TABLE `collection_schedule` (
 	`order_id` text PRIMARY KEY NOT NULL,
 	`wanted_at` text NOT NULL,
+	`counted_at` text NOT NULL,
 	`prepare_at` text NOT NULL,
 	`released_at` text,
 	`cancelled_at` text,

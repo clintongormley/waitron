@@ -1,0 +1,202 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import type { CollectionView } from "@waitron/dashboard-kit";
+import { cleanupWidgets, dialogClosed, mountWidget } from "../widgets/test-helpers.js";
+import { setLocale, t } from "../i18n/t.js";
+import { type CollectionDialog } from "./ways-to-order-dialog.js";
+import "./ways-to-order.js";
+
+afterEach(cleanupWidgets);
+afterEach(() => setLocale("en-GB"));
+
+const saveButton = (dialog: Element) =>
+  dialog.querySelector<HTMLElementTagNameMap["wt-button"]>("wt-button[data-test=save]")!;
+const mountDialog = (props: Partial<CollectionDialog>) =>
+  mountWidget<CollectionDialog>("dashboard-collection-dialog", props);
+const mountList = (view: CollectionView | null = null) =>
+  mountWidget<HTMLElementTagNameMap["dashboard-ways-to-order"]>("dashboard-ways-to-order", {
+    view,
+  });
+const view: CollectionView = {
+  revision: 3,
+  doc: { enabled: false, zoneId: null, preparationMinutes: 20, intervalMinutes: 15, limit: 6 },
+  counters: [{ id: "bar", name: "Bar", departmentName: "Deli" }],
+  periods: [],
+};
+
+it("requires a counter and whole minutes, merges untouched fields on conflict, and reopens saved values", async () => {
+  const save = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "settings.out_of_date" })
+    .mockResolvedValue(undefined);
+  const { el, host } = await mountDialog({
+    save,
+    read: async () => ({ ...view, revision: 4, doc: { ...view.doc, limit: 9 } }),
+  });
+  el.show(view, host);
+  await el.updateComplete;
+  const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+  const submit = saveButton(dialog);
+  expect(submit.disabled).toBe(true);
+  await userEvent.click(
+    dialog.querySelector("wt-segmented-control")!.shadowRoot!.querySelector("button")!,
+  );
+  const counter = dialog.querySelector("wt-combobox")!;
+  expect(counter.invalid).toBe(false);
+  expect(submit.disabled).toBe(false);
+  await userEvent.click(submit);
+  expect(submit.disabled).toBe(true);
+  await expect.poll(() => counter.invalid).toBe(true);
+  counter.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "bar" } }));
+  const minutes = dialog.querySelector("wt-number-stepper")!;
+  const input = minutes.shadowRoot!.querySelector("input")!;
+  await userEvent.fill(input, "1441");
+  await expect.poll(() => minutes.invalid).toBe(true);
+  expect(save).not.toHaveBeenCalled();
+  await userEvent.fill(input, "25");
+  await userEvent.click(submit);
+  await expect
+    .poll(() => dialog.querySelector("wt-form-actions")!.error)
+    .toBe(t("printers.venue_stale"));
+  const doc = { ...view.doc, enabled: true, zoneId: "bar", preparationMinutes: 25 };
+  expect(save).toHaveBeenCalledWith(doc, 3);
+  expect(dialog.querySelectorAll("wt-number-stepper")[2]!.value).toBe("9");
+  const closed = dialogClosed(dialog);
+  await userEvent.click(submit);
+  await closed;
+  const merged = { ...doc, limit: 9 };
+  expect(save).toHaveBeenLastCalledWith(merged, 4);
+  el.show({ ...view, doc: merged, revision: 5 }, host);
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("wt-number-stepper")!.value).toBe("25");
+  expect(el.shadowRoot!.querySelector("wt-combobox")!.value).toBe("bar");
+});
+
+it.each(["bar", "new"])(
+  "explains a refused counter when the refreshed choice is %s",
+  async (id) => {
+    const { el, host } = await mountDialog({
+      save: vi.fn().mockRejectedValue({ code: "settings.invalid", params: { field: "zoneId" } }),
+      read: async () => ({ ...view, counters: [{ ...view.counters[0]!, id }] }),
+    });
+    el.show({ ...view, doc: { ...view.doc, zoneId: "bar" } }, host);
+    await el.updateComplete;
+    const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+    await userEvent.click(
+      dialog.querySelector("wt-segmented-control")!.shadowRoot!.querySelector("button")!,
+    );
+    await userEvent.click(saveButton(dialog));
+    const counter = dialog.querySelector("wt-combobox")!;
+    await expect
+      .poll(() => dialog.querySelector("wt-form-actions")!.error)
+      .toBe("The counter could not be saved.");
+    if (id === "bar") return;
+    await expect.poll(() => counter.invalid).toBe(true);
+    expect(counter.options.map((o) => o.value)).toEqual(["new"]);
+  },
+);
+
+it("can switch collection off when its only counter has become table service", async () => {
+  const save = vi.fn().mockResolvedValue(undefined);
+  const { el, host } = await mountDialog({ save });
+  el.show({ ...view, doc: { ...view.doc, zoneId: "bar", enabled: true }, counters: [] }, host);
+  await el.updateComplete;
+  const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+  await userEvent.click(
+    dialog.querySelector("wt-segmented-control")!.shadowRoot!.querySelector("button[value=off]")!,
+  );
+  const submit = saveButton(dialog);
+  expect(submit.disabled).toBe(false);
+  await userEvent.click(submit);
+  expect(save).toHaveBeenCalledWith(view.doc, 3);
+});
+
+it("remembers a hidden Payment column and keeps the way visible", async () => {
+  await page.viewport(1280, 800);
+  const key = "waitron.ways-to-order.table:columns";
+  const { el } = await mountList(view);
+  const table = el.shadowRoot!.querySelector("wt-data-table")!;
+  await table.updateComplete;
+  const list = table.shadowRoot!;
+  expect(list.querySelector(".columns-trigger")?.getAttribute("aria-label")).toBe(
+    t("table.customise_columns"),
+  );
+  const choices = [...list.querySelectorAll<HTMLInputElement>("input[data-column]")];
+  expect(choices.map((box) => box.dataset.column)).toEqual(["menu", "hours", "payment", "state"]);
+  try {
+    choices.find((box) => box.dataset.column === "payment")!.click();
+    await table.updateComplete;
+    expect(list.querySelector("tbody")?.textContent).not.toContain(t("collection.prepaid"));
+    expect(JSON.parse(localStorage.getItem(key)!)).toEqual({ payment: false });
+  } finally {
+    localStorage.removeItem(key);
+  }
+});
+
+it("shows today's counter and published menu hours to readers and links the row only for editors", async () => {
+  await page.viewport(1280, 800);
+  const current = {
+    ...view,
+    doc: { ...view.doc, enabled: true, zoneId: "bar" },
+    periods: [
+      { menu: "Lunch", startsAt: "12:00", endsAt: "15:00" },
+      { menu: "Dinner", startsAt: "19:00", endsAt: "23:00" },
+    ],
+  };
+  const { el } = await mountList(current);
+  const table = el.shadowRoot!.querySelector("wt-data-table")!;
+  await table.updateComplete;
+  const list = table.shadowRoot!;
+  expect(table.ariaLabel).toBe(t("nav.ways"));
+  expect.soft(el.shadowRoot!.querySelector("h1")?.textContent).toBe(t("nav.ways"));
+  expect.soft(list.textContent).toContain("6 every 15 min");
+  expect.soft(list.textContent).toContain("When ordering");
+  expect(list.querySelector("[part=row-link-chevron]")).toBeNull();
+  for (const word of ["Bar", "Lunch", "Dinner", "12:00–15:00", "19:00–23:00", "On"])
+    expect(list.textContent).toContain(word);
+  expect(list.querySelector("a")).toBeNull();
+  const open = vi.fn();
+  el.edit = { href: "/ways-to-order?way=collection", open };
+  await el.updateComplete;
+  await table.updateComplete;
+  expect.soft(list.querySelector("[part=row-link-chevron]")).not.toBeNull();
+  const link = list.querySelector<HTMLAnchorElement>("a")!;
+  expect(link.getAttribute("href")).toBe("/ways-to-order?way=collection");
+  link.click();
+  expect(open).toHaveBeenCalledOnce();
+  setLocale("es-ES");
+  el.requestUpdate();
+  await page.viewport(390, 844);
+  await expect.poll(() => list.textContent).toContain(t("collection.active"));
+  await expect.poll(() => list.textContent).toContain("Lunch 12:00–15:00");
+  expect(list.textContent).toContain("Dinner 19:00–23:00");
+  await page.viewport(1280, 800);
+});
+
+it("keeps the last row under a failed refresh and clears the notice on recovery", async () => {
+  const { el } = await mountList();
+  let publish!: Parameters<NonNullable<typeof el.provider>["watch"]>[0];
+  el.provider = {
+    read: async () => view,
+    save: vi.fn(),
+    watch: (send) => {
+      publish = send;
+      return vi.fn();
+    },
+  };
+  await el.updateComplete;
+  const table = el.shadowRoot!.querySelector("wt-data-table")!;
+  publish(view);
+  await el.updateComplete;
+  publish(null, { code: "server.internal" });
+  await el.updateComplete;
+  expect.soft(table.rows).toEqual([view]);
+  expect.soft(table.readError?.message).toContain("Ways to order could not be loaded.");
+  publish(null, { code: "connection.failed" });
+  await el.updateComplete;
+  expect.soft(table.readError?.unreachable).toBe(true);
+  publish({ ...view, revision: 4 });
+  await el.updateComplete;
+  expect(table.readError).toBeUndefined();
+  expect(table.rows).toMatchObject([{ revision: 4 }]);
+});

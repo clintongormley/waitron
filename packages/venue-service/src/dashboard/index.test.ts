@@ -498,7 +498,13 @@ describe("menu period usage", () => {
   const read = {
     ...model,
     departments: [
-      restaurant,
+      {
+        ...restaurant,
+        periods: [
+          restaurant.periods[0]!,
+          { ...restaurant.periods[1]!, onlineMenu: { menuId: null } },
+        ],
+      },
       {
         ...bar,
         periods: [
@@ -514,10 +520,14 @@ describe("menu period usage", () => {
     ],
   };
 
-  it.each([true, false])(
-    "lists active departments and disambiguates their names (edit: %s)",
-    async (canEdit) => {
-      const request = vi.fn().mockResolvedValue(read);
+  it.each([
+    [true, true],
+    [false, true],
+    [true, false],
+  ] as const)(
+    "lists active departments and disambiguates their names (edit: %s, collection: %s)",
+    async (canEdit, collectionAvailable) => {
+      const request = vi.fn().mockResolvedValue({ ...read, collectionAvailable });
       const publish = vi.fn();
       const stop = VENUE_SERVICE_DASHBOARD.menuPeriodUsage
         ?.create({ request }, canEdit)
@@ -544,7 +554,7 @@ describe("menu period usage", () => {
               periodId: "q1",
               label: "Bar: Lunch",
               menuId: "m1",
-              onlineMenuId: "pickup",
+              ...(collectionAvailable ? { onlineMenuId: "pickup" } : {}),
               staffMenuIds: ["evening"],
               ...(canEdit ? { href: "/periods/period/q1" } : {}),
             },
@@ -565,4 +575,37 @@ describe("menu period usage", () => {
       stop?.();
     }
   });
+});
+
+it("refreshes Ways to order with the saved revision and keeps automatic reads passive", async () => {
+  const doc = {
+    enabled: true,
+    zoneId: "deli",
+    preparationMinutes: 25,
+    intervalMinutes: 10,
+    limit: 4,
+  };
+  const saved = { revision: 4, doc, counters: [], periods: [] };
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce({ ...saved, revision: 3, doc: { ...doc, enabled: false } })
+    .mockResolvedValueOnce({})
+    .mockResolvedValueOnce(saved);
+  const api = VENUE_SERVICE_DASHBOARD.collection?.create({ request });
+  expect(api).toBeDefined();
+  const publish = vi.fn();
+  const stop = api!.watch(publish);
+  try {
+    await expect.poll(() => publish.mock.lastCall?.[0]?.revision).toBe(3);
+    await api!.save(doc, 3);
+    await expect.poll(() => publish.mock.lastCall?.[0]).toEqual(saved);
+    const url = "/management-api/venue-service/collection";
+    expect(request.mock.calls).toEqual([
+      [url, "GET", undefined, { passive: true }],
+      [url, "PUT", { doc, expectedRevision: 3 }],
+      [url, "GET", undefined, { passive: true }],
+    ]);
+  } finally {
+    stop();
+  }
 });

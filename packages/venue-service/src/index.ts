@@ -156,3 +156,6 @@ export {
   type FloorBookingWindow,
 } from "./floor-layout-due.js";
 export { VENUE_SERVICE_BACKUP_VERIFICATION } from "./backup-verification.js";
+export { readCollectionTimes } from "./collection-times.js";
+
+export { COLLECTION_SETTINGS } from "./collection-settings.js";
