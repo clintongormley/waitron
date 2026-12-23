@@ -35,6 +35,7 @@ import { codeMessage, codeOf, paramsOf, refusedPermission } from "../i18n/codes.
 import { linkedCodeMessage } from "../passkey-errors.js";
 import { lastIncludedDay } from "./cloud-billing-day.js";
 import { cloudEndingMenus, cloudEndingMenusStyles } from "./cloud-ending-menus.js";
+import { cloudEnded } from "./cloud-ended.js";
 import { cloudRefusalAction } from "./cloud-refusal-action.js";
 import { cloudRequestAction, cloudVenueRefused } from "./cloud-venue-refused.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
@@ -1166,19 +1167,11 @@ export class CloudServicesScreen extends LitElement {
                         }`
                 : s.state === "complete"
                   ? s.installation?.state === "revoked"
-                    ? html`<p role="status">
-                          ${t(
-                            s.installation.emergencyChartUnconfirmed
-                              ? "cloud.takeover_unconfirmed"
-                              : s.installation.demoExpired
-                                ? "cloud.demo_expired"
-                                : s.demo
-                                  ? "cloud.demo_ended"
-                                  : "cloud.ended",
-                          )}
-                        </p>
-                        ${s.isPrimary && !s.demo ? html`<p>${t(s.environment === "production" ? "cloud.ended_help_live" : "cloud.ended_help")}</p>` : nothing}
-                        ${s.isPrimary && !s.demo ? button("connect-again", t("cloud.connect_again"), () => this.api.reconnectCloudConnection()) : nothing}`
+                    ? cloudEnded(s, s.installation, () =>
+                        button("connect-again", t("cloud.connect_again"), () =>
+                          this.api.reconnectCloudConnection(),
+                        ),
+                      )
                     : html`<p role="status">${t("cloud.connected")}</p>
                         ${s.skippedMenus?.map((menu) => html`<p><wt-notice duration="0">${fill("cloud.skipped_menu", { menu })}</wt-notice></p>`)}
                         ${s.legalBusinessName ? html`<p>${s.legalBusinessName}</p>` : nothing}
