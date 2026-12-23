@@ -1072,7 +1072,7 @@ What each element sends, and what its code does not show at a glance:
   it could render. If sign-out fails, keep the key visible and retry only `signOut`.
 - `wt-master-key-input`: set `readPack` to `loadRecoveryPackReader` and `maxPdfBytes` to
   `MAX_PACK_PDF`: until it is set every PDF is refused. Nothing is drawn until `copy` is set
-  (`MASTER_KEY_FIELD_WORDS`). A server's refusal of the key goes in `error`, worded by the host and
+  (`MASTER_KEY_FIELD_WORDS`). The field calls `wrongKey(null)` for a mistyped 28-symbol key. A server's refusal of the key goes in `error`, worded by the host and
   cleared on `wt-change`. A test awaits `pdfRead` rather than polling. It stops its scanner's
   `wt-qr-read` and `wt-qr-unavailable` at the scanner, and every inner event. `wt-change` —
   `{ masterKey? }`, only while the field holds a whole key.

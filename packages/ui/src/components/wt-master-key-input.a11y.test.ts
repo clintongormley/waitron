@@ -34,7 +34,8 @@ const COPY = {
   damaged: "This recovery pack PDF is damaged. Type the key or scan it.",
   damagedNoScan: "This recovery pack PDF is damaged. Type the key.",
   notWhole: "Not a whole master key. Check it against the recovery pack.",
-  wrongKey: (name: string) => `Wrong master key. Use the one dated ${name}.`,
+  wrongKey: (name: string | null) =>
+    name === null ? "Wrong master key." : `Wrong master key. Use the one dated ${name}.`,
   elsewhere: () => "This recovery pack does not hold the master key.",
   scan: "Scan the recovery pack",
   scanning: "Hold the master key's QR code up to the camera.",
@@ -131,10 +132,10 @@ describe.each(["light", "dark"] as const)("wt-master-key-input a11y (%s theme)",
     await expectNoA11yViolations(host);
   });
 
-  test("not whole", async () => {
+  test("wrong check symbol", async () => {
     const el = await field(theme);
     await type(el, `${KEY.slice(0, -1)}2`);
-    expect(inner(el).error).toBe(COPY.notWhole);
+    expect(inner(el).error).toBe(COPY.wrongKey(null));
     await expectNoA11yViolations(host);
   });
 

@@ -86,7 +86,7 @@ Use the existing hint for the name of the guest who already has the dish.
 - `wt-address-lookup` suggests addresses from a provider while accepting street text. See **Street address** in **Ticket**.
 - `wt-colour-chooser` picks a named colour and shows what already uses it. See **Colour** in **Ticket**.
 - Use `colourValueField` for the brand and page colours you can set to a hex code. The square opens the colour window. The blank code field names its default. [Source](../../apps/dashboard/src/widgets/color-field.ts)
-- `wt-master-key-input` accepts a master key for a restore or recovery. See the master key field below **Unpaired**.
+- `wt-master-key-input` accepts a master key for a restore or recovery. It marks a mistyped 28-symbol key as wrong. See the master key field below **Unpaired**.
 - `wt-master-key-box` shows the saved master key when someone reveals it. If Copy or Print fails, the red line appears above the buttons. See the key box below **Unpaired**.
 - Setup and Dashboard share [the recovery pack requests](../../packages/dashboard-kit/src/recovery-pack.ts). Use `confirmedPack` to check the current key name and pack number if confirmation loses its reply. Setup shows the [replacement pack](../../packages/dashboard-kit/src/replacement-pack.ts) before calling the returned `signOut` function.
 - `wt-qr-scanner` reads QR codes from a camera. Set `message` to show a refusal below the video. Select **Show the framed camera** in **Ticket**.
