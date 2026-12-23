@@ -140,7 +140,7 @@ Mantén aberta a configuración ata que che indique que o servidor está listo, 
 
 Mantén o servidor anterior apagado e desconectado da rede. Se volve arrancar antes de poder verificar o servidor de substitución, aínda pode vender e emitir facturas.
 
-As vendas posteriores á copia non están no servidor. Se non chegaron á AEAT, tampouco poden aparecer en **Envío á AEAT**. Conserva os tíckets en papel, os xustificantes de tarxeta e o diñeiro do caixón. Poden ser a única constancia desas vendas.
+As vendas posteriores á copia non están no servidor. Se non chegaron á AEAT, tampouco poden aparecer en **Envío á AEAT**. Conserva os tíckets en papel e o diñeiro do caixón.
 
 Abre **Vendas e impostos → Envío á AEAT** e consulta [Posibles lagoas no historial](fiscal-filing.md#missing-history). En **Cambios de identidade sen traspaso** figura a restauración coa última factura que contén a copia, se a hai. O servidor anterior puido emitir facturas posteriores que non están na copia. No punto de venda, se unha conta estaba aberta na copia, aparece a pregunta [**Pagou esta mesa?**](table-service.md#copied-bill) antes de que o persoal poida cobrala. Esas contas aparecen en [**Contas anteriores a un traspaso ou a unha restauración**](servers.md#reconciliation), en **Intervalos do traspaso**.
 

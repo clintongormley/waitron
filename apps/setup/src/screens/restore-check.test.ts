@@ -112,7 +112,10 @@ it("shows whose backup it is, when it was made and what will be missing", async 
   expect(facts).toContain("Casa Delgado");
   expect(facts).toContain("Casa Delgado S.L. (B12345674)");
   expect(facts).toContain(localTime(CREATED, "absolute")!);
-  expect(facts).toContain("Sales and changes made after this will be missing.");
+  expect(facts).toContain(
+    `Sales and changes made after ${localTime(CREATED, "absolute")} are not in this backup.`,
+  );
+  expect(facts).toContain("The tax agency may not have those sales either.");
   expect(q(el, "wt-disclosure")!.getAttribute("heading")).toBe("More about this backup");
 
   const group = q(el, "fieldset.tick-list")!;
@@ -215,7 +218,8 @@ it("a backup the box cannot use offers only another backup", async () => {
   expect(q(el, "[data-test=cannot-reason] svg")).not.toBeNull();
   const facts = text(q(el, "dl.details"));
   expect(facts).toContain("Casa Delgado S.L. (B12345674)");
-  expect(facts).not.toContain("Sales and changes made after this will be missing.");
+  expect(facts).not.toContain("not in this backup");
+  expect(q(el, ".loss")).toBeNull();
   expect(q(el, "input[type=checkbox]")).toBeNull();
   expect(buttons(el)).toEqual(["Choose another backup"]);
   expect(q(el, "wt-button")!.getAttribute("variant")).toBe("primary");
@@ -807,7 +811,8 @@ it("Cancel goes back with the ticks kept and nothing sent", async () => {
   await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(h1));
   expect(text(el.shadowRoot)).toContain("Keep this page open.");
   expect(text(q(el, "dl.details"))).toContain("Casa Delgado S.L. (B12345674)");
-  expect(text(q(el, "dl.details"))).not.toContain("Sales and changes made after this");
+  expect(text(q(el, "dl.details"))).not.toContain("not in this backup");
+  expect(q(el, ".loss")).toBeNull();
   expect(buttons(el)).toEqual(["Cancel"]);
 
   await press(el, "cancel");
@@ -1444,10 +1449,10 @@ it("pressing Restore leaves the page where it is when the missing tick's row is 
   const { el } = await mount();
   for (const id of ["off", "alone"] as const) tick(el, id).click();
   await el.updateComplete;
-  window.scrollTo(0, 100);
-  expect(window.scrollY).toBe(100);
+  window.scrollTo(0, 200);
+  expect(window.scrollY).toBe(200);
   await expectRestoreReveals(el, tick(el, "newer"));
-  expect(window.scrollY).toBe(100);
+  expect(window.scrollY).toBe(200);
 });
 
 /** The markup and text of a node and of every shadow root under it. */

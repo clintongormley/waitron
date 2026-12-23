@@ -2026,19 +2026,39 @@ describe("setup-done-screen after a restore, when the box stops answering", () =
     expect(rows(el)).toEqual([]);
   });
 
-  it("keeps the words and the rows after ten minutes", async () => {
-    const getStatus = vi.fn(offline);
+  it("says to check the box after ten minutes of silence, counted from the last answer, and keeps the rows", async () => {
+    vi.useFakeTimers();
+    try {
+      const getStatus = vi.fn<() => Promise<unknown>>().mockResolvedValue({ provisioned: false });
+      const el = await mountDone(getStatus, { restored: "archive", pollIntervalMs: 5000 });
+      await vi.advanceTimersByTimeAsync(300_000);
+      getStatus.mockImplementation(offline);
+      await vi.advanceTimersByTimeAsync(590_000);
+      expect(statusText(el)).toBe(OPEN_EN);
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(statusText(el)).toBe(
+        "This page still cannot find the box. Open it here. If it does not open, check that it is switched on and connected to the network.",
+      );
+      expect(q(el, "[data-test=status] wt-spinner")).toBeNull();
+      expect(rows(el)).toEqual(NEW_TAB_ROWS);
+      getStatus.mockImplementation(readySetupRoute);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(statusText(el)).toBe(READY_EN);
+    } finally {
+      cleanupWidgets();
+      vi.useRealTimers();
+    }
+  });
+
+  it("links the trust address while it offers the rows", async () => {
+    const getStatus = vi.fn<() => Promise<unknown>>(offline);
     const el = await mountRestored(getStatus);
     await vi.waitFor(() => expect(statusText(el)).toBe(OPEN_EN));
-    const clock = vi.spyOn(performance, "now").mockReturnValue(performance.now() + 600_000);
-    try {
-      const polls = getStatus.mock.calls.length;
-      await vi.waitFor(() => expect(getStatus.mock.calls.length).toBeGreaterThan(polls + 2));
-      expect(statusText(el)).toBe(OPEN_EN);
-      expect(rows(el)).toEqual(NEW_TAB_ROWS);
-    } finally {
-      clock.mockRestore();
-    }
+    const link = q(el, "[data-test=device-steps]")!.querySelector<HTMLAnchorElement>("a")!;
+    expect([link.getAttribute("href"), link.target]).toEqual(["/setup/trust", "_blank"]);
+    getStatus.mockResolvedValue({ provisioned: false });
+    await vi.waitFor(() => expect(statusText(el)).toBe(RESTART_EN));
+    expect(q(el, "[data-test=device-steps] a")).toBeNull();
   });
 
   it("replaces the time question once the box that asked stops answering, and compares afresh if it asks again", async () => {

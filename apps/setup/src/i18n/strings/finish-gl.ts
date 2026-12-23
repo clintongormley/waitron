@@ -41,6 +41,8 @@ export const finishGl: Record<keyof typeof finishEn, string> = {
   "done.heading_restored": "Restaurado desde a túa copia de seguridade",
   "done.restored_open":
     "Quizais o servidor xa estea listo. Ábreo desde aquí; o navegador pode volver avisarte. Se non se abre, aínda non está listo.",
+  "done.restored_not_found":
+    "Esta páxina segue sen atopar o servidor. Ábreo desde aquí. Se non se abre, comproba que estea acendido e conectado á rede.",
   "done.new_tab": NEW_TAB_LINK_LABELS.gl,
   "done.restarting":
     "O servidor estase a reiniciar. Esta páxina comproba se xa está dispoñible e amosará o Panel e o Punto de venda cando volva. Mantena aberta.",

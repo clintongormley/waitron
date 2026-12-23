@@ -10,7 +10,7 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "restore.preview_node_key": "Chave mestra",
   "restore.preview_node": "Servidor",
   "restore.facts.may_be_missing": "Poden faltar vendas e cambios recentes.",
-  "restore.facts.missing": "Faltarán as vendas e os cambios posteriores.",
+  "restore.facts.missing": "As vendas e os cambios posteriores ao {time} non están nesta copia.",
   "restore.facts.keep":
     "Quizais a AEAT tampouco teña esas vendas. Conserva os tíckets en papel e o diñeiro do caixón.",
   "restore.facts.date_unknown": "Descoñecida",

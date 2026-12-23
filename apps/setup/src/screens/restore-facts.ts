@@ -23,9 +23,10 @@ export function restoreFacts(
     (options.location === undefined ? preview.createdAt : options.location.lastWriteAt);
   const madeShown = made ? localTime(made, "absolute") : null;
   const live = preview.environment === "production";
-  const loss = (key: "restore.facts.missing" | "restore.facts.may_be_missing") =>
+  const [before, after] = t("restore.facts.missing").split("{time}");
+  const loss = (sentence: TemplateResult | string) =>
     options.lossLine
-      ? html`<strong class="loss">${t(key)}</strong>${
+      ? html`<strong class="loss">${sentence}</strong>${
             live ? html`<span class="loss">${t("restore.facts.keep")}</span>` : nothing
           }`
       : nothing;
@@ -41,8 +42,10 @@ export function restoreFacts(
         ? made ||
             (options.location === undefined
               ? "—"
-              : html`${t("restore.facts.date_unknown")}${loss("restore.facts.may_be_missing")}`)
-        : html`<time datetime=${made}>${madeShown}</time>${loss("restore.facts.missing")}`,
+              : html`${t("restore.facts.date_unknown")}${loss(t("restore.facts.may_be_missing"))}`)
+        : html`<time datetime=${made}>${madeShown}</time>${loss(
+              html`${before}<time datetime=${made}>${madeShown}</time>${after}`,
+            )}`,
     )}
     ${detailRow(t("restore.facts.mode"), modePill(live ? "live" : "not-live", "mode"))}
   </dl>`;
@@ -91,6 +94,9 @@ export const restoreFactsStyles: CSSResultGroup = [
     .loss {
       display: block;
       margin-top: var(--wt-space-1);
+    }
+    .loss time {
+      white-space: nowrap;
     }
     .sub {
       display: block;

@@ -236,7 +236,7 @@ export class SetupDoneScreen extends LitElement {
 
   #answeredAt = performance.now();
 
-  @state() private silent = false;
+  @state() private silent?: "short" | "long";
 
   @state() private waitingForClock = false;
 
@@ -443,14 +443,14 @@ export class SetupDoneScreen extends LitElement {
 
   #answered(): void {
     this.#answeredAt = performance.now();
-    this.silent = false;
+    this.silent = undefined;
   }
 
   #unanswered(): void {
-    if (this.restored === undefined || this.startFailed || this.silent) return;
-    if (performance.now() - this.#answeredAt < this.silentAfterMs) return;
-    this.silent = true;
-    this.#dropClock();
+    const silentMs = performance.now() - this.#answeredAt;
+    if (this.restored === undefined || this.startFailed || silentMs < this.silentAfterMs) return;
+    if (this.silent === undefined) this.#dropClock();
+    this.silent = silentMs >= EXTENDED_RESTART_MS ? "long" : "short";
   }
 
   /** A later start that waits for its time again is compared afresh. */
@@ -859,10 +859,12 @@ export class SetupDoneScreen extends LitElement {
     | "done.extended_restart"
     | "done.slow_restart"
     | "done.restored_open"
+    | "done.restored_not_found"
     | "done.restarting" {
     if (this.ready) return "done.ready";
     if (this.startFailed) return "done.start_failed";
-    if (this.silent) return "done.restored_open";
+    if (this.silent)
+      return this.silent === "long" ? "done.restored_not_found" : "done.restored_open";
     if (this.waitingForClock) {
       if (this.confirmed) return "done.clock_confirmed";
       return this.clockNote === "done.clock.key_refused" && this.clockTimes === undefined
@@ -878,7 +880,7 @@ export class SetupDoneScreen extends LitElement {
     const [before, after] = t("done.devices.ip").split("{trust}");
     const address = "/setup/trust";
     const trust =
-      this.ready || this.needsAttention
+      this.ready || this.needsAttention || this.silent
         ? html`<a
             href=${address}
             target="_blank"

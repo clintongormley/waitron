@@ -54,6 +54,11 @@ function row(root: ParentNode, label: string): HTMLElement {
   return term!.nextElementSibling as HTMLElement;
 }
 
+const KEEP =
+  "The tax agency may not have those sales either. Keep the paper receipts and the cash in the drawer.";
+const lossAfter = (iso: string) =>
+  `Sales and changes made after ${localTime(iso, "absolute")} are not in this backup.`;
+
 const text = (node: Node) => node.textContent?.replace(/\s+/g, " ").trim() ?? "";
 const lines = (element: HTMLElement) =>
   element.innerText
@@ -89,7 +94,7 @@ it.each([
   ["its last write", LAST_WRITE, REFUSED, LAST_WRITE],
   ["the time the box gave on refusing", undefined, REFUSED, REFUSED],
   ["the time the box gave on refusing, for an empty last write", "", REFUSED, REFUSED],
-])("a location's date is %s, and later sales will be missing", (_, written, refused, shown) => {
+])("a location's date is %s, and later sales are not in it", (_, written, refused, shown) => {
   const root = mount(
     restoreFacts(preview({ locationWrittenAt: written }), {
       lossLine: true,
@@ -98,7 +103,8 @@ it.each([
   );
   expect(lines(row(root, t("restore.preview_date")))).toEqual([
     localTime(shown, "absolute"),
-    "Sales and changes made after this will be missing.",
+    lossAfter(shown),
+    KEEP,
   ]);
 });
 
@@ -114,26 +120,28 @@ it.each([
     locale === "en-GB"
       ? "Recent sales and changes may be missing."
       : t("restore.facts.may_be_missing"),
+    locale === "en-GB" ? KEEP : t("restore.facts.keep"),
   ]);
 });
 
-it("says later sales will be missing only where asked", () => {
-  const missing = "Sales and changes made after this will be missing.";
+it("says later sales are not in the backup only where asked", () => {
   const asked = mount(restoreFacts(preview(), { lossLine: true }));
   expect(lines(row(asked, t("restore.preview_date")))).toEqual([
-    localTime(CREATED, "absolute"),
-    missing,
+    "10 Dec 2026 07:51",
+    "Sales and changes made after 10 Dec 2026 07:51 are not in this backup.",
+    KEEP,
   ]);
+  const named = asked.querySelector<HTMLTimeElement>(".loss time")!;
+  expect(named.dateTime).toBe(CREATED);
+  expect(getComputedStyle(named).whiteSpace).toBe("nowrap");
   host!.remove();
   const notAsked = mount(restoreFacts(preview(), { lossLine: false }));
-  expect(text(notAsked)).not.toContain(missing);
+  expect(text(notAsked)).not.toContain("not in this backup");
+  expect(notAsked.querySelector(".loss")).toBeNull();
 });
 
-const KEEP =
-  "The tax agency may not have those sales either. Keep the paper receipts and the cash in the drawer.";
-
 it.each([
-  ["a dated copy", {}, "Sales and changes made after this will be missing."],
+  ["a dated copy", {}, lossAfter(CREATED)],
   [
     "a location's copy nobody can date",
     { location: {} },
@@ -166,7 +174,8 @@ it.each([
   const made = row(root, t("restore.preview_date"));
   expect(lines(made)).toEqual([shown]);
   expect(made.querySelector("time")).toBeNull();
-  expect(text(root)).not.toContain("Sales and changes made after this will be missing.");
+  expect(text(root)).not.toContain("not in this backup");
+  expect(root.querySelector(".loss")).toBeNull();
 });
 
 it("names the venue in bold and the business with its tax number", () => {
@@ -279,7 +288,8 @@ it("Spanish", () => {
   const facts = mount(restoreFacts(preview(), { lossLine: true }));
   expect(lines(row(facts, spanish("restore.preview_date")))).toEqual([
     localTime(CREATED, "absolute"),
-    spanish("restore.facts.missing"),
+    spanish("restore.facts.missing").replace("{time}", localTime(CREATED, "absolute")!),
+    spanish("restore.facts.keep"),
   ]);
   expect(text(row(facts, t("restore.preview_business")))).toBe("Delgado Dining SL (B12345678)");
   expect(row(facts, spanish("restore.facts.mode"))).toBeDefined();

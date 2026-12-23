@@ -331,8 +331,7 @@ Deixa el servidor anterior apagat i desconnectat de la xarxa. Si torna a arranca
 substitució, encara pot vendre i emetre factures.
 
 Les vendes posteriors a la còpia no són al servidor. Si no van arribar a l’AEAT, tampoc no poden aparéixer a
-**Enviament fiscal**. Conserva els tiquets en paper, els comprovants de targeta i els diners del calaix. Pot ser que
-siguen l’única constància d’estes vendes.
+**Enviament fiscal**. Conserva els tiquets en paper i els diners del calaix.
 
 Obri **Vendes i impostos → Enviament fiscal** i consulta [Possibles buits a
 l’historial](fiscal-filing.md#missing-history). A **Canvis d’identitat sense traspàs** veuràs la restauració amb

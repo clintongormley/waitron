@@ -308,8 +308,7 @@ Mantén el servidor antiguo apagado y desconectado de la red. Si vuelve a arranc
 verificar el servidor de sustitución, puede seguir vendiendo y emitiendo facturas.
 
 Las ventas posteriores a la copia no están en el servidor. Si no llegaron a la AEAT, tampoco pueden
-aparecer en **Remisión a la AEAT**. Conserva los tickets en papel, los justificantes de tarjeta y el
-dinero del cajón: puede que sean la única constancia de esas ventas.
+aparecer en **Remisión a la AEAT**. Conserva los tickets en papel y el dinero del cajón.
 
 Abre **Ventas e impuestos → Remisión a la AEAT** y mira
 [Historial que puede faltar](fiscal-filing.md#missing-history). En **Cambios de identidad sin

@@ -42,6 +42,8 @@ export const finishEn = {
   "done.heading_restored": "Restored from your backup",
   "done.restored_open":
     "The box may be ready now. Open it here; your browser may warn you again. If it does not open, it is not ready yet.",
+  "done.restored_not_found":
+    "This page still cannot find the box. Open it here. If it does not open, check that it is switched on and connected to the network.",
   "done.new_tab": NEW_TAB_LINK_LABELS.en,
   "done.restarting":
     "The box is restarting. This page is checking for it and will show Dashboard and Point of Sale here when it is back. Keep it open.",
@@ -176,6 +178,8 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "done.heading_restored": "Restaurado desde tu copia de seguridad",
   "done.restored_open":
     "Puede que el servidor ya esté listo. Ábrelo desde aquí; el navegador puede volver a avisarte. Si no se abre, aún no está listo.",
+  "done.restored_not_found":
+    "Esta página sigue sin encontrar el servidor. Ábrelo desde aquí. Si no se abre, comprueba que esté encendido y conectado a la red.",
   "done.new_tab": NEW_TAB_LINK_LABELS.es,
   "done.restarting":
     "El servidor se está reiniciando. Esta página lo está comprobando y mostrará aquí Panel y Punto de venta cuando vuelva. Mantenla abierta.",
@@ -316,6 +320,8 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "done.heading_restored": "Restaurat des de la còpia de seguretat",
   "done.restored_open":
     "Potser el servidor ja està a punt. Obre’l aquí; el navegador et pot tornar a avisar. Si no s’obre, encara no està a punt.",
+  "done.restored_not_found":
+    "Aquesta pàgina encara no troba el servidor. Obre’l aquí. Si no s’obre, comprova que estigui encès i connectat a la xarxa.",
   "done.new_tab": NEW_TAB_LINK_LABELS.ca,
   "done.restarting":
     "El servidor es reinicia. Aquesta pàgina ho està comprovant i mostrarà aquí Tauler i Punt de venda quan torni a estar disponible. Mantén-la oberta.",
@@ -443,6 +449,8 @@ export const finishValencia = {
   "done.cloud_staff_email_link": "Obri Sistema → Correu",
   "done.restored_open":
     "Potser el servidor ja està a punt. Obri’l ací; el navegador et pot tornar a avisar. Si no s’obri, encara no està a punt.",
+  "done.restored_not_found":
+    "Esta pàgina encara no troba el servidor. Obri’l ací. Si no s’obri, comprova que estiga encés i connectat a la xarxa.",
   "done.new_tab": NEW_TAB_LINK_LABELS.valencia,
   "done.restarting":
     "El servidor es reinicia. Esta pàgina ho està comprovant i mostrarà ací Tauler i Punt de venda quan torne a estar disponible. Mantín-la oberta.",

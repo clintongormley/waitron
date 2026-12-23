@@ -284,8 +284,7 @@ Keep the old box switched off and disconnected from the network. If it starts ag
 verify the replacement, it can still sell and issue invoices.
 
 Sales made after the backup are not on the box. If they never reached AEAT, **Fiscal filing** cannot
-list them either. Keep the paper receipts, the card slips and the cash in the drawer: they may be the
-only record of those sales.
+list them either. Keep the paper receipts and the cash in the drawer.
 
 Open **Sales and tax → Fiscal filing** and look at
 [Possibly missing history](fiscal-filing.md#missing-history). Under **Identity changes without a
