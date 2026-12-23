@@ -303,7 +303,7 @@ it("follows only the guest payment and its original recipient on a staff bill", 
   const lookup = (email: string) =>
     db.withWriteLock(() => findGuestPayments(db, email, "Europe/Madrid"));
   expect(await lookup(guest)).toEqual([]);
-  async function pay(receiptEmail: string, pending = false) {
+  async function pay(receiptEmail: string, pending = false, createdAt = at) {
     const id = randomUUID();
     await db.insert(billPayments).values({
       ...origin,
@@ -318,7 +318,7 @@ it("follows only the guest payment and its original recipient on a staff bill", 
     });
     await db.insert(payments).values({
       ...origin,
-      createdAt: at,
+      createdAt,
       billPaymentId: id,
       paymentRef: randomUUID(),
       provider: "sumup",
@@ -339,6 +339,9 @@ it("follows only the guest payment and its original recipient on a staff bill", 
     { ...details, amount: "10.00", state: "initiated", refunded: "0.00", receipt: null },
   ]);
   expect(await lookup("ther@example.org")).toEqual([]);
+  const newer = "2026-12-22T12:05:00Z";
+  await pay("other@example.org", true, newer);
+  expect((await lookup("other@example.org")).map((p) => p.createdAt)).toEqual([newer, at]);
   const id = await pay(guest);
   const other = await pay("another@example.org");
   for (const [billPaymentId, state] of [
@@ -390,12 +393,25 @@ it("follows only the guest payment and its original recipient on a staff bill", 
   };
   const expected = { ...details, amount: "10.00", state: "captured", refunded: "1.25", receipt };
   expect(await lookup("guest@EXAMPLE.org")).toEqual([expected]);
+  await db
+    .insert(invoiceDeliveries)
+    .values({ ...delivery, generation: 2, requestKey: randomUUID(), status: "unknown" });
+  expect(await lookup(guest)).toEqual([
+    { ...expected, receipt: { ...receipt, status: "unknown" } },
+  ]);
   const later = "2026-12-22T13:00:00Z";
   await db.insert(invoiceDeliveries).values([
-    { ...delivery, generation: 2, requestKey: randomUUID(), status: "sent", completedAt: at },
     {
       ...delivery,
       generation: 3,
+      personId: venue.operatorId,
+      requestKey: randomUUID(),
+      status: "sent",
+      completedAt: at,
+    },
+    {
+      ...delivery,
+      generation: 4,
       requestKey: randomUUID(),
       personId: venue.operatorId,
       recipient: "GUEST@example.org",
@@ -405,7 +421,7 @@ it("follows only the guest payment and its original recipient on a staff bill", 
     },
     {
       ...delivery,
-      generation: 4,
+      generation: 5,
       requestKey: other,
       personId: venue.operatorId,
       recipient: "else@example.org",

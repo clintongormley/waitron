@@ -62,9 +62,12 @@ it("keeps matched passports separate for expansion and download", async () => {
     "Passport · France · AB-09/XY · 4 full invoices",
   ]);
   expect(tables().map((t) => t.rows.length)).toEqual([3, 3]);
-  root.querySelector<HTMLElement>("[data-test=more]")!.click();
+  const more = root.querySelector<HTMLElement>("[data-test=more]")!;
+  more.focus();
+  more.click();
   await el.updateComplete;
   expect(tables().map((t) => t.rows.length)).toEqual([4, 3]);
+  expect(root.activeElement).toBe(root.querySelector("h3"));
   const button = root.querySelectorAll<HTMLElement>("[data-test=download]")[1]!;
   expect(button.getAttribute("aria-label")).toContain("AB-09/XY");
   button.click();
@@ -122,6 +125,9 @@ it.each([
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     await table.updateComplete;
     expect(table.getAttribute("aria-label")).toBe("2 online payments");
+    expect(el.shadowRoot!.querySelector("h3:not([role])")?.textContent?.trim()).toBe(
+      "2 online payments",
+    );
     const rows = table.shadowRoot!.querySelectorAll("tbody tr");
     expect(rows[0]!.textContent).toContain("Payment pending");
     if (width === 1440) expect(rows[0]!.textContent).toContain("—");
