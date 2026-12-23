@@ -73,8 +73,8 @@ async function settledMoney(
  * is settled and the box may file now, answering its figures read after the close. Answers no
  * figures but `figures` when it closes nothing. A domain refusal from the close undoes only the
  * close, so the payment or refund that settled the bill stands and the bill stays reopened.
- * Refuses as {@link refuseGoodwillGivenAway} and {@link refuseStoppingPendingPayment} do first, unless the press moved money, which a
- * refusal would leave unrecorded.
+ * Refuses as {@link refuseGoodwillGivenAway} and {@link refuseStoppingPendingPayment} do first,
+ * unless the press moved money, which a refusal would leave unrecorded.
  */
 export async function settleReopenedBill(
   tx: Transaction,
