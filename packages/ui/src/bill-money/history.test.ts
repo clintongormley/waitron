@@ -167,3 +167,51 @@ it("lets Pay wrap each original payment and refund while retaining their state",
     ]),
   );
 });
+
+it("shows a mixed return as a refund even when it includes a kept tip", () => {
+  const cash = {
+    ...card,
+    method: "cash",
+    cardLast4: undefined,
+    keptTip: undefined,
+    by: undefined,
+    refunds: [
+      { ...refund, keptTipAmount: "0.50" },
+      { ...refund, appliedAmount: "0.00", keptTipAmount: "0.20" },
+    ],
+  } as const;
+  const list = rows(ui.paymentHistory({ payments: [cash] }, "en-GB", "America/New_York"));
+  expect(list.map((row) => [row.label, row.value])).toEqual([
+    ["Cash", "€13.00"],
+    ["Refunded in cash", "−€2.50"],
+    ["Refunded in cash", "−€0.50"],
+  ]);
+  expect(list[0].description).toMatch(/^Includes €3\.00 tip\n.*05:00$/);
+  expect(list[0].querySelector("wt-icon")?.getAttribute("name")).toBe("cash");
+});
+
+it("leaves a pending card’s status to Pay when staff can count it or already have", () => {
+  const pending = { ...card, state: "pending", refunds: [] } as const;
+  const list = rows(
+    ui.paymentHistory(
+      {
+        payments: [
+          { ...pending, canChoose: true },
+          { ...pending, readerChoice: "count-paid" },
+        ],
+      },
+      "en-GB",
+      "UTC",
+      {
+        payment: (_p, _n, row) => row,
+        refund: (_p, _r, row) => row,
+      },
+    ),
+  );
+  expect(list).toHaveLength(2);
+  for (const row of list) {
+    expect(row.querySelector("wt-icon")?.getAttribute("name")).toBe("clock");
+    expect(row.querySelector("[slot=state]")).toBeNull();
+    expect(row.description).not.toContain("Includes");
+  }
+});
