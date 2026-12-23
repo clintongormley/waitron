@@ -11,6 +11,7 @@ import { type ZonePlanSave, readLayout, saveLayout } from "./floor-plan.js";
 import type { ManagementApiDeps } from "./management-api-deps.js";
 import { run, runFloorPlanSave } from "./management-api-errors.js";
 import { withVenueAuth, parseDisplayOrder } from "./management-request-fields.js";
+import { tableCodes } from "./guest-visit.js";
 import { listZones, updateZone, listTables } from "./tables.js";
 
 function requireZoneId(id: string): string {
@@ -173,6 +174,33 @@ export function mountManagementFloorRoutes(app: Hono, deps: ManagementApiDeps, l
         saveLayout(tx, deps.tableRemovals ?? [], at, input, now),
       );
       return c.json(saved);
+    }),
+  );
+
+  app.post("/management-api/zones/:id/table-codes", (c) =>
+    run(c, log, async () => {
+      const sessionId = requireManagementSession(c);
+      const id = requireZoneId(c.req.param("id"));
+      const sheet = await withVenueAuth(deps, sessionId, async (tx) => {
+        await requireLiveZone(tx, id);
+        const codes = await tableCodes(tx, deps.credentialKeyRing, false);
+        // Fixed labels also cover tables outside today's layout.
+        const tables = await listTables(tx, new Date(), { includeDisabled: true });
+        return tables
+          .filter((table) => table.zoneId === id)
+          .map((table) => ({ label: table.label, code: codes.get(table.id)! }));
+      });
+      c.header("Cache-Control", "no-store");
+      return c.json(sheet);
+    }),
+  );
+
+  app.post("/management-api/table-codes/replace", (c) =>
+    run(c, log, async () => {
+      await withVenueAuth(deps, requireManagementSession(c), (tx) =>
+        tableCodes(tx, deps.credentialKeyRing, true),
+      );
+      return c.body(null, 204);
     }),
   );
 

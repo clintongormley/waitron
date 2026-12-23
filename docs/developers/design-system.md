@@ -115,6 +115,12 @@ Appearance preview's two panels (`apps/dashboard/src/widgets/theme-preview.ts`) 
 frame (`packages/ui/src/print-label.ts`), which takes its type from `WAITRON_DEFAULTS.structure`,
 never from the venue.
 
+Pass `printEquipmentLabel` one `EquipmentLabelContent` for a single label or an array for a
+two-column sheet. Each label takes a QR image URL (`qr`), a `name` and a `code`. Add a `note`
+to put the name above the image and the note below the code. The frame waits for every image
+to decode before it calls `printFrame` (by default, the browser’s print dialog). If any image
+fails to decode, the frame closes without printing.
+
 **Each staff app's `index.html` declares `<meta name="color-scheme" content="light dark">`**, so a
 dark device paints the empty page dark before any code runs; once the tokens apply, the theme
 root's own `color-scheme` wins. Guard: `scripts/color-scheme-meta.test.ts`, weaker than its name:

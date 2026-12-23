@@ -365,3 +365,34 @@ describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () =
     expect(await put.json()).toEqual(refused);
   });
 });
+
+it("prints one area's table codes and replaces every area's codes with venue.configure", async () => {
+  const inside = await setAndZone();
+  const outside = await setAndZone();
+  await suite.db.insert(diningTables).values([
+    { zoneId: inside.zoneId, label: "Window" },
+    { zoneId: outside.zoneId, label: "Garden" },
+    { zoneId: inside.zoneId, label: "Door" },
+  ]);
+  const post = (part: string, cookie = managerCookie) =>
+    app.request("/management-api/" + part, { method: "POST", headers: { cookie } });
+  const area = (id: string) => "zones/" + id + "/table-codes";
+  const replace = "table-codes/replace";
+  const sheet = async (id: string) => {
+    const response = await post(area(id));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toContain("no-store");
+    return (await response.json()) as { label: string; code: string }[];
+  };
+  const first = await sheet(inside.zoneId);
+  expect(first.map((row) => row.label)).toEqual(["Door", "Window"]);
+  const second = await sheet(outside.zoneId);
+  expect(second.map((row) => row.label)).toEqual(["Garden"]);
+  expect((await post(area(inside.zoneId), staffCookie)).status).toBe(403);
+  expect((await post(replace, staffCookie)).status).toBe(403);
+  expect(await sheet(inside.zoneId)).toEqual(first);
+  expect((await post(replace)).status).toBe(204);
+  const old = [...first, ...second].map((row) => row.code);
+  const fresh = [...(await sheet(inside.zoneId)), ...(await sheet(outside.zoneId))];
+  expect(new Set([...old, ...fresh.map((row) => row.code)]).size).toBe(6);
+});
