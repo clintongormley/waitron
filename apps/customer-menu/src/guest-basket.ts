@@ -130,6 +130,19 @@ export class GuestBasket {
     const soldOut = (item: { productId?: string; variantId?: string | null }) =>
       !!menu.ordering!.soldOut?.some((id) => id === item.productId || id === item.variantId);
     const labelSoldOut = (id: string) => !!menu.ordering!.soldOutLabels?.includes(id);
+    const exhausted = (groups: Group[]) =>
+      groups.some((group) =>
+        group.kind === "options"
+          ? group.labelIds?.every(labelSoldOut)
+          : group.items.reduce(
+              (n, item) => n + (soldOut(item) ? 0 : (item.maxQuantity ?? Infinity)),
+              0,
+            ) < (group.minPicks ?? 0),
+      );
+    const dishSoldOut = (dish: Dish) =>
+      soldOut(dish) ||
+      (dish.variants.length > 0 && dish.variants.every(soldOut)) ||
+      exhausted(dish.modifiers);
     const unavailable = (groups: Group[], picks: Picks, clear = false) => {
       let found = false;
       for (const group of groups) {
@@ -350,6 +363,7 @@ export class GuestBasket {
     type SetChoice = GuestSet["lines"][number]["choices"][number];
     const available = (item: SetChoice, excluded: readonly string[]) =>
       !soldOut(item) &&
+      !exhausted(item.modifiers ?? []) &&
       !choiceCaution(item, excluded) &&
       !extraCaution({ modifiers: item.modifiers ?? [] }, excluded);
     const canChoose = (set: GuestSet, excluded: readonly string[]) =>
@@ -473,7 +487,7 @@ export class GuestBasket {
       };
     };
     const detail = (dish: Dish | undefined, excluded: readonly string[], close: () => void) => {
-      if (!dish || !orderable(dish) || soldOut(dish)) {
+      if (!dish || !orderable(dish) || dishSoldOut(dish)) {
         this.#draft = undefined;
         return;
       }
@@ -493,12 +507,11 @@ export class GuestBasket {
       const line = lineFor(dish, picks, draft.count);
       const current = this.#counts.get(line.id)?.count ?? 0;
       const remaining = menu.ordering!.maxQuantity - current;
-      const blocked =
-        line.excess !== undefined ||
-        (!line.missing && draft.count > remaining) ||
-        (dish.variants.length > 0 && !picks.variant);
-      const prompt =
-        line.excess !== undefined
+      const missingVariant = dish.variants.length > 0 && !picks.variant;
+      const blocked = line.excess !== undefined || (!line.missing && draft.count > remaining);
+      const prompt = missingVariant
+        ? text["modifier.rule_one"]
+        : line.excess !== undefined
           ? text.maximumDish!.replace("{count}", String(line.excess))
           : line.missing
             ? line.missing.name.trimEnd().endsWith("?")
@@ -508,6 +521,7 @@ export class GuestBasket {
               ? text.maximumDish!.replace("{count}", String(menu.ordering!.maxQuantity))
               : undefined;
       return {
+        missingVariant,
         missing: line.missing,
         variant: (item: Dish["variants"][number]) =>
           radio(
@@ -537,7 +551,7 @@ export class GuestBasket {
             ?disabled=${blocked}
             @click=${(event: MouseEvent) => {
               if (blocked) return;
-              if (line.missing) {
+              if (missingVariant || line.missing) {
                 jump(event);
                 return;
               }
@@ -554,7 +568,7 @@ export class GuestBasket {
       detail,
       setDetail,
       canChoose,
-      soldOut,
+      soldOut: dishSoldOut,
       control,
       editing: (dish: Dish) =>
         !this.#inOrder && !!dish.menuItemId && dish.menuItemId === this.#editing,

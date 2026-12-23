@@ -787,3 +787,37 @@ it("clears sold-out defaults and keeps the remaining choices usable", async () =
   await button("Add €6.50").click();
   await expect.element(button("View order (1) €6.50")).toBeVisible();
 });
+
+it.each([
+  { soldOut: ["small", "large"], soldOutLabels: [] },
+  { soldOut: [], soldOutLabels: ["hot", "cold"] },
+  { soldOut: ["herbs", "bread", "salt"], soldOutLabels: [] },
+])(
+  "marks the whole dish sold out when required choices run out $soldOut $soldOutLabels",
+  async (stock) => {
+    await showDish(choices);
+    customer.menu = { ...customer.menu!, ordering: { ...customer.menu!.ordering!, ...stock } };
+    await customer.updateComplete;
+    expect(customer.shadowRoot!.querySelector(".detail .order-bar")).toBeNull();
+    expect(customer.shadowRoot!.querySelector(".detail .choice-caution")?.textContent).toContain(
+      "Sold out",
+    );
+    await button("Back to menu").click();
+    expect(button("Add Soup").query()).toBeNull();
+    expect(customer.shadowRoot!.querySelector(".dish[data-sold-out]")?.textContent).toContain(
+      "Sold out",
+    );
+  },
+);
+
+it("takes the guest back to variants when their size sells out", async () => {
+  await showDish(choices);
+  customer.menu = {
+    ...customer.menu!,
+    ordering: { ...customer.menu!.ordering!, soldOut: ["small"] },
+  };
+  await customer.updateComplete;
+  expect(button("Choose one").query()).not.toBeNull();
+  await button("Choose one").click();
+  expect(customer.shadowRoot!.activeElement?.getAttribute("aria-label")).toBe("Variants");
+});

@@ -513,6 +513,15 @@ export const customerMenuPageStyles = [
     .choices li:has(> label input:focus-visible) {
       outline: var(--wt-focus-ring);
     }
+    [data-sold-out] img {
+      opacity: var(--wt-opacity-disabled);
+    }
+    .dish-heading > .choice-caution {
+      display: block;
+      flex-basis: 100%;
+      margin-block-start: var(--wt-space-1);
+    }
+    .detail[data-sold-out] .set-price,
     .dish[data-sold-out],
     .choices li[data-sold-out],
     .choices li:has(> label input:disabled) {

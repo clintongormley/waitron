@@ -181,6 +181,9 @@ it("requires a fresh choice if a pick sells out, and removes Add when no main is
   expect(radio("Pasta").query()).toBeNull();
   await button("Back to menu").click();
   expect(button("Add Lunch").query()).toBeNull();
+  expect(customer.shadowRoot!.querySelector(".set-menu .choice-caution")?.textContent).toContain(
+    "Sold out",
+  );
   await expect.element(button("Lunch")).toBeVisible();
 });
 

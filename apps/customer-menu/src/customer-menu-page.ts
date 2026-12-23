@@ -169,6 +169,7 @@ function detailContent(
   excluded: readonly string[],
   filtered: boolean,
   choices?: ReturnType<ReturnType<GuestBasket["view"]>["detail"]>,
+  soldOut: boolean = false,
   setChoices?: ReturnType<ReturnType<GuestBasket["view"]>["setDetail"]>,
 ) {
   const money = (value: string) => formatMoney(value, language);
@@ -302,6 +303,7 @@ function detailContent(
   const { allergens, diets } = declarationLabels(member, words);
   return html`
     <p class="set-price"><strong>${dishPrice(member, language)}</strong></p>
+    ${soldOut ? html`<strong class="choice-caution" lang=${words.language}>${words.text.soldOut}</strong>` : nothing}
     ${member.description ? html`<p class="description">${member.description}</p>` : nothing}
     ${
       member.variants.length
@@ -309,6 +311,7 @@ function detailContent(
             <ul
               class="choices"
               role=${choices ? "radiogroup" : "list"}
+              tabindex=${choices?.missingVariant ? "-1" : nothing}
               aria-label=${choices ? words.text.variants : nothing}
             >
               ${member.variants.map((value) =>
@@ -787,6 +790,7 @@ export class CustomerMenuPage extends LitElement {
                         </p>`
                       : nothing
                   }
+                  ${member.setMenuId && basket && !basket.canChoose(member, []) ? html`<strong class="choice-caution" lang=${words.language}>${words.text.soldOut}</strong>` : nothing}
                 </div>
                 <strong class="set-price">${money(member.price)}</strong>
                 ${
@@ -850,6 +854,7 @@ export class CustomerMenuPage extends LitElement {
       () => this.#returnToMenu(detail!),
     );
     const photo = detail?.member.kind === "product" ? detail.member.image : null;
+    const detailSoldOut = detail?.member.kind === "product" && basket?.soldOut(detail.member);
     const detailImage = this.#photo(photo, "detail");
     const logoImage = this.appearance?.logoImage;
     const logo =
@@ -865,7 +870,7 @@ export class CustomerMenuPage extends LitElement {
     >
       ${
         detail
-          ? html`<div class="detail" data-detail>
+          ? html`<div class="detail" data-detail ?data-sold-out=${detailSoldOut}>
               <div class="detail-lead">
                 <div class="detail-controls">
                   <wt-button
@@ -886,7 +891,7 @@ export class CustomerMenuPage extends LitElement {
                 ${detailImage ? html`<img src=${detailImage} alt="" />` : nothing}
               </div>
               ${staticHtml`<${titleTag} class="menu-title" tabindex="-1">${detail.member.name}</${titleTag}>`}
-              ${detail.member.kind === "basket" ? html`${place}${basket?.order}` : html`${detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered, choices, setChoices)}${this.#reportLink(words, detail.member)}`}
+              ${detail.member.kind === "basket" ? html`${place}${basket?.order}` : html`${detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered, choices, detailSoldOut, setChoices)}${this.#reportLink(words, detail.member)}`}
               ${choices?.foot ?? setChoices?.foot}
             </div>`
           : nothing
