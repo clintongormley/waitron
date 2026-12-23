@@ -742,6 +742,7 @@ export class CustomerMenuPage extends LitElement {
           }),
           menu,
           this.standalone,
+          !!this.chooseTime,
         );
     }
     const closed = this.orderState === "closed";

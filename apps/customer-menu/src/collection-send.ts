@@ -33,6 +33,8 @@ export async function sendCollection(basket?: object) {
     if (typeof order.orderKey !== "string" || !order.orderKey) throw new Error("Missing order key");
     sessionStorage.setItem("collection-order-key", order.orderKey);
     sessionStorage.removeItem(pending);
+    sessionStorage.removeItem("collection-time");
+    sessionStorage.removeItem("collection-contact");
     return order;
   }
 }

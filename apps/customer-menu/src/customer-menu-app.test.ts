@@ -82,6 +82,8 @@ function openMenu(
 
 const viewport = [innerWidth, innerHeight] as const;
 afterEach(async () => {
+  sessionStorage.removeItem("collection-time");
+  sessionStorage.removeItem("collection-contact");
   document.querySelector("#customer-menu")?.remove();
   document.querySelector("#customer-menu-data")?.remove();
   document.documentElement.lang = "en";
@@ -1077,6 +1079,8 @@ it("resumes a lost collection reply on remount and keeps Pay off the pending ord
     .poll(() => sessionStorage.getItem("collection-order-key"), { timeout: 1000 })
     .toBe("private");
   expect(bodies).toEqual([expect.any(String), bodies[0], bodies[0]]);
+  expect(sessionStorage.getItem("collection-contact")).toBeNull();
+  expect(sessionStorage.getItem("collection-time")).toBeNull();
   expect(main.textContent).toContain("Waiting for payment");
   expect(page.getByRole("button", { name: /Pay/ }).query()).toBeNull();
   mountCustomerMenu(document);
@@ -1158,7 +1162,9 @@ it("switches the basket to the menu for the chosen collection time", async () =>
   const main = openMenu("none", {}, lunch, undefined, undefined, {
     order: { place: "collect", label: "Collection" },
   });
-  const root = main.querySelector("customer-menu-page")!.shadowRoot!;
+  const data = document.getElementById("customer-menu-data")!;
+  const initial = data.textContent;
+  let root = main.querySelector("customer-menu-page")!.shadowRoot!;
   await page.getByRole("button", { name: "Add Roast pepper" }).click();
   const choose = page.getByRole("button", { name: "Choose a time" });
   expect(choose.query()).toBeTruthy();
@@ -1170,6 +1176,16 @@ it("switches the basket to the menu for the chosen collection time", async () =>
   await page.getByRole("button", { name: /View order/ }).click();
   await expect.poll(() => root.querySelector(".order-summary")?.textContent).toContain("€8.00");
   await fillContact();
+  data.textContent = initial;
+  mountCustomerMenu(document);
+  root = main.querySelector("customer-menu-page")!.shadowRoot!;
+  await expect
+    .poll(() => root.querySelector(".place")?.textContent, { timeout: 1500 })
+    .toContain("Collect at 21:00");
+  await page.getByRole("button", { name: /View order/ }).click();
+  await expect.element(page.getByRole("textbox", { name: /^Name/ })).toHaveValue("Sam");
+  await expect.element(page.getByRole("textbox", { name: /Email/ })).toHaveValue("sam@example.org");
+  expect(root.querySelector(".order-summary")?.textContent).toContain("€8.00");
   await page.getByRole("button", { name: /Pay.*8/ }).click();
   const request = read.mock.calls.find(([url]) => url === "/_order/api/orders")![1];
   expect(JSON.parse(String(request?.body))).toMatchObject({
@@ -1187,6 +1203,17 @@ it("switches the basket to the menu for the chosen collection time", async () =>
   expect(root.querySelector(".order-summary")?.textContent).toContain("€8.00");
   expect(root.textContent).not.toContain("Order checked");
   expect(page.getByRole("button", { name: /Pay/ }).query()).toBeNull();
+  data.textContent = initial;
+  mountCustomerMenu(document);
+  root = main.querySelector("customer-menu-page")!.shadowRoot!;
+  await expect
+    .poll(() => root.querySelector(".place")?.textContent)
+    .toContain("That collection time is no longer available.");
+  await expect
+    .element(page.getByRole("button", { name: /View order/ }), { timeout: 1500 })
+    .toBeVisible();
+  await page.getByRole("button", { name: /View order/ }).click();
+  expect(root.querySelector(".order-summary")?.textContent).toContain("€8.00");
   await choose.click();
   await page.getByRole("button", { name: "20:50" }).click();
   await expect.poll(() => root.querySelector(".order-summary")?.textContent).toContain("€6.50");

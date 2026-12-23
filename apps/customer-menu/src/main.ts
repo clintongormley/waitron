@@ -223,7 +223,10 @@ function watchAvailability(
   let issued = 0;
   let applied = 0;
   const collecting = place === "collect" && !page.orderPass;
-  let chosen: string | null | undefined;
+  const [saved, savedEdition] = collecting
+    ? (sessionStorage.getItem("collection-time")?.split("|") ?? [])
+    : [];
+  let chosen = saved === "now" ? null : saved;
   if (collecting)
     page.chooseTime = (at) => {
       applied = issued;
@@ -247,8 +250,11 @@ function watchAvailability(
     const slot =
       collecting && (at === null ? live.now : live.times?.find((time) => time.at === at));
     const lost = collecting && !slot && at !== undefined && live.ordering.state === "open";
+    const restoring = collecting && !page.collection && !!saved;
     const edition = lost
-      ? page.menu?.ordering?.edition
+      ? (restoring &&
+          live.menus?.find((menu) => menu.menuVersionId === savedEdition)?.menuVersionId) ||
+        page.menu?.ordering?.edition
       : slot
         ? slot.menuVersionId
         : live.menuVersionId;
@@ -266,7 +272,7 @@ function watchAvailability(
         return;
       }
       applySnapshot(page, next);
-      page.menuChanged = true;
+      page.menuChanged = !restoring;
       doc.getElementById("customer-menu-data")!.textContent = JSON.stringify({
         ...next,
         order: { place, label, pass: page.orderPass },
@@ -278,6 +284,8 @@ function watchAvailability(
       if (collecting) {
         page.collection = live;
         chosen = at;
+        if (at !== undefined && slot)
+          sessionStorage.setItem("collection-time", [at ?? "now", slot.menuVersionId].join("|"));
         page.collectionAt = lost ? undefined : at;
       }
       page.orderState = live.ordering.state === "open" && edition ? "open" : "closed";

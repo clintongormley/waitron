@@ -94,10 +94,18 @@ export class GuestBasket {
     private readonly refresh: (empty?: boolean, change?: string) => void,
     menu: PublicGuestMenu,
     private readonly standalone: boolean,
+    collecting = false,
   ) {
     const storageKey = this.storageKey;
     if (!storageKey) return;
     try {
+      if (collecting) {
+        const saved = JSON.parse(sessionStorage.getItem("collection-contact") ?? "null") as {
+          name: string;
+          email: string;
+        } | null;
+        if (saved) this.#contact = saved;
+      }
       const entries = JSON.parse(sessionStorage.getItem(storageKey) ?? "[]") as SavedEntry[];
       for (const entry of entries) {
         if ("set" in entry) {
@@ -374,6 +382,8 @@ export class GuestBasket {
         .error=${this.#validate ? error : ""}
         @wt-change=${(event: CustomEvent<{ value: string }>) => {
           this.#contact[field] = event.detail.value;
+          if (this.storageKey)
+            sessionStorage.setItem("collection-contact", JSON.stringify(this.#contact));
           this.refresh();
         }}
       ></wt-input>`;
