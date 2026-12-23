@@ -5,6 +5,7 @@ import { TLSSocket } from "node:tls";
 import { Hono } from "hono";
 import { getMimeType } from "hono/utils/mime";
 import {
+  AppError,
   CUSTOMER_MENU_FONT_HASH,
   findGuestDish,
   guestMenuWords,
@@ -44,6 +45,7 @@ type PublicView = Pick<
     zoneId: string;
     visitor?: { code: string; label: string } | undefined;
     read: () => Promise<object>;
+    check?: ((body: unknown) => Promise<object>) | undefined;
     menu?: NonNullable<ReturnType<typeof createPublicMenuView>["ordering"]>["menu"];
   };
 };
@@ -102,12 +104,17 @@ export function createCustomerMenuApp(
   const browsing = { active: 0, count: 0, windowUntil: 0 };
   const ordering = { ...browsing };
   const scripts = { ...browsing };
+  const pass = view.ordering?.visitor && view.ordering.check ? crypto.randomUUID() : undefined;
+  const checks = { ...browsing };
   let pending: Promise<object> | undefined;
   app.all("*", async (c) => {
     const { method, url } = c.req.raw;
     const { pathname } = new URL(url);
     c.header("Cache-Control", "no-store");
-    if (method !== "GET" && method !== "HEAD") return c.notFound();
+    const check = pass && pathname === "/_order/api/check" ? view.ordering?.check : undefined;
+    if (check && method !== "POST")
+      return c.json({ error: { code: "request.method", params: {} } }, 405);
+    if (!check && method !== "GET" && method !== "HEAD") return c.notFound();
     const live =
       method === "GET" && view.ordering && pathname === "/_order/api/live/" + view.ordering.zoneId
         ? view.ordering
@@ -142,25 +149,29 @@ export function createCustomerMenuApp(
         address !== undefined &&
         isCustomerMenuAddress(address) &&
         (language === undefined || /^[a-z0-9-]+$/i.test(language)));
-    if (!live && !orderMenu && !table && !page && asset === undefined && !photo && !font)
+    if (!check && !live && !orderMenu && !table && !page && asset === undefined && !photo && !font)
       return c.notFound();
     const query = url.includes("?");
-    if (query && !page && !table && !live && !orderMenu) return c.notFound();
+    if (query && !check && !page && !table && !live && !orderMenu) return c.notFound();
 
-    const limits =
-      live || orderMenu || table
+    const limits = check
+      ? checks
+      : live || orderMenu || table
         ? ordering
         : view.ordering && asset?.endsWith(".js")
           ? scripts
           : browsing;
     const now = performance.now();
     if (now >= limits.windowUntil) {
-      limits.windowUntil = now + 1000;
+      limits.windowUntil = now + (check ? 60000 : 1000);
       limits.count = 0;
     }
+    const busy = () =>
+      c.json({ error: { code: "limit.reached", params: {} } }, 429, { "Retry-After": "1" });
+    if (check && checks.active) return busy();
     if (limits.active >= MAX_ACTIVE || limits.count >= MAX_PER_SECOND)
       return c.body(null, 429, { "Retry-After": "1" });
-    limits.count++;
+    if (!check) limits.count++;
     limits.active++;
 
     const redirect = (path: string) =>
@@ -187,6 +198,54 @@ export function createCustomerMenuApp(
     const send = async () => {
       if (!(await allowed(c.req.raw))) return c.notFound();
       if (!serving()) return c.body(null, 503);
+      if (check) {
+        const origin = c.req.header("Origin");
+        if (!origin || origin !== (await publicOrigin?.()))
+          return c.json({ error: { code: "request.foreign", params: {} } }, 403);
+        if (c.req.header("Authorization") !== "Bearer " + pass)
+          return c.json({ error: { code: "pass.invalid", params: {} } }, 401);
+        const invalid = (field: string) =>
+          c.json({ error: { code: "request.invalid", params: { field } } }, 400);
+        if (c.req.header("Content-Type") !== "application/json") return invalid("body");
+        if (checks.count >= 20) return busy();
+        checks.count++;
+        const reader = c.req.raw.body?.getReader();
+        if (!reader) return invalid("body");
+        const chunks: Uint8Array[] = [];
+        let size = 0;
+        cancelRead = () => {
+          void reader.cancel().catch(() => {});
+        };
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          size += value.length;
+          if (size > 65536) {
+            cancelRead();
+            return c.json({ error: { code: "request.too_large", params: {} } }, 413);
+          }
+          chunks.push(value);
+        }
+        cancelRead = undefined;
+        let body: unknown;
+        try {
+          body = JSON.parse(Buffer.concat(chunks).toString());
+        } catch {
+          return invalid("body");
+        }
+        try {
+          return reply(JSON.stringify(await check(body)), "application/json", "no-store");
+        } catch (error) {
+          if (
+            error instanceof AppError &&
+            (error.code === "management.request_invalid" ||
+              error.code === "options.invalid" ||
+              error.code === "extras.invalid")
+          )
+            return invalid(error.params.field);
+          throw error;
+        }
+      }
       if (live || orderMenu || table) {
         const origin = c.req.header("Origin");
         if (origin !== undefined && origin !== (await publicOrigin?.()))
@@ -194,7 +253,7 @@ export function createCustomerMenuApp(
         if (table) {
           const snapshot = await table.menu?.();
           if (!snapshot) return c.notFound();
-          const order = { place: table.zoneId, label: table.visitor!.label };
+          const order = { place: table.zoneId, label: table.visitor!.label, pass };
           return reply(
             renderMenu(snapshot.menu.language, snapshot.menu.name, "", { ...snapshot, order }),
             "text/html; charset=UTF-8",
@@ -303,6 +362,7 @@ export function createCustomerMenuApp(
       return reply(html, "text/html; charset=UTF-8", SHORT_CACHE);
     };
 
+    let cancelRead: (() => void) | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const work = send()
       .catch((error) => {
@@ -317,7 +377,10 @@ export function createCustomerMenuApp(
       return await Promise.race([
         work,
         new Promise<Response>((resolve) => {
-          timer = setTimeout(() => resolve(c.body(null, 503)), REQUEST_MS);
+          timer = setTimeout(() => {
+            cancelRead?.();
+            resolve(c.body(null, 503));
+          }, REQUEST_MS);
           timer.unref();
         }),
       ]);

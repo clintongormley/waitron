@@ -945,7 +945,19 @@ it("shares an area's live read only after admission, apart from browsing traffic
   });
   const app = createCustomerMenuApp(
     await guestBuild(),
-    { ...view, ordering: { zoneId, read } },
+    {
+      ...view,
+      ordering: {
+        zoneId,
+        read,
+        menu: async () => (await view.read()).menus.get("lunch")?.get("en"),
+        visitor: { code: "garden", label: "Garden" },
+        check: async () => {
+          await live;
+          return { total: "14.00" };
+        },
+      },
+    },
     async (request) => {
       if (new URL(request.url).pathname === "/") await browsing;
       return true;
@@ -959,13 +971,31 @@ it("shares an area's live read only after admission, apart from browsing traffic
   );
   expect((await ask(app, "/_order/api/live/" + crypto.randomUUID())).status).toBe(404);
   expect(read).not.toHaveBeenCalled();
+  const entry = await (await ask(app, "/_order/t/garden")).text();
+  const pass = /"pass":"([^"]+)"/.exec(entry)?.[1];
+  const check = () =>
+    app.request("/_order/api/check", {
+      method: "POST",
+      headers: {
+        Origin: origin,
+        Authorization: "Bearer " + pass,
+        "Content-Type": "application/json",
+      },
+      body: "{}",
+    });
   const pages = Array.from({ length: 8 }, () => ask(app, "/"));
   try {
     expect((await ask(app, "/")).status).toBe(429);
     expect((await ask(app, "/_customer-menu/assets/menu-123.js")).status).toBe(200);
     const polls = [ask(app, path), app.request(path + "?ignored", { headers: { Origin: origin } })];
     await vi.waitFor(() => expect(read).toHaveBeenCalledOnce());
+    const more = Array.from({ length: 6 }, () => ask(app, path));
+    expect((await ask(app, path)).status).toBe(429);
+    const buyer = check();
+    expect((await check()).status).toBe(429);
     releaseLive();
+    expect(await (await buyer).json()).toEqual({ total: "14.00" });
+    await Promise.all(more);
     for (const response of await Promise.all(polls)) {
       expect(response.headers.get("cache-control")).toBe("public, max-age=5");
       expect(await response.json()).toEqual({ menuVersionId: "lunch" });
