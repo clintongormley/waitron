@@ -159,7 +159,7 @@ it.each([
     "readWindowCards",
     TABLE_REQUEST_LIMIT_MS,
     (...[marks, api, billId]: Parameters<typeof readFoundCards>) =>
-      readWindowCards(marks as Map<string, CardOutcomeMark>, api, billId, []),
+      Promise.all(readWindowCards(marks as Map<string, CardOutcomeMark>, api, billId, [])),
   ],
 ] as const)("%s gives up a read after %i ms, and the mark stays", async (_, limit, read) => {
   vi.useFakeTimers();
@@ -191,7 +191,7 @@ describe("readWindowCards", () => {
     const named = markWindow(undefined, "sub-1", "reader", dishes);
     const marks = marksOf(["wo-1", markWindow(named, "sub-1")]);
     const api = apiOf("failed");
-    expect(await readWindowCards(marks, api, "wo-1", ["wo-1"])).toBe(true);
+    expect(await Promise.all(readWindowCards(marks, api, "wo-1", ["wo-1"]))).toEqual([true]);
     expect(marks.size).toBe(0);
     expect(api.getBillBalance.mock.calls.map(([billId]) => billId)).toEqual(["wo-9"]);
   });
@@ -199,15 +199,27 @@ describe("readWindowCards", () => {
   it("keeps a card no bill was named for, when the marked bill does not list it", async () => {
     const marks = marksOf(["wo-1", windowMark("sub-1")]);
     const api = apiOf("failed");
-    expect(await readWindowCards(marks, api, "wo-1", [])).toBe(false);
+    expect(await Promise.all(readWindowCards(marks, api, "wo-1", []))).toEqual([false]);
     expect(marks.get("wo-1")).toEqual(windowMark("sub-1"));
     expect(api.getBillBalance.mock.calls.map(([billId]) => billId)).toEqual(["wo-1"]);
+  });
+
+  it("answers for a settled card while the read of another card's bill hangs", async () => {
+    const first = markWindow(undefined, "sub-8", "reader", { workingOrderId: "wo-8" });
+    const marks = marksOf(["wo-1", markWindow(first, "sub-1", "reader", dishes)]);
+    const { getBillBalance: read } = apiOf("failed");
+    const getBillBalance = (billId: string) =>
+      billId === "wo-8" ? new Promise<never>(() => {}) : read(billId);
+    const reads = readWindowCards(marks, { getBillBalance }, "wo-1", ["wo-1"]);
+    expect(reads).toHaveLength(2);
+    expect(await Promise.race(reads)).toBe(true);
+    expect(marks.get("wo-1")?.windowCards?.map((left) => left.id)).toEqual(["sub-8"]);
   });
 
   it("reads nothing for Pay's whole-bill card alone", async () => {
     const api = apiOf("failed");
     const marks = marksOf(["wo-1", { submissionId: "sub-1" }]);
-    expect(await readWindowCards(marks, api, "wo-1", [])).toBe(false);
+    expect(readWindowCards(marks, api, "wo-1", [])).toEqual([]);
     expect(api.getBillBalance).not.toHaveBeenCalled();
   });
 });

@@ -60,22 +60,21 @@ function readMarkedBills(
 
 /** Settles the window's cards marked on `billId`, each bill's as soon as it is read, leaving the bills
  * in `covered` to another read of the caller's. Nothing waits for these reads, so each may take
- * {@link TABLE_REQUEST_LIMIT_MS}; a bill not read by then keeps its cards. Answers whether a mark
- * changed. */
-export async function readWindowCards(
+ * {@link TABLE_REQUEST_LIMIT_MS}; a bill not read by then keeps its cards. Each read answers for
+ * itself whether a mark changed, so a slow one does not hold up what another settled. */
+export function readWindowCards(
   marks: Marks,
   api: BalanceApi,
   billId: string,
   covered: readonly (string | undefined)[],
-): Promise<boolean> {
-  if (!marks.get(billId)?.windowCards) return false;
-  const settled = await Promise.all(
-    readMarkedBills(marks, api, billId, TABLE_REQUEST_LIMIT_MS, { covered }).map(async (read) => {
+): Promise<boolean>[] {
+  if (!marks.get(billId)?.windowCards) return [];
+  return readMarkedBills(marks, api, billId, TABLE_REQUEST_LIMIT_MS, { covered }).map(
+    async (read) => {
       const balance = await read;
       return balance !== undefined && settleWindowCards(marks, balance.payments);
-    }),
+    },
   );
-  return settled.includes(true);
 }
 
 /** What the box says of a marked bill's cards before Find a bill shows the bill, for

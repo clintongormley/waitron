@@ -708,9 +708,10 @@ export class TillTableReads {
       const own = reads || open ? billId : undefined;
       const watched = this.host.payResults.pendingReread?.billId;
       // Not awaited: the table's bill is shown without it.
-      void readWindowCards(marks, this.nav.api(), billId, [own, watched]).then((settled) => {
-        if (settled) this.host.requestUpdate();
-      });
+      for (const read of readWindowCards(marks, this.nav.api(), billId, [own, watched]))
+        void read.then((settled) => {
+          if (settled) this.host.requestUpdate();
+        });
     }
     if (billId === undefined || (!reads && !open)) {
       this.host.setBillBalance(null);

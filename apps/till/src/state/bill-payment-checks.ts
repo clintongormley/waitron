@@ -684,11 +684,12 @@ export class BillPaymentChecks {
       return now !== null && !now.busy && !this.billPayLocked(now);
     });
     const { unknownCardOutcome: marks, payResults } = this.host;
-    const settled = readWindowCards(marks, this.actions.api, billId, [billId]);
+    const cardReads = readWindowCards(marks, this.actions.api, billId, [billId]);
     const balance = await payResults.rereadBillPaying(open.id, billId, order, liveRefund);
-    void settled.then((changed) => {
-      if (changed) void this.#showCardSettled(open.id, order);
-    });
+    for (const read of cardReads)
+      void read.then((changed) => {
+        if (changed) void this.#showCardSettled(open.id, order);
+      });
     if (waitForBalance && balance?.reserved === "0.00") {
       const now = this.actions.billPayingNow(open.id);
       // The waiter may have opened a way to pay, and typed in it, while the balance was read.
