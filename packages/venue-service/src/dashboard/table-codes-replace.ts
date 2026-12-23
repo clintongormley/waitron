@@ -17,11 +17,12 @@ export class ReplaceTableCodes extends LitElement {
   @state() private error = "";
 
   private async replace() {
+    if (this.busy) return;
     this.busy = true;
     this.error = "";
     try {
       await this.api.replaceTableCodes();
-      this.confirming = false;
+      this.renderRoot.querySelector("wt-dialog")?.closeAfter("saved");
     } catch {
       this.error = t("menu.save_error");
     } finally {

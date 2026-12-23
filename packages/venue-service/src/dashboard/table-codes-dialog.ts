@@ -164,6 +164,7 @@ export class TableCodesDialog extends LitElement {
       <wt-card raised>
         <div class="heading">${t("table_codes.guests")}</div>
         ${this.failure ? venueReadPanel(this.failure, this.load) : !this.draft ? this.firstRead.render() : !this.areas.length ? emptyReadMessage(t("table_codes.empty")) : nothing}
+        ${this.areas.length ? html`<p>${t("table_codes.reset")}</p>` : nothing}
         ${this.areas.map(
           ({ id, name, tablePayFirst }) =>
             html`<div class="row area">

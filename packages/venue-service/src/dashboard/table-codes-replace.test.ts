@@ -33,10 +33,12 @@ it("keeps all codes on Stop and replaces them only after the warning is confirme
   button("Stop")!.click();
   await vi.waitFor(() => expect(button("Stop")).toBeUndefined());
   expect(fetchImpl).not.toHaveBeenCalled();
+  button("Make new codes…")!.shadowRoot!.querySelector("button")!.focus();
   button("Make new codes…")!.click();
   await vi.waitFor(() => expect(button("Make new codes")).toBeDefined());
   button("Make new codes")!.click();
   await vi.waitFor(() => expect(button("Stop")).toBeUndefined());
+  expect(host.shadowRoot!.activeElement).toBe(button("Make new codes…"));
   expect(fetchImpl).toHaveBeenCalledExactlyOnceWith(
     "/management-api/table-codes/replace",
     expect.objectContaining({ method: "POST" }),

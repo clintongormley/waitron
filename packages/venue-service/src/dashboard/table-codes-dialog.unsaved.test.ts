@@ -56,6 +56,7 @@ it("protects edits, prints the chosen area and retries only the unsaved area", a
   const root = () => host.shadowRoot!.querySelector("dashboard-table-codes")!.shadowRoot;
   await vi.waitFor(() => expect(root()?.querySelectorAll("wt-card wt-button").length).toBe(3));
   expect(root()!.textContent).toContain("Someone misusing a code?");
+  expect(root()!.textContent).toContain("Table changes appear after the floor resets.");
   const print = root()!.querySelectorAll<HTMLElement>("wt-card wt-button")[1]!;
   print.click();
   await expect.poll(() => print.hasAttribute("loading")).toBe(true);

@@ -10,6 +10,7 @@ export const CHANGES_LABELS = {
 
 const en = {
   "table_codes.title": "Table QR codes",
+  "table_codes.reset": "Table changes appear after the floor resets.",
   "table_codes.guests": "Guests can order",
   "table_codes.off": "Off",
   "table_codes.seated": "Once seated",
@@ -1080,6 +1081,7 @@ const en = {
 
 const es: Record<keyof typeof en, string> = {
   "table_codes.title": "Códigos QR de las mesas",
+  "table_codes.reset": "Los cambios en las mesas aparecen al restablecer la sala.",
   "table_codes.guests": "Los clientes pueden pedir",
   "table_codes.off": "No",
   "table_codes.seated": "Una vez sentados",
@@ -2186,6 +2188,7 @@ const es: Record<keyof typeof en, string> = {
 
 const ca = {
   "table_codes.title": "Codis QR de les taules",
+  "table_codes.reset": "Els canvis a les taules apareixen quan es restableix la sala.",
   "table_codes.guests": "Els clients poden demanar",
   "table_codes.off": "No",
   "table_codes.seated": "Un cop asseguts",
@@ -3283,6 +3286,7 @@ const ca = {
 
 const valencian = {
   "table_codes.title": "Codis QR de les taules",
+  "table_codes.reset": "Els canvis a les taules apareixen quan es restablix la sala.",
   "table_codes.guests": "Els clients poden demanar",
   "table_codes.off": "No",
   "table_codes.seated": "Una vegada asseguts",
@@ -3646,6 +3650,7 @@ const valencian = {
 
 const gl = {
   "table_codes.title": "Códigos QR das mesas",
+  "table_codes.reset": "Os cambios nas mesas aparecen ao restablecer a sala.",
   "table_codes.guests": "Os clientes poden pedir",
   "table_codes.off": "Non",
   "table_codes.seated": "Unha vez sentados",
