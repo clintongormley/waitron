@@ -76,6 +76,14 @@ function othersUnsent(
   );
 }
 
+/** The bill holds saved unsent dishes and carries no price for them. */
+function unsentUnpriced(bill: PartyBill, party: TableParty): boolean {
+  return (
+    bill.unsentAmount === undefined &&
+    party.unsentDrafts.some((draft) => draft.billId === bill.workingOrderId && draft.lineCount > 0)
+  );
+}
+
 function billUnsentDetails(
   bill: PartyBill,
   party: TableParty,
@@ -108,7 +116,7 @@ export interface BillSwitcherOptions {
   personId: string;
   tableName: string;
   /** What Pay shows for the bill on screen, its unsent dishes counted, `null` while Pay shows no
-   * amount; other bills show what the box says they leave to pay. */
+   * amount. */
   shownOwes?: string | null;
   /** Pay shows no amount because waiting cards take all of the bill on screen. */
   shownCardsTakeAll?: boolean;
@@ -130,7 +138,9 @@ export function billSwitcher(options: BillSwitcherOptions): TemplateResult | typ
   const owedBy = (bill: PartyBill) => {
     const onScreen = bill.workingOrderId === billId;
     const owed = onScreen ? owes(bill, options.shownOwes, options.balance) : owes(bill);
-    const cardsTakeAll = onScreen ? options.shownCardsTakeAll : payOf(bill) === null;
+    const cardsTakeAll = onScreen
+      ? options.shownCardsTakeAll
+      : payOf(bill) === null && !unsentUnpriced(bill, party);
     return owed === undefined && cardsTakeAll && owing(bill) && !bill.cancelled
       ? t("bill_pay.reserved")
       : owed;

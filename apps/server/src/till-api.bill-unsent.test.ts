@@ -10,6 +10,7 @@ import { updateProduct } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { holdDiscount } from "./testing/bill-discounts.js";
 import type { Logger } from "./logger.js";
+import { mergeBills } from "./testing/bill-action-fixture.js";
 import {
   cashPayment,
   inTx,
@@ -146,6 +147,27 @@ it("reports nothing at a table with one bill only", async () => {
   const { partyId, first } = await table(false);
   await saveDraft(partyId, first, ["Small beer"]);
   expect(unsentOf(await billList(partyId), first)).toBeUndefined();
+});
+
+it("reports nothing when the table's other bill was merged into this one", async () => {
+  const { partyId, first, second } = await table(true);
+  const expectedPartyRevision = await revisionOf(partyId);
+  await inTx(venue, (tx) =>
+    mergeBills(tx, venue.cfg, first, second!, {
+      partyId,
+      expectedPartyRevision,
+      operatorId: venue.operatorId,
+    }),
+  );
+  await saveDraft(partyId, first, ["Small beer"]);
+  const bills = await billList(partyId);
+  expect(new Map(bills.map((bill) => [bill.workingOrderId, bill.status]))).toEqual(
+    new Map([
+      [first, "open"],
+      [second, "abandoned"],
+    ]),
+  );
+  expect(unsentOf(bills, first)).toBeUndefined();
 });
 
 it("reports nothing for a saved draft that holds no dishes", async () => {

@@ -559,7 +559,7 @@ describe("the order foot's Pay", () => {
       el.shadowRoot!.querySelector("[data-table-menu]")!.getAttribute("sheet-heading");
     const orderAmount = (el: TillTableOrderScreen) =>
       el.shadowRoot!.querySelector("[data-order-amount]");
-    /** Bill 1's amount in the bill list. */
+    /** What the bill list says in the place of Bill 1's amount. */
     const listedAt = (el: TillTableOrderScreen) =>
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-menu-row"]>(
         '[data-switch-bill="wo-4"] wt-menu-row',
@@ -787,6 +787,36 @@ describe("the order foot's Pay", () => {
       });
       expect(listedAt(el)).toBeUndefined();
     });
+
+    it.each([
+      [undefined, undefined],
+      ["0.00", "Card payment in progress"],
+    ])(
+      "names a bill's card payment, seen from another bill, only once the box has priced its saved dish (%s)",
+      async (unsentAmount, said) => {
+        const first = { ...waiting("10.00", "0.00").bills[0]!, reserved: "10.00", unsentAmount };
+        const { el } = await mountFooter({
+          orderId: second.workingOrderId,
+          party: {
+            ...footerParty,
+            billCount: 2,
+            unsentDrafts: [
+              {
+                billId: first.workingOrderId,
+                billNumber: 1,
+                ownerId: "another-till",
+                ownerName: "Alex",
+                lineCount: 1,
+                savedAt: "2026-12-23T12:00:00Z",
+              },
+            ],
+          },
+          bills: [first, second],
+          billBalance: null,
+        });
+        expect(listedAt(el)).toBe(said);
+      },
+    );
 
     it.each<[string, Partial<PartyBill>, string | undefined]>([
       ["cancelled", { cancelled: true, total: "0.00", outstanding: "0.00" }, undefined],

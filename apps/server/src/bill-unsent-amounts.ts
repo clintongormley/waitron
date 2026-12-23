@@ -8,8 +8,8 @@ import type { TradingContext } from "./trading-context.js";
 
 /**
  * `bills` with `unsentAmount` set on each open bill that holds a saved draft with dishes, while the
- * list holds another bill, paid or not. A bill whose quote is refused is left without it, so one stale
- * draft does not take the table's bill list down.
+ * list holds another bill, paid or not, that was not abandoned. A bill whose quote is refused is left
+ * without it, so one stale draft does not take the table's bill list down.
  */
 export async function withUnsentAmounts(
   tx: Transaction,
@@ -18,7 +18,7 @@ export async function withUnsentAmounts(
   partyId: string,
   bills: PartyBill[],
 ): Promise<PartyBill[]> {
-  if (bills.length < 2) return bills;
+  if (bills.filter((bill) => bill.status !== "abandoned").length < 2) return bills;
   const open = bills.filter((bill) => bill.status === "open");
   const drafts = await readUnsentDrafts(tx, [partyId], new Map([[partyId, open]]));
   const drafted = new Set([...drafts.values()].flat().map(({ billId }) => billId));
