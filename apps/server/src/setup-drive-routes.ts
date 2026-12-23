@@ -11,7 +11,7 @@ import {
 } from "./drive-backup-files.js";
 import type { SetupDeps } from "./setup-api-deps.js";
 import { directError, runRestore } from "./setup-api-errors.js";
-import { assertOwnerTransport } from "./setup-recovery-preparation-api.js";
+import { assertOwnerTransport, hasOwnerTransport } from "./setup-recovery-preparation-api.js";
 import { asMasterKey, invalidRequest } from "./setup-request-fields.js";
 import "./errors.js";
 
@@ -77,7 +77,9 @@ export function mountSetupDriveRoutes(
               environment: "copy",
             }),
           );
-          return c.json(answer, 200);
+          if (answer.liveLocation === undefined || hasOwnerTransport(c)) return c.json(answer, 200);
+          const { writtenAt } = answer.liveLocation;
+          return c.json({ ...answer, liveLocation: { writtenAt } }, 200);
         } finally {
           await upload.dispose();
         }

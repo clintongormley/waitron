@@ -6,7 +6,7 @@ import {
   bucketRecovery,
 } from "../test/bucket-restore-command.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
-import { authorityKey, makeMasterKey } from "@waitron/credentials";
+import { authorityKey, loadKeyRing, makeMasterKey } from "@waitron/credentials";
 import { decodeMasterKeyCode, encodeMasterKeyCode } from "@waitron/shared";
 import { hashPassword } from "@waitron/identity";
 import { seedVenueSettings, seedBusinessDay } from "@waitron/db/testing/seed.js";
@@ -16,6 +16,7 @@ import { recoveryStreamSourceId } from "./recovery-source.js";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { createServer, type Server } from "node:http";
+import { DatabaseSync } from "node:sqlite";
 import type { AddressInfo } from "node:net";
 import { mkdir, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -26,21 +27,26 @@ import {
   openVenueDatabase,
   nodes,
   readCurrentMasterKey,
+  saveVenueFields,
   taxpayer,
   stampDeployment,
+  withTransaction,
 } from "@waitron/db";
 import { NODE_MIGRATIONS } from "@waitron/node-db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { fakeModule } from "@waitron/module/src/testing/fake-module.js";
 import { decryptArtifact, encryptArtifact } from "./artifact-cipher.js";
 import type { ArchiveEntry } from "./backup-archive.js";
+import { formatEnvFile } from "./env-file.js";
 import * as previewModule from "./recovery-backup-preview.js";
 import { sealNodeState, writeSealedStateRow } from "./sealed-state.js";
 import { generateNodeKeyPair } from "@waitron/membership";
-import { signPointer, writePointer } from "@waitron/stream";
+import { signPointer, writePointer, type BucketConfig, type ObjectStore } from "@waitron/stream";
 import { createMemoryObjectStore } from "@waitron/stream/testing/memory-store.js";
 import { copyFile, writeFile } from "node:fs/promises";
 import { mintMasterKey } from "./testing/master-key.js";
+import { writeStreamSettings } from "./stream-host.js";
+import { migrationsRootWith } from "./testing/migrations-ahead.js";
 import { locationWrittenAt } from "./testing/stream-location.js";
 import { heldBackupKey } from "./testing/backup-key.js";
 import { masterKeyArchiveBytes, packSealedArchive } from "./testing/master-key-archive.js";
@@ -523,5 +529,203 @@ it("the real setup listener reaches both private download previews without stagi
   } finally {
     await closeClient?.();
     await server?.close();
+  }
+});
+
+const VAULT = {
+  WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 5).toString("base64"),
+  WAITRON_CREDENTIALS_KEY_VERSION: "1",
+};
+const FILE_BUCKET = {
+  region: "eu-west-1",
+  bucket: "venue-copy",
+  prefix: "venue",
+  accessKeyId: "AKIA",
+  secretAccessKey: "secret-0123456789",
+};
+
+/** The backup file of a venue whose settings name `bucket`; `alter` changes the copy it holds. */
+async function fileNamingLocation(
+  bucket: BucketConfig = FILE_BUCKET,
+  alter?: string,
+): Promise<Uint8Array> {
+  await withTransaction(suite.db, async (tx) => {
+    await saveVenueFields(tx, { streamId: LOCATION }, null);
+    await writeStreamSettings(tx, loadKeyRing(VAULT), bucket, null);
+  });
+  const database = join(scratch, "with-location.db");
+  await suite.db.archiveTo(database);
+  if (alter !== undefined) {
+    const copy = new DatabaseSync(database);
+    try {
+      copy.exec(alter);
+    } finally {
+      copy.close();
+    }
+  }
+  return packSealedArchive(
+    [
+      ...selectedEntries,
+      { name: "secrets/secrets.env", bytes: Buffer.from(formatEnvFile(VAULT)) },
+      { name: "db.dump", bytes: await readFile(database) },
+    ],
+    decodeMasterKeyCode(oldMasterKey),
+  );
+}
+
+/** A storage server that refuses every request, and what it was asked. */
+async function refusingLocation() {
+  const asked: string[] = [];
+  const location = createServer((request, response) => {
+    asked.push(`${request.method} ${request.url}`);
+    response.writeHead(403);
+    response.end();
+  });
+  occupied.push(location);
+  location.listen(0, "127.0.0.1");
+  await once(location, "listening");
+  return { endpoint: `http://127.0.0.1:${(location.address() as AddressInfo).port}`, asked };
+}
+
+const locationLastWritten = (lastWrite: string) =>
+  locationWrittenAt(
+    signPointer(
+      {
+        streamId: LOCATION,
+        term: 0,
+        nodeId: NODE,
+        generation: `gen-0-${NODE}-20261001T080000Z`,
+        writtenAt: "2026-10-01T08:00:00.000Z",
+      },
+      generateNodeKeyPair().privateKey,
+    ),
+    new Date(lastWrite),
+  );
+
+async function previewWithLocation(
+  store: ObjectStore,
+  options: { file?: Uint8Array; migrationsRoot?: string; timeoutMs?: number } = {},
+) {
+  const { file = await fileNamingLocation(), migrationsRoot = null, timeoutMs } = options;
+  return previewRecoveryArchive({
+    ...args(),
+    migrationsRoot,
+    artifact: encryptArtifact(file, "archive-key-separate"),
+    liveLocation: { openStore: () => store, timeoutMs },
+  });
+}
+
+// The file says it was made at 08:00:00.
+it.each([
+  ["07:00:00.000", false],
+  ["08:02:00.000", false],
+  ["08:02:01.000", true],
+  ["08:03:04.000", true],
+])("a location last written at %s: newer than the file, %s", async (time, newer) => {
+  const writtenAt = `2026-10-01T${time}Z`;
+  const store = await locationLastWritten(writtenAt);
+  const preview = await previewWithLocation(store);
+  expect(store.calls.at(-1)?.operation).toBe("list");
+  expect(preview.liveLocation).toEqual(newer ? { writtenAt, bucket: FILE_BUCKET } : undefined);
+  expect(Object.hasOwn(preview, "liveLocation")).toBe(newer);
+});
+
+it("a preview that does not ask for the location never opens it", async () => {
+  const { endpoint, asked } = await refusingLocation();
+  const file = await fileNamingLocation({ ...FILE_BUCKET, endpoint });
+  const request = { ...args(), artifact: encryptArtifact(file, "archive-key-separate") };
+  const preview = await previewRecoveryArchive(request);
+  expect(preview.venueName).toBe("Old venue");
+  expect(preview).not.toHaveProperty("liveLocation");
+  expect(asked).toEqual([]);
+  await previewRecoveryArchive({ ...request, liveLocation: {} });
+  expect(asked).toHaveLength(1);
+});
+
+it("a location that fails or never answers leaves the preview without it", async () => {
+  const failing = await locationLastWritten("2026-10-01T09:00:00.000Z");
+  failing.failNext({ operation: "get", error: new Error("denied") });
+  const file = await fileNamingLocation();
+  const asked = vi.fn();
+  const silent: ObjectStore = {
+    ...failing,
+    get: () => {
+      asked();
+      return new Promise(() => {});
+    },
+  };
+  for (const store of [failing, silent]) {
+    const preview = await previewWithLocation(store, { file, timeoutMs: 1_000 });
+    expect(preview.venueName).toBe("Old venue");
+    expect(preview).not.toHaveProperty("liveLocation");
+  }
+  expect(failing.calls.at(-1)?.operation).toBe("get");
+  expect(asked).toHaveBeenCalledOnce();
+}, 20_000);
+
+it("reads the location's settings from the copy once it has been upgraded", async () => {
+  const writtenAt = "2026-10-01T09:00:00.000Z";
+  const file = await fileNamingLocation(
+    FILE_BUCKET,
+    "ALTER TABLE venue_credentials RENAME TO earlier_credentials",
+  );
+  const preview = await previewWithLocation(await locationLastWritten(writtenAt), {
+    file,
+    migrationsRoot: migrationsRootWith(join(scratch, "ahead"), {
+      core: [
+        {
+          tag: "9999_one_step_ahead",
+          sql: "ALTER TABLE `earlier_credentials` RENAME TO `venue_credentials`;",
+        },
+      ],
+    }),
+  });
+  expect(preview.liveLocation).toEqual({ writtenAt, bucket: FILE_BUCKET });
+});
+
+it("the setup listener's file preview asks the file's own location, whose refusal changes nothing", async () => {
+  const { endpoint, asked } = await refusingLocation();
+  const file = await fileNamingLocation({ ...FILE_BUCKET, endpoint });
+  await copyMigrationsRoot(join(scratch, "migrations"));
+  const stateDir = join(scratch, "location-replacement");
+  const server = await startServer({
+    WAITRON_STATE_DIR: stateDir,
+    WAITRON_VENUE_DIR: join(scratch, "location-venue"),
+    WAITRON_MIGRATIONS_DIR: join(scratch, "migrations"),
+    WAITRON_LOG_DIR: join(scratch, "location-logs"),
+    WAITRON_HTTP_PORT: String(await occupiedPort()),
+    WAITRON_HTTP_LANDING_PORT: "0",
+    WAITRON_ENV: "dev",
+    WAITRON_DEV_DRIVES_DIR: join(scratch, "drives"),
+  });
+  let closeClient: (() => Promise<void>) | undefined;
+  try {
+    await awaitListening(httpPort());
+    const client = httpsVia(await readFile(join(stateDir, "tls/ca.crt")));
+    closeClient = client.close;
+    const response = await fetch(`https://127.0.0.1:${httpPort()}/setup-api/restore/preview`, {
+      ...client.via,
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        file: await placeOnDrive(
+          join(scratch, "drives"),
+          masterKeyArchiveBytes(file, decodeMasterKeyCode(oldMasterKey)),
+        ),
+        masterKey: oldMasterKey,
+      }),
+    });
+    expect(response.status).toBe(200);
+    const body = await response.text();
+    expect(JSON.parse(body)).toMatchObject({ venueName: "Old venue" });
+    expect(body).not.toContain("liveLocation");
+    expect(body).not.toContain(FILE_BUCKET.secretAccessKey);
+    expect(asked).toEqual([expect.stringMatching(/^GET \/venue-copy\/venue\//)]);
+    expect(await readFile(join(scratch, "location-logs/waitron.log"), "utf8")).not.toContain(
+      FILE_BUCKET.secretAccessKey,
+    );
+  } finally {
+    await closeClient?.();
+    await server.close();
   }
 });

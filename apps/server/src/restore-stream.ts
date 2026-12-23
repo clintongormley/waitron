@@ -27,6 +27,7 @@ import {
   type StoreCall,
 } from "@waitron/stream";
 import type { ArchiveEntry } from "./backup-archive.js";
+import { withinBucketReadLimit } from "./bounded-store.js";
 import { parseEnvFile } from "./env-file.js";
 import { checkCopyIntegrity } from "./handover-integrity.js";
 import type { Logger } from "./logger.js";
@@ -168,6 +169,91 @@ export async function refuseIfSourceLive(args: {
   return newest;
 }
 
+/** Runs `ask` against an archive's location; a cancel by `signal` and the live check's own refusals
+ * pass through, and any other failure means the location could not be checked. */
+async function askArchiveLocation<T>(
+  signal: AbortSignal | undefined,
+  ask: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await ask();
+  } catch (error) {
+    signal?.throwIfAborted();
+    if (
+      isAppError(error) &&
+      (hasCode(error, "restore.stream_source_live") ||
+        hasCode(error, "restore.stream_source_unchecked"))
+    ) {
+      throw error;
+    }
+    throw new AppError("restore.stream_source_unchecked", { reason: "bucket" });
+  }
+}
+
+/**
+ * The location an archive's database names, opened with the archive's own vault key, and the
+ * generation its pointer names; null when the archive carries no secrets or no bucket settings, or
+ * the location holds no pointer.
+ */
+async function openArchiveLocation(args: {
+  validated: ValidatedArtifact;
+  openStore?: (bucket: BucketConfig) => ObjectStore;
+  signal?: AbortSignal;
+}): Promise<{
+  store: ObjectStore;
+  streamId: string;
+  generation: string;
+  bucket: BucketConfig;
+} | null> {
+  const secrets = args.validated.secretEntries.find(
+    (entry) => entry.name === "secrets/secrets.env",
+  );
+  if (secrets === undefined) return null;
+  const copy = await openStagedCopy(dirname(args.validated.databasePath));
+  let settings;
+  try {
+    const ring = loadKeyRing(parseEnvFile(Buffer.from(secrets.bytes).toString("utf8")));
+    settings = await readStreamSettings(copy.venue, ring);
+  } catch (error) {
+    if (isAppError(error) && hasCode(error, "credentials.unusable")) {
+      throw new AppError("restore.stream_source_unchecked", { reason: "bucket" });
+    }
+    throw error;
+  } finally {
+    await copy.close();
+  }
+  if (settings === null) return null;
+  const { bucket, streamId } = settings;
+  return askArchiveLocation(args.signal, async () => {
+    const store = (args.openStore ?? createS3ObjectStore)(bucket);
+    const read = await readPointer(store, streamId, { signal: args.signal });
+    if (read === null) return null;
+    return { store, streamId, generation: read.pointer.body.generation, bucket };
+  });
+}
+
+/**
+ * When the location an archive names was last written, on the location's own clock, and that
+ * location's settings, secret key included. Only reads the location. Null when the archive names
+ * none, when nothing was written, and on any failure.
+ */
+export async function archiveLocationLastWrite(args: {
+  validated: ValidatedArtifact;
+  openStore?: (bucket: BucketConfig) => ObjectStore;
+  timeoutMs?: number;
+}): Promise<{ writtenAt: Date; bucket: BucketConfig } | null> {
+  try {
+    return await withinBucketReadLimit(async (signal) => {
+      const location = await openArchiveLocation({ ...args, signal });
+      if (location === null) return null;
+      const writtenAt = await newestUpload(location.store, location.generation, {}, { signal });
+      return writtenAt === null ? null : { writtenAt, bucket: location.bucket };
+    }, args.timeoutMs);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * An archive whose database holds bucket settings may be a copy of a box still streaming, and
  * selling: its bucket's live generation gets the same check as a bucket rebuild. The settings are
@@ -182,48 +268,18 @@ export async function refuseIfArchiveSourceLive(args: {
   signal?: AbortSignal;
 }): Promise<void> {
   if (args.oldBoxGone) return;
-  const secrets = args.validated.secretEntries.find(
-    (entry) => entry.name === "secrets/secrets.env",
-  );
-  if (secrets === undefined) return;
-  const copy = await openStagedCopy(dirname(args.validated.databasePath));
-  let settings;
-  try {
-    const ring = loadKeyRing(parseEnvFile(Buffer.from(secrets.bytes).toString("utf8")));
-    settings = await readStreamSettings(copy.venue, ring);
-  } catch (error) {
-    if (isAppError(error) && hasCode(error, "credentials.unusable")) {
-      throw new AppError("restore.stream_source_unchecked", { reason: "bucket" });
-    }
-    throw error;
-  } finally {
-    await copy.close();
-  }
-  if (settings === null) return;
-  const { bucket, streamId } = settings;
-  try {
-    const store = (args.openStore ?? createS3ObjectStore)(bucket);
-    const read = await readPointer(store, streamId, { signal: args.signal });
-    if (read === null) return;
-    await refuseIfSourceLive({
-      store,
-      streamId,
-      generation: read.pointer.body.generation,
+  const location = await openArchiveLocation(args);
+  if (location === null) return;
+  await askArchiveLocation(args.signal, () =>
+    refuseIfSourceLive({
+      store: location.store,
+      streamId: location.streamId,
+      generation: location.generation,
       now: args.now,
       oldBoxGone: false,
       signal: args.signal,
-    });
-  } catch (error) {
-    args.signal?.throwIfAborted();
-    if (
-      isAppError(error) &&
-      (hasCode(error, "restore.stream_source_live") ||
-        hasCode(error, "restore.stream_source_unchecked"))
-    ) {
-      throw error;
-    }
-    throw new AppError("restore.stream_source_unchecked", { reason: "bucket" });
-  }
+    }),
+  );
 }
 
 async function scratchFolder(stateDir: string, prefix: string): Promise<string> {
