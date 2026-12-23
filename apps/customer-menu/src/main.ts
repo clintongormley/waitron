@@ -1,3 +1,4 @@
+import type { CollectionAvailability } from "./customer-menu-place.js";
 import { type MenuUnavailable, contentLanguageDisplayName, guestMenuWords } from "@waitron/shared";
 import { guestVisit } from "./guest-visit.js";
 import { addMenuFont } from "./customer-menu-page.js";
@@ -126,6 +127,15 @@ function watchAvailability(
   let request: AbortController | undefined;
   let issued = 0;
   let applied = 0;
+  const collecting = place === "collect" && !page.orderPass;
+  let chosen: string | null | undefined;
+  if (collecting)
+    page.chooseTime = (at) => {
+      applied = issued;
+      chosen = at;
+      page.orderState = "pending";
+      void refresh();
+    };
   async function refresh() {
     const sequence = ++issued;
     request ??= new AbortController();
@@ -136,15 +146,20 @@ function watchAvailability(
         cache: "no-store",
       });
       if (!response.ok) return;
-      const live = (await response.json()) as {
+      const live = (await response.json()) as CollectionAvailability & {
         menuVersionId: string | null;
-        ordering: { state: string; opensAt?: string | null };
-        timeZone: string;
         soldOut: MenuUnavailable;
-        now?: { readyAt: string } | null;
-        times?: { at: string }[];
       };
-      const edition = live.menuVersionId;
+      const at =
+        collecting && chosen === undefined ? (live.now ? null : live.times?.[0]?.at) : chosen;
+      const slot =
+        collecting && (at === null ? live.now : live.times?.find((time) => time.at === at));
+      const lost = collecting && !slot && at !== undefined && live.ordering.state === "open";
+      const edition = lost
+        ? page.menu?.ordering?.edition
+        : slot
+          ? slot.menuVersionId
+          : live.menuVersionId;
       if (signal.aborted || sequence <= applied) return;
       if (edition && edition !== page.menu?.ordering?.edition) {
         const response = await fetch(
@@ -168,10 +183,10 @@ function watchAvailability(
       const menu = page.menu;
       if (menu?.ordering) {
         applied = sequence;
-        if (place === "collect" && !page.orderPass) {
+        if (collecting) {
           page.collection = live;
-          if (page.collectionAt === undefined)
-            page.collectionAt = live.now ? null : live.times?.[0]?.at;
+          chosen = at;
+          page.collectionAt = lost ? undefined : at;
         }
         page.orderState = live.ordering.state === "open" && edition ? "open" : "closed";
         page.menu = {

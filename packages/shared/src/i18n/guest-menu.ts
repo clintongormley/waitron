@@ -11,6 +11,7 @@ modifier.rule_exactly|Choose {n}|Elige {n}|Tria’n {n}|Escolle {n}
 modifier.rule_at_least|Choose at least {n}|Elige al menos {n}|Tria’n almenys {n}|Escolle polo menos {n}
 modifier.rule_between|Choose {min} to {max}|Elige de {min} a {max}|Tria’n de {min} a {max}|Escolle entre {min} e {max}
 menuChanged|The menu has changed|La carta ha cambiado|La carta ha canviat|A carta cambiou
+chooseTime|Choose a time|Elige una hora|Tria una hora|Escolle unha hora
 collectNow|Now · ready about {time}|Ahora · listo sobre las {time}|Ara · a punt cap a les {time}|Agora · listo sobre as {time}
 collectAt|Collect at {time}|Recogida a las {time}|Recollida a les {time}|Recollida ás {time}
 collectionOpens|Opens {time}|Abre el {time}|Obre el {time}|Abre o {time}

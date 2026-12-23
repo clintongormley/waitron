@@ -216,6 +216,7 @@ export class GuestBasket {
     this.refresh(this.#counts.size === 0);
   }
 
+  #collectionAt?: string | null;
   view(
     openOrder: (event: MouseEvent) => void,
     openDish: (dish: Dish, event: MouseEvent) => void,
@@ -225,6 +226,11 @@ export class GuestBasket {
     pass?: string,
     collectionAt?: string | null,
   ) {
+    if (collectionAt !== this.#collectionAt) {
+      this.#collectionAt = collectionAt;
+      this.#check = undefined;
+      this.#rejected.clear();
+    }
     const soldOut = (item: { productId?: string; variantId?: string | null }) =>
       !!menu.ordering!.soldOut?.some((id) => id === item.productId || id === item.variantId);
     const labelSoldOut = (id: string) => !!menu.ordering!.soldOutLabels?.includes(id);

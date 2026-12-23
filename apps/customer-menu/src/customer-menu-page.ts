@@ -1,4 +1,4 @@
-import { orderPlace, type CollectionAvailability } from "./customer-menu-place.js";
+import { collectionSheet, orderPlace, type CollectionAvailability } from "./customer-menu-place.js";
 import "@waitron/ui/src/components/wt-notice.js";
 
 import { GuestBasket, basketRefresh } from "./guest-basket.js";
@@ -373,6 +373,8 @@ export class CustomerMenuPage extends LitElement {
   // Null means Now. Undefined means no collection time has been offered.
   collectionAt?: string | null;
   collection?: CollectionAvailability;
+  @state() choosingTime = false;
+  chooseTime?: (at: string | null) => void;
   @property({ attribute: false }) place?: string;
   @property({ attribute: false }) area?: string;
   @property({ attribute: false }) orderState: "pending" | "open" | "closed" = "open";
@@ -975,6 +977,7 @@ export class CustomerMenuPage extends LitElement {
         ${members(visible, this.standalone ? 2 : 3)} ${legend(subtitleTag, words)}
         ${this.#reportLink(words)} ${this.#filterDialog(words)} ${order?.bar}
       </div>
+      ${collectionSheet(this, words)}
     </article>`;
   }
 }
