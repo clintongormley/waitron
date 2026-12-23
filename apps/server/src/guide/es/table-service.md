@@ -933,6 +933,7 @@ en un plato enviado y aún no servido, marcado para un comensal con esa alergia;
 normal no imprime ninguno.
 
 Para saber quién tomó el pedido, toca un plato enviado y busca **Pedido tomado por** bajo su nombre.
+Si el cliente lo pidió desde el móvil, verás **En línea** en su lugar.
 
 Para consultar los alérgenos y las etiquetas dietéticas de un plato enviado, toca el plato y luego
 la fila de iconos en su hoja. Un plato en espera muestra lo que está publicado

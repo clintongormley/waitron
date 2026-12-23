@@ -930,6 +930,7 @@ no n’imprimix cap.
 
 Per a vore qui ha pres la comanda, toca un plat enviat i busca **Comanda presa per** davall del seu
 nom.
+Si el client l’ha demanat des del mòbil, hi voràs **En línia**.
 
 Per a consultar els al·lèrgens i les etiquetes de dieta d’un plat enviat, toca el plat i després la
 fila d’icones del seu full. Un plat en espera mostra el que està publicat ara fins que l’envies.

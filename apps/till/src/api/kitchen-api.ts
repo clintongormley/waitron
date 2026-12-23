@@ -89,6 +89,7 @@ export interface CurrentOrderRow {
   /** First-send time, independent of whether Serve is currently available. */
   sentAt?: string;
   takenBy?: string;
+  online?: true;
   nutrition?: LineNutrition;
   lineId: string;
   workingOrderId: string;

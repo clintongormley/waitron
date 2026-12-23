@@ -46,11 +46,12 @@ function groupTime(group: CurrentOrderGroup, key: StringKey): string {
   return t(key).replace("{time}", () => clockTime(Date.parse(group.sentAt)));
 }
 
-export function sentByText(group: CurrentOrderGroup): string {
+export function sentByText(group: CurrentOrderGroup, online?: true): string {
   const [withName, unnamed] =
     group.state === "held"
       ? (["table.group_held_since", "table.group_held_since_unnamed"] as const)
       : (["table.group_sent", "table.group_sent_unnamed"] as const);
+  if (online) return [groupTime(group, unnamed), t("table.online")].join(" · ");
   return named(group.sentBy ?? "", groupTime(group, withName), groupTime(group, unnamed));
 }
 
@@ -103,7 +104,7 @@ export type SheetExtra = Parameters<typeof sentExtraText>[0];
 /** What a dish sheet's facts read of its dish: a sent row, or a dish not yet sent. */
 export type SheetDish<E extends SheetExtra> = Pick<
   CurrentOrderRow,
-  "name" | "note" | "nutrition" | "sentAt" | "countsWholePortions" | "unitName"
+  "name" | "note" | "nutrition" | "online" | "sentAt" | "countsWholePortions" | "unitName"
 > & { extras: readonly E[] };
 
 /** A dish sheet's top. With no `group` and no `station`, it has no caption. */
@@ -179,7 +180,9 @@ export function dishFacts<E extends SheetExtra>(
   const state = view.state ?? nothing;
   const caption =
     header === undefined
-      ? [view.group && sentByText(view.group), view.station].filter(Boolean).join(" ·\u00a0")
+      ? [view.group && sentByText(view.group, row.online), view.station]
+          .filter(Boolean)
+          .join(" ·\u00a0")
       : "";
   const picks: (string | TemplateResult)[] = [
     ...(line === undefined ? [] : optionAnswers(line.optionSnapshots, { reads: "staff" })),
@@ -376,7 +379,7 @@ export function sentDishSheet(view: SentDishSheetView): TemplateResult {
     typeof view.state === "string"
       ? view.state
       : view.group && groupTime(view.group, "table.group_sent_unnamed"),
-    named(view.row.takenBy ?? "", t("table.taken_by"), ""),
+    view.row.online ? t("table.online") : named(view.row.takenBy ?? "", t("table.taken_by"), ""),
     view.served,
   ]
     .filter(Boolean)

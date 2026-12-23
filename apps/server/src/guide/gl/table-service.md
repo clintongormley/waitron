@@ -1001,6 +1001,7 @@ quitas un alérxeno nun prato enviado e aínda sen servir, marcado para un comen
 **Corrixe a carta publicada…** tamén imprime un aviso coa corrección. Unha publicación normal non o imprime.
 
 Para saber quen tomou nota, toca un prato enviado e busca **Pedido tomado por** baixo o nome.
+Se o cliente o pediu desde o móbil, verás **En liña** no seu lugar.
 
 Para comprobar os alérxenos e as indicacións dietéticas dun prato enviado, toca o prato e despois
 a fila de iconas da ficha. Un prato en espera amosa os datos publicados neste momento ata que o

@@ -66,6 +66,17 @@ function changeSheet(change: SentChangeStep, over: Partial<SentDishSheetView> = 
   return host;
 }
 
+it("shows Online for a guest dish even when a waiter sent the course", () => {
+  const guest = row("l-soup", "Soup", "1.000", { online: true });
+  const staff = row("l-flan", "Flan", "1.000", { takenBy: "Alex" });
+  const group = currentGroup("g1", 1, "fired", [guest, staff], { sentBy: "Alex" });
+  const facts = (dish: typeof guest, ask: boolean) =>
+    changeSheet(step({ ask }), { group, row: dish }).querySelector("wt-dish-facts")!;
+  expect(facts(guest, false).subtitle).toMatch(/ · Online$/);
+  expect(facts(staff, false).subtitle).toMatch(/ · Taken by Alex$/);
+  expect(facts(guest, true).getAttribute("caption")).toMatch(/^Sent .* · Online$/);
+});
+
 function step(over: Partial<SentChangeStep> = {}): SentChangeStep {
   return {
     ask: true,
