@@ -283,7 +283,28 @@ it("returns a terminal selection refusal to the wizard instead of waiting for an
     },
   });
   await vi.waitFor(() => expect(selectionFailed).toHaveBeenCalledWith(error, expect.any(Function)));
+  expect(selectionFailed.mock.calls[0]![1]("es-ES")).toBe(firstHourStrings.es.later);
 });
+
+it("stops before choosing series when the wizard check fails", async () => {
+  const beforeSelection = vi.fn(async () => false);
+  const { calls } = await mount({ beforeSelection });
+  await vi.waitFor(() => expect(beforeSelection).toHaveBeenCalledOnce());
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(actionsOf(calls)).toEqual(["clock-challenge", "compare-clocks"]);
+});
+
+it("ignores series returned after the operator leaves setup", async () => {
+  let release!: () => void;
+  const reply = new Promise<typeof selected>((resolve) => (release = () => resolve(selected)));
+  const { host, calls, api } = await mount({ select: () => reply });
+  await vi.waitFor(() => expect(actionsOf(calls)).toContain("candidates"));
+  host.remove();
+  release();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(api.importInput).not.toHaveBeenCalled();
+});
+
 it("closes Check the time during the test and keeps Yes on a fresh comparison after 30 seconds", async () => {
   let release!: () => void;
   const beforeSelection = vi.fn(
