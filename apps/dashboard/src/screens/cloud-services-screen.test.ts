@@ -1349,6 +1349,27 @@ it("asks again before stopping Cloud access after a background read saw it stopp
   expect(el.shadowRoot!.querySelector("#confirm-stop")).toBeNull();
   expect(el.shadowRoot!.querySelector("#stop-access")).not.toBeNull();
 });
+it("draws Confirm stop as dangerous with Keep Cloud access in the Cancel slot", async () => {
+  const api = new DashboardApi("", async () =>
+    Response.json({
+      state: "complete",
+      configured: true,
+      isPrimary: true,
+      code: "",
+      installation: { state: "active", services: [] },
+    }),
+  );
+  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
+  await expect.poll(() => el.shadowRoot!.querySelector("#stop-access")).not.toBeNull();
+  click(el, "stop-access");
+  await flush(el);
+  const confirm = el.shadowRoot!.querySelector<HTMLElement & { variant: string }>("#confirm-stop");
+  const cancel = el.shadowRoot!.querySelector("#cancel-stop");
+  expect({ confirm: confirm?.variant, cancel: cancel?.slot }).toEqual({
+    confirm: "danger",
+    cancel: "cancel",
+  });
+});
 it("says Cloud access has ended and connects again from the start on the primary", async () => {
   setLocale("en");
   const calls: { url: string; body: unknown }[] = [];

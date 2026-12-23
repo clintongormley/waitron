@@ -988,6 +988,7 @@ export class CloudServicesScreen extends LitElement {
                 <wt-form-actions>
                   <wt-button
                     id="cancel-stop"
+                    slot="cancel"
                     .disabled=${this.busy}
                     @click=${() => {
                       this.confirmingStop = false;
@@ -996,6 +997,7 @@ export class CloudServicesScreen extends LitElement {
                   >
                   <wt-button
                     id="confirm-stop"
+                    variant="danger"
                     .disabled=${this.busy}
                     @click=${() => {
                       void this.#run(() => this.api.revokeCloudConnection());

@@ -211,7 +211,7 @@ Se **Servizos na nube** di que unha carta importada está sen publicar, escolle 
 
 Despois de restaurar unha copia, [conecta o servidor con Cloud](backup-recovery.md#after-recovery), aínda que a copia se fixese co local conectado.
 
-Se alguén detén o acceso a Cloud no servidor ou elimina o local en Waitron Cloud, **Servizos na nube** indica que o acceso rematou. Cando aparece **Volve conectar** no principal, esa opción pide a Waitron Cloud o mesmo local. Pídelle á persoa propietaria en Cloud que aprobe a solicitude. De volta no servidor, escolle **Comproba a conexión** e despois **Conecta este local**. Se o acceso remoto está desactivado, escolle **Activa o acceso remoto**. Nun servidor en modo Demostración ou Preparación, **Volve conectar** engade o local a Waitron Cloud como un local novo. Se despois aparece **Inicia sesión en Waitron Cloud**, escolle esa opción para rematar.
+Se alguén detén o acceso a Cloud no servidor ou elimina o local en Waitron Cloud, **Servizos na nube** indica que o acceso rematou. Cando aparece **Volve conectar** no principal, esa opción pide a Waitron Cloud o mesmo local. Escolle **Abre Cloud** e pídelle á persoa propietaria en Cloud que aprobe alí a solicitude. De volta no servidor, escolle **Comproba a conexión** e despois **Conecta este local**. Se o acceso remoto está desactivado, escolle **Activa o acceso remoto**. Nun servidor en modo Demostración ou Preparación, **Volve conectar** engade o local a Waitron Cloud como un local novo. Se despois aparece **Inicia sesión en Waitron Cloud**, escolle esa opción para rematar.
 
 Se **Servizos na nube** indica **Caducou a demostración de Cloud**, podes seguir usando a demostración no servidor.
 
