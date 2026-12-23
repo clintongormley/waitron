@@ -101,7 +101,7 @@ describe("staffing strings", () => {
 
 it("calls a staff role a rol in Spanish, as its page does", () => {
   for (const key of [
-    "staffing.role.intro",
+    "staffing.role.new",
     "staffing.role.delete_question_one",
     "staffing.role.delete_question",
   ] as const) {

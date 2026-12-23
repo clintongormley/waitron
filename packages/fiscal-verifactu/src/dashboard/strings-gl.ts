@@ -157,8 +157,6 @@ export const gl: Record<AeatCertificateKey, string> = {
   "nav.fiscal_filing": "Envío á AEAT",
   "fiscal_filing.title": "Envío á AEAT",
   "fiscal_filing.load_error": "Non se puido cargar o informe de envío á AEAT.",
-  "fiscal_filing.intro":
-    "Como se envían os rexistros de facturación deste servidor á AEAT e cales precisan unha decisión.",
   "fiscal_filing.read_at": "Última lectura · {time}",
   "fiscal_filing.refresh": "Actualiza",
   "fiscal_filing.export": "Exporta estes casos para a asesoría fiscal",

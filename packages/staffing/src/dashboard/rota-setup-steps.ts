@@ -122,7 +122,6 @@ export function rotaSetupSteps(
     aria-labelledby="rota-setup-title"
   >
     <h2 id="rota-setup-title">${t("staffing.setup.title")}</h2>
-    <p>${t("staffing.setup.intro")}</p>
     <ol role="list">
       ${steps.map(({ title, detail, label, action, link }, index) => {
         const step = index + 1;

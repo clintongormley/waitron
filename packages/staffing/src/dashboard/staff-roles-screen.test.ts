@@ -23,6 +23,7 @@ import "./staff-roles-screen.js";
 const BASE = "/management-api/staffing/staff-roles";
 it("does not offer Access roles without permission to open it", async () => {
   await mount(fakeRequest(() => [waiter]));
+  expect(el.shadowRoot!.querySelector(".heading + p")).toBeNull();
   expect(el.shadowRoot!.querySelector('a[href="/access-roles"]')).toBeNull();
 });
 
