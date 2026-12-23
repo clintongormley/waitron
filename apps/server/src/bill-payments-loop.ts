@@ -119,7 +119,7 @@ export async function settleFromProviderRow(
   return { settled: "received", invoice: done.invoice };
 }
 
-/** Settle staff payments first so a guest's network lookup cannot delay their receipts. */
+/** Staff payments pending at the start of this pass go before guest lookups. */
 export async function settlePendingBillPayments(
   deps: BillPaymentsLoopDeps,
   stopSignal?: AbortSignal,

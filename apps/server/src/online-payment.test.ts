@@ -169,6 +169,7 @@ it("recovers a missing checkout on Back and never offers the cancelling page aga
   const lookup = vi
     .fn<PolledPaymentProvider["lookup"]>()
     .mockResolvedValueOnce(null)
+    .mockResolvedValueOnce(null)
     .mockResolvedValue(page);
   const cancel = vi
     .fn<PolledPaymentProvider["cancel"]>()
@@ -176,6 +177,12 @@ it("recovers a missing checkout on Back and never offers the cancelling page aga
     .mockResolvedValue("cancelled");
   const provider = { provider: "sumup", initiate, lookup, cancel };
   const start = checkout(provider);
+  const poll = { ...deps, cfg: venue.cfg, onlineProvider: async () => provider };
+  expect(await settlePendingBillPayments(poll)).toMatchObject({
+    checkoutPending: true,
+    errors: [],
+  });
+  expect(initiate).not.toHaveBeenCalled();
   expect(
     await refreshOnlinePayment(
       { ...deps, cfg: venue.cfg },
@@ -619,6 +626,29 @@ it("returns the checkout link and resumes by saved id after a decline", async ()
   expect(
     await venue.db.select().from(payments).where(eq(payments.workingOrderId, workingOrderId)),
   ).toMatchObject([{ state: "initiated", checkoutId }]);
+});
+
+it("withholds the page when lookup crosses ten minutes and skips a later retry", async () => {
+  const { reserve, checkout } = await customerOrder();
+  const { paymentRef } = await reserve();
+  const [row] = await venue.db.select().from(payments).where(eq(payments.paymentRef, paymentRef));
+  const end = Date.parse(row!.createdAt) + 600000;
+  const checkoutId = randomUUID();
+  const url = "https://example.org/pay";
+  const lookup = vi.fn(async () => {
+    vi.setSystemTime(end);
+    return { state: "pending" as const, checkoutId, declined: false, url };
+  });
+  const start = checkout({ provider: "sumup", initiate: vi.fn(), lookup, cancel: vi.fn() });
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(end - 1);
+    expect(await start()).toEqual({ state: "waiting" });
+    expect(await start()).toEqual({ state: "waiting" });
+    expect(lookup).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("recreates only a missing checkout, with the original reference", async () => {

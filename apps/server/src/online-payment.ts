@@ -172,6 +172,8 @@ export async function startOnlinePayment(
     if (saved!.state === "failed") return { state: "cancelled" } as const;
     if (saved!.state !== "initiated" || saved!.externalRef !== null || saved!.cancelRequestedAt)
       return waiting;
+    const due = () => onlinePaymentDue(deps.db, request.workingOrderId, deps.clock.now().instant);
+    if (await due()) return waiting;
     const input = { paymentRef, amount: addDecimal(request.applied, request.tip), currency: "EUR" };
     const result = await (
       created
@@ -180,7 +182,7 @@ export async function startOnlinePayment(
             provider,
             input,
             saved!.checkoutId,
-            () => deps.admission.snapshot().state !== "ready",
+            () => !!redirectUrl && deps.admission.snapshot().state === "ready",
             redirectUrl,
           )
     ).catch((error: unknown) => checkoutFailure(deps, saved!, error));
@@ -202,7 +204,7 @@ export async function startOnlinePayment(
       }
       return { state: "paid" } as const;
     }
-    if (result.state === "pending" && result.url)
+    if (result.state === "pending" && result.url && !(await due()))
       return { state: "pending", url: result.url, declined: result.declined } as const;
     return waiting;
   }

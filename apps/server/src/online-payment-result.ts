@@ -133,11 +133,11 @@ export async function recoverCheckout(
   provider: PolledPaymentProvider,
   input: CheckoutRequest,
   checkoutId: string | null,
-  stopped: () => boolean,
+  canRecreate: () => boolean,
   redirectUrl?: string,
 ) {
   const found = await provider.lookup({ ...input, ...(checkoutId && { checkoutId }) });
-  if (found !== null || checkoutId || stopped()) return found;
+  if (found !== null || checkoutId || !canRecreate()) return found;
   // Only an empty lookup by reference permits another create. SumUp rejects a duplicate reference.
   return provider.initiate({ ...input, ...(redirectUrl && { redirectUrl }) });
 }
@@ -179,7 +179,7 @@ export async function checkCheckout(
       provider,
       { paymentRef: row.paymentRef, amount: centsToDecimal(row.amount), currency: "EUR" },
       row.checkoutId,
-      () => stopped() || !!deps.clockUnconfirmed?.(),
+      () => due && !stopped() && !deps.clockUnconfirmed?.(),
     ),
     signal,
   ).catch((error: unknown) => (stopped() ? null : checkoutFailure(deps, row, error)));
