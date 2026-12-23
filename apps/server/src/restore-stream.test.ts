@@ -35,6 +35,7 @@ import {
 } from "@waitron/stream/testing/memory-store.js";
 import { bucketRestoreArgs, bucketRestoreEnv } from "../test/bucket-restore-command.js";
 import type { ArchiveEntry } from "./backup-archive.js";
+import { backupArchiveKey } from "./backup-keys.js";
 import type { BackupManifest } from "./backup-manifest.js";
 import { formatEnvFile } from "./env-file.js";
 import type { ValidatedArtifact } from "./restore.js";
@@ -492,6 +493,104 @@ describe("prepareStreamRestore", () => {
       code: "restore.stream_pointer_missing",
     });
     await expectStateUntouched(deps.stateDir);
+  });
+
+  describe("a location holding scheduled backup files", () => {
+    const FILES = [1, 2].map((day) =>
+      backupArchiveKey(new Date(Date.UTC(2026, 8, day)), { nodeId: T.nodeId }),
+    );
+    const putAll = async <T extends ObjectStore>(store: T, keys: string[]): Promise<T> => {
+      for (const key of keys) await store.put(key, Uint8Array.from([1]));
+      return store;
+    };
+    const listed = (store: MemoryObjectStore) =>
+      store.calls.filter(({ operation }) => operation === "list").map(({ key }) => key);
+
+    it("says it holds files and no continuous copy, after one listing, naming neither", async () => {
+      const store = await putAll(createMemoryObjectStore(), FILES);
+      const log = vi.fn();
+      const deps = await prepareDeps(store, { log });
+      const refusal = await prepareStreamRestore(deps).then(
+        () => null,
+        (error: unknown) => error,
+      );
+      expect(refusal).toMatchObject({ code: "restore.stream_only_backup_files" });
+      expect((refusal as AppError).params).toEqual({});
+      expect(listed(store)).toEqual(["waitron-"]);
+      expect(log).not.toHaveBeenCalled();
+      await expectStateUntouched(deps.stateDir);
+    });
+
+    it("restores the continuous copy beside the files, and never lists them", async () => {
+      const store = await putAll(await bucket(), FILES);
+      const prepared = await prepareStreamRestore(await prepareDeps(store));
+      await prepared.discard();
+      expect(prepared.generation).toBe(GENERATION);
+      expect(listed(store)).not.toContain("waitron-");
+    });
+
+    it("restores the continuous copy in a folder below the files", async () => {
+      const parent = await putAll(createMemoryObjectStore(), FILES);
+      const good = await bucket();
+      const openStore = ({ prefix }: BucketConfig) =>
+        prefix === "good" ? good : { ...parent, listFolders: async () => ["good"] };
+      const deps = await prepareDeps(parent, { openStore });
+      const prepared = await prepareStreamRestore(deps);
+      await prepared.discard();
+      expect(listed(parent)).toEqual([]);
+    });
+
+    it.each([
+      ["other names that start alike", ["waitron-notes.txt", `${FILES[0]}.part`]],
+      ["the files one folder down", FILES.map((key) => `scheduled/${key}`)],
+    ])("finds no copy with only %s", async (_what, keys) => {
+      const parent = await putAll(createMemoryObjectStore(), keys);
+      const child = createMemoryObjectStore();
+      const openStore = ({ prefix }: BucketConfig) =>
+        prefix === "" ? { ...parent, listFolders: async () => ["scheduled"] } : child;
+      const deps = await prepareDeps(parent, { openStore });
+      await expect(prepareStreamRestore(deps)).rejects.toMatchObject({
+        code: "restore.stream_pointer_missing",
+      });
+      expect(listed(child)).toEqual([]);
+    });
+
+    it("finds no copy when the listing fails", async () => {
+      const store = await putAll(createMemoryObjectStore(), FILES);
+      store.failNext({ operation: "list", error: new Error("denied") });
+      await expect(prepareStreamRestore(await prepareDeps(store))).rejects.toMatchObject({
+        code: "restore.stream_pointer_missing",
+      });
+      expect(listed(store)).toEqual(["waitron-"]);
+    });
+
+    it("keeps a cancellation during the listing", async () => {
+      const controller = new AbortController();
+      const reason = new Error("request closed");
+      const store: ObjectStore = {
+        ...createMemoryObjectStore(),
+        list: async () => {
+          controller.abort(reason);
+          throw new Error("cancelled");
+        },
+      };
+      const deps = await prepareDeps(store, { signal: controller.signal });
+      await expect(prepareStreamRestore(deps)).rejects.toBe(reason);
+    });
+
+    it("keeps the refusal of a folder below the files, without listing them", async () => {
+      const parent = await putAll(createMemoryObjectStore(), FILES);
+      const openStore = ({ prefix }: BucketConfig) =>
+        prefix === "refused"
+          ? refusePointerRead(parent, 403)
+          : { ...parent, listFolders: async () => ["refused"] };
+      const deps = await prepareDeps(parent, { openStore });
+      await expect(prepareStreamRestore(deps)).rejects.toMatchObject({
+        code: "backup.stream_request_failed",
+        params: { status: 403 },
+      });
+      expect(listed(parent)).toEqual([]);
+    });
   });
 
   it("passes a malformed pointer's refusal through as it came", async () => {

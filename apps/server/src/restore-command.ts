@@ -627,6 +627,7 @@ function bucketRefusal(err: AppError): string | null {
     "restore.stream_disk_full":
       "the disk filled while the copy was downloading; nothing on this server changed. Free some space and run it again",
     "restore.stream_pointer_missing": "no backup copy was found; check the bucket and folder",
+    "restore.stream_only_backup_files": "this location holds backup files, not a continuous copy",
     "restore.stream_integrity_failed":
       "the downloaded copy did not pass its checks; try again, or choose another backup",
     "restore.stream_state_missing":

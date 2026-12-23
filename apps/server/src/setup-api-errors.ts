@@ -134,6 +134,7 @@ export const BUCKET_RESTORE_STATUS: Record<string, ContentfulStatusCode> = {
   ...ARCHIVE_RESTORE_STATUS,
   "restore.stream_folder_required": 409,
   "restore.stream_pointer_missing": 422,
+  "restore.stream_only_backup_files": 422,
   "restore.stream_pointer_unverified": 422,
   "backup.stream_pointer_invalid": 422,
   "restore.stream_integrity_failed": 422,

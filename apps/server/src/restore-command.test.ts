@@ -830,6 +830,10 @@ describe("waitron-restore restore --from-bucket", () => {
       "restore failed: restore.stream_pointer_missing — no backup copy was found; check the bucket and folder",
     ],
     [
+      new AppError("restore.stream_only_backup_files", {}),
+      "restore failed: restore.stream_only_backup_files — this location holds backup files, not a continuous copy",
+    ],
+    [
       new AppError("restore.stream_folder_required", {
         folders: ["waitron/first", "waitron/second"],
       }),

@@ -121,6 +121,8 @@ export const shellGl: Record<keyof typeof shellEn, string> = {
   "shell.bucket.key_or_access":
     "A localización das copias de seguridade rexeitou o acceso a esta copia.",
   "shell.bucket.pointer_missing": "Non se atopou ningunha copia na localización seleccionada.",
+  "shell.bucket.only_backup_files":
+    "Esta localización contén ficheiros de copia de seguridade, non unha copia continua.",
   "shell.bucket.pointer_unverified": "Non se puido verificar a firma da copia.",
   "shell.bucket.venue_unconfirmed":
     "A copia da localización das copias de seguridade non indica ningún NIF do negocio, polo que non se pode confirmar nin restaurar.",

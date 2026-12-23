@@ -4303,6 +4303,11 @@ describe("restore from my bucket", () => {
       undefined,
       "No copy was found at the selected backup location.",
     ],
+    [
+      "restore.stream_only_backup_files",
+      undefined,
+      "This location holds backup files, not a continuous copy.",
+    ],
     ["restore.manifest_invalid", undefined, shellEn["shell.restore.manifest_invalid"]],
     ["box_host.unavailable", undefined, shellEn["shell.disk_master_key.unavailable"]],
     [

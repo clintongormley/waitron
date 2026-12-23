@@ -14,6 +14,7 @@ const BUCKET_ERROR_MESSAGES: Record<string, StringKey> = {
   "restore.copy_changed": "shell.remote.copy_changed",
   "restore.stream_folder_required": "restore_bucket.folder_required",
   "restore.stream_pointer_missing": "shell.bucket.pointer_missing",
+  "restore.stream_only_backup_files": "shell.bucket.only_backup_files",
   "restore.stream_pointer_unverified": "shell.bucket.pointer_unverified",
   "backup.stream_pointer_invalid": "shell.bucket.pointer_invalid",
   "restore.stream_integrity_failed": "shell.bucket.integrity_failed",
