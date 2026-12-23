@@ -862,7 +862,9 @@ export class BillPayEntry {
 
   #invoiceLine(receipt: AllocationPreview | null) {
     if (this.opts.sharePay())
-      return this.pay.delivery.separate() ? nothing : this.pay.delivery.render();
+      return this.pay.delivery.separate()
+        ? nothing
+        : html`${this.pay.delivery.render()}${this.pay.delivery.invoiceChoice()}`;
     const items = this.opts.chosenWay() === "items" && this.charge.choice().kind !== "whole";
     const warning = receipt === null ? nothing : itemsReceiptWarning(receipt, this.pay);
     return html`${this.pay.delivery.separate() ? nothing : this.pay.delivery.render()}${renderPayInvoiceChoice(items, this.pay, warning, (name) => this.opts.emit(name))}`;
