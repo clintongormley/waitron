@@ -176,6 +176,33 @@ it("keeps a fully served course visible for ten seconds before moving it into co
   );
 });
 
+it("moves focus from a closed row to Done with its course, another course's row staying unfolded", async () => {
+  const servedAt = at(59);
+  const steady = vi.spyOn(performance, "now").mockReturnValue(0);
+  onTestFinished(() => {
+    steady.mockRestore();
+  });
+  const beer = row("Beer");
+  const mains = group("mains", [row("Bravas", { quantity: "2.000" })], { state: "fired" });
+  const orders = (drink: CurrentOrderRow) =>
+    current([], [group("drinks", [drink], { state: "fired" }), mains]);
+  const el = await mount(orders(beer));
+  await click(el, "[data-sent-unfold]");
+  expect(every(el, "[data-sent-portion]")).toHaveLength(2);
+  el.snapshot = {
+    ...el.snapshot!,
+    current: orders({ ...beer, servedQuantity: beer.quantity, servedAt }),
+  };
+  await el.updateComplete;
+  find(el, "[data-sent-row=Beer]").focus();
+  steady.mockReturnValue(10000);
+  el.now += 1;
+  await el.updateComplete;
+  expect(find(el, "[data-done] [data-sent-row=Beer]").checkVisibility()).toBe(false);
+  await expect.poll(() => root(el).activeElement).toBe(find(el, "[data-done]"));
+  expect(every(el, "[data-sent-portion]")).toHaveLength(2);
+});
+
 it("folds earlier courses when the first dish is drafted and opens them again after Send", async () => {
   const el = await mount(current([row("Beer")]));
   const beer = find(el, "[data-fired-line=Beer]");

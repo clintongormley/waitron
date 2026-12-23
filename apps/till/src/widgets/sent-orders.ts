@@ -301,7 +301,7 @@ export class TillSentOrders extends LitElement {
     const unfolded = this.#unfoldedRows();
     const oldBox = this.renderRoot.querySelector("li[data-open]");
     const oldFocus = (this.renderRoot as ShadowRoot).activeElement;
-    if (!changedOrder && oldBox !== null) this.#closeFoldedRow(oldBox, oldFocus);
+    if (!changedOrder) this.#closeFoldedRow(oldBox, oldFocus);
     if (
       this.#focusAfterServe === undefined &&
       this.#open.portion() &&
@@ -318,14 +318,15 @@ export class TillSentOrders extends LitElement {
       this.#focusing = false;
     }
   }
-  #closeFoldedRow(row: Element, focused: Element | null): void {
-    const id = row.closest<HTMLElement>("[data-sent-section]")?.dataset.sentSection;
+  #closeFoldedRow(open: Element | null, focused: Element | null): void {
+    const row = open ?? focused?.closest("li");
+    const id = row?.closest<HTMLElement>("[data-sent-section]")?.dataset.sentSection;
     if (id === undefined) return;
     const completed = this.courseCompletion.done.some(({ section }) => courseKey(section) === id);
     if (completed ? this.#doneOpen : (this.#courseOpen.get(id) ?? !this.hasDraft)) return;
     this.#open.close();
-    this.#unfolded = undefined;
-    if (!row.contains(focused)) return;
+    if (open) this.#unfolded = undefined;
+    if (!row?.contains(focused)) return;
     this.#focusAfterServe = undefined;
     const selector = completed
       ? "[data-done]"
