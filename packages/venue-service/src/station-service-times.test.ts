@@ -1078,3 +1078,36 @@ it("refuses an all-station request beyond six weeks", async () =>
       params: { field: "to" },
     });
   }));
+
+it("counts terrace dishes only in the periods and areas that serve them", async () =>
+  tx(async (db) => {
+    const f = await fixture(db);
+    const [inside] = await db
+      .insert(floorZones)
+      .values({ name: "Inside", departmentId: f.department })
+      .returning();
+    await configureZone(db, { zoneId: inside!.id, departmentId: f.department });
+    const empty = (await createMenu(db, { name: "Inside menu" })).id;
+    await updateMenuPeriod(db, f.lunch, {
+      menuId: empty,
+      zoneMenus: [{ zoneId: f.terrace, menuId: f.menu }],
+    });
+    await updateMenuPeriod(db, f.afternoon, {
+      zoneMenus: [{ zoneId: f.terrace, menuId: empty }],
+    });
+    expect(await stationServiceTimes(db, f.station, day, day)).toEqual(planned(f));
+    expect(await stationServiceTimes(db, f.defaultStation, day, day)).toEqual(
+      planned(f, [{ periodId: f.afternoon, startsAt: "16:00", endsAt: "18:00" }]),
+    );
+    expect((await routingModel(db, at)).periods.find((p) => p.id === f.lunch)?.productIds).toEqual([
+      f.product,
+    ]);
+    await configureZone(db, {
+      zoneId: inside!.id,
+      departmentId: f.department,
+      orderStart: "counter",
+    });
+    expect(await stationServiceTimes(db, f.defaultStation, day, day)).toEqual(
+      planned(f, [f.lunchRange, { periodId: f.afternoon, startsAt: "16:00", endsAt: "18:00" }]),
+    );
+  }));

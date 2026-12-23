@@ -67,7 +67,7 @@ export async function readLastOrders(
   billId: string | null,
   at: Date,
 ): Promise<LastOrdersState> {
-  const { departmentId } = await VENUE_SERVICE.resolveZoneContext(tx, zoneId);
+  const { departmentId, serviceMode } = await VENUE_SERVICE.resolveZoneContext(tx, zoneId);
   const clock = await readVenueClock(tx);
   const none: LastOrdersState = {
     stations: [],
@@ -76,8 +76,12 @@ export async function readLastOrders(
     now: at.toISOString(),
     timeZone: clock.timeZone,
   };
-  const service = (await VENUE_SERVICE.resolveDepartmentService(tx, departmentId, at, { clock }))
-    .lastOrders;
+  const service = (
+    await VENUE_SERVICE.resolveDepartmentService(tx, departmentId, at, {
+      clock,
+      zone: { zoneId, counter: serviceMode !== "table_tab" },
+    })
+  ).lastOrders;
   if (service === undefined || (await VENUE_SERVICE.closedZoneIdsAt(tx, at, [zoneId])).size > 0)
     return none;
   const { minute } = service;

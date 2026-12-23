@@ -465,6 +465,18 @@ describe("ordering uses period membership while browsing follows the timetable",
       await updateMenuPeriod(tx, period!.id, { zoneMenus: [{ zoneId: v.terraceZone, menuId }] });
       return { periodId: period!.id, extra };
     });
+    for (const zoneId of [v.terraceZone, v.barZone]) {
+      const stops = await sendAsTill(v, "GET", `/api/last-orders?zoneId=${zoneId}`);
+      expect(stops.body).toMatchObject({
+        dishes: expect.arrayContaining([
+          expect.objectContaining({
+            menuId,
+            menuItemId: extra.id,
+            stopsAt: "2026-10-05T14:00:00.000Z",
+          }),
+        ]),
+      });
+    }
     const check = async (item: string, menuName: string, unitPriceGross: number) => {
       const held = await park(v, v.barZone, item);
       expect(held.status).toBe(200);

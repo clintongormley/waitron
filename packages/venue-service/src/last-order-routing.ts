@@ -3,8 +3,9 @@ import { kitchenStations, products, readVenueClock, type Transaction } from "@wa
 import { effectiveProductColumns, parentJoin, parentProducts } from "@waitron/menu";
 import { readStoredSpecialDayPlan, resolveDepartmentsDays } from "./day-resolver.js";
 import { LAST_ORDER_MINUTES } from "./menu-timetable-rules.js";
-import type { LastOrderChoice, LastOrderDraftMenus } from "./menu-timetable-types.js";
-import { serviceRuns } from "./menu-timetable.js";
+import type { LastOrderChoice, LastOrderDraftMenus, ZoneMenu } from "./menu-timetable-types.js";
+import { effectiveOrderStart } from "./zone-order-start.js";
+import { periodMainMenus, serviceRuns } from "./menu-timetable.js";
 import { periodProductIds } from "./routing-periods.js";
 import { loadRoutingRules } from "./routing-store.js";
 import { selectRoutingCell, targetKey } from "./routing.js";
@@ -13,7 +14,10 @@ import { serviceDayWallContext } from "./service-day-context.js";
 import { rangeSpan, type ServiceRange } from "./service-day.js";
 import { readServiceZones } from "./zone-closed-times.js";
 
-type PeriodMenus = Omit<LastOrderDraftMenus, "periodId"> & { id: string };
+type PeriodMenus = Omit<LastOrderDraftMenus, "periodId"> & {
+  id: string;
+  zoneMenus?: ZoneMenu[];
+};
 type Zone = Awaited<ReturnType<typeof readServiceZones>>[number];
 
 export async function readLastOrderRouting(
@@ -21,7 +25,27 @@ export async function readLastOrderRouting(
   periods: readonly PeriodMenus[],
   zones: readonly Zone[],
 ) {
-  const offered = await periodProductIds(tx, periods);
+  const selections = periods.map((period) =>
+    zones
+      .filter((zone) => zone.departmentId === period.departmentId)
+      .map((zone) => {
+        const [main, ...others] = periodMainMenus(
+          { menuId: period.menuId, zoneMenus: period.zoneMenus ?? [] },
+          {
+            zoneId: zone.id,
+            counter: effectiveOrderStart(zone.zoneStart, zone.departmentStart) === "counter",
+          },
+        );
+        return {
+          zone,
+          id: `${period.id}/${zone.id}`,
+          menuId: main!,
+          staffMenuIds: [...others, ...period.staffMenuIds],
+          onlineMenu: period.onlineMenu,
+        };
+      }),
+  );
+  const offered = await periodProductIds(tx, selections.flat());
   const offeredIds = [...new Set([...offered.values()].flat())];
   const routedId = sql<string>`coalesce(${products.parentId}, ${products.id})`;
   const productRows = await tx
@@ -34,10 +58,11 @@ export async function readLastOrderRouting(
     zoneDepartment: new Map(zones.map(({ id, departmentId }) => [id, departmentId])),
   };
   return new Map(
-    periods.map((period) => {
-      const ids = new Set(offered.get(period.id)!);
-      const dishes = productRows.filter((product) => ids.has(product.routedId));
-      const servedZones = zones.filter((zone) => zone.departmentId === period.departmentId);
+    periods.map((period, index) => {
+      const servedZones = selections[index]!.map(({ zone, id }) => {
+        const ids = new Set(offered.get(id)!);
+        return { zone, dishes: productRows.filter((product) => ids.has(product.routedId)) };
+      });
       const cached = new Map<string | null, ReadonlyMap<string, Set<string>>>();
       return [
         period.id,
@@ -47,7 +72,7 @@ export async function readLastOrderRouting(
           const result = new Map<string, Set<string>>();
           const running =
             routePeriodId === null ? undefined : new Map([[period.departmentId, routePeriodId]]);
-          for (const zone of servedZones) {
+          for (const { zone, dishes } of servedZones) {
             for (const dish of dishes) {
               const { target } = selectRoutingCell(
                 rules,

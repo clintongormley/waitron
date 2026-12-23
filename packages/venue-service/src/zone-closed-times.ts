@@ -128,6 +128,8 @@ export async function readServiceZones(tx: Transaction) {
     .select({
       id: floorZones.id,
       name: floorZones.name,
+      zoneStart: floorZones.orderStart,
+      departmentStart: departments.orderStart,
       departmentId: floorZones.departmentId,
     })
     .from(floorZones)
@@ -152,7 +154,9 @@ export async function readZoneClosedTimes(
   return zones.map((zone) => {
     const seasonWeeks = seasonWeekList(seasonList, stored.get(zone.id));
     return {
-      ...zone,
+      id: zone.id,
+      name: zone.name,
+      departmentId: zone.departmentId,
       seasonWeeks: seasonWeeks.map((entry) => ({
         seasonId: entry.seasonId,
         week: days(entry.week),
