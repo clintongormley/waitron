@@ -235,7 +235,6 @@ describe.each(Object.keys(ROUTES) as (keyof typeof ROUTES)[])(
       await expectZeroSubstitution(venue.db, receipt, newBill, [["Soup", 1000]]);
       expect(await expectCorrectedRowsAddUp(venue, bill.tabId)).toBe(1);
       expect(await printedRows(receipt, true)).toEqual([
-        ["Soup", "1", "0.00"],
         ["Hake", "1", "0.00"],
         ["Daily menu", "1", "14.00"],
       ]);
@@ -276,14 +275,10 @@ describe.each(Object.keys(ROUTES) as (keyof typeof ROUTES)[])(
         ["Sirloin", "1", "0.00", "comp 24.00"],
         ["Agua mineral", "1", "2.00"],
       ]);
-      expect(await printedRows(receipt, true)).toEqual([
-        ["Soup", "1", "6.00"],
-        ["Sirloin", "1", "0.00", "comp 24.00"],
-        ["Agua mineral", "1", "0.00", "comp 2.00"],
-      ]);
+      expect(await printedRows(receipt, true)).toEqual([["Soup", "1", "6.00"]]);
     });
 
-    it("prints the corrected receipt's rows as the receipt's when the Soup of a Daily with a supplement leaves", async () => {
+    it("prints the corrected receipt's rows as the receipt's, less the Soup, when the Soup of a Daily with a supplement leaves", async () => {
       const bill = await served(await billWith(["Soup", "Sirloin"], ["Water"]));
       const receipt = await printed(bill);
 
@@ -291,12 +286,11 @@ describe.each(Object.keys(ROUTES) as (keyof typeof ROUTES)[])(
 
       expect(await expectCorrectedRowsAddUp(venue, bill.tabId)).toBe(1);
       const rows = [
-        ["Soup", "1", "0.00"],
         ["Sirloin", "1", "5.00"],
         ["Agua mineral", "1", "2.00"],
         ["Daily menu", "1", "14.00"],
       ];
-      expect(await printedRows(receipt)).toEqual(rows);
+      expect(await printedRows(receipt)).toEqual([["Soup", "1", "0.00"], ...rows]);
       expect(await printedRows(receipt, true)).toEqual(rows);
     });
 
@@ -312,12 +306,7 @@ describe.each(Object.keys(ROUTES) as (keyof typeof ROUTES)[])(
         ["Daily menu", 1000, -1400],
       ]);
       expect(await expectCorrectedRowsAddUp(venue, bill.tabId)).toBe(1);
-      expect(await printedRows(receipt, true)).toEqual([
-        ["Soup", "1", "0.00"],
-        ["Hake", "1", "0.00"],
-        ["Agua mineral", "1", "2.00"],
-        ["Daily menu", "1", "0.00", "comp 14.00"],
-      ]);
+      expect(await printedRows(receipt, true)).toEqual([["Agua mineral", "1", "2.00"]]);
     });
 
     it("takes one of two Dailies' Soups off, one row of the two", async () => {
@@ -339,7 +328,6 @@ describe.each(Object.keys(ROUTES) as (keyof typeof ROUTES)[])(
       await expectZeroSubstitution(venue.db, receipt, newBill, [["Soup", 1000]]);
       expect(await expectCorrectedRowsAddUp(venue, bill.tabId)).toBe(1);
       expect(await printedRows(receipt, true)).toEqual([
-        ["Soup", "1", "0.00"],
         ["Hake", "1", "0.00"],
         ["Soup", "1", "0.00"],
         ["Hake", "1", "0.00"],
@@ -404,7 +392,7 @@ describe.each(Object.keys(PART_ROUTES) as (keyof typeof PART_ROUTES)[])(
       ]);
       expect((await printedRows(receipt, true)).find(([name]) => name === "Soup")).toEqual([
         "Soup",
-        "2",
+        "1",
         "0.00",
       ]);
     });
@@ -421,9 +409,8 @@ describe.each(Object.keys(PART_ROUTES) as (keyof typeof PART_ROUTES)[])(
       expect(await expectCorrectedRowsAddUp(venue, bill.tabId)).toBe(1);
       expect((await printedRows(receipt, true)).find(([name]) => name === "Agua mineral")).toEqual([
         "Agua mineral",
-        "2",
+        "1",
         "2.00",
-        "discount 2.00",
       ]);
     });
   },
@@ -565,11 +552,8 @@ describe.each(Object.keys(ROUTES) as (keyof typeof ROUTES)[])(
       });
       expect(await expectCorrectedRowsAddUp(venue, bill.tabId)).toBe(1);
       expect(await printedRows(receipt, true)).toEqual([
-        ["Soup", "1", "0.00"],
-        ["Ham", "1", "3.00"],
+        ["Ham", "1", "12.00"],
         ["Agua mineral", "1", "2.00"],
-        ["Daily menu", "1", "0.00", "comp 14.00"],
-        ["Ham", "1", "9.00"],
       ]);
     });
   },
@@ -598,11 +582,8 @@ describe("a dish left behind when its eat-in Daily breaks up", () => {
     });
     expect(await expectCorrectedRowsAddUp(venue, bill.tabId)).toBe(1);
     expect(await printedRows(invoice, true, "net")).toEqual([
-      ["Soup", "1", "0.00", "0.00", "0.00"],
-      ["Ham", "1", "3.00", "2.73", "2.73"],
+      ["Ham", "1", "12.00", "10.91", "10.91"],
       ["Agua mineral", "1", "2.00", "1.82", "1.82"],
-      ["Daily menu", "1", "0.00", "0.00", "12.73", "comp 14.00"],
-      ["Ham", "1", "9.00", "8.18", "8.18"],
     ]);
   });
 });

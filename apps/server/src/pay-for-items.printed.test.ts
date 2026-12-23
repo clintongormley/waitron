@@ -905,9 +905,7 @@ describe("Pay for items on a printed bill", () => {
       [paid.json.billId, null, 250],
     ]);
     expect(await correctionLines(original.id)).toEqual([[-3000, -250]]);
-    expect(await correctedRows(original.id)).toEqual([
-      ["Beer (customer)", "3", "5.00", "discount 2.50"],
-    ]);
+    expect(await correctedRows(original.id)).toEqual([["Beer (customer)", "2", "5.00"]]);
   });
 
   it("a whole line of a printed bill whose order holds no bound portion: the first receipt is corrected first", async () => {
@@ -969,9 +967,7 @@ describe("Pay for items on a printed bill", () => {
       [moved.json.billId, null, 250],
     ]);
     expect(await correctionLines(original.id)).toEqual([[-3000, -250]]);
-    expect(await correctedRows(original.id)).toEqual([
-      ["Beer (customer)", "3", "5.00", "discount 2.50"],
-    ]);
+    expect(await correctedRows(original.id)).toEqual([["Beer (customer)", "2", "5.00"]]);
   });
 
   it("the rest of a weighed line Pay for items took part of is cancelled, the part paid for staying on its bill", async () => {
