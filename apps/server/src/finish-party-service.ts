@@ -30,6 +30,7 @@ import { enqueueServiceCancellation, serviceCancellationFamilies } from "./line-
 import {
   freeItemRefusal,
   freeItemsLeft,
+  isFree,
   lastPaidDishes,
   readShareHolders,
 } from "./cancellation-refund-value.js";
@@ -136,6 +137,10 @@ export async function finishPartyService(
     run,
     cfg.madeHereSink,
   );
+}
+
+export function automaticFree(line: typeof workingOrderLines.$inferSelect) {
+  return line.setMenuRole === null && isFree(line);
 }
 
 async function finish(
@@ -283,6 +288,11 @@ async function finish(
         { personId: args.operatorId, sessionId, sameDay, attempts: args.approver?.attempts },
         args.approver,
       );
+      if (args.expectedRefunds?.some((q) => q.billId === billId)) {
+        const rank = new Map(requested.map(({ lineId }, i) => [lineId, i]));
+        for (const { line } of remaining) if (automaticFree(line)) rank.set(line.id, -1);
+        ticked.sort((a, b) => rank.get(a.lineId)! - rank.get(b.lineId)!);
+      }
       for (const dish of ticked) await cancel(dish, "remove_charge");
       await closeSettledReopenedBill(tx, deps, deviceCfg, billId, args.operatorId);
     }

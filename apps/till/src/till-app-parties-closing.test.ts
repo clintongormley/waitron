@@ -1460,6 +1460,10 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       "soup",
     ]);
     await choose(el);
+    expect(finishTable.mock.calls[1]![3].cancellations.map((row: Dish) => row.lineId)).toEqual([
+      "sirloin",
+      "soup",
+    ]);
     expect(finishTable.mock.calls[1]![3].expectedRefunds).toEqual([
       { billId: "wo-4", overpaid: "19.00" },
     ]);

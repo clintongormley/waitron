@@ -67,11 +67,14 @@ Keep Still charge available if a trial fails, including discounted Soup. Use the
 
 The watcher confirmed at 14:45 on 23 December that a discounted menu dish that cannot
 be priced on its own stays charged until part 2, even after another dish is selected.
-Keep pricing the other dishes, including held ones. The watcher raised the limits below at 14:53.
+Keep pricing the other dishes, including held ones. The watcher cleared the revised limits and removal order at 16:08.
+On a quoted menu bill, take automatic free returns off first in both the preview and Finish,
+then take off the dishes in tap order. Check both amounts on the same Daily with free Water.
+Sirloin alone returns €13 and returning everything gives €19.
 
 Land-check:
-product: 180-440
-tests: 140-450
+product: 180-465
+tests: 140-470
 files:
 - docs/superpowers/plans/2026-12-23-a2294-finish-menu-pricing.md
 - apps/server/src/bill-reopen.ts

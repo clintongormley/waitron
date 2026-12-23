@@ -526,14 +526,17 @@ export class TillFinishTableDialog extends LitElement {
     }
     this.sending = true;
     this.sentCollect = false;
+    const ordered = [...this.dishes].sort(
+      (a, b) => this.#order.indexOf(a.lineId) - this.#order.indexOf(b.lineId),
+    );
     this.dispatchEvent(
       new CustomEvent<FinishTableChoice>("finish-table-choice", {
         detail: {
           ...(this.quote?.expectedRefunds.length
             ? { expectedRefunds: this.quote.expectedRefunds }
             : {}),
-          cancellations: this.dishes.map((dish, index) => {
-            const choice = this.draft.choices[index]!;
+          cancellations: ordered.map((dish) => {
+            const choice = this.draft.choices[this.dishes.indexOf(dish)]!;
             return {
               lineId: dish.lineId,
               quantity: dish.quantity,

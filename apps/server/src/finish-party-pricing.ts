@@ -8,7 +8,7 @@ import { invalid } from "./bill-allocation.js";
 import { billPaymentTotal, fundsOf, readHeld } from "./bill-payment-rows.js";
 import { previewReopenedBill } from "./bill-reopen.js";
 import { serviceCancellationFamilies, writeServiceCancellations } from "./line-service-cancel.js";
-import { readFinishState } from "./finish-party-service.js";
+import { automaticFree, readFinishState } from "./finish-party-service.js";
 import { hasBillSetMenuLines } from "./set-menu-bill.js";
 import type { TradingContext } from "./trading-context.js";
 import { withWriteUndone } from "./undone-write.js";
@@ -101,15 +101,17 @@ export async function previewFinish(
         prices[dish.line.id] = null;
       }
     };
-    // Finish can remove in bill order. A later choice must never unlock a dish
-    // that would fail if removed first, even among the automatic held choices.
-    if (selected.length) for (const dish of dishes) await trial(dish);
-    for (const dish of selected) {
-      if (prices[dish.line.id] === null) continue;
+    const apply = async (dish: (typeof dishes)[number]) => {
       const next = await remove(dish);
       prices[dish.line.id] = centsToDecimal(next - total);
       total = next;
-    }
+    };
+    // Remove automatic returns before regrouping can restore their ordinary price.
+    for (const dish of selected) if (automaticFree(dish.line)) await apply(dish);
+    if (selected.length)
+      for (const dish of dishes) if (!automaticFree(dish.line)) await trial(dish);
+    for (const dish of selected)
+      if (!automaticFree(dish.line) && prices[dish.line.id] !== null) await apply(dish);
     for (const dish of pending.values()) if (prices[dish.line.id] !== null) await trial(dish);
     return { overpaid: centsToDecimal(total), prices };
   });

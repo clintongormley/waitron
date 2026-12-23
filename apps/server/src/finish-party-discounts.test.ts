@@ -427,32 +427,39 @@ it("leaves an unpriceable discounted Soup out of the refund without losing Sirlo
   expect((await preview({ selected: [{ lineId: steak, quantity: "2.000" }] })).status).toBe(400);
 });
 
-it("quotes and refunds Sirloin without charging again for a kept free Water", async () => {
-  const { venue, app, cookie, partyId, tabId, water, soup, steak, body, quote } = await menuQuote(
-    0,
-    "19.00",
-    "comp",
-  );
-  expect.soft(await quote()).toMatchObject({ prices: { [steak]: "13.00", [soup]: "0.00" } });
-  expect.soft(await quote(steak)).toMatchObject({ overpaid: "13.00" });
-  const reasonId = await inTx(venue, cancelReasonId);
-  const cancellations = await Promise.all(
-    [steak, soup, water.id].map(async (lineId) => ({
-      lineId,
-      quantity: "1.000",
-      preparationStarted: false,
-      refundHandoff: lineId === steak,
-      reasonId,
-      expectedBillRevision: body.expectedBillRevision,
-      expectedContext: await readCancellationContext(venue.db, partyId, lineId),
-    })),
-  );
-  const expectedRefunds = [{ billId: tabId, overpaid: "13.00" }];
-  const result = await send(app, cookie, "POST", `/api/parties/${partyId}/finish`, {
-    ...body,
-    submissionId: randomUUID(),
-    cancellations,
-    expectedRefunds,
-  });
-  expect(result.json).toEqual({ state: "closed", refunds: expectedRefunds });
-});
+it.each([
+  [false, "13.00"],
+  [true, "19.00"],
+] as const)(
+  "quotes and refunds Sirloin with free Water, returning everything %s",
+  async (all, overpaid) => {
+    const { venue, app, cookie, partyId, tabId, water, soup, steak, body, quote } = await menuQuote(
+      0,
+      "19.00",
+      "comp",
+    );
+    expect.soft(await quote()).toMatchObject({ prices: { [steak]: "13.00", [soup]: "0.00" } });
+    const selected = all ? [steak, soup, water.id] : [steak];
+    expect.soft(await quote(...selected)).toMatchObject({ overpaid });
+    const reasonId = await inTx(venue, cancelReasonId);
+    const cancellations = await Promise.all(
+      [steak, soup, water.id].map(async (lineId) => ({
+        lineId,
+        quantity: "1.000",
+        preparationStarted: false,
+        refundHandoff: selected.includes(lineId),
+        reasonId,
+        expectedBillRevision: body.expectedBillRevision,
+        expectedContext: await readCancellationContext(venue.db, partyId, lineId),
+      })),
+    );
+    const expectedRefunds = [{ billId: tabId, overpaid }];
+    const result = await send(app, cookie, "POST", `/api/parties/${partyId}/finish`, {
+      ...body,
+      submissionId: randomUUID(),
+      cancellations,
+      expectedRefunds,
+    });
+    expect(result.json).toEqual({ state: "closed", refunds: expectedRefunds });
+  },
+);
