@@ -34,12 +34,14 @@ import { specTillApp } from "./testing/spec-till-app.js";
 
 const dbOf = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 
-async function paidDaily(
+type OrderOptions = { waters?: "1" | "2" | "group"; bread?: boolean };
+
+async function dailyBill(
   daily: number,
   bill: string | number,
-  paid: string,
+  paid: string | null,
   dish: string | number,
-  waters: string,
+  { waters = "1", bread = false }: OrderOptions,
 ) {
   const spec = await setupSetMenuSpecVenue(dbOf.db);
   const { venue } = spec;
@@ -50,10 +52,10 @@ async function paidDaily(
   const draft = await saveSetMenuDraft(
     venue,
     table,
-    ...(waters === "bread" ? [ordinary.Soup, ordinary.Soup] : [ordinary.Soup])
+    ...(bread ? [ordinary.Soup, ordinary.Soup] : [ordinary.Soup])
       .concat(ordinary.Sirloin, venue.item("Water"))
       .map((menuItemId) => ({
-        ...(waters === "bread" && menuItemId === ordinary.Soup ? { extras: [spec.bread] } : {}),
+        ...(bread && menuItemId === ordinary.Soup ? { extras: [spec.bread] } : {}),
         menuItemId,
         quantity: waters === "group" && menuItemId === venue.item("Water") ? "2" : "1",
       })),
@@ -101,7 +103,7 @@ async function paidDaily(
       { ...command, submissionId: randomUUID() },
     ),
   );
-  if (paid === "printed") await printSpecBill(spec, partyId, tabId);
+  if (paid === null) await printSpecBill(spec, partyId, tabId);
   else
     await takeBillPayment(
       specDeps(spec),
@@ -133,12 +135,12 @@ it.each([
 ] as const)(
   "Finish keeps the paid prices with Daily %i, bill %s, paid %s, Water share %s, restated cents %i and Water discount %s",
   async (daily, bill, paid, overpaid, restatedTotal, dish, waters) => {
-    const { venue, app, headers, water, partyId, tabId } = await paidDaily(
+    const { venue, app, headers, water, partyId, tabId } = await dailyBill(
       daily,
       bill,
       paid,
       dish,
-      waters,
+      { waters },
     );
     const quote = await app.request(
       `/api/parties/${partyId}/lines/${water.id}/cancellation?finish=true`,
@@ -184,8 +186,8 @@ it.each([
   },
 );
 
-async function reopenedDaily(daily: number, paid: string, waters = "1") {
-  const bill = await paidDaily(daily, 0, paid, 0, waters);
+async function reopenedDaily(daily: number, paid: string | null, options: OrderOptions = {}) {
+  const bill = await dailyBill(daily, 0, paid, 0, options);
   const { app, cookie, venue, tabId } = bill;
   const post = async (suffix: string, body: object = {}) => {
     const r = await send(app, cookie, "POST", `/api/working-orders/${tabId}/${suffix}`, {
@@ -222,9 +224,21 @@ it("previews the same reduction it records when cancelling Water after a second 
 });
 
 it("keeps the paid Daily when cancelling two Waters together", async () => {
-  const { venue, app, cookie, water, tabId, rows } = await reopenedDaily(1000, "21.10", "group");
+  const { venue, app, cookie, water, tabId, rows, post } = await reopenedDaily(1000, "21.10", {
+    waters: "group",
+  });
   const ids = rows.filter((r) => r.productId === water.productId).map((r) => r.id);
   expect(ids).toHaveLength(2);
+  const preview = await post("adjustments/preview", {
+    submissionId: randomUUID(),
+    expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, tabId)),
+    lineId: water.id,
+    lineIds: ids,
+    reasonId: await inTx(venue, cancelReasonId),
+    action: "cancel",
+    note: null,
+  });
+  expect(preview).toMatchObject({ reduction: "4.00" });
   const request = await cancelItemsRequest(venue.db, tabId, [ids]);
   const saved = await send(app, cookie, "POST", request.path, request.body);
   expect(saved.status, JSON.stringify(saved.json)).toBe(200);
@@ -245,7 +259,7 @@ it("regroups the paid Daily when its Sirloin is cancelled", async () => {
 it.each([true, false])(
   "keeps the paid Daily when cancelling Bread (Soup in Daily: %s)",
   async (inside) => {
-    const { venue, tabId, rows, post, spec } = await reopenedDaily(1000, "28.10", "bread");
+    const { venue, tabId, rows, post, spec } = await reopenedDaily(1000, "28.10", { bread: true });
     const soup = rows.find(
       (r) => r.productId === spec.productIds.Soup && (r.setMenuRole !== null) === inside,
     )!;
@@ -265,7 +279,7 @@ it.each([true, false])(
 );
 
 it("keeps regrouping printed unpaid bills (known wrong €0.10 reduction, see A2294)", async () => {
-  const { venue, app, cookie, water, tabId } = await reopenedDaily(1000, "printed");
+  const { venue, app, cookie, water, tabId } = await reopenedDaily(1000, null);
   const saved = await cancelItemHttp(venue.db, app, cookie, tabId, water.lineNo, undefined, {
     reasonId: await inTx(venue, cancelReasonId),
     preparationStarted: false,

@@ -1,8 +1,9 @@
 # A2293 — Keep the paid price when Finish table cancels a dish
 
-This covers standalone dishes and extras on paid bills. Cancelling a dish inside the Daily can still
+This covers standalone dishes through Finish and extras through the adjustment routes on paid bills.
+Cancelling a dish inside the Daily can still
 give a different amount or fail, and printed unpaid bills remain outside this fix.
-A2294 covers the menu cases.
+A2294 covers menu dishes. A2295 covers discounts lost when adding dishes.
 
 ## Reuse search
 
