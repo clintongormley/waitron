@@ -306,7 +306,9 @@ export async function abandonExpiredOrders(tx: Transaction, now: Date) {
         tx
           .select({ id: payments.id })
           .from(payments)
-          .where(and(sameOrder, ne(payments.state, "failed"))),
+          .where(
+            and(sameOrder, ne(payments.state, "failed"), isNull(payments.reconcileRemediatedAt)),
+          ),
       ),
     )!,
     now,

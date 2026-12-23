@@ -1093,17 +1093,17 @@ it("blocks staff changes to a discount on an unpaid guest order", async () => {
   expect(reply.json.code).toBe("working_order.not_open");
 });
 
-it.each(["expired", "cancelled"] as const)(
+it.each(["expired", "cancelled", "expired without retry"] as const)(
   "claims only the released checkout once after it was %s",
   async (release) => {
-    const { reserve, request, workingOrderId, deps } = await customerOrder();
+    const { reserve, request, workingOrderId, deps, checkout } = await customerOrder();
     const { paymentRef } = await reserve();
     const checkoutId = randomUUID();
     const externalRef = randomUUID();
     const lookup = vi
       .fn<PolledPaymentProvider["lookup"]>()
       .mockResolvedValue(
-        release === "expired"
+        release !== "cancelled"
           ? { state: "expired", checkoutId }
           : { state: "pending", checkoutId, declined: false },
       );
@@ -1115,7 +1115,9 @@ it.each(["expired", "cancelled"] as const)(
     };
     const refresh = (ref: string, action: "back" | "return") =>
       refreshOnlinePayment({ ...deps, cfg: venue.cfg }, provider, workingOrderId, ref, action);
-    expect(await refresh(paymentRef, release === "expired" ? "return" : "back")).toBe("cancelled");
+    expect(await refresh(paymentRef, release !== "cancelled" ? "return" : "back")).toBe(
+      "cancelled",
+    );
     if (release === "expired") {
       const retry = await reserve({ ...request, submissionId: randomUUID() });
       lookup.mockResolvedValue({
@@ -1159,6 +1161,12 @@ it.each(["expired", "cancelled"] as const)(
     });
     expect(after.filter((row) => row.paymentRef !== paymentRef)).toEqual(other);
     expect(await order()).toEqual(before);
+    expect.soft(await refresh(paymentRef, "return")).toBe("cancelled");
+    expect.soft(await checkout(provider)()).toEqual({ state: "cancelled" });
+    if (release === "expired without retry") {
+      await inTx(venue, (tx) => abandonExpiredOrders(tx, new Date(now.getTime() + 600001)));
+      expect(await order()).toMatchObject([{ status: "abandoned" }]);
+    }
     expect(fiscalRecordCount(venue, workingOrderId)).toBe(release === "expired" ? 1 : 0);
   },
 );

@@ -142,6 +142,11 @@ export async function reserveOnlinePayment(
   );
 }
 
+// A late charge belongs to refund recovery, even while its provider state is captured.
+function released(row: Pick<typeof payments.$inferSelect, "state" | "resolutionOutcome">) {
+  return row.state === "failed" || row.resolutionOutcome === "failed";
+}
+
 async function captureStatus(db: BillPaymentDeps["db"], id: string) {
   const [bill] = await db
     .select({ state: billPayments.state })
@@ -167,9 +172,9 @@ export async function startOnlinePayment(
       eq(payments.paymentRef, paymentRef),
     );
     const [saved] = await deps.db.select().from(payments).where(key);
+    if (released(saved!)) return { state: "cancelled" } as const;
     if (saved!.state === "captured")
       return { state: await captureStatus(deps.db, saved!.billPaymentId!) };
-    if (saved!.state === "failed") return { state: "cancelled" } as const;
     if (saved!.state !== "initiated" || saved!.externalRef !== null || saved!.cancelRequestedAt)
       return waiting;
     const due = () => onlinePaymentDue(deps.db, request.workingOrderId, deps.clock.now().instant);
@@ -240,7 +245,7 @@ export async function refreshOnlinePayment(
   );
   const [row] = await deps.db.select().from(payments).where(key);
   if (!row?.billPaymentId) throw new AppError("working_order.not_found", { workingOrderId });
-  if (row.state === "failed") return "cancelled";
+  if (released(row)) return "cancelled";
   if (row.state === "captured") return captureStatus(deps.db, row.billPaymentId);
   if (row.state !== "initiated") return "waiting";
   const now = deps.clock.now().instant;
@@ -267,12 +272,12 @@ export async function refreshOnlinePayment(
         const at = deps.clock.now().instant;
         if (release) await releaseCheckout(tx, release, at);
         await settleFromProviderRow(tx, deps, row.billPaymentId!, at);
-        const [saved] = await tx.select({ state: payments.state }).from(payments).where(key);
-        return saved!.state === "captured"
-          ? "paid"
-          : saved!.state === "failed"
-            ? "cancelled"
-            : "waiting";
+        const [saved] = await tx
+          .select({ state: payments.state, resolutionOutcome: payments.resolutionOutcome })
+          .from(payments)
+          .where(key);
+        if (released(saved!)) return "cancelled";
+        return saved!.state === "captured" ? "paid" : "waiting";
       },
       deps.log,
     );
