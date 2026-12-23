@@ -5,7 +5,7 @@
 Lane A reproduced DE1 (`receipts/a2297/walk.md`). Checked `origin/main` `ff5d36310a15` against `50022a03ce45` here.
 
 - Import disables printers (`packages/provisioning/src/configuration-transfer.ts:976`) and leaves devices behind. Live startup removes the demo (`demo-printer.ts:47–49`). Extend `previewOf`. Keep assignments in Add printer (`print-printers-routes.ts:138–140`).
-- `kitchen-ticket-plan.ts:139` returns no jobs without a mapping. Reuse `printerMappings` and extract `waitingDishesQuery`’s paper check alone. Its hour limit and `kitchenWork()` lose old or collected dishes. Match Prep stations’ `screenDevices` via `VENUE_SERVICE.readDevicesKitchenScreens`. `readStationScreens` misses tills and passes.
+- `kitchen-ticket-plan.ts:139` returns no jobs without a mapping. Reuse `printerMappings` and extract `waitingDishesQuery`’s paper check alone. Its hour limit and `kitchenWork()` lose old or collected dishes. Read assigned Station views via `VENUE_SERVICE.readDevicesKitchenScreens`. `readStationScreens` misses tills and passes.
 
 ## Current design
 
@@ -19,11 +19,11 @@ Lane A reproduced DE1 (`receipts/a2297/walk.md`). Checked `origin/main` `ff5d363
 
 Three hours total. Claude reviews, then the watcher clears the plan. For each step see the named case fail, make the smallest change and rerun the file. One run at a time, `--maxWorkers=2`.
 
-1. **Import** (`configuration-import.test.ts`, `configuration-preview-screen.test.ts`). Add top-level `stationsWithoutOutput` to both preview types and fixtures. Under Reconnect list all active stations under “Stations left without a printer or screen”. Resolve `printer_ids` to real printer names, “demo printer, for practice only” for demo alone, or station alone. Hide empty lists. Share `DEMO_PRINTER_KEY` through provisioning.
-2. **Bell** (`station-outputs-down.test.ts`). Reproduce demo → live → Send and disabled imports. In `stationsWithoutOutput(tx)` check only active stations without active printers or available station/pass/monitor views on active devices, including tills. From the first unprinted dish fired there, `stationOutputAlertSource` emits one `station.no_output` error per station. Test silence before Send and for held, made-here, cancelled, abandoned or successfully printed/resent dishes. Serving, collection and 25 hours leave it visible. No expiry. Either output clears it. In `box-status-rows.test.ts` map only this kitchen code to Printers.
-3. **Till** (`box-staff-notices.test.ts`). Share that read across tills for ten seconds in `devicePrinterNoticeSources`. On equipment refresh show amber “{station} has no active printer or screen”. Keep «Enviado». Check station names in `staff-notices.test.ts`, `alerts.test.ts` and the notice guard.
+1. **Import** (`configuration-import.test.ts`, `configuration-preview-screen.test.ts`). Add top-level `stationsWithoutOutput` to both preview types and fixtures. Under Reconnect list all active stations under “Stations left without a printer or screen”. Resolve `printer_ids` to real printer names, “demo printer, for practice only” for demo alone, or station alone. Hide empty lists. Move `DEMO_PRINTER_KEY` from the server to provisioning. Keep table names inside provisioning (as at configuration-transfer.ts:976). Return display names only.
+2. **Bell** (`station-outputs-down.test.ts`). Reproduce demo → live → Send and disabled imports. In `stationsWithoutOutput(tx)` check only active stations without active printers or assigned Station views on active devices, including tills. Test that a Pass alone cannot silence it (pass-board.ts:40 and pass-card.ts:352 can hide dishes). From the first unprinted dish fired there, `stationOutputAlertSource` emits one `station.no_output` error per station. Test silence before Send and for held, made-here, cancelled, abandoned or successfully printed/resent dishes. Serving, collection and 25 hours leave it visible. No expiry. Either output clears it. Test and flag for clearance that removing a screen can reveal an old unprinted dish again. Use the station name even for the default. Keep the bell’s Prep stations action and the existing Printers row link. In `box-status-rows.test.ts` map only this kitchen code to Printers.
+3. **Till** (`box-staff-notices.test.ts`). Share that read across tills for ten seconds in `devicePrinterNoticeSources`. On equipment refresh show amber “{station} has no active printer or screen”. Keep «Enviado». Check Send through the next fresh read (15 s poll plus up to 10 s cached, excluding network delay). The notice can follow the confirmation. Check station names in `staff-notices.test.ts`, `alerts.test.ts` and the notice guard.
 
-Use English, Spanish, Catalan, Valencian and Galician throughout, including both guides. Lane P checks import, bell, Printers and the sent order in Spanish and Galician, both themes, 390 px and wide.
+Use English, Spanish, Catalan, Valencian and Galician throughout, including both guides. Lane P checks import, bell, Printers and the sent order in English, Spanish and Galician, both themes, 390 px and wide.
 
 ```
 Land-check:
@@ -55,7 +55,7 @@ files:
 
 ## PR 2 · First real receipt printer
 
-4. **Ticked profiles** (about 25 lines). In `print-api.test.ts` and `demo-printer.test.ts` prove a till using defaults prints on the real printer before and after live startup. In `assignAddedPrinter` replace only demo defaults for receipts, slips, invoices and drawers where fitted. List once per affected role before `setProfilePrinterLists`. Preserve empty and real defaults, unticked profiles, explicit choices, A4 and the practice demo listing.
+4. **Ticked profiles** (about 25 lines). In `print-api.test.ts` and `demo-printer.test.ts` add during practice and prove a till using defaults prints on the real printer before and after live startup. Test Add after going live separately. The demo default is then gone (printer-delete.ts:215), so it stays empty pending a watcher decision. In `assignAddedPrinter` replace only demo defaults for receipts, slips, invoices and drawers where fitted. List once per affected role before `setProfilePrinterLists`. Preserve empty and real defaults, unticked profiles, explicit choices, A4 and the practice demo listing.
 
 ```
 Land-check:
