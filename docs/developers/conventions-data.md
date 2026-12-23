@@ -7601,6 +7601,9 @@ These excerpts are from `CLAUDE.md` at `ce8d3f6f1474733a701ab982996caa898d00b243
 
 ## Only one file sets a placed order back to open
 
+On 23 December 2026, A2294 added a price preview that uses the same opening write as
+`reopenBill`. `previewReopenedBill` rolls the preview back with `withWriteUndone`.
+
 2026-12-12: this section is about a placed order with no sale. A placed or settled bill holding its
 receipt goes back to `open` through `reopenBill` (`apps/server/src/bill-reopen.ts`), which first
 writes a `bill_reopenings` row. The transition trigger allows the status-only update while that row is
@@ -7671,7 +7674,9 @@ has first written a held discount row on, so it rests on the write-path guard
 `packages/adjustments/src/pending-discounts.ts`.
 
 `scripts/sent-order-open.test.ts` reads literals, and allows the write in `sent-order-open.ts` and in
-`reopenBill` alone. It finds a `status` property set to the literal
+`openCheckedBill` alone. In `bill-reopen.ts` it checks that direct calls to `openCheckedBill`
+fall inside the named functions `reopenBill` and `previewReopenedBill`. It counts calls in an
+inline arrow under the enclosing declaration and cannot check rollback. It finds a `status` property set to the literal
 `"open"` inside a `.set(…)` call or a `set: {…}` object, and `status = 'open'` in one string or
 template naming `update working_orders … set`. It does not see a status held in a variable, built
 by a call, spread from another object, or interpolated into `sql`. It also checks that the open
