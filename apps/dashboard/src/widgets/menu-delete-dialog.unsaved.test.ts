@@ -52,6 +52,7 @@ const impact: MenuDeleteImpact = {
       name: "Evening",
       departmentName: "Dining",
       starting: true,
+      removesStaffMenu: false,
       replacement: "starting",
       requiresSellable: false,
       choices: [{ id: "spring", name: "Spring" }],
@@ -62,10 +63,11 @@ const impact: MenuDeleteImpact = {
 };
 
 it.each([
-  ["online", "New online menu"],
-  ["starting_online", "New main and online menu"],
-  ["staff_online", "New staff and online menu"],
-] as const)("names the roles of the %s replacement", async (replacement, label) => {
+  ["online", "New online menu", false],
+  ["online", "New online menu", true],
+  ["starting_online", "New main and online menu", false],
+  ["staff_online", "New staff and online menu", false],
+] as const)("names the roles of the %s replacement", async (replacement, label, losesStaff) => {
   const locale = currentLocale();
   setLocale("en-GB");
   onTestFinished(() => setLocale(locale));
@@ -86,6 +88,7 @@ it.each([
               departmentName: "Garden dining room",
               starting: replacement === "starting_online",
               replacement,
+              removesStaffMenu: losesStaff,
             },
           ],
         }),
@@ -95,11 +98,30 @@ it.each([
   await expect
     .element(page.getByText(label + " for Garden dining room · Evening"), { timeout: 1500 })
     .toBeVisible();
-  const text = el
-    .shadowRoot!.querySelector("wt-combobox")!
-    .shadowRoot!.querySelector(".field-label-text")!;
-  expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth);
+  expect(
+    el.shadowRoot!.textContent!.includes(
+      "Staff will no longer be able to switch to this menu in Garden dining room · Evening.",
+    ),
+  ).toBe(losesStaff);
+  expectLabelFits(el.shadowRoot!.querySelector("wt-combobox")!);
 });
+
+function expectLabelFits(picker: HTMLElement) {
+  const text = picker.shadowRoot!.querySelector(".field-label-text")!;
+  const label = text.parentElement!;
+  const range = document.createRange();
+  range.selectNodeContents(text);
+  const lines = Array.from(range.getClientRects());
+  const last = lines.at(-1)!;
+  const star = label.querySelector(".required")!.getBoundingClientRect();
+  expect(last.width).toBeGreaterThan(0);
+  expect(star.top).toBeCloseTo(last.top, 0);
+  expect(star.left - last.right).toBeCloseTo(4, 0);
+  expect(
+    Math.max(star.right, ...lines.map((line) => line.right)),
+    text.textContent,
+  ).toBeLessThanOrEqual(label.getBoundingClientRect().right);
+}
 
 class DeleteLeaveApp extends LitElement {
   readonly leave = new LeaveController(this);
@@ -232,6 +254,7 @@ it.each(["replace", "remove"] as const)(
               {
                 ...impact.periods[0]!,
                 starting: false,
+                removesStaffMenu: effect !== "replace",
                 replacement: effect === "replace" ? "staff" : null,
                 requiresSellable: effect === "replace",
               },
@@ -368,8 +391,6 @@ it("shows both replacement labels in Spanish at phone width", async () => {
   await expect.poll(() => form.shadowRoot!.querySelectorAll("wt-combobox").length).toBe(2);
   for (const picker of form.shadowRoot!.querySelectorAll("wt-combobox")) {
     await picker.updateComplete;
-    const label = picker.shadowRoot!.querySelector(".field-label-text")!;
-    expect(label.clientWidth).toBeGreaterThan(0);
-    expect(label.scrollWidth, label.textContent).toBeLessThanOrEqual(label.clientWidth);
+    expectLabelFits(picker);
   }
 });

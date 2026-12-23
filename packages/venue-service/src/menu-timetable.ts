@@ -592,6 +592,7 @@ async function menuDeleteChanges(tx: Transaction, menuId: string) {
       departmentName: departmentNames.get(period.departmentId)!,
       starting,
       replacement,
+      removesStaffMenu: period.staffMenuIds.includes(menuId) && !losesLastChoice,
       requiresSellable,
       choices: fullMenus.filter(({ id }) => id !== menuId && (!requiresSellable || sellable(id))),
     };

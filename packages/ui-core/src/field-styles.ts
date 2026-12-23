@@ -185,6 +185,9 @@ export const fieldStyles = css`
     transform: none;
     font-size: var(--wt-font-size-sm);
   }
+  :host([wrap-label]) .field-label {
+    display: block;
+  }
   :host([wrap-label]) .field-label-text {
     text-wrap: wrap;
     overflow-wrap: anywhere;

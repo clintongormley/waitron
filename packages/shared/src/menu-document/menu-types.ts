@@ -203,6 +203,7 @@ export interface MenuDeletePeriod {
   departmentName: string;
   starting: boolean;
   replacement: "starting" | "staff" | "online" | "starting_online" | "staff_online" | null;
+  removesStaffMenu: boolean;
   requiresSellable: boolean;
   choices: { id: string; name: string }[];
 }

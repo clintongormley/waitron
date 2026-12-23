@@ -144,9 +144,9 @@ describe("deleting a period menu", () => {
       await updateMenuPeriod(tx, supper, { onlineMenu, staffMenuIds: [Lunch] });
       expect(await readMenuDeletePeriods(tx, Lunch)).toEqual(
         expect.arrayContaining([
-          expect.objectContaining({ id: mornings, replacement: "online" }),
+          expect.objectContaining({ id: mornings, replacement: "online", removesStaffMenu: false }),
           expect.objectContaining({ id: noon, replacement: "starting_online" }),
-          expect.objectContaining({ id: supper, replacement: "online" }),
+          expect.objectContaining({ id: supper, replacement: "online", removesStaffMenu: true }),
         ]),
       );
       await expect(
