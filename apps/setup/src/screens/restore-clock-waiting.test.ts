@@ -245,3 +245,39 @@ it("keeps a valid key editable when its request fails and explains a same-box re
   await vi.waitFor(() => expect(refusal(el)).toBe(config.clockLines.same_machine));
   expect(answer(el, "check-again")).toBeNull();
 });
+
+it("advances the box reading while setup loads and keeps the restore page's language choices", async () => {
+  const host = document.createElement("div");
+  host.id = "restore-clock-waiting";
+  host.dataset.restoreClock = JSON.stringify(config);
+  host.dataset.receivedAt = "1000";
+  const languages = document.createElement("nav");
+  languages.className = "box-languages";
+  const previous = document.documentElement.lang;
+  document.documentElement.lang = "gl-ES";
+  document.body.append(host, languages);
+  const listeners = new AbortController();
+  const add = window.addEventListener.bind(window);
+  vi.spyOn(window, "addEventListener").mockImplementation((type, listener, options) => {
+    add(type, listener, {
+      signal: listeners.signal,
+      ...(typeof options === "boolean" ? { capture: options } : options),
+    });
+  });
+  vi.spyOn(performance, "now").mockReturnValue(46_000);
+  vi.spyOn(Date, "now").mockReturnValue(AT + 45_000);
+  try {
+    await import("../main.js");
+    const el = host.querySelector("setup-restore-clock-waiting")!;
+    await el.updateComplete;
+    expect(clock(el).view).toMatchObject({ kind: "ask", boxAt: AT + 45_000, differs: false });
+    expect(clock(el).locale).toBe("gl-ES");
+    expect(el.contains(languages)).toBe(true);
+  } finally {
+    host.remove();
+    languages.remove();
+    listeners.abort();
+    document.documentElement.lang = previous;
+    setLocale("en-GB");
+  }
+});

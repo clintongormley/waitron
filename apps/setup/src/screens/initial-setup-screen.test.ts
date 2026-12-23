@@ -160,3 +160,16 @@ it("refuses separate activation without sending a confirmation", async () => {
   await expect(actions.confirm({})).rejects.toMatchObject({ code: "setup.attempt_conflict" });
   expect(requests.map(({ path }) => path)).toEqual(["/setup-api/first-setup/claim"]);
 });
+
+it("updates the missing module warning when the operator switches language", async () => {
+  const { el } = await mount();
+  const warnings = new Set<string>();
+  for (const locale of ["en-GB", "ca-ES", "ca-ES-valencia", "es-ES", "gl-ES"]) {
+    el.locale = locale;
+    await el.updateComplete;
+    const warning = el.shadowRoot!.querySelector('[role="alert"]')!.textContent.trim();
+    expect(warning).not.toBe("");
+    expect(warnings.has(warning)).toBe(false);
+    warnings.add(warning);
+  }
+});

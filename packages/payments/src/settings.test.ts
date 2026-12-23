@@ -1,3 +1,4 @@
+import { nodeId } from "@waitron/shared";
 import { CORE_MIGRATIONS, saveSettings, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { expect, it } from "vitest";
@@ -114,4 +115,23 @@ it.each([
     ok: false,
     field: "otherCardMachines",
   });
+});
+
+it("enables tips at first setup and preserves a venue's decision to turn them off", async () => {
+  const node = { nodeId: nodeId("75544019-26d4-4448-91b0-e803a12f7610") };
+  const provision = () =>
+    withTransaction(suite.db, (tx) => payments.PAYMENTS_PROVISIONING.seed!.run(tx, node));
+  await provision();
+  const { doc, revision } = await payments.readPaymentsSettings(suite.db);
+  expect(doc.tipsEnabled).toBe(true);
+  const updated = { ...doc, tipsEnabled: false };
+  await withTransaction(suite.db, (tx) =>
+    saveSettings(tx, payments.PAYMENTS_SETTINGS, {
+      doc: updated,
+      expectedRevision: revision,
+      personId: null,
+    }),
+  );
+  await provision();
+  expect(await payments.readPaymentsSettings(suite.db)).toEqual({ doc: updated, revision: 2 });
 });

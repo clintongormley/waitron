@@ -4296,6 +4296,13 @@ describe("restore from my bucket", () => {
       undefined,
       "No copy was found at the selected backup location.",
     ],
+    ["restore.manifest_invalid", undefined, shellEn["shell.restore.manifest_invalid"]],
+    ["box_host.unavailable", undefined, shellEn["shell.disk_master_key.unavailable"]],
+    [
+      "restore.stream_pointer_unverified",
+      { reason: "key_or_access" },
+      shellEn["shell.bucket.key_or_access"],
+    ],
     ["restore.stream_pointer_unverified", undefined, "The copy’s signature could not be verified."],
     [
       "restore.stream_pointer_unverified",
