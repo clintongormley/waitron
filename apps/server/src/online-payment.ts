@@ -326,6 +326,27 @@ export async function refreshOnlinePayment(
   }
 }
 
+export function collectionPaymentReturn(
+  deps: BillPaymentsLoopDeps,
+  provider: PolledPaymentProvider,
+) {
+  return async (paymentRef: string) => {
+    const [row] = await deps.db
+      .select({ workingOrderId: payments.workingOrderId })
+      .from(payments)
+      .where(
+        and(
+          eq(payments.provider, ONLINE_PAYMENT_PROVIDER),
+          eq(payments.source, "customer"),
+          eq(payments.paymentRef, paymentRef),
+        ),
+      );
+    if (!row?.workingOrderId) return null;
+    await refreshOnlinePayment(deps, provider, row.workingOrderId, paymentRef, "return");
+    return collectionPaymentReader(deps.db)(paymentRef);
+  };
+}
+
 export function collectionPaymentReader(db: BillPaymentDeps["db"]) {
   return async (paymentRef: string): Promise<PaymentStatus | null> => {
     const [row] = await db

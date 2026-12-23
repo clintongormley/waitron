@@ -1,3 +1,6 @@
+import { guestBuild } from "./testing/guest-build.js";
+import { createCustomerMenuApp } from "./customer-menu-public.js";
+import { createPublicMenuView } from "./customer-menu-public-view.js";
 import {
   ephemeralServerFixture,
   withTradingBootServer,
@@ -18,7 +21,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { and, isNull, eq, sql } from "drizzle-orm";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import {
   billDiscounts,
   deviceProfiles,
@@ -53,6 +56,7 @@ import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { createOpenOrder } from "./working-order-open.js";
 import {
   refreshOnlinePayment,
+  collectionPaymentReturn,
   collectionPaymentWriter,
   collectionPaymentReader,
   reserveOnlinePayment,
@@ -1778,4 +1782,69 @@ it("reports starting until the collection checkout page arrives", async () => {
   });
   expect(initiate).toHaveBeenCalledTimes(1);
   expect(lookup).toHaveBeenCalledTimes(1);
+});
+
+it("checks SumUp on return and serves the saved answer without polling SumUp again", async () => {
+  const { createOrderKey } = await import("./collection-key.js");
+  const ring = loadKeyRing(TRADING_BOOT_KEY_ENV);
+  const { deps, workingOrderId } = await scheduledOrder();
+  const key = await inTx(venue, (tx) => createOrderKey(tx, ring, workingOrderId));
+  const service = { ...deps, cfg: venue.cfg, invoiceEmailAvailable: async () => true };
+  const origin = "https://example.org";
+  const page = {
+    state: "pending" as const,
+    checkoutId: randomUUID(),
+    declined: false,
+    url: "https://example.org/pay",
+  };
+  const lookup = vi.fn().mockResolvedValue({ ...page, declined: true });
+  const provider = {
+    provider: "sumup",
+    initiate: vi.fn().mockResolvedValue(page),
+    lookup,
+    cancel: vi.fn(),
+  };
+  const view = createPublicMenuView(venue.db, "en");
+  onTestFinished(() => view.close());
+  const app = createCustomerMenuApp(
+    await guestBuild(),
+    {
+      ...view,
+      readPayment: collectionPaymentReader(venue.db),
+      writePayment: collectionPaymentWriter(service, ring, provider),
+      returnPayment: collectionPaymentReturn(service, provider),
+    },
+    async () => true,
+    () => {},
+    undefined,
+    async () => origin,
+  );
+  const start = await app.request("/_order/api/payments", {
+    method: "POST",
+    headers: { origin, authorization: "Bearer " + key, "content-type": "application/json" },
+    body: JSON.stringify({ submissionId: randomUUID(), collection: { expectedTotal: "25.00" } }),
+  });
+  expect(start.status).toBe(200);
+  const {
+    payment: { paymentId: paymentRef },
+  } = (await start.json()) as { payment: { paymentId: string } };
+  expect((await app.request("/_order/back/" + randomUUID())).status).toBe(404);
+  const read = async () =>
+    (await app.request("/_order/api/payments/" + paymentRef + "?state=paid")).json();
+  expect(await read()).toEqual({ version: 1, state: "waiting", declined: false });
+  expect(lookup).not.toHaveBeenCalled();
+  const back = await app.request("/_order/back/" + paymentRef + "?state=paid&checkoutId=other");
+  expect(back.status).toBe(200);
+  expect(back.headers.get("cache-control")).toBe("no-store");
+  const html = await back.text();
+  expect(JSON.parse(html.split('id="customer-menu-data">')[1]!.split("</script>")[0]!)).toEqual({
+    payment: { paymentId: paymentRef, state: "waiting", declined: true },
+  });
+  expect(await read()).toEqual({ version: 1, state: "waiting", declined: true });
+  expect(lookup).toHaveBeenCalledExactlyOnceWith({
+    paymentRef,
+    amount: "25.00",
+    currency: "EUR",
+    checkoutId: page.checkoutId,
+  });
 });

@@ -89,6 +89,7 @@ type PublicView = Pick<
   ReturnType<typeof createPublicMenuView>,
   "read" | "readPhoto" | "readFont"
 > & {
+  returnPayment?: (paymentId: string) => Promise<PaymentStatus | null>;
   readPayment?: (paymentId: string) => Promise<PaymentStatus | null>;
   writePayment?: (
     pass: string,
@@ -169,6 +170,11 @@ export function createCustomerMenuApp(
     const { method, url } = c.req.raw;
     const { pathname } = new URL(url);
     c.header("Cache-Control", "no-store");
+    const returning =
+      method === "GET" &&
+      view.returnPayment &&
+      /^\/_order\/back\/([a-f0-9-]+)$/.exec(pathname)?.[1];
+    if (returning && !isUuid(returning)) return c.notFound();
     const paymentId =
       view.readPayment && /^\/_order\/api\/payments\/([a-f0-9-]+)$/.exec(pathname)?.[1];
     if (paymentId && !isUuid(paymentId)) return c.notFound();
@@ -176,7 +182,7 @@ export function createCustomerMenuApp(
       view.writePayment && /^\/_order\/api\/payments\/([a-f0-9-]+)\/stop$/.exec(pathname)?.[1];
     if (stopId && !isUuid(stopId)) return c.notFound();
     const write = view.writePayment && (stopId || pathname === "/_order/api/payments");
-    const paymentRoute = paymentId || write;
+    const paymentRoute = returning || paymentId || write;
     const unavailable = () => {
       if (!paymentRoute) return c.body(null, 503);
       c.header("Retry-After", "1");
@@ -267,7 +273,7 @@ export function createCustomerMenuApp(
           "Content-Type": contentType,
           "Cache-Control": cache,
           "X-Content-Type-Options": "nosniff",
-          ...(table && {
+          ...((table || returning) && {
             "Referrer-Policy": "no-referrer",
             "Content-Security-Policy":
               "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
@@ -345,6 +351,18 @@ export function createCustomerMenuApp(
         if (!result || !serving()) return unavailable();
         if ("error" in result) return c.json({ error: result.error }, result.status);
         return c.json({ payment: result.payment });
+      }
+      if (returning && view.returnPayment) {
+        const payment = await view.returnPayment(returning);
+        if (!serving()) return unavailable();
+        if (!payment) return c.notFound();
+        return reply(
+          renderMenu("en", "Waitron", "", {
+            payment: { paymentId: returning, state: payment.state, declined: payment.declined },
+          }),
+          "text/html; charset=UTF-8",
+          "no-store",
+        );
       }
       if (paymentId && view.readPayment) {
         if (method !== "GET") return c.json({ error: { code: "request.method", params: {} } }, 405);
