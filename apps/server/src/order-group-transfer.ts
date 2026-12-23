@@ -20,7 +20,7 @@ import {
   nextGroupNumber,
   recordGroupEvent,
   removeEmptiedHeldGroups,
-  type Firer,
+  type MovedFirer,
   nextFireKind,
   type GroupRelease,
   startGroup,
@@ -334,7 +334,7 @@ export async function groupArrivingDishes(
   partyId: string,
   billId: string,
   operatorId: string,
-  firers: ReadonlyMap<string, Firer>,
+  firers: ReadonlyMap<string, MovedFirer>,
   attendance?: { recorder: AttendanceRecorder; at: string },
 ): Promise<{ fired: string | null; held: string[] }> {
   const dishes = await tx
@@ -436,17 +436,18 @@ async function groupArrived(
   release: GroupRelease,
   requestKind: OrderGroupRequestKind,
   operatorId: string,
-  firers: ReadonlyMap<string, Firer>,
+  firers: ReadonlyMap<string, MovedFirer>,
   attendance?: { recorder: AttendanceRecorder; at: string },
 ): Promise<string | null> {
   if (lines.length === 0) return null;
-  let fired: { at: string; by: Firer } | undefined;
+  let fired: { at: string; by: MovedFirer } | undefined;
   if (release === "fire") {
     const at = (line: (typeof lines)[number]) => line.firedAt!;
     const first = lines.reduce((earliest, line) => (at(line) < at(earliest) ? line : earliest));
     fired = { at: at(first), by: firers.get(first.id) ?? { personId: operatorId } };
   }
-  const groupId = await startGroup(tx, partyId, release, operatorId, requestKind, fired);
+  const sender = fired && "source" in fired.by ? fired.by : operatorId;
+  const groupId = await startGroup(tx, partyId, release, sender, requestKind, fired);
   const ids = lines.map((line) => line.id);
   await tx
     .update(workingOrderLines)

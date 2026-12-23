@@ -26,7 +26,7 @@ export interface PartyCommandArgs {
 export interface PartyFireArgs extends PartyCommandArgs {
   allergy?: AllergyPatch;
 }
-/** Who fires a group: a person or a kitchen display. */
+export type MovedFirer = Firer | Extract<OrderOrigin, { source: "customer" }>;
 export type Firer = { personId: string } | { deviceId: string };
 export async function startGroup(
   tx: Transaction,
@@ -34,7 +34,7 @@ export async function startGroup(
   release: GroupRelease,
   sender: string | Extract<OrderOrigin, { source: "customer" }>,
   requestKind: OrderGroupRequestKind,
-  fired?: { at: string; by: Firer },
+  fired?: { at: string; by: MovedFirer },
 ): Promise<string> {
   const operatorId = typeof sender === "string" ? sender : null;
   const fire = release === "fire";
