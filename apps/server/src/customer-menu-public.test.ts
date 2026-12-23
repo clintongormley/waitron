@@ -926,3 +926,52 @@ it("answers 503 when a menu read takes longer than four seconds", async () => {
   await vi.advanceTimersByTimeAsync(1);
   expect((await answer).status).toBe(503);
 });
+
+it("shares an area's live read only after admission, apart from browsing traffic", async () => {
+  const { view } = await fixture();
+  const zoneId = crypto.randomUUID();
+  const path = "/_order/api/live/" + zoneId;
+  const origin = "https://guest.example";
+  let releaseBrowsing!: () => void;
+  let releaseLive!: () => void;
+  const browsing = new Promise<void>((resolve) => (releaseBrowsing = resolve));
+  const live = new Promise<void>((resolve) => (releaseLive = resolve));
+  const read = vi.fn(async () => {
+    await live;
+    return { menuVersionId: "lunch" };
+  });
+  const app = createCustomerMenuApp(
+    await guestBuild(),
+    { ...view, ordering: { zoneId, read } },
+    async (request) => {
+      if (new URL(request.url).pathname === "/") await browsing;
+      return true;
+    },
+    () => {},
+    undefined,
+    async () => origin,
+  );
+  expect((await app.request(path, { headers: { Origin: "https://other.example" } })).status).toBe(
+    403,
+  );
+  expect((await ask(app, "/_order/api/live/" + crypto.randomUUID())).status).toBe(404);
+  expect(read).not.toHaveBeenCalled();
+  const pages = Array.from({ length: 8 }, () => ask(app, "/"));
+  try {
+    expect((await ask(app, "/")).status).toBe(429);
+    const polls = [ask(app, path), app.request(path + "?ignored", { headers: { Origin: origin } })];
+    await vi.waitFor(() => expect(read).toHaveBeenCalledOnce());
+    releaseLive();
+    for (const response of await Promise.all(polls)) {
+      expect(response.headers.get("cache-control")).toBe("public, max-age=5");
+      expect(await response.json()).toEqual({ menuVersionId: "lunch" });
+    }
+    expect(read).toHaveBeenCalledOnce();
+    await ask(app, path);
+    expect(read).toHaveBeenCalledTimes(2);
+  } finally {
+    releaseLive();
+    releaseBrowsing();
+    await Promise.all(pages);
+  }
+});

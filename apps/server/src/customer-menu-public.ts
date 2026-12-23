@@ -36,7 +36,12 @@ const PREVIEW_CHOICE_MIN_WIDTH = 300;
 const REPORT_LINK_STYLE = `
 .report-link { display: flex; align-items: center; inline-size: fit-content; min-block-size: var(--wt-tap-min); margin-block-start: var(--wt-space-5); color: var(--wt-color-text-muted); font-size: var(--wt-font-size-sm); }
 `;
-type PublicView = Pick<ReturnType<typeof createPublicMenuView>, "read" | "readPhoto" | "readFont">;
+type PublicView = Pick<
+  ReturnType<typeof createPublicMenuView>,
+  "read" | "readPhoto" | "readFont"
+> & {
+  ordering?: { zoneId: string; read: () => Promise<object> };
+};
 
 function previewTags(
   title: string,
@@ -84,14 +89,18 @@ export function createCustomerMenuApp(
     if (entry.isFile()) assets.set(PREFIX + "assets/" + entry.name, "assets/" + entry.name);
 
   const app = new Hono();
-  let active = 0;
-  let count = 0;
-  let windowUntil = 0;
+  const browsing = { active: 0, count: 0, windowUntil: 0 };
+  const ordering = { ...browsing };
+  let pending: Promise<object> | undefined;
   app.all("*", async (c) => {
     const { method, url } = c.req.raw;
     const { pathname } = new URL(url);
     c.header("Cache-Control", "no-store");
     if (method !== "GET" && method !== "HEAD") return c.notFound();
+    const live =
+      method === "GET" && view.ordering && pathname === "/_order/api/live/" + view.ordering.zoneId
+        ? view.ordering
+        : undefined;
     const asset = assets.get(pathname);
     const photo = pathname.startsWith(CUSTOMER_PHOTOS);
     const fontHash = pathname.slice(CUSTOMER_FONTS.length, -6);
@@ -114,19 +123,20 @@ export function createCustomerMenuApp(
         address !== undefined &&
         isCustomerMenuAddress(address) &&
         (language === undefined || /^[a-z0-9-]+$/i.test(language)));
-    if (!page && asset === undefined && !photo && !font) return c.notFound();
+    if (!live && !page && asset === undefined && !photo && !font) return c.notFound();
     const query = url.includes("?");
-    if (query && !page) return c.notFound();
+    if (query && !page && !live) return c.notFound();
 
+    const limits = live ? ordering : browsing;
     const now = performance.now();
-    if (now >= windowUntil) {
-      windowUntil = now + 1000;
-      count = 0;
+    if (now >= limits.windowUntil) {
+      limits.windowUntil = now + 1000;
+      limits.count = 0;
     }
-    if (active >= MAX_ACTIVE || count >= MAX_PER_SECOND)
+    if (limits.active >= MAX_ACTIVE || limits.count >= MAX_PER_SECOND)
       return c.body(null, 429, { "Retry-After": "1" });
-    count++;
-    active++;
+    limits.count++;
+    limits.active++;
 
     const redirect = (path: string) =>
       c.body(null, 302, {
@@ -147,6 +157,15 @@ export function createCustomerMenuApp(
     const send = async () => {
       if (!(await allowed(c.req.raw))) return c.notFound();
       if (!serving()) return c.body(null, 503);
+      if (live) {
+        const origin = c.req.header("Origin");
+        if (origin !== undefined && origin !== (await publicOrigin?.()))
+          return c.json({ error: { code: "request.foreign", params: {} } }, 403);
+        pending ??= live.read().finally(() => {
+          pending = undefined;
+        });
+        return reply(JSON.stringify(await pending), "application/json", "public, max-age=5");
+      }
       if (asset !== undefined) {
         const bytes = await readFile(join(root, asset));
         return reply(
@@ -252,7 +271,7 @@ export function createCustomerMenuApp(
         return c.body(null, 503);
       })
       .finally(() => {
-        active--;
+        limits.active--;
       });
     try {
       return await Promise.race([
