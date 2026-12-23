@@ -30,6 +30,7 @@ import {
   deviceProfileJoin,
   requireDeviceProof,
   recordSighting,
+  takesPayments,
   toDeviceBinding,
   type DeviceBinding,
 } from "./device-session.js";
@@ -377,15 +378,34 @@ export async function mayDeliverInvoice(
   c: Context,
   session: { deviceId: string; device: DeviceBinding },
 ): Promise<boolean> {
+  return profileAllows(session.device, "print-receipt") && (await provesDevice(deps, c, session));
+}
+
+/** Whether this request may see the address a reopened bill's correction would be emailed to: it
+ * proves `session`'s device, whose profile may print receipts or takes payments. A till that takes
+ * payments closes the bill, which sends that email, so it is shown where it goes. */
+export async function maySeeCorrectionAddress(
+  deps: DeviceAuthDeps,
+  c: Context,
+  session: { deviceId: string; device: DeviceBinding },
+): Promise<boolean> {
   return (
-    profileAllows(session.device, "print-receipt") &&
-    (await assertRequestDevice(deps, c, session).then(
-      () => true,
-      (error: unknown) => {
-        if (codeOf(error) === "device.unauthorized") return false;
-        throw error;
-      },
-    ))
+    (profileAllows(session.device, "print-receipt") || takesPayments(session.device)) &&
+    (await provesDevice(deps, c, session))
+  );
+}
+
+async function provesDevice(
+  deps: DeviceAuthDeps,
+  c: Context,
+  session: { deviceId: string },
+): Promise<boolean> {
+  return assertRequestDevice(deps, c, session).then(
+    () => true,
+    (error: unknown) => {
+      if (codeOf(error) === "device.unauthorized") return false;
+      throw error;
+    },
   );
 }
 
