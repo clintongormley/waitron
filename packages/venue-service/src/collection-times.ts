@@ -28,6 +28,7 @@ export interface CollectionOptions {
 
 export interface CollectionDay {
   enabled: boolean;
+  /** Null also when the saved area no longer takes collections. */
   zoneId: string | null;
   preparationMinutes: number;
   times: CollectionTime[];
@@ -130,7 +131,14 @@ export async function readCollectionTimes(
   const full: CollectionTime[] = [];
   const base = { enabled, zoneId, preparationMinutes, full };
   if (!counter || (!enabled && !live))
-    return { ...base, times: [], menu: null, menus: [], reopensAt: null };
+    return {
+      ...base,
+      zoneId: counter ? zoneId : null,
+      times: [],
+      menu: null,
+      menus: [],
+      reopensAt: null,
+    };
   const today = await collectionDay(tx, zoneId, at);
   const earliest = today.service ? lastOrdersInstant(today.service, 0) : at.toISOString();
   const slots = await tx

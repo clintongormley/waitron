@@ -327,27 +327,28 @@ async function abandonOrAlert(tx: Transaction, eligible: SQL, now: Date) {
     );
 }
 
+/** Past its deadline, with no payment that can still succeed. */
+export function expiredOrder(tx: Transaction, now: Date) {
+  return and(
+    eq(workingOrders.beforeRestore, false),
+    paymentDue(tx, now),
+    notExists(
+      tx
+        .select({ id: payments.id })
+        .from(payments)
+        .where(
+          and(
+            eq(payments.workingOrderId, workingOrders.id),
+            ne(payments.state, "failed"),
+            isNull(payments.reconcileRemediatedAt),
+          ),
+        ),
+    ),
+  )!;
+}
+
 // Early expiry releases the payment immediately. The order can still be retried
 // until the original deadline, even when no pending payment remains to poll.
 export async function abandonExpiredOrders(tx: Transaction, now: Date) {
-  await abandonOrAlert(
-    tx,
-    and(
-      eq(workingOrders.beforeRestore, false),
-      paymentDue(tx, now),
-      notExists(
-        tx
-          .select({ id: payments.id })
-          .from(payments)
-          .where(
-            and(
-              eq(payments.workingOrderId, workingOrders.id),
-              ne(payments.state, "failed"),
-              isNull(payments.reconcileRemediatedAt),
-            ),
-          ),
-      ),
-    )!,
-    now,
-  );
+  await abandonOrAlert(tx, expiredOrder(tx, now), now);
 }

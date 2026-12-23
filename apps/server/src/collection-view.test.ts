@@ -1,0 +1,318 @@
+import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import {
+  collectionSchedule,
+  departments,
+  floorZones,
+  products,
+  sales,
+  saveSettings,
+  withTransaction,
+  workingOrders,
+} from "@waitron/db";
+import { seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import {
+  addProductToMenu,
+  createExtraList,
+  createMenu,
+  createOptionList,
+  createProduct,
+  setTakeawayVatRate,
+  updateMenuDetails,
+  updateProduct,
+  writeContentLanguages,
+  writeProductModifiers,
+} from "@waitron/menu";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { payments, type PolledPaymentProvider } from "@waitron/payments";
+import { decimal } from "@waitron/shared";
+import {
+  COLLECTION_SETTINGS,
+  readBusinessDayScheduleRevision,
+  replaceMenuWeek,
+  saveMenuPeriod,
+  setRoutingCell,
+} from "@waitron/venue-service";
+import { placeCollectionOrder } from "./collection-send.js";
+import { collectionOrderView } from "./collection-view.js";
+import { collectionLive } from "./customer-menu-public-view.js";
+import { readReceiptEmailDocument } from "./invoice-document.js";
+import { startOnlinePayment } from "./online-payment.js";
+import { collectionLunch } from "./testing/collection-lunch.js";
+import { publishWorkingMenu } from "./testing/publish-menu.js";
+import { setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
+
+const suite = useVenueDb({
+  migrations: migrationOptionsFor(manifestSets(), null),
+  timeoutMs: 60_000,
+});
+const ring = { current: { version: 1, key: Buffer.alloc(32, 7) } };
+const at = (time: string) => new Date(`2026-10-05T${time}:00+02:00`);
+const one = at("13:00").toISOString();
+let lunch: Awaited<ReturnType<typeof collectionLunch>>;
+let revision: number;
+
+beforeEach(async () => {
+  vi.setSystemTime(at("12:30"));
+  lunch = await collectionLunch(suite.db);
+  revision = 0;
+  await settings(true);
+  await withTransaction(suite.db, (tx) =>
+    writeContentLanguages(tx, { defaultLanguage: "es", languages: ["es", "ca", "en"] }),
+  );
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+function settings(enabled: boolean) {
+  const { zoneId } = lunch;
+  const doc = { enabled, zoneId, preparationMinutes: 11, intervalMinutes: 60, limit: 50 };
+  const change = { personId: null, expectedRevision: revision++, doc };
+  return withTransaction(suite.db, (tx) => saveSettings(tx, COLLECTION_SETTINGS, change));
+}
+
+const productOf = async (name: string) =>
+  (await suite.db.select().from(products).where(eq(products.name, name)))[0]!.id;
+const publish = () => withTransaction(suite.db, (tx) => publishWorkingMenu(tx, lunch.menuId));
+const pick = (menuItemId: string) => ({ menuItemId, variantId: null, options: [], extras: [] });
+const steak = (quantity = 1) =>
+  ({ key: "steak", kind: "dish", quantity, ...pick(lunch.venue.offerFor("Steak")) }) as const;
+
+const order = (menuVersionId: string, dishes: object[] = [steak()], expectedTotal = "25.00") => ({
+  submissionId: randomUUID() as string,
+  menuVersionId,
+  expectedTotal,
+  dishes,
+  collection: { at: one, name: "Sam", email: "sam@example.org", language: "ca" },
+});
+
+async function place(body: ReturnType<typeof order>) {
+  const { cfg } = lunch.venue;
+  const deps = { db: suite.db, cfg, ring, serving: () => true, now: () => new Date() };
+  const reply = await placeCollectionOrder(deps, body);
+  if ("error" in reply) throw new Error(JSON.stringify(reply));
+  return reply.workingOrderId;
+}
+
+const view = (id: string) =>
+  withTransaction(suite.db, (tx) =>
+    collectionOrderView(tx, id, { now: new Date(), payment: null }),
+  );
+
+function pay(workingOrderId: string, amount = "25.00", state: "paid" | "pending" = "paid") {
+  const { cfg, backend, clock } = lunch.venue;
+  const checkoutId = randomUUID();
+  const provider: PolledPaymentProvider = {
+    provider: "sumup",
+    initiate: async () =>
+      state === "paid"
+        ? { state, checkoutId, externalRef: randomUUID() }
+        : { state, checkoutId, url: "https://pay.example.org", declined: false },
+    lookup: async () => null,
+    cancel: async () => "cancelled",
+  };
+  const admission = testTradingAdmission();
+  const applied = decimal(amount);
+  const sent = { submissionId: randomUUID(), tip: decimal("0"), receiptEmail: "sam@example.org" };
+  return startOnlinePayment(
+    { db: suite.db, backend, clock, admission, invoiceEmailAvailable: async () => true },
+    cfg,
+    { workingOrderId, applied, ...sent },
+    provider,
+    "https://example.org",
+  );
+}
+
+it("gives each order the state it is in now, also when its send is repeated", async () => {
+  const change = (values: Partial<typeof workingOrders.$inferInsert>) => (id: string) =>
+    suite.db.update(workingOrders).set(values).where(eq(workingOrders.id, id));
+  const capture = async (id: string) => {
+    await pay(id, "25.00", "pending");
+    const captured = { state: "captured", externalRef: randomUUID() } as const;
+    await suite.db.update(payments).set(captured).where(eq(payments.workingOrderId, id));
+  };
+  const cancel = async (id: string) => {
+    await pay(id);
+    const { orderId } = collectionSchedule;
+    await suite.db.update(collectionSchedule).set({ cancelledAt: one }).where(eq(orderId, id));
+  };
+  const unpaid = { number: null, paid: "0.00" };
+  const waiting = { state: "waiting_for_payment", ...unpaid };
+  const received = { state: "received", number: expect.any(Number), paid: "25.00", payBy: null };
+  const expired = { state: "expired", ...unpaid, payBy: null };
+  const payBy = at("12:40").toISOString();
+  const states: [string, string, (id: string) => Promise<unknown>, object][] = [
+    ["unpaid", "12:39", async () => {}, { ...waiting, payBy }],
+    ["paid", "12:50", (id) => pay(id), received],
+    ["past its deadline, before the sweep", "12:40", async () => {}, expired],
+    ["swept", "12:39", change({ status: "abandoned" }), expired],
+    ["clock unconfirmed", "12:50", change({ trustedOpenedAt: null }), { ...waiting, payBy: null }],
+    ["unanswered copy", "12:50", change({ beforeRestore: true }), { ...waiting, payBy: null }],
+    ["captured, no receipt yet", "12:50", capture, { ...waiting, payBy }],
+    ["cancelled", "12:50", cancel, { ...received, state: "cancelled" }],
+  ];
+  const version = await publish();
+  for (const [name, time, arrange, expected] of states) {
+    vi.setSystemTime(at("12:30"));
+    const body = order(version);
+    await arrange(await place(body));
+    vi.setSystemTime(at(time));
+    const shown = await view(await place(body));
+    expect.soft(shown, name).toEqual({
+      version: 1,
+      at: at(time).toISOString(),
+      readyAt: one,
+      dishes: [{ name: "Chuletón a la brasa", choices: [], quantity: 1, price: "25.00" }],
+      total: "25.00",
+      cancelUntil: null,
+      refunded: null,
+      payment: null,
+      venue: { name: "Sala", address: "Calle Mayor 1" },
+      ...expected,
+    });
+    expect.soft(JSON.stringify(shown), name).not.toMatch(/Sam|example\.org/);
+  }
+});
+
+it("lists dishes and set menus with their choices, adding up to the total", async () => {
+  const body = await withTransaction(suite.db, async (tx) => {
+    const beer = await productOf("Small beer");
+    const items = [{ productId: beer, maxQuantity: 2, price: "1.50" }];
+    const extraList = { name: "Sides", minPicks: 0, maxPicks: 2, items };
+    const sides = await createExtraList(tx, extraList, "es");
+    const labels = [{ name: "Rare", customerName: { es: "Pink" }, available: true }];
+    const names = { name: "Doneness", customerName: { es: "Cooked" } };
+    const optionList = { ...names, defaultLabelId: null, active: true, labels };
+    const doneness = await createOptionList(tx, optionList, "es");
+    await writeProductModifiers(tx, await productOf("Steak"), [
+      { kind: "options", id: doneness.id },
+      { kind: "extras", id: sides.id },
+    ]);
+    const set = await setMenuOnFullMenu(tx, lunch.menuId, await productOf("Tarta"));
+    await updateMenuDetails(tx, set.menuId, { names: { es: "Lunch deal" } });
+    const extras = [{ listId: sides.id, picks: [{ productId: beer, quantity: 2 }] }];
+    const options = [{ listId: doneness.id, labelId: doneness.labels[0]!.id }];
+    const picks = [pick(set.menuItemId)];
+    const deal = { key: "set", kind: "set_menu", setMenuId: set.menuId, picks };
+    const version = await publishWorkingMenu(tx, lunch.menuId);
+    return order(version, [{ ...steak(2), options, extras }, deal], "70.00");
+  });
+  const id = await place(body);
+  const choices = ["Cooked: Pink", "Glass of lager × 2"];
+  const dishes = [
+    { name: "Chuletón a la brasa", choices, quantity: 2, price: "56.00" },
+    { name: "Lunch deal", choices: ["Tarta de queso"], quantity: 1, price: "14.00" },
+  ];
+  expect(await view(id)).toMatchObject({ dishes, total: "70.00" });
+  await pay(id, "70.00");
+  expect(await view(id)).toMatchObject({ state: "received", dishes, total: "70.00" });
+});
+
+it("emails a receipt at the takeaway rate, where eating in pays 10%, and in the guest's language", async () => {
+  await suite.db.update(departments).set({ dining: "eat_in" });
+  const steakId = await productOf("Steak");
+  await withTransaction(suite.db, (tx) => setTakeawayVatRate(tx, steakId, "21.00"));
+  const version = await publish();
+  const { cfg, backend } = lunch.venue;
+  const emailed = async (change?: Partial<typeof workingOrders.$inferInsert>) => {
+    const id = await place(order(version));
+    if (change) await suite.db.update(workingOrders).set(change).where(eq(workingOrders.id, id));
+    expect(await pay(id)).toEqual({ state: "paid" });
+    const [sale] = await suite.db.select().from(sales).where(eq(sales.workingOrderId, id));
+    return withTransaction(suite.db, (tx) => readReceiptEmailDocument(backend, tx, cfg, sale!.id));
+  };
+  expect(await emailed()).toMatchObject({
+    invoiceLocale: "ca-ES",
+    result: { total: "25.00", vatBreakdown: [{ rate: "21.00", base: "20.66", tax: "4.34" }] },
+  });
+  const [vat] = (await emailed({ dining: "eat_in" })).result.vatBreakdown;
+  expect(vat!.rate).toBe("10.00");
+});
+
+it("says what can be collected before opening, open, closed and off, in one read for every phone", async () => {
+  const [department] = await suite.db.select().from(departments);
+  const venue = { name: "Sala", address: "Calle Mayor 1", phone: "922 123 456" };
+  await seedDepartmentReceipt(suite.db, department!.id, { phone: venue.phone });
+  const { menuId, period } = lunch;
+  const [noon, evening, soup] = await withTransaction(suite.db, async (tx) => {
+    const { id } = await createMenu(tx, { name: "Evening" });
+    const [{ categoryId }] = await tx.select().from(products);
+    const dish = { categoryId, name: "Soup", pricingUnit: "each", unitPrice: "6.00" } as const;
+    const soup = await createProduct(tx, dish);
+    await addProductToMenu(tx, { menuId: id, productId: soup.id });
+    await updateProduct(tx, soup.id, { available: false });
+    const later = await saveMenuPeriod(tx, department!.id, {
+      name: "Evening",
+      menuId: id,
+      staffMenuIds: [],
+      lastOrders: [{ kind: "no_preparation", minutes: -75 }],
+    });
+    // Its 19:00 is too late for the only dish.
+    const row = { kind: "product", productId: soup.id } as const;
+    await setRoutingCell(tx, { row, zoneId: lunch.zoneId }, { kind: "no_preparation" });
+    const slots = [
+      { periodId: period.id, startsAt: "12:00", endsAt: "15:00" },
+      { periodId: later.id, startsAt: "18:00", endsAt: "20:00" },
+    ];
+    const week = Array.from({ length: 7 }, (_, weekday) => ({ weekday, slots }));
+    const saved = await readBusinessDayScheduleRevision(tx);
+    await replaceMenuWeek(tx, department!.id, week, new Date(), saved);
+    return [await publishWorkingMenu(tx, menuId), await publishWorkingMenu(tx, id), soup.id];
+  });
+  const live = collectionLive(suite.db, lunch.venue.cfg.locale, () => new Date());
+  const reads = vi.spyOn(suite.db, "withReadTransaction");
+  onTestFinished(() => {
+    reads.mockRestore();
+  });
+  const time = (wanted: string, menuVersionId = noon) => ({
+    at: at(wanted).toISOString(),
+    menuVersionId,
+  });
+  const later = [time("13:00"), time("14:00"), time("18:00", evening)];
+  const [lunchMenu, eveningMenu] = [noon, evening].map((menuVersionId) => ({
+    menuVersionId,
+    names: expect.any(Object),
+  }));
+  const both = {
+    ordering: { state: "open" },
+    menus: [lunchMenu, eveningMenu],
+    menuVersionId: noon,
+    soldOut: { products: [soup], optionLabels: [] },
+  };
+  const none = { now: null, times: [], soldOut: { products: [], optionLabels: [] } };
+  const closed = { menus: [lunchMenu], menuVersionId: noon, ...none };
+  const opensAt = "2026-10-06T10:00:00.000Z";
+  const now = { readyAt: at("12:41").toISOString(), menuVersionId: noon };
+  const states: [string, object][] = [
+    ["08:00", { ...both, now: null, times: [time("12:00"), ...later] }],
+    ["12:30", { ...both, now, times: later }],
+    ["20:30", { ...closed, ordering: { state: "closed", opensAt } }],
+  ];
+  for (const [clock, expected] of states) {
+    vi.setSystemTime(at(clock));
+    const [one, two] = await Promise.all([live(), live()]);
+    expect.soft(two, clock).toBe(one);
+    expect.soft(one, clock).toEqual({
+      version: 1,
+      at: at(clock).toISOString(),
+      timeZone: "Europe/Madrid",
+      currency: "EUR",
+      venue,
+      languages: ["es", "ca", "en"],
+      defaultLanguage: "es",
+      ...expected,
+    });
+  }
+  expect(reads).toHaveBeenCalledTimes(3);
+  await settings(false);
+  const ordering = { state: "off", opensAt: null };
+  const { phone } = venue;
+  expect(await live()).toMatchObject({ ...closed, ordering, venue: { phone } });
+  await suite.db.update(floorZones).set({ active: false }).where(eq(floorZones.id, lunch.zoneId));
+  const empty = { menus: [], menuVersionId: null, ...none };
+  expect(await live()).toMatchObject({ ...empty, ordering, venue: { phone: null } });
+});
