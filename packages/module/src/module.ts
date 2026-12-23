@@ -65,7 +65,7 @@ import type { StaffNoticeSource } from "./staff-notices.js";
 import type { BookingTableOffLayout, FloorAnnotator } from "./floor-annotations.js";
 import type { TableRemoval } from "./table-removal.js";
 import type { LastOrderService, MakerOutcome } from "./last-orders-types.js";
-import type { BookingAdvanceServices, BookingPayments, CustomerBooking } from "./booking-seats.js";
+import type { BookingAdvanceServices, BookingPayments, BookingReads } from "./booking-seats.js";
 import "./errors.js";
 
 export type {
@@ -1276,7 +1276,7 @@ export type ModuleConfigurationTransfer =
  * registry, no `register()` side effect. Each owning package exports the values its seats carry,
  * never the descriptor itself.
  */
-export interface WaitronModule {
+export interface WaitronModule extends BookingReads {
   /** Stable id; equals the migration-set name (`migrations.name`) when the module has a set. NOT the
    * drizzle table suffix — that is `migrations.table`, usually `__drizzle_migrations_<name>` but not
    * always (e.g. the `core` set's table is `__drizzle_migrations_db`). */
@@ -1335,11 +1335,6 @@ export interface WaitronModule {
     shiftIds: readonly string[],
   ) => Promise<Map<string, string>>;
   readonly floorAnnotations?: FloorAnnotator;
-  readonly advanceBookings?: (
-    tx: Transaction,
-    saleIds: string[],
-  ) => Promise<(Omit<CustomerBooking, "contactName" | "contactPhone"> & { saleId: string })[]>;
-  readonly customerBookings?: (tx: Transaction, ids: string[]) => Promise<CustomerBooking[]>;
   readonly bookingPayments?: BookingPayments;
   readonly tableRemoval?: TableRemoval;
   readonly venueService?: VenueServiceContribution;

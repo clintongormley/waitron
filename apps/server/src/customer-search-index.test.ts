@@ -1,3 +1,4 @@
+import { findInvoiceCustomers } from "./invoice-customer-data.js";
 import { bookings } from "@waitron/bookings";
 import { parked } from "./testing/order-venue.js";
 import { buildCustomerSearch } from "./customer-search-index.js";
@@ -164,10 +165,9 @@ it("replaces a booking's contact details and removes them when the booking goes"
   expect(matches(db, "name:alex")).toEqual(["guest-booking"]);
   expect(matches(db, "phone:600111")).toEqual(["guest-booking"]);
   expect(matches(db, "window")).toEqual([]);
-  await db
-    .update(bookings)
-    .set({ contactName: "Morgan", contactPhone: null })
-    .where(eq(bookings.id, "guest-booking"));
+  await db.update(bookings).set({ contactPhone: null }).where(eq(bookings.id, "guest-booking"));
+  expect(matches(db, "phone:600111")).toEqual([]);
+  await db.update(bookings).set({ contactName: "Morgan" }).where(eq(bookings.id, "guest-booking"));
   expect(matches(db, "reed OR 600111")).toEqual([]);
   expect(matches(db, "morgan")).toEqual(["guest-booking"]);
   await db.delete(bookings).where(eq(bookings.id, "guest-booking"));
@@ -190,6 +190,7 @@ it("tracks collection details, payer address release and delivery recipients wit
   const order = await parked(venue, "Small beer");
   await buildCustomerSearch(db);
   expect(matches(db, 'email:"office@puig"')).toHaveLength(1);
+  expect(await db.withWriteLock(() => findInvoiceCustomers(db, "office@puig"))).toHaveLength(1);
   const at = "2026-12-22T12:00:00Z";
   await db.withWriteLock(async () => {
     db.run(sql`insert into collection_schedule(order_id,wanted_at,prepare_at,name,email,language)

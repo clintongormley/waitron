@@ -176,6 +176,14 @@ export interface CustomerBooking {
   status: "booked" | "seated" | "completed" | "no_show" | "cancelled";
 }
 
+export interface BookingReads {
+  readonly advanceBookings?: (
+    tx: Transaction,
+    saleIds: string[],
+  ) => Promise<(Omit<CustomerBooking, "contactName" | "contactPhone"> & { saleId: string })[]>;
+  readonly customerBookings?: (tx: Transaction, ids: string[]) => Promise<CustomerBooking[]>;
+}
+
 export interface BookingPayments {
   /**
    * The payments of bookings dated the venue's day at `now` or the day before that are booked or

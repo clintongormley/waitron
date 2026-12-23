@@ -189,7 +189,7 @@ export async function customerPage(tx: Transaction, input: string, page = 0) {
     select c.order_id as orderId, b.id as paymentId, p.sale_id as saleId, original.recipient
     ${collectionPayments} and p.working_order_id in ${selectedIds(ids("collection"))}`)
     : [];
-  const { recipients, namedReceipts } = await deliveryMatches(
+  const { recipients, namedReceipts, confirmedOriginals } = await deliveryMatches(
     tx,
     [
       ...hits.filter((hit) => hit.kind === "delivery" && hit.taxId === null),
@@ -198,21 +198,17 @@ export async function customerPage(tx: Transaction, input: string, page = 0) {
     groups.flatMap((group) => group.sales.map((sale) => sale.saleId)),
   );
   const readAdvances = ALL_MODULES.find((module) => module.advanceBookings)?.advanceBookings;
-  const confirmed = [
-    ...recipients.flatMap((row) => row.receipts),
-    ...[...namedReceipts.values()].flat(),
-  ]
-    .filter((row) => row.sentAt)
-    .map((row) => row.saleId);
+  const confirmed = [...new Set(confirmedOriginals.values())];
   const advances = new Map(
-    (confirmed.length && readAdvances ? await readAdvances(tx, [...new Set(confirmed)]) : []).map(
+    (confirmed.length && readAdvances ? await readAdvances(tx, confirmed) : []).map(
       ({ saleId, ...visit }) => [saleId, visit],
     ),
   );
-  function linkedBookings(receipts: Receipt[]) {
+  function linkedBookings(receipts: (Receipt & { email?: string })[], recipient?: string) {
     const seen = new Set<string>();
-    const bookings = receipts.flatMap(({ saleId, sentAt }) => {
-      const row = sentAt && advances.get(saleId);
+    const bookings = receipts.flatMap(({ saleId, email }) => {
+      if (!confirmedOriginals.has(JSON.stringify([saleId, email ?? recipient]))) return [];
+      const row = advances.get(saleId);
       if (!row || seen.has(row.id)) return [];
       const { id, ...visit } = row;
       seen.add(id);
@@ -274,7 +270,7 @@ export async function customerPage(tx: Transaction, input: string, page = 0) {
     })),
     ...invoices.map((group) => ({ group, at: group.sales[0]!.issuedAt })),
     ...[...separate].map((group) => ({
-      group: { ...group, ...linkedBookings(group.receipts) },
+      group: { ...group, ...linkedBookings(group.receipts, group.identity.email) },
       at: requested.get(JSON.stringify([group.receipts[0]!.saleId, group.identity.email]))!,
     })),
     ...collections.map((group) => ({ group, at: group.orders[0]!.wantedAt })),
@@ -387,7 +383,9 @@ async function deliveryMatches(
   saleIds: string[],
 ) {
   const namedReceipts = new Map<string, (Receipt & { email: string })[]>();
-  if (!selected.length && !saleIds.length) return { recipients: [], namedReceipts };
+  const confirmedOriginals = new Map<string, string>();
+  if (!selected.length && !saleIds.length)
+    return { recipients: [], namedReceipts, confirmedOriginals };
   const hits = new Set(selected.map((hit) => JSON.stringify([hit.saleId, hit.recipient])));
   const deliveries = await tx
     .select({
@@ -455,6 +453,8 @@ async function deliveryMatches(
       : attempt.status === "sent"
         ? attempt.at
         : null;
+    if (sentAt && delivery.designation === "original" && !delivery.madeByRetry)
+      confirmedOriginals.set(key, saleId);
     const receipt =
       prior?.receipt.sentAt && (!sentAt || prior.receipt.sentAt >= sentAt)
         ? prior.receipt
@@ -489,7 +489,7 @@ async function deliveryMatches(
         ...(payer ? { payments: [payer.payment] } : {}),
       };
     });
-  return { recipients, namedReceipts };
+  return { recipients, namedReceipts, confirmedOriginals };
 }
 
 function invoiceIdentity({

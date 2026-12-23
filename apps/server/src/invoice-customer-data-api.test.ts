@@ -1039,10 +1039,13 @@ it("finds and exports a retained booking by name or spaced phone after Bookings 
     customers: [{ ...expected, groupId: expect.any(String) }],
   });
   const request = { text, groupId: result.customers[0]!.groupId };
-  const zip = await postDownload(request);
+  const zip = await postDownload(request, fixture.venue.adminDashboard, { venueLocale: "en-GB" });
   expect(zip.status).toBe(200);
   const files = unzipSync(new Uint8Array(await zip.arrayBuffer()));
   expect(JSON.parse(strFromU8(files["customer.json"]!))).toEqual(expected);
+  const guide = strFromU8(files["README.txt"]!);
+  expect(guide).toMatch(/customer.json: .*booking/);
+  expect(guide).toMatch(/The venue recorded .*booking/);
   await db.update(bookings).set({ contactPhone: null }).where(eq(bookings.id, "guest-visit"));
   expect((await postDownload(request)).status).toBe(404);
 });
