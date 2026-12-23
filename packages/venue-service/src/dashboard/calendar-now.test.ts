@@ -74,6 +74,7 @@ const services = (view: NowTestView) =>
 describe("Calendar Now", () => {
   it.each([
     ["2026-12-02T13:00:00Z", "Restaurant: Lunch until 16:00"],
+    ["2026-12-02T02:16:00Z", "Restaurant: Closed"],
     ["2026-12-02T10:30:00Z", "Restaurant: closed, opens 13:00"],
     ["2026-12-25T13:00:00Z", "Restaurant: closed today"],
   ])("follows the chosen department at %s, reusing the visible month", async (at, expected) => {
