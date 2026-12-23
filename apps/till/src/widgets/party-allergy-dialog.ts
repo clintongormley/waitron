@@ -1,3 +1,4 @@
+import { guestAllergyQuestion } from "@waitron/ui/src/guest-allergy-question.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -856,30 +857,20 @@ export class TillPartyAllergyDialog extends LitElement {
     >
       ${
         question
-          ? html`<div class="answers">
-              <wt-choice-tile
-                data-none
-                size="large"
-                check-position="none"
-                data-sheet-start
-                .label=${t("allergy.none")}
-                ?disabled=${this.busy || this.confirmation !== null}
-                @click=${this.#none}
-              ></wt-choice-tile>
-              <wt-choice-tile
-                data-allergies
-                size="large"
-                check-position="none"
-                .label=${t("allergy.title")}
-                ?disabled=${disabled}
-                @click=${() => {
-                  if (this.draft.guests.length) {
-                    this.editingGuest = 0;
-                    this.page = "guests";
-                  } else void add();
-                }}
-              ></wt-choice-tile>
-            </div>`
+          ? guestAllergyQuestion({
+              standalone: true,
+              none: t("allergy.none"),
+              allergies: t("allergy.title"),
+              disableNone: this.busy || this.confirmation !== null,
+              disableAllergies: disabled,
+              no: this.#none,
+              yes: () => {
+                if (this.draft.guests.length) {
+                  this.editingGuest = 0;
+                  this.page = "guests";
+                } else void add();
+              },
+            })
           : nothing
       }
       ${this.page === "editor" ? html`${this.draft.guests.length ? this.#guestList(disabled) : emptyReadMessage(t("allergy.empty"))}${guestActions}` : nothing}

@@ -1,35 +1,11 @@
+import { draftPlacementContext } from "@waitron/shared";
 import type { TillCourse } from "../api/device-session-api.js";
 import type { CurrentOrders, OrderGroup } from "../api/kitchen-api.js";
-import { heldViews, lineCourseId, placeDraftLines, placeFor, type Place } from "./draft-place.js";
+import { lineCourseId, placeDraftLines, placeFor, type Place } from "./draft-place.js";
 import type { DraftStore } from "./draft-sync.js";
 import type { OrderLine } from "./working-order.js";
 
-export function draftPlacementContext(
-  lines: readonly OrderLine[],
-  liveCourses: readonly TillCourse[],
-  zoneId: string | undefined,
-  currentOrders: CurrentOrders | null,
-  groups: readonly OrderGroup[],
-  knownEmpty = false,
-) {
-  const courses = new Map([
-    ...lines.flatMap((line) =>
-      line.course === undefined ? [] : [[line.course.id, line.course] as const],
-    ),
-    ...(currentOrders?.retainedCourses ?? []).map((course) => [course.id, course] as const),
-    ...liveCourses.map((course) => [course.id, course] as const),
-  ]);
-  return {
-    zoneId,
-    courses: [...courses.values()],
-    held: heldViews(currentOrders, groups),
-    sent: knownEmpty
-      ? []
-      : currentOrders === null
-        ? null
-        : [...currentOrders.ungrouped, ...currentOrders.groups.flatMap((group) => group.rows)],
-  };
-}
+export { draftPlacementContext };
 
 export function wireDraftPlacement(
   store: DraftStore,

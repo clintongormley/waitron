@@ -1,3 +1,4 @@
+import { guestAllergyQuestion } from "@waitron/ui/src/guest-allergy-question.js";
 import type { AllergyPatch, AllergyMoveRead } from "@waitron/module";
 import type { AllergyConfirmDetail, AllergyFieldRefusal } from "./party-allergy-dialog.js";
 import "./party-allergy-dialog.js";
@@ -299,26 +300,19 @@ export class TillLateSendDialog extends LitElement {
   #allergyQuestion(check: SendCheck) {
     return html`<div>
       <h3>${t("allergy.ask")}</h3>
-      <div class="answers">
-        <wt-choice-tile
-          data-allergy-none
-          .label=${t("allergy.no")}
-          .selected=${check.patch?.party?.answer === "none"}
-          @click=${() => {
-            check.patch = { party: { answer: "none", guests: [] }, ticks: [] };
-            this.requestUpdate();
-          }}
-        ></wt-choice-tile>
-        <wt-choice-tile
-          data-allergy-add
-          ?data-sheet-start=${this.allergyStep === "returned"}
-          .label=${t("allergy.add")}
-          .selected=${check.patch?.party?.answer === "allergies"}
-          @click=${() => {
-            this.allergyStep = "editing";
-          }}
-        ></wt-choice-tile>
-      </div>
+      ${guestAllergyQuestion({
+        none: t("allergy.no"),
+        allergies: t("allergy.add"),
+        answer: check.patch?.party?.answer,
+        returned: this.allergyStep === "returned",
+        no: () => {
+          check.patch = { party: { answer: "none", guests: [] }, ticks: [] };
+          this.requestUpdate();
+        },
+        yes: () => {
+          this.allergyStep = "editing";
+        },
+      })}
       ${
         check.patch?.party?.answer === "allergies"
           ? html`<div class="summary">
