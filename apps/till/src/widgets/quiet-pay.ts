@@ -170,7 +170,8 @@ const quietPanelStyles = css`
       grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
     }
 
-    .quiet-pay-footer wt-foot-button-bar:has(.pay-links [data-quiet-pay-manual])::part(footer) {
+    .quiet-pay-footer
+      wt-foot-button-bar:has(.pay-links [data-quiet-pay-manual] + .deferred)::part(footer) {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .quiet-pay-footer wt-foot-button-bar > [slot="message"] {
@@ -451,7 +452,7 @@ export function quietTenderActions(
       ? nothing
       : html`<wt-button
           data-quiet-pay-manual
-          slot=${manual.primary || defer !== undefined ? nothing : "link"}
+          slot=${manual.primary ? nothing : "link"}
           variant=${manual.primary ? "primary" : "ghost"}
           .loading=${busy && manual.primary === true}
           .disabled=${busy || manual.disabled === true}
