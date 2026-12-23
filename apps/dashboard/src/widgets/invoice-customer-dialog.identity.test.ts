@@ -1,6 +1,7 @@
 import { page } from "vitest/browser";
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { es } from "../i18n/strings.js";
 import { setLocale } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
 import type { InvoiceCustomerDialog } from "./invoice-customer-dialog.js";
@@ -187,6 +188,18 @@ it("shows the original recipient and delivery outcome on the matching invoice on
   expect(rows[0]!.textContent).not.toContain("guest@example.org");
   expect(rows[1]!.textContent).toContain("guest@example.org");
   expect(rows[1]!.textContent).toContain("Not delivered");
+
+  setLocale("es-ES");
+  await edit(el, "taxId", "guest@example.org");
+  await press(el);
+  await expect
+    .poll(
+      () =>
+        el
+          .shadowRoot!.querySelector("wt-data-table")
+          ?.shadowRoot?.querySelectorAll("tr[data-row-key]")[1]?.textContent,
+    )
+    .toContain(es["invoice_customer.not_delivered"]);
 });
 
 it.each([390, 1440])(
