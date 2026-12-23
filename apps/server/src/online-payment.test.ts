@@ -1143,6 +1143,14 @@ it.each(["expired", "cancelled", "expired without retry"] as const)(
     const rows = () =>
       venue.db.select().from(payments).where(eq(payments.workingOrderId, workingOrderId));
     const before = await order();
+    lookup.mockResolvedValue({ state: "paid", checkoutId, externalRef });
+    expect(await refresh(paymentRef, "return")).toBe("cancelled");
+    expect((await rows()).find((row) => row.paymentRef === paymentRef)).toMatchObject({
+      state: "failed",
+      checkoutId,
+      externalRef,
+      reconcileRemediatedAt: null,
+    });
     const other = (await rows()).filter((row) => row.paymentRef !== paymentRef);
     expect(await claim({ ...verified, checkoutId: randomUUID() })).toBeUndefined();
     expect(await claim({ ...verified, amount: decimal("25.00") })).toBeUndefined();

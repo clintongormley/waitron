@@ -245,7 +245,17 @@ export async function refreshOnlinePayment(
   );
   const [row] = await deps.db.select().from(payments).where(key);
   if (!row?.billPaymentId) throw new AppError("working_order.not_found", { workingOrderId });
-  if (released(row)) return "cancelled";
+  if (released(row)) {
+    if (action === "return" && row.checkoutId && !row.externalRef && !deps.clockUnconfirmed?.())
+      await checkCheckout(
+        deps,
+        row,
+        async () => provider,
+        deps.clock.now().instant,
+        () => deps.admission.snapshot().state !== "ready",
+      );
+    return "cancelled";
+  }
   if (row.state === "captured") return captureStatus(deps.db, row.billPaymentId);
   if (row.state !== "initiated") return "waiting";
   const now = deps.clock.now().instant;
