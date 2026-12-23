@@ -661,7 +661,7 @@ export interface VenueServiceContribution {
     tx: Transaction,
     departmentId: string,
     at: Date,
-    prepared?: { clock?: BusinessDayClock; zone?: { zoneId: string; counter: boolean } },
+    prepared?: { clock?: BusinessDayClock; zone?: { zoneId: string; counter: boolean } | "all" },
   ): Promise<{
     departmentId: string;
     periodOccurrenceKey: string | null;

@@ -1024,7 +1024,7 @@ export async function routingAt(
         const zone =
           context?.departmentId === departmentId
             ? { zoneId: context.zoneId, counter: context.serviceMode !== "table_tab" }
-            : undefined;
+            : "all";
         const service = await resolveDepartmentService(tx, departmentId, at, { clock, zone });
         lastOrders.set(key, service.lastOrders);
       }

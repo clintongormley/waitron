@@ -283,7 +283,7 @@ export async function resolveDepartmentService(
   return serviceForDay(departmentId, at, clock, moment, day, prepared?.collection, prepared?.zone);
 }
 
-type ServiceZone = { zoneId: string; counter: boolean };
+type ServiceZone = { zoneId: string; counter: boolean } | "all";
 type DepartmentDay = Awaited<ReturnType<typeof departmentDay>>;
 type ServicePeriod = DepartmentDay["periods"][number];
 
@@ -294,8 +294,8 @@ function mainMenuForPeriod(period: MenuChoice, zoneId?: string): string {
 }
 
 export function periodMainMenus(period: MenuChoice, zone?: ServiceZone) {
-  const main = mainMenuForPeriod(period, zone?.zoneId);
-  return zone?.counter
+  const main = mainMenuForPeriod(period, zone === "all" ? undefined : zone?.zoneId);
+  return zone === "all" || zone?.counter
     ? [...new Set([main, period.menuId, ...period.zoneMenus.map((choice) => choice.menuId)])]
     : [main];
 }
@@ -411,7 +411,9 @@ export function serviceForDay(
             startsAt: next.startsAt,
             endsAt: next.endsAt,
           },
-    customerMenuId: period ? mainMenuForPeriod(period, zone?.zoneId) : null,
+    customerMenuId: period
+      ? mainMenuForPeriod(period, zone === "all" ? undefined : zone?.zoneId)
+      : null,
     orderableMenuIds,
     keepOpen: keepOpenSubject(ranges, day, moment, context.dayCutover, context),
     endedMenus: collection

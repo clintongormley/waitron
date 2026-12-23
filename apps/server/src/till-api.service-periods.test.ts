@@ -71,7 +71,7 @@ import { createPrinter } from "@waitron/printing";
 import { createStation } from "./kitchen.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { lateUnsentDishes } from "./working-order-late-send.js";
-import { unsentDishLines } from "./working-order-kitchen-fire.js";
+import { routingOnce, unsentDishLines } from "./working-order-kitchen-fire.js";
 import { attachPrinterToStation } from "./station-printers.js";
 import { decodeTicket } from "./testing/decode-ticket.js";
 import { KITCHEN_LATE_SEND_WORDS } from "./i18n/kitchen-late-send.js";
@@ -2684,10 +2684,110 @@ describe("a dish whose period ended earlier today", () => {
       ).toEqual([expect.objectContaining({ afterPeriod: "Lunch", afterPeriodUnasked: true })]);
     });
 
-    it.each([true, false])(
-      "moves a held Lunch dish without marking it late (from terrace %s)",
-      async (outside) => {
-        at(mondayAt("13:50"));
+    const raiseMovedDish = async (v: Venue, id: string) => {
+      const read = await sendAsTill(v, "GET", `/api/working-orders/${id}`);
+      return sendAsTill(v, "PUT", `/api/working-orders/${id}/lines/1`, {
+        portionLineNos: [],
+        revision: (read.body as { revision: number }).revision,
+        quantity: "2",
+      });
+    };
+    const moveHeld = async (v: Venue, id: string, tableId: string) => {
+      const moved = await sendAsTill(v, "POST", `/api/bills/${id}/move`, {
+        to: { tableId },
+        partyId: null,
+        otherPartyId: null,
+        expectedEdits: [await withTransaction(suite.db, (tx) => readBillEditState(tx, id))],
+        submissionId: randomUUID(),
+        allergy: { party: { answer: "none", guests: [] }, ticks: [] },
+      });
+      expect(moved.status, JSON.stringify(moved.body)).toBe(200);
+      return moved;
+    };
+
+    it("keeps the two areas' Lunch menus separate within one kitchen lookup", async () => {
+      const now = mondayAt("13:20");
+      at(now);
+      const v = await mealVenue();
+      const lunch = await lunchId(v);
+      await withTransaction(suite.db, async (tx) => {
+        const menuId = v.menus["Breakfast menu"];
+        await updateMenuPeriod(tx, lunch, { zoneMenus: [{ zoneId: v.terraceZone, menuId }] });
+        const routing = routingOnce(tx, now);
+        const main = async (id: string) =>
+          (await routing.departmentService(await VENUE_SERVICE.resolveZoneContext(tx, id)))
+            .customerMenuId;
+        expect(await main(v.diningZone)).toBe(v.menus["Midday menu"]);
+        expect(await main(v.terraceZone)).toBe(menuId);
+      });
+    });
+
+    it.each([
+      ["13:50", null, false],
+      ["13:50", "Lunch", true],
+      ["13:50", null, "handoff"],
+      ["14:05", "Lunch", false],
+    ] as const)(
+      "judges a terrace-only dish indoors at %s by its Lunch period (%s, early stop %s)",
+      async (time, latePeriodName, early) => {
+        at(mondayAt("13:20"));
+        const v = await mealVenue();
+        const lunch = await lunchId(v);
+        const { item, table, base } = await withTransaction(suite.db, async (tx) => {
+          const menuId = v.menus["Breakfast menu"];
+          const product = await createProduct(tx, {
+            categoryId: null,
+            name: "Cake",
+            pricingUnit: "each",
+            unitPrice: "5.50",
+          });
+          const item = await addProductToMenu(tx, { menuId, productId: product.id });
+          await publishWorkingMenu(tx, menuId);
+          await updateMenuPeriod(tx, lunch, { zoneMenus: [{ zoneId: v.terraceZone, menuId }] });
+          const zoneId = v.diningZone;
+          await configureZone(tx, { zoneId, departmentId: v.restaurant, orderStart: "table" });
+          const { id: stationId } = await createStation(tx, { name: "Kitchen" });
+          const base =
+            early === "handoff" ? (await createStation(tx, { name: "Bar" })).id : stationId;
+          await setRoutingCell(
+            tx,
+            { row: { kind: "all" }, zoneId },
+            { kind: "station", stationId: base },
+            [{ periodId: lunch, target: { kind: "station", stationId } }],
+          );
+          if (early)
+            await updateMenuPeriod(tx, lunch, {
+              lastOrders: [{ kind: "station", stationId, minutes: -30 }],
+            });
+          return { item, base, table: await createTable(tx, { label: "Inside", zoneId }) };
+        });
+        const held = await park(v, v.terraceZone, item.id);
+        expect(held.status, JSON.stringify(held.body)).toBe(200);
+        at(mondayAt(time));
+        await moveHeld(v, held.id, table.id);
+        const [line] = await withTransaction(suite.db, (tx) => linesOf(tx, held.id));
+        expect(await stationOf(line!.id)).toMatchObject({ stationId: base });
+        expect(await marksOf(held.id)).toEqual([
+          { unitPriceGross: 550, latePeriodName, lateConfirmedBy: null },
+        ]);
+        if (!early && latePeriodName === null)
+          expect(await raiseMovedDish(v, held.id)).toMatchObject({
+            status: 400,
+            body: { error: { code: "service_zone.offer_not_allowed" } },
+          });
+      },
+    );
+
+    it.each([
+      [true, false],
+      [false, false],
+      [true, true],
+      [false, true],
+      [true, "cutoff"],
+    ] as const)(
+      "moves a held Lunch dish without marking it late (from terrace %s, increase %s)",
+      async (outside, increase) => {
+        at(mondayAt(increase === "cutoff" ? "13:20" : "13:50"));
         const v = await mealVenue();
         const lunch = await lunchId(v);
         const zoneId = outside ? v.diningZone : v.terraceZone;
@@ -2697,6 +2797,10 @@ describe("a dish whose period ended earlier today", () => {
           });
           await configureZone(tx, { zoneId, departmentId: v.restaurant, orderStart: "table" });
           const { id: stationId } = await createStation(tx, { name: "Kitchen" });
+          if (increase === "cutoff")
+            await updateMenuPeriod(tx, lunch, {
+              lastOrders: [{ kind: "station", stationId, minutes: -30 }],
+            });
           for (const zoneId of [v.terraceZone, v.diningZone])
             await setRoutingCell(
               tx,
@@ -2711,19 +2815,28 @@ describe("a dish whose period ended earlier today", () => {
           outside ? v.toast.breakfast : v.toast.midday,
         );
         expect(held.status, JSON.stringify(held.body)).toBe(200);
-        const moved = await sendAsTill(v, "POST", `/api/bills/${held.id}/move`, {
-          to: { tableId: table.id },
-          partyId: null,
-          otherPartyId: null,
-          expectedEdits: [await withTransaction(suite.db, (tx) => readBillEditState(tx, held.id))],
-          submissionId: randomUUID(),
-          allergy: { party: { answer: "none", guests: [] }, ticks: [] },
-        });
-        expect(moved.status, JSON.stringify(moved.body)).toBe(200);
+        const moved = await moveHeld(v, held.id, table.id);
         expect((await sentState(held.id)).lines).toEqual([{ sentAt: expect.any(String) }]);
         expect(await marksOf(held.id)).toEqual([
           { unitPriceGross: outside ? 250 : 400, latePeriodName: null, lateConfirmedBy: null },
         ]);
+        if (increase) {
+          at(mondayAt("13:50"));
+          const raised = await raiseMovedDish(v, held.id);
+          if (increase === "cutoff") {
+            expect(raised).toMatchObject({
+              status: 409,
+              body: { error: { code: "menu_period.last_orders" } },
+            });
+            expect(await marksOf(held.id)).toHaveLength(1);
+            return;
+          }
+          expect(raised.status, JSON.stringify(raised.body)).toBe(200);
+          expect((await marksOf(held.id)).map((line) => line.unitPriceGross).sort()).toEqual([
+            250, 400,
+          ]);
+          return;
+        }
         const { partyId } = moved.body as { partyId: string };
         const revision = async () =>
           (

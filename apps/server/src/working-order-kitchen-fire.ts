@@ -186,7 +186,7 @@ export async function makersByLine(
       byDepartment.set(offerDepartmentId, group);
     }
     for (const [departmentId, dishes] of byDepartment) {
-      const service = await resolver.lastOrdersFor(departmentId, zoneId);
+      const service = await resolver.lastOrdersFor(departmentId);
       for (const [id, decision] of await lastOrderDishes(
         service,
         zoneId,

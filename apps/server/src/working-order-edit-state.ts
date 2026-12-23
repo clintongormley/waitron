@@ -161,6 +161,7 @@ export interface EditableLine {
 export interface EditableParent extends EditableLine {
   menuItemId: string | undefined;
   offerDepartmentId?: string;
+  offerMenuId?: string;
   children: EditableLine[];
 }
 export interface EditableOrder {
@@ -483,6 +484,7 @@ export async function readEditableOrder(tx: Transaction, orderId: string): Promi
       ...line,
       menuItemId: contextByLine.get(line.id)?.menuItemId,
       offerDepartmentId: contextByLine.get(line.id)?.departmentId,
+      offerMenuId: contextByLine.get(line.id)?.menuId,
       children: lines.filter((child) => child.parentLineId === line.id),
     }));
   const partyId = await partyOfOrder(tx, orderId);
