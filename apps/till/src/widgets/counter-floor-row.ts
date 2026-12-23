@@ -1,9 +1,9 @@
 import { css, html, nothing, type TemplateResult } from "lit";
-import { formatDayLength, formatMoney } from "@waitron/shared";
+import { formatDayLength, formatMoney, formatRecentMinute } from "@waitron/shared";
 import { counterPreparationAlert } from "../state/counter-ready.js";
 import { latenessJob } from "../state/floor-look.js";
 import type { CounterPreparationTiming, CounterWaitingOrder } from "../api/orders-api.js";
-import { clockDateTime, clockTime, currentLocale, t } from "../i18n/t.js";
+import { clockTime, currentLocale, t } from "../i18n/t.js";
 import type { OrderPreviewItem } from "../api/orders-api.js";
 import { dishQuantityText } from "./dish-format.js";
 import { orderNumber } from "./order-number.js";
@@ -82,7 +82,10 @@ export function counterFloorRow(order: RowOrder, now: number, options: CounterFl
     alert === undefined || elapsed === undefined
       ? undefined
       : lateStart && new Date(elapsed).toDateString() !== new Date(now).toDateString()
-        ? { text: t("signal.wait_overdue"), time: clockDateTime(elapsed) }
+        ? {
+            text: `${t("signal.wait_overdue")} ·`,
+            time: formatRecentMinute(elapsed, currentLocale(), { now: new Date(now) }),
+          }
         : latenessJob(alert, elapsed, now);
   const unpaidText = unpaid ? t("counter.floor_not_paid") : null;
   const notSent = !!options.unsent;

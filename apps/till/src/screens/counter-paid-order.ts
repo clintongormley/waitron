@@ -25,7 +25,7 @@ import type { TillCounterScreen } from "./till-counter-screen.js";
 
 export class CounterPaidOrder {
   order: CounterWaitingOrder | undefined;
-  #starting = false;
+  #starting: symbol | undefined;
   #confirming: string[] | undefined;
   #saleId: string | undefined;
   #tab: TabLines | undefined;
@@ -120,7 +120,7 @@ export class CounterPaidOrder {
     this.#read?.abort();
     this.#read = undefined;
     this.order = undefined;
-    this.#starting = false;
+    this.#starting = undefined;
     this.#confirming = undefined;
     this.#tab = undefined;
     this.#saleId = undefined;
@@ -147,12 +147,11 @@ export class CounterPaidOrder {
       host.dispatchEvent(new CustomEvent(type, { bubbles: true, composed: true, detail: { id } }));
     const start = () => {
       if (this.#starting) return;
-      this.#starting = true;
+      const attempt = (this.#starting = Symbol());
       host.requestUpdate();
-      const visit = this.#read;
       const done = (ok: boolean) => {
-        if (visit !== this.#read) return;
-        this.#starting = false;
+        if (attempt !== this.#starting) return;
+        this.#starting = undefined;
         if (ok) this.back();
         else host.requestUpdate();
       };
@@ -171,7 +170,7 @@ export class CounterPaidOrder {
         ? billActionRow("counter.start_now", start, {
             action: "start-now",
             direct: true,
-            disabled: this.#starting || host.ordersUnreachable,
+            disabled: this.#starting !== undefined || host.ordersUnreachable,
           })
         : nothing,
       saleId

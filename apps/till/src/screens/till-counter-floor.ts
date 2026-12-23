@@ -61,6 +61,7 @@ class TillCounterSections extends LitElement {
           align-content: stretch;
         }
         section[aria-labelledby="ready"],
+        section[aria-labelledby="preparing"]:has(+ section[aria-labelledby="parked"]),
         section[aria-labelledby="parked"] {
           grid-row: span 2;
         }

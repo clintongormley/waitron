@@ -6,7 +6,7 @@ import { heldTable } from "../../test/bill-pay-app.js";
 import type { CounterWaitingOrder, HeldOrderSummary } from "../api/orders-api.js";
 import { galicianKitchen } from "../i18n/strings/kitchen.js";
 import { catalanOrderEntry } from "../i18n/strings/order.js";
-import { clockDateTime, clockTime, currentLocale, setLocale } from "../i18n/t.js";
+import { clockTime, currentLocale, setLocale } from "../i18n/t.js";
 import { counterZoneSummaries } from "../state/counter-zone-summaries.js";
 import type { TillCounterWaiting } from "../widgets/counter-waiting.js";
 import { moveTitle, type TillHeldOrders } from "../widgets/held-orders.js";
@@ -578,7 +578,7 @@ it("lists paid collections by wanted time only at their counter until release", 
   await waitingRow.updateComplete;
   expect
     .soft(row("first").querySelector(".elapsed")?.textContent)
-    .toContain(clockDateTime(Date.parse(collection.prepareAt)));
+    .toContain(`Late · Yesterday ${clockTime(Date.parse(collection.prepareAt))}`);
   const dishes = row("first").querySelector<HTMLElement>(".dishes")!;
   expect(dishes.scrollWidth).toBeLessThanOrEqual(dishes.clientWidth);
   const released = { ...collection, releasedAt: "2030-07-01T10:20:09.000Z" };
@@ -633,6 +633,13 @@ it.each([820, 1280])(
     expect(dishes.querySelector("span")!.getBoundingClientRect().right).toBeLessThanOrEqual(
       dishes.getBoundingClientRect().right,
     );
+    el.style.height = "800px";
+    el.waiting = [waiting[0]!, ready, { ...ready, id: "another" }];
+    await el.updateComplete;
+    const groups = el.shadowRoot!.querySelector("till-counter-sections")!;
+    await groups.updateComplete;
+    const preparing = groups.shadowRoot!.querySelector("#preparing")!.parentElement!;
+    expect(preparing.getBoundingClientRect().bottom).toBe(groups.getBoundingClientRect().bottom);
   },
 );
 

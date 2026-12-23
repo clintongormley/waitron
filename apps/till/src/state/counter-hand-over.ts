@@ -1,4 +1,4 @@
-import { counterError, HAND_OVER_REFUSALS } from "./refusal-errors.js";
+import { counterError, HAND_OVER_REFUSALS, profileZoneRefusal } from "./refusal-errors.js";
 import type { TillApi } from "../api/client.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { CounterError } from "./counter-error.js";
@@ -74,7 +74,7 @@ export class CounterHandOver {
       await this.actions.api().startCollectionNow(id, { signal: limit.signal });
     } catch (error) {
       if (session === this.actions.session())
-        this.actions.setError(counterError(error, "sale.error"));
+        this.actions.setError(profileZoneRefusal(error) ?? counterError(error, "sale.error"));
       return false;
     } finally {
       limit.done();

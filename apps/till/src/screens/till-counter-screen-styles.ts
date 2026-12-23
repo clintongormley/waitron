@@ -46,7 +46,7 @@ export const counterScreenStyles = [
       padding-inline-start: 0;
     }
     .collection-summary {
-      --wt-menu-row-padding-end: var(--wt-space-2);
+      --wt-menu-row-padding-end: var(--till-counter-bar-end);
     }
     .collection-summary::part(label) {
       font-weight: var(--wt-font-weight-bold);
@@ -244,16 +244,16 @@ export const counterScreenStyles = [
     }
     /* The Counter starts its rows' quantity where the table screen starts a sent row's, and ends
        its ⋮ where the table screen ends its bill's. */
-    :is(till-basket, .sent-list) {
+    :is(till-basket, .sent-list, .collection-summary) {
       --till-counter-row-start: ${WIDE_SENT_QUANTITY_START};
       --till-counter-bar-end: ${WIDE_ORDER_INLINE};
     }
-    :host(:not([wide])) :is(till-basket, .sent-list) {
+    :host(:not([wide])) :is(till-basket, .sent-list, .collection-summary) {
       --till-counter-row-start: ${SENT_QUANTITY_START};
       --till-counter-bar-end: ${ORDER_END};
     }
     @media ${unsafeCSS(PHONE_WIDTH)} {
-      :host(:not([wide])) :is(till-basket, .sent-list) {
+      :host(:not([wide])) :is(till-basket, .sent-list, .collection-summary) {
         --till-counter-row-start: ${PHONE_SENT_QUANTITY_START};
         --till-counter-bar-end: ${PHONE_ORDER_END};
       }

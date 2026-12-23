@@ -6,7 +6,13 @@ import { userEvent } from "vitest/browser";
 import type { TillBasket } from "./widgets/basket.js";
 import type { TillModifierPicker } from "./widgets/modifier-picker.js";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
-import { cleanupWidgets, mountWidget, startCounterBasket } from "./widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  pageAt,
+  resetPage,
+  startCounterBasket,
+} from "./widgets/test-helpers.js";
 import type { TillApp } from "./till-app.js";
 import "./till-app.js";
 import { clockTime, setLocale, t } from "./i18n/t.js";
@@ -1065,6 +1071,7 @@ it("offers Start now until the kitchen has received every scheduled dish", async
   const pending = held<void>();
   const startCollectionNow = vi
     .fn()
+    .mockRejectedValueOnce({ code: "service_zone.not_allowed" })
     .mockRejectedValueOnce({ code: "station.no_default", dishes: "Soup" })
     .mockReturnValue(pending.promise);
   const el = await signedIn({ ...server, startCollectionNow });
@@ -1076,9 +1083,18 @@ it("offers Start now until the kitchen has received every scheduled dish", async
     action: false,
   });
   const right = (node: Element) => node.getBoundingClientRect().right;
-  expect
-    .soft(right(root.querySelector(".collection-summary")!.shadowRoot!.querySelector(".trailing")!))
-    .toBeCloseTo(right(root.querySelector(".row-price")!), 0);
+  try {
+    for (const width of [390, 820, 1280]) {
+      await pageAt(width, 844);
+      expect
+        .soft(
+          right(root.querySelector(".collection-summary")!.shadowRoot!.querySelector(".trailing")!),
+        )
+        .toBeCloseTo(right(root.querySelector(".row-price")!), 0);
+    }
+  } finally {
+    await resetPage();
+  }
   const start = () => root.querySelector<HTMLButtonElement>('[data-action="start-now"]');
   expect.soft(start()?.querySelector('wt-icon[name="menu-fire"]')).toBeTruthy();
   expect(start()?.querySelector("wt-menu-row")?.label).toBe("Start now");
@@ -1088,6 +1104,11 @@ it("offers Start now until the kitchen has received every scheduled dish", async
   await flush(el);
   expect(startCollectionNow).toHaveBeenCalledWith(paid.id, { signal: expect.any(AbortSignal) });
 
+  expect
+    .soft(alert(el)?.textContent)
+    .toContain("This device's profile does not work in that area.");
+  start()!.click();
+  await flush(el);
   expect.soft(alert(el)?.textContent).toContain("No prep station can make Soup.");
   const released = { ...paid, collection: { ...collection, releasedAt: collection.prepareAt } };
   listNow(el, [{ ...released, canHandOver: false, unsentLineIds: ["line-1"] }]);
@@ -1097,7 +1118,7 @@ it("offers Start now until the kitchen has received every scheduled dish", async
   await flush(el);
   expect.soft(start()?.disabled).toBe(true);
   start()!.click();
-  expect.soft(startCollectionNow).toHaveBeenCalledTimes(2);
+  expect.soft(startCollectionNow).toHaveBeenCalledTimes(3);
   server.waiting = [released];
   pending.answer();
   await flush(el);
@@ -1148,4 +1169,29 @@ it("asks about only the dishes that missed the kitchen before handing over a col
     signal: expect.any(AbortSignal),
     confirmedUnsent: ["soup"],
   });
+});
+
+it("returns to the list when Start now finishes during a retry of the dishes", async () => {
+  const at = "2030-07-01T10:30:00.000Z";
+  const server = waitingServer([
+    { ...paid, collection: { wantedAt: at, prepareAt: at, releasedAt: null }, canHandOver: false },
+  ]);
+  const pending = held<void>();
+  const el = await signedIn({
+    ...server,
+    getTabLines: vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError())
+      .mockResolvedValue({ settled: true, lines: [] }),
+    startCollectionNow: () => pending.promise,
+  });
+  const root = counter(el).shadowRoot!;
+  root.querySelector<HTMLElement>('[data-action="start-now"]')!.click();
+  await flush(el);
+  root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+  await flush(el);
+  expect(root.querySelector("[data-first-read-failed]")).toBeNull();
+  pending.answer();
+  await flush(el);
+  expect(root.querySelector("till-counter-floor")).toBeTruthy();
 });
