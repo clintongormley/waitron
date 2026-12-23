@@ -2504,6 +2504,23 @@ async function importedVenue(
     id: (name: string) => ids[name]!.id,
     connect: () => post("complete", { requestId, organisationId, legalBusinessId }),
     check: () => post("check", {}),
+    ending: async () => {
+      const reply = await app.request("/management-api/cloud/status", {
+        headers: { cookie: manager.cookie },
+      });
+      expect(reply.status).toBe(200);
+      return (await reply.json()).endingMenus;
+    },
+    readdress: (name: string, onlineAddress: string | null) =>
+      act((tx) => tx.update(menus).set({ onlineAddress }).where(eq(menus.id, ids[name]!.id))),
+    switchOn: (name: string, address: string) =>
+      act(async (tx) =>
+        saveCustomerMenuOnlineSettings(tx, ids[name]!.id, {
+          ...(await readCustomerMenuOnlineSettings(tx, ids[name]!.id)),
+          enabled: true,
+          address,
+        }),
+      ),
     price: (name: string, grossPrice: string | null) =>
       act((tx) => updateMenuItem(tx, ids[name]!.id, ids[name]!.itemId, { grossPrice })),
     publish: (name: string) =>
@@ -2682,4 +2699,64 @@ it("names a menu only scheduled after a lost reply, and leaves its schedule alon
   });
   expect(await venue.published()).toEqual([venue.id("Lunch")]);
   expect(await venue.guests()).toEqual({});
+});
+
+it("names a menu whose address changed, and its printed address opens nothing", async () => {
+  const venue = await importedVenue({ Lunch: {} });
+  await venue.readdress("Lunch", "midday");
+  expect(await venue.ending()).toEqual([{ menu: "Lunch", address: "lunch" }]);
+  expect((await venue.connect()).status).toBe(200);
+  expect(await venue.guests()).toEqual({});
+});
+
+it("names it when Connect also stops for an unpublished menu", async () => {
+  const venue = await importedVenue({ Lunch: {} });
+  await venue.readdress("Lunch", "midday");
+  await venue.price("Lunch", "7.25");
+  expect((await venue.connect()).status).toBe(409);
+  expect(await venue.ending()).toEqual([{ menu: "Lunch", address: "lunch" }]);
+});
+
+it("names a deleted menu, and a menu whose address was cleared", async () => {
+  const venue = await importedVenue({ Lunch: {}, Dinner: {}, Supper: {} });
+  await venue.act((tx) => deleteMenu(tx, venue.id("Dinner"), venue.manager.id));
+  await venue.readdress("Supper", null);
+  expect(await venue.ending()).toEqual([
+    { menu: "Dinner", address: "dinner" },
+    { menu: "Supper", address: "supper" },
+  ]);
+  expect((await venue.connect()).status).toBe(200);
+  expect(await venue.guests()).toEqual({ lunch: "5.00" });
+});
+
+it("names both menus when their addresses are swapped and not switched on", async () => {
+  const venue = await importedVenue({ Lunch: {}, Dinner: {} });
+  await venue.moveAddress("Lunch", "Dinner");
+  await venue.readdress("Lunch", "dinner");
+  expect(await venue.ending()).toEqual([
+    { menu: "Lunch", address: "lunch" },
+    { menu: "Dinner", address: "dinner" },
+  ]);
+  expect((await venue.connect()).status).toBe(200);
+  expect(await venue.guests()).toEqual({});
+});
+
+it("names nothing when the old address will still open a menu", async () => {
+  const venue = await importedVenue({
+    Lunch: {},
+    Dinner: {},
+    Supper: {},
+    Drinks: { online: false },
+  });
+  await venue.price("Dinner", "9.00");
+  await venue.publish("Lunch");
+  await venue.publish("Dinner");
+  await venue.readdress("Lunch", null);
+  await venue.switchOn("Dinner", "lunch");
+  await venue.switchOn("Lunch", "dinner");
+  await venue.readdress("Drinks", "bar");
+  expect(await venue.ending()).toEqual([]);
+  expect((await venue.connect()).status).toBe(200);
+  expect(await venue.guests()).toEqual({ lunch: "9.00", dinner: "5.00", supper: "5.00" });
+  expect(await venue.ending()).toBeUndefined();
 });

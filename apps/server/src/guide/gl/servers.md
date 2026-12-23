@@ -209,7 +209,7 @@ Inicia a proba gratuíta do local en **Facturación** para abrir o enderezo que 
 
 Para activar o acceso remoto, pídeche a [confirmación de identidade compartida](staff.md#account-access). Podes desactivalo sen volver confirmar a identidade.
 
-Se **Servizos na nube** di que unha carta importada está sen publicar, escolle **Revisa e publica**, despois **Publica agora**, e volve conectar. Se hai unha versión programada, cancélaa antes en **Versións programadas**. Despois do paso a vendas reais, o enderezo impreso da carta abre a versión que publicaches. Se eliminaches unha carta importada que estaba en liña, ou cambiaches o seu enderezo, **Servizos na nube** noméaa despois do paso. Para volver usar o seu enderezo impreso, escríbeo en **Carta para a clientela** dunha carta publicada, activa **En liña** e garda. Se se perde a resposta ao paso, escolle **Comproba a conexión**.
+Se **Servizos na nube** di que unha carta importada está sen publicar, escolle **Revisa e publica**, despois **Publica agora**, e volve conectar. Se hai unha versión programada, cancélaa antes en **Versións programadas**. Despois do paso a vendas reais, o enderezo impreso da carta abre a versión que publicaches. Se as ligazóns e os códigos QR impresos dunha carta importada van deixar de funcionar porque a eliminaches ou cambiaches o seu enderezo, **Servizos na nube** avísate antes de conectar, e nomea a carta despois do paso. Para volver usar o seu enderezo impreso, escríbeo en **Carta para a clientela** dunha carta publicada, activa **En liña** e garda. Se se perde a resposta ao paso, escolle **Comproba a conexión**.
 
 Despois de restaurar unha copia, [conecta o servidor con Cloud](backup-recovery.md#after-recovery), aínda que a copia se fixese co local conectado.
 
