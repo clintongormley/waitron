@@ -1597,6 +1597,13 @@ export const ALERT_WORDS: Readonly<
         "ca-ES-valencia": "es va cobrar tard i SumUp ha rebutjat la devolució.",
         "gl-ES": "cobrouse tarde e SumUp rexeitou a devolución.",
       },
+      overdue: {
+        en: "has waited an hour for refund confirmation. Check SumUp.",
+        es: "lleva una hora sin confirmación de la devolución. Consulta SumUp.",
+        "ca-ES": "fa una hora que espera la confirmació de la devolució. Consulta SumUp.",
+        "ca-ES-valencia": "fa una hora que espera la confirmació de la devolució. Consulta SumUp.",
+        "gl-ES": "leva unha hora sen confirmación da devolución. Consulta SumUp.",
+      },
       unconfirmed: {
         en: "was charged late and the box keeps checking whether SumUp refunded the money.",
         es: "se cobró tarde y el servidor sigue comprobando si SumUp ha devuelto el dinero.",

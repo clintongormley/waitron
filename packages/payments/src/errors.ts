@@ -23,7 +23,7 @@ declare module "@waitron/shared" {
     "payment.online_attention": {
       payments: ({ workingOrderId: string; orderNumber: number } & (
         | { outcome: "received"; paymentRef?: never }
-        | { outcome: "confirmed" | "refused" | "unconfirmed"; paymentRef: string }
+        | { outcome: "confirmed" | "refused" | "unconfirmed" | "overdue"; paymentRef: string }
       ))[];
     };
     "payment.capture_mismatch": {

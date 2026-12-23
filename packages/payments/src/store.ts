@@ -1121,7 +1121,7 @@ export async function claimAbandonedCapture(
       externalRef: params.externalRef,
       settledAt: params.settledAt.toISOString(),
       reconcileRemediatedAt: params.at.toISOString(),
-      updatedAt: nowIso(),
+      updatedAt: params.checkoutId ? params.at.toISOString() : nowIso(),
     })
     .where(
       claimableAbandonedCapture(

@@ -2333,12 +2333,14 @@ it("tells managers which late refunds went through and which the box is still ch
         { orderNumber: 12, outcome: "confirmed" },
         { orderNumber: 13, outcome: "refused" },
         { orderNumber: 14, outcome: "unconfirmed" },
+        { orderNumber: 15, outcome: "overdue" },
       ],
     },
     "en",
   );
   expect(message).toContain("Order 12 was charged late and the money was refunded.");
   expect(message).toContain("Order 13 was charged late and SumUp refused the refund.");
+  expect(message).toContain("Order 15 has waited an hour for refund confirmation. Check SumUp.");
   expect(message).toContain(
     "Order 14 was charged late and the box keeps checking whether SumUp refunded the money.",
   );

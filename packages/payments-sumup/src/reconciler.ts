@@ -125,6 +125,7 @@ export class SumUpReconciler implements PaymentReconciler {
           workingOrderId: payments.workingOrderId,
           orderNumber: workingOrders.orderNumber,
           claimed: payments.reconcileRemediatedAt,
+          lastTry: payments.updatedAt,
         })
         .from(payments)
         .innerJoin(workingOrders, eq(workingOrders.id, payments.workingOrderId))
@@ -151,6 +152,8 @@ export class SumUpReconciler implements PaymentReconciler {
       if (!online.has(row.paymentRef) && row.outcome === "unconfirmed" && row.externalRef !== null)
         await confirm(row.paymentRef, row.externalRef, row.amount);
     let retryOrphans = false;
+    const retryMs = 600_000;
+    let retryAt = Infinity;
     for (const row of released) {
       if (!client.hosted || signal?.aborted || (await paused())) {
         retryOrphans = true;
@@ -160,7 +163,7 @@ export class SumUpReconciler implements PaymentReconciler {
       if (!checkoutId) continue;
       const amount = centsToDecimal(row.amount);
       const key = { provider: this.provider, paymentRef, amount };
-      const issue = (tx: Transaction, outcome: "confirmed" | "unconfirmed" | "refused") =>
+      const issue = (tx: Transaction, outcome: "confirmed" | "overdue" | "refused") =>
         recordOnlineIssue(
           tx,
           this.deps.heldAlerts,
@@ -189,6 +192,16 @@ export class SumUpReconciler implements PaymentReconciler {
       }
       if (!ref) continue;
       const externalRef = ref;
+      const refused = marked.some((m) => m.paymentRef === paymentRef && m.hasFailedRefund);
+      const due = row.claimed ? Date.parse(row.lastTry) + retryMs : now.getTime();
+      if (!refused) {
+        retryAt = Math.min(retryAt, due > now.getTime() ? due : now.getTime() + retryMs);
+        if (row.claimed && now.getTime() - Date.parse(row.claimed) >= 3_600_000)
+          await withTransaction(this.deps.db, async (tx) => {
+            if ((await listAbandonedRefundOutcomes(tx, this.provider, paymentRef, true)).length)
+              await issue(tx, "overdue");
+          });
+      }
       const proof = await evidence(paymentRef, externalRef, amount, true);
       if (!proof || (await paused())) continue;
       const returned =
@@ -213,14 +226,39 @@ export class SumUpReconciler implements PaymentReconciler {
         await confirm(paymentRef, externalRef, amount, proof, (tx) => issue(tx, "confirmed"));
         continue;
       }
-      // A restart cannot distinguish a lost reply from a crash just before the send.
-      if (row.claimed) continue;
+      if (row.claimed) {
+        if (refused || due > now.getTime() || proof.transaction.refundEvents!.length) continue;
+        const won = await withTransaction(this.deps.db, async (tx) => {
+          if (!(await admit(tx)) || signal?.aborted) return false;
+          const changed = await tx
+            .update(payments)
+            .set({ updatedAt: now.toISOString() })
+            .where(
+              and(
+                eq(payments.provider, this.provider),
+                eq(payments.paymentRef, paymentRef),
+                eq(payments.state, "captured"),
+                eq(payments.reconcileRemediatedAt, row.claimed!),
+                eq(payments.updatedAt, row.lastTry),
+                isNull(payments.saleId),
+              ),
+            )
+            .returning({ id: payments.id });
+          return changed.length === 1;
+        });
+        if (!won) continue;
+      }
       const answer = await client
         .sendRefund({ transactionId: externalRef, amount })
         .catch(() => null);
       if (answer && DOCUMENTED_REFUND_REFUSALS.has(answer.httpStatus)) {
         await withTransaction(this.deps.db, async (tx) => {
           if (!(await admit(tx)) || (await getPaymentByRef(tx, key))?.state !== "captured") return;
+          if (answer.zeroRefundable) {
+            await recordRefund(tx, { ...key, at: now });
+            await issue(tx, "confirmed");
+            return;
+          }
           await recordFailedRefund(tx, key);
           await issue(tx, "refused");
         });
@@ -485,11 +523,13 @@ export class SumUpReconciler implements PaymentReconciler {
       unlinkedCharges:
         unreadableUnlinked +
         result.missingLocal.filter((row) => row.workingOrderId === null).length,
-      ...(source.retryRefunds ||
-      retryOrphans ||
-      candidates.some((row) => row.state === "attempting")
-        ? { resweepAfter: new Date(now.getTime() + 86_400_000) }
-        : {}),
+      ...(Number.isFinite(retryAt)
+        ? { resweepAfter: new Date(retryAt) }
+        : source.retryRefunds ||
+            retryOrphans ||
+            candidates.some((row) => row.state === "attempting")
+          ? { resweepAfter: new Date(now.getTime() + 86_400_000) }
+          : {}),
     };
   }
 }
