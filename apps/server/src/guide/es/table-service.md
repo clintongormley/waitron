@@ -241,8 +241,8 @@ También puedes abrirlo en **Buscar cuenta o ticket**. En el ticket, elige **Pas
 Introduce los datos del cliente, elige cómo
 enviarla en **Enviar la factura** y vuelve a elegir **Pasar a factura completa**. Waitron emite un
 abono del ticket y, después, la factura completa en su lugar, y abre la factura completa. Si alguno de
-los dos no se puede imprimir ni enviar por correo, aparece en **Avisos** del panel. Si no se puede
-ninguno, imprime o envía por correo la factura completa más tarde desde **Buscar cuenta o ticket**, y el
+los dos no se puede imprimir ni enviar por correo, aparece en **Avisos** del panel. Si Waitron no
+mandó ninguno a una impresora ni por correo, imprime o envía por correo la factura completa más tarde desde **Buscar cuenta o ticket**, y el
 abono sale con ella. Una
 devolución posterior va en la factura completa.
 

@@ -229,7 +229,8 @@ També el pots obrir a **Cerca un compte o tiquet**. Al tiquet, tria **Passa a f
 Introdueix les dades del client, tria com
 enviar-la a **Envia la factura** i torna a triar **Passa a factura completa**. Waitron emet
 un abonament del tiquet i emet i obre la factura completa que el substitueix. Si algun dels dos no es pot
-imprimir ni enviar per correu, surt a **Avisos** al tauler. Si no se’n pot enviar cap, imprimeix o envia per
+imprimir ni enviar per correu, surt a **Avisos** al tauler. Si Waitron no n’ha enviat cap ni a una
+impressora ni per correu, imprimeix o envia per
 correu la factura completa més tard des de **Cerca un compte o tiquet**, i l’abonament s’envia amb la factura. Si fas una devolució
 després, queda registrada a la factura completa.
 

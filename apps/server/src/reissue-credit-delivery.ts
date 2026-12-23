@@ -73,7 +73,7 @@ export async function emailOwedCredit(
 }
 
 /** Prints the original of the credit owed with full invoice `invoiceSaleId`, whose original prints,
- * on receipt printer `printer`; with none, the credit stays listed as not delivered. */
+ * on receipt printer `printer`; with none, does nothing. */
 export async function printOwedCredit(
   tx: Transaction,
   deps: { backend: FiscalBackend; cfg: TradingContext },

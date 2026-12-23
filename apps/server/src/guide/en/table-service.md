@@ -231,8 +231,8 @@ You can also open the receipt in **Find a bill or receipt**. On the receipt, cho
 Enter the customer's details, choose how
 to send it under **Send the invoice**, and choose **Make it a full invoice** again. Waitron issues
 a credit for the receipt, then the full invoice in its place, and opens the full invoice. If either
-cannot be printed or emailed, **Alerts** on the dashboard lists it. If neither can, print or email the full
-invoice later from **Find a bill or receipt**, and the credit goes with it. A refund
+cannot be printed or emailed, **Alerts** on the dashboard lists it. If neither was sent
+to a printer or by email, print or email the full invoice later from **Find a bill or receipt**, and the credit goes with it. A refund
 made afterwards goes on the full invoice.
 
 To change the customer on a full invoice, open it in **Find a bill or receipt** and choose **Change
