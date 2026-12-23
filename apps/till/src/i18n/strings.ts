@@ -3060,7 +3060,7 @@ export const en = {
   "late_send.stations_agreed_save": "Stations agreed — save",
   "late_send.stations_agreed_send": "Stations agreed — send",
   "basket_refresh.period_ended": "{name}: no longer on sale",
-  "menu.unpublished": "No menu has been published yet.",
+  "menu.unpublished": "No menu is published.",
   "menu.no_zone_menu": "No menu for this zone.",
   "menu.hours": "Opening hours",
   "menu.manage": "Menus",

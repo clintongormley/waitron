@@ -761,7 +761,7 @@ describe("period service at the counter", () => {
       await signIn(el, "p1", [permission], enrolled);
       const reason = counter(el).shadowRoot!.querySelector(".menu-reason")!;
       expect(reason.querySelector("p")?.textContent).toBe(
-        published ? "Restaurant: closed." : "No menu has been published yet.",
+        published ? "Restaurant: closed." : "No menu is published.",
       );
       const link = reason.querySelector("wt-button")?.shadowRoot?.querySelector("a");
       if (path) {
@@ -781,13 +781,14 @@ describe("period service at the counter", () => {
       listDefaultZoneOffers: vi.fn(async () => read(false)),
       listZoneOffers: vi.fn(async () => read(false)),
     });
-    await signIn(el);
+    await signIn(el, "p1", ["venue.configure", "menu.manage"], true);
     const reason = () => counter(el).shadowRoot!.querySelector(".empty-read-message")?.textContent;
-    expect(reason()).toBe("No menu has been published yet.");
+    expect(reason()).toBe("No menu is published.");
     api.listZoneOffers.mockResolvedValue(read(true));
     api.menuState.mockResolvedValue({ ...state([]), service: read(true).service });
     await poll(el);
     expect(reason()).toBe("No menu for this zone.");
+    expect(counter(el).shadowRoot!.querySelector(".menu-reason wt-button")).toBeNull();
   });
 
   it("names the newly selected counter department when it is closed", async () => {
@@ -891,6 +892,7 @@ describe("period service at the counter", () => {
   });
 
   it("closes and reopens at a poll without losing the pending basket", async () => {
+    await resizeTestWindow(390);
     const { el } = await mountApp();
     await signIn(el);
     add(el, BREAKFAST);
@@ -917,6 +919,7 @@ describe("period service at the counter", () => {
     await poll(el);
     expect(counter(el).service?.open).toBe(false);
     expect(counter(el).store.lineCount).toBe(1);
+    expect(counter(el).shadowRoot!.querySelector("[data-draft-pane] .menu-reason")).toBeNull();
     expect(selected(el)).toBe("breakfast");
     api.listZoneOffers.mockResolvedValue(BAR_OFFERS);
     api.menuState.mockResolvedValue(state([BREAKFAST, LUNCH], "breakfast"));
@@ -1327,6 +1330,7 @@ describe("an open table's order", () => {
   async function openRememberedTable(
     current: () => ZoneOffers,
     overrides: Record<string, unknown> = {},
+    editor = false,
   ) {
     const { el } = await mountApp({
       listZoneOffers: vi.fn(async (id: string) => (id === "zone-comedor" ? current() : BAR_OFFERS)),
@@ -1356,7 +1360,8 @@ describe("an open table's order", () => {
       ),
       ...overrides,
     });
-    await signIn(el);
+    if (editor) await signIn(el, "p1", ["venue.configure"], true);
+    else await signIn(el);
     emit(el.shadowRoot!.querySelector("till-shell")!, "screen-select", { screen: "floor" });
     await flush(el);
     emit(el.shadowRoot!.querySelector("till-floor-screen")!, "open-table", {
@@ -1366,6 +1371,24 @@ describe("an open table's order", () => {
     await flush(el);
     return el;
   }
+
+  it("names the closed zone once on a phone table menu and links its editor to hours", async () => {
+    await resizeTestWindow(390);
+    const zone = offers("zone-comedor", [], "", "table_tab");
+    zone.service = {
+      ...zone.service,
+      zoneOpen: false,
+      closedZoneName: "Terrace",
+      hasPublishedMenu: true,
+    };
+    const el = await openRememberedTable(() => zone, {}, true);
+    const sheet = tableScreen(el).shadowRoot!.querySelector("[data-menu-sheet]")!;
+    expect(sheet.querySelector(".menu-reason p")?.textContent).toBe("Terrace is closed.");
+    expect(sheet.querySelector("[data-zone-closed]")).toBeNull();
+    const link = sheet.querySelector(".menu-reason wt-button")?.shadowRoot?.querySelector("a");
+    expect(link?.pathname).toBe("/opening-hours/view/year");
+  });
+
   const runningTable = (occurrence = "table-lunch-1"): ZoneOffers => ({
     ...DINING_ROOM_OFFERS,
     service: {

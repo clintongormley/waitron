@@ -1,7 +1,7 @@
 const wording = "checks translated till screen wording";
 
 export const TILL_SCREEN_KEEPS = {
-  "apps/till/src/screens/service-periods.a11y.test.ts": { reason: wording, findings: 3 },
+  "apps/till/src/screens/service-periods.a11y.test.ts": { reason: wording, findings: 1 },
   "apps/till/src/screens/till-enrol-screen.test.ts": {
     reason: "the theme chooser's Spanish label",
     findings: 1,

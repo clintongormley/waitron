@@ -465,7 +465,7 @@ export interface NextServicePeriod {
  * now. */
 export interface MenuState {
   service: {
-    /** Venue-wide publication status when this zone has no menus. */
+    /** Whether any menu is live now, supplied only when this zone has no menus. */
     hasPublishedMenu?: boolean;
     open: boolean;
     zoneOpen: boolean;
