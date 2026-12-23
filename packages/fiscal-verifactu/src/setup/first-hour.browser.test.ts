@@ -509,3 +509,29 @@ it("returns to the wizard when the operator closes the wait for a second clock",
   await pressClock(el, "close");
   expect(cancel).toHaveBeenCalledOnce();
 });
+
+it("reports a lost reply when setting the box time without selecting a series", async () => {
+  const selectionFailed = vi.fn();
+  const lost = new TypeError("Connection lost");
+  const box = settableBox({ status: "set" });
+  const { el, calls } = await mount({
+    selectionFailed,
+    prepare: async (proposal) => {
+      if ((proposal as { action: string }).action === "set-clock") throw lost;
+      return box.prepare(proposal);
+    },
+  });
+  await pressClock(el, "device");
+  await vi.waitFor(() => expect(selectionFailed).toHaveBeenCalledWith(lost));
+  expect(actionsOf(calls).at(-1)).toBe("set-clock");
+});
+
+it.each([null, { status: "waiting" }, { ...selected, identity: "0CSQX" }, { status: "unknown" }])(
+  "rejects an unusable series selection %j before importing it",
+  async (reply) => {
+    const selectionFailed = vi.fn();
+    const { calls } = await mount({ selectionFailed, select: async () => reply });
+    await vi.waitFor(() => expect(selectionFailed).toHaveBeenCalledWith(expect.any(Error)));
+    expect(actionsOf(calls).at(-1)).toBe("candidates");
+  },
+);
