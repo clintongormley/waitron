@@ -199,9 +199,11 @@ día da devolución. Aínda non se probou este caso con SumUp.
 
 ## Escoller os documentos despois de cobrar {#settlement-document}
 
-Tras o último pagamento da conta actual, en **Pagado** ves canto acabas de cobrar e onde se enviou
-o documento. Toca a ligazón da entrega para comprobala, tentalo de novo, escoller outra impresora
-ou envialo por correo electrónico se tes esa opción. Para obter unha copia dun tícket impreso,
+Tras o último pagamento da conta, en **Pagado** ves canto acabas de cobrar.
+Se ves **Opcións do tícket** ou **Opcións da factura**, toca esa opción para elixir como entregar o documento antes de saír de **Pagado**.
+Se o estado da entrega é unha ligazón, tócaa para comprobar a entrega, tentalo de novo,
+escoller outra impresora ou enviar o documento por correo electrónico se tes esa opción.
+Para obter unha copia dun tícket impreso,
 ábreo en **Busca unha conta ou tícket** e escolle **Imprime de novo**. Se queda outra conta por
 cobrar, preme **Cobra** co nome desa conta ou volve á mesa.
 

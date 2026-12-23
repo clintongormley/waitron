@@ -179,8 +179,10 @@ l’inclou el dia de la devolució. Eixe cas encara no s’ha provat amb SumUp.
 
 ## Tria els documents després de cobrar {#settlement-document}
 
-Després de l’últim pagament del compte actual, **Cobrat** mostra el que acabes de cobrar i on ha anat el document.
-Toca l’enllaç d’entrega per a comprovar-lo, tornar-ho a provar, triar una altra impressora o enviar-lo per correu quan siga possible.
+Després de l’últim pagament del compte, **Cobrat** mostra quant acabes de cobrar.
+Si veus **Opcions del tiquet** o **Opcions de la factura**, toca eixa opció per a triar com entregar el document abans d’eixir de **Cobrat**.
+Si l’estat de l’entrega és un enllaç, toca’l per a comprovar l’entrega, tornar-ho a provar,
+triar una altra impressora o enviar el document per correu quan siga possible.
 Per a obtindre una còpia d’un tiquet imprés, obri’l en **Busca un compte o tiquet** i tria **Torna a imprimir**.
 Si un altre compte encara s’ha de cobrar, prem **Cobra** amb el nom d’eixe compte, o torna a la taula.
 Tria **Fes una factura completa** abans de cobrar. Per a una factura completa després del cobrament, obri el tiquet des de

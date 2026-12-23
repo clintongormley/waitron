@@ -179,8 +179,9 @@ lists it on the refund day. That path has not yet been tested with SumUp.
 
 ## Choose documents after paying {#settlement-document}
 
-After the last payment on the current bill, **Paid** shows what you just took and where the document went.
-Tap the delivery link to check it, try again, choose another printer or email it when available.
+After the last payment on the bill, **Paid** shows how much you took.
+If you see **Receipt options** or **Invoice options**, tap it to choose how to give the guest the document before you leave **Paid**.
+If the delivery status is a link, tap it to check delivery, try again, choose another printer or email the document when available.
 For a copy of a printed receipt, open it in **Find a bill or receipt** and choose **Print again**.
 If another bill still needs payment, press **Pay** with that bill’s name, or go back to the table.
 Choose **Full invoice instead** before paying. After payment, open the receipt from the paid bill’s **⋮** → **Full invoice**

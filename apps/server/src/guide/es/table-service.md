@@ -187,9 +187,11 @@ devolución. Ese caso aún no se ha probado con SumUp.
 
 ## Elegir documentos después de cobrar {#settlement-document}
 
-Tras el último pago de la cuenta actual, **Pagado** muestra lo que acabas de cobrar y adónde se envió el
-documento. Pulsa el enlace de entrega para comprobarla, reintentar el envío, elegir otra impresora
-o enviarlo por correo si está disponible. Para obtener una copia de un ticket impreso, ábrelo en
+Tras el último pago de la cuenta, **Pagado** muestra cuánto acabas de cobrar.
+Si ves **Opciones del ticket** u **Opciones de la factura**, pulsa esa opción para elegir cómo entregar el documento antes de salir de **Pagado**.
+Si el estado de la entrega es un enlace, púlsalo para comprobarla, reintentar el envío, elegir otra impresora
+o enviar el documento por correo si está disponible.
+Para obtener una copia de un ticket impreso, ábrelo en
 **Buscar cuenta o ticket** y elige **Imprimir otra vez**. Si queda otra cuenta pendiente, pulsa **Pagar** con su
 nombre o vuelve a la mesa. Elige **Factura completa** antes de cobrar. Si te la piden después,
 abre el ticket desde **⋮** → **Factura completa** en la cuenta pagada o desde **Buscar cuenta o ticket**. Si un cambio deja la cuenta pagada, se abre **Documento

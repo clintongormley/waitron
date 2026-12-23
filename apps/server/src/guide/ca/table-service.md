@@ -179,8 +179,10 @@ el mostra el dia del reemborsament. Aquest procediment encara s’ha de provar a
 
 ## Tria els documents després de cobrar {#settlement-document}
 
-Després de l’últim pagament del compte actual, **Cobrat** mostra què acabes de cobrar i on s’ha enviat el document.
-Toca l’enllaç de lliurament per comprovar-lo, tornar-ho a provar, triar una altra impressora o enviar-lo per correu quan l’opció estigui disponible.
+Després de l’últim pagament del compte, **Cobrat** mostra quant acabes de cobrar.
+Si veus **Opcions del tiquet** o **Opcions de la factura**, toca aquesta opció per triar com lliurar el document abans de sortir de **Cobrat**.
+Si l’estat del lliurament és un enllaç, toca’l per comprovar el lliurament, tornar-ho a provar,
+triar una altra impressora o enviar el document per correu quan l’opció estigui disponible.
 Per obtenir una còpia d’un tiquet imprès, obre’l a **Cerca un compte o tiquet** i tria **Torna a imprimir**.
 Si queda un altre compte pendent, prem **Cobra** amb el nom del compte o torna a la taula.
 Tria **Fes una factura completa** abans de cobrar. Per obtenir una factura completa després del cobrament, obre el tiquet des de
