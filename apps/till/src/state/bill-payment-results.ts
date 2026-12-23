@@ -503,7 +503,7 @@ export class BillPaymentResults {
     const shown = this.app.billPayingNow(dialogId);
     if (shown === null) return true;
     if (shown.taken === taken) this.app.billPaying = { ...shown, taken: null };
-    if (payment.state === "received" && payment.saleId) taken.onReceipt?.(payment);
+    if (payment.state === "received" && payment.saleId) taken.onReceipt?.(payment, undefined, true);
     this.app.sayLateCard(payment);
     dialog()?.cardEnded(taken, payment.state === "received");
     return true;

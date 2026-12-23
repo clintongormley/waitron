@@ -20,6 +20,7 @@ import type { DeviceEquipment } from "./api/device-session-api.js";
 import type { TillSplitEqually } from "./widgets/split-equally.js";
 import { TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
 import {
+  stubApi,
   balanceOf,
   billOf,
   cash,
@@ -916,7 +917,14 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
         ...ownIs("received"),
         payments: [paymentOf({ ...own, state: "received", hasTicket: true, saleId: "sale-ana" })],
       });
+      const delivery = dialog(el)!.delivery;
+      const secondApi = stubApi({
+        emailTransactionInvoice: vi.fn().mockRejectedValue({ code: "mail.address_refused" }),
+      });
+      delivery.sendSeparate(secondApi, "second", "sale-two", "other@example.org");
+      await vi.waitFor(() => expect(delivery.sentLine("second")).toBe("Receipt not sent"));
       await tick(el, 2);
+      expect(delivery.sentLine("second")).toBe("Receipt not sent");
       expect(text(inDialog(el, "[data-pay-notice]"))).toBe(late("bill_pay.late_received"));
       expect(emailTransactionInvoice).toHaveBeenCalledExactlyOnceWith(
         "sale-ana",

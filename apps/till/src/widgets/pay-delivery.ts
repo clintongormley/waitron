@@ -73,9 +73,9 @@ export class PayDelivery {
 
   #sent?: { paymentId: string; line: string };
 
-  sendSeparate(api: TillApi, paymentId: string, id: string, recipient: string) {
+  sendSeparate(api: TillApi, paymentId: string, id: string, recipient: string, late = false) {
     const sent = { paymentId, line: t("paid.receipt_sending") };
-    this.#sent = sent;
+    if (!late) this.#sent = sent;
     void sendReceiptEmail(api, { id, transaction: true }, recipient).then(
       (attempt) => {
         sent.line = deliveryWords(attempt, false, false, true) ?? t("paid.receipt_not_sent");

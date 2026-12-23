@@ -32,7 +32,7 @@ export interface PayTaken {
   slipBillId?: string;
   items?: PaidItems;
   pending?: string;
-  onReceipt?: (payment?: BillPaymentView, paidOn?: string) => void;
+  onReceipt?: (payment?: BillPaymentView, paidOn?: string, late?: boolean) => void;
   check?: () => Promise<void>;
   separatePayment?: BillPaymentView;
   settled?: true;

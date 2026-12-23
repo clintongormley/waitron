@@ -890,4 +890,17 @@ it("checks an address chosen for a separate receipt at confirmation", async () =
   await press(el, "[data-pay-confirm]");
   expect(address(root)?.shadowRoot?.textContent).toContain("Enter an email address");
   expect(takeBillPayment).not.toHaveBeenCalled();
+
+  const sheet = dialog(el)!;
+  const saveInvoice = vi.fn().mockResolvedValue(false);
+  sheet.receiptDelivery = { mayPrint: true, emailAvailable: true, saveInvoice };
+  sheet.ownInvoice = {
+    line: { name: "Acme", receiptAllowed: true, delivery: { by: "print", printer: null } },
+  };
+  await sheet.updateComplete;
+  await userEvent.click(segmentedButton(root, ".invoice-way wt-segmented-control", "email")!);
+  await userEvent.fill(address(root)!.shadowRoot!.querySelector("input")!, "ana@example.org");
+  await press(el, "[data-pay-confirm]");
+  expect(saveInvoice).toHaveBeenCalledWith("ana@example.org", "own");
+  expect(takeBillPayment).not.toHaveBeenCalled();
 });
