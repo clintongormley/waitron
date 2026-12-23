@@ -1,3 +1,4 @@
+import { page } from "vitest/browser";
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { setLocale } from "../i18n/t.js";
@@ -100,7 +101,14 @@ it("separates a collection, payer and resend at one address and downloads only t
     {
       groupId: "payer",
       payments: [
-        { orderNumber: 56, createdAt: at, state: "captured", amount: "12.00", refunded: "1.25" },
+        {
+          orderNumber: 56,
+          saleId: "sale",
+          createdAt: at,
+          state: "captured",
+          amount: "12.00",
+          refunded: "1.25",
+        },
       ],
       receipts: [receipt],
     },
@@ -163,3 +171,55 @@ it("shows the original recipient and delivery outcome on the matching invoice on
   expect(rows[1]!.textContent).toContain("guest@example.org");
   expect(rows[1]!.textContent).toContain("Not delivered");
 });
+
+it.each([390, 1440])(
+  "keeps the receipt with its payment under one collection download at %i px",
+  async (width) => {
+    await page.viewport(width, 844);
+    try {
+      const createdAt = "2026-10-10T12:30:00Z";
+      const payment = { orderNumber: 34, createdAt, amount: "12.00", refunded: "0.00" };
+      const group = {
+        groupId: "collection",
+        name: "Alex",
+        email: "alex@example.org",
+        invoices: [],
+        orders: [{ orderNumber: 34, wantedAt: "2026-10-10T15:00:00Z", status: "open" }],
+        payments: [
+          { ...payment, state: "captured", saleId: "issued" },
+          { ...payment, state: "failed", createdAt: "2026-10-10T12:10:00Z" },
+        ],
+        receipts: [{ saleId: "issued", invoice: "R/123", status: "sent", sentAt: createdAt }],
+      };
+      const { el, download } = await mount(vi.fn().mockResolvedValue({ customers: [group] }));
+      await edit(el, "taxId", "Alex");
+      await press(el);
+      const root = el.shadowRoot!;
+      const tables = [...root.querySelectorAll("wt-data-table")];
+      await Promise.all(tables.map((table) => table.updateComplete));
+      const rows = tables.flatMap((table) => [
+        ...table.shadowRoot!.querySelectorAll("tr[data-row-key]"),
+      ]);
+      expect(rows).toHaveLength(3);
+      expect(root.querySelector("h3")!.textContent).toContain("Alex · alex@example.org · No. 34");
+      if (width === 390) {
+        expect(rows[0]!.textContent).toContain("Collection");
+        expect(rows[1]!.textContent).toContain("Receipt R/123");
+        expect(rows[2]!.textContent).not.toContain("—");
+      } else {
+        expect(tables[0]!.shadowRoot!.querySelector("thead")!.textContent).toContain("Collection");
+      }
+      expect(rows[0]!.textContent).toContain("Open");
+      expect(rows[1]!.textContent).toContain("Payment received");
+      expect(rows[1]!.textContent).toContain("R/123");
+      expect(rows[2]!.textContent).toContain("Payment failed");
+      expect(rows[2]!.textContent).not.toContain("R/123");
+      const buttons = root.querySelectorAll<HTMLElement>("[data-test=download]");
+      expect(buttons).toHaveLength(1);
+      buttons[0]!.click();
+      expect(download).toHaveBeenCalledExactlyOnceWith("Alex", "collection");
+    } finally {
+      await page.viewport(1280, 768);
+    }
+  },
+);

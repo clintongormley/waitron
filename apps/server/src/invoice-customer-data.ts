@@ -312,6 +312,7 @@ async function paymentMatches(tx: Transaction, ids: string[]) {
             orderId,
             payment: {
               ...details,
+              ...(saleId ? { saleId } : {}),
               amount: centsToDecimal(amount),
               refunded: centsToDecimal(totals.get(id) ?? 0),
             },

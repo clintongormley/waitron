@@ -32,7 +32,11 @@ import {
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
-import { phoneRowJoined } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
+import {
+  phoneRowJoined,
+  phoneRowLabelled,
+  type TablePhoneRow,
+} from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -106,6 +110,11 @@ export class InvoiceCustomerDialog extends LitElement {
         margin: 0;
         font-size: inherit;
         overflow-wrap: anywhere;
+      }
+      wt-data-table::part(secondary) {
+        display: block;
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
       }
       .more-results {
         margin-block-start: var(--wt-space-3);
@@ -324,7 +333,7 @@ export class InvoiceCustomerDialog extends LitElement {
         key: "name",
         label: t("invoice_customer.col.name"),
         cell: (row) =>
-          html`${row.name}${deliveries.has(row.saleId) ? html`<div>${deliveries.get(row.saleId)}</div>` : nothing}`,
+          html`${row.name}${deliveries.has(row.saleId) ? html`<span part="secondary">${deliveries.get(row.saleId)}</span>` : nothing}`,
       },
       {
         key: "total",
@@ -358,64 +367,102 @@ export class InvoiceCustomerDialog extends LitElement {
   }
   #guestTable(found: InvoiceCustomerSearchDto, title: string) {
     const order = found.orders?.[0];
-    const payment = found.payments?.[0];
-    const receipt = found.receipts?.[0];
-    const bill = order ?? payment;
-    const number = bill
-      ? fill("orders.order_number", { number: String(bill.orderNumber) })
-      : receipt!.invoice;
-    const when = order ? minute(order.wantedAt) : payment ? minute(payment.createdAt) : "";
-    const amount = payment && formatMoney(payment.amount, currentLocale());
-    const refund =
-      payment && payment.refunded !== "0.00"
-        ? fill("orders.detail.refund", { amount: formatMoney(payment.refunded, currentLocale()) })
-        : "";
-    const state = order
-      ? t(`orders.status.${order.status}`)
-      : payment
-        ? paymentStatus(payment)
-        : delivery(receipt!);
-    const document = receipt ? receipt.invoice + " · " + delivery(receipt) : "—";
-    const columns: DataTableColumn<InvoiceCustomerSearchDto>[] = [
-      {
-        key: "number",
-        label: t(bill ? "orders.col.bill" : "orders.print_document.document"),
-        cell: () =>
-          html`${number}
-            <div>${when}</div>`,
-      },
-      {
-        key: "status",
-        label: t("orders.status"),
-        cell: () =>
-          html`${state}
-            <div>${refund}</div>`,
-      },
-    ];
-    if (payment)
-      columns.push(
-        { key: "amount", label: t("sales.amount"), numeric: true, cell: () => amount! },
-        { key: "document", label: t("orders.print_document.document"), cell: () => document },
+    const payments = found.payments ?? [];
+    const number = (row: { orderNumber: number }) =>
+      fill("orders.order_number", { number: String(row.orderNumber) });
+    const collection = t("invoice_customer.collection");
+    const table = <Row>(
+      rows: Row[],
+      columns: DataTableColumn<Row>[],
+      phoneRow: (row: Row) => TablePhoneRow,
+    ) =>
+      html`<wt-data-table
+        aria-label=${title}
+        noMatchesMessage=${tableNoMatches()}
+        .rows=${rows}
+        .columns=${columns}
+        .rowKey=${(_: Row, index: number) => String(index)}
+        .phoneRow=${this.#phone.matches ? phoneRow : undefined}
+      ></wt-data-table>`;
+    const orderTable = order
+      ? table(
+          [order],
+          [
+            { key: "number", label: t("orders.col.bill"), cell: number },
+            { key: "collection", label: collection, cell: (row) => minute(row.wantedAt) },
+            {
+              key: "status",
+              label: t("orders.status"),
+              cell: (row) => t(`orders.status.${row.status}`),
+            },
+          ],
+          (row) => ({
+            title: number(row),
+            detail: phoneRowJoined(
+              [
+                phoneRowLabelled(collection, minute(row.wantedAt)),
+                t(`orders.status.${row.status}`),
+              ],
+              " · ",
+            ),
+          }),
+        )
+      : nothing;
+    if (!payments.length) {
+      if (order) return orderTable;
+      return table(
+        found.receipts!,
+        [
+          { key: "number", label: t("orders.print_document.document"), cell: (row) => row.invoice },
+          { key: "status", label: t("orders.status"), cell: delivery },
+        ],
+        (row) => ({ title: row.invoice, detail: delivery(row) }),
       );
-    return html`<wt-data-table
-      aria-label=${title}
-      noMatchesMessage=${tableNoMatches()}
-      .rows=${[found]}
-      .columns=${columns}
-      .rowKey=${(row: InvoiceCustomerSearchDto) => row.groupId}
-      .phoneRow=${
-        this.#phone.matches
-          ? () => ({
-              title: number,
-              end: amount,
-              detail: phoneRowJoined(
-                [when, state, refund, payment ? document : ""].filter(Boolean),
-                " · ",
-              ),
-            })
-          : undefined
-      }
-    ></wt-data-table>`;
+    }
+    const rows = payments.map((payment) => ({
+      number: number(payment),
+      when: minute(payment.createdAt),
+      amount: formatMoney(payment.amount, currentLocale()),
+      state: paymentStatus(payment),
+      refund:
+        payment.refunded === "0.00"
+          ? ""
+          : fill("orders.detail.refund", {
+              amount: formatMoney(payment.refunded, currentLocale()),
+            }),
+      receipt: found.receipts?.find((row) => row.saleId === payment.saleId),
+    }));
+    return html`${orderTable}${table(
+      rows,
+      [
+        {
+          key: "number",
+          label: t("orders.col.bill"),
+          cell: (row) => html`${row.number}<span part="secondary">${row.when}</span>`,
+        },
+        {
+          key: "status",
+          label: t("orders.status"),
+          cell: (row) => html`${row.state}<span part="secondary">${row.refund}</span>`,
+        },
+        { key: "amount", label: t("sales.amount"), numeric: true, cell: (row) => row.amount },
+        {
+          key: "document",
+          label: t("orders.print_document.document"),
+          cell: ({ receipt }) =>
+            receipt
+              ? html`${receipt.invoice}<span part="secondary">${delivery(receipt)}</span>`
+              : "—",
+        },
+      ],
+      (row) => ({
+        title: row.number,
+        end: row.amount,
+        detail: html`${phoneRowJoined([row.when, row.state], " · ")}
+        ${row.refund ? html`<span part="secondary">${row.refund}</span>` : nothing}
+        ${row.receipt ? html`<span part="secondary">${t("orders.print_document.receipt")} ${row.receipt.invoice} · ${delivery(row.receipt)}</span>` : nothing}`,
+      }),
+    )}`;
   }
   #renderFound() {
     const result = this.found;
@@ -450,13 +497,15 @@ export class InvoiceCustomerDialog extends LitElement {
         : [found.name, found.email].filter(Boolean).join(" · ");
       const count = found.invoices.length
         ? countOf("invoice_customer.count", found.invoices.length)
-        : t(
-            found.orders
-              ? "invoice_customer.order"
-              : found.payments
-                ? "invoice_customer.payment"
-                : "invoice_customer.document",
-          );
+        : found.orders?.[0] && found.payments?.length
+          ? fill("orders.order_number", { number: String(found.orders[0].orderNumber) })
+          : t(
+              found.orders
+                ? "invoice_customer.order"
+                : found.payments
+                  ? "invoice_customer.payment"
+                  : "invoice_customer.document",
+            );
       const title = label + " · " + count;
       return html`<section>
         <h3>${label} · <span role="status" data-test="count">${count}</span></h3>
