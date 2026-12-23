@@ -6,11 +6,11 @@ A Preparation box does not change into a live one. To open the real restaurant, 
 
 Have these ready:
 
-- An empty box. If you have only one box, you can [reset it](servers.md#reset-this-box) after you download the export. Its practice data is then gone, and if guests use its online menu, the menu stays closed until you finish connecting to Cloud again.
+- An empty box. If you have only one box, you can [reset it](servers.md#reset-this-box) after you download the export. Its practice data is then gone, and its tills stop until you pair them again.
 - The tax agency certificate file and its passphrase. See [Choose a certificate that setup can use](aeat-certificate.md).
 - Your mail server’s name, username and password. The export does not carry them. See [Set up a mail server](email.md#set-up).
 
-If **Backups** on the Preparation box offers **Waitron Cloud** as a destination, Cloud may refuse the last step with **This request is unavailable.** If it does, the venue cannot be connected yet, even with those backups turned off, and its online menus stay on the Preparation box. If Cloud is offered there, do not reset your only box.
+Cloud may refuse to connect the new box, for example with **This request is unavailable.** This can happen if the Preparation box has a backup location saved in Waitron Cloud, even with those backups turned off. The venue then cannot be connected yet, and its online menus stay on the Preparation box. If that box is connected to Cloud, use a second box instead of resetting it: after a reset, its menus stay closed until the new setup is connected.
 
 ## Export your setup {#export}
 
@@ -28,13 +28,13 @@ The certificate page may tell you not to install the certificate if the venue al
 
 Choose **Start a new restaurant**. If setup has found the Preparation box, it offers **Join it as a spare** first: do not choose that. **Start a new restaurant** is below it, under **Other choices**. Switch on **I understand this cannot be undone** and confirm. From then on, this box sends every sale to the tax agency.
 
-Under **Import a configuration**, choose the file, enter its passphrase and choose **Review configuration**. Choose **Same tax ID** if the same business will issue the invoices. Then fill in your account, check the venue details, add the certificate, enter your mail server and choose **Send test message**. Check the summary, choose **Provision this box** and keep the page open until it finishes.
+Under **Import a configuration**, choose the file, enter its passphrase and choose **Review configuration**. Choose **Same tax ID** if the same business will issue the invoices. Then fill in your account, check the venue details, add the certificate, enter your mail server and choose **Send test message**. Check the summary, choose **Provision this box** and keep the page open until it finishes. If it asks whether the time is correct, check it and answer.
 
 Save the new [recovery pack](backups.md#recovery-pack). The Preparation box’s pack does not open the new box’s backups.
 
 ## If the Preparation box used Waitron Cloud {#connect-cloud}
 
-Skip this section if you have never connected to Cloud.
+Skip this section if you have never connected to Cloud. It applies if you chose **Same tax ID** and downloaded the export while the Preparation box was connected. Otherwise the printed QR codes do not carry over, and the new box connects to Cloud as a new venue.
 
 Leave the imported menus as they are until the new box is connected. Connecting publishes the ones that were published on the Preparation box, and those that were online keep their printed QR codes.
 
@@ -44,7 +44,7 @@ The last step, **Connect this venue**, cannot be undone. When you choose it:
 - Its backups in Waitron Cloud are deleted.
 - Your menus’ QR codes stop working for a few minutes. Then they open the new box’s menus.
 
-On the new box, open **System → Cloud services** and choose **Connect to Cloud** or **Sign in to Waitron Cloud**, whichever appears. Sign in with the Cloud account that owns the venue, check that Cloud shows the right venue and choose **Approve this venue**. If Cloud asks you to verify your identity, choose it again afterwards.
+On the new box, open **System → Cloud services**, choose **Connect to Cloud**, then **Open Cloud**. Sign in with the Cloud account that owns the venue, check that Cloud shows the right venue and choose **Approve this venue**. If Cloud asks you to verify your identity, choose it again afterwards.
 
 Back on the box, choose **Check connection**. Check the business, then choose **Connect this venue**. After a few minutes, scan a printed QR code with a phone to see that the menu opens. The box may go on saying for a short while that the public address is not ready.
 
@@ -56,13 +56,13 @@ Waitron cannot yet bring the printed QR codes back if you lose the new box and r
 
 Skip this section if you reset your only box.
 
-The tills paired with the Preparation box still take practice sales, even after the new box is live. The order and payment screens do not say so; only the receipt is marked as a test document. Those are not real sales and do not reach the tax agency. Switch that box off before you pair any till with the new one, and leave it off. A few minutes later, `waitron.local` opens the new box.
+The tills paired with the Preparation box still take practice sales, even after the new box is live. The order screen and cash payment do not say so, but the receipt is marked as a test document. Those are not real sales and do not reach the tax agency. Switch that box off before you pair any till with the new one, and leave it off. A few minutes later, `waitron.local` opens the new box.
 
 ## Before the first real sale {#before-first-sale}
 
 Work through this list in the new box’s dashboard.
 
-- **Menus:** imported menus arrive unpublished, unless connecting to Cloud published them. Open each one, choose **Review and publish**, then **Publish now**.
+- **Menus:** imported menus arrive unpublished, unless connecting to Cloud published them. Open each unpublished one, choose **Review and publish**, then **Publish now**.
 - **Opening hours:** open **Calendar** and check the hours in all four [seasons](opening-hours.md#seasons). Unless you changed them in Preparation, they are Monday to Friday, 09:00 to 17:00. Outside your opening hours, the till has no menu.
 - **Printers:** imported printers are switched off. [Add each one again](printers.md#add-printer), then check in **Prep stations** that every station has a printer or a screen. A dish sent to a station with neither does not reach the kitchen.
 - **Devices:** on every till, phone and tablet, [install the new box’s certificate](table-service.md#certificate-trust) and [pair it](devices.md#add-a-device). Then check in **Devices** which printer each till uses. If you reset the same box, its certificate has not changed, so you only need to pair them.
