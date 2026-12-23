@@ -50,6 +50,7 @@ export class PayDelivery {
     const way = this.options.chosenWay();
     return (
       way === "whole" ||
+      this.#finalAmount() ||
       (way === "items" && itemsChoiceOf(this.pay.lines, this.options.picks()).kind === "whole")
     );
   }
@@ -163,11 +164,7 @@ export class PayDelivery {
         return "hidden";
     } else if (this.separate()) {
       if (this.pay.ownInvoice ? this.pay.ownInvoice.line : this.pay.savedInvoice) return "hidden";
-    } else if (
-      (!this.whole() && !this.#lastShare() && !this.#finalAmount()) ||
-      this.pay.invoice ||
-      this.pay.savedInvoice
-    )
+    } else if ((!this.whole() && !this.#lastShare()) || this.pay.invoice || this.pay.savedInvoice)
       return "hidden";
     if (!needsReceiptChoice(offer.mayPrint, this.pay.equipment)) return "hidden";
     if (!offer.emailAvailable) return "none";

@@ -667,6 +667,26 @@ it("saves the invoice before Defer and keeps the invoice bar off An amount", asy
   expect(root.querySelector(".invoice-way")).toBeNull();
 });
 
+it("saves the bill invoice address before Cash when An amount covers the balance", async () => {
+  const saving = deferred<boolean>();
+  const saveInvoice = vi.fn(() => saving.promise);
+  const root = await pay({
+    way: "contribution",
+    amount: "120.00",
+    receiptDelivery: { mayPrint: true, emailAvailable: true, saveInvoice },
+    invoice: { name: "Acme", receiptAllowed: true, delivery: { by: "print", printer: "Office" } },
+  });
+  const email = segmentedButton(root, ".invoice-way wt-segmented-control", "email");
+  expect(email).toBeTruthy();
+  await userEvent.click(email!);
+  await userEvent.fill(address(root)!.shadowRoot!.querySelector("input")!, "guest@example.org");
+  await userEvent.click(root.querySelector<HTMLElement>("[data-quiet-pay-cash]")!);
+  expect(saveInvoice).toHaveBeenCalledWith("guest@example.org");
+  expect(root.querySelector("[data-cash-pay]")).toBeNull();
+  saving.resolve(true);
+  await expect.poll(() => root.querySelector("[data-cash-pay]")).not.toBeNull();
+});
+
 it("does not describe an assigned printer as missing when this till may not print", async () => {
   const root = await pay({
     equipment: { roles: [roleOf("receipt", BAR_PRINTER, [BAR_PRINTER])] },
