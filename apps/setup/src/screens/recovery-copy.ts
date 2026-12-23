@@ -502,10 +502,7 @@ export class SetupRecoveryCopy extends LitElement {
           }
           .liveSince=${this.#asksOldBox ? liveSince : undefined}
           .liveUnknown=${this.#asksOldBox && this.liveUnknown}
-          @restore-check-back=${(event: Event) => {
-            event.stopPropagation();
-            this.back();
-          }}
+          @restore-check-back=${() => this.back()}
         ></setup-restore-check>`;
   }
 }

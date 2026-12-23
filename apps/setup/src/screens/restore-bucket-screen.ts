@@ -105,8 +105,11 @@ export class SetupRestoreBucketScreen extends LitElement {
   @property({ attribute: false }) otherKey?: { keyName?: string };
   /** The send was refused because the replacement box was not confirmed off. */
   @property({ type: Boolean }) successorRefused = false;
-  /** The request the shell last sent, returned with a refusal so the owner's entries are kept. */
+  /** The entries the shell hands this page: a refused request's, or, with no `selectedSourceId`,
+   * ones not yet sent, which it reviews at once. */
   @property({ attribute: false }) request?: KeptBucketRestoreRequest;
+  /** The backup file's page filled this one in, and Back returns there. */
+  @property({ attribute: false }) fromFile?: BucketCopy;
   @state() private bucket: RecoveryBucket = initialBucket;
   @state() private masterKey = "";
   /** What Review was refused for: this page asks its question while set. */
@@ -127,6 +130,7 @@ export class SetupRestoreBucketScreen extends LitElement {
   readonly #oldBoxPrompt = new OldBoxPrompt();
   readonly #return = new RestoreReturn(this, {
     masterKey: () => this.masterKey,
+    openedWith: () => this.#baseline?.masterKey,
     review: (copy) => void copy.review({ skipLiveCheck: this.#skipsLiveCheck }),
   });
   #baseline?: BucketCopy;
@@ -159,7 +163,7 @@ export class SetupRestoreBucketScreen extends LitElement {
         this.masterKey = form.masterKey;
         this.shadowRoot
           ?.querySelector<WtMasterKeyInput>("wt-master-key-input")
-          ?.fill(this.masterKey);
+          ?.fill(this.masterKey, { openedWith: true });
         this.#setQuestion();
         this.feedback.attempted = false;
         this.folders = undefined;
@@ -175,7 +179,9 @@ export class SetupRestoreBucketScreen extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
-    this.#baseline ??= this.#form();
+    this.#baseline ??= this.fromFile
+      ? { bucket: this.fromFile.bucket, masterKey: this.fromFile.masterKey }
+      : this.#form();
     if (changed.has("refusal")) this.feedback.newRefusal("refusal");
     if (changed.has("invalidField")) this.feedback.newRefusal("field");
     if (changed.has("request") && this.request !== undefined) {
@@ -227,6 +233,7 @@ export class SetupRestoreBucketScreen extends LitElement {
   /** Every other refused send stays on this page: a Review downloads the whole copy again. */
   get #reviewsAgain(): boolean {
     return (
+      this.request?.selectedSourceId === undefined ||
       (this.#sendAsksOldBox && this.errorMessage === undefined) ||
       this.successorRefused ||
       this.invalidField === "recoveryOperation" ||
@@ -301,6 +308,10 @@ export class SetupRestoreBucketScreen extends LitElement {
     }
     this.folders = undefined;
     void this.#return.copy?.review({ skipLiveCheck: this.#skipsLiveCheck });
+  }
+
+  #back(): void {
+    dispatchSetupGoto(this, this.fromFile === undefined ? "role" : "restore");
   }
 
   #confirmed({ credentials, oldBoxGone }: RestoreCheckConfirmedDetail): void {
@@ -397,7 +408,7 @@ export class SetupRestoreBucketScreen extends LitElement {
     );
     const pageBefore = html`
       <h1>${t("restore_bucket.heading")}</h1>
-      <p>${t("restore_bucket.intro")}</p>
+      ${this.fromFile === undefined ? html`<p>${t("restore_bucket.intro")}</p>` : nothing}
       ${bucketFields.map((field) => this.#renderBucketField(field, fieldErrors.get(field)))}
       <wt-master-key-input
         class="field"
@@ -428,11 +439,7 @@ export class SetupRestoreBucketScreen extends LitElement {
         },
       })}
       <wt-form-actions .error=${bottom}>
-        <wt-button
-          variant="ghost"
-          slot="cancel"
-          data-test="back"
-          @click=${() => dispatchSetupGoto(this, "role")}
+        <wt-button variant="ghost" slot="cancel" data-test="back" @click=${() => this.#back()}
           >${t("restore_bucket.back")}</wt-button
         >
         <wt-button
@@ -448,7 +455,7 @@ export class SetupRestoreBucketScreen extends LitElement {
     return html`
       ${this.#return.preview === undefined ? pageBefore : nothing}
       <setup-recovery-copy
-        .kept=${this.#return.returned}
+        .kept=${this.#return.returned && this.request?.selectedSourceId !== undefined}
         .errorMessage=${this.#return.returned ? this.errorMessage : undefined}
         .refusal=${this.refusal}
         .liveSince=${this.#return.returned ? this.liveSince : undefined}
@@ -472,6 +479,10 @@ export class SetupRestoreBucketScreen extends LitElement {
             if (this.#answeredSourceId !== id) this.#setQuestion();
           }
           this.#return.announced(event);
+        }}
+        @restore-check-back=${() => {
+          // Location details the person changed stay on this page, where Back asks about them.
+          if (this.fromFile !== undefined && !this.#scope?.isDirty()) this.#back();
         }}
         @restore-check-confirmed=${(event: CustomEvent<RestoreCheckConfirmedDetail>) => {
           event.stopPropagation();

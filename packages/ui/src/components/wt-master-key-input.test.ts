@@ -893,6 +893,22 @@ test("fill leaves the field empty for text that is not a whole key", async () =>
   expect(seen).toEqual([{ masterKey: KEY }]);
 });
 
+test("a filled key is unsaved, unless the host opened with it", async () => {
+  const shell = (await mount(
+    "<master-key-input-test-shell></master-key-input-test-shell>",
+  )) as KeyShell;
+  const el = shell.shadowRoot!.querySelector("wt-master-key-input")!;
+  await el.updateComplete;
+  const unsaved = () => shell.leave.coordinator.isDirty([el]);
+  el.fill(KEY);
+  expect(unsaved()).toBe(true);
+  el.fill(KEY, { openedWith: true });
+  expect(unsaved()).toBe(false);
+  await el.updateComplete;
+  await type(el, OTHER_KEY);
+  expect(unsaved()).toBe(true);
+});
+
 const visibilityButton = (name: string) => page.getByRole("button", { name, exact: true });
 
 /** A field holding `text`, typed and then shown, with the caret after its last symbol. */

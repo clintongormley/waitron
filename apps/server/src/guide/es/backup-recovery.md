@@ -163,6 +163,11 @@ En «¿Restaurar esta copia de seguridad?», comprueba la fecha de la copia. Si 
 copia de seguridad. Pueden faltar ventas y cambios recientes. La restauración sustituye la base de datos
 de este servidor. Se pierden las ventas y los cambios posteriores a la copia.
 
+Si la página muestra **Copia en directo**, la copia continua de tu ubicación de la copia de seguridad
+se actualizó después de crear el archivo que elegiste. Elige **Usar la
+copia en directo** para revisar esa copia, con su ubicación y su clave maestra ya rellenadas.
+**Volver** te devuelve al archivo. Si el servidor no puede consultar esa ubicación, la página no dice nada.
+
 En **Antes de restaurar**, marca cada casilla solo cuando hayas comprobado que se cumple.
 
 - Ningún otro servidor que funcione tiene ventas más recientes.

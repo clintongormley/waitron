@@ -68,6 +68,13 @@ For a location, **Backup made** shows the last write the box could establish, or
 when it has no such time. The settings date could be earlier than the last sale
 (`apps/setup/src/screens/restore-bucket-screen.test.ts`, the **Backup made** cases).
 
+For a file, Review also reads the backup location the file names, for up to 15 seconds. If that
+location was written more than 2 minutes after the file was made, the page shows **Live backup**
+with the date and, over HTTPS, **Use the live backup instead**. A page without that row does not
+prove the file is the newest copy: the box also shows none when it cannot read the location
+(`apps/setup/src/screens/restore-check-live-backup.test.ts`,
+`apps/server/src/recovery-backup-preview.test.ts`).
+
 If the box cannot use the copy, "This box cannot restore this backup" gives the reason.
 **Choose another backup** returns to the file or location details. For Cloud, **Back to backup
 file** opens the file page (`restore-check.ts`, `restore.cannot.back_to_file`).

@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import {
   dispatchBucketRestoreRequested,
   dispatchConfigurationRequested,
+  dispatchLiveBackupRequested,
   dispatchProvisionRequested,
   dispatchResetRequested,
   dispatchRestoreRequested,
@@ -101,6 +102,14 @@ test("dispatchBucketRestoreRequested fires a composed, bubbling bucket-restore-r
     dispatchBucketRestoreRequested(el, request),
   );
   expect(e.detail).toEqual({ request });
+  expect(e.bubbles).toBe(true);
+  expect(e.composed).toBe(true);
+});
+
+test("dispatchLiveBackupRequested fires a composed, bubbling live-backup-requested carrying the file and its location", () => {
+  const detail = { ...REVIEWED_BUCKET, file: { drive: "sdb1", path: "venue.waitron-backup" } };
+  const e = capture("live-backup-requested", (el) => dispatchLiveBackupRequested(el, detail));
+  expect(e.detail).toEqual(detail);
   expect(e.bubbles).toBe(true);
   expect(e.composed).toBe(true);
 });

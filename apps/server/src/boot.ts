@@ -1328,6 +1328,7 @@ async function bootServer(
           previewRecoveryArchive({
             ...request,
             ...recoveryRoots,
+            liveLocation: { openStore: openBoundedBucket },
             stagingDir: join(config.stateDir, RESTORE_STAGING_DIR),
             migrationsRoot: config.migrationsRoot,
             modules: availableModules,

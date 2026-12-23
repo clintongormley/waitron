@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { AppError, type ErrorParams } from "@waitron/shared";
 import type { ObjectStore, S3ObjectStore, StoreCall } from "@waitron/stream";
 // The registry of the code this file throws.
@@ -8,6 +9,33 @@ type FolderCapableStore = ObjectStore & Partial<Pick<S3ObjectStore, "listFolders
 
 /** A bound on each bucket call a restore makes; a `list` is one call however many pages it reads. */
 export const BUCKET_CALL_TIMEOUT_MS = 60_000;
+
+const BUCKET_READ_TIMEOUT_MS = 15_000;
+
+const TIMED_OUT = Symbol("timed out");
+
+/** One limit over every bucket call `read` makes: once it is reached, `read`'s signal is aborted
+ * and the answer rejects, whether or not a call heeds the signal. */
+export async function withinBucketReadLimit<T>(
+  read: (signal: AbortSignal) => Promise<T>,
+  timeoutMs: number = BUCKET_READ_TIMEOUT_MS,
+): Promise<T> {
+  const reading = new AbortController();
+  const bound = new AbortController();
+  try {
+    const answer = await Promise.race([
+      read(reading.signal),
+      delay(timeoutMs, TIMED_OUT, { ref: false, signal: bound.signal }),
+    ]);
+    if (answer === TIMED_OUT) {
+      reading.abort();
+      throw new Error("bucket read timed out");
+    }
+    return answer;
+  } finally {
+    bound.abort();
+  }
+}
 
 /**
  * Refuses any call the bucket has not answered within `timeoutMs` as `backup.stream_request_failed`

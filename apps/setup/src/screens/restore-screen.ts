@@ -17,7 +17,12 @@ import "@waitron/ui/src/components/wt-master-key-input.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { actionsStyles, errorStyles, fieldStyles } from "../form-styles.js";
-import { type KeptRestoreRequest, dispatchRestoreRequested, dispatchSetupGoto } from "../events.js";
+import {
+  type KeptRestoreRequest,
+  dispatchLiveBackupRequested,
+  dispatchRestoreRequested,
+  dispatchSetupGoto,
+} from "../events.js";
 import type { RestoreCheckConfirmedDetail } from "./restore-check.js";
 import { invalidFieldsMessage, t } from "../i18n/t.js";
 import { masterKeyFieldWords, refusedKeyName } from "../i18n/master-key-words.js";
@@ -72,7 +77,8 @@ export class SetupRestoreScreen extends LitElement {
   @property({ attribute: false }) otherKey?: { keyName?: string };
   /** Set by the shell when the send was refused because the replacement box was not confirmed off. */
   @property({ type: Boolean }) successorRefused = false;
-  /** The request the shell last sent, returned with a refusal so the owner's entries are kept. */
+  /** The entries the shell hands this page: a refused request's, or, with no `selectedSourceId`,
+   * ones not yet sent, which it reviews at once. */
   @property({ attribute: false }) request?: KeptRestoreRequest;
   @state() private file?: DriveFileChoice;
   @state() private masterKey = "";
@@ -211,7 +217,7 @@ export class SetupRestoreScreen extends LitElement {
     return undefined;
   }
 
-  /** A refused send that names neither the file nor the key goes back to the check page. */
+  /** A request goes to the check page unless its refusal names the file or the key. */
   get #reviewsAgain(): boolean {
     return (
       this.request !== undefined &&
@@ -241,6 +247,13 @@ export class SetupRestoreScreen extends LitElement {
       selectedSourceId: preview.sourceId,
       oldBoxGone,
     });
+  }
+
+  #useLiveBackup(): void {
+    const { file, masterKey } = this;
+    const bucket = this.#return.preview?.liveLocation?.bucket;
+    if (file !== undefined && bucket !== undefined)
+      dispatchLiveBackupRequested(this, { file, masterKey, bucket });
   }
 
   override render(): TemplateResult {
@@ -327,7 +340,7 @@ export class SetupRestoreScreen extends LitElement {
     return html`
       ${this.#return.preview === undefined ? pageBefore : nothing}
       <setup-recovery-copy
-        .kept=${this.#return.returned}
+        .kept=${this.#return.returned && this.request?.selectedSourceId !== undefined}
         .errorMessage=${this.#return.returned ? this.errorMessage : undefined}
         .refusal=${this.refusal}
         .liveSince=${this.liveSince}
@@ -341,6 +354,10 @@ export class SetupRestoreScreen extends LitElement {
         @restore-check-confirmed=${(event: CustomEvent<RestoreCheckConfirmedDetail>) => {
           event.stopPropagation();
           this.#confirmed(event.detail);
+        }}
+        @use-live-backup=${(event: Event) => {
+          event.stopPropagation();
+          this.#useLiveBackup();
         }}
         .api=${this.api}
         .boxAddress=${this.boxAddress}

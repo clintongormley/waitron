@@ -3,14 +3,21 @@ import type { WtMasterKeyInput } from "@waitron/ui";
 import type { RecoveryBackupPreview } from "../api/client.js";
 import type { SetupRecoveryCopy } from "./recovery-copy.js";
 
+interface RestoreReturnOptions {
+  masterKey: () => string;
+  /** The key the page opened with, where another page filled it in; leaving asks nothing about it. */
+  openedWith?: () => string | undefined;
+  review: (copy: SetupRecoveryCopy) => void;
+}
+
 /**
  * A restore page's way to its check page and back, for a screen that draws `setup-recovery-copy`
- * and, while no backup is reviewed, its own fields with a `[data-test=review]` button. A refused
- * send the screen sends back to the check page is reviewed again by itself.
+ * and, while no backup is reviewed, its own fields with a `[data-test=review]` button. A request
+ * that `arrive` sends to the check page is reviewed by itself.
  */
 export class RestoreReturn implements ReactiveController {
   readonly #host: LitElement;
-  readonly #options: { masterKey: () => string; review: (copy: SetupRecoveryCopy) => void };
+  readonly #options: RestoreReturnOptions;
   /** As `setup-recovery-copy` last announced: the check page shows in place of the fields while set. */
   preview?: RecoveryBackupPreview;
   reviewing = false;
@@ -18,16 +25,14 @@ export class RestoreReturn implements ReactiveController {
   #arrived = false;
   #drawn?: RecoveryBackupPreview;
 
-  constructor(
-    host: LitElement,
-    options: { masterKey: () => string; review: (copy: SetupRecoveryCopy) => void },
-  ) {
+  constructor(host: LitElement, options: RestoreReturnOptions) {
     this.#host = host;
     this.#options = options;
     host.addController(this);
   }
 
-  /** The check page is the one a refused send came back to, until the person leaves it or edits. */
+  /** `arrive` asked for the check page, which has not been left since, nor anything edited. Stays
+   * true when the review that started is refused. */
   get returned(): boolean {
     return this.#returned;
   }
@@ -36,7 +41,7 @@ export class RestoreReturn implements ReactiveController {
     return this.#host.shadowRoot!.querySelector<SetupRecoveryCopy>("setup-recovery-copy");
   }
 
-  /** Call from `willUpdate` when a refused request arrives, its entries already taken. */
+  /** Call from `willUpdate` when a request arrives, its entries already taken. */
   arrive(toCheckPage: boolean): void {
     this.#arrived = true;
     this.#returned = toCheckPage;
@@ -67,15 +72,19 @@ export class RestoreReturn implements ReactiveController {
     return refusal && refusal !== shown ? refusal : null;
   }
 
+  #fillKey(): void {
+    const masterKey = this.#options.masterKey();
+    this.#host
+      .shadowRoot!.querySelector<WtMasterKeyInput>("wt-master-key-input")
+      ?.fill(masterKey, { openedWith: masterKey === this.#options.openedWith?.() });
+  }
+
   hostUpdated(): void {
     const back = this.#drawn !== undefined && this.preview === undefined;
     const arrived = this.#arrived;
     this.#drawn = this.preview;
     this.#arrived = false;
-    if (arrived || back)
-      this.#host
-        .shadowRoot!.querySelector<WtMasterKeyInput>("wt-master-key-input")
-        ?.fill(this.#options.masterKey());
+    if (arrived || back) this.#fillKey();
     if (back) void this.#focusReview();
     if (arrived && this.#returned) void this.#reviewAgain();
   }

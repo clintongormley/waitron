@@ -206,11 +206,13 @@ export class WtMasterKeyInput extends LitElement {
 
   /**
    * Shows `masterKey`, a key the host already holds, without firing `wt-change`; text that is not
-   * a whole key leaves the field empty.
+   * a whole key leaves the field empty. With `openedWith`, the key is the field's starting point,
+   * so leaving asks nothing about it.
    */
-  fill(masterKey: string): void {
+  fill(masterKey: string, { openedWith = false } = {}): void {
     this.#empty();
     this.value = printed(normalise(masterKey)) ?? "";
+    if (openedWith) this.#scope?.commit({ value: this.value });
   }
 
   #empty(): void {

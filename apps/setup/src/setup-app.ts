@@ -99,6 +99,7 @@ import type {
   KeptRestoreRequest,
   RestoreRequestDetail,
 } from "./events.js";
+import { fileToReview, locationToReview, type LiveBackup } from "./live-backup.js";
 import type { CloudField, CloudRestoreRetry } from "./screens/cloud-restore-screen.js";
 import type { BucketField } from "./screens/restore-bucket-screen.js";
 import type { RestoreField } from "./screens/restore-screen.js";
@@ -1126,7 +1127,7 @@ export class SetupApp extends LitElement {
   @state() private restoreOtherKey?: { keyName?: string };
   /** Set when a send was refused because the replacement box was not confirmed off. */
   @state() private restoreSuccessorRefused = false;
-  /** Handed back to the archive screen with a refusal, so the owner's entries are kept. */
+  /** Handed to the archive screen with a refusal, or on Back from the file's live backup, so the owner's entries are kept. */
   @state() private restoreRequest?: KeptRestoreRequest;
   #archiveRestoreAttempt = 0;
   #bucketRestoreAttempt = 0;
@@ -1138,6 +1139,7 @@ export class SetupApp extends LitElement {
   @state() private bucketAnswered?: OldBoxLive;
   /** Held only in this tab’s memory. */
   @state() private bucketRequest?: KeptBucketRestoreRequest;
+  @state() private liveBackup?: LiveBackup;
   /** Kept apart from the other outcomes because the done screen's copy depends on which path ran. */
   @state() private restored: "bucket" | "archive" | "cloud" | undefined;
   @state() private recoveryPackPdf?: string;
@@ -1508,7 +1510,9 @@ export class SetupApp extends LitElement {
     this.restoreLiveUnknown = false;
     this.restoreOtherKey = undefined;
     this.restoreSuccessorRefused = false;
-    this.restoreRequest = undefined;
+    this.restoreRequest =
+      destination === "restore" && this.liveBackup ? fileToReview(this.liveBackup) : undefined;
+    this.liveBackup = undefined;
     this.bucketRestoreError = undefined;
     this.bucketInvalidField = undefined;
     this.bucketLiveSince = undefined;
@@ -2281,6 +2285,7 @@ export class SetupApp extends LitElement {
 
   #endAtReload(message: Message): void {
     this.#clearProvisionOutcome();
+    this.bucketRequest = this.liveBackup = undefined;
     this.provisionMessage = message;
     this.provisionReloadLabel = say("shell.reload");
     this.screen = "provisioning";
@@ -2540,6 +2545,14 @@ export class SetupApp extends LitElement {
     this.restoreSuccessorRefused = code === "restore.successor_unconfirmed";
   }
 
+  #onLiveBackupRequested(event: CustomEvent<LiveBackup>): void {
+    event.stopPropagation();
+    this.#goto("restore-bucket");
+    if (this.screen !== "restore-bucket") return;
+    this.liveBackup = event.detail;
+    this.bucketRequest = locationToReview(event.detail);
+  }
+
   async #onBucketRestoreRequested(event: CustomEvent<BucketRestoreRequested>): Promise<void> {
     event.stopPropagation();
     const attempt = ++this.#bucketRestoreAttempt;
@@ -2568,7 +2581,7 @@ export class SetupApp extends LitElement {
     try {
       await this.api.restoreFromBucket(request);
       if (!current()) return;
-      this.bucketRequest = undefined;
+      this.bucketRequest = this.liveBackup = undefined;
       this.restored = "bucket";
       this.screen = "done";
       void this.#handKeyToDone(request.nodeRecoverySecret);
@@ -2990,6 +3003,7 @@ export class SetupApp extends LitElement {
           void this.#onRestoreRequested(e)}
         @bucket-restore-requested=${(e: CustomEvent<BucketRestoreRequested>) =>
           void this.#onBucketRestoreRequested(e)}
+        @live-backup-requested=${(e: CustomEvent<LiveBackup>) => this.#onLiveBackupRequested(e)}
         @setup-conflict=${() => this.#endAtReload(say("shell.setup_conflict"))}
         @cloud-restore-action=${(e: CustomEvent<CloudRestoreActionDetail>) => void this.#onCloudRestoreAction(e)}
         @configuration-requested=${(e: CustomEvent<{ request: ConfigurationRequestDetail }>) =>
@@ -3267,6 +3281,7 @@ export class SetupApp extends LitElement {
           .otherKey=${this.restoreOtherKey}
           .successorRefused=${this.restoreSuccessorRefused}
           .request=${this.bucketRequest}
+          .fromFile=${this.liveBackup}
         ></setup-restore-bucket-screen>`;
       case "cloud-restore":
         return html`<setup-cloud-restore-screen

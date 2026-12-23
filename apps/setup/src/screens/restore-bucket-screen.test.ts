@@ -342,6 +342,7 @@ describe("the old-box question on the page before", () => {
     const { el } = await mountAsked();
     expect(reasonOf(el)).not.toContain(LAST_WRITE);
     const time = q<HTMLTimeElement>(el, "[data-test=old-box-reason] time")!;
+    expect(getComputedStyle(time).whiteSpace).toBe("nowrap");
     expect(time.dateTime).toBe(LAST_WRITE);
     expect(time.textContent).toBe(localTime(LAST_WRITE, "absolute"));
   });
@@ -499,12 +500,15 @@ describe("the backup location's check page", () => {
   });
 
   it("Back returns to the details and key, kept, with the cursor on Review backup", async () => {
-    const { el } = await mountFilled();
+    const { el, host } = await mountFilled();
+    const left = vi.fn();
+    host.addEventListener("setup-goto", left);
     press(el);
     await checkShown(el);
     inCheck(el, "[data-test=back]")!.click();
     await vi.waitFor(() => expect(q(el, "[data-test=review]")).not.toBeNull());
     await el.updateComplete;
+    expect(left).not.toHaveBeenCalled();
     expect(q<HTMLInputElement>(el, "[data-test=bucket]")!.value).toBe(
       REVIEWED_BUCKET.bucket.bucket,
     );

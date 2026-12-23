@@ -1,6 +1,6 @@
 import { Socket } from "node:net";
 import { TLSSocket } from "node:tls";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createFirstSetupCoordinator } from "@waitron/provisioning";
@@ -8,8 +8,12 @@ import { Hono } from "hono";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { createHostPlaces } from "./box-host-api.js";
 import type { BoxHostRequests } from "./box-host-client.js";
+import type { RecoveryBackupPreview } from "./recovery-backup-preview.js";
+import { receiveRestoreArchive } from "./drive-backup-files.js";
 import { mountSetup } from "./setup-api.js";
 import { placeOnDrive } from "./testing/drive-file.js";
+import { masterKeyArchiveBytes } from "./testing/master-key-archive.js";
+import { HELD_MASTER_KEY, HELD_MASTER_KEY_TEXT } from "./testing/recovery-key.js";
 
 const sockets: TLSSocket[] = [];
 afterEach(() => {
@@ -164,4 +168,93 @@ it("the drive list answers while setup's one-at-a-time queue is held", async () 
     release();
     await held;
   }
+});
+
+const SECRET = "secret-0123456789";
+const PREVIEW: RecoveryBackupPreview = {
+  sourceId: "source",
+  createdAt: "2026-06-01T10:00:00.000Z",
+  environment: "preproduction",
+  nodeId: "d0000000-0000-4000-8000-000000000001",
+  nodeRecoveryKeyName: null,
+  taxpayer: { legalName: "Old venue", taxId: "89890001K" },
+  venueName: "Old venue",
+};
+const LIVE_LOCATION = {
+  writtenAt: "2026-06-01T10:03:00.000Z",
+  bucket: {
+    region: "eu-west-1",
+    bucket: "venue-copy",
+    prefix: "",
+    accessKeyId: "AKIA",
+    secretAccessKey: SECRET,
+  },
+};
+
+async function previewed(
+  preview: RecoveryBackupPreview,
+  url: string,
+  headers: Record<string, string>,
+  connection?: ReturnType<typeof tls>,
+) {
+  const dir = await mkdtemp(join(tmpdir(), "setup-preview-location-"));
+  onTestFinished(() => rm(dir, { recursive: true, force: true }));
+  const root = join(dir, "drives");
+  await mkdir(join(dir, "scratch"));
+  const file = await placeOnDrive(
+    root,
+    masterKeyArchiveBytes(Uint8Array.from([1, 2, 3]), HELD_MASTER_KEY),
+  );
+  const log = vi.fn();
+  const app = new Hono();
+  mountSetup(
+    app,
+    {
+      environment: "preproduction",
+      receiveArchive: receiveRestoreArchive(join(dir, "scratch"), root),
+      previewRestore: async () => preview,
+    },
+    log,
+  );
+  const response = await app.request(
+    `${url}/setup-api/restore/preview`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json", ...headers },
+      body: JSON.stringify({ file, masterKey: HELD_MASTER_KEY_TEXT }),
+    },
+    connection,
+  );
+  expect(response.status).toBe(200);
+  expect(JSON.stringify(log.mock.calls)).not.toContain(SECRET);
+  return response.text();
+}
+
+it("a newer location's storage keys reach the page over the owner's connection", async () => {
+  const live = { ...PREVIEW, liveLocation: LIVE_LOCATION };
+  const body = await previewed(live, "https://box.test", { origin: "https://box.test" }, tls());
+  expect(JSON.parse(body)).toEqual(live);
+  expect(body.split(SECRET)).toHaveLength(2);
+});
+
+it.each([
+  ["plain http", "http://box.test", { origin: "http://box.test" }, false],
+  ["another origin", "https://box.test", { origin: "https://attacker.test" }, true],
+  ["another site", "https://box.test", { "sec-fetch-site": "cross-site" }, true],
+])("over %s the page learns of a newer location without its settings", async (...given) => {
+  const [, url, headers, encrypted] = given;
+  const live = { ...PREVIEW, liveLocation: LIVE_LOCATION };
+  const body = await previewed(live, url, headers, encrypted ? tls() : undefined);
+  expect(JSON.parse(body)).toEqual({
+    ...PREVIEW,
+    liveLocation: { writtenAt: LIVE_LOCATION.writtenAt },
+  });
+  expect(body).not.toContain(SECRET);
+  expect(body).not.toContain("secretAccessKey");
+});
+
+it("with no newer location the answer holds no storage key", async () => {
+  const body = await previewed(PREVIEW, "https://box.test", { origin: "https://box.test" }, tls());
+  expect(JSON.parse(body)).toEqual(PREVIEW);
+  expect(body).not.toContain("secretAccessKey");
 });

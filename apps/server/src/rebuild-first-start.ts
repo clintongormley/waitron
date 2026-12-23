@@ -3,7 +3,6 @@ import { TRADING_ENV_FILE, TRADING_ENV_REPLACED_SUFFIX } from "@waitron/store";
 import { rm } from "node:fs/promises";
 import { syncFolderHolding } from "./fs-atomic.js";
 import { join } from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
 import type { KeyRing } from "@waitron/credentials";
 import {
   persistNodeMembershipIfNewer,
@@ -23,6 +22,7 @@ import {
   type BucketConfig,
   type S3ObjectStore,
 } from "@waitron/stream";
+import { withinBucketReadLimit } from "./bounded-store.js";
 import { reissueBoxLeaf } from "./box-secrets.js";
 import type { Logger } from "./logger.js";
 import { mintNextMembershipDocument } from "./membership-mint.js";
@@ -185,10 +185,6 @@ export async function deferFirstStart(stateDir: string, log: Logger): Promise<Fi
   return { mayStream: false, failedSince: null };
 }
 
-const BUCKET_READ_TIMEOUT_MS = 15_000;
-
-const TIMED_OUT = Symbol("timed out");
-
 async function highestBucketTerm(
   store: S3ObjectStore,
   streamId: string,
@@ -216,24 +212,10 @@ export async function readBucketTerm(
     const settings = await readStreamSettings(db, ring);
     if (settings === null) return null;
     const store = (options.openStore ?? createS3FolderStore)(settings.bucket);
-    const reading = new AbortController();
-    const bound = new AbortController();
-    try {
-      const term = await Promise.race([
-        highestBucketTerm(store, settings.streamId, reading.signal),
-        delay(options.timeoutMs ?? BUCKET_READ_TIMEOUT_MS, TIMED_OUT, {
-          ref: false,
-          signal: bound.signal,
-        }),
-      ]);
-      if (term === TIMED_OUT) {
-        reading.abort();
-        throw new AppError("restore.pointer_unreadable", {});
-      }
-      return term;
-    } finally {
-      bound.abort();
-    }
+    return await withinBucketReadLimit(
+      (signal) => highestBucketTerm(store, settings.streamId, signal),
+      options.timeoutMs,
+    );
   } catch (error) {
     if (isAppError(error)) throw error;
     throw new AppError("restore.pointer_unreadable", {});

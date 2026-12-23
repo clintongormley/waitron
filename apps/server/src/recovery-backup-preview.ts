@@ -16,7 +16,12 @@ import {
   type ValidationDeps,
   type ValidatedArtifact,
 } from "./restore.js";
-import { prepareStreamRestore, type PrepareStreamDeps } from "./restore-stream.js";
+import type { BucketConfig, ObjectStore } from "@waitron/stream";
+import {
+  archiveLocationLastWrite,
+  prepareStreamRestore,
+  type PrepareStreamDeps,
+} from "./restore-stream.js";
 import { restoreHandover } from "./restore-handover.js";
 import "./errors.js";
 import { schemaVersionsByModule } from "./backup-manifest.js";
@@ -25,6 +30,9 @@ import {
   recoveryFiscalSelection,
   type RecoveryFiscalSelection,
 } from "./recovery-fiscal-selection.js";
+
+/** How much later than the file its location must have been written to count as newer. */
+const NEWER_LOCATION_MS = 2 * 60_000;
 
 export interface RecoveryBackupPreview {
   readonly successorNodeId?: string | null;
@@ -36,6 +44,10 @@ export interface RecoveryBackupPreview {
   readonly createdAt: string;
   /** The generation's newest object, ISO, on the location's own clock; absent when none was read. */
   readonly locationWrittenAt?: string;
+  /** The file's own backup location, only when it was written more than `NEWER_LOCATION_MS` after
+   * the file was made. `bucket` holds the storage secret, so the route sends it only over the
+   * owner's connection. */
+  readonly liveLocation?: { readonly writtenAt: string; readonly bucket?: BucketConfig };
   readonly environment: "preproduction" | "production";
   readonly nodeId: string;
   readonly nodeRecoveryKeyName: string | null;
@@ -118,12 +130,29 @@ export async function readRecoveryCopyPreview(
 }
 
 export async function previewRecoveryArchive(
-  deps: (CopyTargeted<ValidationDeps> | CopyTargeted<ValidationFileDeps>) & { venueDir?: string },
+  deps: (CopyTargeted<ValidationDeps> | CopyTargeted<ValidationFileDeps>) & {
+    venueDir?: string;
+    /** Asks for `liveLocation`; without it the location is never opened. */
+    liveLocation?: { openStore?: (bucket: BucketConfig) => ObjectStore; timeoutMs?: number };
+  },
 ): Promise<RecoveryBackupPreview> {
   const copy =
     "artifactPath" in deps ? await validateArtifactFile(deps) : await validateArtifact(deps);
   try {
-    return await readRecoveryCopyPreview(copy, copy.sourceId, deps);
+    const preview = await readRecoveryCopyPreview(copy, copy.sourceId, deps);
+    if (deps.liveLocation === undefined) return preview;
+    // After the preview, which upgrades the private copy: an older one may not hold the settings in
+    // the shape this code reads.
+    const last = await archiveLocationLastWrite({ validated: copy, ...deps.liveLocation });
+    if (
+      last === null ||
+      last.writtenAt.getTime() - Date.parse(preview.createdAt) <= NEWER_LOCATION_MS
+    )
+      return preview;
+    return {
+      ...preview,
+      liveLocation: { writtenAt: last.writtenAt.toISOString(), bucket: last.bucket },
+    };
   } finally {
     await copy.discard();
   }

@@ -40,6 +40,7 @@ import { formatEnvFile } from "./env-file.js";
 import type { ValidatedArtifact } from "./restore.js";
 import {
   LIVE_WINDOW_MS,
+  archiveLocationLastWrite,
   checkIntegrity,
   measureBucketSkew,
   prepareStreamRestore,
@@ -1269,6 +1270,108 @@ describe("refuseIfArchiveSourceLive", () => {
       params: { reason: "clock" },
     });
     await expectStateUntouched(a.stateDir);
+  });
+
+  describe("archiveLocationLastWrite", () => {
+    const silent = () => new Promise<never>(() => {});
+
+    it("answers the location's last write and its settings, writing nothing there", async () => {
+      const lastChangeAt = new Date("2026-09-23T09:03:00.000Z");
+      const store = await bucket({ lastChangeAt });
+      const before = store.calls.length;
+      const opened: BucketConfig[] = [];
+      const answer = await archiveLocationLastWrite({
+        validated: await archive(true),
+        openStore: (settings) => {
+          opened.push(settings);
+          return store;
+        },
+      });
+      expect(answer).toEqual({ writtenAt: lastChangeAt, bucket: BUCKET });
+      expect(opened).toEqual([BUCKET]);
+      expect(store.calls.slice(before).map((call) => call.operation)).toEqual(["get", "list"]);
+    });
+
+    it.each([
+      ["no location settings", () => archive(false)],
+      ["no vault key", () => archive(true, false)],
+      ["location settings that cannot be used", () => archive(true, true, BUCKET, "endpoint")],
+    ])("answers null for an archive with %s, without opening a store", async (_name, make) => {
+      const openStore = vi.fn();
+      expect(await archiveLocationLastWrite({ validated: await make(), openStore })).toBeNull();
+      expect(openStore).not.toHaveBeenCalled();
+    });
+
+    it("answers null when the location holds no pointer, or a pointer to an empty generation", async () => {
+      const validated = await archive(true);
+      const empty = createMemoryObjectStore();
+      expect(await archiveLocationLastWrite({ validated, openStore: () => empty })).toBeNull();
+      expect(empty.calls.map((call) => call.operation)).toEqual(["get"]);
+      await writePointer(empty, T.streamId, signPointer(POINTER, signer.privateKey), null);
+      expect(await archiveLocationLastWrite({ validated, openStore: () => empty })).toBeNull();
+      expect(empty.calls.at(-1)?.operation).toBe("list");
+    });
+
+    it("answers null when opening, the pointer or the listing fails", async () => {
+      const validated = await archive(true);
+      const openStore = vi.fn((): ObjectStore => {
+        throw new Error("no such store");
+      });
+      expect(await archiveLocationLastWrite({ validated, openStore })).toBeNull();
+      expect(openStore).toHaveBeenCalledOnce();
+      for (const operation of ["get", "list"] as const) {
+        const store = await bucket();
+        store.failNext({ operation, error: new Error("denied") });
+        expect(await archiveLocationLastWrite({ validated, openStore: () => store })).toBeNull();
+        expect(store.calls.at(-1)?.operation).toBe(operation);
+      }
+    });
+
+    it.each(["get", "list"] as const)(
+      "answers null once the limit is reached while the location's %s never answers, and cancels it",
+      async (operation) => {
+        const signals: (AbortSignal | undefined)[] = [];
+        const store: ObjectStore = {
+          ...(await bucket()),
+          [operation]: (_key: string, call?: { signal?: AbortSignal }) => {
+            signals.push(call?.signal);
+            return silent();
+          },
+        };
+        expect(
+          await archiveLocationLastWrite({
+            validated: await archive(true),
+            openStore: () => store,
+            timeoutMs: 1_000,
+          }),
+        ).toBeNull();
+        expect(signals.map((signal) => signal?.aborted)).toEqual([true]);
+      },
+      10_000,
+    );
+
+    it("counts the pointer and the listing against one limit", async () => {
+      const store = await bucket();
+      const slowly = <T>(answer: () => Promise<T>) =>
+        new Promise<T>((resolve, reject) => {
+          setTimeout(() => void answer().then(resolve, reject), 700);
+        });
+      const listed = vi.fn();
+      const slow: ObjectStore = {
+        ...store,
+        get: (key, call) => slowly(() => store.get(key, call)),
+        list: (prefix, call) => {
+          listed();
+          return slowly(() => store.list(prefix, call));
+        },
+      };
+      const validated = await archive(true);
+      const read = (timeoutMs: number) =>
+        archiveLocationLastWrite({ validated, openStore: () => slow, timeoutMs });
+      expect(await read(1_100)).toBeNull();
+      expect(listed).toHaveBeenCalledOnce();
+      expect(await read(10_000)).not.toBeNull();
+    }, 20_000);
   });
 });
 

@@ -33,6 +33,9 @@ export const oldBoxStyles = css`
     scroll-margin-block-start: var(--wt-space-2);
     scroll-margin-block-end: calc(var(--tick-list-footer-height, 0px) + var(--wt-space-2));
   }
+  .old-box-question time {
+    white-space: nowrap;
+  }
 `;
 
 /** The heading over a restore page's confirmations. */

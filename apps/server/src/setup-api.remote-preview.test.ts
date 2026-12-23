@@ -83,6 +83,14 @@ it.each([
   });
   expect(f.readBucket).not.toHaveBeenCalled();
 });
+it("a Cloud copy's answer never holds a backup location, whatever its preview read", async () => {
+  const f = fixture();
+  const read = { ...selected, liveLocation: { writtenAt: selected.createdAt, bucket } };
+  f.readCloud.mockResolvedValueOnce(read);
+  const response = await send(f.app, "cloud", { pointId, masterKey });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual(selected);
+});
 it.each([null, "wrong", 123])("rejects invalid Cloud point %j", async (pointId) => {
   const f = fixture();
   const response = await send(f.app, "cloud", { pointId, masterKey });

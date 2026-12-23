@@ -81,8 +81,11 @@ function preparation(value: unknown): RecoveryPreparationRequest {
     proposal: input.proposal,
   };
 }
+export function hasOwnerTransport(c: Context): boolean {
+  return isSecure(c) && sentFromThisOrigin(c);
+}
 export function assertOwnerTransport(c: Context): void {
-  if (!isSecure(c) || !sentFromThisOrigin(c)) throw new AppError("setup.owner_required", {});
+  if (!hasOwnerTransport(c)) throw new AppError("setup.owner_required", {});
 }
 function stagedId(value: unknown): string {
   if (typeof value !== "string" || !isUuid(value)) invalid("stagedId");
