@@ -1,0 +1,68 @@
+# A2307 · Warn when a prep station has no printer or screen
+
+## Reuse search
+
+Lane A reproduced DE1 (`receipts/a2297/walk.md`). Checked `origin/main` `ff5d36310a15` against `50022a03ce45` here.
+
+- Import disables printers (`packages/provisioning/src/configuration-transfer.ts:976`) and leaves devices behind. Live startup removes the demo (`demo-printer.ts:47–49`). Extend `previewOf`. Keep assignments in Add printer (`print-printers-routes.ts:138–140`).
+- `kitchen-ticket-plan.ts:139` returns no jobs without a mapping. Reuse `printerMappings` and extract `waitingDishesQuery`’s paper check alone. Its hour limit and `kitchenWork()` lose old or collected dishes. Match Prep stations’ `screenDevices` via `VENUE_SERVICE.readDevicesKitchenScreens`. `readStationScreens` misses tills and passes.
+
+## Current design
+
+- `DESIGN.md` Order screen `b1/b6`, quieter order §§1–2, 10 (owner, 9 Dec 2026). Patterns, A798 strip picture 2 §§4.2, 6 (12 Oct) and bell List rows (13 Dec). Import and Box status follow main. New pieces need an owner-approved drawing first.
+
+## Pieces used
+
+- Setup’s `screens/configuration-preview-screen.ts` paragraph/list, dashboard’s `widgets/alert-row.ts` with Go to Prep stations and `screens/box-status-alerts.ts`, till’s `widgets/notice-strip.ts` with +N. Words only.
+
+## PR 1 · Import and warnings
+
+Three hours total. Claude reviews, then the watcher clears the plan. For each step see the named case fail, make the smallest change and rerun the file. One run at a time, `--maxWorkers=2`.
+
+1. **Import** (`configuration-import.test.ts`, `configuration-preview-screen.test.ts`). Add top-level `stationsWithoutOutput` to both preview types and fixtures. Under Reconnect list all active stations under “Stations left without a printer or screen”. Resolve `printer_ids` to real printer names, “demo printer, for practice only” for demo alone, or station alone. Hide empty lists. Share `DEMO_PRINTER_KEY` through provisioning.
+2. **Bell** (`station-outputs-down.test.ts`). Reproduce demo → live → Send and disabled imports. In `stationsWithoutOutput(tx)` check only active stations without active printers or available station/pass/monitor views on active devices, including tills. From the first unprinted dish fired there, `stationOutputAlertSource` emits one `station.no_output` error per station. Test silence before Send and for held, made-here, cancelled, abandoned or successfully printed/resent dishes. Serving, collection and 25 hours leave it visible. No expiry. Either output clears it. In `box-status-rows.test.ts` map only this kitchen code to Printers.
+3. **Till** (`box-staff-notices.test.ts`). Share that read across tills for ten seconds in `devicePrinterNoticeSources`. On equipment refresh show amber “{station} has no active printer or screen”. Keep «Enviado». Check station names in `staff-notices.test.ts`, `alerts.test.ts` and the notice guard.
+
+Use English, Spanish, Catalan, Valencian and Galician throughout, including both guides. Lane P checks import, bell, Printers and the sent order in Spanish and Galician, both themes, 390 px and wide.
+
+```
+Land-check:
+product: 135-240
+tests: 200-360
+files:
+- docs/superpowers/plans/2026-12-23-f-a2307-station-output.md
+- packages/provisioning/src/configuration-import*.ts
+- apps/server/src/demo-printer.ts
+- apps/server/src/configuration-import.test.ts
+- apps/server/src/setup-api.test.ts
+- apps/server/src/setup-recovery-preparation-api.test.ts
+- apps/server/src/station-outputs-down*.ts
+- apps/server/src/alert-sources*.ts
+- apps/server/src/box-staff-notices*.ts
+- apps/server/src/guide/*/till-notices.md
+- apps/server/src/guide/*/backups.md
+- apps/setup/src/api/client*.ts
+- apps/setup/src/setup-app*.test.ts
+- apps/setup/src/screens/configuration-preview-screen*.ts
+- apps/setup/src/i18n/strings/restore*.ts
+- apps/dashboard/src/i18n/alert*.ts
+- apps/dashboard/src/screens/box-status-rows*.ts
+- apps/till/src/i18n/staff-notices*.ts
+- apps/till/src/i18n/strings.ts
+- apps/till/src/i18n/strings/recovery.ts
+- scripts/staff-notice-codes.test.ts
+```
+
+## PR 2 · First real receipt printer
+
+4. **Ticked profiles** (about 25 lines). In `print-api.test.ts` and `demo-printer.test.ts` prove a till using defaults prints on the real printer before and after live startup. In `assignAddedPrinter` replace only demo defaults for receipts, slips, invoices and drawers where fitted. List once per affected role before `setProfilePrinterLists`. Preserve empty and real defaults, unticked profiles, explicit choices, A4 and the practice demo listing.
+
+```
+Land-check:
+product: 20-40
+tests: 45-100
+files:
+- apps/server/src/printer-profile-assignments.ts
+- apps/server/src/print-api.test.ts
+- apps/server/src/demo-printer*.ts
+```
