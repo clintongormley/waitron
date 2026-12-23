@@ -1495,6 +1495,9 @@ it("rejects malformed or extra browser inputs and reports an unconfigured server
     '{"reconnect":null}',
     '{"reconnect":"true"}',
     '{"reconnect":true,"venueId":"caller"}',
+    '{"reconnect":true,"refusedRequestId":"not-an-id"}',
+    `{"reconnect":true,"refusedRequestId":["${randomUUID()}"]}`,
+    `{"refusedRequestId":"${randomUUID()}"}`,
   ]) {
     const result = await app.request("/management-api/cloud/start", {
       method: "POST",
@@ -1764,6 +1767,39 @@ it("Connect again rechecks the manager and primary role inside the lock and sets
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ state: "awaiting_cloud" });
     expect(retired).toEqual([f.venueId]);
+    expect(await f.options.readVenueId()).toBeNull();
+  } finally {
+    await f.close();
+  }
+});
+
+it("gives up the Cloud venue number only when the press names the refused request on screen", async () => {
+  const f = await installationFixture(undefined, { environment: "production" });
+  try {
+    const manager = await person("manager");
+    const app = new Hono();
+    const deps = { db: suite.db, connection: f.client, managementOrigin: "https://venue.test" };
+    mountCloudApi(app, { ...deps, isPrimary: () => true }, () => {});
+    const headers = { cookie: manager.cookie, origin: deps.managementOrigin };
+    const press = async (body: object) => {
+      const init = { method: "POST", headers, body: JSON.stringify(body) };
+      return (await app.request("/management-api/cloud/start", init)).json();
+    };
+    await f.client.revoke(async () => {});
+    f.forgetPairings();
+    const { requestId } = await press({ reconnect: true });
+    f.patchReply({ refusal: "venue_in_other_business" });
+    await f.client.check();
+    // A page left open on the ended connection sends the first of these.
+    for (const body of [{ reconnect: true }, { reconnect: true, refusedRequestId: randomUUID() }]) {
+      expect(await press(body)).toMatchObject({ requestId, refusal: "venue_in_other_business" });
+      expect(await f.options.readVenueId()).toBe(f.venueId);
+    }
+    const next = await press({ reconnect: true, refusedRequestId: requestId });
+    expect(next).toMatchObject({
+      state: "awaiting_cloud",
+      requestId: expect.not.stringContaining(requestId),
+    });
     expect(await f.options.readVenueId()).toBeNull();
   } finally {
     await f.close();

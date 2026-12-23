@@ -20,6 +20,8 @@ export interface CloudPairingView {
   legalBusinessId?: string;
   organisationName?: string;
   legalBusinessName?: string;
+  /** Set while the request waits, once an owner of the venue's business chose a different one. */
+  refusal?: "venue_in_other_business";
   registration?: CloudRegistration;
 }
 

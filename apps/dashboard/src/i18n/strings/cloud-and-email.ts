@@ -62,6 +62,10 @@ export const catalanCloudAndEmail = {
     "Cloud indica que un altre servidor ha assumit el control. Aquest servidor no ho ha pogut confirmar.",
   "cloud.ended_help": "Torna a connectar el local per afegir-lo a Waitron Cloud com a local nou.",
   "cloud.ended_help_live": "Torna a connectar per fer servir el mateix local de Waitron Cloud.",
+  "cloud.other_business":
+    "A Waitron Cloud, aquest local pertany a una empresa diferent de la triada.",
+  "cloud.codes_lost": "Els codis QR ja impresos no obriran la carta del local nou.",
+  "cloud.connect_new_venue": "Vols tornar a connectar com a local nou?",
   "cloud.connect_again": "Torna a connectar",
   "cloud.snapshots": "Instantànies",
   "cloud.translation": "Tradueix-ho tot",
@@ -296,6 +300,8 @@ export const catalanCloudAndEmail = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianCloudAndEmail = {
+  "cloud.other_business":
+    "A Waitron Cloud, este local pertany a una empresa diferent de la triada.",
   "cloud.intro": "Després de restaurar una còpia, torna a connectar el local.",
   "cloud.open": "Obri Cloud",
   "cloud.replacement_reissue": "Obtín una nova sol·licitud de reconnexió",

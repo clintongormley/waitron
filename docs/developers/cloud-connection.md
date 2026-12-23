@@ -94,8 +94,20 @@ If the tunnel program does not answer within eight seconds, pairing goes ahead. 
 fresh tunnel key stays in the control directory. Once the tunnel program has made the key, the box
 is connected and remote access is on, the minute's refresh offers it.
 
-Cloud refuses a business that does not own the named venue when a person approves the request in
-the Cloud portal. The box is not told: its request stays unapproved until it expires.
+Cloud refuses a business that does not hold the named venue when a person approves the request in
+the Cloud portal. If that person is an owner of the organisation that holds the venue, and may add
+venues to the business they chose, Cloud notes the refusal on the request. The box learns of it when
+someone chooses **Check connection**. A go-live request ignores the note. Anyone else's refusal is
+not passed on: the request stays unapproved until it expires.
+
+With the note, **Cloud services** keeps the code and the link, so an owner can still approve the
+right business. It says what failed and, on the primary, offers **Connect again**. That asks the
+person first, then asks Cloud once more, and again after the wait for the tunnel key. If Cloud no
+longer sends the note, for example because the request has been approved, the box shows the new
+answer and keeps its Cloud venue id. It also keeps the id if Cloud cannot be reached or answers that
+the request is no longer available. Only if Cloud repeats the note does the box follow the **Connect
+again** steps above but forget the id and name no venue. Once the request has expired, the page
+offers **Start again** instead, which keeps the id.
 
 When a Cloud Demo has received its expiry date, Cloud Services shows **Cloud demo expired** at
 that time, even if the box starts offline. The next installation refresh retires the connection

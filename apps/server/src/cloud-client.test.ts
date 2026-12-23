@@ -1186,3 +1186,123 @@ it("never falls back to ordinary pairing for a different preparation origin, nod
     await f.close();
   }
 });
+
+const OTHER_BUSINESS = { refusal: "venue_in_other_business" };
+async function refusedReconnection(f: Awaited<ReturnType<typeof fixture>>) {
+  const box = await revokedConnection(f);
+  const first = await box.client.start(false, async () => {});
+  f.patchReply(OTHER_BUSINESS);
+  const refused = await box.client.check();
+  expect(refused).toMatchObject({
+    ...OTHER_BUSINESS,
+    state: "awaiting_cloud",
+    code: first.code,
+    openCloudUrl: first.openCloudUrl,
+  });
+  f.requests.length = 0;
+  return { ...box, first, refused };
+}
+const keptNumber = async (box: Awaited<ReturnType<typeof refusedReconnection>>) => {
+  expect(box.forgetVenueId).not.toHaveBeenCalled();
+  expect(await box.options.readVenueId()).toBe(box.old.venueId);
+};
+
+it("keeps a wrong-business refusal through a restart, and only the warned Connect again asks as a new venue", async () => {
+  const f = await fixture(undefined, "production");
+  try {
+    const box = await refusedReconnection(f);
+    const restarted = createCloudConnection(box.options);
+    expect(await restarted.status()).toMatchObject({ ...OTHER_BUSINESS, venueId: box.old.venueId });
+    for (const otherRequest of [undefined, randomUUID()])
+      expect(await restarted.start(false, async () => {}, otherRequest)).toEqual(box.refused);
+    expect(f.requests).toEqual([]);
+    await keptNumber(box);
+    const { requestId } = box.first;
+    const noRights = () => Promise.reject(new Error("Missing permission"));
+    await expect(restarted.start(false, noRights, requestId)).rejects.toThrow("Missing permission");
+    await keptNumber(box);
+    f.requests.length = 0;
+    const next = await restarted.start(false, async () => f.patchReply({}), requestId);
+    expect(f.requests.map((r) => [r[2], r[5]])).toEqual([
+      ["status", box.old.venueId],
+      ["start", ""],
+    ]);
+    expect(next.requestId).not.toBe(requestId);
+    expect(await restarted.start(false, async () => {}, requestId)).toEqual(next);
+    expect(next).not.toHaveProperty("refusal");
+    expect(box.forgetVenueId).toHaveBeenCalledOnce();
+  } finally {
+    await f.close();
+  }
+});
+
+it("Connect again after a refusal keeps the venue number unless Cloud repeats the refusal, and so does Start again", async () => {
+  const f = await fixture(undefined, "production");
+  try {
+    const box = await refusedReconnection(f);
+    const refusedFile = await readFile(box.path);
+    const press = () => box.client.start(false, async () => {}, box.first.requestId);
+    for (const state of ["awaiting_cloud", "awaiting_local"]) {
+      f.patchReply(OTHER_BUSINESS);
+      const refused = await box.client.check();
+      f.patchReply({});
+      if (state === "awaiting_local") f.approve();
+      for (const [fail, recover, code] of [
+        [f.reject, f.accept, "cloud.unavailable"],
+        [f.unavailable, f.available, "cloud.request_unavailable"],
+      ] as const) {
+        fail();
+        await expect(press()).rejects.toMatchObject({ code });
+        expect(await box.client.status()).toEqual(refused);
+        await keptNumber(box);
+        recover();
+      }
+      const after = await press();
+      expect(after).toMatchObject({ state, requestId: box.first.requestId });
+      expect(after).not.toHaveProperty("refusal");
+      expect(await box.client.status()).toEqual(after);
+      await keptNumber(box);
+    }
+    expect(f.requests.map((r) => r[2])).not.toContain("start");
+    await writeFile(box.path, refusedFile);
+    f.unavailable();
+    await expect(box.client.start(true)).rejects.toThrow("cloud.request_unavailable");
+    expect([f.requests.at(-1)![2], f.requests.at(-1)![5]]).toEqual(["start", box.old.venueId]);
+    await keptNumber(box);
+  } finally {
+    await f.close();
+  }
+});
+
+it("ignores a wrong-business refusal on a go-live request", async () => {
+  const f = await fixture(undefined, "production");
+  try {
+    const tunnelDir = join(f.stateDir, "tunnel");
+    await mkdir(tunnelDir);
+    const goLive = {
+      sourceInstallationId: randomUUID(),
+      nodeId: randomUUID(),
+      tunnelPublicKey: Buffer.alloc(32, 3).toString("base64"),
+    };
+    await writeFile(join(tunnelDir, "public-key"), goLive.tunnelPublicKey);
+    const { nodeId, sourceInstallationId: installationId } = goLive;
+    const { origin } = f.options;
+    const source = { remoteAccess: false, origin, venueId: f.venueId, installationId, nodeId };
+    const client = createCloudConnection({
+      ...f.options,
+      tunnelDir,
+      preparation: { nodeId, read: async () => source, finish: async () => {} },
+    });
+    await client.start();
+    const path = join(f.stateDir, "cloud/connection.json");
+    const saved = JSON.parse(await readFile(path, "utf8"));
+    await writeFile(path, JSON.stringify({ ...saved, goLive }), { mode: 0o600 });
+    f.patchReply(OTHER_BUSINESS);
+    const checked = await client.check();
+    expect(f.requests.at(-1)![0]).toBe("waitron-cloud-pair-go-live-v1");
+    expect(checked.state).toBe("awaiting_cloud");
+    expect(checked).not.toHaveProperty("refusal");
+  } finally {
+    await f.close();
+  }
+});

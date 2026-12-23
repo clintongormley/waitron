@@ -61,6 +61,7 @@ export interface CloudConnectionStatus {
   configured: boolean;
   isPrimary: boolean;
   state: "not_connected" | "awaiting_cloud" | "awaiting_local" | "complete";
+  refusal?: "venue_in_other_business";
   code: string;
   openCloudUrl?: string;
   requestId?: string;
@@ -261,8 +262,9 @@ export class CloudApi extends OrdersApi {
   startCloudConnection(restart = false): Promise<CloudConnectionStatus> {
     return this.#request("/management-api/cloud/start", "POST", { restart });
   }
-  reconnectCloudConnection(): Promise<CloudConnectionStatus> {
-    return this.#request("/management-api/cloud/start", "POST", { reconnect: true });
+  reconnectCloudConnection(refusedRequestId?: string): Promise<CloudConnectionStatus> {
+    const body = { reconnect: true, refusedRequestId };
+    return this.#request("/management-api/cloud/start", "POST", body);
   }
   checkCloudConnection(): Promise<CloudConnectionStatus> {
     return this.#request("/management-api/cloud/check", "POST", {});

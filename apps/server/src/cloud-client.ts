@@ -97,7 +97,9 @@ function readView(value: unknown, state: SavedCloudState): CloudPairingView {
     expiresAt: value.expiresAt,
     state: value.state as CloudPairingView["state"],
   };
-  if (view.state !== "awaiting_cloud") {
+  if (view.state === "awaiting_cloud") {
+    if (!state.goLive && value.refusal === "venue_in_other_business") view.refusal = value.refusal;
+  } else {
     if (
       !uuid(value.organisationId) ||
       !uuid(value.legalBusinessId) ||
@@ -878,8 +880,8 @@ export function createCloudConnection(options: CloudConnectionOptions) {
         return project(state);
       });
     },
-    /** `reconnect` is Connect again: given, a new pairing replaces a revoked installation. */
-    async start(restart = false, reconnect?: () => Promise<void>) {
+    /** `reconnect` is Connect again; `refused` is the refused request its press warned about. */
+    async start(restart = false, reconnect?: () => Promise<void>, refused?: string) {
       return run(async () => {
         const saved = await readState();
         if (!saved && options.signIn?.demo) throw new AppError("cloud.not_configured", {});
@@ -890,8 +892,8 @@ export function createCloudConnection(options: CloudConnectionOptions) {
         let state = saved;
         if (reconnect && state) {
           if (isCloudDemo(state)) throw new AppError("cloud.binding_conflict", {});
-          if (state.view?.state !== "complete" || !state.lifecycle?.revoked) return project(state);
-          await leaveEndedPairing(options, reconnect);
+          if (!(await leaveEndedPairing(options, state, exchange, savePairing, reconnect, refused)))
+            return project(state);
           state = undefined;
         } else if (state?.view?.state === "complete") return project(state);
         if (state && restart) {

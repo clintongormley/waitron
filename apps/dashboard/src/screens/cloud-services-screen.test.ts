@@ -2040,3 +2040,108 @@ it("focuses the failed status retry when the screen reopens with a previous answ
   await expect.poll(() => retryRead(el)).not.toBeNull();
   await expect.poll(() => el.shadowRoot!.activeElement).toBe(retryRead(el));
 });
+
+const refused = {
+  ...awaitingCloud,
+  environment: "production",
+  openCloudUrl: "https://cloud.example.test/connect",
+  refusal: "venue_in_other_business",
+};
+const refusedLine = (el: CloudServicesScreen) =>
+  el.shadowRoot!.querySelector<HTMLElement>("[data-test=cloud-refusal] [role=alert]");
+
+it("says the venue belongs to another business, and Connect again asks before it gives up the codes, in five languages", async () => {
+  setLocale("en");
+  const sent: unknown[] = [];
+  let answerCheck!: (response: Response) => void;
+  const api = new DashboardApi("", async (url, init) => {
+    if (isStatus(url)) return Response.json(awaitingCloud);
+    if (String(url).endsWith("/check")) return new Promise((resolve) => (answerCheck = resolve));
+    sent.push([String(url), JSON.parse(String(init?.body))]);
+    const error = { code: "cloud.request_unavailable", params: {} };
+    return Response.json({ error }, { status: 409 });
+  });
+  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
+  const root = el.shadowRoot!;
+  const again = () => root.querySelector("#connect-again")!;
+  const check = async () => {
+    await expect.poll(() => root.querySelector("#check:not([disabled])")).not.toBeNull();
+    click(el, "check");
+    await flush(el);
+    expect(refusedLine(el)).toBeNull();
+    answerCheck(Response.json(refused));
+    await expect.poll(() => refusedLine(el)).not.toBeNull();
+  };
+  await check();
+  await check();
+  expect(root.querySelector(".code")?.textContent).toBe(awaitingCloud.code);
+  expect(root.querySelector(`a[href="${refused.openCloudUrl}"]`)).not.toBeNull();
+  expect(root.querySelector("[data-test=cloud-refusal] + wt-form-actions #check")).not.toBeNull();
+  const box = (selector: string) => root.querySelector(selector)!.getBoundingClientRect();
+  expect(refusedLine(el)?.textContent).toContain("belongs to a different business from the one");
+  expect(box("#connect-again").top - box("#check").bottom).toBeGreaterThanOrEqual(16);
+  expect(box("#connect-again").left).toBe(box(".code").left);
+
+  const modal = root.querySelector<HTMLElementTagNameMap["wt-modal"]>("wt-modal")!;
+  const [cancel, confirm] = modal.querySelectorAll<HTMLElementTagNameMap["wt-button"]>(
+    "wt-form-actions wt-button",
+  );
+  const lines = new Set<string>();
+  const titles = new Set<string>();
+  for (const locale of ["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "en"]) {
+    setLocale(locale);
+    el.requestUpdate();
+    await flush(el);
+    expect(refusedLine(el)?.textContent?.trim()).toBe(t("cloud.other_business"));
+    expect([modal.heading, modal.description]).toEqual([
+      t("cloud.connect_new_venue"),
+      t("cloud.codes_lost"),
+    ]);
+    expect([cancel, confirm].map((b) => b!.textContent!.trim())).toEqual([
+      t("action.cancel"),
+      t("cloud.connect_again"),
+    ]);
+    lines.add(t("cloud.other_business"));
+    titles.add(modal.heading);
+  }
+  expect(modal.heading).toBe("Connect again as a new venue?");
+  // Valencian shares the Catalan title.
+  expect([lines.size, titles.size]).toEqual([5, 4]);
+  for (const close of [() => cancel!.click(), () => userEvent.keyboard("{Escape}")]) {
+    await userEvent.click(again());
+    await expect.poll(() => root.activeElement).toBe(cancel);
+    expect([modal.size, cancel!.slot, confirm!.variant]).toEqual(["compact", "cancel", "danger"]);
+    const [left, right] = [cancel!, confirm!].map((b) => b.getBoundingClientRect().left);
+    expect(left).toBeLessThan(right!);
+    await expectNoA11yViolations(el);
+    await close();
+    await expect.poll(() => root.activeElement).toBe(again());
+    expect(modal.open).toBe(false);
+  }
+  expect(sent).toEqual([]);
+  click(el, "connect-again");
+  await flush(el);
+  confirm!.click();
+  await expect.poll(() => root.querySelector("#restart")).not.toBeNull();
+  expect(cloudError(el)?.textContent?.trim()).toBe(codeMessage("cloud.request_unavailable"));
+  await expect.poll(() => root.activeElement).toBe(cloudError(el));
+  expect(again()).toBeNull();
+  expect(sent).toEqual([
+    ["/management-api/cloud/start", { reconnect: true, refusedRequestId: awaitingCloud.requestId }],
+  ]);
+});
+
+it.each([
+  ["says the venue belongs to another business", "on a box that is not the main one", false],
+  ["offers only Start again", "once the refused request has expired", true],
+])("%s, without Connect again, %s", async (_, _when, expired) => {
+  setLocale("en");
+  const patch = expired ? { expiresAt: "2020-01-01T12:00:00Z" } : { isPrimary: false };
+  const api = new DashboardApi("", async () => Response.json({ ...refused, ...patch }));
+  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
+  await expect.poll(() => el.shadowRoot!.querySelector("#check")).not.toBeNull();
+  expect(refusedLine(el) === null).toBe(expired);
+  expect(el.shadowRoot!.querySelector("#restart") !== null).toBe(expired);
+  expect(el.shadowRoot!.querySelector("#connect-again")).toBeNull();
+  expect(el.shadowRoot!.querySelector("wt-modal")).toBeNull();
+});
