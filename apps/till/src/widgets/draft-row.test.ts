@@ -451,16 +451,17 @@ describe("a new dish's compact row", () => {
   );
 
   it.each([
-    ["the Counter's basket", false],
-    ["a Counter round's basket", true],
+    ["the Counter's basket", false, "daily"],
+    ["a Counter round's basket", true, "daily"],
+    ["a Counter round's plain sent row", true, undefined],
   ])(
     "starts every row's name at the start a phone's Counter gives it, closed, opened, menu ended and boxed, in %s",
-    async (_case, round) => {
+    async (_case, round, setMenuId) => {
       const ended = { menuId: "lunch", periodName: "Lunch" };
       const { el, store } = await rows(
         [
           { product: steak, quantity: "2", workingOrderLineId: "plain" },
-          { product: hake, quantity: "1", setMenuId: "daily", workingOrderLineId: "menu" },
+          { product: hake, quantity: "1", setMenuId, workingOrderLineId: "menu" },
           { product: steak, quantity: "2", endedPeriod: ended, workingOrderLineId: "ended" },
         ],
         {
@@ -546,9 +547,8 @@ describe("a new dish's compact row", () => {
       const margin = px("--wt-space-2");
       const inside = px("--wt-space-3");
       const ring = px("--wt-space-1");
-      const controls = round
-        ? ".line-total, [data-line-detail], .remove, .remove-gap"
-        : ".line-total, [data-line-detail], .remove, .remove-gap, .line-cancel, .line-actions wt-button";
+      const controls =
+        ".line-total, [data-line-detail], .remove, .remove-gap, .line-cancel, .line-actions wt-button";
       const place = (entry: HTMLElement) => {
         const left = el.getBoundingClientRect().left;
         const ends = [...entry.querySelectorAll(controls)].map(
@@ -560,9 +560,7 @@ describe("a new dish's compact row", () => {
         };
       };
       const cancelOffered = (entry: HTMLElement) => entry.querySelector(".line-cancel") !== null;
-      expect(entries.map(cancelOffered), "Cancel offered").toEqual(
-        round ? [false, false] : [true, true],
-      );
+      expect(entries.map(cancelOffered), "Cancel offered").toEqual([true, true]);
       for (const width of [340, 360, 400, 560]) {
         el.cancellingLineId = undefined;
         el.style.width = `${width}px`;

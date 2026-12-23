@@ -1,3 +1,5 @@
+import { isUnansweredCopy } from "./copied-bill-mark.js";
+import { sentCounterOrderWithoutReceipt } from "./sent-order-open.js";
 import { isDeepStrictEqual } from "node:util";
 import { and, eq, inArray, or } from "drizzle-orm";
 import { ticketItems, workingOrderLines, workingOrders, type Transaction } from "@waitron/db";
@@ -76,7 +78,7 @@ export async function readRowContext(
   if (subject === undefined || subject.parentLineId !== null) throw notHere();
   if (typeof target !== "string") {
     if (subject.bill.id !== target.billId || subject.bill.partyId !== null) throw notHere();
-    if (subject.bill.status !== "open")
+    if (subject.bill.status !== "open" && !(await canCancelSentDish(tx, subject.bill)))
       throw new AppError("working_order.not_open", { workingOrderId: subject.bill.id });
   } else if (
     subject.bill.partyId !== target &&
@@ -165,4 +167,12 @@ export async function requireRowCancellationContext(
   if (!isDeepStrictEqual(orderedCancellationContext(expected), read.context))
     throw new AppError("tab.cancel_context_changed", { context: read.context });
   return read;
+}
+
+export async function canCancelSentDish(tx: Transaction, bill: typeof workingOrders.$inferSelect) {
+  return (
+    bill.collectedAt === null &&
+    !isUnansweredCopy(bill) &&
+    (await sentCounterOrderWithoutReceipt(tx, bill.id, bill))
+  );
 }

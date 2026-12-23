@@ -159,7 +159,9 @@ export interface DraftRowView {
    * room for them, and a swipe over it scrolls the order. */
   plain?: boolean;
   disabled: boolean;
-  /** The row's discount lines, inside the row under the dish. */
+  cancelling?: boolean;
+  remove?: TemplateResult;
+  actions?: TemplateResult | typeof nothing;
   discounts?: TemplateResult | typeof nothing;
   discountIds?: readonly string[];
   open: () => void;
@@ -277,6 +279,7 @@ export function draftRow(view: DraftRowView): TemplateResult {
     <div
       class=${`entry draft-row${ended ? " period-ended-entry" : ""}${view.sent ? " sent-row" : ""}`}
       part=${view.opened && !view.sheet ? "entry opened-entry" : "entry"}
+      ?data-cancelling=${view.cancelling}
       ?data-last-added=${view.lastAdded}
       ?data-open=${view.opened && !view.sheet}
       ?data-draft-portion=${view.portion === "portion"}
@@ -285,18 +288,18 @@ export function draftRow(view: DraftRowView): TemplateResult {
       ?data-grip-box=${view.selecting === true || view.gripBox === true}
       ?data-ticked=${view.ticked}
       ?data-plain=${view.plain === true}
-      ?data-single=${Number(line.quantity) === 1}
+      ?data-narrow-end=${!view.sent && Number(line.quantity) === 1}
     >
       <slot class="draft-row-grip" name=${`grip-${index}`}></slot>
       <slot class="draft-row-lead" name=${`lead-${index}`}></slot>
       ${view.sheet === undefined ? opener : draftDishSheet(opener, index, name, view.sheet)}
-      <slot class="draft-row-end" name=${`end-${index}`}></slot>
+      <slot class="draft-row-end" name=${`end-${index}`}>${view.remove}</slot>
       ${
         view.sheet !== undefined
           ? nothing
           : html`<slot class="draft-row-opened" name=${`opened-${index}`}></slot>`
       }
-      ${view.discounts ?? nothing}
+      ${view.discounts ?? nothing} ${view.actions}
       <div class="line-after draft-row-after">
         <slot name=${`after-${index}`}></slot>
       </div>
@@ -557,7 +560,7 @@ export const draftRowStyles = css`
     min-width: var(--wt-tap-min);
     margin-inline-end: calc(-1 * ${OPEN_INSET});
   }
-  :host([counter-round]) .draft-row[data-plain][data-single][data-open] > .draft-row-end {
+  :host([counter-round]) .draft-row[data-plain][data-narrow-end][data-open] > .draft-row-end {
     min-width: var(--wt-space-4);
   }
   :host .draft-row > .draft-row-opened {
@@ -593,8 +596,12 @@ export const draftRowStyles = css`
   :host .draft-row[data-plain] > .draft-row-end {
     grid-column: 2;
   }
-  :host([counter-round]) .order-lines > .draft-row[data-plain][data-single]:not([data-open]) {
+  :host([counter-round]) .order-lines > .draft-row[data-plain][data-narrow-end]:not([data-open]) {
     grid-template-columns: minmax(0, 1fr) var(--wt-space-4);
+  }
+  :host([counter-round]) .sent-row > .line-actions {
+    grid-column: 1 / -1;
+    padding-inline-end: var(--wt-space-4);
   }
   :host([counter-round]) .order-lines > .draft-row.sent-row {
     --draft-row-fill: var(--wt-color-bg);

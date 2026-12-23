@@ -1,4 +1,5 @@
-import type { TillSaleResult } from "./till-sale.js";
+import { withSentOrderOpen } from "./sent-order-open.js";
+import { refuseBillPaymentInFlight, type TillSaleResult } from "./till-sale.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
 import { isDeepStrictEqual } from "node:util";
 import { eq, inArray } from "drizzle-orm";
@@ -58,7 +59,11 @@ import { enqueueHoldCorrections } from "./kitchen-ticket-corrections.js";
 import { isStarted } from "./kitchen-ticket-state.js";
 import { bumpPartyRevision, partyRevision, runServiceCommand } from "./parties.js";
 import { removeFromLine, removePortions, quantityOfLine } from "./working-order-removal.js";
-import { refusePaymentInFlight, bumpRevision } from "./working-order-edit-state.js";
+import {
+  refusePendingItemsPayment,
+  refusePaymentInFlight,
+  bumpRevision,
+} from "./working-order-edit-state.js";
 import { requireReopenedBillParty } from "./reopened-party-guard.js";
 import { assertTabOpen } from "./stored-order-lines.js";
 import {
@@ -217,6 +222,13 @@ export async function cancelItem(
           revision: bill!.revision,
         });
       await requireOrderBillEditor(tx, bill!.id, { operatorId, expectedEdit });
+      const sent = partyId === null && bill!.status === "placed";
+      if (sent) {
+        await refuseBillPaymentInFlight(tx, bill!.id, "placed");
+        await refusePendingItemsPayment(tx, [bill!.id]);
+      }
+      const whileOpen = <T>(write: () => Promise<T>) =>
+        withSentOrderOpen(tx, bill!.id, write, sent);
       const members = ask.lineIds === undefined ? null : dishIds;
       const dishes =
         members === null
@@ -289,63 +301,65 @@ export async function cancelItem(
       const groupOf = (dish: Line) => groups.find((group) => group.id === dish.groupId);
       if (ask.outcome === "remove_charge") {
         if (!started && ask.atFinish !== true) {
-          await assertTabOpen(tx, bill!.id);
-          await refusePaymentInFlight(tx, [bill!.id]);
-          const tickets = await tx
-            .select()
-            .from(ticketItems)
-            .where(inArray(ticketItems.workingOrderLineId, takenIds));
-          const targetOf = (dish: Line) => {
-            const ticket = tickets.find((item) => item.workingOrderLineId === dish.id);
-            return {
-              ...dish,
-              ticketItemId: ticket?.id ?? null,
-              firedAt: ticket?.firedAt ?? null,
-              stationId: ticket?.stationId ?? null,
-              state: ticket?.state ?? null,
-              firedQuantity: ticket?.quantity ?? 0,
+          await whileOpen(async () => {
+            await assertTabOpen(tx, bill!.id);
+            await refusePaymentInFlight(tx, [bill!.id]);
+            const tickets = await tx
+              .select()
+              .from(ticketItems)
+              .where(inArray(ticketItems.workingOrderLineId, takenIds));
+            const targetOf = (dish: Line) => {
+              const ticket = tickets.find((item) => item.workingOrderLineId === dish.id);
+              return {
+                ...dish,
+                ticketItemId: ticket?.id ?? null,
+                firedAt: ticket?.firedAt ?? null,
+                stationId: ticket?.stationId ?? null,
+                state: ticket?.state ?? null,
+                firedQuantity: ticket?.quantity ?? 0,
+              };
             };
-          };
-          const at =
-            attendance === undefined
-              ? undefined
-              : {
-                  recorder: attendance.recorder,
-                  at: attendance.clock.now().instant.toISOString(),
-                };
-          if (members === null)
-            await removeFromLine(
-              tx,
-              cfg,
-              bill!.id,
-              targetOf(line!),
-              removed === line!.quantity ? null : removed,
-              operatorId,
-              at,
-              false,
-              "VOID",
-            );
-          else
-            await removePortions(
-              tx,
-              cfg,
-              bill!.id,
-              taken.map(({ dish }) => targetOf(dish)),
-              operatorId,
-              at,
-              false,
-              "VOID",
-            );
-          if (attendance !== undefined)
-            await captureOrderEdit(
-              tx,
-              attendance,
-              bill!.id,
-              operatorId,
-              await readOrderRevision(tx, bill!.id),
-              "adjustment",
-              at?.at,
-            );
+            const at =
+              attendance === undefined
+                ? undefined
+                : {
+                    recorder: attendance.recorder,
+                    at: attendance.clock.now().instant.toISOString(),
+                  };
+            if (members === null)
+              await removeFromLine(
+                tx,
+                cfg,
+                bill!.id,
+                targetOf(line!),
+                removed === line!.quantity ? null : removed,
+                operatorId,
+                at,
+                false,
+                "VOID",
+              );
+            else
+              await removePortions(
+                tx,
+                cfg,
+                bill!.id,
+                taken.map(({ dish }) => targetOf(dish)),
+                operatorId,
+                at,
+                false,
+                "VOID",
+              );
+            if (attendance !== undefined)
+              await captureOrderEdit(
+                tx,
+                attendance,
+                bill!.id,
+                operatorId,
+                await readOrderRevision(tx, bill!.id),
+                "adjustment",
+                at?.at,
+              );
+          });
           invoice = await policy.completeAdjustment?.(bill!.id);
           return { revision: await revisionOf(), ...(invoice ? { invoice } : {}) };
         }
@@ -385,30 +399,33 @@ export async function cancelItem(
             { kind: "HOLD CANCELLED" },
           );
         }
-        await applyAdjustment(
-          tx,
-          cfg,
-          {
-            admission: ask.admission,
-            orderId: bill!.id,
-            expectedEdit,
-            expectedRevision: ask.expectedBillRevision,
-            lineId,
-            ...(members === null ? {} : { lineIds: members }),
-            action: "cancel",
-            quantity: ask.quantity,
-            reasonId: ask.reasonId,
-            note: ask.note ?? null,
-            operatorId,
-            // Counter cancellation and its adjustment share the bill's command scope.
-            submissionId: partyId === null ? `cancel:${ask.submissionId}` : ask.submissionId,
-            approver: ask.approver,
-            preparationStarted: ask.preparationStarted,
-            recordedPreparationStarted: started,
-            ...(ask.atFinish === true && { kitchenTold: true as const }),
-          },
-          policy.fallbackLocale,
-          attendance,
+        const reasonId = ask.reasonId;
+        await whileOpen(() =>
+          applyAdjustment(
+            tx,
+            cfg,
+            {
+              admission: ask.admission,
+              orderId: bill!.id,
+              expectedEdit,
+              expectedRevision: ask.expectedBillRevision,
+              lineId,
+              ...(members === null ? {} : { lineIds: members }),
+              action: "cancel",
+              quantity: ask.quantity,
+              reasonId,
+              note: ask.note ?? null,
+              operatorId,
+              // Counter cancellation and its adjustment share the bill's command scope.
+              submissionId: partyId === null ? `cancel:${ask.submissionId}` : ask.submissionId,
+              approver: ask.approver,
+              preparationStarted: ask.preparationStarted,
+              recordedPreparationStarted: started,
+              ...(ask.atFinish === true && { kitchenTold: true as const }),
+            },
+            policy.fallbackLocale,
+            attendance,
+          ),
         );
         invoice = await policy.completeAdjustment?.(bill!.id);
       } else {
@@ -586,7 +603,7 @@ export async function cancelItem(
         await writeServiceCancellations(tx, families, operatorId, started);
         for (const [i, family] of freeFamilies.entries())
           await writeServiceCancellations(tx, [family], operatorId, freeStarted[i]!);
-        await bumpRevision(tx, [bill!.id]);
+        await whileOpen(() => bumpRevision(tx, [bill!.id]));
         if (partyId !== null) await bumpPartyRevision(tx, partyId);
         await captureKitchenActivity(
           tx,

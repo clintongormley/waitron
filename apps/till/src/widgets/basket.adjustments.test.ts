@@ -382,30 +382,42 @@ describe("till-basket: a stored counter order", () => {
     ["while its order is edited", { compactRows: true }],
     ["read only", { readOnly: true }],
     ["in a round", { compactRows: true, counterRound: true }],
-  ])("offers Cancel on no compact row of the Counter's basket, %s", async (_case, props) => {
-    const { el } = await mountWidget<TillBasket>("till-basket", {
-      store: storedOrder(),
-      storedLines: stored,
-      counterTicket: true,
-      lineDetails: true,
-      stacked: true,
-      ...props,
-    });
-    const compact = [...el.shadowRoot!.querySelectorAll<HTMLElement>(".order-lines > .draft-row")];
-    expect(compact.length).toBeGreaterThan(0);
-    expect(all(el, "[data-cancel-dish]")).toBe(_case === "while its order is edited" ? 1 : 0);
-    const opened: HTMLElement[] = [];
-    for (const line of [...el.store.lines]) {
-      el.openedLine = line;
-      await el.updateComplete;
-      const row = el.shadowRoot!.querySelector<HTMLElement>(".order-lines > .draft-row[data-open]");
-      if (row === null) continue;
-      opened.push(row);
-      expect(row.querySelector("[data-cancel-dish]")).toBeNull();
-    }
-    expect(opened.length).toBeGreaterThan(0);
-    expect(compact.filter((row) => row.querySelector("[data-cancel-dish]") !== null)).toEqual([]);
-  });
+  ])(
+    "limits Cancel to the sent dish on an editable compact row of the Counter's basket, %s",
+    async (_case, props) => {
+      const { el } = await mountWidget<TillBasket>("till-basket", {
+        store: storedOrder(),
+        storedLines: stored,
+        counterTicket: true,
+        lineDetails: true,
+        stacked: true,
+        ...props,
+      });
+      const compact = [
+        ...el.shadowRoot!.querySelectorAll<HTMLElement>(".order-lines > .draft-row"),
+      ];
+      expect(compact.length).toBeGreaterThan(0);
+      expect(all(el, "[data-cancel-dish]")).toBe(_case === "read only" ? 0 : 1);
+      const opened: HTMLElement[] = [];
+      for (const line of [...el.store.lines]) {
+        el.openedLine = line;
+        await el.updateComplete;
+        const row = el.shadowRoot!.querySelector<HTMLElement>(
+          ".order-lines > .draft-row[data-open]",
+        );
+        if (row === null) continue;
+        opened.push(row);
+        expect(row.querySelector("[data-cancel-dish]") !== null).toBe(
+          _case === "in a round" && line.workingOrderLineId === "l-1",
+        );
+      }
+      expect(opened.length).toBeGreaterThan(0);
+      const selector = ".order-lines > .draft-row [data-cancel-dish]";
+      const buttons = el.shadowRoot!.querySelectorAll(selector);
+      const ids = Array.from(buttons, (button) => button.getAttribute("data-cancel-dish"));
+      expect(ids).toEqual(_case === "in a round" ? ["l-1"] : []);
+    },
+  );
 
   it("offers Discount on a saved compact row of the Counter's basket only while that row is opened", async () => {
     const store = storedOrder();
@@ -525,6 +537,35 @@ describe("till-basket: a stored counter order", () => {
     expect(heard[0]!.target.extras!.map(({ name, ownName }) => [name, ownName])).toEqual([
       ["Tea {dish} $& (with Hamburger)", "Tea {dish} $&"],
     ]);
+  });
+
+  it.each([undefined, "daily"])("keeps Cancel on dish only, %s", async (setMenuId) => {
+    const store = storedOrder();
+    if (setMenuId) store.lines[2]!.setMenuId = setMenuId;
+    const sent = {
+      ...stored,
+      lines: listed.map((row) => ({ ...row, sentAt: "2026-09-30T09:00:00.000Z" })),
+    };
+    const { el } = await mountWidget<TillBasket>("till-basket", {
+      store,
+      storedLines: sent,
+      counterTicket: true,
+      counterRound: true,
+      compactRows: true,
+    });
+    const row = () => el.cancelControl("l-3")!.closest(".entry")!;
+    expect(row().textContent).toContain("Bacon");
+    expect(all(el, "[data-cancel-extra]")).toBe(0);
+    const height = row().getBoundingClientRect().height;
+    el.orderInFlight = true;
+    await el.updateComplete;
+    expect(el.cancelControl("l-3")).toHaveProperty("disabled", true);
+    expect(row().querySelector(".remove")).toHaveProperty("disabled", true);
+    expect(row().getBoundingClientRect().height).toBe(height);
+    el.store.markSaved(5);
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(el.cancelControl("l-3")).toHaveProperty("disabled", true);
   });
 
   it("cancels an extra on its own and whole once its dish is with the kitchen", async () => {

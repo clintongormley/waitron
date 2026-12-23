@@ -7625,6 +7625,12 @@ is open, the database lets it change anything an open order may, so only the cod
 short. The trigger's mode list and `paysAfterSending`'s (`apps/server/src/working-order-context.ts`)
 change together; nothing guards that.
 
+For a sent Counter dish, `cancelItem` checks the kitchen state and bill revision while the order
+is still `placed`. It refuses an outstanding payment on the order or an Items split before reopening.
+It uses `withSentOrderOpen` to remove the charge or, when you keep the charge, advance the revision.
+The order is back at `placed` before the check for a fully paid bill. The cancellation preview
+in `adjustments-api.ts` reopens the order inside a transaction that rolls back.
+
 Sending another round on a sent Counter order (`sendCounterRound`) uses the same switch.
 It checks for a receipt, hand-over, unanswered copy and payments in flight, including on an Items
 split, before opening the order. The request replaces only the unsent additions. With `saveOnly` it keeps them
@@ -7666,9 +7672,10 @@ menu, so taking that discount off can put it back, which writes lines. Remove ca
 discount it removes is still held, so the database's check still finds a row.
 
 What the database cannot tell is which caller reopens. Pay for items' move on a party's placed
-order holding a held discount would pass the second case, so Pay for items and a new round each
-check for a sent Counter order with no sale before using the first case. The caller guard checks
-where the wrapper is used. The second case accepts any placed order with no sale that something
+order holding a held discount would pass the second case, so Pay for items, a new round and a sent
+dish cancellation (including its preview) each check for a sent Counter order with no sale before
+using the first case. The caller guard checks where the wrapper is used. The second case accepts
+any placed order with no sale that something
 has first written a held discount row on, so it rests on the write-path guard
 (`scripts/write-path-tables.test.ts`, which reads text only) keeping those writes to
 `packages/adjustments/src/pending-discounts.ts`.
