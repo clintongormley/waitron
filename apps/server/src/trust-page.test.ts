@@ -1,3 +1,5 @@
+import { guideLanguage } from "@waitron/shared";
+import { guideRoot, readGuide } from "./guide-catalogue.js";
 import { describe, expect, it } from "vitest";
 import {
   CA_CONTENT_TYPE,
@@ -389,6 +391,13 @@ describe("ownAddressFor", () => {
 });
 
 describe("a box that is not set up yet", () => {
+  it.each(Object.keys(NOT_SET_UP_WORDS))("uses the condition quoted in the %s guide", (locale) => {
+    const guide = readGuide(guideRoot(), guideLanguage(locale), "going-live");
+    const condition = guide?.match(/[“«]([^”»]+)[”»]/)?.[1];
+    expect(condition).toBeDefined();
+    expect(NOT_SET_UP_WORDS[locale as keyof typeof NOT_SET_UP_WORDS]).toContain(condition);
+  });
+
   it("warns in English and Spanish before the first certificate step", () => {
     const html = renderTrustPage({ ...base, notSetUp: true });
     const en = `<p class="warning-words">${NOT_SET_UP_WORDS.en}</p>`;

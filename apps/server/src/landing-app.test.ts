@@ -158,6 +158,7 @@ describe("landing app", () => {
 
     it("sends the connection page's Continue to the address the person opened it on", async () => {
       const html = await pageFor("http://10.0.0.7/setup/connection", "other-box-answers");
+      expect(html).toContain(NOT_SET_UP_WORDS.en);
       expect(html).toMatch(
         /id="connection-continue" class="box-button" href="https:\/\/10\.0\.0\.7:8080"/,
       );
