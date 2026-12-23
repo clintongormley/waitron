@@ -4,7 +4,7 @@ import { repeat } from "lit/directives/repeat.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { bottomMessage, formMessage, formMessageStyles, type WtDialog } from "@waitron/ui";
 import { failedReadPanel } from "./first-read-notice.js";
-import { deliveryWords } from "../screens/ticket-delivery.js";
+import { deliveryWords, deliversAsFullInvoice } from "../screens/ticket-delivery.js";
 import { TillTicketView } from "../screens/till-ticket-view.js";
 import { clockTime, currentLocale, earlierCardDeclined, fill, t } from "../i18n/t.js";
 import { formatMoney } from "@waitron/shared";
@@ -304,6 +304,12 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     return undefined;
   }
 
+  protected override emailAction() {
+    return this.paid && this.result.invoiceType !== "F1"
+      ? (this.deliveries?.actions.email ?? null)
+      : super.emailAction();
+  }
+
   #closingText(state: "prints" | "switched-off" | "no-printer" | "not-allowed") {
     const email = this.emailAction() !== null;
     return state === "not-allowed"
@@ -369,20 +375,22 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       (attempt) => attempt.designation === "original" && attempt.status === "sent",
     );
     const receipt = this.originalReceiptPrint;
-    const invoice = this.result.invoiceType === "F1";
+    const invoice = deliversAsFullInvoice(this.result);
     const printed = (printer?: string) =>
       printer === undefined
         ? t(invoice ? "paid.invoice_printed_unnamed" : "paid.receipt_printed_unnamed")
         : fill(t(invoice ? "paid.invoice_printed" : "paid.receipt_printed"), { printer });
     if (original !== undefined)
       return {
-        text: deliveryWords(original, false) ?? printed(original.printerName),
+        text: deliveryWords(original, false, false, !invoice) ?? printed(original.printerName),
         state: "done",
       };
     if (receipt?.status === "done") return { text: printed(receipt.printerName), state: "done" };
     const current = this.deliveries?.current;
     if (current?.designation === "original") {
-      const text = deliveryWords(current, false);
+      if (!invoice && current.medium === "email" && current.status === "failed")
+        return { text: t("paid.receipt_not_sent"), state: "failed" };
+      const text = deliveryWords(current, false, false, !invoice);
       if (text !== undefined) {
         const status = current.status;
         if ((status === "queued" || status === "sending") && current.printerHold === null)
@@ -409,9 +417,22 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     }
     if (this.originalReceiptBusy || this.invoicePrinterLoading)
       return { text: t("paid.delivery_loading"), state: "pending" };
+    if (!invoice && this.deliveryRefusal?.code === "invoice_delivery.active")
+      return { text: t("paid.receipt_active") };
+    if (!invoice && this.deliveryRefusal)
+      return { text: t("paid.receipt_not_sent"), state: "failed" };
     const closing = this.#closingState();
-    if (closing === "no-printer") return { text: t("paid.receipt_no_printer") };
-    if (closing === "prints")
+    if (
+      closing === "no-printer" ||
+      (closing === null &&
+        !invoice &&
+        this.canPrintReceipt &&
+        !this.invoicePrinterReadFailed &&
+        !this.receiptEquipment?.resolved &&
+        this.receiptDesignation() === "original")
+    )
+      return { text: t("paid.receipt_no_printer") };
+    if (closing === "prints" || (closing === "not-allowed" && this.emailAction() !== null))
       return {
         text: t(invoice ? "paid.invoice_options" : "paid.receipt_options"),
         state: "options",
@@ -434,7 +455,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       ${
         state !== "done" &&
         state !== "pending" &&
-        (this.canPrintReceipt || this.receiptNeedsHandover)
+        (this.canPrintReceipt || this.receiptNeedsHandover || this.emailAction() !== null)
           ? html`<wt-button
               variant="link"
               class="receipt-status"
@@ -731,7 +752,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
             : nothing
       }
       ${this.renderOriginalDelivery({ includeRetry: true, retryFirst: this.paidDelivery })}
-      ${renderOpenInvoiceEmailDialog(this)}
+      ${renderOpenInvoiceEmailDialog(this, this.emailAction() !== null)}
     `;
   }
 

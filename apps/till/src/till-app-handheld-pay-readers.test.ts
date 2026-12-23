@@ -1650,7 +1650,7 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
             chosen: null,
             default: UNAVAILABLE_BAR_PRINTER,
           };
-    const switchedOffLine = () =>
+    const switchedOffLine = (): string =>
       t("pay_equipment.printer_switched_off").replace("{item}", "Barra");
 
     async function onForm(receipt: RoleEquipment) {
@@ -1677,16 +1677,18 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
       [
         "listed with none set",
         roleOf("receipt", null, [BAR_PRINTER, TERRACE_PRINTER]),
-        () => t("pay_equipment.printer_none"),
+        (): undefined => undefined,
       ],
     ] as const)(
-      "a printer %s marks the device button and leaves the printer empty with a warning; Charge stays enabled and the card is sent",
+      "a printer %s marks the device button and warns in the picker only if switched off; Charge stays enabled and the card is sent",
       async (_how, receipt, warning) => {
         const el = await onForm(receipt);
 
         expect(deviceSheetOpen(el)).toBe(false);
         expect(
-          deviceSheet(el)!.shadowRoot!.querySelector("[data-device-sheet-badge]"),
+          deviceSheet(el)!.shadowRoot!.querySelector(
+            _how === "listed with none set" ? "[data-printer-off]" : "[data-device-sheet-badge]",
+          ),
         ).not.toBeNull();
         expect(field(el, "receiptPrinterId").value).toBe("");
         expect(printerWarning(el)).toBe(warning());

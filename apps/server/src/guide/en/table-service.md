@@ -189,6 +189,8 @@ Choose **Full invoice instead** before paying. After payment, open the receipt f
 or from **Find a bill or receipt**. If an edit settles a bill, its **Customer document** window opens. Choose **Receipt**
 or **Full invoice** at the top of the window.
 
+If no printer is assigned, **Paid** says so. Open the delivery link to email the receipt if available. If the receipt goes neither way, the dashboard lists it under **Alerts**.
+
 If an A4 invoice may not have printed, check the printer named in the window. If you still need
 it, press **Print it again**. To send it somewhere else, choose **Invoice printer**.
 The window shows the latest print or email status as it changes.
@@ -1825,6 +1827,8 @@ is declined or no payment is taken, choose again before you try the card again.
 On a till that takes orders, choose **Change** beside the receipt language if the venue offers
 more than one. On a till that only takes payments, the saved details are read-only.
 
+If this device has no receipt printer, choose **Email receipt** when offered and enter the address before taking the whole payment. Waitron emails the receipt when the payment goes through. If the guest has no email address, leave **Print receipt** selected and take the payment. If you see only the address field, you can leave it blank.
+
 **Choose what this guest pays.** Choose **Whole bill** to pay everything still due.
 Choose **Split equally** for one equal share, **Items** for particular dishes, or **An amount** for
 a contribution. For an equal share on a table, set the number of guests with − and +, then press
@@ -2097,6 +2101,8 @@ If the invoice cannot be printed or emailed, **Alerts** on the dashboard lists i
 If the bill already holds a payment, Waitron keeps it, and the total shown is what is still owed.
 For a bill waiting for payment, or one whose guests left without paying, you can also open it in
 **Find a bill or receipt** and choose **Defer payment** there.
+
+If you chose email in **Pay**, Waitron sends the receipt when you confirm the deferred payment.
 
 The **Counter** profile a new venue starts with allows **Defer payment**, and so does a profile you
 add as **Counter till**. Where a device's profile does not, a manager switches on **Can leave a bill

@@ -1261,6 +1261,12 @@ What each element sends, and what its code does not show at a glance:
   can ask five times. Typing sends `wt-change` before asking. `wt-address-chosen` — `{ address }`.
 - `wt-invoice-email-dialog` shows `labels.note` below the email address when you supply it.
   The till uses it to explain delivery for an original ticket. Omit it for a copy.
+- `deliveryChoice` draws the controls in your form. Pass `labels`, the current `medium`, `email`
+  and `emailError`. Set `showWays` to show the Print and Email buttons. With `medium` set to
+  `"email"`, the address field appears even if the buttons are hidden. Set `emailOptional` when you can take payment without an address. For any other medium,
+  pass `printer` to show a printer list or omit it to use the assigned printer.
+  Update your form from `event.detail.value` in `onWay`, `onEmail` and `printer.onChange`.
+  Use `onKeydown` to handle Enter in the address field.
 - `wt-invoice-recipient-fields`: it draws in light DOM, so the host includes
   `invoiceRecipientFieldsStyles`. Pass `labels` and `locale` from the app's own strings. `check()`
   marks the fields and returns nothing, or returns the recipient and the send choice; `commit()`

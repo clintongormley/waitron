@@ -31,6 +31,7 @@ export interface PayTaken {
   slipBillId?: string;
   items?: PaidItems;
   pending?: string;
+  onReceipt?: () => void;
   check?: () => Promise<void>;
   separatePayment?: import("../api/payments-api.js").BillPaymentView;
   settled?: true;

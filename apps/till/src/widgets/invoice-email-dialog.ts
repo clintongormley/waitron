@@ -26,8 +26,11 @@ interface InvoiceEmailDialogOwner extends HTMLElement {
   emailRefusal?: InvoiceEmailRefusal;
 }
 
-export function renderOpenInvoiceEmailDialog(owner: InvoiceEmailDialogOwner) {
-  if (!owner.emailOpen || !owner.canPrintReceipt) return nothing;
+export function renderOpenInvoiceEmailDialog(
+  owner: InvoiceEmailDialogOwner,
+  offered = owner.canPrintReceipt,
+) {
+  if (!owner.emailOpen || !offered) return nothing;
   return renderInvoiceEmailDialog(
     owner,
     owner.deliveries?.actions.email?.designation === "duplicate",

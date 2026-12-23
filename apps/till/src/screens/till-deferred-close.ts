@@ -232,12 +232,14 @@ export class TillDeferredClose {
     visit: number,
     balance: BillBalance,
     returnToCounterPay: boolean,
+    onReceipt?: () => void,
   ): void {
     const invoice = this.options.counterInvoice(billId);
     const waiting = this.options.counterWaiting().find((row) => row.id === billId);
     this.#openDeferred({
       from: "counter",
       returnToCounterPay,
+      onReceipt,
       bill: {
         workingOrderId: billId,
         revision: this.options.counterRevision(),
@@ -258,17 +260,23 @@ export class TillDeferredClose {
     });
   }
 
-  openFromBillPay(): void {
+  openFromBillPay(onReceipt: () => void): void {
     const open = this.options.billPaying();
     if (open === null || open.busy || this.offerFor(open).state !== "offered") return;
     if (open.surface === "counter" && open.balance) {
       this.options.closeBillPaying();
-      return this.#showCounter(open.billId, open.visit, open.balance, true);
+      return this.#showCounter(open.billId, open.visit, open.balance, true, onReceipt);
     }
     const bill = this.options.partyBills().find((row) => row.workingOrderId === open.billId);
     if (bill === undefined) return;
     this.options.closeBillPaying();
-    this.#openDeferred({ from: "bill", bill, visit: open.visit, label: this.#deferredLabel(bill) });
+    this.#openDeferred({
+      onReceipt,
+      from: "bill",
+      bill,
+      visit: open.visit,
+      label: this.#deferredLabel(bill),
+    });
   }
 
   openFromPresentedPay(): void {
@@ -511,6 +519,7 @@ export class TillDeferredClose {
         { saleId, workingOrderId: null, refundId: null, returnTo: "origin", giveBack: false },
         () => this.options.drill() === origin,
       );
+    open.onReceipt?.();
     this.options.setResult(ticket);
     const surface = open.from === "counter" || open.from === "found" ? "counter" : "table";
     this.options.showTicket(open.billId, open.bill.invoiceNumber === undefined, {

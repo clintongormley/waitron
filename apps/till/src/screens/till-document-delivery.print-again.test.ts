@@ -1,3 +1,4 @@
+import { diag } from "../diagnostics.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { LitElement } from "lit";
 import type { TillApi } from "../api/client.js";
@@ -148,4 +149,20 @@ it("a refund receipt printed late does not bring its closed window back", async 
   answer.resolve();
   await print;
   expect(saved).not.toHaveBeenCalled();
+});
+
+it("records a refused email after leaving Pay without recording the address", async () => {
+  const failure = { code: "invoice_delivery.email_unavailable" };
+  const { delivery } = await openTicket(
+    { invoiceType: "F2" },
+    { requestEmailDelivery: vi.fn().mockRejectedValue(failure) },
+  );
+  delivery.payEmail.set("bill-1", "ana@example.org", 1);
+  const record = vi.spyOn(diag, "record");
+  try {
+    await delivery.printOwedReceipt("bill-1");
+    expect(record).toHaveBeenCalledWith("warn", "receipt.owed_request_failed", failure);
+  } finally {
+    record.mockRestore();
+  }
 });

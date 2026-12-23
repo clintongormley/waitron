@@ -198,6 +198,8 @@ nombre o vuelve a la mesa. Elige **Factura completa** antes de cobrar. Si te la 
 abre el ticket desde **⋮** → **Factura completa** en la cuenta pagada o desde **Buscar cuenta o ticket**. Si un cambio deja la cuenta pagada, se abre **Documento
 para el cliente**. Arriba, elige **Ticket** o **Factura completa**.
 
+Si no hay impresora asignada, **Pagado** lo indica. Abre el enlace de entrega para enviar el ticket por correo si está disponible. Si no se imprime ni se envía, aparece en **Alertas** del panel.
+
 Si no está claro si se imprimió una factura en A4, comprueba la impresora que aparece en la
 ventana. Si aún la necesitas, pulsa **Volver a imprimir**. Para enviarla a otra impresora, elige
 **Impresora de facturas**. La ventana muestra cómo avanza la impresión o el envío por correo.
@@ -1928,6 +1930,8 @@ conserva la suya. Si la tarjeta se rechaza o no se cobra nada, vuelve a elegir a
 de nuevo. En un punto de venta que toma pedidos, elige **Cambiar** junto al idioma del ticket
 si el local ofrece más de uno. En un punto de venta que solo cobra, los datos guardados son de solo lectura.
 
+Si el dispositivo no tiene impresora de tickets, elige **Enviar por correo** cuando aparezca y escribe la dirección antes de cobrar toda la cuenta. Waitron envía el ticket al completarse el pago. Si el cliente no tiene correo, deja **Imprimir ticket** y cobra. Si solo ves el campo de dirección, puedes dejarlo en blanco.
+
 **Elige qué paga este comensal.** Elige **Toda la cuenta** para cobrar todo lo que
 queda. Elige **Dividir a partes iguales** para cobrar una parte igual, **Artículos** para platos
 concretos o **Una cantidad** para aportar un importe. Para una parte igual en una mesa, indica el
@@ -2216,6 +2220,8 @@ allí desde **Pedidos**.
 Si la cuenta ya tiene un pago, Waitron lo conserva, y el total que se muestra es lo que aún se debe.
 Una cuenta pendiente de pago, o una cuyos clientes se fueron sin pagar, también puedes abrirla en
 **Buscar cuenta o ticket** y elegir **Aplazar el pago** allí.
+
+Si elegiste el correo en **Cobrar**, Waitron envía el ticket al confirmar el aplazamiento.
 
 El perfil **Mostrador** con el que empieza un local nuevo permite aplazar el pago, y también un
 perfil que añadas como **Caja de mostrador**. Si el perfil de un dispositivo no lo permite, un

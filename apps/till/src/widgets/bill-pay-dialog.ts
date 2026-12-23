@@ -1,4 +1,5 @@
 import type { PartyBill } from "../api/floor-api.js";
+import { PayDelivery, type ReceiptDelivery } from "./pay-delivery.js";
 import { billPayDialogStyleSheets } from "./bill-pay-dialog-styles.js";
 import { amountPayStyles } from "./amount-pay.js";
 import { otherCardPayStyles, openingMachine } from "./other-card-pay.js";
@@ -154,6 +155,8 @@ export class TillBillPayDialog extends LitElement {
   @property({ type: Boolean }) invoiceChoiceOffered = false;
   @property({ type: Boolean }) invoiceReadOnly = false;
   @property({ attribute: false }) invoice: PayInvoice | null = null;
+  @property({ attribute: false }) receiptDelivery: ReceiptDelivery | null = null;
+  readonly delivery = new PayDelivery(this, () => this.chosenWay === "whole");
   @property({ attribute: false }) savedInvoice: PayInvoice | null = null;
   @property({ attribute: false }) itemsInvoice: PayItemsInvoice | null = null;
   @property({ attribute: false }) ownInvoice: PayItemsInvoice | null = null;
@@ -581,6 +584,7 @@ export class TillBillPayDialog extends LitElement {
     if (changed.has("guestBill") && changed.get("guestBill") == null) this.guest = GUEST_START;
     const bill = this.balance?.workingOrderId;
     if (bill !== undefined && bill !== this.#shownBill) {
+      this.delivery.clear();
       this.#shownBill = bill;
       this.tableTip.showing(bill);
     }

@@ -40,6 +40,17 @@ const quietPanelStyles = css`
     text-wrap: wrap;
   }
 
+  .receipt-way,
+  .receipt-unavailable {
+    margin-block-start: var(--wt-space-4);
+  }
+  .receipt-way {
+    display: grid;
+    gap: var(--wt-space-2);
+  }
+  .receipt-unavailable {
+    color: var(--wt-color-text-muted);
+  }
   [data-quiet-pay-amount][data-muted] {
     color: var(--wt-color-text-muted);
   }
@@ -108,7 +119,7 @@ const quietPanelStyles = css`
       align-items: start;
     }
 
-    /* The columns scroll together: the amount stays in view while the other column scrolls. */
+    /* With receipt controls below the amount, both must scroll clear of the foot. */
     .quiet-pay-content > wt-amount-block {
       position: sticky;
       inset-block-start: 0;
@@ -120,6 +131,24 @@ const quietPanelStyles = css`
       grid-row: 1 / span 2;
     }
 
+    .quiet-pay-content:has(> .beside-receipt) {
+      grid-template-rows: max-content 1fr;
+    }
+    .quiet-pay-content:has(> .beside-receipt) > wt-amount-block {
+      position: static;
+    }
+    .beside-receipt {
+      grid-column: 1;
+      grid-row: 2;
+      padding-inline: var(--wt-space-3);
+    }
+    .beside-receipt > :is(.receipt-way, .receipt-unavailable) {
+      margin-block-start: 0;
+    }
+    .beside-receipt + .quiet-pay-controls {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+    }
     .quiet-pay-content > wt-share-list {
       grid-column: 2;
       grid-row: 1;
@@ -133,16 +162,30 @@ const quietPanelStyles = css`
     /* Charge and Cash share a row with the link beside them, and the foot's bottom padding
        matches its top, or the foot hides the last way to pay. */
     .quiet-pay-footer wt-foot-button-bar::part(footer) {
-      grid-auto-flow: column;
-      grid-template-columns: minmax(0, 2fr);
-      grid-auto-columns: minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr);
       align-items: center;
+    }
+
+    .quiet-pay-footer wt-foot-button-bar:has([slot="link"])::part(footer) {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    }
+
+    .quiet-pay-footer
+      wt-foot-button-bar:has(.pay-links [data-quiet-pay-manual] + .deferred)::part(footer) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .quiet-pay-footer wt-foot-button-bar > [slot="message"] {
+      grid-column: 1 / -1;
     }
 
     .quiet-pay-footer wt-foot-button-bar {
       --wt-foot-padding-bottom: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
     }
 
+    .quiet-pay-footer wt-foot-button-bar .pay-links wt-button {
+      flex: 0 1 auto;
+      --wt-button-padding-inline: var(--wt-space-2);
+    }
     .quiet-pay-footer wt-foot-button-bar wt-button {
       flex: 1 1 0;
     }
@@ -152,6 +195,15 @@ const quietPanelStyles = css`
     --wt-foot-action-font-size: var(--wt-font-size-till-action);
   }
 
+  .pay-links {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .pay-links .deferred {
+    margin: 0;
+    display: contents;
+  }
   .quiet-pay-footer:not(:has(> [data-pay-card-ask])) {
     background: var(--wt-color-surface);
   }
@@ -261,6 +313,7 @@ export function quietPay(panel: {
   /** Drawn above the amount. */
   above?: TemplateResult | typeof nothing;
   breakdown?: TemplateResult | typeof nothing;
+  belowAmount?: TemplateResult | typeof nothing;
   shares?: TemplateResult;
   body: TemplateResult;
   actions: TemplateResult;
@@ -288,6 +341,7 @@ export function quietPay(panel: {
         <span data-quiet-pay-amount ?data-muted=${panel.amountMuted}>${panel.amount}</span>
         ${panel.breakdown ?? nothing}
       </wt-amount-block>
+      ${panel.belowAmount && panel.belowAmount !== nothing ? html`<div class="beside-receipt">${panel.belowAmount}</div>` : nothing}
       ${panel.shares ?? nothing}
       <div class="quiet-pay-controls">${panel.body}</div>
     </div>
@@ -380,12 +434,14 @@ export function quietTenderActions(
     card,
     cash,
     manual,
+    defer,
     message,
   }: {
     /** `checkAgain`: the card already sent has no known outcome. */
     card?: QuietTenderAction & { retry: boolean; checkAgain?: boolean };
     cash?: QuietTenderAction;
     manual?: QuietTenderAction;
+    defer?: TemplateResult | typeof nothing;
     /** A `wt-form-actions` with `slot="message"`, drawn in the foot above the buttons. */
     message?: TemplateResult;
   },
@@ -443,7 +499,13 @@ export function quietTenderActions(
         >`;
   return html`<wt-foot-button-bar layout=${row ? "row" : nothing}
     >${message ?? nothing}${mainLast(row, main, cashButton)}${
-      manual?.primary ? nothing : manualButton
+      (defer && defer !== nothing) || (defer !== undefined && manual && !manual.primary)
+        ? html`<div slot="link" class="pay-links">
+            ${manual?.primary ? nothing : manualButton}${defer}
+          </div>`
+        : manual?.primary
+          ? nothing
+          : manualButton
     }</wt-foot-button-bar
   >`;
 }

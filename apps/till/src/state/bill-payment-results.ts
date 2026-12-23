@@ -1,5 +1,4 @@
 import { countedPaid } from "../widgets/bill-payments-list.js";
-import type { CounterPlacementOptions } from "../screens/till-counter-placement.js";
 import type { CounterListRefresh } from "../screens/counter-list-refresh.js";
 import type { TillBoxConnection } from "../till-box-connection.js";
 import type { TillInfo, DeviceEquipment } from "../api/device-session-api.js";
@@ -77,6 +76,7 @@ import type {
 import { readRefundBalance } from "../screens/till-bill-refund.js";
 import type {
   BillPaymentInFlight,
+  CounterPaymentPlacement,
   PendingBillPayment,
   PendingReread,
   PaidTicketContext,
@@ -103,17 +103,7 @@ export interface PaymentHost {
   switchToBill(id: string): Promise<boolean>;
   hasLeftOrder(id: string, visit: number): boolean;
   rereadPayingOrder(order: PayingOrder, balance?: BillBalance): Promise<void>;
-  placement(): Pick<
-    CounterPlacementOptions,
-    | "store"
-    | "operatorSession"
-    | "stage"
-    | "say"
-    | "setResult"
-    | "showTicket"
-    | "hasLeftCounterOrder"
-    | "refreshListsAfterWrite"
-  >;
+  placement(): CounterPaymentPlacement;
   box: TillBoxConnection;
   paymentChecks(): BillPaymentChecks;
   billRevisions: TableActionChecks["billRevisions"];
@@ -585,7 +575,7 @@ export class BillPaymentResults {
   async onBillPaid(
     open: BillPaying,
     result: BillPaymentResult & { paidOn?: string; sourceBalance?: BillBalance },
-    { readerName, readerMakesSlip, dishes }: PendingBillPayment,
+    { readerName, readerMakesSlip, dishes, onReceipt }: PendingBillPayment,
     cancelled: boolean,
   ): Promise<void> {
     const now = this.app.billPayingNow(open.id);
@@ -633,6 +623,7 @@ export class BillPaymentResults {
       ?.paymentAccepted();
     const taken = paymentTaken(result.payment, result.paidOn, readerName, readerMakesSlip, dishes);
     const paidOn = result.paidOn;
+    if (result.payment.state === "pending") taken.onReceipt = onReceipt;
     if (paidOn !== undefined && result.payment.state === "pending") {
       taken.separatePayment = result.payment;
       taken.check = () => this.#checkItems(open.id, taken, paidOn, result.payment.submissionId);
@@ -707,7 +698,6 @@ export class BillPaymentResults {
   }
 
   #paymentSends = new Map<string, number>();
-
   async #showSettledTicket(
     billId: string,
     open: BillPaying,
@@ -731,6 +721,7 @@ export class BillPaymentResults {
     )
       return true;
     dialog?.paymentAccepted();
+    entry?.onReceipt?.();
     this.app.closeBillPaying();
     const current = () =>
       this.app.api() === api &&
@@ -771,7 +762,7 @@ export class BillPaymentResults {
     );
   }
 
-  async onBillPayConfirm(event: Event): Promise<void> {
+  async onBillPayConfirm(event: Event, onReceipt: () => void): Promise<void> {
     let open = this.app.billPaying!;
     if (open.busy) return;
     const { readerId, quote, manualCard, simulationOutcome, ...detail }: BillPayConfirmDetail =
@@ -806,7 +797,7 @@ export class BillPaymentResults {
       open.expectedEdit,
       quote?.revisions ?? (open.surface === "table" ? this.app.billRevisions() : {}),
     );
-    // Named now: a tap while the card is out may change the phone's reader before the answer.
+    // A tap while the card is out can change the phone’s reader before the answer.
     const ready = this.app.handheldMode()
       ? readyPayReader(this.app.deviceEquipment(), this.app.fixedPayReader())
       : null;
@@ -822,9 +813,10 @@ export class BillPaymentResults {
     const keyed = submissionFor(open.billId, body, previous ?? null);
     const submission: PendingBillPayment =
       keyed === previous
-        ? previous
+        ? { ...previous, onReceipt }
         : {
             ...keyed,
+            onReceipt,
             readerName,
             readerMakesSlip,
             dishes: paidDishes(asked, open.lines),
@@ -914,6 +906,7 @@ export class BillPaymentResults {
         if (card && result.outcome === "pending") markUnknown("pending", result.balance);
         const cancelled = stoppedOnReader(stopOutcome, stripeReader, result);
         settle(undefined, result.payment.state === "pending");
+        if (result.invoice && result.payment.state === "received") onReceipt();
         this.app.taken(open.billId, asked.choice.kind === "items", result);
         if (result.payment.state === "received" && asked.card?.entry === "manual")
           tillStorage.rememberOtherCardMachine(this.app.issuerNif(), asked.card.otherCardMachineId);
@@ -976,6 +969,7 @@ export class BillPaymentResults {
     context: PaidTicketContext,
   ): Promise<void> {
     const { paidOn } = context;
+    if (payment && open.taken?.paymentId === payment.id) open.taken.onReceipt?.();
     const atCounter = payment !== null && this.#showCounterPaid(open, paidOn !== undefined);
     const split = atCounter && paidOn !== undefined;
     if (open.surface === "counter" && open.found === undefined && paidOn === undefined)

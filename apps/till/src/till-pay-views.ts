@@ -3,6 +3,7 @@ import { readRefundBalance } from "./screens/till-bill-refund.js";
 import * as payInvoice from "./state/pay-invoice-choice.js";
 import type { ReopenedPaymentWay } from "./state/till-app-types.js";
 import { defaultReceiptGuestCount } from "./state/receipt-guests.js";
+import { needsReceiptChoice } from "./widgets/pay-delivery.js";
 import type { EquipmentCode } from "./state/equipment-nfc.js";
 import { billLabel, issuedTableBill } from "./state/bill-state.js";
 import type { StringKey } from "./i18n/strings.js";
@@ -15,7 +16,8 @@ import {
   type TablePayQuoteRequest,
 } from "./state/table-pay-quote.js";
 import { itemsBarredReason, withoutItemsInvoice } from "./state/pay-for-items.js";
-import type { PayRequest } from "./widgets/bill-pay-dialog.js";
+import { readInvoiceDeliveryOptions } from "./screens/invoice-details-view.js";
+import type { TillBillPayDialog, PayRequest } from "./widgets/bill-pay-dialog.js";
 import type { PresentedPayDetail } from "./widgets/presented-pay-dialog.js";
 import type { SettlementDocumentClose } from "./widgets/settlement-document-dialog.js";
 import { CounterPaidSettlement } from "./state/counter-paid-settlement.js";
@@ -43,6 +45,56 @@ export class TillPayViews {
           ? this.options.slipRequest.state
           : undefined,
       print: () => void this.options.printPaymentSlip(orderId, paymentId),
+    };
+  }
+
+  #offer?: {
+    id: number;
+    billId: string;
+    options?: Awaited<ReturnType<typeof readInvoiceDeliveryOptions>>;
+  };
+
+  #receiptDelivery(open: BillPaying) {
+    const { mayPrintReceipt: mayPrint, deviceEquipment } = this.options.bill;
+    if (
+      !quietPayOf(open) ||
+      open.printed ||
+      open.paymentsOnly ||
+      !needsReceiptChoice(mayPrint, deviceEquipment)
+    )
+      return null;
+    const { id, billId } = open;
+    if (this.#offer?.id !== id || this.#offer.billId !== billId) {
+      const offer = { id, billId };
+      this.#offer = offer;
+      void readInvoiceDeliveryOptions(this.options.app.api, billId).then(async (options) => {
+        if (!options && this.#offer === offer)
+          options = await readInvoiceDeliveryOptions(this.options.app.api, billId);
+        if (this.#offer !== offer) return;
+        this.#offer.options = options;
+        this.options.app.requestUpdate();
+      });
+    }
+    const options = this.#offer.options;
+    return options
+      ? {
+          mayPrint,
+          emailAvailable: options.emailAvailable,
+          invoicePrinter: options.printers.length > 0,
+        }
+      : null;
+  }
+
+  #receipt(open: BillPaying, event: Event, deferred = false) {
+    const recipient = (event.currentTarget as TillBillPayDialog).delivery.recipient;
+    const session = this.options.placement.operatorSession();
+    return () => {
+      if (
+        recipient &&
+        (deferred || this.options.billPaying?.id === open.id) &&
+        session === this.options.placement.operatorSession()
+      )
+        this.options.documentDelivery().payEmail.set(open.billId, recipient, session);
     };
   }
 
@@ -184,6 +236,7 @@ export class TillPayViews {
         .tipRates=${this.options.tipRates()}
         .deferredOffered=${this.options.deferredClose().offerFor(open)}
         .ownReceiptOffered=${open.printed !== true}
+        .receiptDelivery=${this.#receiptDelivery(open)}
         .invoiceChoiceOffered=${takesOrders && choice.offered}
         .invoiceReadOnly=${!takesOrders}
         .invoice=${choice.invoice}
@@ -246,10 +299,10 @@ export class TillPayViews {
               this.options.found.collectionBill()?.workingOrderId === open.billId &&
               this.options.paymentChecks().billPayLocked(open) &&
               !this.options.paymentChecks().billPaymentSending(open.billId))) &&
-          void results.onBillPayConfirm(event)}
+          void results.onBillPayConfirm(event, this.#receipt(open, event))}
         @bill-pay-reader-missing=${() => this.options.paymentChecks().onBillPayReaderMissing(open)}
         @bill-pay-edit=${() => this.options.paymentChecks().onBillPayEdit()}
-        @bill-pay-deferred=${() => this.options.deferredClose().openFromBillPay()}
+        @bill-pay-deferred=${(event: Event) => this.options.deferredClose().openFromBillPay(this.#receipt(open, event, true))}
         @bill-pay-close=${() => {
           if (
             this.options.billPaying?.id === open.id &&

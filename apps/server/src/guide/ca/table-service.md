@@ -190,6 +190,8 @@ Tria **Fes una factura completa** abans de cobrar. Per obtenir una factura compl
 **⋮** → **Factura completa** al compte pagat o des de **Cerca un compte o tiquet**. Si un canvi deixa un compte liquidat, s’obre la finestra **Document per al client**. Tria **Tiquet**
 o **Factura completa** a la part superior de la finestra.
 
+Si no hi ha cap impressora assignada, **Cobrat** ho indica. Obre l’enllaç de lliurament per enviar el tiquet per correu si pots. Si no s’imprimeix ni s’envia, apareix a **Alertes** del tauler.
+
 Si no saps si s’ha imprès una factura A4, comprova la impressora que indica la finestra. Si encara et cal,
 prem **Torna a imprimir**. Per enviar-la a una altra impressora, tria **Impressora de factures**.
 La finestra mostra l’estat de la impressió o del correu a mesura que canvia.
@@ -1821,6 +1823,8 @@ o no s’arriba a cobrar, torna a triar l’opció abans de tornar a provar la t
 En una caixa que pren comandes, tria **Canvia** al costat de la llengua del tiquet si el local n’ofereix
 més d’una. En una caixa que només cobra, pots consultar les dades desades.
 
+Si el dispositiu no té impressora de tiquets, tria **Envia per correu** quan aparegui i escriu l’adreça abans de cobrar tot el compte. Waitron envia el tiquet quan es completa el pagament. Si el client no té correu, deixa **Imprimeix el tiquet** i cobra. Si només veus el camp de l’adreça, pots deixar-lo en blanc.
+
 **Tria què paga aquest comensal.** Tria **Tot el compte** per cobrar tot l’import pendent.
 Tria **Divideix a parts iguals** per cobrar una part igual, **Plats** per a plats concrets o **Un import** per a
 una aportació. Per a una part igual en una taula, indica el nombre de comensals amb − i + i prem
@@ -2090,6 +2094,8 @@ Si la factura no es pot imprimir ni enviar per correu, surt a **Avisos** al taul
 Si el compte ja té un pagament, Waitron el conserva i el total que mostra és l’import pendent.
 Per a un compte pendent de cobrament, o un compte de clients que han marxat sense pagar, també pots obrir-lo a
 **Cerca un compte o tiquet** i triar-hi **Ajorna el pagament**.
+
+Si has triat el correu a **Cobra**, Waitron envia el tiquet quan confirmes l’ajornament.
 
 El perfil **Taulell** que té un local nou permet **Ajorna el pagament**, igual que un perfil que
 afegeixis com a **Caixa de taulell**. Si el perfil del dispositiu no ho permet, un encarregat hi pot activar **Permet deixar un compte

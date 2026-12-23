@@ -38,10 +38,14 @@ export class SidewaysFoot implements ReactiveController {
       if (document.activeElement !== document.body) this.#refocus = null;
       return;
     }
-    const key = focused.matches("wt-foot-button-bar > wt-button")
+    const key = focused.matches("wt-foot-button-bar wt-button")
       ? focused.getAttributeNames().find((name) => name.startsWith(this.#prefix))
       : undefined;
-    this.#refocus = key ? `wt-foot-button-bar > wt-button[${key}]` : null;
+    this.#refocus = key
+      ? `wt-foot-button-bar wt-button[${key}]`
+      : focused.matches(".receipt-way wt-input")
+        ? ".receipt-way wt-input"
+        : null;
   }
 
   hostUpdated(): void {

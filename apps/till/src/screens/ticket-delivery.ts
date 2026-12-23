@@ -126,7 +126,13 @@ export function deliveryWords(
   attempt: InvoiceDeliveryAttempt,
   mayHaveArrived: boolean,
   autoRefresh = false,
+  receipt = false,
 ): string | undefined {
+  if (receipt && attempt.medium === "email") {
+    if (attempt.status === "sent") return t("paid.receipt_emailed");
+    if (attempt.status === "sending" || attempt.status === "queued")
+      return t("paid.receipt_sending");
+  }
   if (attempt.medium === "receipt") return undefined;
   const hold = attempt.printerHold;
   if (

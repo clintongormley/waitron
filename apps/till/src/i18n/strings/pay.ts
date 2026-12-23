@@ -340,6 +340,9 @@ export const catalanPay = {
   "equipment.title": "Equipament d’aquest dispositiu",
   "give_back.portion_count": "{count} de {total}",
   "guest_bill.skip": "Omet ›",
+  "payment.email_receipt": "Envia per correu",
+  "payment.receipt_address": "Correu per al tiquet",
+  "payment.receipt_no_way": "El tiquet no es pot imprimir ni enviar per correu electrònic.",
   "invoice.choose_receipt": "Fes un tiquet",
   "invoice.full": "Factura completa",
   "invoice.full_instead": "Fes una factura completa",
@@ -410,7 +413,11 @@ export const catalanPay = {
   "paid.pay_the_rest": "Cobra la resta\u00a0· {amount}",
   "paid.receipt_at_end": "Tiquet al final, amb el compte",
   "paid.receipt_failed": "No s’ha pogut imprimir el tiquet",
-  "paid.receipt_no_printer": "No hi ha cap impressora de tiquets seleccionada",
+  "paid.receipt_no_printer": "No hi ha cap impressora de tiquets assignada",
+  "paid.receipt_sending": "S’està enviant el tiquet.",
+  "paid.receipt_emailed": "Tiquet enviat per correu.",
+  "paid.receipt_active": "Aquest tiquet ja està pendent de lliurament.",
+  "paid.receipt_unavailable": "Aquest servidor no pot enviar el tiquet per correu.",
   "paid.receipt_not_sent": "Tiquet sense enviar",
   "paid.receipt_options": "Opcions del tiquet",
   "paid.receipt_printed": "Tiquet imprès a {printer}",
@@ -522,6 +529,8 @@ export const catalanPay = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianPay = {
+  "paid.receipt_active": "Este tiquet ja està pendent d’entrega.",
+  "paid.receipt_unavailable": "Este servidor no pot enviar el tiquet per correu.",
   "bill_pay.card_in_progress_ask":
     "En este compte hi ha un pagament amb targeta en curs. En vols cobrar un altre?",
   "device_sheet.caption": "Escaneja el QR de l’adhesiu · repetix si cal",

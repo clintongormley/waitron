@@ -1,3 +1,4 @@
+import { PayEmail } from "../state/pay-email.js";
 import { TickingClock } from "@waitron/ui";
 import type { LitElement } from "lit";
 import { diag } from "../diagnostics.js";
@@ -118,6 +119,17 @@ interface TillDocumentDeliveryCallbacks {
   invoiceDeliveriesRead(): void;
 }
 
+function recordOwedFailure(error: unknown) {
+  const code = (error as { code?: unknown } | null | undefined)?.code;
+  diag.record(
+    "warn",
+    "receipt.owed_request_failed",
+    typeof code === "string"
+      ? { code }
+      : { errorType: error instanceof Error ? error.name : "Unknown" },
+  );
+}
+
 export class TillDocumentDelivery {
   readonly #view: DocumentDeliveryView = {
     originalReceiptAvailable: false,
@@ -141,6 +153,7 @@ export class TillDocumentDelivery {
   #invoicePrinterChoice?: EquipmentChange;
   #invoicePrinterSaved = false;
   readonly #deliveryClock: TickingClock;
+  readonly payEmail = new PayEmail();
   #receiptPrintVisit = 0;
   #refundPrint?: object;
 
@@ -299,25 +312,19 @@ export class TillDocumentDelivery {
 
   /** The receipt of a bill whose invoice was issued with no receipt window to close. */
   printOwedReceipt(billId: string, signedIn = true): Promise<void> | undefined {
+    const email = this.payEmail.send(
+      this.callbacks.api(),
+      billId,
+      this.callbacks.operatorSession(),
+    );
+    if (email) return email.catch(recordOwedFailure);
     if (!this.callbacks.mayPrintReceipt()) return;
     if (!signedIn) {
       const api = this.callbacks.api();
       const owed = this.#betweenShifts.get(api) ?? new Set<string>();
       this.#betweenShifts.set(api, owed.add(billId));
     }
-    return this.callbacks
-      .api()
-      .printReceipt(billId, { ifOwed: true })
-      .catch((error: unknown) => {
-        const code = (error as { code?: unknown } | null | undefined)?.code;
-        diag.record(
-          "warn",
-          "receipt.owed_request_failed",
-          typeof code === "string"
-            ? { code }
-            : { errorType: error instanceof Error ? error.name : "Unknown" },
-        );
-      });
+    return this.callbacks.api().printReceipt(billId, { ifOwed: true }).catch(recordOwedFailure);
   }
 
   /** A copy of a filed sale's receipt: with several receipt languages the dialog asks which first. */
@@ -508,6 +515,18 @@ export class TillDocumentDelivery {
     const visit = this.#receiptPrintVisit;
     this.#update({ originalReceiptBusy: true });
     try {
+      if (!target.transaction) {
+        const email = this.payEmail.send(this.callbacks.api(), target.id, session);
+        if (email) {
+          try {
+            await email;
+          } catch (error) {
+            if (this.#ticketIsCurrent(target, session, visit))
+              this.#refusedInSection(invoiceDeliveryRefusalOf(error));
+          }
+          if (!this.#ticketIsCurrent(target, session, visit)) return;
+        }
+      }
       await this.#readTicketDelivery(target, session, visit);
     } finally {
       if (this.#ticketIsCurrent(target, session, visit))

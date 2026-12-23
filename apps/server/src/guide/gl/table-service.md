@@ -208,6 +208,8 @@ Para obter unha copia dun tícket impreso,
 ábreo en **Busca unha conta ou tícket** e escolle **Imprime de novo**. Se queda outra conta por
 cobrar, preme **Cobra** co nome desa conta ou volve á mesa.
 
+Se non hai impresora asignada, **Pagado** indícao. Abre a ligazón da entrega para enviar o tícket por correo se está dispoñible. Se non se imprime nin se envía, aparece en **Alertas** do panel.
+
 Antes de cobrar, podes escoller **Usa unha factura completa**. Despois de cobrar, abre o tícket
 desde **⋮** → **Factura completa** na conta pagada ou desde **Busca unha conta ou tícket**.
 Se ao modificar a conta queda todo pagado, ábrese **Documento para o cliente**. Escolle
@@ -1957,6 +1959,8 @@ Para cobrar unha conta, abre **Cobra** no mostrador ou na conta da mesa. No serv
 habitual, envía ou quita primeiro os pratos sen enviar. Na parte superior de Cobra verás o
 importe **Por pagar**.
 
+Se o dispositivo non ten impresora de tíckets, escolle **Envía por correo** cando apareza e escribe o enderezo antes de cobrar toda a conta. Waitron envía o tícket ao completarse o pagamento. Se o cliente non ten correo, deixa **Imprime o tícket** e cobra. Se só ves o campo do enderezo, podes deixalo en branco.
+
 Nunha mesa coa conta enteira sen pagar, estea impresa ou non, **Cobra** amósalle primeiro a
 conta ao cliente. Vira a pantalla cara a el. Para pasar a Cobra, toca **Salta** ou deixa que o
 cliente toque **Feito** (**Sen propina** se se ofrecen propinas). Se están activadas as propinas
@@ -2297,6 +2301,8 @@ mostrador, abre **⋮** na parte superior e escolle **Adía o pagamento**. Se ha
 sen confirmar no pedido, o menú indica por que non podes adialo. Nun dispositivo de man, se
 **Busca unha conta ou tícket** abre directamente **Cobra** para un pedido de mostrador aparcado,
 escolle aí **Adía o pagamento**.
+
+Se escolliches o correo en **Cobra**, Waitron envía o tícket cando confirmes o adiamento.
 
 Nunha conta de mesa, abre **Cobra** e escolle **Adía o pagamento**. Se aparece **Conta enteira**,
 escóllea primeiro. Comproba a conta, a factura e o total e confirma. Waitron emite a factura
