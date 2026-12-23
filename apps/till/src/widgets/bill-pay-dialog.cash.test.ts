@@ -215,7 +215,7 @@ it.each([false, true])(
       .toEqual({ kind: "contribution", amount: "20.25" });
     expect(find(el, "[data-pay-own-receipt]")).toBeNull();
     await answer(el, seen.at(-1)!, { preview: cardFigure("20.25") });
-    expect(text(find(el, "[data-quiet-pay-tip]"))).toBe("Add a tip");
+    expect(text(find(el, "[data-quiet-pay-tip]"))).toBe("Enter tip");
     find(el, "[data-quiet-pay-tip]")!.click();
     await el.updateComplete;
     const tip = find(el, 'wt-price-input[name="cardTip"]')!.shadowRoot!.querySelector("input")!;

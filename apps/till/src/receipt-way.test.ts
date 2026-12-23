@@ -21,6 +21,7 @@ import {
   choosePayMethod,
   choosePayWay,
   splitAmong,
+  answerOwnReceipt,
   reviewAmount,
   type,
   paidScreen,
@@ -787,4 +788,53 @@ it("emails the bill receipt only after the last equal share", async () => {
   expect(takeBillPayment.mock.invocationCallOrder[1]).toBeLessThan(
     requestEmailDelivery.mock.invocationCallOrder[0]!,
   );
+});
+
+it("keeps Guest 1 paid when their separate receipt email fails and clears it for Guest 2", async () => {
+  resetBillPayDrafts();
+  const payment = paymentOf({
+    kind: "share",
+    shareOf: 2,
+    applied: "60.00",
+    tendered: "60.00",
+    hasTicket: true,
+    saleId: "sale-ana",
+  });
+  const takeBillPayment = vi
+    .fn()
+    .mockResolvedValue(
+      takenOf(payment, { received: "60.00", outstanding: "60.00", payments: [payment] }),
+    );
+  const emailTransactionInvoice = vi.fn().mockRejectedValue({ code: "mail.address_refused" });
+  const { el } = await openTablePay({
+    getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [] }),
+    getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ printers: [], emailAvailable: true }),
+    previewBillPayment: vi.fn().mockResolvedValue(cash("60.00", "0.00")),
+    takeBillPayment,
+    emailTransactionInvoice,
+  });
+  const root = dialog(el)!.shadowRoot!;
+  const email = () => segmentedButton(root, ways, "email");
+  await expect.poll(email).toBeTruthy();
+  await choosePayWay(el, "share");
+  await splitAmong(el, 2);
+  await expect
+    .poll(() => inDialog(el, "[data-pay-own-receipt] wt-segmented-control"))
+    .not.toBeNull();
+  await answerOwnReceipt(el, "yes");
+  await userEvent.click(email()!);
+  await userEvent.fill(address(root)!.shadowRoot!.querySelector("input")!, "ana@example.org");
+  await choosePayMethod(el, "cash");
+  await takeCash(el, { tendered: "60" });
+  await expect.poll(() => paidScreen(el)?.receiptLine).toBe("Receipt not sent");
+  expect(paidScreen(el)?.label).toBe("Guest 1 paid");
+  expect(emailTransactionInvoice.mock.calls).toEqual([
+    ["sale-ana", "ana@example.org", expect.any(String)],
+  ]);
+  expect(takeBillPayment).toHaveBeenCalledOnce();
+  expect(takeBillPayment.mock.calls[0]![1]).toMatchObject({ ownReceipt: true });
+  await press(el, "[data-pay-next]");
+  await expect.poll(email).toBeTruthy();
+  await userEvent.click(email()!);
+  expect(address(root)!.shadowRoot!.querySelector("input")!.value).toBe("");
 });

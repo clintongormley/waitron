@@ -70,7 +70,6 @@ export const galicianPay = {
   "bill.print": "Imprime a conta",
   "bill.take_rest": "Cobra o resto",
   "bill_pay.amount": "Importe",
-  "bill_pay.amount_add_tip": "Engade unha propina",
   "bill_pay.amount_part_payment": "Pagamento parcial",
   "bill_pay.amount_question": "Canto paga este comensal?",
   "bill_pay.amount_remainder": "Por pagar despois deste pagamento",

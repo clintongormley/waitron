@@ -563,7 +563,6 @@ export function quietTipBreakdown({
   busy,
   expanded,
   edit,
-  initialLabel = "bill_pay.quiet_tip",
   remove = false,
 }: {
   showTip: boolean;
@@ -574,7 +573,6 @@ export function quietTipBreakdown({
   busy: boolean;
   expanded: boolean;
   edit: () => void;
-  initialLabel?: StringKey;
   remove?: boolean;
 }): TemplateResult | typeof nothing {
   if (!showTip) return nothing;
@@ -586,7 +584,7 @@ export function quietTipBreakdown({
       .ariaExpanded=${remove ? null : String(expanded)}
       .disabled=${busy}
       @click=${edit}
-      >${t(remove ? "bill_pay.remove_tip" : tip === undefined ? initialLabel : "bill_pay.quiet_edit_tip")}</wt-button
+      >${t(remove ? "bill_pay.remove_tip" : tip === undefined ? "bill_pay.quiet_tip" : "bill_pay.quiet_edit_tip")}</wt-button
     >
   </div>`;
 }

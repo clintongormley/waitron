@@ -397,7 +397,6 @@ export class BillPayEntry {
         tip: tip === null || base === null ? undefined : this.opts.money(tip),
         busy: this.pay.busy || itemsUnpriced || own.has("cardTip"),
         expanded: this.opts.quietTip(),
-        initialLabel: reviewingAmount ? "bill_pay.amount_add_tip" : undefined,
         edit: () => {
           if (!removeTip) {
             this.opts.setQuietTip(!this.opts.quietTip());
