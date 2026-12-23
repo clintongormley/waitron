@@ -119,6 +119,7 @@ describe("A737 post-invoice refund integration", () => {
   }
   const giveBack = (el: TillApp) =>
     el.shadowRoot!.querySelector<TillGiveBackDialog>("till-give-back-dialog");
+  const errors = (el: TillApp) => giveBack(el)?.shadowRoot!.querySelector("wt-form-actions")?.error;
   async function openGiveBack(el: TillApp) {
     expect(giveBackButton(el), "the paid receipt offers Give money back").not.toBeNull();
     await userEvent.click(page.elementLocator(giveBackButton(el)!));
@@ -157,7 +158,7 @@ describe("A737 post-invoice refund integration", () => {
       expect(extra()!.hasAttribute("disabled")).toBe(true);
       expect(root.textContent).toContain(codeMessage("bill.refund_in_progress"));
       root.querySelector<HTMLElement>("[data-check-pending]")!.click();
-      await expect.poll(() => root.textContent).toContain(t("refund_payout.no_drawer"));
+      await expect.poll(() => errors(el)).toContain(t("refund_payout.no_drawer"));
       expect(root.querySelector("[data-check-pending]")).toBeNull();
       expect(extra()!.hasAttribute("disabled")).toBe(true);
     });
@@ -222,7 +223,8 @@ describe("A737 post-invoice refund integration", () => {
         .toContain("€7.00 overpaid: €5.00 when the day closed and €2.00 since.");
       offer.click();
       const message = () => giveBack(el)?.shadowRoot!.querySelector("[role=status]")?.textContent;
-      await expect.poll(message).toBe(t("bill_pay.balance_unavailable"));
+      await expect.poll(() => errors(el)).toContain(t("bill_pay.balance_unavailable"));
+      expect(message()).toBeUndefined();
       offer.click();
       const confirm = () =>
         el
@@ -232,6 +234,7 @@ describe("A737 post-invoice refund integration", () => {
       confirm()!.click();
       await expect.poll(() => extras()?.[0]?.textContent).toContain("€3.00");
       expect(message()).toBe("Refunded: €7.00. Hand it over in cash.");
+      expect(errors(el)).not.toContain(t("bill_pay.balance_unavailable"));
       expect(refundBillPayment).toHaveBeenCalledTimes(1);
     });
 

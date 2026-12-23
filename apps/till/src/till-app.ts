@@ -1575,7 +1575,7 @@ export class TillApp extends TillStartup {
   /** Whether the receipt offers Give money back: read when its payments or windows change. */
   @state() private giveBackOffered = false;
   @state() private givingBack: GivingBack | null = null;
-  @state() private receiptRefundStatus?: string;
+  @state() private receiptRefundStatus?: string | { error: string };
   @state() private givingBackHeld: object | null = null;
   @state() private findBillError?: FoundBillError;
   readonly #handOver = new CounterHandOver({
@@ -5571,8 +5571,9 @@ export class TillApp extends TillStartup {
       this.tables,
     );
     this.errorKey = undefined;
-    this.receiptRefundStatus =
-      typeof message === "string" ? message : t("bill_pay.balance_unavailable");
+    this.receiptRefundStatus = {
+      error: typeof message === "string" ? message : t("bill_pay.balance_unavailable"),
+    };
   };
 
   #receiptError(error: CounterError | undefined): void {

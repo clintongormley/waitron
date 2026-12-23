@@ -13,7 +13,7 @@ import type {
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { moneyPlus, typedMoney } from "../state/bill-payment.js";
-import { refundFoot, type RefundFoot } from "./give-back-result.js";
+import { refusalLines, refundFoot, type RefundFoot } from "./give-back-result.js";
 import { positive, usable, type Draft, type Field } from "./give-back-draft.js";
 import {
   dishLines,
@@ -82,23 +82,23 @@ export function refundPanel(
 export function refundChoices(
   rows: TemplateResult[],
   status: string,
-  error: readonly string[],
+  errors: readonly string[],
   recovery: TemplateResult | symbol,
   bill: GiveBackView["billExtra"],
   checkAgain: (() => void) | null,
   sending: boolean,
 ): { body: TemplateResult; footer?: RefundFoot } {
   const reason = bill?.destinations.find((offer) => offer.reason)?.reason;
-  const wait = bill?.pending
-    ? codeMessage("bill.refund_in_progress")
-    : reason && !bill?.destinations.some((offer) => offer.available)
+  const refusal =
+    !bill?.pending && reason && !bill?.destinations.some((offer) => offer.available)
       ? (cashPayoutRefusal(reason.code) ?? codeMessage(reason.code))
       : "";
+  const error = refusalLines(errors, refusal);
   return {
     body: html`${status ? html`<p data-pending-status role="status">${status}</p>` : nothing}
       <p class="heading" data-what-for>${t("give_back.what_for")}</p>
       <div>${rows}</div>
-      ${wait ? html`<p role="status">${wait}</p>` : nothing}
+      ${bill?.pending ? html`<p role="status">${codeMessage("bill.refund_in_progress")}</p>` : nothing}
       ${
         checkAgain === null
           ? html`<wt-form-actions .error=${error}>${recovery}</wt-form-actions>`

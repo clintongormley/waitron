@@ -129,7 +129,7 @@ export type GiveBackCloseDetail = { destination: "find-bill" };
 export class TillGiveBackDialog extends LitElement {
   static override styles = [baseStyles, typedAmountEntryStyles, giveBackDialogStyles];
   @query("wt-dialog") private refundDialog?: WtDialog;
-  @property() billStatus?: string;
+  @property({ attribute: false }) billStatus?: string | { error: string };
   @property({ attribute: false }) refundBill!: (id: string, excess: string) => void;
   @property({ attribute: false }) api!: GiveBackApi;
   @property({ attribute: false }) session!: GiveBackSession;
@@ -689,11 +689,11 @@ export class TillGiveBackDialog extends LitElement {
     return choiceRow(purpose, hint, this.view!.choices[purpose], () => this.#choose(purpose));
   }
   #choices(view: GiveBackView) {
-    const shown = PURPOSES.filter(
-      (purpose) => purpose !== "extra" || this.#billExcess || positive(view.extraPaid),
-    );
+    const extra = this.#billExcess || positive(view.extraPaid);
+    const shown = PURPOSES.filter((purpose) => purpose !== "extra" || extra);
     const reasons = shown.map((purpose) => view.choices[purpose].reason);
     const error = refusalLines(
+      typeof this.billStatus === "object" ? this.billStatus.error : "",
       this.sendRefusal === null ? "" : this.#sendRefusalText(this.sendRefusal),
       reasons.map((r) => (r ? this.#waitText(r) : "")),
     );
@@ -702,7 +702,7 @@ export class TillGiveBackDialog extends LitElement {
     );
     return refundChoices(
       shown.map((purpose) => this.#choiceRow(purpose)),
-      this.pendingStatus || this.billStatus || "",
+      this.pendingStatus || (typeof this.billStatus === "string" ? this.billStatus : ""),
       error,
       recovery,
       this.#billExcess,
