@@ -492,6 +492,14 @@ it.each([
   expect(actionsOf(calls)).toEqual(["clock-challenge", "compare-clocks"]);
 });
 
+it("asks again without confirming a rejected time while still offline", async () => {
+  const { el, calls } = await mount({ decision: deviceOnly });
+  await pressClock(el, "no");
+  await pressClock(el, "check-again");
+  await vi.waitFor(() => expect(clockButton(el, "yes")).toBeDefined());
+  expect(actionsOf(calls)).not.toContain("candidates");
+});
+
 it("checks again after a correction and uses the new internet reading", async () => {
   let decision = deviceOnly;
   const { el, calls } = await mount({ decision: () => decision });

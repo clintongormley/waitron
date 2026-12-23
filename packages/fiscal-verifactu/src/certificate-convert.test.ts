@@ -377,6 +377,7 @@ it("prepares the signed connection identity both during conversion and on reopen
     JSON.parse(await answerOpener(JSON.stringify({ pfx, passphrase, rewriteOld, prepare: true })));
   const converted = await prepare(pfxBase64, true);
   expect(converted.ok).toBe(true);
+  expect(converted.details.fingerprint).toBe(OPENSSL_SIGNED_FINGERPRINT);
   const [leaf, issuer] = converted.identity.chain.map((pem: string) => new X509Certificate(pem));
   expect(leaf.fingerprint256).toBe(OPENSSL_SIGNED_FINGERPRINT);
   expect(leaf.checkPrivateKey(createPrivateKey(converted.identity.key))).toBe(true);
