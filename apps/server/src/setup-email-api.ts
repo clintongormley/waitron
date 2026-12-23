@@ -1,3 +1,4 @@
+import { resolveLoginLocale } from "./login-locale.js";
 import { validateSmtpTestFrom } from "./email-sender-name.js";
 import type { Hono } from "hono";
 import { normalizeAndValidateEmail } from "@waitron/identity";
@@ -45,7 +46,12 @@ export function mountSetupEmailTest(
         }
         const recipient = normalizeAndValidateEmail(admin.email);
         assertSetupMailLogin(settings);
-        return c.json(await send(settings, recipient, { requireLogin: true }));
+        return c.json(
+          await send(settings, recipient, {
+            requireLogin: true,
+            locale: resolveLoginLocale(c.req.header("Accept-Language"), "en-GB"),
+          }),
+        );
       } finally {
         testing = false;
       }

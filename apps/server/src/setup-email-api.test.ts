@@ -1,3 +1,4 @@
+import { SMTP_TEST } from "./i18n/smtp-test.js";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { mountSetup } from "./setup-api.js";
@@ -22,7 +23,7 @@ const email = {
 function request(app: Hono, body: unknown) {
   return app.request("/setup-api/email-test", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "Accept-Language": "es" },
     body: JSON.stringify(body),
   });
 }
@@ -41,8 +42,9 @@ describe("setup wizard email test", () => {
     async (reply) => {
       const rig = await smtpRig(reply, true);
       try {
-        const { app, logs } = mount((config, recipient) =>
+        const { app, logs } = mount((config, recipient, options) =>
           sendSmtpTestMessage(config, recipient, {
+            ...options,
             ca: smtpTestTls.caCertPem,
             timeoutMs: reply === "silent" ? 500 : 5000,
           }),
@@ -61,6 +63,8 @@ describe("setup wizard email test", () => {
         );
         if (reply === "accepted") {
           expect(rig.messages).toHaveLength(1);
+          expect(rig.messages[0]).toContain(`Subject: ${SMTP_TEST.es.subject}`);
+          expect(rig.messages[0]).toContain(SMTP_TEST.es.text);
           expect(rig.messages[0]).toContain("To: admin@example.test");
           expect(rig.messages[0]).toContain("From: venue@example.test");
           expect(rig.messages[0]).not.toContain("attacker@example.test");
