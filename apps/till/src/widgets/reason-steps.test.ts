@@ -105,11 +105,9 @@ it("draws a chevron on a reason that steps to a few words, and on none that fini
   ]);
 });
 
-it("a reason that needs a note says it asks for a few words", async () => {
+it("a reason that needs a note has no explanation under its name", async () => {
   const host = await draw(reasonStep(reasons().view));
-  expect(host.querySelector('[data-reason="other"]')!.getAttribute("description")).toBe(
-    t("cancel.few_words"),
-  );
+  expect(host.querySelector('[data-reason="other"]')!.getAttribute("description")).toBe("");
   expect(host.querySelector('[data-reason="house"]')!.getAttribute("description")).toBe("");
 });
 

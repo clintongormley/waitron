@@ -2958,16 +2958,15 @@ describe("till-bill-pay-dialog: on a handheld", () => {
     expect(
       choices.map((choice) => [
         choice.dataset.quietPayWay,
-        text(choice.shadowRoot!.querySelector('[part="label"]')) +
-          " " +
-          text(choice.shadowRoot!.querySelector('[part="hint"]')),
+        text(choice.shadowRoot!.querySelector('[part="label"]')),
+        text(choice.shadowRoot!.querySelector('[part="hint"]')),
         choice.shadowRoot!.querySelector("button")!.getAttribute("aria-pressed") === "true",
       ]),
     ).toEqual([
-      ["whole", "Toda la cuenta 120,00 €", true],
-      ["share", "Dividir a partes iguales entre comensales", false],
-      ["items", "Artículos elige los platos", false],
-      ["contribution", "Una cantidad escríbela", false],
+      ["whole", t("bill_pay.way_whole", "es"), "120,00 €", true],
+      ["share", t("bill_pay.way_share", "es"), "", false],
+      ["items", t("bill_pay.way_items", "es"), "", false],
+      ["contribution", t("bill_pay.way_contribution", "es"), "", false],
     ]);
     expect(text(root(el).querySelector("[data-quiet-pay-card]"))).toBe("Cobrar 120,00 €");
     expect(text(root(el).querySelector("[data-quiet-pay-cash]"))).toBe("Efectivo");

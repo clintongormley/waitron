@@ -353,7 +353,6 @@ const summary = (
     asksStarted: result.asksStarted,
     answers: result.answers.map((answer) => [
       answer.words,
-      answer.does,
       money(answer.amount),
       answer.reason,
       answer.choice.outcome,
@@ -366,30 +365,16 @@ describe("cancelAnswers", () => {
   it("never fired: takes it off the bill", () => {
     expect(summary({})).toEqual({
       asksStarted: false,
-      answers: [["cancel.off_bill", null, "€10.00", "none", "remove_charge", undefined]],
+      answers: [["cancel.off_bill", "€10.00", "none", "remove_charge", undefined]],
     });
   });
   it("fired and not started, unpaid: the three answers carry the kitchen's answer", () => {
     expect(summary({ consent: fired(read()) })).toEqual({
       asksStarted: true,
       answers: [
-        ["table.sent_not_started", "cancel.off_bill", "€10.00", "none", "remove_charge", false],
-        [
-          "cancel.started_charge",
-          "cancel.started_charge_says",
-          "€0.00",
-          "optional",
-          "keep_charge",
-          true,
-        ],
-        [
-          "cancel.started_no_charge",
-          "cancel.off_bill",
-          "€10.00",
-          "required",
-          "remove_charge",
-          true,
-        ],
+        ["table.sent_not_started", "€10.00", "none", "remove_charge", false],
+        ["cancel.started_charge", "€0.00", "optional", "keep_charge", true],
+        ["cancel.started_no_charge", "€10.00", "required", "remove_charge", true],
       ],
     });
   });
@@ -397,22 +382,8 @@ describe("cancelAnswers", () => {
     expect(summary({ consent: read("open", "started") })).toEqual({
       asksStarted: false,
       answers: [
-        [
-          "cancel.started_charge",
-          "cancel.started_charge_says",
-          "€0.00",
-          "optional",
-          "keep_charge",
-          undefined,
-        ],
-        [
-          "cancel.started_no_charge",
-          "cancel.off_bill",
-          "€10.00",
-          "required",
-          "remove_charge",
-          undefined,
-        ],
+        ["cancel.started_charge", "€0.00", "optional", "keep_charge", undefined],
+        ["cancel.started_no_charge", "€10.00", "required", "remove_charge", undefined],
       ],
     });
   });
@@ -420,39 +391,23 @@ describe("cancelAnswers", () => {
     expect(summary({ consent: fired(read()), preparationStarted: true })).toEqual({
       asksStarted: false,
       answers: [
-        [
-          "cancel.started_charge",
-          "cancel.started_charge_says",
-          "€0.00",
-          "optional",
-          "keep_charge",
-          true,
-        ],
-        [
-          "cancel.started_no_charge",
-          "cancel.off_bill",
-          "€10.00",
-          "required",
-          "remove_charge",
-          true,
-        ],
+        ["cancel.started_charge", "€0.00", "optional", "keep_charge", true],
+        ["cancel.started_no_charge", "€10.00", "required", "remove_charge", true],
       ],
     });
   });
   it("paid without a refund: Cancel, still charge only, not refund first", () => {
     expect(summary({ consent: read("settled") })).toEqual({
       asksStarted: false,
-      answers: [
-        ["cancel.paid_still_charge", null, undefined, "optional", "keep_charge", undefined],
-      ],
+      answers: [["cancel.paid_still_charge", undefined, "optional", "keep_charge", undefined]],
     });
   });
   it("paid with a refund: still charge first, then the refund with its amount", () => {
     expect(summary({ consent: read("settled"), refundAvailable: true }, "2")).toEqual({
       asksStarted: false,
       answers: [
-        ["cancel.paid_still_charge", null, undefined, "optional", "keep_charge", undefined],
-        ["cancel_item.refund", null, "€6.67", "optional", "refund", undefined],
+        ["cancel.paid_still_charge", undefined, "optional", "keep_charge", undefined],
+        ["cancel_item.refund", "€6.67", "optional", "refund", undefined],
       ],
     });
   });
@@ -477,8 +432,8 @@ describe("cancelAnswers", () => {
     expect(summary(over, "3", false)).toEqual({
       asksStarted: false,
       answers: [
-        ["cancel.paid_still_charge", null, undefined, "optional", "keep_charge", false],
-        ["cancel_item.refund", null, "€10.00", "optional", "refund", false],
+        ["cancel.paid_still_charge", undefined, "optional", "keep_charge", false],
+        ["cancel_item.refund", "€10.00", "optional", "refund", false],
       ],
     });
   });

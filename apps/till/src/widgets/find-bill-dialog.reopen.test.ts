@@ -238,27 +238,22 @@ describe("Find a bill's Reopen bill", () => {
     expect(line()).toBe(t("find_bill.reader_unanswered"));
   });
 
-  const hintUnder = async (el: TillFindBillDialog) => {
-    const tiles = [...root(el).querySelectorAll<WtChoiceTile>(".actions wt-choice-tile")].filter(
-      (each) => each.hint !== "",
-    );
-    await Promise.all(tiles.map((each) => each.updateComplete));
-    return tiles.map((each) => {
-      const label = each.shadowRoot!.querySelector('[part="label"]')!.getBoundingClientRect();
-      const hint = each.shadowRoot!.querySelector('[part="hint"]')!.getBoundingClientRect();
-      return [each.label, hint.top >= label.bottom - 1];
-    });
-  };
-
-  it("puts a tile's hint under its label at phone width, and beside it above", async () => {
+  it("shows Full invoice instead without a hint on phone and desktop", async () => {
     const bill = { ...left, receiptSaleId: "s-1" };
+    const checkInvoice = async () => {
+      const el = await mount({ bill });
+      const invoice = root(el).querySelector<WtChoiceTile>("[data-full-invoice-instead]")!;
+      await invoice.updateComplete;
+      expect(invoice.label).toBe("Full invoice instead");
+      expect(invoice.shadowRoot!.querySelector('[part="hint"]')).toBeNull();
+    };
     await page.viewport(390, 844);
     try {
-      expect(await hintUnder(await mount({ bill }))).toEqual([["Full invoice instead", true]]);
+      await checkInvoice();
     } finally {
       await page.viewport(1280, 720);
     }
     cleanupWidgets();
-    expect(await hintUnder(await mount({ bill }))).toEqual([["Full invoice instead", false]]);
+    await checkInvoice();
   });
 });

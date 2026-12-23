@@ -66,14 +66,6 @@ const quietPanelStyles = css`
     padding: var(--wt-space-3);
   }
 
-  .quiet-zero-pay-note {
-    margin: 0;
-    padding-inline: var(--wt-space-1);
-    color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-md);
-    text-wrap: pretty;
-  }
-
   wt-amount-block[hidden] {
     display: none;
   }
@@ -333,7 +325,7 @@ export function quietPay(panel: {
   breakdown?: TemplateResult | typeof nothing;
   belowAmount?: TemplateResult | typeof nothing;
   shares?: TemplateResult;
-  body: TemplateResult;
+  body?: TemplateResult;
   actions: TemplateResult;
 }): TemplateResult {
   return html`<wt-full-screen-panel
@@ -361,7 +353,7 @@ export function quietPay(panel: {
       </wt-amount-block>
       ${panel.belowAmount && panel.belowAmount !== nothing ? html`<div class="beside-receipt">${panel.belowAmount}</div>` : nothing}
       ${panel.shares ?? nothing}
-      <div class="quiet-pay-controls">${panel.body}</div>
+      ${panel.body ? html`<div class="quiet-pay-controls">${panel.body}</div>` : nothing}
     </div>
     <div class="quiet-pay-footer" slot="footer">${panel.actions}</div>
   </wt-full-screen-panel>`;
@@ -416,7 +408,6 @@ export function quietZeroPay(
     close,
     amount,
     breakdown: html`<span slot="breakdown">${t("bill_pay.zero_menu_amount")}</span>`,
-    body: html`<p class="quiet-zero-pay-note">${t("bill_pay.zero_menu_confirm")}</p>`,
     actions: html`<wt-foot-button-bar>
       ${footLine(
         refusal === null
@@ -553,7 +544,7 @@ export function quietWays(
           data-quiet-pay-way=${way}
           check-position="start"
           .label=${t(label)}
-          .hint=${way === "whole" && wholeAmount !== undefined ? wholeAmount : t(`${label}_hint`)}
+          .hint=${way === "whole" ? (wholeAmount ?? t("bill_pay.way_whole_hint")) : ""}
           .selected=${selected === way}
           .disabled=${disabled}
           @click=${disabled ? nothing : () => choose(way)}

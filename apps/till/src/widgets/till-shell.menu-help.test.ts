@@ -187,6 +187,9 @@ describe("till-shell's menu badges", () => {
   it("turns Help on from the narrow sheet and reveals the badges in This device", async () => {
     const el = await mountShell(handheld, 390);
     const more = await openTillMore(el);
+    expect(
+      more.querySelector('[data-floor-layer-link="phone"] [data-floor-layer-copy]')?.textContent,
+    ).toBe(t("floor.menu_device"));
     await userEvent.click(inner(more.querySelector<Lit>("wt-help-switch")!));
     await openTillMore(el, "phone");
     await settleBadges(more);

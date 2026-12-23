@@ -923,8 +923,8 @@ it.each([
   ["ca-ES-valencia", "este"],
 ])("uses consistent ways-to-pay wording in %s", (locale, thisBill) => {
   const till = { ...tillCatalogues["ca-ES"], ...tillCatalogues[locale] };
+  expect(till).not.toHaveProperty(["bill_pay.way_share_hint"]);
   expect(till).toMatchObject({
-    "bill_pay.way_share_hint": "entre comensals",
     "bill_pay.amount_question": `Quant paga ${thisBill} comensal?`,
     "bill_pay.items_question": `Toca els plats que paga ${thisBill} comensal`,
     "bill_pay.scope_items_none": `Tria els plats que paga ${thisBill} comensal`,

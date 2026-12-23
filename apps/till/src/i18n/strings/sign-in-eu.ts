@@ -22,8 +22,6 @@ export const basqueSignInAndShell = {
     "Ordenagailuan edo telefonoan, ireki kontrol-panela, joan «{devices}» atalera eta sakatu «{add}».",
   "device.join_dashboard_status": "Kontrol-panelaren zain…",
   "device.join_dashboard_title": "Ireki orain kontrol-panela",
-  "device.join_name_hint":
-    "Eman langileek ezagutuko duten izen bat eta sakatu «Eskatu parekatzea».",
   "device.join_name_label": "Izena",
   "device.join_name_title": "Konfiguratu gailu hau",
   "device.join_number_label": "Egiaztapen-zenbakia: {number}",
@@ -49,7 +47,6 @@ export const basqueSignInAndShell = {
   "find_bill.open": "Bilatu kontu edo tiket bat",
   "floor.all_zones": "Eremu guztiak",
   "floor.menu_device": "Gailu hau",
-  "floor.menu_device_subtitle": "Gaia, ezarpenak, arazo bat jakinaraztea",
   "floor.menu_you": "Zu",
   "floor.zones": "Eremuak",
   "form.name_required": "Idatzi izen bat.",

@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { LitElement, css, html, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   MAX_GUEST_COUNT,
@@ -29,15 +29,6 @@ const money = (amount: string): string => formatMoney(decimal(amount), currentLo
 
 const cents = (amount: string): number => Number(multiplyDecimal(decimal(amount), decimal("100")));
 
-/** The note says shares differ by a cent, so it shows when the shares left do, or when every listed
- * share is within a cent of the others without all being equal. */
-function sharesDifferByACent(paid: readonly string[], left: readonly string[]): boolean {
-  if (left.length === 0) return false;
-  if (left[0] !== left[left.length - 1]) return true;
-  const listed = [...paid, ...left].map(cents);
-  return Math.max(...listed) - Math.min(...listed) === 1;
-}
-
 /** Split equally: the number of guests with − and +, and every guest's share of what is left. */
 @customElement("till-split-equally")
 export class TillSplitEqually extends LitElement {
@@ -60,14 +51,6 @@ export class TillSplitEqually extends LitElement {
 
       wt-share-list {
         margin-block: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
-      }
-
-      .note {
-        margin: 0;
-        padding: calc(var(--wt-space-1) / 2) var(--wt-space-4);
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-        text-align: center;
       }
     `,
   ];
@@ -189,14 +172,6 @@ export class TillSplitEqually extends LitElement {
         ></wt-stepper>
       </div>
       <wt-share-list .label=${t("split_equally.shares")} .shares=${rows}></wt-share-list>
-      ${
-        sharesDifferByACent(
-          this.paid.map((share) => share.amount),
-          shares,
-        )
-          ? html`<p class="note" data-split-note>${t("split_equally.note")}</p>`
-          : nothing
-      }
       <wt-foot-button-bar slot="footer">
         <wt-button
           data-split-start

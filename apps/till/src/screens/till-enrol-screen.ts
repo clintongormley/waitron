@@ -518,7 +518,7 @@ export class TillEnrolScreen extends LitElement {
     return html`
       <h1 class="title">${t("device.join_name_title")}</h1>
       <p class="hint">
-        ${t("device.join_name_hint")} ${t("device.join_approval_guide")}
+        ${t("device.join_approval_guide")}
         <strong class="dashboard-path">${t("device.join_approval_link")}</strong>.
       </p>
       <wt-input

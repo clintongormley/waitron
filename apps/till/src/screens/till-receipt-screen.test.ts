@@ -463,7 +463,7 @@ describe("the receipt screen's rows", () => {
       expect(iconOf(row), label).toBe(icon);
       expect(row.label).toBe(label);
     }
-    expect(await hintOf(make)).toBe(t("full_invoice.make_hint"));
+    expect(await hintOf(make)).toBe("");
     const tops = [print, make, refund].map((row) => row.getBoundingClientRect().top);
     expect([...tops].sort((a, b) => a - b)).toEqual(tops);
   });

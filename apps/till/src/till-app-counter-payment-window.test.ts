@@ -196,7 +196,7 @@ it.each(["cash", "manual", "reader"] as const)(
   },
 );
 
-it("explains why a free Counter set menu costs nothing and what confirmation does", async () => {
+it("explains why a free Counter set menu costs nothing without explaining the confirm button", async () => {
   const { el, confirm } = await openSetMenuPay({ smallScreen: true });
   await expect.element(confirm).toBeVisible();
   const counter = el.shadowRoot!.querySelector("till-counter-screen")!;
@@ -207,9 +207,7 @@ it("explains why a free Counter set menu costs nothing and what confirmation doe
   expect
     .soft(text(inDialog(el, 'wt-amount-block [slot="breakdown"]')))
     .toBe("Set menu · nothing to pay");
-  expect(
-    page.getByText("Confirm payment finishes the order and opens its receipt.").query(),
-  ).not.toBeNull();
+  expect(inDialog(el, ".quiet-pay-controls")).toBeNull();
 });
 
 it("releases a finished free order from the Counter basket when its receipt opens", async () => {

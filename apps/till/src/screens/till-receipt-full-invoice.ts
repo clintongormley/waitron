@@ -95,7 +95,6 @@ export class TillReceiptFullInvoice extends LitElement {
           chevron
           data-full-invoice-make
           .label=${t("full_invoice.make")}
-          .hint=${t("full_invoice.make_hint")}
           @click=${() => this.#send("full-invoice-open", this.saleId)}
           ><wt-icon slot="leading" name="page"></wt-icon
         ></wt-choice-tile>`;

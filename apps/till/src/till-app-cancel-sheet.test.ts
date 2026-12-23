@@ -1739,7 +1739,7 @@ describe("a table's dish cancel the box says would close the bill", () => {
       stepSheet(el)
         .querySelector('[data-answer="cancel.started_no_charge"]')
         ?.getAttribute("description"),
-    ).toBe("Take them off the bill");
+    ).toBe("");
     expect(stepSheet(el).backLabel).toBe("");
     expect(stepSheet(el).textContent).toContain("Vino · Water");
     expect(stepSheet(el).querySelector("wt-stepper")).toBeNull();

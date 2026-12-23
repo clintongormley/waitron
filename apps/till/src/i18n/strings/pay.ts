@@ -70,8 +70,6 @@ export const catalanPay = {
   "bill_pay.charged_clock_unusable":
     "S’ha cobrat la targeta, però el pagament no es registra fins que es corregeixi l’hora del servidor.",
   "bill_pay.charged_not_recorded": "S’ha cobrat la targeta, però el pagament no s’ha registrat.",
-  "bill_pay.choose_refund_payment":
-    "Pregunta als clients qui rep la devolució. Es retorna un pagament cada vegada. L’import que encara calgui retornar continua al compte.",
   "bill_pay.close": "Tanca",
   "bill_pay.continue": "Continua",
   "bill_pay.given_back": "Retornat: {amount}",
@@ -236,15 +234,11 @@ export const catalanPay = {
   "bill_pay.waiting_since": "En espera des de fa {time}",
   "bill_pay.way": "Com es paga?",
   "bill_pay.way_contribution": "Un import",
-  "bill_pay.way_contribution_hint": "introdueix-lo",
   "bill_pay.way_items": "Plats",
-  "bill_pay.way_items_hint": "tria els plats",
   "bill_pay.way_share": "Divideix a parts iguals",
-  "bill_pay.way_share_hint": "entre comensals",
   "bill_pay.way_whole": "Tot el compte",
   "bill_pay.way_whole_hint": "Cobra tot el que queda",
   "bill_pay.zero_menu_amount": "Menú · res a pagar",
-  "bill_pay.zero_menu_confirm": "Confirmar el cobrament tanca la comanda i n’obre el tiquet.",
   "card.authentication": "Targeta rebutjada: cal autenticació",
   "card.bank_no_answer": "Targeta rebutjada: el banc no ha respost",
   "card.cancel": "Cancel·la",
@@ -290,9 +284,6 @@ export const catalanPay = {
   "device_sheet.caption": "Escaneja el QR de l’adhesiu · repeteix si cal",
   "device_sheet.done": "Fet",
   "device_sheet.drawer_placeholder": "Tria un calaix",
-  "device_sheet.hint": "O tria més avall.",
-  "device_sheet.hint_nfc":
-    "En un telèfon amb NFC, també pots llegir l’adhesiu des de qualsevol pantalla.",
   "device_sheet.label": "Equipament",
   "device_sheet.label_problem": "Equipament: cal revisar una impressora",
   "device_sheet.reader_placeholder": "Tria un lector",
@@ -497,8 +488,6 @@ export const catalanPay = {
   "split_equally.guest_paid": "{guest} ha pagat",
   "split_equally.next": "següent",
   "split_equally.next_guest": "Següent: {guest}\u00a0· {amount}",
-  "split_equally.note":
-    "Les parts difereixen en un cèntim si l’import no es pot dividir exactament.",
   "split_equally.paid_card": "targeta · sense propina",
   "split_equally.paid_card_tip": "targeta · propina {tip}",
   "split_equally.paid_cash": "efectiu · sense propina",
@@ -576,8 +565,6 @@ export const valencianPay = {
     "S’ha cobrat la targeta, però el pagament no es registra fins que es confirme l’hora del servidor.",
   "bill_pay.charged_clock_unusable":
     "S’ha cobrat la targeta, però el pagament no es registra fins que es corregisca l’hora del servidor.",
-  "bill_pay.choose_refund_payment":
-    "Pregunta als clients qui rep la devolució. Es retorna un pagament cada vegada. L’import que encara calga retornar continua al compte.",
   "bill_pay.items_barred_counter_receipt":
     "No es pot cobrar per plats una comanda del taulell amb el tiquet emés.",
   "bill_pay.items_barred_found":
@@ -615,9 +602,7 @@ export const valencianPay = {
   "bill_pay.tip_invalid": "La propina ha de ser zero o més i tindre com a màxim dos decimals.",
   "bill_pay.unsent": "No es pot cobrar el compte mentre tinga plats sense enviar.",
   "bill_pay.waiting_prompt": "Acosta o inserix la targeta",
-  "bill_pay.way_contribution_hint": "introduïx-lo",
   "bill_pay.way_share": "Dividix a parts iguals",
-  "bill_pay.zero_menu_confirm": "Confirmar el cobrament tanca la comanda i n’obri el tiquet.",
   "card.collecting": "Acosta o inserix la targeta…",
   "card.invalid_amount": "Targeta rebutjada: import no admés",
   "card.not_permitted": "Targeta rebutjada: pagament no permés",
@@ -646,8 +631,6 @@ export const valencianPay = {
     "El pagament no s’ha registrat perquè el servidor espera que se’n confirme l’hora. La comanda continua oberta.",
   "sale.refused":
     "No s’ha pogut guardar el registre de la factura per a l’agència tributària. La venda no s’ha registrat. El servidor tornaria a refusar la mateixa sol·licitud. Qualsevol cobrament fet al datàfon continua vigent.",
-  "split_equally.note":
-    "Les parts diferixen en un cèntim si l’import no es pot dividir exactament.",
   "take_payment.not_permitted": "No tens permís per a cobrar",
   "tender.nothing_owed":
     "La comanda no es pot cobrar ací. Pot ser que s’haja cobrat o modificat en un altre dispositiu. No s’ha cobrat res.",

@@ -438,7 +438,7 @@ describe("ending it", () => {
     );
 
     expect(text(root(el).querySelector("[data-choice=finish]"))).toBe(t("give_back.uw_finish"));
-    expect(hint(el, "finish")).toBe(t("give_back.uw_finish_hint").replace("{amount}", "€6.05"));
+    expect(root(el).querySelector("[data-hint=finish]")).toBeNull();
     expect(shown(el, "stop")).toBe(false);
     expect(shown(el, "cash")).toBe(false);
     expect(shown(el, "card")).toBe(false);

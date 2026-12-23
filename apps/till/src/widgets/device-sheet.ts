@@ -189,14 +189,6 @@ export class TillDeviceSheet extends LitElement {
         display: none;
       }
 
-      .hint {
-        margin: 0;
-        padding: var(--wt-space-2) calc(var(--wt-space-4) + var(--wt-space-1)) var(--wt-space-1);
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-        line-height: 1.4;
-      }
-
       .allow {
         align-self: start;
         margin-inline: var(--wt-space-3);
@@ -289,11 +281,11 @@ export class TillDeviceSheet extends LitElement {
   @property({ attribute: false }) saving: { role: EquipmentRole; id: string } | null = null;
   /** Why a pick was refused, under the field it was made in. */
   @property({ attribute: false }) errors: Partial<Record<EquipmentRole, string>> = {};
-  /** What the latest sticker did, in the hint's place. */
+  /** What the latest sticker did. */
   @property({ attribute: false }) notice: PayNotice | null = null;
   /** `null` where the browser has no NFC. */
   @property({ attribute: false }) nfcPermission: PermissionState | null = null;
-  /** NFC failed to start in this page, so the hint no longer offers it. */
+  /** NFC failed to start in this page, so Allow NFC is unavailable. */
   @property({ type: Boolean }) nfcUnavailable = false;
   /** Why this device no longer has the reader it had, and what to do about it. */
   @property({ attribute: false }) readerReason: string | null = null;
@@ -517,22 +509,10 @@ export class TillDeviceSheet extends LitElement {
     };
   }
 
-  #hint(): TemplateResult {
-    const notice = this.notice;
-    const nfc = this.nfcPermission !== null && !this.nfcUnavailable;
-    const words = [
-      ...(this.cameraRefused ? [] : [t("device_sheet.hint")]),
-      ...(nfc ? [t("device_sheet.hint_nfc")] : []),
-    ];
-    const line =
-      notice !== null
-        ? payNotice(notice)
-        : words.length === 0
-          ? nothing
-          : html`<p class="hint" data-device-sheet-hint>${words.join(" ")}</p>`;
-    return html`${line}
+  #sticker(): TemplateResult {
+    return html`${this.notice ? payNotice(this.notice) : nothing}
     ${
-      nfc && this.nfcPermission === "prompt"
+      !this.nfcUnavailable && this.nfcPermission === "prompt"
         ? html`<wt-button
             class="allow"
             variant="ghost"
@@ -612,7 +592,7 @@ export class TillDeviceSheet extends LitElement {
                 )
               : nothing,
           )}
-          ${this.#hint()} ${this.#reason()}
+          ${this.#sticker()} ${this.#reason()}
           <div class="fields">${this.#fields()}</div>
           ${this.#asking()}
         </div>

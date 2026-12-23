@@ -190,9 +190,11 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
           expect(
             choices[0]!.shadowRoot!.querySelector("button")!.getAttribute("aria-pressed"),
           ).toBe("true");
-          for (const choice of choices) {
-            const hint = choice.shadowRoot!.querySelector('[part="hint"]')!.getBoundingClientRect();
-            expect(choice.getBoundingClientRect().right - hint.right).toBeLessThan(32);
+          const whole = choices[0]!;
+          const amount = whole.shadowRoot!.querySelector('[part="hint"]')!.getBoundingClientRect();
+          expect(whole.getBoundingClientRect().right - amount.right).toBeLessThan(32);
+          for (const choice of choices.slice(1)) {
+            expect(choice.shadowRoot!.querySelector('[part="hint"]')).toBeNull();
           }
           const boxes = choices.map((choice) => choice.getBoundingClientRect());
           const column = choices[0]!.parentElement!.getBoundingClientRect();

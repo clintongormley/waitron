@@ -13,7 +13,7 @@ import { paymentRowStyles } from "./bill-pay-dialog-styles.js";
 import { restoredPayments } from "./bill-payments-list.js";
 import { billUnsentText } from "../state/bill-unsent.js";
 import type { FoundBillError } from "../state/found-bill-pay.js";
-import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
+import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import { baseStyles, focusFirstInvalid, formMessageStyles, type WtDialog } from "@waitron/ui";
@@ -130,16 +130,6 @@ export class TillFindBillDialog extends LitElement {
         display: flex;
         flex-direction: column;
         gap: var(--wt-space-2);
-      }
-      /* One line wherever it sits: the tile's cap of half the space beside the icon would wrap the
-         Spanish "for a company" hint at 320 px. */
-      .actions wt-choice-tile::part(hint) {
-        max-inline-size: none;
-      }
-      @media ${unsafeCSS(PHONE_WIDTH)} {
-        .actions wt-choice-tile::part(hint) {
-          flex-basis: 100%;
-        }
       }
       p {
         margin: 0;
@@ -507,7 +497,6 @@ export class TillFindBillDialog extends LitElement {
                       check-position="none"
                       chevron
                       .label=${t("invoice.full_instead")}
-                      .hint=${t("full_invoice.make_hint")}
                       .disabled=${this.busy || this.unconfirmed || this.tenderUnanswered}
                       @click=${() => this.#back({ saleId })}
                       ><wt-icon slot="leading" name="page"></wt-icon

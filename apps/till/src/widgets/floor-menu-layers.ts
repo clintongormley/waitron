@@ -308,7 +308,7 @@ export function floorMoreLayers(options: {
   const phone = {
     key: "phone",
     label: t("floor.menu_device"),
-    description: t("floor.menu_device_subtitle"),
+    description: "",
     rows: html`${options.settings}${options.information}`,
   };
   const approvals = options.approvals ?? 0;

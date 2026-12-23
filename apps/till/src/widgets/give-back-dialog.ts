@@ -682,10 +682,7 @@ export class TillGiveBackDialog extends LitElement {
   #choiceRow(purpose: GiveBackPurpose) {
     const bill = this.#billExcess;
     if (purpose === "extra" && bill) return billExtraRow(bill, this.refundBill);
-    const hint =
-      purpose === "extra"
-        ? t("give_back.extra_hint").replace("{amount}", () => money(this.view!.extraPaid))
-        : t(`give_back.${purpose}_hint`);
+    const hint = purpose === "extra" ? money(this.view!.extraPaid) : "";
     return choiceRow(purpose, hint, this.view!.choices[purpose], () => this.#choose(purpose));
   }
   #choices(view: GiveBackView) {

@@ -45,7 +45,7 @@ afterEach(() => {
 });
 
 describe("till-receipt-full-invoice", () => {
-  it("offers Make it a full invoice, for a company, once the preview answers, and sends full-invoice-open", async () => {
+  it("offers Make it a full invoice, once the preview answers, and sends full-invoice-open", async () => {
     const read = vi.fn().mockResolvedValue(preview);
     const { el } = await mount(read);
     await settle(el);
@@ -53,7 +53,7 @@ describe("till-receipt-full-invoice", () => {
     const button = root(el).querySelector("wt-choice-tile[data-full-invoice-make]")!;
     expect(button.getAttribute("size")).toBe("row");
     expect(button.hasAttribute("chevron")).toBe(true);
-    expect(text(el)).toBe("Make it a full invoice for a company");
+    expect(text(el)).toBe("Make it a full invoice");
     const sent = vi.fn();
     el.addEventListener("full-invoice-open", sent);
     (button as HTMLElement).click();
@@ -68,7 +68,7 @@ describe("till-receipt-full-invoice", () => {
     setLocale("es");
     const { el } = await mount(vi.fn().mockResolvedValue(preview));
     await settle(el);
-    expect(text(el)).toBe(`${es["full_invoice.make"]} ${es["full_invoice.make_hint"]}`);
+    expect(text(el)).toBe(es["full_invoice.make"]);
   });
 
   it.each(["ca-ES", "ca-ES-valencia"])(

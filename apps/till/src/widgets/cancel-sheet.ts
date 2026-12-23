@@ -317,7 +317,6 @@ export class TillCancelSheet extends LitElement {
         "table.sent_not_started": "cancel.many_waiting",
         "cancel.off_bill": "cancel.many_off",
         "cancel.started_charge": "cancel.many_charge",
-        "cancel.started_charge_says": "cancel.many_keep",
         "cancel.started_no_charge": "cancel.many_free",
       };
       return t(plural[key] ?? (key as StringKey));
@@ -416,9 +415,7 @@ export class TillCancelSheet extends LitElement {
                           .map((item) => dishQuantityText(item.name, item.quantity, item.unitName))
                           .join(", "),
                       )
-                    : answer.does === null
-                      ? ""
-                      : this.#words(answer.does)
+                    : ""
                 }
                 amount=${answerAmount(answer.amount, answer.choice.outcome)}
                 ?chevron=${answer.reason !== "none"}

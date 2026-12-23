@@ -299,8 +299,6 @@ export type CancelReasonNeed = "required" | "optional" | "none";
 export interface CancelAnswer {
   /** The answer's words key. */
   words: string;
-  /** The words key for what it does to the bill, where the answer's own words do not say. */
-  does: string | null;
   /** What the bill loses, or the refund gives back; absent where the till cannot know it. */
   amount?: Decimal;
   reason: CancelReasonNeed;
@@ -343,7 +341,6 @@ export function cancelAnswers(facts: CancelAnswerFacts, draft: Quantity & Starte
     const answers: CancelAnswer[] = [
       {
         words: "cancel.paid_still_charge",
-        does: null,
         reason: "optional",
         choice: choice("keep_charge", answered),
       },
@@ -356,7 +353,6 @@ export function cancelAnswers(facts: CancelAnswerFacts, draft: Quantity & Starte
       const amount = cancelRefundTotal(facts, chosen, remaining);
       answers.push({
         words: "cancel_item.refund",
-        does: null,
         ...(amount === undefined ? {} : { amount }),
         reason: "optional",
         ...(free.length > 0 ? { free } : {}),
@@ -423,7 +419,7 @@ function unpaidAnswers(
   return { asksStarted, ...known, answers };
 }
 
-type DishAnswer = Pick<CancelAnswer, "words" | "does" | "amount" | "reason"> & {
+type DishAnswer = Pick<CancelAnswer, "words" | "amount" | "reason"> & {
   outcome: "remove_charge" | "keep_charge";
   preparationStarted: boolean | null;
 };
@@ -437,7 +433,6 @@ export function dishAnswers(
   const lost = loses === undefined ? {} : { amount: loses };
   const startedCharge: DishAnswer = {
     words: "cancel.started_charge",
-    does: "cancel.started_charge_says",
     amount: decimal("0.00"),
     reason: "optional",
     outcome: "keep_charge",
@@ -445,7 +440,6 @@ export function dishAnswers(
   };
   const startedNoCharge: DishAnswer = {
     words: "cancel.started_no_charge",
-    does: "cancel.off_bill",
     ...lost,
     reason: "required",
     outcome: "remove_charge",
@@ -454,7 +448,6 @@ export function dishAnswers(
   if (started && !asksStarted) return [startedCharge, startedNoCharge];
   const remove: DishAnswer = {
     words: asksStarted ? "table.sent_not_started" : "cancel.off_bill",
-    does: asksStarted ? "cancel.off_bill" : null,
     ...lost,
     reason: "none",
     outcome: "remove_charge",

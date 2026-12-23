@@ -994,10 +994,13 @@ describe("the Finish table and Cancel sheet lines on a dish given free", () => {
 
 describe("Give money back's words", () => {
   it("keeps the approved words for the extra and the dishes, in both languages", () => {
+    for (const catalogue of Object.values(catalogues)) {
+      expect(catalogue).not.toHaveProperty(["give_back.extra_hint"]);
+      expect(catalogue).not.toHaveProperty(["bill_pay.zero_menu_confirm"]);
+    }
     const keys = [
       "give_back.what_for",
       "give_back.extra",
-      "give_back.extra_hint",
       "give_back.extra_too",
       "give_back.extra_amount",
       "give_back.cancelled_owed",
@@ -1006,10 +1009,6 @@ describe("Give money back's words", () => {
     expect(keys.map((key) => [en[key], es[key]])).toEqual([
       ["What is the refund for?", "¿Qué se devuelve?"],
       ["Overpaid", "Pagado de más"],
-      [
-        "Some or all of the {amount} paid on top of the bill.",
-        "Parte o todos los {amount} pagados de más sobre la cuenta.",
-      ],
       [
         "Refund the extra paid on top too ({amount})",
         "Devolver también lo pagado de más ({amount})",
@@ -1030,12 +1029,7 @@ describe("Give money back's words", () => {
 
   // Owner, 24 Nov: "we shouldn't assume the excess is tip". A payment's own tip is refunded
   // separately, so other refund strings may rightly say "tip".
-  const PAID_ON_TOP = [
-    "give_back.extra",
-    "give_back.extra_amount",
-    "give_back.extra_hint",
-    "give_back.extra_too",
-  ];
+  const PAID_ON_TOP = ["give_back.extra", "give_back.extra_amount", "give_back.extra_too"];
   const callingPaidOnTopATip = (all: Record<string, Partial<Record<string, string>>>) =>
     Object.entries(all).flatMap(([locale, catalogue]) =>
       PAID_ON_TOP.filter((key) => /\btip\b|propina|gorxeta/i.test(catalogue[key] ?? "")).map(

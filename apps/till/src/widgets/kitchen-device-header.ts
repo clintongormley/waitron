@@ -274,7 +274,6 @@ export class TillKitchenDeviceHeader extends LitElement {
                 chevron
                 data-kitchen-you
                 label=${t("floor.menu_you")}
-                description=${t("visit.kitchen")}
                 @click=${() => (this.visiting = true)}
               ></wt-menu-row>
               <hr />`

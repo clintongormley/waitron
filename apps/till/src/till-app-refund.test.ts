@@ -148,13 +148,10 @@ describe("A737 post-invoice refund integration", () => {
       const { el } = await open({ readGiveBack });
       const dialog = await openGiveBack(el);
       const root = dialog.shadowRoot!;
-      const extra = () => root.querySelector("[data-choice=extra]");
+      const extra = () =>
+        root.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>("[data-choice=extra]");
       await expect.poll(extra).not.toBeNull();
-      expect
-        .soft(extra()!.textContent)
-        .toContain(
-          t("give_back.extra_hint").replace("{amount}", formatMoney("5.00", currentLocale())),
-        );
+      expect.soft(extra()!.hint).toBe(formatMoney("5.00", currentLocale()));
       expect(extra()!.hasAttribute("disabled")).toBe(true);
       expect(root.textContent).toContain(codeMessage("bill.refund_in_progress"));
       root.querySelector<HTMLElement>("[data-check-pending]")!.click();
@@ -213,7 +210,9 @@ describe("A737 post-invoice refund integration", () => {
       setLocale("en");
       await openGiveBack(el);
       const extras = () =>
-        giveBack(el)?.shadowRoot!.querySelectorAll<HTMLElement>("[data-choice=extra]");
+        giveBack(el)?.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-choice-tile"]>(
+          "[data-choice=extra]",
+        );
       await expect.poll(() => extras()?.length).toBe(1);
       const offer = extras()![0]!;
       expect(offer.textContent).toMatch(/€7\.00.*€5\.00.*€2\.00/s);
@@ -232,7 +231,7 @@ describe("A737 post-invoice refund integration", () => {
           ?.shadowRoot!.querySelector<HTMLElement>("[data-refund-continue]");
       await expect.poll(() => confirm()?.textContent?.trim()).toBe("Refund €7.00");
       confirm()!.click();
-      await expect.poll(() => extras()?.[0]?.textContent).toContain("€3.00");
+      await expect.poll(() => extras()?.[0]?.hint).toBe("€3.00");
       expect(message()).toBe("Refunded: €7.00. Hand it over in cash.");
       expect(errors(el)).not.toContain(t("bill_pay.balance_unavailable"));
       expect(refundBillPayment).toHaveBeenCalledTimes(1);
