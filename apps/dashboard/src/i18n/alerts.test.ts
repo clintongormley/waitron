@@ -261,8 +261,6 @@ const UNMARKED_SLOTS: readonly string[] = [
   "agent",
   "agreed",
   "anchorAgeSeconds",
-  "billName",
-  "billNumber",
   "codigo",
   "count",
   "days",
@@ -282,28 +280,25 @@ const UNMARKED_SLOTS: readonly string[] = [
   "reader",
   "seconds",
   "station",
-  "table",
   "wallClockDeltaSeconds",
 ];
 
-it("identifies a numbered or named overpaid bill and mentions only receipts already issued", () => {
-  const issued = { table: "Table 7", billLabel: "numbered", billNumber: 1, amount: "5.00" };
-  const open = { table: "Table 8", billLabel: "named", billName: "Terrace", amount: "3.25" };
-  expect(alertMessage("bill.refund_due_issued", issued, "en-GB")).toBe(
-    `Table 7's bill "Bill 1" was overpaid by €5.00. Its receipt was issued when the day closed.`,
+it("counts outstanding bills without naming them and only mentions receipts if all were issued", () => {
+  const message = (count: number, allIssued: boolean, locale: string) =>
+    alertMessage("bill.overpaid", { count, allIssued, billIds: ["private"] }, locale);
+  expect(message(1, true, "en-GB")).toBe(
+    "1 bill was overpaid and is not settled yet. Its receipt was issued when the day closed. Settle it in Find a bill or receipt on a till.",
   );
-  expect(alertMessage("bill.refund_due_issued", { ...issued, table: "Mesa 7" }, "es-ES")).toBe(
-    "Se pagaron 5,00\u00a0€ de más en la cuenta «Cuenta 1» de Mesa 7. Su ticket se emitió al cerrar el día.",
+  expect(message(2, true, "es-ES")).toBe(
+    "2 cuentas se pagaron de más y aún no se han resuelto. Sus tickets se emitieron al cerrar el día. Resuélvelas en Buscar cuenta o ticket en una caja.",
   );
-  expect(alertMessage("bill.refund_due_open", open, "en-GB")).toBe(
-    `Table 8's bill "Terrace" was overpaid by €3.25.`,
+  expect(message(2, false, "en-GB")).toBe(
+    "2 bills were overpaid and are not settled yet. Settle them in Find a bill or receipt on a till.",
   );
-  expect(alertMessage("bill.refund_due_open", { ...open, table: "Mesa 8" }, "es-ES")).toBe(
-    "Se pagaron 3,25\u00a0€ de más en la cuenta «Terrace» de Mesa 8.",
+  expect(message(1, false, "es-ES")).toBe(
+    "1 cuenta se pagó de más y aún no se ha resuelto. Resuélvela en Buscar cuenta o ticket en una caja.",
   );
-  expect(alertMessage("bill.refund_due_open", { ...open, table: "Mesa 8" }, "gl-ES")).toBe(
-    "Cobráronse 3,25\u00a0€ de máis na conta «Terrace» de Mesa 8.",
-  );
+  expect(message(1, false, "gl-ES")).toContain("Busca unha conta ou tícket");
 });
 
 const LISTED_WORDS = Object.values(ALERT_WORDS).flatMap((list) => [

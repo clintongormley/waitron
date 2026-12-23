@@ -1148,15 +1148,20 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES":
       "Fa uns minuts que l’agent d’impressió «{agent}» no es comunica amb Waitron. Pot afectar la impressió.",
   },
-  "bill.refund_due_issued": {
-    en: "{table}'s {billLabel:bill_label} was overpaid by {amount:money}. Its receipt was issued when the day closed.",
-    es: "Se pagaron {amount:money} de más en la {billLabel:bill_label} de {table}. Su ticket se emitió al cerrar el día.",
-    "ca-ES":
-      "S’han pagat {amount:money} de més al {billLabel:bill_label} de {table}. El tiquet s’ha emès en tancar la jornada.",
-    "ca-ES-valencia":
-      "S’han pagat {amount:money} de més al {billLabel:bill_label} de {table}. El tiquet s’ha emés en tancar la jornada.",
-    "gl-ES":
-      "Cobráronse {amount:money} de máis na {billLabel:bill_label} de {table}. O tícket emitiuse no peche da xornada.",
+  "bill.overpaid": {
+    en: "{count:count} bills were overpaid and are not settled yet.",
+    es: "{count:count} cuentas se pagaron de más y aún no se han resuelto.",
+    "ca-ES": "S’ha pagat de més en {count:count} comptes i encara no s’han resolt.",
+    "ca-ES-valencia": "S’ha pagat de més en {count:count} comptes i encara no s’han resolt.",
+    "gl-ES": "Pagouse de máis en {count:count} contas e aínda non se resolveron.",
+    one: {
+      param: "count",
+      en: "1 bill was overpaid and is not settled yet.",
+      es: "1 cuenta se pagó de más y aún no se ha resuelto.",
+      "ca-ES": "S’ha pagat de més en 1 compte i encara no s’ha resolt.",
+      "ca-ES-valencia": "S’ha pagat de més en 1 compte i encara no s’ha resolt.",
+      "gl-ES": "Pagouse de máis en 1 conta e aínda non se resolveu.",
+    },
   },
   "bill.excess_refund": {
     en: "Refunds on a payment for invoice {invoice} exceeded the payment by {amount:money}.",
@@ -1176,12 +1181,6 @@ export const ALERT_MESSAGES: Readonly<
         "gl-ES": "Devolvéronse {amount:money} de máis nun pagamento do tícket {invoice}.",
       },
     },
-  },
-  "bill.refund_due_open": {
-    en: "{table}'s {billLabel:bill_label} was overpaid by {amount:money}.",
-    es: "Se pagaron {amount:money} de más en la {billLabel:bill_label} de {table}.",
-    "ca-ES": "S’han pagat {amount:money} de més al {billLabel:bill_label} de {table}.",
-    "gl-ES": "Cobráronse {amount:money} de máis na {billLabel:bill_label} de {table}.",
   },
   "drawer.close_overdue": {
     en: "The drawer “{drawer}” needs a close. Choose Close drawer on its till.",
@@ -1546,23 +1545,6 @@ export const ALERT_WORDS: Readonly<
     }
   >
 > = {
-  bill_label: {
-    words: {
-      named: {
-        en: 'bill "{billName}"',
-        es: "cuenta «{billName}»",
-        "ca-ES": "compte «{billName}»",
-        "gl-ES": "conta «{billName}»",
-      },
-      numbered: {
-        en: 'bill "Bill {billNumber}"',
-        es: "cuenta «Cuenta {billNumber}»",
-        "ca-ES": "compte «Compte {billNumber}»",
-        "gl-ES": "conta «Conta {billNumber}»",
-      },
-    },
-    otherwise: { en: "bill", es: "cuenta", "ca-ES": "compte", "gl-ES": "conta" },
-  },
   bucket_copy_refusal: {
     words: {
       pointer_changed: {
@@ -2148,5 +2130,37 @@ export const ALERT_WORDS: Readonly<
       },
     },
     otherwise: { en: "moved", es: "cambiado", "gl-ES": "axustado", "ca-ES": "ajustat" },
+  },
+};
+
+export const OVERPAID_RECEIPTS = {
+  en: "Their receipts were issued when the day closed.",
+  es: "Sus tickets se emitieron al cerrar el día.",
+  "ca-ES": "Els tiquets es van emetre en tancar la jornada.",
+  "ca-ES-valencia": "Els tiquets es van emetre en tancar la jornada.",
+  "gl-ES": "Os tíckets emitíronse ao pechar a xornada.",
+  one: {
+    param: "count",
+    en: "Its receipt was issued when the day closed.",
+    es: "Su ticket se emitió al cerrar el día.",
+    "ca-ES": "El tiquet es va emetre en tancar la jornada.",
+    "ca-ES-valencia": "El tiquet es va emetre en tancar la jornada.",
+    "gl-ES": "O tícket emitiuse ao pechar a xornada.",
+  },
+};
+
+export const SETTLE_OVERPAID = {
+  en: "Settle them in Find a bill or receipt on a till.",
+  es: "Resuélvelas en Buscar cuenta o ticket en una caja.",
+  "ca-ES": "Resol-los a «Cerca un compte o tiquet» en una caixa.",
+  "ca-ES-valencia": "Resol-los a «Busca un compte o tiquet» en una caixa.",
+  "gl-ES": "Resólveas en «Busca unha conta ou tícket» nun punto de venda.",
+  one: {
+    param: "count",
+    en: "Settle it in Find a bill or receipt on a till.",
+    es: "Resuélvela en Buscar cuenta o ticket en una caja.",
+    "ca-ES": "Resol-lo a «Cerca un compte o tiquet» en una caixa.",
+    "ca-ES-valencia": "Resol-lo a «Busca un compte o tiquet» en una caixa.",
+    "gl-ES": "Resólvea en «Busca unha conta ou tícket» nun punto de venda.",
   },
 };

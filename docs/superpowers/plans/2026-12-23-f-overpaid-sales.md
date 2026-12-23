@@ -17,7 +17,7 @@
 
 ## One PR · Test each change red, then green
 
-- [ ] **One warning.** Extract the held-payment part of `find-bill-transactions.ts` into `overpaid-bills.ts`. Start with distinct bills with received payments holding money. Count only positive balances from `undecidedCentsSql` or `reopenedBillMoney`, regardless of sale source. Exclude pre-restore bills only on Dashboard. In `alert-sources.test.ts`, `close-of-day-job.test.ts` and `bill-overpaid.test.ts` cover split payments, empty bills, Counter, tips, never-closed bills and reopening €40 paid €50 at €45 (€5 remains through closing again). Replace `bill.refund_due_open` and `bill.refund_due_issued` with one ongoing `bill.overpaid` under `report.view`, dated from the earliest outstanding close. Check one, two, then none. Preserve unrelated warnings.
+- [x] **One warning.** Extract the held-payment part of `find-bill-transactions.ts` into `overpaid-bills.ts`. Start with distinct bills with received payments holding money. Count only positive balances from `undecidedCentsSql` or `reopenedBillMoney`, regardless of sale source. Exclude pre-restore bills only on Dashboard. In `alert-sources.test.ts`, `close-of-day-job.test.ts` and `bill-overpaid.test.ts` cover split payments, empty bills, Counter, tips, never-closed bills and reopening €40 paid €50 at €45 (€5 remains through closing again). Replace `bill.refund_due_open` and `bill.refund_due_issued` with one ongoing `bill.overpaid` under `report.view`, dated from the earliest outstanding close. Check one, two, then none. Preserve unrelated warnings.
 - [x] **Dashboard arrivals** (watcher, 23 Dec 02:08). Keep the ongoing warning until settlement. Compare the summary’s `params.billIds` in this tab only. Test A → A+B → B → C gives 0/1/0/1 pop-ups. The server step above supplies the IDs alongside the count. Keep IDs out of the message.
 - [ ] **Selected days.** In `report-api.ts` return the venue count, rows and total for daily close and periods. Use the original business day from `trusted_opened_at` even after later issue, saved table/bill or Counter names and numbers. Replace snapshot checks in `report-api.overpaid.test.ts` and `report-api.tender-refunds.test.ts`. €10 and €4 across days give count two even outside the range, €14 together and €12 after a €2 refund. Extend the €60/€50 case to show the row clears while only next-day cash falls.
 - [ ] Refresh both Sales reads and Alerts in `live-queries.ts` on changes to bill_payments, refunds, working_orders, working_order_lines, bill_kept_tips and bill_reopenings.
@@ -35,6 +35,7 @@ files:
 - apps/server/src/alert-sources.test.ts
 - apps/server/src/close-of-day-job.test.ts
 - apps/server/src/bill-overpaid.test.ts
+- apps/server/src/bill-payment-rows.ts
 - apps/server/src/report-api*.ts
 - apps/server/src/guide/*/sales.md
 - apps/dashboard/src/state/alert-arrivals*.ts

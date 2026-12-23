@@ -256,10 +256,9 @@ describe("bills.close_of_day", () => {
       const before = await inTx(venue, (tx) =>
         overpaidBillAlertSource().read({ tx, now: new Date(at) }),
       );
-      expect(before.find((a) => a.key === `bill.refund_due:${id}`)).toMatchObject({
-        code: "bill.refund_due_open",
-        params: { amount: free ? "20.00" : "2.00" },
-      });
+      expect(before.find((a) => a.code === "bill.overpaid")?.params.billIds ?? []).not.toContain(
+        id,
+      );
       await look(job());
 
       expect(salesOf(id)).toHaveLength(1);
@@ -275,10 +274,7 @@ describe("bills.close_of_day", () => {
       const alerts = await inTx(venue, (tx) =>
         overpaidBillAlertSource().read({ tx, now: new Date(at) }),
       );
-      expect(alerts.find((a) => a.key === `bill.refund_due:${id}`)).toMatchObject({
-        code: "bill.refund_due_issued",
-        params: { amount: free ? "20.00" : "2.00" },
-      });
+      expect(alerts.find((a) => a.code === "bill.overpaid")?.params.billIds).toContain(id);
     },
   );
 
