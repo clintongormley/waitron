@@ -2096,7 +2096,7 @@ Use this when the customer will pay the bill later, outside Waitron. On a Counte
 If a payment on the order is still unconfirmed, the menu shows why you can’t defer payment.
 On a handheld, if **Find a bill or receipt** opens **Pay** directly for a parked Counter order, choose **Defer payment** there.
 On a table bill, open **Pay** and choose **Defer payment** (where **Whole bill** is offered, choose it first).
-Check the bill, the invoice and the total, then confirm. Waitron issues the invoice if it has not been issued yet and closes the bill for good. It
+Check the bill and the total, then confirm. Waitron issues the invoice if it has not been issued yet and closes the bill for good. It
 records no further payment for the bill, now or later, and the bill shows **Deferred payment** from then on.
 If the invoice cannot be printed or emailed, **Alerts** on the dashboard lists it: print it from
 **Orders** there.

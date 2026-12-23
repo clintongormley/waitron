@@ -2605,11 +2605,10 @@ export const en = {
   // The confirmation before closing a whole bill as a deferred payment.
   "deferred_close.title": "Defer payment",
   "deferred_close.bill": "Bill",
-  "deferred_close.invoice": "Invoice",
-  "deferred_close.simplified": "Simplified invoice",
   "deferred_close.final":
     "The customer will pay later. This closes the bill now, and Waitron will not record the payment when it arrives.",
   "deferred_close.issue_and_close": "Issue invoice and close",
+  "deferred_close.issue_receipt": "Issue receipt and close",
   "deferred_close.close": "Close bill",
   "deferred_close.payment_unconfirmed_on_bill":
     "A payment on {bill} could not be confirmed and may have gone through.",
@@ -5783,11 +5782,10 @@ export const es: Record<StringKey, string> = {
     "Algunos platos no están marcados como servidos, así que no se ha impreso la cuenta. Si devuelves el importe de un plato de una factura completa a nombre de un cliente, se emite una factura por la devolución.",
   "deferred_close.title": "Aplazar el pago",
   "deferred_close.bill": "Cuenta",
-  "deferred_close.invoice": "Factura",
-  "deferred_close.simplified": "Factura simplificada",
   "deferred_close.final":
     "El cliente pagará más tarde. Esto cierra la cuenta ahora y Waitron no registrará el pago cuando llegue.",
   "deferred_close.issue_and_close": "Emitir factura y cerrar",
+  "deferred_close.issue_receipt": "Emitir ticket y cerrar",
   "deferred_close.close": "Cerrar cuenta",
   "deferred_close.payment_unconfirmed_on_bill":
     "No se ha podido confirmar un pago de {bill} y puede que se haya cobrado.",

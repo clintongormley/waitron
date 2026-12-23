@@ -1,7 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
+import { page, userEvent } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { galicianCorrections } from "../i18n/strings/corrections-gl.js";
 import { es } from "../i18n/strings.js";
 import { catalanCorrections, valencianCorrections } from "../i18n/strings/corrections.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
@@ -52,28 +53,33 @@ function count(el: TillDeferredCloseDialog, type: string): { n: number } {
 
 describe("till-deferred-close-dialog", () => {
   it.each([
-    ["ca-ES", catalanCorrections["deferred_close.final"]],
-    ["ca-ES-valencia", valencianCorrections["deferred_close.final"]],
-  ])("explains the deferred payment when the till uses %s", async (locale, confirmation) => {
+    ["ca-ES", catalanCorrections],
+    ["ca-ES-valencia", { ...catalanCorrections, ...valencianCorrections }],
+    ["gl-ES", galicianCorrections],
+  ] as const)("explains the deferred payment when the till uses %s", async (locale, words) => {
     setLocale(locale);
     const el = await mount();
-    expect(text(root(el).querySelector("[data-deferred-close-summary]"))).toContain(
-      catalanCorrections["deferred_close.simplified"],
+    expect(text(root(el).querySelector("[data-deferred-close-sentence]"))).toBe(
+      words["deferred_close.final"],
     );
-    expect(text(root(el).querySelector("[data-deferred-close-sentence]"))).toBe(confirmation);
-    expect(text(confirmButton(el))).toBe(catalanCorrections["deferred_close.issue_and_close"]);
+    expect(text(confirmButton(el))).toBe(words["deferred_close.issue_receipt"]);
   });
 
-  it("shows the total, a simplified invoice and the final-close sentence, with Issue invoice and close", async () => {
+  it("shows only the bill and total in the summary", async () => {
+    const el = await mount();
+    expect(root(el).querySelectorAll("[data-deferred-close-summary] dt")).toHaveLength(2);
+    expect(root(el).querySelector("till-pay-invoice-line")).toBeNull();
+  });
+
+  it("names the receipt on the button and explains the final close", async () => {
     const el = await mount();
     const body = text(root(el).querySelector("[data-deferred-close-summary]"));
     expect(body).toContain("Table 4 · Bill 2");
-    expect(body).toContain(t("deferred_close.simplified"));
     expect(text(root(el).querySelector("[data-deferred-close-total]"))).toBe(money("62.40"));
     expect(text(root(el).querySelector("[data-deferred-close-sentence]"))).toBe(
       es["deferred_close.final"],
     );
-    expect(text(confirmButton(el))).toBe(es["deferred_close.issue_and_close"]);
+    expect(text(confirmButton(el))).toBe(es["deferred_close.issue_receipt"]);
     expect(text(root(el).querySelector("[data-deferred-close-cancel]"))).toBe(t("action.cancel"));
 
     setLocale("en");
@@ -82,23 +88,45 @@ describe("till-deferred-close-dialog", () => {
     expect(text(root(el).querySelector("[data-deferred-close-sentence]"))).toBe(
       "The customer will pay later. This closes the bill now, and Waitron will not record the payment when it arrives.",
     );
-    expect(text(confirmButton(el))).toBe("Issue invoice and close");
+    expect(text(confirmButton(el))).toBe("Issue receipt and close");
   });
 
-  it("names the full-invoice customer, and says Close bill when the invoice is already issued", async () => {
+  it.each([false, true])(
+    "shows the full invoice separately without Change (issued %s)",
+    async (issued) => {
+      const el = await mount({
+        bill: {
+          ...SIMPLIFIED,
+          customer: { legalName: "Levante Catering SL", taxId: "B12345678" },
+          issued,
+        },
+      });
+      expect(text(confirmButton(el))).toBe(
+        issued ? es["deferred_close.close"] : es["deferred_close.issue_and_close"],
+      );
+      expect(root(el).querySelectorAll("[data-deferred-close-summary] dt")).toHaveLength(2);
+      const line = root(el).querySelector("till-pay-invoice-line")!.shadowRoot!;
+      expect(text(line.querySelector("[data-pay-invoice-text]"))).toBe(
+        t("invoice.full") + " · Levante Catering SL",
+      );
+      expect(line.querySelector("[data-change-invoice]")).toBeNull();
+    },
+  );
+
+  it("keeps the full delivery choice above the footer on a sideways phone", async () => {
+    await page.viewport(844, 390);
+    onTestFinished(() => page.viewport(414, 896));
     const el = await mount({
-      bill: {
-        ...SIMPLIFIED,
-        customer: { legalName: "Levante Catering SL", taxId: "B12345678" },
-        issued: true,
-      },
+      bill: { ...SIMPLIFIED, customer: { legalName: "Levante Catering SL", taxId: "B12345678" } },
+      offer: { mayPrint: true },
     });
-    const body = text(root(el).querySelector("[data-deferred-close-summary]"));
-    expect(body).toContain(t("invoice.full"));
-    expect(body).toContain("Levante Catering SL");
-    expect(body).toContain("B12345678");
-    expect(body).not.toContain(t("deferred_close.simplified"));
-    expect(text(confirmButton(el))).toBe(es["deferred_close.close"]);
+    const ways = root(el).querySelector("wt-segmented-control")!;
+    await expect
+      .poll(() => {
+        const { x, width, bottom } = ways.getBoundingClientRect();
+        return root(el).elementFromPoint(x + width / 2, bottom - 2) === ways;
+      })
+      .toBe(true);
   });
 
   it("sends one confirm however often it is tapped or Enter pressed while busy", async () => {

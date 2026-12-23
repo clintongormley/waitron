@@ -177,7 +177,7 @@ it.each([
     await pageAt(width, 844);
     const row = window.shadowRoot!.querySelector("wt-form-actions")!;
     await vi.waitFor(
-      () => expectActions(row, [es["action.cancel"], es["deferred_close.issue_and_close"]]),
+      () => expectActions(row, [es["action.cancel"], es["deferred_close.issue_receipt"]]),
       5_000,
     );
   },
@@ -1511,7 +1511,7 @@ it.each([false, true])(
     await flush(el);
     expect(closing(el)!.bill).toMatchObject({ total: "30.00", issued });
     expect(text(closing(el)!.shadowRoot!.querySelector("[data-deferred-close-confirm]"))).toBe(
-      t(issued ? "deferred_close.close" : "deferred_close.issue_and_close"),
+      t(issued ? "deferred_close.close" : "deferred_close.issue_receipt"),
     );
   },
 );

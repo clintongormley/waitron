@@ -2,12 +2,13 @@ import { isValidEmail } from "@waitron/shared";
 import { deliveryChoice } from "@waitron/ui/src/components/wt-delivery-choice.js";
 import { state } from "lit/decorators.js";
 import { helpAnchorStyles, helpBadge } from "./help-badge.js";
-import { LitElement, css, html, type PropertyValues } from "lit";
+import { LitElement, css, html, unsafeCSS, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { formatMoney } from "@waitron/shared";
 import { baseStyles, MediaQueryController, type WtDialog } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import { PHONE_WIDTH } from "./chooser-styles.js";
+import { LANDSCAPE_PHONE, PHONE_WIDTH } from "./chooser-styles.js";
+import { renderPayInvoiceLine } from "./pay-invoice-line.js";
 import { trackDialog } from "./track-dialog.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { ignoreEarlyPress } from "./reason-steps.js";
@@ -62,6 +63,19 @@ export class TillDeferredCloseDialog extends LitElement {
       .summary dd {
         margin: 0;
         overflow-wrap: anywhere;
+      }
+
+      @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+        .body {
+          gap: var(--wt-space-2);
+        }
+
+        .summary {
+          display: grid;
+          grid-template-columns: auto minmax(0, 1fr) auto auto;
+          align-items: baseline;
+          padding-block: var(--wt-space-2);
+        }
       }
 
       .total {
@@ -179,14 +193,6 @@ export class TillDeferredCloseDialog extends LitElement {
             : html`<dl class="summary" data-deferred-close-summary>
                 <dt>${t("deferred_close.bill")}</dt>
                 <dd>${bill.label}</dd>
-                <dt>${t("deferred_close.invoice")}</dt>
-                <dd>
-                  ${
-                    bill.customer === null
-                      ? t("deferred_close.simplified")
-                      : `${t("invoice.full")}: ${bill.customer.legalName} · ${bill.customer.taxId}`
-                  }
-                </dd>
                 <dt>${t("label.total")}</dt>
                 <dd class="total" data-deferred-close-total>
                   ${formatMoney(bill.total, currentLocale())}
@@ -202,6 +208,17 @@ export class TillDeferredCloseDialog extends LitElement {
             },
           )}
         </p>
+        ${
+          bill?.customer
+            ? renderPayInvoiceLine(
+                false,
+                false,
+                { name: bill.customer.legalName, delivery: null, receiptAllowed: false },
+                null,
+                true,
+              )
+            : ""
+        }
         ${this.#choice()}
       </div>
       <wt-form-actions slot="footer" ?stacked=${this.#phone.matches} .error=${this.refusal}>
@@ -222,7 +239,7 @@ export class TillDeferredCloseDialog extends LitElement {
           .disabled=${this.busy || this.invalid}
           @click=${() => this.#confirm()}
         >
-          ${t(bill?.issued === true ? "deferred_close.close" : "deferred_close.issue_and_close")}
+          ${t(bill?.issued === true ? "deferred_close.close" : bill?.customer ? "deferred_close.issue_and_close" : "deferred_close.issue_receipt")}
         </wt-button>
       </wt-form-actions>
     </wt-dialog>`;

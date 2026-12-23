@@ -2213,7 +2213,7 @@ cuando el dinero que la cuenta ya ha recibido cubre la comida.
 Si aún hay un pago sin confirmar en el pedido, el menú indica por qué no puedes aplazar el pago.
 Si **Buscar cuenta o ticket** abre **Cobrar** directamente para un pedido aparcado de mostrador en el móvil, elige **Aplazar el pago** allí.
 En una cuenta de mesa, abre **Cobrar** y elige **Aplazar el pago** (donde se ofrezca **Toda la cuenta**, elígela
-antes). Comprueba la cuenta, la factura y el total, y confirma. Waitron emite la factura si aún no se ha emitido y cierra la cuenta
+antes). Comprueba la cuenta y el total, y confirma. Waitron emite la factura si aún no se ha emitido y cierra la cuenta
 definitivamente. No registra ningún otro pago de la cuenta, ni ahora ni después, y la cuenta muestra
 **Pago aplazado** desde entonces.
 Si la factura no se puede imprimir ni enviar por correo, aparece en **Avisos** del panel: imprímela

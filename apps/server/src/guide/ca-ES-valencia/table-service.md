@@ -2265,7 +2265,7 @@ En un dispositiu de mà, si **Busca un compte o tiquet** obri **Cobra** directam
 **Taulell** aparcada, tria-hi **Ajorna el pagament**.
 En un compte de taula, obri **Cobra** i tria **Ajorna el pagament** (si s’oferix **Tot el compte**,
 tria’l primer).
-Comprova el compte, la factura i el total, i després confirma. Waitron emet la factura si encara no
+Comprova el compte i el total, i després confirma. Waitron emet la factura si encara no
 s’ha emés i tanca el compte definitivament. No registra cap altre pagament per al compte, ni ara ni
 més tard, i a partir d’eixe moment el compte mostra **Pagament ajornat**.
 Si la factura no es pot imprimir ni enviar per correu, apareix en **Avisos** del tauler: imprimix-la des de

@@ -2089,7 +2089,7 @@ Fes-ho quan el client pagarà el compte més tard, fora de Waitron. En una coman
 Si encara hi ha un pagament de la comanda sense confirmar, el menú indica per què no pots ajornar el pagament.
 En un dispositiu de mà, si **Cerca un compte o tiquet** obre **Cobra** directament per a una comanda aparcada del Taulell, tria-hi **Ajorna el pagament**.
 En un compte de taula, obre **Cobra** i tria **Ajorna el pagament**. Si apareix **Tot el compte**, tria’l primer.
-Comprova el compte, la factura i el total, i confirma. Waitron emet la factura si encara no s’ha emès i tanca el compte definitivament.
+Comprova el compte i el total, i confirma. Waitron emet la factura si encara no s’ha emès i tanca el compte definitivament.
 Ja no hi registra cap pagament, ni ara ni més tard, i el compte mostra **Pagament ajornat** a partir d’aquell moment.
 Si la factura no es pot imprimir ni enviar per correu, surt a **Avisos** al tauler: imprimeix-la des de
 **Comandes**.

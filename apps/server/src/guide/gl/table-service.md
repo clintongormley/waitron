@@ -2306,7 +2306,7 @@ escolle aí **Adía o pagamento**.
 Se escolliches o correo en **Cobra** ou **Adía o pagamento**, Waitron envía o tícket cando confirmes o adiamento.
 
 Nunha conta de mesa, abre **Cobra** e escolle **Adía o pagamento**. Se aparece **Conta enteira**,
-escóllea primeiro. Comproba a conta, a factura e o total e confirma. Waitron emite a factura
+escóllea primeiro. Comproba a conta e o total e confirma. Waitron emite a factura
 se aínda non se emitiu e pecha a conta definitivamente. Non rexistra máis pagamentos para a
 conta, nin agora nin máis tarde. Desde ese momento, na conta aparece **Pagamento aprazado**.
 Se a factura non se pode imprimir nin enviar por correo, aparece en **Avisos** do panel de control.
