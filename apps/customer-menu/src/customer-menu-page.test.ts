@@ -110,6 +110,9 @@ describe("Customer menu page", () => {
             after: null,
             dishes: [
               { ...dish, name: "Salad", state: "preparing" },
+              { ...dish, name: "Soup", state: "not_started" },
+              { ...dish, name: "Bread", state: "sent" },
+              { ...dish, name: "Olives", state: "ready" },
               {
                 ...dish,
                 name: "Water",
@@ -133,6 +136,15 @@ describe("Customer menu page", () => {
     expect(order.query()).toBeTruthy();
     await order.click();
     await expect.element(page.getByText("Salad", { exact: true })).toBeVisible();
+    for (const [name, state] of [
+      ["Soup", "Not started"],
+      ["Bread", "Sent"],
+      ["Olives", "Ready"],
+    ] as const) {
+      const row = page.getByText(name, { exact: true }).element().closest(".order-line");
+      expect(row?.querySelector("wt-lozenge")).toBeVisible();
+      expect(row).toHaveTextContent(state);
+    }
     for (const word of [
       "Being prepared",
       "Served",
