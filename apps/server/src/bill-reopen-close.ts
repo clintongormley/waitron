@@ -1,5 +1,10 @@
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
-import { correctionTargetFor, recordCorrection, type RestatementRequest } from "@waitron/core";
+import {
+  correctionTargetFor,
+  correctionTargetNamesACustomer,
+  recordCorrection,
+  type RestatementRequest,
+} from "@waitron/core";
 import {
   billAdvances,
   billPayments,
@@ -14,7 +19,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { prepareIssueClock } from "@waitron/fiscal";
-import { AppError, seriesId as brandSeriesId, type SaleId } from "@waitron/shared";
+import { AppError, isAppError, seriesId as brandSeriesId, type SaleId } from "@waitron/shared";
 import { fileCorrectionIn } from "./invoice-corrections.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { fullInvoiceCorrectionFields } from "./bill-reopen-full-invoice.js";
@@ -47,6 +52,7 @@ import { filedOrCurrentOperationDescription } from "./sale-operation-description
 import { requireEconomicWrite } from "./trading-admission.js";
 import type { DeviceRequestConfig, SaleOriginConfig } from "./trading-context.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
+import { withTransactionUndone } from "./undone-write.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import { bumpRevisionKeepingPayment, refusePaymentInFlight } from "./working-order-edit-state.js";
 import "./errors.js";
@@ -268,6 +274,45 @@ async function readEmailTo(
   const address = chosen === undefined ? emailedTo : chosen.email;
   if (address === null) return null;
   return (await readEmailNow(tx, deps, newest)).emailAvailable ? address : null;
+}
+
+/** The correction closing a reopened bill now would file. */
+export interface CorrectionDue {
+  /** It corrects a full invoice. */
+  fullInvoice: boolean;
+  /** The address {@link closeSettledReopenedBill} would email it to with no choice. */
+  emailedTo?: string;
+}
+
+/**
+ * The correction due on `billId`, its address only with `showAddress`. Undefined for a bill not
+ * reopened after it was paid, one unchanged since its last close, and one whose change is refused.
+ * Working it out writes the bill's discounts, so all of it is undone.
+ */
+export async function readCorrectionDue(
+  deps: TillSaleDeps,
+  cfg: DeviceRequestConfig,
+  billId: string,
+  showAddress: boolean,
+): Promise<CorrectionDue | undefined> {
+  try {
+    return await withTransactionUndone(deps.db, async (tx) => {
+      // A bill not reopened refuses here.
+      if ((await openReopeningOf(tx, billId)).statusBefore !== "settled") return undefined;
+      if (
+        (await holdsADish(tx, billId)) &&
+        !(await changeSinceLastClose(tx, deps, cfg, billId)).changed
+      )
+        return undefined;
+      const { id } = (await readOrderInvoice(tx, billId))!;
+      const fullInvoice = await correctionTargetNamesACustomer(tx, id);
+      const emailedTo = showAddress ? await readEmailTo(tx, deps, billId) : null;
+      return { fullInvoice, ...(emailedTo === null ? {} : { emailedTo }) };
+    });
+  } catch (error) {
+    if (isAppError(error)) return undefined;
+    throw error;
+  }
 }
 
 /** Logs `event` about a close. */
