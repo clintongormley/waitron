@@ -713,3 +713,28 @@ it.each([390, 1280])(
     expect(bounds("nav a").left).toBe(bounds("header").left);
   },
 );
+
+it("marks a dish sold out in the menu and an existing order, still allowing removal", async () => {
+  const members = [{ ...soup, productId: "pot" }, menu.members[1]!];
+  const update = async (soldOut: string[]) => {
+    customer.menu = { ...menu, members, ordering: { edition: "lunch", maxQuantity: 4, soldOut } };
+    await customer.updateComplete;
+  };
+  customer.place = "Table 7";
+  document.body.append(customer);
+  await update([]);
+  await button("Add Soup").click();
+  await button("View order (1) €4.15").click();
+  await update(["pot"]);
+  expect(customer.shadowRoot!.querySelector(".order-line")?.textContent).toContain("Sold out");
+  await button("Soup (1)").click();
+  await button("Decrease Soup").click();
+  await expect.element(button("Add Bread")).toBeVisible();
+  expect(button("Add Soup").query()).toBeNull();
+  expect(customer.shadowRoot!.querySelector(".dish[data-sold-out]")?.textContent).toContain(
+    "Sold out",
+  );
+  await update([]);
+  await expect.element(button("Add Soup")).toBeVisible();
+  expect(customer.shadowRoot!.textContent).not.toContain("Sold out");
+});

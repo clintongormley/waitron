@@ -796,9 +796,10 @@ export class CustomerMenuPage extends LitElement {
               const image = this.#photo(member.image, "list");
               const eager = firstPhoto && image !== undefined;
               if (image !== undefined) firstPhoto = false;
-              const control = basket?.control(member);
+              const soldOut = basket?.soldOut(member);
+              const control = soldOut ? nothing : basket?.control(member);
               const onPhoto = image !== undefined && !basket?.editing(member);
-              return html`<div class="dish">
+              return html`<div class="dish" ?data-sold-out=${soldOut}>
                 <div>
                   <div class="dish-heading">
                     <div class="dish-name">
@@ -807,6 +808,7 @@ export class CustomerMenuPage extends LitElement {
                     ${member.description ? html`<p class="description">${member.description}</p>` : nothing}
                     ${hasCautionedChoice(member, this.excluded) ? html`<p class="description" lang=${words.language}>${words.text.checkChoices}</p>` : nothing}
                     <p class="price">${dishPrice(member, menu.language)}</p>
+                    ${soldOut ? html`<strong class="choice-caution" lang=${words.language}>${words.text.soldOut}</strong>` : nothing}
                   </div>
                   ${onPhoto ? nothing : control}
                 </div>

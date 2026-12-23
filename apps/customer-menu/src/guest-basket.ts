@@ -148,7 +148,7 @@ export class GuestBasket {
             count,
             undefined,
             0,
-            dish.kind === "set_menu" ? 1 : menu.ordering!.maxQuantity,
+            dish.kind === "set_menu" || soldOut(dish) ? count : menu.ordering!.maxQuantity,
           )}</span
         >`;
       return html`<wt-button
@@ -246,7 +246,7 @@ export class GuestBasket {
       },
     });
     type SetChoice = GuestSet["lines"][number]["choices"][number];
-    const soldOut = (item: SetChoice) =>
+    const soldOut = (item: { productId?: string; variantId?: string | null }) =>
       !!menu.ordering!.soldOut?.some((id) => id === item.productId || id === item.variantId);
     const available = (item: SetChoice, excluded: readonly string[]) =>
       !soldOut(item) &&
@@ -369,7 +369,7 @@ export class GuestBasket {
       };
     };
     const detail = (dish: Dish | undefined, excluded: readonly string[], close: () => void) => {
-      if (!dish || !orderable(dish)) {
+      if (!dish || !orderable(dish) || soldOut(dish)) {
         this.#draft = undefined;
         return;
       }
@@ -448,6 +448,7 @@ export class GuestBasket {
       detail,
       setDetail,
       canChoose,
+      soldOut,
       control,
       editing: (dish: Dish) =>
         !this.#inOrder && !!dish.menuItemId && dish.menuItemId === this.#editing,
@@ -470,7 +471,7 @@ export class GuestBasket {
           ({ id, dish, amount, description }) =>
             html`<div class="order-line">
               ${control(dish, id, description)}<span
-                >${dish.name}${description ? html`<span class="description">${description}</span>` : nothing}</span
+                >${dish.name}${dish.kind === "product" && soldOut(dish) ? html`<strong class="choice-caution" lang=${language}>${text.soldOut}</strong>` : nothing}${description ? html`<span class="description">${description}</span>` : nothing}</span
               ><span>${money(amount)}</span>
             </div>`,
         )}

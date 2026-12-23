@@ -513,6 +513,7 @@ export const customerMenuPageStyles = [
     .choices li:has(> label input:focus-visible) {
       outline: var(--wt-focus-ring);
     }
+    .dish[data-sold-out],
     .choices li[data-sold-out],
     .choices li:has(> label input:disabled) {
       color: var(--wt-color-text-muted);
