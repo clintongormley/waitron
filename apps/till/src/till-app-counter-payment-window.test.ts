@@ -628,20 +628,10 @@ async function sentLunch(onlyDish = false) {
     firedAt: null,
     state: null,
   });
-  const lunch = line({
-    parentLineNo: null,
-    id: "dish-1",
-    lineNo: 1,
-    name: "Lunch",
-    unitPriceGross: "30.00",
-  });
-  const beer = line({
-    parentLineNo: null,
-    id: "dish-2",
-    lineNo: 2,
-    name: "Beer",
-    unitPriceGross: "5.00",
-  });
+  const sentDish = (lineNo: number, name: string, unitPriceGross: string) =>
+    line({ parentLineNo: null, id: `dish-${lineNo}`, lineNo, name, unitPriceGross });
+  const lunch = sentDish(1, "Lunch", "30.00");
+  const beer = sentDish(2, "Beer", "5.00");
   const edit = { editorVersion: 2, draftId: null, draftRevision: null };
   const total = () => ((lunchGone ? 0 : 30) + (onlyDish ? 0 : 5) + (saved ? 1 : 0)).toFixed(2);
   const left = () =>

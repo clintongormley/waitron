@@ -118,6 +118,7 @@ export const basketStyles = [
     /* The name stays where the closed row has it, or --wt-space-3 inside the box's border where
        that is further in. Plus the shift above, which moves the name back toward the start too. */
     :host([counter-ticket]) .order-lines > .entry[data-cancelling],
+    :host([counter-ticket]) .order-lines > .entry.draft-row[data-cancelling],
     :host([counter-ticket]) .order-lines > .entry.period-ended-entry[data-cancelling] {
       padding-inline-start: calc(
         max(var(--till-row-start), ${OPEN_INSET} + var(--wt-space-3)) + ${BOXED_END}
