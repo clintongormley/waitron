@@ -76,6 +76,7 @@ beforeEach(() => at("2027-01-12T12:00:00.000Z"));
 afterEach(() => vi.useRealTimers());
 
 const steps = settledBillSteps(() => venue);
+const { giveBack } = advanceBills(() => ({ venue }) as never);
 const adminPin = () => ({ approver: { personId: venue.adminId, pin: "1234" } });
 
 function expectOk(answer: { status: number; json: unknown }) {
@@ -345,17 +346,51 @@ it("keeps listing the whole extra while its card refund is still waiting", async
   expect(await shown(billId)).toEqual(everywhere("9.00"));
 });
 
-it("lists an extra that lies only in an advance", async () => {
+it("lists an extra that lies only in an advance until it is refunded, and refuses to keep it", async () => {
   const party = await seatedWith(venue, "Soup", "Hake");
-  await takeContribution(venue, party.tabId, "15.00", { ownReceipt: true });
+  const billId = party.tabId;
+  const advance = await takeContribution(venue, billId, "15.00", { ownReceipt: true });
   await fixture.printed(venue, party);
-  expectOk(await fixture.reopenInPlace(venue, party.tabId));
-  // Seeded: the till refuses `bill.below_advances` for a change that leaves a bill below its advance.
-  venue.db.run(sql`update working_order_lines set unit_price_gross = 0, line_total = 0
-    where working_order_id = ${party.tabId} and line_no = 2`);
+  expectOk(await fixture.reopenInPlace(venue, billId));
+  await cancelDish(billId, 2);
   nextDay();
-  expect(await shown(party.tabId)).toEqual(everywhere("9.00"));
+  expect(await shown(billId)).toEqual(everywhere("9.00"));
+
+  expect(await keepAsTip(billId, "9.00")).toMatchObject({
+    status: 409,
+    json: { code: "bill.below_advances" },
+  });
+  expect(await shown(billId)).toEqual(everywhere("9.00"));
+  expectOk(await refund(billId, advance, "9.00"));
+  expect(await shown(billId)).toEqual(nowhere());
 });
+
+it.each(["refunded", "kept as a tip"])(
+  "lists an extra that lies partly in an advance after goodwill, the cash's part %s",
+  async (cashPart) => {
+    const { tabId: billId } = await seatedWith(venue, "Tasting menu", "Salad bowl");
+    const advance = await takeContribution(venue, billId, "100.00", { ownReceipt: true });
+    const cash = await takeContribution(venue, billId, "40.00");
+    await giveBack((await fixture.invoiceOf(venue, billId)).id, "30.00");
+    expectOk(await fixture.reopenInPlace(venue, billId));
+    expectOk(await steps.discountDish(billId, "Tasting menu", "20.00"));
+    nextDay();
+    expect(await shown(billId)).toEqual(everywhere("20.00"));
+
+    expect(await keepAsTip(billId, "20.00")).toMatchObject({
+      status: 409,
+      json: { code: "bill.below_advances" },
+    });
+    expectOk(await refund(billId, advance, "10.00"));
+    expect(await shown(billId)).toEqual(everywhere("10.00"));
+    expectOk(
+      cashPart === "refunded"
+        ? await refund(billId, cash, "10.00")
+        : await keepAsTip(billId, "10.00"),
+    );
+    expect(await shown(billId)).toEqual(nowhere());
+  },
+);
 
 it("says the day close issued the receipt of a bill overpaid only on the next day", async () => {
   const { tabId: billId } = await seatedWith(venue, "Soup", "Hake");
@@ -413,7 +448,6 @@ it.each<[string, string[]]>([
 it("never lists a goodwill refund on a bill then reopened", async () => {
   const { tabId: billId, cardId } = await steps.settledCardBill();
   const { id: saleId } = await fixture.invoiceOf(venue, billId);
-  const { giveBack } = advanceBills(() => ({ venue }) as never);
   await giveBack(saleId, "10.00", (await steps.tenderOf(cardId)).id);
   nextDay();
   expectOk(await fixture.reopenInPlace(venue, billId, adminPin()));
