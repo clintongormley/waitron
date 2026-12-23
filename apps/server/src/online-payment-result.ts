@@ -78,6 +78,12 @@ export async function checkoutFailure(
   return null;
 }
 
+const declines = new WeakMap<Database, Set<string>>();
+
+export function checkoutDeclined(db: Database, paymentRef: string) {
+  return declines.get(db)?.has(paymentRef) ?? false;
+}
+
 export async function saveCheckoutResult(
   db: Database,
   paymentRef: string,
@@ -90,7 +96,7 @@ export async function saveCheckoutResult(
     eq(payments.provider, ONLINE_PAYMENT_PROVIDER),
     eq(payments.paymentRef, paymentRef),
   );
-  return withTransaction(db, async (tx) => {
+  const saved = await withTransaction(db, async (tx) => {
     const [changed] = await tx
       .update(payments)
       .set({
@@ -116,6 +122,12 @@ export async function saveCheckoutResult(
     }
     return changed;
   });
+  if (saved && result.state === "pending" && result.declined) {
+    const refs = declines.get(db) ?? new Set<string>();
+    refs.add(paymentRef);
+    declines.set(db, refs);
+  } else if (saved && result.state !== "pending") declines.get(db)?.delete(paymentRef);
+  return saved;
 }
 
 export const ONLINE_PAYMENT_HOLD_MS = 600_000;
@@ -246,8 +258,10 @@ export async function checkCheckout(
     (await untilStop(provider.cancel(checkout.checkoutId), signal).catch((error: unknown) =>
       stopped() ? null : checkoutFailure(deps, row, error),
     )) === "cancelled"
-  )
+  ) {
+    declines.get(db)?.delete(row.paymentRef);
     return { ...key, cancelled: true };
+  }
 }
 
 function noReceivedPayment(tx: Transaction) {

@@ -33,6 +33,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import {
   claimAbandonedCapture,
   recordFailedRefund,
+  recordRefund,
   CheckoutAmountMismatch,
   payments,
   type PolledPaymentProvider,
@@ -53,6 +54,7 @@ import { createOpenOrder } from "./working-order-open.js";
 import {
   refreshOnlinePayment,
   collectionPaymentWriter,
+  collectionPaymentReader,
   reserveOnlinePayment,
   startOnlinePayment,
 } from "./online-payment.js";
@@ -182,6 +184,12 @@ it("recovers a declined checkout from disk and issues once across repeated start
       const store = await openVenueDatabase(directory);
       try {
         const db = store.venue;
+        const read = collectionPaymentReader(db);
+        if (!receipts) {
+          expect(await read(randomUUID())).toBeNull();
+          expect(await read(paymentRef)).toEqual({ state: "starting", declined: false });
+        }
+        if (received) expect(await read(paymentRef)).toEqual({ state: "waiting", declined: false });
         const pass = await settlePendingBillPayments({
           ...deps,
           db,
@@ -194,6 +202,10 @@ it("recovers a declined checkout from disk and issues once across repeated start
           }),
         });
         expect(pass).toMatchObject({ received, errors: [] });
+        expect(await read(paymentRef)).toEqual({
+          state: receipts ? "paid" : "waiting",
+          declined: !receipts,
+        });
         if (receipts === 0) expect(pass.checkoutPending).toBe(true);
         expect(fiscalRecordCount({ db }, workingOrderId)).toBe(receipts);
       } finally {
@@ -799,15 +811,22 @@ it("returns the checkout link and resumes by saved id after a decline", async ()
   const checkoutId = randomUUID();
   const url = "https://checkout.sumup.com/pay/c-" + checkoutId;
   const page = { state: "pending" as const, checkoutId, url, declined: false };
-  const lookup = vi.fn(async () => ({ ...page, declined: true }));
+  const lookup = vi.fn(async () => page).mockResolvedValueOnce({ ...page, declined: true });
   const provider = { provider: "sumup", initiate: async () => page, lookup, cancel: vi.fn() };
   const start = checkout(provider);
   expect(await start()).toEqual({ state: "pending", url, declined: false });
   expect(await start()).toEqual({ state: "pending", url, declined: true });
+  await start();
+  const rows = await venue.db
+    .select()
+    .from(payments)
+    .where(eq(payments.workingOrderId, workingOrderId));
   expect(lookup).toHaveBeenCalledWith(expect.objectContaining({ checkoutId }));
-  expect(
-    await venue.db.select().from(payments).where(eq(payments.workingOrderId, workingOrderId)),
-  ).toMatchObject([{ state: "initiated", checkoutId }]);
+  expect(rows).toMatchObject([{ state: "initiated", checkoutId }]);
+  expect(await collectionPaymentReader(venue.db)(rows[0]!.paymentRef)).toEqual({
+    state: "waiting",
+    declined: true,
+  });
 });
 
 it("withholds the page when lookup crosses ten minutes and skips a later retry", async () => {
@@ -1236,6 +1255,8 @@ it.each(["expired", "cancelled", "expired without retry"] as const)(
     expect(await refresh(paymentRef, release !== "cancelled" ? "return" : "back")).toBe(
       "cancelled",
     );
+    const read = collectionPaymentReader(venue.db);
+    expect(await read(paymentRef)).toEqual({ state: "stopped", declined: false });
     if (release === "expired") {
       const retry = await reserve({ ...request, submissionId: randomUUID() });
       lookup.mockResolvedValue({
@@ -1277,6 +1298,7 @@ it.each(["expired", "cancelled", "expired without retry"] as const)(
     expect(claimed.filter(Boolean)).toMatchObject([
       { paymentRef, externalRef, workingOrderStatus: before[0]!.status },
     ]);
+    expect(await read(paymentRef)).toEqual({ state: "waiting", declined: false });
     const after = await rows();
     expect(after.find((row) => row.paymentRef === paymentRef)).toMatchObject({
       state: "captured",
@@ -1297,10 +1319,14 @@ it.each(["expired", "cancelled", "expired without retry"] as const)(
     expect(fiscalRecordCount(venue, workingOrderId)).toBe(release === "expired" ? 1 : 0);
     if (release === "expired") {
       await inTx(venue, (tx) => recordFailedRefund(tx, verified));
+      expect(await read(paymentRef)).toMatchObject({ state: "waiting" });
       const manager = await managementPayments(venue, now.toISOString());
       const list = await manager("/management-api/payments/abandoned-refunds", undefined, "GET");
       expect(list.json).toEqual([]);
       expect((await reopenInPlace(venue, workingOrderId)).status).toBe(200);
+    } else {
+      await inTx(venue, (tx) => recordRefund(tx, verified));
+      expect(await read(paymentRef)).toEqual({ state: "refunded", declined: false });
     }
   },
 );
@@ -1718,4 +1744,38 @@ it("reports a collection cancelled before its payment deadline without starting 
     error: { code: "order.not_payable", params: { state: "cancelled" } },
   });
   expect(initiate).not.toHaveBeenCalled();
+});
+
+it("reports starting until the collection checkout page arrives", async () => {
+  const { createOrderKey } = await import("./collection-key.js");
+  const ring = loadKeyRing(TRADING_BOOT_KEY_ENV);
+  const { workingOrderId, deps } = await scheduledOrder();
+  const key = await inTx(venue, (tx) => createOrderKey(tx, ring, workingOrderId));
+  const initiate = vi.fn().mockRejectedValue(new Error("lost reply"));
+  const lookup = vi.fn().mockResolvedValue({
+    state: "pending",
+    checkoutId: randomUUID(),
+    declined: true,
+    url: "https://example.org/pay",
+  });
+  const write = collectionPaymentWriter(
+    { ...deps, cfg: venue.cfg, invoiceEmailAvailable: async () => true },
+    ring,
+    { provider: "sumup", initiate, lookup, cancel: vi.fn() },
+  );
+  const press = { submissionId: randomUUID(), expectedTotal: "25.00" };
+  const pay = () => write(key, press, "https://example.org");
+  const first = await pay();
+  expect(first).toMatchObject({ payment: { state: "starting", payUrl: null, declined: false } });
+  if (!first || !("payment" in first)) throw new Error("Missing payment");
+  const { paymentId } = first.payment;
+  expect(await pay()).toMatchObject({
+    payment: { paymentId, state: "waiting", declined: true, payUrl: "https://example.org/pay" },
+  });
+  expect(await collectionPaymentReader(venue.db)(paymentId)).toEqual({
+    state: "waiting",
+    declined: true,
+  });
+  expect(initiate).toHaveBeenCalledTimes(1);
+  expect(lookup).toHaveBeenCalledTimes(1);
 });

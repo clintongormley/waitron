@@ -42,7 +42,7 @@ const REPORT_LINK_STYLE = `
 .report-link { display: flex; align-items: center; inline-size: fit-content; min-block-size: var(--wt-tap-min); margin-block-start: var(--wt-space-5); color: var(--wt-color-text-muted); font-size: var(--wt-font-size-sm); }
 `;
 export type PaymentPress = { submissionId: string; expectedTotal: string } | { paymentId: string };
-type PaymentStatus = {
+export type PaymentStatus = {
   state: "starting" | "waiting" | "paid" | "stopped" | "refunded";
   declined: boolean;
 };

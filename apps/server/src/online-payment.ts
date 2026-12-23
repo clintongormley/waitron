@@ -1,9 +1,10 @@
 import type { KeyRing } from "@waitron/credentials";
 import { verifyOrderKey } from "./collection-key.js";
-import type { PaymentPress, PaymentReply } from "./customer-menu-public.js";
+import type { PaymentPress, PaymentReply, PaymentStatus } from "./customer-menu-public.js";
 import { clockUnconfirmedRefusal } from "./bill-payment-failures.js";
 import {
   checkCheckout,
+  checkoutDeclined,
   checkoutFailure,
   recoverCheckout,
   requestCheckoutCancellation,
@@ -325,6 +326,38 @@ export async function refreshOnlinePayment(
   }
 }
 
+export function collectionPaymentReader(db: BillPaymentDeps["db"]) {
+  return async (paymentRef: string): Promise<PaymentStatus | null> => {
+    const [row] = await db
+      .select({
+        state: payments.state,
+        resolutionOutcome: payments.resolutionOutcome,
+        checkoutId: payments.checkoutId,
+        externalRef: payments.externalRef,
+        stopping: payments.cancelRequestedAt,
+        bill: billPayments.state,
+      })
+      .from(payments)
+      .innerJoin(billPayments, eq(payments.billPaymentId, billPayments.id))
+      .where(
+        and(
+          eq(payments.provider, ONLINE_PAYMENT_PROVIDER),
+          eq(payments.source, "customer"),
+          eq(payments.paymentRef, paymentRef),
+        ),
+      );
+    if (!row) return null;
+    if (row.state === "refunded") return { state: "refunded", declined: false };
+    if (released(row)) return { state: row.externalRef ? "waiting" : "stopped", declined: false };
+    if (row.bill === "received") return { state: "paid", declined: false };
+    if (row.state !== "initiated" || row.externalRef) return { state: "waiting", declined: false };
+    return {
+      state: row.checkoutId || row.stopping ? "waiting" : "starting",
+      declined: checkoutDeclined(db, paymentRef),
+    };
+  };
+}
+
 export function collectionPaymentWriter(
   deps: BillPaymentsLoopDeps,
   ring: KeyRing,
@@ -421,18 +454,20 @@ export function collectionPaymentWriter(
         : eq(payments.paymentRef, press.paymentId),
     );
     if (!row) return { status: 401, error: { code: "pass.invalid", params: {} } };
-    const state = result
-      ? result.state
-      : await refreshOnlinePayment(deps, provider, workingOrderId, row.paymentId, "back");
-    if (state === null) return null;
+    if (
+      !start &&
+      (await refreshOnlinePayment(deps, provider, workingOrderId, row.paymentId, "back")) === null
+    )
+      return null;
+    const status = await collectionPaymentReader(deps.db)(row.paymentId);
+    if (!status) return null;
     const amount = centsToDecimal(row.amount);
     const pending = result?.state === "pending" ? result : null;
     return {
       payment: {
         paymentId: row.paymentId,
-        state: state === "cancelled" ? "stopped" : state === "pending" ? "waiting" : state,
-        declined: pending?.declined ?? false,
-        payUrl: pending?.url ?? null,
+        ...status,
+        payUrl: status.state === "waiting" ? (pending?.url ?? null) : null,
         amount,
         toBill: amount,
         tip: "0.00",
