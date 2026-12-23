@@ -116,6 +116,7 @@ describe("partOfAlert", () => {
   });
 
   it("leaves every other alert off the rows", () => {
+    expect(partOfAlert({ area: "kitchen", code: "station.no_output" })).toBe("printers");
     expect(partOfAlert({ area: "kitchen", code: "station.printer_down" })).toBeNull();
     expect(partOfAlert({ area: "backup", code: "backup.destination_failed" })).toBeNull();
     expect(partOfAlert({ area: "invoice_delivery", code: "invoice_delivery.failed" })).toBeNull();

@@ -443,8 +443,10 @@ describe("printer notices", () => {
     const two = sources("d2");
     expect([...one, ...two].map((s) => s.owner)).toEqual([
       "printers",
+      "station-output",
       "drawers",
       "printers",
+      "station-output",
       "drawers",
     ]);
     await one[0]!.source.read(CTX);

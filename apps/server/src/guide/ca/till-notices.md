@@ -130,6 +130,8 @@ de vendes a Hisenda ha fallat i el servidor ho continua provant tot sol. Les ven
 registrades al servidor, de manera que pots continuar venent. Per als registres apartats, obre
 [Enviament fiscal](fiscal-filing.md) al tauler i consulta **Apartats**.
 
+**Bar no té cap impressora ni pantalla activa** apareix en ambre si has enviat un plat a aquesta estació en les últimes 24 hores i no se n’ha imprès el tiquet. L’avís desapareix quan assignes una impressora activa o una pantalla d’estació.
+
 **La impressora «Cuina» no imprimeix · des de les 21:16** és ambre. Un tiquet enviat a aquesta
 impressora a les 21:16 fa dos minuts o més que espera sense imprimir-se, o el servidor ha deixat
 de provar d’enviar-lo. L’avís d’una impressora d’estació es mostra a tots els dispositius del punt

@@ -56,6 +56,7 @@ it("keeps the exact artifact and decrypts its passphrase after restart and key r
   expect(preview).toEqual({
     venue: bundle.venue,
     modules: ["core"],
+    stationsWithoutOutput: [],
     reconnectModules: ["core"],
   });
   const rotated: KeyRing = {
@@ -91,7 +92,12 @@ it("names the modules with entries in the validated list's order and leaves out 
   const artifact = encodeConfigurationBundle(bundle, passphrase);
   await expect(
     stageConfigurationImport(root, ring, artifact, passphrase, validated),
-  ).resolves.toEqual({ venue: bundle.venue, modules: ["core", "menu"], reconnectModules: [] });
+  ).resolves.toEqual({
+    venue: bundle.venue,
+    modules: ["core", "menu"],
+    stationsWithoutOutput: [],
+    reconnectModules: [],
+  });
 });
 
 it("names a module called constructor or __proto__ like any other", async () => {
@@ -112,6 +118,7 @@ it("names a module called constructor or __proto__ like any other", async () => 
   ).resolves.toEqual({
     venue: bundle.venue,
     modules: ["constructor", "__proto__"],
+    stationsWithoutOutput: [],
     reconnectModules: ["__proto__"],
   });
 });
@@ -234,7 +241,12 @@ it("publishes the validated ciphertext from a completed upload", async () => {
 
   await expect(
     stageConfigurationImportFile(root, ring, uploaded, passphrase, validated),
-  ).resolves.toEqual({ venue: bundle.venue, modules: [], reconnectModules: [] });
+  ).resolves.toEqual({
+    venue: bundle.venue,
+    modules: [],
+    stationsWithoutOutput: [],
+    reconnectModules: [],
+  });
   expect(await readStagedConfigurationImport(root, ring)).toEqual({ bundle, artifact, passphrase });
   expect(existsSync(uploaded)).toBe(false);
 });
@@ -342,4 +354,40 @@ it("stages the ciphertext it authenticated even if the caller changes its buffer
   await staging;
   expect(await readFile(join(root, "flows/setup/import/artifact"))).toEqual(original);
   expect((await readStagedConfigurationImport(root, ring))!.bundle).toEqual(configurationBundle());
+});
+
+it("names active stations and their former printers without exposing connection details", async () => {
+  const bundle = configurationBundle();
+  bundle.tables = {
+    printers: [
+      { id: "d", name: "Practice", local_key: "WAITRON-DEMO-PRINTER" },
+      { id: "r", name: "Window", local_key: "secret" },
+    ],
+    kitchen_stations: [
+      { name: "Bar", active: 1, printer_ids: '["r","d"]' },
+      { name: "Grill", active: 1, printer_ids: '["d"]' },
+      { name: "Cold", active: 1, printer_ids: "[]" },
+      { name: "Closed", active: 0, printer_ids: "[]" },
+    ],
+  };
+  const preview = await stageConfigurationImport(
+    await directory(),
+    ring,
+    encodeConfigurationBundle(bundle, passphrase),
+    passphrase,
+    async () => [
+      {
+        name: "core",
+        configurationTransfer: {
+          kind: "tables",
+          tables: [{ name: "printers" }, { name: "kitchen_stations" }],
+        },
+      },
+    ],
+  );
+  expect(preview.stationsWithoutOutput).toEqual([
+    { name: "Bar", printers: ["Window"], demo: false },
+    { name: "Grill", printers: [], demo: true },
+    { name: "Cold", printers: [], demo: false },
+  ]);
 });

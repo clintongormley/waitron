@@ -77,10 +77,32 @@ function unwrapPassphrase(ring: KeyRing, raw: string): string {
 export interface ConfigurationPreview {
   venue: ConfigurationBundle["venue"];
   modules: string[];
+  stationsWithoutOutput: { name: string; printers: string[]; demo: boolean }[];
   reconnectModules: string[];
 }
 
 type TransferringModule = Pick<WaitronModule, "name" | "configurationTransfer">;
+
+export const DEMO_PRINTER_KEY = "WAITRON-DEMO-PRINTER";
+
+function stationPreview({
+  tables,
+}: ConfigurationBundle): ConfigurationPreview["stationsWithoutOutput"] {
+  const byId = new Map((tables.printers ?? []).map((row) => [row.id, row]));
+  return (tables.kitchen_stations ?? []).flatMap((row) => {
+    if (!row.active || typeof row.name !== "string") return [];
+    const ids: unknown = typeof row.printer_ids === "string" ? JSON.parse(row.printer_ids) : [];
+    const printers: string[] = [];
+    let demo = false;
+    if (Array.isArray(ids))
+      for (const id of ids) {
+        const printer = byId.get(id);
+        if (printer?.local_key === DEMO_PRINTER_KEY) demo = true;
+        else if (typeof printer?.name === "string") printers.push(printer.name);
+      }
+    return [{ name: row.name, printers, demo: demo && printers.length === 0 }];
+  });
+}
 
 function previewOf(
   bundle: ConfigurationBundle,
@@ -109,6 +131,7 @@ function previewOf(
     [...new Set(validated.map((module) => module.name))].filter((name) => names.has(name));
   return {
     venue: bundle.venue,
+    stationsWithoutOutput: stationPreview(bundle),
     modules: inValidatedOrder(withRows),
     reconnectModules: inValidatedOrder(reconnecting),
   };

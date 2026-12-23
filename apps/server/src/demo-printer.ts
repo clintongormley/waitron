@@ -23,7 +23,8 @@ import { createPrinter, PULL_BATCH_LIMIT } from "@waitron/printing";
 import { deletePrinter } from "./printer-delete.js";
 import { claimInvoicePrintJobs, reportInvoicePrintJob } from "./invoice-print.js";
 
-export const DEMO_PRINTER_KEY = "WAITRON-DEMO-PRINTER";
+import { DEMO_PRINTER_KEY } from "@waitron/provisioning";
+export { DEMO_PRINTER_KEY };
 const DEMO_AGENT_TOKEN_HASH = "waitron-demo-printer-disabled";
 
 export interface DemoPrinterIdentity {

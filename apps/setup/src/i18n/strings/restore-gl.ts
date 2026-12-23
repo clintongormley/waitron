@@ -131,6 +131,8 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "config_preview.heading": "Revisa a configuración",
   "config_preview.copy_heading": "Configuración que se copia",
   "config_preview.reconnect_heading": "Que reconectar despois da configuración",
+  "config_preview.stations": "Estacións que quedan sen impresora nin pantalla",
+  "config_preview.demo": "impresora de demostración, só para prácticas",
   "config_preview.no_reconnect": "Non hai ningún hardware para reconectar.",
   "config_preview.module.core":
     "Cartas, produtos, orde de pratos, estacións de preparación, planos de sala, impresoras, perfis de dispositivo e apariencia",

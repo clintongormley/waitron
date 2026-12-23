@@ -434,6 +434,7 @@ describe("staged configuration import", () => {
     ).resolves.toEqual({
       venue: bundle.venue,
       modules: ["core"],
+      stationsWithoutOutput: [],
       reconnectModules: [],
     });
     await expect(readStagedConfigurationImport(stateDir, ring)).resolves.toEqual(

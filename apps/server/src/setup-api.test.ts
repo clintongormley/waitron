@@ -2829,6 +2829,7 @@ describe("POST /setup-api/configuration", () => {
     const preview = {
       venue: { taxId: "B12345678" },
       modules: ["core"],
+      stationsWithoutOutput: [],
       reconnectModules: ["core"],
     } as never;
     const stageConfiguration = vi.fn<NonNullable<SetupDeps["stageConfiguration"]>>(
@@ -2899,6 +2900,7 @@ describe("POST /setup-api/configuration", () => {
     const stageConfiguration = vi.fn(async () => ({
       venue: {} as never,
       modules: [],
+      stationsWithoutOutput: [],
       reconnectModules: [],
     }));
     mountSetup(app, { environment: "preproduction", stageConfiguration }, noopLog);
@@ -2987,7 +2989,13 @@ describe("POST /setup-api/configuration", () => {
   it("blocks provisioning while a configuration archive is being staged", async () => {
     let release!: () => void;
     const held = new Promise<ConfigurationPreview>((resolve) => {
-      release = () => resolve({ venue: {} as never, modules: [], reconnectModules: [] });
+      release = () =>
+        resolve({
+          venue: {} as never,
+          modules: [],
+          stationsWithoutOutput: [],
+          reconnectModules: [],
+        });
     });
     const app = new Hono();
     const { deps, provision } = makeDeps({ stageConfiguration: vi.fn(() => held) });
@@ -4980,6 +4988,7 @@ describe("setup routes — remaining refusals and resumption paths", () => {
       const stageConfiguration = vi.fn(async () => ({
         venue: {} as never,
         modules: [],
+        stationsWithoutOutput: [],
         reconnectModules: [],
       }));
       const app = new Hono();

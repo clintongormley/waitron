@@ -1,3 +1,4 @@
+import { stationsWithoutOutput } from "./station-outputs-down.js";
 import { failedCountedCardSql } from "./find-bill-bills.js";
 import { compareDecimal, centsToDecimal, subtractDecimal } from "@waitron/shared";
 import { owedCentsSql } from "./closed-bill-money.js";
@@ -256,6 +257,10 @@ export function devicePrinterNoticeSources(deps: {
     ttlMs: deps.cacheMs ?? PRINTER_NOTICE_CACHE_MS,
     now: deps.now,
   });
+  const missing = createTtlCache<readonly StaffNotice[]>({
+    ttlMs: deps.cacheMs ?? PRINTER_NOTICE_CACHE_MS,
+    now: deps.now,
+  });
   const invoices = createTtlCache<Awaited<ReturnType<typeof readUndeliveredInvoices>>>({
     ttlMs: deps.cacheMs ?? PRINTER_NOTICE_CACHE_MS,
     now: deps.now,
@@ -270,6 +275,21 @@ export function devicePrinterNoticeSources(deps: {
         trouble: (tx, at) => cache.get("all", () => trouble(tx, at)),
         documentPrinters: deps.documentPrinters,
       }),
+    },
+    {
+      owner: "station-output",
+      source: {
+        async read({ tx, reading }) {
+          return missing.get("all", async () =>
+            (await stationsWithoutOutput(tx, reading.instant)).map((s): StaffNotice => ({
+              key: `station.no_output:${s.stationId}`,
+              code: "station.no_output",
+              severity: "warning",
+              params: { station: s.stationName },
+            })),
+          );
+        },
+      },
     },
     ...(testPages === undefined
       ? []

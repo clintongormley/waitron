@@ -121,6 +121,14 @@ export function staffNoticeText(
       hint: t("staff_notice.since").replace("{time}", () => clockTime(Date.parse(since))),
     };
   }
+  if (notice.code === "station.no_output") {
+    const { station } = notice.params;
+    if (typeof station !== "string" || station === "") return unknownText();
+    return {
+      main: t("staff_notice.station.no_output").replace("{station}", () => station),
+      hint: "",
+    };
+  }
   if (notice.code === "printer.ticket_failed") {
     const { printer } = notice.params;
     if (typeof printer !== "string" || printer === "") return unknownText();

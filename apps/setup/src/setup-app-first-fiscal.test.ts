@@ -1680,6 +1680,7 @@ it("claims a staged preview's venue with only the venue fields the claim accepts
       somethingNew: "not a setup field",
     },
     modules: ["core"],
+    stationsWithoutOutput: [],
     reconnectModules: [],
   };
   returnFromCloud("signed-in");
@@ -2143,6 +2144,7 @@ it("reselects Live and imports a different venue without carrying its earlier ce
     Promise.resolve({
       venue: { ...venue, taxId: "B76365782", legalName: "Imported Company" },
       modules: ["core"],
+      stationsWithoutOutput: [],
       reconnectModules: [],
     });
   emit(app, "configuration-requested", {

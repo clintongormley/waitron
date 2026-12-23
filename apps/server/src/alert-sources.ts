@@ -68,6 +68,7 @@ import type { SealedStateStatus } from "./sealed-state.js";
 import { printersInTrouble } from "./print-job-trouble.js";
 import {
   passScreensDark,
+  stationsWithoutOutput,
   stationPrintersDown,
   stationScreensDark,
   stationsWithWaitingDishes,
@@ -878,6 +879,16 @@ export function stationOutputAlertSource(deps: {
         .map((p) => p.stationId);
       const waiting = await stationsWithWaitingDishes(tx, now, closed);
       const alerts: OngoingAlert[] = [];
+      for (const station of await stationsWithoutOutput(tx, now)) {
+        alerts.push({
+          key: `station.no_output:${station.stationId}`,
+          code: "station.no_output",
+          params: { station: station.stationName },
+          severity: "error",
+          since: station.since!,
+          screen: "prep-stations",
+        });
+      }
       for (const p of printersDown) {
         if (!states.get(p.stationId)?.open && !waiting.has(p.stationId)) continue;
         alerts.push({

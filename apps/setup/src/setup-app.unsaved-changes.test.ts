@@ -813,6 +813,7 @@ const importedConfiguration: ConfigurationPreview = {
     dayCutover: "06:00",
   },
   modules: ["core"],
+  stationsWithoutOutput: [],
   reconnectModules: ["core"],
 };
 function importConfiguration(el: SetupApp, api: SetupApi) {

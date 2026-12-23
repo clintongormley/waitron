@@ -128,6 +128,8 @@ export const restoreEn = {
   "config_preview.heading": "Review configuration",
   "config_preview.copy_heading": "Configuration to copy",
   "config_preview.reconnect_heading": "Reconnect after setup",
+  "config_preview.stations": "Stations left without a printer or screen",
+  "config_preview.demo": "demo printer, for practice only",
   "config_preview.no_reconnect": "No hardware reconnection is listed.",
   "config_preview.module.core":
     "Menus, products, courses, prep stations, floor plans, printers, device profiles and appearance",
@@ -288,6 +290,8 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "config_preview.heading": "Revisar la configuración",
   "config_preview.copy_heading": "Configuración que se copia",
   "config_preview.reconnect_heading": "Qué reconectar después de la configuración",
+  "config_preview.stations": "Estaciones que se quedan sin impresora ni pantalla",
+  "config_preview.demo": "impresora de demostración, solo para prácticas",
   "config_preview.no_reconnect": "No hay ningún hardware que reconectar.",
   "config_preview.module.core":
     "Cartas, productos, orden de platos, estaciones de preparación, planos de sala, impresoras, perfiles de dispositivo y apariencia",
@@ -447,6 +451,8 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "config_preview.heading": "Revisa la configuració",
   "config_preview.copy_heading": "Configuració que es copiarà",
   "config_preview.reconnect_heading": "Torna a connectar després de la configuració",
+  "config_preview.stations": "Estacions que queden sense impressora ni pantalla",
+  "config_preview.demo": "impressora de demostració, només per a pràctiques",
   "config_preview.no_reconnect": "No hi ha cap aparell a la llista per tornar a connectar.",
   "config_preview.module.core":
     "Menús, productes, ordre dels plats, estacions de preparació, plànols de sala, impressores, perfils de dispositiu i aparença",
@@ -504,6 +510,8 @@ export const restoreValencia = {
   "live_source.passphrase_short": "Introduïx una frase de pas de 12 caràcters com a mínim.",
   "live_source.empty_intro":
     "Crea un restaurant nou en funcionament i introduïx-ne la configuració.",
+  "config_preview.stations": "Estacions que queden sense impressora ni pantalla",
+  "config_preview.demo": "impressora de demostració, només per a pràctiques",
   "config_preview.no_reconnect": "No hi ha cap aparell en la llista per a tornar a connectar.",
   "restore.review.heading": "Vols restaurar esta còpia de seguretat?",
   "restore.review.replaces":

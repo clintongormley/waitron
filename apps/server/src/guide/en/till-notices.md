@@ -114,6 +114,8 @@ tax agency has failed, and the box keeps trying by itself. The sales are recorde
 you can keep selling. For records set aside, open [Fiscal filing](fiscal-filing.md) in the dashboard
 and check **Set aside**.
 
+**Bar has no active printer or screen** appears in amber if a dish sent to Bar in the last 24 hours has no printed ticket. The notice clears when you assign an active printer or a station screen.
+
 **Printer “Kitchen” not printing · since 21:16** is amber. A ticket sent to that printer at 21:16
 has waited two minutes or more without printing, or the box has stopped trying to send it. A
 station printer's notice shows on every POS device. For any other printer, the notice shows on
