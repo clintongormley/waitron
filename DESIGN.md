@@ -2330,6 +2330,13 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   scrolling to the choices. An address belongs to one payment and is empty for the next guest. Paid
   says whether the email went, in red when it did not; the payment is kept either way (not owner
   decisions).
+  A sent Counter order opened from Find a bill offers the same full invoice choice in Pay to a
+  person who can take orders and payments (one Pay for tables and Find a bill: owner, 21 Dec 2026
+  23:31, A2229; the built pages, owner, 23 Dec 2026 17:09, "Land it when green (Recommended)";
+  A2298, #6970). While its invoice is read, the window's Pay button shows its spinner for up to
+  three seconds and Back to results still works. If the read fails or takes longer, Pay opens
+  anyway and shows a saved customer's name without Change or "Receipt instead" (the wait and this
+  read-only line are not owner decisions).
   After a card reader times out on a table bill, the wide till opens Pay directly; the phone first
   offers Take the next. An amount opens the shared keypad screen and keeps a typed amount when the
   earlier card's result arrives: Received shows "Payment taken." above the question; Declined or
