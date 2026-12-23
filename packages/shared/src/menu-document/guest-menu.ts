@@ -83,7 +83,12 @@ export type GuestMember =
       modifiers: GuestModifier[];
     });
 export interface PublicGuestMenu {
-  ordering?: { edition: string; maxQuantity: number; soldOut?: readonly string[] };
+  ordering?: {
+    edition: string;
+    maxQuantity: number;
+    soldOut?: readonly string[];
+    soldOutLabels?: readonly string[];
+  };
   name: string;
   language: string;
   languages: string[];

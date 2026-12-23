@@ -186,7 +186,7 @@ function detailContent(
   const quantity = new Intl.NumberFormat(language, { maximumFractionDigits: 3 });
   const modifierRows = (
     groups: Extract<GuestMember, { kind: "product" }>["modifiers"],
-    answers?: Pick<NonNullable<typeof choices>, "option" | "extra" | "missing">,
+    answers?: Pick<NonNullable<typeof choices>, "option" | "extra" | "missing" | "soldOut">,
     portion?: string,
   ) =>
     groups.map((group) => {
@@ -202,10 +202,7 @@ function detailContent(
                     aria-label=${portion ? portion + " · " + group.name : group.name}
                   >
                     ${group.labels.map(
-                      (label, i) =>
-                        html`<li role="none">
-                          <label>${answers.option(group, i)}<span>${label}</span></label>
-                        </li>`,
+                      (_, i) => html`<li role="none">${answers.option(group, i)}</li>`,
                     )}
                   </ul>`
                 : html`<p class="description">${group.labels.join(" · ")}</p>`
@@ -236,6 +233,7 @@ function detailContent(
                   excluded,
                   true,
                   answers?.extra(group, value),
+                  answers?.soldOut(value),
                 );
               })}
             </ul>`
@@ -322,6 +320,7 @@ function detailContent(
                   excluded,
                   false,
                   choices?.variant(value),
+                  choices?.soldOut(value),
                 ),
               )}
             </ul>`

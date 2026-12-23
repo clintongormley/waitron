@@ -319,6 +319,32 @@ const toppings = {
   ],
 };
 
+it("asks again when a dressing sells out and flags the serving already in the order", async () => {
+  await open(1, [], true, [dressing]);
+  await radio("Salad").click();
+  await radio("Pasta").click();
+  await radio("Oil").click();
+  await button("Add €14.00").click();
+  await button("Lunch").click();
+  await radio("Salad").click();
+  await radio("Pasta").click();
+  await radio("Oil").click();
+  customer.menu = {
+    ...customer.menu!,
+    ordering: { ...customer.menu!.ordering!, soldOutLabels: ["oil"] },
+  };
+  await customer.updateComplete;
+  expect(radio("Oil").element()).toBeDisabled();
+  expect(radio("Oil").element().closest("li")!.textContent?.trim()).toMatch(/Oil\s*Sold out/);
+  expect(button("Choose Dressing").query()).not.toBeNull();
+  await radio("Lemon").click();
+  await button("Add €14.00").click();
+  await button("View order (2) €28.00").click();
+  const lines = customer.shadowRoot!.querySelectorAll(".order-line");
+  expect(lines[0]!.textContent).toContain("Sold out");
+  expect(lines[1]!.textContent).not.toContain("Sold out");
+});
+
 it("asks separately for each serving and adds each serving’s extras once", async () => {
   await open(2, [], true, [dressing, toppings]);
   await radio("Pasta").click();

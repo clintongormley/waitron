@@ -769,3 +769,21 @@ it("restores this tab's dishes only for the same ordering address and menu editi
     history.replaceState(state, "", original);
   }
 });
+
+it("clears sold-out defaults and keeps the remaining choices usable", async () => {
+  await showDish(choices);
+  customer.menu = {
+    ...customer.menu!,
+    ordering: { ...customer.menu!.ordering!, soldOut: ["small", "herbs"], soldOutLabels: ["hot"] },
+  };
+  await customer.updateComplete;
+  const radio = (name: string) => page.getByRole("radio", { name });
+  expect(radio("Small").element()).toBeDisabled();
+  expect(radio("Hot").element()).toBeDisabled();
+  expect(page.getByRole("checkbox", { name: /Herbs/ }).element()).toBeDisabled();
+  await radio("Large").click();
+  await radio("Cold").click();
+  await button("Increase Bread").click();
+  await button("Add €6.50").click();
+  await expect.element(button("View order (1) €6.50")).toBeVisible();
+});

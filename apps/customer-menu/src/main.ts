@@ -1,4 +1,4 @@
-import { contentLanguageDisplayName, guestMenuWords } from "@waitron/shared";
+import { type MenuUnavailable, contentLanguageDisplayName, guestMenuWords } from "@waitron/shared";
 import { addMenuFont } from "./customer-menu-page.js";
 import type { CustomerMenuSnapshot } from "./customer-menu-snapshot.js";
 
@@ -132,7 +132,7 @@ function watchAvailability(
       const live = (await response.json()) as {
         menuVersionId: string | null;
         ordering: { state: string };
-        soldOut: { products: string[] };
+        soldOut: MenuUnavailable;
       };
       const menu = page.menu;
       if (!signal.aborted && menu?.ordering) {
@@ -140,7 +140,14 @@ function watchAvailability(
           live.ordering.state === "open" && live.menuVersionId === menu.ordering.edition
             ? label
             : undefined;
-        page.menu = { ...menu, ordering: { ...menu.ordering, soldOut: live.soldOut.products } };
+        page.menu = {
+          ...menu,
+          ordering: {
+            ...menu.ordering,
+            soldOut: live.soldOut.products,
+            soldOutLabels: live.soldOut.optionLabels,
+          },
+        };
       }
     } catch {
       // Keep the last availability until the next successful read.

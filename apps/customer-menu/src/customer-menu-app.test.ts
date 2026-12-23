@@ -571,7 +571,7 @@ it("refreshes the area's sold-out dishes every ten seconds only while visible", 
     Response.json({
       menuVersionId,
       ordering: { state },
-      soldOut: { products, optionLabels: [] },
+      soldOut: { products, optionLabels: ["oil"] },
     }),
   );
   onTestFinished(() => {
@@ -603,6 +603,7 @@ it("refreshes the area's sold-out dishes every ten seconds only while visible", 
   expect(read).toHaveBeenCalledTimes(1);
   await vi.advanceTimersByTimeAsync(1);
   await expect.element(page.getByText("Sold out", { exact: true })).toBeVisible();
+  expect(customer.menu!.ordering!.soldOutLabels).toEqual(["oil"]);
   expect(add.query()).toBeNull();
   visibility.mockReturnValue("hidden");
   document.dispatchEvent(new Event("visibilitychange"));
