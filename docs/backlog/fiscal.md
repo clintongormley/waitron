@@ -41,8 +41,8 @@ question for part 3g: watcher, 2026-12-20 22:53), and a receipt's replacement mu
 (`replacementPrinter`, `apps/server/src/replacement-delivery.ts`).
 A full invoice made by **Change customer** cannot be printed on a till with no printer for full invoices
 (`invoicePrinterOffer`, `apps/server/src/reissue-credit-delivery.ts`). A guest's own receipt listed because its
-print gave up, or its printer was deleted or switched off, can be printed again from Find a bill but not
-emailed (`isUndeliveredAdvance`, `apps/server/src/receipt-undelivered.ts`).
+print failed or waits at a switched-off printer cannot be emailed from Find a bill (`isUndeliveredAdvance`,
+`apps/server/src/receipt-undelivered.ts`).
 
 **A printer took a job and never answered.** List a receipt or invoice still marked as printing
 after a day, including at a switched-off printer. Let staff check the paper and choose **Print

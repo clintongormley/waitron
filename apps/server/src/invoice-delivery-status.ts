@@ -518,9 +518,7 @@ function deliveryStatus(
     ? null
     : (
           current.medium === "email"
-            ? emailAvailable &&
-              latest?.failureCode !== "switched" &&
-              latest?.mailFailureCode !== "mail.address_refused"
+            ? emailAvailable && latest?.mailFailureCode !== "mail.address_refused"
             : current.medium === "a4"
               ? retryA4 !== undefined || printers.some((printer) => printer.kind === "a4")
               : receiptRetryable

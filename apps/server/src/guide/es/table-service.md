@@ -241,8 +241,9 @@ También puedes abrirlo en **Buscar cuenta o ticket**. En el ticket, elige **Pas
 Introduce los datos del cliente, elige cómo
 enviarla en **Enviar la factura** y vuelve a elegir **Pasar a factura completa**. Waitron emite un
 abono del ticket y, después, la factura completa en su lugar, y abre la factura completa. Si alguno de
-los dos no se puede imprimir ni enviar por correo, aparece en **Avisos** del panel: imprime o envía por
-correo la factura completa desde **Buscar cuenta o ticket**, y el abono sale con ella. Una
+los dos no se puede imprimir ni enviar por correo, aparece en **Avisos** del panel. Si no se puede
+ninguno, imprime o envía por correo la factura completa más tarde desde **Buscar cuenta o ticket**, y el
+abono sale con ella. Una
 devolución posterior va en la factura completa.
 
 Para cambiar el cliente de una factura completa, ábrela en **Buscar cuenta o ticket** y elige
@@ -433,8 +434,7 @@ espera a una impresora de tickets desactivada se imprime cuando vuelves a activa
 **Imprimir en otra impresora** en la [Cola de impresión](printers.md#print-queue).
 El aviso de una corrección de ticket, una corrección de ticket por sustitución, un ticket de anulación o
 un abono de un ticket no tiene botón: abre el documento en **Buscar cuenta o ticket** en una caja para
-imprimirlo. Si la factura completa que se emitió con el abono tampoco ha llegado a su cliente, al enviar esa
-factura desde ahí también se envía el abono. Cada aviso desaparece cuando su documento se imprime o se envía por correo o, si esperaba a una impresora
+imprimirlo. Cada aviso desaparece cuando su documento se imprime o se envía por correo o, si esperaba a una impresora
 desactivada, cuando vuelves a activarla o lo envías a otra desde la Cola de impresión.
 
 También recibes un aviso si un ticket sigue sin poder imprimirse un día después de su emisión

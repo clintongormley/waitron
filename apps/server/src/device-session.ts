@@ -436,7 +436,7 @@ const PAYMENT_ACTIONS = [
 ] as const satisfies readonly ProfileAction[];
 
 /** Whether `device` takes orders or any payment; `null` (no device) counts as one that does. */
-function takesOrdersOrPayment(device: DeviceBinding | null): boolean {
+export function takesOrdersOrPayment(device: DeviceBinding | null): boolean {
   return (
     device === null ||
     profileAllows(device, "take-orders") ||

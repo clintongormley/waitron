@@ -1920,53 +1920,6 @@ async function endedEmail(v: Venue, orderId: string, status: "failed" | "unknown
 }
 
 describe("POST /api/sales/:id/deliveries (email)", () => {
-  it("emails from a till with only take-orders, which is refused every print", async () => {
-    const v = await venue();
-    const { orderId, saleId } = await invoice(v);
-    const cookie = await till(v, ["take-orders"]);
-    const forbidden = (label: string) => ({
-      status: 403,
-      body: { error: { code: "device.forbidden_action", params: { action: label } } },
-    });
-    expect(await printInvoice(v, orderId, randomUUID(), cookie)).toEqual(
-      forbidden("invoice_delivery"),
-    );
-    expect(await deliveryRows(saleId)).toEqual([]);
-
-    const emailed = await emailIt(v, orderId, CUSTOMER_EMAIL, randomUUID(), cookie);
-    expect(emailed).toMatchObject({
-      status: 200,
-      body: { medium: "email", designation: "original", status: "queued" },
-    });
-    const rows = await deliveryRows(saleId);
-    expect(rows).toMatchObject([{ medium: "email", recipient: CUSTOMER_EMAIL }]);
-    expect(await toReceipt(v, orderId, emailed.body!.id as string, randomUUID(), cookie)).toEqual(
-      forbidden("invoice_delivery_to_receipt"),
-    );
-    for (const [path, label] of [
-      ["receipt/retry", "receipt_retry"],
-      ["receipt", "receipt"],
-      ["reprint", "reprint"],
-    ])
-      expect(await send(v, "POST", `/api/sales/${orderId}/${path}`, {}, cookie)).toEqual(
-        forbidden(label!),
-      );
-    expect(await deliveryRows(saleId)).toEqual(rows);
-    expect(await jobsOf(saleId)).toEqual([]);
-  });
-
-  it("refuses the email on a till that prints but takes neither payments nor orders, writing nothing", async () => {
-    const v = await venue();
-    const { orderId, saleId } = await invoice(v);
-    const cookie = await till(v, NO_EMAIL);
-    expect(await emailIt(v, orderId, CUSTOMER_EMAIL, randomUUID(), cookie)).toEqual({
-      status: 403,
-      body: { error: { code: "device.forbidden_action", params: { action: "invoice_delivery" } } },
-    });
-    expect(await deliveryRows(saleId)).toEqual([]);
-    expect((await printInvoice(v, orderId, randomUUID(), cookie)).status).toBe(200);
-  });
-
   it("queues an email original to the address for the signed-in staff member, answering no address", async () => {
     const v = await venue();
     const { orderId, saleId } = await invoice(v);
@@ -2260,6 +2213,25 @@ describe("a receipt original that failed before an email original was sent", () 
 });
 
 describe("POST /api/sales/:id/deliveries/:deliveryId/retry (email again)", () => {
+  it.each(["", "?medium=email"])(
+    "is offered, as an email is, only on a till that takes payments or orders (deliveries%s)",
+    async (query) => {
+      const v = await venue();
+      const { orderId } = await invoice(v);
+      await endedEmail(v, orderId, "failed");
+      const offered = async (capabilities: readonly string[]) => {
+        const path = `/api/sales/${orderId}/deliveries${query}`;
+        return (await send(v, "GET", path, undefined, await till(v, capabilities))).body!.actions;
+      };
+
+      expect(await offered(NO_EMAIL)).toMatchObject({ email: null, retryOriginal: null });
+      expect(await offered(["take-orders"])).toMatchObject({
+        email: { designation: "original" },
+        retryOriginal: { medium: "email" },
+      });
+    },
+  );
+
   it("requires a session and a device that takes payments or orders, writing nothing", async () => {
     const v = await venue();
     const { orderId, saleId } = await invoice(v);
@@ -2283,19 +2255,6 @@ describe("POST /api/sales/:id/deliveries/:deliveryId/retry (email again)", () =>
       body: { error: { code: "management.request_invalid", params: { field: "requestKey" } } },
     });
     expect(await deliveryRows(saleId)).toEqual(before);
-  });
-
-  it("emails again from a till with only take-orders, printing nothing", async () => {
-    const v = await venue();
-    const { orderId, saleId } = await invoice(v);
-    const failed = await endedEmail(v, orderId, "failed");
-    const cookie = await till(v, ["take-orders"]);
-    expect(await retry(v, orderId, failed, randomUUID(), cookie)).toMatchObject({
-      status: 200,
-      body: { medium: "email", designation: "original", status: "queued" },
-    });
-    expect(await deliveryRows(saleId)).toHaveLength(2);
-    expect(await jobsOf(saleId)).toEqual([]);
   });
 
   it.each(["failed", "unknown"] as const)(

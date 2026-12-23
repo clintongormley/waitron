@@ -12,7 +12,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
-import { AppError, type SaleId } from "@waitron/shared";
+import { AppError } from "@waitron/shared";
 import {
   endA4PrintJobs,
   expireInvoiceDeliveryClaims,
@@ -37,12 +37,7 @@ import {
   resolveReceiptPrinter,
   saleReceiptLayout,
 } from "./receipt-print.js";
-import {
-  emailOwedCredit,
-  endWaitingCreditEmail,
-  printerOfJob,
-  printOwedCredit,
-} from "./reissue-credit-delivery.js";
+import { emailOwedCredit, printOwedCredit } from "./reissue-credit-delivery.js";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
 import { readSettledTicket } from "./till-sale.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
@@ -74,8 +69,8 @@ const isReceipt = (row: InvoiceDelivery) => row.medium === "receipt";
 /**
  * Prints a full invoice on `request.printerId`, which must be one of the printers `offer` gives for
  * the sale, or the explicit A4 retry the delivery status offers. A receipt printer gets a document job;
- * `onReceiptCopy` hears of a new duplicate one. A credit owed with the invoice prints on the same
- * receipt printer, or, when the invoice goes on A4, on the asking device's.
+ * `onReceiptCopy` hears of a new duplicate one. A credit owed with an original prints on the same
+ * receipt printer, or, when the original goes on A4, on the asking device's.
  */
 export async function requestPrintDelivery(
   tx: Transaction,
@@ -122,8 +117,10 @@ export async function requestPrintDelivery(
       pagePrinterId: printer.id,
     });
     const { origin } = deps.cfg;
-    const own = origin === undefined ? undefined : await resolveReceiptPrinter(tx, origin);
-    await printOwedCredit(tx, deps, sale.id, request.personId, own);
+    if (print.designation === "original" && origin !== undefined) {
+      const own = await resolveReceiptPrinter(tx, origin);
+      await printOwedCredit(tx, deps, sale.id, request.personId, own);
+    }
     return rowAttempt(row);
   }
   const [setting] = await tx
@@ -156,12 +153,13 @@ export async function requestPrintDelivery(
   if (row.designation === "duplicate" && deps.onReceiptCopy !== undefined) {
     await deps.onReceiptCopy({ saleId: sale.id, printJobId: row.printJobId! });
   }
-  await printOwedCredit(tx, deps, sale.id, request.personId, { id: printer.id, ...setting! });
+  if (row.designation === "original")
+    await printOwedCredit(tx, deps, sale.id, request.personId, { id: printer.id, ...setting! });
   return rowAttempt(row);
 }
 
-/** Emails the invoice, and a credit owed with it as {@link emailOwedCredit} allows. `transport` is
- * asked only for a new request, so a replay is answered even when it would throw. */
+/** Emails the invoice, and with an original a credit owed with it. `transport` is asked only for a
+ * new request, so a replay is answered even when it would throw. */
 export async function requestEmailDelivery(
   tx: Transaction,
   saleId: string,
@@ -186,15 +184,14 @@ export async function requestEmailDelivery(
     medium: "email",
     recipient: request.recipient,
   });
-  await emailOwedCredit(tx, saleId, row.designation, request);
+  if (row.designation === "original") await emailOwedCredit(tx, saleId, request);
   return rowAttempt(row);
 }
 
 /**
  * Emails the invoice again, to the address of the sale's current email attempt once it has failed
  * or may not have arrived, while no original has reached the customer, and a credit owed with it.
- * `transport` is asked only
- * for a new request, as in {@link requestEmailDelivery}.
+ * `transport` is asked only for a new request, as in {@link requestEmailDelivery}.
  */
 export async function retryEmailDelivery(
   tx: Transaction,
@@ -229,10 +226,7 @@ export async function retryEmailDelivery(
     recipient: ended.recipient!,
     madeByRetry: true,
   });
-  await emailOwedCredit(tx, saleId, row.designation, {
-    ...request,
-    recipient: ended.recipient!,
-  });
+  await emailOwedCredit(tx, saleId, { ...request, recipient: ended.recipient! });
   return rowAttempt(row);
 }
 
@@ -240,8 +234,7 @@ export async function retryEmailDelivery(
  * Replaces an A4 or email original nothing has claimed with a receipt original, in the caller's one
  * transaction: the attempt ends `switched` before the receipt is reserved, because a reservation is
  * refused while another attempt is active. A receipt original a print request sent is resent only
- * to a printer `offer` still gives. A credit owed with the invoice prints on the same printer; when
- * an email is replaced, so does one whose own email nothing has claimed.
+ * to a printer `offer` still gives.
  */
 export async function switchToReceipt(
   tx: Transaction,
@@ -301,11 +294,8 @@ export async function switchToReceipt(
     )
     .returning({ printJobId: invoiceDeliveries.printJobId });
   if (switched.length === 0) throw new AppError("invoice_delivery.active", {});
-  let credit: SaleId[] = [];
-  if (attempt.medium === "email") {
-    await cancelMail(tx, `invoice:${deliveryId}`);
-    credit = await endWaitingCreditEmail(tx, sale.id);
-  } else await endA4PrintJobs(tx, switched, "switched");
+  if (attempt.medium === "email") await cancelMail(tx, `invoice:${deliveryId}`);
+  else await endA4PrintJobs(tx, switched, "switched");
   if (receipt.status === "not_queued") {
     const ticket =
       sale.workingOrderId === null
@@ -328,7 +318,5 @@ export async function switchToReceipt(
   // `enqueueOriginalReceipt` queues nothing when the till resolves no receipt printer.
   const made = await replayed(tx, sale.id, request.requestKey, isReceipt);
   if (made === undefined) throw new AppError("invoice_delivery.receipt_unavailable", {});
-  const printer = await printerOfJob(tx, made.printJobId!);
-  await printOwedCredit(tx, deps, sale.id, request.personId, printer, credit);
   return rowAttempt(made);
 }

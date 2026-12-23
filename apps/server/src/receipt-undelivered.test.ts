@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { createAdjustmentReason } from "@waitron/adjustments";
-import { previewCorrectionAmounts, recordCorrection } from "@waitron/core";
 import {
   billAdvances,
   billPayments,
@@ -14,7 +13,6 @@ import {
   outgoingMail,
   printers,
   printJobs,
-  readLiveSeriesIdTx,
   readVenueClock,
   sales,
   taxpayer,
@@ -23,24 +21,13 @@ import {
 } from "@waitron/db";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { enqueuePrintJob, MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
-import {
-  businessDayAt,
-  businessDayBounds,
-  decimal,
-  deviceOrigin,
-  negateDecimal,
-  saleId as brandSaleId,
-  seriesId as brandSeriesId,
-} from "@waitron/shared";
+import { businessDayAt, businessDayBounds, deviceOrigin } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
 import { completeBillPayment, issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { closeOfDayConfig, issueBillAtClose } from "./close-of-day.js";
-import { startInvoiceEmail } from "./invoice-delivery.js";
-import { invoiceMail } from "./invoice-mail.js";
 import type { CloseDeferredRequest } from "./deferred-close-types.js";
 import { departureOwesReceipt, printOwedTickets } from "./owed-receipts.js";
 import * as receiptPrint from "./receipt-print.js";
@@ -866,37 +853,6 @@ describe("a payer's own receipt", () => {
     expect((await email(saleId)).json.code).toBe("invoice_delivery.full_invoice_required");
   });
 
-  /** Gives `gross` of the receipt back through core, as Give back files it. */
-  const givenBack = (saleId: string, gross: string) =>
-    inTx(venue, async (tx) => {
-      const { id: sessionId } = await loginWithPin(tx, {
-        deviceId: venue.deviceId,
-        personId: venue.adminId,
-        pin: "1234",
-      });
-      const correctsSaleId = brandSaleId(saleId);
-      const { nodeId, origin } = venue.cfg;
-      const back = await previewCorrectionAmounts(tx, venue.backend, correctsSaleId, nodeId, {
-        gross: decimal(gross),
-      });
-      await recordCorrection(tx, venue.backend, {
-        operationDescription: "Restaurante",
-        origin,
-        nodeId,
-        seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, nodeId, "corrective")),
-        correctsSaleId,
-        total: negateDecimal(back.gross),
-        lines: back.lines,
-        partialVatBreakdown: back.vatBreakdown.map(({ rate, base, tax }) => ({
-          rate,
-          base: negateDecimal(base),
-          tax: negateDecimal(tax),
-        })),
-        authz: { sessionId },
-        clock: venue.clock,
-      });
-    });
-
   /** Lists the receipt `saleId`, already listed once, as a restored card's confirmed payment does. */
   const listedAsRestored = (saleId: string) =>
     inTx(venue, async (tx) => {
@@ -909,140 +865,6 @@ describe("a payer's own receipt", () => {
         saleId,
       );
     });
-
-  describe("emailed and then made a full invoice", () => {
-    /** The bill's own receipt, once it is paid in full. */
-    async function billReceipt() {
-      const { tabId } = await seatedWith(venue, SALAD, "Tarta");
-      await payPart(venue, tabId, { cash: "30.00" });
-      return { tabId, saleId: (await saleOf(tabId))!.id };
-    }
-
-    const RECEIPTS: [
-      kind: string,
-      make: () => Promise<{ tabId: string; saleId: string }>,
-      path: (made: { tabId: string; saleId: string }) => string,
-    ][] = [
-      ["a payer's own receipt", ownReceipt, ({ saleId }) => `/api/transactions/${saleId}`],
-      ["a bill's own receipt", billReceipt, ({ tabId }) => `/api/sales/${tabId}`],
-    ];
-
-    async function emailed([, make, path]: (typeof RECEIPTS)[number]) {
-      await withPrinter(false);
-      const made = await make();
-      const queued = ok(
-        await post(`${path(made)}/deliveries`, {
-          medium: "email",
-          recipient: "ana@example.test",
-          requestKey: randomUUID(),
-        }),
-      );
-      expect(queued.json).toMatchObject({ status: "queued", designation: "original" });
-      return { ...made, deliveryId: String(queued.json.id) };
-    }
-
-    const replace = async (saleId: string) =>
-      makeFullInvoice(venue.app, await inTx(venue, (tx) => adminTillCookie(tx, venue)), saleId);
-
-    const mailOf = async (deliveryId: string) => {
-      const [row] = await venue.db
-        .select({
-          status: invoiceDeliveries.status,
-          code: invoiceDeliveries.failureCode,
-          mail: outgoingMail.status,
-        })
-        .from(invoiceDeliveries)
-        .innerJoin(outgoingMail, eq(outgoingMail.dedupeKey, `invoice:${deliveryId}`))
-        .where(eq(invoiceDeliveries.id, deliveryId));
-      return row;
-    };
-
-    it.each(RECEIPTS)("%s waiting to go is never sent, nor listed", async (...receipt) => {
-      const { saleId, deliveryId } = await emailed(receipt);
-      await replace(saleId);
-
-      expect(await mailOf(deliveryId)).toEqual({
-        status: "failed",
-        code: "switched",
-        mail: "cancelled",
-      });
-      expect(await inTx(venue, (tx) => startInvoiceEmail(tx, deliveryId))).toBeUndefined();
-      expect(await alertsOf(venue, saleId)).toEqual([]);
-    });
-
-    it.each(RECEIPTS)("%s the mail worker has claimed is left to it", async (...receipt) => {
-      const { saleId, deliveryId } = await emailed(receipt);
-      await inTx(venue, (tx) => startInvoiceEmail(tx, deliveryId));
-      const before = await mailOf(deliveryId);
-      expect(before).toMatchObject({ status: "sending" });
-      await replace(saleId);
-
-      expect(await mailOf(deliveryId)).toEqual(before);
-    });
-
-    it.each(
-      RECEIPTS.flatMap((receipt) => [
-        { kind: receipt[0], receipt, replaced: true, then: "is not retried" },
-        { kind: receipt[0], receipt, replaced: false, then: "is retried while it stands" },
-      ]),
-    )("$kind the mail server refuses $then", async ({ receipt, replaced }) => {
-      const { saleId, deliveryId } = await emailed(receipt);
-      const owner = invoiceMail({
-        db: venue.db,
-        readDocument: () => Promise.reject(new Error("not composed here")),
-      });
-      const [mail] = await venue.db
-        .select()
-        .from(outgoingMail)
-        .where(eq(outgoingMail.dedupeKey, `invoice:${deliveryId}`));
-      const claimed = await inTx(venue, (tx) => owner.claim(tx, mail!, new Date()));
-      if (claimed === null || !("prepared" in claimed))
-        throw new Error("the email was not claimed");
-      if (replaced) await replace(saleId);
-      await inTx(venue, (tx) =>
-        owner.settle(
-          tx,
-          mail!,
-          { status: "rejected", failureCode: "email.test_refused", serverRefused: true },
-          new Date(),
-          claimed.prepared,
-        ),
-      );
-
-      const emails = (await deliveriesOf(saleId)).filter(({ medium }) => medium === "email");
-      expect(emails).toMatchObject([
-        { designation: "original", status: "failed" },
-        ...(replaced ? [] : [{ designation: "original", status: "queued" }]),
-      ]);
-      expect(await alertsOf(venue, saleId)).toEqual([]);
-    });
-
-    it("a bill's own receipt ended before it went offers no retry, and refuses one", async () => {
-      const { tabId, saleId, deliveryId } = await emailed(RECEIPTS[1]!);
-      await replace(saleId);
-      const path = `/api/sales/${tabId}/deliveries`;
-      const offered = await send(venue.app, venue.cookie, "GET", `${path}?medium=email`);
-
-      expect(ok(offered).json).toMatchObject({
-        current: { id: deliveryId, failureCode: "switched" },
-        actions: { retryOriginal: null },
-      });
-      expect(await post(`${path}/${deliveryId}/retry`, { requestKey: randomUUID() })).toMatchObject(
-        { status: 409, json: { code: "invoice_delivery.active" } },
-      );
-      expect((await deliveriesOf(saleId)).map(({ status }) => status)).not.toContain("queued");
-    });
-
-    it.each(RECEIPTS)("%s already sent stays sent", async (...receipt) => {
-      const { saleId, deliveryId } = await emailed(receipt);
-      await mailEnds(venue, "sent", saleId);
-      const before = await mailOf(deliveryId);
-      expect(before).toMatchObject({ status: "sent" });
-      await replace(saleId);
-
-      expect(await mailOf(deliveryId)).toEqual(before);
-    });
-  });
 
   const LISTINGS: [kind: string, list: (saleId: string) => Promise<unknown>][] = [
     ["a payer's own receipt", () => Promise.resolve()],
@@ -1077,24 +899,6 @@ describe("a payer's own receipt", () => {
       expect(decodeTicket(printed!.payload!)).toContain("DUPLICADO");
     },
   );
-
-  it.each(
-    LISTINGS.flatMap(([kind, list]) =>
-      [null, "5.00", "12.00"].map((gross) => [kind, gross, list] as const),
-    ),
-  )("%s, listed and with %s of it given back, is still emailed", async (_, gross, list) => {
-    await withPrinter(false);
-    const { saleId } = await ownReceipt();
-    await list(saleId);
-    if (gross !== null) await givenBack(saleId, gross);
-
-    expect(ok(await email(saleId)).json).toMatchObject({
-      medium: "email",
-      designation: "original",
-      status: "queued",
-    });
-    expect(await mailsTo(saleId)).toBe(1);
-  });
 
   it("listed, leaves the rest of its bill to print and be listed on its own", async () => {
     await withPrinter(false);

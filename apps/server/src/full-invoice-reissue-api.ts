@@ -1,12 +1,11 @@
 import type { Hono } from "hono";
-import { and, eq, inArray, or } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { previewReissue, recordReissue } from "@waitron/core";
 import {
   invoiceDeliveries,
   outgoingMail,
   printJobs,
   readLiveSeriesIdTx,
-  saleReissues,
   sales,
   withTransaction,
   type StagedInvoiceDelivery,
@@ -27,11 +26,7 @@ import { reissueCreditRequestKey, reissueRequestKey } from "./corrective-deliver
 import { resolveTransactionScope } from "./find-bill-transactions.js";
 import { readInvoicePrinterChoices } from "./document-printer-offers.js";
 import { checkedInvoiceChoiceDelivery } from "./invoice-choice-delivery.js";
-import {
-  endQueuedEmails,
-  recordUnsentInvoiceDelivery,
-  reserveInvoiceDelivery,
-} from "./invoice-delivery.js";
+import { recordUnsentInvoiceDelivery, reserveInvoiceDelivery } from "./invoice-delivery.js";
 import {
   invoiceDeliveryAttemptColumns,
   invoiceDeliveryMailJoin,
@@ -174,7 +169,6 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
           invoiceLocales: receipt!.invoiceLocales,
           operationDescription: await filedOrCurrentOperationDescription(tx, deps.backend, cfg, id),
         });
-        await endReplacedEmails(tx, invoiceSaleId);
         await optionalDocument(tx, "releaseCollectionNumber", id, () =>
           releaseCollectionNumber(tx, id),
         );
@@ -195,26 +189,6 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
       return c.json(result);
     }),
   );
-}
-
-/** Ends each email nothing has claimed of the receipt full invoice `invoiceSaleId` was made from, and
- * of a replacement of that receipt, which the full invoice's credit cancels with it. */
-async function endReplacedEmails(tx: Transaction, invoiceSaleId: SaleId): Promise<void> {
-  const replaced = tx
-    .select({ id: sales.id })
-    .from(saleReissues)
-    .innerJoin(
-      sales,
-      or(
-        eq(sales.id, saleReissues.originalSaleId),
-        and(
-          eq(sales.correctsSaleId, saleReissues.originalSaleId),
-          eq(sales.replacesOriginal, true),
-        ),
-      ),
-    )
-    .where(eq(saleReissues.invoiceSaleId, invoiceSaleId));
-  await endQueuedEmails(tx, inArray(invoiceDeliveries.saleId, replaced));
 }
 
 /**

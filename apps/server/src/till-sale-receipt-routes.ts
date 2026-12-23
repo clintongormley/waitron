@@ -3,7 +3,11 @@ import { readJsonBody, requireBodyUuid } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
-import { assertDeviceCapability, assertMayEmailDocument } from "./device-session.js";
+import {
+  assertDeviceCapability,
+  assertMayEmailDocument,
+  takesOrdersOrPayment,
+} from "./device-session.js";
 import {
   requestPrintDelivery,
   requestEmailDelivery,
@@ -212,7 +216,7 @@ export function mountTillSaleReceiptRoutes(
       const receiptEmail = c.req.query("medium") === "email";
       const canDeliverInvoice = !receiptEmail && (await mayDeliverInvoice(deps, c, session));
       const read = async (tx: Transaction, saleId: string) => {
-        const transport = await readEmailTransport(tx);
+        const transport = takesOrdersOrPayment(session.device) && (await readEmailTransport(tx));
         if (receiptEmail) {
           return readReceiptEmailDeliveries(tx, saleId, {
             emailAvailable: await canEmailInvoice(tx, { kind: "sale", saleId }, transport),
@@ -329,12 +333,11 @@ export function mountTillSaleReceiptRoutes(
       const body = await readJsonBody<{ requestKey?: unknown }>(c);
       const requestKey = requireBodyUuid(body.requestKey, "requestKey");
       const attempt = await withTransaction(deps.db, async (tx) => {
-        const own = await zonedOwnSale(tx, session, id);
-        const saleId = await receiptVersionOf(tx, id, own);
+        const saleId = await zonedSale(tx, session, id);
         return switchToReceipt(
           tx,
           { backend: deps.backend, cfg },
-          { id: saleId, workingOrderId: saleId === own ? id : null },
+          { id: saleId, workingOrderId: id },
           invoicePrinterOffer(tx, cfg),
           deliveryId,
           { requestKey, personId: session.personId },

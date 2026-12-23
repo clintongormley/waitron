@@ -63,13 +63,6 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
     reason: "finds the replacement itself, to list it as Replaced by",
   },
   {
-    file: "apps/server/src/full-invoice-reissue-api.ts",
-    fragment: "eq(sales.correctsSaleId, saleReissues.originalSaleId)",
-    lines: 1,
-    reason:
-      "finds the receipt's replacement itself (joined with replacesOriginal), to end its waiting email; it sums nothing",
-  },
-  {
     file: "apps/server/src/latest-version-sql.ts",
     fragment:
       "on replacement.corrects_sale_id = ${invoiceId} and replacement.replaces_original = 1",

@@ -212,42 +212,6 @@ describe("a booking payment sent to the venue's printer", () => {
     expect(await alertsOf(venue(), advanceSaleId)).toEqual([]);
   });
 
-  it("a listed receipt a bill has since taken off first prints from Find a bill as the original", async () => {
-    const { billId, advanceSaleId } = await bookedParty(at, "Set dinner", {
-      invoice: "ticket",
-      amount: "40.00",
-    });
-    const taken = await send(
-      venue().app,
-      venue().cookie,
-      "POST",
-      `/api/working-orders/${billId}/booking-payments`,
-      { submissionId: randomUUID(), advanceSaleId },
-    );
-    expect(taken.status, JSON.stringify(taken.json)).toBe(200);
-    const { id: printerId } = await receiptPrinter(venue());
-    const till = eq(devices.id, venue().deviceId);
-    const [before] = await inTx(venue(), (tx) => tx.select().from(devices).where(till));
-    await inTx(venue(), (tx) =>
-      tx.update(devices).set({ receiptPrinterId: printerId }).where(till),
-    );
-    try {
-      const path = `/api/transactions/${advanceSaleId}/reprint`;
-      expect((await send(venue().app, venue().cookie, "POST", path, {})).status).toBe(200);
-    } finally {
-      await inTx(venue(), (tx) =>
-        tx.update(devices).set({ receiptPrinterId: before!.receiptPrinterId }).where(till),
-      );
-    }
-
-    expect(
-      await venue()
-        .db.select({ printerId: printJobs.printerId, copy: printJobs.receiptCopy })
-        .from(printJobs)
-        .where(eq(printJobs.saleId, advanceSaleId)),
-    ).toEqual([{ printerId, copy: false }]);
-  });
-
   it("with a printer deleted after it was chosen, nothing prints and the receipt is listed as not delivered", async () => {
     const printer = await receiptPrinter(venue());
     await chooseVenuePrinters(venue(), { receiptPrinterId: printer.id, invoicePrinterId: null });

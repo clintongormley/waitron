@@ -263,8 +263,8 @@ o tícket. Tamén podes abrilo en **Busca unha conta ou tícket**. No tícket, e
 factura completa**. Introduce os datos do cliente, escolle como enviar a factura en **Envía a
 factura** e preme de novo **Convérteo en factura completa**. Waitron emite un abono polo
 tícket, emite no seu lugar a factura completa e ábrea. Se algún dos dous non se pode imprimir nin
-enviar por correo, aparece en **Avisos** do panel de control. Imprime ou envía por correo a factura completa
-desde **Busca unha conta ou tícket** e o abono envíase con ela. Se despois fas unha devolución, aplícase
+enviar por correo, aparece en **Avisos** do panel de control. Se non se pode enviar ningún,
+imprime ou envía por correo a factura completa máis tarde desde **Busca unha conta ou tícket** e o abono envíase con ela. Se despois fas unha devolución, aplícase
 á factura completa.
 
 Para cambiar o cliente dunha factura completa, ábrea en **Busca unha conta ou tícket** e escolle
@@ -477,8 +477,7 @@ volves activala. Tamén podes escoller **Imprime noutra impresora** na
 
 Os avisos de corrección dun tícket, de corrección dun tícket substitutivo, de tícket de anulación
 ou de abono dun tícket non teñen botón. Abre o documento en **Busca unha conta ou tícket**
-nun punto de venda para imprimilo. Se a factura completa emitida co abono tampouco lle chegou
-ao cliente, ao enviares esa factura desde alí tamén se envía o abono. Cada aviso desaparece cando o documento se imprime
+nun punto de venda para imprimilo. Cada aviso desaparece cando o documento se imprime
 ou se envía por correo ou, se agardaba por unha impresora desactivada, cando volves activala ou o envías a outra desde a
 Cola de impresión.
 

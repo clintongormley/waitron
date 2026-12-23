@@ -897,36 +897,6 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
     ]);
   });
 
-  it("emails the correction from a till whose profile may not print receipts, and refuses it Print", async () => {
-    const party = await printedBill("Tarta");
-    const receiptId = await ownSale(party.tabId);
-    printedAll();
-    await reopen(party.tabId);
-    await order(party, "Octopus");
-    const { id, capabilities } = venue.db.all<{ id: string; capabilities: string }>(
-      sql`select p.id, p.capabilities from devices d
-        join device_profiles p on p.id = d.device_profile_id where d.id = ${venue.deviceId}`,
-    )[0]!;
-    venue.db.run(sql`update device_profiles set capabilities = (select json_group_array(value)
-      from json_each(capabilities) where value <> 'print-receipt') where id = ${id}`);
-    try {
-      expect(refusal(await close(party.tabId, "print"))).toEqual({
-        status: 403,
-        code: "device.forbidden_action",
-        params: { action: "receipt" },
-      });
-      ok(await closeByEmail(party.tabId));
-    } finally {
-      venue.db.run(sql`update device_profiles set capabilities = ${capabilities} where id = ${id}`);
-    }
-
-    const [corrective] = await correctivesOf(receiptId);
-    expect(await emailsOf(corrective!.id)).toEqual([
-      { medium: "email", recipient: "guest@example.test" },
-    ]);
-    expect(await statusOf(venue, party.tabId)).toBe("placed");
-  });
-
   it("emails the correction by differences it files, not the receipt", async () => {
     const party = await printedBill("Tarta");
     const receiptId = await ownSale(party.tabId);

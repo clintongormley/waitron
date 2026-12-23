@@ -188,29 +188,19 @@ export function noDeliveryDoneOrUnderway(q: Transaction, saleId: SQLiteColumn): 
         .from(ownOriginal)
         .where(originalPrintDoneOrTrying(saleId, ownOriginal)),
     ),
-    noOriginalDelivery(q, saleId, ["queued", "sending", "sent", "unknown"]),
-  )!;
-}
-
-/** No delivery of the sale's original, on any medium, in one of `statuses`. `saleId` names
- * `sales.id` or a column equal to it. */
-export function noOriginalDelivery(
-  q: Transaction,
-  saleId: SQLiteColumn,
-  statuses: (typeof invoiceDeliveries.$inferSelect)["status"][],
-): SQL {
-  return notExists(
-    q
-      .select({ one: sql`1` })
-      .from(invoiceDeliveries)
-      .where(
-        and(
-          eq(invoiceDeliveries.saleId, saleId),
-          eq(invoiceDeliveries.designation, "original"),
-          inArray(invoiceDeliveries.status, statuses),
+    notExists(
+      q
+        .select({ one: sql`1` })
+        .from(invoiceDeliveries)
+        .where(
+          and(
+            eq(invoiceDeliveries.saleId, saleId),
+            eq(invoiceDeliveries.designation, "original"),
+            inArray(invoiceDeliveries.status, ["queued", "sending", "sent", "unknown"]),
+          ),
         ),
-      ),
-  );
+    ),
+  )!;
 }
 
 /** A receipt or A4 job queued or printing, or a receipt job that failed with an attempt left, which

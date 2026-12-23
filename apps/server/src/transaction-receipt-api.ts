@@ -19,6 +19,7 @@ import { advancesTakenOff } from "./advance-taken-off.js";
 import {
   assertDeviceCapability,
   assertMayEmailDocument,
+  takesOrdersOrPayment,
   type DeviceBinding,
 } from "./device-session.js";
 import { readOfferedPrinters } from "./document-printer-offers.js";
@@ -52,7 +53,6 @@ import {
 import {
   invoicePrinterOffer,
   owesInvoiceMadeFromReceipt,
-  printerOfJob,
   printOwedCredit,
 } from "./reissue-credit-delivery.js";
 import { requestCfg } from "./request-config.js";
@@ -179,17 +179,19 @@ export function mountTransactionReceiptApi(
 
   /**
    * The delivery status Find a bill shows. Recipient addresses are shown only when
-   * `canDeliverInvoice`, as `GET /api/sales/:id/deliveries` shows them.
+   * `canDeliverInvoice`, and email is offered only to a device {@link assertMayEmailDocument}
+   * passes, as in `GET /api/sales/:id/deliveries`.
    */
   async function deliveryStatus(
     tx: Transaction,
-    session: { deviceId: string },
+    session: { deviceId: string; device: DeviceBinding },
     sale: { id: string; correctsSaleId: string | null },
     canDeliverInvoice: boolean,
   ) {
     const state = await readState(tx, session, sale.id, {
       withEmail:
-        (await emailsFromFindABill(tx, sale)) || (await owesUndeliveredAdvance(tx, sale.id)),
+        takesOrdersOrPayment(session.device) &&
+        ((await emailsFromFindABill(tx, sale)) || (await owesUndeliveredAdvance(tx, sale.id))),
       includeInvoiceRecipientEmail: canDeliverInvoice,
     });
     const { current } = state.status;
@@ -236,15 +238,12 @@ export function mountTransactionReceiptApi(
           throw new AppError("print_job.not_resendable", { id: state.receipt.jobId });
         if (state.receiptPrinterWithdrawn)
           throw new AppError("invoice_delivery.printer_invalid", {});
-        const resent = await resendInvoicePrintJob(
+        return resendInvoicePrintJob(
           tx,
           saleReceiptLayout(deps.backend, deps.cfg),
           state.receipt.jobId,
           session.personId,
         );
-        const printer = await printerOfJob(tx, resent.jobId);
-        await printOwedCredit(tx, deps, id, session.personId, printer);
-        return resent;
       });
       return c.json(result);
     }),
@@ -502,7 +501,6 @@ export function mountTransactionReceiptApi(
           await tx
             .insert(receiptReprints)
             .values({ saleId: id, printJobId: copy.jobId, personId: session.personId });
-        await printOwedCredit(tx, deps, id, session.personId, printer);
       });
       return c.body(null, 200);
     }),

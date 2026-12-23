@@ -231,8 +231,8 @@ També el pots obrir en **Busca un compte o tiquet**. En el tiquet, tria **Passa
 Introduïx les dades del client, tria com
 enviar-la en **Envia la factura** i torna a triar **Passa a factura completa**. Waitron emet
 un abonament del tiquet, després la factura completa en el seu lloc, i obri la factura completa. Si algun dels
-dos no es pot imprimir ni enviar per correu, apareix en **Avisos** del tauler: imprimix o envia per correu
-la factura completa des de **Busca un compte o tiquet**, i l’abonament s’envia amb la factura. Una devolució
+dos no es pot imprimir ni enviar per correu, apareix en **Avisos** del tauler. Si no se’n pot enviar cap,
+imprimix o envia per correu la factura completa més tard des de **Busca un compte o tiquet**, i l’abonament s’envia amb la factura. Una devolució
 feta després va en la factura completa.
 
 Per a canviar el client d’una factura completa, obri-la en **Busca un compte o tiquet** i tria **Canvia el
@@ -408,8 +408,7 @@ correcció, que espera una impressora de tiquets desactivada s’imprimix quan l
 pots triar **Imprimix en una altra impressora** en la [Cua d’impressió](printers.md#print-queue).
 Un avís d’una correcció de tiquet, una correcció de tiquet
 per substitució, un tiquet d’anul·lació o un abonament d’un tiquet no té botó: obri el document en **Busca
-un compte o tiquet** en una caixa per a imprimir-lo. Si la factura completa emesa amb l’abonament tampoc no ha
-arribat al client, quan envies eixa factura des d’allí també s’envia l’abonament. Cada avís desapareix quan el seu document s’imprimix
+un compte o tiquet** en una caixa per a imprimir-lo. Cada avís desapareix quan el seu document s’imprimix
 o s’envia per correu o, si esperava una impressora desactivada, quan la tornes a activar o l’envies a una altra des de la Cua d’impressió.
 
 També reps un avís si un dia després d’emetre un tiquet encara no es pot imprimir o si la

@@ -231,8 +231,8 @@ You can also open the receipt in **Find a bill or receipt**. On the receipt, cho
 Enter the customer's details, choose how
 to send it under **Send the invoice**, and choose **Make it a full invoice** again. Waitron issues
 a credit for the receipt, then the full invoice in its place, and opens the full invoice. If either
-cannot be printed or emailed, **Alerts** on the dashboard lists it: print or email the full invoice from
-**Find a bill or receipt**, and the credit goes with it. A refund
+cannot be printed or emailed, **Alerts** on the dashboard lists it. If neither can, print or email the full
+invoice later from **Find a bill or receipt**, and the credit goes with it. A refund
 made afterwards goes on the full invoice.
 
 To change the customer on a full invoice, open it in **Find a bill or receipt** and choose **Change
@@ -414,8 +414,7 @@ printer prints once you switch that printer back on. You can also choose **Print
 [Print queue](printers.md#print-queue).
 An alert for a receipt correction, a replacement
 receipt correction, a cancellation receipt or a credit of a receipt has no button: open it in **Find
-a bill or receipt** on a till to print it. If the full invoice it was issued with has not
-reached its customer either, sending that invoice from there sends the credit too. Each alert goes once its document
+a bill or receipt** on a till to print it. Each alert goes once its document
 is printed or emailed or, if it was waiting for a switched-off printer, once you switch that printer back on or move the
 print in Print queue.
 
