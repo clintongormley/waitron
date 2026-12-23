@@ -173,17 +173,12 @@ export function wayLines(
   rows: readonly RefundWayRow[],
   chosen: string,
   {
-    heading,
+    label = t("give_back.how"),
     underChosen,
     busy = false,
-  }: { heading?: string; underChosen?: TemplateResult; busy?: boolean } = {},
+  }: { label?: string; underChosen?: TemplateResult; busy?: boolean } = {},
 ) {
-  return html`<fieldset
-    class="choice"
-    data-how
-    aria-label=${heading ? nothing : t("give_back.how")}
-  >
-    ${heading ? html`<legend>${heading}</legend>` : nothing}
+  return html`<fieldset class="choice" data-how aria-label=${label}>
     ${rows.map(
       (row) =>
         html`<wt-choice-tile

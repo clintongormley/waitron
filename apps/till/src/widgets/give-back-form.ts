@@ -315,7 +315,6 @@ export function refundWays(
   cashInstead: boolean,
   change: (cash: boolean) => void,
   disabled: boolean,
-  pinNeeded: boolean,
 ) {
   const way = ways.find((row) => row.way === options.chosen);
   const cash = options.takesCash ? way?.cashInstead : undefined;
@@ -352,6 +351,5 @@ export function refundWays(
         : options.reasonText(payment.reason),
     choose: () => options.onChoose(payment),
   }));
-  return html`${wayLines(rows, options.chosen, { heading: t("give_back.back_to"), underChosen })}
-  ${cashInstead && pinNeeded ? html`<p class="muted">${t("refund_payout.pin")}</p>` : nothing}`;
+  return wayLines(rows, options.chosen, { label: t("give_back.back_to"), underChosen });
 }

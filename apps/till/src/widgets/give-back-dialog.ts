@@ -792,7 +792,6 @@ export class TillGiveBackDialog extends LitElement {
         this.draft.cashInstead,
         (cashInstead) => this.#set({ cashInstead }),
         this.confirming || this.sending,
-        answer?.needs.includes("sale.refund") === true,
       )}
       ${refundTip(purpose, this.#way(), this.draft.extraOn, (extraOn) => this.#set({ extraOn }))}
       ${correctiveLine(
@@ -966,7 +965,7 @@ export class TillGiveBackDialog extends LitElement {
         this.approvers === null
           ? nothing
           : html`<till-supervisor-override-dialog
-              .sheet=${{ heading: t("give_back.approval_title"), prompt: t(approvalPrompt(this.draft.cashInstead || this.#lost()?.cashInstead === true, this.approval?.rights)) }}
+              .sheet=${{ heading: t("give_back.approval_title"), prompt: t(approvalPrompt(this.#request()?.cashInstead === true || this.#lost()?.cashInstead === true, this.approval?.rights)) }}
               .authorizers=${this.approvers}
               .error=${this.pinError}
               .coverUnderlay=${this.#coverRefund}

@@ -1223,7 +1223,10 @@ describe("Refund method", () => {
     await userEvent.click(page.elementLocator(next!));
     expect(root(el).querySelector("wt-price-input[name=amount]")).toBeNull();
     expect(heading(el)).toBe("Refund method");
-    expect(text(root(el).querySelector("[data-how] legend"))).toBe("Payment to refund");
+    expect(root(el).querySelector("[data-how] legend")).toBeNull();
+    expect(root(el).querySelector("[data-how]")!.getAttribute("aria-label")).toBe(
+      "Payment to refund",
+    );
     expect(text(way(el, "cash"))).toBe("From the drawer");
     expect(text(submit(el))).toBe("Refund €12.50");
     expect(api.giveBack).not.toHaveBeenCalled();
@@ -1458,14 +1461,9 @@ describe("Refund method", () => {
     [["sale.refund"] as GiveBackRight[], true],
     [[] as GiveBackRight[], false],
   ])(
-    "under cash for a card, says a PIN is needed only when the preview names %j",
-    async (needs, said) => {
-      const api = withView({
-        ways: [
-          { ...CARD, allowedHere: false, cashInstead: { available: true, reason: null } },
-          { ...CARD, way: "card-2", last4: "1928" },
-        ],
-      });
+    "waits until staff press Refund to ask for a PIN when combined Cash needs %j",
+    async (needs, required) => {
+      const api = splitRefundApi();
       api.previewGiveBack.mockImplementation(async (_saleId, request) => ({
         ...previewFor(request),
         needs,
@@ -1475,12 +1473,18 @@ describe("Refund method", () => {
       await reason(el, "complaint");
       await type(el, "5");
       await openRefundMethod(el);
-      way(el, "card-1")!.click();
-      await vi.waitFor(() =>
-        expect(api.previewGiveBack.mock.lastCall?.[1]).toMatchObject({ cashInstead: true }),
-      );
-      await el.updateComplete;
-      await expect.poll(() => text(root(el)).includes(t("refund_payout.pin"))).toBe(said);
+      await vi.waitFor(() => expect(submit(el).disabled).toBe(false));
+      const pin = () => root(el).querySelector("till-supervisor-override-dialog");
+      expect(pin()).toBeNull();
+      expect(text(root(el))).not.toContain(t("refund_payout.pin"));
+      submit(el).click();
+      if (required) {
+        await vi.waitFor(() => expect(pin()?.sheet?.prompt).toBe(t("refund_payout.pin")));
+        expect(api.giveBack).not.toHaveBeenCalled();
+      } else {
+        await vi.waitFor(() => expect(api.giveBack).toHaveBeenCalledOnce());
+        expect(pin()).toBeNull();
+      }
     },
   );
 
@@ -1544,9 +1548,10 @@ describe("Refund method", () => {
     way(el, "card-1")!.click();
     await el.updateComplete;
     expect(choice.checked).toBe(true);
-    await expect
-      .poll(() => text(root(el).querySelector("p.muted")))
-      .toBe("Enter a PIN with Give cash refunds permission");
+    await vi.waitFor(() =>
+      expect(text(root(el).querySelector("[data-left]"))).toBe("€3.00 left to refund."),
+    );
+    expect(text(root(el))).not.toContain(t("refund_payout.pin"));
     expect(root(el).textContent).not.toContain("will be refunded in cash");
   });
 
