@@ -242,6 +242,7 @@ async function guestCourses(
         name: line.customerName,
         choices: [...choices, ...children.map((c) => c.customerName)],
         quantity: shownQuantity,
+        ...(line.unitName && { unit: resolveSnapshotText(line.unitName, locale, fallback) }),
         cancelledQuantity,
         price: amount,
         state,

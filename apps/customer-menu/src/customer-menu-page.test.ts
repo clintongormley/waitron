@@ -197,6 +197,12 @@ describe("Customer menu page", () => {
     for (const word of [...amounts, "Cancelled, charged", "1 cancelled, charged", "Sent"])
       await expect.element(page.getByText(word, { exact: true })).toBeVisible();
     expect(page.getByText("Ready", { exact: true }).query()).toBeNull();
+    Object.assign(dishes[1]!, { quantity: 0.35, cancelledQuantity: 0.1, unit: "kg" });
+    customer.menu = { ...customer.menu!, language: "es-ES" };
+    await customer.updateComplete;
+    await expect.element(page.getByText("0,35 kg", { exact: true })).toBeVisible();
+    await expect.element(page.getByText(/0,1 kg/)).toBeVisible();
+    customer.menu = { ...customer.menu!, language: "en-GB" };
     customer.table = {
       ...customer.table,
       bill: { ...bill, courses: [], setMenus: [], total: "0.00" },

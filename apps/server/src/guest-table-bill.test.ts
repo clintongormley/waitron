@@ -158,12 +158,19 @@ it("shows the saved guest language on a cancelled but charged dish", async () =>
   await seedVenueSettings(db, { invoiceLocales: ["es-ES", "en-GB"] });
   await db
     .update(workingOrderLines)
-    .set({ descriptions: { "es-ES": customerNameOf("Octopus"), "en-GB": "Grilled octopus" } })
+    .set({
+      soldInEach: false,
+      countAsPortions: false,
+      unitName: { "es-ES": "kg" },
+      descriptions: { "es-ES": customerNameOf("Octopus"), "en-GB": "Grilled octopus" },
+    })
     .where(eq(workingOrderLines.id, lineId));
   await cancelOne(lineId, venue.operatorId);
   const read = (language: string) => readBill(billId, venue.zoneId, language);
   expect(await read("en")).toMatchObject({
-    courses: [{ dishes: [{ name: "Grilled octopus", cancelledQuantity: 1, price: "20.00" }] }],
+    courses: [
+      { dishes: [{ name: "Grilled octopus", unit: "kg", cancelledQuantity: 1, price: "20.00" }] },
+    ],
   });
   expect(await read("fr")).toMatchObject({
     courses: [{ dishes: [{ name: customerNameOf("Octopus") }] }],

@@ -1,3 +1,4 @@
+import { formatDecimalInput } from "@waitron/ui-core/decimal-input";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-tabs.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
@@ -23,6 +24,7 @@ export interface GuestTable {
       after: string | null;
       dishes: {
         quantity: number;
+        unit?: string;
         cancelledQuantity: number;
         name: string;
         choices: string[];
@@ -144,6 +146,8 @@ export function tableTabs(
   money: (value: string) => string,
   menu: TemplateResult,
 ) {
+  const quantity = (amount: number, unit?: string) =>
+    formatDecimalInput(String(amount), language) + (unit ? " " + unit : "");
   const empty = !bill.setMenus.length && !bill.courses.some((course) => course.dishes.length);
   const sets = new Map(bill.setMenus.map((set) => [set.id, set.name]));
   return html`<wt-tabs
@@ -168,7 +172,7 @@ export function tableTabs(
             ${course.dishes.map(
               (dish) =>
                 html`<li class="order-line">
-                  <strong>${dish.quantity}</strong>
+                  <strong>${quantity(dish.quantity, dish.unit)}</strong>
                   <div>
                     <span>${dish.name}</span
                     >${dish.choices.length ? html`<span class="description">${dish.choices.join(", ")}</span>` : nothing}
@@ -176,7 +180,7 @@ export function tableTabs(
                   </div>
                   <div class="dish-state">
                     ${dish.setMenu === null || dish.price !== "0.00" ? html`<span>${dish.setMenu === null ? "" : "+"}${money(dish.price)}</span>` : nothing}
-                    ${dish.cancelledQuantity > 0 ? html`<wt-lozenge wrap tone="neutral">${dish.cancelledQuantity === dish.quantity ? text.cancelled : text.cancelledCount!.replace("{n}", String(dish.cancelledQuantity))}</wt-lozenge>` : nothing}
+                    ${dish.cancelledQuantity > 0 ? html`<wt-lozenge wrap tone="neutral">${dish.cancelledQuantity === dish.quantity ? text.cancelled : text.cancelledCount!.replace("{n}", quantity(dish.cancelledQuantity, dish.unit))}</wt-lozenge>` : nothing}
                     ${dish.cancelledQuantity === dish.quantity || (dish.state === "held" && course.after) ? nothing : html`<wt-lozenge wrap tone=${dish.state === "ready" ? "success" : dish.state === "preparing" ? "current" : "neutral"}>${text["dish." + dish.state]}</wt-lozenge>`}
                   </div>
                 </li>`,
