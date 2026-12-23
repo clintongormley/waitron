@@ -8,7 +8,7 @@ Si no vas guardar el paquet durant la configuració, inicia la sessió al tauler
 
 Tria **Imprimix el paquet de recuperació**, escriu la clau mestra, torna a triar **Imprimix el paquet de recuperació** i inicia la sessió quan se’t demane. Tria **Descarrega el PDF** o **Obri per a imprimir**. Guarda el paquet sota clau, fora del servidor.
 
-La primera pàgina té la clau mestra, cinc passos breus per a quan el servidor falle o es perda i on estava cada una de les teues còpies el dia que vas fer el paquet. Si el servidor no va poder llegir o imprimir estes ubicacions, la pàgina ho diu. No porta mai la contrasenya ni les claus d’accés del teu emmagatzematge, així que guarda-les també en un lloc segur, lluny del servidor.
+La primera pàgina té la clau mestra, cinc passos breus per a quan el servidor falle o es perda, i on estava cada una de les teues còpies el dia que vas fer el paquet. Si el servidor no va poder llegir o imprimir estes ubicacions, la pàgina ho diu. No porta mai la contrasenya ni les claus d’accés del teu emmagatzematge, així que guarda-les també en un lloc segur, lluny del servidor.
 
 El paquet de la primera configuració no pot anomenar cap còpia, perquè les còpies de seguretat es configuren després. Imprimix un paquet nou quan les tingues configurades i cada vegada que canvies on es guarden. Mentres no ho faces, o si la pàgina no ha pogut mostrar estes ubicacions, la targeta **Paquet de recuperació** diu que el paquet no està al dia.
 

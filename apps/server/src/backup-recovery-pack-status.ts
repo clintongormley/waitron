@@ -16,7 +16,8 @@ export type PackStatusInput = {
 export type PackStatus = {
   latest: null | { number: number; madeAt: string; madeByName: string | null };
   cloudMissing: boolean;
-  /** Also true when the pack names a place no longer used; null while the places are unreadable. */
+  /** Also true when the pack names a place no longer used, but false when no copies are set up now;
+   * null while the places are unreadable. */
   copiesChanged: boolean | null;
   masterKey: null | { name: string; pack: number | null };
   keep: null | { keyName: string };
@@ -48,7 +49,11 @@ export async function packStatus(input: PackStatusInput): Promise<PackStatus> {
         : { number: record.number, madeAt: record.madeAt, madeByName: input.madeByName },
     cloudMissing,
     copiesChanged:
-      record === null ? false : unreadable ? null : places.digest !== record.copiesDigest,
+      record === null
+        ? false
+        : unreadable
+          ? null
+          : places.digest !== undefined && places.digest !== record.copiesDigest,
     masterKey:
       input.masterKey === null
         ? null

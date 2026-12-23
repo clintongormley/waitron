@@ -8,7 +8,7 @@ Si no guardaste el paquete durante la configuración, inicia sesión en el panel
 
 Elige **Imprimir el paquete de recuperación**, escribe tu clave maestra, elige **Imprimir el paquete de recuperación** y completa la identificación que te pida. Usa **Descargar PDF** o **Abrir para imprimir** y guarda el paquete bajo llave, fuera del servidor.
 
-La primera página tiene la clave maestra, cinco pasos breves para cuando el servidor falle o se pierda y dónde estaba cada una de tus copias el día que hiciste el paquete. Si el servidor no pudo leer o imprimir esas ubicaciones, la página lo dice. Nunca lleva la contraseña ni las claves de acceso de tu almacenamiento, así que guárdalas también en un lugar seguro, lejos del servidor.
+La primera página tiene la clave maestra, cinco pasos breves para cuando el servidor falle o se pierda, y dónde estaba cada una de tus copias el día que hiciste el paquete. Si el servidor no pudo leer o imprimir esas ubicaciones, la página lo dice. Nunca lleva la contraseña ni las claves de acceso de tu almacenamiento, así que guárdalas también en un lugar seguro, lejos del servidor.
 
 El paquete de la primera configuración no puede nombrar ninguna copia, porque las copias de seguridad se configuran después. Imprime un paquete nuevo cuando las tengas configuradas y cada vez que cambies dónde se guardan. Mientras no lo hagas, o si la página no pudo mostrar esas ubicaciones, la tarjeta **Paquete de recuperación** dice que el paquete no está al día.
 

@@ -142,7 +142,7 @@ describe("a printed pack's places", () => {
     expect(await changed()).toBe(false);
   });
 
-  it("are out of date once backups are turned on, and once scheduled ones it names are turned off", async () => {
+  it("are out of date once backups are turned on, and not once the only ones it names are turned off", async () => {
     await noCopies();
     expect(await firstPageText(await print())).toContain(
       "No copies were set up when this pack was made.",
@@ -154,13 +154,15 @@ describe("a printed pack's places", () => {
     await print();
     expect(await changed()).toBe(false);
     await saveArchives({ enabled: false });
-    expect(await changed()).toBe(true);
+    expect(await changed()).toBe(false);
   });
 
-  it("are out of date when no copy is left of those it names", async () => {
+  it("are out of date when one of two copies is turned off, and not when none is left", async () => {
     await print();
-    await noCopies();
+    await saveArchives({ enabled: false });
     expect(await changed()).toBe(true);
+    await noCopies();
+    expect(await changed()).toBe(false);
   });
 
   it("are unknown to an older record, which is out of date only while there are copies", async () => {

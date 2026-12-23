@@ -80,7 +80,7 @@ describe("where the copies are", () => {
   it.each([
     ["named, still there", there, now(there), false],
     ["named, moved", there, now(moved), true],
-    ["named, none now", there, none, true],
+    ["named, none now", there, none, false],
     ["not named, some now", undefined, now(there), true],
     ["not named, none now", undefined, none, false],
     ["named, unreadable now", there, { copies: "unreadable" as const }, null],
