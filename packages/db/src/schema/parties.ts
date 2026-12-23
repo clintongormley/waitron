@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { check, foreignKey, index, unique, uniqueIndex } from "drizzle-orm/sqlite-core";
 import {
   count,
+  flag,
   enumCheck,
   enumType,
   id,
@@ -47,6 +48,7 @@ export const parties = table(
     tableNames: labelList("table_names"),
     tableJoins: json<{ tableId: string; joinedAt: string; joinNumber: number }[]>("table_joins"),
     allergyAnswer: enumType(["none", "allergies"])("allergy_answer"),
+    allergyAnsweredByCustomer: flag("allergy_answered_by_customer").notNull().default(false),
     allergyAnsweredBy: id("allergy_answered_by"),
     allergyAnsweredAt: tsString("allergy_answered_at"),
   },
@@ -74,7 +76,9 @@ export const parties = table(
     check("parties_allergy_answer_ck", enumCheck(t.allergyAnswer)),
     check(
       "parties_allergy_answered_ck",
-      sql`(${t.allergyAnswer} is null and ${t.allergyAnsweredBy} is null and ${t.allergyAnsweredAt} is null) or (${t.allergyAnswer} is not null and ${t.allergyAnsweredBy} is not null and ${t.allergyAnsweredAt} is not null)`,
+      sql`(${t.allergyAnswer} is null and ${t.allergyAnsweredBy} is null and ${t.allergyAnsweredAt} is null and ${t.allergyAnsweredByCustomer} = 0)
+          or (${t.allergyAnswer} is not null and ${t.allergyAnsweredAt} is not null
+              and ${t.allergyAnsweredByCustomer} = (${t.allergyAnsweredBy} is null))`,
     ),
     index("parties_merged_into_idx").on(t.mergedIntoPartyId),
     check("parties_state_ck", enumCheck(t.state)),

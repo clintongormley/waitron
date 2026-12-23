@@ -250,6 +250,7 @@ CREATE TABLE `working_orders` (
 	`party_id` text,
 	`merged_into_bill_id` text,
 	`allergy_answer` text,
+	`allergy_answered_by_customer` integer DEFAULT false NOT NULL,
 	`allergy_answered_by` text,
 	`allergy_answered_at` text,
 	`bill_number` integer,
@@ -281,7 +282,9 @@ CREATE TABLE `working_orders` (
 	CONSTRAINT "working_orders_delivery_table_label_ck" CHECK("working_orders"."delivery_table_label" is null or trim("working_orders"."delivery_table_label") <> ''),
 	CONSTRAINT "working_orders_editor_version_ck" CHECK("working_orders"."editor_version" >= 0),
 	CONSTRAINT "working_orders_allergy_answer_ck" CHECK("working_orders"."allergy_answer" in ('none', 'allergies')),
-	CONSTRAINT "working_orders_allergy_answered_ck" CHECK(("working_orders"."allergy_answer" is null and "working_orders"."allergy_answered_by" is null and "working_orders"."allergy_answered_at" is null) or ("working_orders"."allergy_answer" is not null and "working_orders"."allergy_answered_by" is not null and "working_orders"."allergy_answered_at" is not null)),
+	CONSTRAINT "working_orders_allergy_answered_ck" CHECK(("working_orders"."allergy_answer" is null and "working_orders"."allergy_answered_by" is null and "working_orders"."allergy_answered_at" is null and "working_orders"."allergy_answered_by_customer" = 0)
+          or ("working_orders"."allergy_answer" is not null and "working_orders"."allergy_answered_at" is not null
+              and "working_orders"."allergy_answered_by_customer" = ("working_orders"."allergy_answered_by" is null))),
 	CONSTRAINT "working_orders_status_ck" CHECK("working_orders"."status" in ('open', 'placed', 'settled', 'abandoned')),
 	CONSTRAINT "working_orders_dining_ck" CHECK("working_orders"."dining" in ('eat_in', 'takeaway')),
 	CONSTRAINT "working_orders_service_mode_ck" CHECK("working_orders"."service_mode" is null or "working_orders"."service_mode" in ('table_tab','prepay','ticket_then_pay')),
@@ -589,6 +592,7 @@ CREATE TABLE `parties` (
 	`table_names` text,
 	`table_joins` text,
 	`allergy_answer` text,
+	`allergy_answered_by_customer` integer DEFAULT false NOT NULL,
 	`allergy_answered_by` text,
 	`allergy_answered_at` text,
 	FOREIGN KEY (`merged_into_party_id`) REFERENCES `parties`(`id`) ON UPDATE no action ON DELETE no action,
@@ -596,7 +600,9 @@ CREATE TABLE `parties` (
 	FOREIGN KEY (`closed_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`allergy_answered_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	CONSTRAINT "parties_allergy_answer_ck" CHECK("parties"."allergy_answer" in ('none', 'allergies')),
-	CONSTRAINT "parties_allergy_answered_ck" CHECK(("parties"."allergy_answer" is null and "parties"."allergy_answered_by" is null and "parties"."allergy_answered_at" is null) or ("parties"."allergy_answer" is not null and "parties"."allergy_answered_by" is not null and "parties"."allergy_answered_at" is not null)),
+	CONSTRAINT "parties_allergy_answered_ck" CHECK(("parties"."allergy_answer" is null and "parties"."allergy_answered_by" is null and "parties"."allergy_answered_at" is null and "parties"."allergy_answered_by_customer" = 0)
+          or ("parties"."allergy_answer" is not null and "parties"."allergy_answered_at" is not null
+              and "parties"."allergy_answered_by_customer" = ("parties"."allergy_answered_by" is null))),
 	CONSTRAINT "parties_state_ck" CHECK("parties"."state" in ('open', 'closed')),
 	CONSTRAINT "parties_guest_count_ck" CHECK("parties"."guest_count" is null or "parties"."guest_count" >= 1),
 	CONSTRAINT "parties_closed_at_ck" CHECK(("parties"."state" = 'open') = ("parties"."closed_at" is null)),
@@ -4261,6 +4267,7 @@ BEGIN
         AND NOT (old.status = 'settled' AND new.status = 'settled' AND new.party_id IS NOT old.party_id)
         AND (new.allergy_answer IS NOT old.allergy_answer
           OR new.allergy_answered_at IS NOT old.allergy_answered_at
+          OR new.allergy_answered_by_customer IS NOT old.allergy_answered_by_customer
           OR new.allergy_answered_by IS NOT old.allergy_answered_by))
     OR NOT (
     (old.status = 'open' AND new.kitchen_ticketed IS old.kitchen_ticketed)

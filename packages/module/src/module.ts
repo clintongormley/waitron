@@ -5,7 +5,7 @@ import type {
   ZoneSelling,
   ZoneMenuState,
 } from "./zone-offers.js";
-import type { MenuDeletePeriod } from "@waitron/shared";
+import type { MenuDeletePeriod, OrderOrigin } from "@waitron/shared";
 import type {
   KitchenAllergyBlock,
   KitchenNoteChange,
@@ -1117,7 +1117,7 @@ export interface VenueServiceContribution {
     tx: Transaction,
     owner: string | { orderId: string },
     input: unknown,
-    operatorId: string,
+    actor: string | Extract<OrderOrigin, { source: "customer" }>,
   ): Promise<void>;
   setAllergyLineTicks(
     tx: Transaction,

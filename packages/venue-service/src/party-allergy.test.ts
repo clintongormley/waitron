@@ -44,6 +44,43 @@ function save(input: unknown, revision = 0, id = partyId) {
   return tx((t) => allergy.savePartyAllergy(t, id, revision, input, actor));
 }
 
+const customer = { source: "customer", deviceId: null } as const;
+
+it("a phone saying none leaves a waiter's allergy warning without guest details in place", async () => {
+  const warning = await save({ answer: "allergies", guests: [] });
+  await tx((t) => allergy.writePartyAllergy(t, partyId, { answer: "none", guests: [] }, customer));
+  expect(await read()).toEqual(warning);
+});
+
+it("keeps earlier guests when another phone answers and lets staff correct the list", async () => {
+  const add = (input: unknown) => tx((t) => allergy.writePartyAllergy(t, partyId, input, customer));
+  await add({ answer: "allergies", guests: [guest] });
+  const first = await read();
+  const second = { who: "Seat four", allergens: { milk: {} } };
+  await add({ answer: "allergies", guests: [second] });
+  await add({ answer: "none", guests: [] });
+  expect(await read()).toMatchObject({
+    answer: "allergies",
+    changedBy: null,
+    revision: 0,
+    guests: [{ ...guest, id: first.guests[0]!.id }, second],
+  });
+  expect(await save({ answer: "none", guests: [] })).toMatchObject({
+    changedBy: actor,
+    guests: [],
+  });
+});
+
+it("keeps the customer's no-allergies answer when a bill moves to the counter", async () => {
+  await tx((t) => allergy.writePartyAllergy(t, partyId, { answer: "none", guests: [] }, customer));
+  const bill = await seedWorkingOrder(suite.db, { partyId, source: "dashboard" });
+  expect(await toCounter(bill.id)).toMatchObject({
+    allergyAnswer: "none",
+    allergyAnsweredBy: null,
+    allergyAnsweredByCustomer: true,
+  });
+});
+
 it("writes a validated replacement without advancing the caller-owned party revision", async () => {
   await tx((t) =>
     allergy.writePartyAllergy(t, partyId, { answer: "allergies", guests: [guest] }, actor),

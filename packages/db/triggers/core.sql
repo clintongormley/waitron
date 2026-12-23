@@ -990,6 +990,7 @@ BEGIN
         AND NOT (old.status = 'settled' AND new.status = 'settled' AND new.party_id IS NOT old.party_id)
         AND (new.allergy_answer IS NOT old.allergy_answer
           OR new.allergy_answered_at IS NOT old.allergy_answered_at
+          OR new.allergy_answered_by_customer IS NOT old.allergy_answered_by_customer
           OR new.allergy_answered_by IS NOT old.allergy_answered_by))
     OR NOT (
     (old.status = 'open' AND new.kitchen_ticketed IS old.kitchen_ticketed)

@@ -126,6 +126,7 @@ export const workingOrders = table(
     partyId: id("party_id"),
     mergedIntoBillId: id("merged_into_bill_id"),
     allergyAnswer: enumType(["none", "allergies"])("allergy_answer"),
+    allergyAnsweredByCustomer: flag("allergy_answered_by_customer").notNull().default(false),
     allergyAnsweredBy: id("allergy_answered_by"),
     allergyAnsweredAt: tsString("allergy_answered_at"),
     billNumber: count("bill_number"),
@@ -221,7 +222,9 @@ export const workingOrders = table(
     check("working_orders_allergy_answer_ck", enumCheck(t.allergyAnswer)),
     check(
       "working_orders_allergy_answered_ck",
-      sql`(${t.allergyAnswer} is null and ${t.allergyAnsweredBy} is null and ${t.allergyAnsweredAt} is null) or (${t.allergyAnswer} is not null and ${t.allergyAnsweredBy} is not null and ${t.allergyAnsweredAt} is not null)`,
+      sql`(${t.allergyAnswer} is null and ${t.allergyAnsweredBy} is null and ${t.allergyAnsweredAt} is null and ${t.allergyAnsweredByCustomer} = 0)
+          or (${t.allergyAnswer} is not null and ${t.allergyAnsweredAt} is not null
+              and ${t.allergyAnsweredByCustomer} = (${t.allergyAnsweredBy} is null))`,
     ),
     check("working_orders_status_ck", enumCheck(t.status)),
     check("working_orders_dining_ck", enumCheck(t.dining)),

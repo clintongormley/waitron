@@ -16,7 +16,7 @@ import {
 } from "@waitron/db";
 import { validateAllergens } from "@waitron/menu";
 import type { AllergyMoveTarget, PartyAllergySnapshot } from "@waitron/module";
-import { AppError, isUuid } from "@waitron/shared";
+import { AppError, isUuid, type OrderOrigin } from "@waitron/shared";
 import "./errors.js";
 
 function invalid(field: string): never {
@@ -126,27 +126,37 @@ export async function writePartyAllergy(
   tx: Transaction,
   owner: string | { orderId: string },
   input: unknown,
-  operatorId: string,
+  actor: string | Extract<OrderOrigin, { source: "customer" }>,
 ): Promise<void> {
+  const operatorId = typeof actor === "string" ? actor : null;
+  const customer = typeof actor !== "string" && actor.source === "customer";
+  let answered: boolean;
   const partyId = typeof owner === "string" ? owner : null;
   const workingOrderId = typeof owner === "string" ? null : owner.orderId;
   if (typeof owner === "string") {
     const [party] = await tx
-      .select({ state: parties.state })
+      .select({ state: parties.state, answer: parties.allergyAnswer })
       .from(parties)
       .where(eq(parties.id, owner));
     if (party?.state !== "open") invalid("partyId");
+    answered = party.answer !== null;
   } else {
     const [order] = await tx
-      .select({ status: workingOrders.status, partyId: workingOrders.partyId })
+      .select({
+        status: workingOrders.status,
+        partyId: workingOrders.partyId,
+        answer: workingOrders.allergyAnswer,
+      })
       .from(workingOrders)
       .where(eq(workingOrders.id, owner.orderId));
     if (order?.status !== "open" || order.partyId !== null) invalid("orderId");
+    answered = order.answer !== null;
   }
   if (!record(input) || (input.answer !== "none" && input.answer !== "allergies"))
     invalid("answer");
   if (!Array.isArray(input.guests) || (input.answer === "none" && input.guests.length !== 0))
     invalid("guests");
+  if (customer && answered && input.answer === "none") return;
   const current = await tx
     .select()
     .from(partyAllergyGuests)
@@ -157,7 +167,7 @@ export async function writePartyAllergy(
       ),
     );
   const known = new Set(current.map((g) => g.id));
-  const seen = new Set<string>();
+  const seen = customer ? new Set(known) : new Set<string>();
   const guests = input.guests.map((entry: unknown, position) => {
     const field = (name: string) => `guests.${position}.${name}`;
     if (!record(entry)) invalid(field("who"));
@@ -180,7 +190,15 @@ export async function writePartyAllergy(
       throw new AppError("allergy.invalid", { field: field("allergens") }, { reason: error.code });
     }
     const note = printable(entry.note, field("note"), 2000, false);
-    return { id: guestId, partyId, workingOrderId, position, who, allergens, note };
+    return {
+      id: guestId,
+      partyId,
+      workingOrderId,
+      position: customer ? current.length + position : position,
+      who,
+      allergens,
+      note,
+    };
   });
   const table = typeof owner === "string" ? parties : workingOrders;
   const id = typeof owner === "string" ? owner : owner.orderId;
@@ -188,6 +206,7 @@ export async function writePartyAllergy(
     .update(table)
     .set({
       allergyAnswer: input.answer,
+      allergyAnsweredByCustomer: customer,
       allergyAnsweredBy: operatorId,
       allergyAnsweredAt: nowIso(),
     })
@@ -376,7 +395,12 @@ export async function mergePartyAllergies(
 ): Promise<void> {
   if (from === into) return;
   const source = await readPartyAllergy(tx, from);
-  const clear = { allergyAnswer: null, allergyAnsweredBy: null, allergyAnsweredAt: null };
+  const clear = {
+    allergyAnswer: null,
+    allergyAnsweredByCustomer: false,
+    allergyAnsweredBy: null,
+    allergyAnsweredAt: null,
+  };
   if (typeof from !== "string") {
     if (source.answer === null) return;
     if (source.answer === "none" && !from.newParty) {
@@ -397,13 +421,18 @@ export async function mergePartyAllergies(
     await tx.delete(partyAllergyGuests).where(inArray(partyAllergyGuests.partyId, [from, into]));
     await tx
       .update(parties)
-      .set({ allergyAnswer: null, allergyAnsweredBy: null, allergyAnsweredAt: null })
+      .set(clear)
       .where(inArray(parties.id, [from, into]));
     return;
   }
   await tx
     .update(parties)
-    .set({ allergyAnswer: answer, allergyAnsweredBy: operatorId, allergyAnsweredAt: nowIso() })
+    .set({
+      allergyAnswer: answer,
+      allergyAnsweredByCustomer: false,
+      allergyAnsweredBy: operatorId,
+      allergyAnsweredAt: nowIso(),
+    })
     .where(eq(parties.id, into));
   for (const [i, guest] of source.guests.entries())
     await tx
@@ -427,6 +456,7 @@ export async function splitPartyAllergies(
     .update(parties)
     .set({
       allergyAnswer: source.answer,
+      allergyAnsweredByCustomer: false,
       allergyAnsweredBy: operatorId,
       allergyAnsweredAt: nowIso(),
     })
@@ -468,6 +498,7 @@ async function copyGuestsAndBillTicks(
     // A paid bill must take its answer in the same update that removes its party.
     await into.counter({
       allergyAnswer: answer,
+      allergyAnsweredByCustomer: answer !== null && source.changedBy === null,
       allergyAnsweredBy: answer === null ? null : source.changedBy,
       allergyAnsweredAt: answer === null ? null : source.changedAt,
     });
@@ -511,7 +542,12 @@ export async function moveBillAllergies(
   const target = await readPartyAllergy(tx, into);
   await tx
     .update(parties)
-    .set({ allergyAnswer: "allergies", allergyAnsweredBy: operatorId, allergyAnsweredAt: nowIso() })
+    .set({
+      allergyAnswer: "allergies",
+      allergyAnsweredByCustomer: false,
+      allergyAnsweredBy: operatorId,
+      allergyAnsweredAt: nowIso(),
+    })
     .where(eq(parties.id, into));
   // The source keeps its guests; both tick kinds follow only the bill that leaves.
   await copyGuestsAndBillTicks(

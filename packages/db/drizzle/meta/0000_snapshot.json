@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "7e13eb08-e74e-4fde-8848-fe14778ac94d",
+  "id": "b8ebd411-0014-478f-8fd3-68ec007afd9d",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -1600,6 +1600,14 @@
           "notNull": false,
           "autoincrement": false
         },
+        "allergy_answered_by_customer": {
+          "name": "allergy_answered_by_customer",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
         "allergy_answered_by": {
           "name": "allergy_answered_by",
           "type": "text",
@@ -1962,7 +1970,7 @@
         },
         "working_orders_allergy_answered_ck": {
           "name": "working_orders_allergy_answered_ck",
-          "value": "(\"working_orders\".\"allergy_answer\" is null and \"working_orders\".\"allergy_answered_by\" is null and \"working_orders\".\"allergy_answered_at\" is null) or (\"working_orders\".\"allergy_answer\" is not null and \"working_orders\".\"allergy_answered_by\" is not null and \"working_orders\".\"allergy_answered_at\" is not null)"
+          "value": "(\"working_orders\".\"allergy_answer\" is null and \"working_orders\".\"allergy_answered_by\" is null and \"working_orders\".\"allergy_answered_at\" is null and \"working_orders\".\"allergy_answered_by_customer\" = 0)\n          or (\"working_orders\".\"allergy_answer\" is not null and \"working_orders\".\"allergy_answered_at\" is not null\n              and \"working_orders\".\"allergy_answered_by_customer\" = (\"working_orders\".\"allergy_answered_by\" is null))"
         },
         "working_orders_status_ck": {
           "name": "working_orders_status_ck",
@@ -3861,6 +3869,14 @@
           "notNull": false,
           "autoincrement": false
         },
+        "allergy_answered_by_customer": {
+          "name": "allergy_answered_by_customer",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
         "allergy_answered_by": {
           "name": "allergy_answered_by",
           "type": "text",
@@ -3948,7 +3964,7 @@
         },
         "parties_allergy_answered_ck": {
           "name": "parties_allergy_answered_ck",
-          "value": "(\"parties\".\"allergy_answer\" is null and \"parties\".\"allergy_answered_by\" is null and \"parties\".\"allergy_answered_at\" is null) or (\"parties\".\"allergy_answer\" is not null and \"parties\".\"allergy_answered_by\" is not null and \"parties\".\"allergy_answered_at\" is not null)"
+          "value": "(\"parties\".\"allergy_answer\" is null and \"parties\".\"allergy_answered_by\" is null and \"parties\".\"allergy_answered_at\" is null and \"parties\".\"allergy_answered_by_customer\" = 0)\n          or (\"parties\".\"allergy_answer\" is not null and \"parties\".\"allergy_answered_at\" is not null\n              and \"parties\".\"allergy_answered_by_customer\" = (\"parties\".\"allergy_answered_by\" is null))"
         },
         "parties_state_ck": {
           "name": "parties_state_ck",
