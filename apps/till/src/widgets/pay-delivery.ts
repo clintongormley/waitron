@@ -47,7 +47,11 @@ export class PayDelivery {
   ) {}
 
   whole() {
-    return this.options.chosenWay() === "whole";
+    const way = this.options.chosenWay();
+    return (
+      way === "whole" ||
+      (way === "items" && itemsChoiceOf(this.pay.lines, this.options.picks()).kind === "whole")
+    );
   }
 
   #lastShare() {
@@ -155,8 +159,7 @@ export class PayDelivery {
     const offer = this.pay.receiptDelivery;
     if (!offer) return "hidden";
     if (this.options.chosenWay() === "items") {
-      const whole = itemsChoiceOf(this.pay.lines, this.options.picks()).kind === "whole";
-      if (whole ? this.pay.invoice || this.pay.savedInvoice : this.pay.itemsInvoice?.line)
+      if (this.whole() ? this.pay.invoice || this.pay.savedInvoice : this.pay.itemsInvoice?.line)
         return "hidden";
     } else if (this.separate()) {
       if (this.pay.ownInvoice ? this.pay.ownInvoice.line : this.pay.savedInvoice) return "hidden";

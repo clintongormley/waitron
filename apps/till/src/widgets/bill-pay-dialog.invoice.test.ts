@@ -126,6 +126,39 @@ async function review(el: TillBillPayDialog, ...lineNos: number[]): Promise<Tabl
   return request;
 }
 
+it.each([true, false])(
+  "uses invoice delivery for all dishes and receipt delivery for a subset (all %s)",
+  async (all) => {
+    const saveInvoice = vi.fn().mockResolvedValue(true);
+    const el = await mount({
+      way: "items",
+      lines: twoDishes,
+      tableName: "Table 4",
+      invoiceChoiceOffered: true,
+      invoice: office,
+      equipment: { roles: [] },
+      receiptDelivery: { mayPrint: true, emailAvailable: true, saveInvoice },
+    });
+    await review(el, ...(all ? [1, 2] : [1]));
+    if (!all) {
+      expect(el.shadowRoot!.querySelector(".invoice-way")).toBeNull();
+      expect(
+        segmentedButton(el.shadowRoot!, ".receipt-way wt-segmented-control", "email"),
+      ).toBeTruthy();
+      return;
+    }
+    const email = segmentedButton(el.shadowRoot!, ".invoice-way wt-segmented-control", "email");
+    expect(email).toBeTruthy();
+    await userEvent.click(email!);
+    const input = choice(el)!
+      .querySelector('wt-input[name="email"]')!
+      .shadowRoot!.querySelector("input")!;
+    await userEvent.fill(input, "guest@example.org");
+    await userEvent.click(el.shadowRoot!.querySelector("[data-quiet-pay-card]")!);
+    expect(saveInvoice).toHaveBeenCalledWith("guest@example.org");
+  },
+);
+
 it("keeps the usual Pay spacing after reviewing items from a long picker", async () => {
   const lines = Array.from({ length: 14 }, (_, index) => ({
     ...twoDishes[0]!,
