@@ -163,19 +163,16 @@ export class TillMenuOffers {
     return this.#counterDefaultMenuId;
   }
   #tableDefaultMenuId: string | null = null;
-
   get tableDefaultMenuId(): string | null {
     return this.#tableDefaultMenuId;
   }
   #counterMenuPending = false;
-
   get counterMenuPending(): boolean {
     return this.#counterMenuPending || this.closedCounter.expired;
   }
   #pendingCounterMenus?: TillZoneMenu[];
   #counterOffersDue = false;
   #tableMenuPending = false;
-
   get tableMenuPending(): boolean {
     return this.#tableMenuPending;
   }
@@ -695,16 +692,18 @@ export class TillMenuOffers {
       }
     }
     const zoneId = this.host.counterServiceZoneId();
-    const menuId = this.resolveZoneMenu(
-      zoneId,
-      this.#polledOccurrences.has(zoneId)
-        ? this.#polledOccurrences.get(zoneId)!
-        : (this.host.counterService()?.periodOccurrenceKey ?? null),
-      this.host.menus(),
-      this.#polledDefaults.has(zoneId)
-        ? this.#polledDefaults.get(zoneId)!
-        : this.#counterDefaultMenuId,
-    );
+    const menuId =
+      this.closedCounter.selection ??
+      this.resolveZoneMenu(
+        zoneId,
+        this.#polledOccurrences.has(zoneId)
+          ? this.#polledOccurrences.get(zoneId)!
+          : (this.host.counterService()?.periodOccurrenceKey ?? null),
+        this.host.menus(),
+        this.#polledDefaults.has(zoneId)
+          ? this.#polledDefaults.get(zoneId)!
+          : this.#counterDefaultMenuId,
+      );
     this.#counterMenuPending =
       this.#counterOffersDue ||
       this.#pendingCounterMenus !== undefined ||
@@ -728,6 +727,7 @@ export class TillMenuOffers {
     }
     const menuId =
       this.#tableShown.heldMenuId ??
+      this.closedTable.selection ??
       this.resolveZoneMenu(
         this.host.tableZoneId(),
         this.host.tableService()?.periodOccurrenceKey ?? null,

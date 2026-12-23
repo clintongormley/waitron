@@ -1039,18 +1039,24 @@ describe("period service at the counter", () => {
     });
     const base = state([BREAKFAST, LUNCH]);
     const { el } = await mountApp({
+      getTill: async () => ({ ...till, capabilities: [...till.capabilities, "take-orders"] }),
       listDefaultZoneOffers: read,
       listZoneOffers: vi.fn(read),
       menuState: async () => ({
         ...base,
+        defaultMenuId: null,
         service,
         menus: base.menus.map((menu) => ({ ...menu, orderable: false })),
       }),
     });
     await signIn(el, "p1", ["take-orders"]);
+    counter(el).shadowRoot!.querySelector<HTMLElement>(".menu-reason wt-button")!.click();
+    await flush(el);
+    expect(selected(el)).toBe("breakfast");
     const before = api.listZoneOffers.mock.calls.length;
     service = closed({ ...choice, menuIds: ["breakfast"] });
     await poll(el);
+    expect(selected(el)).toBe("breakfast");
     expect(api.listZoneOffers).toHaveBeenCalledTimes(before);
     for (const next of [
       { ...choice, occurrenceKey: "tomorrow" },

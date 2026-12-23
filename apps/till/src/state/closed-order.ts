@@ -32,6 +32,12 @@ export class ClosedOrder {
     return !!this.#choice && this.#choice.scope !== this.#scope();
   }
 
+  get selection() {
+    if (!this.#choice || this.expired) return;
+    const id = this.table ? this.host.tableSelectedMenuId() : this.host.selectedMenuId();
+    return this.shown.menus.find((menu) => menu.id === id && menu.orderable)?.id;
+  }
+
   get confirmation() {
     const zoneId = this.table ? this.host.tableZoneId() : this.host.counterServiceZoneId();
     return zoneId && this.#choice && !this.expired
