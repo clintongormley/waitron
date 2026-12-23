@@ -2664,6 +2664,24 @@ it("downloads another person's personal data by id with the server's file name",
   expect(new Headers(init.headers).has("x-waitron-live")).toBe(false);
 });
 
+it.each([
+  [" A lex+one@example.org ", { payments: [] }],
+  [" Ab& /xy ", { customers: [] }],
+] as const)("keeps the customer search %s out of the URL", async (input, answer) => {
+  const fetchImpl = vi.fn().mockResolvedValue(Response.json(answer));
+  const api = new DashboardApi("", fetchImpl);
+  expect(await api.findCustomers(input)).toEqual(answer);
+  expect(fetchImpl).toHaveBeenCalledTimes(1);
+  const [[url, init]] = fetchImpl.mock.calls as [string, RequestInit][];
+  expect(url).toBe("/management-api/invoice-customers/personal-data");
+  expect(init.method).toBe("POST");
+  expect(init.body).toBe(JSON.stringify(input));
+  expect(init.credentials).toBe("include");
+  const headers = new Headers(init.headers);
+  expect(headers.get("content-type")).toBe("application/json");
+  expect(headers.has("x-waitron-live")).toBe(false);
+});
+
 it("finds an invoice customer by the typed tax number, not passively", async () => {
   const answer = { taxId: "12345678Z", invoices: [] };
   const fetchImpl = vi.fn().mockResolvedValue(Response.json(answer));

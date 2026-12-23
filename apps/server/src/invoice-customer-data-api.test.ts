@@ -127,13 +127,13 @@ beforeEach(() => {
 
 const lookup = (
   value: unknown,
-  cookie = fixture.venue.adminDashboard,
+  cookie: string | null = fixture.venue.adminDashboard,
   query = "",
-  mirror = false,
+  patch: Partial<InvoiceCustomerDataDeps> = {},
 ) =>
-  mounted({ onMirror: () => mirror }).request(SEARCH + query, {
+  mounted(patch).request(SEARCH + query, {
     method: "POST",
-    headers: { cookie, "content-type": "application/json" },
+    headers: { ...(cookie === null ? {} : { cookie }), "content-type": "application/json" },
     body: JSON.stringify(value),
   });
 
@@ -245,6 +245,15 @@ describe("both routes", () => {
     }) as const;
 
   for (const route of ROUTES) {
+    const request = (
+      value: string,
+      cookie: string | null,
+      patch: Partial<InvoiceCustomerDataDeps> = {},
+      query = "",
+    ) =>
+      route === SEARCH
+        ? lookup(value, cookie, query, patch)
+        : ask(query ? DOWNLOAD + query : withTaxId(DOWNLOAD, value), cookie, patch);
     // A number on invoices and a valid one on none: a refused caller gets one answer for both,
     // and nothing is read or rendered for them.
     for (const taxId of ["12345678Z", UNKNOWN_VALID])
@@ -254,7 +263,7 @@ describe("both routes", () => {
           const render = vi.fn(stubPdf);
           const readDocument = vi.fn(readInvoiceDocument);
           await refused(
-            await ask(withTaxId(route, taxId), callers()[role], { render, readDocument }),
+            await request(taxId, callers()[role], { render, readDocument }),
             403,
             notPermitted,
           );
@@ -266,7 +275,7 @@ describe("both routes", () => {
     it(`checks the permission before the query at ${route}`, async () => {
       for (const query of ["?taxId=%%%", "?other=1"])
         await refused(
-          await ask(`${route}${query}`, fixture.people.managerDashboard),
+          await request("12345678Z", fixture.people.managerDashboard, {}, query),
           403,
           notPermitted,
         );
@@ -275,7 +284,7 @@ describe("both routes", () => {
     it.each(["?other=1", "?taxId=1&taxId=2", "?taxId=12345678Z&other=1"])(
       `refuses an administrator's query %s at ${route} as the query`,
       async (query) => {
-        await refused(await ask(`${route}${query}`, fixture.venue.adminDashboard), 400, {
+        await refused(await request("12345678Z", fixture.venue.adminDashboard, {}, query), 400, {
           code: "management.request_invalid",
           params: { field: "query" },
         });
@@ -285,27 +294,14 @@ describe("both routes", () => {
       },
     );
 
-    it.each(["", "?taxId=ES", "?taxId=12345678%C3%91", "?taxId=B12345678", "?taxId=ESES12345678Z"])(
-      `refuses an administrator's tax number %s at ${route}, keeping it out of the log`,
-      async (query) => {
-        await refused(await ask(`${route}${query}`, fixture.venue.adminDashboard), 400, {
-          code: "management.request_invalid",
-          params: { field: "taxId" },
-        });
-        expect(logger.mock.calls).toEqual([
-          ["warn", "management.request_invalid", { field: "taxId", requestId: undefined }],
-        ]);
-      },
-    );
-
     it(`refuses a request with no cookie at ${route}`, async () => {
-      await refused(await ask(withTaxId(route, "12345678Z"), null), 401, sessionRequired);
+      await refused(await request("12345678Z", null), 401, sessionRequired);
     });
 
     it(`refuses an ended session at ${route}`, async () => {
       const admin = await ownAdmin();
       await withTransaction(suite.db, (tx) => endManagementSession(tx, admin.token, "signed_out"));
-      await refused(await ask(withTaxId(route, "12345678Z"), admin.cookie), 401, sessionRequired);
+      await refused(await request("12345678Z", admin.cookie), 401, sessionRequired);
     });
 
     it(`refuses a disabled administrator's live session at ${route}`, async () => {
@@ -315,7 +311,7 @@ describe("both routes", () => {
         .set(withFoldedPersonChanges({ status: "suspended" }))
         .where(eq(persons.id, admin.id))
         .run();
-      await refused(await ask(withTaxId(route, "12345678Z"), admin.cookie), 403, {
+      await refused(await request("12345678Z", admin.cookie), 403, {
         code: "person.suspended",
         params: { personId: admin.id },
       });
@@ -325,15 +321,15 @@ describe("both routes", () => {
       const readOnly = { code: "node.read_only", params: {} };
       const onMirror = () => true;
       await refused(
-        await ask(withTaxId(route, "12345678Z"), fixture.venue.adminDashboard, { onMirror }),
+        await request("12345678Z", fixture.venue.adminDashboard, { onMirror }),
         403,
         readOnly,
       );
-      await refused(await ask(`${route}?other=1`, null, { onMirror }), 403, readOnly);
+      await refused(await request("12345678Z", null, { onMirror }, "?other=1"), 403, readOnly);
     });
 
     it(`answers on a node that is not a mirror at ${route}`, async () => {
-      const response = await ask(withTaxId(route, "12345678Z"), fixture.venue.adminDashboard, {
+      const response = await request("12345678Z", fixture.venue.adminDashboard, {
         onMirror: () => false,
       });
       expect(response.status).toBe(200);
@@ -342,6 +338,19 @@ describe("both routes", () => {
 });
 
 describe("the invoice customer download", () => {
+  it.each(["", "?taxId=ES", "?taxId=12345678%C3%91", "?taxId=B12345678", "?taxId=ESES12345678Z"])(
+    `refuses an administrator's tax number %s at download, keeping it out of the log`,
+    async (query) => {
+      await refused(await ask(`${DOWNLOAD}${query}`, fixture.venue.adminDashboard), 400, {
+        code: "management.request_invalid",
+        params: { field: "taxId" },
+      });
+      expect(logger.mock.calls).toEqual([
+        ["warn", "management.request_invalid", { field: "taxId", requestId: undefined }],
+      ]);
+    },
+  );
+
   it("answers a number on no invoice as a missing customer", async () => {
     await refused(
       await ask(withTaxId(DOWNLOAD, UNKNOWN_VALID), fixture.venue.adminDashboard),
@@ -372,7 +381,7 @@ describe("the invoice customer download", () => {
     const changes = () => suite.db.all<{ n: number }>(sql`select total_changes() as n`)[0]!.n;
     const before = lastSeen();
     const changesBefore = changes();
-    expect((await ask(withTaxId(SEARCH, "12345678Z"), admin.cookie)).status).toBe(200);
+    expect((await lookup("12345678Z", admin.cookie)).status).toBe(200);
     const download = await ask(withTaxId(DOWNLOAD, "12345678Z"), admin.cookie);
     expect(download.status).toBe(200);
     expect(Object.keys(unzipSync(new Uint8Array(await download.arrayBuffer())))).toHaveLength(5);
@@ -477,30 +486,31 @@ describe("foreign identity query", () => {
         "query",
       ],
     ]) {
-      await refused(await ask(`${route}?${query}`, fixture.venue.adminDashboard), 400, {
-        code: "management.request_invalid",
-        params: { field },
-      });
+      await refused(
+        route === SEARCH
+          ? await lookup("Ab-09", undefined, "?" + query)
+          : await ask(`${route}?${query}`, fixture.venue.adminDashboard),
+        400,
+        {
+          code: "management.request_invalid",
+          params: { field: route === SEARCH ? "query" : field },
+        },
+      );
     }
   });
-  it("accepts an explicit foreign value without normalizing it", async () => {
-    const identity = {
-      taxId: " Ab-09 /xy ",
-      identifierType: "passport",
-      identifierCountryCode: "FR",
-    };
-    const response = await ask(
-      `${SEARCH}?${new URLSearchParams(identity).toString()}`,
-      fixture.venue.adminDashboard,
-    );
+  it("looks up the whole foreign number without requiring issuer metadata", async () => {
+    const response = await lookup(" Ab-09 /xy ");
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ ...identity, invoices: [] });
+    expect(await response.json()).toEqual({ customers: [] });
   });
 });
 
 it("accepts one address after permission without echoing it", async () => {
   const email = "guest@example.org";
-  await refused(await lookup("", "", "", true), 403, { code: "node.read_only", params: {} });
+  await refused(await lookup("", "", "", { onMirror: () => true }), 403, {
+    code: "node.read_only",
+    params: {},
+  });
   await refused(await lookup("", ""), 401, sessionRequired);
   await refused(await lookup([email], fixture.people.managerDashboard), 403, notPermitted);
   for (const value of [
