@@ -358,7 +358,9 @@ export function createJobRunner(deps: {
       return {
         settled: Promise.allSettled(
           [...jobs.values()].map((job) =>
-            Promise.resolve(job.pass).finally(() => job.definition.onPause?.()),
+            except.includes(job.definition.name)
+              ? job.pass
+              : Promise.resolve(job.pass).finally(() => job.definition.onPause?.()),
           ),
         ).then(() => {}),
         resume() {

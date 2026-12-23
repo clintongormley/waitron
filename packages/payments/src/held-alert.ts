@@ -124,11 +124,19 @@ export async function recordOnlineIssue(
   // Acknowledging the alert must not make the next expiry pass raise it again.
   if (
     rows.some((row) =>
-      entries(row).some((item) => sameIssue(item) && item.outcome === issue.outcome),
+      entries(row).some(
+        (item) =>
+          sameIssue(item) &&
+          item.outcome === issue.outcome &&
+          (item.outcome !== "refused" ||
+            issue.outcome !== "refused" ||
+            item.amount === issue.amount),
+      ),
     )
   )
     return;
   const open = rows.find((row) => row.acknowledgedAt === null);
+  if (issue.outcome === "confirmed" && (!open || !entries(open).some(sameIssue))) return;
   const payments = open ? entries(open).filter((item) => !sameIssue(item)) : [];
   if (open) await sink.handle(tx, { id: open.id, personId: null, handledAt: now });
   if (issue.outcome !== "confirmed") payments.push(issue);

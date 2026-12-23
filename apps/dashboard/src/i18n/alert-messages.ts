@@ -1598,14 +1598,14 @@ export const ALERT_WORDS: Readonly<
         "gl-ES": "precisa unha devolución en SumUp de {amount:money} ({externalRef}).",
       },
       overdue: {
-        en: "has no refund confirmation after an hour. Check {amount:money} ({externalRef}) in SumUp.",
-        es: "lleva una hora sin confirmación de la devolución. Comprueba {amount:money} ({externalRef}) en SumUp.",
+        en: "has no refund confirmation after an hour. If SumUp shows no refund for {externalRef}, refund {amount:money} there.",
+        es: "lleva una hora sin confirmación de la devolución. Si SumUp no muestra una devolución para {externalRef}, devuelve {amount:money} allí.",
         "ca-ES":
-          "fa una hora que espera la confirmació de la devolució. Comprova {amount:money} ({externalRef}) a SumUp.",
+          "fa una hora que espera la confirmació de la devolució. Si SumUp no mostra cap devolució per a {externalRef}, torna-hi {amount:money}.",
         "ca-ES-valencia":
-          "fa una hora que espera la confirmació de la devolució. Comprova {amount:money} ({externalRef}) a SumUp.",
+          "fa una hora que espera la confirmació de la devolució. Si SumUp no mostra cap devolució per a {externalRef}, torna-hi {amount:money}.",
         "gl-ES":
-          "leva unha hora sen confirmación da devolución. Comproba {amount:money} ({externalRef}) en SumUp.",
+          "leva unha hora sen confirmación da devolución. Se SumUp non amosa unha devolución para {externalRef}, devolve alí {amount:money}.",
       },
       unconfirmed: {
         en: "was charged late. The box checks the refund at reconciliation.",

@@ -2341,7 +2341,7 @@ it("tells managers which late refunds went through and which the box is still ch
   expect(message).toContain("Order 12 was charged late and the money was refunded.");
   expect(message).toContain("Order 13 needs a refund in SumUp for €10.00 (TX-15).");
   expect(message).toContain(
-    "Order 15 has no refund confirmation after an hour. Check €10.00 (TX-15) in SumUp.",
+    "Order 15 has no refund confirmation after an hour. If SumUp shows no refund for TX-15, refund €10.00 there.",
   );
   expect(message).toContain(
     "Order 14 was charged late. The box checks the refund at reconciliation.",

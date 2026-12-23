@@ -293,11 +293,16 @@ it("pausing for backup stops a guest lookup and waits for its pass to finish", a
     }),
   );
   await advance();
+  const keep = runner.pauseJobs(["card.follow_up"]);
+  await advance();
+  const keptRunning = !guest?.aborted;
+  keep.resume();
   const drained = vi.fn();
   const pause = runner.pauseJobs().settled.then(drained);
   await advance();
   expect(drained).not.toHaveBeenCalled();
   await advance(1);
   await pause;
+  expect(keptRunning).toBe(true);
   expect(guest?.aborted).toBe(true);
 });

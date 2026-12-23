@@ -1175,13 +1175,12 @@ it.each([
   "recovers a released hosted payment without a reader reference: %s",
   async (scenario) => {
     const seeded = await seedWorkingOrder(suite.db, freshNif());
-    const { workingOrderId, nodeId } = seeded;
     const billPaymentId = await seedBillPayment(suite.db, seeded);
     await withTransaction(suite.db, (tx) =>
       insertInitiated(tx, {
         billPaymentId,
-        workingOrderId,
-        nodeId,
+        workingOrderId: seeded.workingOrderId,
+        nodeId: seeded.nodeId,
         provider: "sumup",
         paymentRef: "guest",
         amount: decimal("10.00"),
@@ -1242,16 +1241,11 @@ it.each([
       expect(client.sendRefundCalls).toEqual([]);
     }
     if (scenario === "wrong page amount") {
-      lookup.mockRejectedValue(
-        new CheckoutAmountMismatch("page", "charge", decimal("12.00"), "EUR"),
-      );
+      const wrong = new CheckoutAmountMismatch("page", "charge", decimal("12.00"), "EUR");
+      lookup.mockRejectedValue(wrong);
       await sweep();
-      expect(suite.db.all(sql`select external_ref from payments`)).toEqual([
-        { external_ref: "charge" },
-      ]);
-      expect(suite.db.all(sql`select code from incidents`)).toEqual([
-        { code: "payment.capture_mismatch" },
-      ]);
+      const saved = suite.db.all(sql`select external_ref,code from payments cross join incidents`);
+      expect(saved).toEqual([{ external_ref: "charge", code: "payment.capture_mismatch" }]);
     }
     if (scenario === "partial") charge.refundEvents.push({ ...returned, amount: decimal("4.00") });
     if (scenario === "crash before sending") {
@@ -1272,12 +1266,14 @@ it.each([
       json_extract(params,'$.payments[0].amount') as amount from incidents where acknowledged_at is null`);
     if (scenario === "partial") expect(details()).toEqual([{ ref: "charge", amount: "6.00" }]);
     if (scenario.startsWith("wrong") || scenario === "paused" || scenario === "partial") {
-      expect(lookup).toHaveBeenCalledWith({
-        paymentRef: "guest",
-        checkoutId: "page",
-        amount,
-        currency: "EUR",
-      });
+      if (scenario === "wrong page amount") expect(lookup).toHaveBeenCalledTimes(1);
+      const request = { paymentRef: "guest", checkoutId: "page", amount, currency: "EUR" };
+      expect(lookup).toHaveBeenCalledWith(request);
+      if (scenario === "partial") {
+        charge.refundEvents.push({ ...returned, id: "second", amount: decimal("1.00") });
+        await sweep(1);
+        expect(details()).toEqual([{ ref: "charge", amount: "5.00" }]);
+      }
       expect(client.sendRefundCalls).toEqual([]);
       expect(suite.db.all(sql`select state from payments`)).toEqual([{ state: "failed" }]);
       return;

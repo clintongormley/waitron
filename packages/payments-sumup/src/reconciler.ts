@@ -14,6 +14,7 @@ import {
   claimAbandonedCapture,
   isAbandonedCaptureClaimable,
   getPaymentByRef,
+  hasCaptureMismatch,
   listAbandonedRefundOutcomes,
   listReconcilable,
   recordRefund,
@@ -180,6 +181,8 @@ export class SumUpReconciler implements PaymentReconciler {
           now,
         );
       let ref = row.externalRef;
+      if (ref && (await withTransaction(this.deps.db, (tx) => hasCaptureMismatch(tx, key))))
+        continue;
       if (!row.claimed) {
         const page = await client.hosted
           .lookup({ paymentRef, checkoutId, amount, currency: "EUR" })
