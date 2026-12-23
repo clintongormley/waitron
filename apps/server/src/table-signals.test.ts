@@ -952,6 +952,23 @@ describe("the floor's attention signals", () => {
     });
   });
 
+  it("keeps the original On my way time when guests move", async () => {
+    const v = await setupPartyVenue(suite.db);
+    const table = await v.table("Table 2");
+    const target = await v.table("Table 8");
+    const { partyId } = await seat(v, table);
+    const moving = await commandFor(v, partyId);
+    const onMyWayAt = "2026-12-23T12:00:00.000Z";
+    await inTx(v, async (tx) => {
+      await tx.update(diningTables).set({ onMyWayAt }).where(eq(diningTables.id, table));
+      await moveGuests(tx, v.cfg, partyId, target, { ...moving, otherPartyId: null });
+      const [to] = await tx.select().from(diningTables).where(eq(diningTables.id, target));
+      expect(to).toMatchObject({ callingAt: null, onMyWayAt });
+      const [left] = await tx.select().from(diningTables).where(eq(diningTables.id, table));
+      expect(left!.onMyWayAt).toBeNull();
+    });
+  });
+
   it("moves the waiting call to the new table and leaves none behind", async () => {
     const v = await setupPartyVenue(suite.db);
     const table = await v.table("Table 2");

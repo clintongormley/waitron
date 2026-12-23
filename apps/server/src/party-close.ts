@@ -27,7 +27,28 @@ import {
   type PartyBill,
 } from "./parties.js";
 import { refuseReopenedBills } from "./reopened-party-guard.js";
+import { earliestTime, latestTime } from "./time-order.js";
 import "./errors.js";
+
+export async function carryGuestCall(
+  tx: Transaction,
+  held: string[],
+  staying: string[],
+): Promise<void> {
+  const calls = await tx
+    .select({ id: diningTables.id, call: diningTables.callingAt, reply: diningTables.onMyWayAt })
+    .from(diningTables)
+    .where(inArray(diningTables.id, [...held, ...staying]));
+  const callingAt = earliestTime(calls.flatMap(({ call }) => call ?? [])) ?? null;
+  const onMyWayAt =
+    callingAt === null ? (latestTime(calls.flatMap(({ reply }) => reply ?? [])) ?? null) : null;
+  if (callingAt === null && onMyWayAt === null) return;
+  const kept = calls.filter(({ id }) => staying.includes(id));
+  if (kept.some(({ call, reply }) => call === callingAt && reply === onMyWayAt)) return;
+  const target =
+    kept.find(({ call }) => call !== null) ?? kept.find(({ reply }) => reply !== null) ?? kept[0]!;
+  await tx.update(diningTables).set({ callingAt, onMyWayAt }).where(eq(diningTables.id, target.id));
+}
 
 /**
  * The tables' parties have left them: their memberships end, and each table whose department has

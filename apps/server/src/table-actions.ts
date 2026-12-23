@@ -71,7 +71,7 @@ import {
   partyZone,
   requireBillOfParty,
 } from "./parties.js";
-import { closePartyTables, leaveForClearing } from "./party-close.js";
+import { carryGuestCall, closePartyTables, leaveForClearing } from "./party-close.js";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
 import type { OrderAttendance } from "./working-order-context.js";
 import type { ClosedZoneConfirmation } from "@waitron/module";
@@ -125,17 +125,7 @@ export async function moveGuests(
       options.zoneConfirmation,
     );
   const held = await memberTables(tx, partyId);
-  const calls = await tx
-    .select({ at: diningTables.callingAt })
-    .from(diningTables)
-    .where(inArray(diningTables.id, [...held, toTableId]));
-  const callingAt = earliestTime(calls.flatMap(({ at }) => at ?? []));
-  if (callingAt !== undefined) {
-    await tx
-      .update(diningTables)
-      .set({ callingAt, onMyWayAt: null })
-      .where(eq(diningTables.id, toTableId));
-  }
+  await carryGuestCall(tx, held, [toTableId]);
   if (table.holding !== null && table.holding !== partyId) {
     const combined = await combineAt(
       tx,
