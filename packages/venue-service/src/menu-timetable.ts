@@ -276,8 +276,19 @@ export async function resolveDepartmentService(
   const clock = prepared?.clock ?? (await readVenueClock(tx));
   const moment = serviceMomentAt(at, clock);
   const day = await departmentDay(tx, departmentId, moment, clock, prepared?.plan);
-  const periods = prepared?.collection ? collectionPeriods(day) : day.periods;
-  const staff = prepared?.collection ? [] : day.staff;
+  return serviceForDay(departmentId, at, clock, moment, day, prepared?.collection);
+}
+
+export function serviceForDay(
+  departmentId: string,
+  at: Date,
+  clock: BusinessDayClock,
+  moment: ServiceMoment | null,
+  day: Awaited<ReturnType<typeof departmentDay>>,
+  collection = false,
+): DepartmentService {
+  const periods = collection ? collectionPeriods(day) : day.periods;
+  const staff = collection ? [] : day.staff;
   const menusOf = (periodId: string): string[] => {
     const period = periods.find((entry) => entry.id === periodId)!;
     return [
@@ -297,7 +308,7 @@ export async function resolveDepartmentService(
     endedMenus: [],
     keepOpen: null,
   };
-  if (moment === null && prepared?.collection) return closed;
+  if (moment === null && collection) return closed;
   if (moment === null)
     return {
       ...closed,
@@ -306,7 +317,7 @@ export async function resolveDepartmentService(
     };
 
   const context = serviceDayContext(clock, moment.businessDay);
-  const ranges = prepared?.collection
+  const ranges = collection
     ? day.ranges.filter((range) => periods.some((period) => period.id === range.periodId))
     : day.ranges;
   const runs = serviceRuns(ranges);
@@ -381,7 +392,7 @@ export async function resolveDepartmentService(
     customerMenuId: period?.menuId ?? null,
     orderableMenuIds,
     keepOpen: keepOpenSubject(ranges, day, moment, context.dayCutover, context),
-    endedMenus: prepared?.collection
+    endedMenus: collection
       ? []
       : [...endedPeriod]
           .filter(([menuId]) => !orderableMenuIds.includes(menuId))

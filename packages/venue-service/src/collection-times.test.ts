@@ -1,0 +1,97 @@
+import { CORE_MIGRATIONS, withTransaction } from "@waitron/db";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { setMenuFixture } from "./testing/set-menu-fixtures.js";
+
+import type { LastOrderService } from "@waitron/module";
+import { expect, it } from "vitest";
+import { collectionTimes, readCollectionTimes } from "./collection-times.js";
+
+const time = (hhmm: string) => `2026-12-${hhmm.startsWith("00") ? "24" : "23"}T${hhmm}:00.000Z`;
+const kitchen = { kind: "station", stationId: "kitchen" } as const;
+const service: LastOrderService = {
+  departmentId: "deli",
+  minute: 1183,
+  dayEnd: 1440,
+  clock: { timeZone: "UTC", businessDay: "2026-12-23", dayCutover: "04:00", at: time("23:43") },
+  runs: [
+    {
+      periodId: "night",
+      occurrenceKey: "night-23",
+      periodName: "Night",
+      menuIds: ["supper"],
+      start: 1170,
+      end: 1245,
+      offsets: [{ ...kitchen, minutes: -30 }],
+    },
+  ],
+};
+const settings = { preparationMinutes: 15, intervalMinutes: 15, limit: 2 };
+const options = { settings, closed: [], counts: new Map<string, number>(), routes: [kitchen] };
+
+it("starts Now immediately and stops offering times when preparation would start at last orders", () => {
+  const times = collectionTimes(service, options);
+  expect(times.map((t) => t.wantedAt)).toEqual([time("23:58"), time("00:00"), time("00:15")]);
+  expect(times[0]).toMatchObject({
+    menuId: "supper",
+    startsAt: time("23:43"),
+    countedAt: time("00:00"),
+    now: true,
+  });
+  expect(times[2]).toMatchObject({ startsAt: time("00:00"), countedAt: time("00:15"), now: false });
+});
+
+it("does not shift Now to a later slot when the closest time is full", () => {
+  const counts = new Map([
+    [time("00:00"), 2],
+    [time("00:15"), 1],
+  ]);
+  expect(collectionTimes(service, { ...options, counts }).map((t) => t.wantedAt)).toEqual([
+    time("00:15"),
+  ]);
+});
+
+it("offers later times before opening, skipping the counter's closure", () => {
+  const before = { ...service, minute: 1080, clock: { ...service.clock, at: time("22:00") } };
+  const closed = [{ startsAt: "23:45", endsAt: "00:15" }];
+  expect(collectionTimes(before, { ...options, closed }).map((t) => t.wantedAt)).toEqual([
+    time("23:30"),
+    time("00:15"),
+  ]);
+});
+
+const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
+
+it("lists only published menus today and gives tomorrow's opening as a label after service", () =>
+  withTransaction(suite.db, async (tx) => {
+    const v = await setMenuFixture(tx);
+    const read = (at: Date) => readCollectionTimes(tx, v.zoneId, at, options);
+    const today = await read(v.midday);
+    expect(today.times).toHaveLength(12);
+    expect(today.times[0]).toMatchObject({
+      menuId: v.dinner,
+      wantedAt: "2026-10-05T18:00:00.000Z",
+    });
+    await v.publish();
+    const late = await read(new Date("2026-10-05T21:15:00Z"));
+    expect(late.times).toEqual([]);
+    expect(late.reopensAt).toBe("2026-10-06T10:00:00.000Z");
+  }));
+
+it("uses the pickup menu when immediate preparation crosses into the next period", () => {
+  const first = service.runs[0]!;
+  const runs = [
+    { ...first, end: 1185, offsets: [] },
+    { ...first, start: 1185, periodId: "late", menuIds: ["late-menu"] },
+  ];
+  const times = collectionTimes({ ...service, runs }, options);
+  expect(times[0]).toMatchObject({ now: true, menuId: "late-menu", wantedAt: time("23:58") });
+});
+
+it("refuses a negative interval before stepping through the day", () => {
+  expect(() =>
+    collectionTimes(
+      { ...service, runs: [] },
+      { ...options, settings: { ...settings, intervalMinutes: -1 } },
+    ),
+  ).toThrow(RangeError);
+});

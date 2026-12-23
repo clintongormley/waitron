@@ -1,0 +1,104 @@
+import type { Transaction } from "@waitron/db";
+import { collectionDay } from "./operations.js";
+import type { LastOrderService, PreparationRoute } from "@waitron/module";
+import type { ClosedRange } from "./service-day.js";
+import { lastOrdersInstant, stopInstant } from "./last-orders.js";
+import { rangeSpanInDay } from "./service-range.js";
+
+export interface CollectionTime {
+  now: boolean;
+  menuId: string;
+  wantedAt: string;
+  startsAt: string;
+  countedAt: string;
+}
+
+export interface CollectionOptions {
+  settings: { preparationMinutes: number; intervalMinutes: number; limit: number };
+  closed: readonly ClosedRange[];
+  counts: ReadonlyMap<string, number>;
+  routes: readonly PreparationRoute[];
+}
+
+export function collectionTimes(
+  service: LastOrderService,
+  options: CollectionOptions,
+): CollectionTime[] {
+  const { settings, closed, counts, routes } = options;
+  const at = Date.parse(service.clock.at);
+  const ready = at + settings.preparationMinutes * 60000;
+  if (!Number.isSafeInteger(settings.intervalMinutes) || settings.intervalMinutes < 1)
+    throw new RangeError("Invalid collection interval");
+  const step = settings.intervalMinutes * 60000;
+  const instant = (minute: number) => Date.parse(lastOrdersInstant(service, minute));
+  const closures = closed.map((range) => {
+    const { start, end } = rangeSpanInDay(range, {
+      dayCutover: service.clock.dayCutover,
+      endMinute: service.dayEnd,
+    });
+    return { start: instant(start), end: instant(Math.min(end, service.dayEnd)) };
+  });
+  const open = (when: number) => !closures.some(({ start, end }) => start <= when && when < end);
+  const openNow =
+    open(at) && service.runs.some((run) => run.start <= service.minute && service.minute < run.end);
+  const times: CollectionTime[] = [];
+  for (const run of service.runs) {
+    const menuId = run.menuIds[0];
+    if (!menuId) continue;
+    const start = instant(run.start);
+    const end = instant(run.end);
+    if (ready >= end) continue;
+    const cutoff = Math.min(
+      end,
+      ...routes.map((route) => Date.parse(stopInstant(service, run, route))),
+    );
+    const offer = (wanted: number, counted: number, now: boolean) => {
+      const starts = wanted - settings.preparationMinutes * 60000;
+      const countedAt = new Date(counted).toISOString();
+      if (starts >= cutoff || !open(wanted) || (counts.get(countedAt) ?? 0) >= settings.limit)
+        return;
+      times.push({
+        now,
+        menuId,
+        wantedAt: new Date(wanted).toISOString(),
+        startsAt: new Date(starts).toISOString(),
+        countedAt,
+      });
+    };
+    if (start <= ready && openNow) {
+      const nearest = Math.min(
+        Math.round((ready - start) / step),
+        Math.ceil((end - start) / step) - 1,
+      );
+      offer(ready, start + nearest * step, true);
+    }
+    for (let wanted = start; wanted < end; wanted += step) {
+      if (wanted > ready || (wanted === ready && !openNow)) offer(wanted, wanted, false);
+    }
+  }
+  return times;
+}
+
+export async function readCollectionTimes(
+  tx: Transaction,
+  zoneId: string,
+  at: Date,
+  options: Omit<CollectionOptions, "closed">,
+) {
+  const read = async (when: Date) => {
+    const { service, closed, endAt, menus } = await collectionDay(tx, zoneId, when);
+    const times = service ? collectionTimes(service, { ...options, closed }) : [];
+    return { times, endAt, menus };
+  };
+  const { times, endAt, menus } = await read(at);
+  let next = endAt;
+  let reopensAt: string | null = null;
+  if (!times.length) {
+    for (let i = 0; i < 7 && next && !reopensAt; i++) {
+      const later = await read(new Date(next));
+      reopensAt = later.times[0]?.wantedAt ?? null;
+      next = later.endAt;
+    }
+  }
+  return { times, menus, reopensAt };
+}

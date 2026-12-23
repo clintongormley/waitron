@@ -66,6 +66,7 @@ import {
   collectionPeriods,
   departmentDay,
   serviceRuns,
+  serviceForDay,
   placeOpenPeriod,
   resolveDepartmentService,
   servedDefault,
@@ -963,11 +964,18 @@ export async function collectionDay(tx: Transaction, zoneId: string, at: Date) {
   const menus = await zoneLiveDocuments(tx, zoneId, [], ids);
   const published = new Set(menus.map((menu) => menu.menuId));
   const closures = await zoneClosureDays(tx, [zoneId], at, prepared);
+  const closed = closures.zones.get(zoneId)?.ranges ?? [];
+  const service = serviceForDay(departmentId, at, clock, moment ?? null, day, true).lastOrders;
   return {
+    service: service && {
+      ...service,
+      runs: service.runs.filter((run) => run.menuIds.some((id) => published.has(id))),
+    },
+    endAt: closures.dayContext?.endAt,
     businessDay: moment?.businessDay ?? null,
     periods: runs.filter((run) => published.has(run.menuId)),
     menus,
-    closed: closures.zones.get(zoneId)?.ranges ?? [],
+    closed,
   };
 }
 
