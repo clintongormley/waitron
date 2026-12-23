@@ -216,37 +216,51 @@ describe("deleting a period menu", () => {
     });
   });
 
-  it("protects fixed and inherited online sales even with another till menu", async () => {
-    const v = await venue({ unpublished: ["Dinner"] });
-    const { Breakfast, Lunch, Dinner } = v.menus;
-    const { mornings, noon } = v.periods!;
-    await scoped(async (tx) => {
-      const tea = await createProduct(tx, {
-        name: "Tea",
-        categoryId: null,
-        unitId: null,
-        unitPrice: "2.00",
-      });
-      for (const menuId of [Breakfast, Lunch]) {
-        await addProductToMenu(tx, { menuId, productId: tea.id });
-        await publish(tx, menuId);
-      }
-      await updateMenuPeriod(tx, mornings, { onlineMenu: { menuId: Lunch } });
-      await updateMenuPeriod(tx, noon, { staffMenuIds: [Breakfast] });
-      const impacts = await readMenuDeletePeriods(tx, Lunch);
-      for (const id of [mornings, noon]) {
-        expect(impacts.find((period) => period.id === id)).toMatchObject({
-          requiresSellable: true,
-          choices: [{ id: Breakfast }],
+  it.each([false, true])(
+    "protects fixed and inherited online sales with collection available = %s",
+    async (enabled) => {
+      const v = await venue({ unpublished: ["Dinner"] });
+      const { Breakfast, Lunch, Dinner } = v.menus;
+      const { mornings, noon } = v.periods!;
+      await scoped(async (tx) => {
+        const tea = await createProduct(tx, {
+          name: "Tea",
+          categoryId: null,
+          unitId: null,
+          unitPrice: "2.00",
         });
-      }
-      await expect(
-        replaceDeletedPeriodMenus(tx, Lunch, { [mornings]: Dinner, [noon]: Dinner }),
-      ).rejects.toMatchObject({ code: "menu_period.delete_replacement" });
-      await updateMenuPeriod(tx, noon, { onlineMenu: { menuId: null } });
-      await replaceDeletedPeriodMenus(tx, Lunch, { [mornings]: Breakfast, [noon]: Dinner });
-    });
-  });
+        for (const menuId of [Breakfast, Lunch]) {
+          await addProductToMenu(tx, { menuId, productId: tea.id });
+          await publish(tx, menuId);
+        }
+        await updateMenuPeriod(tx, mornings, { onlineMenu: { menuId: Lunch } });
+        await updateMenuPeriod(tx, noon, { staffMenuIds: [Breakfast] });
+        if (!enabled) {
+          const impacts = await readMenuDeletePeriods(tx, Lunch);
+          for (const id of [mornings, noon]) {
+            expect(impacts.find((period) => period.id === id)).toMatchObject({
+              requiresSellable: false,
+              choices: expect.arrayContaining([expect.objectContaining({ id: Dinner })]),
+            });
+          }
+          await replaceDeletedPeriodMenus(tx, Lunch, { [mornings]: Dinner, [noon]: Dinner });
+          return;
+        }
+        const impacts = await readMenuDeletePeriods(tx, Lunch, true);
+        for (const id of [mornings, noon]) {
+          expect(impacts.find((period) => period.id === id)).toMatchObject({
+            requiresSellable: true,
+            choices: [{ id: Breakfast }],
+          });
+        }
+        await expect(
+          replaceDeletedPeriodMenus(tx, Lunch, { [mornings]: Dinner, [noon]: Dinner }, true),
+        ).rejects.toMatchObject({ code: "menu_period.delete_replacement" });
+        await updateMenuPeriod(tx, noon, { onlineMenu: { menuId: null } });
+        await replaceDeletedPeriodMenus(tx, Lunch, { [mornings]: Breakfast, [noon]: Dinner }, true);
+      });
+    },
+  );
 
   it("requires a sellable staff choice if the starting menu is still a draft", async () => {
     const v = await venue({ unpublished: ["Breakfast", "Dinner"] });
