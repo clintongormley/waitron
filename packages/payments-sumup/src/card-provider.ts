@@ -52,7 +52,7 @@ export async function sumupClientForVenue(deps: {
   db: Database;
   ring: KeyRing;
   fetch?: typeof fetch;
-}): Promise<SumUpClient> {
+}): Promise<ReturnType<typeof sumupClient>> {
   const payload = await withTransaction(deps.db, (tx) =>
     getCredential(tx, deps.ring, { purpose: CREDENTIAL_PURPOSE }),
   );

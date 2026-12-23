@@ -139,6 +139,7 @@ function findBillsRelation(
     left join unpaid_departures ud on ud.working_order_id = wo.id
     left join parties p on p.id = wo.party_id
     where (${inZones?.(sql`wo.id`) ?? sql`1`}) and (${eligible})
+      and (wo.source <> ${"customer"} or s.id is not null)
   ), bills as (
     select f.*, z.name as zone_name,
       case when f.total_cents + f.corrections > 0

@@ -6,7 +6,14 @@ import { billPayments, sales, withTransaction, workingOrders } from "@waitron/db
 import type { Transaction } from "@waitron/db";
 import { recordIncidentOnce } from "@waitron/core";
 import { codeOf } from "@waitron/server-kit";
-import { findPaymentByBillPayment } from "@waitron/payments";
+import {
+  abandonExpiredOrders,
+  checkCheckout,
+  releaseCheckout,
+  type CheckoutRelease,
+} from "./online-payment-result.js";
+import { ONLINE_PAYMENT_PROVIDER } from "@waitron/composition";
+import { payments, type PolledPaymentProvider, findPaymentByBillPayment } from "@waitron/payments";
 import { AppError, jobOrigin } from "@waitron/shared";
 import { billPaymentIsLive } from "./bill-reader-payment.js";
 import { clockUnconfirmedRefusal } from "./bill-payment-failures.js";
@@ -22,6 +29,7 @@ import "./errors.js";
 export interface BillPaymentsLoopDeps extends BillPaymentDeps {
   /** The box's till configuration; an invoice is recorded on the bill payment's node. */
   cfg: TradingContext;
+  onlineProvider?: () => Promise<PolledPaymentProvider>;
   counterReceipts?: { due: boolean };
   /** True while the start clock gate holds. */
   clockUnconfirmed?: () => boolean;
@@ -32,6 +40,7 @@ export interface BillPaymentsPass {
   failed: number;
   /** Payments this pass found pending and did not settle. */
   pending: number;
+  checkoutPending?: true;
   /** A payment this pass could not settle, left for the next. */
   errors: { billPaymentId: string; error: string }[];
 }
@@ -110,26 +119,27 @@ export async function settleFromProviderRow(
   return { settled: "received", invoice: done.invoice };
 }
 
-/**
- * One pass: a pending card payment not live in this process whose provider row is charged for its
- * actual amount is completed as the live attempt's P3 would have (the invoice included); one with no
- * provider row (unless its bill came from a copy) or with an automatic confirmed noncharge is failed;
- * any other stays pending for a manager. Each payment has its own transaction. Once `stopSignal` is aborted the pass starts
- * settling no further payment: it checks before each payment and at the start of each payment's
- * transaction, and every payment it has not started settling stays pending.
- */
+/** Staff payments pending at the start of this pass go before guest lookups. */
 export async function settlePendingBillPayments(
   deps: BillPaymentsLoopDeps,
   stopSignal?: AbortSignal,
 ): Promise<BillPaymentsPass> {
   deps.admission.require();
-  const pending = await withTransaction(deps.db, (tx) =>
-    tx
-      .select({ id: billPayments.id })
+  const pending = await withTransaction(deps.db, async (tx) => {
+    if (deps.onlineProvider && !stopSignal?.aborted && !deps.clockUnconfirmed?.()) {
+      await requireEconomicWrite(tx, deps.cfg, deps.admission);
+      await abandonExpiredOrders(tx, deps.clock.now().instant);
+    }
+    return tx
+      .select({ id: billPayments.id, source: billPayments.source })
       .from(billPayments)
       .where(eq(billPayments.state, "pending"))
-      .orderBy(billPayments.createdAt, sql`${billPayments}.rowid`),
-  );
+      .orderBy(
+        sql`${billPayments.source} = 'customer'`,
+        billPayments.createdAt,
+        sql`${billPayments}.rowid`,
+      );
+  });
   const pass: BillPaymentsPass = {
     received: 0,
     failed: 0,
@@ -138,24 +148,52 @@ export async function settlePendingBillPayments(
   };
   // While the gate holds it refuses the invoice, which is no failure to alert on: each payment
   // stays pending until it lets go. It can start holding mid-pass, when a clock set begins.
-  for (const { id } of pending) {
+  for (const { id, source } of pending) {
     if (deps.clockUnconfirmed?.() === true || stopSignal?.aborted === true) break;
     const now = deps.clock.now().instant;
     try {
-      const { settled } = await withIssuanceTransaction(
+      let release: CheckoutRelease | undefined;
+      if (source === "customer" && deps.onlineProvider) {
+        const [row] = await deps.db
+          .select()
+          .from(payments)
+          .where(
+            and(
+              eq(payments.billPaymentId, id),
+              eq(payments.provider, ONLINE_PAYMENT_PROVIDER),
+              eq(payments.state, "initiated"),
+            ),
+          );
+        if (row) {
+          release = await checkCheckout(
+            deps,
+            row,
+            deps.onlineProvider,
+            now,
+            () => stopSignal?.aborted === true,
+            stopSignal,
+          );
+          if (stopSignal?.aborted || deps.clockUnconfirmed?.()) break;
+        }
+      }
+      const result = await withIssuanceTransaction(
         deps.db,
         // The stop can arrive while this waits for the write lock.
-        (tx): Promise<SettledFromRow | { settled: "stopped" }> =>
-          stopSignal?.aborted === true
-            ? Promise.resolve({ settled: "stopped" })
-            : settleFromProviderRow(tx, deps, id, now),
+        async (tx): Promise<SettledFromRow | { settled: "stopped" }> => {
+          if (stopSignal?.aborted === true) return { settled: "stopped" };
+          if (release) await releaseCheckout(tx, release, now);
+          return settleFromProviderRow(tx, deps, id, now);
+        },
         deps.log,
       );
+      const { settled } = result;
       if (settled === "stopped") break;
+      if (settled === "left" && result.providerState === "initiated") pass.checkoutPending = true;
       if (settled !== "left") pass[settled] += 1;
       if (settled === "received" || settled === "failed") pass.pending -= 1;
     } catch (error) {
       if (clockUnconfirmedRefusal(error)) break;
+      if (source === "customer") pass.checkoutPending = true;
       pass.errors.push({ billPaymentId: id, error: String(error) });
       if (!(error instanceof IssuanceRefusal)) {
         await raiseSettleFailed(deps, id, error, now).catch((alertError: unknown) => {

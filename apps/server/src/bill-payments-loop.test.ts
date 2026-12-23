@@ -1,3 +1,7 @@
+import { reopenInPlace } from "./testing/split-after-print-fixture.js";
+import { getHeldOrder, listHeldOrders } from "./working-order-held-read.js";
+import { requireEditableOrder } from "./working-order-edit-state.js";
+import { abandonHeldOrder } from "./working-order-held-write.js";
 import { managementPayments } from "./testing/later-sale-date-fixture.js";
 import { billRefundFields } from "./testing/bill-payment-fixture.js";
 import { ordersWithUnfiledPayment } from "./till-sale.js";
@@ -21,7 +25,12 @@ import {
   type Transaction,
 } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
-import { insertCapturedPayment, insertFailedPayment, payments } from "@waitron/payments";
+import {
+  insertCapturedPayment,
+  insertFailedPayment,
+  payments,
+  recordRefund,
+} from "@waitron/payments";
 import { createPrinter } from "@waitron/printing";
 import { decimal, quoteLiteral, workingOrderId as brandWorkingOrderId } from "@waitron/shared";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
@@ -909,6 +918,23 @@ describe("bill settlement in card follow-up", () => {
     ...counts,
   });
 
+  it("schedules another check in five seconds while a guest checkout waits", async () => {
+    const job = testCardFollowUp({ settle });
+    const previous = await job.pass(ctx);
+    const { paymentId } = await customerOrder("initiated");
+    expect((await job.pass(ctx)).nextDueAt).toEqual(new Date("2026-09-27T12:00:05Z"));
+    await venue.db
+      .update(payments)
+      .set({
+        state: "captured",
+        externalRef: randomUUID(),
+        settledAt: venue.clock.now().instant.toISOString(),
+      })
+      .where(eq(payments.billPaymentId, paymentId));
+    expect(await job.pass(ctx)).toEqual(previous);
+    expect(await stateOf(paymentId)).toBe("received");
+  });
+
   it("settles only on the primary, reading the role each pass", async () => {
     const billId = await tabWith(venue, "Seafood rice");
     const id = await strandedPending(venue, billId, 2000);
@@ -1240,7 +1266,7 @@ describe("a pass while the start's time is unconfirmed", () => {
   });
 });
 
-async function customerOrder(captured: boolean, amount = 2500) {
+async function customerOrder(state: "captured" | "failed" | "initiated", amount = 2500) {
   const id = randomUUID();
   const origin = { source: "customer", deviceId: null } as const;
   const recipient = "customer@example.org";
@@ -1275,26 +1301,47 @@ async function customerOrder(captured: boolean, amount = 2500) {
       provider: "sumup",
       paymentRef: randomUUID(),
       checkoutId: randomUUID(),
-      externalRef: randomUUID(),
+      externalRef: state === "initiated" ? null : randomUUID(),
       amount,
-      ...(captured
-        ? { state: "captured" as const, settledAt: venue.clock.now().instant.toISOString() }
-        : {
-            state: "failed" as const,
-            resolutionOutcome: "failed" as const,
-            resolutionCancelledAtProvider: true,
-            resolutionProviderStatus: "EXPIRED",
-            resolvedAt: venue.clock.now().instant.toISOString(),
-          }),
+      state,
+      settledAt: state === "captured" ? venue.clock.now().instant.toISOString() : null,
+      ...(state === "failed" && {
+        resolutionOutcome: "failed" as const,
+        resolutionCancelledAtProvider: true,
+        resolutionProviderStatus: "EXPIRED",
+        resolvedAt: venue.clock.now().instant.toISOString(),
+      }),
     });
     return payment!.id;
   });
   return { id, paymentId, recipient };
 }
 
+it("keeps an unissued customer order off tills even when staff know its id", async () => {
+  const { id } = await customerOrder("captured");
+  const deps = { db: venue.db };
+  expect((await listHeldOrders(deps)).map((order) => order.id)).not.toContain(id);
+  await expect(getHeldOrder(deps, id)).rejects.toMatchObject({ code: "working_order.not_found" });
+  await expect(inTx(venue, (tx) => requireEditableOrder(tx, id, 0))).rejects.toMatchObject({
+    code: "working_order.not_open",
+  });
+
+  expect(await settle()).toMatchObject({ received: 1, errors: [] });
+  const result = await reopenInPlace(venue, id);
+  expect(result.status, JSON.stringify(result.json)).toBe(200);
+  expect((await listHeldOrders(deps)).map((order) => order.id)).toContain(id);
+  expect(await getHeldOrder(deps, id)).toMatchObject({ id });
+});
+
 it("clears the customer address when a confirmed noncharge releases the payment", async () => {
-  const { id, paymentId } = await customerOrder(false);
+  const { id, paymentId } = await customerOrder("failed");
   expect(await settle()).toMatchObject({ failed: 1, errors: [] });
+  await expect(
+    abandonHeldOrder({ db: venue.db }, venue.cfg, id, {
+      operatorId: venue.operatorId,
+      expectedEdit: null,
+    }),
+  ).rejects.toMatchObject({ code: "working_order.not_open" });
   expect(
     venue.db.all(sql`select state, receipt_email from bill_payments where id = ${paymentId}`),
   ).toEqual([{ state: "failed", receipt_email: null }]);
@@ -1302,7 +1349,7 @@ it("clears the customer address when a confirmed noncharge releases the payment"
 });
 
 it("recovers a captured customer payment once after refused issuance and queues the original email", async () => {
-  const { id, paymentId, recipient } = await customerOrder(true);
+  const { id, paymentId, recipient } = await customerOrder("captured");
   const delivery = () =>
     venue.db.all(sql`
     select s.source, d.medium, d.designation, d.recipient, b.receipt_email, m.recipient as mail_recipient
@@ -1349,7 +1396,7 @@ it("recovers a captured customer payment once after refused issuance and queues 
 });
 
 it("prints a staff copy of the customer's emailed receipt", async () => {
-  const { id } = await customerOrder(true);
+  const { id } = await customerOrder("captured");
   await settle();
   const printer = await inTx(venue, (tx) => createPrinter(tx, receiptPrinter("Counter copies")));
   const device = venue.cfg.origin.deviceId;
@@ -1377,7 +1424,7 @@ it("keeps a short customer capture visible to managers with its receipt address 
     .update(incidents)
     .set({ acknowledgedAt: venue.clock.now().instant.toISOString(), acknowledgedBy: venue.adminId })
     .where(and(eq(incidents.code, "payment.bill_settle_failed"), isNull(incidents.acknowledgedAt)));
-  const { id, paymentId, recipient } = await customerOrder(true, 2000);
+  const { id, paymentId, recipient } = await customerOrder("captured", 2000);
   await settle();
   expect(
     venue.db.all(sql`select state, receipt_email from bill_payments where id = ${paymentId}`),
@@ -1389,4 +1436,56 @@ it("keeps a short customer capture visible to managers with its receipt address 
   );
   expect(await alertsFor(paymentId)).toMatchObject([{ params: { amount: "20.00" } }]);
   expect(fiscalRecordCount(venue, id)).toBe(0);
+});
+
+it("leaves customer payment resolution to the box even after a partial refund", async () => {
+  const { paymentId } = await customerOrder("captured");
+  const manager = await managementPayments(venue, venue.clock.now().instant.toISOString(), {
+    providerId: "sumup",
+    partialRefundRelease: true,
+  });
+  const base = "/management-api/payments";
+  const [charge] = await venue.db
+    .select()
+    .from(payments)
+    .where(eq(payments.billPaymentId, paymentId));
+  await inTx(venue, (tx) =>
+    recordRefund(tx, {
+      provider: charge!.provider,
+      paymentRef: charge!.paymentRef,
+      amount: decimal("1.00"),
+      providerRefundRef: randomUUID(),
+    }),
+  );
+  const waiting = await manager(base + "/bill-payments", undefined, "GET");
+  const row = (waiting.json as unknown as { billPaymentId: string }[]).find(
+    (entry) => entry.billPaymentId === paymentId,
+  );
+  expect(row).toMatchObject({ providerState: "partially_refunded" });
+  expect.soft(row).not.toHaveProperty("partialRefund");
+  const partial = base + "/partial-refunds/" + charge!.id;
+  expect
+    .soft(
+      (
+        await manager(partial + "/retain", {
+          remaining: "24.00",
+          applied: "24.00",
+          tip: "0.00",
+        })
+      ).json.code,
+    )
+    .toBe("payment.not_stuck");
+  expect.soft((await manager(partial + "/release", {})).json.code).toBe("payment.not_stuck");
+  expect((await manager(base + "/bill-payments/" + paymentId + "/resolve", {})).json.code).toBe(
+    "bill.payment_not_stuck",
+  );
+  expect(await stateOf(paymentId)).toBe("pending");
+});
+
+it("keeps a guest still paying out of the manager's list", async () => {
+  const { paymentId } = await customerOrder("initiated");
+  const manager = await managementPayments(venue, venue.clock.now().instant.toISOString());
+  const waiting = await manager("/management-api/payments/bill-payments", undefined, "GET");
+  expect(waiting.json).toEqual(expect.any(Array));
+  expect(waiting.json).not.toContainEqual(expect.objectContaining({ billPaymentId: paymentId }));
 });

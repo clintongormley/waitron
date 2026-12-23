@@ -207,7 +207,7 @@ export async function retainedCapture(
 export async function managementPayments(
   venue: BillVenue,
   at: string,
-  provider: { partialRefundRelease?: boolean } = {},
+  provider: { providerId?: string; partialRefundRelease?: boolean } = {},
 ) {
   const ring = loadKeyRing({
     WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 7).toString("base64"),

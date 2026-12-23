@@ -8,7 +8,7 @@ import {
   decimalToCents,
   sumDecimals,
 } from "@waitron/shared";
-import type { Decimal, DeviceOrigin, NodeId } from "@waitron/shared";
+import type { Decimal, DeviceOrigin, NodeId, OrderOrigin } from "@waitron/shared";
 import type { Database, Transaction } from "@waitron/db";
 import { devices, nowIso, workingOrders } from "@waitron/db";
 import "./errors.js";
@@ -79,9 +79,17 @@ const PAYMENT_COLUMNS = {
   cardAuthCode: payments.cardAuthCode,
 };
 
+type CustomerPayment = Pick<
+  NewPayment,
+  "workingOrderId" | "nodeId" | "provider" | "paymentRef" | "amount"
+> & {
+  origin: Extract<OrderOrigin, { source: "customer" }>;
+  billPaymentId: string;
+};
+
 async function insertPayment(
   tx: Transaction,
-  params: NewPayment,
+  params: Omit<NewPayment, "origin"> & { origin: DeviceOrigin | CustomerPayment["origin"] },
   state: PaymentState,
   settledAt: string | null,
 ): Promise<void> {
@@ -624,11 +632,11 @@ export interface SettledInitiated {
   paymentRef: string;
 }
 
-/** A hosted payment minted but not yet paid. `externalRef` is required: it is the key the settling
- * webhook carries. */
+/** Device webhooks identify the checkout by externalRef. A customer payment
+ * reserves its reference before contacting the provider. */
 export async function insertInitiated(
   tx: Transaction,
-  params: NewPayment & { externalRef: string },
+  params: (NewPayment & { externalRef: string }) | CustomerPayment,
 ): Promise<void> {
   await insertPayment(tx, params, "initiated", null);
 }

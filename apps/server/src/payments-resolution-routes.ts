@@ -35,7 +35,7 @@ import {
   isAppError,
   decimalToCents,
 } from "@waitron/shared";
-import { or, and, inArray, isNull, ne, eq, sql } from "drizzle-orm";
+import { or, and, inArray, isNotNull, isNull, ne, eq, sql } from "drizzle-orm";
 import type { Hono } from "hono";
 import { ZERO, previewAllocation, MONEY } from "./bill-allocation.js";
 import { settleFromProviderRow, CHARGED } from "./bill-payments-loop.js";
@@ -83,6 +83,7 @@ export function mountPaymentsResolutionRoutes(
     .map((p) => p.providerId);
   const partialRefundEligible = (replay = false) =>
     and(
+      ne(billPayments.source, "customer"),
       inArray(payments.provider, refundReleaseProviders),
       inArray(payments.state, replay ? ["partially_refunded", "refunded"] : ["partially_refunded"]),
       isNull(payments.saleId),
@@ -272,7 +273,13 @@ export function mountPaymentsResolutionRoutes(
           .from(payments)
           .innerJoin(workingOrders, eq(workingOrders.id, payments.workingOrderId))
           .innerJoin(billPayments, eq(billPayments.id, payments.billPaymentId))
-          .where(and(eq(payments.id, paymentId), await collectionScope(tx)));
+          .where(
+            and(
+              eq(payments.id, paymentId),
+              ne(billPayments.source, "customer"),
+              await collectionScope(tx),
+            ),
+          );
         if (!row) {
           await refuseUntilRecordable(tx);
           throw new AppError("payment.not_stuck", { paymentId });
@@ -413,7 +420,7 @@ export function mountPaymentsResolutionRoutes(
   const requireStuckBillPayment = async (tx: Transaction, id: string) => {
     const [row] = await tx.select().from(billPayments).where(eq(billPayments.id, id));
     if (row === undefined) throw new AppError("bill.payment_not_found", { paymentId: id });
-    if (row.state !== "pending" || billPaymentIsLive(deps.db, id)) {
+    if (row.source === "customer" || row.state !== "pending" || billPaymentIsLive(deps.db, id)) {
       throw new AppError("bill.payment_not_stuck", { paymentId: id });
     }
     const [owned] = await tx
@@ -467,6 +474,12 @@ export function mountPaymentsResolutionRoutes(
           .where(
             and(
               or(eq(billPayments.state, "pending"), partialRefundEligible()),
+              or(
+                ne(billPayments.source, "customer"),
+                isNull(payments.state),
+                ne(payments.state, "initiated"),
+                isNotNull(payments.externalRef),
+              ),
               await collectionScope(tx),
             ),
           )

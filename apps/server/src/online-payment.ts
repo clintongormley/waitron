@@ -1,0 +1,280 @@
+import { clockUnconfirmedRefusal } from "./bill-payment-failures.js";
+import {
+  checkCheckout,
+  checkoutFailure,
+  recoverCheckout,
+  requestCheckoutCancellation,
+  releaseCheckout,
+  onlinePaymentDue,
+  saveCheckoutResult,
+} from "./online-payment-result.js";
+import { randomUUID } from "node:crypto";
+import { type BillPaymentsLoopDeps, settleFromProviderRow } from "./bill-payments-loop.js";
+import { and, eq } from "drizzle-orm";
+import { billPayments, workingOrders } from "@waitron/db";
+import { ONLINE_PAYMENT_PROVIDER } from "@waitron/composition";
+import type { PolledPaymentProvider } from "@waitron/payments";
+import { insertInitiated, payments, readPaymentsSettings } from "@waitron/payments";
+import { AppError, addDecimal, decimalToCents, isValidEmail } from "@waitron/shared";
+import {
+  checkTradingFor,
+  checkIssuable,
+  diskFullBeforePayment,
+  checkCoveringPayment,
+  findSubmission,
+  requireOpenBill,
+} from "./bill-payments.js";
+import { confirmAllocation, invalid, MONEY } from "./bill-allocation.js";
+import { fundsOf, readBillFigures, readHeld, refuseBillHoldingMoney } from "./bill-payment-rows.js";
+import { fingerprint } from "./parties.js";
+import { withIssuanceTransaction } from "@waitron/core";
+import { prepareIssueClock } from "@waitron/fiscal";
+import { pinnedAt } from "./issue-moment.js";
+import type { BillPaymentDeps } from "./bill-payment-types.js";
+import type { TradingContext } from "./trading-context.js";
+import type { Decimal } from "@waitron/shared";
+
+type OnlinePayment = {
+  workingOrderId: string;
+  submissionId: string;
+  applied: Decimal;
+  tip: Decimal;
+  receiptEmail: string;
+};
+
+export async function reserveOnlinePayment(
+  deps: BillPaymentDeps,
+  cfg: TradingContext,
+  request: OnlinePayment,
+) {
+  const prior = await findSubmission(deps.db, request.workingOrderId, request.submissionId);
+  const emailAvailable =
+    !prior.payment && !prior.refund && (await deps.invoiceEmailAvailable?.(deps.db)) === true;
+  const full = await diskFullBeforePayment(deps);
+  return withIssuanceTransaction(
+    deps.db,
+    async (tx) => {
+      const { nodeId } = cfg;
+      const { workingOrderId, submissionId, applied, tip, receiptEmail } = request;
+      const print = fingerprint({ applied, tip, receiptEmail });
+      const previous = await findSubmission(tx, workingOrderId, submissionId);
+      if (previous.payment || previous.refund) {
+        const row = previous.payment;
+        if (
+          !row ||
+          row.source !== "customer" ||
+          row.workingOrderId !== workingOrderId ||
+          row.fingerprint !== print
+        )
+          throw new AppError("submission.id_reused", { submissionId });
+        const [saved] = await tx
+          .select({ paymentRef: payments.paymentRef })
+          .from(payments)
+          .where(eq(payments.billPaymentId, row.id));
+        return { paymentRef: saved!.paymentRef, created: false };
+      }
+      const reading = deps.clock.now();
+      await checkTradingFor(tx, deps, cfg, reading);
+      const [order] = await tx
+        .select({ source: workingOrders.source })
+        .from(workingOrders)
+        .where(eq(workingOrders.id, workingOrderId));
+      if (order?.source !== "customer")
+        throw new AppError("working_order.not_found", { workingOrderId });
+      await requireOpenBill(tx, workingOrderId);
+      if (await onlinePaymentDue(tx, workingOrderId, reading.instant))
+        throw new AppError("working_order.not_open", { workingOrderId });
+      await refuseBillHoldingMoney(tx, [workingOrderId]);
+      if (!isValidEmail(receiptEmail)) throw invalid("delivery.recipient");
+      if (!emailAvailable) throw new AppError("invoice_delivery.email_unavailable", {});
+      if (!MONEY.test(applied)) throw invalid("applied");
+      if (!MONEY.test(tip)) throw invalid("tip");
+      const { held, advances } = await readHeld(tx, [workingOrderId]);
+      const figures = await readBillFigures(tx, workingOrderId, advances);
+      await checkIssuable(
+        tx,
+        deps,
+        cfg,
+        workingOrderId,
+        { payable: {}, total: figures.meal, reading },
+        {
+          diskFull: () => full || (deps.disk?.noted() ?? false),
+          ...(deps.log && { log: deps.log }),
+        },
+      );
+      confirmAllocation(
+        fundsOf(workingOrderId, figures.meal, held),
+        { kind: "contribution", amount: figures.meal, payment: { method: "card", addedTip: tip } },
+        (await readPaymentsSettings(tx)).doc,
+        { applied, tip },
+      );
+      await checkCoveringPayment(tx, workingOrderId, advances, figures);
+      await prepareIssueClock(tx, cfg, pinnedAt(deps.clock, reading));
+      const origin = { source: "customer", deviceId: null } as const;
+      const [hold] = await tx
+        .insert(billPayments)
+        .values({
+          ...origin,
+          workingOrderId,
+          submissionId,
+          fingerprint: print,
+          kind: "contribution",
+          method: "card",
+          applied: decimalToCents(applied),
+          tip: decimalToCents(tip),
+          receiptEmail,
+          state: "pending",
+        })
+        .returning({ id: billPayments.id });
+      const paymentRef = randomUUID();
+      await insertInitiated(tx, {
+        origin,
+        workingOrderId,
+        nodeId,
+        provider: ONLINE_PAYMENT_PROVIDER,
+        paymentRef,
+        amount: addDecimal(applied, tip),
+        billPaymentId: hold!.id,
+      });
+      return { paymentRef, created: true };
+    },
+    deps.log,
+  );
+}
+
+async function captureStatus(db: BillPaymentDeps["db"], id: string) {
+  const [bill] = await db
+    .select({ state: billPayments.state })
+    .from(billPayments)
+    .where(eq(billPayments.id, id));
+  return bill?.state === "received" ? ("paid" as const) : ("waiting" as const);
+}
+
+export async function startOnlinePayment(
+  deps: BillPaymentDeps,
+  cfg: TradingContext,
+  request: OnlinePayment,
+  provider: PolledPaymentProvider,
+  redirectUrl: string,
+) {
+  const deadline = performance.now() + 500;
+  const { paymentRef, created } = await reserveOnlinePayment(deps, cfg, request);
+  const waiting = { state: "waiting" } as const;
+
+  async function checkout() {
+    const key = and(
+      eq(payments.provider, ONLINE_PAYMENT_PROVIDER),
+      eq(payments.paymentRef, paymentRef),
+    );
+    const [saved] = await deps.db.select().from(payments).where(key);
+    if (saved!.state === "captured")
+      return { state: await captureStatus(deps.db, saved!.billPaymentId!) };
+    if (saved!.state === "failed") return { state: "cancelled" } as const;
+    if (saved!.state !== "initiated" || saved!.externalRef !== null || saved!.cancelRequestedAt)
+      return waiting;
+    const due = () => onlinePaymentDue(deps.db, request.workingOrderId, deps.clock.now().instant);
+    if (await due()) return waiting;
+    const input = { paymentRef, amount: addDecimal(request.applied, request.tip), currency: "EUR" };
+    const result = await (
+      created
+        ? provider.initiate({ ...input, redirectUrl })
+        : recoverCheckout(
+            provider,
+            input,
+            saved!.checkoutId,
+            () => !!redirectUrl && deps.admission.snapshot().state === "ready",
+            redirectUrl,
+          )
+    ).catch((error: unknown) => checkoutFailure(deps, saved!, error));
+    if (!result) return waiting;
+
+    const now = deps.clock.now().instant;
+    const changed = await saveCheckoutResult(deps.db, paymentRef, result, now);
+    if (!changed) return waiting;
+    if (result.state === "paid") {
+      try {
+        await withIssuanceTransaction(
+          deps.db,
+          (tx) => settleFromProviderRow(tx, { ...deps, cfg }, changed.id!, now),
+          deps.log,
+        );
+      } catch (error) {
+        if (clockUnconfirmedRefusal(error)) return waiting;
+        throw error;
+      }
+      return { state: "paid" } as const;
+    }
+    if (result.state === "pending" && result.url && !(await due()))
+      return { state: "pending", url: result.url, declined: result.declined } as const;
+    return waiting;
+  }
+
+  return answerWithin(checkout(), deadline - performance.now(), waiting);
+}
+
+async function answerWithin<T, W>(work: Promise<T>, ms: number, waiting: W) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<typeof waiting>((resolve) => {
+    timer = setTimeout(() => resolve(waiting), Math.max(0, ms));
+  });
+  try {
+    return await Promise.race([work, limit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function refreshOnlinePayment(
+  deps: BillPaymentsLoopDeps,
+  provider: PolledPaymentProvider,
+  workingOrderId: string,
+  paymentRef: string,
+  action: "back" | "return",
+) {
+  deps.admission.require();
+  const key = and(
+    eq(payments.provider, ONLINE_PAYMENT_PROVIDER),
+    eq(payments.source, "customer"),
+    eq(payments.workingOrderId, workingOrderId),
+    eq(payments.paymentRef, paymentRef),
+  );
+  const [row] = await deps.db.select().from(payments).where(key);
+  if (!row?.billPaymentId) throw new AppError("working_order.not_found", { workingOrderId });
+  if (row.state === "failed") return "cancelled";
+  if (row.state === "captured") return captureStatus(deps.db, row.billPaymentId);
+  if (row.state !== "initiated") return "waiting";
+  const now = deps.clock.now().instant;
+  if (action === "back" && !row.cancelRequestedAt) {
+    await requestCheckoutCancellation(deps.db, row.id, now);
+    row.cancelRequestedAt = now.toISOString();
+  }
+  if (deps.clockUnconfirmed?.()) return "waiting";
+  const work = refresh(row);
+  return action === "back" ? answerWithin(work, 500, "waiting" as const) : work;
+
+  async function refresh(row: typeof payments.$inferSelect) {
+    const release = await checkCheckout(
+      deps,
+      row,
+      async () => provider,
+      now,
+      () => deps.admission.snapshot().state !== "ready",
+    );
+    if (deps.clockUnconfirmed?.()) return "waiting";
+    return withIssuanceTransaction(
+      deps.db,
+      async (tx) => {
+        const at = deps.clock.now().instant;
+        if (release) await releaseCheckout(tx, release, at);
+        await settleFromProviderRow(tx, deps, row.billPaymentId!, at);
+        const [saved] = await tx.select({ state: payments.state }).from(payments).where(key);
+        return saved!.state === "captured"
+          ? "paid"
+          : saved!.state === "failed"
+            ? "cancelled"
+            : "waiting";
+      },
+      deps.log,
+    );
+  }
+}

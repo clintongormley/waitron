@@ -45,6 +45,7 @@ import {
 } from "./working-order-context.js";
 import {
   requireEditableOrder,
+  staffOpenOrder,
   type UpdateHeldOrderRequest,
   type IssueOnSave,
   readEditableOrder,
@@ -407,13 +408,12 @@ export async function abandonHeldOrder(
   return withTransaction(deps.db, async (tx) => {
     const [locked] = await tx
       .select({
-        status: workingOrders.status,
         revision: workingOrders.revision,
         partyId: workingOrders.partyId,
       })
       .from(workingOrders)
-      .where(eq(workingOrders.id, id));
-    if (locked === undefined || locked.status !== "open") {
+      .where(and(eq(workingOrders.id, id), staffOpenOrder(tx)));
+    if (locked === undefined) {
       throw new AppError("working_order.not_open", { workingOrderId: id });
     }
     await refuseReopenedBills(tx, [id]);

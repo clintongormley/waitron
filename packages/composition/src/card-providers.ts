@@ -13,3 +13,5 @@ export const CARD_PROVIDERS: readonly CardProviderContribution[] = [
   SUMUP_CARD_PROVIDER,
   STRIPE_CARD_PROVIDER,
 ];
+
+export const ONLINE_PAYMENT_PROVIDER = SUMUP_CARD_PROVIDER.providerId;

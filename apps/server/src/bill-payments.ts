@@ -503,7 +503,7 @@ async function saveCounterBasket(
 export async function checkTradingFor(
   tx: Transaction,
   deps: Pick<BillPaymentDeps, "admission" | "backend">,
-  cfg: DeviceRequestConfig,
+  cfg: TradingContext,
   reading: TrustedReading,
 ): Promise<void> {
   deps.admission.require();
@@ -534,7 +534,7 @@ export async function checkBillPayable(
 export async function checkIssuable(
   tx: Transaction,
   deps: Pick<BillPaymentDeps, "backend">,
-  cfg: DeviceRequestConfig,
+  cfg: TradingContext,
   workingOrderId: string,
   bill: { payable: { invoiced?: true }; total: Decimal; reading: TrustedReading },
   refusals: { diskFull: () => boolean; log?: Logger },

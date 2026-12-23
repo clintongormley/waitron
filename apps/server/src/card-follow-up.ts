@@ -93,10 +93,10 @@ export function cardFollowUpJob(
 
       if (!signal.aborted && getRole() === "primary") {
         try {
-          const { errors, pending, ...counts } = await steps.settle(signal);
+          const { errors, pending, checkoutPending, ...counts } = await steps.settle(signal);
           if (counts.received + counts.failed > 0) log("info", "bill_payment.settled", counts);
           for (const failure of errors) log("warn", "bill_payment.settle_failed", failure);
-          if (pending > 0) due(new Date(now.getTime() + CEILING_MS));
+          if (pending > 0) due(new Date(now.getTime() + (checkoutPending ? FLOOR_MS : CEILING_MS)));
         } catch (error) {
           failures.push(error);
           log("warn", "bill_payment.settle_failed", { error: String(error) });

@@ -6,6 +6,7 @@ import {
   type Transaction,
   workingOrders,
   billPayments,
+  sales,
   refunds,
   tenders,
   products,
@@ -25,7 +26,7 @@ import {
   thousandthsToDecimal,
   centsToDecimal,
 } from "@waitron/shared";
-import { eq, and, exists, inArray, or, sql } from "drizzle-orm";
+import { eq, ne, and, exists, inArray, or, sql } from "drizzle-orm";
 import type { OrderEditAuthority } from "./bill-editing.js";
 import type {
   CustomItemConfirmation,
@@ -207,6 +208,18 @@ export type RequestedLine = Exclude<
   Parameters<typeof priceOrderLines>[3][number],
   CustomOrderLine | StoredCustomRise
 >;
+// Reopening a paid bill preserves the original customer source.
+export function staffOpenOrder(tx: Transaction) {
+  return and(
+    eq(workingOrders.status, "open"),
+    or(
+      ne(workingOrders.source, "customer"),
+      exists(
+        tx.select({ id: sales.id }).from(sales).where(eq(sales.workingOrderId, workingOrders.id)),
+      ),
+    ),
+  )!;
+}
 /**
  * An OPEN order, else `working_order.not_open`, whose revision is `revision`, else
  * `working_order.out_of_date`.
@@ -218,15 +231,14 @@ export async function requireEditableOrder(
 ): Promise<{ label: string | null; partyId: string | null; billName: string | null }> {
   const [order] = await tx
     .select({
-      status: workingOrders.status,
       revision: workingOrders.revision,
       label: workingOrders.label,
       billName: workingOrders.billName,
       partyId: workingOrders.partyId,
     })
     .from(workingOrders)
-    .where(eq(workingOrders.id, orderId));
-  if (order === undefined || order.status !== "open") {
+    .where(and(eq(workingOrders.id, orderId), staffOpenOrder(tx)));
+  if (order === undefined) {
     throw new AppError("working_order.not_open", { workingOrderId: orderId });
   }
   if (revision !== order.revision) {
