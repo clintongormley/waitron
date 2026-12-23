@@ -329,7 +329,7 @@ describe.each([
     await expect.poll(() => download.mock.calls).toEqual([["guest@site.test", "second-page"]]);
   });
 
-  it.each(["preparing", "failed", "too_many"] as const)(
+  it.each(["preparing", "failed"] as const)(
     "explains %s and lets staff search again",
     async (state) => {
       const { el, find } = await mount(async () => THREE);

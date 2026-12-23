@@ -219,8 +219,7 @@ El plazo de un mes para responder y las demás obligaciones del local están en
 
 Cuando un cliente te pida una copia de sus datos, abre **Pedidos** como administrador y pulsa
 **Buscar un cliente**. Escribe parte de su nombre, NIF, número de documento o correo electrónico
-y pulsa **Buscar**. Usa al menos tres caracteres sin contar los espacios. Si hay más de 50
-resultados para un fragmento, solo verás el aviso. Con el correo completo, pulsa
+y pulsa **Buscar**. Usa al menos tres caracteres sin contar los espacios. Pulsa
 **Mostrar más resultados** para ver los siguientes 50 resultados.
 
 Dos personas pueden compartir un correo electrónico. Contrasta cada resultado con la solicitud.

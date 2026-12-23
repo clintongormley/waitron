@@ -117,7 +117,6 @@ export function mountInvoiceCustomerDataApi(
         if (state !== "ready") return { state };
         const { timeZone } = await resolveVenueClock(tx, deps.tradingContext.nodeId);
         const matches = await customerPage(tx, input, page);
-        if (!matches) return { state: "too_many" };
         const { customers: groups, nextPage } = matches;
         return {
           nextPage,

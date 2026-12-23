@@ -213,8 +213,7 @@ Per al termini d’un mes per respondre i les altres obligacions del local, cons
 
 Quan un client et demani una còpia de les seves dades, obre **Comandes** com a administrador i prem
 **Cerca un client**. Escriu part del nom, el NIF, el número de document o el correu electrònic
-i prem **Cerca**. Fes servir almenys tres caràcters sense comptar els espais. Si hi ha més de 50
-resultats per a un fragment, només veuràs l’avís. Amb el correu complet, prem
+i prem **Cerca**. Fes servir almenys tres caràcters sense comptar els espais. Prem
 **Mostra més resultats** per veure els 50 resultats següents.
 
 Dues persones poden compartir una adreça electrònica. Contrasta cada resultat amb la sol·licitud.

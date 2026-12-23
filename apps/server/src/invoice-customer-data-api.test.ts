@@ -872,14 +872,22 @@ it("keeps a resend apart from the named customer and counts recipients, not atte
     .soft(((await (await lookup("copies")).json()) as { customers: unknown[] }).customers)
     .toHaveLength(50);
   await add(54, "copy51@copies.test");
-  expect(await (await lookup("copies")).json()).toEqual({ state: "too_many" });
+  const copies = (await (await lookup("copies")).json()) as {
+    customers: unknown[];
+    nextPage: number;
+  };
+  expect(copies.customers).toHaveLength(50);
+  expect(copies.nextPage).toBeGreaterThan(0);
+  expect(await (await lookup({ text: "copies", page: copies.nextPage })).json()).toMatchObject({
+    customers: [{ email: "copy1@copies.test" }],
+  });
   await add(55, "jordi@example.test");
   for (let i = 1; i <= 49; i++) await add(55 + i, i + "jordi@example.test");
   const named = (await (await lookup("jordi@example.test")).json()) as { customers: unknown[] };
   expect(named.customers).toHaveLength(50);
 });
 
-it("pages a whole address across receipt downloads while refusing a broad fragment", async () => {
+it("pages a whole address across receipt downloads and pages partial addresses separately", async () => {
   const db = suite.db;
   const [template] = await db.select().from(sales).where(eq(sales.id, fixture.sales.s1));
   const text = "regular@site.test";
@@ -900,7 +908,13 @@ it("pages a whole address across receipt downloads while refusing a broad fragme
       status: "failed",
     });
   }
-  expect(await (await lookup("regular@site")).json()).toEqual({ state: "too_many" });
+  const partial = (await (await lookup("regular@site")).json()) as { nextPage: number };
+  expect(partial.nextPage).toBeGreaterThan(0);
+  expect(
+    await (await lookup({ text: "regular@site", page: partial.nextPage })).json(),
+  ).toMatchObject({
+    customers: [{ email: text }, { email: "other" + text }],
+  });
   const first = (await (await lookup(text.toUpperCase())).json()) as {
     customers: { email: string; groupId: string }[];
     nextPage: number;
