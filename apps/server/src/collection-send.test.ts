@@ -1,0 +1,519 @@
+import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import {
+  collectionSchedule,
+  saveSettings,
+  serviceCommands,
+  withTransaction,
+  workingOrders,
+} from "@waitron/db";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { menuItems, writeContentLanguages } from "@waitron/menu";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { payments, type PolledPaymentProvider } from "@waitron/payments";
+import { AppError, decimal } from "@waitron/shared";
+import { COLLECTION_SETTINGS, readCollectionTimes } from "@waitron/venue-service";
+import { verifyOrderKey } from "./collection-key.js";
+import { checkCollection, placeCollectionOrder } from "./collection-send.js";
+import { refreshOnlinePayment, startOnlinePayment } from "./online-payment.js";
+import { readOrderDetail } from "./orders-detail.js";
+import { abandonExpiredOrders } from "./online-payment-result.js";
+import { runServiceCommand } from "./parties.js";
+import { at, collectionLunch } from "./testing/collection-lunch.js";
+import { publishWorkingMenu } from "./testing/publish-menu.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
+
+const suite = useVenueDb({
+  migrations: migrationOptionsFor(manifestSets(), null),
+  timeoutMs: 60_000,
+});
+const ring = { current: { version: 1, key: Buffer.alloc(32, 7) } };
+const checkoutId = randomUUID();
+const one = at("13:00").toISOString();
+const quarterTo = at("12:45").toISOString();
+const change = (what: string, now: string | null = null) => ({ key: null, what, now });
+const changed = (...differences: ReturnType<typeof change>[]) => ({
+  status: 409,
+  error: { code: "order.changed", params: { differences } },
+});
+
+type Deps = Parameters<typeof placeCollectionOrder>[0];
+let lunch: Awaited<ReturnType<typeof collectionLunch>>;
+let deps: Deps;
+let menuVersionId: string;
+let revision: number;
+
+beforeEach(async () => {
+  vi.setSystemTime(at("12:30"));
+  lunch = await collectionLunch(suite.db);
+  revision = 0;
+  await settings({});
+  const pricing = await withTransaction(suite.db, (tx) => lunch.read(tx, lunch.wantedAt));
+  menuVersionId = pricing!.offers.menus[0]!.versionId;
+  deps = {
+    db: suite.db,
+    cfg: lunch.venue.cfg,
+    ring,
+    serving: () => true,
+    now: () => new Date(),
+  };
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+const settings = (doc: { enabled?: boolean; intervalMinutes?: number }) =>
+  withTransaction(suite.db, (tx) =>
+    saveSettings(tx, COLLECTION_SETTINGS, {
+      personId: null,
+      expectedRevision: revision++,
+      doc: {
+        enabled: true,
+        zoneId: lunch.zoneId,
+        preparationMinutes: 11,
+        intervalMinutes: 15,
+        limit: 1,
+        ...doc,
+      },
+    }),
+  );
+
+function order(wanted: string | null = null, collection: Record<string, unknown> = {}) {
+  return {
+    submissionId: randomUUID() as string,
+    menuVersionId,
+    expectedTotal: "25.00",
+    dishes: [
+      {
+        key: "steak",
+        kind: "dish",
+        quantity: 1,
+        menuItemId: lunch.venue.offerFor("Steak"),
+        variantId: null,
+        options: [],
+        extras: [],
+      },
+    ],
+    collection: {
+      at: wanted,
+      name: "Sam",
+      email: "sam@example.org",
+      language: "en",
+      ...collection,
+    },
+  };
+}
+
+const send = (body: unknown, other: Partial<Deps> = {}) =>
+  placeCollectionOrder({ ...deps, ...other }, body);
+
+async function placed(body: unknown) {
+  const reply = await send(body);
+  if ("error" in reply) throw new Error(JSON.stringify(reply));
+  return reply;
+}
+
+const saved = async () => ({
+  orders: await suite.db.select().from(workingOrders),
+  times: await suite.db.select().from(collectionSchedule),
+  commands: await suite.db.select().from(serviceCommands),
+});
+const nothing = { orders: [], times: [], commands: [] };
+const sweep = () => withTransaction(suite.db, (tx) => abandonExpiredOrders(tx, new Date()));
+
+function payment(workingOrderId: string, initiate: PolledPaymentProvider["initiate"]) {
+  const { cfg, backend, clock } = lunch.venue;
+  const provider: PolledPaymentProvider = {
+    provider: "sumup",
+    initiate,
+    lookup: async () => ({ state: "pending", checkoutId, declined: false }),
+    cancel: async () => "cancelled",
+  };
+  const payDeps = {
+    db: suite.db,
+    backend,
+    clock,
+    admission: testTradingAdmission(),
+    invoiceEmailAvailable: async () => true,
+  };
+  const request = {
+    workingOrderId,
+    submissionId: randomUUID(),
+    applied: decimal("25"),
+    tip: decimal("0"),
+    receiptEmail: "sam@example.org",
+  };
+  return {
+    start: () => startOnlinePayment(payDeps, cfg, request, provider, "https://example.org"),
+    back: async () => {
+      const [row] = await suite.db.select().from(payments);
+      return refreshOnlinePayment(
+        { ...payDeps, cfg },
+        provider,
+        workingOrderId,
+        row!.paymentRef,
+        "back",
+      );
+    },
+  };
+}
+
+it("saves the order for the time asked and answers with its key", async () => {
+  const body = order("2026-10-05T11:00:00Z", { name: "  Sam ", email: " sam@example.org " });
+  const { workingOrderId, orderKey } = await placed(body);
+  expect(
+    await withTransaction(suite.db, (tx) => verifyOrderKey(tx, ring, orderKey, Date.now())),
+  ).toMatchObject({ workingOrderId, receiptEmail: "sam@example.org" });
+  expect(await saved()).toMatchObject({
+    orders: [{ id: workingOrderId, source: "customer", dining: "takeaway" }],
+    times: [
+      {
+        orderId: workingOrderId,
+        wantedAt: one,
+        name: "Sam",
+        email: "sam@example.org",
+        language: "en",
+      },
+    ],
+    commands: [
+      {
+        scopeKind: "guest",
+        submissionId: body.submissionId,
+        kind: "guest.collection",
+        result: { value: { workingOrderId } },
+      },
+    ],
+  });
+  const detail = await withTransaction(suite.db, (tx) =>
+    readOrderDetail(tx, workingOrderId, "all", false),
+  );
+  expect(detail).toMatchObject({ lines: [{ online: true, creditedTo: null }] });
+});
+
+it.each([
+  ["Now is sent first", "12:30", null, quarterTo, at("12:41").toISOString()],
+  ["a listed time is sent first", "12:30", quarterTo, null, quarterTo],
+  ["the time is the one Now gives", "12:34", quarterTo, quarterTo, quarterTo],
+])("gives the last place to one of two buyers when %s", async (_, now, first, second, wantedAt) => {
+  vi.setSystemTime(at(now));
+  const [winner, loser] = await Promise.all([send(order(first)), send(order(second))]);
+  expect(winner).toHaveProperty("orderKey");
+  expect(loser).toMatchObject(changed(change("time_full")));
+  const { orders, times, commands } = await saved();
+  expect([orders.length, times.length, commands.length]).toEqual([1, 1, 1]);
+  expect(times[0]).toMatchObject({ wantedAt, countedAt: quarterTo });
+});
+
+it("answers a repeat with the same key after the place fills, the invoice limit drops, Now moves on and collection stops", async () => {
+  const body = order();
+  const reply = await placed(body);
+  expect(await send(order())).toMatchObject(changed(change("time_full")));
+  expect(await send(body)).toEqual(reply);
+  expect(
+    await send(body, { cfg: { ...deps.cfg, simplifiedInvoiceLimit: decimal("20.00") } }),
+  ).toEqual(reply);
+  vi.setSystemTime(at("14:58"));
+  expect(await send(order())).toMatchObject({ status: 409 });
+  expect(await send(body)).toEqual(reply);
+  await settings({ enabled: false });
+  expect(await send(body)).toEqual(reply);
+  expect((await saved()).orders).toHaveLength(1);
+});
+
+it("answers a repeat with the same key after payment", async () => {
+  const body = order();
+  const reply = await placed(body);
+  const { start } = payment(reply.workingOrderId, async () => ({
+    state: "paid",
+    checkoutId,
+    externalRef: randomUUID(),
+  }));
+  expect(await start()).toEqual({ state: "paid" });
+  expect(await send(body)).toEqual(reply);
+  expect((await saved()).orders).toHaveLength(1);
+});
+
+it("answers a repeat with the same key after expiry, taking no new place", async () => {
+  const body = order(one);
+  const reply = await placed(body);
+  vi.setSystemTime(at("12:40"));
+  await sweep();
+  expect(await send(body)).toEqual(reply);
+  expect((await saved()).orders).toMatchObject([{ status: "abandoned" }]);
+  await placed(order(one));
+});
+
+it("refuses a repeat whose name, email, language, dish or time changed, or another command's id", async () => {
+  const body = order();
+  await placed(body);
+  const { collection } = body;
+  const reused = {
+    status: 409,
+    error: { code: "submission.id_reused", params: { submissionId: body.submissionId } },
+  };
+  for (const other of [
+    { collection: { ...collection, name: "Ann" } },
+    { collection: { ...collection, email: "ann@example.org" } },
+    { collection: { ...collection, language: "es" } },
+    { collection: { ...collection, at: one } },
+    { dishes: [{ ...body.dishes[0]!, quantity: 2 }] },
+  ])
+    expect(await send({ ...body, ...other }), JSON.stringify(other)).toEqual(reused);
+  expect((await saved()).orders).toHaveLength(1);
+
+  const table = order(one);
+  await withTransaction(suite.db, (tx) =>
+    runServiceCommand(
+      tx,
+      { kind: "guest" },
+      table.submissionId,
+      "guest.table",
+      table,
+      async () => null,
+    ),
+  );
+  expect(await send(table)).toMatchObject({ error: { code: "submission.id_reused" } });
+});
+
+it("reports a false total and saves nothing", async () => {
+  const body = { ...order(), expectedTotal: "20.00" };
+  expect(await send(body)).toEqual({
+    status: 409,
+    error: {
+      code: "order.changed",
+      params: {
+        total: "25.00",
+        lines: [{ key: "steak", price: "25.00" }],
+        differences: [change("price", "25.00")],
+        warnings: [],
+      },
+    },
+  });
+  expect(await saved()).toEqual(nothing);
+  expect(await send({ ...body, expectedTotal: "25.00" })).toHaveProperty("orderKey");
+});
+
+it("refuses a basket that costs nothing, unless a dish in it is refused", async () => {
+  const { menuId, venue } = lunch;
+  await withTransaction(suite.db, async (tx) => {
+    const steak = eq(menuItems.id, venue.offerFor("Steak"));
+    await tx.update(menuItems).set({ grossPrice: 0 }).where(steak);
+    menuVersionId = await publishWorkingMenu(tx, menuId);
+  });
+  const free = { ...order(), expectedTotal: "0.00" };
+  const refusal = { status: 400, error: { code: "request.invalid", params: { field: "dishes" } } };
+  expect(await checkCollection(deps, free)).toEqual(refusal);
+  expect(await send(free)).toEqual(refusal);
+  expect(await send({ ...free, expectedTotal: "25.00" })).toEqual(refusal);
+  const gone = { ...free, dishes: [{ ...free.dishes[0]!, menuItemId: randomUUID() }] };
+  const differences = [{ key: "steak", what: "not_on_menu", now: null }];
+  expect(await checkCollection(deps, gone)).toMatchObject({ total: "0.00", differences });
+  expect(await send(gone)).toMatchObject({ status: 409, error: { params: { differences } } });
+  expect(await saved()).toEqual(nothing);
+});
+
+it("frees the place for another guest at ten minutes when payment never started", async () => {
+  await placed(order(one));
+  vi.setSystemTime(at("12:40").getTime() - 1);
+  await sweep();
+  expect(await send(order(one))).toMatchObject(changed(change("time_full")));
+  vi.setSystemTime(at("12:40"));
+  await sweep();
+  await placed(order(one));
+});
+
+it("keeps the place past ten minutes until the unresolved checkout is confirmed cancelled", async () => {
+  const { workingOrderId } = await placed(order(one));
+  const { start, back } = payment(workingOrderId, async () => ({
+    state: "pending",
+    checkoutId,
+    url: "https://pay.example.org",
+    declined: false,
+  }));
+  expect(await start()).toMatchObject({ state: "pending" });
+  vi.setSystemTime(at("12:41"));
+  await sweep();
+  expect(await send(order(one))).toMatchObject(changed(change("time_full")));
+  expect(await back()).toBe("cancelled");
+  await sweep();
+  await placed(order(one));
+});
+
+it("makes one order, reservation and checkout from two sends and two payment starts", async () => {
+  const body = order();
+  const [first, second] = await Promise.all([placed(body), placed(body)]);
+  expect(second).toEqual(first);
+  const initiate = vi.fn<PolledPaymentProvider["initiate"]>(async () => ({
+    state: "pending",
+    checkoutId,
+    url: "https://pay.example.org",
+    declined: false,
+  }));
+  const { start } = payment(first.workingOrderId, initiate);
+  await start();
+  await start();
+  expect(initiate).toHaveBeenCalledTimes(1);
+  expect(await suite.db.select().from(payments)).toHaveLength(1);
+  const { orders, times, commands } = await saved();
+  expect([orders.length, times.length, commands.length]).toEqual([1, 1, 1]);
+});
+
+async function whileLocked(change: () => void, ...sent: Parameters<typeof send>) {
+  let release!: () => void;
+  let held!: () => void;
+  const holding = new Promise<void>((resolve) => (held = resolve));
+  const blocker = withTransaction(suite.db, () => {
+    held();
+    return new Promise<void>((resolve) => (release = resolve));
+  });
+  await holding;
+  const reply = send(...sent);
+  change();
+  release();
+  await blocker;
+  return reply;
+}
+
+it("refuses a send that was waiting for the lock when the box stopped serving", async () => {
+  let serving = true;
+  const stop = () => (serving = false);
+  expect(await whileLocked(stop, order(), { serving: () => serving })).toEqual({
+    status: 503,
+    error: { code: "venue.unavailable", params: {} },
+  });
+  expect(await saved()).toEqual(nothing);
+});
+
+it("refuses a time that became too soon while the send waited for the lock", async () => {
+  vi.setSystemTime(at("12:33"));
+  const body = order(quarterTo);
+  expect(await checkCollection(deps, body)).toMatchObject({ differences: [] });
+  const later = () => vi.setSystemTime(at("12:35"));
+  expect(await whileLocked(later, body)).toMatchObject(changed(change("time_closed")));
+  expect(await saved()).toEqual(nothing);
+});
+
+it("throws an error it has no answer for", async () => {
+  const error = new AppError("cloud.unavailable", {});
+  const serving = () => {
+    throw error;
+  };
+  await expect(send(order(), { serving })).rejects.toBe(error);
+});
+
+it("accepts Now a minute after the guest read the times", async () => {
+  const body = order();
+  expect(await checkCollection(deps, body)).toMatchObject({ differences: [] });
+  vi.setSystemTime(at("12:31"));
+  await placed(body);
+  expect((await saved()).times).toMatchObject([{ wantedAt: at("12:42").toISOString() }]);
+});
+
+it("names the field of a request that is not in the agreed shape or is over the invoice limit", async () => {
+  const body = order();
+  const { collection, ...rest } = body;
+  const guest = (values: Record<string, unknown>) => ({
+    ...body,
+    collection: { ...collection, ...values },
+  });
+  for (const [bad, field] of [
+    [{ ...body, submissionId: "5B0E6C1E-6D0A-4F6E-9F0C-2F4A5B8F3C11" }, "submissionId"],
+    [{ ...body, submissionId: undefined }, "submissionId"],
+    [guest({ name: "𠮷".repeat(81) }), "name"],
+    [guest({ name: "  " }), "name"],
+    [guest({ name: undefined }), "name"],
+    [guest({ email: "sam" }), "email"],
+    [guest({ email: undefined }), "email"],
+    [guest({ email: `${"a".repeat(309)}@example.org` }), "email"],
+    [guest({ language: "" }), "language"],
+    [guest({ language: "e" }), "language"],
+    [guest({ language: "a".repeat(36) }), "language"],
+    [guest({ language: "en_GB" }), "language"],
+    [guest({ language: undefined }), "language"],
+    [guest({ at: "soon" }), "at"],
+    [guest({ at: "2026-10-05T13:00:00" }), "at"],
+    [guest({ at: "1Z" }), "at"],
+    [guest({ at: "2026-02-30T11:00:00Z" }), "at"],
+    [guest({ at: "Mon, 5 Oct 2026 11:00:00 Z" }), "at"],
+    [guest({ at: undefined }), "at"],
+    [guest({ phone: "600000000" }), "phone"],
+    [rest, "collection"],
+    [{ ...body, table: {} }, "table"],
+    [{ ...body, dishes: [] }, "dishes"],
+    [{ ...body, dishes: [{ ...body.dishes[0], options: "none" }] }, "optionSelections"],
+    [{ ...body, dishes: [{ ...body.dishes[0], extras: "x" }] }, "extraSelections"],
+    [null, "body"],
+  ] as const)
+    expect(await send(bad), field).toEqual({
+      status: 400,
+      error: { code: "request.invalid", params: { field } },
+    });
+  const cfg = { ...deps.cfg, simplifiedInvoiceLimit: decimal("20.00") };
+  const overLimit = {
+    status: 400,
+    error: { code: "request.invalid", params: { field: "dishes" } },
+  };
+  expect(await send(body, { cfg })).toEqual(overLimit);
+  expect(await checkCollection({ ...deps, cfg }, body)).toEqual(overLimit);
+  expect(await saved()).toEqual(nothing);
+  await placed(
+    guest({
+      name: ` ${"𠮷".repeat(80)} `,
+      email: `${"a".repeat(308)}@example.org`,
+      language: "a".repeat(35),
+    }),
+  );
+});
+
+it("says collection is off or closed, but calls a fully booked day full", async () => {
+  await settings({ enabled: false });
+  const refusal = (state: string, opensAt: string | null) => ({
+    status: 409,
+    error: { code: "ordering.not_open", params: { state, opensAt } },
+  });
+  const both = async (body = order()) => [await checkCollection(deps, body), await send(body)];
+  expect(await both()).toEqual([refusal("off", null), refusal("off", null)]);
+  await settings({ intervalMinutes: 180 });
+  await placed(order());
+  expect(await both()).toMatchObject([
+    { differences: [change("time_full")] },
+    changed(change("time_full")),
+  ]);
+  const opensAt = "2026-10-06T10:00:00.000Z";
+  const shown = await withTransaction(suite.db, (tx) =>
+    readCollectionTimes(tx, new Date(), { live: true }),
+  );
+  expect(shown).toMatchObject({ times: [], full: [{ now: true }], reopensAt: opensAt });
+  vi.setSystemTime(at("15:30"));
+  const tomorrow = refusal("closed", opensAt);
+  expect(await both()).toEqual([tomorrow, tomorrow]);
+});
+
+it("checks a basket without a name, email or id, and saves nothing", async () => {
+  const body = order(null, { name: undefined, email: undefined });
+  expect(await checkCollection(deps, { ...body, submissionId: undefined })).toEqual({
+    total: "25.00",
+    lines: [{ key: "steak", price: "25.00" }],
+    differences: [],
+    warnings: [],
+  });
+  expect(await saved()).toEqual(nothing);
+});
+
+it("saves the guest's language for the receipt when the venue offers it", async () => {
+  await withTransaction(suite.db, (tx) =>
+    writeContentLanguages(tx, { defaultLanguage: "es", languages: ["es", "ca", "en"] }),
+  );
+  const receiptLocale = async (time: string, language: string) => {
+    const { workingOrderId } = await placed(order(at(time).toISOString(), { language }));
+    const [row] = await suite.db
+      .select({ locale: workingOrders.receiptLocale })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, workingOrderId));
+    return row!.locale;
+  };
+  expect(await receiptLocale("13:00", "ca")).toBe("ca-ES");
+  expect(await receiptLocale("13:15", "es")).toBe("es-ES");
+  expect(await receiptLocale("13:30", "en")).toBeNull();
+});

@@ -87,6 +87,24 @@ export type RoutingOnce = (() => Promise<MakerResolver>) & {
   ) => ReturnType<typeof VENUE_SERVICE.resolveDepartmentService>;
 };
 
+type ReadOnce = <A extends unknown[], T>(
+  read: (...args: A) => Promise<T>,
+  ...args: A
+) => Promise<T>;
+export type PricingRouting = RoutingOnce & { lastOrdersAt?: Date; once?: ReadOnce };
+
+/**
+ * Runs each reader once and repeats its answer, whatever the later arguments: for pricing several
+ * baskets of one zone, at one time, in a transaction that writes nothing between them.
+ */
+export function readOnce(): ReadOnce {
+  const answers = new Map<unknown, Promise<unknown>>();
+  return (read, ...args) => {
+    if (!answers.has(read)) answers.set(read, read(...args));
+    return answers.get(read) as ReturnType<typeof read>;
+  };
+}
+
 export function routingOnce(tx: Transaction, at: Date): RoutingOnce {
   let opened: Promise<MakerResolver> | undefined;
   const services = new Map<string, ReturnType<typeof VENUE_SERVICE.resolveDepartmentService>>();

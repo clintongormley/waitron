@@ -1,10 +1,13 @@
 import { priceStoredOrderForIssuance } from "./stored-order-lines.js";
 import { collectionPricing, collectionRouting } from "./collection-pricing.js";
-import { guestBasket, quoteGuestBasket, refused } from "./guest-order.js";
+import { quoteGuestBasket, refused, type guestBasket } from "./guest-order.js";
 import { saveCollection, type CollectionGuest } from "@waitron/orders-sales/collection.js";
 import type { Transaction } from "@waitron/db";
+import { matchLanguage } from "@waitron/shared";
+import type { readCollectionTimes } from "@waitron/venue-service";
 import type { CollectionPricing } from "./collection-pricing.js";
 import type { TradingContext } from "./trading-context.js";
+import { readOfferedReceiptLanguages } from "./venue-locale.js";
 import { createOpenOrder, type ParkOrderRequest } from "./working-order-open.js";
 
 export async function createCollectionOrder(
@@ -16,13 +19,19 @@ export async function createCollectionOrder(
   pricing: CollectionPricing & { countedAt: string },
   collection: CollectionGuest,
 ) {
+  const receiptLocale = matchLanguage([collection.language], await readOfferedReceiptLanguages(tx));
   const { orderNumber, billNumber } = await createOpenOrder(
     tx,
     { ...cfg, origin: { source: "customer", deviceId: null } },
     orderId,
     lines,
     null,
-    { zoneId, keepDining: "takeaway", collection: pricing },
+    {
+      zoneId,
+      keepDining: "takeaway",
+      collection: pricing,
+      receiptLocale,
+    },
   );
   await saveCollection(tx, orderId, pricing, collection);
   return {
@@ -36,12 +45,15 @@ export async function createCollectionOrder(
 export async function checkCollectionOrder(
   tx: Transaction,
   cfg: TradingContext,
-  input: Parameters<typeof collectionPricing>[2] & { zoneId: string; basket: unknown },
+  input: Parameters<typeof collectionPricing>[2] & {
+    zoneId: string;
+    basket: ReturnType<typeof guestBasket>;
+    problem?: "time_full" | "time_closed" | null;
+  },
   at: Date,
   send?: { orderId: string; guest: CollectionGuest; countedAt: string },
 ) {
-  const basket = guestBasket(input.basket);
-  const { zoneId } = input;
+  const { zoneId, basket, problem } = input;
   const pricing = await collectionPricing(tx, zoneId, input, at);
   if (!pricing || !pricing.offers.defaultMenuId)
     return { quote: refused("time_closed"), order: null };
@@ -55,6 +67,10 @@ export async function checkCollectionOrder(
     collectionRouting(tx, pricing),
     true,
   );
+  if (problem) {
+    const differences = [{ key: null, what: problem, now: null }, ...quote.differences];
+    return { quote: { ...quote, differences }, order: null };
+  }
   const order =
     send && !quote.differences.length
       ? await createCollectionOrder(
@@ -68,4 +84,40 @@ export async function checkCollectionOrder(
         )
       : null;
   return { quote, order };
+}
+
+/**
+ * Checks, and with `send` places, a basket for the time the guest chose; `wantedAt` null is Now.
+ * `day` must have been read at `at`, which Now is worked out from.
+ */
+export async function checkCollectionAt(
+  tx: Transaction,
+  cfg: TradingContext,
+  day: Awaited<ReturnType<typeof readCollectionTimes>>,
+  input: { wantedAt: string | null; basket: ReturnType<typeof guestBasket> },
+  at: Date,
+  send?: { orderId: string; guest: CollectionGuest },
+) {
+  const { zoneId, preparationMinutes, times, full, menus } = day;
+  const chosen = ({ now, wantedAt }: (typeof times)[number]) =>
+    input.wantedAt === null ? now : wantedAt === input.wantedAt;
+  const offered = times.find(chosen);
+  const taken = full.find(chosen);
+  const menuId = menus.find(({ versionId }) => versionId === input.basket.menuVersionId)?.menuId;
+  const time = offered ?? taken ?? times.find((left) => left.menuId === menuId);
+  if (!zoneId || !time) return { quote: refused("time_closed"), order: null };
+  return checkCollectionOrder(
+    tx,
+    cfg,
+    {
+      zoneId,
+      preparationMinutes,
+      now: time.now,
+      wantedAt: new Date(time.wantedAt),
+      basket: input.basket,
+      problem: offered ? null : taken ? "time_full" : "time_closed",
+    },
+    at,
+    send && { ...send, countedAt: time.countedAt },
+  );
 }

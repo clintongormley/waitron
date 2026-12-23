@@ -70,7 +70,7 @@ import {
 } from "./set-menu-offers.js";
 import type { OrderLineIdentity } from "./stored-order-lines.js";
 import type { TradingContext } from "./trading-context.js";
-import { routingOnce, type RoutingOnce } from "./working-order-kitchen-fire.js";
+import { routingOnce, type PricingRouting } from "./working-order-kitchen-fire.js";
 import {
   type EndedMenu,
   confirmLateDishes,
@@ -269,7 +269,7 @@ export async function priceOrderLines(
   invalidMakeAt: "refuse" | "ignore" = "refuse",
   periodCheck: "added" | "quote" | "none" = "added",
   lateSend?: LateSendConfirmation,
-  routing: RoutingOnce & { lastOrdersAt?: Date } = routingOnce(tx, new Date()),
+  routing: PricingRouting = routingOnce(tx, new Date()),
   zoneConfirmation?: ClosedZoneConfirmation,
   customItems?: CustomItems,
   /** Given only by {@link priceCustomBasket} for the menu lines of a basket it prices. */
@@ -291,7 +291,7 @@ export async function priceOrderLines(
   classification?: LoadedClassification;
 }> {
   // Pricing and linking share one clock reading, so the menus that sold a dish are the ones it links.
-  const { at } = routing;
+  const { at, once = (read, ...args) => read(...args) } = routing;
   const zone = { workingOrderId, zoneId, at, periodCheck, zoneConfirmation };
   const withCustom = await priceCustomBasket(tx, basket, customItems, zone, (menu, reads) =>
     priceOrderLines(
@@ -385,8 +385,10 @@ export async function priceOrderLines(
     periodCheck === "added" &&
     (customBasket !== undefined || requestedLines.some((line) => line[ADDED_EXTRAS_ONLY] !== true));
   if ((periodCheck !== "none" && requestedLines.some(checked)) || newService) {
-    const context = customBasket?.context ?? (await VENUE_SERVICE.resolveZoneContext(tx, zoneId!));
-    if (newService) closedZone = await closedZoneRefusal(tx, context.zoneId, at, zoneConfirmation);
+    const context =
+      customBasket?.context ?? (await once(VENUE_SERVICE.resolveZoneContext, tx, zoneId!));
+    if (newService)
+      closedZone = await once(closedZoneRefusal, tx, context.zoneId, at, zoneConfirmation);
     service = await routing.departmentService(context.departmentId);
     for (const menu of service.endedMenus) periodOf.set(menu.menuId, menu);
     const items: { productId: string; variantId: string | null }[] = [];
@@ -666,8 +668,8 @@ export async function priceOrderLines(
     for (const { index, periodId, periodName, stationId } of confirmations)
       marks.set(index, { periodId, periodName, stationId, confirmedBy });
   }
-  const invoiceLocales = customBasket?.invoiceLocales ?? (await readInvoiceLocales(tx));
-  const savedLanguages = await readSavedContentLanguages(tx);
+  const invoiceLocales = customBasket?.invoiceLocales ?? (await once(readInvoiceLocales, tx));
+  const savedLanguages = await once(readSavedContentLanguages, tx);
   const contentConfig = contentLanguagesOr(savedLanguages, cfg.locale);
 
   const modifiersByOffer = new Map<ZoneMenuOffer, OfferModifiers>();

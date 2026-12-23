@@ -118,7 +118,7 @@ export async function saveCheckoutResult(
   });
 }
 
-const HOLD_MS = 600_000;
+export const ONLINE_PAYMENT_HOLD_MS = 600_000;
 
 function scheduled(db: Database | Transaction) {
   return exists(
@@ -130,7 +130,7 @@ function scheduled(db: Database | Transaction) {
 }
 
 function paymentDue(db: Database | Transaction, now: Date) {
-  const cutoff = new Date(now.getTime() - HOLD_MS).toISOString();
+  const cutoff = new Date(now.getTime() - ONLINE_PAYMENT_HOLD_MS).toISOString();
   return or(
     and(lte(workingOrders.trustedOpenedAt, cutoff), scheduled(db)),
     and(

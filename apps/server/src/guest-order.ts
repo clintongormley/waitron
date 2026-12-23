@@ -9,10 +9,10 @@ import { VENUE_SERVICE } from "./modules.js";
 import { SET_MENU_DRAFT_LINE } from "./set-menu-bill.js";
 import type { TradingContext } from "./trading-context.js";
 import type { ParkOrderRequest } from "./working-order-open.js";
-import { routingOnce } from "./working-order-kitchen-fire.js";
+import { routingOnce, type PricingRouting } from "./working-order-kitchen-fire.js";
 import { priceOrderLines } from "./working-order-pricing.js";
 
-function only(row: Record<string, unknown>, fields: string[]) {
+export function only(row: Record<string, unknown>, fields: string[]) {
   for (const name of Object.keys(row)) if (!fields.includes(name)) invalid(name);
 }
 const pickFields = ["menuItemId", "variantId", "options", "extras"];
@@ -103,7 +103,7 @@ export async function quoteGuestBasket(
   input: ReturnType<typeof guestBasket>,
   menuId: string,
   offers: Awaited<ReturnType<typeof VENUE_SERVICE.listZoneOffers>>,
-  routing: ReturnType<typeof routingOnce>,
+  routing: PricingRouting,
   collection = false,
 ) {
   const { menuVersionId, expectedTotal, lines } = input;
@@ -259,23 +259,20 @@ export async function quoteGuestBasket(
   let remaining = lines;
   let result: Awaited<ReturnType<typeof price>> = quote;
   while (remaining.length) {
-    const refusedLines: typeof differences = [];
-    for (const difference of result.differences)
-      if (difference.what !== "price") refusedLines.push(difference);
+    const refusals = (from: typeof result) => from.differences.filter((d) => d.what !== "price");
+    let refusedLines = refusals(result);
     if (!refusedLines.length) break;
     if (remaining.length > 1 && refusedLines.some((d) => d.key === null)) {
       // A shared option or product can leave the refusal without a line key.
-      for (const line of remaining) {
-        for (const difference of (await price([line])).differences)
-          if (difference.what !== "price") differences.push(difference);
-      }
-      break;
+      const each: typeof refusedLines = [];
+      for (const line of remaining) each.push(...refusals(await price([line])));
+      if (each.length) refusedLines = each;
     }
     differences.push(...refusedLines);
     const keys = new Set(refusedLines.map((d) => d.key));
     remaining = remaining.filter((line) => !keys.has(line.key));
-    if (remaining.length < 1 || refusedLines.some((d) => d.key === null)) break;
-    result = await price(remaining);
+    if (remaining.length < 1 || keys.has(null)) break;
+    result = await price(remaining, [], true);
   }
-  return { quote: differences.length ? { ...quote, differences } : quote, requested: [] };
+  return { quote: { ...result, differences }, requested: [] };
 }

@@ -1,0 +1,135 @@
+import type { KeyRing } from "@waitron/credentials";
+import { newId, withTransaction, type Database, type Transaction } from "@waitron/db";
+import { AppError, isUuid, isValidEmail } from "@waitron/shared";
+import { readCollectionTimes } from "@waitron/venue-service";
+
+import { createOrderKey } from "./collection-key.js";
+import { checkCollectionAt } from "./collection-order.js";
+import { guestBasket, only } from "./guest-order.js";
+import { invalid, object } from "./menu-request-fields.js";
+import { isIsoTime } from "./mirror-bundle-fetch.js";
+import { runServiceCommand } from "./parties.js";
+import type { TradingContext } from "./trading-context.js";
+import "./errors.js";
+
+export interface CollectionDeps {
+  db: Database;
+  cfg: TradingContext;
+  now: () => Date;
+}
+
+export interface CollectionRefusal {
+  status: 400 | 409 | 503;
+  error: { code: string; params: object };
+}
+
+class Refusal extends Error {
+  constructor(readonly reply: CollectionRefusal) {
+    super("Collection order refused");
+  }
+}
+
+function refuse(status: CollectionRefusal["status"], code: string, params: object): never {
+  throw new Refusal({ status, error: { code, params } });
+}
+
+async function answer<T>(work: () => Promise<T>): Promise<T | CollectionRefusal> {
+  try {
+    return await work();
+  } catch (error) {
+    if (error instanceof Refusal) return error.reply;
+    if (!(error instanceof AppError)) throw error;
+    const { code, params } = error;
+    const badRequest = (field: unknown): CollectionRefusal => ({
+      status: 400,
+      error: { code: "request.invalid", params: { field } },
+    });
+    if (code === "submission.id_reused") return { status: 409, error: { code, params } };
+    if (code === "sale.total_exceeds_simplified_limit") return badRequest("dishes");
+    if (["management.request_invalid", "options.invalid", "extras.invalid"].includes(code))
+      return badRequest(params.field);
+    throw error;
+  }
+}
+
+function parse(value: unknown, sending: boolean) {
+  const body = object(value, "body");
+  const { submissionId, collection, ...rest } = body;
+  const { at, name, email, language, ...unknown } = object(collection, "collection");
+  only(unknown, []);
+  const basket = guestBasket(rest);
+  const needed = (given: unknown) => sending || given !== undefined;
+  if (
+    needed(submissionId) &&
+    (typeof submissionId !== "string" || !isUuid(submissionId) || /[A-F]/.test(submissionId))
+  )
+    invalid("submissionId");
+  const wantedAt = typeof at === "string" ? at.replace(/(:\d\d)Z$/, "$1.000Z") : at;
+  if (wantedAt !== null && !isIsoTime(wantedAt)) invalid("at");
+  const trimmed = (text: unknown) => (typeof text === "string" ? text.trim() : "");
+  const guest = { name: trimmed(name), email: trimmed(email) };
+  if (needed(name) && (!guest.name || [...guest.name].length > 80)) invalid("name");
+  if (needed(email) && (guest.email.length > 320 || !isValidEmail(guest.email))) invalid("email");
+  if (typeof language !== "string" || !/^[a-zA-Z0-9-]{2,35}$/.test(language)) invalid("language");
+  return {
+    body,
+    submissionId: submissionId as string,
+    input: { wantedAt, basket },
+    guest: { ...guest, language },
+  };
+}
+
+async function quote(
+  tx: Transaction,
+  { cfg, now }: CollectionDeps,
+  input: ReturnType<typeof parse>["input"],
+  send?: Parameters<typeof checkCollectionAt>[5],
+) {
+  const at = now();
+  const day = await readCollectionTimes(tx, at, { live: false });
+  if (!day.times.length && !day.full.length)
+    refuse(409, "ordering.not_open", {
+      state: day.enabled ? "closed" : "off",
+      opensAt: day.reopensAt,
+    });
+  const checked = await checkCollectionAt(tx, cfg, day, input, at, send);
+  const { total, differences } = checked.quote;
+  // Online payment refuses a bill of nothing, so its place would be held for no one.
+  if (total === "0.00" && differences.every((d) => d.what === "price")) invalid("dishes");
+  return checked;
+}
+
+export function checkCollection(deps: CollectionDeps, value: unknown) {
+  return answer(async () => {
+    const { input } = parse(value, false);
+    return deps.db.withReadTransaction(async (tx) => (await quote(tx, deps, input)).quote);
+  });
+}
+
+export function placeCollectionOrder(
+  deps: CollectionDeps & { ring: KeyRing; serving: () => boolean },
+  value: unknown,
+) {
+  return answer(async () => {
+    const { body, submissionId, input, guest } = parse(value, true);
+    return withTransaction(deps.db, async (tx) => {
+      // The box can step down while this waits for the write lock.
+      if (!deps.serving()) refuse(503, "venue.unavailable", {});
+      const { workingOrderId } = await runServiceCommand(
+        tx,
+        { kind: "guest" },
+        submissionId,
+        "guest.collection",
+        body,
+        async () => {
+          const orderId = newId();
+          const checked = await quote(tx, deps, input, { orderId, guest });
+          // Thrown, because whatever this returns is kept as the answer to a repeat.
+          if (!checked.order) refuse(409, "order.changed", checked.quote);
+          return { workingOrderId: orderId };
+        },
+      );
+      return { workingOrderId, orderKey: await createOrderKey(tx, deps.ring, workingOrderId) };
+    });
+  });
+}
