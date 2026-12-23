@@ -1,5 +1,5 @@
 import { setImmediate as nextTurn } from "node:timers/promises";
-import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
+import { type SQL, and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import { formatInvoiceNumber } from "@waitron/core";
 import {
   invoiceTaxIdForSearch,
@@ -95,7 +95,7 @@ type Hit = {
 };
 
 // A page counts people and separate recipients, not individual invoice or retry rows.
-function pageHits(tx: Transaction, query: string, page: number, email?: string) {
+function pageHits(tx: Transaction, query: SQL, page: number, email?: string) {
   const seen = new Set<string>();
   const hits: Hit[] = [];
   let cursor = 0;
@@ -108,7 +108,7 @@ function pageHits(tx: Transaction, query: string, page: number, email?: string) 
       left join invoice_deliveries d on f.kind='delivery' and d.id=f.source_id
       left join sales s on s.id=case when f.kind='sale' then f.source_id
         when d.designation='original' and not d.made_by_retry then d.sale_id end
-      where customer_search match ${query} and f.rowid > ${cursor}
+      where ${query} and f.rowid > ${cursor}
         ${email === undefined ? sql`` : sql`and f.email = ${email} collate nocase`}
         and (d.id is null or (d.designation='original' and not d.made_by_retry) or not exists (
           select 1 from invoice_deliveries original where original.sale_id=d.sale_id
@@ -145,14 +145,35 @@ export async function findInvoiceCustomers(tx: Transaction, input: string, page 
   return (await customerPage(tx, input, page))?.customers ?? null;
 }
 
-export async function customerPage(tx: Transaction, input: string, page = 0) {
-  const text = input.trim();
+function customerQuery(text: string) {
   const compact = text.replace(/\s/gu, "");
   const taxId = invoiceTaxIdForSearch(compact);
   const terms = [literal(text)];
   if (compact !== text) terms.push("document:" + literal(compact));
   if (taxId && taxId !== compact) terms.push("tax:" + literal(taxId));
-  const query = terms.join(" OR ");
+  const words = text.split(/\s+/u);
+  const fragments = words.filter((word) => [...word].length >= 3);
+  if (words.length < 2 || !fragments.length || text.includes("@")) {
+    return sql`customer_search match ${terms.join(" OR ")}`;
+  }
+
+  const name = "name:(" + fragments.map(literal).join(" AND ") + ")";
+  const short = words.filter((word) => [...word].length < 3);
+  const candidates = sql`customer_search match ${[...terms, name].join(" OR ")}`;
+  if (!short.length) return candidates;
+
+  // Trigrams cannot match a short word. Check it on name candidates only,
+  // leaving spaced document numbers eligible through the literal search.
+  return sql`${candidates} and (
+    not exists (select 1 from json_each(${JSON.stringify(short)}) word
+      where waitron_search_rank(word.value, f.name) is null)
+    or exists (select 1 from customer_search where rowid=f.rowid
+      and customer_search match ${terms.join(" OR ")}))`;
+}
+
+export async function customerPage(tx: Transaction, input: string, page = 0) {
+  const text = input.trim();
+  const query = customerQuery(text);
   let matches = pageHits(tx, query, 0);
   // Broad fragments can hold up sales even when one page contains only 50 groups.
   if (matches.nextPage !== undefined) {

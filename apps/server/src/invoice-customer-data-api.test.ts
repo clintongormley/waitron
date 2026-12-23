@@ -308,6 +308,9 @@ describe("the invoice customer search", () => {
     };
     for (const text of [
       "electrician",
+      "Puig  Jórdi",
+      "Electrician Jordi",
+      "Puig Jo",
       "67 8z",
       "órd",
       "JORDI@EXAM",
@@ -318,7 +321,7 @@ describe("the invoice customer search", () => {
     expect(await (await lookup("Puig")).json()).toMatchObject({
       customers: [jordi, { taxId: "B76543214", invoices: [{ saleId: fixture.sales.p1 }] }],
     });
-    for (const text of ['ord" OR "Ana', "Otto Admin"]) {
+    for (const text of ['ord" OR "Ana', "Otto Admin", "Puig Max", "Puig Zo", "Jordi invoices"]) {
       expect(await (await lookup(text)).json()).toEqual({ customers: [] });
     }
   });
