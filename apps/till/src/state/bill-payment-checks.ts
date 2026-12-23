@@ -129,10 +129,24 @@ export class BillPaymentChecks {
   private set billPaying(open: BillPaying) {
     this.shared.showBillPaying(open);
   }
-  refreshFoundInvoice(id: number, found: NonNullable<PayingOrder["found"]>) {
+  refreshFoundInvoice(id: number, found?: NonNullable<PayingOrder["found"]>, failed = !found) {
     const open = this.actions.billPayingNow(id);
-    if (open?.found && open.refusal?.code === "invoice.choice_changed")
-      this.billPaying = { ...open, found: { ...open.found, ...found } };
+    if (
+      open?.found &&
+      (open.found.payInvoice ||
+        open.refusal?.code === "invoice.choice_changed" ||
+        open.refusal?.code === "held.reread_failed")
+    )
+      this.billPaying = {
+        ...open,
+        found: { ...open.found, ...found },
+        refusal:
+          open.refusal && open.refusal.code !== "held.reread_failed"
+            ? open.refusal
+            : failed
+              ? { code: "held.reread_failed", text: t("held.reread_failed") }
+              : null,
+      };
   }
   /** True, after the dialog says why, when the bill on screen has an unsent dish: no new payment
    * starts from the dialog then, as none does from the screen's quiet Pay, however long the

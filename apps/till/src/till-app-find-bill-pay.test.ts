@@ -1,3 +1,11 @@
+import {
+  payReceiptInstead,
+  OFFICE,
+  SPANISH_CUSTOMER,
+  fill,
+  openPayInvoice,
+  useFullInvoice,
+} from "../test/invoice-choice-requests-app.js";
 import { BillPaymentResults } from "./state/bill-payment-results.js";
 import {
   expectApprovalStepLinesUp,
@@ -85,6 +93,7 @@ import {
   mountWidget,
   pageAt,
   resetPage,
+  segmentedButton,
 } from "./widgets/test-helpers.js";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import type { WtFormActions } from "@waitron/ui";
@@ -208,12 +217,14 @@ async function findBill(
     smallScreen = false,
     listOnly = false,
     basket = false,
+    permissions,
     boxBalance,
     ...apiOver
   }: Record<string, unknown> & {
     smallScreen?: boolean;
     listOnly?: boolean;
     basket?: boolean;
+    permissions?: string[];
     boxBalance?: BillBalance;
   } = {},
 ) {
@@ -247,7 +258,7 @@ async function findBill(
   });
   const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen });
   const counter = basket ? await toCounter(el) : undefined;
-  if (!counter) await openTable(el);
+  if (!counter) await openTable(el, permissions);
   emit(shell(el), "find-bill");
   await flush(el);
   if (!listOnly) await reopen(el);
@@ -5243,4 +5254,439 @@ it("a missing answer cannot release a card already reported charged", async () =
   await expect.poll(() => shown.busy).toBe(false);
   expect(redLine(shown)).toContain(t("bill_pay.charged_not_recorded"));
   expect(shown.confirmationLocked).toBe(true);
+});
+
+const invoiceTill = {
+  fullInvoices: true,
+  capabilities: [...readerTill.capabilities, "take-orders"],
+};
+const placedWindow = () => ({
+  smallScreen: true,
+  getFindBill: vi.fn().mockResolvedValue(placedCounter),
+});
+const full = (revision: number, legalName: string) => ({
+  id: "wo-52",
+  revision,
+  invoiceType: "F1",
+  recipient: { taxId: "B12345674", legalName },
+});
+
+it("A2298 reads the placed customer's invoice only at Pay and names that customer on Cash", async () => {
+  const retrievePlacedOrder = vi.fn().mockResolvedValue({
+    ...full(17, "Harbour Foods SL"),
+    invoiceDelivery: { medium: "email", recipient: "orders@example.com" },
+  });
+  const { el, posts } = await findBill([receivedCash], invoiceTill, {
+    ...placedWindow(),
+    retrievePlacedOrder,
+  });
+  expect(retrievePlacedOrder).not.toHaveBeenCalled();
+  const shown = await openCollectionPay(el);
+  await expect
+    .poll(() => shown.savedInvoice)
+    .toMatchObject({
+      name: "Harbour Foods SL",
+      delivery: { by: "email", address: "orders@example.com" },
+    });
+  await takeCash(el, { tendered: "60.00" });
+  await expect
+    .poll(() => posts.map((post) => post.body))
+    .toMatchObject([{ shownInvoice: { taxId: "B12345674" }, expectedEdit: null }]);
+});
+
+it("A2298 refreshes the placed customer after a refused charge before retrying", async () => {
+  const retrievePlacedOrder = vi
+    .fn()
+    .mockResolvedValueOnce({ id: "wo-52", revision: 17, invoiceType: "F2" })
+    .mockResolvedValue(full(18, "Harbour Foods SL"));
+  const { el, posts } = await findBill(
+    [refusal("invoice.choice_changed", 409), receivedCash],
+    invoiceTill,
+    {
+      ...placedWindow(),
+      retrievePlacedOrder,
+    },
+  );
+  const shown = await payWith(el, "cash");
+  await expect.poll(() => shown.savedInvoice?.name).toBe("Harbour Foods SL");
+  await takeCash(el, { tendered: "60.00" });
+  await expect
+    .poll(() => posts.map((post) => post.body))
+    .toMatchObject([{ shownInvoice: null }, { shownInvoice: { taxId: "B12345674" } }]);
+});
+
+it("A2298 Receipt instead saves the found revision and Cash no longer names the customer", async () => {
+  const setOrderInvoiceChoice = vi.fn().mockResolvedValue({ revision: 18 });
+  const retrievePlacedOrder = vi
+    .fn()
+    .mockResolvedValueOnce({
+      ...full(17, "Harbour Foods SL"),
+      invoiceDelivery: { medium: "email", recipient: "orders@example.com" },
+    })
+    .mockResolvedValue({ id: "wo-52", revision: 18, invoiceType: "F2" });
+  const { el, posts } = await findBill([receivedCash], invoiceTill, {
+    ...placedWindow(),
+    retrievePlacedOrder,
+    setOrderInvoiceChoice,
+  });
+  const shown = await openCollectionPay(el);
+  await expect.poll(() => shown.invoiceChoiceOffered).toBe(true);
+  await payReceiptInstead(el);
+  expect(setOrderInvoiceChoice).toHaveBeenCalledWith("wo-52", {
+    revision: 17,
+    invoiceType: "F2",
+    recipient: null,
+    expectedEdit: null,
+  });
+  await expect.poll(() => shown.savedInvoice).toBeNull();
+  await takeCash(el, { tendered: "60.00" });
+  await expect.poll(() => posts.map((post) => post.body)).toMatchObject([{ shownInvoice: null }]);
+});
+
+it("A2298 Full invoice instead saves the customer against the placed bill before Cash", async () => {
+  const recipient = {
+    taxId: "12345678Z",
+    legalName: "Example Guest",
+    address: "1 Main Street, 28013 Madrid, Madrid",
+    countryCode: "ES",
+  };
+  const setOrderInvoiceChoice = vi.fn().mockResolvedValue({ revision: 18 });
+  const retrievePlacedOrder = vi
+    .fn()
+    .mockResolvedValueOnce({ id: "wo-52", revision: 17, invoiceType: "F2" })
+    .mockResolvedValue({
+      id: "wo-52",
+      revision: 18,
+      invoiceType: "F1",
+      recipient,
+      invoiceDelivery: { medium: "a4", pagePrinterId: OFFICE.id },
+    });
+  const { el, posts } = await findBill([receivedCash], invoiceTill, {
+    ...placedWindow(),
+    getInvoiceDeliveryOptions: vi
+      .fn()
+      .mockResolvedValue({ printers: [OFFICE], emailAvailable: false }),
+    retrievePlacedOrder,
+    setOrderInvoiceChoice,
+  });
+  const shown = await openCollectionPay(el);
+  const form = await openPayInvoice(el);
+  await fill(form, SPANISH_CUSTOMER);
+  await useFullInvoice(el, form);
+  expect(setOrderInvoiceChoice).toHaveBeenCalledWith(
+    "wo-52",
+    expect.objectContaining({
+      revision: 17,
+      invoiceType: "F1",
+      recipient,
+      expectedEdit: null,
+    }),
+  );
+  await expect.poll(() => shown.savedInvoice?.name).toBe(SPANISH_CUSTOMER.legalName);
+  await takeCash(el, { tendered: "60.00" });
+  await expect
+    .poll(() => posts.map((post) => post.body))
+    .toMatchObject([{ shownInvoice: { taxId: SPANISH_CUSTOMER.taxId } }]);
+});
+
+it("A2298 Print saves the found customer's delivery before the Cash preview", async () => {
+  await pageAt(390, 844);
+  const office = equipmentItem(OFFICE.id, OFFICE.name, { kind: "a4" });
+  const recipient = { taxId: "B12345674", legalName: "Harbour Foods SL", address: "2 Main Street" };
+  const order = { id: "wo-52", revision: 17, invoiceType: "F1", recipient };
+  const delivery = { medium: "a4", pagePrinterId: OFFICE.id };
+  const save = vi.fn().mockResolvedValue({ revision: 18 });
+  const { el, api, posts } = await findBill([receivedCash], invoiceTill, {
+    ...placedWindow(),
+    getDeviceEquipment: vi.fn().mockResolvedValue({
+      roles: [
+        ...equipmentWith(equipmentItem("r-1", "Reader 2", { provider: "sumup" })).roles,
+        roleOf("invoice", office, [office]),
+      ],
+    }),
+    getInvoiceDeliveryOptions: vi
+      .fn()
+      .mockResolvedValue({ printers: [OFFICE], emailAvailable: true }),
+    retrievePlacedOrder: vi
+      .fn()
+      .mockResolvedValueOnce({
+        ...order,
+        invoiceDelivery: { medium: "email", recipient: "orders@example.com" },
+      })
+      .mockResolvedValue({ ...order, revision: 18, invoiceDelivery: delivery }),
+    setOrderInvoiceChoice: save,
+  });
+  const shown = await openCollectionPay(el);
+  const root = shown.shadowRoot!;
+  await expect.poll(() => root.querySelector('wt-input[name="email"]')).not.toBeNull();
+  vi.mocked(api.previewBillPayment).mockClear();
+  await userEvent.click(segmentedButton(root, 'wt-segmented-control[name="delivery"]', "print")!, {
+    timeout: 2500,
+  });
+  await flush(el);
+  await press(el, "[data-quiet-pay-cash]");
+  await expect.poll(() => save.mock.calls.length).toBe(1);
+  await takeCash(el, { tendered: "60.00" });
+  expect(save).toHaveBeenCalledWith(
+    "wo-52",
+    { revision: 17, expectedEdit: null, invoiceType: "F1", recipient, delivery },
+    expect.anything(),
+  );
+  expect(save).toHaveBeenCalledBefore(vi.mocked(api.previewBillPayment));
+  await expect
+    .poll(() => posts.map((post) => post.body))
+    .toMatchObject([{ shownInvoice: { taxId: recipient.taxId } }]);
+});
+
+it("A2298 a stale Receipt instead shows the new customer without charging", async () => {
+  const { el, posts } = await findBill([], invoiceTill, {
+    ...placedWindow(),
+    retrievePlacedOrder: vi
+      .fn()
+      .mockResolvedValueOnce(full(17, "Harbour Foods"))
+      .mockResolvedValue(full(18, "Harbour Foods SL")),
+    setOrderInvoiceChoice: vi
+      .fn()
+      .mockRejectedValue({ code: "working_order.out_of_date", status: 409, revision: 18 }),
+  });
+  const shown = await openCollectionPay(el);
+  await expect.poll(() => shown.savedInvoice?.name).toBe("Harbour Foods");
+  await payReceiptInstead(el);
+  await expect.poll(() => shown.refusal?.code).toBe("working_order.out_of_date");
+  expect(shown.savedInvoice?.name).toBe("Harbour Foods SL");
+  expect(posts).toEqual([]);
+});
+
+it.each(["Back", "Pay again"])(
+  "A2298 %s cancels the old lookup and only the new customer appears",
+  async (action) => {
+    const late = deferred<unknown>();
+    const retrievePlacedOrder = vi
+      .fn()
+      .mockReturnValueOnce(late.promise)
+      .mockResolvedValue(full(18, "New customer"));
+    const { el, posts } = await findBill([], invoiceTill, {
+      ...placedWindow(),
+      retrievePlacedOrder,
+    });
+    windowOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-pay]")!.click();
+    await expect.poll(() => retrievePlacedOrder.mock.calls.length).toBe(1);
+    const signal = retrievePlacedOrder.mock.calls[0]![1].signal as AbortSignal;
+    if (action === "Back") {
+      await closeWindow(el);
+      expect(signal.aborted).toBe(true);
+      await reopen(el);
+    }
+    const shown = await openCollectionPay(el);
+    if (action !== "Back") expect(signal.aborted).toBe(true);
+    late.resolve(full(17, "Old customer"));
+    await flush(el);
+    expect(dialog(el)).toBe(shown);
+    expect(shown.savedInvoice?.name).toBe("New customer");
+    expect(posts).toHaveLength(0);
+  },
+);
+
+it.each(["no order rights", "read failed"])(
+  "A2298 ordinary Cash stays available with %s",
+  async (reason) => {
+    const retrievePlacedOrder = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    const allowed = reason === "read failed";
+    const { el, posts } = await findBill(
+      [receivedCash],
+      allowed ? invoiceTill : { fullInvoices: true },
+      { ...placedWindow(), retrievePlacedOrder },
+    );
+    const shown = await openCollectionPay(el);
+    expect(retrievePlacedOrder).toHaveBeenCalledTimes(allowed ? 1 : 0);
+    expect(shown.invoiceChoiceOffered).toBe(false);
+    await takeCash(el, { tendered: "60.00" });
+    await expect.poll(() => posts.map((post) => post.body)).toMatchObject([{ shownInvoice: null }]);
+  },
+);
+
+it("A2298 shows the customer Cash names without offering edits when the placed read fails", async () => {
+  const { el, posts } = await findBill([receivedCash], invoiceTill, {
+    ...placedWindow(),
+    getFindBill: vi.fn().mockResolvedValue({ ...placedCounter, ...full(17, "Harbour Foods SL") }),
+    retrievePlacedOrder: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+  });
+  const shown = await openCollectionPay(el);
+  const line = shown.shadowRoot!.querySelector("till-pay-invoice-line")?.shadowRoot;
+  expect(line?.querySelector("[data-pay-invoice-text]")?.textContent).toContain("Harbour Foods SL");
+  expect(line?.querySelector("[data-change-invoice], [data-receipt-instead]")).toBeNull();
+  await takeCash(el, { tendered: "60.00" });
+  await expect
+    .poll(() => posts.map((post) => post.body))
+    .toMatchObject([{ shownInvoice: { taxId: "B12345674" } }]);
+});
+
+it("A2298 a part-paid invoice keeps its customer on a phone", async () => {
+  const payment = paymentOf({ applied: "20.00", tendered: "20.00" });
+  const { el } = await findBill([], invoiceTill, {
+    smallScreen: true,
+    permissions: ["payment.take"],
+    getFindBill: vi.fn().mockResolvedValue({
+      ...placedCounter,
+      paid: "20.00",
+      stillOwed: "32.00",
+    }),
+    boxBalance: { ...owing, received: "20.00", outstanding: "32.00", payments: [payment] },
+    retrievePlacedOrder: vi.fn().mockResolvedValue(full(17, "Harbour Foods")),
+  });
+  const shown = await openCollectionPay(el);
+  expect(shown.savedInvoice).toMatchObject({ name: "Harbour Foods", receiptAllowed: false });
+  await closeBillPay(el);
+});
+
+it("A2298 a Pay request without payment rights never reads the customer", async () => {
+  const retrievePlacedOrder = vi.fn().mockResolvedValue(full(17, "Harbour Foods"));
+  const { el } = await findBill([], invoiceTill, {
+    ...placedWindow(),
+    permissions: [],
+    retrievePlacedOrder,
+  });
+  emit(windowOf(el)!, "find-bill-open-pay", { workingOrderId: "wo-52" });
+  await flush(el);
+  expect(retrievePlacedOrder).not.toHaveBeenCalled();
+});
+
+it.each(["card", "manual"] as const)(
+  "A2298 a late invoice refresh cannot replace the customer during a %s retry",
+  async (method) => {
+    const late = deferred<unknown>();
+    const retrievePlacedOrder = vi
+      .fn()
+      .mockResolvedValueOnce(full(17, "Old customer"))
+      .mockReturnValue(late.promise);
+    const { el, api, posts } = await findBill(
+      [
+        refusal("invoice.choice_changed", 409),
+        () => receivedCard(method === "card" ? "reader" : "manual"),
+      ],
+      { ...invoiceTill, otherCardMachines: [{ id: "m-1", name: "BBVA", paysInto: "other" }] },
+      { ...placedWindow(), retrievePlacedOrder },
+    );
+    const shown = await payWith(el, method);
+    await expect.poll(() => retrievePlacedOrder.mock.calls.length).toBe(2);
+    expect(shown.savedInvoice?.name).toBe("Old customer");
+    const amount = deferred<void>();
+    const preview = vi.mocked(api.previewBillPayment);
+    const check = preview.getMockImplementation()!;
+    preview.mockClear().mockImplementationOnce(async (...args) => {
+      await amount.promise;
+      return check(...args);
+    });
+    await takeBillPaymentFromDialog(el);
+    await expect.poll(() => preview).toHaveBeenCalled();
+    late.resolve({
+      ...full(18, "New customer"),
+      recipient: { legalName: "New customer", taxId: "B99999999" },
+    });
+    await flush(el);
+    amount.resolve();
+    await expect.poll(() => posts[1]?.body).toMatchObject({ shownInvoice: { taxId: "B12345674" } });
+  },
+);
+
+it.each(["old revision", "lost reply", "failed invoice read", "retry", "issued elsewhere"])(
+  "A2298 invoice save recovery after %s",
+  async (reason) => {
+    const offline = new TypeError("Failed to fetch");
+    const save = vi.fn().mockResolvedValue({ revision: 19 });
+    const read = vi.fn().mockResolvedValueOnce({ id: "wo-52", revision: 17, invoiceType: "F2" });
+    const saved = { invoiceType: "F1", recipient: SPANISH_CUSTOMER };
+    const window = placedWindow();
+    const pending = deferred<unknown>();
+    if (reason === "retry") {
+      const stale = { code: "working_order.out_of_date", status: 409, revision: 18 };
+      save.mockRejectedValueOnce(stale).mockRejectedValueOnce(stale);
+      read
+        .mockRejectedValueOnce(offline)
+        .mockResolvedValueOnce({ id: "wo-52", revision: 18, invoiceType: "F2" });
+    } else if (reason === "old revision") {
+      save.mockRejectedValueOnce({ code: "working_order.out_of_date", status: 409, revision: 18 });
+      read.mockReturnValueOnce(pending.promise);
+    } else if (reason === "lost reply") {
+      save.mockRejectedValueOnce(offline);
+      window.getFindBill.mockResolvedValueOnce(placedCounter).mockRejectedValueOnce(offline);
+    } else if (reason === "issued elsewhere")
+      window.getFindBill.mockResolvedValueOnce(placedCounter).mockResolvedValue(found);
+    else {
+      const row = { ...placedCounter, ...saved };
+      window.getFindBill.mockResolvedValueOnce(placedCounter).mockResolvedValue(row);
+      read.mockRejectedValueOnce(offline);
+    }
+    read.mockResolvedValue({ id: "wo-52", revision: 19, ...saved });
+    const { el, posts } = await findBill([], invoiceTill, {
+      ...window,
+      getInvoiceDeliveryOptions: vi
+        .fn()
+        .mockResolvedValue({ printers: [OFFICE], emailAvailable: false }),
+      retrievePlacedOrder: read,
+      setOrderInvoiceChoice: save,
+    });
+    const shown = await openCollectionPay(el);
+    const form = await openPayInvoice(el);
+    await fill(form, SPANISH_CUSTOMER);
+    await useFullInvoice(el, form);
+    if (reason === "issued elsewhere") {
+      await expect.poll(() => shown.invoiceChoiceOffered).toBe(false);
+      expect(redLine(shown)).not.toContain(t("held.reread_failed"));
+    } else if (reason === "failed invoice read") {
+      await expect.poll(() => redLine(shown)).toContain(t("held.reread_failed"));
+      expect(shown.invoice?.name).toBe(SPANISH_CUSTOMER.legalName);
+      expect(shown.invoiceReadOnly).toBe(true);
+    } else {
+      await expect.poll(() => form.refusal).not.toBe("");
+      if (reason === "old revision") {
+        const button =
+          form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+            "[data-invoice-save]",
+          )!;
+        expect(button.loading).toBe(true);
+        pending.resolve({ id: "wo-52", revision: 18, invoiceType: "F2" });
+        await expect.poll(() => button.loading).toBe(false);
+      }
+      if (reason === "retry") {
+        await expect.poll(() => redLine(shown)).toContain(t("held.reread_failed"));
+        await useFullInvoice(el, form);
+        await expect.poll(() => shown.busy).toBe(false);
+      }
+      await useFullInvoice(el, form);
+      expect(save.mock.calls.map(([, body]) => body.revision)).toEqual([
+        17,
+        ...(reason === "retry" ? [17, 18] : [reason === "old revision" ? 18 : 17]),
+      ]);
+      await expect.poll(() => shown.savedInvoice?.name).toBe(SPANISH_CUSTOMER.legalName);
+      expect(redLine(shown)).not.toContain(t("held.reread_failed"));
+    }
+    expect(posts).toEqual([]);
+  },
+);
+
+it("A2298 shows a pending Pay lookup with Back available and opens ordinary Pay within three seconds", async () => {
+  const box = stalledBox();
+  const { el } = await findBill([], invoiceTill, {
+    ...placedWindow(),
+    retrievePlacedOrder: box.api.retrievePlacedOrder.bind(box.api),
+  });
+  const root = windowOf(el)!.shadowRoot!;
+  const button = root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-pay]")!;
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    button.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(box.aborted()).toBe(false);
+    expect(button.loading).toBe(true);
+    expect(
+      root.querySelector<HTMLElementTagNameMap["wt-button"]>('[slot="cancel"]')!.disabled,
+    ).toBe(false);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(box.aborted()).toBe(true);
+  } finally {
+    vi.useRealTimers();
+  }
+  await expect.poll(() => dialog(el)?.busy).toBe(false);
+  expect(button.loading).toBe(false);
 });

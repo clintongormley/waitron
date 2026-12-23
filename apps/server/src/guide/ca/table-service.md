@@ -224,6 +224,9 @@ o de cobrar-ne el darrer pagament. Desar aquesta opció permet que el compte sup
 o l’imprimeixes amb **Imprimeix el compte**, s’emet la factura. Si el registres com a impagat amb **Tanca sense
 cobrar**, també s’emet, amb l’import pendent. Si el compte continua obert, al final de la jornada Waitron espera que es resolguin els pagaments pendents i s’enviïn els plats en espera abans d’emetre la factura.
 
+Si ja has enviat una comanda del Taulell, obre-la a **Cerca un compte o tiquet**. Si pots prendre comandes
+i encara no s’ha emès el tiquet, tria **Cobra** → **Tot el compte** → **Fes una factura completa**.
+
 En una taula, obre **Factura completa** des de **⋮**, a dalt de la comanda. També pots triar
 **Fes una factura completa** a **Cobra**. Quan deses un client, Cobra en mostra el nom amb **Canvia**.
 Quan ajuntes comptes o mous tots els plats a un altre compte, Waitron et demana permís abans de canviar el client

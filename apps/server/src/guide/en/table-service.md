@@ -225,6 +225,9 @@ or takes its final payment. The saved choice lets the bill grow above the simpli
 or printing it with **Print the bill** issues the invoice; recording it unpaid with **Close without
 paying** also issues it, leaving the amount unpaid. If the bill is still open at day end, Waitron waits for held dishes and pending payments before issuing the invoice.
 
+For a Counter order you’ve already sent, open it in **Find a bill or receipt**. If you can take orders
+and no receipt has been issued, choose **Pay** → **Whole bill** → **Full invoice instead**.
+
 At a table, open **Full invoice** from **⋮** at the top of the order. You can also choose
 **Full invoice instead** in **Pay**. After you save a customer, Pay shows their name with **Change**.
 When you merge bills or move every dish to another bill, Waitron asks before changing the customer

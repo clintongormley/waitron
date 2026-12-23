@@ -105,6 +105,7 @@ export class TillInvoiceDetailsScreen extends LitElement {
    * apart when the options could not be read. */
   @property({ attribute: false }) deviceId?: string;
   /** The save's words; "" for Use full invoice. */
+  @property({ type: Boolean }) refreshing = false;
   @property({ attribute: false }) saveLabel = "";
   /** Offers a simplified invoice instead, for a bill already saved as a full one. */
   @property({ attribute: false }) offerSimplified = false;
@@ -405,6 +406,7 @@ export class TillInvoiceDetailsScreen extends LitElement {
             ${formMessage(invoiceFormMessage(this.#fields(), this.refusal, this.refusalField))}
             <wt-button
               data-invoice-save
+              .loading=${this.refreshing}
               variant=${saveAction.variant}
               ?disabled=${saveAction.disabled}
               @click=${() => this.#save()}
@@ -416,6 +418,7 @@ export class TillInvoiceDetailsScreen extends LitElement {
                     slot="link"
                     variant="ghost"
                     data-invoice-simplified
+                    .disabled=${this.refreshing}
                     @click=${() => this.#chooseSimplified()}
                     >${t("invoice.choose_receipt")}</wt-button
                   >`

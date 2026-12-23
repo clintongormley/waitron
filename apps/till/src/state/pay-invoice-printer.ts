@@ -56,6 +56,7 @@ export function payFullRecipient(
   facts: Pick<PayInvoiceFacts, "bills" | "chosen" | "stored">,
 ): NonNullable<PartyBill["recipient"]> | null {
   const id = open.billId;
+  if (open.found?.payInvoice) return open.found.payInvoice.recipient ?? null;
   if (facts.chosen?.orderId === id) return facts.chosen.invoice.recipient;
   const bill =
     open.surface === "table" ? facts.bills.find((row) => row.workingOrderId === id) : undefined;
@@ -258,9 +259,10 @@ export class PayInvoicePrinter implements ReactiveController {
       typeof value === "string" ? rowDelivery(this.#optionsOf(billId), value) : value;
     const recipient = payFullRecipient(open, till.facts());
     const bill = till.facts().bills.find((row) => row.workingOrderId === billId);
-    const revision = table ? bill?.revision : store.revision;
+    const found = open.found?.payInvoice;
+    const revision = found ? found.revision : table ? bill?.revision : store.revision;
     if (delivery === undefined || recipient === null || revision === undefined) return false;
-    const expectedEdit = till.edit(billId, table);
+    const expectedEdit = found ? (open.found?.expectedEdit ?? null) : till.edit(billId, table);
     if (table && expectedEdit === null) return false;
     const still = () => till.paying()?.id === open.id;
     const invoice = { invoiceType: "F1" as const, recipient, delivery };
@@ -276,7 +278,7 @@ export class PayInvoicePrinter implements ReactiveController {
       const body = { revision, ...invoice, expectedEdit };
       const { signal } = limit;
       const saved = await this.host.api.setOrderInvoiceChoice(billId, body, { signal });
-      if (!table && store.id === billId && still()) {
+      if (!found && !table && store.id === billId && still()) {
         store.markChoiceSaved(saved.revision);
         till.choose({ orderId: billId, invoice, saved: true });
       }

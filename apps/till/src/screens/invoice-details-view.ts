@@ -33,7 +33,10 @@ export interface InvoiceDetailsView
   extends
     Inputs,
     Partial<
-      Pick<TillInvoiceDetailsScreen, "saveLabel" | "deliveryOnPay" | "overPay" | "openedChanged">
+      Pick<
+        TillInvoiceDetailsScreen,
+        "refreshing" | "saveLabel" | "deliveryOnPay" | "overPay" | "openedChanged"
+      >
     > {
   simplified(screen: TillInvoiceDetailsScreen): void;
   edited(field: string): void;
@@ -60,6 +63,7 @@ export function renderInvoiceDetails(view: InvoiceDetailsView) {
     .refusal=${view.refusal}
     .refusalField=${view.refusalField}
     .offerSimplified=${view.offerSimplified}
+    .refreshing=${view.refreshing ?? false}
     .saveLabel=${view.saveLabel ?? ""}
     .deviceId=${view.deviceId}
     @invoice-recipient-simplified=${(event: Event) => view.simplified(screen(event))}

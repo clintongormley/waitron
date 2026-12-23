@@ -258,6 +258,9 @@ Emites a factura ao cobrar toda a conta da mesa ou ao imprimila con **Imprime a 
 Se escolles **Pecha sen cobrar**, tamén se emite a factura e o importe queda pendente de pagamento.
 Se a conta segue aberta, ao rematar a xornada Waitron agarda a que se resolvan os pagamentos pendentes e se envíen os pratos en espera antes de emitir a factura.
 
+Se xa enviaches un pedido do Mostrador, ábreo en **Busca unha conta ou tícket**. Se podes tomar pedidos
+e aínda non se emitiu o tícket, escolle **Cobra** → **Conta enteira** → **Usa unha factura completa**.
+
 Na mesa, abre **Factura completa** desde **⋮** na parte superior do pedido. Tamén podes escoller
 **Usa unha factura completa** en **Cobra**. Cando gardes os datos do cliente, verás o seu nome en
 **Cobra** xunto a **Cambia**. Se unes contas ou pasas todos os pratos a outra conta, Waitron

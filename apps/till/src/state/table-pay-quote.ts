@@ -35,6 +35,12 @@ export interface PayingOrder {
   found?: {
     expectedEdit: BillEditExpected | null | undefined;
     label?: string;
+    payInvoice?:
+      | Pick<
+          import("../api/orders-api.js").HeldOrder,
+          "revision" | "invoiceType" | "recipient" | "invoiceDelivery"
+        >
+      | undefined;
     invoice?: StoredInvoice & { failedCountedCard?: string; tables?: readonly string[] };
     /** The bill is a table's, named as one though opened without its table. */
     table?: true;

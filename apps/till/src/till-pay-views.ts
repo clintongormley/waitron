@@ -180,6 +180,7 @@ export class TillPayViews {
       .payItems()
       .lineFor(takesOrders ? open : withoutItemsInvoice(open));
     const choice = this.options.payInvoiceChoice(open);
+    const savedOnly = open.found && !open.printed && !choice.offered && choice.saved !== null;
     const guestFacts = {
       read: this.options.tableReads().linesRead,
       lines: this.options.bill.tabLines,
@@ -290,8 +291,8 @@ export class TillPayViews {
         .ownReceiptOffered=${open.printed !== true}
         .receiptDelivery=${this.#receiptDelivery(open, takesOrders && choice.invoice !== null, takesOrders && !!itemsInvoice?.line)}
         .invoiceChoiceOffered=${takesOrders && choice.offered}
-        .invoiceReadOnly=${!takesOrders}
-        .invoice=${choice.invoice}
+        .invoiceReadOnly=${!takesOrders || !!savedOnly}
+        .invoice=${savedOnly ? choice.saved : choice.invoice}
         .savedInvoice=${choice.saved}
         @pay-choose-invoice=${(event: Event) => this.#onPayChooseInvoice(open, (event.currentTarget as TillBillPayDialog).delivery.whole())}
         .receiptLanguage=${this.options.receiptLanguage().payLanguage(open)}

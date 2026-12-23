@@ -236,6 +236,9 @@ la cuenta o al imprimirla con **Imprimir la cuenta** se emite la factura; al reg
 **Cerrar sin cobrar** también se emite y queda pendiente de pago. Si la cuenta sigue abierta,
 al terminar el día de trabajo, Waitron espera a que se resuelvan los pagos pendientes y se envíen los platos en espera antes de emitir la factura.
 
+Si ya has enviado un pedido del mostrador, ábrelo en **Buscar cuenta o ticket**. Si puedes tomar pedidos
+y aún no se ha emitido el ticket, elige **Cobrar** → **Toda la cuenta** → **Factura completa en su lugar**.
+
 En una mesa, abre **Factura completa** desde **⋮** en la parte superior del pedido. También puedes
 elegir **Factura completa en su lugar** en **Cobrar**. Tras guardar un cliente, Cobrar muestra
 su nombre con **Cambiar**. Al juntar cuentas o mover todos los platos a otra cuenta, Waitron

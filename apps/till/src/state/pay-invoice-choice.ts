@@ -134,7 +134,9 @@ export function payInvoiceChoiceFor(
   const offered =
     facts.fullInvoices &&
     (bill === undefined
-      ? open.counterPayPanel === true && id === facts.counterOrderId
+      ? open.found
+        ? !!open.found.payInvoice
+        : open.counterPayPanel === true && id === facts.counterOrderId
       : facts.partyOpen);
   if (!offered) return { offered, invoice: null };
   const invoice = paySavedInvoice(open, facts);
@@ -173,6 +175,7 @@ export function payHeldInvoice(
   const id = open.billId;
   const bill =
     open.surface === "table" ? facts.bills.find((row) => row.workingOrderId === id) : undefined;
+  if (open.found?.payInvoice) return heldInvoiceOf(undefined, open.found.payInvoice);
   const read = bill ?? open.found?.invoice;
   return read === undefined
     ? counterHeldInvoice(id, facts)
