@@ -658,7 +658,7 @@ async function cloudCopy(environment: "preproduction" | "production" = "preprodu
   const entries = unpackArchive(packed);
   return { packed, entries, held: copyKeyIn(entries) };
 }
-/** A version 2 file as the Cloud portal writes it: the copy's own salt, a fresh nonce. */
+/** Stands in for Cloud's portal: a version 2 file under the copy's own salt and a fresh nonce. */
 function portalFile(plaintext: Uint8Array, held: CopyKey): Buffer {
   const number = Buffer.alloc(4);
   number.writeUInt32BE(held.keyNumber);

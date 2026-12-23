@@ -4,11 +4,13 @@ import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { gunzipSync } from "node:zlib";
 import { expect, it, onTestFinished } from "vitest";
 import { openVenueDatabase, runMigrations } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { TRADING_ENV_FILE, VENUE_DIR_NAME } from "@waitron/store";
 import { decryptArtifact, readArtifactHeader } from "./artifact-cipher.js";
+import { unpackArchive } from "./backup-archive.js";
 import { writeBackupKey } from "./backup-env-writer.js";
 import { RECOVERY_FILES } from "./state-secrets.js";
 import { HELD_MASTER_KEY_DAY } from "./testing/backup-key.js";
@@ -85,5 +87,8 @@ it("capture writes the Cloud copy production makes: frame version 1 under Cloud'
   expect(child.status, child.stderr).toBe(0);
   const bytes = await readFile(join(root, "captured.backup.enc"));
   expect(readArtifactHeader(bytes)).toEqual({ version: 1 });
-  expect(() => decryptArtifact(bytes, recoveryKey)).not.toThrow();
+  const names = unpackArchive(gunzipSync(decryptArtifact(bytes, recoveryKey))).map(
+    ({ name }) => name,
+  );
+  expect(names.filter((name) => name === "restore-key.json")).toHaveLength(1);
 }, 90_000);

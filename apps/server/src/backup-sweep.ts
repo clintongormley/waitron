@@ -468,11 +468,8 @@ async function stageBackup(
     }
     if (!deps.cloud || deps.signal.aborted) return;
     const { target, readClock } = deps.cloud;
-    const cloudEntries: ArchiveInputEntry[] = [
-      ...entries,
-      { kind: "bytes", entry: cloudCopyKeyEntry(backupKey) },
-    ];
-    const cloudBytes = packedBytes(cloudEntries);
+    let cloudEntries: ArchiveInputEntry[];
+    let cloudBytes: number;
     const report = (result: Awaited<ReturnType<CloudArchiveTarget["store"]>>) => {
       if (!result.stored && deps.signal.aborted) return;
       if (deps.outcomes)
@@ -494,6 +491,8 @@ async function stageBackup(
       encryptedDir = undefined;
     }
     try {
+      cloudEntries = [...entries, { kind: "bytes", entry: cloudCopyKeyEntry(backupKey) }];
+      cloudBytes = packedBytes(cloudEntries);
       if (room) {
         const neededBytes = await target.roomNeeded(cloudBytes);
         if (neededBytes > 0)

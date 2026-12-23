@@ -7,11 +7,14 @@ describes its inputs, private scratch folder, deadline and cleanup requirements.
 
 ## Pin the build you will run
 
-Build from the selected source revision. Read `currentBackupVerificationTarget()` and
-`BACKUP_VERIFICATION_MODULES` from that build's `backup-verification.js`; use the image's
-`/app/drizzle` migrations. Do not reconstruct the target from a saved table of digests.
-Record the source revision, runtime fingerprint, complete module target and published image
-digest together. A local build alone is not evidence that an image was published.
+Build from the selected source revision. It must include `COPY_KEY_ENTRY`
+(`apps/server/src/archive-entries.ts`): a build without it refuses every Cloud copy that holds
+`restore-key.json`, as `archive_invalid` when nothing else about the copy is refused first. Read
+`currentBackupVerificationTarget()` and `BACKUP_VERIFICATION_MODULES` from that build's
+`backup-verification.js`; use the image's `/app/drizzle` migrations. Do not reconstruct the
+target from a saved table of digests. Record the source revision, runtime fingerprint, complete
+module target and published image digest together. A local build alone is not evidence that an
+image was published.
 
 A850's first implementing source was
 [`5516dd57e9ae4c52e1a68f35f1e1860ff00e2faa`](https://github.com/clintongormley/waitron/commit/5516dd57e9ae4c52e1a68f35f1e1860ff00e2faa).
