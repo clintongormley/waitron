@@ -1053,3 +1053,35 @@ it("finds and exports a retained booking by name or spaced phone after Bookings 
   await db.update(bookings).set({ contactPhone: null }).where(eq(bookings.id, "guest-visit"));
   expect((await postDownload(request)).status).toBe(404);
 });
+
+it("pages 51 separate bookings by name and phone and downloads only the last match", async () => {
+  for (let i = 0; i < 51; i++) {
+    await suite.db.insert(bookings).values({
+      id: "visit-" + i,
+      bookingDate: "2020-05-04",
+      bookingTime: "21:30",
+      partySize: 3,
+      status: "completed",
+      contactName: "Taylor Finch",
+      contactPhone: "600 111 222",
+      createdBy: fixture.venue.operatorId,
+      notes: "Visit " + i,
+    });
+  }
+  for (const text of ["Taylor Finch", "Finch", "600111222", "111 22"]) {
+    const first = (await (await lookup(text)).json()) as { customers: unknown[]; nextPage: number };
+    expect(first.customers).toHaveLength(50);
+    expect(first.nextPage).toBeGreaterThan(0);
+    const last = (await (await lookup({ text, page: first.nextPage })).json()) as {
+      customers: { groupId: string }[];
+    };
+    expect(last.customers).toHaveLength(1);
+    const zip = await postDownload({ text, groupId: last.customers[0]!.groupId });
+    expect(zip.status).toBe(200);
+    const files = unzipSync(new Uint8Array(await zip.arrayBuffer()));
+    expect(JSON.parse(strFromU8(files["customer.json"]!))).toMatchObject({
+      staffNotes: "Visit 0",
+      bookings: [{ partySize: 3 }],
+    });
+  }
+});
