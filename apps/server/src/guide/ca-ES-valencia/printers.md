@@ -4,7 +4,8 @@ Si una impressora deixa d’imprimir, obri **Impressores** i tria **Mostra nomé
 per veure quines necessiten atenció. Al mòbil, cada fila indica l’estat de la impressora
 i què imprimix. A la taula ampla, **Imprimix** indica quins perfils de caixa i quines
 estacions de preparació l’usen, i **Tiquets del tauler** o **Factures del tauler** quan és
-una [impressora del local](printers.md#venue-printers). Si hi ha un agent d’impressió, en veuràs el nom
+una [impressora del local](printers.md#venue-printers).
+**Tiquets de departament** indica els departaments dels quals imprimix els tiquets. Si hi ha un agent d’impressió, en veuràs el nom
 a **Connexió a través de**.
 
 ## Afig una impressora {#add-printer}
@@ -148,9 +149,15 @@ correcció del pagament d’una reserva: un tiquet a la **Impressora de tiquets*
 a la **Impressora de factures**. **Registra un pagament…** proposa les mateixes impressores, i el
 personal hi pot triar una altra ([Registra el pagament d’una
 reserva](modules.md#booking-payment-record)). La impressora de factures pot ser una impressora de
-tiquets o una A4. Tria una impressora a cada una, o **Cap** per no imprimir-hi correccions, i tria
+tiquets o una A4. Tria una impressora a cada una, o **Cap** per no imprimir-hi res, i tria
 **Guarda**. Et cal **Gestiona els dispositius i les impressores**. Si elimines una impressora
 del local, esta tria es treu.
+
+Un departament pot tindre la seua pròpia impressora de tiquets. En **Departaments i zones**, obri el departament,
+tria la pestanya **Tiquets** i ompli **Impressora de tiquets**. Si no en té cap de pròpia, usa la del local.
+Waitron hi imprimix els tiquets del departament quan emet un compte al final de la jornada, o quan
+tries **Tanca sense cobrar** o **Dona per pagat** en un dispositiu que no pot imprimir tiquets. **Ajorna el pagament** no usa
+esta impressora.
 
 ## Cua d’impressió {#print-queue}
 

@@ -53,6 +53,7 @@ import type {
   Printer,
   PrinterProfileOffer,
   PrinterStationName,
+  VenuePrintersView,
 } from "../api/printing-api.js";
 import type { JoinRequestRow } from "../api/devices-api.js";
 import {
@@ -435,9 +436,12 @@ function stubApi(overrides: Partial<DashboardApi> = {}): DashboardApi {
     listPrinterStationNames: vi.fn().mockResolvedValue([]),
     listPagePrinters: vi.fn().mockResolvedValue([] as PagePrinterRow[]),
     listPagePrinterSummaries: vi.fn().mockResolvedValue([]),
-    getVenuePrinters: vi
-      .fn()
-      .mockResolvedValue({ receiptPrinterId: null, invoicePrinterId: null, revision: 0 }),
+    getVenuePrinters: vi.fn().mockResolvedValue({
+      receiptPrinterId: null,
+      invoicePrinterId: null,
+      revision: 0,
+      departmentReceipts: [],
+    }),
     registerPagePrinter: vi.fn().mockResolvedValue({ id: "pp9", outcome: "created" }),
     ...overrides,
   } as unknown as DashboardApi;
@@ -17978,10 +17982,14 @@ describe("one table for every printer", () => {
       listPrinterProfiles: vi.fn().mockResolvedValue([]),
       listPrinterStationNames: vi.fn().mockResolvedValue([]),
     };
-    const venue = (receiptPrinterId: string | null, invoicePrinterId: string | null) => ({
+    const venue = (
+      receiptPrinterId: string | null,
+      invoicePrinterId: string | null,
+      departmentReceipts: VenuePrintersView["departmentReceipts"] = [],
+    ) => ({
       getVenuePrinters: vi
         .fn()
-        .mockResolvedValue({ receiptPrinterId, invoicePrinterId, revision: 1 }),
+        .mockResolvedValue({ receiptPrinterId, invoicePrinterId, revision: 1, departmentReceipts }),
     });
     const lines = (el: PrintersScreen, id: string) =>
       [...cellOf(el, id, "prints")!.querySelectorAll('[part="printer-prints"]')].map(
@@ -18022,6 +18030,26 @@ describe("one table for every printer", () => {
         .poll(() => rowOf(el, "p3").textContent)
         .toContain("Dashboard receipts\u00a0· dashboard invoices");
       expect(rowOf(el, "p3").textContent).not.toContain("Prints nothing yet");
+    });
+
+    it("names every department whose receipts a printer prints", async () => {
+      await page.viewport(1280, 900);
+      const departments = [
+        { departmentName: "Dining room", printerId: "p3" },
+        { departmentName: "Garden", printerId: "p3" },
+        { departmentName: "Terrace", printerId: "p1" },
+      ];
+      const { el } = await mountTable({ ...noUses, ...venue("p3", null, departments) });
+      await expect
+        .poll(() => lines(el, "p3"))
+        .toEqual([
+          "Dashboard receipts: Booking payments",
+          "Department receipts: Dining room, Garden",
+        ]);
+      expect(lines(el, "p1")).toEqual(["Department receipts: Terrace"]);
+      await page.viewport(390, 844);
+      await expect.poll(() => rowOf(el, "p1").textContent).toContain("Department receipts");
+      expect(rowOf(el, "p1").textContent).not.toContain("Prints nothing yet");
     });
 
     it("never says a printer prints nothing to a person who cannot read the venue's choices", async () => {

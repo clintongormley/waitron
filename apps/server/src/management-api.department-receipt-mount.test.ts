@@ -57,6 +57,7 @@ it("management mounts the department receipt and policy without global defaults"
     languages: ["es-ES"],
     warningLanguages: [],
     venueAddress: ["Calle Mayor 1", "28013 Madrid"],
+    receiptPrinter: { id: null, choices: [], venue: null },
   });
 });
 it("management saves the department receipt and policy through the replacement mount", async () => {

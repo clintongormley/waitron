@@ -31,16 +31,12 @@ print could not be queued) is emailed to the address its receipt was emailed to,
 (`deliverPartialCorrective`, `apps/server/src/partial-corrective.ts`; "where the correction a person's card leg
 files goes", `apps/server/src/invoice-correction-alerts.test.ts`). In a venue with no receipt printer that alert never
 clears: a reprint refuses `receipt.no_printer`, an email `invoice_delivery.full_invoice_required`, and the alert has no
-"handled" button. Once there is one, a reprint from Find a bill clears it when that print is done; part 3g's printer
-would too, if 3g also prints what is already listed. Left for part 3e: choosing print or email, and seeing the address, on the refund sheet and
+"handled" button. Once there is one, a reprint from Find a bill clears it when that print is done. Left for part 3e: choosing print or email, and seeing the address, on the refund sheet and
 Close without paying; an email choice for a receipt
 (`apps/server/src/give-back-plan.ts` refuses it); and emailing a listed corrected receipt from Find a bill. The
 reprint that clears the alert is marked as a copy although no original printed. The end-of-day close, and an unpaid departure or a Close without paying recorded on a
-device that cannot print, list their bill as not delivered instead of printing it on the department's
-receipt printer, a setting that does not exist yet (`apps/server/src/receipt-undelivered.ts`). Part 3g
-adds it (whether the venue's receipt printer, chosen on the Printers page, serves instead is an open
-question for part 3g: watcher, 2026-12-20 22:53), and a receipt's replacement must then try it before the issuing till's current printer
-(`replacementPrinter`, `apps/server/src/replacement-delivery.ts`).
+device that cannot print, list their bill as not delivered when neither its department nor the venue has a receipt
+printer (`printOnDepartmentReceiptPrinter`, `apps/server/src/venue-print.ts`).
 A full invoice made by **Change customer** cannot be printed on a till with no printer for full invoices
 (`invoicePrinterOffer`, `apps/server/src/reissue-credit-delivery.ts`). A guest's own receipt listed because its
 print failed or waits at a switched-off printer cannot be emailed from Find a bill (`isUndeliveredAdvance`,
@@ -1200,7 +1196,7 @@ expensive." A853 would have let the box make a seal's private key and the reques
 files with its customer's representative certificate; a cloud box would later file with Waitron's
 own certificate instead ([later.md](later.md#waitron-files-with-its-own-certificate-for-cloud-failover-customers)).
 
-**When a table's ticket is issued (owner, 2026-11-17 and 2026-11-19).** Moved here from the deleted MEAL-END-TICKET and ADVISER-CLOSE-OF-DAY-TICKET plans. Print the bill issues the ticket, paid or not. Dishes not yet served do not hold it back: "Warn, let staff print". "once a bill is printed (its invoice issued), neither invoice switch may happen". A bill still open when the business day ends is issued then: D1 "Calendar day it ended (Recommended)" for its date, D2 "New: close of business day (Recommended)" for what the record names as having issued it, and D3–D6 "Accept all four (Recommended)": nothing prints at the close, a bill with dishes the kitchen is not making is left open, table bills only, and bills a restored box found open are left for staff to review, never issued automatically (since A1620, 2026-11-28, so are the bills an emergency switch's copy held; since A1660 piece 2a, 2026-11-30, a bill answered `normal` loses its mark, and the close of day then treats it like any other bill). (2026-11-19, while building: D3 went back to the owner, because a bill then recorded as a walkout gets no printed ticket. 2026-12-12, A2011: the close still prints nothing and now lists its bill as not delivered; an unpaid departure prints a receipt it issues, or a paid bill's receipt not yet queued, emailed or printed as a copy, on the device that recorded it, or lists it.) The adviser's confirmation is still awaited ([the 19 November sheet](../compliance/2026-11-19-adviser-meeting.md)).
+**When a table's ticket is issued (owner, 2026-11-17 and 2026-11-19).** Moved here from the deleted MEAL-END-TICKET and ADVISER-CLOSE-OF-DAY-TICKET plans. Print the bill issues the ticket, paid or not. Dishes not yet served do not hold it back: "Warn, let staff print". "once a bill is printed (its invoice issued), neither invoice switch may happen". A bill still open when the business day ends is issued then: D1 "Calendar day it ended (Recommended)" for its date, D2 "New: close of business day (Recommended)" for what the record names as having issued it, and D3–D6 "Accept all four (Recommended)": nothing prints at the close, a bill with dishes the kitchen is not making is left open, table bills only, and bills a restored box found open are left for staff to review, never issued automatically (since A1620, 2026-11-28, so are the bills an emergency switch's copy held; since A1660 piece 2a, 2026-11-30, a bill answered `normal` loses its mark, and the close of day then treats it like any other bill). (2026-11-19, while building: D3 went back to the owner, because a bill then recorded as a walkout gets no printed ticket. 2026-12-12, A2011: the close still prints nothing and now lists its bill as not delivered; an unpaid departure prints a receipt it issues, or a paid bill's receipt not yet queued, emailed or printed as a copy, on the device that recorded it, or lists it. 2026-12-22, A2011: both now print a receipt on the department's receipt printer, a departure only when its own device cannot, and list it when there is none; a full invoice set for A4 or email goes that way, and day end lists one it cannot queue; the owner, relayed by the watcher: "a per department main printer which inherits from the venue main printer".) The adviser's confirmation is still awaited ([the 19 November sheet](../compliance/2026-11-19-adviser-meeting.md)).
 
 **The recovery pack's paper-block check compares no venue id (owner, 2026-11-09).** The box's recovery key is what counts; the venue name printed on the sheet is for the person to check by eye, though the signed block still carries `recipientVenueId`. The owner's words: "There is only one venue so there is no point comparing the ID. We have the name on the sheet that the user can check, but the important bit for us is the recovery key." (2026-11-24: the node recovery pack this named was removed in A1323 PR 2c; the check itself, `verifyPaperBlockSnapshot`, remains and compares no venue id.)
 
@@ -1451,7 +1447,7 @@ invoice instead. When the payments cover the served dishes, the close is refused
 
 - _No receipt yet: every unserved dish comes off the bill, its set menus are worked out again, as
   cancelling a dish does (watcher, lane C `questions.md`, 9 December 23:45), and one receipt is issued
-  for what is left, printed on the device that closed the bill or listed as not delivered (A2011). A discount that no longer fits refuses the close, as it refuses printing._
+  for what is left, printed on the device that closed the bill, else on its department's receipt printer, or listed as not delivered (A2011). A discount that no longer fits refuses the close, as it refuses printing._
 - _A receipt already: one corrective takes the charged dishes nobody was served off it. A set menu with
   any dish served stays at its whole price, and the close is refused when charged dishes must come off
   a receipt that spreads its amounts across VAT rates, or, depending on the order of its dishes, one
@@ -1759,6 +1755,10 @@ _2026-12-16 (A2011 part 3l): the replacement of a receipt or full invoice that w
 by itself. One whose receipt was printed and also emailed is only emailed, or printed if the box
 cannot email it (watcher, 2026-12-16; the owner's rule of 11 December is "either print it or email it").
 A full invoice's goes the way its newest corrective went, if it has one._
+_2026-12-23 (A2011): a receipt's replacement that prints, when its receipt printers are all off or deleted,
+prints on its department's receipt printer when that is on, else the issuing till's when that is on, else waits
+at the department's. One whose receipt never went to a receipt printer is emailed where it can be,
+else prints on the department's._
 
 ### A1425 part 1: after a takeover (owner, 2026-11-08)
 

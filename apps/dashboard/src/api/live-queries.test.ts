@@ -378,7 +378,7 @@ it.each([
   ["listPrinterStationNames", [], ["kitchen_stations"]],
   // `printerDeleteRules` (apps/server/src/printer-delete.ts): the printer, its live jobs and
   // invoice receipts, its holder, the devices choosing or inheriting it and the profile rows they
-  // inherit through, the stations it prints for, each named, and the venue's printer choices.
+  // inherit through, the stations it prints for, each named, and the venue's and departments' printer choices.
   [
     "getPrinterDeleteImpact",
     ["p1"],
@@ -391,6 +391,8 @@ it.each([
       "device_profiles",
       "kitchen_stations",
       "settings.venue_printers",
+      "settings.department_printers",
+      "departments",
     ],
   ],
   // `pagePrinterDeleteRules` (apps/server/src/page-printers.ts): the printer, its invoice
@@ -1014,6 +1016,9 @@ it("scopes department receipt subscriptions by department and refreshes passivel
     { type: "departments" },
     { type: "settings.business_day" },
     { type: "settings.venue" },
+    { type: "printers" },
+    { type: "settings.venue_printers" },
+    { type: "settings.department_printers" },
   ]);
   const other = dashboardQuery(api, "getDepartmentReceipt", ["cafe"]);
   expect(other.key).not.toBe(query.key);
@@ -1575,9 +1580,13 @@ it.each([
   }
 });
 
-it("reads the venue's printers again when that setting changes", () => {
+it("reads the venue's printers again when that setting or a department's changes", () => {
   const query = dashboardQuery(new DashboardApi(), "getVenuePrinters", []);
-  expect(query.dependencies).toEqual([{ type: "settings.venue_printers" }]);
+  expect(query.dependencies).toEqual([
+    { type: "settings.venue_printers" },
+    { type: "settings.department_printers" },
+    { type: "departments" },
+  ]);
 });
 
 it("refreshes both Sales reports when an outstanding balance changes", () => {

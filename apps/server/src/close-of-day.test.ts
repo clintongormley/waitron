@@ -1,3 +1,4 @@
+import { readUndeliveredInvoices } from "./alert-sources.js";
 import { readOrderDetail } from "./orders-detail.js";
 import { readPaymentsSince } from "./old-box-data-since.js";
 import { actionsPersonalData } from "./personal-data-actions.js";
@@ -27,15 +28,20 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { adjustments, createAdjustmentReason } from "@waitron/adjustments";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { seedNode } from "@waitron/db/testing/seed.js";
+import { MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
 import { AppError, businessDayAt, businessDayBounds } from "@waitron/shared";
+import { createDepartment, createServiceZone } from "@waitron/venue-service";
 // Imported before anything that reaches till-sale.js: entered first, close-of-day.js binds to the
 // mocked till-sale.js below rather than to the original still loading inside the mock factory.
 import { closeOfDayConfig, issueBillAtClose, type CloseOfDayRule } from "./close-of-day.js";
 import { readBillEditState } from "./bill-editing.js";
+import { saveDepartmentReceiptPrinter } from "./department-printers.js";
 import { endMeal } from "./meal-end.js";
+import { moveGuests } from "./table-actions.js";
 import { REASONS } from "./testing/adjustment-venue.js";
 import { holdDiscount } from "./testing/bill-discounts.js";
 import { seedGivenAwayLine } from "./testing/cancel-line.js";
+import { decodeTicket } from "./testing/decode-ticket.js";
 import { clockAt } from "./testing/deferred-close-fixture.js";
 import { saveDraftForTest as saveDraft } from "./testing/draft-command-fixture.js";
 import {
@@ -48,9 +54,17 @@ import {
   statusOf,
   type BillVenue,
 } from "./testing/bill-venue.js";
+import { createTable } from "./testing/live-table.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { alertsOf } from "./testing/undelivered-alerts.js";
+import {
+  addPrintAgent,
+  drawerJobs,
+  printNextJob,
+  receiptPrinter,
+  useDepartmentPrinters,
+} from "./testing/venue-printing.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { zeroBillHoldingMoney } from "./testing/zero-bill-holding-money.js";
 import { parkOrder } from "./working-order-open.js";
@@ -360,6 +374,170 @@ describe("issueBillAtClose", () => {
     expect(await alertsOf(venue, sale!.id)).toEqual(["failed"]);
   });
 
+  describe("with a receipt printer chosen", () => {
+    const receiptsOf = (saleId: string) =>
+      inTx(venue, (tx) => tx.select().from(printJobs).where(eq(printJobs.saleId, saleId)));
+
+    const listedAt = async (saleId: string, now: Date) =>
+      (await inTx(venue, (tx) => readUndeliveredInvoices(tx, now, { holdOn: () => null }))).some(
+        ({ sale }) => sale.id === saleId,
+      );
+
+    it("prints its receipt once on its department's printer, opening no drawer", async () => {
+      const { printsOn } = await useDepartmentPrinters(venue);
+      const drawers = await drawerJobs(venue);
+      const party = await seatedWith(venue, "Red wine bottle");
+      await close(party.tabId);
+      expect(await close(party.tabId)).toEqual({ kind: "not_due" });
+
+      const [sale] = await salesOf(party.tabId);
+      const jobs = await receiptsOf(sale!.id);
+      expect(jobs).toMatchObject([
+        { printerId: printsOn, kind: "document", receiptCopy: false, status: "queued" },
+      ]);
+      expect(decodeTicket(jobs[0]!.payload!)).toContain("30,00");
+      expect(await deliveryRowsOf(sale!.id)).toEqual([]);
+      expect(await alertsOf(venue, sale!.id)).toEqual([]);
+      expect(await drawerJobs(venue)).toBe(drawers);
+    });
+
+    it("prints a bill moved to a Terrace table on Terrace's printer", async () => {
+      const terrace = await inTx(venue, async (tx) => {
+        const { id: departmentId } = await createDepartment(tx, { name: "Terrace" });
+        const { id: zoneId } = await createServiceZone(tx, { name: "Terrace", departmentId });
+        await offerProducts(tx, { zone: { zoneId }, orderStart: "table" });
+        return { departmentId, tableId: (await createTable(tx, { label: "T-1", zoneId })).id };
+      });
+      await useDepartmentPrinters(venue);
+      const { id: printerId } = await receiptPrinter(venue);
+      await inTx(venue, (tx) =>
+        saveDepartmentReceiptPrinter(tx, terrace.departmentId, printerId, null),
+      );
+      const party = await seatedWith(venue, "Red wine bottle");
+      await inTx(venue, async (tx) =>
+        moveGuests(tx, venue.cfg, party.partyId, terrace.tableId, {
+          expectedEdits: [await readBillEditState(tx, party.tabId)],
+          expectedPartyRevision: revisionOf(party.partyId),
+          operatorId: venue.operatorId,
+          otherPartyId: null,
+        }),
+      );
+      await close(party.tabId);
+
+      const [sale] = await salesOf(party.tabId);
+      expect(await receiptsOf(sale!.id)).toMatchObject([{ printerId }]);
+    });
+
+    it("waits at the printer while it is switched off, listed until it prints", async () => {
+      const { printsOn, switched } = await useDepartmentPrinters(venue);
+      await switched(false);
+      const party = await seatedWith(venue, "Red wine bottle");
+      await close(party.tabId);
+
+      const [sale] = await salesOf(party.tabId);
+      expect(await receiptsOf(sale!.id)).toMatchObject([{ printerId: printsOn, status: "queued" }]);
+      expect(await alertsOf(venue, sale!.id)).toEqual(["failed"]);
+      await switched(true);
+      await printNextJob(venue, await addPrintAgent(venue), printsOn);
+      expect(await alertsOf(venue, sale!.id)).toEqual([]);
+    });
+
+    it("is listed once its print has failed for over a day, until it prints", async () => {
+      await useDepartmentPrinters(venue);
+      const party = await seatedWith(venue, "Red wine bottle");
+      await close(party.tabId);
+      const [sale] = await salesOf(party.tabId);
+      const report = (values: Partial<typeof printJobs.$inferInsert>) =>
+        inTx(venue, (tx) => tx.update(printJobs).set(values).where(eq(printJobs.saleId, sale!.id)));
+      const claimedAt = closeClock.now().instant;
+      await report({
+        status: "failed",
+        attempts: MAX_DELIVERY_ATTEMPTS,
+        lastError: "refused",
+        claimedAt: claimedAt.toISOString(),
+      });
+      const overADay = new Date(claimedAt.getTime() + 25 * 3600_000);
+
+      expect(await listedAt(sale!.id, overADay)).toBe(true);
+      await report({ status: "done" });
+      expect(await listedAt(sale!.id, overADay)).toBe(false);
+    });
+
+    it("prints the payment on the receipt of a bill paid more than its total", async () => {
+      await useDepartmentPrinters(venue);
+      const party = await seatedWith(venue, "Red wine bottle");
+      await insertPayment(party.tabId, "received", 3500);
+      await close(party.tabId);
+
+      expect(await statusOf(venue, party.tabId)).toBe("settled");
+      const [sale] = await salesOf(party.tabId);
+      const [job] = await receiptsOf(sale!.id);
+      expect(decodeTicket(job!.payload!)).toContain("35,00");
+    });
+
+    it("prints a full invoice nobody chose a way for, as a tracked original", async () => {
+      const { printsOn } = await useDepartmentPrinters(venue);
+      const party = await seatedWith(venue, "Red wine bottle");
+      await chooseFullInvoice(party.tabId);
+      await close(party.tabId);
+
+      const [sale] = await salesOf(party.tabId);
+      expect(await receiptsOf(sale!.id)).toMatchObject([{ printerId: printsOn }]);
+      expect(await deliveryRowsOf(sale!.id)).toEqual([
+        { medium: "receipt", status: "queued", failureCode: null },
+      ]);
+    });
+
+    it("still files the bill, and lists it, when its print cannot be queued", async () => {
+      await useDepartmentPrinters(venue);
+      const party = await seatedWith(venue, "Red wine bottle");
+      venue.db.run(sql`create trigger no_print_job before insert on print_jobs
+        begin select raise(abort, 'injected print fault'); end`);
+      try {
+        expect(await close(party.tabId)).toMatchObject({ kind: "issued" });
+      } finally {
+        venue.db.run(sql`drop trigger no_print_job`);
+      }
+
+      const [sale] = await salesOf(party.tabId);
+      expect(fiscalRecordCount(venue, party.tabId)).toBe(1);
+      expect(await alertsOf(venue, sale!.id)).toEqual(["failed"]);
+    });
+
+    it.each(["a4", "email"] as const)(
+      "lists, and never prints, a full invoice staged for %s that cannot be queued",
+      async (medium) => {
+        await useDepartmentPrinters(venue);
+        const pagePrinterId = randomUUID();
+        await inTx(venue, (tx) =>
+          insertA4Printer(tx, { id: pagePrinterId, name: "Office", host: pagePrinterId }),
+        );
+        const party = await seatedWith(venue, "Red wine bottle");
+        await chooseFullInvoice(party.tabId);
+        const way =
+          medium === "a4" ? { medium, pagePrinterId } : { medium, recipient: "ana@example.com" };
+        await inTx(venue, (tx) =>
+          tx
+            .update(workingOrders)
+            .set({ invoiceDelivery: { ...way, personId: venue.operatorId } })
+            .where(eq(workingOrders.id, party.tabId)),
+        );
+        venue.db.run(sql`create trigger no_staged_delivery before insert on invoice_deliveries
+          when new.medium <> 'receipt' begin select raise(abort, 'injected fault'); end`);
+        try {
+          expect(await close(party.tabId)).toMatchObject({ kind: "issued" });
+        } finally {
+          venue.db.run(sql`drop trigger no_staged_delivery`);
+        }
+
+        const [sale] = await salesOf(party.tabId);
+        expect(fiscalRecordCount(venue, party.tabId)).toBe(1);
+        expect(await receiptsOf(sale!.id)).toEqual([]);
+        expect(await alertsOf(venue, sale!.id)).toEqual(["failed"]);
+      },
+    );
+  });
+
   it("a part-paid bill's ticket is for the whole bill, the paid part kept against it", async () => {
     const party = await seatedWith(venue, "Red wine bottle");
     expect((await payInCash(party.tabId, "5.00")).status).toBe(200);
@@ -443,6 +621,7 @@ describe("issueBillAtClose", () => {
   });
 
   it("still issues a full invoice staged for an A4 printer switched off since, printing no receipt", async () => {
+    await useDepartmentPrinters(venue);
     const pagePrinterId = randomUUID();
     await inTx(venue, (tx) =>
       insertA4Printer(tx, { id: pagePrinterId, name: "Office", host: pagePrinterId }),

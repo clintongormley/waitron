@@ -24,6 +24,7 @@ import {
 } from "@waitron/shared";
 import { foodOnItsWay } from "./delivery-release.js";
 import { refusalOrderName } from "./current-order-label.js";
+import { saveDepartmentReceiptPrinter } from "./department-printers.js";
 import { distinctTargets } from "./delete-impact.js";
 import { deletePlans, removeSets } from "./floor-plan-sets.js";
 import { removeLiveTables, tableDeleteRefusals } from "./table-removal.js";
@@ -154,7 +155,7 @@ export function floorDeletionFor(removals: readonly TableRemoval[]): FloorDeleti
         removes: floor.removes,
       };
     },
-    async clear(tx, zoneIds, now) {
+    async clear(tx, zoneIds, now, departmentId) {
       const floor = await inventory(tx, zoneIds);
       const [refusal] = await refusalsFor(tx, removals, floor.tables, now);
       if (refusal)
@@ -209,6 +210,7 @@ export function floorDeletionFor(removals: readonly TableRemoval[]): FloorDeleti
         floor.plans.map((plan) => plan.id),
       );
       await tx.delete(floorPlanTables).where(inArray(floorPlanTables.id, masterIds));
+      if (departmentId !== null) await saveDepartmentReceiptPrinter(tx, departmentId, null, null);
     },
   };
 }

@@ -115,11 +115,13 @@ export function savedElsewhere(saved: StagedInvoiceDelivery, deviceId: string): 
   return saved.medium !== "email" && saved.deviceId !== deviceId;
 }
 
-/** Sale `saleId`'s staged full invoice as the sale's device issues it, an advance's being its
- * payment's; null for a simplified invoice or no saved choice. */
+/** Sale `saleId`'s staged full invoice as the sale's device issues it, or with `asSaved` as the
+ * device that saved the choice would, an advance's being its payment's; null for a simplified invoice
+ * or no saved choice. */
 export async function usedSaleInvoiceDelivery(
   tx: Transaction,
   saleId: string,
+  { asSaved = false }: { asSaved?: boolean } = {},
 ): Promise<{ used: UsedInvoiceDelivery; operatorId: string | null } | null> {
   const [sale] = await joinSaleDelivery(
     tx
@@ -133,8 +135,11 @@ export async function usedSaleInvoiceDelivery(
       .$dynamic(),
   ).where(eq(sales.id, saleId));
   if (sale?.recipient == null || sale.delivery === null) return null;
+  const { delivery } = sale;
+  const deviceId =
+    asSaved && delivery.medium !== "email" ? (delivery.deviceId ?? null) : sale.deviceId;
   return {
-    used: await usedInvoiceDelivery(tx, sale.delivery, sale.deviceId),
+    used: await usedInvoiceDelivery(tx, delivery, deviceId),
     operatorId: sale.operatorId,
   };
 }

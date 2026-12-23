@@ -40,7 +40,7 @@ import type { JobDefinition } from "./job-runner.js";
 import type { Logger } from "./logger.js";
 import { closeParty, handOverFinishedBills, readFamilyOwing } from "./party-close.js";
 import { bumpPartyRevision, partyFamily } from "./parties.js";
-import { recordReceiptUndelivered } from "./receipt-undelivered.js";
+import { deliverDayCloseReceipt } from "./receipt-undelivered.js";
 import { readIssuedSales } from "./sale-due.js";
 import {
   refuseBillPaymentInFlight,
@@ -97,8 +97,8 @@ export function closeOfDayConfig(base: TradingContext): SaleOriginConfig {
 
 /**
  * Issue one bill's ticket at the end of the business day, for its whole total, paid or not,
- * as Print the bill does, but printing no receipt and sending nothing to the kitchen: with no staged
- * delivery it is recorded as not delivered. Counter orders use the last received payment’s operator. A
+ * as Print the bill does, but sending nothing to the kitchen, its receipt going by
+ * {@link deliverDayCloseReceipt}. Counter orders use the last received payment’s operator. A
  * refusal from the issue path throws, for the caller's transaction to roll back.
  */
 export async function issueBillAtClose(
@@ -170,7 +170,6 @@ export async function issueBillAtClose(
   // Unlike Print the bill, a staged delivery that fails or cannot be reserved does not stop the
   // close: nobody is there to hand it to.
   const { saleId } = await issueUnpaidInvoice(tx, deps, cfg, invoice, bill.openedBy);
-  await recordReceiptUndelivered(tx, saleId, bill.openedBy);
   if (bill.status === "open") await markOrderPlaced(tx, deps.clock, cfg, billId, bill.openedBy);
   await discardDayCloseDraft(tx, billId);
   if (paidInFull) {
@@ -184,6 +183,8 @@ export async function issueBillAtClose(
     );
     await finishPaidBill(tx, cfg, billId, bill);
   } else if (decimalToCents(total) === 0) await settleIssuedOwingNothing(tx, deps, billId, saleId);
+  // After the settlement: laid out before it, an overpaid bill's receipt leaves out the payment.
+  await deliverDayCloseReceipt(tx, deps.backend, cfg, saleId, bill.openedBy);
   if (!paidInFull && bill.partyId !== null) await bumpPartyRevision(tx, bill.partyId);
   deps.log?.("info", "close_of_day.issued", { workingOrderId: billId, saleId });
   return { kind: "issued", saleId };

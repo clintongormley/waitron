@@ -9,7 +9,7 @@ export const catalanVenueSettings = {
   "business_day.title": "Inici de la jornada",
   "business_day.starts_at": "Comença a les",
   "business_day.starts_at_help":
-    "Tria una hora en què el local estigui tancat. Els comptes de taula que encara estiguin oberts en aquell moment tindran un rebut, que no s’imprimirà.",
+    "Tria una hora en què el local estigui tancat. Els comptes de taula que encara estiguin oberts en aquell moment tindran un rebut.",
   "business_day.new_start": "Nou inici",
   "business_day.new_start_value": "{time}, a partir de {when}",
   "business_day.day_length": "La jornada del {day} dura {duration}.",
@@ -157,7 +157,7 @@ export const valencianVenueSettings = {
   "venue.time_zone_restart":
     "S’ha guardat la zona horària. Torna a carregar la pàgina després del reinici.",
   "business_day.starts_at_help":
-    "Tria una hora en què el local estiga tancat. Els comptes de taula que encara estiguen oberts en aquell moment tindran un rebut, que no s’imprimirà.",
+    "Tria una hora en què el local estiga tancat. Els comptes de taula que encara estiguen oberts en aquell moment tindran un rebut.",
   "business_day.today_runs": "La jornada de hui ({day}) va de {start} a {end} i dura {duration}.",
   "business_day.history": "Els informes anteriors conserven les seues jornades.",
   "business_day.clock_transition":

@@ -1,21 +1,30 @@
 import type { DashboardRequest, LiveData } from "@waitron/dashboard-kit";
 import type { DepartmentReceiptWrite } from "@waitron/shared";
 import type { ReceiptPreview } from "./venue-api.js";
-import type { PrintPaperWidth } from "./printing-api.js";
+import type { Printer, PrintPaperWidth } from "./printing-api.js";
 
+type ReceiptPrinterChoice = Pick<Printer, "id" | "name" | "active" | "paperWidth">;
+export interface DepartmentReceiptPrinters {
+  id: string | null;
+  choices: ReceiptPrinterChoice[];
+  venue: ReceiptPrinterChoice | null;
+}
+/** A write without `receiptPrinterId` leaves the saved printer alone; null clears it. */
+export type DepartmentReceiptInput = DepartmentReceiptWrite & { receiptPrinterId?: string | null };
 export interface DepartmentReceiptModel extends DepartmentReceiptWrite {
   receiptLanguage: string;
   operationDescriptionRequired: boolean;
   languages: string[];
   warningLanguages: string[];
   venueAddress: string[];
+  receiptPrinter: DepartmentReceiptPrinters;
 }
 export interface DepartmentReceiptClient {
   readonly liveData: LiveData;
   readonly imageLibraryRequest: DashboardRequest;
   readonly background?: DepartmentReceiptClient;
   getDepartmentReceipt(id: string): Promise<DepartmentReceiptModel>;
-  putDepartmentReceipt(id: string, input: DepartmentReceiptWrite): Promise<void>;
+  putDepartmentReceipt(id: string, input: DepartmentReceiptInput): Promise<void>;
   previewReceiptDraft(
     input: DepartmentReceiptWrite & {
       departmentId: string;

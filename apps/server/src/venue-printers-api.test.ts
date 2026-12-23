@@ -2,7 +2,15 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { beforeEach, describe, expect, it } from "vitest";
-import { CORE_MIGRATIONS, printers, readSettings, settings, withTransaction } from "@waitron/db";
+import {
+  CORE_MIGRATIONS,
+  departments,
+  printers,
+  readSettings,
+  saveSettings,
+  settings,
+  withTransaction,
+} from "@waitron/db";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedVenue } from "@waitron/db/testing/seed.js";
@@ -12,10 +20,12 @@ import { createPrinter } from "@waitron/printing";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import type { Logger } from "./logger.js";
 import { nodeId as brandNodeId } from "@waitron/shared";
+import { DEPARTMENT_PRINTERS } from "./department-printers.js";
 import { createPairingMode } from "./pairing-mode.js";
 import { mountPrintApi } from "./print-api.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
+import { chooseVenuePrinters } from "./testing/venue-printing.js";
 import { VENUE_PRINTERS, venueChoicesNaming } from "./venue-printers.js";
 import { printPermissionGate } from "./print-api-deps.js";
 import { mountVenuePrintersApi } from "./venue-printers-api.js";
@@ -87,6 +97,7 @@ describe("the venue printers routes", () => {
       receiptPrinterId: null,
       invoicePrinterId: null,
       revision: 0,
+      departmentReceipts: [],
     });
 
     const saved = await send(app, "PUT", managerCookie, {
@@ -104,7 +115,43 @@ describe("the venue printers routes", () => {
       receiptPrinterId: counter,
       invoicePrinterId: office,
       revision: 1,
+      departmentReceipts: [],
     });
+  });
+
+  it("names the printer each department in use prints its receipts on, its own or the venue's", async () => {
+    const [bar, own] = [await receiptPrinter(), await receiptPrinter()];
+    const read = async () =>
+      (await (await send(mountApp(), "GET", managerCookie)).json()).departmentReceipts;
+    await withTransaction(suite.db, async (tx) => {
+      const added = await tx
+        .insert(departments)
+        .values(
+          ["Terrace", "Dining room", "Garden", "Closed bar"].map((name) => ({
+            name,
+            tradingName: name,
+            active: name !== "Closed bar",
+          })),
+        )
+        .returning();
+      const idOf = (name: string) => added.find((row) => row.name === name)!.id;
+      await saveSettings(tx, DEPARTMENT_PRINTERS, {
+        doc: {
+          receiptPrinterIds: { [idOf("Terrace")]: own, [idOf("Garden")]: randomUUID() },
+        },
+        expectedRevision: 0,
+        personId: null,
+      });
+      await tx.update(printers).set({ active: false }).where(eq(printers.id, own));
+    });
+    const terrace = { departmentName: "Terrace", printerId: own };
+    expect(await read()).toEqual([terrace]);
+    await chooseVenuePrinters(suite, { receiptPrinterId: bar, invoicePrinterId: null });
+    expect(await read()).toEqual([
+      { departmentName: "Dining room", printerId: bar },
+      { departmentName: "Garden", printerId: bar },
+      terrace,
+    ]);
   });
 
   it("refuses both routes without hardware.manage, saving nothing", async () => {
@@ -270,6 +317,7 @@ describe("the venue printers routes", () => {
       receiptPrinterId: null,
       invoicePrinterId: null,
       revision: 0,
+      departmentReceipts: [],
     });
   });
 

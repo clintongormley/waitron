@@ -259,7 +259,7 @@ async function remove(
       first.code as keyof import("@waitron/shared").ErrorParams,
       first.params as never,
     );
-  await floor.clear(tx, zoneIds, now);
+  await floor.clear(tx, zoneIds, now, departmentId);
   if (departmentId !== null) {
     const links = await tx
       .select({ setId: floorPlanSets.id })

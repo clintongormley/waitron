@@ -228,7 +228,7 @@ describe("floor hierarchy deletion", () => {
     );
     expect(await inTx(v, snapshot)).toEqual(before);
     await expect(
-      inTx(v, (tx) => seatFor().clear(tx, [v.tables.zoneId], NOW)),
+      inTx(v, (tx) => seatFor().clear(tx, [v.tables.zoneId], NOW, null)),
     ).rejects.toMatchObject({ code: "zone.table_in_use" });
     await finish(partyId);
     expect((await impact([v.tables.zoneId])).refusals).toEqual([]);
@@ -280,7 +280,7 @@ describe("floor hierarchy deletion", () => {
       })),
     );
     expect(await inTx(v, snapshot)).toEqual(before);
-    await expect(inTx(v, (tx) => seatFor().clear(tx, [z], NOW))).rejects.toMatchObject({
+    await expect(inTx(v, (tx) => seatFor().clear(tx, [z], NOW, null))).rejects.toMatchObject({
       code: "table.delivery_in_progress",
     });
     await inTx(v, async (tx) => {
@@ -295,7 +295,7 @@ describe("floor hierarchy deletion", () => {
     const oldOrders = await inTx(v, (tx) =>
       tx.select().from(workingOrders).orderBy(workingOrders.id),
     );
-    await inTx(v, (tx) => seatFor().clear(tx, [z], NOW));
+    await inTx(v, (tx) => seatFor().clear(tx, [z], NOW, null));
     const newOrders = await inTx(v, (tx) =>
       tx.select().from(workingOrders).orderBy(workingOrders.id),
     );
@@ -408,7 +408,7 @@ describe("floor hierarchy deletion", () => {
       ],
     });
     expect(await inTx(v, snapshot)).toEqual(before);
-    await expect(inTx(v, (tx) => seatFor().clear(tx, input, NOW))).resolves.toBeUndefined();
+    await expect(inTx(v, (tx) => seatFor().clear(tx, input, NOW, null))).resolves.toBeUndefined();
     const after = await inTx(v, snapshot);
     const removed: Record<string, { id: string }[]> = {
       diningTables: [...own.live, own.noToday],
@@ -461,7 +461,7 @@ describe("floor hierarchy deletion", () => {
     expect(after.parties).toEqual(before.parties);
     expect(after.partyTables).toEqual(before.partyTables);
     expect(await impact([z])).toEqual({ refusals: [], removes: [] });
-    await inTx(v, (tx) => seatFor().clear(tx, [z], NOW));
+    await inTx(v, (tx) => seatFor().clear(tx, [z], NOW, null));
     expect(await inTx(v, snapshot)).toEqual(after);
   });
 
@@ -500,7 +500,7 @@ describe("floor hierarchy deletion", () => {
           .update(floorZones)
           .set({ name: "Caller write before refusal" })
           .where(eq(floorZones.id, z));
-        await seatFor().clear(tx, [z], NOW);
+        await seatFor().clear(tx, [z], NOW, null);
       }),
     ).rejects.toMatchObject({
       code: "zone.table_in_use",
@@ -513,7 +513,7 @@ describe("floor hierarchy deletion", () => {
     });
     await inTx(v, async (tx) => {
       await tx.run(sql`delete from task3_external_reference`);
-      await seatFor().clear(tx, [z], NOW);
+      await seatFor().clear(tx, [z], NOW, null);
     });
     expect((await impact([z])).removes).toEqual([]);
     await inTx(v, async (tx) => {
@@ -536,7 +536,7 @@ describe("floor hierarchy deletion", () => {
       count: 3,
       targets: targets(own.masters),
     });
-    await inTx(v, (tx) => seatFor().clear(tx, [z], NOW));
+    await inTx(v, (tx) => seatFor().clear(tx, [z], NOW, null));
     expect(
       await inTx(v, (tx) => tx.select().from(diningTables).where(eq(diningTables.zoneId, z))),
     ).toEqual([]);
@@ -556,7 +556,7 @@ describe("floor hierarchy deletion", () => {
     );
     await giveKeptSize(v, master.c3!, { width: 2, height: 2 });
     const masterIds = Object.values(master);
-    await inTx(v, (tx) => seatFor().clear(tx, [zoneId], NOW));
+    await inTx(v, (tx) => seatFor().clear(tx, [zoneId], NOW, null));
     expect(
       await inTx(v, (tx) =>
         tx
@@ -615,7 +615,7 @@ describe("floor hierarchy deletion", () => {
         tx.select().from(floorPlanPlacements).where(eq(floorPlanPlacements.planId, plan!.id)),
       );
     expect(await placementsOf()).toHaveLength(2);
-    await inTx(v, (tx) => seatFor().clear(tx, [zoneId], NOW));
+    await inTx(v, (tx) => seatFor().clear(tx, [zoneId], NOW, null));
     expect(await placementsOf()).toEqual([]);
   });
 
@@ -650,7 +650,7 @@ describe("floor hierarchy deletion", () => {
       );
     expect(await partsOf()).toHaveLength(3);
     expect(await copiedOf()).toHaveLength(3);
-    await inTx(v, (tx) => seatFor().clear(tx, [zoneId], NOW));
+    await inTx(v, (tx) => seatFor().clear(tx, [zoneId], NOW, null));
     expect(await partsOf()).toEqual([]);
     expect(
       await inTx(v, (tx) =>
@@ -708,7 +708,7 @@ describe("floor hierarchy deletion", () => {
           .where(and(eq(diningTables.id, table.c3!), isNotNull(diningTables.mergeId))),
       ),
     ).toHaveLength(1);
-    await inTx(v, (tx) => seatFor().clear(tx, [zoneId], NOW));
+    await inTx(v, (tx) => seatFor().clear(tx, [zoneId], NOW, null));
     expect(
       await inTx(v, (tx) => tx.select().from(diningTables).where(eq(diningTables.zoneId, zoneId))),
     ).toEqual([]);
@@ -732,7 +732,7 @@ describe("floor hierarchy deletion", () => {
     const before = await inTx(v, snapshot);
     expect(await impact([])).toEqual({ refusals: [], removes: [] });
     expect(await impact([randomUUID()])).toEqual({ refusals: [], removes: [] });
-    await inTx(v, (tx) => seatFor().clear(tx, [], NOW));
+    await inTx(v, (tx) => seatFor().clear(tx, [], NOW, null));
     expect(await inTx(v, snapshot)).toEqual(before);
   });
 });

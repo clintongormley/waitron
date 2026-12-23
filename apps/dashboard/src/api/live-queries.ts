@@ -118,7 +118,7 @@ export const QUERY_DEPENDENCIES = {
   listPrinterStationNames: ["kitchen_stations"],
   listPagePrinters: ["printers", "print_agents"],
   listPagePrinterSummaries: ["printers", "print_jobs"],
-  getVenuePrinters: ["settings.venue_printers"],
+  getVenuePrinters: ["settings.venue_printers", "settings.department_printers", "departments"],
   getPagePrinterDeleteImpact: [
     "printers",
     "invoice_deliveries",
@@ -136,6 +136,8 @@ export const QUERY_DEPENDENCIES = {
     "device_profiles",
     "kitchen_stations",
     "settings.venue_printers",
+    "settings.department_printers",
+    "departments",
   ],
   getDeviceDeleteImpact: [
     "devices",
@@ -444,7 +446,14 @@ export const QUERY_DEPENDENCIES = {
   getRoster: ["shifts", "roster_versions", "employments", "absences"],
   listPrinterStations: ["kitchen_stations"],
   listPurchaseInvoices: ["purchase_invoices", "purchase_invoice_vat"],
-  getDepartmentReceipt: ["departments", "settings.business_day", "settings.venue"],
+  getDepartmentReceipt: [
+    "departments",
+    "settings.business_day",
+    "settings.venue",
+    "printers",
+    "settings.venue_printers",
+    "settings.department_printers",
+  ],
   // Each active device's resolved receipt printer (`activeReceiptSettings` in receipt-preview-api.ts).
   getReceiptPaperWidths: ["printers", "devices", "device_profiles"],
   getVenueDetails: ["settings.business_day", "settings.venue", "taxpayer", "day_cutover_changes"],

@@ -4,7 +4,8 @@ Si falla una impresora, abre **Impresoras** y elige **Mostrar solo estas** para 
 necesitan atención. En el móvil, puedes ver en cada fila el estado y qué tipo de documentos
 imprime esa impresora. En la tabla ancha, **Imprime** muestra los perfiles de dispositivo y las
 estaciones de preparación que la usan, y **Tickets del panel** o **Facturas del panel** cuando es una
-[impresora del local](printers.md#venue-printers). **Conexión a través de** indica el agente de impresión
+[impresora del local](printers.md#venue-printers).
+**Tickets de departamento** nombra los departamentos cuyos tickets imprime. **Conexión a través de** indica el agente de impresión
 cuando corresponde.
 
 ## Añadir una impresora {#add-printer}
@@ -133,8 +134,14 @@ corrección del pago de una reserva: un ticket en la **Impresora de tickets** y 
 la **Impresora de facturas**. **Registrar un pago…** propone esas mismas impresoras, y el personal
 puede elegir otra allí ([Registrar el pago de una reserva](modules.md#booking-payment-record)). La
 impresora de facturas puede ser una impresora de tickets o una A4. Elige una impresora en cada una, o
-**Ninguna** para no imprimir correcciones en ella, y elige **Guardar**. Necesitas **Gestionar
+**Ninguna** para no imprimir nada ahí, y elige **Guardar**. Necesitas **Gestionar
 dispositivos e impresoras**. Al eliminar una impresora del local se quita esa elección.
+
+Un departamento puede tener su propia impresora de tickets. En **Departamentos y zonas**, abre el departamento,
+elige la pestaña **Recibos** y rellena **Impresora de tickets**. Si no tiene una propia, usa la del local.
+Waitron imprime ahí los tickets del departamento cuando emite una cuenta al terminar el día de trabajo, o
+cuando eliges **Cerrar sin cobrar** o **Dar por pagado** en un dispositivo que no puede imprimir tickets. **Aplazar el pago** no usa
+esta impresora.
 
 ## Cola de impresión {#print-queue}
 

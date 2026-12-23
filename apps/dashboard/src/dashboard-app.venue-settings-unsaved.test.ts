@@ -83,6 +83,7 @@ async function mount(
           languages: ["es-ES"],
           warningLanguages: [],
           venueAddress: [],
+          receiptPrinter: { id: null, choices: [], venue: null },
         }),
         getVenueDefaults: async () => ({
           defaultTakeawayVatRate: "10.00",

@@ -18,6 +18,8 @@ export const catalanReceiptsAndPurchases = {
     "El número de telèfon no és vàlid. Els números estrangers han de començar per + i el prefix del país.",
   "receipts.invalid_logo": "La imatge ha de ser de la biblioteca.",
   "receipts.logo_not_found": "Aquesta imatge ja no és a la biblioteca.",
+  "receipts.printer_help":
+    "Per a comptes tancats sense cobrar al final del dia o en un dispositiu sense impressora.",
   "receipts.footer_message_hint": "S’imprimeix al peu. P. ex., un agraïment o l’horari",
   "receipts.preview": "Vista prèvia",
   "receipts.preview_language": "Idioma de la vista prèvia",

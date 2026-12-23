@@ -13,6 +13,8 @@ export const galicianLanguageSettings = {
     "Introduce un número de teléfono válido. Se é doutro país, comeza por + e o código do país.",
   "receipts.invalid_logo": "Escolle unha imaxe da biblioteca.",
   "receipts.logo_not_found": "Esta imaxe xa non está na biblioteca.",
+  "receipts.printer_help":
+    "Para contas pechadas sen cobrar ao final do día ou nun dispositivo sen impresora.",
   "receipts.footer_message_hint":
     "Imprímese ao final, por exemplo, para dar as grazas ou indicar o horario",
   "receipts.preview": "Vista previa",

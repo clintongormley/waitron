@@ -2,6 +2,7 @@ import type { Hono } from "hono";
 import { readSettings } from "@waitron/db";
 import { readJsonBody, requireManagementSession } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
+import { readDepartmentReceipts } from "./department-printers.js";
 import type { Logger } from "./logger.js";
 import type { PrintPermissionGate } from "./print-api-deps.js";
 import { run } from "./print-api-errors.js";
@@ -16,8 +17,11 @@ export function mountVenuePrintersApi(app: Hono, gated: PrintPermissionGate, log
   app.get(PATH, (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
-      const { doc, revision } = await gated(sessionId, (tx) => readSettings(tx, VENUE_PRINTERS));
-      return c.json({ ...doc, revision });
+      const view = await gated(sessionId, async (tx) => {
+        const { doc, revision } = await readSettings(tx, VENUE_PRINTERS);
+        return { ...doc, revision, departmentReceipts: await readDepartmentReceipts(tx) };
+      });
+      return c.json(view);
     }),
   );
 

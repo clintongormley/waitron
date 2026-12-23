@@ -10,6 +10,7 @@ import type {
   PrinterProfileOffer,
   PrinterStationName,
   VenuePrinters,
+  VenuePrintersView,
 } from "../api/printing-api.js";
 import type { StringKey } from "../i18n/strings.js";
 import { transportName } from "../i18n/domain.js";
@@ -146,6 +147,11 @@ export const printerListStyles = css`
     #printers-table::part(printer-connection-attempt) {
       max-inline-size: none;
       white-space: nowrap;
+    }
+  }
+  @container (inline-size < 1000px) {
+    #printers-table:not([phone-rows])::part(printer-lines-cell) {
+      padding-block-end: var(--wt-space-2);
     }
   }
   @container (inline-size < 440px) {
@@ -385,7 +391,7 @@ export interface PrinterUsage {
   /** The reads that answered: without one, no usage does not mean none. */
   read: PrinterUsageRead;
   /** Unread, or not readable by this person, when undefined. */
-  venue?: VenuePrinters;
+  venue?: VenuePrintersView;
 }
 
 const VENUE_USES = [
@@ -398,6 +404,13 @@ export function venueUses(id: string, venue: VenuePrinterChoice | undefined) {
   return VENUE_USES.filter(([field]) => venue?.[field] === id).map(
     ([, label, role]) => [label, role] as const,
   );
+}
+
+/** The names of the departments whose receipts printer `id` prints. */
+export function departmentReceiptNames(id: string, venue: VenuePrintersView | undefined): string[] {
+  return (venue?.departmentReceipts ?? [])
+    .filter(({ printerId }) => printerId === id)
+    .map(({ departmentName }) => departmentName);
 }
 
 function printerUseLines(
@@ -441,8 +454,15 @@ function printerUseLines(
   }
   for (const [label] of venueUses(printerRowId(row), venue))
     uses.push([label, [t("printers.prints_booking_payments")]]);
+  uses.push([
+    "printers.prints_department_receipts",
+    departmentReceiptNames(printerRowId(row), venue),
+  ]);
   return uses.filter(([, names]) => names.length > 0);
 }
+
+export const printerCellParts = (row: PrinterTableRow, usage: PrinterUsage): string =>
+  `printer-list-cell${printerUseLines(row, usage).length > 1 ? " printer-lines-cell" : ""}`;
 
 function printerUsageRead(row: PrinterTableRow, usageRead: PrinterUsageRead): boolean {
   return (

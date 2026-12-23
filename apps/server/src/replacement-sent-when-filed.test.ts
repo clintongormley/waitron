@@ -42,6 +42,7 @@ import { replacementDelivery } from "./replacement-delivery.js";
 import { inTx, provisionBillVenue, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
+import { useDepartmentPrinters } from "./testing/venue-printing.js";
 import { ask } from "./testing/full-invoice-give-back.js";
 
 // The narrowest seam that makes the way read throw: this file's own module mock, which passes
@@ -654,7 +655,7 @@ describe("the printer a receipt's replacement prints on", () => {
     expect(await replace(saleId)).toEqual(listed);
   });
 
-  it("is none, so it is listed, when it is switched off and no till issued the receipt", async () => {
+  it("is none, so it is listed, when it is switched off, no till issued the receipt and its department has none", async () => {
     const saleId = await receipt();
     const x = await newPrinter();
     await printJob(saleId, x, "done");
@@ -662,6 +663,46 @@ describe("the printer a receipt's replacement prints on", () => {
     const record = await refused(saleId);
     await issuedByTheDayClose(saleId);
     expect(await wentOut(await putRight(record, mailWorks))).toEqual(listed);
+  });
+
+  it.each([
+    ["the issuing till's is switched off too", false],
+    ["the day close issued the receipt", true],
+  ])("is its department's, where it waits while switched off, when %s", async (_why, dayClose) => {
+    const { printsOn, switched } = await useDepartmentPrinters(venue);
+    await switched(false);
+    const saleId = await receipt();
+    const x = await newPrinter();
+    await printJob(saleId, x, "done");
+    await switchPrinter(x, false);
+    await switchPrinter(await tillPrinter(), false);
+    const record = await refused(saleId);
+    if (dayClose) await issuedByTheDayClose(saleId);
+    const answer = await putRight(record, mailWorks);
+    expect(await wentOut(answer)).toEqual({ ...printedOn(printsOn), listed: true });
+    await switched(true);
+    expect(await wentOut(answer)).toEqual(printedOn(printsOn));
+  });
+
+  it.each([
+    ["its department's before the issuing till's", true],
+    ["the issuing till's while its department's is switched off", false],
+  ])("is %s, once the receipt's own is switched off", async (_which, departmentOn) => {
+    const { printsOn, switched } = await useDepartmentPrinters(venue);
+    await switched(departmentOn);
+    const saleId = await receipt();
+    const x = await newPrinter();
+    await printJob(saleId, x, "done");
+    await switchPrinter(x, false);
+    expect(await replace(saleId)).toEqual(printedOn(departmentOn ? printsOn : await tillPrinter()));
+  });
+
+  it("is its department's for a receipt with no print job, unless it can be emailed", async () => {
+    const { printsOn } = await useDepartmentPrinters(venue);
+    expect(await replace(await receipt())).toEqual(printedOn(printsOn));
+    const saleId = await receipt();
+    await waitingEmail(saleId);
+    expect(await replace(saleId)).toEqual(emailed);
   });
 
   it("is never an office printer", async () => {

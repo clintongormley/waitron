@@ -3,12 +3,12 @@ import { LiveData } from "@waitron/dashboard-kit";
 import { LeaveController, type WtInput, type WtTextarea } from "@waitron/ui";
 import { expect, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import type { DepartmentReceiptWrite } from "@waitron/shared";
 import type { ReceiptPreview } from "../api/venue-api.js";
 import { mountWidget } from "../widgets/test-helpers.js";
 import { t } from "../i18n/t.js";
 import type {
   DepartmentReceiptClient,
+  DepartmentReceiptInput,
   DepartmentReceiptModel,
 } from "../api/department-receipts.js";
 import type { DepartmentReceiptEditor } from "../screens/department-receipt-editor.js";
@@ -25,6 +25,7 @@ export const receiptModel: DepartmentReceiptModel = {
   languages: ["es-ES", "ca-ES"],
   warningLanguages: ["ca-ES"],
   venueAddress: ["Calle Mayor 1"],
+  receiptPrinter: { id: null, choices: [], venue: null },
 };
 export function preview(text = "Sample"): ReceiptPreview {
   return {
@@ -58,9 +59,11 @@ export function receiptApi(model = receiptModel) {
     getDepartmentReceipt: vi.fn<DepartmentReceiptClient["getDepartmentReceipt"]>(async () =>
       structuredClone(stored),
     ),
-    putDepartmentReceipt: vi.fn(async (_id: string, input: DepartmentReceiptWrite) => {
+    putDepartmentReceipt: vi.fn(async (_id: string, input: DepartmentReceiptInput) => {
       void _id;
-      stored = { ...stored, ...structuredClone(input) };
+      const { receiptPrinterId = stored.receiptPrinter.id, ...written } = structuredClone(input);
+      const receiptPrinter = { ...stored.receiptPrinter, id: receiptPrinterId };
+      stored = { ...stored, ...written, receiptPrinter };
     }),
     previewReceiptDraft: vi.fn<DepartmentReceiptClient["previewReceiptDraft"]>(async () =>
       preview(),

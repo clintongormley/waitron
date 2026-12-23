@@ -64,6 +64,7 @@ import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import { BASIC_ACTIONS } from "./testing/session-device.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
+import { drawerJobs, useDepartmentPrinters } from "./testing/venue-printing.js";
 import { alertsOf } from "./testing/undelivered-alerts.js";
 import "./errors.js";
 
@@ -1051,6 +1052,25 @@ describe("a bill the day's close issued", () => {
     ).toEqual([{ held: 300 }]);
   });
 
+  const mayNotPrint = () => withActions(ACTIONS.filter((action) => action !== "print-receipt"));
+  it.each([
+    ["the receipt printer staff chose", true, () => Promise.resolve()],
+    ["its department's when the chosen one is off", false, () => printerSwitched(false)],
+    ["its department's when the till may no longer use the chosen one", false, mayNotPrint],
+  ])("prints a full invoice once on %s", async (_which, chosen, between) => {
+    const { printsOn } = await useDepartmentPrinters(venue);
+    const { tabId } = await seatedWith(venue, "House salad");
+    await chooseFullInvoice(venue, tabId, { medium: "receipt", printerId });
+    await between();
+    await closeBillOnNextDay(venue, tabId);
+
+    const sale = (await saleOf(tabId))!;
+    expect(await receiptsOf(sale.id)).toMatchObject([
+      { printerId: chosen ? printerId : printsOn, copy: false },
+    ]);
+    expect(await deliveriesOf(sale.id)).toMatchObject([{ medium: "receipt", status: "queued" }]);
+  });
+
   it("prints its receipt when it is paid, though a copy has printed", async () => {
     const { tabId } = await seatedWith(venue, "House salad");
     const clock = await inTx(venue, (tx) => readVenueClock(tx));
@@ -1135,6 +1155,88 @@ describe("a table gone without paying", () => {
     expect(await receiptsOf(sale.id)).toEqual([]);
     expect(await deliveriesOf(sale.id)).toEqual([notDelivered()]);
     expect(await alertsOf(venue, sale.id)).toEqual(["failed"]);
+  });
+
+  describe("with a receipt printer chosen for its department", () => {
+    it.each([
+      ["its department's printer when the till has none", () => withPrinter(false)],
+      [
+        "its department's when the till's profile may not print receipts",
+        () => withActions(ACTIONS.filter((action) => action !== "print-receipt")),
+      ],
+    ])("prints its receipt once on %s, opening no drawer", async (_which, between) => {
+      const { printsOn } = await useDepartmentPrinters(venue);
+      const drawers = await drawerJobs(venue);
+      const { sale } = await depart(between);
+
+      expect(await receiptsOf(sale.id)).toMatchObject([{ printerId: printsOn, copy: false }]);
+      expect(await deliveriesOf(sale.id)).toEqual([]);
+      expect(await alertsOf(venue, sale.id)).toEqual([]);
+      expect(await drawerJobs(venue)).toBe(drawers);
+    });
+
+    it("prints on the till's own while it is switched off", async () => {
+      await useDepartmentPrinters(venue);
+      const { sale } = await depart(() => printerSwitched(false));
+
+      expect(await receiptsOf(sale.id)).toMatchObject([{ printerId, copy: false }]);
+    });
+
+    it("waits at the department's while it is switched off, listed until it is back on", async () => {
+      const { printsOn, switched } = await useDepartmentPrinters(venue);
+      await switched(false);
+      const { sale } = await depart(() => withPrinter(false));
+
+      const [job] = await receiptsOf(sale.id);
+      expect(job!.printerId).toBe(printsOn);
+      expect(await alertsOf(venue, sale.id)).toEqual(["failed"]);
+      await switched(true);
+      expect(await alertsOf(venue, sale.id)).toEqual([]);
+    });
+
+    it("prints a full invoice on the printer another till chose for it", async () => {
+      await useDepartmentPrinters(venue);
+      const { sale } = await depart(async (billId) => {
+        await chooseFullInvoice(venue, billId, { medium: "receipt", printerId });
+        await withPrinter(false);
+        venue.db.run(sql`update working_orders set invoice_delivery =
+          json_set(invoice_delivery, '$.deviceId', ${venue.device2Id}) where id = ${billId}`);
+      });
+
+      expect(await receiptsOf(sale.id)).toMatchObject([{ printerId, copy: false }]);
+    });
+
+    it("is listed when its print on the till cannot be queued", async () => {
+      await useDepartmentPrinters(venue);
+      const failed = failedDocuments();
+      const { sale } = await depart(() => {
+        venue.db.run(sql`create trigger no_print_job before insert on print_jobs
+          begin select raise(abort, 'injected print fault'); end`);
+        onTestFinished(() => void venue.db.run(sql`drop trigger no_print_job`));
+        return Promise.resolve();
+      });
+
+      expect(failed()).toMatchObject([
+        [expect.anything(), { operation: "enqueueDepartureReceipt", saleId: sale.id }],
+      ]);
+      expect(await receiptsOf(sale.id)).toEqual([]);
+      expect(await deliveriesOf(sale.id)).toEqual([notDelivered()]);
+      expect(await alertsOf(venue, sale.id)).toEqual(["failed"]);
+    });
+
+    it("prints nothing beside an email that has not failed", async () => {
+      await useDepartmentPrinters(venue);
+      const { sale } = await depart(async (billId) => {
+        await withPrinter(false);
+        await chooseFullInvoice(venue, billId, {
+          medium: "email",
+          recipient: "guest@example.test",
+        });
+      });
+
+      expect(await receiptsOf(sale.id)).toEqual([]);
+      expect(await deliveriesOf(sale.id)).toMatchObject([{ medium: "email", status: "queued" }]);
+    });
   });
 
   it("prints a full invoice as a tracked original", async () => {

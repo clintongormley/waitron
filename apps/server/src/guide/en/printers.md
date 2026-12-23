@@ -4,6 +4,7 @@ When a printer stops, open **Printers** and choose **Show only these** to see th
 need attention. On a phone, you can read the status and the kinds of printing each printer does in
 its row. In the wide table, **Prints** lists the till profiles and prep stations that use the printer,
 and **Dashboard receipts** or **Dashboard invoices** when it is a [venue printer](printers.md#venue-printers).
+**Department receipts** names the departments whose receipts it prints.
 **Reached through** names the print agent when one applies.
 
 ## Add a printer {#add-printer}
@@ -123,9 +124,14 @@ At the top of the **Printers** tab, **Venue printers** sets where the dashboard 
 correction of a booking's payment: a receipt on the **Receipt printer**, a full invoice on the
 **Invoice printer**. **Record a payment…** starts on the same printers, and staff can choose another
 there ([Record a booking's payment](modules.md#booking-payment-record)). The invoice printer can be a
-receipt or an A4 printer. Choose a printer in each, or **None** to print no corrections there, and
+receipt or an A4 printer. Choose a printer in each, or **None** to print nothing there, and
 choose **Save**. You need **Manage devices and printers**.
 Deleting a venue printer clears that choice.
+
+A department can have its own receipt printer. In **Departments and zones**, open the department, choose
+its **Receipts** tab and set **Receipt printer**. A department without one uses the venue's.
+Waitron prints a department's receipts there when it issues a bill at day end, or when you choose
+**Close without paying** or **Count as paid** on a device that cannot print receipts. **Defer payment** does not use this printer.
 
 ## Print queue {#print-queue}
 

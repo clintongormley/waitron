@@ -214,6 +214,7 @@ describe("department invoice settings", () => {
       languages: ["es-ES"],
       warningLanguages: [],
       venueAddress: ["Calle Mayor 1", "28013 Madrid"],
+      receiptPrinter: { id: null, choices: [], venue: null },
     });
     try {
       expect(
@@ -230,6 +231,7 @@ describe("department invoice settings", () => {
         languages: ["es-ES"],
         warningLanguages: [],
         venueAddress: ["Calle Mayor 1", "28013 Madrid"],
+        receiptPrinter: { id: null, choices: [], venue: null },
       });
     } finally {
       await resetDescription();

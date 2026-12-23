@@ -401,7 +401,7 @@ abans de tornar-la a enviar.
 A l’avís de lliurament d’una factura completa, tria **Ves a Comandes** per obrir-la. Els altres avisos de factura
 no tenen cap botó, i tampoc el d’una factura completa feta a partir d’un tiquet o emesa amb **Emet la factura nova**. Si un avís indica que la factura no ha arribat al client, obre-la a **Cerca un
 compte o tiquet** en una caixa per imprimir-la o enviar-la per correu. També hi ha un avís quan el correu d’un tiquet ha fallat o
-potser no ha arribat, quan el dispositiu que ha tancat el compte no el podia imprimir, quan la impressora
+potser no ha arribat, quan no hi havia cap impressora per a ell, quan la impressora
 no ha pogut imprimir el tiquet d’un compte impagat o quan encara no s’ha imprès el tiquet d’un compte que continuava obert al final de la
 jornada. **Ves a Comandes** obre la comanda corresponent, des d’on el pots imprimir.
 El tiquet o la factura completa del pagament d’una reserva, i la rectificació que s’emet quan tries
@@ -1220,7 +1220,8 @@ demana-li que introdueixi el seu PIN. Si encara no has enviat res, **Tanca sense
 amb l’opció **Desfés**.
 
 Els altres comptes conserven els plats i encara pots servir les postres d’un client que ja ha pagat. Si registres els plats servits
-com a impagats en un compte que encara no té tiquet, el tiquet s’imprimeix en aquest dispositiu, o la factura
+com a impagats en un compte que encara no té tiquet, el tiquet s’imprimeix en aquest dispositiu. Si el dispositiu
+no pot imprimir tiquets, surt per la [impressora de tiquets del departament](printers.md#venue-printers). La factura
 completa s’envia per la via que hagis triat. Si no es pot imprimir o enviar, surt a **Avisos** al tauler. Imprimeix-la des de **Comandes**. Quan el client torni a pagar, obre el compte
 des de la franja de comptes a dalt de **Cerca un compte o tiquet** i cobra-hi la resta. La taula es queda oberta mentre hi hagi un altre compte pendent de tancar
 o plats pagats pendents de servir. Serveix els plats que queden i tria **Tanca la taula** quan
@@ -1232,9 +1233,11 @@ el compte a **Cerca un compte o tiquet**, tria **Reobre el compte** i selecciona
 a **Reobre a**. El compte es torna a obrir allà. Al taulell s’obre com una comanda de Taulell i
 es cobra com qualsevol altra.
 
-Un compte de taula que continua obert al final de la jornada rep un tiquet en aquell moment, sense imprimir-lo.
-Si no ha arribat al client, surt a **Avisos** al tauler. Imprimeix-lo des de **Comandes**. Cobra’l amb
-**Cobra** o registra’l com a impagat amb **Tanca sense cobrar**. Si hi ha plats en espera, el compte continua obert. Envia els plats que encara vulguis servir abans que acabi la jornada.
+Un compte de taula que continua obert al final de la jornada rep un tiquet en aquell moment, que surt per la
+[impressora de tiquets del departament](printers.md#venue-printers). Si no s’imprimeix, surt a **Avisos** al tauler. Imprimeix-lo des de **Comandes**. Cobra’l amb
+**Cobra** o registra’l com a impagat amb **Tanca sense cobrar**.
+Si el client vol un tiquet quan paga i ja s’ha imprès, obre’l a **Cerca un compte o tiquet** i
+tria **Torna a imprimir** per donar-li una còpia marcada. Si hi ha plats en espera, el compte continua obert. Envia els plats que encara vulguis servir abans que acabi la jornada.
 Quan emet el tiquet o liquida el compte al tancament de la jornada, Waitron cancel·la els plats que queden a la cistella d’aquest compte.
 Un compte amb una devolució en curs d’un pagament que té tiquet o factura propis continua
 obert fins que s’acaba o es cancel·la la devolució. Un compte que aquest servidor ha trobat obert després d’un canvi d’emergència o d’una restauració

@@ -1638,6 +1638,7 @@ describe("Management API — receipt routes (Task 7)", () => {
       receiptLanguage: LOCALE,
       languages: [LOCALE],
       warningLanguages: [],
+      receiptPrinter: { id: null, choices: [], venue: null },
       operationDescriptionRequired: false,
     });
   });
@@ -1663,6 +1664,7 @@ describe("Management API — receipt routes (Task 7)", () => {
       receiptLanguage: LOCALE,
       languages: [LOCALE],
       warningLanguages: [],
+      receiptPrinter: { id: null, choices: [], venue: null },
       operationDescriptionRequired: false,
     });
   });
@@ -1679,6 +1681,7 @@ describe("Management API — receipt routes (Task 7)", () => {
       receiptLanguage: LOCALE,
       languages: [LOCALE],
       warningLanguages: [],
+      receiptPrinter: { id: null, choices: [], venue: null },
       operationDescriptionRequired: false,
     });
   });
@@ -1699,6 +1702,7 @@ describe("Management API — receipt routes (Task 7)", () => {
       receiptLanguage: LOCALE,
       languages: [LOCALE],
       warningLanguages: [],
+      receiptPrinter: { id: null, choices: [], venue: null },
       operationDescriptionRequired: false,
     });
     const printable = await withTransaction(suite.db, async (tx) => [
@@ -2710,6 +2714,7 @@ describe("independent department receipt routes", () => {
       policy: RECEIPT_POLICY,
       languages: ["es-ES", "ca-ES", "gl-ES", "eu-ES"],
       warningLanguages: [],
+      receiptPrinter: { id: null, choices: [], venue: null },
       operationDescriptionRequired: false,
       venueAddress: VENUE_ADDRESS,
     });
@@ -2749,6 +2754,7 @@ describe("independent department receipt routes", () => {
         policy: RECEIPT_POLICY,
         languages: ["es-ES", "ca-ES", "gl-ES", "eu-ES"],
         warningLanguages: ["gl-ES", "eu-ES"],
+        receiptPrinter: { id: null, choices: [], venue: null },
         operationDescriptionRequired: false,
         venueAddress: VENUE_ADDRESS,
       });

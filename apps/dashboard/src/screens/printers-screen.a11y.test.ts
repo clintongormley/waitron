@@ -224,6 +224,13 @@ const pending: JoinRequestRow[] = [
 ];
 const CHOICES = ["12", "47", "83"];
 
+const unset = {
+  receiptPrinterId: null,
+  invoicePrinterId: null,
+  revision: 0,
+  departmentReceipts: [],
+};
+
 function stubApi(pairingOpen = false, overrides: Partial<DashboardApi> = {}): DashboardApi {
   return {
     listAgents: vi.fn().mockResolvedValue(agents),
@@ -793,9 +800,7 @@ describe.each(["light", "dark"] as const)("printers-screen a11y (%s theme)", (th
           listPrinterStationNames: vi
             .fn()
             .mockResolvedValue([{ printerId: "p1", stationId: "s1", stationName: "Grill" }]),
-          getVenuePrinters: vi
-            .fn()
-            .mockResolvedValue({ receiptPrinterId: null, invoicePrinterId: null, revision: 0 }),
+          getVenuePrinters: async () => unset,
         }),
         canOpen: () => true,
         canChangeProfiles: true,
@@ -813,9 +818,7 @@ describe.each(["light", "dark"] as const)("printers-screen a11y (%s theme)", (th
       {
         api: stubApi(false, {
           listPrinterProfiles: vi.fn().mockResolvedValue([]),
-          getVenuePrinters: vi
-            .fn()
-            .mockResolvedValue({ receiptPrinterId: null, invoicePrinterId: null, revision: 0 }),
+          getVenuePrinters: async () => unset,
         }),
         canManage: true,
       },

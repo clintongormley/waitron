@@ -2,7 +2,12 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import type { WtFormActions } from "@waitron/ui/src/components/wt-form-actions.js";
-import type { PagePrinterRow, Printer, VenuePrinters } from "../api/printing-api.js";
+import type {
+  PagePrinterRow,
+  Printer,
+  VenuePrinters,
+  VenuePrintersView,
+} from "../api/printing-api.js";
 import { en, es } from "../i18n/strings.js";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
@@ -50,7 +55,7 @@ function json(body: unknown, status = 200): Promise<Response> {
 
 async function mount(
   options: {
-    saved?: { receiptPrinterId: string | null; invoicePrinterId: string | null };
+    saved?: Omit<VenuePrinters, "revision"> & Partial<VenuePrintersView>;
     put?: (body: Record<string, unknown>) => Promise<Response>;
     get?: () => Promise<Response>;
     permissions?: string[];
@@ -71,7 +76,7 @@ async function mount(
         return (options.put ?? ((body) => json({ ...body, revision: 4 })))(
           JSON.parse(init.body as string),
         );
-      return options.get ? options.get() : json({ ...saved, revision: 3 });
+      return options.get ? options.get() : json({ departmentReceipts: [], ...saved, revision: 3 });
     },
   });
   return printerScreen(app);
@@ -387,4 +392,21 @@ it.each([
       ].flatMap((dd) => (dd ? [dd.previousElementSibling!.textContent!.trim()] : [])),
     )
     .toEqual(lines);
+});
+
+it("a printer's window names the departments whose receipts it prints", async () => {
+  const screen = await mount({
+    saved: {
+      receiptPrinterId: null,
+      invoicePrinterId: null,
+      departmentReceipts: ["Dining room", "Terrace"].map((departmentName) => ({
+        departmentName,
+        printerId: "p2",
+      })),
+    },
+    path: "/printers/view/printers/printer/p2",
+  });
+  const line = () => deep(screen.shadowRoot!, "[data-test=printer-prints-departments]");
+  await expect.poll(() => line()?.textContent?.trim()).toBe("Dining room, Terrace");
+  expect(line()!.previousElementSibling!.textContent!.trim()).toBe("Department receipts");
 });
